@@ -81,7 +81,7 @@ function StatusPill({ status }: { status: string }) {
   }[resolved.tone];
   return (
     <span
-      className={`inline-flex shrink-0 whitespace-nowrap border px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.12em] ${toneClass}`}
+      className={`inline-flex shrink-0 whitespace-nowrap border px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.12em] ${toneClass}`}
     >
       {resolved.label}
     </span>
@@ -116,7 +116,7 @@ function OwnStat({
     <div className="min-w-0 border border-slate-200 bg-white px-4 py-3.5">
       <div className="flex items-center gap-2">
         <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-        <span className="break-words text-[9px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500">
+        <span className="break-words text-[10px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500">
           {label}
         </span>
       </div>
@@ -148,7 +148,7 @@ export function HrMyRecord({ record }: { record: HrPersonalRecord }) {
             <span className="text-[11px] font-black uppercase tracking-[0.14em] text-slate-950">
               My Record
             </span>
-            <span className="whitespace-nowrap border border-slate-200 bg-white px-1.5 py-0.5 text-[9px] font-black uppercase tracking-[0.12em] text-slate-500">
+            <span className="whitespace-nowrap border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">
               Only yours
             </span>
           </div>

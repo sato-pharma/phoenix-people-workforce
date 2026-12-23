@@ -100,7 +100,7 @@ function MetricTile({
 
   return (
     <div className="min-h-32 border border-slate-200 bg-white px-4 py-4 text-center">
-      <div className="text-[9px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500">
+      <div className="text-[10px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500">
         {label}
       </div>
       <p className={`mt-4 text-3xl font-black leading-none tabular-nums ${toneClass}`}>{value}</p>

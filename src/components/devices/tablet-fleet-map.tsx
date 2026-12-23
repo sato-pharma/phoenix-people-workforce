@@ -30,7 +30,7 @@ import { loadOpenMap } from "@/lib/maps/open-map";
 import { LoadingLine } from "@/components/ui/loading-line";
 
 const FRAME = "border border-slate-200 bg-white px-4 py-3";
-const MICRO_LABEL = "text-[9px] font-black uppercase tracking-[0.14em] text-slate-500";
+const MICRO_LABEL = "text-[10px] font-black uppercase tracking-[0.14em] text-slate-500";
 
 /**
  * A trail stop's tooltip carries its Cairo time; a fleet marker's carries the holder AND when the

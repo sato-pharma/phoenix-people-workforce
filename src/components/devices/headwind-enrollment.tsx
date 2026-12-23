@@ -38,7 +38,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const ENDPOINT = "/api/devices/headwind/enrollment";
-const MICRO_LABEL = "text-[9px] font-black uppercase tracking-[0.14em] text-slate-500";
+const MICRO_LABEL = "text-[10px] font-black uppercase tracking-[0.14em] text-slate-500";
 const PRIMARY_BUTTON =
   "inline-flex items-center gap-2 border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60";
 const SECONDARY_BUTTON =
@@ -129,7 +129,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 function Failure({ title, message }: { title: string; message: string }) {
   return (
     <div className="border border-rose-300 bg-rose-50 p-4">
-      <p className="text-[9px] font-black uppercase tracking-[0.14em] text-rose-800">{title}</p>
+      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-rose-800">{title}</p>
       <p className="mt-1 break-words text-sm text-rose-900">{message}</p>
     </div>
   );
@@ -138,7 +138,7 @@ function Failure({ title, message }: { title: string; message: string }) {
 function Caution({ title, message }: { title: string; message: string }) {
   return (
     <div className="border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-      <p className="text-[9px] font-black uppercase tracking-[0.14em] text-amber-800">{title}</p>
+      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-800">{title}</p>
       <p className="mt-1 break-words">{message}</p>
     </div>
   );

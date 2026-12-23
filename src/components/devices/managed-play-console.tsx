@@ -188,7 +188,7 @@ export function ManagedPlayConsole({
           <div className="flex items-start gap-3">
             <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-amber-700" />
             <div className="space-y-1">
-              <p className="text-[9px] font-black uppercase tracking-[0.14em] text-amber-800">
+              <p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-800">
                 The signup did not finish
               </p>
               <p className="break-words text-sm text-amber-900">{signupError}</p>
@@ -199,7 +199,7 @@ export function ManagedPlayConsole({
 
       {newEnterpriseName ? (
         <div className="border border-emerald-300 bg-emerald-50 p-4">
-          <p className="text-[9px] font-black uppercase tracking-[0.14em] text-emerald-800">
+          <p className="text-[10px] font-black uppercase tracking-[0.14em] text-emerald-800">
             The enterprise is created
           </p>
           <p className="mt-2 text-sm text-emerald-900">
@@ -216,7 +216,7 @@ export function ManagedPlayConsole({
       {!enterpriseBound ? (
         <div className="space-y-4 border border-slate-200 bg-white p-5">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-[0.14em] text-slate-500">
+            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
               Setup — one time
             </p>
             <h2 className="mt-1 text-lg font-black text-slate-900">
@@ -271,7 +271,7 @@ export function ManagedPlayConsole({
         <div className="space-y-3 border border-slate-200 bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-[9px] font-black uppercase tracking-[0.14em] text-slate-500">
+              <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
                 Private apps
               </p>
               <p className="mt-1 text-sm text-slate-600">
@@ -294,7 +294,7 @@ export function ManagedPlayConsole({
 
           {error ? (
             <div className="border border-rose-300 bg-rose-50 p-4">
-              <p className="text-[9px] font-black uppercase tracking-[0.14em] text-rose-800">
+              <p className="text-[10px] font-black uppercase tracking-[0.14em] text-rose-800">
                 Managed Google Play did not open
               </p>
               <p className="mt-1 break-words text-sm text-rose-900">{error}</p>

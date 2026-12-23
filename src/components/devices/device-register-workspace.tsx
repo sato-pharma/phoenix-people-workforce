@@ -151,7 +151,7 @@ function MetricTile({
 
   return (
     <div className="min-h-32 border border-slate-200 bg-white px-4 py-4 text-center">
-      <div className="text-[9px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500">
+      <div className="text-[10px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500">
         {label}
       </div>
       <p className={`mt-4 text-3xl font-black leading-none tabular-nums ${toneClass}`}>{value}</p>
@@ -209,7 +209,7 @@ function Field({
 }) {
   return (
     <label className="block min-w-0">
-      <span className="block text-[9px] font-black uppercase tracking-[0.14em] text-slate-500">
+      <span className="block text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
         {label}
       </span>
       {children}
@@ -1224,7 +1224,7 @@ export function DeviceRegisterWorkspace({
               <tr className="border-b border-slate-300 bg-slate-50">
                 {["Device", "Holder", "State", "Record"].map((heading) => (
                   <th
-                    className="px-3 py-2 text-left text-[9px] font-black uppercase tracking-[0.14em] text-slate-500"
+                    className="px-3 py-2 text-left text-[10px] font-black uppercase tracking-[0.14em] text-slate-500"
                     key={heading}
                     scope="col"
                   >

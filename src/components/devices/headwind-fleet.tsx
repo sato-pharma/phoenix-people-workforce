@@ -34,7 +34,7 @@ import { fleetLauncherTarget, tabletSetupReadiness, type TabletReadiness } from 
 import type { AssignableEmployee, DeviceStatus } from "@/lib/devices/types";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 
-const MICRO_LABEL = "text-[9px] font-black uppercase tracking-[0.14em] text-slate-500";
+const MICRO_LABEL = "text-[10px] font-black uppercase tracking-[0.14em] text-slate-500";
 
 /**
  * Tailwind's `md` — the width where the desktop table shows and the phone cards hide. This project pins

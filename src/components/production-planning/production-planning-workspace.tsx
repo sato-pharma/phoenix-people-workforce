@@ -223,7 +223,7 @@ const BUTTON_QUIET =
   "text-[12px] font-bold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow " +
   "hover:bg-slate-50 hover:shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_16px_rgba(15,23,42,0.06)] " +
   "disabled:text-slate-400 disabled:shadow-none";
-const TH = "px-3 py-2 text-right text-[9px] font-black uppercase tracking-[0.14em] text-slate-500";
+const TH = "px-3 py-2 text-right text-[10px] font-black uppercase tracking-[0.14em] text-slate-500";
 const TD = "px-3 py-2 align-top text-[12px] leading-5 text-slate-800";
 /** The mobile card is the same row of the same table, so it gets the soft panel, one step quieter. */
 const CARD = `${adminSoftPanelClassName} px-3 py-3 lg:hidden`;
@@ -321,7 +321,7 @@ function Tile({
             : "bg-gradient-to-r from-orange-500/0 via-orange-400/80 to-orange-500/0"
         }`}
       />
-      <p className="text-[9px] font-black uppercase tracking-[0.14em] text-slate-500">{label}</p>
+      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">{label}</p>
       <p className="mt-1 text-3xl font-black leading-none text-slate-900">
         <Num>{formatNumberLatin(value)}</Num>
       </p>

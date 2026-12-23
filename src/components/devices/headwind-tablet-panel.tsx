@@ -764,7 +764,7 @@ function RecordingsPanel({ deviceNumber }: { deviceNumber: string }) {
                 <li className="space-y-1 border-t border-slate-100 pt-2" key={recording.id}>
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span className="text-[11px] font-bold text-slate-900">{cairoDateTime(recording.requestedAt)}</span>
-                    <span className="text-[9px] font-bold uppercase tracking-wide text-slate-600">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600">
                       {recordingStatusLabel(recording.status)}
                     </span>
                     <span className="break-words text-[10px] font-semibold text-slate-500">
