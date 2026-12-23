@@ -9,7 +9,8 @@ import { SatoslimPanel } from "@/components/admin/satoslim/satoslim-panel";
 import { CheckTile, FormField } from "@/components/ui/form-kit";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
-import { readComment } from "@/lib/satoslim-orders/comments/reader";
+import { readComment, worthReadingAgain } from "@/lib/satoslim-orders/comments/reader";
+import type { CommentTrial } from "@/lib/satoslim-orders/comments/readings";
 import {
   COMMENT_PLATFORM_LABELS,
   COMMENT_REPLY_MAX_BYTES,
@@ -28,7 +29,13 @@ import { errorText } from "./satoslim-whatsapp-api";
 
 type Patch = { enabled?: boolean; facebookOn?: boolean; instagramOn?: boolean; replyBody?: string };
 
-function tryWords(text: string): string {
+/** What becomes of the comment in the box: by the rules at once, and by the two readings once they were asked. */
+function tryWords(text: string, toRead: boolean, trial: CommentTrial | null): string {
+  if (trial?.twice) {
+    return trial.action === "reply" ? "Gets the private reply: read twice more, and both readings found a price question." : "Goes to the team's list: read twice more, and the two readings did not both find a price question.";
+  }
+  if (trial?.action === "team") return "It could not be read twice just now, so it would go to the team's list.";
+  if (toRead) return "Phoenix's rules do not understand it, so it is read twice more. Press Read it twice to see what comes of it.";
   const verdict = readComment(text);
   if (verdict.action === "reply") return "Gets the private reply.";
   if (verdict.action === "none") return "Left alone: Phoenix finds no question in it.";
@@ -47,11 +54,24 @@ const PREVIEW_WORDS: Record<CommentPreviewRow["outcome"], string> = {
 
 function previewWords(row: CommentPreviewRow): string {
   if (row.outcome === "team") return `${PREVIEW_WORDS.team}: ${commentTeamWords(row.reason)}`;
+  if (row.outcome === "reply" && row.reason) return `${PREVIEW_WORDS.reply}. ${row.reason}`;
   return row.outcome === "skipped" || row.outcome === "later" ? `${PREVIEW_WORDS[row.outcome]} ${row.reason ?? ""}`.trim() : PREVIEW_WORDS[row.outcome];
 }
 
 /** The switch, the two channels, the wording, a look at the real comments, and a box to try one on. */
-export function SatoslimCommentRepliesPanel({ connected, initialSettings, readAt }: { connected: boolean; initialSettings: CommentSettings; /** When the server read the settings, so the words are the same here and there. */ readAt: string }) {
+export function SatoslimCommentRepliesPanel({
+  connected,
+  initialSettings,
+  readAt,
+  readsTwice,
+}: {
+  connected: boolean;
+  initialSettings: CommentSettings;
+  /** When the server read the settings, so the words are the same here and there. */
+  readAt: string;
+  /** This server can read a comment twice more. */
+  readsTwice: boolean;
+}) {
   const router = useRouter();
   const [settings, setSettings] = React.useState(initialSettings);
   const [draft, setDraft] = React.useState(initialSettings.replyBody);
@@ -70,6 +90,12 @@ export function SatoslimCommentRepliesPanel({ connected, initialSettings, readAt
 
   const [preview, setPreview] = React.useState<CommentPreview | null>(null);
   const [looking, setLooking] = React.useState(false);
+
+  // The answer belongs to the words it was asked about: one more letter and it is no longer shown.
+  const [tried, setTried] = React.useState<{ text: string; trial: CommentTrial } | null>(null);
+  const [trying, setTrying] = React.useState(false);
+  const toRead = readsTwice && worthReadingAgain(sample);
+  const trial = tried?.text === sample ? tried.trial : null;
 
   const problems = commentReplyViolations(draft);
   const dirty = draft.trim() !== settings.replyBody.trim();
@@ -110,6 +136,23 @@ export function SatoslimCommentRepliesPanel({ connected, initialSettings, readAt
     }
   }
 
+  async function readTwice() {
+    const text = sample;
+    setTrying(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/admin/satoslim/comments", { body: JSON.stringify({ try: text }), headers: { "Content-Type": "application/json" }, method: "POST" });
+      const json = (await response.json().catch(() => ({}))) as { trial?: CommentTrial; message?: string };
+      if (!response.ok || !json.trial) throw new Error(json.message ?? `The server answered ${response.status}.`);
+      setTried({ text, trial: json.trial });
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setTrying(false);
+    }
+  }
+
   function toggle(next: boolean) {
     if (busy) return;
     if (next && !connected) {
@@ -129,7 +172,7 @@ export function SatoslimCommentRepliesPanel({ connected, initialSettings, readAt
   return (
     <SatoslimPanel
       title="The switch and the reply"
-      description="Every five minutes Phoenix reads the new comments under Satoslim's posts and running ads. Whoever asks the price, the details or how to order gets one private message, at most once in seven days."
+      description="Every five minutes Phoenix reads the new comments under Satoslim's posts and running ads. Whoever asks the price, the details or how to order gets one private message, at most once in seven days. A comment its own rules do not understand is read twice more, separately, and answered only when both readings find a price question."
     >
       <div className="space-y-5 p-4 sm:p-5">
         {error ? (
@@ -158,6 +201,7 @@ export function SatoslimCommentRepliesPanel({ connected, initialSettings, readAt
           </span>
           {busy ? <Loader2 className="ml-auto h-4 w-4 shrink-0 animate-spin" /> : null}
         </CheckTile>
+        {readsTwice ? null : <p className="break-words text-sm text-amber-800">The two extra readings are not available on this server, so every comment the rules do not understand goes to the team.</p>}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <CheckTile checked={settings.facebookOn} onChange={(next) => void (busy ? undefined : save({ facebookOn: next }, next ? "Facebook comments are included, from now on." : "Facebook comments are left out."))}>
@@ -221,6 +265,7 @@ export function SatoslimCommentRepliesPanel({ connected, initialSettings, readAt
               <p className="border-t border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900">
                 {preview.postsRead} of {preview.postsAsked} posts and ads read. {preview.total} comments in 24 hours, {preview.wouldReply} would get the private message.
                 {preview.total > preview.rows.length ? ` The newest ${preview.rows.length} are shown.` : ""}
+                {preview.unread > 0 ? ` ${preview.unread} could not be read twice just now, so ${preview.unread === 1 ? "it is" : "they are"} shown as the team's.` : ""}
               </p>
               <ul className="divide-y divide-slate-200 border-t border-slate-200">
                 {preview.rows.map((row) => (
@@ -240,9 +285,17 @@ export function SatoslimCommentRepliesPanel({ connected, initialSettings, readAt
           ) : null}
         </div>
 
-        <FormField hint={sample.trim() ? tryWords(sample) : "Nothing is sent. It shows what Phoenix would do with that comment."} htmlFor="satoslim-comment-try" label="Try a comment">
-          <input className={phxFieldClassName} dir="auto" id="satoslim-comment-try" onChange={(event) => setSample(event.target.value)} value={sample} />
-        </FormField>
+        <div>
+          <FormField hint={sample.trim() ? tryWords(sample, toRead, trial) : "Nothing is sent. It shows what Phoenix would do with that comment."} htmlFor="satoslim-comment-try" label="Try a comment">
+            <input className={phxFieldClassName} dir="auto" id="satoslim-comment-try" onChange={(event) => setSample(event.target.value)} value={sample} />
+          </FormField>
+          {toRead ? (
+            <button className={`mt-2 ${phxButtonGhostClassName}`} disabled={trying} onClick={() => void readTwice()} type="button">
+              {trying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="h-3.5 w-3.5" />}
+              {trying ? "Reading" : "Read it twice"}
+            </button>
+          ) : null}
+        </div>
       </div>
     </SatoslimPanel>
   );

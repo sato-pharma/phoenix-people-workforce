@@ -166,3 +166,20 @@ export function readComment(text: string): CommentVerdict {
   if (!/[؟?]/.test(raw) && !ANGRY_PICTURES.test(raw) && forms.some((form) => isOnlyTalk(form, raw))) return { action: "none" };
   return team(found?.why ?? "unclear");
 }
+
+/**
+ * A comment the rules did not understand, which the two readings (./readings.ts) may look at. A long story and a picture
+ * Phoenix does not know (a joke, an insult, a child) stay a person's to read, and so does whatever has no word in it.
+ * 🔴 So does a word typed in English letters that Phoenix does not know: "a3rad" is side effects (أعراض), and both models read
+ * "se3ro kam w fe a3rad?" as a question about offers (measured 23 Dec 2026).
+ */
+export function worthReadingAgain(text: string): boolean {
+  const verdict = readComment(text);
+  return verdict.action === "team" && verdict.why === "unclear" && text.trim().length <= COMMENT_LONG && /\p{L}{2}/u.test(text) && picturesOf(text).every((picture) => FRIENDLY.has(picture)) && englishLettersKnown(text);
+}
+
+/** Every word typed in English letters ("bkam", "satoslim") is one of the words the reply answers. A tag is a name. */
+function englishLettersKnown(text: string): boolean {
+  const words = oneAlphabet(text).toLowerCase().replace(/@[\p{L}\p{N}_.]+/gu, " ").match(/[a-z0-9']*[a-z][a-z0-9']*/g) ?? [];
+  return words.every(known);
+}

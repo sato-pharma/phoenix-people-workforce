@@ -2936,6 +2936,7 @@ import { runMigrationPreimageGuardedTests } from "./migration-preimage-guarded.t
 import { runWeeklyUploadLineNotificationTests } from "./weekly-upload-line-notification.test.ts";
 import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notification.test.ts";
 import { runSatoslimBotFollowupsTests } from "./satoslim-bot-followups.test.ts";
+import { runSatoslimCommentReadingsTests } from "./satoslim-comment-readings.test.ts";
 import { runSatoslimCommentRepliesTests } from "./satoslim-comment-replies.test.ts";
 import { runSatoslimEasyOrdersWritesTests } from "./satoslim-easy-orders-writes.test.ts";
 import { runSatoslimAdSpendTests } from "./satoslim-ad-spend.test.ts";
@@ -11628,6 +11629,11 @@ await runTest(
 await runTest(
   "a comment that asks the price under a Satoslim post or ad gets one private message and health questions or complaints never do: nothing goes with the switch off, outside production or without a token, nobody who commented before the switch was turned on is messaged, a person gets one in seven days, the claim comes before the send, an unconfirmed send is never repeated, Meta's 'too many' switches it off, the token never travels in an address, and the wording refuses a health claim",
   runSatoslimCommentRepliesTests,
+);
+
+await runTest(
+  "a Satoslim comment the rules do not understand is read twice more and gets the price only when both models say it is a price question: health, complaints and shops are never read, a reading only ever adds a reply, an empty account is asked once, nothing is read when no message could go, and no phone number, name or address goes out",
+  runSatoslimCommentReadingsTests,
 );
 
 await runTest(

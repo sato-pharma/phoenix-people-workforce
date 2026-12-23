@@ -7,6 +7,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { metaCommentsToken, readSatoslimComments, sendPrivateReply, type CommentReading } from "./meta";
 import { readComment } from "./reader";
+import { COMMENT_LOOK_BUDGET, readCommentsTwice } from "./readings";
 import {
   answersSince,
   COMMENT_MAX_AGE_MS,
@@ -22,6 +23,7 @@ import {
   commentKey,
   commentReplyText,
   commentReplyViolations,
+  commentsToReadAgain,
   DEAD_TOKEN,
   keptCommentText,
   namelessPlatforms,
@@ -55,6 +57,7 @@ import { ringTeamBell } from "./team-bell";
  * 🔴 WITH NOT ONE NAME FROM META, OR A DEAD TOKEN, NOBODY IS ANSWERED and he is told on that same run.
  * 🔴 ANY OTHER REFUSAL IS A PAUSE OF HALF AN HOUR, then ONE try, and the rest only after that one goes. A comment is
  * offered to Meta three times at most. Every refusal is written down as it happens, so a run that dies loses nothing.
+ * 🔴 A COMMENT THE RULES DO NOT UNDERSTAND IS READ TWICE MORE (./readings.ts), only while a message could really go now.
  *
  * Around every run on production, on or off: first the old words and people are emptied, and last the team's bell rings
  * for new comments (./team-bell.ts). Neither can stop the other, or the run.
@@ -80,7 +83,7 @@ const LEASE_KEY = "satoslim-comment-replies";
 
 export type CommentRunResult =
   | { ran: false; reason: "off" | "production only" | "not connected" | "wording" | "no channel" | "another run" | "pausing" | "blocked" }
-  | { ran: true; connection: CommentConnection; read: number; sent: number; failed: number; team: number; skipped: number; waiting: number };
+  | { ran: true; connection: CommentConnection; read: number; sent: number; failed: number; team: number; skipped: number; waiting: number; /** Read twice more, and understood. */ understood?: number; /** Could not be read twice more, so a person reads them. */ unread?: number };
 
 /** What this server remembers between runs, for the minutes when the database cannot. */
 export type CommentRunMemory = {
@@ -103,6 +106,8 @@ export type CommentRunDeps = {
   read: (token: string, on: Record<CommentPlatform, boolean>, since: Date) => Promise<CommentReading>;
   known: typeof knownComments;
   recent: typeof recentReplies;
+  /** Reads the comments the rules did not understand twice more. Never throws. */
+  readTwice: typeof readCommentsTwice;
   claim: typeof claimComment;
   settle: typeof settleComment;
   forget: typeof forgetOldComments;
@@ -147,6 +152,7 @@ const realDeps: CommentRunDeps = {
   now: () => new Date(),
   production: isProductionRuntime,
   read: (token, on, since) => readSatoslimComments(token, on, since),
+  readTwice: readCommentsTwice,
   recent: recentReplies,
   save: saveCommentRun,
   send: (pageToken, commentId, text) => sendPrivateReply(pageToken, commentId, text),
@@ -363,11 +369,17 @@ async function answerComments(deps: CommentRunDeps, settings: CommentSettings, a
 
   const known = await deps.known(reading.comments);
   const recent = await deps.recent(new Date(now.getTime() - COMMENT_PERSON_EVERY_MS).toISOString(), new Date(now.getTime() - DAY_MS).toISOString());
-  const plans = planComments({ comments: reading.comments, known, now, people: recent.people, since: answersSince(settings), withTeam: recent.withTeam });
-
   // Too many calls already, or a token that died while it read: whatever is sent now is refused, so nothing is.
   const dead = reading.failure !== null && DEAD_TOKEN.has(reading.failure.code);
-  const sending = await sendReplies(deps, settings, { hold: reading.busy || dead, now, pageToken: reading.pageToken, plans, room: Math.max(0, COMMENT_SENDS_PER_DAY - recent.count) }, block);
+  const hold = reading.busy || dead;
+  const room = Math.max(0, COMMENT_SENDS_PER_DAY - recent.count);
+  const facts = { comments: reading.comments, known, now, people: recent.people, since: answersSince(settings), withTeam: recent.withTeam };
+  // A reading is for a message that can go now. After a refusal one try decides, and a person reads these meanwhile.
+  const unclear = hold || room === 0 || afterRefusal(settings) ? [] : commentsToReadAgain(facts);
+  const again = unclear.length > 0 ? await deps.readTwice(unclear) : null;
+  const plans = planComments({ ...facts, understood: again?.understood });
+
+  const sending = await sendReplies(deps, settings, { hold, now, pageToken: reading.pageToken, plans, room }, block);
   const { counts } = sending;
   if (sending.blocked) return { connection: "blocked", ran: true, read: reading.comments.length, ...counts };
 
@@ -398,8 +410,11 @@ async function answerComments(deps: CommentRunDeps, settings: CommentSettings, a
   const paused = sending.pause || reading.busy || dayFull;
   const connection = await finish(found, detail, { nextSendAt: paused ? pauseUntil() : unproven ? settings.nextSendAt : null, reached: true, read, sent, silence: silenceMessage(settings, read, reading.adPosts) });
   if (sending.broken !== null) throw sending.broken;
-  return { connection, ran: true, read: reading.comments.length, ...counts };
+  return { connection, ran: true, read: reading.comments.length, ...counts, ...(again ? { understood: again.understood.size, unread: again.unread } : {}) };
 }
+
+/** Meta refused last time: one try decides before the rest go. */
+const afterRefusal = (settings: CommentSettings): boolean => settings.nextSendAt !== null || settings.connection === "refused";
 
 type Sending = {
   counts: Counts;
@@ -456,7 +471,7 @@ async function sendReplies(
   }
 
   // After a pause, one try decides. The newest, so a few people who can never be messaged do not stand in front of everyone.
-  const probing = settings.nextSendAt !== null || settings.connection === "refused";
+  const probing = afterRefusal(settings);
   const queue = input.plans.filter((plan) => plan.status === "reply");
   if (probing) queue.unshift(...queue.splice(-1, 1));
   const limit = (usual: number, afterPause: number) => (probing && counts.sent === 0 ? afterPause : usual);
@@ -518,7 +533,7 @@ async function sendReplies(
       failedInARow = 0;
       refusedInARow = 0;
       counts.sent += 1;
-      await record(claimed.id, "sent", null);
+      await record(claimed.id, "sent", plan.reason);
       await theirOwn();
       continue;
     }
@@ -626,7 +641,9 @@ export async function previewSatoslimComments(overrides: Partial<CommentRunDeps>
   const known = await deps.known(reading.comments);
   const recent = await deps.recent(new Date(now.getTime() - COMMENT_PERSON_EVERY_MS).toISOString(), new Date(now.getTime() - DAY_MS).toISOString());
   const day = since.toISOString();
-  const plans = new Map(planComments({ comments: reading.comments, known, now, people: recent.people, since: { facebook: day, instagram: day }, withTeam: recent.withTeam }).map((plan) => [commentKey(plan.comment), plan]));
+  const facts = { comments: reading.comments, known, now, people: recent.people, since: { facebook: day, instagram: day }, withTeam: recent.withTeam };
+  const { understood, unread } = await deps.readTwice(commentsToReadAgain(facts), COMMENT_LOOK_BUDGET);
+  const plans = new Map(planComments({ ...facts, understood }).map((plan) => [commentKey(plan.comment), plan]));
   const people = reading.comments.filter((comment) => !comment.own && Date.parse(comment.at) >= since.getTime());
   const rows = people
     .sort((a, b) => b.at.localeCompare(a.at))
@@ -645,6 +662,7 @@ export async function previewSatoslimComments(overrides: Partial<CommentRunDeps>
     problem: readingWords(reading) ?? namelessWords(namelessPlatforms(reading.comments)),
     rows: rows.slice(0, PREVIEW_ROWS),
     total: rows.length,
+    unread,
     wouldReply: rows.filter((row) => row.outcome === "reply").length,
   };
 }

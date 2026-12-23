@@ -6,9 +6,10 @@
  *   1. Every five minutes, while the switch on /admin/satoslim/comments is ON (it starts OFF), Phoenix reads the comments
  *      of the last 24 hours under Satoslim's posts and running ads, on Facebook and Instagram.
  *   2. A comment that asks the price, the details or how to order, AND NOTHING ELSE (./reader.ts), gets ONE private
- *      message: the offers and a link to order.
- *   3. A comment about health, a complaint, a shop asking for a quantity, or a price word beside something Phoenix does
- *      not understand is NEVER answered. It is listed for the team, and that person gets no automatic message at all.
+ *      message: the offers and a link to order. One the rules do not understand is read twice more (./readings.ts), and
+ *      gets it only when both readings say the same.
+ *   3. A comment about health, a complaint, a shop asking for a quantity, or anything still not understood is NEVER
+ *      answered. It is listed for the team, and that person gets no automatic message at all.
  *   4. Anything else (thanks, a tag, a joke) is left alone and not kept.
  *
  * 🔴 ONE PRIVATE REPLY PER COMMENT IS META'S RULE, and one per PERSON in seven days is ours. The row in
@@ -24,7 +25,7 @@
 
 import { normaliseArabic, SATOSLIM_OFFERS, SATOSLIM_TEAM_PHONE } from "../whatsapp/rules";
 
-import { readComment, type CommentTeamReason } from "./reader";
+import { readComment, worthReadingAgain, type CommentTeamReason } from "./reader";
 
 export type CommentPlatform = "facebook" | "instagram";
 
@@ -167,7 +168,7 @@ const COMMENT_STUCK_MS = 15 * 60 * 1000;
 /** What became of one comment, as the page says it. Never "sent" for a message Meta did not confirm. `answering` = the replies are on. */
 export function commentOutcomeWords(row: { status: string; reason: string | null; commentedAt: string; /** When Phoenix last took it up. */ actedAt: string }, now: Date, answering: boolean): string {
   const because = row.reason ? ` ${row.reason}` : "";
-  if (row.status === "sent") return "Answered in private";
+  if (row.status === "sent") return `Answered in private${row.reason ? `. ${row.reason}` : ""}`;
   if (row.status === "team") return `For the team: ${commentTeamWords(row.reason)}`;
   if (row.status === "claimed") {
     return now.getTime() - Date.parse(row.actedAt) > COMMENT_STUCK_MS ? "Stopped in the middle, so it may or may not have gone, and it is not sent again. Open the comment to check." : "Being answered now";
@@ -230,6 +231,9 @@ export const COMMENT_SKIP_WORDS = {
   unnamed: "Meta did not say who wrote it, so Phoenix could not make sure this person is messaged only once.",
 } as const;
 
+/** Beside a message the two readings (./readings.ts) decided, so he can always tell which ones those were. */
+export const COMMENT_READ_TWICE = "Read twice more, and both readings found a price question.";
+
 /**
  * What to do with what was read, oldest first. `since` is when the switch, or that channel, was turned on: nothing
  * older is ever answered, so turning it on never messages yesterday's people. `known` holds every comment already
@@ -244,12 +248,16 @@ export function planComments(input: {
   withTeam: ReadonlySet<string>;
   since: Record<CommentPlatform, string | null>;
   now: Date;
+  /** commentKey of the comments the rules did not understand and both readings did. It can only add a reply. */
+  understood?: ReadonlySet<string>;
 }): CommentPlan[] {
   const now = input.now.getTime();
   const seen = new Set(input.known);
   const people = new Set(input.people);
   const answeredNow = new Set<string>();
-  const verdicts = new Map(input.comments.filter((comment) => !comment.own).map((comment) => [commentKey(comment), readComment(comment.text)]));
+  // Health, a complaint and a shop are never overruled, whatever is in the set.
+  const readTwice = new Set(input.comments.filter((comment) => input.understood?.has(commentKey(comment)) && worthReadingAgain(comment.text)).map(commentKey));
+  const verdicts = new Map(input.comments.filter((comment) => !comment.own).map((comment) => [commentKey(comment), readTwice.has(commentKey(comment)) ? ({ action: "reply" } as const) : readComment(comment.text)]));
   // 🔴 "انا عندي السكر" and then "بكام" is one person with a health question, whichever came first and however new.
   const withTeam = new Set(input.withTeam);
   for (const comment of input.comments) {
@@ -270,7 +278,9 @@ export function planComments(input: {
       continue;
     }
     const person = personKey(comment);
-    const skip = (reason: string) => void plans.push({ comment, reason, status: "skipped" });
+    // 🔴 The readings never take a comment off the team's list for nothing: it is answered now, or a person reads it.
+    const twice = readTwice.has(key);
+    const skip = (reason: string) => void plans.push(twice ? { comment, reason: "unclear", status: "team" } : { comment, reason, status: "skipped" });
     if (person && withTeam.has(person)) skip(COMMENT_SKIP_WORDS.team);
     else if (comment.canReply === false) {
       // The page's own message went to them: it counts as this week's.
@@ -280,7 +290,7 @@ export function planComments(input: {
     // 🔴 Without a name "one message a week" cannot be kept, and the page's own words cannot be told apart. Meta may name
     // them on the next run, or once a permission is put right, so a buyer is given up only when the day is over.
     else if (!person) {
-      if (now - at > COMMENT_MAX_AGE_MS) skip(COMMENT_SKIP_WORDS.unnamed);
+      if (twice || now - at > COMMENT_MAX_AGE_MS) skip(COMMENT_SKIP_WORDS.unnamed);
       else plans.push({ comment, reason: COMMENT_SKIP_WORDS.unnamed, status: "later" });
     }
     else if (people.has(person)) skip(COMMENT_SKIP_WORDS.person);
@@ -289,10 +299,23 @@ export function planComments(input: {
     else if (now - at > COMMENT_MAX_AGE_MS) skip(COMMENT_SKIP_WORDS.late);
     else {
       answeredNow.add(person);
-      plans.push({ comment, reason: null, status: "reply" });
+      plans.push({ comment, reason: twice ? COMMENT_READ_TWICE : null, status: "reply" });
     }
   }
   return plans;
+}
+
+/**
+ * The comments worth two more readings now: those that would be answered if both understood them, and a second one by the
+ * same person, which holds them back until it is understood too. Whoever the week, the team's list, the hour or Meta rules
+ * out already is left out, so nothing is read, or paid for, in vain.
+ */
+export function commentsToReadAgain(input: Omit<Parameters<typeof planComments>[0], "understood">): SatoslimComment[] {
+  const unclear = new Set(input.comments.filter((comment) => !comment.own && worthReadingAgain(comment.text)).map(commentKey));
+  if (unclear.size === 0) return [];
+  return planComments({ ...input, understood: unclear })
+    .filter((plan) => unclear.has(commentKey(plan.comment)) && (plan.status === "reply" || plan.status === "later"))
+    .map((plan) => plan.comment);
 }
 
 export function commentKey(comment: { platform: string; id: string }): string {
@@ -335,7 +358,7 @@ export type CommentPreviewRow = {
 };
 export type CommentPreview =
   | { ok: false; problem: string }
-  | { ok: true; /** Something was left unread, in words. */ problem: string | null; postsRead: number; postsAsked: number; total: number; wouldReply: number; rows: CommentPreviewRow[] };
+  | { ok: true; /** Something was left unread, in words. */ problem: string | null; postsRead: number; postsAsked: number; total: number; wouldReply: number; /** Could not be read twice just now, so they are shown as the team's. */ unread: number; rows: CommentPreviewRow[] };
 
 // ── What a refusal from Meta means ──
 

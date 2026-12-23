@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { readJsonBody, satoslimActor, satoslimApiError, satoslimProblem, satoslimWhatsAppForbidden } from "@/app/api/admin/satoslim/whatsapp/_lib/http";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { resolveAccessContext } from "@/lib/auth/server";
+import { tryComment } from "@/lib/satoslim-orders/comments/readings";
 import type { CommentSettingsPatch } from "@/lib/satoslim-orders/comments/rules";
 import { commentSwitchProblem, previewSatoslimComments } from "@/lib/satoslim-orders/comments/run";
 import { loadCommentSettings, saveCommentSettings } from "@/lib/satoslim-orders/comments/store";
@@ -17,6 +18,7 @@ export const dynamic = "force-dynamic";
  *
  * `{ "check": true }` reads the last 24 hours on Meta and answers what Phoenix would do with each comment; it saves and
  * sends nothing. Turning the switch ON asks Meta the same first, and is refused when Meta does not answer.
+ * `{ "try": "…" }` answers what Phoenix would do with that one comment, the two readings included; it keeps nothing.
  */
 export async function POST(request: Request) {
   try {
@@ -28,6 +30,7 @@ export async function POST(request: Request) {
 
     const body = await readJsonBody(request);
     if (body.check === true) return NextResponse.json({ preview: await previewSatoslimComments() });
+    if (typeof body.try === "string") return NextResponse.json({ trial: await tryComment(body.try) });
 
     const patch: CommentSettingsPatch = {
       enabled: typeof body.enabled === "boolean" ? body.enabled : undefined,
