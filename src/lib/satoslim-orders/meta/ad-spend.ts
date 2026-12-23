@@ -151,6 +151,16 @@ export async function loadAdCosts(from: string, to: string): Promise<AdCosts> {
   return parseAdCosts(data);
 }
 
+/** The same figures, or null when Phoenix's own database cannot be read. Never throws. */
+export async function readAdCostsOrNull(from: string, to: string): Promise<AdCosts | null> {
+  try {
+    return await loadAdCosts(from, to);
+  } catch (error) {
+    logWarning("The Satoslim ad costs could not be read for the dashboard", { error, labels: { event: "satoslim_ad_spend_read_failed" } });
+    return null;
+  }
+}
+
 /** For the dashboard, from the SAVED days. It never calls Meta and never throws. */
 export async function readSatoslimAdSpendView(from: string, to: string): Promise<AdSpendView> {
   const now = Date.now();

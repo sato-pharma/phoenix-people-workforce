@@ -705,6 +705,8 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/satoslim/chats/answered", permission: null, guard: "domain-helper", csrfRequired: true }),
   // The private replies to Facebook and Instagram comments (22 Dec 2026): Super Admin only, by canManageSatoslimWhatsApp.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/satoslim/comments", permission: null, guard: "domain-helper", csrfRequired: true }),
+  // "Answered" on a comment that waits for a person (23 Dec 2026): Hossam Reda and the Super Admin, by canAnswerSatoslimComments. Sends nothing.
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/satoslim/comments/answered", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/approvals-whatsapp/conversations", permission: null, guard: "domain-helper" }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/approvals-whatsapp/conversations", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/approvals-whatsapp/conversations/*", permission: null, guard: "domain-helper" }),
