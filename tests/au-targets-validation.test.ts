@@ -30,6 +30,7 @@ function makeRefs(): TargetValidationRefs {
       ["tebofortine", "TEB"],
     ]),
     confidentialByKey: new Set(["la003", "la004", "ss001", "satoslim"]),
+    closedMonths: new Set<string>(),
   };
 }
 
