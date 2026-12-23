@@ -1395,8 +1395,16 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   price message meanwhile. The row stays, so nobody is answered twice.
 - **What only he can do, in the business account "Satoslim" (`1042841721095801`):**
   1. The Meta app "Phoenix Marketing" (`1883602616322220`) needs the ten permissions of
-     `SATOSLIM_COMMENTS_PERMISSIONS` (`comments/rules.ts`). Meta gives a standard-access app only the people with a
-     role on it, so answering the public needs Advanced Access, which Meta grants by App Review.
+     `SATOSLIM_COMMENTS_PERMISSIONS` (`comments/rules.ts`). 🔴 **Whether they need App Review is NOT settled** (read 23
+     Dec 2026): Meta's Messenger overview says review is "Not required if you only send and receive messages for your own
+     Facebook Page", and its Instagram overview says the same of an account you manage; its private-replies page says a
+     standard-access app sees only people with a role on it. Only step 5 answers it: no names there = the review is
+     needed; names there = the first row `sent` settles the rest. Steps 1 to 5 come first either way, because Meta takes a request only after one successful call with each
+     permission in the last 30 days. The request, ready to paste, is
+     `F:\Satoslim Management\03 Facebook and Instagram replies\meta-request-comment-replies-2026-12-23.html`: nine
+     permissions, not ten, because `ads_read` already works. Never give Meta a login to Phoenix: its guide for a
+     business's own app says to leave the credentials blank. 🔴 A window named "become a Tech Provider" cannot be
+     undone: that is his decision.
   2. The system user "Phoenix Marketing" needs the message and community tasks on the Satoslim page and on Instagram
      satoslim.eg, beside Insights.
   3. He presses "Generate token" with those permissions, then "Copy", then runs
