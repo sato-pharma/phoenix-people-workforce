@@ -8,6 +8,7 @@ import { PortalDesktopTable, PortalRecordCard, PortalRecordFields, PortalRespons
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminPanelHeaderClassName, adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 type Props = { token: string };
 
@@ -55,7 +56,7 @@ export function SharedDirectOrderReport({ token }: Props) {
       setLabel(data.label ?? null);
       setGeneratedAt(data.generatedAt ?? null);
     } catch (openError) {
-      setError(openError instanceof Error ? openError.message : "Something went wrong.");
+      setError(readFailureMessage(openError, "Something went wrong."));
     } finally {
       setBusy(false);
     }

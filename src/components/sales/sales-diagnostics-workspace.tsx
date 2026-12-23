@@ -8,6 +8,7 @@ import { AdminCallout, AdminPageHero } from "@/components/admin/admin-design-sys
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import { importDiagnosticsVerdict } from "@/lib/sales/import-diagnostics-verdict";
 import { cn } from "@/lib/utils";
@@ -57,7 +58,7 @@ export function SalesDiagnosticsWorkspace({ distributors }: Props) {
       const payload = await readJson<Resp>(res);
       if (!payload.success || !payload.data) { setError(payload.error ?? "Diagnostics failed."); return; }
       setResult(payload.data);
-    } catch (e) { setError(e instanceof Error ? e.message : "Diagnostics failed."); }
+    } catch (e) { setError(readFailureMessage(e, "Diagnostics failed.")); }
     finally { setBusy(false); }
   }
 

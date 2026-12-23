@@ -26,6 +26,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -284,7 +285,7 @@ export function PayrollCopilotWorkbench() {
     try {
       return await fn();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setError(saveFailureMessage(err, "Something went wrong."));
       return undefined;
     } finally {
       setBusy(false);

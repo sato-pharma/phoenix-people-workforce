@@ -19,6 +19,7 @@ import { Download, Loader2, Printer } from "lucide-react";
 import * as React from "react";
 
 import { Action, ActionLink } from "@/components/recruitment/workstation/workstation-look";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { fetchWhatsAppApplication, saveBytesAsPdf } from "@/lib/recruitment/whatsapp-application-client";
 import { applicationFileName, whatsAppApplicationPrintPath } from "@/lib/recruitment/whatsapp-application-file";
 import { cn } from "@/lib/utils";
@@ -42,7 +43,7 @@ export function WhatsAppApplicationActions({
       const application = await fetchWhatsAppApplication(sessionId);
       saveBytesAsPdf(application.bytes, application.fileName || applicationFileName(applicantName));
     } catch (error) {
-      setProblem(error instanceof Error && error.message.trim() !== "" ? error.message : "The application could not be produced right now.");
+      setProblem(readFailureMessage(error, "The application could not be produced right now."));
     } finally {
       setBusy(false);
     }

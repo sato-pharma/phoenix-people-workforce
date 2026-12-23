@@ -12,6 +12,7 @@ import {
   phxFieldClassName,
 } from "@/components/ui/form-tokens";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { LoginSecurityOverview } from "@/lib/security/login-security";
 import { cn } from "@/lib/utils";
 
@@ -138,7 +139,7 @@ export function LoginSecurityPanel({ overview: initialOverview }: { overview: Lo
       }
       setOverview(body.overview);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Login security could not be refreshed.");
+      setError(readFailureMessage(caught, "Login security could not be refreshed."));
     } finally {
       setLoading(false);
     }
@@ -188,7 +189,7 @@ export function LoginSecurityPanel({ overview: initialOverview }: { overview: Lo
       setNotice(action === "block" ? `${ip} is blocked for ${BLOCK_DAYS} days.` : `${ip} is unblocked.`);
       await refresh(activity?.page ?? 1, activity?.search ?? "");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The block list could not be updated.");
+      setError(saveFailureMessage(caught, "The block list could not be updated."));
     } finally {
       setBusyIp(null);
     }

@@ -49,6 +49,7 @@ import {
   phxLabelTextClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /* ═══════════════════════════════════════════════════════════════════ */
 /* ─── Constants ────────────────────────────────────────────────────── */
@@ -316,7 +317,7 @@ function ApproveControl({
       setState("done");
     } catch (error) {
       setState("error");
-      setErrorMessage(error instanceof Error ? error.message : "Approval failed.");
+      setErrorMessage(saveFailureMessage(error, "Approval failed."));
     }
   };
 

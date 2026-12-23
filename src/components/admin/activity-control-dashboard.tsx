@@ -46,6 +46,7 @@ import type {
 import { ENGAGEMENT_BAND_THRESHOLDS, type EngagementBand } from "@/lib/activity/engagement";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 const RANGE_OPTIONS = [
   { days: 1, label: "Today" },
@@ -915,7 +916,7 @@ export function ActivityControlDashboard({
       // Refresh live feed immediately.
       setTimeout(fetchLive, 1000);
     } catch (caught) {
-      setForceLogoutFeedback(caught instanceof Error ? caught.message : "Force logout failed.");
+      setForceLogoutFeedback(saveFailureMessage(caught, "Force logout failed."));
     } finally {
       setForceLogoutPending(false);
     }
@@ -948,7 +949,7 @@ export function ActivityControlDashboard({
         const body = (await res.json()) as { timeline: UserTimeline };
         setTimeline(body.timeline);
       } catch (caught) {
-        setTimelineError(caught instanceof Error ? caught.message : "Failed to load timeline.");
+        setTimelineError(readFailureMessage(caught, "Failed to load timeline."));
       } finally {
         setTimelineLoading(false);
       }

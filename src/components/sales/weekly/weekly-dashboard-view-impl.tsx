@@ -48,6 +48,7 @@ import {
 } from "@/components/sales/weekly/weekly-table-widths";
 import { VanishedDepotSalesNotice } from "@/components/sales/weekly/vanished-depot-sales-notice";
 import { WeeklyUnitProductPicker } from "@/components/sales/weekly/weekly-unit-product-picker";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import {
   weeklyCutUnits,
   weeklyRowsWithCutUnits,
@@ -169,7 +170,7 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
           setError(payload?.error ?? "Failed to load the weekly dashboard.");
         }
       } catch (caught) {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "Failed to load the weekly dashboard.");
+        if (!cancelled) setError(readFailureMessage(caught, "Failed to load the weekly dashboard."));
       } finally {
         if (!cancelled) setLoading(false);
       }

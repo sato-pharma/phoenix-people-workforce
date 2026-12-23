@@ -25,7 +25,8 @@ import { useState } from "react";
 
 import { adminChipDepthClassName } from "@/components/admin/admin-design-tokens";
 import { phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
-import { cairoDayLabel, errorText } from "@/components/recruitment/workspace/workspace-format";
+import { cairoDayLabel } from "@/components/recruitment/workspace/workspace-format";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import type { WorkspaceAnswerChip } from "@/lib/recruitment/workspace/types";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +72,7 @@ export function AnswerChip({
       await onSave(chip, draft.trim() ? draft.trim() : null);
       setEditing(false);
     } catch (error) {
-      setProblem(errorText(error, "The answer was not saved."));
+      setProblem(saveFailureMessage(error, "The answer was not saved."));
     } finally {
       setBusy(false);
     }

@@ -24,7 +24,7 @@ import { useCallback, useState } from "react";
 
 import { getJson } from "@/components/recruitment/recruitment-fetch";
 import { cvGhostButton } from "@/components/recruitment/workspace/cv-actions";
-import { errorText } from "@/components/recruitment/workspace/workspace-format";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { cvFileDownloadPath, primaryCvFile } from "@/lib/recruitment/cv-file-choice";
 import type { RecruitmentFile } from "@/lib/recruitment/types";
 import { fetchCandidateApplication, saveBytesAsPdf } from "@/lib/recruitment/whatsapp-application-client";
@@ -56,7 +56,7 @@ export function CvTakeAway({ candidateId, className, name }: { candidateId: stri
       if (!file) throw new Error("No readable CV is attached to this candidate.");
       saveFromUrl(cvFileDownloadPath(file.id), file.fileName);
     } catch (error) {
-      setProblem(errorText(error, "The CV could not be downloaded right now."));
+      setProblem(readFailureMessage(error, "The CV could not be downloaded right now."));
     } finally {
       setBusy(null);
     }
@@ -69,7 +69,7 @@ export function CvTakeAway({ candidateId, className, name }: { candidateId: stri
       const application = await fetchCandidateApplication(candidateId);
       saveBytesAsPdf(application.bytes, application.fileName || candidateApplicationFileName(name));
     } catch (error) {
-      setProblem(errorText(error, "The application could not be produced right now."));
+      setProblem(readFailureMessage(error, "The application could not be produced right now."));
     } finally {
       setBusy(null);
     }

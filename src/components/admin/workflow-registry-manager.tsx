@@ -35,6 +35,7 @@ import type {
 } from "@/lib/workflow-registry/service";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 
@@ -419,7 +420,7 @@ export function WorkflowRegistryManager({
       const next = payload.modules.find((module) => module.moduleKey === selectedKey) ?? payload.modules[0] ?? null;
       if (next) startEdit(next);
     } catch (refreshError) {
-      setError(refreshError instanceof Error ? refreshError.message : "Workflow Control failed to load.");
+      setError(readFailureMessage(refreshError, "Workflow Control failed to load."));
     } finally {
       setIsLoading(false);
     }
@@ -457,7 +458,7 @@ export function WorkflowRegistryManager({
       setEditingKey(form.moduleKey);
       setMessage(editingKey ? "Workflow updated." : "Workflow created.");
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Workflow could not be saved.");
+      setError(saveFailureMessage(saveError, "Workflow could not be saved."));
     } finally {
       setIsSaving(false);
     }
@@ -482,7 +483,7 @@ export function WorkflowRegistryManager({
       else startNew();
       setMessage("Workflow deleted.");
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Workflow could not be deleted.");
+      setError(saveFailureMessage(deleteError, "Workflow could not be deleted."));
     } finally {
       setIsDeleting(false);
     }

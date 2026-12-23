@@ -27,6 +27,7 @@ import {
   type ReminderView,
   type TeamMember,
 } from "@/lib/hr-reminders/types";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 const COMMENT_STAMP = stableEnGbFormatter({
@@ -75,7 +76,7 @@ export function ReminderThread({ onClose, onCommented, onDelete, onEdit, onToggl
         setLoadError(null);
       } catch (caught) {
         if (cancelled) return;
-        setLoadError(caught instanceof Error ? caught.message : "The conversation could not be loaded.");
+        setLoadError(readFailureMessage(caught, "The conversation could not be loaded."));
       }
     }
     // Deferred out of the synchronous effect body, as react-hooks/set-state-in-effect asks.
@@ -105,7 +106,7 @@ export function ReminderThread({ onClose, onCommented, onDelete, onEdit, onToggl
       setReplyTo(null);
       onCommented(reminder.id);
     } catch (caught) {
-      setSendError(caught instanceof Error ? caught.message : "The comment could not be sent.");
+      setSendError(saveFailureMessage(caught, "The comment could not be sent."));
     } finally {
       setSending(false);
     }
@@ -116,7 +117,7 @@ export function ReminderThread({ onClose, onCommented, onDelete, onEdit, onToggl
     try {
       await onDelete(reminder);
     } catch (caught) {
-      setSendError(caught instanceof Error ? caught.message : "The reminder could not be removed.");
+      setSendError(saveFailureMessage(caught, "The reminder could not be removed."));
       setRemoving(false);
       setConfirmingRemove(false);
     }

@@ -29,6 +29,7 @@ import {
   phxFieldClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type RecipientChannel = "bccSelections" | "ccSelections" | "toSelections";
@@ -281,7 +282,7 @@ export function EmailReplyComposer() {
         };
       });
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Composer options failed to load.");
+      setError(readFailureMessage(loadError, "Composer options failed to load."));
     } finally {
       setLoading(false);
     }
@@ -328,7 +329,7 @@ export function EmailReplyComposer() {
       setBodyVersion((current) => current + 1);
       invalidatePreview();
     } catch (templateError) {
-      setError(templateError instanceof Error ? templateError.message : "Template failed to load.");
+      setError(readFailureMessage(templateError, "Template failed to load."));
     } finally {
       setLoading(false);
     }
@@ -409,7 +410,7 @@ export function EmailReplyComposer() {
       setPreview(payload.preview as PreviewState);
       setMessage("Backend preview and recipient checks are ready.");
     } catch (previewError) {
-      setError(previewError instanceof Error ? previewError.message : "Email preview failed.");
+      setError(readFailureMessage(previewError, "Email preview failed."));
     } finally {
       setLoading(false);
     }
@@ -446,7 +447,7 @@ export function EmailReplyComposer() {
       setForm((current) => ({ ...current, clientRequestId: newClientRequestId() }));
       setConfirmBulk(false);
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Email send failed.");
+      setError(saveFailureMessage(sendError, "Email send failed."));
     } finally {
       setLoading(false);
     }

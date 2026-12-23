@@ -69,6 +69,7 @@ import { runSystemAuditFileSinkTests } from "./system-audit-file-sink.test.ts";
 import { runSystemAuditVisitLifecycleTests } from "./system-audit-visit-lifecycle.test.ts";
 import { runClientErrorCrossOriginNoiseTests } from "./client-error-cross-origin-noise.test.ts";
 import { runClientErrorNetworkBurstTests } from "./client-error-network-burst.test.ts";
+import { runConnectionWordsRatchetTests, runConnectionWordsTests } from "./connection-words.test.ts";
 import { runForbiddenErrorAndNullRecipientTests } from "./forbidden-error-and-null-recipient.test.ts";
 import { runErrorMonitorMessageDecodeTests } from "./error-monitor-message-decode.test.ts";
 import { runErrorMonitorThirdPartyAttributionTests } from "./error-monitor-third-party-attribution.test.ts";
@@ -3860,6 +3861,11 @@ await runTest(
   "client error network bursts (a rep's dropped connection wrote up to 69 bare 'Load failed' rows a second — one row per burst with its count, a framed or other error still reported alone)",
   runClientErrorNetworkBurstTests,
 );
+await runTest(
+  "a dropped connection reads as a sentence on every screen: a read asks for another try, a save never claims it was or was not saved, any other error keeps its own words, and the error monitor still gets the browser's",
+  runConnectionWordsTests,
+);
+await runTest("no client screen prints a caught error by itself: a ratchet at zero, with its own planted lines", runConnectionWordsRatchetTests);
 await runTest(
   "a 403 carrying its status and a login carrying no hr_id (552 routes answered 500; a NULL became the string \"NULL\")",
   runForbiddenErrorAndNullRecipientTests,

@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 
 import { employeeProfileImageForHrId } from "@/lib/employees/profile-images";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -68,7 +69,7 @@ export function EmployeePhotoManager({ hrId, fullName }: { hrId: string; fullNam
       setBust((n) => n + 1);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed. Please try again.");
+      setError(saveFailureMessage(err, "Upload failed. Please try again."));
     } finally {
       setPreview(null);
       setBusy(false);
@@ -89,7 +90,7 @@ export function EmployeePhotoManager({ hrId, fullName }: { hrId: string; fullNam
       setBust((n) => n + 1);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not remove the photo.");
+      setError(saveFailureMessage(err, "Could not remove the photo."));
     } finally {
       setBusy(false);
     }

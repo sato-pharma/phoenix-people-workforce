@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import type { EmployeePlanComment } from "@/lib/weekly-planning/service";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -64,7 +65,7 @@ export function PlanConversationThread({ planId }: Props) {
       setDraft("");
       await loadComments();
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Unable to post comment.");
+      setError(saveFailureMessage(sendError, "Unable to post comment."));
     } finally {
       setSending(false);
     }

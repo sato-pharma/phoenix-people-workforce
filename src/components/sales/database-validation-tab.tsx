@@ -9,6 +9,7 @@ import { customerMapNames, type CustomerMapNameIndex, type CustomerMapNames, typ
 import type { HeaderGrid } from "@/lib/sales/normalizer/profile-grid";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type CustomerRow = {
@@ -142,7 +143,7 @@ export function DatabaseValidationTab({
         if (json.success) setCustomers(json.data as CustomerRow[]);
         else { setCustError(json.error ?? "Failed to load customers."); setCustomers([]); }
       } catch (e) {
-        if (!cancelled) { setCustError(e instanceof Error ? e.message : "Failed to load customers."); setCustomers([]); }
+        if (!cancelled) { setCustError(readFailureMessage(e, "Failed to load customers.")); setCustomers([]); }
       } finally {
         if (!cancelled) setLoadingCust(false);
       }
@@ -181,7 +182,7 @@ export function DatabaseValidationTab({
         setCustError(json.error ?? "Import failed.");
       }
     } catch (e) {
-      setCustError(e instanceof Error ? e.message : "Import failed.");
+      setCustError(saveFailureMessage(e, "Import failed."));
     } finally {
       setImporting(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

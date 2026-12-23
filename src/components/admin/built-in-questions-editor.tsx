@@ -29,6 +29,7 @@ import {
   phxFieldClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * The six questions the WhatsApp CV bot has always asked — the question itself, the answers the
@@ -345,7 +346,7 @@ export function BuiltInQuestionsEditor({ initialPrompts }: Props) {
       applyServerPrompts(json.prompts ?? []);
       setNotice(successMessage);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusyKey(null);
     }

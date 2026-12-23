@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { MAX_DAYS, maxDaysMessage } from "@/lib/hr-ops-reports/rules";
 import type { HrOpsLineView } from "@/lib/hr-ops-reports/serialize";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 import { formatDays, formatEgp, formatStamp, formatWorkDay } from "./format";
@@ -205,7 +206,7 @@ function ReviewEditor({ line, busy, onSave, onClose }: { line: HrOpsLineView; bu
       await onSave(next);
       onClose();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Your answer could not be saved.");
+      setError(saveFailureMessage(failure, "Your answer could not be saved."));
     }
   };
   return (
@@ -303,7 +304,7 @@ function DecisionEditor({ line, price, busy, onSave, onClose }: { line: HrOpsLin
       await onSave(draft);
       onClose();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The decision could not be saved.");
+      setError(saveFailureMessage(failure, "The decision could not be saved."));
     }
   };
   return (

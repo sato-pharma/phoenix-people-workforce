@@ -20,6 +20,7 @@ import {
 } from "@/lib/new-hire-mailbox/messages";
 import type { NewHireMailboxTask } from "@/lib/new-hire-mailbox/service";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -99,7 +100,7 @@ function PendingCard({
           : `${task.subject.displayName} marked as needing no company email.`,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The save did not go through.");
+      setError(saveFailureMessage(err, "The save did not go through."));
     } finally {
       setSaving(false);
     }

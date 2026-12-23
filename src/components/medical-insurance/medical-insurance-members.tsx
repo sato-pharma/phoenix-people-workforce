@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { phxFieldClassName, phxFieldGridTwoClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
 import { formatLeftDay } from "@/lib/employees/left-flag";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { MEDICAL_INSURANCE_CATEGORIES } from "@/lib/medical-insurance/cost";
 import { coveragePeriodWords, DECLINED_REASON, employeeRecordWords, MEMBER_TYPE_WORDS, splitRegister, type MedicalInsuranceMemberRow, type MedicalInsuranceView } from "@/lib/medical-insurance/view";
 import { cn } from "@/lib/utils";
@@ -57,7 +58,7 @@ export function MedicalInsuranceMembersTab({ canCreate, canEdit, canExport, view
     try {
       await downloadPosted("/api/medical-insurance/movement-file", { kind: "everyone" }, "Libano-Suisse-members-everyone-covered.xlsx");
     } catch (caught) {
-      setFileError(caught instanceof Error ? caught.message : "The file could not be built. Try again.");
+      setFileError(readFailureMessage(caught, "The file could not be built. Try again."));
     } finally {
       setFileBusy(false);
     }

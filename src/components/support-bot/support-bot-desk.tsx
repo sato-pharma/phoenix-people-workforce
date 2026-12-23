@@ -20,6 +20,7 @@ import { Loader2 } from "lucide-react";
 import { getJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { Action } from "@/components/recruitment/workstation/workstation-look";
 import { phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { SupportOwnerDeskView } from "@/lib/support-bot/owner-admin";
 import { SUPPORT_ADMIN_API } from "@/lib/support-bot/rules";
 import { cn } from "@/lib/utils";
@@ -67,7 +68,7 @@ export function SupportBotDesk() {
       if (next) take(next);
       setProblem(next ? null : "The desk settings could not be read just now.");
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The desk settings could not be read just now.");
+      setProblem(readFailureMessage(caught, "The desk settings could not be read just now."));
     }
   }, [take]);
 
@@ -86,7 +87,7 @@ export function SupportBotDesk() {
       if (next) take(next);
       setSaved(Boolean(next));
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The desk settings were not saved.");
+      setProblem(saveFailureMessage(caught, "The desk settings were not saved."));
     } finally {
       setBusy(false);
     }

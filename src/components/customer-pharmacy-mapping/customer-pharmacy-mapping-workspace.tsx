@@ -25,6 +25,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 // This component is intentionally standalone. It shares no state, props, or rendering with the
 // Customer Validation workspace (`marketing-validation-workspace.tsx`) and talks only to the
@@ -155,7 +156,7 @@ export function CustomerPharmacyMappingWorkspace() {
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load customer pharmacy mapping.");
+        setError(readFailureMessage(err, "Failed to load customer pharmacy mapping."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -627,7 +628,7 @@ function LinkDecisionDialog({ target, onClose, onDecided }: LinkDecisionDialogPr
       }
       onDecided();
     } catch (err) {
-      setRequestError(err instanceof Error ? err.message : "Failed to record the decision.");
+      setRequestError(saveFailureMessage(err, "Failed to record the decision."));
     } finally {
       setSubmitting(false);
     }

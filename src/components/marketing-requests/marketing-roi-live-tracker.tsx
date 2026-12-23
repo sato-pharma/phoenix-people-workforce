@@ -63,6 +63,7 @@ import { emptyRoiFilterState } from "@/lib/marketing-requests/roi-report-types";
 import type { RoiTrackerReport, RoiTrackerRow } from "@/lib/marketing-requests/roi-tracker-service";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 const money = (value: number) => `EGP ${Math.round(value).toLocaleString("en-US")}`;
 const compact = (value: number) =>
@@ -936,7 +937,7 @@ export function MarketingRoiLiveTracker({
         const payload = await fetchReport();
         if (!cancelled) setReport(payload);
       } catch (caught) {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "Could not load the ROI tracker.");
+        if (!cancelled) setError(readFailureMessage(caught, "Could not load the ROI tracker."));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -952,7 +953,7 @@ export function MarketingRoiLiveTracker({
     try {
       setReport(await fetchReport());
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load the ROI tracker.");
+      setError(readFailureMessage(caught, "Could not load the ROI tracker."));
     } finally {
       setLoading(false);
     }

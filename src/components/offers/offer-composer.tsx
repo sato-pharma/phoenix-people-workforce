@@ -81,6 +81,7 @@ import {
   type OfferListFilter,
 } from "@/lib/offers/list-filter";
 import { canonicalHrIdKey } from "@/lib/hr-id";
+import { isConnectionFailure, readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import {
   OFFER_EMAIL_MESSAGE_MAX,
   cairoLongDate,
@@ -650,7 +651,7 @@ export function OfferComposer({
       if (!response.ok) throw new Error(payload.message || "The preview could not be rendered.");
       setPreviewHtml(payload.html ?? "");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "The preview could not be rendered.", "error");
+      onReport(readFailureMessage(error, "The preview could not be rendered."), "error");
     }
   }, [fields, onReport, template]);
 
@@ -821,10 +822,11 @@ export function OfferComposer({
       await call(`/api/recruitment/candidates/${encodeURIComponent(linkCandidateId)}/offer-letter`, "PATCH", { offerId });
     } catch (error) {
       linkedOfferRef.current = null;
+      const why = saveFailureMessage(error, "the link was refused");
       onReport(
-        `The offer was saved, but it could not be linked to the candidate's record: ${
-          error instanceof Error ? error.message : "the link was refused"
-        }`,
+        isConnectionFailure(error)
+          ? `The offer was saved. For its link to the candidate's record: ${why}`
+          : `The offer was saved, but it could not be linked to the candidate's record: ${why}`,
         "error",
       );
     }
@@ -865,7 +867,7 @@ export function OfferComposer({
       }
       onReport(`${offer.candidateName} ${status} offer ${offer.reference}.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not record that answer.", "error");
+      onReport(saveFailureMessage(error, "Could not record that answer."), "error");
     } finally {
       setBusy(null);
     }
@@ -926,7 +928,7 @@ export function OfferComposer({
       }
       onReport(`Offer ${offer.reference} to ${offer.candidateName} was withdrawn.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not withdraw this offer.", "error");
+      onReport(saveFailureMessage(error, "Could not withdraw this offer."), "error");
     } finally {
       setBusy(null);
     }
@@ -978,7 +980,7 @@ export function OfferComposer({
         "success",
       );
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not mark this offer expired.", "error");
+      onReport(saveFailureMessage(error, "Could not mark this offer expired."), "error");
     } finally {
       setBusy(null);
     }
@@ -1018,7 +1020,7 @@ export function OfferComposer({
         "success",
       );
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not resend this offer.", "error");
+      onReport(saveFailureMessage(error, "Could not resend this offer."), "error");
     } finally {
       setBusy(null);
     }
@@ -1065,7 +1067,7 @@ export function OfferComposer({
       await linkLetterToCandidate(offer.id);
       return offer.id;
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not save this offer.", "error");
+      onReport(saveFailureMessage(error, "Could not save this offer."), "error");
       return null;
     } finally {
       setBusy(null);
@@ -1122,7 +1124,7 @@ export function OfferComposer({
         openDraft(payload.offer);
       }
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not start updating this offer.", "error");
+      onReport(saveFailureMessage(error, "Could not start updating this offer."), "error");
     } finally {
       setBusy(null);
     }
@@ -1151,7 +1153,7 @@ export function OfferComposer({
       }
       onReport(`The update was cancelled. Offer ${offer.reference} is back to the version already sent to ${offer.candidateName}.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not cancel this update.", "error");
+      onReport(saveFailureMessage(error, "Could not cancel this update."), "error");
     } finally {
       setBusy(null);
     }
@@ -1182,7 +1184,7 @@ export function OfferComposer({
       }
       onReport(`The offer for ${offer.candidateName} was rejected and is back in draft. Nothing was sent.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not reject this offer.", "error");
+      onReport(saveFailureMessage(error, "Could not reject this offer."), "error");
     } finally {
       setBusy(null);
     }
@@ -1279,7 +1281,7 @@ export function OfferComposer({
         "success",
       );
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not send this offer.", "error");
+      onReport(saveFailureMessage(error, "Could not send this offer."), "error");
     } finally {
       setBusy(null);
     }

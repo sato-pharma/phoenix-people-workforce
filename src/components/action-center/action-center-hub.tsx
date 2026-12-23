@@ -36,6 +36,7 @@ import {
   phxButtonApproveDenseClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 
 // ── Snooze helpers (localStorage, no backend) ────────────────────────────────
@@ -745,7 +746,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
       setNotice("Action recorded. Page refreshing…");
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Action failed.");
+      setError(saveFailureMessage(cause, "Action failed."));
     } finally {
       setBusy(false);
     }

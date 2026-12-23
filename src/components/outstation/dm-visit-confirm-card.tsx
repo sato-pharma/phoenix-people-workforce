@@ -3,6 +3,7 @@
 import { CheckCircle2, Loader2, MapPin, Users } from "lucide-react";
 import { useState } from "react";
 
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { usablePosition } from "@/lib/outstation/captured-coordinates";
 import { isRoughConfirmReason, phoneFamilyOf, roughConfirmHeadline, roughConfirmSteps } from "@/lib/outstation/dm-confirm-location";
 import { cairoShortTime } from "@/lib/outstation/dm-expense-rules";
@@ -74,7 +75,7 @@ export function DmVisitConfirmCard({ onConfirmed, visits }: { onConfirmed?: () =
       setMessage({ text: "Confirmed, with your location.", tone: "ok", visitId });
       onConfirmed?.();
     } catch (error) {
-      setMessage({ text: error instanceof Error ? error.message : "The visit could not be confirmed.", tone: "error", visitId });
+      setMessage({ text: saveFailureMessage(error, "The visit could not be confirmed."), tone: "error", visitId });
     } finally {
       setBusy(null);
     }

@@ -61,6 +61,7 @@ import { UndoToasts, WorkspaceNotice, useUndoQueue } from "@/components/recruitm
 import { useWorkspaceActions } from "@/components/recruitment/workspace/use-workspace-actions";
 import { useWorkspaceCounts, useWorkspaceRows } from "@/components/recruitment/workspace/use-workspace-rows";
 import { filterQuery, pageQuery } from "@/components/recruitment/workspace/workspace-format";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { buildCvFolderTree, type CvFolderNode, type CvFolderRow } from "@/lib/recruitment/cv-folder-tree";
 import type { PlaceAnswerOptions } from "@/lib/recruitment/workspace/answer-place-options";
 import { activeFilterCount, emptyWorkspaceFilters, receivedRangeProblem, type WorkspaceFilters } from "@/lib/recruitment/workspace/filters";
@@ -235,7 +236,7 @@ export function RoleWorkspace(props: RoleWorkspaceProps) {
       const data = await getJson("/api/recruitment/cv-folders");
       if (Array.isArray(data.folders)) setFolderTree(data.folders as CvFolderNode[]);
     } catch (error) {
-      problem(error instanceof Error ? error.message : "The folders could not be re-read.");
+      problem(readFailureMessage(error, "The folders could not be re-read."));
     }
   }, [problem]);
 
@@ -389,7 +390,7 @@ export function RoleWorkspace(props: RoleWorkspaceProps) {
         }
         setExtra(found);
       } catch (error) {
-        problem(error instanceof Error ? error.message : "That CV could not be opened.");
+        problem(readFailureMessage(error, "That CV could not be opened."));
         return;
       }
     }

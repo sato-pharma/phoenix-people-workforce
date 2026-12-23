@@ -7,6 +7,7 @@ import { AdminSectionHeader } from "@/components/admin/admin-design-system";
 import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { Switch } from "@/components/ui/switch";
 import { phoenixRoles, type PhoenixRole } from "@/lib/auth/permissions";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import type { NotificationRoleKey } from "@/lib/notifications/role-recipients";
 
 type NotificationRolePolicyView = {
@@ -65,7 +66,7 @@ export function NotificationRoleRecipientsCenter({ initialPolicies }: { initialP
       updatePolicy(policy.key, { roles: payload.policy.roles, enabled: payload.policy.enabled });
       setMessage(`${policy.label} settings saved.`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Failed to save notification recipients.");
+      setMessage(saveFailureMessage(error, "Failed to save notification recipients."));
     } finally {
       setSavingKey(null);
     }

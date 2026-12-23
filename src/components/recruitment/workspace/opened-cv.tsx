@@ -50,12 +50,12 @@ import {
   cairoDayLabel,
   cairoStamp,
   chipToneClassName,
-  errorText,
   placedByLabel,
   placementLabel,
   statusTone,
 } from "@/components/recruitment/workspace/workspace-format";
 import type { ManagerPickerOption } from "@/components/recruitment/manager-picker";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type { CandidateRating } from "@/lib/recruitment/candidate-rating";
 import { candidateStatusLabels } from "@/lib/recruitment/candidate-status";
 import { primaryCvFile } from "@/lib/recruitment/cv-file-choice";
@@ -124,7 +124,7 @@ function CvFileSection({
         setState({ files: profile.files ?? [], phase: "ready" });
       })
       .catch((error: unknown) => {
-        if (active) setState({ message: errorText(error, "The CV could not be loaded."), phase: "failed" });
+        if (active) setState({ message: readFailureMessage(error, "The CV could not be loaded."), phase: "failed" });
       });
     return () => {
       active = false;

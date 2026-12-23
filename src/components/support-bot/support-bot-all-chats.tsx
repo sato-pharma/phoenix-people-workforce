@@ -19,6 +19,7 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 
 import { getJson } from "@/components/recruitment/recruitment-fetch";
 import { Action } from "@/components/recruitment/workstation/workstation-look";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type { SupportChatSectionView, SupportChatThreadView, SupportChatView, SupportChatsBoard } from "@/lib/support-bot/all-chats";
 import { SUPPORT_ADMIN_API } from "@/lib/support-bot/rules";
 import { cn } from "@/lib/utils";
@@ -52,7 +53,7 @@ export function SupportBotAllChats() {
       if (next) setBoard(next);
       setError(next ? null : READ_FAILED);
     } catch (caught) {
-      if (view.current.selectedKey === want) setError(caught instanceof Error ? caught.message : READ_FAILED);
+      if (view.current.selectedKey === want) setError(readFailureMessage(caught, READ_FAILED));
     } finally {
       if (view.current.selectedKey === want) setLoading(false);
     }

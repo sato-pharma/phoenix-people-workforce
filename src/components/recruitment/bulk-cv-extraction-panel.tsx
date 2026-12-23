@@ -29,6 +29,7 @@ import {
 import type { ExtractedCandidateFields } from "@/lib/recruitment/cv-extraction";
 import { defaultCvPositionKey, getCvPositionSchema, listCvPositionSchemas } from "@/lib/recruitment/cv-field-schemas";
 import { phxButtonGhostClassName, phxLabelTextClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type QueueItemStatus = "pending" | "processing" | "done" | "error";
 
@@ -139,7 +140,7 @@ export function BulkCvExtractionPanel({ onCreated }: { onCreated: (candidateId: 
           status: "done",
         });
       } catch (caught) {
-        updateItem(item.id, { error: caught instanceof Error ? caught.message : "CV extraction failed.", status: "error" });
+        updateItem(item.id, { error: saveFailureMessage(caught, "CV extraction failed."), status: "error" });
       }
     }
     setRunning(false);
@@ -163,7 +164,7 @@ export function BulkCvExtractionPanel({ onCreated }: { onCreated: (candidateId: 
       onCreated(reviewingItem.candidateId);
       setReviewingId(null);
     } catch (caught) {
-      setReviewError(caught instanceof Error ? caught.message : "Failed to save the candidate.");
+      setReviewError(saveFailureMessage(caught, "Failed to save the candidate."));
     } finally {
       setReviewBusy(false);
     }
