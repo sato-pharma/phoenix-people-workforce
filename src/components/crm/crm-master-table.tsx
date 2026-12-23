@@ -1127,7 +1127,7 @@ export function CrmMasterTable({
               className="inline-flex items-center gap-1 font-semibold text-amber-600"
               title="This tab is computed in memory and hit its 60,000 source-row cap; some rows may be missing. Narrow the date range for a complete view."
             >
-              ⚠ capped at 60,000 source rows — some may be missing
+              Stopped at 60,000 rows: some may be missing
             </span>
           ) : null}
           {isPending ? (

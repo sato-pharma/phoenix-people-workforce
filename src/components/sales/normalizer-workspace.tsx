@@ -877,7 +877,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
   const fileCoded = parts.reduce((n, part) => n + part.summary.fullyCoded, 0);
   // What is really left, from the true totals: the lists stop at 2,000 and refill after every save.
   const codesLeft = preview ? mappingLeft(preview).codes : 0;
-  const productOptions = [{ label: "🚫 Ignore — we don't sell this", value: "IGNORE" }, ...references.products.map((p) => ({ label: `${p.name} (${p.code})`, value: p.code }))];
+  const productOptions = [{ label: "Ignore: we do not sell this", value: "IGNORE" }, ...references.products.map((p) => ({ label: `${p.name} (${p.code})`, value: p.code }))];
   const brickOptions = references.bricks.map((b) => ({ label: b.name, value: b.id }));
   const selectClass  = phxSelectClassName;
 
@@ -1422,7 +1422,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                     </div>
                   ) : null}
 
-                  {codesLeft === 0 ? <AdminCallout tone="success"><Sparkles className="mt-0.5 h-4 w-4" /><p>Everything coded — nothing to map. 🎉</p></AdminCallout> : null}
+                  {codesLeft === 0 ? <AdminCallout tone="success"><Sparkles className="mt-0.5 h-4 w-4" /><p>Everything coded — nothing to map.</p></AdminCallout> : null}
                 </div>
               )}
             </>

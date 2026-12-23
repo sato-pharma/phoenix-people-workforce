@@ -214,13 +214,13 @@ function TemplateCard({
   );
 }
 
-type Tip = { icon: string; title: string; body: string; href?: string; scrollId?: string; actionLabel?: string };
+type Tip = { title: string; body: string; href?: string; scrollId?: string; actionLabel?: string };
 const TIPS: Tip[] = [
-  { icon: "⚡", title: "Bootstrap from a coded file", body: "Have a sheet with Phoenix codes already? Upload it once — the system maps 100+ products and areas instantly.", scrollId: "sos-bootstrap", actionLabel: "Go to Bootstrap ↓" },
-  { icon: "🤖", title: "AI fills the gaps for you", body: "Upload a raw file in the Analyze section, click AI Suggest — it fills every product and area code. Review, save, done.", scrollId: "sos-analyze", actionLabel: "Go to Analyze ↓" },
-  { icon: "💾", title: "Map once, reuse forever", body: "Once saved, those raw values auto-map forever on every future upload — zero repeat work each month." },
-  { icon: "🎯", title: "Leave blanks intentionally", body: "Empty code = exclude those rows cleanly. Good for discontinued products or invalid territories." },
-  { icon: "🔗", title: "Fix Missing Data first", body: "Red product or area codes block rows from importing. Fix them here before uploading raw files.", href: "/sales/missing-data", actionLabel: "Open Missing Data →" },
+  { title: "Bootstrap from a coded file", body: "Have a sheet with Phoenix codes already? Upload it once — the system maps 100+ products and areas instantly.", scrollId: "sos-bootstrap", actionLabel: "Go to Bootstrap ↓" },
+  { title: "AI fills the gaps for you", body: "Upload a raw file in the Analyze section, click AI Suggest — it fills every product and area code. Review, save, done.", scrollId: "sos-analyze", actionLabel: "Go to Analyze ↓" },
+  { title: "Map once, reuse forever", body: "Once saved, those raw values auto-map forever on every future upload — zero repeat work each month." },
+  { title: "Leave blanks intentionally", body: "Empty code = exclude those rows cleanly. Good for discontinued products or invalid territories." },
+  { title: "Fix Missing Data first", body: "Red product or area codes block rows from importing. Fix them here before uploading raw files.", href: "/sales/missing-data", actionLabel: "Open Missing Data →" },
 ];
 
 function TipsPanel({ onNavigate }: { onNavigate?: (scrollId: string) => void }) {
@@ -240,15 +240,15 @@ function TipsPanel({ onNavigate }: { onNavigate?: (scrollId: string) => void }) 
       <button className="flex w-full items-center justify-between px-4 py-3 text-left" onClick={toggle} type="button">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-phx-accent" />
-          <span className="text-sm font-black text-phx-ink">5 mapping tips &amp; tricks</span>
+          <span className="text-sm font-black text-phx-ink">5 mapping tips</span>
         </div>
         <ChevronDown className={cn("h-4 w-4 text-phx-accent transition-transform duration-200", open && "rotate-180")} />
       </button>
       {open ? (
         <div className="grid gap-4 border-t border-[#FED7AA] px-4 pb-4 pt-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {TIPS.map((tip) => (
+          {TIPS.map((tip, index) => (
             <div className="flex gap-2.5" key={tip.title}>
-              <span className="mt-0.5 shrink-0 text-base leading-none">{tip.icon}</span>
+              <span aria-hidden className="shrink-0 text-base font-black leading-5 tabular-nums text-phx-accent">{index + 1}</span>
               <div className="flex flex-col gap-1.5">
                 <p className="text-xs font-black text-phx-ink">{tip.title}</p>
                 <p className="text-xs leading-5 text-phx-ink-soft">{tip.body}</p>

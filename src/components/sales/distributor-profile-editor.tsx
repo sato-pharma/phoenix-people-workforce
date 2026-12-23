@@ -174,7 +174,7 @@ export function DistributorProfileEditor({ initialProfiles }: { initialProfiles:
               {profiles.map((p) => (
                 <option key={p.distributorCode} value={p.distributorCode}>{p.distributorName} ({p.distributorCode}){p.isCustom ? " · edited" : ""}</option>
               ))}
-              <option value={NEW}>➕ New distributor…</option>
+              <option value={NEW}>New distributor</option>
             </select>
           </label>
           {current?.isCustom ? <span className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-phx-warn-line bg-phx-warn-bg px-2.5 py-0.5 text-phx-xs font-bold text-phx-warn">Overridden in-app</span> : !isNew ? <span className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-phx-line bg-[#FCFDFE] px-2.5 py-0.5 text-phx-xs font-bold text-phx-ink-soft">Built-in</span> : null}

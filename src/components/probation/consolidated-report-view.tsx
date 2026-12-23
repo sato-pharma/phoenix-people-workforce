@@ -77,7 +77,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
         </div>
         {report.dataFreshness.stale && (
           <p className="mt-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-700">
-            ⚠ Data may be stale — last CRM sync {report.dataFreshness.lastCrmSyncAt ? cairoDateTime(report.dataFreshness.lastCrmSyncAt) : "never"}.
+            Some figures may be old: last CRM sync {report.dataFreshness.lastCrmSyncAt ? cairoDateTime(report.dataFreshness.lastCrmSyncAt) : "never"}.
           </p>
         )}
       </div>
@@ -158,7 +158,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
 
       {/* Contradictions */}
       {report.contradictions.length > 0 && (
-        <Section title="⚠ Conflicting evaluations detected">
+        <Section title="Conflicting evaluations">
           <ul className="flex flex-col gap-2">
             {report.contradictions.map((ct, i) => (
               <li key={i} className="rounded border border-slate-200 p-2">

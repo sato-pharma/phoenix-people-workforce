@@ -957,7 +957,7 @@ export function SosDashboard({
               </ChartCard>
               <ChartCard title="White-space Areas" subtitle="Master areas with zero distributor sales this month" icon={<Activity className="h-4 w-4" />}>
                 {whiteSpaceAreas.length === 0 ? (
-                  <p className="py-10 text-center text-sm text-emerald-600">Every area had sales this month. 🎉</p>
+                  <p className="py-10 text-center text-sm text-emerald-600">Every area had sales this month.</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {whiteSpaceAreas.map((row) => (

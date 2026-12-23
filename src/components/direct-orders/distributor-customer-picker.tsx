@@ -233,7 +233,7 @@ export function DistributorCustomerPicker({
       {halfFilled ? (
         <p className="text-phx-xs font-bold text-amber-700">
           You picked a distributor but no customer yet. Pick one from the search, enter the code
-          manually, or remove this row with ✕ — a half-filled row cannot be saved.
+          manually, or remove this row — a half-filled row cannot be saved.
         </p>
       ) : null}
 

@@ -166,7 +166,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
       const lines = (report.steps ?? []).map((entry) => `${entry.ok ? "✓" : "✗"} ${entry.step} — ${entry.detail}`);
       lines.unshift(report.ok ? "Bot is provisioned and the webhook matches this deployment." : "Provisioning needs attention — review the steps below.");
       if (report.botUsername) lines.push(`Bot username: @${report.botUsername}`);
-      if (report.secretConfigured === false) lines.push("⚠ NOTIFICATION_WEBHOOK_SECRET is not set — the webhook is unprotected.");
+      if (report.secretConfigured === false) lines.push("The webhook has no secret, so it is unprotected: NOTIFICATION_WEBHOOK_SECRET is not set.");
       return lines;
     });
   }

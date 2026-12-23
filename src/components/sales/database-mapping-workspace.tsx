@@ -246,7 +246,7 @@ function MasterTab({
 
   const layout = masterRowLayout(def);
   const identityHead = layout.identity[0];
-  const identityHeader = identityHead ? `${identityHead.label}${identityHead.locked ? " 🔒" : ""}` : "Row";
+  const identityHeader = identityHead ? `${identityHead.label}${identityHead.locked ? " (locked)" : ""}` : "Row";
 
   function rowState(row: MasterRowRecord) {
     const rowKey = String(row[def.keyColumn]);
@@ -717,7 +717,7 @@ function MasterTab({
                   {layout.fields.map((column) => (
                     <th className={tableHeaderClassName} key={column.key}>
                       {column.label}
-                      {column.locked ? " 🔒" : ""}
+                      {column.locked ? " (locked)" : ""}
                     </th>
                   ))}
                   <th className={tableHeaderClassName}>Status</th>

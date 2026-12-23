@@ -4133,7 +4133,7 @@ function CandidatePoolCard({
           { label: "Received", value: cairoDateTime(candidate.createdAt) },
           { label: "Email", value: candidate.email ?? "—" },
           // A phone has no hover, so the reason is spelled out as its own line under the address.
-          ...(emailProblem ? [{ label: `⚠ ${EMAIL_CHECK_LABEL}`, value: emailProblem.explanation }] : []),
+          ...(emailProblem ? [{ label: EMAIL_CHECK_LABEL, value: emailProblem.explanation }] : []),
           { label: "Phone", value: candidate.phone ?? "—" },
           // Mobile gets the channel on EVERY row, same as the desktop badge. It used to appear
           // only when a shortLabel existed, so a WhatsApp CV with no caption showed no source at
@@ -4145,7 +4145,7 @@ function CandidatePoolCard({
           ...(candidate.possibleDuplicate
             ? [
                 {
-                  label: "⚠ Possible duplicate",
+                  label: "Possible duplicate",
                   value: candidate.possibleDuplicate.reason === "phone_tail" ? "shares a phone number" : "shares a name",
                 },
               ]

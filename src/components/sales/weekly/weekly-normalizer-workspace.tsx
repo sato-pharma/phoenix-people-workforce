@@ -321,13 +321,13 @@ export function WeeklyNormalizerWorkspace({
     (preview?.unknownBranches.filter((b) => (regionPicks[b.key] ?? "").trim()).length ?? 0);
 
   const productOptions = [
-    { label: "🚫 Ignore — we don't sell this", value: IGNORE_PRODUCT_CODE },
+    { label: "Ignore: we do not sell this", value: IGNORE_PRODUCT_CODE },
     ...references.products
       .filter((p) => p.code.toUpperCase() !== IGNORE_PRODUCT_CODE)
       .map((p) => ({ label: `${p.name} (${p.code})${p.priced ? "" : " · no price"}`, value: p.code })),
   ];
   const regionOptions = [
-    { label: "🚫 Exclude — this branch never counts", value: BRANCH_EXCLUDE_CODE },
+    { label: "Exclude: this branch never counts", value: BRANCH_EXCLUDE_CODE },
     ...references.regions.map((r) => ({ label: `${r.regionName} (${r.regionCode})`, value: r.regionCode })),
   ];
   // An area must sit inside the region picked beside it — the server enforces this, so the picker
@@ -818,7 +818,7 @@ export function WeeklyNormalizerWorkspace({
                     </div>
                   ) : null}
 
-                  {distinctCount === 0 ? <AdminCallout tone="success"><Sparkles className="mt-0.5 h-4 w-4" /><p>Everything coded — nothing to map. 🎉</p></AdminCallout> : null}
+                  {distinctCount === 0 ? <AdminCallout tone="success"><Sparkles className="mt-0.5 h-4 w-4" /><p>Everything coded — nothing to map.</p></AdminCallout> : null}
                 </div>
               )}
             </>

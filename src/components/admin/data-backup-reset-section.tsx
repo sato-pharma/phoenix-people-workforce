@@ -12,6 +12,7 @@ import {
 } from "@/lib/admin/data-reset";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { AlertTriangle } from "lucide-react";
 
 const REQUIRED_CONFIRMATION = "CONFIRM DELETE";
 
@@ -99,7 +100,7 @@ export function DataBackupResetSection() {
         </div>
       )}
       <div className="flex items-start gap-3 border border-amber-300 bg-amber-50 p-4">
-        <span className="mt-0.5 text-lg leading-none text-amber-600">⚠</span>
+        <AlertTriangle aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
         <div className="space-y-1 text-sm text-amber-800">
           <p className="font-semibold">Irreversible operation — download the backup FIRST</p>
           <p>

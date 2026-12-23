@@ -179,7 +179,7 @@ function CountBadge({ tone, value }: { tone: "accent" | "danger" | "neutral" | "
 function NoSignalNote({ row }: { row: CompanyActivityEmployeeSummary }) {
   if (row.hasAttendanceChannel && row.hasCrmChannel) return null;
   const missing = [!row.hasAttendanceChannel && "no device", !row.hasCrmChannel && "no Phoenix CRM seat"].filter(Boolean).join(", ");
-  return <p className="mt-0.5 text-phx-2xs font-bold text-amber-600">⚠ {missing}</p>;
+  return <p className="mt-0.5 text-phx-2xs font-bold text-amber-700">Cannot be seen: {missing}</p>;
 }
 
 /** The person's interviews in range, under their working days — shown only when there are any, so the

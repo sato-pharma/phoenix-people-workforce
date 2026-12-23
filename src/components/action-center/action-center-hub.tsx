@@ -5,7 +5,7 @@ import { requestStatusLabel } from "@/lib/approvals-hub/request-status-label";
 import { vacationTypeLabel } from "@/lib/vacation/calculations";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Inbox } from "lucide-react";
+import { CheckCircle2, Inbox, Clock } from "lucide-react";
 
 import { AdminInsightChip, AdminPageHero, adminPanelClassName } from "@/components/admin/admin-design-system";
 import type {
@@ -1136,7 +1136,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                               className="shrink-0 rounded p-0.5 text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 hover:text-slate-500"
                               aria-label="Snooze 24h"
                             >
-                              ⏱
+                              <Clock aria-hidden className="h-4 w-4" />
                             </button>
                           </div>
                           <p className="text-xs text-slate-500">{item.title}</p>

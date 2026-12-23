@@ -214,11 +214,11 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
                 },
                 {
                   label: "SFE / HR",
-                  value: `SFE ${row.sfeStatus === "submitted" ? "✓" : "—"} · HR ${row.hrStatus === "submitted" ? "✓" : "—"}`,
+                  value: `SFE ${row.sfeStatus === "submitted" ? "sent" : "—"} · HR ${row.hrStatus === "submitted" ? "sent" : "—"}`,
                 },
                 {
                   label: "Score",
-                  value: `${row.finalScore ?? row.provisionalScore ?? "—"}${row.contradictionsCount > 0 ? ` · ⚠${row.contradictionsCount}` : ""}${row.openActions > 0 ? ` · ${row.openActions} open` : ""}`,
+                  value: `${row.finalScore ?? row.provisionalScore ?? "—"}${row.contradictionsCount > 0 ? ` · ${row.contradictionsCount} conflicting` : ""}${row.openActions > 0 ? ` · ${row.openActions} open` : ""}`,
                 },
               ]}
             />
@@ -289,15 +289,15 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
                       {row.feedbackOverdue > 0 && <span className="ml-1 text-xs text-rose-600">{row.feedbackOverdue} overdue</span>}
                     </td>
                     <td className="px-3 py-2 text-xs">
-                      <span className={row.sfeStatus === "submitted" ? "text-emerald-600" : "text-slate-400"}>SFE {row.sfeStatus === "submitted" ? "✓" : "—"}</span>
+                      <span className={row.sfeStatus === "submitted" ? "text-emerald-600" : "text-slate-400"}>SFE {row.sfeStatus === "submitted" ? "sent" : "—"}</span>
                       {" · "}
-                      <span className={row.hrStatus === "submitted" ? "text-emerald-600" : "text-slate-400"}>HR {row.hrStatus === "submitted" ? "✓" : "—"}</span>
+                      <span className={row.hrStatus === "submitted" ? "text-emerald-600" : "text-slate-400"}>HR {row.hrStatus === "submitted" ? "sent" : "—"}</span>
                     </td>
                     <td className="px-3 py-2 text-slate-800">
                       {row.finalScore ?? row.provisionalScore ?? "—"}
-                      {row.contradictionsCount > 0 && <span className="ml-1 text-xs text-amber-600">⚠{row.contradictionsCount}</span>}
+                      {row.contradictionsCount > 0 && <span className="ml-1 text-xs text-amber-700">{row.contradictionsCount} conflicting</span>}
                       {row.openActions > 0 && (
-                        <span className="ml-1 text-xs text-blue-600" title={`${row.openActions} open development ${plural(row.openActions, "action")}`}>&bull;{row.openActions} act</span>
+                        <span className="ml-1 text-xs text-blue-600" title={`${row.openActions} open development ${plural(row.openActions, "action")}`}>{row.openActions} open</span>
                       )}
                     </td>
                     <td className="px-3 py-2">

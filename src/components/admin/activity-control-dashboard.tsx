@@ -1312,7 +1312,7 @@ export function ActivityControlDashboard({
                   </p>
                 </>
               ) : (
-                <p className="px-5 py-8 text-center text-sm text-phx-ink-faint">Every account has been active recently. 🎉</p>
+                <p className="px-5 py-8 text-center text-sm text-phx-ink-faint">Every account has been active recently.</p>
               )}
             </SectionCard>
 

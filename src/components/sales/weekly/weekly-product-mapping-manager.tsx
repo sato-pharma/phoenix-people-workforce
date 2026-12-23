@@ -293,7 +293,7 @@ export function WeeklyProductMappingManager({
             <option value="">Select…</option>
             {products.map((product) => (
               <option key={product.code} value={product.code}>
-                {product.name}{product.priced && product.lined ? "" : " ⚠"}
+                {product.name}{product.priced && product.lined ? "" : " (no price or line)"}
               </option>
             ))}
           </SearchableSelect>
