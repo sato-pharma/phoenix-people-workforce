@@ -97,6 +97,7 @@ import type {
   OfferVacancyOption,
 } from "@/lib/offers/types";
 import { askConfirm, askText } from "@/components/ui/ask";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 /**
  * An offer the candidate answered through the joining form (2026-10-08): the record is already made,
@@ -1488,7 +1489,7 @@ export function OfferComposer({
                 <div className="min-w-0">
                   <p className="break-words text-sm font-black text-slate-900">{offer.candidateName}</p>
                   <p className="break-words text-xs text-slate-500">
-                    {offer.title} · EGP {offerMoney(offer.totalMonthly)} · starts {offer.startDate || "not set"} · sent {offerWhen(offer.approval?.requestedAt ?? null)}
+                    {offer.title} · EGP {offerMoney(offer.totalMonthly)} · starts {offer.startDate ? cairoDate(offer.startDate) : "not set"} · sent {offerWhen(offer.approval?.requestedAt ?? null)}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">

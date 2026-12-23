@@ -37,6 +37,7 @@ import {
   phxLabelTextClassName,
 } from "@/components/ui/form-tokens";
 import { askConfirm } from "@/components/ui/ask";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 
 const fieldClassName  = phxFieldClassName;
@@ -937,8 +938,8 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
               actions={policyActions(policy)}
               meta={
                 <span>
-                  {policy.effectiveFrom}
-                  {policy.effectiveTo ? ` to ${policy.effectiveTo}` : ""}
+                  {cairoDate(policy.effectiveFrom)}
+                  {policy.effectiveTo ? ` to ${cairoDate(policy.effectiveTo)}` : ""}
                 </span>
               }
               status={
@@ -1005,7 +1006,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
                   <tr className="border-b border-slate-100 bg-white transition hover:bg-orange-50/40 last:border-0" key={policy.id}>
                     <td className="break-words px-3 py-3">
                       <p className="font-black text-slate-950">{policy.policyName}</p>
-                      <p className="text-xs text-slate-500">{policy.effectiveFrom}{policy.effectiveTo ? ` to ${policy.effectiveTo}` : ""}</p>
+                      <p className="text-xs text-slate-500">{cairoDate(policy.effectiveFrom)}{policy.effectiveTo ? ` to ${cairoDate(policy.effectiveTo)}` : ""}</p>
                     </td>
                     <td className="break-words px-3 py-3">
                       <div className="space-y-1">

@@ -18,6 +18,7 @@ import { WhoElseIsOffPanel } from "@/components/approvals-hub/who-else-is-off-pa
 import { EarlierWaitingNotice } from "@/components/approvals-hub/earlier-waiting-notice";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 export const dynamic = "force-dynamic";
 
@@ -108,7 +109,7 @@ export default async function VacationDecisionPage({
             </div>
             <div>
               <dt className="font-semibold text-slate-950">Period</dt>
-              <dd>{data.request.startDate} - {data.request.endDate}</dd>
+              <dd>{cairoDate(data.request.startDate)} to {cairoDate(data.request.endDate)}</dd>
             </div>
             <div>
               <dt className="font-semibold text-slate-950">Type</dt>

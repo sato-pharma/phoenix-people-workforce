@@ -3,6 +3,7 @@
 import { PortalDesktopTable, PortalResponsiveDataList } from "@/components/employee-portal/portal-primitives";
 import { useCallback, useEffect, useState } from "react";
 import { LoadingLine } from "@/components/ui/loading-line";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type ExpenseCandidate = {
   id: string;
@@ -170,7 +171,7 @@ export function ExpensesTab({ runId }: { runId: string }) {
             <div className="space-y-1.5 px-4 py-3 text-sm">
               <p className="break-words font-medium text-slate-800">{row.employeeName ?? "—"}</p>
               <p className="break-words text-xs text-slate-600">
-                {row.dateFrom} → {row.dateTo} · {row.locationFrom} → {row.locationTo}
+                {cairoDate(row.dateFrom)} → {cairoDate(row.dateTo)} · {row.locationFrom} → {row.locationTo}
               </p>
               <p className="text-xs text-slate-600">
                 {row.type}
@@ -211,8 +212,8 @@ export function ExpensesTab({ runId }: { runId: string }) {
                   <tr key={row.id}>
                     <td className="break-words px-4 py-2 text-slate-700">{row.employeeName ?? "—"}</td>
                     <td className="break-words px-4 py-2 text-slate-600">
-                      <p>{row.dateFrom}</p>
-                      <p>{row.dateTo}</p>
+                      <p>{cairoDate(row.dateFrom)}</p>
+                      <p>{cairoDate(row.dateTo)}</p>
                     </td>
                     <td className="break-words px-4 py-2 text-slate-600">
                       <p>{row.locationFrom}</p>

@@ -25,6 +25,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 // renderCell / formatVendorLocal / formatVendorTimeOnly / recognitionLabel — and the export-only
 // renderExportCell — now live in the shared, server-safe @/lib/crm/master-cell-format, so the
@@ -852,11 +853,11 @@ export function CrmMasterTable({
   const activeChips: Array<{ id: string; label: string; keys: string[] }> = [];
   if (data.search) activeChips.push({ id: "search", label: `Search: "${data.search}"`, keys: ["search"] });
   if (data.dateFrom || data.dateTo)
-    activeChips.push({ id: "date", label: `Date: ${data.dateFrom ?? "…"} → ${data.dateTo ?? "…"}`, keys: ["dateFrom", "dateTo"] });
+    activeChips.push({ id: "date", label: `Date: ${data.dateFrom ? cairoDate(data.dateFrom) : "…"} → ${data.dateTo ? cairoDate(data.dateTo) : "…"}`, keys: ["dateFrom", "dateTo"] });
   if (data.agentHrId) activeChips.push({ id: "agentHrId", label: `Agent HR ID: ${data.agentHrId}`, keys: ["agentHrId"] });
   if (data.line) activeChips.push({ id: "line", label: `Line: ${data.line}`, keys: ["line"] });
   if (data.hireFrom || data.hireTo)
-    activeChips.push({ id: "hire", label: `Hired: ${data.hireFrom ?? "…"} → ${data.hireTo ?? "…"}`, keys: ["hireFrom", "hireTo"] });
+    activeChips.push({ id: "hire", label: `Hired: ${data.hireFrom ? cairoDate(data.hireFrom) : "…"} → ${data.hireTo ? cairoDate(data.hireTo) : "…"}`, keys: ["hireFrom", "hireTo"] });
   if (data.ampm !== "all") activeChips.push({ id: "ampm", label: `AM/PM: ${data.ampm}`, keys: ["ampm"] });
   if (data.visitType) activeChips.push({ id: "visitType", label: `Visit Type: ${data.visitType}`, keys: ["visitType"] });
   if (data.mappingStatus !== "all")

@@ -28,6 +28,7 @@ import {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 
 type DecisionState = "pending" | "deduct" | "exempt";
@@ -402,7 +403,7 @@ export function FingerprintReport({ initialData, initialError }: Props) {
                       <td className="break-words border-b border-slate-100 px-3 py-3 text-slate-700">{row.graceMinutes || "—"}</td>
                       <td className="break-words border-b border-slate-100 px-3 py-3 text-slate-700">{row.workingDays || "—"}</td>
                       <td className="break-words border-b border-slate-100 px-3 py-3 text-slate-700">
-                        {row.effectiveFrom || "—"}{row.effectiveTo ? ` to ${row.effectiveTo}` : ""}
+                        {cairoDate(row.effectiveFrom)}{row.effectiveTo ? ` to ${cairoDate(row.effectiveTo)}` : ""}
                       </td>
                     </tr>
                   ))}

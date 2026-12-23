@@ -265,7 +265,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
                 </div>
                 {a.description && <p className="mt-0.5 text-xs text-slate-600">{a.description}</p>}
                 <p className="mt-1 text-phx-xs text-slate-400">
-                  {a.scoreCategory ? `${a.scoreCategory} · ` : ""}{a.ownerHrId ? `owner ${a.ownerName ?? a.ownerHrId} · ` : ""}{a.dueDate ? `due ${a.dueDate}` : "no due date"}
+                  {a.scoreCategory ? `${a.scoreCategory} · ` : ""}{a.ownerHrId ? `owner ${a.ownerName ?? a.ownerHrId} · ` : ""}{a.dueDate ? `due ${cairoDate(a.dueDate)}` : "no due date"}
                   {a.followUpOutcome ? ` · outcome: ${a.followUpOutcome}` : ""}
                 </p>
               </li>

@@ -78,7 +78,7 @@ export function HolidayBridgingTab({ runId }: { runId: string }) {
   }
 
   const holidayRange = (row: HolidayBridgingCandidate) =>
-    row.holidayStartDate === row.holidayEndDate ? row.holidayStartDate : `${row.holidayStartDate} – ${row.holidayEndDate}`;
+    row.holidayStartDate === row.holidayEndDate ? cairoDate(row.holidayStartDate) : `${cairoDate(row.holidayStartDate)} – ${cairoDate(row.holidayEndDate)}`;
   const statusAndAction = (row: HolidayBridgingCandidate) => (
     <div className="flex flex-wrap items-center gap-2">
       <span

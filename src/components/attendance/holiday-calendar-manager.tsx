@@ -141,8 +141,8 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
       }]);
       setNotice(
         observedDate === row.officialDate && observedEndDate === row.officialDate
-          ? `Confirmed ${row.holidayName} for ${observedDate} (same as the official date).`
-          : `Confirmed ${row.holidayName} — observed ${observedRangeLabel(observedDate, observedEndDate)} instead of the official ${row.officialDate}.`,
+          ? `Confirmed ${row.holidayName} for ${cairoDate(observedDate)} (same as the official date).`
+          : `Confirmed ${row.holidayName} — observed ${observedRangeLabel(observedDate, observedEndDate)} instead of the official ${cairoDate(row.officialDate)}.`,
       );
       await loadYear(year);
     } catch (confirmError) {

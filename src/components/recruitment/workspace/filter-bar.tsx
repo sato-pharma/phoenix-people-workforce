@@ -70,6 +70,7 @@ import {
   type CandidateSourceKey,
 } from "@/lib/recruitment/workspace/vocabulary";
 import { cn } from "@/lib/utils";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 const NUMBER = new Intl.NumberFormat("en-US");
 const SEARCH_DELAY_MS = 350;
@@ -371,8 +372,8 @@ export function FilterBar({
   }
   if (filters.datePick) applied.push({ key: "date", label: `Received: ${quickDatePickLabels[filters.datePick]}`, remove: () => set({ datePick: null }) });
   if (!filters.datePick && (filters.fromDate || filters.toDate)) {
-    const from = filters.fromDate ? `${filters.fromDate}${filters.fromTime ? ` ${filters.fromTime}` : ""}` : "the start";
-    const to = filters.toDate ? `${filters.toDate}${filters.toTime ? ` ${filters.toTime}` : ""}` : "now";
+    const from = filters.fromDate ? `${cairoDate(filters.fromDate)}${filters.fromTime ? ` ${filters.fromTime}` : ""}` : "the start";
+    const to = filters.toDate ? `${cairoDate(filters.toDate)}${filters.toTime ? ` ${filters.toTime}` : ""}` : "now";
     applied.push({
       key: "range",
       label: `Received: ${from} to ${to}`,

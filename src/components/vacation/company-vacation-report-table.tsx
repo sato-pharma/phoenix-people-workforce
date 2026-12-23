@@ -50,6 +50,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { askConfirm } from "@/components/ui/ask";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 /* ═══════════════════════════════════════════════════════════════════ */
 /* ─── Constants ────────────────────────────────────────────────────── */
@@ -305,7 +306,7 @@ function ApproveControl({
   const handleClick = async () => {
     const confirmed = await askConfirm(
       `Approve this as a REAL vacation request for ${row.employeeName}?\n\n` +
-      `${row.startDate}${row.endDate !== row.startDate ? ` – ${row.endDate}` : ""} · ${row.workingDays} day(s)${halfDayLabel}\n\n` +
+      `${cairoDate(row.startDate)}${row.endDate !== row.startDate ? ` – ${cairoDate(row.endDate)}` : ""} · ${row.workingDays} day(s)${halfDayLabel}\n\n` +
       "This will create an approved vacation_requests record and deduct it from their actual leave entitlement. " +
       "This is not reversible from this page. Continue?",
       { title: "Approve as real leave", confirmLabel: "Approve" },
