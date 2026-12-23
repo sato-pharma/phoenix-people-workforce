@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { SatoslimCommentAnswered } from "@/components/admin/satoslim/satoslim-comment-answered";
+import { SatoslimCommentReadyAnswers } from "@/components/admin/satoslim/satoslim-comment-ready-answers";
 import { SatoslimPanel } from "@/components/admin/satoslim/satoslim-panel";
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 import { COMMENT_PLATFORM_LABELS, commentTeamWords } from "@/lib/satoslim-orders/comments/rules";
@@ -49,7 +50,7 @@ const inWords = (reason: string | null): string => {
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 };
 
-/** What waits for a person, and what a person answered. */
+/** What waits for a person, the ready answers, and what a person answered. */
 export function SatoslimCommentTeam({ team }: { team: CommentTeamList | null }) {
   const more = team && team.waitingTotal > team.waiting.length ? ` ${team.waitingTotal} are waiting; the newest ${COMMENT_TEAM_ROWS} are shown.` : "";
   return (
@@ -62,6 +63,7 @@ export function SatoslimCommentTeam({ team }: { team: CommentTeamList | null }) 
           {(row) => <p className="break-words font-semibold text-amber-800">{inWords(row.reason)}</p>}
         </CommentRows>
       </SatoslimPanel>
+      <SatoslimCommentReadyAnswers />
       {team && team.answered.length === 0 ? null : (
         <SatoslimPanel title="Answered" description={`Answered by a person in the last ${COMMENT_LISTED_DAYS} days, the newest ${COMMENT_ANSWERED_ROWS}.`}>
           <CommentRows action={(row) => <SatoslimCommentAnswered answered commentId={row.id} />} empty="None yet." rows={team?.answered ?? null}>

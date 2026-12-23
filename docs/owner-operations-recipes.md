@@ -1414,6 +1414,9 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   `src/lib/satoslim-orders/access.ts` moves the page, the button, the menu row and the bell together. He
   already has full access to the Satoslim Facebook page (read from Meta 23 Dec 2026: moderate, messages, manage); anybody
   else named there needs it from the page's admin.
+- **Change a ready answer to a health question:** `src/lib/satoslim-orders/comments/ready-answers.ts`, only on his yes to the
+  exact words, then move the fingerprint in `testReadyAnswers` (`tests/satoslim-comment-replies.test.ts`). They repeat the
+  store page's own warning and end at "ask your doctor".
 - **What is kept:** `forgetOldComments` (`comments/store.ts`) runs before every run, with the switch off too: the words
   and the link go after 30 days, 90 on the team's list. Meta's id of the person goes after 8 days, but whoever still
   waits on the team's list keeps it until a person answers (90 days at most), because Phoenix must not send them the
