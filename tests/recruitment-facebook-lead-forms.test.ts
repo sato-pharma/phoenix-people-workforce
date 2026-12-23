@@ -258,6 +258,29 @@ function readsAnApplicant() {
   });
   assert.equal(wantsArea.areaName, "Nasr City", "an area is filed in the company's own spelling");
 
+  // A hand-built form: "prefer" with no place is the job, "current location" is an address, and an email
+  // typed a second time is not where they live.
+  const handBuilt = readFacebookApplicant({
+    form: form({
+      id: FORM,
+      name: "We are hiring",
+      questions: [custom("which", "Preferred role"), custom("again", "Confirm your email address"), custom("now_in", "Your current location")],
+    }),
+    lead: lead({
+      field_data: [
+        { name: "email", values: ["applicant@example.test"] },
+        { name: "which", values: ["Medical Representative"] },
+        { name: "again", values: ["applicant@example.test"] },
+        { name: "now_in", values: ["Mansoura"] },
+      ],
+      id: LEAD,
+    }),
+  });
+  assert.equal(handBuilt.roleFamily, "medical_rep", "the job they prefer is their job, not a place");
+  assert.equal(handBuilt.regionOtherText, null);
+  assert.equal(handBuilt.regionCode, null, "where they are now never files them there");
+  assert.equal(handBuilt.residence, "Mansoura", "and a second email is not their address");
+
   const heldNow = readFacebookApplicant({
     form: form({ id: FORM, name: "We are hiring", questions: [custom("now", "What is your job?"), custom("pay", "Current salary")] }),
     lead: lead({ field_data: [{ name: "now", values: ["Medical Representative"] }, { name: "pay", values: ["9000"] }], id: LEAD }),

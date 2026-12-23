@@ -288,7 +288,7 @@ export async function runWhatsAppUsernameSenderTests() {
   const noPhoneAt = webhook.indexOf("if (!message.from) {");
   assert.ok(noPhoneAt > 0, "the webhook still has a branch for a sender with no phone number");
   const noPhoneBlock = webhook.slice(noPhoneAt, webhook.indexOf("recordUnattributedWhatsAppMessage(", noPhoneAt));
-  assert.match(noPhoneBlock, /if \(message\.document\)[\s\S]*enqueueInbound\(/, "a username sender's CV is queued for intake, not only recorded");
+  assert.match(noPhoneBlock, /if \(message\.document\)[\s\S]*enqueueCv\(/, "a username sender's CV is queued for intake, not only recorded");
   assert.doesNotMatch(
     noPhoneBlock,
     /bufferWhatsAppMessage|takeRecentWhatsAppMessages|handleTextOnlyMessage|sendWhatsApp/,

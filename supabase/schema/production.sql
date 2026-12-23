@@ -13354,7 +13354,7 @@ begin
     raise exception 'phoenix_crm:version_conflict';
   end if;
   v_from := v_plan.status;
-  if v_action <> 'approve' and v_plan.week_start + 5 < v_today then
+  if v_plan.week_start + 5 < v_today then
     raise exception 'phoenix_crm:week_passed';
   end if;
 
@@ -15556,7 +15556,7 @@ begin
   if (
     select count(*) from public.phoenix_crm_manager_single_visit_days d
     where d.manager_hr_id = v_manager and d.week_start = v_week and d.is_test = v_is_test
-      and d.status in ('pending', 'first_approved', 'approved')
+      and (d.status = 'approved' or (d.status in ('pending', 'first_approved') and d.visit_date >= v_today))
   ) >= 2 then
     raise exception 'phoenix_crm:single_visit_days_full';
   end if;
@@ -52373,6 +52373,7 @@ CREATE TABLE public.source_of_sales_import_batches (
     rows_blank integer,
     recognition_engine_version text,
     file_sha256 text,
+    file_sha256_members text[],
     CONSTRAINT source_of_sales_import_batches_failed_rows_non_negative CHECK ((failed_rows >= 0)),
     CONSTRAINT source_of_sales_import_batches_importable_rows_non_negative CHECK ((importable_rows >= 0)),
     CONSTRAINT source_of_sales_import_batches_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'blocked'::text, 'validated'::text]))),
@@ -52405,6 +52406,12 @@ COMMENT ON COLUMN public.source_of_sales_import_batches.recognition_engine_versi
 --
 
 COMMENT ON COLUMN public.source_of_sales_import_batches.file_sha256 IS 'SHA-256 (hex) of the bytes this batch was read from; several sheets in one batch hash their sorted digests. Null before 14 Nov 2026. Read by the duplicate-upload guard.';
+
+--
+-- Name: COLUMN source_of_sales_import_batches.file_sha256_members; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.source_of_sales_import_batches.file_sha256_members IS 'Each file''s own SHA-256 fingerprint, for a batch read from several files; null for a batch read from one file or stored before 23 Dec 2026. Read by the duplicate-upload guard beside file_sha256.';
 
 --
 -- Name: CONSTRAINT source_of_sales_import_batches_status_check ON source_of_sales_import_batches; Type: COMMENT; Schema: public; Owner: postgres
@@ -87610,6 +87617,12 @@ CREATE INDEX ats_interview_bookings_requested_by_idx ON public.ats_interview_boo
 CREATE INDEX ats_interview_bookings_session_idx ON public.ats_interview_bookings USING btree (session_id) WHERE (session_id IS NOT NULL);
 
 --
+-- Name: ats_interview_bookings_session_slot_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX ats_interview_bookings_session_slot_key ON public.ats_interview_bookings USING btree (session_id, starts_at) WHERE (session_id IS NOT NULL);
+
+--
 -- Name: ats_interview_bookings_starts_at_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -92972,6 +92985,12 @@ CREATE INDEX phoenix_crm_manager_customers_second_removal_idx ON public.phoenix_
 --
 
 CREATE INDEX phoenix_crm_manager_plan_conflicts_from_idx ON public.phoenix_crm_manager_plan_conflicts USING btree (from_hr_id, week_start);
+
+--
+-- Name: phoenix_crm_manager_plan_conflicts_one_open_uniq; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX phoenix_crm_manager_plan_conflicts_one_open_uniq ON public.phoenix_crm_manager_plan_conflicts USING btree (plan_id, plan_date, half, from_hr_id) WHERE (status = 'open'::text);
 
 --
 -- Name: phoenix_crm_manager_plan_conflicts_plan_idx; Type: INDEX; Schema: public; Owner: postgres

@@ -243,6 +243,9 @@ async function loadSeat(vacancy: OfferVacancyOption | null): Promise<JoiningForm
       ? db.from("departments").select("name").eq("id", vacancy.departmentId).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
   ]);
+  // A failed read throws: "no department" would work the joiner's pay out with the wrong allowances.
+  if (area.error) throw new Error(`The seat's area could not be read: ${area.error.message}`);
+  if (department.error) throw new Error(`The seat's department could not be read: ${department.error.message}`);
   const areaRow = (area.data ?? null) as { code?: string | null; name?: string | null } | null;
   const departmentRow = (department.data ?? null) as { name?: string | null } | null;
   return {

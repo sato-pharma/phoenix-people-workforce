@@ -50,6 +50,7 @@ import {
   claimNextInbound,
   markInboundDone,
   markInboundFailure,
+  releaseInboundUntried,
   shouldDeadLetter,
   type EmailQueuePayload,
   type InboundQueueRow,
@@ -371,10 +372,18 @@ export async function drainInboundIntake(maxItems: number = maxItemsPerRun()): P
     .then((enabled) => (enabled ? keepScreeningFormReady() : undefined))
     .catch(() => {});
 
+  const facebookSpentAt = Date.now() + FACEBOOK_BUDGET_MS;
   const facebookFetch = metaFetchWithin(FACEBOOK_BUDGET_MS);
   for (let i = 0; i < maxItems; i += 1) {
     const [row] = await claimNextInbound(1);
     if (!row) break;
+
+    // This run's time for Meta is used up: a lead claimed now would fail without Meta being asked, and lose
+    // one of its attempts for nothing. It goes back as it was and is tried on a later run.
+    if (row.payload.kind === "facebook" && Date.now() >= facebookSpentAt) {
+      await releaseInboundUntried(row).catch(() => {});
+      continue;
+    }
 
     try {
       const result = await processRow(row, facebookFetch);

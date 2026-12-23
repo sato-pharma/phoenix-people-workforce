@@ -275,7 +275,10 @@ export function HiringScanInbox({ documents, employees, leavers, onAsking, onCha
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let previous: Set<string> | null = null;
-    let lyingThere = new Set<string>();
+    // The files lying there when the watch began. Null until the second look: only a file that is the same on
+    // two looks goes in the pile, so a scan still being written as the page opened is not in it half-made. It
+    // arrives by itself once the scanner has finished it, like any other new scan.
+    let lyingThere: Set<string> | null = null;
 
     async function look(folder: ScanFolder) {
       try {
@@ -283,12 +286,15 @@ export function HiringScanInbox({ documents, employees, leavers, onAsking, onCha
         const found = await lookInScanFolder(folder);
         if (stopped) return;
         const isNew = (id: string) => !handledRef.current.has(id) && !takenRef.current.has(id);
-        if (previous === null) {
-          lyingThere = new Set([...found.files.keys()].filter(isNew));
-          setBacklog([...lyingThere].flatMap((id) => found.files.get(id) ?? []));
-        } else {
-          const arrived = settledScanKeys(previous, found.files.keys()).filter((id) => isNew(id) && !lyingThere.has(id));
-          take(arrived.flatMap((id) => found.files.get(id) ?? []));
+        if (previous !== null) {
+          const settled = settledScanKeys(previous, found.files.keys()).filter(isNew);
+          if (lyingThere === null) {
+            lyingThere = new Set(settled);
+            setBacklog(settled.flatMap((id) => found.files.get(id) ?? []));
+          } else {
+            const pile = lyingThere;
+            take(settled.filter((id) => !pile.has(id)).flatMap((id) => found.files.get(id) ?? []));
+          }
         }
         previous = new Set(found.files.keys());
         setUnreadable(found.unreadable);
