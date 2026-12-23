@@ -19,7 +19,9 @@ export const SATOSLIM_UNDELIVERED_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
 export const SATOSLIM_UNDELIVERED_MATCH_MS = 2 * 60 * 1000;
 
 /** One buyer's wrong number is not an alarm: Telegram is told only once this many were refused since the last alert
- * (and inside the alert window), which is a fault of the account or of Meta, never of one buyer. */
+ * (and inside the alert window), which is a fault of the account or of Meta, never of one buyer. 🔴 And several
+ * buyers' wrong numbers are not one either: `confirmationRefusalsToAlert` counts a refusal about the NUMBER only
+ * while those outnumber the confirmations that went through. */
 export const SATOSLIM_UNDELIVERED_ALERT_MIN = 3;
 
 /** While the refusals go on, the alert comes again at most this often. */
@@ -46,6 +48,10 @@ function time(value: string | null | undefined): number {
 
 /** Meta's "Message Undeliverable": the buyer's number cannot take WhatsApp (easy-orders-plan.ts notes it for the agency). */
 export const SATOSLIM_UNDELIVERABLE_REASON = "Meta could not deliver it to this number";
+
+/** A refused chat's whole `failure` when the trouble is the buyer's number: what the note to the store, the second
+ * phone (second-phone-shape.ts) and the store's read all match on. */
+export const SATOSLIM_UNDELIVERABLE_FAILURE = `${SATOSLIM_UNDELIVERED_PREFIX}: ${SATOSLIM_UNDELIVERABLE_REASON}`;
 
 /** Meta's reason in a few plain words: its links and "Visit … to resolve this issue" are dropped. Pure. */
 export function undeliveredReason(detail: string | null | undefined): string {
@@ -137,11 +143,54 @@ export function refusalsToAlert(
   now: Date,
   min: number = SATOSLIM_UNDELIVERED_ALERT_MIN,
 ): SatoslimRefusedMessage[] {
-  const last = time(lastAlertAt);
-  if (Number.isFinite(last) && now.getTime() - last < SATOSLIM_UNDELIVERED_ALERT_EVERY_MS) return [];
-  const since = Math.max(Number.isFinite(last) ? last : -Infinity, now.getTime() - SATOSLIM_UNDELIVERED_ALERT_EVERY_MS);
+  const since = alertWindowStart(lastAlertAt, now);
+  if (since === null) return [];
   const recent = refused.filter((message) => time(message.sent_at) > since);
   return recent.length >= min ? recent : [];
+}
+
+/** Where an alert's window starts: the last alert, or one window ago when that is later. Null = told too recently. */
+function alertWindowStart(lastAlertAt: string | null, now: Date): number | null {
+  const last = time(lastAlertAt);
+  if (Number.isFinite(last) && now.getTime() - last < SATOSLIM_UNDELIVERED_ALERT_EVERY_MS) return null;
+  return Math.max(Number.isFinite(last) ? last : -Infinity, now.getTime() - SATOSLIM_UNDELIVERED_ALERT_EVERY_MS);
+}
+
+/** True when Meta's refusal is about the buyer's NUMBER (it cannot take WhatsApp), never about the account. Pure. */
+export function isNumberRefusal(detail: string | null | undefined): boolean {
+  return undeliveredReason(detail) === SATOSLIM_UNDELIVERABLE_REASON;
+}
+
+/**
+ * 🔴 BUYERS' WRONG NUMBERS ARE NEVER AN OUTAGE (owner, 23 Dec 2026, on the alert itself: three numbers that could not
+ * take WhatsApp, on a day when 30 of 36 confirmations arrived, told him "Satoslim buyers are not getting their
+ * WhatsApp confirmation"). The confirmations' refusals that go in an alert now:
+ *  - a refusal about the ACCOUNT (payment, a paused template, any other words of Meta's) counts as before;
+ *  - a refusal about the NUMBER (`isNumberRefusal`) counts only while those are at least the threshold AND more than
+ *    the confirmations that went through since the same moment: then it is no longer the buyers' numbers.
+ * `wentThrough` holds the confirmations Meta did not refuse. Fewer than the threshold answers none. Pure.
+ */
+export function confirmationRefusalsToAlert(
+  refused: readonly SatoslimRefusedMessage[],
+  wentThrough: ReadonlyArray<{ sent_at: string | null }>,
+  lastAlertAt: string | null,
+  now: Date,
+): SatoslimRefusedMessage[] {
+  const since = alertWindowStart(lastAlertAt, now);
+  if (since === null) return [];
+  const recent = refused.filter((message) => time(message.sent_at) > since);
+  const numbers = recent.filter((message) => isNumberRefusal(message.failure_detail));
+  const through = wentThrough.filter((message) => time(message.sent_at) > since).length;
+  const numbersAreNews = numbers.length >= SATOSLIM_UNDELIVERED_ALERT_MIN && numbers.length > through;
+  const counted = numbersAreNews ? recent : recent.filter((message) => !isNumberRefusal(message.failure_detail));
+  return counted.length >= SATOSLIM_UNDELIVERED_ALERT_MIN ? counted : [];
+}
+
+/** How many of these refusals are about the buyer's number and inside the longest window an alert can have: under
+ * the threshold, the confirmations that went through need not be read at all. Pure. */
+export function numberRefusalsInWindow(refused: readonly SatoslimRefusedMessage[], now: Date): number {
+  const since = now.getTime() - SATOSLIM_UNDELIVERED_ALERT_EVERY_MS;
+  return refused.filter((message) => time(message.sent_at) > since && isNumberRefusal(message.failure_detail)).length;
 }
 
 /**
