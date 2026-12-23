@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: c2d5ffa1-a2a2-4f1d-bb86-f32257dbd529
-  modified: 2026-12-23T21:40:47.725Z
+  modified: 2026-12-23T21:46:50.753Z
 ---
 
 On 23 Dec 2026 the owner said "Merge the doubles". Four pairs of hospital cards on one rep's list were merged on
@@ -24,6 +24,13 @@ visited.
 - The keeper must be validated and hold an active place; the actor is the person who ordered it.
 - 🔴 `phoenix_crm:plan_same_day` means both cards sit on one plan day. Merging then deletes a line of a plan, so it
   is ASKED of the owner, never worked around. He chose "Merge, delete one line" for طلخا, 21 Dec 2026 only.
+- "Merge all eight", the same night: eight more pairs on seven reps' lists (Yasmeen Samy two, Rania Alaa, Yara Youssef,
+  Mostafa Saied, Toka Zaki, Ahmed Abd-Elnaim, Aya Mohamed), 7 repeated past plan lines removed on his word; backup
+  `phoenix_crm_merge_backup_20261223_b`. A pair visited on the SAME day by one rep is two places (10 days for
+  الإنسانية and الشامله in Assiut), however close the pins.
+- The tool does not move `marketing_customers.phoenix_crm_customer_id`: look for it first. When the kept card has a
+  different name, the hourly doctor-list check drops the link and asks a person.
+- Left alone: 13 doubles in areas with no rep; those in Pedia GZ2 carry a move, which the tool refuses.
 - Same seat only. A customer is never moved between reps by Claude.
 
 Before calling a rep's hospital list neglected, read `employees.work_half`: Ahmed Farag and Mohamed Gamal are

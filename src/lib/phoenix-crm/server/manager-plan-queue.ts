@@ -229,6 +229,14 @@ export async function loadManagerPlanQueue(hrId: string | null | undefined, isTe
   return { awaiting, upcoming };
 }
 
+/**
+ * Every REAL manager's week still open, for the 09:57 nudge (`server/approval-nudge.ts`): the queue's own
+ * read, so a week it chases is a week its approver's queue lists. The rules judge whose turn it is.
+ */
+export async function loadOpenManagerWeeks(): Promise<ManagerPlanRow[]> {
+  return loadOpenPlans(false);
+}
+
 // ── Every open item in one world, for the Super Admin's "Test accounts" tab ──────────────────────
 
 /** One open item, whoever holds its step: what the decide route needs to take that step and nothing more. */

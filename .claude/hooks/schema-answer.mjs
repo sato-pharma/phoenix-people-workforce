@@ -14,8 +14,9 @@
 //    it runs, with that table's real columns and the nearest names (the pre-flight, `unknownNames`).
 //    Why: of 3,844 production execute_sql calls, 4-19 Dec 2026, 308 failed and about 250 of them named a
 //    column or a table that does not exist; replayed on the full queries the pre-flight catches 125 of
-//    186 such failures and flags none of the 2,655 queries that worked. Production only: the staging
-//    database can hold a newer shape than the production baseline.
+//    186 such failures and flags none of the 2,655 queries that worked.
+//
+// Both answer PRODUCTION calls only: the staging database can hold a newer shape than the baseline.
 //
 // A query carrying the comment `-- live` always goes to the database (a column added since the last
 // baseline refresh). Fails open: any error lets the call through.
@@ -38,7 +39,8 @@ try {
   const input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
   const tool = String(input?.tool_name || '');
   const query = input?.tool_input?.query;
-  if (!/__execute_sql$/.test(tool) || /--\s*live\b/i.test(String(query || ''))) process.exit(0);
+  // Production only: the staging database can hold a newer shape than the production baseline.
+  if (tool !== 'mcp__supabase-production__execute_sql' || /--\s*live\b/i.test(String(query || ''))) process.exit(0);
   const tables = loadBaseline(ROOT);
   if (!tables) process.exit(0);
 
@@ -55,7 +57,6 @@ try {
     );
   }
 
-  if (tool !== 'mcp__supabase-production__execute_sql') process.exit(0);
   const problems = unknownNames(query, tables, baselineText(ROOT));
   if (problems.length === 0) process.exit(0);
   const lines = [];

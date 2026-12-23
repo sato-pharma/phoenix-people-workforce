@@ -73,7 +73,8 @@ $log = Join-Path $launcherDir "memory-fold-task.log"
 # `cmd /c "A" "B" >> "C"` strips the outer pair of quotes and mangles the path to node.exe. The
 # launcher writes its own log, so there is no shell to misquote and a failed run still leaves its
 # reason behind — the only thing anybody will ever read about a 09:00 run.
-$action = New-ScheduledTaskAction -Execute $node -Argument "`"$launcher`"" -WorkingDirectory $primary
+# conhost --headless runs node with no window; it is not a shell, so nothing re-reads the quotes.
+$action = New-ScheduledTaskAction -Execute "conhost.exe" -Argument "--headless `"$node`" `"$launcher`"" -WorkingDirectory $primary
 
 $weekdays = @("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 $triggers = foreach ($time in $At) { New-ScheduledTaskTrigger -Weekly -DaysOfWeek $weekdays -At $time }

@@ -15,7 +15,8 @@ export const maxDuration = 60;
  * Phoenix CRM's daily nudge to a slow approver (owner, 2026-10-02), at 09:57 Cairo. Whoever has a list
  * request, an off-plan visit or a request to edit a week waiting on him for more than a day at his step
  * — the territory's district manager, or the SFE Manager — gets ONE message naming the counts by kind.
- * In-app, Telegram and push, never email. A morning with nothing overdue sends nothing, which is the
+ * Since 2026-12-23 a manager's own sent week is chased too, to the approver stored on it, opening the
+ * Approvals Hub. In-app, Telegram and push, never email. A morning with nothing overdue sends nothing, which is the
  * job working, not failing.
  *
  * Safe to fire twice: the key is per approver per Cairo day, so a second fire reaches only someone the

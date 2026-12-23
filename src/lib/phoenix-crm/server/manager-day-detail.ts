@@ -190,7 +190,8 @@ async function loadPhoenixCrmManagerDayDetail(viewer: PhoenixCrmViewer, day: Man
   const activityRead = (async () => {
     if (subject.productManager) return { dayActivity: null, dayActivityUnread: false };
     try {
-      return { dayActivity: await loadDayActivityOn(subject.seatId, isTest, date), dayActivityUnread: false };
+      const seat = viewer.org.seats.get(subject.seatId);
+      return { dayActivity: seat ? await loadDayActivityOn(seat, isTest, date, subject.hrId) : null, dayActivityUnread: false };
     } catch (error) {
       logError("Phoenix CRM manager day could not read the recorded day", { error, labels: { event: "phoenix_crm_manager_day_activity_unread" } });
       return { dayActivity: null, dayActivityUnread: true };
