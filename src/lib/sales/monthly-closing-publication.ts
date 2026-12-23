@@ -380,22 +380,22 @@ export async function publishClosing(input: {
   /** Send the "closing published" email to the line's managers. Defaults to true. */
   notify?: boolean;
 }): Promise<void> {
-  const requestedLine = String(input.line ?? "").trim();
+  let line = String(input.line ?? "").trim();
   const period = String(input.period ?? "").trim();
-  const normalizedLine = normalizeClosingLine(requestedLine);
+  const normalizedLine = normalizeClosingLine(line);
   if (!normalizedLine || !period) {
     throw new Error("A line and a period are required to publish a closing.");
   }
 
   // THE HEAD OFFICE RULE — Head Office is never a closing, on any month. See the gate above.
-  assertNotHeadOfficeClosing(requestedLine);
+  assertNotHeadOfficeClosing(line);
 
   // THE CLOSING GOLDEN RULE — a month's closing is never released during that month.
   // Publishing notifies every sales/product manager and arms the CEO's SoS report, and a sent
   // mail cannot be recalled by unpublishing. See src/lib/sales/closing-period-gate.ts.
   assertClosingPeriodComplete(period);
 
-  const line = await requireOfferedClosing(requestedLine, period);
+  line = await requireOfferedClosing(line, period);
 
   // THE CITY SPLIT IS CURRENT BEFORE IT IS FROZEN (audit P4-07, 2026-10-23). Publishing freezes the
   // period's stored split net; a net that had fallen behind today's rows would be frozen as it stood,
