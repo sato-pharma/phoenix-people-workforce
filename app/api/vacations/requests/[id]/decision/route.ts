@@ -10,7 +10,6 @@ import {
   decideVacationRequest,
   isVacationSchemaMissing,
   parseVacationDecision,
-  vacationErrorMessage,
 } from "@/lib/vacation/service";
 import { assertVacationRouteRateLimit } from "@/lib/vacation/route-guards";
 
@@ -54,7 +53,7 @@ export async function POST(
 
     return NextResponse.json({ request: result, success: true });
   } catch (error) {
-    const message = vacationErrorMessage(error) || "Unable to decide vacation request.";
+    const message = clientSafeErrorMessage(error, "Unable to decide vacation request.");
     if (isForbiddenError(error) || message.toLowerCase().startsWith("forbidden:")) {
       return NextResponse.json({ error: "forbidden", message, success: false }, { status: 403 });
     }
@@ -76,7 +75,7 @@ export async function POST(
       );
     }
     return NextResponse.json(
-      { error: "vacation_decision_failed", message: clientSafeErrorMessage(error, "Unable to decide vacation request."), success: false },
+      { error: "vacation_decision_failed", message, success: false },
       { status: 400 },
     );
   }

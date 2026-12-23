@@ -136,6 +136,18 @@ export function reviewNoticeKey(reviewId: string): string {
  */
 const SYSTEM_DECIDER = "SYSTEM";
 
+/**
+ * Whether the system is the decider on a review as it stands now.
+ *
+ * 🔴 THE RULE'S MARK ALONE DOES NOT SAY SO (23 Dec 2026, the code review). `system_approved_rule` stays on
+ * a review for good, so that a take-back of it can be counted; a place the system approved, which he
+ * rejected and then approved after all, still carries it. That approval is his: the decider on the row is
+ * him. Every reader that calls an approval "the system's" asks this beside the mark.
+ */
+export function decidedBySystem(hrId: unknown): boolean {
+  return hrId === SYSTEM_DECIDER;
+}
+
 /** Who decided a review, as a word the screen can print: the system's own word, a person's name, or nothing. */
 export function deciderLabel(names: Awaited<ReturnType<typeof loadPeopleNames>>, hrId: string | null): string | null {
   if (!hrId) return null;

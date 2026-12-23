@@ -279,6 +279,16 @@ function checkTheWiring() {
   // Since 23 Nov 2026 the figures are counted by the read behind the page (`place-checks-wide-read.ts`),
   // from every row THAT read made; `tests/phoenix-crm-place-checks-first-read.test.ts` pins the rest of it.
   const wide = read("src/lib/phoenix-crm/server/place-checks-wide-read.ts");
+  // All four reads say when they stopped at their ceiling (23 Dec 2026): the buildings' and the sent-back
+  // customers' flags were read and dropped, so a cut-off Polyclinics tab said nothing.
+  assert.ok(
+    wide.includes("const capped = { reviews: reviews.capped, validated: validatedRead.capped, reopened: reopenedRead.capped, sharedPlaces: sharedRead.capped };"),
+    "the wide read carries every read's own flag",
+  );
+  const boardHook = read("src/components/phoenix-crm/place-checks/use-place-check-board.tsx");
+  for (const flag of ["reviews", "validated", "reopened", "sharedPlaces"]) {
+    assert.ok(boardHook.includes(flag + ": props.capped." + flag + " || Boolean(summary?.capped." + flag + ") || Boolean(everything?.capped." + flag + "),"), "the board's warning hears " + flag + " from the page, the figures and the click");
+  }
   assert.match(
     wide,
     /const summary = placeChecksSummary\(\{ team: false, lanes: decides, pending: sets\.waiting, decided: sets\.decided, validated, reopened: reopenedRead\.rows, sharedPlaces: sets\.sharedPlaces, capped, decidedSince \}\);/,

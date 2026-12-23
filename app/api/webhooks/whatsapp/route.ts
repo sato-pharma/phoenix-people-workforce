@@ -213,6 +213,16 @@ export async function POST(request: Request) {
   // trip inside a request whose job is to ack fast.
   let textOnlyRepliesSent = 0;
   let formNotSaved = false;
+  // A CV that could not be put in the queue: nothing else will read it again, so Meta is asked to resend.
+  let cvNotQueued = false as boolean;
+  const enqueueCv = async (input: Parameters<typeof enqueueInbound>[0]) => {
+    try {
+      return await enqueueInbound(input);
+    } catch (error) {
+      cvNotQueued = true;
+      throw error;
+    }
+  };
 
   // (The text-buffer retention sweep runs on the inbound-intake cron tick now, not here — keeping
   // the webhook's work minimal so it acks even faster.)
@@ -408,7 +418,7 @@ export async function POST(request: Request) {
               labels: { event: "whatsapp_source_context_failed", wamid: message.wamid },
             });
           }
-          const { enqueued } = await enqueueInbound({
+          const { enqueued } = await enqueueCv({
             channel: "whatsapp",
             payload: cvQueuePayload(message, message.document, sourceContext),
             providerMessageId: message.wamid,
@@ -569,7 +579,7 @@ export async function POST(request: Request) {
         });
       }
 
-      const { enqueued } = await enqueueInbound({
+      const { enqueued } = await enqueueCv({
         channel: "whatsapp",
         payload: cvQueuePayload(message, message.document, sourceContext),
         providerMessageId: message.wamid,
@@ -613,8 +623,9 @@ export async function POST(request: Request) {
   }
 
   // A form whose answers could not be saved is worth asking Meta for again: the applicant cannot send it
-  // twice. Only when nothing else came with it, so no other message is handled a second time.
-  if (formNotSaved && messages.length === 1 && satoslim.taken.length === 0 && delivery.unattributed.length === 0) {
+  // twice. So is a CV that could not be queued: nothing else reads it again. Only when nothing else came
+  // with it, so no other message is handled a second time.
+  if ((formNotSaved || cvNotQueued) && messages.length === 1 && satoslim.taken.length === 0 && delivery.unattributed.length === 0) {
     return NextResponse.json({ inbox, ok: false, outcomes }, { status: 500 });
   }
 

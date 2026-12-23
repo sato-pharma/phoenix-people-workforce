@@ -9,6 +9,7 @@ import {
   canReadCompanyVacationReport,
 } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
+import { todayInCairo } from "@/lib/date-only";
 import { getCompanyVacationReport } from "@/lib/vacation/company-vacation-report";
 import {
   companyVacationReportFilterParams,
@@ -25,8 +26,9 @@ import {
 
 export const dynamic = "force-dynamic";
 
+// Today in CAIRO, never the server's UTC date, which is still yesterday until 02:00 (03:00 in summer).
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return todayInCairo();
 }
 
 /** Next hands multi-valued params as arrays. Collapsing to the first entry gives the same answer a
