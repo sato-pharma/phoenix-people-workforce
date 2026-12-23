@@ -989,7 +989,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
       {canEdit ? (
         <SectionCard
           title="Bulk upload"
-          subtitle="Preview first, then commit — a preview writes nothing"
+          subtitle="Preview first, then save — a preview changes nothing"
           icon={Upload}
           actions={
             <a

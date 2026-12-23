@@ -306,7 +306,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           </Button>
         }
-        description="Brand-new questions of your own, asked AFTER the six above. Add a tappable list or a free-text question, put them in the order you want, and save. No code change, no deploy — it takes effect on the very next reply."
+        description="Brand-new questions of your own, asked AFTER the six above. Add a tappable list or a free-text question, put them in the order you want, and save. It takes effect on the very next reply."
         title="Extra questions you add"
       />
 

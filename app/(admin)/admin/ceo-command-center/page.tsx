@@ -66,8 +66,7 @@ async function CeoCommandContent({ access }: { access: AccessContext }) {
             <h2 className="text-lg font-bold">Command Center Error</h2>
           </div>
           <p className="mb-4 text-sm text-rose-700">
-            There was a problem loading your executive data from Supabase. Please ensure the database views and
-            tables are correctly configured.
+            Your figures could not be read just now. Refresh the page; if it stays like this, tell the system administrator.
           </p>
           <div className="border border-rose-200 bg-white/50 p-3">
             <p className="break-all font-mono text-xs text-rose-800">{result.error ?? "Unknown error occurred"}</p>

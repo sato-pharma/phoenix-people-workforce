@@ -1092,7 +1092,7 @@ export const EmailBodyEditor = forwardRef<EmailBodyEditorHandle, Props>(function
           />
         ) : null}
         <span className="ml-auto hidden text-xs font-bold text-phx-ink-faint xl:block">
-          Write here like Gmail - check the Preview for the exact employee view.
+          Write here as in Gmail. The Preview shows exactly what the employee sees.
         </span>
       </div>
       {inTable && tableShown ? (

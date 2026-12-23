@@ -157,7 +157,7 @@ export function WeeklyDistributorColumnEditor({ initialContracts }: { initialCon
   return (
     <div className="space-y-5">
       <AdminPageHero
-        description="Adjust which spreadsheet column the weekly importer reads for each field — for example when a distributor moves a column. Saving changes how files are actually imported (and the pre-upload verification), with no code deploy. Only column numbers and the header row are editable; the sheet layout and the Overseas (PS) branch/location blocks are fixed in code."
+        description="Adjust which spreadsheet column the weekly import reads for each field — for example when a distributor moves a column. Saving changes how files are really imported, and how they are checked before the upload. Only the column numbers and the header row can be changed; the sheet layout and the Overseas (PS) branch and location blocks are fixed."
         eyebrow="Weekly Sales · Column mapping"
         icon={<Save className="h-4 w-4" />}
         title="Weekly Distributor Column Editor"
@@ -179,7 +179,7 @@ export function WeeklyDistributorColumnEditor({ initialContracts }: { initialCon
 
         <AdminCallout tone="neutral">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>Column numbers are 1-based (column A = 1, B = 2, …). A change here applies to the next upload — there is no need to re-deploy. To undo, use <strong>Reset to built-in</strong>.</span>
+          <span>Columns are numbered from 1 (column A = 1, B = 2, …). A change here applies to the next upload. To undo, use <strong>Reset to built-in</strong>.</span>
         </AdminCallout>
 
         {draft ? (

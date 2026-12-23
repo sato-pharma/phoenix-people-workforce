@@ -259,7 +259,7 @@ function RequestActionButtons({
         </Button>
       </div>
       {isAccepted ? (
-        <p className="text-xs font-black uppercase tracking-[0.12em] text-[#047857]">Accepted - payroll import lock checked before delete</p>
+        <p className="text-xs font-black uppercase tracking-[0.12em] text-[#047857]">Accepted. The payroll lock is checked before it is deleted</p>
       ) : null}
       {request.status.includes("reject") ? (
         <p className="text-xs font-black uppercase tracking-[0.12em] text-[#B91C1C]">Rejected by admin review</p>

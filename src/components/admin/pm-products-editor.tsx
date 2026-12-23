@@ -164,7 +164,7 @@ function PmRow({
               {saving ? "Saving…" : "Save"}
             </button>
             {saved === "ok" ? <span className="text-xs font-semibold text-emerald-600">Saved ✓</span> : null}
-            {saved === "err" ? <span className="text-xs font-semibold text-rose-600">Save failed — is the pm_product_assignments table migrated?</span> : null}
+            {saved === "err" ? <span className="text-xs font-semibold text-rose-600">The change was not saved. Try again; if it fails twice, report it.</span> : null}
           </div>
         </div>
       ) : null}

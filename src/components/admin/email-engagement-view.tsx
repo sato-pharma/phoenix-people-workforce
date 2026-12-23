@@ -163,7 +163,7 @@ export function EmailEngagementView({ data, filters }: { data: EmailActivityData
       </div>
 
       <p className="text-xs text-slate-400">
-        &quot;Delivered&quot; comes from the provider webhook — enable the Delivered event in Brevo for it to fill in on Brevo sends. Opens rely on a tracking pixel and are approximate; clicks are reliable. Times shown in Cairo.
+        &quot;Delivered&quot; is reported by the email provider, so the Delivered event has to be switched on in Brevo. Opens are approximate; clicks are reliable. Times are Cairo time.
       </p>
     </section>
   );

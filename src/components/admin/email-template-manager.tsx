@@ -640,7 +640,7 @@ export function EmailTemplateManager({
   if (!draft) {
     return (
       <main className="min-h-screen bg-[#F3F6FA] p-6">
-        <AdminCallout tone="warning">Email templates are not available. Run the email template migration and refresh.</AdminCallout>
+        <AdminCallout tone="warning">Email templates are not available yet. They appear once this part of the system is switched on.</AdminCallout>
       </main>
     );
   }
@@ -676,7 +676,7 @@ export function EmailTemplateManager({
               <AdminInsightChip tone={templateReadiness.missingRecipients > 0 ? "orange" : "slate"}>{templateReadiness.missingRecipients} routing gaps</AdminInsightChip>
             </div>
           }
-          description="A guided editor for system emails. The backend still validates variables, recipients, preview, publishing, restore, and sending behavior."
+          description="A guided editor for system emails. Phoenix still checks the variables, the recipients and the preview before anything is published or sent."
           eyebrow="Admin Communication"
           icon={<Mail className="h-3.5 w-3.5" />}
           title="Email Templates"
@@ -876,7 +876,7 @@ export function EmailTemplateManager({
                   <p className="text-xs font-black uppercase tracking-[0.18em] text-phx-accent-press">AI Assist</p>
                 </div>
                 <p className="mt-1 text-sm leading-6 text-phx-ink-soft">
-                  Describe what you want in English or Arabic. The AI writes it with the correct variables, and the backend still validates everything before any send.
+                  Describe what you want in English or Arabic. The AI writes it with the correct variables, and Phoenix still checks everything before any send.
                 </p>
                 <div className="mt-3 flex flex-col gap-2 md:flex-row">
                   <Input
@@ -918,7 +918,7 @@ export function EmailTemplateManager({
                     onDragOver={(event) => event.preventDefault()}
                     onDrop={(event) => dropVariable(event, "subject")}
                     onFocus={() => setActiveField("subject")}
-                    placeholder="Email title - also the inbox subject"
+                    placeholder="Email title, also the inbox subject"
                     style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
                     title="This headline is also the subject employees see in their inbox."
                     value={draft.subject}
@@ -1046,8 +1046,8 @@ export function EmailTemplateManager({
                 <Field label="Sample employee HR ID"><Input value={sampleEmployeeHrId} onChange={(event) => setSampleEmployeeHrId(event.target.value)} placeholder="PHX-1024" /></Field>
                 <Field label="Candidate email"><Input value={sampleCandidateEmail} onChange={(event) => setSampleCandidateEmail(event.target.value)} placeholder="candidate@example.com" /></Field>
               </div>
-              <Button className="w-full rounded-xl bg-phx-ink text-white" disabled={isPending || aiBusy} onClick={validateDraft} type="button">Resolve with backend</Button>
-              {validation ? <RecipientPreview validation={validation} /> : <p className="text-sm leading-6 text-phx-ink-soft">Run backend resolution to see the exact TO, CC, and BCC recipients.</p>}
+              <Button className="w-full rounded-xl bg-phx-ink text-white" disabled={isPending || aiBusy} onClick={validateDraft} type="button">Show the recipients</Button>
+              {validation ? <RecipientPreview validation={validation} /> : <p className="text-sm leading-6 text-phx-ink-soft">Press “Show the recipients” to see exactly who is in To, Cc and Bcc.</p>}
             </Card>
           </div>
         ) : null}
@@ -1060,7 +1060,7 @@ export function EmailTemplateManager({
                   <p className="text-xs font-black uppercase tracking-[0.18em] text-phx-accent-press">Review & Publish</p>
                   <h2 className="mt-1 text-xl font-black text-phx-ink">{validation?.preview.subject ?? draft.subject}</h2>
                 </div>
-                <Button className="rounded-xl bg-phx-ink text-white" disabled={isPending || aiBusy} onClick={validateDraft} type="button">Run backend review</Button>
+                <Button className="rounded-xl bg-phx-ink text-white" disabled={isPending || aiBusy} onClick={validateDraft} type="button">Check the final email</Button>
               </div>
               {issues.length > 0 ? (
                 <div className="space-y-2">
@@ -1072,7 +1072,7 @@ export function EmailTemplateManager({
                 </div>
               ) : null}
               <div className="overflow-hidden rounded-xl border border-phx-line-strong bg-white">
-                {validation?.preview.html ? <iframe className="h-[620px] w-full bg-white" sandbox="" srcDoc={validation.preview.html} title="Backend email preview" /> : <div className="flex h-[620px] items-center justify-center px-6 text-center text-sm text-phx-ink-soft">Run backend review to render the final email.</div>}
+                {validation?.preview.html ? <iframe className="h-[620px] w-full bg-white" sandbox="" srcDoc={validation.preview.html} title="Backend email preview" /> : <div className="flex h-[620px] items-center justify-center px-6 text-center text-sm text-phx-ink-soft">Press “Check the final email” to see it as it will arrive.</div>}
               </div>
             </Card>
             <aside className="space-y-5">
@@ -1110,7 +1110,7 @@ export function EmailTemplateManager({
                         <Button aria-label={`Restore version ${entry.versionNumber}`} className="h-9 rounded-xl border border-phx-line-strong bg-white text-phx-ink" onClick={() => restoreTemplate(entry.versionNumber)} title={`Restore version ${entry.versionNumber}`} type="button" variant="secondary"><RotateCcw className="h-4 w-4" /></Button>
                       </div>
                     </div>
-                  )) : <p className="text-sm leading-6 text-phx-ink-soft">Load history to restore an older backend snapshot.</p>}
+                  )) : <p className="text-sm leading-6 text-phx-ink-soft">Load the history to go back to an older version.</p>}
                 </div>
               </Card>
             </aside>
@@ -1235,7 +1235,7 @@ function RecipientPreview({ validation }: { validation: ValidationState }) {
         <RecipientList label="BCC" recipients={validation.simulation.bcc} />
       </div>
       <p className="text-xs font-bold text-phx-ink-soft">
-        {validation.simulation.diagnostics.finalRecipientCount} final {plural(validation.simulation.diagnostics.finalRecipientCount, "recipient")}. {validation.duplicateRecipientsRemoved} {plural(validation.duplicateRecipientsRemoved, "duplicate")} removed by backend.
+        {validation.simulation.diagnostics.finalRecipientCount} final {plural(validation.simulation.diagnostics.finalRecipientCount, "recipient")}. {validation.duplicateRecipientsRemoved} {plural(validation.duplicateRecipientsRemoved, "duplicate")} removed by Phoenix.
       </p>
     </div>
   );

@@ -1010,10 +1010,10 @@ function WeeklyTrendChart({ trend }: { trend: WeeklyDashboard["trend"] }) {
             <stop offset="100%" stopColor="#F97316" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#94A3B8" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+        <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#64748B" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
         <YAxis
           tickFormatter={(value) => formatEgp(Number(value)).replace("EGP ", "")}
-          tick={{ fontSize: 11, fill: "#94A3B8" }}
+          tick={{ fontSize: 11, fill: "#64748B" }}
           axisLine={false}
           tickLine={false}
           width={46}
@@ -1111,7 +1111,7 @@ function WeekCrossMonthChart({ weekComparison }: { weekComparison: WeeklyDashboa
               dataKey={label}
               position="top"
               formatter={(value) => (Number(value) > 0 ? formatEgp(Number(value)).replace("EGP ", "") : "")}
-              style={{ fontSize: 9, fontWeight: 800, fill: LABEL_COLORS[i] }}
+              style={{ fontSize: 10, fontWeight: 800, fill: LABEL_COLORS[i] }}
             />
           </Bar>
         ))}

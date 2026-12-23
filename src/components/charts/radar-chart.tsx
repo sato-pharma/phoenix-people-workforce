@@ -40,7 +40,7 @@ export function RadarChart({
           <PolarGrid stroke="#E2E8F0" />
           <PolarAngleAxis
             dataKey={subjectKey}
-            tick={{ fontSize: 9, fontWeight: 800, fill: "#64748B" }}
+            tick={{ fontSize: 10, fontWeight: 800, fill: "#64748B" }}
           />
           <Radar
             dataKey={dataKey}

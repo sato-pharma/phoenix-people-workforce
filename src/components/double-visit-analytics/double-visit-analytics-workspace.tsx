@@ -1190,7 +1190,7 @@ export function DoubleVisitAnalyticsWorkspace({
             <Activity className="mx-auto h-12 w-12 text-slate-300" />
             <h2 className="mt-4 text-lg font-black text-slate-950">Visits Report not provisioned yet</h2>
             <p className="mx-auto mt-2 max-w-md text-sm font-medium text-slate-500">
-              Double Visit Analytics reads the field visits record (crm_visits_unified) — it isn&apos;t available in this environment yet.
+              Double Visit Analytics reads the field visits record, and that record is not available here yet.
             </p>
           </Card>
         ) : (

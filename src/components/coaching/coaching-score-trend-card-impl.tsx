@@ -42,8 +42,8 @@ export function CoachingScoreTrendCard({
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data} margin={{ top: 4, right: 12, left: -16, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} domain={[0, 100]} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#64748B" }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
+                <YAxis tick={{ fontSize: 10, fill: "#64748B" }} domain={[0, 100]} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
                 <Tooltip
                   contentStyle={{ borderRadius: 0, border: "1px solid #e2e8f0", fontSize: 12 }}
                   formatter={(value) => [`${Number(value ?? 0).toFixed(1)}%`, "Score"]}

@@ -589,7 +589,7 @@ export function TemplateStudio({
           {open ? "Hide" : loaded ? `Show ${templates.length}` : "Show"}
         </Button>
       }
-      description="A document uploaded here becomes a paper this system prints — no code, no deploy. A PDF is converted to images in your browser and its page size is read from the file itself."
+      description="A document uploaded here becomes a paper this system prints. A PDF is turned into pictures in your browser, and its page size is read from the file itself."
       title="Company templates"
     >
       {!open ? null : (

@@ -707,9 +707,9 @@ export function SosDashboard({
             <SafeResponsiveContainer minHeight={300}>
               <ComposedChart data={trendChartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
-                <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#94A3B8" }} minTickGap={8} />
-                <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
-                <YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={40} tickFormatter={(v: number) => formatNumber(v)} />
+                <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} minTickGap={8} />
+                <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
+                <YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={40} tickFormatter={(v: number) => formatNumber(v)} />
                 <Tooltip content={<ValueTooltip />} />
                 <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                 <Bar yAxisId="left" dataKey="Value" fill="#F97316" radius={[0, 0, 0, 0]} barSize={22} />
@@ -838,9 +838,9 @@ export function SosDashboard({
               <SafeResponsiveContainer minHeight={300}>
                 <ComposedChart data={paretoChartData} margin={{ top: 8, right: 8, bottom: 40, left: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} interval={0} angle={-35} textAnchor="end" height={70} />
-                  <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
-                  <YAxis yAxisId="right" orientation="right" domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={36} tickFormatter={(v: number) => `${v}%`} />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} interval={0} angle={-35} textAnchor="end" height={70} />
+                  <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
+                  <YAxis yAxisId="right" orientation="right" domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={36} tickFormatter={(v: number) => `${v}%`} />
                   <Tooltip content={<ValueTooltip />} />
                   <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                   <Bar yAxisId="left" dataKey="Value" radius={[0, 0, 0, 0]} barSize={16}>

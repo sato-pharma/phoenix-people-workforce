@@ -1210,19 +1210,19 @@ function IncentivePayoutCurveChart({
                   domain={[0, 150]}
                   ticks={[0, 30, 60, 90, 120, 150]}
                   allowDecimals={false}
-                  tick={{ fontSize: 10, fontWeight: 600, fill: "#94a3b8" }}
+                  tick={{ fontSize: 10, fontWeight: 600, fill: "#64748B" }}
                   tickLine={false}
                   axisLine={{ stroke: "#e2e8f0" }}
                   tickFormatter={(v: number) => `${v}%`}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fontWeight: 600, fill: "#94a3b8" }}
+                  tick={{ fontSize: 10, fontWeight: 600, fill: "#64748B" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(v: number) => `${v}%`}
                   width={48}
                 />
-                <ReferenceLine x={90} stroke="#dc2626" strokeDasharray="6 3" strokeOpacity={0.4} label={{ value: "90%", position: "top", fill: "#dc2626", fontSize: 9, fontWeight: 700 }} />
+                <ReferenceLine x={90} stroke="#dc2626" strokeDasharray="6 3" strokeOpacity={0.4} label={{ value: "90%", position: "top", fill: "#dc2626", fontSize: 10, fontWeight: 700 }} />
                 {resolvedMarkers.map((marker) => (
                   <ReferenceLine
                     key={marker.label}
@@ -1231,7 +1231,7 @@ function IncentivePayoutCurveChart({
                     strokeWidth={2}
                     strokeDasharray="4 2"
                     strokeOpacity={0.7}
-                    label={{ value: marker.label, position: marker.labelPosition, fill: marker.color, fontSize: 9, fontWeight: 700 }}
+                    label={{ value: marker.label, position: marker.labelPosition, fill: marker.color, fontSize: 10, fontWeight: 700 }}
                   />
                 ))}
                 <Tooltip
@@ -1334,7 +1334,7 @@ function IncentiveSchemeDescriptionCard() {
       <div className="mb-4 rounded border border-slate-100 bg-slate-50/60 px-3 py-2.5">
         <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-500">Semester Target</p>
         <p className="mt-1 text-sm font-bold text-slate-800">Basic Salary x 2 months</p>
-        <p className="mt-0.5 text-phx-xs text-slate-500">2 payouts per year - paid each semester</p>
+        <p className="mt-0.5 text-phx-xs text-slate-500">2 payouts a year, one each semester</p>
       </div>
 
       {/* Tiered bands */}
@@ -2421,7 +2421,7 @@ function OverviewPerformanceChart({ data }: { data: MedicalRepPortalData }) {
                     axisLine={{ stroke: "#e2e8f0" }}
                   />
                   <YAxis
-                    tick={{ fontSize: 10, fontWeight: 600, fill: "#94a3b8" }}
+                    tick={{ fontSize: 10, fontWeight: 600, fill: "#64748B" }}
                     tickLine={false}
                     axisLine={false}
                     tickFormatter={(value: number) => `${Math.round(value / 1000)}k`}
@@ -2433,7 +2433,7 @@ function OverviewPerformanceChart({ data }: { data: MedicalRepPortalData }) {
                       stroke="#f97316"
                       strokeDasharray="8 4"
                       strokeOpacity={0.25}
-                      label={{ value: "Avg Target", position: "insideTopRight", fill: "#f97316", fontSize: 9, fontWeight: 700 }}
+                      label={{ value: "Avg Target", position: "insideTopRight", fill: "#f97316", fontSize: 10, fontWeight: 700 }}
                     />
                   ) : null}
                   <Tooltip content={<PerformanceChartTooltip />} cursor={{ stroke: "#f97316", strokeDasharray: "4 4", strokeOpacity: 0.4 }} />

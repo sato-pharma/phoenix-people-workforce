@@ -148,7 +148,7 @@ export function AdminProfileForm({ profile }: { profile: Profile }) {
             {success && (
               <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
                 <CheckCircle2 className="h-4 w-4" />
-                Profile saved successfully.
+                Profile saved.
               </div>
             )}
 

@@ -967,7 +967,7 @@ const TrendChart = memo(function TrendChart({
                   />
                   <YAxis
                     axisLine={false}
-                    tick={{ fill: "#94a3b8", fontSize: 10, fontWeight: 600 }}
+                    tick={{ fill: "#64748B", fontSize: 10, fontWeight: 600 }}
                     tickFormatter={(value) => formatCompactCurrency(Number(value)).replace("EGP ", "")}
                     tickLine={false}
                     width={44}
@@ -986,7 +986,7 @@ const TrendChart = memo(function TrendChart({
                   <Tooltip content={<TrendTooltip />} cursor={{ fill: "rgba(15,23,42,0.03)" }} />
                   <ReferenceLine
                     ifOverflow="extendDomain"
-                    label={{ value: "100%", fill: "#10b981", fontSize: 9, fontWeight: 700, position: "insideTopRight" }}
+                    label={{ value: "100%", fill: "#10b981", fontSize: 10, fontWeight: 700, position: "insideTopRight" }}
                     stroke="#10b981"
                     strokeDasharray="4 4"
                     y={100}

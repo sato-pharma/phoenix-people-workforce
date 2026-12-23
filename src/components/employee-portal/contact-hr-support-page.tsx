@@ -439,7 +439,7 @@ export function ContactHRSupportPage({
               >
                 <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
                 <span className="min-w-0 break-words">
-                  Request submitted successfully.
+                  Request sent.
                   {alertNotDelivered
                     ? " HR could not be alerted automatically, but your request is saved and waiting in their queue."
                     : " HR has been alerted and you can follow it below."}

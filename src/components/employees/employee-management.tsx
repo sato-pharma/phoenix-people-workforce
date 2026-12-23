@@ -84,6 +84,7 @@ import { FROM_CANDIDATE_PARAM, workspaceCandidateHref } from "@/lib/recruitment/
 import { formatVacancyOptionLabel } from "@/lib/employees/vacancy-option-label";
 import { deriveSalaryFromNet } from "@/lib/payroll/salary-autofill";
 import { todayInCairo } from "@/lib/date-only";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 import { DECLINE_OFFER_WINDOW_DAYS, isDeclineOfferEligible } from "@/lib/resignations/decline-offer-eligibility";
 import { COMPANY_MAIL_DOMAIN } from "@/lib/new-hire-mailbox/address";
 import { cn } from "@/lib/utils";
@@ -3808,7 +3809,7 @@ export function EmployeeManagement({
                   <TextField
                     label="Qualification"
                     onChange={(value) => updateForm("qualification", value)}
-                    placeholder="e.g. Bachelor - license"
+                    placeholder="For example: Bachelor, licence"
                     value={form.qualification}
                   />
                   <TextField
@@ -4542,13 +4543,13 @@ export function EmployeeManagement({
               </div>
 
               <TextField
-                label="submitted_date"
+                label="Date submitted"
                 onChange={(value) => updateResignationForm("submittedDate", value)}
                 type="date"
                 value={resignationForm.submittedDate}
               />
               <TextField
-                label="effective_date"
+                label="Effective date"
                 onChange={(value) => updateResignationForm("effectiveDate", value)}
                 type="date"
                 value={resignationForm.effectiveDate}
@@ -4559,20 +4560,20 @@ export function EmployeeManagement({
                 hrId={resigningEmployee.hrId}
               />
               <SelectField
-                label="employee_status"
+                label="Employee status"
                 onChange={(value) => updateResignationForm("employeeStatus", value)}
                 options={resignationStatusOptions}
                 value={resignationForm.employeeStatus}
               />
               <TextField
-                label="reason"
+                label="Reason"
                 onChange={(value) => updateResignationForm("reason", value)}
                 placeholder="Employee resignation reason"
                 value={resignationForm.reason}
               />
               <label className="block md:col-span-2">
                 <span className="mb-1.5 block text-xs font-medium text-text-secondary">
-                  workflow_notes
+                  Notes
                 </span>
                 <textarea
                   className={cn(phxTextareaClassName, "min-h-28")}
@@ -4641,18 +4642,18 @@ export function EmployeeManagement({
                 <p className="font-semibold text-amber-900">{decliningEmployee.displayName}</p>
                 <p className="mt-1 text-sm text-amber-800">
                   {decliningEmployee.hrId} · {emptyText(decliningEmployee.positionTitle ?? decliningEmployee.jobTitle)} · {emptyText(decliningEmployee.areaName)}
-                  {decliningEmployee.hireDate ? ` · Hired ${decliningEmployee.hireDate.slice(0, 10)}` : ""}
+                  {decliningEmployee.hireDate ? ` · Hired ${cairoDate(decliningEmployee.hireDate)}` : ""}
                 </p>
               </div>
 
               <TextField
-                label="last_day_worked"
+                label="Last day worked"
                 onChange={(value) => updateDeclineOfferForm("lastWorkingDate", value)}
                 type="date"
                 value={declineOfferForm.lastWorkingDate}
               />
               <SelectField
-                label="enter_into_payroll"
+                label="Include in payroll"
                 onChange={(value) => updateDeclineOfferForm("includeInPayroll", value)}
                 options={declineOfferPayrollOptions}
                 tone="orange"
@@ -4772,7 +4773,7 @@ export function EmployeeManagement({
                   !transferOptions ||
                   transferOptions.vacantSeats.length + transferOptions.otherLineVacantSeats.length === 0
                 }
-                label="destination_seat"
+                label="New seat"
                 onChange={(value) => setTransferForm((current) => ({ ...current, toSeatId: value }))}
                 options={[...(transferOptions?.vacantSeats ?? []), ...(transferOptions?.otherLineVacantSeats ?? [])].map(
                   (seat) => ({
@@ -4800,22 +4801,22 @@ export function EmployeeManagement({
                 ) : null;
               })()}
               <TextField
-                label="effective_date"
+                label="Effective date"
                 onChange={(value) => setTransferForm((current) => ({ ...current, effectiveDate: value }))}
                 type="date"
                 value={transferForm.effectiveDate}
               />
               {transferOptions && transferOptions.currentSeats.length > 1 ? (
                 <SelectField
-                  label="seat_to_vacate"
+                  label="Seat to leave"
                   onChange={(value) => setTransferForm((current) => ({ ...current, fromSeatId: value }))}
                   options={transferOptions.currentSeats.map((seat) => ({ label: seat.label, value: seat.seatId }))}
-                  placeholder="They hold more than one seat - choose which one to vacate"
+                  placeholder="They hold more than one seat. Choose the one to leave"
                   value={transferForm.fromSeatId}
                 />
               ) : null}
               <TextField
-                label="reason"
+                label="Reason"
                 onChange={(value) => setTransferForm((current) => ({ ...current, reason: value }))}
                 placeholder="Why this move (kept in the audit log)"
                 value={transferForm.reason}

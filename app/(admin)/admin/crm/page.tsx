@@ -222,8 +222,7 @@ export default async function CrmHubPage({
           <p className="text-phx-2xs font-bold uppercase tracking-widest text-orange-600">CRM</p>
           <h1 className="text-xl font-bold tracking-[-0.01em] text-slate-950">CRM Master Data</h1>
           <p className="mt-1 text-xs leading-5 text-slate-500">
-            The exact mirror of the CRM — every visit and check-in pulled, with all columns and each record&apos;s
-            full raw payload. The single source every other Phoenix module reads from.
+            Every visit and check-in, with all its columns and the full original record. Every other Phoenix module reads from here.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -75,7 +75,7 @@ export function NotificationRoleRecipientsCenter({ initialPolicies }: { initialP
   return (
     <div className="space-y-4">
       <AdminSectionHeader
-        description="Which roles receive each cron-triggered system notification. Editing here changes the next run — not a display-only setting."
+        description="Which roles receive each automatic notification. A change here takes effect the next time it is sent."
         title="Notification Recipients"
       />
 

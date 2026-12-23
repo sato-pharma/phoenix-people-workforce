@@ -1610,7 +1610,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
         {submitSuccess ? (
           <div className="flex items-center gap-2.5 border border-emerald-200 bg-emerald-50 px-4 py-3 text-phx-md font-bold text-emerald-800 animate-in fade-in duration-300">
             <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-            <span>{isOnline ? "Request submitted successfully. Redirecting..." : "Request queued in this browser. It will retry when you are back online."}</span>
+            <span>{isOnline ? "Request sent. Opening your requests…" : "Request queued in this browser. It will retry when you are back online."}</span>
           </div>
         ) : null}
 

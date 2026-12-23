@@ -58,13 +58,13 @@ export function MultiLayerChart({
             dataKey={xAxisKey}
             axisLine={false}
             tickLine={false}
-            tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }}
+            tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }}
             minTickGap={10}
           />
           <YAxis
             axisLine={false}
             tickLine={false}
-            tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }}
+            tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }}
             tickFormatter={yAxisFormatter}
             width={35}
           />

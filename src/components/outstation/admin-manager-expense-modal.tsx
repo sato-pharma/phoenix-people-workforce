@@ -809,7 +809,7 @@ export function AdminManagerExpenseModal({
               <Loader2 className="h-5 w-5 animate-spin text-phx-accent" />
               <div>
                 <p className="text-sm font-black text-phx-ink">Calculating road distance…</p>
-                <p className="text-xs text-phx-ink-soft">Using Google Maps Routes API</p>
+                <p className="text-xs text-phx-ink-soft">Measured with Google Maps</p>
               </div>
             </div>
           ) : (

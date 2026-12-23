@@ -155,7 +155,7 @@ export function DistributionListsCenter({
 
       <div className="space-y-4">
         <AdminSectionHeader
-          description="Company addresses that live on Turbify. Turbify has no API, so Phoenix can never read or change a real alias — this compares what somebody last recorded against what the list says, and gives you the changes to make by hand."
+          description="Company addresses that live on Turbify. Turbify does not let Phoenix read or change an address, so this compares what was last recorded with what the list says, and gives you the changes to make by hand."
           title="Company Email Aliases"
         />
         <div className="grid gap-4">
@@ -288,7 +288,7 @@ function ListCard({
 
       {otherRules.length > 0 ? (
         <p className="mt-2.5 text-xs font-semibold text-phx-ink-faint">
-          Also filtered by {otherRules.join(" · ")} — edit those through the API for now.
+          Also filtered by {otherRules.join(" · ")} — those cannot be edited on this screen yet.
         </p>
       ) : null}
 

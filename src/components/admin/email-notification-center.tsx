@@ -260,7 +260,7 @@ export function EmailNotificationCenter({
 
       {!outboxStats.available ? (
         <div className="rounded-[16px] border border-[#FED7AA] bg-phx-accent-soft px-4 py-3 text-sm font-bold text-[#9A3412]">
-          Outbox statistics are unavailable — the notification outbox table is not deployed yet. Run the latest Supabase migration to see live counts.
+          The outbox counts are not available yet. They appear once this part of the system is switched on.
         </div>
       ) : null}
 
@@ -278,7 +278,7 @@ export function EmailNotificationCenter({
           value={outboxStats.available ? outboxStats.pending : "—"}
         />
         <AdminStatCard
-          description="Successfully accepted by the provider."
+          description="Accepted by the email provider."
           icon={<Check className="h-5 w-5" />}
           label="Sent"
           value={outboxStats.available ? outboxStats.sent : "—"}

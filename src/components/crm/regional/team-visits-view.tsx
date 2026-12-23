@@ -349,7 +349,7 @@ function DayCell({ day, fold = false, href, pace = null }: { day: TeamVisitDay; 
       {fold ? <FoldedTimes day={day} /> : <Times day={day} />}
       {href && day.times.length > 0 ? (
         <Link
-          className="mt-2 inline-block border border-slate-300 bg-white px-2.5 py-1 text-phx-xs font-black uppercase tracking-[0.1em] text-slate-800 hover:border-slate-900 hover:bg-slate-50"
+          className="mt-2 inline-flex min-h-8 items-center border border-slate-300 bg-white px-2.5 py-1 text-phx-xs font-black uppercase tracking-[0.1em] text-slate-800 hover:border-slate-900 hover:bg-slate-50"
           href={href}
         >
           Open the day →

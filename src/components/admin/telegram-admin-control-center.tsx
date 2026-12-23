@@ -304,7 +304,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
         <div className="rounded border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Pending Users</p>
           <p className="mt-2 text-2xl font-black text-slate-950">{data.summary.pendingCount}</p>
-          <p className="mt-1 text-xs font-semibold text-slate-500">Users who generated a token but did not finish linking.</p>
+          <p className="mt-1 text-xs font-semibold text-slate-500">People who started to connect but did not finish.</p>
         </div>
         <div className="rounded border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Last Telegram Test</p>
@@ -318,7 +318,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Production Pilot Health</p>
             <h2 className="mt-1 text-lg font-black text-slate-950">Admin-only readiness</h2>
-            <p className="mt-1 text-sm text-slate-600">Read-only checks for the controlled Telegram pilot. Secrets and payload bodies are never shown.</p>
+            <p className="mt-1 text-sm text-slate-600">Checks on the Telegram connection. Nothing here changes it, and no secret or message text is shown.</p>
           </div>
           {healthBadge(data.pilotHealth.safeForAdminPilot, "Pilot ready", "Review required")}
         </div>
@@ -378,8 +378,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Bot Setup &amp; Rollout</p>
             <h2 className="mt-1 text-lg font-black text-slate-950">Provision once, then invite by email</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Provisioning validates the bot token, points the Telegram webhook at this deployment (secret-protected), and publishes the bot
-              profile. Invitations email every active, not-yet-connected employee a personal one-click connect link from the Phoenix template.
+              “Set up the bot” checks the bot&apos;s key, connects Telegram to this copy of Phoenix and publishes the bot&apos;s profile. Invitations email every active employee who is not connected yet a personal one-click link.
             </p>
           </div>
         </div>
@@ -392,7 +391,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
             type="button"
           >
             <Rocket className="h-4 w-4" />
-            {busy === "provision_bot" ? "Provisioning…" : "Provision bot & webhook"}
+            {busy === "provision_bot" ? "Provisioning…" : "Set up the bot"}
           </button>
           <button
             className="inline-flex items-center gap-2 rounded border border-orange-200 bg-orange-600 px-3.5 py-2 text-sm font-bold text-white disabled:opacity-50"

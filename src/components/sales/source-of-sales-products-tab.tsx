@@ -485,7 +485,7 @@ export function SourceOfSalesProductsTab({
             </Button>
           </div>
         )}
-        description="Product reference rows stored in Supabase Source of Sales."
+        description="The products Source of Sales knows."
         title="Products Reference"
       >
         <div className="border-b border-phx-line p-4 md:p-5">

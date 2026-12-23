@@ -660,7 +660,7 @@ export function RetentionWorkspace({
       {conversations.length === 0 ? (
         <p className="mt-5 border border-slate-200 bg-white px-4 py-8 text-center text-[12px] font-semibold text-slate-500">
           {data?.schemaReady === false
-            ? "Nothing to show until the migration reaches this environment."
+            ? "Nothing to show yet. This page fills once this part of the system is switched on."
             : "No conversations match this filter."}
         </p>
       ) : null}

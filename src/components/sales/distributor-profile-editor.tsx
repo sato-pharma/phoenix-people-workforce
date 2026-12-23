@@ -161,7 +161,7 @@ export function DistributorProfileEditor({ initialProfiles }: { initialProfiles:
   return (
     <div className="space-y-5">
       <AdminPageHero
-        description="Edit how the system reads each distributor's monthly (Source of Sales) file, or onboard a new distributor — without a code deploy. A saved mapping fully overrides the built-in one for that distributor; reset returns it to built-in."
+        description="Edit how the system reads each distributor's monthly (Source of Sales) file, or add a new distributor. A saved mapping replaces the built-in one for that distributor; reset brings the built-in one back."
         eyebrow="Sales Operations · Column mapping"
         icon={<Save className="h-4 w-4" />}
         title="Distributor Column Mapping"

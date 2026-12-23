@@ -800,12 +800,7 @@ export function DeviceRegisterWorkspace({
               Or pull the fleet from Action1
             </p>
             <p className="mt-1.5 text-[11px] font-semibold leading-relaxed text-slate-500">
-              Every machine running the Action1 agent, with its manufacturer, model, serial number,
-              processor and memory read off the endpoint itself rather than copied by hand. Devices
-              arrive in stock and nobody is signed for anything. The import result then lists each
-              one with a Hand over button: choose who is signing for it, and that press is what the
-              custody receipt records. A machine already in the register comes back as a skip, so
-              this is safe to run again whenever a laptop is set up.
+              Every machine running the Action1 agent, with its manufacturer, model, serial number, processor and memory read from the machine itself rather than copied by hand. Devices arrive in stock and nobody is signed for anything. The import result then lists each one with a Hand over button: choose who is signing for it, and that press is what the custody receipt records. A machine already in the register is skipped, so this is safe to run again whenever a laptop is set up.
             </p>
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
               <button

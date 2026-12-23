@@ -1793,7 +1793,7 @@ function ValidationResultPanel({
           <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 px-4 py-3">
             <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
             <div>
-              <p className="text-sm font-black text-emerald-700">Stored successfully — period {result.weekStart ?? "—"}</p>
+              <p className="text-sm font-black text-emerald-700">Saved — period {result.weekStart ?? "—"}</p>
               <p className="text-xs font-medium text-emerald-600 mt-0.5">{result.rowCount} rows saved. The Recent uploads table has been refreshed.</p>
             </div>
           </div>

@@ -437,7 +437,7 @@ export function MarketingBulkUploadPanel() {
       {result && phase === "done" && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <SummaryCard label="Successfully Imported" value={result.imported} color="text-emerald-600" />
+            <SummaryCard label="Imported" value={result.imported} color="text-emerald-600" />
             <SummaryCard label="Failed" value={result.failed} color={result.failed > 0 ? "text-red-600" : "text-slate-400"} />
           </div>
 

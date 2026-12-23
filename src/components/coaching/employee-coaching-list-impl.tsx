@@ -631,8 +631,8 @@ function ScoreTrendChart({ data, title }: { data: { avg: number; count: number; 
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 4, right: 12, left: -16, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
-              <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} domain={[0, 100]} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#64748B" }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
+              <YAxis tick={{ fontSize: 10, fill: "#64748B" }} domain={[0, 100]} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
               <Tooltip contentStyle={{ borderRadius: 0, border: "1px solid #e2e8f0", fontSize: 12 }} formatter={(value) => [`${Number(value ?? 0).toFixed(1)}%`, "Score"]} />
               <Line type="monotone" dataKey="avg" stroke="#ea580c" strokeWidth={2} dot={{ r: 3, fill: "#ea580c", stroke: "#fff", strokeWidth: 2 }} activeDot={{ r: 5 }} />
             </LineChart>
@@ -653,7 +653,7 @@ function RepComparisonChart({ data }: { data: { avg: number; name: string; fullN
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} layout="vertical" margin={{ top: 0, right: 12, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
-              <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
+              <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10, fill: "#64748B" }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
               <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11, fill: "#334155" }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
               <Tooltip contentStyle={{ borderRadius: 0, border: "1px solid #e2e8f0", fontSize: 12 }} formatter={(value) => [`${Number(value ?? 0).toFixed(1)}%`, "Avg Score"]} />
               <Bar dataKey="avg" radius={0} barSize={20}>
@@ -682,7 +682,7 @@ function CoachingRadarChart({ data, wide = false }: { data: { dimension: string;
               <RadarChart cx="50%" cy="50%" outerRadius="80%" data={data}>
                 <PolarGrid stroke="#e2e8f0" />
                 <PolarAngleAxis dataKey="dimension" tick={{ fontSize: 10, fill: "#64748b" }} />
-                <PolarRadiusAxis angle={90} domain={[0, 100]} tick={{ fontSize: 9, fill: "#94a3b8" }} axisLine={false} />
+                <PolarRadiusAxis angle={90} domain={[0, 100]} tick={{ fontSize: 10, fill: "#64748B" }} axisLine={false} />
                 <Radar name="Score" dataKey="value" stroke="#ea580c" fill="#ea580c" fillOpacity={0.15} strokeWidth={2} />
               </RadarChart>
             </ResponsiveContainer>

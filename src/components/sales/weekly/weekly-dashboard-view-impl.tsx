@@ -938,7 +938,7 @@ function HorizontalValueChart({ rows, title }: { rows: WeeklyRanked[]; title: st
           <ResponsiveContainer height="100%" width="100%">
             <BarChart data={chartRows} layout="vertical" margin={{ bottom: 4, left: 8, right: 18, top: 6 }}>
               <CartesianGrid horizontal={false} stroke="#E2E8F0" strokeDasharray="4 8" />
-              <XAxis axisLine={false} tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: 700 }} tickFormatter={(value) => compactNumber(Number(value))} tickLine={false} type="number" />
+              <XAxis axisLine={false} tick={{ fill: "#64748B", fontSize: 10, fontWeight: 700 }} tickFormatter={(value) => compactNumber(Number(value))} tickLine={false} type="number" />
               <YAxis axisLine={false} dataKey="label" tick={{ fill: "#334155", fontSize: 10, fontWeight: 700 }} tickLine={false} type="category" width={112} />
               <Tooltip formatter={(value) => money(Number(value))} labelFormatter={(_, payload) => payload?.[0]?.payload?.name ?? ""} />
               <Bar dataKey="salesValue" fill="#F97316" radius={[0, 0, 0, 0]} />
@@ -1006,7 +1006,7 @@ function BranchSalesStockChart({ rows, unitsFor }: { rows: readonly WeeklyBranch
             <BarChart data={chartRows} margin={{ bottom: 4, left: -8, right: 14, top: 8 }}>
               <CartesianGrid stroke="#E2E8F0" strokeDasharray="4 8" vertical={false} />
               <XAxis axisLine={false} dataKey="label" height={48} interval={0} tick={<SlotWrappedTick />} tickLine={false} />
-              <YAxis axisLine={false} tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: 700 }} tickFormatter={(value) => compactNumber(Number(value))} tickLine={false} width={46} />
+              <YAxis axisLine={false} tick={{ fill: "#64748B", fontSize: 10, fontWeight: 700 }} tickFormatter={(value) => compactNumber(Number(value))} tickLine={false} width={46} />
               <Tooltip formatter={(value, name) => [num(Number(value)), name === "salesUnits" ? "Sales units" : "Stock units"]} labelFormatter={(_, payload) => payload?.[0]?.payload?.name ?? ""} />
               <Bar dataKey="salesUnits" fill="#F97316" radius={[0, 0, 0, 0]} />
               <Bar dataKey="stockUnits" fill="#2563EB" radius={[0, 0, 0, 0]} />
@@ -1067,7 +1067,7 @@ function ZeroSalesStockChart({ rows, unitsFor }: { rows: readonly WeeklyBranchRo
           <ResponsiveContainer height="100%" width="100%">
             <BarChart data={chartRows} layout="vertical" margin={{ bottom: 4, left: 8, right: 18, top: 6 }}>
               <CartesianGrid horizontal={false} stroke="#E2E8F0" strokeDasharray="4 8" />
-              <XAxis axisLine={false} tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: 700 }} tickFormatter={(value) => compactNumber(Number(value))} tickLine={false} type="number" />
+              <XAxis axisLine={false} tick={{ fill: "#64748B", fontSize: 10, fontWeight: 700 }} tickFormatter={(value) => compactNumber(Number(value))} tickLine={false} type="number" />
               <YAxis axisLine={false} dataKey="label" tick={{ fill: "#334155", fontSize: 10, fontWeight: 700 }} tickLine={false} type="category" width={112} />
               <Tooltip formatter={(value) => [num(Number(value)), "Stock units"]} labelFormatter={(_, payload) => payload?.[0]?.payload?.branchName ?? ""} />
               <Bar dataKey="stockUnits" fill="#0F766E" radius={[0, 0, 0, 0]} />
@@ -1775,7 +1775,7 @@ function TrendStrip({ trend, selected }: { trend: WeeklyDashboard["trend"]; sele
             />
             <YAxis
               axisLine={false}
-              tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: 600 }}
+              tick={{ fill: "#64748B", fontSize: 10, fontWeight: 600 }}
               tickFormatter={compactEgp}
               tickLine={false}
               width={48}
@@ -1796,7 +1796,7 @@ function TrendStrip({ trend, selected }: { trend: WeeklyDashboard["trend"]; sele
                 <ReferenceLine
                   ifOverflow="extendDomain"
                   key={boundary}
-                  label={{ fill: "#94A3B8", fontSize: 9, fontWeight: 700, position: "insideTopRight", value: boundary.slice(0, 4) }}
+                  label={{ fill: "#94A3B8", fontSize: 10, fontWeight: 700, position: "insideTopRight", value: boundary.slice(0, 4) }}
                   stroke="#CBD5E1"
                   strokeDasharray="2 4"
                   x={boundary}

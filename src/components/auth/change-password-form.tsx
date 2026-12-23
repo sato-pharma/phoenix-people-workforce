@@ -88,7 +88,7 @@ export function ChangePasswordForm() {
         <div className="flex items-start gap-3">
           <CheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
           <div>
-            <p className="text-sm font-semibold text-emerald-800">Password changed successfully.</p>
+            <p className="text-sm font-semibold text-emerald-800">Password changed.</p>
             <p className="mt-0.5 text-xs text-emerald-700">
               Your new password is active. Other sessions on different devices will be signed out on their next activity.
             </p>

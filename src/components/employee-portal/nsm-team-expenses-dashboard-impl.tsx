@@ -228,13 +228,13 @@ export function NsmTeamExpensesDashboard({
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis
                     dataKey="month"
-                    tick={{ fontSize: 10, fill: "#94a3b8" }}
+                    tick={{ fontSize: 10, fill: "#64748B" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     yAxisId="expenses"
-                    tick={{ fontSize: 10, fill: "#94a3b8" }}
+                    tick={{ fontSize: 10, fill: "#64748B" }}
                     tickFormatter={(value) => compactEgp(Number(value))}
                     axisLine={false}
                     tickLine={false}
@@ -243,7 +243,7 @@ export function NsmTeamExpensesDashboard({
                   <YAxis
                     yAxisId="trips"
                     orientation="right"
-                    tick={{ fontSize: 10, fill: "#94a3b8" }}
+                    tick={{ fontSize: 10, fill: "#64748B" }}
                     axisLine={false}
                     tickLine={false}
                     width={28}
@@ -287,7 +287,7 @@ export function NsmTeamExpensesDashboard({
                 >
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis
-                    tick={{ fontSize: 10, fill: "#94a3b8" }}
+                    tick={{ fontSize: 10, fill: "#64748B" }}
                     tickFormatter={(value) => compactEgp(Number(value))}
                     type="number"
                     axisLine={false}
