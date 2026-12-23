@@ -77,6 +77,7 @@ import {
   type SeatedPlaceDraft,
   type SharedPlaceKind,
   type SharedPlaceNamed,
+  APPROVED_BUILDING_BASIS,
 } from "@/lib/phoenix-crm/shared-place-rules";
 import { placePoint } from "@/lib/phoenix-crm/entry-rules";
 import { approvalLockFor } from "@/lib/phoenix-crm/server/super-admin-approval";
@@ -970,6 +971,7 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
   for (const customerId of validatedNow) await withdrawValidateAgainNoticeQuietly(customerId);
   if (validatedNow.length > 0) {
     await afterResponse("phoenix-crm: share venue validations across the lines", async () => {
+      if (decision === "approve") await measureBuildingsOwnHospitalQuietly(viewer, result);
       for (const customerId of validatedNow) await shareAcrossLinesQuietly(customerId);
     });
   }
@@ -986,7 +988,7 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
   if (decision === "reject") {
     const rejectedBuilding = String(result.shared_place_id);
     await afterResponse("phoenix-crm: follow a rejected building's line copies", async () => {
-      const seats = await selectByIds<Row>("phoenix_crm_places", "id", "shared_place_id", [rejectedBuilding], (query) => query.eq("status", "retired"));
+      const seats = await placesOfBuilding(rejectedBuilding, "retired");
       await followLineTwinCopiesQuietly(seats.map((seat) => String(seat.id)), viewer.config.settings, { retired: true, keepDistances: true });
     });
   }
@@ -1006,6 +1008,38 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
   };
 }
 
+/** A building's seats, and the hospital the building is: that place is its own, so it is found by its basis. */
+async function placesOfBuilding(sharedPlaceId: string, status: "active" | "retired"): Promise<Row[]> {
+  const columns = "id, customer_id, seat_id, is_test";
+  const [seats, own] = await Promise.all([
+    selectByIds<Row>("phoenix_crm_places", columns, "shared_place_id", [sharedPlaceId], (query) => query.eq("status", status)),
+    selectByIds<Row>("phoenix_crm_places", columns, "trusted_basis->>shared_place_id", [sharedPlaceId], (query) =>
+      query.eq("status", status).eq("trusted_basis->>kind", APPROVED_BUILDING_BASIS),
+    ),
+  ]);
+  return [...seats, ...own];
+}
+
+/**
+ * The hospital the building IS (owner, 23 Dec 2026: "Make it automatic") was validated with it and had no place
+ * until now, so its visits never measured are measured, as after any validation. 🔴 On an APPROVAL only: a rejected
+ * building measures no visit again (owner, 19 Nov 2026). A seated customer is not here: his were at his seating.
+ */
+async function measureBuildingsOwnHospitalQuietly(viewer: PhoenixCrmViewer, approved: Row): Promise<void> {
+  const validated = Array.isArray(approved.validated) ? (approved.validated as Row[]) : [];
+  for (const row of validated) {
+    if (row.own_building !== true) continue;
+    await restampVisitLocationsQuietly({
+      seatId: String(approved.seat_id),
+      isTest: approved.is_test === true,
+      customerId: String(row.customer_id),
+      actorHrId: viewer.hrId,
+      settings: viewer.config.settings,
+      scope: "unplaced",
+    });
+  }
+}
+
 /**
  * Measure again every visit to the customers seated in one venue, after the venue's places were brought
  * back (`active`, a rejection taken back). A rejection calls it no more (owner, 19 Nov 2026: a send-back
@@ -1018,9 +1052,7 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
  */
 async function restampSeatedCustomersQuietly(viewer: PhoenixCrmViewer, sharedPlaceId: string, seated: "active" | "retired"): Promise<void> {
   try {
-    const places = await selectByIds<Row>("phoenix_crm_places", "id, customer_id, seat_id, is_test", "shared_place_id", [sharedPlaceId], (query) =>
-      query.eq("status", seated),
-    );
+    const places = await placesOfBuilding(sharedPlaceId, seated);
     const measured = new Set<string>();
     for (const place of places) {
       const customerId = text(place.customer_id);
@@ -1132,13 +1164,15 @@ export async function loadSharedPlaceRefusalsForCustomers(
   customerIds: ReadonlyArray<string | null | undefined>,
 ): Promise<Map<string, SharedPlaceRefusalForCustomer>> {
   const byCustomer = new Map<string, SharedPlaceRefusalForCustomer>();
-  const places = await selectByIds<Row>(
-    "phoenix_crm_places",
-    "id, customer_id, shared_place_id, created_by_hr_id, retired_at",
-    "customer_id",
-    customerIds,
-    (query) => query.eq("status", "retired").not("shared_place_id", "is", null),
-  );
+  const places = (
+    await selectByIds<Row>(
+      "phoenix_crm_places",
+      "id, customer_id, shared_place_id, trusted_basis, created_by_hr_id, retired_at",
+      "customer_id",
+      customerIds,
+      (query) => query.eq("status", "retired").or("shared_place_id.not.is.null,trusted_basis->>kind.eq.approved_building"),
+    )
+  ).map((place): Row => ({ ...place, shared_place_id: text(place.shared_place_id) ?? text(record(place.trusted_basis).shared_place_id) }));
   if (places.length === 0) return byCustomer;
   // The LATEST retired seating is the one he is waiting on, exactly as the latest refusal is.
   const latest = new Map<string, Row>();
@@ -1276,7 +1310,7 @@ export async function restoreSharedPlace(viewer: PhoenixCrmViewer, raw: unknown)
  */
 export async function followRestoredSharedPlaceQuietly(viewer: PhoenixCrmViewer, sharedPlaceId: string): Promise<void> {
   try {
-    const seats = await selectByIds<Row>("phoenix_crm_places", "id, customer_id", "shared_place_id", [sharedPlaceId], (query) => query.eq("status", "active"));
+    const seats = await placesOfBuilding(sharedPlaceId, "active");
     const seated = await selectByIds<Row>("phoenix_crm_customers", "id, status", "id", [...new Set(seats.map((seat) => text(seat.customer_id)))]);
     const inUse = seated.filter((customer) => customer.status === "active").map((customer) => String(customer.id));
     for (const customerId of inUse) await withdrawValidateAgainNoticeQuietly(customerId);

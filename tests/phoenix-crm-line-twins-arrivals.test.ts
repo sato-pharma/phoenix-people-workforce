@@ -184,9 +184,9 @@ async function anApprovedAddIsShared(): Promise<void> {
 /** 4. 🔴 The Super Admin's rejection of a BUILDING is never undone in silence, whoever arrives. */
 async function aRejectedBuildingHolds(): Promise<void> {
   const at = "2026-12-15T21:55:08.123456+00:00";
-  const tables = (over: { building?: Row; reviews?: Row[] } = {}) => ({
+  const tables = (over: { building?: Row; reviews?: Row[]; own?: Row } = {}) => ({
     phoenix_crm_customers: [customer(71, SEATS.aif), validated(72, SEATS.pedia)],
-    phoenix_crm_places: [place(81, 71, SEATS.aif, { point_source: "shared_place", status: "retired", retired_at: at, shared_place_id: id(99) }), place(82, 72, SEATS.pedia)],
+    phoenix_crm_places: [place(81, 71, SEATS.aif, { point_source: "shared_place", status: "retired", retired_at: at, shared_place_id: id(99), ...over.own }), place(82, 72, SEATS.pedia)],
     phoenix_crm_shared_places: [{ id: id(99), status: "retired", decided_at: at, refusal_reason: "schedule_missing", ...over.building }],
     phoenix_crm_validation_reviews: over.reviews ?? [],
   });
@@ -204,6 +204,11 @@ async function aRejectedBuildingHolds(): Promise<void> {
   assert.deepEqual(await sharedBy({ reviews: [review("2026-12-05T11:00:00+00:00")] }, 71), [], "an approval OLDER than the rejection does not answer it");
   assert.deepEqual(await sharedBy({ reviews: [review("2026-12-16T11:00:00+00:00")] }, 71), [id(71)], "a later approval does");
   assert.deepEqual(await sharedBy({ building: { decided_at: "2026-10-01T08:00:00+00:00", status: "active" } }, 71), [id(71)], "a place taken out of a building still in use is not a rejected building");
+  // The hospital the building IS (23 Dec 2026): a place of its own that names the building in its basis, and an approved review.
+  const own: Row = { point_source: "photo", shared_place_id: null, trusted_basis: { kind: "approved_building", shared_place_id: id(99) } };
+  assert.deepEqual(await sharedBy({ own, reviews: [review("2026-12-05T11:00:00+00:00")] }, 71), [], "🔴 the building's own hospital waits too, though its review still says approved");
+  assert.deepEqual(await sharedBy({ own, reviews: [review("2026-12-05T11:00:00+00:00")] }, 72), [], "whichever line is validated");
+  assert.deepEqual(await sharedBy({ own: { ...own, trusted_basis: { kind: "trusted_point" } } }, 71), [id(71)], "a retired place of any other kind is no building's rejection");
 }
 
 /** 5. A copy whose source was removed is offered to the third line — the step that returned at once before. */

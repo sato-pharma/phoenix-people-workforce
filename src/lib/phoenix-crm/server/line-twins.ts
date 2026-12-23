@@ -119,15 +119,19 @@ async function readAll(table: string, columns: string, scope: WorldScope, tune: 
  * The seats a REJECTED building took with it, each written as a decided review: rejecting a building retires
  * it and every place seated in it at the one instant it was decided, so `retired_at` = the building's
  * `decided_at` names exactly those (a seat rejected on its own carries its own time, and its own review).
+ *
+ * The hospital the building IS goes with it (23 Dec 2026): its place is its own, so the building is read from its
+ * basis. Without it his approved review would still be the last word, and another line would validate it again.
  */
 async function loadBuildingRejections(scope: WorldScope): Promise<Row[]> {
-  const seats = await readAll(
+  const taken = await readAll(
     "phoenix_crm_places",
-    "id, customer_id, shared_place_id, retired_at",
+    "id, customer_id, shared_place_id, retired_at, trusted_basis",
     scope,
-    (query) => query.eq("status", "retired").not("shared_place_id", "is", null),
+    (query) => query.eq("status", "retired").or("shared_place_id.not.is.null,trusted_basis->>kind.eq.approved_building"),
     "The places taken out of a building",
   );
+  const seats = taken.map((row): Row => ({ ...row, shared_place_id: text(row.shared_place_id) ?? text((row.trusted_basis as Row | null)?.shared_place_id) }));
   const buildings = new Map(
     (await selectByIds<Row>("phoenix_crm_shared_places", "id, status, decided_at, refusal_reason", "id", [...new Set(seats.map((row) => String(row.shared_place_id)))])).map((row) => [
       String(row.id),
