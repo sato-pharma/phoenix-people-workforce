@@ -385,6 +385,8 @@ async function checkBuildsAndReadsBack(): Promise<void> {
     existing: [
       // One already validated: his hours are the rep's, and the sheet must not invite them to be retyped.
       { acceptsHours: false, daysAndHours: "Sat 5:00 PM – 8:00 PM", grade: "A", listType: "PM", name: "Dr Already There", speciality: "Pediatrics", status: "On the list" },
+      // One still waiting whose hours came from an earlier sheet: they are printed, and still his to change.
+      { acceptsHours: true, daysAndHours: "Sat 5:00 PM – 8:00 PM", grade: "A", listType: "PM", name: "Dr Waiting With Hours", speciality: "Pediatrics", status: "Waiting to be validated" },
       // One still waiting, with nothing known: this is the row the SFE writes the hours on.
       { acceptsHours: true, daysAndHours: null, grade: "B", listType: "AM", name: "Dr Waiting To Be Seen", speciality: "Internal medicine", status: "Waiting to be validated" },
       // Validated with no hours recorded: the cell must say it will do nothing, or the sheet invites
@@ -494,16 +496,23 @@ async function checkBuildsAndReadsBack(): Promise<void> {
     existingRows.push({ cells: line, row: rowNumber });
   }
 
-  // The customer who already HAS hours: they are printed, and they survive the trip through Excel. If
+  // The waiting customer who already HAS hours: they are printed, and they survive the trip through Excel. If
   // this drifts, re-uploading an untouched sheet rewrites a clinic's evening and nothing notices.
   const hoursAsRead = readTemplateHoursRows(existingRows);
-  const alreadyThere = hoursAsRead.find((entry) => entry.name === "Dr Already There");
-  assert.ok(alreadyThere, "the hours printed for a customer who has them read back off the emitted sheet");
+  const withHours = hoursAsRead.find((entry) => entry.name === "Dr Waiting With Hours");
+  assert.ok(withHours, "the hours printed for a waiting customer read back off the emitted sheet");
   assert.deepEqual(
-    alreadyThere?.timings.map((timing) => `${timing.weekday}:${timing.startMinute}-${timing.endMinute}`),
+    withHours?.timings.map((timing) => `${timing.weekday}:${timing.startMinute}-${timing.endMinute}`),
     ["6:1020-1200"],
     "as the same Saturday evening, not as a date Excel invented",
   );
+  // The same hours printed for a validated customer are the rep's, so they are never sent (23 Dec 2026).
+  assert.match(
+    String(existingRows.find((entry) => String(entry.cells.name ?? "") === "Dr Already There")?.cells.daysAndHours ?? ""),
+    /5:00 PM/,
+    "a validated customer's hours are still printed",
+  );
+  assert.ok(!hoursAsRead.some((entry) => entry.name === "Dr Already There"), "and never read back");
   assert.ok(
     !hoursAsRead.some((entry) => entry.name === "Dr Waiting To Be Seen"),
     "and the one with an empty cell yields nothing at all — the sheet prints every customer, few get hours",

@@ -16,6 +16,7 @@
 --   drop function public.phoenix_crm_file_and_decide_request(jsonb);
 
 begin;
+set local lock_timeout = '5s';
 
 create or replace function public.phoenix_crm_file_and_decide_request(p jsonb)
 returns jsonb
