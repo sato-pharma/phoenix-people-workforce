@@ -50,11 +50,13 @@ import { CrmGetHelp } from "@/components/phoenix-crm/get-help";
 import { capturedLocationText, type CapturedPhoto } from "@/components/phoenix-crm/live-photo-capture";
 import { useLocationWarmUp } from "@/components/phoenix-crm/location-receiver";
 import { CrmPhotoThumb } from "@/components/phoenix-crm/photo";
+import { SameSpotNote } from "@/components/phoenix-crm/same-spot-note";
 import { CrmCustomerKindField } from "@/components/phoenix-crm/speciality-field";
 import { customerKindProblem, defaultCustomerType } from "@/lib/phoenix-crm/speciality-list";
 import {
   emptyPlaceDraft,
   PlaceEditor,
+  placeDraftPoint,
   placeDraftProblem,
   placePayload,
   ramadanHoursNote,
@@ -112,6 +114,7 @@ import { LOCATION_CHECKING_TEXT, LOCATION_CHECKING_TITLE } from "@/lib/phoenix-c
 import { SCHEDULE_RETAKE_CODE, scheduleHeldText, type ScheduleHeldBecause } from "@/lib/phoenix-crm/schedule-rules";
 import { awaitsValidation, listMovesFor, type ListMove } from "@/lib/phoenix-crm/list-request-rules";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
+import { sameSpotCustomers } from "@/lib/phoenix-crm/same-spot-rules";
 import { SEATED_PLACE_NO_SESSION, SEATED_PLACE_NO_VENUE, SEATING_AWAY_CODE, SHARED_PLACE_TITLE } from "@/lib/phoenix-crm/shared-place-rules";
 import { TIMETABLE_ADD_NO_PHOTO } from "@/lib/phoenix-crm/timetable-pages-rules";
 import { weekTimingsText } from "@/lib/phoenix-crm/timings";
@@ -558,6 +561,9 @@ export function ValidateScreen({
   const [phone, setPhone] = useState("");
   const [grade, setGrade] = useState<PhoenixCrmGrade | null>(null);
   const [sameName, setSameName] = useState<ListCustomer[] | null>(null);
+  /** Hospitals he already has at this spot: asked about once, never refused (same-spot-rules.ts). */
+  const [sameSpot, setSameSpot] = useState<ListCustomer[]>([]);
+  const [spotAnswered, setSpotAnswered] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Owner, 2026-10-14: validating is a form of steps, one at a time, in the order the rep does them.
@@ -686,7 +692,18 @@ export function ValidateScreen({
     );
   }
 
-  async function save(allowSameName: boolean) {
+  /** The hospitals he already has where this new one was captured, at its own door only (never a seating). */
+  function sameSpotNow(): ListCustomer[] {
+    if (subject.mode !== "new" || door === "shared") return [];
+    return sameSpotCustomers({
+      listType,
+      name: cleanName,
+      point: placeDraftPoint(draft),
+      customers: view.customers.filter((customer) => customer.status !== "dropped"),
+    });
+  }
+
+  async function save(allowSameName: boolean, differentPlace = allowSameName || spotAnswered) {
     if (saving) return;
     const gap = clientProblem();
     const photo = door === "shared" ? seated.photo : draft.photo;
@@ -698,9 +715,12 @@ export function ValidateScreen({
       setProblem(gap ?? PHOTO_NEEDED);
       return;
     }
-    setSaving(true);
     setProblem(null);
     setSameName(null);
+    const atThisSpot = differentPlace ? [] : sameSpotNow();
+    setSameSpot(atThisSpot);
+    if (atThisSpot.length > 0) return;
+    setSaving(true);
     try {
       const standingAt = door === "shared" ? await readFix() : null;
       const result = await crmPost<ValidateResult>("/api/phoenix-crm/list/validate", payloadFor(photo, allowSameName, standingAt), "result");
@@ -768,6 +788,12 @@ export function ValidateScreen({
       }
       setProblem(messageOf(error));
     }
+  }
+
+  /** His answer stands for a second press after a lost connection: he is never asked twice about one capture. */
+  function saveAsDifferentPlace() {
+    setSpotAnswered(true);
+    void save(false, true);
   }
 
   const referenceAddress = referenceAddressText(subjectReference);
@@ -840,6 +866,9 @@ export function ValidateScreen({
   function goStep(next: number) {
     setStep(next);
     setProblem(null);
+    setSameSpot([]);
+    // Another step can change who or where he is adding, so the question is open again.
+    setSpotAnswered(false);
     window.requestAnimationFrame(() => {
       const top = topRef.current;
       if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: "start" });
@@ -1109,7 +1138,7 @@ export function ValidateScreen({
         </CrmBlock>
       ) : null}
 
-      {gap || problem || (step === 6 && sameName) ? (
+      {gap || problem || (step === 6 && (sameName || sameSpot.length > 0)) ? (
         <CrmBlock className="border-t border-slate-100">
           {problem ? (
             <CrmNote className="mb-3" tone="bad">
@@ -1117,6 +1146,9 @@ export function ValidateScreen({
             </CrmNote>
           ) : gap ? (
             <p className="text-sm font-semibold text-slate-500">{gap}</p>
+          ) : null}
+          {step === 6 && sameSpot.length > 0 ? (
+            <SameSpotNote matches={sameSpot} onDifferent={saveAsDifferentPlace} onGoBack={close} saving={saving} />
           ) : null}
           {step === 6 && sameName ? (
             <CrmNote className="mb-3" title="A customer with this name is already on the list" tone="warn">

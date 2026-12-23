@@ -31,13 +31,15 @@ import { DoctorNameFields } from "@/components/phoenix-crm/pm-name-fields";
 import { customerMetaText, listText } from "@/components/phoenix-crm/labels";
 import { releaseCapturedPhoto } from "@/components/phoenix-crm/captured-photo";
 import { useLocationWarmUp } from "@/components/phoenix-crm/location-receiver";
-import { emptyPlaceDraft, PlaceEditor, placeDraftProblem, placePayload, type PlaceDraftState } from "@/components/phoenix-crm/place-editor";
+import { emptyPlaceDraft, PlaceEditor, placeDraftPoint, placeDraftProblem, placePayload, type PlaceDraftState } from "@/components/phoenix-crm/place-editor";
+import { SameSpotNote } from "@/components/phoenix-crm/same-spot-note";
 import { CrmCustomerKindField } from "@/components/phoenix-crm/speciality-field";
 import { customerKindProblem, defaultCustomerType } from "@/lib/phoenix-crm/speciality-list";
 import { CrmBackBar, CrmBlock, CrmButton, CrmChoice, CrmField, CrmNote, CrmPanel, CrmPill, crmInputClassName } from "@/components/phoenix-crm/ui";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
 import { doctorFullNameProblem, EMPTY_DOCTOR_NAME, joinDoctorName, type DoctorNameParts } from "@/lib/phoenix-crm/pm-name-rules";
 import { CUSTOMER_NAME_MAX, PLACE_PHOTO_NEEDED, parseCustomerPhone } from "@/lib/phoenix-crm/entry-rules";
+import { sameSpotCustomers } from "@/lib/phoenix-crm/same-spot-rules";
 import type { PhoenixCrmGrade, PhoenixCrmListType } from "@/lib/phoenix-crm/types";
 import type { TerritoryListView, ValidateResult, VisitCustomerOption } from "@/lib/phoenix-crm/view-types";
 import { VISIT_WAITING_PILL } from "@/lib/phoenix-crm/visit-resend-rules";
@@ -109,6 +111,9 @@ export function OutOfListEntry({
   const [grade, setGrade] = useState<PhoenixCrmGrade | null>(null);
   const [draft, setDraft] = useState<PlaceDraftState>(emptyPlaceDraft);
   const [sameName, setSameName] = useState(false);
+  /** Hospitals he already has at this spot: asked about once, never refused (same-spot-rules.ts). */
+  const [sameSpot, setSameSpot] = useState<VisitCustomerOption[]>([]);
+  const [spotAnswered, setSpotAnswered] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // A new customer is validated here with a photo and a pin: warm the receiver while he is being added.
@@ -133,6 +138,8 @@ export function OutOfListEntry({
     releaseCapturedPhoto(draft.photo);
     setDraft(emptyPlaceDraft());
     setSameName(false);
+    setSameSpot([]);
+    setSpotAnswered(false);
     setProblem(null);
     setAdding(false);
   }
@@ -151,7 +158,7 @@ export function OutOfListEntry({
     return placeDraftProblem(draft, { needsPhoto: true });
   }
 
-  async function save(allowSameName: boolean) {
+  async function save(allowSameName: boolean, differentPlace = allowSameName || spotAnswered) {
     if (saving) return;
     const gap = clientProblem();
     const photo = draft.photo;
@@ -159,9 +166,12 @@ export function OutOfListEntry({
       setProblem(gap ?? PHOTO_NEEDED);
       return;
     }
-    setSaving(true);
     setProblem(null);
     setSameName(false);
+    const atThisSpot = differentPlace ? [] : sameSpotCustomers({ listType, name: cleanName, point: placeDraftPoint(draft), customers });
+    setSameSpot(atThisSpot);
+    if (atThisSpot.length > 0) return;
+    setSaving(true);
     try {
       const result = await crmPost<ValidateResult>(
         "/api/phoenix-crm/list/validate",
@@ -210,6 +220,12 @@ export function OutOfListEntry({
       }
       setProblem(messageOf(error));
     }
+  }
+
+  /** His answer stands for a second press after a lost connection: he is never asked twice about one capture. */
+  function saveAsDifferentPlace() {
+    setSpotAnswered(true);
+    void save(false, true);
   }
 
   if (!adding) {
@@ -277,6 +293,7 @@ export function OutOfListEntry({
                 setListType(next);
                 setCustomerType((previous) => previous || defaultCustomerType(next));
                 setSameName(false);
+                setSameSpot([]);
                 setProblem(null);
               }}
               options={[
@@ -309,6 +326,7 @@ export function OutOfListEntry({
                 onChange={(event) => {
                   setName(event.target.value);
                   setSameName(false);
+                  setSameSpot([]);
                   setProblem(null);
                 }}
                 value={name}
@@ -370,6 +388,9 @@ export function OutOfListEntry({
       />
 
       <CrmBlock className="border-t border-slate-100">
+        {sameSpot.length > 0 ? (
+          <SameSpotNote matches={sameSpot} onDifferent={saveAsDifferentPlace} onGoBack={stopAdding} saving={saving} />
+        ) : null}
         {sameName ? (
           <CrmNote className="mb-3" title="A customer with this name is already on your list" tone="warn">
             <p>If it is the same person, go back and choose Out of plan — the customer is on your list already.</p>

@@ -2324,6 +2324,7 @@ import { runPhoenixCrmSharedPlaceGroupsTests } from "./phoenix-crm-shared-place-
 import { runPlaceReviewDeckTests } from "./place-review-deck.test.ts";
 import { runPhoenixCrmPlaceMatchGroupsTests } from "./phoenix-crm-place-match-groups.test.ts";
 import { runPhoenixCrmCustomerMatchGroupsTests } from "./phoenix-crm-customer-match-groups.test.ts";
+import { runPhoenixCrmSameSpotTests } from "./phoenix-crm-same-spot.test.ts";
 import { runPhoenixCrmValidateStepsTests } from "./phoenix-crm-validate-steps.test.ts";
 import { runPhoenixCrmOffplanCapTests } from "./phoenix-crm-offplan-cap.test.ts";
 import { runPhoenixCrmOffplanExemptionTests } from "./phoenix-crm-offplan-exemption.test.ts";
@@ -9188,6 +9189,11 @@ await runTest(
 await runTest(
   "Phoenix CRM Place checks, the same customer several reps validated (owner, 2026-10-26): the deciders' fourth tab lists one customer on two reps' lists of the same AM or PM list — one name, each compound one word, a leading prefix only from three words up, and no known speciality against it — when both places name one area but sit more than 1 km apart, or one rep's pin sits on the other rep's point while their own photograph was taken elsewhere; every validation of the customer is on the card, grouped by the point it sits at; the words are neutral; it stores nothing; and a manager's board never draws the tab",
   runPhoenixCrmCustomerMatchGroupsTests,
+);
+
+await runTest(
+  "Phoenix CRM same spot (owner, 23 Dec 2026): a rep adding a hospital where one of his already stands is asked once whether it is that one, on both doors he adds through, before the save is sent - never refused, never told how near",
+  runPhoenixCrmSameSpotTests,
 );
 
 await runTest(

@@ -61,6 +61,16 @@ export function emptyPlaceDraft(): PlaceDraftState {
   return { photo: null, pin: null, label: "", timings: [] };
 }
 
+/** The point the server will fix this place on (`placePoint`): the photo's own reading, else the pin. */
+export function placeDraftPoint({ photo, pin }: PlaceDraftState): { lat: number; lon: number } | null {
+  if (!pin) return null;
+  const reading =
+    photo && photo.shutterLat !== null && photo.shutterLon !== null
+      ? { lat: photo.shutterLat, lon: photo.shutterLon, accuracyMeters: photo.shutterAccuracyMeters }
+      : null;
+  return pickPlacePoint(reading, { lat: pin.lat, lon: pin.lon, accuracyMeters: pin.accuracyMeters });
+}
+
 /** The server's own checks, so a gap is named before the save leaves the phone. */
 export function placeDraftProblem(draft: PlaceDraftState, options: { needsPhoto: boolean }): string | null {
   if (options.needsPhoto && !draft.photo) return PLACE_PHOTO_NEEDED;

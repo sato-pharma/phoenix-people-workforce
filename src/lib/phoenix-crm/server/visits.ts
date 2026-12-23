@@ -798,6 +798,8 @@ export type VisitCustomerOption = {
     lon: number;
     photoPath: string | null;
     capturedAt: string;
+    /** The building he is seated in, whose point this is: never evidence of a second hospital there (same-spot-rules.ts). */
+    sharedPlaceId?: string | null;
     /** Today's receiving hours at this place, or "Does not receive this day". */
     todayWindows: string;
   }>;
@@ -1495,6 +1497,7 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
         lon: place.lon,
         photoPath: place.photoPath,
         capturedAt: place.capturedAt,
+        sharedPlaceId: place.sharedPlaceId ?? null,
         todayWindows: describeDayWindows(place.timings, today, ramadan),
       })),
       plannedToday: planned.has(customerId),
