@@ -54,9 +54,9 @@ told, what a manager is scored on, and which day a deduction can be charged.
    - a rule you skipped because its headline is plainly about something else is `untouched`; a rule you could not judge from its headline is read, never guessed.
 
    **When two module files disagree, the newer dated decision wins** — read both dates, quote both, and name the stale one in the report so it can be corrected. A rule that
-   names a memory note by slug has its account in `.claude/cloud-context/memory-mirror/<slug>.md`;
+   names a memory note by slug has its account in `~/.claude/projects/F--Phoenix-Workforce-phoenix-workforce/memory/<slug>.md`;
    open the note when the rule's headline is not enough to judge the diff. Then read the unfiled
-   rules: the `## Inbox` section of `.claude/cloud-context/memory-mirror/MEMORY.md` holds the
+   rules: the `## Inbox` section of `~/.claude/projects/F--Phoenix-Workforce-phoenix-workforce/memory/MEMORY.md` holds the
    owner's newest decisions before they are filed under a module, and one of them may govern this
    change.
 

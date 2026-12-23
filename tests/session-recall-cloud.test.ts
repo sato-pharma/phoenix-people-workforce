@@ -96,16 +96,14 @@ export function runSessionRecallCloudTests() {
       "the story is handed over once, not with every message",
     );
 
-    // An Arabic message finds this repo's own rules and the mirrored notes, not the laptop's paths.
+    // An Arabic message finds this repo's own rules, not the laptop's paths.
     const arabic = context(start([], { ...session, prompt: "المرتبات بتاعت نوفمبر اتقفلت ولا لسه، وخصم الاجازات اتحسب؟" }, "true"));
     assert.ok(
       arabic.includes(join(REPO_ROOT, ".claude", "rules", "payroll")),
       `an Arabic payroll question must name the payroll rules of this clone; got:\n${arabic}`,
     );
-    assert.ok(
-      arabic.includes(join(".claude", "cloud-context", "memory-mirror")),
-      `the notes must be looked up in the mirror a cloud session has; got:\n${arabic}`,
-    );
+    // The notes left this public repository on 24 Dec 2026, so a cloud session is never sent to a copy of them.
+    assert.ok(!arabic.includes("memory-mirror"), `a cloud session has no notes to be pointed at; got:\n${arabic}`);
 
     // Wired to both moments, through the starter, never straight to the engine.
     const { hooks } = JSON.parse(readFileSync(join(REPO_ROOT, ".claude", "settings.json"), "utf8")) as {

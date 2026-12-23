@@ -1,5 +1,19 @@
 # The nightly cloud-mirror refresh
 
+> **24 December 2026: the memory notes left this repository.** The owner's words: "Take the notes out". The repository
+> is public (his decision, for free CI), and the notes name employees, hospitals and sales amounts. Since then:
+>
+> - `.claude/cloud-context/memory-mirror/` is git-ignored and nothing writes to it. The refresh carries the standing
+>   rules, the pinned hooks and the names of new notes.
+> - The notes live on the laptop, with a nightly backup in a private repository
+>   (`~/.claude/scripts/memory-notes-backup.mjs`, Windows task "Phoenix memory notes private backup", 04:20 Cairo). It
+>   asks GitHub whether the target is private before every push and refuses anything else.
+> - bash-guard C20 is reversed: it refuses a push whose commits carry a note, where it used to demand a fresh copy.
+> - A cloud session has no notes. It reads `global-standing-rules.md` and `.claude/rules/`.
+> - What was published before that day is still in the git history.
+>
+> The text below describes the refresh as it was built; read "the mirror" as the standing rules and the hooks.
+
 The account behind `scripts/cloud-mirror/`. The rule is one line in `.claude/rules/sessions.md`; this
 file holds the evidence, the choices and what to do when a run goes wrong.
 

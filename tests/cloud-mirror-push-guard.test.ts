@@ -1,20 +1,8 @@
-// bash-guard C20: a push that touches `.claude/` must carry a FRESH cloud mirror (owner, 2026-10-23
-// — "make it mechanical", after "refresh the cloud mirror in the next PR that touches .claude").
+// bash-guard C20: a push never carries a memory note (owner, 24 Dec 2026: "Take the notes out"). This repository is
+// PUBLIC and the notes name employees, hospitals and sales amounts. Until that day the clause asked for the opposite.
 //
-// `.claude/cloud-context/memory-mirror/` IS the Phoenix memory a cloud session wakes up with, because
-// a cloud clone never sees `~/.claude`. It is therefore only ever as fresh as its last MERGED
-// refresh, and the drift was measured but never acted on: on 2026-10-02 the mirror still told a cloud
-// session an `analytics.sos_fact` price gap was OPEN, 86 minutes after it was fixed and shipped. The
-// clause makes the PR that already touches `.claude/` carry the refresh.
-//
-// 🔴 THE READING IS TAKEN AGAINST THE MIRROR IN **HEAD**, WHICH IS WHAT MAKES THE REFUSAL FIXABLE —
-// the case that proves it is `a refresh committed here clears the refusal`. Keyed off `origin/main`
-// or off the 24-hour SessionStart cache, the refusal would survive the fix and the guard would be
-// switched off within the hour.
-//
-// Hermetic: every case builds its own bare origin plus work repo and its own memory directory under
-// `CLAUDE_CONFIG_DIR`, so the suite never reads the laptop's real memory and passes on a CI runner
-// that has none. It drives the real hook as a subprocess, the way settings.json runs it.
+// Hermetic: every case builds its own bare origin plus work repo and drives the real hook as a subprocess, the way
+// settings.json runs it. What counts as "carrying" is pinned commit by commit in tests/private-notes.test.ts.
 
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
@@ -45,9 +33,8 @@ function write(root: string, rel: string, text: string): void {
  * A work repo on a branch off `origin/main`, plus the memory directory the guard will resolve for
  * it. `touches` is the file the branch commit adds — that is what decides whether C20 looks at all.
  *
- * The memory copy of {@link NOTE} is written with `liveText`: equal to {@link MIRROR_TEXT} for a
- * fresh mirror, different for a stale one, and `null` for a machine with no memory directory at all
- * (a cloud runner), which must fail open.
+ * The laptop's copy of {@link NOTE} is written with `liveText`, or not at all for `null` (a cloud runner).
+ * `refreshOnBranch` commits that text on the branch: the push that carries a note.
  */
 function fixture(
   liveText: string | null,
@@ -67,8 +54,7 @@ function fixture(
   git(work, ["config", "user.name", "Fixture"]);
   git(work, ["config", "commit.gpgsign", "false"]);
 
-  // `scripts/sync-cloud-context.mjs` is how the clause recognises THIS repo, and the mirror is what
-  // it compares. Both must exist on `main` so the branch is measured against them.
+  // `main` holds the old copy, as every branch cut before 24 Dec 2026 does.
   write(work, "scripts/sync-cloud-context.mjs", "// stub: the command the refusal names\n");
   write(work, `${MIRROR_DIR}/${NOTE}`, MIRROR_TEXT);
   git(work, ["add", "-A"]);
@@ -78,8 +64,6 @@ function fixture(
 
   git(work, ["switch", "-c", "codex/probe"]);
   write(work, touches, "a change this branch adds\n");
-  // The refresh as a session would commit it: `main`'s mirror stays behind, the BRANCH's is current.
-  // That is the one state that tells `ref: "HEAD"` apart from `ref: "origin/main"`.
   if (refreshOnBranch && liveText !== null) write(work, `${MIRROR_DIR}/${NOTE}`, liveText);
   git(work, ["add", "-A"]);
   git(work, ["commit", "-m", "the branch change"]);
@@ -122,124 +106,32 @@ function runGuard(
 }
 
 export function runCloudMirrorPushGuardTests(): void {
-  // 1. The refusal: a `.claude` push whose mirror is behind the live memory.
+  // 1. HEADLINE: a push whose commit adds or edits a note is refused, and says which one and what to do.
   {
-    const { root, work, config } = fixture("the live copy, written after the last refresh\n");
+    const { root, work, config } = fixture("an edited note\n", ".claude/hooks/placeholder.md", { refreshOnBranch: true });
     try {
       const result = runGuard(work, config);
-      assert.equal(
-        result.decision,
-        "deny",
-        `C20 must refuse a .claude push whose mirror has drifted; got: ${result.reason}`,
-      );
+      assert.equal(result.decision, "deny", `C20 must refuse a push that carries a memory note; got: ${result.reason}`);
       assert.match(result.reason, /^C20 /, "the refusal must name its clause");
-      assert.ok(
-        result.reason.includes(NOTE),
-        `the refusal must NAME the drifted file, not just count it — a count is not actionable:\n${result.reason}`,
-      );
-      assert.ok(
-        result.reason.includes("node scripts/sync-cloud-context.mjs"),
-        "the refusal must carry the one command that fixes it",
-      );
-      assert.match(result.reason, /PHX_MIRROR_OK=1 </, "the refusal must carry its stand-down");
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  }
-
-  // 2. A refresh committed ON THE BRANCH clears the refusal, while `origin/main` is still behind.
-  //    🔴 THIS IS THE CASE THAT PINS THE REF, and the only one that can: with the mirror current
-  //    everywhere, HEAD and origin/main give the same answer and the assertion proves nothing —
-  //    measured 2026-10-23, when flipping the clause to `ref: "origin/main"` left the whole suite
-  //    green. Here `main` holds MIRROR_TEXT, the branch holds the live text, so reading origin/main
-  //    refuses a push that HAS been fixed — which is the refusal nobody could clear.
-  {
-    const live = "the live copy, written after the last refresh\n";
-    const { root, work, config } = fixture(live, ".claude/hooks/placeholder.md", { refreshOnBranch: true });
-    try {
-      const result = runGuard(work, config);
-      assert.equal(
-        result.decision,
-        "allow",
-        "a refresh committed on the branch must clear the refusal even while origin/main is still " +
-          `behind — otherwise the clause cannot be satisfied at all; got: ${result.reason}`,
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  }
-
-  // 2b. The plain case: current everywhere, nothing to say.
-  {
-    const { root, work, config } = fixture(MIRROR_TEXT);
-    try {
-      const result = runGuard(work, config);
-      assert.equal(
-        result.decision,
-        "allow",
-        `a .claude push carrying a current mirror must pass; got: ${result.reason}`,
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  }
-
-  // 3. Narrow on purpose: a push that touches nothing under `.claude/` is none of this clause's
-  //    business, however stale the mirror is. Without this the clause would refuse every push on the
-  //    machine, which is the shape of guard that gets switched off.
-  {
-    const { root, work, config } = fixture("the live copy, nothing like the mirror\n", "src/lib/thing.ts");
-    try {
-      const result = runGuard(work, config);
-      assert.equal(
-        result.decision,
-        "allow",
-        `a push touching no .claude file must pass even with a stale mirror; got: ${result.reason}`,
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  }
-
-  // 4. The stand-down, for a `.claude` change that has to go out before the refresh.
-  {
-    const { root, work, config } = fixture("the live copy, nothing like the mirror\n");
-    try {
-      for (const command of [
-        "PHX_MIRROR_OK=1 git push -u origin codex/probe",
-        "$env:PHX_MIRROR_OK=1; git push -u origin codex/probe",
-      ]) {
-        const result = runGuard(work, config, command);
-        assert.equal(result.decision, "allow", `the stand-down must not be refused: ${command}`);
+      assert.ok(result.reason.includes(NOTE), `the refusal must NAME the note:\n${result.reason}`);
+      assert.match(result.reason, /PUBLIC repository/, "and say why");
+      // 🔴 NO STAND-DOWN. The old clause had one, and a stand-down here is a one-word way to publish the notes.
+      for (const command of ["PHX_MIRROR_OK=1 git push -u origin codex/probe", "$env:PHX_MIRROR_OK=1; git push -u origin codex/probe"]) {
+        assert.equal(runGuard(work, config, command).decision, "deny", `the old stand-down must not publish a note: ${command}`);
       }
+      assert.equal(runGuard(work, config, "git push --dry-run -u origin codex/probe").decision, "allow", "a dry run sends nothing");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
   }
 
-  // 5. Fails open where it cannot read: a cloud runner has no memory directory, so there is no live
-  //    side to compare and the push is none of the clause's business. Every other reading in this
-  //    hook fails open the same way, and a guard that refused here would block every cloud push.
-  {
-    const { root, work, config } = fixture(null);
+  // 2. A push that touches `.claude/` and carries no note passes, however far the laptop's notes have moved on:
+  //    the refusal that forced the notes into pushes is gone. An older branch's unchanged copy is already on GitHub.
+  for (const [label, live] of [["the laptop's notes moved on", "the live copy, nothing like the old one\n"], ["a machine with no notes", null]] as const) {
+    const { root, work, config } = fixture(live);
     try {
       const result = runGuard(work, config);
-      assert.equal(
-        result.decision,
-        "allow",
-        `with no memory directory the clause must fail open; got: ${result.reason}`,
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  }
-
-  // 6. A dry run sends nothing, so it is never refused.
-  {
-    const { root, work, config } = fixture("the live copy, nothing like the mirror\n");
-    try {
-      const result = runGuard(work, config, "git push --dry-run -u origin codex/probe");
-      assert.equal(result.decision, "allow", `a --dry-run push must pass; got: ${result.reason}`);
+      assert.equal(result.decision, "allow", `${label}: a .claude push without a note must pass; got: ${result.reason}`);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

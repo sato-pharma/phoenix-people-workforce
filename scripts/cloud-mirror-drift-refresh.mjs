@@ -69,7 +69,8 @@ const at = Date.now();
 let drift = null;
 let source = null;
 try {
-  const mirrorDir = path.join(projectDir, ".claude", "cloud-context", "memory-mirror");
+  // The notes left the public repository on 24 Dec 2026, so origin/main holds none and this reads null: nothing to say.
+  // The working tree is never the answer: an older branch still has the old copy on disk.
   const readMd = (dir) => {
     const out = new Map();
     for (const name of fs.readdirSync(dir)) {
@@ -80,7 +81,7 @@ try {
   };
   // A mirror that cannot be read AT ALL is NOT drift — a checkout can legitimately not carry one —
   // and it is not "current" either. `repo-doctor` is where an unreadable mirror is reported out loud.
-  const mirror = readCloudMirror({ root: projectDir, diskDir: mirrorDir });
+  const mirror = readCloudMirror({ root: projectDir });
   if (mirror !== null) {
     drift = cloudMirrorDrift({ live: readMd(memoryDir), mirror: mirror.files });
     source = mirror.source;
