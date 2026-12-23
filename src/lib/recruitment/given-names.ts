@@ -7,7 +7,7 @@
 // 🔴 A CLOSED LIST, NEVER A RULE ABOUT LETTERS. Two given names are one when they are typed exactly alike, or when both
 // stand on ONE line below. Everything else is a doubt, and a doubt is asked: it costs a minute. A spelling that
 // could be two names is on no line, and none is on two: Alaa is علاء or آلاء, Malak ملك or ملاك, Said سعيد or سيد,
-// Hassan حسن or حسان, Ekram إكرام or أكرم. Nor Mena, Karem, Amal, Hala, Hana, Sahar, Hamad, Rashid.
+// Hassan حسن or حسان, Ekram إكرام or أكرم, علا Ola or علاء. Nor Mena, Karem, Amal, Hala, Hana, Sahar, Hamad, Rashid.
 //
 // Read on production, 23 Dec 2026: 12 of 757 CVs print the name in Arabic, so the list is rarely needed at all.
 
