@@ -3600,6 +3600,8 @@ import { runWhatsAppScreeningFormTests } from "./whatsapp-screening-form.test.ts
 import { runWhatsAppScreeningFormCrossingTests } from "./whatsapp-screening-form-crossings.test.ts";
 import { runWhatsAppAnsweredChatTests } from "./whatsapp-answered-chat.test.ts";
 import { runWhatsAppLiveChatTests } from "./whatsapp-live-chat.test.ts";
+import { runWhatsAppLiveChatGapsTests } from "./whatsapp-live-chat-gaps.test.ts";
+import { runWhatsAppTypedListAnswerTests } from "./whatsapp-typed-list-answer.test.ts";
 import { runFuelPriceCardTests, runFuelPricePagesTests, runFuelPriceWatchTests, runFuelPriceWiringTests, runFuelRateSumsTests } from "./outstation-fuel-price-watch.test.ts";
 import { runHiringScanInboxTests } from "./hiring-document-scan-inbox.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
@@ -14082,6 +14084,8 @@ await runTest("the one-page WhatsApp screening form (sent once, taken once, the 
 await runTest("what an applicant can do that crosses the one-page form (a double tap, words or a voice note instead, a form never delivered, late or twice, a restart in the middle)", runWhatsAppScreeningFormCrossingTests);
 await runTest("the live WhatsApp chat (23 Dec 2026, owner: \"fix the four old faults in the live chat\"): a second CV a minute after the question brings it again once, somebody hired and still here is asked nothing while somebody who left is, \"Almost done\" is said only when it is true, and an ending rule he took away turns nobody away", runWhatsAppLiveChatTests);
 await runTest("a file sent within the hour after every WhatsApp question was answered (23 Dec 2026, owner: \"Fix the repeats\"): no question again, the closing line once a minute has passed, the answers follow the file onto a second record of the same person, and somebody else's CV from that phone is asked its own questions", runWhatsAppAnsweredChatTests);
+await runTest("a WhatsApp list answered in words (23 Dec 2026, \"fix the four old faults in the live chat\"): a typed answer is taken only when it names one row and nothing else, a number inside one band is that band and a number on the edge of two is asked again", runWhatsAppTypedListAnswerTests);
+await runTest("the live WhatsApp chat's remaining gaps (23 Dec 2026): a question no longer asked is stepped over, a chat left for a month starts from where it was, an old list never answers a newer question, and an employee is recognised by the phone they write from", runWhatsAppLiveChatGapsTests);
 await runTest("petrol prices (23 Dec 2026): a price counts only when both pages show it, and a later day's price is not today's", runFuelPricePagesTests);
 await runTest("petrol prices: the per-km rate that matches petrol 92, from the day each rate was set, and what it would cost a month", runFuelRateSumsTests);
 await runTest("petrol prices: a new price is told once, to the Super Admin, never by email; the rate is never written; a missed notice goes out the next morning", runFuelPriceWatchTests);

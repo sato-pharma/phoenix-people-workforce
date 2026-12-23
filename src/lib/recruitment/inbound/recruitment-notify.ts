@@ -530,6 +530,15 @@ export async function notifyInboundIntakeSpike(
   );
 }
 
+/** Somebody we know who writes and gets no answer, in words a recruiter reads. */
+const KNOWN_SENDERS = {
+  turned_down: {
+    title: "Applicant followed up on WhatsApp",
+    trailer: "They were rejected or archived within the last month, so Phoenix did not reply.",
+  },
+  works_here: { title: "A colleague wrote on the hiring WhatsApp", trailer: "They work here, so Phoenix did not reply." },
+};
+
 /**
  * Tells Talent Acquisition that a real person messaged the advertised WhatsApp line and did NOT
  * attach a CV — the arrival that produced no signal at all until 2026-08-29.
@@ -556,6 +565,8 @@ export async function notifyInboundWhatsAppTextOnly(input: {
   asked: boolean;
   alreadyApplied: boolean;
   askedAboutTheJob?: boolean;
+  /** Somebody we know, and not from a CV of the last day. */
+  who?: "turned_down" | "works_here";
 }): Promise<void> {
   const recipientHrIds = await hrIdsForRoles(recruitmentDeskAlertRoles);
   if (recipientHrIds.length === 0) return;
@@ -571,13 +582,14 @@ export async function notifyInboundWhatsAppTextOnly(input: {
   // goes silently unkept. Deliberately NOT a higher `priority`: this channel already pages on every
   // arrival, and raising one class above the rest trains the others to be ignored.
   const askedAboutTheJob = input.askedAboutTheJob === true && !input.alreadyApplied;
+  const known = input.who ? KNOWN_SENDERS[input.who] : null;
   const title = input.alreadyApplied
     ? "Applicant followed up on WhatsApp"
     : askedAboutTheJob
       ? "Someone asked about the job on WhatsApp"
       : "New WhatsApp message — no CV attached";
   const trailer = input.alreadyApplied
-    ? "They already sent a CV in the last 24 hours, so Phoenix did not ask again."
+    ? "We already have their CV, so Phoenix did not ask again."
     : input.asked
       ? askedAboutTheJob
         ? "Phoenix answered that we are hiring Medical Representatives and asked for their CV as a file. They were told the team sends the details for their area — that part needs a human."
@@ -589,7 +601,7 @@ export async function notifyInboundWhatsAppTextOnly(input: {
       actionUrl: "/recruitment",
       channels: ["in_app", "telegram", "push"],
       eventType: "recruitment_whatsapp_text_only",
-      message: `${input.senderLabel} wrote: "${input.preview}" — ${trailer}`,
+      message: `${input.senderLabel} wrote: "${input.preview}" — ${known?.trailer ?? trailer}`,
       metadata: {
         alreadyApplied: input.alreadyApplied,
         asked: input.asked,
@@ -599,7 +611,7 @@ export async function notifyInboundWhatsAppTextOnly(input: {
       },
       module: "recruitment",
       priority: "normal",
-      title,
+      title: known?.title ?? title,
     },
     recipientHrIds,
   );

@@ -82,7 +82,9 @@ import {
   typedRoleAnswerFamily,
   type ClassifyMenu,
   type ClassifyReaskPrompt,
+  type ClassifyRow,
 } from "@/lib/recruitment/inbound/whatsapp-classify-menus";
+import { typedListAnswer } from "@/lib/recruitment/inbound/whatsapp-typed-list-answer";
 import {
   candidateDisplayName,
   mirrorWhatsAppEventToOwner,
@@ -103,13 +105,23 @@ import {
 import { askInChatInstead, sendScreeningForm } from "@/lib/recruitment/inbound/whatsapp-form-session";
 // A file sent right after they finished. The same kind of cycle, safe the same way.
 import { answersAreForTheNewFile, chatJustAnswered, repeatTheClosingLine } from "@/lib/recruitment/inbound/whatsapp-answered-chat";
+import { isBuyerMessage } from "@/lib/recruitment/inbound/whatsapp-buyer";
 import {
   INTERRUPTED_AFTER_MS,
   isPlainAcknowledgement,
+  QUESTION_UNSEEN_MS,
   writtenBeforeTheForm,
   writtenBeforeTheQuestion,
 } from "@/lib/recruitment/inbound/whatsapp-form-waiting";
 import { candidateIsClosed, conversationHold, isHiredAndHere } from "@/lib/recruitment/inbound/whatsapp-conversation-hold";
+import {
+  QUESTION_JUST_SENT_MS,
+  saysASalary,
+  writtenAfterMs,
+  writtenWhen,
+  type TypedMessage,
+  type WrittenWhen,
+} from "@/lib/recruitment/inbound/whatsapp-same-thought";
 import { isScreeningFormEnabled } from "@/lib/recruitment/recruitment-settings-db";
 import { linkSessionsToCandidates } from "@/lib/recruitment/inbound/whatsapp-session-link";
 import {
@@ -290,16 +302,14 @@ async function sendStep(
     return false;
   }
 
-  const supabase = recruitmentDb();
-  await supabase
+  // Only while this is still the question they are on: an answer that came while it was being sent has
+  // moved the conversation, and writing over that would ask them the same thing again.
+  await recruitmentDb()
     .from(SESSIONS_TABLE)
-    .update({
-      form_waiting: false,
-      last_prompt_wamid: result.wamid,
-      step: menu.step,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", session.id);
+    .update({ form_waiting: false, last_prompt_wamid: result.wamid, updated_at: new Date().toISOString() })
+    .eq("id", session.id)
+    .eq("step", menu.step)
+    .is("completed_at", null);
   return true;
 }
 
@@ -716,15 +726,18 @@ export async function startClassification(input: StartClassificationInput): Prom
       .maybeSingle();
     if (existing) {
       const open = existing as OpenSessionRow;
-      if (!(await candidateIsClosed(open))) return reaskOpenSession(open, input);
-      // Rejected or hired since. This CV is a new application, so it starts a new conversation.
-      await closeSession(open.id, "candidate_closed");
+      const forgotten = quietForAMonth(open);
+      if (!forgotten && !(await candidateIsClosed(open))) return reaskOpenSession(open, input);
+      // Rejected or hired since, or left a month ago. This CV is a new application, so it starts a new
+      // conversation, and what they answered in the old one is kept on their record.
+      await closeSession(open.id, forgotten ? "window_closed" : "candidate_closed");
     }
     // They have the job. The file is captured by the caller like any other; there is nothing to ask.
     if (await isHiredAndHere(input.waId)) return "skipped_hired";
 
     const sentMs = sentAtMs(input);
-    const answered = await chatJustAnswered(input.waId, sentMs).catch((error: unknown) => {
+    // The one closed a moment ago, just above, is over because it is old: they have answered nothing now.
+    const answered = existing ? null : await chatJustAnswered(input.waId, sentMs).catch((error: unknown) => {
       // One question too many is better than an applicant who hears nothing.
       logError("Whether a WhatsApp sender has just answered everything could not be read, so they are asked", {
         error,
@@ -748,6 +761,13 @@ export async function startClassification(input: StartClassificationInput): Prom
 function sentAtMs(input: StartClassificationInput): number {
   const sent = Date.parse(input.sentAt ?? "");
   return Number.isFinite(sent) ? sent : Date.now();
+}
+
+const FORGOTTEN_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** A month without a word either way: what they send now is about something new, not the question left there. */
+function quietForAMonth(session: Pick<OpenSessionRow, "updated_at">): boolean {
+  return Date.now() - Date.parse(session.updated_at ?? "") > FORGOTTEN_MS;
 }
 
 /** Opens the conversation this CV starts, and asks question one. */
@@ -818,12 +838,45 @@ async function reaskOpenSession(
   return outcome === "nothing_to_ask" ? "already_open" : outcome;
 }
 
+const SAME_QUESTION_MS = 10 * 60 * 1000;
+const SAME_QUESTION_TIMES = 2;
+
+/**
+ * Whether the question they are on reached them twice in the last ten minutes. A third time answers
+ * nothing: they are writing about something else. A read that fails asks.
+ */
+async function askedEnough(session: OpenSessionRow): Promise<boolean> {
+  if (!session.last_prompt_wamid) return false;
+  const { data, error } = await recruitmentDb()
+    .from("ats_whatsapp_outbound_messages")
+    .select("body,payload,provider_message_id")
+    .eq("to_wa_id", session.wa_id)
+    .eq("ok", true)
+    .gt("created_at", new Date(Date.now() - SAME_QUESTION_MS).toISOString())
+    .limit(50);
+  if (error) {
+    logError("How often a WhatsApp question was asked could not be read, so it is asked", {
+      error,
+      labels: { event: "whatsapp_question_count_failed" },
+    });
+    return false;
+  }
+  type Sent = { body: string | null; payload: { interactive?: { body?: { text?: string } } } | null; provider_message_id: string | null };
+  const sent = ((data ?? []) as Sent[]).map((message) => ({
+    id: message.provider_message_id,
+    text: message.body ?? message.payload?.interactive?.body?.text,
+  }));
+  const question = sent.find((message) => message.id === session.last_prompt_wamid)?.text;
+  return Boolean(question) && sent.filter((message) => message.text === question).length >= SAME_QUESTION_TIMES;
+}
+
 /**
  * Puts a quiet conversation's question to the applicant again: the parked one, or — when the last
  * thing they were sent is the form — the first one still unanswered, in the chat. Nobody rejected,
- * hired or in a conversation with HR is asked (whatsapp-conversation-hold.ts).
+ * hired or in a conversation with HR is asked (whatsapp-conversation-hold.ts), nor anybody a third time
+ * in ten minutes.
  */
-async function askAgain(
+export async function askAgain(
   session: OpenSessionRow,
   phoneNumberId: string | null,
   cvWamid: string | null = null,
@@ -837,7 +890,7 @@ async function askAgain(
   if (!prompt) return "nothing_to_ask";
   const hold = await conversationHold(session);
   if (hold === "closed") await closeSession(session.id, "candidate_closed");
-  if (hold) return "nothing_to_ask";
+  if (hold || (await askedEnough(session))) return "nothing_to_ask";
   if (!(await claimReask(session, cvWamid))) return "nothing_to_ask";
   return (await sendParkedQuestion(session, prompt, phoneNumberId)) ? "reasked" : "send_failed";
 }
@@ -891,11 +944,9 @@ async function sendParkedQuestion(
   const target = { ...session, phone_number_id: session.phone_number_id ?? fallbackPhoneNumberId };
 
   // The extra question is the one prompt this file cannot build: it lives in the database and is
-  // scoped to the role the applicant tapped, so the loop that owns it re-sends it. False when the
-  // question has since gone, so it reads as nothing sent.
-  if (prompt.kind === "extra") {
-    return resendExtraQuestion(target, session.extra_current_question_key ?? "", session.job_title_family);
-  }
+  // scoped to the role the applicant tapped, so the loop that owns it re-sends it, or the next one when
+  // it has since gone.
+  if (prompt.kind === "extra") return resendExtraQuestion(target, session.extra_current_question_key ?? "");
   return prompt.kind === "menu"
     ? sendStep(target, prompt.menu, prompt.regionLabel)
     : sendPromptText(target, prompt.kind === "salary" ? await salaryPromptWithOverride(target) : prompt.body);
@@ -1048,12 +1099,12 @@ export async function handleClassifyReply(input: {
     const supabase = recruitmentDb();
     const { data: sessionRow } = await supabase
       .from(SESSIONS_TABLE)
-      .select(SESSION_COLUMNS)
+      .select(`${SESSION_COLUMNS},updated_at,extra_current_question_key`)
       .eq("wa_id", input.waId)
       .is("completed_at", null)
       .maybeSingle();
     if (!sessionRow) return "no_session";
-    const session = sessionRow as SessionRow;
+    const session = sessionRow as OpenSessionRow;
 
     // A tap on an OLD menu (the applicant scrolled up and answered question 1 again). Ignored rather
     // than replayed: rewinding would re-ask questions they have already answered. The one exception is
@@ -1062,106 +1113,13 @@ export async function handleClassifyReply(input: {
     const anotherRole =
       parsed.step === "job_title" && Boolean(session.form_waiting) && parsed.value !== session.job_title_family;
     if (parsed.step !== session.step && !anotherRole) return "out_of_step";
+    // While HR writes to them a tap still counts: it can only be about the list.
+    if (await endedByADecision(session)) return "no_session";
 
-    if (parsed.step === "job_title") {
-      if (!isOfferedRoleFamily(parsed.value)) return "unknown_value";
-
-      // "Other" is the one answer a list cannot finish. Owner's instruction 2026-08-28: let them
-      // type it. The conversation parks on `job_title_other` and the NEXT plain text message this
-      // sender writes becomes their job title — see handleClassifyText.
-      if (parsed.value === "other") {
-        if (!(await claimStep(session, { form_waiting: false, job_title_family: "other", step: "job_title_other" }))) return "out_of_step";
-        await sendPromptText(
-          { ...session, phone_number_id: session.phone_number_id ?? input.phoneNumberId },
-          jobTitleOtherPromptText(),
-        );
-        return "asked_other";
-      }
-
-      return await advanceAfterBuiltIn({
-        after: "job_title",
-        patch: { job_title_family: parsed.value, ...(session.job_title_other_text ? { job_title_other_text: null } : {}) },
-        phoneNumberId: input.phoneNumberId,
-        session,
-      });
-    }
-
-    if (parsed.step === "background") {
-      // "Other" is the one answer a list cannot finish — same shape as the role question. Park on
-      // `background_other` and take the next plain text message as their degree.
-      if (parsed.value === OTHER_ROW_VALUE) {
-        if (!(await claimStep(session, { background: "other", step: "background_other" }))) return "out_of_step";
-        await sendPromptText(
-          { ...session, phone_number_id: session.phone_number_id ?? input.phoneNumberId },
-          backgroundOtherPromptText(),
-        );
-        return "asked_other";
-      }
-      if (!isOfferedBackground(parsed.value)) return "unknown_value";
-      return await advanceAfterBuiltIn({
-        after: "background",
-        patch: { background: parsed.value },
-        phoneNumberId: input.phoneNumberId,
-        session,
-      });
-    }
-
-    if (parsed.step === "region") {
-      // The escape, checked BEFORE the vocabulary guard: "other" is deliberately not a region code,
-      // so isOfferedRegion rejects it and it would otherwise read as an unknown value and be dropped.
-      if (parsed.value === OTHER_ROW_VALUE) {
-        if (!(await claimStep(session, { step: "region_other" }))) return "out_of_step";
-        await sendPromptText(
-          { ...session, phone_number_id: session.phone_number_id ?? input.phoneNumberId },
-          regionOtherPromptText(),
-        );
-        return "asked_other";
-      }
-      if (!isOfferedRegion(parsed.value)) return "unknown_value";
-
-      return await advanceAfterBuiltIn({
-        after: "region",
-        patch: { region_code: parsed.value },
-        phoneNumberId: input.phoneNumberId,
-        session,
-      });
-    }
-
-    if (parsed.step === "area") {
-      // The area answer — a Medical Rep's last geography question. A manager never reaches it (the
-      // region cascade above sent them on to experience). After it, everyone converges on the two
-      // screening questions.
-      if (parsed.value === OTHER_ROW_VALUE) {
-        if (!(await claimStep(session, { step: "area_other" }))) return "out_of_step";
-        await sendPromptText(
-          { ...session, phone_number_id: session.phone_number_id ?? input.phoneNumberId },
-          areaOtherPromptText(),
-        );
-        return "asked_other";
-      }
-      const validAreas = session.region_code ? await areaNamesForRegion(session.region_code) : [];
-      if (validAreas.length > 0 && !validAreas.includes(parsed.value)) return "unknown_value";
-      return await advanceAfterBuiltIn({
-        after: "area",
-        patch: { area_name: parsed.value },
-        phoneNumberId: input.phoneNumberId,
-        session,
-      });
-    }
-
-    // step === "experience" — the last TAPPABLE answer, asked to everyone. Falls through here rather
-    // than sitting behind its own `if`, for the same reason `area` used to: parseClassifyRowId yields
-    // only the five tappable steps, the four above are handled, so this is the only one left and the
-    // guaranteed return keeps the function total. The next and final question — expected salary — is
-    // TYPED, so park on `salary` and let handleClassifyText take the figure. No "Other" branch: the
-    // bands are exhaustive, so isOfferedExperience is the only guard needed.
-    if (!isOfferedExperience(parsed.value)) return "unknown_value";
-    return await advanceAfterBuiltIn({
-      after: "experience",
-      patch: { experience: parsed.value },
-      phoneNumberId: input.phoneNumberId,
-      session,
-    });
+    const outcome = await takeRow(session, parsed, input.phoneNumberId);
+    // The list on their phone is older than today's, so today's is what they get.
+    if (outcome === "unknown_value") await askAgain(session, input.phoneNumberId);
+    return outcome;
   } catch (error) {
     logError("WhatsApp classification failed to handle a reply", {
       error,
@@ -1169,6 +1127,84 @@ export async function handleClassifyReply(input: {
     });
     return "no_session";
   }
+}
+
+type NamedRow = NonNullable<ReturnType<typeof parseClassifyRowId>>;
+
+/** One row of the list they are on, tapped or named in words. */
+async function takeRow(
+  session: SessionRow,
+  row: NamedRow,
+  phoneNumberId: string | null,
+): Promise<"advanced" | "asked_other" | "out_of_step" | "unknown_value"> {
+  const withPhone = { ...session, phone_number_id: session.phone_number_id ?? phoneNumberId };
+
+  if (row.step === "job_title") {
+    if (!isOfferedRoleFamily(row.value)) return "unknown_value";
+
+    // "Other" is the one answer a list cannot finish. Owner's instruction 2026-08-28: let them
+    // type it. The conversation parks on `job_title_other` and the NEXT plain text message this
+    // sender writes becomes their job title — see handleClassifyText.
+    if (row.value === "other") {
+      if (!(await claimStep(session, { form_waiting: false, job_title_family: "other", step: "job_title_other" }))) return "out_of_step";
+      await sendPromptText(withPhone, jobTitleOtherPromptText());
+      return "asked_other";
+    }
+
+    return advanceAfterBuiltIn({
+      after: "job_title",
+      patch: { job_title_family: row.value, ...(session.job_title_other_text ? { job_title_other_text: null } : {}) },
+      phoneNumberId,
+      session,
+    });
+  }
+
+  if (row.step === "background") {
+    // "Other" is the one answer a list cannot finish — same shape as the role question. Park on
+    // `background_other` and take the next plain text message as their degree.
+    if (row.value === OTHER_ROW_VALUE) {
+      if (!(await claimStep(session, { background: "other", step: "background_other" }))) return "out_of_step";
+      await sendPromptText(withPhone, backgroundOtherPromptText());
+      return "asked_other";
+    }
+    if (!isOfferedBackground(row.value)) return "unknown_value";
+    return advanceAfterBuiltIn({ after: "background", patch: { background: row.value }, phoneNumberId, session });
+  }
+
+  if (row.step === "region") {
+    // The escape, checked BEFORE the vocabulary guard: "other" is deliberately not a region code,
+    // so isOfferedRegion rejects it and it would otherwise read as an unknown value and be dropped.
+    if (row.value === OTHER_ROW_VALUE) {
+      if (!(await claimStep(session, { step: "region_other" }))) return "out_of_step";
+      await sendPromptText(withPhone, regionOtherPromptText());
+      return "asked_other";
+    }
+    if (!isOfferedRegion(row.value)) return "unknown_value";
+    return advanceAfterBuiltIn({ after: "region", patch: { region_code: row.value }, phoneNumberId, session });
+  }
+
+  if (row.step === "area") {
+    // The area answer — a Medical Rep's last geography question. A manager never reaches it (the
+    // region cascade above sent them on to experience). After it, everyone converges on the two
+    // screening questions.
+    if (row.value === OTHER_ROW_VALUE) {
+      if (!(await claimStep(session, { step: "area_other" }))) return "out_of_step";
+      await sendPromptText(withPhone, areaOtherPromptText());
+      return "asked_other";
+    }
+    const validAreas = session.region_code ? await areaNamesForRegion(session.region_code) : [];
+    if (validAreas.length > 0 && !validAreas.includes(row.value)) return "unknown_value";
+    return advanceAfterBuiltIn({ after: "area", patch: { area_name: row.value }, phoneNumberId, session });
+  }
+
+  // step === "experience" — the last TAPPABLE answer, asked to everyone. Falls through here rather
+  // than sitting behind its own `if`, for the same reason `area` used to: parseClassifyRowId yields
+  // only the five tappable steps, the four above are handled, so this is the only one left and the
+  // guaranteed return keeps the function total. The next and final question — expected salary — is
+  // TYPED, so park on `salary` and let handleClassifyText take the figure. No "Other" branch: the
+  // bands are exhaustive, so isOfferedExperience is the only guard needed.
+  if (!isOfferedExperience(row.value)) return "unknown_value";
+  return advanceAfterBuiltIn({ after: "experience", patch: { experience: row.value }, phoneNumberId, session });
 }
 
 // ── Handling a TYPED answer ──────────────────────────────────────────────────────────────────────
@@ -1184,19 +1220,88 @@ export type ClassifyTextOutcome =
   | "asked_in_chat"
   /** Another message a moment ago already gave this answer. */
   | "out_of_step"
+  /** It answered nothing, so their list was sent once more. The message itself is still CV context. */
+  | "asked_again"
   | "advanced";
+
+/** The questions answered by a tap on a list. */
+const LIST_STEPS = new Set(["area", "background", "experience", "job_title", "region"]);
+
+type AskedAgain = "asked_again" | "not_awaiting_text";
+
+/**
+ * They wrote under a list and named nothing on it. It comes once more, unless they were only being polite, or it is
+ * about a product: a person has just been told about that one (whatsapp-buyer-alert.ts). Right after the list it is
+ * the rest of what they were saying, unless a tap had brought the list.
+ */
+export async function sendTheListAgain(session: OpenSessionRow, message: TypedMessage, when: WrittenWhen): Promise<AskedAgain> {
+  if (isPlainAcknowledgement(message.text) || isBuyerMessage(message.text)) return "not_awaiting_text";
+  if (writtenAfterMs(session, message.sentAt) < (when === "after_a_tap" ? QUESTION_UNSEEN_MS : QUESTION_JUST_SENT_MS)) return "not_awaiting_text";
+  return (await askAgain(session, message.phoneNumberId)) === "reasked" ? "asked_again" : "not_awaiting_text";
+}
+
+/**
+ * The rest of the message that brought this question is never taken as its answer: a wrong answer stays on their record
+ * and can end the application, while the question once more costs them a look. Null when it has come twice already, and
+ * then they do mean it.
+ */
+export async function askOnceMore(session: OpenSessionRow, message: TypedMessage, when: WrittenWhen): Promise<AskedAgain | null> {
+  if (when !== "same_thought" || (await askedEnough(session))) return null;
+  return (await askAgain(session, message.phoneNumberId)) === "reasked" ? "asked_again" : "not_awaiting_text";
+}
+
+/** When it cannot be read their answer is taken, as it was before anybody looked. */
+const asIfNothingHeld = (error: unknown): null => {
+  logError("Whether a WhatsApp conversation is on hold could not be read, so their answer is taken", {
+    error,
+    labels: { event: "whatsapp_hold_read_failed" },
+  });
+  return null;
+};
+
+/** They were rejected, hired or archived since: the conversation ends here and says nothing. */
+export async function endedByADecision(session: OpenSessionRow): Promise<boolean> {
+  if (!(await candidateIsClosed(session).catch(asIfNothingHeld))) return false;
+  await closeSession(session.id, "candidate_closed");
+  return true;
+}
+
+/** Whether typed words are not for the bot: that, or HR is writing to them and the words are for HR. */
+export async function notForTheBot(session: OpenSessionRow): Promise<boolean> {
+  const hold = await conversationHold(session).catch(asIfNothingHeld);
+  if (hold === "closed") await closeSession(session.id, "candidate_closed");
+  return hold !== null;
+}
+
+/** The areas of every region as the list shows them, for a town typed where a region was asked. */
+async function areaRowsByRegion(): Promise<Map<string, readonly ClassifyRow[]>> {
+  const areas = await loadAreasByRegion();
+  return new Map([...areas].map(([region, names]) => [region, areaMenu(region as CandidateRegionCode, names).rows]));
+}
+
+/** The row a typed message names, read against the list exactly as it was sent: hidden rows and his own titles applied. */
+async function rowTheyNamed(session: OpenSessionRow, message: TypedMessage): Promise<NamedRow | null> {
+  const prompt = await parkedQuestionPrompt(session);
+  if (prompt?.kind !== "menu") return null;
+  const menu = applyPromptOverride(prompt.menu, await loadQuestionPromptOverrides(), prompt.regionLabel);
+  if (menu.step === "job_title") {
+    const family = typedRoleAnswerFamily(message.text, menu.rows);
+    if (family) return { step: "job_title", value: family };
+  }
+  return parseClassifyRowId(typedListAnswer(message.text, menu, menu.step === "region" ? await areaRowsByRegion() : undefined));
+}
 
 /**
  * Takes a plain text message as the answer to a question we asked, then carries on.
  *
  * ONLY acts when the sender's open conversation is parked on a typed step (`job_title_other`, the
- * other "Other" follow-ups, salary) — or on the role LIST itself when the text is a short reply that
- * plainly names one of the rows they were shown (`typedRoleAnswerFamily`; 19 Dec 2026: seven
- * applicants typed "District Manager Giza", "Personnel specialist" and the like and got silence).
- * Every other inbound text — a greeting, a note attached to a CV, a paragraph — returns
- * `not_awaiting_text` and is left alone for the caller to buffer as CV context, which is what it was
- * before this existed. That narrowness is the whole safety property: this must never swallow a
- * message that was not an answer to a question we asked.
+ * other "Other" follow-ups, salary) — or on a LIST when the text is a short reply that plainly names
+ * one of the rows they were shown (`typedRoleAnswerFamily` for the roles, `typedListAnswer` for the
+ * rest; 19 and 23 Dec 2026: applicants typed "District Manager Giza", "Mansoura", "3 years" and got
+ * silence). Every other inbound text — a greeting, a note attached to a CV, a paragraph — is left alone
+ * for the caller to buffer as CV context, which is what it was before this existed. That narrowness is
+ * the whole safety property: this must never swallow a message that was not an answer to a question we
+ * asked. Under a list it also brings the list once more (`asked_again`): they are waiting for something.
  *
  * While the one-page form waits, any message is taken here: it answers no question they were asked.
  */
@@ -1206,6 +1311,7 @@ export async function handleClassifyText(input: {
   text: string;
   /** When they sent it, by Meta's clock. */
   sentAt?: string | null;
+  wamid?: string | null;
 }): Promise<ClassifyTextOutcome> {
   if (!isWhatsAppClassifyEnabled()) return "disabled";
 
@@ -1219,6 +1325,11 @@ export async function handleClassifyText(input: {
       .maybeSingle();
     if (!sessionRow) return "no_session";
     const session = sessionRow as OpenSessionRow & { form_sent_at: string | null };
+    // Said a month later, it is no answer to that question. What they had answered is kept.
+    if (quietForAMonth(session)) {
+      await closeSession(session.id, "window_closed");
+      return "no_session";
+    }
 
     // They wrote instead of filling in the form: perhaps their WhatsApp is too old to open one. What
     // they typed answers no question they were asked — read as the parked one, "I can't open it" would
@@ -1232,20 +1343,27 @@ export async function handleClassifyText(input: {
     }
     // Sent with the message that brought the question ("I can't open it" + "sorry"), so not its answer.
     if (writtenBeforeTheQuestion(session, input.sentAt)) return "asked_in_chat";
+    // One of the owner's own questions, which has its own reader (handleExtraQuestionText).
+    if (session.step === "extra") return "not_awaiting_text";
+    // "4 years" and "thank you" sent together, or "4 years" delivered twice: the second one is not their salary. Only
+    // the role can be named before its list is read, with the CV that brings it.
+    const when = session.step === "job_title" ? "later" : await writtenWhen(session, input);
+    if (when === "before" || (await notForTheBot(session))) return "not_awaiting_text";
 
     const answered = async (answer: { after: BuiltInQuestionKey; patch: Record<string, string> }) =>
       (await advanceAfterBuiltIn({ ...answer, phoneNumberId: input.phoneNumberId, session })) === "out_of_step"
         ? ("out_of_step" as const)
         : ("advanced" as const);
 
-    // The role LIST answered in words instead of a tap. Read against the list exactly as it was sent
-    // (the owner's hidden rows and reworded titles applied), and taken only when it plainly names a
-    // row on it — then it is the same answer as the tap, through the same advance.
-    if (session.step === "job_title") {
-      const sentRows = applyPromptOverride(jobTitleMenu(), await loadQuestionPromptOverrides()).rows;
-      const family = typedRoleAnswerFamily(input.text, sentRows);
-      if (!family) return "not_awaiting_text";
-      return answered({ after: "job_title", patch: { job_title_family: family } });
+    // A LIST answered in words instead of a tap: when it plainly names a row, it is that tap.
+    if (LIST_STEPS.has(session.step)) {
+      const named = await rowTheyNamed(session, input);
+      if (!named) return sendTheListAgain(session, input, when);
+      const askedAgain = await askOnceMore(session, input, when);
+      if (askedAgain) return askedAgain;
+      const outcome = await takeRow(session, named, input.phoneNumberId);
+      if (outcome === "unknown_value") return sendTheListAgain(session, input, when);
+      return outcome === "out_of_step" ? outcome : "advanced";
     }
 
     const awaitingText =
@@ -1254,7 +1372,8 @@ export async function handleClassifyText(input: {
       session.step === "region_other" ||
       session.step === "area_other" ||
       session.step === "salary";
-    if (!awaitingText) return "not_awaiting_text";
+    // "Thank you" is no degree and no salary: the question is still the last thing on their screen.
+    if (!awaitingText || isPlainAcknowledgement(input.text)) return "not_awaiting_text";
 
     const withPhone = { ...session, phone_number_id: session.phone_number_id ?? input.phoneNumberId };
 
@@ -1297,6 +1416,10 @@ export async function handleClassifyText(input: {
       }
       return answered({ after: "area", patch: { area_other_text: typedArea } });
     }
+
+    // An amount is their salary however fast it came. "In medical sales", right after "4 years", is not.
+    const askedAgain = saysASalary(input.text) ? null : await askOnceMore(session, input, when);
+    if (askedAgain) return askedAgain;
 
     // step === "salary" — the last of the fixed six, typed. Finishes THAT set, so every path (rep or
     // manager, tapped or typed) lands here. What happens next depends on whether the owner has
