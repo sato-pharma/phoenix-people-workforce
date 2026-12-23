@@ -177,21 +177,31 @@ export async function answersAreForTheNewFile(chat: OpenedBy): Promise<boolean> 
   return Boolean(first) && Date.now() - Date.parse(first.created_at) >= ANSWERED_CHAT_MS;
 }
 
-type OnFile = { archived_at: string | null; declared_role_family: string | null; status: string | null };
+type OnFile = {
+  archived_at: string | null;
+  declared_expected_salary: string | null;
+  declared_role_family: string | null;
+  status: string | null;
+};
 
 async function recordOf(candidateId: string): Promise<OnFile | null> {
   const { data, error } = await recruitmentDb()
     .from("ats_candidates")
-    .select("archived_at,declared_role_family,status")
+    .select("archived_at,declared_expected_salary,declared_role_family,status")
     .eq("id", candidateId)
     .maybeSingle();
   if (error) throw error;
   return data as OnFile | null;
 }
 
-/** Somebody whose role we have, and who was not turned down since, has been asked before, on this phone or another. */
-const isApplyingAlready = (record: OnFile | null) =>
-  Boolean(textOrNull(record?.declared_role_family)) && record?.status !== "rejected" && !record?.archived_at;
+/**
+ * Somebody whose role and salary we have, the first question and the last of the six, and who was not turned down
+ * since, has answered before, on this phone or another. A role alone is a chat left half-way, or a Facebook form.
+ */
+const hasAnsweredBefore = (record: OnFile | null) =>
+  Boolean(textOrNull(record?.declared_role_family) && textOrNull(record?.declared_expected_salary)) &&
+  record?.status !== "rejected" &&
+  !record?.archived_at;
 
 type FileAfterAnswers = {
   candidateId: string;
@@ -262,14 +272,14 @@ async function settle(input: FileAfterAnswers, sentMs: number): Promise<boolean>
       // it was held about; a second record only gets the answers.
       await mergeExtraAnswers(candidateId, held.extra_answers, { keepHrAnswers: true });
       await writeClassification(candidateId, held, { finished: true, link: !owner });
-    }
+    } else await newerCvTakesTheChat(input);
     return true;
   }
 
   // Nobody is asked while this phone is still answering for somebody, or while HR is writing to it. Nor is somebody
-  // we have asked before, unless answers are left here that may be theirs: asking again is better than losing them.
+  // who has answered before, unless answers are left here that may be theirs: asking again is better than losing them.
   const leftWithNobody = chats.some((chat) => chat.completed_at && !owners.has(chat.id));
-  if (chats.some((chat) => !chat.completed_at) || (isApplyingAlready(record) && !leftWithNobody)) return true;
+  if (chats.some((chat) => !chat.completed_at) || (hasAnsweredBefore(record) && !leftWithNobody)) return true;
   if ((await conversationHold(thatHour[0])) === "person") return true;
   // Nor a phone whose owner has the job since: what comes from it now is a paper for that.
   const holders = await Promise.all([...(await ownersOf(thatHour)).values()].map(recordOf));
