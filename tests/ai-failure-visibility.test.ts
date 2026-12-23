@@ -319,6 +319,8 @@ export async function runAiFailureVisibilityTests() {
   const satoslimDry = buildAiQuotaExhaustedMessage(record({ component: "satoslim_whatsapp", provider: "anthropic_satoslim" }));
   assert.match(satoslimDry, /Satoslim Anthropic account/, "the empty-account alarm names Satoslim's account");
   assert.match(satoslimDry, /no other feature is affected/, "and says nothing else stops");
+  const satoslimRefused = buildAiKeyRejectedMessage(record({ component: "satoslim_comments", errorCode: "401", provider: "anthropic_satoslim" }));
+  for (const words of [satoslimDry, satoslimRefused]) assert.match(words, /comments Phoenix cannot understand by its own rules all go to Hossam Reda's list/, "and where the comments go meanwhile (23 Dec 2026)");
   assert.match(
     buildAiKeyRejectedMessage(record({ component: "satoslim_whatsapp", errorCode: "401", provider: "anthropic_satoslim" })),
     /ANTHROPIC_API_KEY_SATOSLIM/,

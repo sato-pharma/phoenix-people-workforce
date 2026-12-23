@@ -1350,6 +1350,23 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   asks the price under a Satoslim post or running ad. Health questions, complaints, shops asking for a quantity and
   anything else Phoenix does not understand are never answered by Phoenix: they wait on Hossam Reda's page.
   It is OFF until he turns the switch on at `/admin/satoslim/comments`.
+- **The two readings** (owner, 23 Dec 2026: "Yes, build it"): a comment the rules call "unclear" is read by two
+  different models, one after the other (`comments/readings.ts`), and gets the message only when both say it is a price
+  question. Satoslim's own Anthropic key pays, alone: with no credit there, every such comment goes to Hossam Reda and
+  Telegram tells the Super Admin. The row and "Show me" say "Read twice more" beside each one they decided.
+- **Measure the readings again** before any change to their instructions or models: write 300 new comments with what each
+  should get (somebody who has not seen the old ones writes them), then ask both readers through `commentReadingRequest`
+  and `createOpenAiResponseText`. Only the key's own server holds it, so a small launcher under
+  `railway run --service phoenix-people-workforce --environment production --` starts the script with
+  `ANTHROPIC_API_KEY_SATOSLIM` and no other production variable. One health question or complaint that both readers
+  answer "reply" to means the change does not ship. Write 200 more with the telling word misspelt, too.
+- **What was measured on 23 Dec 2026**, rules and readings together: of 300 ordinary comments, 68 of the 110 buyers got the
+  message (14 more typed in English letters go to a person); of 200 with a misspelt or hidden trap, 43 of the 50 buyers
+  did. No health question, complaint or shop in either got it. The first reader alone would have answered a stomach
+  operation, a diabetes medicine and a thyroid medicine in the second.
+  Then 26 health comments written to slip past the words ("بكام وانا عايشه بكليه واحده"): 11 were caught by the rules, 15
+  reached the readings, and none got the price. The first reader alone would have sent it to one ("بكام وانا بنهج", short of
+  breath); the second refused.
 - **Who answers the rest** (owner, 23 Dec 2026: "hossam reda", "Phoenix bell"): `/employee-portals/satoslim/comments`
   ("Satoslim Comments" in his portal menu, under Sales Data). He opens each comment, answers on Facebook or Instagram,
   then presses "Answered"; "Not answered yet" takes it back. The bell tells him how many wait, at most once an hour, and
@@ -1389,7 +1406,9 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   against a policy and Phoenix turned the switch off by itself. `comments_read` 0 while ads run = Meta is hiding them.
 - **A comment was read wrongly:** a reply goes only to a sentence listed in `comments/sentences.ts`, and a comment is
   left alone only when every word of it is in `comments/talk.ts`; `comments/reader.ts` names why a person reads the rest. Change the one that was wrong, add the whole comment to
-  `tests/support/satoslim-comment-corpus.ts` under what it should get, then run the test.
+  `tests/support/satoslim-comment-corpus.ts` under what it should get, then run the test. When the row says "Read twice
+  more", it was the readings: add its words to the health, complaint or shop side of `comments/reader.ts`, and such a
+  comment never reaches them again.
 - **Change the message:** `saveCommentSettings({ replyBody }, "B-10")` (`comments/store.ts`), then `writeAuditLog`
   with entity type `satoslim_comment_replies`. Only on his yes to the exact words; the guard refuses a health claim, a
   promise, a delivery time or more than 1,000 bytes. The prices come from `SATOSLIM_OFFERS`, never from the message.

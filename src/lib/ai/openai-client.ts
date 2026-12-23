@@ -4,6 +4,7 @@ import {
   AnthropicRequestError,
   callAnthropicMessages,
   hasAnthropicApiKey,
+  paidByItsOwnKeyAlone,
   resolveAnthropicModel,
 } from "@/lib/ai/anthropic-fallback";
 import { aiProviderLabel, recordAiCall, type AiCallComponent, type AiCallProvider, type AiCallRecord } from "@/lib/observability/ai-metrics";
@@ -93,10 +94,12 @@ export function resolveAiProviderMode(env: OpenAiEnv = process.env): AiProviderM
  * answer to "is AI available", which `hasOpenAiApiKey` stopped being the day Anthropic became a second
  * provider (2026-10-18): a feature gated on the OpenAI key alone would have switched itself off with
  * a perfectly good Anthropic key sitting beside it. A feature with an Anthropic key of its own (Satoslim's
- * WhatsApp reader, `component` "satoslim_whatsapp") counts that key too; no other feature does.
+ * WhatsApp reader, `component` "satoslim_whatsapp") counts that key too; no other feature does. One that only its
+ * own key may pay for ("satoslim_comments") counts nothing else, so `AI_PROVIDER=openai` leaves it without any.
  */
 export function hasAiApiKey(env: OpenAiEnv = process.env, component?: string) {
   const mode = resolveAiProviderMode(env);
+  if (paidByItsOwnKeyAlone(component)) return mode !== "openai" && hasAnthropicApiKey(env, component);
   if (mode === "openai") return hasOpenAiApiKey(env);
   if (mode === "anthropic") return hasAnthropicApiKey(env, component);
   return hasOpenAiApiKey(env) || hasAnthropicApiKey(env, component);
@@ -151,6 +154,8 @@ export function isOpenAiUnavailable(nowMs = Date.now()) {
  * 02:25 Cairo, while the pin left OpenAI unasked. Now OpenAI is the second leg, asked only when Claude's account
  * refuses (`shouldFailOverToNextProvider`: credit or key) — never first, and skipped while its own back-off
  * window says it is dead too. With no Anthropic key the pin stays Claude alone, so "not configured" still says so.
+ *
+ * 🔴 A FEATURE ITS OWN ANTHROPIC KEY ALONE PAYS FOR IS NEVER OFFERED TO OPENAI, whatever the pin or the back-off says.
  */
 export function planAiProviders(
   env: OpenAiEnv = process.env,
@@ -158,6 +163,7 @@ export function planAiProviders(
   unavailableUntilMs = openAiUnavailableUntilMs,
   component?: string,
 ): AiProviderName[] {
+  if (paidByItsOwnKeyAlone(component)) return ["anthropic"];
   const mode = resolveAiProviderMode(env);
   if (mode === "openai") return ["openai"];
   const openAi = hasOpenAiApiKey(env);

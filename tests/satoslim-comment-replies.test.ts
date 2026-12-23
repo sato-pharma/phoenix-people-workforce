@@ -54,14 +54,14 @@ import { SATOSLIM_OFFERS } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
 import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 import { A_PERSON_ANSWERS, COMPLAINT, GETS_THE_REPLY, HEALTH, LEFT_ALONE, NEVER_THE_REPLY, PASSED_ON, WHOLESALE } from "./support/satoslim-comment-corpus.ts";
 
-const NOW = new Date("2026-12-23T12:00:00.000Z");
-const minutesAgo = (minutes: number): string => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+export const NOW = new Date("2026-12-23T12:00:00.000Z");
+export const minutesAgo = (minutes: number): string => new Date(NOW.getTime() - minutes * 60_000).toISOString();
 // Built at run time so no token-shaped text sits in the repository.
 const TOKEN = ["EAA", "phoenixtesttoken".repeat(3)].join("");
 const PAGE_TOKEN = ["EAA", "phoenixpagetoken".repeat(3)].join("");
 
 let serial = 0;
-function comment(text: string, over: Partial<SatoslimComment> = {}): SatoslimComment {
+export function comment(text: string, over: Partial<SatoslimComment> = {}): SatoslimComment {
   serial += 1;
   return { at: minutesAgo(10), canReply: null, id: `c${serial}`, link: null, own: false, personId: `p${serial}`, platform: "facebook", text, ...over };
 }
@@ -162,7 +162,7 @@ function testPlan(): void {
 
 type World = { deps: Partial<CommentRunDeps>; bells: string[]; waits: number[]; leases: string[]; log: string[]; saved: Array<Parameters<CommentRunDeps["save"]>[0]>; told: string[] };
 
-function world(comments: SatoslimComment[], answers: CommentSendResult[] = [], over: Partial<CommentRunDeps> = {}, settings: Partial<CommentSettings> = {}): World {
+export function world(comments: SatoslimComment[], answers: CommentSendResult[] = [], over: Partial<CommentRunDeps> = {}, settings: Partial<CommentSettings> = {}): World {
   const log: string[] = [];
   const saved: World["saved"] = [];
   const told: string[] = [];
@@ -186,6 +186,8 @@ function world(comments: SatoslimComment[], answers: CommentSendResult[] = [], o
       log.push("read");
       return reading;
     },
+    // Never the real one here: the two readings have their own file (tests/satoslim-comment-readings.test.ts).
+    readTwice: async () => ({ understood: new Set(), unread: 0 }),
     recent: async () => ({ count: 0, people: new Set(), withTeam: new Set() }),
     save: async (patch) => {
       saved.push(patch);

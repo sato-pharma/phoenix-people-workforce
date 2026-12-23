@@ -40,6 +40,11 @@
 // `satoslim_whatsapp`) and by nothing else: `planAnthropicAccounts` adds it only for that component, so no
 // other feature can be billed to it, whatever the shared accounts hold. When it is out of credit or refused,
 // the Satoslim call moves on to the shared accounts in their usual order.
+//
+// 🔴 AND A FEATURE THAT KEY ALONE PAYS FOR (owner, 23 Dec 2026: "Yes, build it", to "Let AI read the unclear Satoslim
+// comments twice, paid from your Satoslim key?"). The readings of the public comments (`satoslim_comments`) are marked
+// `alone`: with that key empty, refused or missing they are not made at all. No shared account and no OpenAI is ever
+// asked, because he agreed to that one key paying and to nothing else.
 
 type AnthropicEnv = Record<string, string | undefined>;
 
@@ -72,9 +77,10 @@ const ANTHROPIC_ACCOUNT_KEYS: readonly { account: AnthropicAccount; envName: str
 
 /**
  * Keys that belong to ONE feature (the AI board's component name) and are never offered to any other. Asked
- * before the shared accounts for that feature only.
+ * before the shared accounts for that feature only, and instead of them for one marked `alone`.
  */
-export const ANTHROPIC_FEATURE_KEYS: Readonly<Record<string, { account: AnthropicAccount; envName: string }>> = {
+export const ANTHROPIC_FEATURE_KEYS: Readonly<Record<string, { account: AnthropicAccount; /** No other account ever pays for it. */ alone?: true; envName: string }>> = {
+  satoslim_comments: { account: "anthropic_satoslim", alone: true, envName: "ANTHROPIC_API_KEY_SATOSLIM" },
   satoslim_whatsapp: { account: "anthropic_satoslim", envName: "ANTHROPIC_API_KEY_SATOSLIM" },
 };
 
@@ -83,6 +89,11 @@ function featureAccountFor(component: string | undefined, env: AnthropicEnv) {
   const entry = component ? ANTHROPIC_FEATURE_KEYS[component] : undefined;
   const apiKey = entry ? env[entry.envName]?.trim() : undefined;
   return entry && apiKey ? { account: entry.account, apiKey } : null;
+}
+
+/** A feature only its own key may pay for: no shared Anthropic account, and never another provider. */
+export function paidByItsOwnKeyAlone(component: string | undefined): boolean {
+  return Boolean(component && ANTHROPIC_FEATURE_KEYS[component]?.alone);
 }
 
 // Same spellings as PhoenixOpenAiErrorCode, so openai-client.ts maps one onto the other without a table.
@@ -112,6 +123,7 @@ export class AnthropicRequestError extends Error {
  * of its own (`component`), that key. Without `component` a feature's own key never counts.
  */
 export function hasAnthropicApiKey(env: AnthropicEnv = process.env, component?: string) {
+  if (paidByItsOwnKeyAlone(component)) return featureAccountFor(component, env) !== null;
   return ANTHROPIC_ACCOUNT_KEYS.some(({ envName }) => Boolean(env[envName]?.trim())) || featureAccountFor(component, env) !== null;
 }
 
@@ -140,7 +152,8 @@ export function resetAnthropicAccountMemory() {
 /**
  * The accounts to ask, in order: the feature's own key first when `component` has one, then every shared
  * account with a key, the first before the second, except that one which refused in the last ten minutes
- * goes to the back. The same key pasted under two names is one account, asked once.
+ * goes to the back. The same key pasted under two names is one account, asked once. A feature only its own
+ * key may pay for gets that one account, or none.
  */
 export function planAnthropicAccounts(
   env: AnthropicEnv = process.env,
@@ -150,6 +163,7 @@ export function planAnthropicAccounts(
   const seen = new Set<string>();
   const accounts: { account: AnthropicAccount; apiKey: string }[] = [];
   const own = featureAccountFor(component, env);
+  if (paidByItsOwnKeyAlone(component)) return own ? [own] : [];
   if (own) {
     seen.add(own.apiKey);
     accounts.push(own);

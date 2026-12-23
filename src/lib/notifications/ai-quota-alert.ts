@@ -111,7 +111,7 @@ export function buildAiQuotaExhaustedMessage(record: AiCallRecord): string {
       : record.component === "groq_transcription"
       ? "Speech to text for CRM spoken visit comments is failing until it is topped up — on a browser with no speech engine of its own, that is the only way a rep can dictate one."
       : record.provider === "anthropic_satoslim"
-      ? "The Satoslim Anthropic account, which only Satoslim's WhatsApp order bot uses, refuses every call until it is topped up. The bot's reading moves to the shared Anthropic accounts while they have credit; no other feature is affected."
+      ? "The Satoslim Anthropic account, which only Satoslim's WhatsApp order bot and comment replies use, refuses every call until it is topped up. The bot's reading moves to the shared Anthropic accounts while they have credit. The comments Phoenix cannot understand by its own rules all go to Hossam Reda's list meanwhile; no other feature is affected."
       : record.provider === "anthropic" || record.provider === "anthropic_backup"
         ? `${record.provider === "anthropic" ? "The first Anthropic account" : "The backup Anthropic account"} refuses every call until it is topped up. Claude's calls move to the ${record.provider === "anthropic" ? "backup" : "first"} Anthropic account while that one has credit and a key, and the Phoenix CRM signboard reads, which ask Claude first, fall back to OpenAI; if both Anthropic accounts and OpenAI are out, no AI feature has a stand-in.`
         : record.provider === "cloudflare"
@@ -191,7 +191,7 @@ export function buildAiKeyRejectedMessage(record: AiCallRecord): string {
           : record.provider === "anthropic_backup"
             ? "The backup Anthropic account can no longer stand in when the first one is out of credit or refused."
           : record.provider === "anthropic_satoslim"
-            ? "Satoslim's WhatsApp order bot reads buyers' messages on the shared Anthropic accounts instead, while they have credit; no other feature uses this key."
+            ? "Satoslim's WhatsApp order bot reads buyers' messages on the shared Anthropic accounts instead, while they have credit. The comments Phoenix cannot understand by its own rules all go to Hossam Reda's list meanwhile; no other feature uses this key."
             : record.provider === "cloudflare"
               ? "CV Lookup's meaning search has no second reader: while OpenAI answers nothing changes, and when OpenAI is out the search keeps only Claude's widened words."
             : "Every Sales AI feature it answers is failing over or failing until the key is replaced.";
