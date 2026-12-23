@@ -13,8 +13,8 @@ import { Crown, FileDown, Medal, Trophy } from "lucide-react";
 
 import { rankChipClass, SectionHead, SectionMeta } from "@/components/employee-portal/portal-command-center";
 import { RankInsigniaBadge, RankInsigniaSprite, RankName, StarRow } from "@/components/rep-ranks/rank-insignia";
-import { PHOENIX_CRM_INTEGRITY_LABELS, type PhoenixCrmIntegrityFlag } from "@/lib/phoenix-crm/location-integrity";
 import { explainStanding, leverSentence } from "@/lib/rep-ranks/explain";
+import { rankIntegrityLine } from "@/lib/rep-ranks/integrity-line";
 import { promotionSentence, RANK_LADDER } from "@/lib/rep-ranks/ladder";
 import {
   clockOf,
@@ -162,26 +162,13 @@ function AdminMetricsLine({ row }: { row: RankBoardRow }) {
             : "no doctor visit",
           metrics.gpsFixes ? `GPS ${metrics.gpsMedianMeters ?? "—"} m median over ${metrics.gpsFixes} fixes` : "no GPS fix",
         ];
-  // Integrity in detail — the admin's alone (owner, 2026-10-05: "admin sees detail").
-  const flagged = metrics.flaggedSaves ?? 0;
-  // Cases against a PLACE he validated, counted since 2026-10-12. Stated separately and never added
-  // into the "of N saves" ratio: a place validation is not a save, so a sum would print a fraction
-  // whose two halves count different things.
-  const flaggedPlaces = metrics.flaggedPlaces ?? 0;
-  const placeDetail = flaggedPlaces > 0 ? ` · ${flaggedPlaces} validated ${flaggedPlaces === 1 ? "place" : "places"} flagged` : "";
-  const flagDetail = Object.entries(metrics.integrityFlags ?? {})
-    .map(([flag, count]) => `${PHOENIX_CRM_INTEGRITY_LABELS[flag as PhoenixCrmIntegrityFlag] ?? flag} (${count})`)
-    .join(" · ");
+  const integrity = rankIntegrityLine(metrics);
   return (
     <div className="mt-3 space-y-1 border-t border-slate-100 pt-2">
       <p className="break-words text-phx-sm font-semibold text-slate-500">{parts.join(" · ")}</p>
       {deeper.length > 0 ? <p className="break-words text-phx-sm font-semibold text-slate-500">{deeper.join(" · ")}</p> : null}
-      {metrics.fieldSaves !== undefined ? (
-        <p className={`break-words text-phx-sm font-bold ${flagged > 0 || flaggedPlaces > 0 ? "text-red-700" : "text-emerald-700"}`}>
-          {flagged > 0 || flaggedPlaces > 0
-            ? `Integrity: ${flagged} of ${metrics.fieldSaves} saves flagged${placeDetail} — ${flagDetail}`
-            : `Integrity: ${metrics.fieldSaves} saves, none flagged`}
-        </p>
+      {integrity ? (
+        <p className={`break-words text-phx-sm font-bold ${integrity.flagged ? "text-red-700" : "text-emerald-700"}`}>{integrity.text}</p>
       ) : null}
     </div>
   );

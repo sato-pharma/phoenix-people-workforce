@@ -3002,6 +3002,7 @@ import { runRecruitmentFoldersNowrapLockTests } from "./recruitment-folders-nowr
 import { runSpotlightChequeGeneratorTests } from "./spotlight-cheque-generator.test.ts";
 import { runSpotlightHideValueTests, runSpotlightSheetDesignTests } from "./spotlight-sheet-design.test.ts";
 import { runSpotlightRepSelfTests } from "./spotlight-rep-self.test.ts";
+import { runFieldCrmExportsAndIdsTests } from "./field-crm-exports-and-ids.test.ts";
 import { runSpotlightPortalLookTests } from "./spotlight-portal-look.test.ts";
 import { runPortalSingleHeaderTests } from "./portal-single-header.test.ts";
 import { runFlexWrapShrinkGuardTests } from "./flex-wrap-shrink-guard.test.ts";
@@ -14136,6 +14137,7 @@ await runTest("Source of Sales and weekly sales, the 23 Dec 2026 review: a delet
 await runTest("dead links: a Head Office attendance day cell opens that person's day on the Fingerprint Report, a real page, and only for a viewer who can open it", runHeadOfficeAttendanceCellLinkTests);
 await runTest("dead links: the button on a new HR support request notice opens the HR review screen, a real page", runSupportNoticeReviewLinkTests);
 await runTest("dead links: a stored support notice carrying the retired /admin/notifications address opens the HR review screen when read", runStoredSupportNoticeRemapTests);
+await runTest("field CRM exports and stored ids (23 Dec 2026): the eleventh export in a minute is refused in words the page shows, an unreadable limit answers a sentence, a mapping stores the HR id as it is written, a file is named by the Cairo day, and a flagged visit counted elsewhere is not called uncounted", runFieldCrmExportsAndIdsTests);
 await runTest("the recruitment review's fixes (23 Dec 2026): one booking to a session's slot and its own Zoom meeting kept until the slot is saved, a session moves over its own neighbours, a seat that could not be read is said as that on the joining form and on Mark as hired, a Facebook lead nobody asked Meta about keeps its attempt, a job title's author is stored in the stored spelling, and Facebook's size limit is counted in bytes before the body is read", runRecruitmentReviewFixesTests);
 await runTest("weekly sales on an earlier sheet that the distributor's last sheet of the month no longer holds are named on the Weekly Sales Dashboard, in the viewer's own scope and selection, and no figure changes", runWeeklyVanishedDepotSalesTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);

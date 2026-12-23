@@ -4,6 +4,7 @@ import { resolveAccessContext, isForbiddenError } from "@/lib/auth/server";
 import { assertPermission } from "@/lib/auth/permissions";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { buildActivityRange, getActivityUserSummaries } from "@/lib/activity/service";
+import { cairoTodayIso } from "@/lib/crm/dates";
 import { buildPhoenixTableWorkbook, type ExportColumn, type ExportRow } from "@/lib/export/table-workbook";
 import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
@@ -73,7 +74,7 @@ export async function GET(request: NextRequest) {
       summary: `Exported user activity report (${rows.length} users, last ${range.days} days)`,
     });
 
-    const filename = `activity-control-${range.days}d-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const filename = `activity-control-${range.days}d-${cairoTodayIso()}.xlsx`;
     return new NextResponse(buffer as ArrayBuffer, {
       status: 200,
       headers: {
