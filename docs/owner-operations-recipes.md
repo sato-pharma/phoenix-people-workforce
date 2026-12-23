@@ -2008,3 +2008,18 @@ node --env-file=.env.local --experimental-strip-types --experimental-specifier-r
 
 - Look at every film before he sees it, and send the MP4s to him with `SendUserFile`. Sending one to anyone else is his.
 - "not made" names its reason: the month is not published, or the closing no longer reads its published figure.
+
+## Production Planner
+
+### Enter or change how much of a material a product uses ("10000 strips need 5 kg", "زود استهلاك الألومنيوم")
+
+Not a job of the runner above: a one-off `.ts` run with `node scripts/run-ts.mjs --env`, building B-10's access as
+`liveAccessContext` in `scripts/owner-ops.ts` does.
+
+- **What it calls:** `saveMaterialAndComposition(access, body)` in `src/lib/production-planning/service.ts`, the Settings
+  tab's own save. It closes the line in force and opens a new one from today; never an update by hand.
+- **Body:** `{ productId, materialId, basis, qtyPerBasis, supplier, overagePct: null, compositionNotes }`. `qtyPerBasis` is a
+  string in the BASE unit (grams, not kilograms): 5 kg per 10,000 strips is `basis: "per_strip"`, `qtyPerBasis: "0.5"`.
+  `overagePct: null` keeps the module's own loss. Never send an `active` key.
+- The same medicine at two factories is two products (`ROYAFLOXACIN`, `ROYAFLOXACIN_EGPI`): take the factory he names.
+- **Proof:** `computePlan` on fresh `loadProductionPlanningData` for one batch: the material's `rawNeeded` and `needed`.
