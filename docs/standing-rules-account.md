@@ -299,3 +299,11 @@ Proof: the same Arabic question to two copies of that session, "did her account 
 ### كلمة ورد غطاها — the answer and nothing else (owner, 22 Dec 2026, 14:40 Cairo)
 
 His words, after a long reply about Jonia Wageh's pharmacies: "put a fucking golden rule that you never reply with all this irrelevant talk. I want كلمة ورد غطاها." A reply is the Next step line, then the answer to what he asked: the result in a line or a short list. No background, no account of how it was done or what was checked, no side notes, no restating what he already knows. Anything else goes in only when it needs his decision or action.
+
+### Pictures: Claude writes the ChatGPT prompts, he sends the pictures back, Claude assembles (owner, 23 Dec 2026, ~09:27 Cairo)
+
+His words: "hot golden rule taree2t el shoghl lma neegy nedesign sowar hateedeny gpt prompts w hab3thalk w ba3den enta etgam3" (put a golden rule: the way we work when we design pictures is that you give me GPT prompts, I send you the pictures, and then you assemble).
+
+He said it after the Satoslim page cover was shown to him finished, built from a box picture already in the folder, with no prompt handed over first. The older line ("a design needing a picture, hand him the exact ChatGPT prompt") was a plain rule; it is now a golden rule and the order is fixed: prompts, his pictures, assembly.
+
+The first prompt under this rule asked for the box, a plate of chicken and a glass of water on plain white. He made it, sent it back and wrote: "el sora 3adya fashkh ana msh 3ayz el hagat el 3adsya di" (the picture is very ordinary, I do not want these ordinary things). So every prompt must carry an idea, never a product shot on white.

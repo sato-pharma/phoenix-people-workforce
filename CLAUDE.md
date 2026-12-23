@@ -52,8 +52,11 @@ is listed in AGENTS.md §4, "THE GOLDEN RULES".
 - **A design he hands you is FINAL** — fix defects (bleed, resolution, fonts, colour space, typos), never the look.
 - 🥇 **NOTHING YOU DESIGN MAY LOOK AI-MADE** — flat colour, real print finishes, restraint; never gloss, glints,
   glow, drop-shadowed cards, badge-on-badge or gradient-on-everything.
-- **A design needing a picture → hand him the EXACT ChatGPT prompt**, one per picture (reference file, size, plain
-  white ground); never stock photos; build everything else meanwhile.
+- 🥇 **GOLDEN RULE — PICTURES: CLAUDE WRITES THE CHATGPT PROMPTS, HE SENDS THE PICTURES BACK, CLAUDE ASSEMBLES**
+  (2026-12-23) — for any design with a picture the FIRST thing he gets is the EXACT prompt, ready to paste, one per
+  picture (file to attach, size, room for the text), before any finished design; 🔴 **NEVER AN ORDINARY PICTURE** (his
+  word, same day): each prompt carries an idea that stops the eye, never a product on white beside props (plain white
+  only for a cut-out); no other picture tool, no stock photos; then assemble with HIS pictures and show it.
 
 ## Approvals — never take these on yourself
 
@@ -114,8 +117,8 @@ confirm paths with `git worktree list` — another session can switch branches u
 - Never watch CI or a deploy in the foreground — background it and report the end.
 - 🔴 **Every new scheduled task runs windowless** — `conhost.exe --headless <program> <args>`, never
   `powershell.exe`/`node.exe` direct (model: `fix-task-windows-elevated.ps1`).
-- **Compaction window 333000** (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, `autoCompactWindow` in `settings.json`) — never
-  change it unasked.
+- **Compaction window 600000, old chats kept 14 days** (23 Dec 2026, his word; `CLAUDE_CODE_AUTO_COMPACT_WINDOW`,
+  `autoCompactWindow`, both `…CleanupPeriodDays` in `settings.json`) — never lower or change them unasked.
 - **Keep `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=true`** (`settings.json` `env` AND a Windows user variable); never
   blame usage for an empty box (memory note `the-turn-box-took-the-ghost-text`).
 

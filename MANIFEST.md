@@ -5,8 +5,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 
 | file | bytes | sha256 |
 | --- | --- | --- |
-| `CLAUDE.md` | 12886 | `b3b04b3a1a2c1981` |
-| `docs/standing-rules-account.md` | 30201 | `7d0a782c368f47d5` |
+| `CLAUDE.md` | 13368 | `d233ff9ddcb5aba3` |
+| `docs/standing-rules-account.md` | 31271 | `3e9519dbaa00abc6` |
 | `hooks/cloud-first-router.mjs` | 7416 | `7b674e6f4f2a7109` |
 | `hooks/compact-summary-log.mjs` | 10717 | `d3ce4f14a589b646` |
 | `hooks/dev-server-reaper.mjs` | 44955 | `8c3d38d30cd80ad6` |
@@ -211,4 +211,4 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/xlsx-snapshot-watch.ps1` | 14496 | `5ad89fa2d06b8a4b` |
 | `scripts/xlsx-snapshot.cmd` | 3542 | `e5634c4dda32d8a9` |
 | `scripts/xlsx-tripwire.ps1` | 25606 | `2e060f5e3887bc24` |
-| `settings.json` | 27324 | `81d367e244965554` |
+| `settings.json` | 27326 | `422549c70fe8d829` |

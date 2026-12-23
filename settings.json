@@ -1,9 +1,9 @@
 {
-  "cleanupPeriodDays": 7,
-  "desktopSessionCleanupPeriodDays": 7,
+  "cleanupPeriodDays": 14,
+  "desktopSessionCleanupPeriodDays": 14,
   "env": {
     "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "true",
-    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "333000",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "600000",
     "DO_NOT_TRACK": "1"
   },
   "permissions": {
@@ -466,7 +466,7 @@
     }
   },
   "effortLevel": "medium",
-  "autoCompactWindow": 333000,
+  "autoCompactWindow": 600000,
   "promptSuggestionEnabled": true,
   "autoUpdatesChannel": "latest",
   "tui": "fullscreen",
