@@ -19,7 +19,7 @@ export default async function WeeklySalesDashboardPage() {
   let error: string | null = null;
   try {
     const accessScope = await resolveWeeklyAccessScope(access);
-    dashboard = await loadWeeklyDashboard({ accessScope });
+    dashboard = await loadWeeklyDashboard({ accessScope, includeVanishedDepotSales: true });
   } catch (caught) {
     error = caught instanceof Error ? caught.message : "Failed to load the weekly dashboard.";
   }

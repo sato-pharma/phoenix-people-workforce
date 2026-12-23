@@ -9,6 +9,7 @@ import {
   adviceOnSubject,
   buildDeckSlides,
   DECK_TABS,
+  decisionMovesOn,
   deckAdviceRank,
   deckAdviceRanker,
   deckHeldSplit,
@@ -31,6 +32,7 @@ import {
   type PlaceReviewDeckInput,
 } from "../src/lib/place-review-deck/slides.ts";
 import { deckRankerOpenedThenWhole, deckSourcesOpenedThenWhole, deckTabNeedsEveryPlace } from "../src/lib/place-review-deck/opened-then-whole.ts";
+import { buildingDecisionControls } from "../src/lib/phoenix-crm/approved-place-words.ts";
 import { standingOfPlaceInUse } from "../src/lib/phoenix-crm/place-check-scorecard.ts";
 import { parsePlaceNoteAdvice, placeNoteAdviceLabel } from "../src/lib/phoenix-crm/place-note-rules.ts";
 import type { VenueGroup } from "../src/lib/phoenix-crm/shared-place-groups.ts";
@@ -145,9 +147,13 @@ function sources(): DeckSources {
   };
 }
 
-function venue(status: "active" | "held" | "retired", customers: Array<{ key: string; state: string }>): Pick<VenueGroup, "venue" | "customers"> {
+function venue(
+  status: "active" | "held" | "retired",
+  customers: Array<{ key: string; state: string }>,
+  decidedAtText: string | null = null,
+): Pick<VenueGroup, "venue" | "customers"> {
   return {
-    venue: { sharedPlaceId: "v1", status } as unknown as VenueGroup["venue"],
+    venue: { sharedPlaceId: "v1", status, decidedAtText } as unknown as VenueGroup["venue"],
     customers: customers as unknown as VenueGroup["customers"],
   };
 }
@@ -311,6 +317,33 @@ export function runPlaceReviewDeckTests(): void {
     [deckSeatItem("a")],
     "a rejected building is not itself waiting; a customer still being checked in it is",
   );
+  // An approved building draws no Approve since 30 Nov 2026, so as an item it could never be answered and
+  // its slide never slid on (code review, 23 Dec 2026).
+  const approvedBuilding = venue("active", [{ key: "a", state: "waiting" }, { key: "b", state: "in_use" }], "23 Dec 2026, 10:00");
+  assert.deepEqual(venueLiveItems(approvedBuilding), [deckSeatItem("a")], "🔴 an approved building is not waiting: only the customer still being checked in it is");
+  assert.equal(slideIsSettled({ live: venueLiveItems(approvedBuilding), decided: [deckSeatItem("a")] }), true, "🔴 so its slide slides on once that customer is answered");
+  assert.deepEqual(venueLiveItems(venue("active", [])), [deckSlideKey("venue", "v1")], "a building in use that nobody has decided still waits on itself");
+  for (const [status, decidedAtText] of [["held", null], ["active", null], ["active", "23 Dec 2026, 10:00"]] as const) {
+    assert.equal(
+      venueLiveItems(venue(status, [], decidedAtText)).length === 1,
+      buildingDecisionControls({ status, decidedAtText }).approve,
+      `a ${status} building ${decidedAtText ? "with" : "without"} a decision waits exactly while its row draws Approve`,
+    );
+  }
+
+  // 🔴 AN ANSWER NOTHING WAITED ON LEAVES THE SLIDE WHERE IT IS (code review, 23 Dec 2026). On an approved
+  // hospital with nobody waiting, the first of three customers he rejected slid the review to the next building.
+  const quiet = { key: deckSlideKey("venue", "v1"), kind: "venue" as const };
+  const nobodyWaits = venueLiveItems(venue("active", [{ key: "a", state: "in_use" }, { key: "b", state: "in_use" }], "23 Dec 2026, 10:00"));
+  assert.deepEqual(nobodyWaits, [], "nothing on that slide waits for him");
+  assert.equal(decisionMovesOn(quiet, deckSeatItem("a"), nobodyWaits), false, "🔴 so rejecting one customer in use does not move it on");
+  assert.equal(decisionMovesOn(quiet, deckSeatItem("a"), venueLiveItems(approvedBuilding)), true, "a customer who was waiting does");
+  assert.equal(decisionMovesOn(quiet, deckSeatItem("b"), venueLiveItems(approvedBuilding)), false, "and one in use beside him does not");
+  assert.equal(decisionMovesOn(quiet, quiet.key, nobodyWaits), true, "deciding the building itself moves it on, approved or not");
+  for (const kind of ["review", "place", "case"] as const) {
+    const key = deckSlideKey(kind, "x1");
+    assert.equal(decisionMovesOn({ key, kind }, key, []), true, `a ${kind} slide is one thing, and moves on once it is answered, from History too`);
+  }
 
   // ── 3 · The arrows, and no key that decides ─────────────────────────────────────────────────────
   const arrow = (key: string, overrides: Partial<Parameters<typeof deckArrowStep>[0]> = {}) =>
@@ -503,6 +536,11 @@ export function runPlaceReviewDeckTests(): void {
     assert.match(deck, /<PlaceCheckDoneItem item=\{deckSeatItem\(customer\.key\)\}>/, "and each customer seated in it on his own");
     assert.match(deck, /const step = deckArrowStep\(/, "the keys go through the one rule pinned above");
     assert.match(deck, /lastDecision\.slideKey !== current\.key \|\| !settled/, "it slides on only after a decision on THIS slide, never on one he came Back to");
+    assert.match(
+      deck,
+      /setLastDecision\(decisionMovesOn\(current, item, liveItemsOf\(current, lookup\)\) \? \{ slideKey, at: Date\.now\(\) \} : null\);/,
+      "🔴 and never after one nothing on the slide was waiting for",
+    );
   }
 
   // ── 5 · The Super Admin's alone, and in none of the portal's bundles ────────────────────────────
@@ -593,6 +631,8 @@ export function runPlaceReviewDeckTests(): void {
     assert.match(route, /canSettle: canSettleIntegrityCases\(viewer\)/, "the review never offers a button the settle route would refuse");
     const cases = stripComments(read("src/components/place-review-deck/deck-cases.ts"));
     assert.match(cases, /first: current\.first \?\? board\.cases/, "the tab keeps the cases as first read, so a settled case keeps its slide");
+    assert.match(cases, /if \(base\.status === "loading"\) \{\s*owedSession = session;\s*return;\s*\}/, "🔴 a read asked for while one is out is owed, never dropped");
+    assert.match(cases, /if \(owedSession === session\) loadDeckCases\(session\);/, "and it is asked the moment the read in flight comes back");
   }
 
   // ── 7 · The by-eye advice: a tag by the buttons, and the "approve" ones first ────────────────────

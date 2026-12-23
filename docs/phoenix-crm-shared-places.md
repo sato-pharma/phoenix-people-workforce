@@ -821,3 +821,34 @@ The owner's answer was "Leave it". Nothing changed.
 ### The no-visit exception says how many working days in a row
 
 "No visit on the last working day" read the same for a rep who missed yesterday and for one who had visited nobody in two weeks. The owner chose "Add days in a row". A run of two working days or more now reads "No visit for 8 working days in a row" on the exceptions board and in the 06:55 message; one day keeps its words. A full day of approved leave is skipped (a visit made on one still ends the run), a day that is not a working day (Thursday, Friday, a national holiday) is never in the list, and a half day of leave counts like any other day. The count looks back 22 working days and stops at 15, where it reads "or more". It is not made at all when the leave or the holiday calendar could not be read. The kind, its rung and who is told are unchanged. `noVisitStreak` in `src/lib/phoenix-crm/exceptions.ts`; pinned by `tests/phoenix-crm-no-visit-streak.test.ts`.
+
+## The hospital a building is — owner, 23 Dec 2026
+
+A rep can photograph a hospital as a **building** instead of validating the hospital on her own list. مستشفى نقاده العام
+(Anti Infective, Qena 2) was photographed that way on 25 Nov 2026 and he approved it on 29 Nov. The approval confirmed
+the customers seated in the building, of whom there were none, and the hospital's own AM row stayed under To validate.
+On 23 Dec he saw it as "previously validated, now not validated", asked for it back **with the date it was approved,
+never today's**, and then: *"Make it automatic."*
+
+**What happens now.** `phoenix_crm_decide_shared_place` calls `phoenix_crm_validate_building_own_customer` after the
+seats. The one waiting AM customer whose folded name is the building's, on the same rep's list, gets:
+
+- a place of its **own**: the door photograph, its point, brick and date. It is not a seat, because a seat's photograph
+  is the building's timetable. `trusted_basis` names the building and the approval. Its hours stay empty: nobody said them;
+- an approved review by the same person at the same moment, so Place checks does not ask for the same photo twice;
+- `validated_at` and `status_changed_at` equal to the building's `decided_at`, credited to the rep who took the photo.
+
+Then, after the reply, its earlier visits are measured and it is shared with the other lines, as after any validation.
+
+**A rejection** of the building retires that place with the seats, sends the hospital back to To validate and tells the
+rep in the building's own words. **Taking it back** returns the place and validates the hospital again, dated with the
+take-back, which is the building's new decision, as for its seats. While it stays rejected, no other line validates the
+hospital: `loadBuildingRejections` (`server/line-twins.ts`) reads this place too, because its review still says approved.
+"Places to recheck" compares its two readings, as for any capture; the basis here is not a trusted point.
+
+**Left alone:** a building nobody has approved, a name two rows on the list share, a hospital with a place in use, one
+whose own capture is waiting or was rejected, one with a drop request open, and every PM customer. On 23 Dec 2026 no
+other hospital was waiting behind an approved building; the two that looked it had their own photos rejected by him.
+
+Migration `20261223214024`. Rehearsed on staging in a rolled-back block: approve, approve again, reject, take back, and
+four of the cases left alone.

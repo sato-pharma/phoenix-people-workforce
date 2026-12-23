@@ -20,7 +20,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { systemAccessContext } from "@/lib/auth/permissions";
 import { previousAuthSecret } from "@/lib/auth/previous-secret";
 import { logError, logWarning } from "@/lib/observability/log";
-import type { InterviewCalendarCaller } from "@/lib/recruitment/interview-calendar";
+import { updateInterviewBooking, type InterviewCalendarCaller } from "@/lib/recruitment/interview-calendar";
 import { cairoDateKey, cairoMinutesOfDay, isBookableWindow, isDateKey } from "@/lib/recruitment/interview-calendar-week";
 import { recruitmentDb, textOrNull } from "@/lib/recruitment/db";
 import { scheduleInterviewRequestItem } from "@/lib/recruitment/interview-requests";
@@ -204,6 +204,8 @@ export function platformFromCalcomLocation(location: string | null): "zoom" | "i
 
 export type CalcomOutcome =
   | { kind: "booked"; bookingId: string }
+  | { kind: "moved"; bookingId: string }
+  | { kind: "flagged"; why: string }
   | { kind: "ignored"; why: "not_a_booking" | "no_phoenix_link" | "bad_link" | "outside_day" }
   | { kind: "refused"; why: string };
 
@@ -225,7 +227,15 @@ export async function recordCalcomBooking(booking: CalcomBooking | null): Promis
   }
   const dateKey = cairoDateKey(booking.startsAt);
   const startMinutes = cairoMinutesOfDay(booking.startsAt);
-  if (!isBookableWindow(startMinutes, booking.durationMinutes)) return { kind: "ignored", why: "outside_day" };
+  if (!isBookableWindow(startMinutes, booking.durationMinutes)) {
+    // The candidate holds Cal.com's confirmation for a time the calendar cannot hold (it would run past
+    // midnight). Nothing is placed, and HR reads why on the same error feed as every other refusal.
+    logError("Cal.com booking runs outside the interview calendar's day, so nothing was placed", {
+      error: new Error(`The candidate picked ${dateKey}, ${startMinutes} minutes after midnight, for ${booking.durationMinutes} minutes.`),
+      labels: { event: "calcom_booking_refused", item: target.itemId, uid: booking.uid ?? "" },
+    });
+    return { kind: "ignored", why: "outside_day" };
+  }
   try {
     const { booking: created } = await scheduleInterviewRequestItem(candidateSelfBookingCaller(), {
       dateKey,
@@ -246,6 +256,138 @@ export async function recordCalcomBooking(booking: CalcomBooking | null): Promis
     logError("Cal.com booking could not be placed on the interview calendar", {
       error,
       labels: { event: "calcom_booking_refused", item: target.itemId, uid: booking.uid ?? "" },
+    });
+    return { kind: "refused", why };
+  }
+}
+
+// ── A time the candidate moved or cancelled on Cal.com ────────────────────────────────────────────
+// Cal.com's confirmation email offers Reschedule and Cancel. Until 23 Dec 2026 both were acknowledged
+// and dropped, so Phoenix kept the old time and the interviewer was reminded for a slot nobody would
+// attend. A reschedule now MOVES the interview that booking placed; a cancellation never removes it —
+// HR reads it on the error feed and decides whether to cancel or agree another time.
+//
+// Field names are Cal.com's own (its BookingPayloadBuilder, webhook version 2021-10-20): `uid`,
+// `startTime`, `endTime` on every booking event; `rescheduleUid` (the ORIGINAL booking) on
+// BOOKING_RESCHEDULED. The interview is found by the Cal.com uid its note has carried since the pick
+// ("(booking <uid>)"), then by the Phoenix link when Cal.com echoes it.
+
+export type CalcomBookingChange = {
+  kind: "rescheduled" | "cancelled";
+  /** The Cal.com booking the change is about: the original one for a reschedule, the cancelled one otherwise. */
+  previousUid: string | null;
+  /** The Cal.com booking as it stands now — a reschedule makes a new one. */
+  uid: string | null;
+  token: string | null;
+  /** A reschedule's new time; null for a cancellation or an unreadable time. */
+  startsAt: Date | null;
+  durationMinutes: number | null;
+};
+
+/** BOOKING_RESCHEDULED's or BOOKING_CANCELLED's change, or null for any other event. */
+export function parseCalcomBookingChange(body: unknown): CalcomBookingChange | null {
+  const event = (body ?? {}) as { triggerEvent?: unknown; payload?: Record<string, unknown> };
+  const rescheduled = event.triggerEvent === "BOOKING_RESCHEDULED";
+  if ((!rescheduled && event.triggerEvent !== "BOOKING_CANCELLED") || !event.payload) return null;
+  const payload = event.payload;
+  const metadata = (payload.metadata ?? {}) as Record<string, unknown>;
+  const token = textOrNull(metadata[CALCOM_METADATA_KEY]);
+  const uid = textOrNull(payload.uid);
+  if (!rescheduled) return { durationMinutes: null, kind: "cancelled", previousUid: uid, startsAt: null, token, uid };
+  const startsAt = new Date(String(payload.startTime ?? ""));
+  const endsAt = new Date(String(payload.endTime ?? ""));
+  const readable = !Number.isNaN(startsAt.getTime()) && !Number.isNaN(endsAt.getTime());
+  const minutes = readable ? Math.round((endsAt.getTime() - startsAt.getTime()) / 60000) : 0;
+  return {
+    // The calendar's 15-minute steps, never shorter than asked — as for a first pick.
+    durationMinutes: readable ? Math.max(15, Math.ceil(minutes / 15) * 15) : null,
+    kind: "rescheduled",
+    previousUid: textOrNull(payload.rescheduleUid),
+    startsAt: readable ? startsAt : null,
+    token,
+    uid,
+  };
+}
+
+/** The note after a move: it names the Cal.com booking as it stands now, so a later change still finds the interview. */
+export function calcomNoteAfterMove(notes: string | null, previousUid: string | null, uid: string | null): string | null {
+  if (!uid) return notes;
+  const current = notes ?? "";
+  const previousMarker = previousUid ? `(booking ${previousUid})` : null;
+  if (previousMarker && current.includes(previousMarker)) return current.replace(previousMarker, `(booking ${uid})`);
+  return `${current} The candidate moved this time on Cal.com (booking ${uid}).`.trim();
+}
+
+/** The interview a Cal.com booking placed, or null when it is not one of Phoenix's. A failed read throws (the route answers 503). */
+async function findInterviewForCalcomChange(change: CalcomBookingChange): Promise<{ id: string; notes: string | null } | null> {
+  const db = recruitmentDb();
+  // 1. By the Cal.com booking's own uid. Letters, digits and hyphens only, so nothing in it is a LIKE wildcard.
+  const uid = change.previousUid;
+  if (uid && /^[A-Za-z0-9-]{6,80}$/.test(uid)) {
+    const { data, error } = await db.from("ats_interview_bookings").select("id,notes").like("notes", `%(booking ${uid})%`).limit(2);
+    if (error) throw error;
+    const rows = (data ?? []) as Array<{ id: string; notes: string | null }>;
+    if (rows.length === 1) return { id: String(rows[0].id), notes: rows[0].notes };
+  }
+  // 2. By the Phoenix link, when Cal.com echoes the booking's metadata on the change.
+  const target = change.token ? readCalcomItemToken(change.token) : null;
+  if (!target) return null;
+  const { data: item, error: itemErr } = await db
+    .from("ats_interview_request_items")
+    .select("booking_id")
+    .eq("id", target.itemId)
+    .eq("request_id", target.requestId)
+    .maybeSingle();
+  if (itemErr) throw itemErr;
+  const bookingId = textOrNull((item as { booking_id?: unknown } | null)?.booking_id);
+  if (!bookingId) return null;
+  const { data: booking, error: bookingErr } = await db.from("ats_interview_bookings").select("id,notes").eq("id", bookingId).maybeSingle();
+  if (bookingErr) throw bookingErr;
+  return booking ? { id: String((booking as { id: string }).id), notes: (booking as { notes: string | null }).notes } : null;
+}
+
+export async function recordCalcomBookingChange(change: CalcomBookingChange | null): Promise<CalcomOutcome> {
+  if (!change) return { kind: "ignored", why: "not_a_booking" };
+  const interview = await findInterviewForCalcomChange(change);
+  if (!interview) {
+    // A booking made straight on the Cal.com page, or an interview whose note no longer names it.
+    logWarning("Cal.com change could not be matched to an interview on the Phoenix calendar", {
+      labels: { event: "calcom_change_unmatched", kind: change.kind, uid: change.previousUid ?? "" },
+    });
+    return { kind: "ignored", why: "no_phoenix_link" };
+  }
+  const labels = { booking: interview.id, uid: change.uid ?? change.previousUid ?? "" };
+  if (change.kind === "cancelled") {
+    logError("A candidate cancelled their interview time on Cal.com; the interview is still on the Phoenix calendar", {
+      error: new Error("Cal.com reported the booking cancelled. Cancel the interview on the interview calendar, or agree another time with the candidate."),
+      labels: { ...labels, event: "calcom_booking_cancelled" },
+    });
+    return { kind: "flagged", why: "The candidate cancelled on Cal.com; the interview was left on the calendar for HR to decide." };
+  }
+  if (!change.startsAt || change.durationMinutes === null) {
+    logError("Cal.com reschedule carried no readable time, so the interview kept its old time", {
+      error: new Error("BOOKING_RESCHEDULED without a readable startTime and endTime."),
+      labels: { ...labels, event: "calcom_booking_refused" },
+    });
+    return { kind: "refused", why: "The new time could not be read." };
+  }
+  const dateKey = cairoDateKey(change.startsAt);
+  const startMinutes = cairoMinutesOfDay(change.startsAt);
+  try {
+    if (!isBookableWindow(startMinutes, change.durationMinutes)) throw new Error("The new time runs outside the interview calendar's day.");
+    await updateInterviewBooking(candidateSelfBookingCaller(), interview.id, {
+      dateKey,
+      durationMinutes: change.durationMinutes,
+      notes: calcomNoteAfterMove(interview.notes, change.previousUid, change.uid),
+      startMinutes,
+    });
+    return { bookingId: interview.id, kind: "moved" };
+  } catch (error) {
+    // The interview keeps its old time, which the candidate no longer holds: HR must see it.
+    const why = error instanceof Error ? error.message : String(error);
+    logError("Cal.com reschedule could not be applied; the interview kept its old time on the Phoenix calendar", {
+      error,
+      labels: { ...labels, event: "calcom_booking_refused" },
     });
     return { kind: "refused", why };
   }

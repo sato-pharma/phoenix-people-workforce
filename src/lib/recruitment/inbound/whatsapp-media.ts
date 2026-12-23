@@ -1,6 +1,8 @@
 // Recruitment / ATS — WhatsApp Cloud API media download (2-step Graph API, plain fetch, no SDK
 // — matches this repo's existing style for external HTTP APIs elsewhere in the codebase).
 
+import { readOutsideJson } from "@/lib/http/outside-reply";
+
 const DEFAULT_GRAPH_API_VERSION = "v23.0";
 
 function graphApiVersion(): string {
@@ -48,7 +50,7 @@ async function fetchWhatsAppMediaUrl(mediaId: string): Promise<{ url: string; mi
   if (!response.ok) {
     throw new Error(`WhatsApp media lookup failed (${response.status}) for media id ${mediaId}.`);
   }
-  const body = (await response.json()) as WhatsAppMediaUrlResponse;
+  const body = (await readOutsideJson(response, "WhatsApp")) as WhatsAppMediaUrlResponse;
   if (!body.url) throw new Error(`WhatsApp media lookup returned no URL for media id ${mediaId}.`);
   const fileSize = Number(body.file_size);
   return {

@@ -13,6 +13,7 @@ import { canWriteAsRep, type PhoenixCrmViewer } from "../src/lib/phoenix-crm/ser
 import { phoenixCrmRefusal } from "../src/lib/phoenix-crm/server/db.ts";
 import { visitAskDeliveries } from "../src/lib/phoenix-crm/server/notifications.ts";
 import {
+  askIsViewersToTakeBack,
   assertVisitAskAnswerer,
   canAnswerVisitAsk,
   productManagerReachOf,
@@ -567,6 +568,26 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
     }
     refused(() => assertVisitAskAnswerer(owner, real), 403, /The Super Admin answers test entries only/, "the Super Admin decides no real ask");
     refused(() => assertVisitAskAnswerer(testDm, real), 403, /This is a test login/, "a test account never answers a real ask");
+    // Whose ask it is to take back. The seat gate lets everyone who holds the seat through, and a handover puts
+    // two people on one: each takes back his own, never the other holder's.
+    const shared: OrgSeat = { ...D11, occupants: ["B-7", "B-77"] };
+    assert.equal(askIsViewersToTakeBack(rep, shared, "B-7"), true, "the rep who asked takes his own ask back");
+    assert.equal(askIsViewersToTakeBack(rep, shared, "b-7"), true, "compared as a person");
+    assert.equal(askIsViewersToTakeBack(rep, shared, "B-77"), false, "🔴 the other holder's waiting ask is not his to cancel");
+    assert.equal(askIsViewersToTakeBack(rep, D11, "B-55"), true, "an ask whose rep no longer holds the seat stays the territory's, so it can still be taken back");
+    assert.equal(askIsViewersToTakeBack(rep, undefined, "B-77"), true, "a seat the organogram no longer holds decides nothing here");
+    const askService = source("src/lib/phoenix-crm/server/visit-asks.ts");
+    const cancelling = askService.slice(askService.indexOf("export async function cancelVisitAsk("), askService.indexOf("export type VisitAskInboxView"));
+    const refusedAt = cancelling.indexOf("if (!askIsViewersToTakeBack(viewer, seat, textOrNull(row.rep_hr_id))) throw forbiddenError(");
+    assert.ok(refusedAt > 0, "🔴 the cancel asks whose ask it is, from the ROW");
+    assert.ok(refusedAt < cancelling.indexOf('"phoenix_crm_cancel_visit_ask"'), "and refuses before anything is written");
+    assert.match(askService, /canTakeBack: askIsViewersToTakeBack\(viewer, seat, textOrNull\(row\.rep_hr_id\)\),/, "the screen is told the same answer");
+    assert.match(
+      source("src/components/phoenix-crm/visit-asks.tsx"),
+      /const canCancel = view\.canAsk && ask\.status === "waiting" && ask\.canTakeBack;/,
+      "so no Cancel button is drawn on an ask that would refuse it",
+    );
+
     assert.equal(canAnswerVisitAsk(rasha, { ...real, askedHrId: "A-8" }), true, "a product manager answers the ask made of him");
     assert.equal(canAnswerVisitAsk(hossam, { ...real, askedHrId: "A-9" }), true, "and the Marketing Manager the one a CNS rep made of him — read from the row, no permission widened");
 

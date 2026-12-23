@@ -17,6 +17,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { hasDepartedEmployment } from "@/lib/auth/session-lifecycle";
+import { currentCairoDateParts } from "@/lib/i18n/format";
 import type {
   HiringDocumentDefinition,
   HiringDocumentEmployeeRow,
@@ -115,11 +116,17 @@ export const HIRING_DOCUMENT_SIGNAL_RANK: Record<HiringDocumentSignal, number> =
   unevidenced: 4,
 };
 
-/** Midnight today, so a deadline of today counts as due rather than as still to come. */
+/**
+ * Midnight today, so a deadline of today counts as due rather than as still to come.
+ *
+ * "Today" is the CAIRO calendar day, not the server clock's: the server runs on UTC, so between
+ * midnight and 02:00 Cairo (03:00 in summer) its day was still yesterday and a paper due today read
+ * "missing" instead of "overdue". Built with the local constructor, the convention `dueDateOf` and
+ * date-only.ts's parseDateOnly use, so the two compare directly.
+ */
 export function startOfToday(now: Date = new Date()): Date {
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  return today;
+  const { year, month, day } = currentCairoDateParts(now);
+  return new Date(year, month - 1, day);
 }
 
 function dueDateOf(entry: Pick<HiringDocumentEntry, "dueDate">): Date | null {

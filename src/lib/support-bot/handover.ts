@@ -120,7 +120,8 @@ async function draftFor(notice: SupportOwnerNotice): Promise<string | null> {
   });
   if (!draft) return null;
   const fresh = await getSupportConversation(notice.conversationId);
-  if (!fresh || fresh.status !== "handed_over") return null;
+  // A draft answers the words it was written from: once the person has written again, nothing is saved or shown.
+  if (!fresh || fresh.status !== "handed_over" || fresh.lastMessageAt !== conversation.lastMessageAt) return null;
   await updateSupportConversation(fresh, { draft });
   return draft;
 }

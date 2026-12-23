@@ -110,9 +110,28 @@ function splitTopLevel(list: string): string[] {
   return parts;
 }
 
+/**
+ * A LIKE pattern as Postgres reads it: `%` (and PostgREST's `*`) is any run, `_` any one character,
+ * and a backslash makes the character after it literal — which is how `ilikeExactPattern`
+ * (src/lib/supabase/search-filter.ts) matches an underscore in a sign-in name as itself.
+ */
 function likeToRegExp(pattern: string, flags: string): RegExp {
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/[*%]/g, ".*").replace(/_/g, ".");
-  return new RegExp(`^${escaped}$`, flags);
+  const literal = (character: string) => character.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let source = "";
+  for (let index = 0; index < pattern.length; index += 1) {
+    const character = pattern[index];
+    if (character === "\\" && index + 1 < pattern.length) {
+      index += 1;
+      source += literal(pattern[index]);
+    } else if (character === "%" || character === "*") {
+      source += ".*";
+    } else if (character === "_") {
+      source += ".";
+    } else {
+      source += literal(character);
+    }
+  }
+  return new RegExp(`^${source}$`, flags);
 }
 
 function compare(a: unknown, b: string): number {
@@ -161,6 +180,12 @@ function matchesOperator(value: unknown, raw: string): boolean {
       const wanted = operand.replace(/^\{|\}$/g, "").split(",").filter(Boolean).map(unquote);
       return wanted.every((item) => value.map(String).includes(item));
     }
+    // `overlaps`: the two arrays share at least one item.
+    case "ov": {
+      if (!Array.isArray(value)) return false;
+      const wanted = operand.replace(/^\{|\}$/g, "").split(",").filter(Boolean).map(unquote);
+      return wanted.some((item) => value.map(String).includes(item));
+    }
     default:
       throw new UnsupportedFilter(`${operator}.${operand}`);
   }
@@ -178,7 +203,8 @@ function matchesCondition(row: Row, condition: string): boolean {
   }
   const dot = trimmed.indexOf(".");
   if (dot === -1) throw new UnsupportedFilter(trimmed);
-  return matchesOperator(row[trimmed.slice(0, dot)], trimmed.slice(dot + 1));
+  // Through matchesParam, so `column->>key` is read inside a group as it is outside one.
+  return matchesParam(row, trimmed.slice(0, dot), trimmed.slice(dot + 1));
 }
 
 function matchesParam(row: Row, key: string, raw: string): boolean {
@@ -189,6 +215,12 @@ function matchesParam(row: Row, key: string, raw: string): boolean {
   if (jsonKey !== undefined && deeper.length === 0 && !column.includes("->")) {
     const held = (row[column] as Row | null | undefined)?.[jsonKey];
     return matchesOperator(held != null && typeof held === "object" ? JSON.stringify(held) : held, raw);
+  }
+  // `column->key`: the same key kept as JSON. A key that is absent is null; a JSON null is a value, as Postgres has it.
+  const [jsonColumn, jsonOnlyKey, ...further] = key.split("->");
+  if (jsonOnlyKey && further.length === 0) {
+    const held = (row[jsonColumn] as Row | null | undefined)?.[jsonOnlyKey];
+    return matchesOperator(held === undefined ? null : JSON.stringify(held), raw);
   }
   if (key.includes("->")) throw new UnsupportedFilter(`${key}=${raw}`);
   return matchesOperator(row[key], raw);

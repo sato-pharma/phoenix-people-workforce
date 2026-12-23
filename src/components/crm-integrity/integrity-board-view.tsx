@@ -197,7 +197,22 @@ export function Reasons({ entry }: { entry: IntegrityCase }) {
         ))}
       </ul>
       <SignEvidence entry={entry} />
+      <RecheckEvidence entry={entry} />
     </>
+  );
+}
+
+/**
+ * A nightly check's own second look, for every case that is not a signboard's: the check that filed it judged
+ * the same visit, customer or place again and no longer finds it (`judgeLaterSweepReading`). One line under
+ * what it first found, which stays as it was filed. Never truncated.
+ */
+function RecheckEvidence({ entry }: { entry: IntegrityCase }) {
+  if (entry.source === "signboard" || !entry.laterReading) return null;
+  return (
+    <p className="mt-2 break-words border-t border-slate-100 pt-2 text-xs text-slate-600">
+      Checked again on {cairo(entry.laterReading.checkedAt)} and {entry.laterReading.words}.
+    </p>
   );
 }
 
@@ -1063,7 +1078,7 @@ export function IntegrityBoardView({
 
         {filtered.some((row) => row.standing === "withdrawn") ? (
           <AdminTableShell
-            description="Flagged by the signboard pass, then read again to a verdict without the flag. Both readings are below. Nothing here has been deleted and no decision was taken on them, so there is nothing to settle."
+            description="Flagged, then judged again by the same check to a verdict without the flag. What it found each time is below. Nothing here has been deleted and no decision was taken on them, so there is nothing to settle."
             title="Flags a later reading no longer supports"
           >
             {/* No settle button here, by the same reasoning: the evidence has already given way. */}

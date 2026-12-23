@@ -625,7 +625,7 @@ export async function loadMonthlyPlanner(
     // Last seen, the usual days and a follow-up due (owner, 2026-10-02): its Phoenix visits start now,
     // and only its iReports360 half follows the customer list — never a wave of its own. Only the rep
     // plans from them, so a reviewer's board reads none.
-    canWriteAsRep(viewer, seat, isTest) ? loadPlannerInsights(seat.seatId, isTest, today, customersRead) : Promise.resolve(new Map<string, PlannerInsight>()),
+    canWriteAsRep(viewer, seat, isTest) ? loadPlannerInsights(seat.seatId, isTest, today, customersRead, { readerHrId: viewer.hrId }) : Promise.resolve(new Map<string, PlannerInsight>()),
     // The rep's own full days of approved leave are days off too (owner, 2026-10-02), over the same days.
     loadSeatDaysOff(seat, { from: addDaysIso(monthStart, -14), to: addDaysIso(monthEndOf(monthStart), 14) }),
     // Leave he has asked for and nobody has decided: named on the plan, never a day off (owner, 2026-10-08).

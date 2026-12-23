@@ -141,6 +141,30 @@ function checkLoadersGoThroughSelectByIds(): void {
 }
 
 /**
+ * 🔴 NO READ OF THE PLACES IN USE MAY MEET ITS CEILING (code review, 23 Dec 2026). It was 10,000 with 9,099
+ * places in use on production that day and about 55 more a day; past it places leave the board with nothing
+ * but a line saying rows are missing. The board reads them on two branches, and the Same place and Same
+ * customer tabs each make a read of their own (9,415 rows that day).
+ */
+function checkThePlacesInUseCeilings(): void {
+  const service = placeCheckSplitSource("validation-reviews", read);
+  const ceiling = Number((/const PLACES_IN_USE_CEILING = ([\d_]+);/.exec(service)?.[1] ?? "0").replace(/_/g, ""));
+  assert.ok(ceiling >= 50_000, `🔴 the board's ceiling on the places in use (${ceiling}) stands far above the places there are`);
+  const validated = functionBody(service, "loadValidatedPlaces");
+  assert.equal(validated.split("maxRows: PLACES_IN_USE_CEILING,").length - 1, 2, "🔴 the team's read and the company's read both use it");
+  assert.equal(validated.split("maxRows:").length - 1, 2, "and no branch writes a number of its own");
+
+  for (const [path, name] of [
+    ["src/lib/phoenix-crm/server/place-match-groups.ts", "loadPlaceMatchBoard"],
+    ["src/lib/phoenix-crm/server/customer-match-groups.ts", "loadCustomerMatchBoard"],
+  ]) {
+    const own = [...functionBody(read(path), name).matchAll(/maxRows: ([\d_]+), whenFull: "stop", what: "The validated places in use"/g)].map((match) => Number(match[1].replace(/_/g, "")));
+    assert.equal(own.length, 1, `${name} reads the places in use once`);
+    assert.ok(own[0] >= 50_000, `🔴 ${name}'s own ceiling (${own[0]}) stands as far above them`);
+  }
+}
+
+/**
  * The seat scope is the ONE `.in()` on this board that is not a derived id list — and it is bounded
  * where it is applied, not where it is written.
  *
@@ -190,5 +214,6 @@ export function runPhoenixCrmPlaceChecksInOverflowTests(): void {
   checkDedupeIds();
   checkSelectByIdsShape();
   checkLoadersGoThroughSelectByIds();
+  checkThePlacesInUseCeilings();
   checkSeatScopeIsBoundedWhereItIsApplied();
 }

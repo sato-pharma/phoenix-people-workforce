@@ -334,6 +334,21 @@ export async function runResignationCompleteOrderTests() {
     stamped.length = 0;
   }
 
+  // 5a-2. A dismissal stays a dismissal. employee_resignations has no status column of its own, so
+  // Complete takes how the person left from the employee record: an exit filed as a dismissal already
+  // holds "terminated" there, and Complete wrote "resigned" over it (the final pay reads that status).
+  for (const [held, expected] of [["terminated", "terminated"], ["Inactive", "inactive"], ["active", "resigned"], [null, "resigned"]] as const) {
+    const { client, ops } = fakeClient(healthy());
+    const steps = resignationCompletionSteps(client, {
+      actorHrId: "B-10",
+      directoryEmployee: { employmentStatus: held, hrId: "AI-0009" } as unknown as Parameters<typeof resignationCompletionSteps>[1]["directoryEmployee"],
+      row: approvedRow,
+    });
+    await steps.endEmployment();
+    const write = ops.find((op) => op.table === "employees" && op.kind === "update");
+    assert.equal(write?.payload?.employment_status, expected, `an employee record holding ${held ?? "nothing"} is completed as ${expected}`);
+  }
+
   // 5b. Lifecycle: a trigger refusal that merely MENTIONS an optional column used to drop that
   // column and retry — leaving the person payroll-eligible. Strict: it stops Complete.
   {

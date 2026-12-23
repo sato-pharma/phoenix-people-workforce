@@ -41,19 +41,24 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     const outcome = await expireOfferEmail(id);
 
     if (!outcome.skipped) {
+      // The candidate can answer while the notice is being sent; the offer then stays as he left it
+      // (see expireOfferEmail), and the audit row says so instead of claiming a withdrawal.
+      const withdrawn = outcome.offer.status === "withdrawn";
       await writeRequiredAuditLog({
         actorLoginId: access.loginId ?? access.hrId,
         entityId: id,
         entityType: "job_offer",
         newValues: {
           candidateName: outcome.offer.candidateName,
-          expired: true,
+          expired: withdrawn,
           from: outcome.from,
           jobTitle: outcome.offer.title,
           recipient: outcome.recipient,
           status: outcome.offer.status,
         },
-        summary: `Offer ${outcome.offer.reference} to ${outcome.offer.candidateName} <${outcome.recipient}> marked expired and withdrawn; candidate notified`,
+        summary: withdrawn
+          ? `Offer ${outcome.offer.reference} to ${outcome.offer.candidateName} <${outcome.recipient}> marked expired and withdrawn; candidate notified`
+          : `Expiry notice for offer ${outcome.offer.reference} was sent to ${outcome.offer.candidateName} <${outcome.recipient}>, but the offer was answered first and stays ${outcome.offer.status}; it was not withdrawn`,
       });
     }
 

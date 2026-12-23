@@ -11,6 +11,7 @@
 // price is that the root folder must be created BY US — a folder made by hand in the Drive UI is
 // invisible under this scope, and asking for it 404s in a way that reads like a wrong id.
 
+import { readOutsideJson } from "@/lib/http/outside-reply";
 import { driveMultipartUpload, getDriveAccessToken } from "@/lib/recruitment/drive-storage";
 import { CABINET_ROOT_NAME } from "@/lib/recruitment/drive-cabinet-folders";
 import { sanitizeDriveSegment } from "@/lib/recruitment/drive-cv-folders";
@@ -84,7 +85,7 @@ async function findOrCreateFolder(name: string, parentId: string): Promise<strin
     `files?q=${encodeURIComponent(query)}&fields=files(id,name)&pageSize=10&spaces=drive`,
   );
   if (listRes.ok) {
-    const data = (await listRes.json()) as { files?: Array<{ id?: string }> };
+    const data = (await readOutsideJson(listRes, "Google Drive")) as { files?: Array<{ id?: string }> };
     const existing = data.files?.find((file) => Boolean(file.id))?.id;
     if (existing) return existing;
   } else if (listRes.status !== 404) {
@@ -97,7 +98,7 @@ async function findOrCreateFolder(name: string, parentId: string): Promise<strin
     method: "POST",
   });
   if (!createRes.ok) throw new Error(`Google Drive folder create failed (${createRes.status}).`);
-  const created = (await createRes.json()) as { id?: string };
+  const created = (await readOutsideJson(createRes, "Google Drive")) as { id?: string };
   if (!created.id) throw new Error("Google Drive folder create returned no id.");
   return created.id;
 }
@@ -217,7 +218,7 @@ export async function moveDriveFile(input: {
   const currentRes = await driveRequest(`files/${id}?fields=parents,name,trashed`);
   if (currentRes.status === 404) return "missing";
   if (!currentRes.ok) throw new Error(`Google Drive file lookup failed (${currentRes.status}).`);
-  const current = (await currentRes.json()) as { parents?: string[]; name?: string; trashed?: boolean };
+  const current = (await readOutsideJson(currentRes, "Google Drive")) as { parents?: string[]; name?: string; trashed?: boolean };
   // Answered BEFORE the folder walk, deliberately: `ensureFolderPath` CREATES folders, so asking it
   // first would rebuild the very shelf the owner had just emptied, on the way to deciding not to
   // file anything into it.

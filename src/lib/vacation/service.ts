@@ -766,7 +766,12 @@ function summarizeEmployee(employee: EmployeeDirectoryRow): VacationEmployeeSumm
 function addMonthsToDateOnly(value: string | null | undefined, months: number) {
   const date = parseDateOnly(value);
   if (!date) return null;
+  // Clamped to the target month's last day, as in calculations.ts: 31 Aug + 6 months is 28 Feb, never
+  // 3 Mar, so the report's eligibility date and the pricing rule agree.
+  const day = date.getDate();
+  date.setDate(1);
   date.setMonth(date.getMonth() + months);
+  date.setDate(Math.min(day, new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()));
   return toDateOnlyString(date);
 }
 
@@ -904,6 +909,8 @@ export function buildEmployeeEligibilityRows(input: {
       });
       // The paid annual days spent inside one balance period: approved requests plus every
       // annual-balance ledger day. Asked for the current period, and for each EARLIER one below.
+      // Both are counted under the person's own HR id and any earlier one, as request pricing does.
+      const ledgerHrIds = ownAndEarlierRecordHrIds(employee.hrId);
       const usedPaidDaysIn = (window: { periodEnd: string; periodStart: string } | null) =>
         approvedPaidDaysFromRows({
           employeeHrId: employee.hrId,
@@ -916,7 +923,7 @@ export function buildEmployeeEligibilityRows(input: {
           .filter(
             (charge) =>
               Boolean(window) &&
-              hrIdsMatch(charge.employeeHrId, employee.hrId) &&
+              ledgerHrIds.some((hrId) => hrIdsMatch(charge.employeeHrId, hrId)) &&
               charge.workDate >= (window?.periodStart ?? "") &&
               charge.workDate < (window?.periodEnd ?? ""),
           )
@@ -2283,6 +2290,22 @@ function throwVacationDatabaseError(error: unknown) {
 }
 
 /**
+ * The error a failed admin create or edit throws. The overlap refusal has already run by then, so a
+ * request the unique index still refuses collides with one that refusal lets through: a request
+ * returned to the employee for exactly these dates and the same part of the day. The other half of
+ * the day is free: the index keys on the day part. A 409 that says so, never the database's own sentence.
+ */
+export function adminVacationWriteError(error: unknown): Error {
+  if (isDuplicateActiveVacationError(error)) {
+    return conflictError(
+      "This employee already has a request for exactly these dates, for example one returned to them. Change or remove that request first, then try again.",
+      "already_covered",
+    );
+  }
+  return new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+}
+
+/**
  * Build an absolute app URL for email links from the canonical deploy base
  * (NOTIFICATION_DASHBOARD_URL — the same base the notification/email layer uses). Email
  * clients can't follow a relative href, so vacation emails must carry an absolute CTA.
@@ -2882,14 +2905,20 @@ export async function balanceSettledDaysInPeriod(input: {
   /** Injected only by the test — production always uses the admin client. */
   client: Pick<ReturnType<typeof getSupabaseAdmin>, "from"> = getSupabaseAdmin(),
 ): Promise<number> {
-  const compactHrId = input.employeeHrId.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const compactOf = (hrId: string) => hrId.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const compactHrId = compactOf(input.employeeHrId);
   if (!compactHrId) return 0;
+  // The person's own settlements and an earlier record's (continuous-service.ts), as the request
+  // read in approvedPaidDaysInPeriod already does. A plain eq for everyone without one.
+  const compactHrIds = [...new Set(ownAndEarlierRecordHrIds(input.employeeHrId).map(compactOf).filter(Boolean))];
 
   try {
-    let query = client
+    const settlementsForPerson = client
       .from("payroll_copilot_vacation_settlements")
-      .select("balance_days_consumed")
-      .eq("employee_hr_id_compact", compactHrId)
+      .select("balance_days_consumed");
+    let query = (compactHrIds.length > 1
+      ? settlementsForPerson.in("employee_hr_id_compact", compactHrIds)
+      : settlementsForPerson.eq("employee_hr_id_compact", compactHrId))
       .in("settlement_method", ["balance", "partial_balance", "defer_to_balance"])
       .is("superseded_at", null)
       .gte("start_date", input.periodStart)
@@ -3026,7 +3055,7 @@ async function assertNoOwnLeaveOverlap(input: {
       };
     }),
   });
-  if (overlap) throw new Error(ownLeaveOverlapMessage(overlap, input.audience ?? "employee"));
+  if (overlap) throw conflictError(ownLeaveOverlapMessage(overlap, input.audience ?? "employee"), "already_covered");
 }
 
 /**
@@ -3186,19 +3215,30 @@ export async function attendanceChargedDaysInPeriod(
 ): Promise<number> {
   const hrId = input.employeeHrId.trim();
   if (!hrId) return 0;
-  const { data, error } = await client
-    .from("attendance_annual_balance_charges")
-    .select("days")
-    .ilike("employee_hr_id", hrId.replace(/[\\%_]/g, (char) => `\\${char}`))
-    .gte("work_date", input.periodStart)
-    .lt("work_date", input.periodEnd);
-  if (error) {
-    const code = String((error as { code?: unknown }).code ?? "");
-    const message = String((error as { message?: unknown }).message ?? "").toLowerCase();
-    if (code === "PGRST205" || code === "42P01" || message.includes("could not find the table")) return 0;
-    throw new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+  // The person's own charges and an earlier record's (continuous-service.ts), as the request read in
+  // approvedPaidDaysInPeriod already does: one case-insensitive read per id, started together. Everyone
+  // without a link is still the single read it always was.
+  const reads = await Promise.all(
+    ownAndEarlierRecordHrIds(hrId).map((recordHrId) =>
+      client
+        .from("attendance_annual_balance_charges")
+        .select("days")
+        .ilike("employee_hr_id", recordHrId.replace(/[\\%_]/g, (char) => `\\${char}`))
+        .gte("work_date", input.periodStart)
+        .lt("work_date", input.periodEnd),
+    ),
+  );
+  let chargedDays = 0;
+  for (const { data, error } of reads) {
+    if (error) {
+      const code = String((error as { code?: unknown }).code ?? "");
+      const message = String((error as { message?: unknown }).message ?? "").toLowerCase();
+      if (code === "PGRST205" || code === "42P01" || message.includes("could not find the table")) return 0;
+      throw new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+    }
+    chargedDays += (data ?? []).reduce((sum, row) => sum + numberValue((row as { days?: unknown }).days), 0);
   }
-  return (data ?? []).reduce((sum, row) => sum + numberValue((row as { days?: unknown }).days), 0);
+  return chargedDays;
 }
 
 /**
@@ -4133,8 +4173,12 @@ async function buildAdminVacationMutationPayload(input: {
       period_start: balance.periodStart,
       start_date: startDate,
       status,
-      submitted_by_hr_id: actorHrId ?? employee.hrId,
-      submitted_by_login_id: input.access.loginId ?? null,
+      // Who SUBMITTED a request is written once, when an admin creates it. An admin edit of an
+      // existing request leaves the two columns alone, or the employee who filed it is replaced by
+      // the admin who corrected a date.
+      ...(input.existing
+        ? {}
+        : { submitted_by_hr_id: actorHrId ?? employee.hrId, submitted_by_login_id: input.access.loginId ?? null }),
       unpaid_duration_days: balance.unpaidDurationDays,
       unpaid_reason: balance.unpaidReason,
       updated_at: new Date().toISOString(),
@@ -4163,7 +4207,7 @@ export async function createVacationRequestAsAdmin(access: AccessContext, input:
     .select("*")
     .single();
 
-  if (error) throw new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+  if (error) throw adminVacationWriteError(error);
   const request = await mapVacationRowForDisplay(data as VacationRequestDbRow);
 
   await insertVacationEvent({
@@ -4205,9 +4249,11 @@ export async function updateVacationRequestAsAdmin(access: AccessContext, input:
     .eq("id", existing.id)
     .eq("status", existing.status)
     .select("*")
-    .single();
+    // maybeSingle, never single: a lost race updates no row, and single() answers that with its own
+    // PGRST116 error, so the clear conflict message below was never reached.
+    .maybeSingle();
 
-  if (error) throw new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+  if (error) throw adminVacationWriteError(error);
   if (!data) throw new Error("Vacation request was updated by another user. Refresh and try again.");
   const request = await mapVacationRowForDisplay(data as VacationRequestDbRow);
 

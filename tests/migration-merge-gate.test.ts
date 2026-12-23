@@ -29,6 +29,7 @@ import {
   describeMigrationVerdict,
   loadIsRecorded,
   migrationMergeVerdict,
+  fileListNeedsCount,
   prMigrationFiles,
   readProductionLedger,
 } from "../scripts/migration-merge-gate.mjs";
@@ -100,9 +101,18 @@ function longFileList(last: ListedFile[]): ListedFile[] {
   return [...filler, ...last];
 }
 
-function answers(files: ListedFile[] | null, acknowledged: string[]): Array<[string, string | null]> {
+/**
+ * `changedFiles` is the PR's own file count, which both readers ask for only when the listing ends on a
+ * full page of 100. It defaults to the listing's length (a whole listing); `null` leaves it unanswered.
+ */
+function answers(
+  files: ListedFile[] | null,
+  acknowledged: string[],
+  changedFiles: number | null = files?.length ?? null,
+): Array<[string, string | null]> {
   return [
     ["/files", files === null ? null : fileLines(files)],
+    ["--jq .changed_files", changedFiles === null ? null : String(changedFiles)],
     ["headRefOid,baseRefName", JSON.stringify({ headRefOid: SHA, baseRefName: "main" })],
     [`contents/scripts/lib/migration-inventory.ts?ref=${SHA}`, inventoryContents(acknowledged)],
   ];
@@ -151,6 +161,13 @@ async function pureCases(): Promise<void> {
     "only an added, changed or renamed file directly in supabase/migrations/ is a migration; a removed one is not judged",
   );
   assert.deepEqual(files[0], { fileName: MIG, version: "20261119132423", name: "outstation_accept_claim_for_payroll_atomically" });
+
+  // A listing that ends on a FULL page of 100 may be one cut short; a short last page is whole.
+  assert.deepEqual(
+    [0, 1, 99, 100, 101, 300, 301].map((listed) => fileListNeedsCount(listed)),
+    [false, false, false, true, false, true, false],
+    "only a listing that ends on a full page is confirmed against the PR's own file count",
+  );
 
   // The REAL list parses, and to more than a handful — a reshaped list must not read as an empty one.
   const real = acknowledgedExceptions(readFileSync(resolve("scripts/lib/migration-inventory.ts"), "utf8"));
@@ -275,6 +292,29 @@ function hookCases(): void {
     assert.match(unproven.reason, /not production/, "the refusal says the URL it was handed is not production's");
     assert.match(unproven.reason, /PHX_MIGRATION_MERGE_OK=1 <the same command>/);
 
+    // 23 Dec 2026: the same merge behind a timeout, in an `if`, or named by its URL used to walk past this
+    // clause unread — the merge had to stand bare at a command position, and a URL was not a target.
+    for (const wrapped of [
+      `timeout 120 ${merge}`,
+      `if true; then ${merge}; fi`,
+      `gh pr merge https://github.com/${REPO}/pull/603 --squash`,
+    ]) {
+      const refused = runGuard(dir, wrapped, ghShim(dir, answers(migration, [])));
+      assert.equal(refused.decision, "deny", `a migration nothing proves is on production is refused wherever the merge stands: ${wrapped}`);
+      assert.match(refused.reason, /^C22 /, wrapped);
+      assert.match(refused.reason, /PR #603/, wrapped);
+    }
+    assert.equal(
+      runGuard(dir, `cd . && PHX_MIGRATION_MERGE_OK=1 ${merge}`, ghShim(dir, answers(null, []))).decision,
+      "allow",
+      "the stand-down after another command is a stand-down",
+    );
+    // The stand-down pattern is spelled ONCE. A second copy in the prefetch had lost its backslashes
+    // (`OKs*=s*`), so it matched only at the very start of a command and started a file-list read for nothing.
+    const guardSource = readFileSync(guardPath, "utf8");
+    assert.equal(guardSource.split("PHX_MIGRATION_MERGE_OK\\s*=").length - 1, 1, "one stand-down pattern, read by the prefetch and by C22");
+    assert.ok(!guardSource.includes("PHX_MIGRATION_MERGE_OKs*"), "the copy without its backslashes must not come back");
+
     // FAILS CLOSED on an unreadable file list.
     const blind = runGuard(dir, merge, ghShim(dir, answers(null, [])));
     assert.equal(blind.decision, "deny", "an unreadable file list refuses, never allows");
@@ -298,6 +338,28 @@ function hookCases(): void {
     });
     assert.match(String(byHand.stdout), /PR #603 adds or changes no migration\./, `the hand script reads a long file list: ${byHand.stdout}${byHand.stderr}`);
     assert.equal(byHand.status, 0, "and answers 0, never 2 (could not tell)");
+
+    // 🔴 A LISTING THAT ENDS ON A FULL PAGE IS CONFIRMED AGAINST THE PR'S OWN FILE COUNT (23 Dec 2026).
+    // `gh api --paginate` can stop after a page and say nothing, and `supabase/migrations/…` sorts near
+    // the END of the list: a 140-file PR read as its first 100 files "adds or changes no migration", and
+    // the gate opened. A listing cut that way always ends on a full page, so only that shape is asked.
+    const firstPage: ListedFile[] = Array.from({ length: 100 }, (_, i) => ({ filename: `src/lib/module-${i}/file.ts`, status: "modified" }));
+    const cutShort = runGuard(dir, merge, ghShim(dir, answers(firstPage, [], 140)));
+    assert.equal(cutShort.decision, "deny", "🔒 a 140-file PR listed as its first 100 files is never read as 'no migration'");
+    assert.match(cutShort.reason, /^C22 — could not tell/);
+    assert.match(cutShort.reason, /100 of its 140 files/, "and the refusal says what came back");
+    const exactlyAPage = runGuard(dir, merge, ghShim(dir, answers(firstPage, [], 100)));
+    assert.equal(exactlyAPage.decision, "allow", `a PR of exactly 100 files, confirmed by its own count, merges: ${exactlyAPage.reason}`);
+    const uncounted = runGuard(dir, merge, ghShim(dir, answers(firstPage, [], null)));
+    assert.equal(uncounted.decision, "deny", "a full page whose count cannot be read is not believed either");
+    const cutByHand = spawnSync(process.execPath, [resolve("scripts/migration-merge-gate.mjs"), "603"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: envWithPathFirst(process.env, ghShim(dir, answers(firstPage, [], 140))),
+      timeout: 60000,
+    });
+    assert.match(String(cutByHand.stdout), /could not tell: the file list came back as 100 of the PR's 140 files/, `the hand script says the same: ${cutByHand.stdout}${cutByHand.stderr}`);
+    assert.equal(cutByHand.status, 2, "and answers 2 (could not tell), never 0");
 
     // The stand-down, inline and in the environment; C21's word does not pass it (PHX_RED_MERGE_OK is set above).
     const inline = runGuard(dir, `PHX_MIGRATION_MERGE_OK=1 ${merge}`, ghShim(dir, answers(migration, [])));

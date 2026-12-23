@@ -34,6 +34,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { balanceReadIsComplete } from "@/lib/attendance/digest-rules.ts";
 import { hasDepartedEmployment } from "@/lib/auth/session-lifecycle";
 import { hrIdForStorage } from "@/lib/hr-id.ts";
+import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getVacationBalancePeriod, isWithinFirstSixMonths } from "@/lib/vacation/calculations";
 import { calculatePaymentForRequest } from "@/lib/vacation/service";
@@ -567,13 +568,47 @@ export async function chargeDeductionToLeaveBalance(input: {
   } catch (decisionError) {
     // The days were taken but the row could not be updated — give them straight back so salary and
     // leave are never both left holding the same deduction.
-    await getSupabaseAdmin()
+    const giveBackError: unknown = await getSupabaseAdmin()
       .rpc("phx_deductions_return_leave_balance", {
         p_candidate_id: candidate.id,
         p_reason: "Undone automatically: the deduction could not be updated.",
         p_actor_hr_id: actorHrId ? hrIdForStorage(actorHrId) : null,
       })
-      .then(() => undefined, () => undefined);
+      .then(
+        (result) => result.error ?? null,
+        (rejected: unknown) => rejected ?? new Error("The give-back call failed."),
+      );
+    if (giveBackError) {
+      // An error is not proof: a call that timed out may have been saved, and a charge already reversed
+      // answers with an error too. The charge is read again, and only what that read shows is said.
+      const stillCharged = await getLeaveBalanceChargeForCandidate(candidate.id).then(
+        (charge) => charge !== null,
+        () => null,
+      );
+      // 🔴 UNLESS THE DAYS ARE SEEN TO BE BACK, they may be on the leave balance while the deduction
+      // still reads as salary's to take. Never silent — it is logged with both failures, and the
+      // screen is told where the days stand instead of only "could not be updated".
+      logError("Leave balance give-back failed after the deduction could not be updated", {
+        labels: {
+          event: "deductions_leave_balance_give_back_failed",
+          candidateId: candidate.id,
+          employeeHrId: candidate.employeeHrId,
+          chargedDays: String(plan.chargeDays),
+          stillCharged: stillCharged === null ? "unknown" : String(stillCharged),
+          decisionError: (decisionError instanceof Error ? decisionError.message : String(decisionError)).slice(0, 300),
+        },
+        error: giveBackError,
+      });
+      if (stillCharged === false) throw decisionError;
+      if (stillCharged === null) {
+        throw new Error(
+          `Conflict: the deduction could not be updated, and it could not be confirmed that the ${plan.chargeDays} day(s) taken from the leave balance were given back. Reload: if this deduction still shows "Return to salary", use it before trying again.`,
+        );
+      }
+      throw new Error(
+        `Conflict: the deduction could not be updated, and the ${plan.chargeDays} day(s) taken from the leave balance could not be given back — they are still charged to the balance. Reload, then use "Return to salary" on this deduction before trying again.`,
+      );
+    }
     throw decisionError;
   }
 

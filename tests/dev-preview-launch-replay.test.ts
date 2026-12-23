@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { isDevPreviewReplay } from "../src/lib/auth/dev-preview.ts";
-import { devRelativeRedirect } from "../src/lib/auth/dev-redirect.ts";
+import { devRelativeRedirect, normalizeNextPath } from "../src/lib/auth/dev-redirect.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // Regression guard for "Launch preview on /admin/dev-preview landed on a raw {"error":"forbidden"}".
@@ -119,6 +119,19 @@ async function testTheSwitchIsASameOriginPost() {
   assert.equal(seeOther.status, 303, "the preview switch's redirect is a 303, so the next hop is a GET");
   assert.equal(seeOther.headers.get("location"), "/api/dev-auth?role=Medical+Rep");
   assert.equal(devRelativeRedirect(new URL("http://127.0.0.1:3100/admin")).status, 307, "the GET hop keeps its 307");
+
+  // 23 Dec 2026: `next` is judged after it is resolved. One leading slash proved nothing: these all
+  // resolve to a path starting `//`, which a browser reads as another site when it arrives as Location.
+  for (const elsewhere of ["/.//other.example", "/x/..//other.example", "/./%2e%2e//other.example/a", "/\t/other.example", "/\\other.example", "//other.example", "https://other.example/", "admin"]) {
+    const landed = normalizeNextPath(elsewhere, "/admin");
+    assert.equal(landed, "/admin", `next=${JSON.stringify(elsewhere)} must fall back to the landing page`);
+    const location = devRelativeRedirect(new URL(landed, "http://localhost:3000/api/dev-auth")).headers.get("location") ?? "";
+    assert.ok(location.startsWith("/") && !location.startsWith("//"), `the Location sent for next=${JSON.stringify(elsewhere)} stays on this site: ${location}`);
+  }
+  for (const here of ["/admin/field-crm?tab=plans", "/employee-portals/leave", "/a/../admin"]) {
+    assert.equal(normalizeNextPath(here, "/fallback"), here, `a path on this site is kept as typed: ${here}`);
+  }
+  assert.equal(normalizeNextPath(null, "/admin"), "/admin", "no next at all is the landing page");
 
   // The route, run: POST only, and a cross-site POST is refused before anything is read.
   const route = (await import("../app/api/dev-auth/preview/route.ts")) as Record<string, unknown>;

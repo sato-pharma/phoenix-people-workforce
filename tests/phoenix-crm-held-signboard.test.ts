@@ -238,7 +238,7 @@ function checkHisApprove(): void {
   // The decision stands and nothing is re-decided; only the comment written with the press still reaches the rep (owner, 2026-11-01).
   assert.match(
     body,
-    /if \(existing && existing\.status !== "pending"\) \{\s*await tellDecisionComment\(viewer, "place", placeId, note\);\s*return \{ placeId, approved: false \};\s*\}/,
+    /if \(existing && existing\.status !== "pending"\) \{\s*await tellDecisionComment\(viewer, "place", placeId, note\);\s*return \{ placeId, approved: false, waitingForBuilding: false \};\s*\}/,
     "a decided place is left as it is",
   );
   assert.ok(body.includes('reason: "confirmed_by_admin"'), "the review row says he confirmed it");

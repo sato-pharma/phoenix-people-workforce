@@ -106,8 +106,8 @@ export function runLeaverRosterExclusionTests() {
   for (const file of COMPANY_ACTIVITY_CALLER_FILES) {
     const source = readFileSync(file, "utf8");
     assert.ok(
-      source.includes("filterCompanyActivityEmployees(roster, filters, startDate)"),
-      `${file} must pass startDate as the third argument to filterCompanyActivityEmployees — without it this caller silently reverts to the unbounded, pre-fix behaviour even though the shared function supports the date bound`,
+      source.includes("filterCompanyActivityEmployees(roster, filters, startDate, endDate)"),
+      `${file} must pass startDate and endDate to filterCompanyActivityEmployees — without them this caller silently reverts to the unbounded, pre-fix behaviour (leavers before the range, joiners after it) even though the shared function supports both bounds`,
     );
   }
 }
