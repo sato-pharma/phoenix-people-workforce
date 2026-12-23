@@ -293,6 +293,23 @@ export async function runAuditOutboxTests() {
   assert.ok(undated, "a payload with no attemptedAt is still worth writing");
   assert.equal(undated.attemptedAt, new Date(0).toISOString(), "falling back to the epoch widens the probe, never narrows it");
 
+  // ── "DID IT LAND?" ASKS FOR THE ROW'S OWN ID ─────────────────────────────────────────────────
+  // Matched on actor, entity and summary alone, a LATER identical row (the next rejected session)
+  // read as this one having landed, and the drain deleted a queued row that was never written.
+  const ownId = "0b8f6a52-3c1d-4f7a-9d2e-5a6b7c8d9e0f";
+  const identified = readQueuedAuditLog({ id: ownId, input: { entityType: "auth_session", summary: "signed in" } });
+  assert.equal(identified?.id, ownId, "HEADLINE: the id chosen before the first attempt rides in the queued payload");
+  assert.equal(undated.id, undefined, "a payload queued before the id existed still reads, without one");
+  assert.equal(
+    readQueuedAuditLog({ id: "not-an-id", input: { entityType: "auth_session", summary: "signed in" } })?.id,
+    undefined,
+    "anything that is not a uuid is not an id",
+  );
+  assert.equal(auditLogRow({ entityType: "auth_session", summary: "signed in" }, ownId).id, ownId, "and the row is written under it");
+  const outboxProbe = read(AUDIT_OUTBOX);
+  assert.ok(outboxProbe.includes('.eq("id", queued.id)'), `${AUDIT_OUTBOX}'s landing probe must ask for the queued row's own id`);
+  assert.ok(outboxProbe.includes("id: crypto.randomUUID()"), "and every write must be given one before its first attempt");
+
   // ── THE QUEUE SAYS WHY, IN ONE LINE ──────────────────────────────────────────────────────────
   //
   // 🔴 A SUPABASE REJECTION IS NOT AN `Error` — PostgREST rethrows a plain object, which is how the

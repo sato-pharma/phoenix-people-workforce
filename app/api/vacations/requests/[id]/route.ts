@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import {
   deleteVacationRequestAsAdmin,
@@ -34,7 +35,10 @@ export async function PATCH(
     if (isVacationSchemaMissing(error)) {
       return NextResponse.json({ error: "vacation_schema_missing", message, success: false }, { status: 409 });
     }
-    return NextResponse.json({ error: "vacation_admin_update_failed", message, success: false }, { status: 400 });
+    return NextResponse.json(
+      { error: "vacation_admin_update_failed", message: clientSafeErrorMessage(error, "Unable to update vacation request."), success: false },
+      { status: 400 },
+    );
   }
 }
 
@@ -59,6 +63,9 @@ export async function DELETE(
     if (isVacationSchemaMissing(error)) {
       return NextResponse.json({ error: "vacation_schema_missing", message, success: false }, { status: 409 });
     }
-    return NextResponse.json({ error: "vacation_admin_delete_failed", message, success: false }, { status: 400 });
+    return NextResponse.json(
+      { error: "vacation_admin_delete_failed", message: clientSafeErrorMessage(error, "Unable to delete vacation request."), success: false },
+      { status: 400 },
+    );
   }
 }

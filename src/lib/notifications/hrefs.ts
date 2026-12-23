@@ -1,6 +1,12 @@
 import { portalShellRoles } from "@/lib/auth/portal-shell-roles";
+import { SUPPORT_ADMIN_REVIEW_URL } from "@/lib/support-requests/types";
 
 type RoleHrefMap = Record<string, unknown>;
+
+// The address every "New HR support request" notice stored until 23 Dec 2026. No page answers it —
+// /admin/notifications/email, /email-tracking and /telegram do, and none of them is this. Matched
+// as the WHOLE path (a trailing slash, query or fragment allowed) so those three are left alone.
+const RETIRED_SUPPORT_REVIEW_HREF = /^\/admin\/notifications\/?(?:[?#].*)?$/;
 
 function cleanText(value: unknown) {
   return String(value ?? "").trim();
@@ -118,6 +124,13 @@ export function notificationHrefForViewerRole(input: {
       return id ? `${base}/${id}` : `${base}?view=needs-action`;
     }
   }
+
+  // HR support requests — the notice's button pointed at an address with no page, so it opened Not
+  // Found. The sender is fixed (SUPPORT_ADMIN_REVIEW_URL); this repairs the notices already stored,
+  // because it runs when one is read: 13 on production on 23 Dec 2026, every one of them
+  // `support_request_created`, and no other sender has ever written that address. Its readers are
+  // the HR Operations seat and the Super Admin, both in the admin shell, so there is no portal half.
+  if (RETIRED_SUPPORT_REVIEW_HREF.test(fallback)) return SUPPORT_ADMIN_REVIEW_URL;
 
   return fallback;
 }

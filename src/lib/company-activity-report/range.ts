@@ -51,6 +51,13 @@ export function resolveCompanyActivityReportRange(
   if (startDate < COMPANY_ACTIVITY_REPORT_EARLIEST_DATE) startDate = COMPANY_ACTIVITY_REPORT_EARLIEST_DATE;
   if (endDate < COMPANY_ACTIVITY_REPORT_EARLIEST_DATE) endDate = COMPANY_ACTIVITY_REPORT_EARLIEST_DATE;
 
+  // The ceiling, the floor's twin: nothing has happened after today, and a mistyped end year (2206
+  // for 2026) would build a day row per employee, and one holiday read per month, all the way there.
+  if (isIsoDateOnly(today)) {
+    if (startDate > today) startDate = today;
+    if (endDate > today) endDate = today;
+  }
+
   if (startDate > endDate) return { endDate: startDate, startDate: endDate };
   return { endDate, startDate };
 }
