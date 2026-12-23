@@ -168,7 +168,7 @@ export function runMyListTests() {
   // ── A WITHHELD NAME KEEPS THE MATCH, THE SCORE AND THE INSIGHT ──────────────────────────────
   {
     const named = new Map([
-      ["10", "Mahmoud Alslamony"],
+      ["10", "Mosheer Abdullah"],
       ["20", "Omnia Ismael"],
       ["30", "Karim Fouad"],
     ]);
@@ -187,11 +187,11 @@ export function runMyListTests() {
     });
     const mine = [{ contactCrmId: 101, repKey: "10" }];
     const noPeerName = (value: unknown) =>
-      !["Mahmoud Alslamony", "Omnia Ismael", "Karim Fouad"].some((name) => JSON.stringify(value).includes(name));
+      !["Mosheer Abdullah", "Omnia Ismael", "Karim Fouad"].some((name) => JSON.stringify(value).includes(name));
 
     // One partner, same name, same place.
     {
-      const roster = [entry("10", 101, "Ahmed Fouad", "0100 123 4567"), entry("20", 201, "Ahmed Fouad", "0100 999 8888")];
+      const roster = [entry("10", 101, "Abdelnaser Fouad", "0100 123 4567"), entry("20", 201, "Abdelnaser Fouad", "0100 999 8888")];
       const pins = new Map([
         [101, { lat: 30, lon: 31 }],
         [201, { lat: 30.0005, lon: 31 }],
@@ -216,8 +216,8 @@ export function runMyListTests() {
     // Two partners on one phone.
     {
       const roster = [
-        entry("10", 101, "Ahmed Fouad", "0100 123 4567"),
-        entry("20", 201, "Ahmed F.", "0100 123 4567"),
+        entry("10", 101, "Abdelnaser Fouad", "0100 123 4567"),
+        entry("20", 201, "Abdelnaser F.", "0100 123 4567"),
         entry("30", 301, "A. Fouad", "0100 123 4567"),
       ];
       const asRep = findSharedCustomers(mine, roster, new Map(), withheld).get(101) ?? [];
@@ -242,10 +242,10 @@ export function runMyListTests() {
     assert.equal(sharedWithCell([]), "");
     assert.equal(
       describeSharing([
-        { basis: "shared phone", contactCrmIds: [], metres: null, repName: "Sara Mohy Eldeen" },
+        { basis: "shared phone", contactCrmIds: [], metres: null, repName: "Salem Mousa Eldeen" },
         { basis: "shared phone", contactCrmIds: [], metres: null, repName: "Omar Adel" },
       ]),
-      "Also on Sara Mohy Eldeen and Omar Adel's list — matched by same phone number",
+      "Also on Salem Mousa Eldeen and Omar Adel's list — matched by same phone number",
       "named partners read exactly as before",
     );
 
@@ -298,7 +298,7 @@ export function runMyListTests() {
     {
       const at = (lat: number) => ({ lat, lon: 31 });
       const northOf = (km: number) => at(30 + (km * 1000) / 111_320);
-      const one = [entry("10", 1, "Ahmed Fathy Nour", null, "Internal Medicine"), entry("20", 2, "Ahmed Fathy Nour", null, "Internal Medicine")];
+      const one = [entry("10", 1, "Abdelnaser Farag Nour", null, "Internal Medicine"), entry("20", 2, "Abdelnaser Farag Nour", null, "Internal Medicine")];
       const onePins = new Map([
         [1, at(30)],
         [2, northOf(40)],
@@ -310,7 +310,7 @@ export function runMyListTests() {
       assert.ok(asRep[0]?.detail.startsWith("This exact name is also on another rep's list, 40.0 km away"), asRep[0]?.detail);
       assert.ok(noPeerName(asRep), "without the peer's name");
 
-      const two = [...one, entry("30", 3, "Ahmed Fathy Nour", null, "Internal Medicine")];
+      const two = [...one, entry("30", 3, "Abdelnaser Farag Nour", null, "Internal Medicine")];
       const twoPins = new Map([...onePins, [3, northOf(60)]]);
       const twoAsRep = buildPhoenixInsights(row, two, twoPins, withheld).get(1) ?? [];
       assert.ok(

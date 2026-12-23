@@ -28,7 +28,7 @@ import {
 } from "../src/lib/coaching/rep-development/rollout.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
-// WHO FILLS, READS AND SIGNS THE THREE REP DEVELOPMENT FORMS (owner, 9 Dec 2026, Salma Labib's
+// WHO FILLS, READS AND SIGNS THE THREE REP DEVELOPMENT FORMS (owner, 9 Dec 2026, OF-0006's
 // forms). The District Manager fills them for his own Medical Reps; the rep reads HIS OWN, because
 // all three papers are discussed with him and carry his signature — a Field Coaching Report and an
 // appraisal once they are shared, and the District Manager's half of the Competency Survey only once
@@ -391,7 +391,7 @@ function runOnlyOneFileTells() {
 }
 
 // WHO CHANGES THE SETTINGS, AND WHO IS A FILLER ON THE DIRECTORY (owner, 9 Dec 2026: "setting page for
-// administrator and Salma").
+// administrator and OF-0006").
 function runSettingsAndTheWeeklyListsPeople() {
   for (const role of phoenixRoles) {
     assert.equal(

@@ -21,8 +21,8 @@ import {
 // The Action Center's "decisions I made" list reported where the VIEWER's own step ended, not where
 // the request ended. Found on the National Sales Manager's own screen (owner, 2026-10-26):
 //   - Ahmed Abdallah's leaves of 16, 19 and 24 Aug read APPROVED; HR rejected all three later.
-//   - Mostafa Galal's leave is still with HR and read plain APPROVED.
-//   - Hany Saad's leave was missing: its request row stores the manager id as "AA" while the step
+//   - B-59's leave is still with HR and read plain APPROVED.
+//   - PD-0001's leave was missing: its request row stores the manager id as "AA" while the step
 //     is the NSM's own, and the steps feed only asked for two step keys.
 //   - Direct orders showed one product, no pharmacy; marketing rows showed a request code;
 //     money and dates were raw (`25344 EGP`, `2026-10-25`).
@@ -95,12 +95,12 @@ export async function runApprovalHistoryFinalStateTests() {
   assert.deepEqual(resolveHistoryOutcome("approved", { state: "unknown" }), { decision: "approved", note: null });
 
   // ── 2. A leave found ONLY through the steps table is listed, once ─────────
-  const hanyStep: HistoryLeaveStepRow = {
-    request_id: "r-hany",
+  const hafezStep: HistoryLeaveStepRow = {
+    request_id: "r-hafez",
     status: "approved",
     decided_at: "2026-07-20T10:00:00Z",
     v2_vacation_requests: {
-      employee_name: "Hany Saad",
+      employee_name: "Hafez Shehata",
       employee_hr_id: "C-2",
       vacation_type: "annual",
       start_date: "2026-07-29",
@@ -108,20 +108,20 @@ export async function runApprovalHistoryFinalStateTests() {
     },
   };
   const arrayEmbed: HistoryLeaveStepRow = {
-    ...hanyStep,
+    ...hafezStep,
     request_id: "r-array",
-    v2_vacation_requests: [{ ...(hanyStep.v2_vacation_requests as object), status: "rejected" }],
+    v2_vacation_requests: [{ ...(hafezStep.v2_vacation_requests as object), status: "rejected" }],
   };
   const merged = buildLeaveHistory(
     {
       requests: [requestRow({ id: "r-ahmed", status: "rejected" })],
       // the same request in both feeds must not appear twice
-      steps: [hanyStep, arrayEmbed, { ...hanyStep, request_id: "r-ahmed" }],
+      steps: [hafezStep, arrayEmbed, { ...hafezStep, request_id: "r-ahmed" }],
     },
     deps,
   );
-  assert.deepEqual(merged.map((i) => i.id).sort(), ["history:leave:r-array", "history:leave:r-ahmed", "history:leave:r-hany"].sort());
-  assert.equal(merged.find((i) => i.id === "history:leave:r-hany")?.employeeName, "Hany Saad");
+  assert.deepEqual(merged.map((i) => i.id).sort(), ["history:leave:r-array", "history:leave:r-ahmed", "history:leave:r-hafez"].sort());
+  assert.equal(merged.find((i) => i.id === "history:leave:r-hafez")?.employeeName, "Hafez Shehata");
   assert.equal(merged.find((i) => i.id === "history:leave:r-array")?.decision, "rejected", "an array-shaped embed is read too");
 
   // ── 3. Direct orders: every product, the pharmacy, the final status ───────
@@ -168,7 +168,7 @@ export async function runApprovalHistoryFinalStateTests() {
   assert.doesNotMatch(
     stepsFeed,
     /\.in\(\s*"step_key"/,
-    "RED the steps feed must read EVERY step key — a filter hides the leaves a drifted request row never names (Hany Saad's)",
+    "RED the steps feed must read EVERY step key — a filter hides the leaves a drifted request row never names (Hafez Shehata's)",
   );
   assert.match(stepsFeed, /v2_vacation_requests\([^)]*\bstatus\b/, "RED the steps feed must carry the request's status — it is the FINAL outcome");
   assert.match(code, /buildLeaveHistory\(/, "the leave rows are built by the tested module, not re-derived inline");

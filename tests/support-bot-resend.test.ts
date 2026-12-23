@@ -484,7 +484,7 @@ async function testTheDesksNotesAreOwedToo() {
         ],
         "🔴 HEADLINE 2: a note from the desk that Telegram did not take — somebody is on it, the ticket was closed, a correction's outcome — is kept as it was offered, as a note",
       );
-      assert.ok(Array.isArray((kept[2]!.resend_payload as Row).buttons), "the correction's “Talk to Omar Gawish” button is kept with it");
+      assert.ok(Array.isArray((kept[2]!.resend_payload as Row).buttons), "the correction's “Talk to Omayma Gaweesh” button is kept with it");
       for (const message of kept) message.resend_tries ??= 0; // the column's default in the database
 
       telegram.answer = "takes";

@@ -19,12 +19,11 @@ import {
  * automatic match is four lines of SQL — and it is wrong. Measured on production 2026-09-29: of
  * the 8 employees with no CV whose mobile matched a candidate who had one, on the last 9 digits,
  * THREE were a different person entirely. The National Sales Manager matched "Esraa Mabrouk.".
- * The CEO matched "Weaam Gweed". A Group Product Manager matched "Youssef hesham Tawfik". One HR
+ * The CEO matched "AI-0013". A Group Product Manager matched "Youssef hesham Tawfik". One HR
  * person's own mobile matched three separate candidates, because a CV that arrives over WhatsApp
  * carries the number of whoever FORWARDED it, not the applicant's.
  *
- * A name match is no safer in either direction: "Samaa Shalaby" and "Samaa AbdelRahman AbdelRaouf
- * Shalabi" are one person and do not match, while two real reps in this company share a full name
+ * A name match is no safer in either direction: "Salwa Sharkawy" and "AI-0014" are one person and do not match, while two real reps in this company share a full name
  * and would.
  *
  * So the wrong fix is an automatic one, the failure is silent, and the cost is not a wrong number
@@ -93,10 +92,10 @@ export function runEmployeeCvCarryFromRecruitmentTests() {
   // string in one ilike, and BOTH of the cases this feature exists for returned the wrong thing.
 
   // THE NAME. Seeding the box with the employee's own record — the whole point of seeding it —
-  // returned NOTHING, because the employee is "Samaa AbdelRahman AbdelRaouf Shalabi" and
-  // recruitment holds her as "Samaa Shalaby". A legal name and a CV name are different strings
+  // returned NOTHING, because the employee is "AI-0014" and
+  // recruitment holds her as "Salwa Sharkawy". A legal name and a CV name are different strings
   // by nature, so each WORD is searched.
-  const byName = planCandidateQuery("Samaa AbdelRahman AbdelRaouf Shalabi");
+  const byName = planCandidateQuery("Salwa AbdelRahman AbdelGhany Sharkawi");
   assert.equal(
     byName.filters.length,
     4,
@@ -114,11 +113,11 @@ export function runEmployeeCvCarryFromRecruitmentTests() {
   // nobody wrote — the whole-name search this test already proves must keep finding her.
   assert.deepEqual(
     byName.filters[0],
-    'full_name.ilike."%Samaa%"',
+    'full_name.ilike."%Salwa%"',
     "the first word's filter, quoted, with the term unaltered inside it",
   );
   assert.equal(byName.phoneTailDigits, null, "a name is not a phone");
-  assert.deepEqual(byName.tokens, ["samaa", "abdelrahman", "abdelraouf", "shalabi"]);
+  assert.deepEqual(byName.tokens, ["salwa", "abdelrahman", "abdelghany", "sharkawi"]);
 
   // THE PHONE. The same number in the two formats production actually stores must plan to the
   // SAME comparison. "+20 109 588 8700" splits the digits with spaces, so a digits-only ilike
@@ -151,11 +150,11 @@ export function runEmployeeCvCarryFromRecruitmentTests() {
   assert.deepEqual(planCandidateQuery("a b c").filters, []);
 
   // ── 2c. RANKING: THE GIVEN NAME COUNTS DOUBLE ─────────────────────────────────────────────
-  // Measured: a flat count put "Samaa Shalaby" third, behind unrelated people who matched only
+  // Measured: a flat count put "Salwa Sharkawy" third, behind unrelated people who matched only
   // the middle name "AbdelRahman". The tokens are the query's, in order.
   const tokens = byName.tokens;
   assert.ok(
-    nameTokenScore("Samaa Shalaby", tokens) > nameTokenScore("Abdelrahman Alaa Ali", tokens),
+    nameTokenScore("Salwa Sharkawy", tokens) > nameTokenScore("Abdelrahman Alaa Ali", tokens),
     "a candidate matching the GIVEN name must rank above one matching only a middle name",
   );
   assert.equal(nameTokenScore("nobody at all", tokens), 0);

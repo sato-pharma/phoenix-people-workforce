@@ -32,9 +32,8 @@ import { canonicalHrIdKey } from "../src/lib/hr-id.ts";
  *
  * Measured on production, June–September 2026 (56 excluded crm ids): 100 person-days across 18
  * ACTIVE employees lost every scrap of their CRM evidence this way, and 78 more had their visit
- * count understated. Eleven of those days reached a deduction candidate, and two of them — Salim
- * Salim Abdo Ibrahim Gomaa, 7 and 13 September, 933.33 EGP each — were approved for payroll. On 7
- * September he was the double partner on nine visits logged by Aml Mohamed Mohamed Eid elmashad,
+ * count understated. Eleven of those days reached a deduction candidate, and two of them — B-76, 7 and 13 September, 933.33 EGP each — were approved for payroll. On 7
+ * September he was the double partner on nine visits logged by B-15,
  * whose last working day was 17 September: she was still employed on the day he worked, and her
  * later resignation is what erased his evidence.
  *
@@ -224,8 +223,7 @@ export function runCrmDoubleVisitWithDepartedPartnerTests() {
   );
 
   // Slot 1 naming a manager with NO CRM account (re-audit, 2026-10-22): a Phoenix double visit carries
-  // him by HR ID only. The old `doubleID != null` gate left his ride-along day uncredited — Nahed
-  // Tarek's five October double visits — while slot 2 already reached its manager by HR ID.
+  // him by HR ID only. The old `doubleID != null` gate left his ride-along day uncredited — A-10's five October double visits — while slot 2 already reached its manager by HR ID.
   const slotOneNoAccount = buildIReports360FieldWorkforceMatrix({
     employees: chainEmployees,
     month: 9,
@@ -444,7 +442,7 @@ export function runCrmDoubleVisitWithDepartedPartnerTests() {
   for (const [path, why] of [
     [
       "src/lib/field-workforce-compliance/ireports360-source.ts",
-      "the FWC matrix — the CRM no-activity deduction reads it, and it is where Salim Salim's two days were lost",
+      "the FWC matrix — the CRM no-activity deduction reads it, and it is where Sadek Sadek's two days were lost",
     ],
     ["src/lib/deductions/connectors/dsm-no-record.ts", "the DSM no-record deduction, whose whole subject is managers riding along"],
     ["src/lib/deductions/connectors/holiday-bridge.ts", "the bridge-day no-record deduction"],

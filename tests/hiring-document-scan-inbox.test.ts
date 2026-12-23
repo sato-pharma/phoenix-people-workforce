@@ -24,7 +24,7 @@ import { stripComments } from "./support/comment-strip.ts";
 
 const AHMED: ScanRosterPerson = {
   current: true,
-  fullName: "Ahmed Mohamed Ali Hassan",
+  fullName: "Ahmed Mohamed Abdelhady Hoseiny",
   hrId: "CN-9001",
   namesAr: ["أحمد محمد علي حسن"],
   nationalId: "29001010100011",
@@ -115,7 +115,7 @@ function testWhatIsAsked() {
   asks(decide({ nameAr: ABDELRAHMAN.namesAr[0]! }), "name_differs", "CN-9001", "the number is one person's and the name another's");
   asks(decide({ nationalId: "29999999900099" }), "id_differs", "CN-9001", "the name is right and the number is not the record's");
   asks(decide({ nameAr: "أحمد محمد علي", nationalId: null }), "name_in_part", "CN-9001", "part of a name only suggests");
-  asks(decide({ nameAr: null, nameEn: "Ahmed Mohamed Ali Hassan", nationalId: null }), "name_in_part", "CN-9001", "an English spelling only suggests");
+  asks(decide({ nameAr: null, nameEn: "Ahmed Mohamed Abdelhady Hoseiny", nationalId: null }), "name_in_part", "CN-9001", "an English spelling only suggests");
   asks(decide({ nameAr: "كريم رضا وليد شوقي", nationalId: null }), "no_person", null, "nobody here has that name");
   asks(decide({ nameAr: null, nationalId: null }), "no_person", null, "a paper with nobody on it");
   asks(decide({ documentId: null }), "paper_unclear", "CN-9001", "no slot fits");

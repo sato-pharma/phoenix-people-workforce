@@ -58,7 +58,7 @@ export function runRecruitmentCvExtractionQualityTests() {
   );
 
   // A field the schema knows but the score does not treat as core still counts toward `filled`.
-  const extras = scoreCvExtraction({ fullName: high("Ali Hassan"), militaryStatus: low("Exempted") });
+  const extras = scoreCvExtraction({ fullName: high("Abdelhady Hoseiny"), militaryStatus: low("Exempted") });
   assert.equal(extras.filled, 2);
   assert.equal(extras.highConfidence, 1, "confidence is counted separately from presence");
   assert.equal(extras.coreFilled, 1, "militaryStatus is not a core signal");

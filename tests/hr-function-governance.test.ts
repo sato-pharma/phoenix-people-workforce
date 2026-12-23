@@ -396,7 +396,7 @@ const FILES_NAMING_AN_HR_SEAT: readonly string[] = [
   "src/lib/recruitment/inbound/daily-cv-digest.ts",
   "src/lib/recruitment/inbound/recruitment-notify.ts",
   // Names HR Operations in isInterviewCalendarOwner, added 2026-09-21. Owner, that day: "make
-  // Yasmeena HR Operations full access and control to it as admin". Reviewed verdict: it GRANTS
+  // HR-009 HR Operations full access and control to it as admin". Reviewed verdict: it GRANTS
   // reach, and only to the interview calendar: she books, moves and cancels interviews, shares the
   // calendar and records how an interview went. From the calendar she may also search candidates
   // and add an outside person while booking (interview-calendar.ts, mayUseRecruitmentFromCalendar),
@@ -424,7 +424,7 @@ const FILES_NAMING_AN_HR_SEAT: readonly string[] = [
   // application on a requisition she already recruits for, and nothing else.
   "src/lib/recruitment/requisition-attach.ts",
   // Names "HR Resourcing" in resolveHrIdsForRole, added 2026-10-16. Reviewed verdict: it picks the
-  // OWNER written on a requisition the autopilot opens (owner: "Yomna Gamal", read from the role so
+  // OWNER written on a requisition the autopilot opens (owner: "HR-011", read from the role so
   // her successor inherits it). It grants nothing and gates nothing, like role-recipients.ts: being
   // the owner gives her no grant she did not already hold.
   "src/lib/recruitment/requisition-autopilot.ts",

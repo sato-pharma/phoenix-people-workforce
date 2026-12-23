@@ -50,10 +50,10 @@ export function runMonthlyClosingLockAlreadyLockedTests() {
     describeAlreadyLocked({
       line: "Anti Infective",
       lockedAt: "2026-11-04T17:36:45.851168+00:00",
-      lockedByName: "Omar Gawish",
+      lockedByName: "Omayma Gaweesh",
       period: "2026-10",
     }),
-    "October 2026 Anti Infective is already locked, by Omar Gawish at 04 Nov 2026 · 19:36 Cairo time.",
+    "October 2026 Anti Infective is already locked, by Omayma Gaweesh at 04 Nov 2026 · 19:36 Cairo time.",
     "the sentence is the month, the line, the display name and the Cairo time — never an HR id or UTC",
   );
   assert.equal(

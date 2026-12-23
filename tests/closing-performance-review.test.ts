@@ -650,7 +650,7 @@ export function runClosingManagerAsOfTests() {
   // The map points CNS Qena 2 at Qena 1's rep seat; the seat tree knows that seat only as Qena 1's.
   // Before the fix Qena 2 printed with no rep and no manager, outside every person's figure.
   const qena = new Map([
-    ["cns::UE7", { managerName: "Today's DM", repIsVacant: false, repName: "Snagik Ayman" }],
+    ["cns::UE7", { managerName: "Today's DM", repIsVacant: false, repName: "Saleh Adham" }],
   ]);
   const qenaMap = (area: string, from: string, to: string | null) => ({
     area_code: area, dm_seat_id: "SEAT-CNS-DM-UE", effective_from: from, effective_to: to,
@@ -659,16 +659,16 @@ export function runClosingManagerAsOfTests() {
   applyAreaMapAsOf(qena, {
     asOf: "2026-09-30",
     mapRows: [qenaMap("UE7", "2026-07-13", null), qenaMap("UE8", "2026-07-14", null), qenaMap("UE8", "2026-01-01", "2026-07-13")],
-    occupantOf: new Map([["SEAT-CNS-DM-UE", "Amgad Ibrahim"]]),
+    occupantOf: new Map([["SEAT-CNS-DM-UE", "Asmaa Ismaiel"]]),
     pseudoSeat: new Set(),
     seatAreaOf: new Map([["SEAT-CNS-REP-UE7", "UE7"], ["SEAT-CNS-DM-UE", ""]]),
   });
   assert.deepEqual(
     qena.get("cns::UE8"),
-    { managerName: "Amgad Ibrahim", repIsVacant: false, repName: "Snagik Ayman" },
+    { managerName: "Asmaa Ismaiel", repIsVacant: false, repName: "Saleh Adham" },
     "Qena 2 is counted to the Qena rep, under the manager in force that month",
   );
-  assert.equal(qena.get("cns::UE7")?.repName, "Snagik Ayman", "Qena 1 keeps its own rep");
+  assert.equal(qena.get("cns::UE7")?.repName, "Saleh Adham", "Qena 1 keeps its own rep");
   // An area the map gives to no other seat is left exactly as it was — nothing is invented.
   const lone = new Map<string, { managerName: string | null; repIsVacant: boolean; repName: string | null }>();
   applyAreaMapAsOf(lone, {
@@ -691,9 +691,9 @@ export function runClosingManagerAsOfTests() {
   // the last of the three for every earlier month — 87,587 of July credited to a manager who did not
   // hold the seat until 24 August, and Giza's 53,051 to one who started on 2 August.
   const seat = [
-    { from: "2026-03-24", to: "2026-08-03", who: "Ahmed Nashaat" },
+    { from: "2026-03-24", to: "2026-08-03", who: "Abdelnaser Nesma" },
     { from: "2026-08-03", to: "2026-08-24", who: null },
-    { from: "2026-08-24", to: null, who: "Weaam Mahmoud" },
+    { from: "2026-08-24", to: null, who: "Wael Mosheer" },
   ];
   const heldOn = (asOf: string) => {
     const rows = seat.filter((r) => coversAsOf(r.from, r.to, asOf));
@@ -701,17 +701,17 @@ export function runClosingManagerAsOfTests() {
     return rows[0]!.who;
   };
 
-  assert.equal(heldOn("2026-07-31"), "Ahmed Nashaat", "July is the manager who held it THEN");
-  assert.equal(heldOn("2026-08-02"), "Ahmed Nashaat", "his last full day counts");
+  assert.equal(heldOn("2026-07-31"), "Abdelnaser Nesma", "July is the manager who held it THEN");
+  assert.equal(heldOn("2026-08-02"), "Abdelnaser Nesma", "his last full day counts");
   assert.equal(heldOn("2026-08-03"), null, "the seat is empty from the day he leaves it");
   assert.equal(heldOn("2026-08-23"), null, "and stays empty until the day the next person starts");
-  assert.equal(heldOn("2026-08-24"), "Weaam Mahmoud", "who counts from her own first day");
-  assert.equal(heldOn("2026-08-31"), "Weaam Mahmoud", "which is what August reports");
+  assert.equal(heldOn("2026-08-24"), "Wael Mosheer", "who counts from her own first day");
+  assert.equal(heldOn("2026-08-31"), "Wael Mosheer", "which is what August reports");
 
   // A manager who has since LEFT must still be nameable — his month is his. That is why the as-of
   // lookup reads the directory with `includeInactive`, and an active-only read would turn a real
   // person's month into an ordinary-looking vacancy.
-  assert.equal(heldOn("2026-07-31"), "Ahmed Nashaat", "a leaver still owns the month he worked");
+  assert.equal(heldOn("2026-07-31"), "Abdelnaser Nesma", "a leaver still owns the month he worked");
 }
 
 /** A matrix from loose area rows, grouped by region in the order given, every total re-derived. */

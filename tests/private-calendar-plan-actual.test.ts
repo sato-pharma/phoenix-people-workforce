@@ -19,8 +19,7 @@ import { stripComments } from "./support/comment-strip.ts";
 
 /**
  * One person's day in the private calendar is ONE Plan | Actual table (owner, 2026-10-29, on Ahmed Sharaf's October:
- * "put in a table, put each point beside the point"). Before, 28 Oct read two APPROVED PLAN cards "With Hassan
- * Mohamed" beside a double visit with Hassan Mohamed, and 27 Oct an attendance card beside two Office plan cards, and
+ * "put in a table, put each point beside the point"). Before, 28 Oct read two APPROVED PLAN cards "With B-158" beside a double visit with B-158, and 27 Oct an attendance card beside two Office plan cards, and
  * the reader paired them by eye.
  *
  *   1. each planned half-day is one row with what was recorded for it and a ✓ or ✗, read from STRUCTURED fields — the
@@ -62,13 +61,13 @@ function halfDayRow(overrides: Record<string, unknown> = {}) {
   } as unknown as Parameters<typeof mapManagerHalfDayToPrivateCalendarItem>[0];
 }
 
-function withRepHalf(half: "AM" | "PM", rep = "Hassan Mohamed"): PrivateCalendarItem {
-  return mapManagerHalfDayToPrivateCalendarItem(halfDayRow({ half, slotId: `slot-${half}` }), { approver: "Anwar Gaweesh", rep });
+function withRepHalf(half: "AM" | "PM", rep = "Hoseiny Merna"): PrivateCalendarItem {
+  return mapManagerHalfDayToPrivateCalendarItem(halfDayRow({ half, slotId: `slot-${half}` }), { approver: "Atta Gehad", rep });
 }
 
 function weeklyPlanItem(activityType: string, start: string | null, end: string | null, extra: Record<string, string | null> = {}): PrivateCalendarItem {
   return mapPlanRowToPrivateCalendarItem(
-    { employee_hr_id: "B-155", employee_name: "Ahmed Sharaf", manager_name: "Anwar Gaweesh", period_key: "2026-W44", status: "hr_acknowledged" },
+    { employee_hr_id: "B-155", employee_name: "Ahmed Sharaf", manager_name: "Atta Gehad", period_key: "2026-W44", status: "hr_acknowledged" },
     {
       activity_date: DATE,
       activity_title: activityType,
@@ -160,66 +159,66 @@ export function runPrivateCalendarPlanActualTests(): void {
   const am = withRepHalf("AM");
   assert.deepEqual(am.planActivity, {
     half: "AM",
-    label: "With Hassan Mohamed",
+    label: "With Hoseiny Merna",
     place: null,
-    signedOffBy: "Anwar Gaweesh",
+    signedOffBy: "Atta Gehad",
     type: "visit",
-    withName: "Hassan Mohamed",
+    withName: "Hoseiny Merna",
   }, "a manager's half-day with a rep is a visit, with that rep, in its own half");
-  const admin = mapManagerHalfDayToPrivateCalendarItem(halfDayRow({ activityLabel: "Training", kind: "admin", legacyType: "Training", repHrId: null }), { approver: "Anwar Gaweesh", rep: null });
+  const admin = mapManagerHalfDayToPrivateCalendarItem(halfDayRow({ activityLabel: "Training", kind: "admin", legacyType: "Training", repHrId: null }), { approver: "Atta Gehad", rep: null });
   assert.equal(admin.planActivity?.type, "other");
   assert.equal(admin.planActivity?.withName, null, "an Admin half-day names nobody to go with");
 
-  const weekly = weeklyPlanItem("Double Visit", "09:00", "13:00", { area: "Nasr City", double_visit_medical_rep_name: "Hana Abdelaziz" });
+  const weekly = weeklyPlanItem("Double Visit", "09:00", "13:00", { area: "Nasr City", double_visit_medical_rep_name: "Hanafi Atef" });
   assert.equal(weekly.planActivity?.type, "visit");
   assert.equal(weekly.planActivity?.half, "AM");
-  assert.equal(weekly.planActivity?.withName, "Hana Abdelaziz", "the weekly plan's double-visit rep is the one to go with");
+  assert.equal(weekly.planActivity?.withName, "Hanafi Atef", "the weekly plan's double-visit rep is the one to go with");
   assert.equal(weekly.planActivity?.place, "Nasr City");
-  assert.equal(weekly.planActivity?.signedOffBy, "Anwar Gaweesh");
+  assert.equal(weekly.planActivity?.signedOffBy, "Atta Gehad");
 
   const legacy = { ...weeklyPlanItem("Meeting", null, null), planActivity: undefined };
   assert.deepEqual(planActivityOf(legacy), { half: "Full day", label: "Meeting", place: null, signedOffBy: null, type: "other", withName: null }, "an item built before the field existed reads as a whole-day other");
 
   // ── 2 · The same person under two spellings ──────────────────────────────────────────────────────────────────────
-  assert.equal(samePersonName("Hana Abdelaziz", "Hana Abdelaziz Samir Abdelaziz"), true, "Phoenix's short name and the visit mirror's full name are one person");
-  assert.equal(samePersonName("hana  abdelaziz", "Hana Abdelaziz"), true);
-  assert.equal(samePersonName("Hana Mohamed", "Hana Abdelaziz"), false);
-  assert.equal(samePersonName("Abdelaziz", "Hana Abdelaziz"), false, "a surname alone is not the start of the name");
-  assert.equal(samePersonName("", "Hana Abdelaziz"), false);
+  assert.equal(samePersonName("Hanafi Atef", "Hanafi Atef Soad Atef"), true, "Phoenix's short name and the visit mirror's full name are one person");
+  assert.equal(samePersonName("hanafi  atef", "Hanafi Atef"), true);
+  assert.equal(samePersonName("Hanafi Merna", "Hanafi Atef"), false);
+  assert.equal(samePersonName("Atef", "Hanafi Atef"), false, "a surname alone is not the start of the name");
+  assert.equal(samePersonName("", "Hanafi Atef"), false);
 
-  // ── 1 · 28 Oct: AM and PM "With Hassan Mohamed" against a double visit with him, AM 1 · PM 6 ─────────────────────
-  const oct28 = buildDayPlanActual([withRepHalf("AM"), withRepHalf("PM")], [doubleVisit("Hassan Mohamed Ali", { am: 1, pm: 6, pharmacies: 0 })]);
+  // ── 1 · 28 Oct: AM and PM "With B-158" against a double visit with him, AM 1 · PM 6 ─────────────────────
+  const oct28 = buildDayPlanActual([withRepHalf("AM"), withRepHalf("PM")], [doubleVisit("Hoseiny Merna Ali", { am: 1, pm: 6, pharmacies: 0 })]);
   assert.deepEqual(view(oct28), [
-    "AM | With Hassan Mohamed | Double visit with Hassan Mohamed Ali · AM 1 | match",
-    "PM | With Hassan Mohamed | Double visit with Hassan Mohamed Ali · PM 6 · PH 0 | match",
+    "AM | With Hoseiny Merna | Double visit with Hoseiny Merna Ali · AM 1 | match",
+    "PM | With Hoseiny Merna | Double visit with Hoseiny Merna Ali · PM 6 · PH 0 | match",
   ], "each planned half sits beside its share of the visit, ✓, and the visit is not repeated as an unplanned row");
 
   // The Mahalla trip claim on that field day is the day's travel: it sits in the first visit row, never "Not on the plan".
   const oct28Trip = buildDayPlanActual(
     [withRepHalf("AM"), withRepHalf("PM")],
-    [doubleVisit("Hassan Mohamed Ali", { am: 1, pm: 6, pharmacies: 0 }), recorded("outstation", ["Outstation trip", "Claim pending"], "trip-28")],
+    [doubleVisit("Hoseiny Merna Ali", { am: 1, pm: 6, pharmacies: 0 }), recorded("outstation", ["Outstation trip", "Claim pending"], "trip-28")],
   );
   assert.deepEqual(view(oct28Trip), [
-    "AM | With Hassan Mohamed | Double visit with Hassan Mohamed Ali · AM 1 + Outstation trip · Claim pending | match",
-    "PM | With Hassan Mohamed | Double visit with Hassan Mohamed Ali · PM 6 · PH 0 | match",
+    "AM | With Hoseiny Merna | Double visit with Hoseiny Merna Ali · AM 1 + Outstation trip · Claim pending | match",
+    "PM | With Hoseiny Merna | Double visit with Hoseiny Merna Ali · PM 6 · PH 0 | match",
   ], "an outstation trip on a planned field day is that day's travel, never a row of its own");
 
   // A visit with somebody else is a ✗ that says who it was not with — and still shows what was done.
-  const otherRep = buildDayPlanActual([withRepHalf("AM")], [doubleVisit("Mina Farouk", { am: 2, pm: 0, pharmacies: 0 })]);
-  assert.deepEqual(view(otherRep), ["AM | With Hassan Mohamed | Double visit with Mina Farouk · AM 2 | miss (Not with Hassan Mohamed)"]);
+  const otherRep = buildDayPlanActual([withRepHalf("AM")], [doubleVisit("Mubark Farhat", { am: 2, pm: 0, pharmacies: 0 })]);
+  assert.deepEqual(view(otherRep), ["AM | With Hoseiny Merna | Double visit with Mubark Farhat · AM 2 | miss (Not with Hoseiny Merna)"]);
 
   // A planned AM, then six PM visits the plan never reached: the PM share is its own "Not on the plan" row.
-  const amOnly = buildDayPlanActual([withRepHalf("AM")], [doubleVisit("Hassan Mohamed", { am: 1, pm: 6, pharmacies: 0 })]);
+  const amOnly = buildDayPlanActual([withRepHalf("AM")], [doubleVisit("Hoseiny Merna", { am: 1, pm: 6, pharmacies: 0 })]);
   assert.deepEqual(view(amOnly), [
-    "AM | With Hassan Mohamed | Double visit with Hassan Mohamed · AM 1 | match",
-    "PM | — | Double visit with Hassan Mohamed · PM 6 · PH 0 | unplanned",
+    "AM | With Hoseiny Merna | Double visit with Hoseiny Merna · AM 1 | match",
+    "PM | — | Double visit with Hoseiny Merna · PM 6 · PH 0 | unplanned",
   ]);
 
   // A planned visit half with no visit in it is a ✗ "Nothing recorded".
-  const noVisit = buildDayPlanActual([withRepHalf("PM")], [doubleVisit("Hassan Mohamed", { am: 3, pm: 0, pharmacies: 0 })]);
+  const noVisit = buildDayPlanActual([withRepHalf("PM")], [doubleVisit("Hoseiny Merna", { am: 3, pm: 0, pharmacies: 0 })]);
   assert.deepEqual(view(noVisit), [
-    "Full day | — | Double visit with Hassan Mohamed · AM 3 · PM 0 · PH 0 | unplanned",
-    `PM | With Hassan Mohamed |  | miss (${DAY_PLAN_ACTUAL_NOTHING_RECORDED})`,
+    "Full day | — | Double visit with Hoseiny Merna · AM 3 · PM 0 · PH 0 | unplanned",
+    `PM | With Hoseiny Merna |  | miss (${DAY_PLAN_ACTUAL_NOTHING_RECORDED})`,
   ], "a visit entry no plan reached is shown whole, first; the planned PM with nothing in it is a ✗");
 
   // ── 27 Oct: AM and PM Office against the attendance ─────────────────────────────────────────────────────────────
@@ -254,7 +253,7 @@ export function runPrivateCalendarPlanActualTests(): void {
   // ── 3 · Unplanned rows, and the order: Full day, AM, PM; planned first inside a half ───────────────────────────
   const mixed = buildDayPlanActual(
     [withRepHalf("PM"), withRepHalf("AM")],
-    [doubleVisit("Hassan Mohamed", { am: 1, pm: 2, pharmacies: 1 }), recorded("excuse", ["Excuse · AM"], "exc-1"), punched],
+    [doubleVisit("Hoseiny Merna", { am: 1, pm: 2, pharmacies: 1 }), recorded("excuse", ["Excuse · AM"], "exc-1"), punched],
   );
   assert.deepEqual(mixed.map((row) => `${row.half}:${row.match}`), ["Full day:unplanned", "Full day:unplanned", "AM:match", "PM:match"]);
   assert.ok(mixed.filter((row) => row.match === "unplanned").every((row) => row.plan === null && row.note === null), "Not on the plan is neutral, never a ✗ with a reason");

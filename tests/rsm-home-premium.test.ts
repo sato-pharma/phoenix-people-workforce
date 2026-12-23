@@ -91,11 +91,11 @@ function regionGap() {
 function districts() {
   const rows = [
     // 412,500 / 520,000 = 79.3% → 79; gap 468,000 − 412,500 = 55,500.
-    { hrId: "B-154", name: "Nermeen Salah", achievementPercent: 79.33, totalSales: 412_500, totalTarget: 520_000 },
+    { hrId: "B-154", name: "Nabil Shaaban", achievementPercent: 79.33, totalSales: 412_500, totalTarget: 520_000 },
     // 448,000 / 500,000 = 89.6% → 89 (the old board printed 90%); gap 450,000 − 448,000 = 2,000.
-    { hrId: "PD-0012", name: "Mohamed Eleiwa", achievementPercent: 89.6, totalSales: 448_000, totalTarget: 500_000 },
+    { hrId: "PD-0012", name: "Merna Elall", achievementPercent: 89.6, totalSales: 448_000, totalTarget: 500_000 },
     // 120% — cleared, not listed.
-    { hrId: "PD-0028", name: "Sahar El Gallad", achievementPercent: 120, totalSales: 600_000, totalTarget: 500_000 },
+    { hrId: "PD-0028", name: "Shawky El Gawish", achievementPercent: 120, totalSales: 600_000, totalTarget: 500_000 },
     // 100,000 / 400,000 = 25%; gap 360,000 − 100,000 = 260,000.
     { hrId: "PD-0040", name: "Hossam Adel", achievementPercent: 25, totalSales: 100_000, totalTarget: 400_000 },
     // No target: unmeasurable, never behind.
@@ -110,8 +110,8 @@ function districts() {
     attention.behind.map((row) => [row.name, row.percent, row.band, row.salesText, row.gapText]),
     [
       ["Hossam Adel", 25, "far", "100 K EGP of 400 K EGP", "260 K EGP to 90%"],
-      ["Nermeen Salah", 79, "behind", "412.5 K EGP of 520 K EGP", "55.5 K EGP to 90%"],
-      ["Mohamed Eleiwa", 89, "behind", "448 K EGP of 500 K EGP", "2 K EGP to 90%"],
+      ["Nabil Shaaban", 79, "behind", "412.5 K EGP of 520 K EGP", "55.5 K EGP to 90%"],
+      ["Merna Elall", 89, "behind", "448 K EGP of 500 K EGP", "2 K EGP to 90%"],
     ],
     "worst first; 89.6% reads 89, an exact 90% is cleared, a district with no target is not behind",
   );

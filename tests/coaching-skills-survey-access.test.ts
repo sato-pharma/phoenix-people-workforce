@@ -14,7 +14,7 @@ import {
 } from "../src/lib/coaching/skills-survey/access.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
-// WHO RATES, READS AND CHANGES THE TEAM COACHING SKILLS SURVEY (owner and Salma Labib, Training
+// WHO RATES, READS AND CHANGES THE TEAM COACHING SKILLS SURVEY (owner and OF-0006, Training
 // Manager, 2026-10-31). The person rated never sees it — "so the managers rate honestly" — and that
 // is asked before any role, so the later "Line Managers rate District Managers" step can never show a
 // District Manager his own survey through his role. The rep is never told either: no email, bell or

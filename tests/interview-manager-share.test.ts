@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createAccessContext } from "../src/lib/auth/permissions.ts";
 import { mayReadBooking, suggestInterviewForManager, type InterviewCalendarCaller } from "../src/lib/recruitment/interview-calendar.ts";
 
-// The owner, 2026-10-26: "choose Ali Muhammad Ali and choose Zahra, the PDA Cairo district manager,
+// The owner, 2026-10-26: "choose Ali CN-0015 and choose Zahra, the PDA Cairo district manager,
 // and share. Only the interviews related to them appear." One interviewer's interviews are shared
 // with one manager interview by interview; Phoenix suggests the manager's own ones from the org tree.
 export function runInterviewManagerShareTests() {

@@ -1,6 +1,6 @@
 // Probation Day 30 / 60 / 75 milestone emails — owner rule, 2026-09-29, recipient changed 2026-10-20.
 //
-// The rule being pinned: these three emails go to Omar Gawish (B-10) ALONE ("To you only", owner,
+// The rule being pinned: these three emails go to the owner (B-10) ALONE ("To you only", owner,
 // 2026-10-20 — from 2026-09-29 they went to the HR Generalist of the day with him on BCC), and they
 // ride their OWN notification type so re-enabling them never re-opens the `probation` policy the
 // owner switched off on 2026-07-19. The change of recipient must not re-send a milestone the
@@ -32,7 +32,7 @@ export function runProbationMilestoneEmailsTests() {
   assert.equal(
     PROBATION_MILESTONE_TO_HR_ID,
     "B-10",
-    "the ONLY recipient is Omar Gawish (B-10) — owner, 2026-10-20: \"To you only\"",
+    "the ONLY recipient is Omayma Gaweesh (B-10) — owner, 2026-10-20: \"To you only\"",
   );
   // Regression guard: the retired 2026-07 fan-out resolved CEO/HR/DM/NSM/SFE stakeholders per case.
   // Any of those lookups reappearing here means the fan-out is creeping back in.
@@ -108,20 +108,20 @@ export function runProbationMilestoneEmailsTests() {
   assert.ok(milestoneIsDue(85, 30) && milestoneIsDue(85, 60) && milestoneIsDue(85, 75), "a day-85 case is due all three");
 
   // ── THE CATCH-UP IS RELEASED (owner, 2026-09-29: "release the held probation milestones") ──
-  // It was asked for, held back for a few hours under a start-date constant while Yasmeena's own
+  // It was asked for, held back for a few hours under a start-date constant while HR-009's own
   // address was corrected, and then released. The constant is GONE, not merely moved back — a
   // dormant second cutoff beside the 2026-07-17 fresh start would read as a live gate to whoever
   // found it next. These are the 8 real milestones measured on production that day, across the 6
   // people still on probation; every one must come out DUE, or the release silently did nothing.
   for (const [who, day, milestone] of [
-    ["Mohamed Khaled", 44, 30],
-    ["Omayma Wael", 44, 30],
-    ["Hanan Safwat", 50, 30],
-    ["Adel Srour", 59, 30],
-    ["Mahmoud Abdelreheem", 60, 30],
-    ["Gannatallah Amer", 60, 30],
-    ["Mahmoud Abdelreheem", 60, 60],
-    ["Gannatallah Amer", 60, 60],
+    ["Merna Kareem", 44, 30],
+    ["Omaima Wasiem", 44, 30],
+    ["Hemida Samar", 50, 30],
+    ["Abdelazim Saiid", 59, 30],
+    ["Mosheer Alslamony", 60, 30],
+    ["Gadelkareem Amgad", 60, 30],
+    ["Mosheer Alslamony", 60, 60],
+    ["Gadelkareem Amgad", 60, 60],
   ] as const) {
     assert.ok(milestoneIsDue(day, milestone), `${who} · Day ${milestone} (at day ${day}) is released, not held`);
   }

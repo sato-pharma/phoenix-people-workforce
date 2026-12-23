@@ -665,7 +665,7 @@ function dailyTables(): Tables {
         deduction_date: "2026-11-09",
         employee_hr_id: "B-77",
         employee_hr_id_compact: "b77",
-        employee_name: "Omar Gawish",
+        employee_name: "Omayma Gaweesh",
         id: "line-2",
         range_end: "2026-11-09",
         range_start: "2026-11-09",
@@ -690,22 +690,22 @@ function dailyTables(): Tables {
     ],
     // A real address and a manager, so the employee's email and the manager CC both run their course.
     employees: [
-      { employment_status: "active", full_name: "Omar Gawish", hr_id: "B-77", is_active: true, manager_hr_id: "B-20", work_email: "omar.gawish@example.invalid" },
+      { employment_status: "active", full_name: "Omayma Gaweesh", hr_id: "B-77", is_active: true, manager_hr_id: "B-20", work_email: "omayma.gaweesh@example.invalid" },
       { employment_status: "active", full_name: "Hany Mostafa", hr_id: "B-20", is_active: true, work_email: "hany.mostafa@example.invalid" },
       { employment_status: "active", full_name: "Sara Nabil", hr_id: "B-55", is_active: true, manager_hr_id: "B-20", work_email: "sara.nabil@example.invalid" },
     ],
   };
 }
 
-/** One day of Omar's unpaid leave, as the Daily Deductions page sends it. */
-const OMAR_DAY_10 = {
+/** One day of the owner's unpaid leave, as the Daily Deductions page sends it. */
+const OMAYMA_DAY_10 = {
   amount: 500,
   category: "unpaid_vacation",
   dates: ["2026-11-10"],
   daysCount: 1,
   deductionDate: "2026-11-10",
   employeeHrId: "B-77",
-  employeeName: "Omar Gawish",
+  employeeName: "Omayma Gaweesh",
   rawDaysCount: 1,
   sourceSystem: "daily_tally",
 };
@@ -727,7 +727,7 @@ async function releasingOneLineMergesIt(): Promise<void> {
   await withoutSendingKeys(async () => {
     await withStandIn(standIn, async (seen) => {
       const { foreign } = applyDatabaseRules(standIn, seen);
-      const result = await release([OMAR_DAY_10]);
+      const result = await release([OMAYMA_DAY_10]);
       await settle();
 
       assert.equal(result.releasedCount, 1, "RELEASE: one line was released");
@@ -777,7 +777,7 @@ async function sameLineReleasedTwiceAtOnce(): Promise<void> {
   await withoutSendingKeys(async () => {
     await withStandIn(standIn, async (seen) => {
       const { foreign } = applyDatabaseRules(standIn, seen);
-      results = await Promise.allSettled([release([OMAR_DAY_10]), release([OMAR_DAY_10])]);
+      results = await Promise.allSettled([release([OMAYMA_DAY_10]), release([OMAYMA_DAY_10])]);
       await settle();
       assert.equal(rpcCalls(seen, "phx_release_daily_deduction_lines").length, 2, "TWICE: both releases reached the database");
       assert.deepEqual(foreign, [], "TWICE: neither notice reached any host but the stand-in");
@@ -835,7 +835,7 @@ async function withdrawingAReleasedLineReturnsIt(): Promise<void> {
 }
 
 async function refusedReleaseOrWithdrawChangesNothing(): Promise<void> {
-  // (a) A release the database refuses: Omar's 10 November is already inside an older whole-range row.
+  // (a) A release the database refuses: the owner's 10 November is already inside an older whole-range row.
   {
     const tables = dailyTables();
     tables.daily_deductions_lines.push(
@@ -846,7 +846,7 @@ async function refusedReleaseOrWithdrawChangesNothing(): Promise<void> {
         deduction_date: null,
         employee_hr_id: "B-77",
         employee_hr_id_compact: "b77",
-        employee_name: "Omar Gawish",
+        employee_name: "Omayma Gaweesh",
         id: "line-range",
         range_end: "2026-11-12",
         range_start: "2026-11-10",
@@ -859,7 +859,7 @@ async function refusedReleaseOrWithdrawChangesNothing(): Promise<void> {
         const { foreign } = applyDatabaseRules(standIn, seen);
         let outcome: unknown = "released";
         try {
-          await release([OMAR_DAY_10]);
+          await release([OMAYMA_DAY_10]);
         } catch (error) {
           outcome = error;
         }
@@ -867,7 +867,7 @@ async function refusedReleaseOrWithdrawChangesNothing(): Promise<void> {
         assert.ok(outcome instanceof Error, "REFUSED RELEASE: the database's refusal reaches the caller, never as released");
         assert.match(
           outcome.message,
-          /^Failed to release the selected daily deductions: .*Omar Gawish on 2026-11-10 is already released inside an earlier whole-range deduction/,
+          /^Failed to release the selected daily deductions: .*Omayma Gaweesh on 2026-11-10 is already released inside an earlier whole-range deduction/,
           "REFUSED RELEASE: the caller is told why — the day would be charged twice",
         );
         assert.equal(notificationWrites(seen).length, 0, "REFUSED RELEASE: nobody is told about a release that did not happen");

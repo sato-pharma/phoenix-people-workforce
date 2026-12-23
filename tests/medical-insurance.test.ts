@@ -548,8 +548,8 @@ async function testTheMemberFileIsTheInsurersOwnSheet() {
   assert.match(LIBANO_MEMBER_FILE_HEADERS[21], /"Staff #"/);
   assert.match(LIBANO_MEMBER_FILE_HEADERS[38], /Beneficiary full name/);
 
-  assert.deepEqual(splitLibanoName("Ahmed Mohamed Ali Hassan"), { father: "Mohamed", first: "Ahmed", last: "Ali Hassan" });
-  assert.deepEqual(splitLibanoName("Ahmed Ali"), { father: "", first: "Ahmed", last: "Ali" });
+  assert.deepEqual(splitLibanoName("Ahmed Mohamed Abdelhady Hoseiny"), { father: "Mohamed", first: "Ahmed", last: "Abdelhady Hoseiny" });
+  assert.deepEqual(splitLibanoName("Ahmed Abdelhady"), { father: "", first: "Ahmed", last: "Abdelhady" });
   assert.equal(libanoDay("2019-04-08"), "08042019");
   assert.equal(libanoDay(null), "");
 
@@ -918,7 +918,7 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
     principalNumber: null,
     staffNumber: "A-2",
   });
-  const rows = [line("Ahmed <Ali>", "employee"), line("Mona Ali", "spouse")];
+  const rows = [line("Ahmed <Abdelhady>", "employee"), line("Mona Abdelhady", "spouse")];
   const workbook = new Uint8Array([80, 75, 3, 4]);
   // 01:30 in Cairo on the 27th is still the 26th in UTC: the subject carries Cairo's day.
   const base = { atIso: "2026-11-26T23:30:00.000Z", fileName: "Libano-Suisse-members-deletions-2026-11-27.xlsx", kind: "deletions" as const, policyNumber: "P-1", rows, systemFromAddress: "phoenix@send.satopharma.com", workbook };
@@ -935,8 +935,8 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
   assert.ok(real.input.html.includes(">This is an automated email from Phoenix Workforce, Sato Pharma HR system.</p>"), "the automated note is exactly the owner's words, nothing more");
   assert.match(real.input.html, /color:#0A527D;font-weight:700">Dear Libano-Suisse team,<\/p>/, "the greeting is bold navy");
   assert.match(real.input.html, /color:#0A527D;font-weight:700">Kind regards,<\/p>/, "the valediction is bold navy");
-  assert.match(real.input.html, /Ahmed &lt;Ali&gt;/, "a name is escaped, never written into the email as markup");
-  assert.ok(!real.input.html.includes("Ahmed <Ali>"), "the raw name never reaches the html");
+  assert.match(real.input.html, /Ahmed &lt;Abdelhady&gt;/, "a name is escaped, never written into the email as markup");
+  assert.ok(!real.input.html.includes("Ahmed <Abdelhady>"), "the raw name never reaches the html");
   // An EMAIL, not a letter (owner, 27 Nov 2026: "It very looks like a PDF. I wanted email … remove the part above
   // the Dear Libano-Suisse"): it opens at the greeting, and the signed Beyond letter's gold lives only in the
   // people table's rules and the HR Manager's signature block.
@@ -978,17 +978,17 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
   assert.notEqual(planLibanoMovementEmail({ ...base, atIso: "2026-11-26T23:31:00.000Z", test: true }).dedupeKey, test.dedupeKey, "a test can be sent again a minute later");
 
   // A file sent again (owner, 27 Nov 2026: "I will send the email again ... put one line: the photos are attached,
-  // and Nourhan's data"): one line says so, and the outbox never answers it with the first send.
+  // and AI-0037's data"): one line says so, and the outbox never answers it with the first send.
   const photo = { bytes: Buffer.from([1, 2, 3]), contentType: "image/jpeg", fileName: "AI-0037.jpg" };
   const firstAdd = planLibanoMovementEmail({ ...base, kind: "additions" });
-  const again = planLibanoMovementEmail({ ...base, kind: "additions", photos: [photo], resent: { fatherNameFilled: ["Nourhan Abdelmoniem"], names: ["Nourhan Abdelmoniem", "Samar Kamel Abd ELall Ali"] } });
-  const againLine = "We are sending this again with the personal photos attached, each named by the staff ID, and with Nourhan Abdelmoniem's father name, which was missing, now filled in from the national ID card.";
+  const again = planLibanoMovementEmail({ ...base, kind: "additions", photos: [photo], resent: { fatherNameFilled: ["Naguib Amr"], names: ["Naguib Amr", "Salma Kamal Abd ELall Abdelhady"] } });
+  const againLine = "We are sending this again with the personal photos attached, each named by the staff ID, and with Naguib Amr's father name, which was missing, now filled in from the national ID card.";
   assert.ok(again.input.text.includes(againLine), "the resend carries its one line");
   assert.ok(again.input.html.includes("We are sending this again with the personal photos attached"), "the letter carries it too");
   assert.ok(!again.input.text.includes("Their personal photos are attached"), "one line, never the photo sentence twice");
   assert.notEqual(again.dedupeKey, firstAdd.dedupeKey, "sent again the same day, it still leaves");
   assert.ok(!firstAdd.input.text.includes("sending this again"), "a first send says nothing about sending again");
-  assert.equal(libanoResendLine({ fatherNameFilled: [], names: ["Samar"] }, true), "We are sending this again with the personal photos attached, each named by the staff ID.");
+  assert.equal(libanoResendLine({ fatherNameFilled: [], names: ["Salma"] }, true), "We are sending this again with the personal photos attached, each named by the staff ID.");
   assert.equal(libanoResendLine(undefined, true), "");
   const page2 = readFileSync("src/components/medical-insurance/medical-insurance-actions.tsx", "utf8");
   assert.ok(page2.includes("Sent before, send again"), "the page lists who can be sent again");
@@ -1019,7 +1019,7 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
 }
 
 /**
- * Rule 1 (owner, 27 Nov 2026): nobody goes to Libano-Suisse with anything missing. Nourhan Abdelmoniem's Phoenix name
+ * Rule 1 (owner, 27 Nov 2026): nobody goes to Libano-Suisse with anything missing. AI-0037's Phoenix name
  * is two words, so her Father Name went out blank; the name now comes from her ID card, and a person lacking it, or
  * any other fact the sheet takes, is flagged and cannot be ticked, exported or sent. Rule 2: the joiners' personal
  * photos go with the sheet, each named by the staff ID.
@@ -1027,7 +1027,7 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
 function testAnAdditionWithMissingDataIsFlaggedAndThePhotosGoNamedByStaffId() {
   const complete = {
     birthDate: "1992-10-22",
-    cardName: { father: "ABDELMONIEM", first: "NOURHAN", last: "ELSAYED HUSSEIN" },
+    cardName: { father: "AMR", first: "NAGUIB", last: "ELSAYED HUSSEIN" },
     gender: "female",
     hasPhoto: true,
     mobileNumber: "01000000000",
@@ -1043,10 +1043,10 @@ function testAnAdditionWithMissingDataIsFlaggedAndThePhotosGoNamedByStaffId() {
   );
 
   // The card's name: kept only when the Arabic name and all three English parts are there.
-  const read = { father: "Abd El Moneim", first: "nourhan", is_id_card: true, last: "elsayed  hussein", name_ar: "نورهان عبد المنعم السيد حسين" };
-  assert.deepEqual(normalizeIdCardRead(read), { father: "ABD EL MONEIM", first: "NOURHAN", last: "ELSAYED HUSSEIN", nameAr: "نورهان عبد المنعم السيد حسين" });
+  const read = { father: "Abd El Moneim", first: "naguib", is_id_card: true, last: "elsayed  hussein", name_ar: "نورهان عبد المنعم السيد حسين" };
+  assert.deepEqual(normalizeIdCardRead(read), { father: "ABD EL MONEIM", first: "NAGUIB", last: "ELSAYED HUSSEIN", nameAr: "نورهان عبد المنعم السيد حسين" });
   assert.equal(normalizeIdCardRead({ ...read, father: null }), null, "no father name: not a read");
-  assert.equal(normalizeIdCardRead({ ...read, name_ar: "Nourhan" }), null, "no Arabic name: not a read");
+  assert.equal(normalizeIdCardRead({ ...read, name_ar: "Naguib" }), null, "no Arabic name: not a read");
   assert.equal(normalizeIdCardRead({ ...read, is_id_card: false }), null, "not an ID card: not a read");
 
   // The sheet writes the card's three names, not a split of the Phoenix name.
@@ -1055,7 +1055,7 @@ function testAnAdditionWithMissingDataIsFlaggedAndThePhotosGoNamedByStaffId() {
     birthDate: "1992-10-22",
     category: "B",
     day: "2026-12-01",
-    fullName: "NOURHAN ABDELMONIEM ELSAYED HUSSEIN",
+    fullName: "NAGUIB AMR ELSAYED HUSSEIN",
     gender: "female",
     memberType: "employee",
     nameParts: complete.cardName,
@@ -1065,7 +1065,7 @@ function testAnAdditionWithMissingDataIsFlaggedAndThePhotosGoNamedByStaffId() {
     staffNumber: "AI-0037",
   };
   const cells = libanoMemberCells(line);
-  assert.ok(cells.includes("ABDELMONIEM") && cells.includes("ELSAYED HUSSEIN"), "the father and last names are the card's");
+  assert.ok(cells.includes("AMR") && cells.includes("ELSAYED HUSSEIN"), "the father and last names are the card's");
   const sheetSource = readFileSync("src/lib/medical-insurance/libano-movement-sheet.ts", "utf8");
   assert.ok(sheetSource.includes("const name = libanoNameParts(line);"), "the insurer's own workbook writes the card's names too");
 
@@ -1110,7 +1110,7 @@ function testAnAdditionWithMissingDataIsFlaggedAndThePhotosGoNamedByStaffId() {
 
 /**
  * Cover ended on its own first day was never in force, so it leaves the Add / Remove list even when that first day is
- * still to come (owner, 27 Nov 2026: Abdelrahman El-Shemy, who declined before 1 December, was ended on 1 December four
+ * still to come (owner, 27 Nov 2026: PD-0042, who declined before 1 December, was ended on 1 December four
  * times and stayed under remove). And a real Send records on the register what its file said.
  */
 function testAnEndedCoverLeavesTheListAndASendIsRecorded() {

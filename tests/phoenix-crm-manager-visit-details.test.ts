@@ -420,34 +420,34 @@ export function runPhoenixCrmManagerVisitDetailTests(): void {
  * alone visit.
  */
 function ownVisitWithHerManager(): void {
-  const withMagdy = visit({
+  const withMaged = visit({
     bucket: "PM",
     customerKey: "c:khaled",
     customerName: "Dr. Khaled Youssef",
     id: "own:w1",
     kind: "with_senior",
     kindLabel: "Visit with a manager",
-    withPeople: [{ hrId: "AI-0008", name: "Magdy El Senosey", role: "National sales manager" }],
+    withPeople: [{ hrId: "AI-0008", name: "Maged El Sally", role: "National sales manager" }],
   });
 
-  const figures = managerDayFigures([withMagdy, visit({ id: "own:alone" })]);
+  const figures = managerDayFigures([withMaged, visit({ id: "own:alone" })]);
   assert.equal(figures.ownWithSenior, 1, "the visit with her manager is counted as one");
   assert.equal(figures.ownSingle, 1, "and never among the visits she made alone");
   assert.equal(managerDaySummaryLine(figures), "1 own single visit · 1 visit with a manager");
-  assert.match(managerVisitLine(withMagdy), /Visit with a manager .*With Magdy El Senosey \(National sales manager\)/, "the line names who she went with");
-  assert.doesNotMatch(managerVisitLine(withMagdy), /Single visit, alone/);
+  assert.match(managerVisitLine(withMaged), /Visit with a manager .*With Maged El Sally \(National sales manager\)/, "the line names who she went with");
+  assert.doesNotMatch(managerVisitLine(withMaged), /Single visit, alone/);
 
   const customer = { flagLabel: null, key: "c:khaled", name: "Dr. Khaled Youssef", outcome: "done" as const, outcomeLabel: "Done", own: false, place: null };
   const half = (kind: "with_senior" | "single_visit") => ({ customers: [customer], half: "PM" as const, kind, kindLabel: kind, note: null, title: kind });
-  const answered = buildPlanVsActual({ halves: [half("with_senior")], sent: true, statusLine: "Approved" }, [withMagdy]);
+  const answered = buildPlanVsActual({ halves: [half("with_senior")], sent: true, statusLine: "Approved" }, [withMaged]);
   assert.equal(answered.rows.find((row) => row.plan?.kind === "with_senior")?.actual?.id, "own:w1", "her visit answers the customer she planned with her manager");
   assert.equal(answered.summary.unplanned, 0, "and is never a second, unplanned row");
   const alone = buildPlanVsActual({ halves: [half("with_senior")], sent: true, statusLine: "Approved" }, [visit({ customerKey: "c:khaled", id: "own:a1" })]);
   assert.equal(alone.rows.find((row) => row.plan?.kind === "with_senior")?.actual, null, "a visit she made alone never answers a With my manager half");
-  const single = buildPlanVsActual({ halves: [half("single_visit")], sent: true, statusLine: "Approved" }, [withMagdy]);
+  const single = buildPlanVsActual({ halves: [half("single_visit")], sent: true, statusLine: "Approved" }, [withMaged]);
   assert.equal(single.rows.find((row) => row.plan?.kind === "single_visit")?.actual, null, "and a visit with her manager never answers a single-visit half");
 
-  assert.equal(managerOwnVisitValues(withMagdy, "Weam").visitType, "Manager's own visit · with Magdy El Senosey", "the Visit Report row names him, and stays her own row");
+  assert.equal(managerOwnVisitValues(withMaged, "Weam").visitType, "Manager's own visit · with Maged El Sally", "the Visit Report row names him, and stays her own row");
   assert.equal(managerOwnVisitValues(visit(), "Weam").visitType, "Manager's own visit");
 
   const loader = stripComments(source("src/lib/phoenix-crm/server/manager-visit-details.ts"));
@@ -470,16 +470,16 @@ function ownVisitWithHerManager(): void {
   assert.deepEqual(ownVisitCompany({ ...company, stored: ["AA"] }), { madeAlone: false, wentWith: ["AA"] }, "who he ticked is who went, never the planned manager he unticked");
   assert.equal(ownVisitCompany({ ...company, onWithManagerHalf: false, planned: [] }).madeAlone, false, "a single-visit half is a single visit, not a With my manager one made alone");
   // Made alone on that half: every figure and sentence says so, and the visit still answers the half he planned.
-  const cameAlone = visit({ ...withMagdy, id: "own:w2", kindLabel: "Single visit, alone", madeAlone: true, withPeople: [] });
+  const cameAlone = visit({ ...withMaged, id: "own:w2", kindLabel: "Single visit, alone", madeAlone: true, withPeople: [] });
   const aloneFigures = managerDayFigures([cameAlone]);
   assert.deepEqual([aloneFigures.ownSingle, aloneFigures.ownWithSenior], [1, 0], "🔴 a visit that reads alone is counted alone");
-  const leader = leaderVisitFigures([cameAlone, withMagdy]);
+  const leader = leaderVisitFigures([cameAlone, withMaged]);
   assert.deepEqual([leader.ownSingle.visits, leader.ownSingle.split.pm, leader.ownWithSenior.visits, leader.ownWithSenior.split.pm], [1, 1, 1, 1], "in Employee 360 too, its split with it");
   const cameAlonePlan = buildPlanVsActual({ halves: [half("with_senior")], sent: true, statusLine: "Approved" }, [cameAlone]);
   const cameAloneRow = cameAlonePlan.rows.find((row) => row.plan?.kind === "with_senior");
   assert.equal(cameAloneRow?.actual?.id, "own:w2", "it still answers the customer planned on that half");
   assert.equal(planActualRowWords(cameAloneRow!).withNobody, null, "and the row does not say it twice");
-  const nobodyNamed = buildPlanVsActual({ halves: [half("with_senior")], sent: true, statusLine: "Approved" }, [visit({ ...withMagdy, withPeople: [] })]);
+  const nobodyNamed = buildPlanVsActual({ halves: [half("with_senior")], sent: true, statusLine: "Approved" }, [visit({ ...withMaged, withPeople: [] })]);
   assert.equal(planActualRowWords(nobodyNamed.rows.find((row) => row.plan?.kind === "with_senior")!).withNobody, "No one else named.");
   assert.match(source("src/lib/performance-record/load.ts"), /visit\.source === "own" && !isOwnVisitWithAManager\(visit\)/, "the performance record counts it the same way");
   assert.match(source("src/lib/phoenix-crm/server/visits.ts"), /slotId,\s*(?:\/\/[^\n]*\s*)*companionHrIds: \[\],/, "Add visit's own visit, confirmed as On your own, sends that answer");
@@ -520,7 +520,7 @@ function item(overrides: Partial<PrivateCalendarItem>): PrivateCalendarItem {
 }
 
 /**
- * ── 7. Everyone's visits, exactly as Mina Farouk's (owner, 2026-10-21) ────────────────────────────────────────────
+ * ── 7. Everyone's visits, exactly as B-116's (owner, 2026-10-21) ────────────────────────────────────────────
  * "make everyone's visits appear in details in private calendar and phoenix crm calendar exactly as mina farouk".
  * A rep's own visit is the same record (`source: "rep"`), drawn by the same table, and on the private calendar it
  * hangs on the ONE entry of his day that already counts it — never a new entry, never two.
@@ -537,7 +537,7 @@ function everyonesVisitsInFull(): void {
   const figures = managerDayFigures([
     repVisit({ id: "rep:1" }),
     repVisit({ bucket: "PM", id: "rep:2", listType: "PM" }),
-    repVisit({ bucket: "PM", id: "rep:3", kind: "double", kindLabel: "Double visit", listType: "PM", withPeople: [{ name: "Mina Farouk", role: "Manager" }] }),
+    repVisit({ bucket: "PM", id: "rep:3", kind: "double", kindLabel: "Double visit", listType: "PM", withPeople: [{ name: "Mubark Farhat", role: "Manager" }] }),
     repVisit({ bucket: "Pharmacy", id: "rep:4", listType: "Pharmacy", pharmacyName: "Seif Pharmacy" }),
   ]);
   assert.equal(figures.am, 1);
@@ -594,7 +594,7 @@ function everyonesVisitsInFull(): void {
   });
   const received = item({
     activityKind: "double_regular",
-    chipLines: ["Double · Regular", "With Mina Farouk", "PM 1", "Cairo East"],
+    chipLines: ["Double · Regular", "With Mubark Farhat", "PM 1", "Cairo East"],
     detailLines: ["Kind: Double · Regular"],
     id: "double-visit-received-double_regular-B-300-2026-10-19",
     source: "double_visit",
@@ -660,7 +660,7 @@ function everyonesVisitsInFull(): void {
   assert.match(dayLoader, /visitsInFull = await loadRepVisitDetails\(\{/, "the rep's Phoenix CRM day page reads the same records");
   assert.match(dayLoader, /visitsInFullUnread = true;/, "and says so when it cannot");
   const dayView = source("src/components/phoenix-crm/day-detail-view.tsx");
-  assert.match(dayView, /<ManagerPlanActual plan=\{null\} planUnread=\{false\} visits=\{view\.visitsInFull\} \/>/, "drawn as the same table Mina's day page draws");
+  assert.match(dayView, /<ManagerPlanActual plan=\{null\} planUnread=\{false\} visits=\{view\.visitsInFull\} \/>/, "drawn as the same table Mubark's day page draws");
   const calendarScreen = source("src/components/employee-portal/private-calendar.tsx");
   assert.match(calendarScreen, /\(item\.managerPlan \|\| item\.managerPlanUnread\) && item\.employeeHrId/, "only a table that draws a plan hides the plan's own entries");
 }
@@ -676,7 +676,7 @@ function everyFactSaidOnce(): void {
     brickName: "Menouf",
     customerKey: "c:menouf",
     customerName: "Menouf General Hospital",
-    id: "ride:aya:1",
+    id: "ride:amir:1",
     kind: "double",
     kindLabel: "Double visit",
     listType: "AM",
@@ -684,11 +684,11 @@ function everyFactSaidOnce(): void {
     source: "ride_along",
     speciality: "Hospital",
     territoryName: "Menoufia 2 · Anti Infective",
-    withPeople: [{ name: "Aya Ibrahim", role: "Medical rep" }],
+    withPeople: [{ name: "Amir Ismaiel", role: "Medical rep" }],
   });
 
   // The day he sent: no plan at all, so nothing is judged — and that is said ONCE, above the table.
-  const day = buildPlanVsActual(null, [ride, { ...ride, id: "ride:aya:2" }]);
+  const day = buildPlanVsActual(null, [ride, { ...ride, id: "ride:amir:2" }]);
   const [row] = day.rows;
   const words = planActualRowWords(row);
   assert.equal(row.outcome, "no_plan");
@@ -698,7 +698,7 @@ function everyFactSaidOnce(): void {
   assert.equal(words.placeNote, null, "'Hospital' is never printed under 'Hospital · Grade A'");
   assert.equal(words.territoryLine, "Line Anti Infective", "the territory's area is the area line's own — only its line is new");
   assert.equal(words.locationNote, null, "a captured pin is what the address shows, never a line of its own");
-  assert.deepEqual(words.withPeople.map((person) => person.name), ["Aya Ibrahim"], "who came along is said");
+  assert.deepEqual(words.withPeople.map((person) => person.name), ["Amir Ismaiel"], "who came along is said");
   assert.equal(words.customerName, "Menouf General Hospital", "the customer seen is named");
   assert.equal(planActualSaysNoPlan(null, false, day.rows), true, "a day with no plan at all still says so — once");
   assert.equal(planActualSaysNoPlan(null, true, day.rows), false, "a plan that failed to load has its own warning, never 'no plan'");
@@ -723,25 +723,25 @@ function everyFactSaidOnce(): void {
   const customer = (name: string, key: string) => ({ flagLabel: null, key, name, outcome: "done" as const, outcomeLabel: "Done", own: false, place: null });
   const plan: ManagerDayPlan = {
     halves: [
-      { customers: [customer("Menouf General Hospital", "c:menouf")], half: "AM", kind: "with_rep", kindLabel: "With a rep", note: null, title: "With Aya Ibrahim" },
+      { customers: [customer("Menouf General Hospital", "c:menouf")], half: "AM", kind: "with_rep", kindLabel: "With a rep", note: null, title: "With Amir Ismaiel" },
       { customers: [], half: "PM", kind: "admin", kindLabel: "Admin", note: null, title: "Training" },
-      { customers: [], half: "PM", kind: "with_rep", kindLabel: "With a rep", note: null, title: "With Mina Farouk" },
+      { customers: [], half: "PM", kind: "with_rep", kindLabel: "With a rep", note: null, title: "With Mubark Farhat" },
     ],
     sent: true,
     statusLine: "Approved",
   };
   const extra = visit({ customerKey: "m:other", customerName: "Dr. Zed Kamel", id: "own:9", loggedAt: "2026-10-19T09:10:00Z", planned: false });
   const sent = buildPlanVsActual(plan, [ride, extra]);
-  const planned = planActualRowWords(sent.rows.find((entry) => entry.actual?.id === "ride:aya:1")!);
+  const planned = planActualRowWords(sent.rows.find((entry) => entry.actual?.id === "ride:amir:1")!);
   assert.equal(planned.verdict, "Done");
   assert.equal(planned.sentence, "Matches the plan.");
   assert.equal(planned.customerName, null, "the planned customer is named once, in the plan column");
-  assert.deepEqual(planned.withPeople, [], "'With Aya Ibrahim' is the plan's own title — never printed again under it");
+  assert.deepEqual(planned.withPeople, [], "'With Amir Ismaiel' is the plan's own title — never printed again under it");
   assert.equal(planned.withNobody, null);
   const admin = planActualRowWords(sent.rows.find((entry) => entry.plan?.kind === "admin")!);
   assert.equal(admin.verdict, null, "an Admin half-day is not called 'Admin' twice");
   assert.equal(admin.sentence, "Nothing to check for this half-day.");
-  const unticked = planActualRowWords(sent.rows.find((entry) => entry.plan?.title === "With Mina Farouk")!);
+  const unticked = planActualRowWords(sent.rows.find((entry) => entry.plan?.title === "With Mubark Farhat")!);
   assert.deepEqual([unticked.verdict, unticked.sentence], ["Nothing ticked", null], "'Nothing ticked' is not followed by 'nothing to check'");
   const unplanned = planActualRowWords(sent.rows.find((entry) => entry.outcome === "unplanned")!);
   assert.deepEqual([unplanned.verdict, unplanned.sentence], ["Not on the plan", null], "a visit nobody planned says so once");

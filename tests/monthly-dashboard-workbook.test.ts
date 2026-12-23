@@ -137,7 +137,7 @@ export async function runMonthlyDashboardWorkbookTests() {
       { employeeHrId: "M-4", employeeLookupKey: null, employeeName: "Rep Four", line: "Pedia", managerHrId: null },
     ],
     new Map([
-      ["b-12", "Saad Salama"],
+      ["b-12", "Shehata Samaa"],
       ["b-13", "Amr Adel"],
     ]),
   );
@@ -148,11 +148,11 @@ export async function runMonthlyDashboardWorkbookTests() {
   );
   assert.deepEqual(
     managerFilter.managerLabels,
-    { "DSM [B-12]": "Saad Salama", "DSM [B-13]": "Amr Adel", "Unassigned DSM": "Unassigned DSM" },
+    { "DSM [B-12]": "Shehata Samaa", "DSM [B-13]": "Amr Adel", "Unassigned DSM": "Unassigned DSM" },
     "every manager option is labelled with his name, never his HR code",
   );
   const describedManager = describeMonthlyDashboardFilters({ manager: "DSM [B-12]" }, managerFilter.managerLabels);
-  assert.match(describedManager, /Manager: Saad Salama/, "the export's cover names the chosen manager");
+  assert.match(describedManager, /Manager: Shehata Samaa/, "the export's cover names the chosen manager");
   assert.doesNotMatch(describedManager, /B-12/, "the export's cover never prints the manager's HR code");
   const dashboardUi = stripComments(readFileSync("src/components/sales/monthly-sales-dashboard-impl.tsx", "utf8"));
   assert.match(

@@ -135,23 +135,23 @@ export function runPhoenixCrmValidationReviewFiltersTests(): void {
   assert.equal(hasActiveValidationReviewFilter(filtersFor({ text: "   " })), false, "a whitespace-only search is not an active filter");
 
   // ── Decided by (owner, 2026-10-26: "view only approved by me or only by khaled bedair") ───────────
-  assert.equal(decidedByMatches("Khaled Bedair", ""), true, "nobody chosen passes a decided row");
+  assert.equal(decidedByMatches("Kareem Bahaa", ""), true, "nobody chosen passes a decided row");
   assert.equal(decidedByMatches(null, ""), true, "nobody chosen passes a waiting row too");
-  assert.equal(decidedByMatches("Khaled Bedair", "Khaled Bedair"), true, "his own decision passes his name");
-  assert.equal(decidedByMatches("Omar Gawish", "Khaled Bedair"), false, "another person's decision does not");
-  assert.equal(decidedByMatches(null, "Khaled Bedair"), false, "a row nobody decided passes no decider");
+  assert.equal(decidedByMatches("Kareem Bahaa", "Kareem Bahaa"), true, "his own decision passes his name");
+  assert.equal(decidedByMatches("Omayma Gaweesh", "Kareem Bahaa"), false, "another person's decision does not");
+  assert.equal(decidedByMatches(null, "Kareem Bahaa"), false, "a row nobody decided passes no decider");
   assert.equal(decidedByMatches("The system", "The system"), true, "the system's own approvals are a decider of their own");
-  assert.equal(decidedSectionTitle(filtersFor({ decider: "Khaled Bedair", outcome: "approved" }), false), "Approved by Khaled Bedair");
-  assert.equal(decidedSectionTitle(filtersFor({ decider: "Khaled Bedair", outcome: "rejected" }), false), "Rejected by Khaled Bedair");
-  assert.equal(decidedSectionTitle(filtersFor({ decider: "Khaled Bedair" }), false), "Decided by Khaled Bedair", "a chosen decider drops the 14-day words");
+  assert.equal(decidedSectionTitle(filtersFor({ decider: "Kareem Bahaa", outcome: "approved" }), false), "Approved by Kareem Bahaa");
+  assert.equal(decidedSectionTitle(filtersFor({ decider: "Kareem Bahaa", outcome: "rejected" }), false), "Rejected by Kareem Bahaa");
+  assert.equal(decidedSectionTitle(filtersFor({ decider: "Kareem Bahaa" }), false), "Decided by Kareem Bahaa", "a chosen decider drops the 14-day words");
   assert.equal(decidedSectionTitle(filtersFor({}), false), "Decided in the last 14 days");
-  assert.equal(decidedSectionTitle(filtersFor({ decider: "Khaled Bedair" }), true), "Settled in the last 14 days", "a manager's board never names a decider");
+  assert.equal(decidedSectionTitle(filtersFor({ decider: "Kareem Bahaa" }), true), "Settled in the last 14 days", "a manager's board never names a decider");
 
   // 🔴 LAST 30 DAYS HOLDS ALL THIRTY (code review, 23 Dec 2026): the board kept its 14-day window under it, so
   // every approval 15 to 30 days old was missing while the rejections of the same days were listed.
   assert.equal(needsOlderDecisions(filtersFor({ period: "30" })), true, "🔴 a period past the 14-day window reads the older decisions");
   for (const period of ["all", "today", "7", "14"] as const) assert.equal(needsOlderDecisions(filtersFor({ period })), false, `period ${period} is the recent window`);
-  assert.equal(needsOlderDecisions(filtersFor({ decider: "Khaled Bedair" })), true, "and so does a chosen decider, whatever the period");
+  assert.equal(needsOlderDecisions(filtersFor({ decider: "Kareem Bahaa" })), true, "and so does a chosen decider, whatever the period");
   assert.equal(decidedSectionTitle(filtersFor({ period: "30" }), false), "Decided in the last 30 days", "and the title says the days it holds");
   assert.equal(decidedSectionTitle(filtersFor({ period: "30", outcome: "approved" }), false), "Approved in the last 30 days");
   assert.equal(decidedSectionTitle(filtersFor({ period: "7" }), false), "Decided in the last 14 days");

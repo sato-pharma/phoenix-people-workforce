@@ -14,10 +14,10 @@ import { getEmailDesignerMetadata } from "../src/lib/email/email-designer.ts";
 export function runEmailRenderHarnessTests() {
   // ── 1) The render map resolves each probation token to its input value (the exact bug) ──
   const ctx = {
-    dvDate: "2026-07-13", evaluatorName: "Mina Farouk", evaluatorRole: "District Manager",
+    dvDate: "2026-07-13", evaluatorName: "Mubark Farhat", evaluatorRole: "District Manager",
     visitCount: "3", dvProgress: "DM 2/3 · Total 4/6", milestoneDay: "60",
     probationDay: "44", daysRemaining: "46", provisionalScore: "6.8 / 10", riskStatus: "not decision ready",
-    employeeName: "Engy Said", employeeHrId: "CN-0004", area: "Cairo", status: "Feedback pending",
+    employeeName: "Emam Said", employeeHrId: "CN-0004", area: "Cairo", status: "Feedback pending",
   } as const;
   const vars = contextVariables(ctx, "Team");
   for (const [k, v] of Object.entries(ctx)) {
@@ -30,7 +30,7 @@ export function runEmailRenderHarnessTests() {
     "{{visitCount}} visits · Progress {{dvProgress}} · Score {{provisionalScore}} · Risk {{riskStatus}}";
   const out = interpolate(body, vars, false);
   assert.doesNotMatch(out, /\{\{/, "no unresolved {{token}} remains in the rendered body");
-  for (const value of ["day 44 of probation", "DV 2026-07-13", "Evaluator Mina Farouk", "(District Manager)",
+  for (const value of ["day 44 of probation", "DV 2026-07-13", "Evaluator Mubark Farhat", "(District Manager)",
     "3 visits", "DM 2/3 · Total 4/6", "Score 6.8 / 10", "Risk not decision ready"]) {
     assert.ok(out.includes(value), `rendered body must contain "${value}"`);
   }

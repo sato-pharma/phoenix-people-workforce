@@ -29,7 +29,7 @@ import {
  *
  * THE DEFECT, MEASURED ON PRODUCTION 2026-10-01. Both Copilot writers superseded FIRST and inserted
  * SECOND, and threw on the insert with nothing rolled back — the shape removed from the
- * automated-payroll writer in #5032, where it destroyed Khaled Mohamed Ali Bedair's 1.00-day balance
+ * automated-payroll writer in #5032, where it destroyed A-2's 1.00-day balance
  * settlement of 2026-07-12 on 2026-08-04 and replaced it with nothing.
  *
  *   - `recordVacationSettlementDecision` scoped its supersede to employee_hr_id_compact + start_date

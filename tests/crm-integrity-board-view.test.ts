@@ -76,11 +76,11 @@ const EXPORT_ROUTE = "../app/api/admin/phoenix-crm/integrity/export/route.ts";
 /** A filterable row with every field set, so a test narrows one field at a time from a known pass. */
 function filterable(overrides: Partial<IntegrityFilterable> = {}): IntegrityFilterable {
   return {
-    repName: "Nada Saied",
+    repName: "Naeem Sobeih",
     repLine: "CNS",
     repArea: "Shoubra",
     repRegion: "Cairo",
-    customerName: "Ebtissam Alaa ElDin Anwar",
+    customerName: "Ezz Abohussien ElDin Atta",
     customerList: "AM",
     customerSpeciality: "Psychiatry",
     subjectLabel: "El Nozha Clinic",
@@ -118,7 +118,7 @@ function runFilterGroupTests() {
   assert.equal(hasActiveIntegrityFilter(EMPTY_INTEGRITY_FILTERS), false);
 
   const groups: Array<[string, IntegrityFilters, IntegrityFilters]> = [
-    ["rep", filters({ rep: "Nada Saied" }), filters({ rep: "Someone Else" })],
+    ["rep", filters({ rep: "Naeem Sobeih" }), filters({ rep: "Someone Else" })],
     ["line", filters({ line: "CNS" }), filters({ line: "Pedia" })],
     ["area", filters({ area: "Shoubra" }), filters({ area: "Giza" })],
     ["region", filters({ region: "Cairo" }), filters({ region: "Delta" })],
@@ -127,7 +127,7 @@ function runFilterGroupTests() {
     ["strength", filters({ strength: "strong" }), filters({ strength: "corroborating" })],
     ["standing", filters({ standing: "open" }), filters({ standing: "settled" })],
     ["photo", filters({ photo: "kept" }), filters({ photo: "none" })],
-    ["customer", filters({ customer: "Ebtissam Alaa ElDin Anwar" }), filters({ customer: "Nobody" })],
+    ["customer", filters({ customer: "Ezz Abohussien ElDin Atta" }), filters({ customer: "Nobody" })],
     ["speciality", filters({ speciality: "Psychiatry" }), filters({ speciality: "Paediatrics" })],
     ["list", filters({ list: "AM" }), filters({ list: "PM" })],
     ["distance", filters({ distance: "far" }), filters({ distance: "identical" })],
@@ -157,8 +157,8 @@ function runFilterGroupTests() {
 
   // The dropdowns are built from the rows the board actually holds — never a fixed list, which would
   // offer a line with no cases and hide a line that has them.
-  const options = integrityFilterOptions([row, filterable({ repName: "Mohamed Ali", repLine: "Pedia", customerList: "PM" })]);
-  assert.deepEqual(options.reps, ["Mohamed Ali", "Nada Saied"], "the rep list is derived and sorted");
+  const options = integrityFilterOptions([row, filterable({ repName: "Mohamed Abdelhady", repLine: "Pedia", customerList: "PM" })]);
+  assert.deepEqual(options.reps, ["Mohamed Abdelhady", "Naeem Sobeih"], "the rep list is derived and sorted");
   assert.deepEqual(options.lines, ["CNS", "Pedia"]);
   assert.deepEqual(options.lists, ["AM", "PM"]);
 
@@ -180,7 +180,7 @@ function runFilterGroupTests() {
  */
 function runUrlMirrorTests() {
   const chosen = filters({
-    rep: "Nada Saied",
+    rep: "Naeem Sobeih",
     line: "CNS",
     area: "Shoubra",
     region: "Cairo",
@@ -189,7 +189,7 @@ function runUrlMirrorTests() {
     strength: "strong",
     standing: "open",
     photo: "kept",
-    customer: "Ebtissam Alaa ElDin Anwar",
+    customer: "Ezz Abohussien ElDin Atta",
     speciality: "Psychiatry",
     list: "AM",
     distance: "far",
@@ -230,7 +230,7 @@ function runUrlMirrorTests() {
 
   // A plain object of search params — what a server component is handed — reads the same as a
   // URLSearchParams, including the repeated-key case a hand-built link can produce.
-  assert.equal(integrityFiltersFromParams({ rep: ["Nada Saied", "Someone Else"] }).rep, "Nada Saied");
+  assert.equal(integrityFiltersFromParams({ rep: ["Naeem Sobeih", "Someone Else"] }).rep, "Naeem Sobeih");
 }
 
 /**
@@ -246,8 +246,8 @@ function runStoryTests() {
     strong: true,
     flags: ["photo_pin_far"],
     reasons: ["The pin and the photograph are far apart"],
-    repName: "Nada Saied",
-    customerName: "Ebtissam Alaa ElDin Anwar",
+    repName: "Naeem Sobeih",
+    customerName: "Ezz Abohussien ElDin Atta",
     customerList: "AM",
     customerSpeciality: "Psychiatry",
     subjectLabel: "El Nozha Clinic",
@@ -332,7 +332,7 @@ function runReadablePanelTests() {
     strong: true,
     flags: ["photo_pin_far"],
     reasons: ["The pin and the photograph are far apart"],
-    repName: "Yasmeen Samy",
+    repName: "Yasmeena Shandalati",
     customerName: "Linda Eskandar",
     customerList: "PM",
     customerSpeciality: "Internal Medicine",
@@ -903,7 +903,7 @@ function runScreenTests() {
  * it prints must be the one the detector JUDGED, not a second derivation of it.
  */
 function runVisitPhotographCaseTests() {
-  // Nourhan Fawzy's worst case, as the detector filed it on production: a visit saved 5,864 m from
+  // B-65's worst case, as the detector filed it on production: a visit saved 5,864 m from
   // the photograph the place was validated with, the place's kept point sitting on that photograph.
   const doorLat = 30.0444;
   const doorLon = 31.2357;
@@ -913,7 +913,7 @@ function runVisitPhotographCaseTests() {
     strong: false,
     flags: ["visit_far_from_photo", "visit_very_far_from_photo"],
     reasons: ["The visit is far from the photograph of the place", "And more than a kilometre from it"],
-    repName: "Nourhan Fawzy Ahmed Ali Moussa",
+    repName: "Naguib Farahat Abdelnaser Abdelhady Mary",
     customerName: "ليندا اسكندر",
     customerList: "PM",
     customerSpeciality: "Pediatrics",
@@ -1046,7 +1046,7 @@ function runShortPanelTests() {
     strong: false,
     flags: ["visit_far_from_photo"],
     reasons: ["The visit is far from the photograph"],
-    repName: "Mahmoud ElHassanin",
+    repName: "Mosheer ElHassanin",
     customerName: "Linda Eskandar",
     customerList: "AM",
     customerSpeciality: "Pediatrics",

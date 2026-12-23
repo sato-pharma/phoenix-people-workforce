@@ -65,8 +65,8 @@ export function runPrivateCalendarGapNoticeTests() {
   // 2. The message: the dates, the singular, and no HR code anywhere.
   // ---------------------------------------------------------------------------
   const two = composeGapNotice({
-    days: [day("PD-0013", "Ebtissam Alaa", "2026-10-04"), day("PD-0013", "Ebtissam Alaa", "2026-10-05")],
-    employeeName: "Ebtissam Alaa",
+    days: [day("PD-0013", "Ezz Abohussien", "2026-10-04"), day("PD-0013", "Ezz Abohussien", "2026-10-05")],
+    employeeName: "Ezz Abohussien",
     window: saturday,
   });
   assert.deepEqual(two.dates, ["2026-10-04", "2026-10-05"], "the dates travel in order");
@@ -121,17 +121,17 @@ export function runPrivateCalendarGapNoticeTests() {
   const bundles = bundleGapNoticesByEmployee({
     alreadyRaised: raised,
     days: [
-      day("PD-0013", "Ebtissam Alaa", "2026-10-04"),
-      day("PD-0013", "Ebtissam Alaa", "2026-10-05"),
+      day("PD-0013", "Ezz Abohussien", "2026-10-04"),
+      day("PD-0013", "Ezz Abohussien", "2026-10-05"),
       day("pd-0020", "Hoda Samir", "2026-10-06"),
       day("PD-0031", "Mahmoud Adel", "2026-10-07"),
     ],
   });
 
   assert.equal(bundles.length, 2, "Hoda Samir's only day was already raised, so she is not written to at all");
-  const ebtissam = bundles.find((bundle) => bundle.employeeName === "Ebtissam Alaa");
+  const ezz = bundles.find((bundle) => bundle.employeeName === "Ezz Abohussien");
   assert.deepEqual(
-    ebtissam?.days.map((entry) => entry.date),
+    ezz?.days.map((entry) => entry.date),
     ["2026-10-05"],
     "the day she already raised is dropped and the other one survives — one notice, not one per day",
   );
@@ -141,7 +141,7 @@ export function runPrivateCalendarGapNoticeTests() {
   );
   assert.deepEqual(
     bundles.map((bundle) => bundle.employeeName),
-    ["Ebtissam Alaa", "Mahmoud Adel"],
+    ["Ezz Abohussien", "Mahmoud Adel"],
     "bundles come back by name, so a run reads in an order a human can follow",
   );
 

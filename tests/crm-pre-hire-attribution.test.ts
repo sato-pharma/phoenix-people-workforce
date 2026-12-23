@@ -48,30 +48,30 @@ export function runCrmPreHireAttributionTests() {
   const joiner = employee({
     hrId: "AI-0003",
     crmId: "1602",
-    crmUsername: "Soad.Atef ( Cairo East 1 / A )",
+    crmUsername: "Salaheldeen.Abdelfattah ( Cairo East 1 / A )",
     hireDate: "2026-06-20",
   });
   const maps = buildCrmIdentityMaps([joiner]);
 
   // ── (A) Work on or after the hire date is hers ───────────────────────────────────────────
   assert.equal(
-    resolveEmployeeHrId(1602, "Soad.Atef ( Cairo East 1 / A )", maps, "2026-07-15"),
+    resolveEmployeeHrId(1602, "Salaheldeen.Abdelfattah ( Cairo East 1 / A )", maps, "2026-07-15"),
     "AI-0003",
     "work well inside employment must stay attributed",
   );
   assert.equal(
-    resolveEmployeeHrId(1602, "Soad.Atef ( Cairo East 1 / A )", maps, "2026-06-20"),
+    resolveEmployeeHrId(1602, "Salaheldeen.Abdelfattah ( Cairo East 1 / A )", maps, "2026-06-20"),
     "AI-0003",
     "the hire date itself is INCLUSIVE — that day was worked",
   );
 
   // ── (B) Work dated before the hire date is refused, and the refusal is REPORTED ───────────
   assert.equal(
-    resolveEmployeeHrId(1602, "Soad.Atef ( Cairo East 1 / A )", maps, "2026-06-19"),
+    resolveEmployeeHrId(1602, "Salaheldeen.Abdelfattah ( Cairo East 1 / A )", maps, "2026-06-19"),
     null,
     "a visit one day before the hire date must not be attributed",
   );
-  const blocked = resolveEmployeeAttribution(1602, "Soad.Atef ( Cairo East 1 / A )", maps, "2026-01-01");
+  const blocked = resolveEmployeeAttribution(1602, "Salaheldeen.Abdelfattah ( Cairo East 1 / A )", maps, "2026-01-01");
   assert.equal(blocked.hrId, null, "pre-hire work resolves to nobody");
   assert.equal(
     blocked.blockedHrId,
@@ -86,7 +86,7 @@ export function runCrmPreHireAttributionTests() {
   // proof of ownership. If someone "unifies" the two ends by applying the label test here, this
   // fails — and 1,248 of the 1,619 real production rows go straight back to being miscredited.
   assert.equal(
-    isAttributableOn("AI-0003", "2026-05-07", maps, "Soad.Atef ( Cairo East 1 / A )"),
+    isAttributableOn("AI-0003", "2026-05-07", maps, "Salaheldeen.Abdelfattah ( Cairo East 1 / A )"),
     false,
     "a pre-hire row carrying the employee's OWN CRM label is STILL refused — the vendor rewrites " +
       "labels on historic rows when an account changes hands, so the label proves nothing here",
@@ -97,20 +97,20 @@ export function runCrmPreHireAttributionTests() {
   // The relabelled historic rows resolve by NAME, correctly by label and wrongly by person. Tier 3
   // has to block them too, or the guard only covers accounts whose crm_id is on the roster.
   const byNameOnly = buildCrmIdentityMaps([
-    employee({ hrId: "AI-0003", crmUsername: "Soad.Atef ( Cairo East 1 / A )", hireDate: "2026-06-20" }),
+    employee({ hrId: "AI-0003", crmUsername: "Salaheldeen.Abdelfattah ( Cairo East 1 / A )", hireDate: "2026-06-20" }),
   ]);
   assert.equal(
-    resolveEmployeeHrId(null, "Soad.Atef ( Cairo East 1 / A )", byNameOnly, "2026-06-25"),
+    resolveEmployeeHrId(null, "Salaheldeen.Abdelfattah ( Cairo East 1 / A )", byNameOnly, "2026-06-25"),
     "AI-0003",
     "the username tier still resolves during employment",
   );
   assert.equal(
-    resolveEmployeeHrId(null, "Soad.Atef ( Cairo East 1 / A )", byNameOnly, "2026-05-07"),
+    resolveEmployeeHrId(null, "Salaheldeen.Abdelfattah ( Cairo East 1 / A )", byNameOnly, "2026-05-07"),
     null,
     "the username tier must refuse a pre-hire date too, not just the crm_id tier",
   );
   assert.equal(
-    resolveEmployeeAttribution(null, "Soad.Atef ( Cairo East 1 / A )", byNameOnly, "2026-05-07").blockedHrId,
+    resolveEmployeeAttribution(null, "Salaheldeen.Abdelfattah ( Cairo East 1 / A )", byNameOnly, "2026-05-07").blockedHrId,
     "AI-0003",
     "a username-tier block is reported the same way, so it is counted and alerted on",
   );
@@ -207,7 +207,7 @@ export function runCrmPreHireAttributionTests() {
 
   // ── (K) No date supplied → previous behaviour, so no caller silently starts failing ───────
   assert.equal(
-    resolveEmployeeHrId(1602, "Soad.Atef ( Cairo East 1 / A )", maps),
+    resolveEmployeeHrId(1602, "Salaheldeen.Abdelfattah ( Cairo East 1 / A )", maps),
     "AI-0003",
     "with no visit date to judge against, resolution is unchanged",
   );

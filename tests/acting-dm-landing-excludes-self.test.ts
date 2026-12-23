@@ -5,7 +5,7 @@ import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directo
 
 // An acting District Manager never sees herself on her own District Manager landing page.
 //
-// Real case, 2026-09-21: Nosiba Salah is an ACTING District Manager. Her app access role is
+// Real case, 2026-09-21: B-1 is an ACTING District Manager. Her app access role is
 // District Manager, and HR keeps her job title "Medical Representative" on purpose. She also still
 // occupies the rep seat of Minia 1, one of the areas she manages, so the sales engine attributes
 // Minia 1's rows to her as a rep and the team service returns her as one of her own reps. Her landing
@@ -30,18 +30,18 @@ function member(hrId: string, name: string, achievementPercent: number, totalSal
 export function runActingDmLandingExcludesSelfTests() {
   const directory = [
     // The acting District Manager herself: Medical Representative by title, District Manager by access.
-    row({ hrId: "B-1", displayName: "Nosiba Salah" }),
-    row({ hrId: "B-79", displayName: "Aisha Ehab" }),
-    row({ hrId: "AI-0012", displayName: "Hanan Safwat" }),
-    row({ hrId: "B-106", displayName: "Abanoub Ehab", employmentStatus: "resigned", organogramVisible: false }),
+    row({ hrId: "B-1", displayName: "Nofal Shaaban" }),
+    row({ hrId: "B-79", displayName: "Aml Eladl" }),
+    row({ hrId: "AI-0012", displayName: "Hemida Samar" }),
+    row({ hrId: "B-106", displayName: "Abdelbaset Eladl", employmentStatus: "resigned", organogramVisible: false }),
   ];
 
   // The shape the team service returned for her live on 2026-09-21, plus one leaver.
   const team = [
-    member("B-79", "Aisha Ehab Mamdouh Hussein", 92, 410_000),
-    member("B-1", "Nosiba Salah Hassanin Moussa", 88, 380_000),
-    member("AI-0012", "Hanan Safwat SalahEldeen Hassan", 75, 300_000),
-    member("B-106", "Abanoub Ehab Shoukry Andaros", 60, 50_000),
+    member("B-79", "Aml Eladl Magdy Hosny", 92, 410_000),
+    member("B-1", "Nofal Shaaban Helmy Mary", 88, 380_000),
+    member("AI-0012", "Hemida Samar ShaabanEldeen Hoseiny", 75, 300_000),
+    member("B-106", "Abdelbaset Eladl Sahker Abdelghany", 60, 50_000),
   ];
 
   // ── The rule: the viewer is never on her own team ─────────────────────────────────────────
@@ -105,7 +105,7 @@ export function runActingDmLandingExcludesSelfTests() {
   assert.equal(acting.members.some((m) => m.hrId === "B-106"), false);
 
   // Names come from the directory's display name, as before.
-  assert.equal(acting.members[0].name, "Aisha Ehab");
+  assert.equal(acting.members[0].name, "Aml Eladl");
 
   // Does not mutate its input.
   assert.equal(team.length, 4);

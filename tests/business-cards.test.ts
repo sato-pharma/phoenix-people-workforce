@@ -140,7 +140,7 @@ export async function runBusinessCardsTests() {
     workEmail: "  ",
   });
   assert.equal(noEmail.email, "hagar.abuzeid@satopharma.com", "no work email: first name dot second name, English letters only");
-  assert.equal(fallbackCardEmail(null, "Mahmoud Hosny"), "mahmoud.hosny@satopharma.com", "no full name: the display name");
+  assert.equal(fallbackCardEmail(null, "Mosheer Heikal"), "mosheer.heikal@satopharma.com", "no full name: the display name");
   assert.equal(fallbackCardEmail("Aya", null), "aya@satopharma.com", "one word: that word alone");
   assert.equal(fallbackCardEmail("آية محمد", null), "", "no English letters: nothing honest to spell");
 
@@ -166,8 +166,8 @@ export async function runBusinessCardsTests() {
   assert.equal(withDoctorTitle("dr Aya"), "dr Aya", "a title already typed is left as typed");
   assert.equal(withDoctorTitle("Drew Smith"), "Dr. Drew Smith", "a name that merely starts with Dr is still titled");
   // The production request that showed the gap (2026-11-04): "Dr/" was read as untitled.
-  assert.equal(withDoctorTitle("Dr/ Mohamed Hamed Salem"), "Dr/ Mohamed Hamed Salem", "a Dr/ title is never doubled");
-  assert.equal(withDoctorTitle("Dr/Mohamed Hamed"), "Dr/Mohamed Hamed", "nor with no space after it");
+  assert.equal(withDoctorTitle("Dr/ Merna Hany Safaa"), "Dr/ Merna Hany Safaa", "a Dr/ title is never doubled");
+  assert.equal(withDoctorTitle("Dr/Merna Hany"), "Dr/Merna Hany", "nor with no space after it");
   assert.equal(withDoctorTitle("Dr.Aya Elsawy"), "Dr.Aya Elsawy", "nor Dr. with no space");
   assert.equal(withDoctorTitle("DR- Aya"), "DR- Aya", "nor Dr- in capitals");
   assert.equal(withDoctorTitle("Dr: Aya"), "Dr: Aya", "nor Dr:");
@@ -210,7 +210,7 @@ export async function runBusinessCardsTests() {
   // ── 2 & 3. The PDF ──────────────────────────────────────────────────────────────────────────────
   const cards: BusinessCardFields[] = [
     fields,
-    { ...fields, mobile: "", name: "Mohamed Abdelrahman Abdelaziz Elsayed Mahmoud Ibrahim" },
+    { ...fields, mobile: "", name: "Merna Abdelrahman Abdelaziz Elsayed Mosheer Ibrahim" },
   ];
   const pdf = await PDFDocument.load(await renderBusinessCardsPdf(cards));
   assert.equal(pdf.getPageCount(), 4, "front and back for each person");
@@ -332,7 +332,7 @@ export async function runBusinessCardsTests() {
     "the business-card picker draws no rounded corners — its portaled panel sits outside the square-corner sweep",
   );
   // The picked names wrap onto a second line rather than being cut off: at 375px a one-line input
-  // showed "Hager Abdelmaged and Mohan" and nothing more. The field grows (min-h-8, never a fixed
+  // showed "B-135 and Mohan" and nothing more. The field grows (min-h-8, never a fixed
   // h-8), and the names are text that wraps, never the input's own single-line value.
   assert.doesNotMatch(combobox, /"flex h-8 w-full/, "the picker field is never a fixed one-line height");
   assert.match(combobox, /"flex min-h-8 w-full/, "the picker field grows a line when the picked names need it");

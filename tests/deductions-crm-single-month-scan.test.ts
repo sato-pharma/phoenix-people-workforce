@@ -314,14 +314,14 @@ export function runDeductionsCrmSingleMonthScanTests() {
   // rows and July 2026 another 6, all repaired by hand on 2026-08-23.
   const named = collectLeaverCrmCandidate({
     ...LEAVER,
-    employeeName: "Soad Atef",
+    employeeName: "Salaheldeen Abdelfattah",
     monthVisits: inSpan,
     holidayDates,
   });
   assert.ok(named, "the fixture must produce a candidate, otherwise this test proves nothing");
   assert.equal(
     named.employeeName,
-    "Soad Atef",
+    "Salaheldeen Abdelfattah",
     "a leaver candidate must store the collection-time name — a NULL here is what forced the manual backfills of August and July 2026",
   );
 

@@ -325,17 +325,17 @@ export function runOfferRoleSummaryTests(): void {
   assert.deepEqual([...reportsToChoicesForTitle(null)], [], "no title, no choices");
 
   // The joining form files the joiner under the person holding the CHOSEN title, not the vacancy's
-  // default manager (Nourhan Abdelmoniem, 18 Nov 2026: offer named the Group Product Manager, the
+  // default manager (AI-0037, 18 Nov 2026: offer named the Group Product Manager, the
   // record and the Head Office announcement named the Marketing Manager).
   const people: ReportsToPerson[] = [
     { active: true, hrId: "A-9", jobTitle: "Marketing Manager", lineId: 1, name: "Hossam" },
-    { active: true, hrId: "A-8", jobTitle: "Group Product Manager", lineId: 3, name: "Rasha Sabry" },
+    { active: true, hrId: "A-8", jobTitle: "Group Product Manager", lineId: 3, name: "Ragab Sheeba" },
     { active: false, hrId: "A-7", jobTitle: "Group Product Manager", lineId: 2, name: "Left" },
   ];
   const pick = (reportsTo: string | null, offerTitle = "Product Manager", list = people, seatLineId: number | null = 2) =>
     pickReportsToManager({ offerTitle, people: list, reportsTo, seatLineId });
-  assert.deepEqual(pick("Group Product Manager"), { hrId: "A-8", name: "Rasha Sabry" }, "the one active Group Product Manager is the manager");
-  assert.deepEqual(pick("  group product MANAGER "), { hrId: "A-8", name: "Rasha Sabry" }, "matched on the trimmed title, any case");
+  assert.deepEqual(pick("Group Product Manager"), { hrId: "A-8", name: "Ragab Sheeba" }, "the one active Group Product Manager is the manager");
+  assert.deepEqual(pick("  group product MANAGER "), { hrId: "A-8", name: "Ragab Sheeba" }, "matched on the trimmed title, any case");
   assert.deepEqual(pick("Marketing Manager"), { hrId: "A-9", name: "Hossam" }, "the other choice resolves the same way");
   assert.equal(pick("Group Product Manager", "Medical Representative"), null, "a title without choices keeps the vacancy's manager");
   assert.equal(pick("Chief Executive Officer"), null, "words that are not one of the choices keep the vacancy's manager");

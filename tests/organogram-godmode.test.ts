@@ -337,7 +337,7 @@ export function runOrganogramGodmodeTests() {
   // Region-owner attachment — a rep vacancy can be missing BOTH managerHrId and
   // a seat-continuity marker purely from an import gap (confirmed real case: a
   // CNS Delta 2 rep vacancy with a typo'd, unlinked managerName "Sally Saeed"
-  // while its sibling vacancies for the same real DSM "Sally Saied" correctly
+  // while its sibling vacancies for the same real DSM "B-184" correctly
   // link by ID). Recognize it by REGION instead: when the row's region exactly
   // matches exactly ONE known DSM's own area, it belongs to that DSM's lane —
   // not a fabricated fallback lane from the unverified name, and not dumped in

@@ -385,7 +385,7 @@ export function runPhoenixCrmRefusedReadingsTests() {
   //
   // Everything above this section begins with a reading that ARRIVED. When the browser blocks
   // location or the camera there is no reading, no request and no door — so there was no row, and the
-  // board that exists to find a stuck rep could not see the commonest way to be stuck. Norhan Gamal's
+  // board that exists to find a stuck rep could not see the commonest way to be stuck. AI-0025's
   // iPhone answered PERMISSION_DENIED five times across 10 and 12 October 2026; this table held ZERO
   // rows for her seat, and the only trace anywhere was the touch trail (since retired), which kept the message only
   // if the rep happens to press it (42 location and 30 camera messages, four reps, 4-12 October).

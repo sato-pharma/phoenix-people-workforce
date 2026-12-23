@@ -13,8 +13,7 @@ import { buildOrganogramLanes, rowKey, type OrganogramRow } from "../src/lib/rep
 // Regression: 2026-10-26, the National Sales Manager's Pedia chart.
 //
 // 1. A seat in handover is listed twice by the seat tree — the leaver still on it until her last day
-//    and her successor. Every row of the seat took the seat's LAST occupant as its HR id, so Hana
-//    Abdelaziz (leaving) was drawn as PD-0029, Aya Mamdouh's id; the two cards then shared one row key
+//    and her successor. Every row of the seat took the seat's LAST occupant as its HR id, so B-110 (leaving) was drawn as PD-0029, PD-0029's id; the two cards then shared one row key
 //    and one was deduplicated away. Each row must carry its own occupant.
 // 2. The chart's figures disagreed — "37 employees" over "32 / 47", "6 lanes" over "4 lanes", and a
 //    lane of five empty seats read "5 team members". Seats are counted once each (a seat in handover
@@ -39,10 +38,10 @@ function seat(overrides: Partial<AuTreeRow> & Pick<AuTreeRow, "seat_id" | "seat_
 
 const NAMES: Record<string, string> = {
   "A-12": "Ali Mohamed",
-  "B-110": "Hana Abdelaziz Samir Abdelaziz",
+  "B-110": "Hanafi Atef Soad Atef",
   "DM-1": "Giza District Manager",
   "DM-3": "Delta District Manager",
-  "PD-0029": "Aya Mamdouh",
+  "PD-0029": "Amir Magdy",
   "PD-0040": "Delta Rep",
   "RM-1": "Delta Regional Manager",
 };
@@ -62,7 +61,7 @@ const PEDIA_TREE: AuTreeRow[] = [
   seat({ occupant_hr_id: "A-12", seat_id: "SEAT-PED-NSM", seat_tier: "NSM" }),
   // A district lane straight under the NSM, with the handover seat and one empty seat.
   seat({ occupant_hr_id: "DM-1", parent_seat_id: "SEAT-PED-NSM", seat_id: "SEAT-PED-DM-GZ", seat_tier: "DM" }),
-  // The leaver is read FIRST and her successor LAST — the order that gave Hana Aya's id.
+  // The leaver is read FIRST and her successor LAST — the order that gave Hana PD-0029's id.
   seat({ occupant_hr_id: "B-110", parent_seat_id: "SEAT-PED-DM-GZ", seat_id: "SEAT-PED-REP-GZ4", seat_tier: "REP" }),
   seat({ occupant_hr_id: "PD-0029", parent_seat_id: "SEAT-PED-DM-GZ", seat_id: "SEAT-PED-REP-GZ4", seat_tier: "REP" }),
   seat({ parent_seat_id: "SEAT-PED-DM-GZ", seat_id: "SEAT-PED-REP-GZ5", seat_tier: "REP" }),
@@ -97,8 +96,8 @@ export function runOrganogramNsmChartFixesTests() {
   assert.deepEqual(
     handover.map((row) => [row.hrId, row.displayName]),
     [
-      ["B-110", "Hana Abdelaziz Samir Abdelaziz"],
-      ["PD-0029", "Aya Mamdouh"],
+      ["B-110", "Hanafi Atef Soad Atef"],
+      ["PD-0029", "Amir Magdy"],
     ],
     "both people on a seat in handover keep their OWN HR id — the leaver is never drawn with her successor's",
   );

@@ -35,7 +35,7 @@ function member(hrId: string, fullName: string): PopulationMember {
 }
 
 export function runAutomatedPayrollExcludedMembersTests() {
-  const members = [member("AI-0001", "Stays In"), member("AI-0004", "Abdelrahman Alaa"), member("AI-0007", "Also Stays")];
+  const members = [member("AI-0001", "Stays In"), member("AI-0004", "Aboelwafa Abohussien"), member("AI-0007", "Also Stays")];
 
   // ---- empty exclusion set is a true no-op, not just an equal-content copy --
   const untouched = filterExcludedMembers(members, new Set());

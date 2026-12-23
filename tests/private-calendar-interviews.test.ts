@@ -43,9 +43,9 @@ import type { PrivateCalendarInterviewRow } from "../src/lib/recruitment/intervi
 
 const read = (relative: string) => readFileSync(new URL(`../${relative}`, import.meta.url), "utf8");
 
-const mina: PrivateCalendarEmployeeOption = {
+const mubark: PrivateCalendarEmployeeOption = {
   departmentName: "Sales",
-  fullName: "Mina Farouk",
+  fullName: "Mubark Farhat",
   hrId: "B-40",
   jobTitle: "District Manager",
   lineName: "CNS",
@@ -70,7 +70,7 @@ const interview: PrivateCalendarInterviewRow = {
 
 function noActivityDays(items: PrivateCalendarItem[]) {
   return derivePrivateCalendarExceptions({
-    employees: [mina],
+    employees: [mubark],
     end: "2026-10-28",
     isExpectedWorkday: () => true,
     items,
@@ -202,7 +202,7 @@ export function runPrivateCalendarInterviewsTests() {
   assert.deepEqual(noActivityDays([morningTwo[0], { ...morningTwo[0] }]), ["2026-10-28"], "the same interview twice is still one interview");
   // Thu 29 Oct 2026 (UTC+3): 08:00Z is 11:00, 11:00Z is 14:00 — one per half, but on a Thursday any hour counts.
   const thursdayNoActivity = derivePrivateCalendarExceptions({
-    employees: [mina],
+    employees: [mubark],
     end: "2026-10-29",
     isExpectedWorkday: () => true,
     items: [at("t1", "2026-10-29T08:00:00.000Z"), at("t2", "2026-10-29T11:00:00.000Z")],
@@ -212,19 +212,19 @@ export function runPrivateCalendarInterviewsTests() {
   assert.deepEqual(thursdayNoActivity, [], "on a Thursday two interviews at any hour are the Thursday worked (owner, 2026-11-18)");
 
   // ── 4 · The export keeps the finding on an interview-only day ──────────────────────────────────
-  const leadOnMina = { ...lead, employeeName: mina.fullName };
+  const leadOnMubark = { ...lead, employeeName: mubark.fullName };
   const exceptions = derivePrivateCalendarExceptions({
-    employees: [mina],
+    employees: [mubark],
     end: "2026-10-28",
     isExpectedWorkday: () => true,
-    items: [leadOnMina],
+    items: [leadOnMubark],
     start: "2026-10-28",
     today: "2026-10-31",
   });
   const workspace = {
     exceptions,
-    items: [leadOnMina],
-    selectedEmployee: mina,
+    items: [leadOnMubark],
+    selectedEmployee: mubark,
     teamSummary: [],
     viewMode: "employee",
     weeks: [[{ date: "2026-10-28", inMonth: true }]],

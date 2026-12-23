@@ -8,7 +8,7 @@ import type { DeductionsComment, DeductionsPortalLine } from "../src/lib/deducti
 
 /**
  * The admin Disputes inbox (owner report, 2026-10-06: "I receive a comment on a deduction from
- * Dina Fadel, I can never reach it"). A deduction comment mailed HR a link to /admin/deductions,
+ * B-12, I can never reach it"). A deduction comment mailed HR a link to /admin/deductions,
  * but that workspace shows the current month's collection tabs and NO comment anywhere, so a
  * dispute was unreachable in-app. This pins the two load-bearing facts behind the fix:
  *
@@ -63,7 +63,7 @@ export function runDeductionsDisputeThreadsTests() {
       comment({ id: "c-old", candidateId: "cand-A", createdAt: "2026-10-01T08:00:00.000Z", body: "older on A" }),
     ];
     const lines = new Map<string, DeductionsPortalLine>([
-      ["cand-A", line("cand-A", "Dina Fadel")],
+      ["cand-A", line("cand-A", "Diaa Fikry")],
       ["cand-B", line("cand-B", "Someone Else")],
     ]);
 
@@ -77,7 +77,7 @@ export function runDeductionsDisputeThreadsTests() {
       ["c-new", "c-old"],
       "a candidate's comments stay grouped, newest first",
     );
-    assert.equal(threads[0].line?.employeeName, "Dina Fadel", "the published line is attached to its thread");
+    assert.equal(threads[0].line?.employeeName, "Diaa Fikry", "the published line is attached to its thread");
     assert.equal(threads[1].candidateId, "cand-B");
   }
 
@@ -179,7 +179,7 @@ export function runDeductionsDisputeThreadsTests() {
   }
 
   // 7. A DECISION ANSWERS A DISPUTE (owner, 2026-12-09: "in deduction disputes I responded and is
-  //    still appearing the dispute"). He had REJECTED Toka Zaki's November dispute from the card at
+  //    still appearing the dispute"). He had REJECTED CN-0015's November dispute from the card at
   //    01:58 Cairo; accept, reduce and reject write a `dispute_case_events` row and no line in the
   //    conversation, and both the tab and the sidebar badge judged "waiting" from the conversation
   //    alone — so the card stayed under "Waiting for reply" and the badge stayed lit. A second dispute

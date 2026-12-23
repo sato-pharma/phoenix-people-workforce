@@ -54,7 +54,7 @@ function request(id: string, overrides: Partial<CeoApprovalRequestInput> = {}): 
     payDate: "2026-11-20",
     requestCode: `MKT-REQ-${id}`,
     requesterHrId: "B-154",
-    requesterName: "Nermeen Salah",
+    requesterName: "Nabil Shaaban",
     requestType: "Deal",
     status: "pending_approval",
     ...overrides,
@@ -62,9 +62,9 @@ function request(id: string, overrides: Partial<CeoApprovalRequestInput> = {}): 
 }
 
 const deciders = new Map([
-  ["aa", { isCeo: true, name: "Dr Anwar Gaweesh" }],
-  ["b-10", { isCeo: false, name: "Omar Gawish" }],
-  ["b-185", { isCeo: false, name: "Ahmed El Maraghy" }],
+  ["aa", { isCeo: true, name: "Dr Atta Gehad" }],
+  ["b-10", { isCeo: false, name: "Omayma Gaweesh" }],
+  ["b-185", { isCeo: false, name: "Abdelnaser El Marina" }],
 ]);
 
 export async function runMarketingCeoApprovalsTests() {
@@ -151,7 +151,7 @@ export async function runMarketingCeoApprovalsTests() {
   const paid = byId.get("paid")!;
   assert.equal(paid.statusLabel, "Active", "the Key Data tab's column N, word for word");
   assert.equal(paid.financeState, "executed");
-  assert.equal(paid.executedByName, "Ahmed El Maraghy");
+  assert.equal(paid.executedByName, "Abdelnaser El Marina");
   assert.equal(paid.executedAtIso, "2026-11-03T10:33:00.000Z");
   assert.equal(paid.payDateOverdue, false, "an executed request is never late, whatever its pay date");
   assert.equal(paid.approvedOnBehalfBy, null, "the CEO's own approval names nobody else");
@@ -165,7 +165,7 @@ export async function runMarketingCeoApprovalsTests() {
   assert.equal(byId.get("late")!.payDateOverdue, true, "a passed pay date with Finance still open is flagged");
 
   const proxy = byId.get("proxy")!;
-  assert.equal(proxy.approvedOnBehalfBy, "Omar Gawish", "someone pressing on the CEO's rung is named");
+  assert.equal(proxy.approvedOnBehalfBy, "Omayma Gaweesh", "someone pressing on the CEO's rung is named");
   assert.equal(proxy.financeState, "held");
   assert.equal(proxy.payDateOverdue, true);
 
@@ -207,8 +207,8 @@ export async function runMarketingCeoApprovalsTests() {
     assert.equal(resolveCeoApprovalsCarry(off as never), false, `${String(off)} leaves the list on the dates alone`);
   }
 
-  // ── Hossam's week (owner, 2026-11-08) ──────────────────────────────────────────────────────────
-  // "Approved requests 8th Nov to 15th Nov" listed 12 requests; Dr Anwar approved 3 in those dates and
+  // ── A-9's week (owner, 2026-11-08) ──────────────────────────────────────────────────────────
+  // "Approved requests 8th Nov to 15th Nov" listed 12 requests; the CEO approved 3 in those dates and
   // the other 9 earlier, all still waiting for Finance. With the switch on, a period lists both, each
   // saying which. Since 2026-11-15 the switch is OFF by default: "the filter is not following the
   // periods I chose" — the list is the dates' own approvals and nothing else.

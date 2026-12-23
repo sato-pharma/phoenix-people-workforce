@@ -47,8 +47,8 @@ function runDateRules(): void {
     assert.equal(repExceptionDatesProblem(from, until, today), REP_EXCEPTION_DATES_TEXT, `${String(from)} to ${String(until)} is refused`);
   }
 
-  assert.equal(lastDayOfOneMonth("2026-10-24"), "2026-11-23", "Aya Mamdouh's own month");
-  assert.equal(lastDayOfOneMonth("2026-11-01"), "2026-11-30", "Nora Kamal's own month");
+  assert.equal(lastDayOfOneMonth("2026-10-24"), "2026-11-23", "Amir Magdy's own month");
+  assert.equal(lastDayOfOneMonth("2026-11-01"), "2026-11-30", "Nandy Khalil's own month");
   assert.equal(lastDayOfOneMonth("2027-01-31"), "2027-02-27", "a short month lands inside itself");
   assert.equal(lastDayOfOneMonth("2026-12-15"), "2027-01-14", "across a new year");
 

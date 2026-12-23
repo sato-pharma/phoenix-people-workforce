@@ -36,8 +36,8 @@ const approved: OfferTerms & OfferApprovalTrail = {
 };
 
 const candidate = {
-  fullName: "Omar Tamer",
-  email: "omar.tamer@example.com",
+  fullName: "Omayma Talaat",
+  email: "omayma.talaat@example.com",
   preferredAreaName: "Tanta",
   preferredRegionName: "Delta",
 };
@@ -117,15 +117,15 @@ export function runRecruitmentOfferLetterBridgeTests() {
   }
 
   // ── 3. WHAT IT CARRIES, AND WHAT IT ADMITS IT CANNOT ──────────────────────────────────────
-  assert.equal(ok.draft.candidateName, "Omar Tamer");
+  assert.equal(ok.draft.candidateName, "Omayma Talaat");
   assert.equal(ok.draft.title, "Medical Representative");
   assert.equal(ok.draft.startDate, "2026-10-01");
-  assert.equal(ok.draft.candidateEmail, "omar.tamer@example.com");
+  assert.equal(ok.draft.candidateEmail, "omayma.talaat@example.com");
   assert.equal(ok.draft.territory, "Tanta", "the stated area preference is better than blank");
 
   assert.equal(
     ok.draft.salutationName,
-    "Omar Tamer",
+    "Omayma Talaat",
     "no honorific may be invented - guessing Dr, Mr or Ms means guessing a qualification and a "
       + "gender on a document the person keeps",
   );

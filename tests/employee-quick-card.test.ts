@@ -61,9 +61,9 @@ async function quickCardPeopleTests() {
     ({ ...row({ fullName, hrId, jobTitle }), managerHrId: null, netSalary: 37_900, positionTitle: null, ...extra }) as unknown as EmployeeDirectoryRow;
   const directory = {
     employees: [
-      person("HR-011", "Yomna Gamal", "Talent Acquisition"),
+      person("HR-011", "Yomna Galal", "Talent Acquisition"),
       person("CN-0013", "Mohamed Ali", "Medical Representative"),
-      person("A-2", "Khaled Bedair", "SFE Manager"),
+      person("A-2", "Khaled Badawi", "SFE Manager"),
       person("CN-0002", "Mohamed Kamal", "Medical Representative", { employmentStatus: "resigned" }),
       person("SYS-1", "Mohamed Placeholder", "System", { employmentStatus: "system_placeholder" }),
     ],
@@ -226,7 +226,7 @@ export async function runEmployeeQuickCardTests() {
 
   // ── 2. Finding people ───────────────────────────────────────────────────────────────────────
   const rows: EmployeeQuickCardSource[] = [
-    row({ fullName: "Omar Gawish", hrId: "B-10", jobTitle: "HR Manager" }),
+    row({ fullName: "Omar Galal", hrId: "B-10", jobTitle: "HR Manager" }),
     row({ fullName: "Bassem Tarek", hrId: "B-100" }),
     full,
     row({ fullName: "Mohamed Alaa", hrId: "CN-0020" }),

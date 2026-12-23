@@ -15,7 +15,7 @@ import { outstationRecordName } from "../src/lib/outstation/service.ts";
 // (resolveEmployeeDisplayName returns the nickname whenever one is set), so whatever the nickname
 // column happened to hold at submit time was frozen onto the row for good. On 2026-09-21 that was
 // 432 live claim rows across 29 people: 18 of the 25 wrong names were simply the then-current
-// nickname — login handles like "Sally.Saeed" among them — and the other 7 were short forms frozen
+// nickname — login handles like "B-184.Saeed" among them — and the other 7 were short forms frozen
 // from a nickname that had since been edited, which no reader could ever have corrected.
 //
 // The repair aligned the data. This pins the WRITE PATHS so it cannot recur, and it is deliberately
@@ -116,16 +116,16 @@ export function runOutstationRequestNameIsTheEmployeeRecordTests() {
   // ── The resolver itself ───────────────────────────────────────────────────
   assert.equal(
     outstationRecordName({
-      displayName: "Sally.Saeed",
-      fullName: "Sally Saied Sedhom Mankrios Sedhom",
+      displayName: "Sahar.Saeed",
+      fullName: "Sahar Sobeih Sara Mohy Sara",
       hrId: "B-184",
     }),
-    "Sally Saied Sedhom Mankrios Sedhom",
+    "Sahar Sobeih Sara Mohy Sara",
     "the record's full name wins over the nickname-first display name — this is the exact pair that shipped wrong",
   );
   assert.equal(
-    outstationRecordName({ displayName: "Amr Naguib", fullName: "  ", hrId: "B-122" }),
-    "Amr Naguib",
+    outstationRecordName({ displayName: "Alhammed Nazmi", fullName: "  ", hrId: "B-122" }),
+    "Alhammed Nazmi",
     "a blank full name falls back to the display name rather than writing an empty string",
   );
   assert.equal(
@@ -134,8 +134,8 @@ export function runOutstationRequestNameIsTheEmployeeRecordTests() {
     "with neither name recorded the row still carries something a human can resolve",
   );
   assert.equal(
-    outstationRecordName({ fullName: " Amgad  Ibrahim ", hrId: "B-118" }),
-    "Amgad Ibrahim",
+    outstationRecordName({ fullName: " Asmaa  Ismaiel ", hrId: "B-118" }),
+    "Asmaa Ismaiel",
     "the stamped name is whitespace-normalised, so two rows for one person cannot differ by spacing alone",
   );
 }

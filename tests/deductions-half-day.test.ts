@@ -181,7 +181,7 @@ export async function runDeductionsHalfDayTests(): Promise<void> {
     // trace present the two readings differ: read the contract first and the day was never owed;
     // read the trace first and the same day comes back "cleared", which credits his afternoon with
     // morning evidence and quietly keeps a part-timer inside the witnessed days. These were five of
-    // Ahmed Farag's October afternoons.
+    // AI-0020's October afternoons.
     assert.deepEqual(
       verdictFor({
         visits: afternoon,

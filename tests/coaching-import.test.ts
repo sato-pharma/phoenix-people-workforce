@@ -30,14 +30,14 @@ function buildWorkbook() {
   };
 
   // Row 3 — matched rep with a distinct score pattern.
-  sheet.getCell("A3").value = "Eman.Ahmed ( Helwan-Maadi / E )";
+  sheet.getCell("A3").value = "Ehab.Abdelnaser ( Helwan-Maadi / E )";
   sheet.getCell("B3").value = "B-104";
   sheet.getCell("C3").value = "16/02/2026";
   setScores(3, 4, { D: 0, F: 5, S: 2, AE: 1 });
   sheet.getCell("AG3").value = 80;
   sheet.getCell("AH3").value = "Adapt message to customer style";
   sheet.getCell("AI3").value = "Strong business planning";
-  sheet.getCell("AJ3").value = "Keep on Eman, well done";
+  sheet.getCell("AJ3").value = "Keep on Ehab, well done";
 
   // Row 4 — resigned rep (no HR-ID), date as a real Date cell.
   sheet.getCell("A4").value = "Wegdan Wagdy ( Helwan-Maadi / P )";
@@ -58,7 +58,7 @@ function buildWorkbook() {
 
 function buildDirectory(): Map<string, EmployeeDirectoryRow> {
   const index = new Map<string, EmployeeDirectoryRow>();
-  index.set(normalizeHrId("B-104")!, { fullName: "Eman Ahmed", hrId: "B-104" } as EmployeeDirectoryRow);
+  index.set(normalizeHrId("B-104")!, { fullName: "Ehab Abdelnaser", hrId: "B-104" } as EmployeeDirectoryRow);
   index.set(normalizeHrId("B-200")!, { fullName: "Tester Rep", hrId: "B-200" } as EmployeeDirectoryRow);
   return index;
 }
@@ -89,23 +89,23 @@ export async function runCoachingImportTests() {
   assert.equal(rows.length, 3);
 
   // Row mapping — name parsing + 20-item column mapping.
-  const eman = rows[0];
-  assert.equal(eman.repName, "Eman.Ahmed");
-  assert.equal(eman.territory, "Helwan-Maadi");
-  assert.equal(eman.repCode, "E");
-  assert.equal(eman.claimedHrId, "B-104");
-  assert.equal(eman.coachingDate, "2026-02-16");
-  assert.equal(Object.keys(eman.scores).length, 20);
-  assert.equal(eman.scores.medical_patient_knowledge, 0); // D
-  assert.equal(eman.scores.product_knowledge, 4); // E
-  assert.equal(eman.scores.competitor_knowledge, 5); // F
-  assert.equal(eman.scores.customer_adaptation_relationship, 2); // S
-  assert.equal(eman.scores.discipline, 1); // AE
-  assert.equal(eman.scoreIssues.length, 0);
-  assert.equal(eman.overallScore, 80);
-  assert.equal(eman.areaOfDevelopment, "Adapt message to customer style");
-  assert.equal(eman.strengthPoints, "Strong business planning");
-  assert.equal(eman.generalRemarks, "Keep on Eman, well done");
+  const ehab = rows[0];
+  assert.equal(ehab.repName, "Ehab.Abdelnaser");
+  assert.equal(ehab.territory, "Helwan-Maadi");
+  assert.equal(ehab.repCode, "E");
+  assert.equal(ehab.claimedHrId, "B-104");
+  assert.equal(ehab.coachingDate, "2026-02-16");
+  assert.equal(Object.keys(ehab.scores).length, 20);
+  assert.equal(ehab.scores.medical_patient_knowledge, 0); // D
+  assert.equal(ehab.scores.product_knowledge, 4); // E
+  assert.equal(ehab.scores.competitor_knowledge, 5); // F
+  assert.equal(ehab.scores.customer_adaptation_relationship, 2); // S
+  assert.equal(ehab.scores.discipline, 1); // AE
+  assert.equal(ehab.scoreIssues.length, 0);
+  assert.equal(ehab.overallScore, 80);
+  assert.equal(ehab.areaOfDevelopment, "Adapt message to customer style");
+  assert.equal(ehab.strengthPoints, "Strong business planning");
+  assert.equal(ehab.generalRemarks, "Keep on Ehab, well done");
 
   const wegdan = rows[1];
   assert.equal(wegdan.claimedHrId, null);
@@ -119,13 +119,13 @@ export async function runCoachingImportTests() {
   // Classification against an active-employee directory.
   const classified = classifyCoachingImportRows(rows, buildDirectory(), AFTER);
 
-  const emanClass = classified[0];
-  assert.equal(emanClass.classification, "matched");
-  assert.equal(emanClass.resolvedHrId, "B-104");
-  assert.equal(emanClass.resolvedName, "Eman Ahmed");
-  assert.equal(emanClass.coachingQuarter, 1);
-  assert.equal(emanClass.coachingYear, 2026);
-  assert.equal(emanClass.issues.length, 0);
+  const ehabClass = classified[0];
+  assert.equal(ehabClass.classification, "matched");
+  assert.equal(ehabClass.resolvedHrId, "B-104");
+  assert.equal(ehabClass.resolvedName, "Ehab Abdelnaser");
+  assert.equal(ehabClass.coachingQuarter, 1);
+  assert.equal(ehabClass.coachingYear, 2026);
+  assert.equal(ehabClass.issues.length, 0);
 
   const wegdanClass = classified[1];
   assert.equal(wegdanClass.classification, "archived");

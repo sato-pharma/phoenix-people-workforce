@@ -29,7 +29,7 @@ export function runOfferHireBridgeTests() {
     lineId: 2,
     lineName: "Pedia",
     managerHrId: "PD-0012",
-    managerName: "Mohamed Alaa Eleiwa Abozaid",
+    managerName: "Merna Abohussien Elall Akram",
     positionId: 2,
     positionTitle: "Medical Representative",
     regionName: "Alex-BHR",
@@ -151,7 +151,7 @@ export function runOfferHireBridgeTests() {
   // ── 7 · How a seat reads ───────────────────────────────────────────────────────────────────
   assert.equal(
     formatOfferVacancyLabel(seat),
-    "Pedia · Medical Representative · Alex East (Alex-BHR) · Manager: Mohamed Alaa Eleiwa Abozaid",
+    "Pedia · Medical Representative · Alex East (Alex-BHR) · Manager: Merna Abohussien Elall Akram",
     "the LINE is named first: 42 of the 44 open seats are Medical Representative across three lines",
   );
   assert.equal(

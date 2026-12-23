@@ -16,7 +16,7 @@ export async function runDeductionsExemptEmployeesTests(): Promise<void> {
   assert.deepEqual(
     DEDUCTION_EXEMPT_EMPLOYEES.map((entry) => entry.hrId).sort(),
     ["A-3", "OF-0004"],
-    "exactly Samaa Mosaad (A-3) and Reham Mahmoud (OF-0004) are exempt",
+    "exactly Snagik Mai (A-3) and Rady Mosheer (OF-0004) are exempt",
   );
 
   for (const spelling of ["A-3", "a-3", "A3", " A-3 ", "OF-0004", "of-0004", "OF0004"]) {
