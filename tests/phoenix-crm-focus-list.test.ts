@@ -222,4 +222,20 @@ export function runPhoenixCrmFocusListTests(): void {
     assert.doesNotMatch(outer!, /useCrmAction\(\)|setAdding/, "and nothing a save touches outlives the list it was pressed on");
     assert.match(list!, /const action = useCrmAction\(\);\s+const \[adding, setAdding\] = useState\(false\);/, "the save and the Add form both belong to one list");
   }
+
+  // ── 8. A long rep name is read in full on a phone (owner, 2026-12-23) ───────────────────────────
+  {
+    const tab = stripComments(readFileSync("src/components/phoenix-crm/focus-list-tab.tsx", "utf8"));
+    assert.match(tab, /wrapped=\{chosen \? label\(chosen\) : "All my reps"\}/, "the rep picker hands over the words of the chosen rep");
+    assert.match(tab, /<option key=\{territory\.seatId\} value=\{territory\.seatId\}>\s+\{label\(territory\)\}/, "the same words his row in the list has");
+    const ui = stripComments(readFileSync("src/components/phoenix-crm/ui.tsx", "utf8"));
+    const select = ui.slice(ui.indexOf("export function CrmSelect("), ui.indexOf("export function CrmBareSelect("));
+    assert.match(select, /wrapValue=\{wrapped !== undefined\}/, "the admin's combo box wraps the value");
+    assert.match(ui, /crmWrappedValueClassName = "max-md:text-base /, "drawn words are 16px on a phone, like the real fields beside them");
+    assert.equal(select.split("crmWrappedValueClassName").length - 1, 2, "in both looks");
+    const native = select.slice(select.indexOf("if (wrapped !== undefined) {"));
+    assert.match(native, /<select \{\.\.\.rest\} className="peer absolute inset-0 [^"]*opacity-0"/, "in the portal the real dropdown still takes the tap");
+    assert.match(native, /h-auto min-h-10[^"]*peer-focus:ring-2/, "the drawn field grows with its words and shows the focus");
+    assert.match(native, /<span className="min-w-0 break-words">\{wrapped\}<\/span>/, "and draws them whole");
+  }
 }

@@ -107,7 +107,7 @@ export async function DELETE(request: Request) {
       line = String(body.line ?? "");
       period = String(body.period ?? "");
     }
-    await unpublishClosing({ actorHrId: access.hrId ?? null, line, period });
+    await unpublishClosing({ actorHrId: resolveEmployeeIdentityId(access), line, period });
     return NextResponse.json({ success: true, published: false });
   } catch (error) {
     return mapError(error);

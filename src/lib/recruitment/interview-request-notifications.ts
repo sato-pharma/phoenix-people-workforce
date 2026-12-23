@@ -4,6 +4,8 @@
 //     phone the candidates and give each CV a time. In-app + Telegram.
 //   · HR BOOKING the times tells the REQUESTER their interviews now have times, and tells the
 //     INTERVIEWER a new interview is on their calendar. In-app + Telegram.
+//   · THE CANDIDATE MOVING OR CANCELLING their time on Cal.com tells whoever conducts the interview
+//     (owner, 23 Dec 2026: "Tell the interviewer"). In-app + Telegram.
 //
 // The interviewer is then nagged until they respond by the existing reminder job
 // (interview-reminders.ts), which stops the moment an outcome is recorded — that is the "pumping until
@@ -17,7 +19,7 @@ import { createSystemNotification } from "@/lib/notifications/system";
 import { resolveHrIdsForRole } from "@/lib/notifications/role-recipients";
 import type { InterviewBooking, InterviewRequest } from "@/lib/recruitment/interview-calendar-types";
 import { interviewCalendarHref } from "@/lib/recruitment/interview-calendar-types";
-import { formatDayLong, formatTimeOfDay } from "@/lib/recruitment/interview-calendar-week";
+import { cairoDateKey, cairoMinutesOfDay, formatDayLong, formatTimeOfDay } from "@/lib/recruitment/interview-calendar-week";
 
 const ADMIN_BASE = "/recruitment/interview-calendar";
 const PORTAL_BASE = "/employee-portals/interview-calendar";
@@ -141,4 +143,56 @@ export async function notifyInterviewRequestScheduled(
   } catch {
     // Best-effort.
   }
+}
+
+/** Who conducts it: the lead, unless they declined it, then the panel. The reminders' own audience. */
+function conductorsOf(booking: InterviewBooking): string[] {
+  const lead = booking.interviewerConfirmation === "declined" ? null : booking.interviewerHrId;
+  const keyed = new Map<string, string>();
+  for (const hrId of [lead, ...booking.panelists.map((person) => person.hrId)]) {
+    const key = canonicalHrIdKey(hrId);
+    if (key && hrId && !keyed.has(key)) keyed.set(key, hrId);
+  }
+  return Array.from(keyed.values());
+}
+
+/**
+ * The candidate moved or cancelled their time on Cal.com: tell whoever conducts the interview, so nobody
+ * waits for a slot the candidate has left. `booking` is the interview as it stands now; `previousStartsAt`
+ * is the time a move left. `calcomUid` names the Cal.com change, so a webhook sent twice tells once.
+ * Best-effort; never throws.
+ */
+export async function notifyInterviewCandidateChange(
+  booking: InterviewBooking,
+  change: { kind: "moved"; calcomUid: string | null; previousStartsAt: string } | { kind: "cancelled"; calcomUid: string | null },
+): Promise<void> {
+  const when = `${formatDayLong(booking.dateKey)} at ${formatTimeOfDay(booking.startMinutes)}`;
+  let title = `Interview cancelled by the candidate — ${booking.candidateName} on ${formatDayLong(booking.dateKey)}`;
+  let message = `${booking.candidateName} cancelled the interview on ${when}. It stays on the calendar until HR removes it or agrees another time.`;
+  if (change.kind === "moved") {
+    const from = new Date(change.previousStartsAt);
+    const previous = `${formatDayLong(cairoDateKey(from))} at ${formatTimeOfDay(cairoMinutesOfDay(from))}`;
+    title = `Interview moved by the candidate — ${booking.candidateName} on ${formatDayLong(booking.dateKey)}`;
+    message = `${booking.candidateName} moved the interview from ${previous} to ${when} (${booking.platform === "zoom" ? "Zoom" : "In office"}).`;
+  }
+  const href = interviewCalendarHref({ base: PORTAL_BASE, open: booking.id, weekStart: booking.dateKey });
+  await Promise.all(
+    conductorsOf(booking).map((hrId) =>
+      createSystemNotification({
+        actionUrl: href,
+        channels: ["in_app", "telegram"],
+        eventType: change.kind === "moved" ? "interview_candidate_moved" : "interview_candidate_cancelled",
+        message,
+        metadata: {
+          idempotencyKey: `interview-candidate-${change.kind}:${booking.id}:${change.calcomUid ?? booking.startsAt}:${canonicalHrIdKey(hrId)}`,
+        },
+        module: MODULE,
+        priority: "high",
+        recipientHrId: hrIdForStorage(hrId),
+        recordId: booking.id,
+        telegram: { buttons: [{ label: "Open the interview", url: href }] },
+        title,
+      }).catch(() => null),
+    ),
+  );
 }
