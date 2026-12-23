@@ -107,6 +107,7 @@ function testReading(): void {
   }
   for (const text of ["س ع ر", "بكا م", "السعرلوسمحت", "بي كم"]) assert.equal(got(text), "reply", `"${text}" is the price, typed oddly`);
   assert.equal(got(`بكام ${"كلام ".repeat(60)}`), "unclear", "a story that asks the price: a person reads it");
+  assert.equal(got("بكام ".repeat(60)), "unclear", "and nothing that long is ever answered, even when every word is known");
   assert.ok(!/\d{6}/.test(keptCommentText("كلموني 010 1234 5678 بكام")), "a phone number typed in public is not kept");
   assert.ok(!/[٠-٩]{6}/.test(keptCommentText("رقمي ٠١٠١٢٣٤٥٦٧٨")), "nor in Arabic digits");
 }

@@ -29,7 +29,7 @@ const SOCIAL = new Set(wordsOf(`
   تم متابع متابعه متابعين رفع م up تثبيت منشن لول lol
   congrats masha mashallah inshallah hello hi mabrook rabena
 `));
-const LAUGH = /^(?:ه{2,}|(?:ha){2,}h?|(?:he){2,})$/;
+const LAUGH = /^(?:ه{2,}|(?:h[ae]){2,}h?)$/;
 
 /** What is sold and what it costs. */
 const GOODS = new Set(wordsOf(`
