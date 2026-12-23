@@ -364,6 +364,15 @@ export function runPhoenixCrmDailyPlanReportTests(): void {
       assert.equal(loader.includes(withheld), false, `the daily plan never reads ${withheld}`);
     }
 
+    // 🔴 A far visit kept as refused, or left waiting, is not "Visited" (review, 23 Dec 2026): the rep's own day
+    // shows it Rejected and no figure counts it, so the plan row may not print a time beside the customer.
+    assert.match(
+      loader,
+      /\.from\("phoenix_crm_far_visit_holds"\)\s*\.select\("visit_id"\)\s*\.eq\("seat_id", seatId\)\s*\.gte\("visit_date", period\.from\)\s*\.lte\("visit_date", period\.to\)\s*\.neq\("status", "approved"\)/,
+      "the territory's holds that were not approved are read for the same days, and only their visit ids",
+    );
+    assert.match(loader, /return rows\.flatMap\(\(row\): DailyPlanSourceVisit\[\] => \{\s*if \(heldIds\.has\(String\(row\.id\)\)\) return \[\];/, "🔴 and a held visit is never one of the day's visits");
+
     const route = source("app/api/phoenix-crm/reports/route.ts");
     assert.match(route, /section === "daily"\) report = await loadDailyPlanReport\(viewer, filters\)/, "the reports endpoint serves the section");
 
