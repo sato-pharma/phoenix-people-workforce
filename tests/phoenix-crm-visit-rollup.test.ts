@@ -16,7 +16,9 @@ import {
   VISIT_ROLLUP_CRON,
   VISIT_ROLLUP_EVENT_TYPE,
   VISIT_ROLLUP_JOB_SLUG,
+  VISIT_ROLLUP_MAX_CATCH_UP_HOURS,
   VISIT_ROLLUP_MAX_LINES,
+  visitRollupHoursToSend,
   type RollupVisitRow,
 } from "../src/lib/phoenix-crm/visit-rollup-rules.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -231,6 +233,30 @@ export function runPhoenixCrmVisitRollupTests(): void {
     assert.match(runner, /liveRows\.map\(\(row\) => \(\{ seatId: row\.seat_id, repHrId: personOf\(row\) \}\)\)/, "and that person is who each visit is filed under");
     assert.match(runner, /const person = personOf\(row\);\s*if \(person\) needed\.add\(person\);/, "and whose name is read");
     assert.doesNotMatch(runner, /seatId: row\.seat_id, repHrId: row\.rep_hr_id/, "never the rep column alone");
+  }
+
+  // ── 8 · a missed tick is caught up: every completed hour since the last success, capped ──────────
+  {
+    const at = (iso: string) => new Date(iso);
+    const starts = (last: string | null, now: string, max?: number) =>
+      visitRollupHoursToSend(last ? at(last) : null, at(now), max).map((hour) => hour.toISOString().slice(0, 13));
+
+    assert.deepEqual(starts("2026-10-05T12:49:20Z", "2026-10-05T13:49:05Z"), ["2026-10-05T12"], "a normal tick reports the previous hour alone");
+    assert.deepEqual(
+      starts("2026-10-05T10:49:20Z", "2026-10-05T13:49:05Z"),
+      ["2026-10-05T10", "2026-10-05T11", "2026-10-05T12"],
+      "two missed ticks: the hours they would have reported, then this one's, oldest first",
+    );
+    assert.deepEqual(starts(null, "2026-10-05T13:49:05Z"), ["2026-10-05T12"], "no heartbeat read: the previous hour, as before");
+    assert.deepEqual(starts("2026-10-05T13:49:01Z", "2026-10-05T13:49:05Z"), ["2026-10-05T12"], "a second fire in the same hour repeats that hour, which its key silences");
+    assert.deepEqual(starts("2026-10-05T14:10:00Z", "2026-10-05T13:49:05Z"), ["2026-10-05T12"], "a last success in the future is not believed");
+    assert.equal(starts("2026-10-01T00:00:00Z", "2026-10-05T13:49:05Z").length, VISIT_ROLLUP_MAX_CATCH_UP_HOURS, "a long outage is capped");
+    assert.equal(starts("2026-10-01T00:00:00Z", "2026-10-05T13:49:05Z").at(-1), "2026-10-05T12", "and the cap keeps the newest hours");
+    assert.deepEqual(starts("2026-10-05T10:49:20Z", "2026-10-05T13:49:05Z", 2), ["2026-10-05T11", "2026-10-05T12"]);
+
+    const runner = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/visit-rollup.ts", import.meta.url), "utf8"));
+    assert.match(runner, /visitRollupHoursToSend\(await lastSuccessAt\(\), now\)/, "the runner asks the rule for its hours");
+    assert.match(runner, /\.gte\("created_at", windowStart\.toISOString\(\)\)\s*\.lt\("created_at", windowEnd\.toISOString\(\)\)/, "and each hour is read by when the visit reached the server");
   }
 
   console.log("phoenix-crm visit rollup: OK");

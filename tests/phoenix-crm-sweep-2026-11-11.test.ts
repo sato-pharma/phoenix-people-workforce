@@ -145,7 +145,11 @@ export function runPhoenixCrmSweepTests(): void {
     // 🔴 The owner's ruling, 11 Nov 2026: a manager's double visit with a rep who has since left is SHOWN and
     // credited as entered, and the Visit Report marks her "Resigned on <date>" — never refused.
     const visits = source("src/lib/phoenix-crm/server/visits.ts");
-    assert.match(visits, /departedBy\(\[seat\.occupantHrId\], viewer\.visitDay\)/, "the visit save still asks whether the seat's rep had left by the visit day");
+    // A seat two people share is left only when EVERYONE on it has left (23 Dec 2026): reading the one kept occupant
+    // filed a manager's single visit as his own while the other rep still worked the seat.
+    assert.match(visits, /everyOccupantLeft\(seatOccupants\(seat\), viewer\.visitDay\)/, "the visit save still asks whether the seat's people had left by the visit day");
+    assert.match(visits, /occupants\.every\(\(hrId\) => departed\.has\(personKey\(hrId\) \?\? ""\)\)/, "and one occupant still on the seat means it is not left");
+    assert.doesNotMatch(visits, /departedBy\(\[seat\.occupantHrId\]/, "never the one kept occupant alone");
     assert.match(visits, /isVacantTerritory\(seat\) \|\| occupantLeft/, "his own SINGLE visit on a leaver's seat is filed as his own, exactly as on a vacant one");
     assert.doesNotMatch(visits, /occupantLeft,\s*\}\);/, "the answer is never handed to the participant check");
     assert.doesNotMatch(source("src/lib/phoenix-crm/scope.ts"), /occupantLeft/, "the participant check never refuses a double visit for a leaver");

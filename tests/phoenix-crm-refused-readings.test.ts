@@ -439,13 +439,15 @@ export function runPhoenixCrmRefusedReadingsTests() {
   assert.ok(blockedAfterAt > 0 && blockedInsertAt > blockedAfterAt, "the insert runs after the 204, inside the after-response task");
   assert.ok(blockedCode.indexOf("visit_date: cairoBusinessDay(refusedAt)") < blockedAfterAt, "and the row is stamped when the report ARRIVED, before the task is handed off");
 
-  // The route: always 204, the rep from the session, the body only able to ADD the test flag.
+  // The route: always 204, the rep and the test world from the session, never from the body.
   const blockedRoute = stripComments(readFileSync("app/api/phoenix-crm/refused-readings/route.ts", "utf8"));
   assert.ok(blockedRoute.includes("assertSameOriginMutation(request)"), "CSRF first, before anything is read");
   assert.ok(blockedRoute.includes('assertPermission(access, "phoenix_crm", "read")'), "and the module's own read permission — the gate every Phoenix CRM read asks for");
   assert.ok(blockedRoute.includes("personKey(access.hrId)"), "🔴 the rep comes from the SESSION");
   assert.doesNotMatch(blockedRoute, /repHrId: report\.|report\.repHrId/, "and never from the body");
-  assert.ok(blockedRoute.includes("Boolean(access.testPersona) || report.test"), "a test persona's blocked camera is a test row whatever the browser says");
+  assert.ok(blockedRoute.includes("isTest: Boolean(access.testPersona),"), "a test persona's blocked camera is a test row whatever the browser says");
+  assert.doesNotMatch(blockedRoute, /report\.test/, "🔴 and a flag in the body never files a real rep's row in the test world");
+  assert.doesNotMatch(blockedRoute, /seatId: report\.seatId/, "the seat is kept only when it is in the caller's own scope");
   assert.ok(blockedRoute.includes("await request.text()"), "the body is read as TEXT, so a beacon from a closing page is readable too");
   assert.equal(
     (blockedRoute.match(/new NextResponse\(null, \{ status: 204 \}\)/g) ?? []).length,

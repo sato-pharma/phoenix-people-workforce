@@ -4,6 +4,7 @@ import { assertPermission } from "@/lib/auth/permissions";
 import { resolveAccessContext } from "@/lib/auth/server";
 import { parseBlockedPermissionReport } from "@/lib/phoenix-crm/refused-readings-rules";
 import { personKey } from "@/lib/phoenix-crm/scope";
+import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { recordBlockedPermission } from "@/lib/phoenix-crm/server/refused-readings";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 
@@ -23,9 +24,20 @@ export const dynamic = "force-dynamic";
 // exists (golden rule #1), so a readable body — a count, an id, an error — is precisely what must
 // not be here. The only non-204 is the shared CSRF refusal, which is not this route's to invent.
 //
-// THE REP IS THE SESSION'S. The body may name the seat and may ADD the test flag; it can never say
-// whose phone this was. A blocked permission attributed from a body would be a board anybody could
+// THE REP IS THE SESSION'S, AND SO IS THE TEST WORLD. The body may name the seat, kept only when it is
+// a territory in the caller's own scope; it can never say whose phone this was, nor move a real rep's
+// row into the test world, where the board never reads it. A blocked permission attributed from a body would be a board anybody could
 // write anybody onto.
+/** The seat the browser named, when it is a territory in the caller's own scope; otherwise none. */
+async function seatInScope(access: Awaited<ReturnType<typeof resolveAccessContext>>, seatId: string): Promise<string | null> {
+  try {
+    const viewer = await resolvePhoenixCrmViewer(access);
+    return viewer.scopeTerritories.some((seat) => seat.seatId === seatId) ? seatId : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const csrf = assertSameOriginMutation(request);
@@ -49,14 +61,16 @@ export async function POST(request: Request) {
     })());
     if (!report) return new NextResponse(null, { status: 204 });
 
+    // A seat the caller cannot place is dropped, never trusted: the row is still his, tied to no seat.
+    const seatId = report.seatId === null ? null : await seatInScope(access, report.seatId);
     await recordBlockedPermission({
       subjectKind: report.subjectKind,
       permission: report.permission,
-      seatId: report.seatId,
+      seatId,
       repHrId: actorHrId,
-      // The session decides, and the body may only ADD the flag: a test persona's blocked camera is
-      // a test row whatever the browser says, and a real rep cannot hide in the test world.
-      isTest: Boolean(access.testPersona) || report.test,
+      // The session alone decides: a test persona's blocked camera is a test row whatever the browser
+      // says, and a flag in the body cannot hide a real rep's row in the test world.
+      isTest: Boolean(access.testPersona),
     });
     return new NextResponse(null, { status: 204 });
   } catch {

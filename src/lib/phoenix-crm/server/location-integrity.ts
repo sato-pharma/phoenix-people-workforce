@@ -17,6 +17,7 @@
  */
 
 import { assessCaptureTrust, fixesAreBitIdentical, type CaptureFix } from "@/lib/evidence/capture-trust";
+import { logError } from "@/lib/observability/log";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
 import {
   checkHeldLocationIntegrity,
@@ -27,6 +28,7 @@ import {
   type PhoenixCrmIntegrityFlag,
   type PhoenixCrmPriorFix,
 } from "@/lib/phoenix-crm/location-integrity";
+import { readUntilWhole, type ReadAttempt } from "@/lib/phoenix-crm/server/history-retry";
 import { loadManagerPhoneArrivals } from "@/lib/phoenix-crm/server/manager-plan-readers";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -117,7 +119,7 @@ async function loadSenderArrivals(senders: ReadonlySet<string>, isTest: boolean,
  * ANYONE that sits on the same coordinate. Visits and validated places both count as fixes — a rep
  * who spoofs a place and then visits it honestly is still a rep who spoofed a place.
  */
-async function loadHistory(repHrId: string, fix: { lat: number; lon: number }, isTest: boolean, heldSender: string | null): Promise<LoadedHistory> {
+async function loadHistory(repHrId: string, fix: { lat: number; lon: number }, isTest: boolean, heldSender: string | null): Promise<ReadAttempt<LoadedHistory>> {
   const supabase = getSupabaseAdmin();
   const ownSince = new Date(Date.now() - OWN_HISTORY_DAYS * 86_400_000).toISOString();
   const replaySince = new Date(Date.now() - REPLAY_HISTORY_DAYS * 86_400_000).toISOString();
@@ -182,7 +184,10 @@ async function loadHistory(repHrId: string, fix: { lat: number; lon: number }, i
   // claims nothing: the check runs as it did before the queue.
   const heldSeconds = new Map(((held.data ?? []) as Row[]).map((row) => [String(row.visit_id), Number(row.queued_seconds)]));
   const history: PhoenixCrmHeldPriorFix[] = [];
+  // A failed read is an empty history to the detectors, so it is COUNTED: the caller asks again before it judges.
+  let unread = 0;
   for (const result of [ownVisits, ownPlaces, replayVisits, replayPlaces]) {
+    if (result.error) unread += 1;
     for (const row of (result.data ?? []) as Row[]) {
       const prior = toPriorFix(row, "customer_id");
       if (prior) history.push({ ...prior, queuedSeconds: heldSeconds.get(String(row.id)) ?? null, sentByHrId: row.entered_by_hr_id ? String(row.entered_by_hr_id) : null });
@@ -207,7 +212,7 @@ async function loadHistory(repHrId: string, fix: { lat: number; lon: number }, i
     const arrivedAt = new Date(String(row.captured_at));
     if (String(row.entered_by_hr_id ?? "").toUpperCase() === repHrId && !Number.isNaN(arrivedAt.getTime())) ownArrivals.push(arrivedAt);
   }
-  return { history, ownArrivals, arrivalsBySender };
+  return { value: { history, ownArrivals, arrivalsBySender }, unread };
 }
 
 export type JudgeCaptureInput = {
@@ -240,9 +245,17 @@ export async function judgeCapture(input: JudgeCaptureInput): Promise<void> {
   try {
     const repHrId = input.repHrId.toUpperCase();
     const heldSender = input.queuedSeconds ? heldSenderOf(input.sentByHrId, repHrId) : null;
-    const { history, ownArrivals, arrivalsBySender } = await loadHistory(repHrId, input.fix, input.isTest, heldSender).catch(
-      (): LoadedHistory => ({ history: [], ownArrivals: [], arrivalsBySender: new Map() }),
-    );
+    // Asked again when a history read failed (history-retry.ts): this runs after the reply, so nobody waits.
+    const read = await readUntilWhole(() => loadHistory(repHrId, input.fix, input.isTest, heldSender));
+    // 🔴 STILL SHORT AFTER EVERY ASK = UNJUDGED, AND IT IS SAID. The capture is judged on what was read, which
+    // can only miss a flag, never invent one — and the error log names it, so "passed clean" is never the story.
+    if (read.unread > 0) {
+      logError("Phoenix CRM location integrity unjudged: the capture's history could not be read", {
+        labels: { event: "phoenix_crm_location_integrity_unjudged", subjectKind: input.subjectKind },
+        context: { subjectId: input.subjectId, asks: read.asks, readsMissing: Number.isFinite(read.unread) ? read.unread : "all" },
+      });
+    }
+    const { history, ownArrivals, arrivalsBySender } = read.value ?? { history: [], ownArrivals: [], arrivalsBySender: new Map<string, Date[]>() };
     // The capture being judged is already on file by now, so it would otherwise match itself.
     // Judged at arrival and again at the door. What is FILED below keeps the arrival: it must agree with the visit.
     const verdict = checkHeldLocationIntegrity({

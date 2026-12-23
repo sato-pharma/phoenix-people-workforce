@@ -52,8 +52,12 @@ import {
   type FraudScanSummary,
   type FraudScanWindow,
 } from "@/lib/phoenix-crm/fraud-scan-rules";
+import { seatIsInLiveTeam } from "@/lib/phoenix-crm/live-team-rules";
+import { personKey } from "@/lib/phoenix-crm/scope";
 import { summarizeFraudCases } from "@/lib/phoenix-crm/server/fraud-scan-summary";
 import { loadIntegrityCasesForWindow } from "@/lib/phoenix-crm/server/integrity-board";
+import { loadLiveTeamSeatIds } from "@/lib/phoenix-crm/server/live-teams";
+import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
 import {
   PHOENIX_CRM_NOTIFICATION_CATEGORY,
   PHOENIX_CRM_NOTIFICATION_MODULE,
@@ -129,11 +133,21 @@ export async function runPhoenixCrmFraudScan(
 ): Promise<PhoenixCrmFraudScanRun> {
   const window = fraudScanWindow(currentCairoDateOnlyIso());
 
-  const [superAdminRead, sfeHrIds, allCases] = await Promise.all([
+  const [superAdminRead, sfeHrIds, everyCase, org, live] = await Promise.all([
     resolveHrIdsForRole("Super Admin", "Phoenix CRM — weekly fraud scan"),
     sfeManagerHrIds(),
     loadIntegrityCasesForWindow({ fromIso: window.fromIso, toIso: window.toIso, includeGps: true }),
+    loadPhoenixCrmOrg(),
+    loadLiveTeamSeatIds(),
   ]);
+  // Only a LIVE team is told anything (owner, 2026-10-08): a case about a rep whose every territory is in
+  // a team not live is left out. An unreadable gate fails open, and a rep holding no territory now is kept.
+  const allCases = live
+    ? everyCase.filter((entry) => {
+        const held = org.seatsByOccupant.get(personKey(entry.repHrId) ?? "") ?? [];
+        return held.length === 0 || held.some((seat) => seatIsInLiveTeam(seat, live));
+      })
+    : everyCase;
 
   const warnings = [...superAdminRead.warnings];
   // Test logins carry the mirrored person's HR id; they are never a real recipient (role-recipients
