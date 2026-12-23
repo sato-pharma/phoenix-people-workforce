@@ -9,6 +9,7 @@ import type {
   MarketingRequestTimelineStep,
 } from "@/lib/marketing-requests/service";
 import type { MarketingRequestStatus } from "@/lib/marketing-requests/types";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
 
 /* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
 /* --------- Status pill styling ------------------------------------------------------------------------------------------------------------------ */
@@ -223,7 +224,7 @@ export function MarketingApprovalTimeline({
                 {step.decisionAt ? (
                   <span className="text-slate-400">
                     {step.decisionByName ? " · " : ""}
-                    {step.decisionAt}
+                    {cairoDateTime(step.decisionAt)}
                   </span>
                 ) : null}
                 {step.decisionNote ? (

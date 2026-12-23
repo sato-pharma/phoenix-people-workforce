@@ -726,10 +726,10 @@ export type MarketingRequestRejection = {
   /**
    * Africa/Cairo, display-ready — formatted HERE rather than in the component.
    *
-   * The existing approval timeline hands the client a raw ISO string
+   * The approval timeline hands the client a raw ISO string
    * ({@link MarketingRequestTimelineStep.decisionAt}, commented "render in Africa/Cairo") and
-   * `marketing-approval-timeline.tsx` renders it verbatim, so it shows UTC on screen against the
-   * standing rule. Pre-formatting removes the chance to repeat that.
+   * `marketing-approval-timeline.tsx` printed it verbatim, in UTC, until 23 Dec 2026; it formats it
+   * now. Pre-formatting removes the chance to repeat that.
    */
   decidedAtLabel: string | null;
   decidedByName: string;
