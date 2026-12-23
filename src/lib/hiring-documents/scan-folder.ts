@@ -113,7 +113,12 @@ export async function rememberedScanFolder(): Promise<ScanFolder | null> {
 }
 
 export async function rememberScanFolder(folder: ScanFolder | null): Promise<void> {
-  await withStore<unknown>("readwrite", (store) => (folder ? store.put(folder, "folder") : store.delete("folder"))).catch(() => undefined);
+  try {
+    if (folder) await withStore("readwrite", (store) => store.put(folder, "folder"));
+    else await withStore("readwrite", (store) => store.delete("folder"));
+  } catch {
+    // The watch runs all the same; the browser only has to be shown the folder again next time.
+  }
 }
 
 export async function handledScanKeys(): Promise<Set<string>> {
