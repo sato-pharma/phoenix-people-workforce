@@ -67,11 +67,12 @@ export function DayDetailView({ view }: { view: PhoenixCrmDayDetail }) {
       >
         <CrmBlock title="The day">
           {/* 🔴 Three figures apart. There is no combined number on this page. And they are the
-              CALENDAR CELL's own figures — only the visits that count in a KPI — so the grid and the
+              CALENDAR CELL's own figures — the visits that count as visits, a customer still waiting for
+              validation included, so the cards never say "in the KPIs" — and the grid and the
               page the grid links to can never print two different numbers for one Tuesday. */}
           <CrmStatGrid>
-            <CrmStat label="AM" note="Counted in the KPIs" value={counts.am} />
-            <CrmStat label="PM" note="Counted in the KPIs" value={counts.pm} />
+            <CrmStat label="AM" note="Counted as visits" value={counts.am} />
+            <CrmStat label="PM" note="Counted as visits" value={counts.pm} />
             <CrmStat label="Pharmacies" note="Counted apart, never inside AM or PM" value={counts.pharmacies} />
             <CrmStat label="Territory" value={territory.name} />
           </CrmStatGrid>

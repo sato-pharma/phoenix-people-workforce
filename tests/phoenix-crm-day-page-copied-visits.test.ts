@@ -96,6 +96,9 @@ export function runPhoenixCrmDayPageCopiedVisitsTests() {
   assert.match(table, /<Muted>\{COPIED_VISIT_NO_TIME\}<\/Muted>/);
 
   const page = source("src/components/phoenix-crm/day-detail-view.tsx");
+  // The AM and PM cards hold visits to customers still waiting for validation, which are in no KPI.
+  assert.equal(page.split('note="Counted as visits"').length - 1, 2, "both cards say what they count");
+  assert.doesNotMatch(page, /note="Counted in the KPIs"/, "🔴 a card never says KPIs over a visit that is in none");
   assert.match(page, /visit\.copiedFromOldSystem \? COPIED_VISIT_NO_TIME : cairoClock\(visit\.capturedAt\)/, "the card prints no midnight");
   assert.match(page, /pharmacy\.firstCapturedAt \? /, "nor does the pharmacy line");
   assert.match(page, /archiveHistoryNote\(archiveHistory\)/, "the page says why these are in no figure");
