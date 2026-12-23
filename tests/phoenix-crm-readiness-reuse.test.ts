@@ -76,6 +76,7 @@ async function sharedCopyIsDroppedByAListWriteOnly(): Promise<void> {
     "phoenix_crm_share_line_validation",
     "phoenix_crm_create_request",
     "phoenix_crm_decide_request",
+    "phoenix_crm_file_and_decide_request",
     "phoenix_crm_withdraw_request",
     "phoenix_crm_reverse_list_request",
     "phoenix_crm_move_customer",

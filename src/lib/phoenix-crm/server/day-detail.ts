@@ -103,7 +103,7 @@ export async function loadPhoenixCrmDayDetail(
   // 🔴 THE SAME BASIS AS THE CALENDAR CELL THAT OPENED THIS PAGE. `countsAsVisit` is the row's own answer
   // (`visitCountsAsVisit`: a visit to a customer still waiting for validation counts as a visit, owner 2026-11-27),
   // so the headline here equals the grid's figure; `countsInKpi` says why a visit is in no KPI, in words.
-  const { archiveHistory, awaitingApproval, awaitingValidation, counts, heldForValidation, pharmacies } = dayDetailCounts(
+  const { archiveHistory, awaitingApproval, awaitingValidation, counts, heldForValidation, pharmacies, recordingRefused, recordingWaiting, rejectedAtSave } = dayDetailCounts(
     day.visits.map((visit) => ({
       archiveHistory: visit.archiveHistory,
       capturedAt: visit.capturedAt,
@@ -115,6 +115,8 @@ export async function loadPhoenixCrmDayDetail(
       customerValidated: visit.customerValidated,
       listType: visit.listType,
       pharmacyName: visit.pharmacyName,
+      recordingReview: visit.recordingReview,
+      rejectedAtSave: visit.farVisitRejection !== undefined,
     })),
   );
 
@@ -140,6 +142,9 @@ export async function loadPhoenixCrmDayDetail(
     missedRecords,
     onLeave,
     pharmacies,
+    recordingRefused,
+    recordingWaiting,
+    rejectedAtSave,
     editsVisits: canEnterMissedRecords(viewer),
     privateCalendarEntries,
     privateCalendarUnread: privateCalendar.unread,

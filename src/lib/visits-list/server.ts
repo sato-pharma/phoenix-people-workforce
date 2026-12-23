@@ -17,12 +17,15 @@
  * this is a history screen, and it says which they are.
  */
 
-import { getEmployeeDirectoryRows, isActiveLifecycleStatus } from "@/lib/employees/employee-directory";
+import { cairoTodayIso } from "@/lib/crm/dates";
+import { getDoctorCoverageConfig } from "@/lib/crm/doctor-coverage-config";
+import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
 import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { canOpenSubject, type FieldActivityAccess } from "@/lib/field-activity/access";
 import { canonicalHrIdKey, hrIdLookupKeys } from "@/lib/hr-id";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { leaversInScope, visitsReportPeople, type VisitsReportPerson } from "@/lib/visits-list/people";
 import {
   brickOptions,
   countByList,
@@ -36,28 +39,11 @@ import {
   type VisitsReportSource,
 } from "@/lib/visits-list/rules";
 
-export type VisitsReportPerson = {
-  hrId: string;
-  name: string;
-  jobTitle: string | null;
-  areaName: string | null;
-  lineName: string | null;
-};
-
-/** The people this viewer may run the report on — the picker IS the scope. */
+/** The people this viewer may run the report on, leavers included (people.ts) — the picker IS the scope. */
 export async function loadVisitsReportPeople(access: FieldActivityAccess): Promise<VisitsReportPerson[]> {
-  const directory = await getEmployeeDirectoryRows();
-  return directory
-    .filter((row) => isActiveLifecycleStatus(row.employmentStatus))
-    .filter((row) => canOpenSubject(access, row.hrId))
-    .map((row) => ({
-      areaName: row.areaName ?? null,
-      hrId: row.hrId,
-      jobTitle: row.jobTitle ?? null,
-      lineName: row.lineName ?? null,
-      name: row.displayName || row.fullName,
-    }))
-    .sort((left, right) => left.name.localeCompare(right.name));
+  const [directory, config] = await Promise.all([getEmployeeDirectoryRows({ includeInactive: true }), getDoctorCoverageConfig()]);
+  const leftHisTeam = leaversInScope({ employees: directory, lineOverrides: config.lineOverrides, role: access.role, viewerHrId: access.viewerHrId });
+  return visitsReportPeople(directory, (hrId) => canOpenSubject(access, hrId) || leftHisTeam(hrId), cairoTodayIso());
 }
 
 export type VisitsReport = {
@@ -185,10 +171,10 @@ async function companionsOf(visitIds: string[]): Promise<Map<string, CompanionRo
 
 /**
  * The report for one person. The caller has already resolved the viewer's Field Activity access; this
- * asks `canOpenSubject` again, so no route can hand it a person outside the viewer's scope.
+ * looks the person up in the picker's own list again, so no route can hand it a person outside the
+ * viewer's scope.
  */
 export async function loadVisitsReport(access: FieldActivityAccess, query: VisitsReportQuery): Promise<VisitsReport | null> {
-  if (!canOpenSubject(access, query.personHrId)) return null;
   const people = await loadVisitsReportPeople(access);
   const subjectKey = canonicalHrIdKey(query.personHrId);
   const person = people.find((entry) => canonicalHrIdKey(entry.hrId) === subjectKey);

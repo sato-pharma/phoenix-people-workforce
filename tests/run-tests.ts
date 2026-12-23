@@ -2357,6 +2357,7 @@ import { runPhoenixCrmListCurationTests } from "./phoenix-crm-list-curation.test
 import { runPhoenixCrmPlanBoardTests } from "./phoenix-crm-plan-board.test.ts";
 import { runPhoenixCrmRefuseValidationTests } from "./phoenix-crm-refuse-validation.test.ts";
 import { runPhoenixCrmSuperAdminApprovalIsFinalTests } from "./phoenix-crm-super-admin-approval-is-final.test.ts";
+import { runPhoenixCrmApprovedBuildingHospitalTests } from "./phoenix-crm-approved-building-hospital.test.ts";
 import { runPhoenixCrmBuildingRejectClosesReviewsTests } from "./phoenix-crm-building-reject-closes-reviews.test.ts";
 import { runPhoenixCrmPlaceNotesTests } from "./phoenix-crm-place-notes.test.ts";
 import { runPhoenixCrmPlaceChecksSpeedTests } from "./phoenix-crm-place-checks-speed.test.ts";
@@ -2374,6 +2375,7 @@ import { runPhoenixCrmLineLookalikesTests } from "./phoenix-crm-line-lookalikes.
 import { runPhoenixCrmApprovedPlaceWordsTests } from "./phoenix-crm-approved-place-words.test.ts";
 import { runPhoenixCrmLineTwinsTests } from "./phoenix-crm-line-twins.test.ts";
 import { runPhoenixCrmLineTwinArrivalTests } from "./phoenix-crm-line-twins-arrivals.test.ts";
+import { runPhoenixCrmListAnswersTests } from "./phoenix-crm-list-answers.test.ts";
 import { runPhoenixCrmPlaceCheckDecisionFixesTests } from "./phoenix-crm-place-check-decision-fixes.test.ts";
 import { runPhoenixCrmPlanDeadlineTests } from "./phoenix-crm-plan-deadline.test.ts";
 import { runPhoenixCrmPlanWeeklyOnlyTests } from "./phoenix-crm-plan-weekly-only.test.ts";
@@ -3001,6 +3003,7 @@ import { runRecruitmentFoldersNowrapLockTests } from "./recruitment-folders-nowr
 import { runSpotlightChequeGeneratorTests } from "./spotlight-cheque-generator.test.ts";
 import { runSpotlightHideValueTests, runSpotlightSheetDesignTests } from "./spotlight-sheet-design.test.ts";
 import { runSpotlightRepSelfTests } from "./spotlight-rep-self.test.ts";
+import { runFieldCrmExportsAndIdsTests } from "./field-crm-exports-and-ids.test.ts";
 import { runSpotlightPortalLookTests } from "./spotlight-portal-look.test.ts";
 import { runPortalSingleHeaderTests } from "./portal-single-header.test.ts";
 import { runFlexWrapShrinkGuardTests } from "./flex-wrap-shrink-guard.test.ts";
@@ -3609,7 +3612,10 @@ import { runWhatsAppLiveChatGapsTests } from "./whatsapp-live-chat-gaps.test.ts"
 import { runWhatsAppTypedListAnswerTests } from "./whatsapp-typed-list-answer.test.ts";
 import { runFuelPriceCardTests, runFuelPricePagesTests, runFuelPriceWatchTests, runFuelPriceWiringTests, runFuelRateSumsTests } from "./outstation-fuel-price-watch.test.ts";
 import { runHiringScanInboxTests } from "./hiring-document-scan-inbox.test.ts";
+import { runSosWeeklyReviewFixesTests } from "./sos-weekly-review-fixes.test.ts";
 import { runHeadOfficeAttendanceCellLinkTests, runStoredSupportNoticeRemapTests, runSupportNoticeReviewLinkTests } from "./dead-links-attendance-cell-and-support-notice.test.ts";
+import { runRecruitmentReviewFixesTests } from "./recruitment-review-fixes.test.ts";
+import { runWeeklyVanishedDepotSalesTests } from "./weekly-vanished-depot-sales.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -9407,6 +9413,10 @@ await runTest(
   "Phoenix CRM closes the reviews a rejected building strands (Place checks, the pass to 9.5, 23 Nov 2026: two real reviews sat pending on retired places, counted in \"over 72 hours\" with nothing left to decide): the reject loop closes a review still pending on the place it just retired — that place only, never by customer — as the building's own decision with one validation_review_rejected event and no notice of its own; taking the rejection back reopens exactly those reviews, stamped at the building's retired_at by its decider with no stored advice, before the holds are read; both functions stay SECURITY DEFINER and service-role only",
   runPhoenixCrmBuildingRejectClosesReviewsTests,
 );
+await runTest(
+  "Phoenix CRM: approving a hospital's building validates the hospital on the rep's list, dated with that approval",
+  runPhoenixCrmApprovedBuildingHospitalTests,
+);
 
 await runTest(
   "Phoenix CRM Place checks survives a grown field (production outage 2026-10-07: the page crashed with UND_ERR_HEADERS_OVERFLOW once active places crossed ~395): the id-keyed reads go through selectByIds, which dedupes and drops nullish ids, keeps every .in() chunk (IN_ID_CHUNK) below the ~395 overflow cliff and keyset-pages each chunk on id so the 1,000-row cap cannot shorten it; dedupeIds drops nulls and empties and keeps order; and neither loadValidatedPlaces nor loadValidationReviews issues a bare .in() any more; and the validated-places pages walk the primary key while the newest-first order is made in code (production read audit, 2026-10-28)",
@@ -9446,6 +9456,11 @@ await runTest(
 await runTest(
   "Phoenix CRM shares a validation across the three lines whichever side comes second (owner, 2026-12-17: \"FIX THE FAULT\" — 21 doctors were missed): a customer loaded from a sheet, brought back, moved, renamed or freed by a withdrawn drop takes the validation his twin already had, he alone and with no place moved; an approved add shares the customer it validates; a sheet is one read of its area; a removed source's copies are offered to the third line; and a customer sent back with a rejected building still waits for the Super Admin",
   runPhoenixCrmLineTwinArrivalTests,
+);
+
+await runTest(
+  "Phoenix CRM list decisions and the Focus list answer what happened (review, 2026-12-23): the manager who took a request's first step and presses again reads that it is with SFE while anybody else is refused, an add graded differently the second time is told which grades were saved, the SFE's own drop or bring-back is filed and decided in one database call, the Focus list picker holds every territory the viewer holds himself, a Campaign visit holder is never pushed by its id and a push sent again is the row he has, and the list sheet gives a waiting customer his own hours, never an archived namesake's",
+  runPhoenixCrmListAnswersTests,
 );
 
 await runTest(
@@ -14124,9 +14139,13 @@ await runTest("petrol prices: a new price is told once, to the Super Admin, neve
 await runTest("petrol prices: the card on Outstation Policy counts three finished months of fuel really paid, and says when its price is old", runFuelPriceCardTests);
 await runTest("petrol prices: the daily job is guarded, scheduled and declared", runFuelPriceWiringTests);
 await runTest("the office scanner (23 Dec 2026): a scanned paper files itself only when the person and the paper are both certain, and every doubt is a question", runHiringScanInboxTests);
+await runTest("Source of Sales and weekly sales, the 23 Dec 2026 review: a deleted upload leaves the month's totals, a row with no readable date is filed under the sheet's month and said so, a weekly cell left off one sheet is never booked twice, a weekly upload counts only once its rows are in, a dead save never makes the retry a repeat, a locked closing is refused before anything is written, one sheet of a group is still recognised, a month-cycle is the first of its month, a name alone matches nobody, a switched-off customer row is never a candidate, and a weekly database failure is said in our words", runSosWeeklyReviewFixesTests);
 await runTest("dead links: a Head Office attendance day cell opens that person's day on the Fingerprint Report, a real page, and only for a viewer who can open it", runHeadOfficeAttendanceCellLinkTests);
 await runTest("dead links: the button on a new HR support request notice opens the HR review screen, a real page", runSupportNoticeReviewLinkTests);
 await runTest("dead links: a stored support notice carrying the retired /admin/notifications address opens the HR review screen when read", runStoredSupportNoticeRemapTests);
+await runTest("field CRM exports and stored ids (23 Dec 2026): the eleventh export in a minute is refused in words the page shows, an unreadable limit answers a sentence, a mapping stores the HR id as it is written, a file is named by the Cairo day, and a flagged visit counted elsewhere is not called uncounted", runFieldCrmExportsAndIdsTests);
+await runTest("the recruitment review's fixes (23 Dec 2026): one booking to a session's slot and its own Zoom meeting kept until the slot is saved, a session moves over its own neighbours, a seat that could not be read is said as that on the joining form and on Mark as hired, a Facebook lead nobody asked Meta about keeps its attempt, a job title's author is stored in the stored spelling, and Facebook's size limit is counted in bytes before the body is read", runRecruitmentReviewFixesTests);
+await runTest("weekly sales on an earlier sheet that the distributor's last sheet of the month no longer holds are named on the Weekly Sales Dashboard, in the viewer's own scope and selection, and no figure changes", runWeeklyVanishedDepotSalesTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

@@ -68,6 +68,9 @@ export function runProbationDashboardTests() {
   assert.match(svc, /PERFORMANCE: loads ALL active cases/i, "documented bulk-load approach");
   assert.match(svc, /\.in\("case_id", caseIds\)/, "children fetched in bulk by case_id IN (...)");
   assert.match(svc, /Promise\.all\(\[/, "bulk queries run together");
+  // Names through the shared lookup (every spelling of an id), never a hand-rolled exact match.
+  assert.match(svc, /namesByHrId\(nameLookupHrIds\),/, "employee and manager names come from the shared lookup");
+  assert.doesNotMatch(svc, /from\("employees"\)\.select\("hr_id, full_name, nickname"\)/, "no exact-match name read over employees");
   // Reuses the pure engines (no re-implementation).
   assert.match(svc, /computeProbationScore\(/, "reuses the scoring engine");
   assert.match(svc, /detectContradictions\(/, "reuses the contradiction engine");

@@ -6,6 +6,7 @@ import type { AuditLogInput } from "../src/lib/admin/audit.ts";
 import { SalesWorkflowError } from "../src/lib/sales/contracts.ts";
 import { deleteWeeklyBatch, retagWeeklyBatch } from "../src/lib/sales/weekly/service.ts";
 import { fakeSupabaseClient } from "./fixtures/fake-supabase-table.ts";
+import { withPostgrestStandIn } from "./support/postgrest-stand-in.ts";
 
 /**
  * A DELETED OR RE-TAGGED WEEKLY UPLOAD SAYS WHO DID IT, WHEN, AND WHICH UPLOAD IT WAS.
@@ -220,34 +221,35 @@ async function aRetagRecordsTheWeekItMovedFromAndTo() {
   );
 }
 
-async function aRetagWhoseRowsCannotFollowStillRecordsTheHeaderMove() {
+// Until 23 Dec 2026 the header stayed on the new week while its rows stayed on the old one, and the audit
+// row was the only thing that said so. The header now goes back, so the upload is whole on its old week
+// and there is no move to record.
+async function aRetagWhoseRowsCannotFollowPutsTheHeaderBack() {
   const client = seededClient({ failOn: { weekly_sales_rows: "canceling statement due to statement timeout" } });
   const audit = recordingAuditWriter();
 
-  await assert.rejects(
-    retagWeeklyBatch(
-      { actorLoginId: "B-10", batchId: BATCH_ID, cycleMonth: "2026-08-01", weekNumber: 4 },
-      { client: client as never, writeAudit: audit.writeAudit },
-    ),
-    (error: unknown) => error instanceof SalesWorkflowError && error.status === 500,
-    "a re-tag whose rows could not be moved still fails, exactly as before",
+  // Inside the in-memory database: this failure is logged, and the error log must reach no real one.
+  await withPostgrestStandIn({ tables: {} }, async () => {
+    await assert.rejects(
+      retagWeeklyBatch(
+        { actorLoginId: "B-10", batchId: BATCH_ID, cycleMonth: "2026-08-01", weekNumber: 4 },
+        { client: client as never, writeAudit: audit.writeAudit },
+      ),
+      (error: unknown) =>
+        error instanceof SalesWorkflowError &&
+        error.status === 500 &&
+        error.message ===
+          "Could not move the weekly upload's rows to week 4 of August 2026, so it was left on week 2 of September 2026. Try again.",
+      "a re-tag whose rows could not be moved still fails, in our own words and never the database's",
+    );
+  });
+  const header = client.rows("weekly_sales_batches").find((row) => row.id === BATCH_ID);
+  assert.deepEqual(
+    [header?.cycle_month, header?.week_number],
+    ["2026-09-01", 2],
+    "the header is put back on the week its rows are still on: an upload is never left on one week with its rows on another",
   );
-  assert.equal(
-    client.rows("weekly_sales_batches").find((row) => row.id === BATCH_ID)?.week_number,
-    4,
-    "the header had already moved by then, which is why the audit row cannot wait for the rows",
-  );
-  assert.equal(
-    audit.written.length,
-    1,
-    "the header move is still recorded: a header on one week with its rows on another would otherwise leave no trace",
-  );
-  assert.equal(audit.written[0].newValues?.rowsRetagged, false, "and the row says the rows did not follow");
-  assert.match(
-    audit.written[0].summary,
-    /but its stored rows could not be moved with it\.$/,
-    "and so does the summary the audit log screen shows",
-  );
+  assert.equal(audit.written.length, 0, "and no audit row records a move that did not happen");
 }
 
 async function aRetagOfAMissingUploadWritesNothing() {
@@ -293,7 +295,7 @@ export async function runWeeklyBatchAuditTests() {
   await aDeleteRecordsWhoRemovedWhichUpload();
   await aDeleteThatFindsNoUploadWritesNothing();
   await aRetagRecordsTheWeekItMovedFromAndTo();
-  await aRetagWhoseRowsCannotFollowStillRecordsTheHeaderMove();
+  await aRetagWhoseRowsCannotFollowPutsTheHeaderBack();
   await aRetagOfAMissingUploadWritesNothing();
   theRouteHandsTheActingUserToBothWrites();
 }

@@ -182,6 +182,45 @@ type HalfDayVacationDbRow = {
 type HalfDayVacationPart = "am_only" | "pm_only";
 
 /**
+ * The half each employee-day has on approved leave. A day with BOTH halves approved is a whole day off,
+ * so it is left out: it is then judged as a full-day leave (hasApprovedLeave with no half), never as one
+ * half still owed.
+ */
+export function approvedHalfDayParts(
+  rows: ReadonlyArray<HalfDayVacationDbRow>,
+  dateFrom: string,
+  dateTo: string,
+): Map<string, HalfDayVacationPart> {
+  const map = new Map<string, HalfDayVacationPart>();
+  const wholeDays = new Set<string>();
+  for (const row of rows) {
+    const hrId = normalizeHrId(row.employee_hr_id);
+    const part = row.day_part as HalfDayVacationPart;
+    if (!hrId || (part !== "am_only" && part !== "pm_only")) continue;
+    // A half-day vacation is, by definition, a single date — but iterate the
+    // (start, end) range defensively rather than assuming start === end.
+    const start = row.start_date;
+    const end = row.end_date || row.start_date;
+    let cursor = start;
+    let guard = 0;
+    while (cursor <= end && guard < 31) {
+      if (cursor >= dateFrom && cursor <= dateTo) {
+        const key = `${hrId}|${cursor}`;
+        const known = map.get(key);
+        if (known && known !== part) wholeDays.add(key);
+        map.set(key, part);
+      }
+      const next = new Date(`${cursor}T00:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      cursor = next.toISOString().slice(0, 10);
+      guard += 1;
+    }
+  }
+  for (const key of wholeDays) map.delete(key);
+  return map;
+}
+
+/**
  * Approved half-day (Am/Pm Only) vacations, keyed by `${normalizedHrId}|${dateIso}`.
  * An approved half-day vacation covers exactly one half of the shift — the other
  * half is expected to carry a punch and must not be judged against the FULL day's
@@ -197,8 +236,7 @@ async function loadApprovedHalfDayVacationMap(
   dateFrom: string,
   dateTo: string,
 ): Promise<Map<string, HalfDayVacationPart>> {
-  const map = new Map<string, HalfDayVacationPart>();
-  if (employeeHrIds.length === 0) return map;
+  if (employeeHrIds.length === 0) return new Map();
   try {
     const supabase = getSupabaseAdmin();
     // Paged: a fixed cap would drop later half-day vacations, and their days would be judged as full days.
@@ -214,29 +252,12 @@ async function loadApprovedHalfDayVacationMap(
       "id",
     );
 
-    for (const row of data) {
-      const hrId = normalizeHrId(row.employee_hr_id);
-      const part = row.day_part as HalfDayVacationPart;
-      if (!hrId || (part !== "am_only" && part !== "pm_only")) continue;
-      // A half-day vacation is, by definition, a single date — but iterate the
-      // (start, end) range defensively rather than assuming start === end.
-      const start = row.start_date;
-      const end = row.end_date || row.start_date;
-      let cursor = start;
-      let guard = 0;
-      while (cursor <= end && guard < 31) {
-        if (cursor >= dateFrom && cursor <= dateTo) map.set(`${hrId}|${cursor}`, part);
-        const next = new Date(`${cursor}T00:00:00Z`);
-        next.setUTCDate(next.getUTCDate() + 1);
-        cursor = next.toISOString().slice(0, 10);
-        guard += 1;
-      }
-    }
+    return approvedHalfDayParts(data, dateFrom, dateTo);
   } catch {
     // Best-effort: if v2_vacation_requests is unavailable, fall back to judging
     // the full day rather than failing the whole report.
+    return new Map();
   }
-  return map;
 }
 
 const fingerprintReportColumns: FingerprintReportColumn[] = [

@@ -85,6 +85,13 @@ export type DuplicateUploadCandidate = {
   totalQtyAt?: (period: string | null) => number;
   /** The fingerprint of the bytes this batch is read from (upload-fingerprint.ts); absent, none is compared. */
   fileSha256?: string | null;
+  /**
+   * The fingerprint of EACH file, when the batch is read from several (uploadMemberFingerprints). A batch
+   * of several files stores one combined fingerprint, which no single file of it matches: without these a
+   * sheet first uploaded in a group and sent again alone, or in another group, under another month was
+   * not recognised as the same bytes.
+   */
+  fileSha256Members?: readonly string[] | null;
 };
 
 /** One row of the file being saved, as totalValueAtPeriod re-prices it. */
@@ -145,7 +152,23 @@ export type StoredUploadBatch = {
   total_rows: unknown;
   total_qty: unknown;
   total_value: unknown;
+  /** When it was written: read only to tell a save in flight from one that died (countsAsStoredUpload). */
+  created_at?: unknown;
 };
+
+// A `pending` batch is a save in flight, or one that died part way: the stale-pending cleanup removes
+// those only once they are six hours old, on a job that runs once a day. Only a fresh one can be this
+// same file being stored right now; an old one never became sales, and a refusal on it named an upload
+// that appears in no list and blocked the retry under the right month for up to a day.
+const PENDING_SAVE_WINDOW_MS = 15 * 60 * 1000;
+
+/** Whether a stored batch can make a new upload a repeat: a validated one, or a save still in flight. */
+export function countsAsStoredUpload(row: { status: unknown; created_at?: unknown }, now: number = Date.now()): boolean {
+  if (row.status === "validated") return true;
+  if (row.status !== "pending") return false;
+  const createdAt = typeof row.created_at === "string" ? Date.parse(row.created_at) : Number.NaN;
+  return Number.isFinite(createdAt) && now - createdAt < PENDING_SAVE_WINDOW_MS;
+}
 
 // total_qty and total_value are numeric(18,6), and both save steps build them as float sums — one
 // rounds to 6 places before the insert, the other leaves the rounding to Postgres. The same file
@@ -168,7 +191,7 @@ export function pickDuplicateUploadClash(
   const period = candidate.period ?? null;
 
   const clash = rows.find((row) => {
-    if (row.status === "blocked") return false;
+    if (!countsAsStoredUpload(row)) return false;
     if (row.file_name !== fileName) return false;
     const rowPeriod = typeof row.period === "string" ? row.period : null;
     if (rowPeriod === period) return false;
@@ -205,7 +228,7 @@ export async function findDuplicateUploadBatch(
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("source_of_sales_import_batches")
-    .select("id,period,file_name,status,total_rows,total_qty,total_value")
+    .select("id,period,file_name,status,total_rows,total_qty,total_value,created_at")
     .eq("distributor_code", input.distributorCode)
     .eq("file_name", fileName)
     .eq("total_rows", input.totalRows)
@@ -279,24 +302,41 @@ export type StoredFingerprintBatch = {
   total_rows: unknown;
   total_value: unknown;
   file_sha256: unknown;
+  /** Each file's own fingerprint, on a batch read from several; null or absent on any other batch. */
+  file_sha256_members?: unknown;
 };
+
+const cleanDigest = (value: unknown) => String(value ?? "").trim().toLowerCase();
+
+/** Every fingerprint a new upload answers to: its own, and each file's when it is read from several. */
+function candidateFingerprints(candidate: { fileSha256?: string | null; fileSha256Members?: readonly string[] | null }): string[] {
+  return [...new Set([candidate.fileSha256, ...(candidate.fileSha256Members ?? [])].map(cleanDigest).filter(Boolean))];
+}
+
+/** Every fingerprint a stored batch answers to, by the same rule. */
+function storedFingerprints(row: StoredFingerprintBatch): string[] {
+  const members = Array.isArray(row.file_sha256_members) ? row.file_sha256_members : [];
+  return [row.file_sha256, ...members].map(cleanDigest).filter(Boolean);
+}
 
 /**
  * The first stored batch with these exact bytes under a different month or a different distributor, or
  * null. The same distributor and month is the replace flow and never a clash; a blocked batch never
- * became sales. Pure: the query only narrows the rows, this decides.
+ * became sales. The bytes are the same when the two share ANY fingerprint: the batch's own, or one file's
+ * on a batch read from several. Pure: the query only narrows the rows, this decides.
  */
 export function pickFingerprintClash(
   rows: readonly StoredFingerprintBatch[],
-  candidate: { distributorCode: string; period: string | null; fileSha256?: string | null },
+  candidate: { distributorCode: string; period: string | null; fileSha256?: string | null; fileSha256Members?: readonly string[] | null },
 ): DuplicateUploadMatch | null {
-  const digest = String(candidate.fileSha256 ?? "").trim().toLowerCase();
+  const digest = cleanDigest(candidate.fileSha256);
   if (!digest) return null;
+  const wanted = new Set(candidateFingerprints(candidate));
   const period = candidate.period ?? null;
   const distributor = candidate.distributorCode.trim().toUpperCase();
   const clash = rows.find((row) => {
-    if (row.status === "blocked") return false;
-    if (String(row.file_sha256 ?? "").trim().toLowerCase() !== digest) return false;
+    if (!countsAsStoredUpload(row)) return false;
+    if (!storedFingerprints(row).some((stored) => wanted.has(stored))) return false;
     const rowPeriod = typeof row.period === "string" ? row.period : null;
     const rowDistributor = String(row.distributor_code ?? "").trim().toUpperCase();
     return rowPeriod !== period || rowDistributor !== distributor;
@@ -320,12 +360,15 @@ export async function findFingerprintClash(input: {
   distributorCode: string;
   period: string | null;
   fileSha256?: string | null;
+  fileSha256Members?: readonly string[] | null;
 }): Promise<DuplicateUploadMatch | null> {
-  const digest = String(input.fileSha256 ?? "").trim().toLowerCase();
+  const digest = cleanDigest(input.fileSha256);
   if (!digest) return null;
+  const columns =
+    "id,period,file_name,status,distributor_code,distributor_name,created_at,total_rows,total_value,file_sha256,file_sha256_members";
   const { data, error } = await getSupabaseAdmin()
     .from("source_of_sales_import_batches")
-    .select("id,period,file_name,status,distributor_code,distributor_name,created_at,total_rows,total_value,file_sha256")
+    .select(columns)
     .eq("file_sha256", digest)
     .neq("status", "blocked")
     .order("created_at", { ascending: true })
@@ -338,7 +381,37 @@ export async function findFingerprintClash(input: {
       503,
     );
   }
-  return pickFingerprintClash(data ?? [], input);
+  // The same bytes inside a batch read from SEVERAL files, either way round: a stored batch one of whose
+  // files is this upload's (or one of its files), and a stored one-file batch that is one of this upload's
+  // files. The combined fingerprint above matches neither.
+  const wanted = candidateFingerprints(input);
+  const members = wanted.filter((fingerprint) => fingerprint !== digest);
+  const [inAGroup, asOneFile] = await Promise.all([
+    getSupabaseAdmin()
+      .from("source_of_sales_import_batches")
+      .select(columns)
+      .overlaps("file_sha256_members", wanted)
+      .neq("status", "blocked")
+      .order("created_at", { ascending: true })
+      .limit(50),
+    members.length > 0
+      ? getSupabaseAdmin()
+          .from("source_of_sales_import_batches")
+          .select(columns)
+          .in("file_sha256", members)
+          .neq("status", "blocked")
+          .order("created_at", { ascending: true })
+          .limit(50)
+      : Promise.resolve({ data: [] as StoredFingerprintBatch[], error: null }),
+  ]);
+  if (inAGroup.error || asOneFile.error) {
+    throw new SalesWorkflowError(
+      "duplicate_check_failed",
+      "Could not check whether this file has already been imported. Try again in a minute.",
+      503,
+    );
+  }
+  return pickFingerprintClash([...(data ?? []), ...(inAGroup.data ?? []), ...(asOneFile.data ?? [])], input);
 }
 
 /** "14 Nov 2026" in Cairo, or null. */

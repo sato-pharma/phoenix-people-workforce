@@ -180,6 +180,12 @@ function matchesOperator(value: unknown, raw: string): boolean {
       const wanted = operand.replace(/^\{|\}$/g, "").split(",").filter(Boolean).map(unquote);
       return wanted.every((item) => value.map(String).includes(item));
     }
+    // `overlaps`: the two arrays share at least one item.
+    case "ov": {
+      if (!Array.isArray(value)) return false;
+      const wanted = operand.replace(/^\{|\}$/g, "").split(",").filter(Boolean).map(unquote);
+      return wanted.some((item) => value.map(String).includes(item));
+    }
     default:
       throw new UnsupportedFilter(`${operator}.${operand}`);
   }
@@ -197,7 +203,8 @@ function matchesCondition(row: Row, condition: string): boolean {
   }
   const dot = trimmed.indexOf(".");
   if (dot === -1) throw new UnsupportedFilter(trimmed);
-  return matchesOperator(row[trimmed.slice(0, dot)], trimmed.slice(dot + 1));
+  // Through matchesParam, so `column->>key` is read inside a group as it is outside one.
+  return matchesParam(row, trimmed.slice(0, dot), trimmed.slice(dot + 1));
 }
 
 function matchesParam(row: Row, key: string, raw: string): boolean {
@@ -208,6 +215,12 @@ function matchesParam(row: Row, key: string, raw: string): boolean {
   if (jsonKey !== undefined && deeper.length === 0 && !column.includes("->")) {
     const held = (row[column] as Row | null | undefined)?.[jsonKey];
     return matchesOperator(held != null && typeof held === "object" ? JSON.stringify(held) : held, raw);
+  }
+  // `column->key`: the same key kept as JSON. A key that is absent is null; a JSON null is a value, as Postgres has it.
+  const [jsonColumn, jsonOnlyKey, ...further] = key.split("->");
+  if (jsonOnlyKey && further.length === 0) {
+    const held = (row[jsonColumn] as Row | null | undefined)?.[jsonOnlyKey];
+    return matchesOperator(held === undefined ? null : JSON.stringify(held), raw);
   }
   if (key.includes("->")) throw new UnsupportedFilter(`${key}=${raw}`);
   return matchesOperator(row[key], raw);

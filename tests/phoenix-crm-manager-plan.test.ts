@@ -806,8 +806,8 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   const visitForm = source("src/components/phoenix-crm/visit-log-form.tsx");
   assert.match(
     visitForm,
-    /useState<PhoenixCrmVisitKind \| null>\(\s*form\.enteredAs === "rep" \? null : form\.ownVisitClosed && enteringManagerHasRep\(form\) \? "double" : "single",?\s*\)/,
-    "Double is pre-picked for a manager only where it can be saved, and nothing is pre-picked for a rep",
+    /useState<PhoenixCrmVisitKind \| null>\(\s*form\.enteredAs === "rep" \? null : form\.ownVisitClosed && enteringManagerHasRep\(form\) && !form\.ownVisitVacant \? "double" : "single",?\s*\)/,
+    "Double is pre-picked for a manager only where a rep is there to go with — never one who left — and nothing is pre-picked for a rep",
   );
 
   // His own visit log asks for no photo.
@@ -2008,9 +2008,19 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
 
   assert.match(
     visits,
-    /ownVisitVacant: enteredAs === "manager" && isVacantTerritory\(seat\) && managerOwnVisitClosed,/,
+    /ownVisitVacant: enteredAs === "manager" && \(isVacantTerritory\(seat\) \|\| occupantLeft\) && managerOwnVisitClosed,/,
     "the option re-opens only where nobody holds the seat, and only where it was closed in the first place",
   );
+  // 🔴 The form asks the SAVE's own question about a rep who left: the save files a manager's single visit
+  // on such a seat under My single visits, so the option must be pickable there, or the form offers only a
+  // Double or a Chain that would credit the leaver.
+  const formBody = functionBody(visits, "export async function loadVisitForm(");
+  assert.match(
+    formBody,
+    /enteredAs === "manager" && !isVacantTerritory\(seat\) && !isTest\s*\? everyOccupantLeft\(seatOccupants\(seat\), today\)/,
+    "read exactly where the save reads it: a manager, a seat somebody holds, the real world — and everyone on it, so a handover seat with one rep still working is not left",
+  );
+  assert.match(formBody, /everyOccupantLeft\(seatOccupants\(seat\), today\)\.catch\(\(\) => false\)/, "and an unreadable answer leaves the option as it was, never fails the form");
   const saveBody = functionBody(visits, "export async function saveVisit(");
   assert.match(
     saveBody,
@@ -2018,6 +2028,29 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
     "a vacant territory routes the visit; every territory with a rep still refuses it",
   );
   assert.match(saveBody, /filedAsOwnSingleVisit: false,/, "an ordinary visit says it stayed on this territory");
+
+  // ── A seat two people hold: the manager says which rep his double or chain visit was with ────────
+  // A handover puts the rep serving notice and the new hire on one seat, and the organogram's one "rep" is
+  // only the last of them it read — so a manager's double visit was always filed under that one, whoever
+  // was at the door. The rule itself is pinned in tests/phoenix-crm-rules.test.ts; this is the wiring.
+  assert.match(
+    formBody,
+    /seatReps: enteredAs === "manager" && otherReps\.length > 1 \? otherReps\.map\(\(hrId\) => \(\{ hrId, name: nameOf\(names, hrId\) \}\)\) : \[\],/,
+    "the form names both people only to a manager, and only on a seat two of them hold",
+  );
+  assert.match(formBody, /\.\.\.territoryPeople\(viewer\.org, \[seat\]\), \.\.\.seatOccupants\(seat\),/, "and reads both their names, never an HR id on screen");
+  assert.match(saveBody, /repHrId: enteredAs === "manager" \? visit\.repHrId : null,/, "the save hands his answer to the participant check, and never a rep's");
+  const logForm = source("src/components/phoenix-crm/visit-log-form.tsx");
+  assert.match(logForm, /const asksRep = seatReps\.length > 1 && \(kind === "double" \|\| kind === "chain"\);/, "asked only for a double or a chain, only where two hold the seat");
+  assert.match(logForm, /if \(asksRep && chosenRep === null\) return \{ ok: false, problem: CHOOSE_THE_REP \};/, "Log visit waits for the answer, in the save's own sentence");
+  assert.match(logForm, /repHrId: chosenRep\?\.hrId \?\? null,/, "and the answer travels with the visit");
+  assert.match(logForm, /\{asksRep \? \(/, "the question is drawn only when it is asked");
+  // His own place among the managers is found through `personKey`, never `===` on two HR ids.
+  assert.match(
+    formBody,
+    /chain\.find\(\(member\) => personKey\(member\.hrId\) === personKey\(viewer\.hrId\)\)\?\.position/,
+    "a login id that differs in case from the organogram's key still finds him",
+  );
 
   const filedBody = functionBody(visits, "async function fileAsOwnSingleVisit(");
   assert.match(
@@ -2048,6 +2081,11 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
     "the form offers My own visit on a vacant territory",
   );
   assert.match(visitForm, /\? MANAGER_OWN_VISIT_ON_VACANT_LINE/, "and says where the visit goes, instead of sending him to another screen");
+  assert.ok(
+    visitForm.includes('form.enteredAs === "manager" && form.ownVisitClosed && (form.ownVisitVacant || !enteringManagerHasRep(form)) ? ('),
+    "🔴 the line is drawn on a leaver's seat too: what this record does not keep is said before he fills it in",
+  );
+  assert.ok(MANAGER_OWN_VISIT_ON_VACANT_LINE.startsWith("No rep is working on this territory now."), "in words that fit a vacant seat and a rep who left");
   assert.equal(MANAGER_OWN_VISIT_ON_VACANT_NOTE, "Filed under My single visits", "the option says where it lands before he picks it");
   assert.match(
     MANAGER_OWN_VISIT_ON_VACANT_LINE,

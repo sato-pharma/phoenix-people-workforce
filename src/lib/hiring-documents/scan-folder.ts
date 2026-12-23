@@ -37,6 +37,29 @@ export function settledScanKeys(previous: ReadonlySet<string>, current: Iterable
   return [...current].filter((key) => previous.has(key));
 }
 
+/**
+ * One watch of the folder, look by look. `pile` is what was lying there when the watch began; `arrived` is what the
+ * scanner has finished since. The pile is answered on the second look, never the first: only a file that is the same
+ * on two looks goes in it, so a scan still being written as the page opened is not in it half-made. It arrives by
+ * itself once the scanner has finished it, like any other new scan.
+ */
+export function startScanWatch(): (current: Iterable<string>, isNew: (key: string) => boolean) => { arrived: string[]; pile: string[] | null } {
+  let previous: ReadonlySet<string> | null = null;
+  let lyingThere: ReadonlySet<string> | null = null;
+  return (current, isNew) => {
+    const seen = new Set(current);
+    const settled = previous === null ? null : settledScanKeys(previous, seen).filter(isNew);
+    previous = seen;
+    if (settled === null) return { arrived: [], pile: null };
+    if (lyingThere === null) {
+      lyingThere = new Set(settled);
+      return { arrived: [], pile: settled };
+    }
+    const pile = lyingThere;
+    return { arrived: settled.filter((key) => !pile.has(key)), pile: null };
+  };
+}
+
 function folderPicker(): FolderPicker | null {
   if (typeof window === "undefined") return null;
   const picker = (window as unknown as { showDirectoryPicker?: FolderPicker }).showDirectoryPicker;
