@@ -150,9 +150,9 @@ export function runPhoenixCrmDoubleVisitRequestsTests(): void {
     "a day before the visit day, and anything that is no day, is left for the rule to refuse",
   );
   assert.equal(withoutDoubleVisitDaysPassedSince("2026-10-17", "2026-10-17", "2026-10-18"), "2026-10-17", "what is no list is handed on as it came");
-  const requests = read("src/lib/phoenix-crm/server/double-visit-requests.ts");
+  const answerDoor = read("src/lib/phoenix-crm/server/double-visit-requests.ts");
   assert.match(
-    requests,
+    answerDoor,
     /const named = withoutDoubleVisitDaysPassedSince\(answer\.days, viewer\.visitDay, today\);\s+if \(Array\.isArray\(answer\.days\) && answer\.days\.length > 0 && Array\.isArray\(named\) && named\.length === 0\) return null;\s+const holidays = [^\n]+\s+const days = resolveDoubleVisitDays\(\{ days: named, cairoToday: today, holidays \}\);/,
     "🔴 the visit's save drops a passed day before the rule reads the days, and saves the visit when none is left",
   );

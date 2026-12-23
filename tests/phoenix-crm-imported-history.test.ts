@@ -199,6 +199,8 @@ export function runPhoenixCrmImportedHistoryTests() {
     "src/lib/phoenix-crm/server/daily-plan-report.ts": 1,
     "src/lib/phoenix-crm/server/day-route.ts": 2,
     "src/lib/phoenix-crm/server/double-visit-plans.ts": 1,
+    // The hold dropper asks "is this visit on file?" for the one id the phone made. A copied visit never holds it, so there is nothing to skip.
+    "src/lib/phoenix-crm/server/far-visit-safeguards.ts": 1,
     "src/lib/phoenix-crm/server/insight-reports.ts": 1,
     "src/lib/phoenix-crm/server/integrity-board.ts": 2,
     "src/lib/phoenix-crm/server/list.ts": 2,

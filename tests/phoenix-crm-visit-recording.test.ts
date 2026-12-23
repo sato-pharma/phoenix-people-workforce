@@ -235,7 +235,7 @@ export function runPhoenixCrmVisitRecordingTests(): void {
   assert.equal(recordingReviewRepLabel("refused"), "Not approved — it does not count");
 
   // It shows on his OWN visit list, for every reader, and an out-of-plan visit says it once, in its step pill.
-  assert.match(visits, /const reviewed = \{ \.\.\.visit, countsInKpi, recordingReview: recording\.reviewStatus \};/, "the day carries the approval to every reader, the rep included");
+  assert.match(visits, /const reviewed = \{ \.\.\.visit, countsInKpi, countsAsVisit: visit\.countsAsVisit && approved, recordingReview: recording\.reviewStatus \};/, "the day carries the approval to every reader, the rep included");
   assert.match(tab, /if \(!visit\.recordingReview \|\| visit\.unplanned\) return null;/, "an out-of-plan visit is not told twice");
   assert.match(tab, /\{recording \? <CrmPill tone=\{recording\.tone\}>\{recording\.label\}<\/CrmPill> : null\}/, "the pill is drawn on the visit's own row");
   assert.equal(unplannedVisitStatusLabel("admin_pending"), "Pending admin approval");

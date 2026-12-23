@@ -87,7 +87,7 @@ function checkTheMarkerStopsAtTheEvidence(): void {
   // Everything sent to the save function, by name. The block runs from the call to its closing parenthesis.
   const call = visits.indexOf('callPhoenixCrm<Row>("phoenix_crm_save_visit"');
   assert.ok(call !== -1, "the save function is called from here");
-  const end = visits.indexOf("\n  });", call);
+  const end = visits.indexOf("\n  })", call);
   assert.ok(end > call, "and the call has an end");
   const toTheSave = visits.slice(call, end + 1);
   // One argument may use it: the phone-clock gap, in minutes, which the save stores and dates nothing by.

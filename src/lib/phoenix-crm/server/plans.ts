@@ -700,7 +700,7 @@ export async function loadPlanner(viewer: PhoenixCrmViewer, raw: { seatId: unkno
   // His own planner says "you" — the rep reading "Drafted by Ahmed Samir" on Ahmed Samir's screen.
   const selfReader = seat.occupantHrId === viewer.hrId;
   const plan = planRow ? mapPlan(planRow, names, { ...territory, self: selfReader }) : null;
-  const weekDays = buildDays({ weekStart, cairoToday: today, itemRows, farApartKm: settings.farApartKm, isRamadan, activities, starts, holidays, leave, pendingLeave, seatId: seat.seatId });
+  const weekDays = buildDays({ weekStart, seatId: seat.seatId, cairoToday: today, itemRows, farApartKm: settings.farApartKm, isRamadan, activities, starts, holidays, leave, pendingLeave });
 
   const plannerCustomers: PlannerCustomer[] = customers.flatMap((row) => {
     const customerId = String(row.id);
