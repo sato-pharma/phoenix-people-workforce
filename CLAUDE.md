@@ -55,8 +55,9 @@ is listed in AGENTS.md §4, "THE GOLDEN RULES".
 - 🥇 **GOLDEN RULE — PICTURES: CLAUDE WRITES THE CHATGPT PROMPTS, HE SENDS THE PICTURES BACK, CLAUDE ASSEMBLES**
   (2026-12-23) — for any design with a picture the FIRST thing he gets is the EXACT prompt, ready to paste, one per
   picture (file to attach, size, room for the text), before any finished design; 🔴 **NEVER AN ORDINARY PICTURE** (his
-  word, same day): each prompt carries an idea that stops the eye, never a product on white beside props (plain white
-  only for a cut-out); no other picture tool, no stock photos; then assemble with HIS pictures and show it.
+  word, same day): each prompt carries ONE THOUGHT that the picture and the headline say together; a product on
+  white, a giant product or a pretty scene is NOT an idea (plain white only for a cut-out); no other picture tool, no
+  stock photos; then assemble with HIS pictures and show it.
 
 ## Approvals — never take these on yourself
 

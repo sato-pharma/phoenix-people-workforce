@@ -307,3 +307,5 @@ His words: "hot golden rule taree2t el shoghl lma neegy nedesign sowar hateedeny
 He said it after the Satoslim page cover was shown to him finished, built from a box picture already in the folder, with no prompt handed over first. The older line ("a design needing a picture, hand him the exact ChatGPT prompt") was a plain rule; it is now a golden rule and the order is fixed: prompts, his pictures, assembly.
 
 The first prompt under this rule asked for the box, a plate of chicken and a glass of water on plain white. He made it, sent it back and wrote: "el sora 3adya fashkh ana msh 3ayz el hagat el 3adsya di" (the picture is very ordinary, I do not want these ordinary things). So every prompt must carry an idea, never a product shot on white.
+
+The second round (a miniature world made of food, and the box as a giant on the Nile, both under the line "كل يوم خطوة") came back assembled and he wrote: "msh fahem el fekra da3eefa w tranditional fashkh is this the best u can do ?" (I do not get it, the idea is weak and very traditional). A spectacle is not an idea: the picture and the headline must say one thought together, understood in a second.
