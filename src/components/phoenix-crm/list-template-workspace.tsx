@@ -174,7 +174,7 @@ export function PhoenixCrmListTemplateWorkspace({ territories }: { territories: 
 
       {problem ? (
         <AdminCallout tone="danger">
-          <span>{problem}</span>
+          <span className="min-w-0 whitespace-pre-line break-words leading-6">{problem}</span>
         </AdminCallout>
       ) : null}
 
