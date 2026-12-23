@@ -11949,6 +11949,33 @@ $$;
 ALTER FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_file_and_decide_request(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_file_and_decide_request(p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_filed jsonb;
+  v_decided jsonb;
+begin
+  v_filed := public.phoenix_crm_create_request(p);
+  v_decided := public.phoenix_crm_decide_request(jsonb_build_object(
+    'request_id', v_filed ->> 'request_id',
+    'actor_hr_id', p ->> 'actor_hr_id',
+    'is_test', coalesce((p ->> 'is_test')::boolean, false),
+    'decision', p ->> 'decision',
+    'note', p ->> 'note',
+    'stage', p ->> 'stage'
+  ));
+  return v_filed || jsonb_build_object('status', v_decided -> 'status', 'final', v_decided -> 'final');
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_file_and_decide_request(p jsonb) OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_file_pharmacy_details(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -42620,6 +42647,39 @@ $$;
 ALTER FUNCTION public.phx_refuse_publication_delete() OWNER TO postgres;
 
 --
+-- Name: phx_register_failed_login(text, integer, integer, integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) RETURNS integer
+    LANGUAGE sql
+    SET search_path TO ''
+    AS $$
+  update public.app_auth_users as u
+  set
+    failed_login_attempts = case
+      when u.last_failed_login_at >= now() - make_interval(mins => p_window_minutes)
+        then u.failed_login_attempts + 1
+      else 1
+    end,
+    last_failed_login_at = now(),
+    locked_until = case
+      when (
+        case
+          when u.last_failed_login_at >= now() - make_interval(mins => p_window_minutes)
+            then u.failed_login_attempts + 1
+          else 1
+        end
+      ) >= p_max_failures
+        then now() + make_interval(mins => p_lock_minutes)
+      else u.locked_until
+    end
+  where lower(u.login_id) = lower(p_login_id)
+  returning u.failed_login_attempts;
+$$;
+
+ALTER FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) OWNER TO postgres;
+
+--
 -- Name: phx_reject_write_to_locked_closing(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -58744,7 +58804,9 @@ CREATE TABLE public.automated_payroll_settings (
     carry_late_expenses boolean DEFAULT false NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by_hr_id text,
-    CONSTRAINT automated_payroll_settings_id_check CHECK ((id = 1))
+    incentive_salary_months jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT automated_payroll_settings_id_check CHECK ((id = 1)),
+    CONSTRAINT automated_payroll_settings_incentive_salary_months_object CHECK ((jsonb_typeof(incentive_salary_months) = 'object'::text))
 );
 
 ALTER TABLE public.automated_payroll_settings OWNER TO postgres;
@@ -58760,6 +58822,12 @@ COMMENT ON TABLE public.automated_payroll_settings IS 'Automated Payroll switche
 --
 
 COMMENT ON COLUMN public.automated_payroll_settings.carry_late_expenses IS 'OFF lists late-approved trips only; ON adds them to the next open run''s Expenses step. Changed only while no run is in Part 2 or ready.';
+
+--
+-- Name: COLUMN automated_payroll_settings.incentive_salary_months; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.automated_payroll_settings.incentive_salary_months IS 'The salary month each finished semester''s incentive is worked out on, for everyone: {"2026-S2": "2026-12"}. A semester not named here is worked out on today''s salary. Set by the Super Admin on /workspace/incentive.';
 
 --
 -- Name: automated_payroll_standing_additions; Type: TABLE; Schema: public; Owner: postgres
@@ -110434,6 +110502,13 @@ REVOKE ALL ON FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) FRO
 GRANT ALL ON FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) TO service_role;
 
 --
+-- Name: FUNCTION phoenix_crm_file_and_decide_request(p jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_file_and_decide_request(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_file_and_decide_request(p jsonb) TO service_role;
+
+--
 -- Name: FUNCTION phoenix_crm_file_pharmacy_details(p jsonb); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -113023,6 +113098,13 @@ GRANT ALL ON FUNCTION public.phx_refuse_audit_trail_change() TO authenticated;
 
 REVOKE ALL ON FUNCTION public.phx_refuse_publication_delete() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_refuse_publication_delete() TO service_role;
+
+--
+-- Name: FUNCTION phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) TO service_role;
 
 --
 -- Name: FUNCTION phx_reject_write_to_locked_closing(); Type: ACL; Schema: public; Owner: postgres

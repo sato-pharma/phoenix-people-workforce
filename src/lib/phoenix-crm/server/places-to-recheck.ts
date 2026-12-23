@@ -24,6 +24,7 @@ import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { chunk, numberOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { canDecideFarVisitHolds } from "@/lib/phoenix-crm/server/far-visit-safeguards";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
+import { APPROVED_BUILDING_BASIS } from "@/lib/phoenix-crm/shared-place-rules";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -38,7 +39,7 @@ export const PLACES_TO_RECHECK_SHOWN = 60;
 const RECHECK_MAP_SIZE = { width: 256, height: 256, padding: 32 };
 const SAVED_PLACE_LABEL = "Customer's saved place";
 
-function placeOf(row: Row): RecheckPlace {
+export function placeOf(row: Row): RecheckPlace {
   return {
     id: String(row.id),
     customerId: String(row.customer_id),
@@ -53,7 +54,9 @@ function placeOf(row: Row): RecheckPlace {
     photoAccuracyMeters: numberOrNull(row.photo_accuracy_meters),
     pointSource: typeof row.point_source === "string" ? row.point_source : null,
     movedAt: typeof row.moved_at === "string" ? row.moved_at : null,
-    trusted: row.trusted_basis !== null && row.trusted_basis !== undefined,
+    // The hospital a building is (23 Dec 2026) names that building in its basis, but it stands on the rep's own
+    // two readings, as any capture does, so they are still compared.
+    trusted: row.trusted_basis !== null && row.trusted_basis !== undefined && (row.trusted_basis as Row).kind !== APPROVED_BUILDING_BASIS,
   };
 }
 

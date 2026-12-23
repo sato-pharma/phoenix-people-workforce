@@ -2357,6 +2357,7 @@ import { runPhoenixCrmListCurationTests } from "./phoenix-crm-list-curation.test
 import { runPhoenixCrmPlanBoardTests } from "./phoenix-crm-plan-board.test.ts";
 import { runPhoenixCrmRefuseValidationTests } from "./phoenix-crm-refuse-validation.test.ts";
 import { runPhoenixCrmSuperAdminApprovalIsFinalTests } from "./phoenix-crm-super-admin-approval-is-final.test.ts";
+import { runPhoenixCrmApprovedBuildingHospitalTests } from "./phoenix-crm-approved-building-hospital.test.ts";
 import { runPhoenixCrmBuildingRejectClosesReviewsTests } from "./phoenix-crm-building-reject-closes-reviews.test.ts";
 import { runPhoenixCrmPlaceNotesTests } from "./phoenix-crm-place-notes.test.ts";
 import { runPhoenixCrmPlaceChecksSpeedTests } from "./phoenix-crm-place-checks-speed.test.ts";
@@ -3611,6 +3612,7 @@ import { runFuelPriceCardTests, runFuelPricePagesTests, runFuelPriceWatchTests, 
 import { runHiringScanInboxTests } from "./hiring-document-scan-inbox.test.ts";
 import { runSosWeeklyReviewFixesTests } from "./sos-weekly-review-fixes.test.ts";
 import { runHeadOfficeAttendanceCellLinkTests, runStoredSupportNoticeRemapTests, runSupportNoticeReviewLinkTests } from "./dead-links-attendance-cell-and-support-notice.test.ts";
+import { runRecruitmentReviewFixesTests } from "./recruitment-review-fixes.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -9408,6 +9410,10 @@ await runTest(
   "Phoenix CRM closes the reviews a rejected building strands (Place checks, the pass to 9.5, 23 Nov 2026: two real reviews sat pending on retired places, counted in \"over 72 hours\" with nothing left to decide): the reject loop closes a review still pending on the place it just retired — that place only, never by customer — as the building's own decision with one validation_review_rejected event and no notice of its own; taking the rejection back reopens exactly those reviews, stamped at the building's retired_at by its decider with no stored advice, before the holds are read; both functions stay SECURITY DEFINER and service-role only",
   runPhoenixCrmBuildingRejectClosesReviewsTests,
 );
+await runTest(
+  "Phoenix CRM: approving a hospital's building validates the hospital on the rep's list, dated with that approval",
+  runPhoenixCrmApprovedBuildingHospitalTests,
+);
 
 await runTest(
   "Phoenix CRM Place checks survives a grown field (production outage 2026-10-07: the page crashed with UND_ERR_HEADERS_OVERFLOW once active places crossed ~395): the id-keyed reads go through selectByIds, which dedupes and drops nullish ids, keeps every .in() chunk (IN_ID_CHUNK) below the ~395 overflow cliff and keyset-pages each chunk on id so the 1,000-row cap cannot shorten it; dedupeIds drops nulls and empties and keeps order; and neither loadValidatedPlaces nor loadValidationReviews issues a bare .in() any more; and the validated-places pages walk the primary key while the newest-first order is made in code (production read audit, 2026-10-28)",
@@ -14125,6 +14131,7 @@ await runTest("dead links: a Head Office attendance day cell opens that person's
 await runTest("dead links: the button on a new HR support request notice opens the HR review screen, a real page", runSupportNoticeReviewLinkTests);
 await runTest("dead links: a stored support notice carrying the retired /admin/notifications address opens the HR review screen when read", runStoredSupportNoticeRemapTests);
 await runTest("field CRM exports and stored ids (23 Dec 2026): the eleventh export in a minute is refused in words the page shows, an unreadable limit answers a sentence, a mapping stores the HR id as it is written, a file is named by the Cairo day, and a flagged visit counted elsewhere is not called uncounted", runFieldCrmExportsAndIdsTests);
+await runTest("the recruitment review's fixes (23 Dec 2026): one booking to a session's slot and its own Zoom meeting kept until the slot is saved, a session moves over its own neighbours, a seat that could not be read is said as that on the joining form and on Mark as hired, a Facebook lead nobody asked Meta about keeps its attempt, a job title's author is stored in the stored spelling, and Facebook's size limit is counted in bytes before the body is read", runRecruitmentReviewFixesTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

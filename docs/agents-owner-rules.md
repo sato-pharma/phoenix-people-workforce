@@ -5307,7 +5307,8 @@ labels distributor code PS "Pharma Overseas (POS)"). The pharmacy stays OPTIONAL
 one is entered — a name, a stock answer, a code or a captured location — its NAME, a code (Pharma
 Overseas, Ibn Sina, or both — one is enough) and its captured LOCATION are all needed. It holds on every rep
 screen that takes a pharmacy's data: Add visit step 5, the visit's write-up when a pharmacy name is
-ADDED there, and Add a pharmacy. It amends two earlier rulings — "by its name alone" (2026-10-03) and
+ADDED there — or, since 23 Dec 2026, when a stock answer is added there to a visit that names no
+pharmacy, because that answer would otherwise belong to nobody — and Add a pharmacy. It amends two earlier rulings — "by its name alone" (2026-10-03) and
 "optional to add its location" (2026-10-09). What survives of them: no photo, no approval, no
 validation, and the pin is still a record nothing is measured against.
 
