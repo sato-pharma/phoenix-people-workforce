@@ -885,7 +885,7 @@ function EmployeePortalGreeting({ firstName }: { firstName: string }) {
 
   return (
     <p className="text-phx-xs font-black uppercase leading-tight tracking-[0.14em] text-orange-600 sm:tracking-[0.26em]">
-      <span className="sm:hidden">Phoenix</span>
+      <span className="hidden min-[360px]:inline sm:hidden">Phoenix</span>
       {greeting ? (
         <span className="hidden normal-case tracking-[0.02em] sm:inline">
           {greeting}, {firstName}
