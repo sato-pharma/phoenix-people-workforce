@@ -292,8 +292,10 @@ export async function collectHalfDayCandidates(input: { month: number; year: num
 
   // Saturday to Wednesday only: Friday is off and Thursday is a morning-only day with no afternoon
   // to miss. National holidays, company-wide CRM gap days and GPS gap days are nobody's half day.
+  // Nor today: a day still running has no afternoon yet.
   const judgedDays = days.filter(
     (day) =>
+      day < todayIso &&
       isFieldForceWorkingDay(day) &&
       !isFieldWorkforceThursday(day) &&
       !holidays.has(day) &&

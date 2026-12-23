@@ -227,6 +227,8 @@ export function runAutomatedPayrollDayCollisionTests() {
   };
   assert.match(bodyOf("getPayrollDayCollisions"), /loadConfirmedDeductionsOrThrow\(period\)/, "the early collision banner throws on a failed read");
   assert.match(bodyOf("getModuleDrift"), /failOnUnreadDeductions: true/, "and so does the stale-deduction check");
+  const moved = runService.slice(runService.indexOf("async function moduleMovedOnStep("));
+  assert.match(moved.slice(0, moved.indexOf("\n}\n")), /failOnUnreadDeductions: true/, "and the one that opens a locked Part 1 step");
   assert.match(
     readFileSync("src/lib/automated-payroll/recommend.ts", "utf8"),
     /const loadConfirmedDeductions = input\.failOnUnreadDeductions \? loadConfirmedDeductionsOrThrow : loadConfirmedDeductionsOrNobody;/,

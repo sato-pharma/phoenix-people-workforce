@@ -58,6 +58,18 @@ function ruleTests() {
   assert.equal(noPayslip.baseSalary, 12_000);
   assert.match(String(noPayslip.note), /No payslip was found for August 2026/);
   assert.match(String(resolveIncentiveSalary({ ...base, months: null }).note), /could not be read/, "a failed read is never 'not chosen'");
+  const unread = resolveIncentiveSalary({ ...base, payslips: null });
+  assert.equal(unread.baseSalary, 12_000);
+  assert.match(String(unread.note), /payslips could not be read/, "nor is a failed payslip read 'no payslip'");
+
+  // A manager's sales come from the closing of the line he is on today, so the Pedia rule must not be put
+  // on another line's sales: his salary is the chosen month's, his line stays the one the sales are for.
+  const manager = resolveIncentiveSalary({ ...base, salesFollowTodaysLine: true });
+  assert.equal(manager.baseSalary, 10_000);
+  assert.equal(manager.line, "CNS", "the rule follows the sales it scores");
+  assert.match(String(manager.note), /line and sales of today/, "and the tab says so");
+  const sameLine = resolveIncentiveSalary({ ...base, salesFollowTodaysLine: true, today: { baseSalary: 12_000, line: "Pedia" } });
+  assert.match(String(sameLine.note), /December 2026 payslip\.$/, "a manager who stayed reads the plain sentence");
 }
 
 async function storeTests() {
@@ -111,6 +123,11 @@ function wiringTests() {
   assert.ok(service.includes("baseSalary: incentiveSalary.baseSalary, basicSalary: fixedSalary.basicSalary,"), "the payout reads the chosen salary");
   assert.ok(service.includes("pediaSplitApplies({ line: incentiveSalary.line, semester: incentiveWindow?.semester,"), "and the Pedia rule reads the line of the same payslip");
   assert.ok(service.includes("resolveIncentiveWindow({ periods: incentivePeriods, serviceStart, todayPeriod })"), "the window knows when the person joined");
+  assert.ok(service.includes("const serviceStart = employee.hireDate;"), "on THIS record: sales never read a re-hired person's earlier one");
+  assert.ok(service.includes(">= serviceStart.slice(0, 7)"), "and neither does the salary the incentive uses");
+  assert.ok(service.includes("salesFollowTodaysLine: closingRows !== null,"), "a manager scored on the closing keeps the closing's line");
+  assert.ok(service.includes("payslips: payrollDashboard?.unread ? null"), "a failed payslip read is told apart from no payslip");
+  assert.ok(service.includes("closed: incentiveWindow.complete && !closingUnavailable"), "a semester whose closing could not be read is not called closed");
   assert.ok(service.includes("semester: resolveSemesterKey(todayPeriod), serviceStart, todayPeriod })"), "the running semester is measured apart from the finished one");
 
   const dashboard = readFileSync("src/components/employee-portal/employee-portal-dashboard.tsx", "utf8");

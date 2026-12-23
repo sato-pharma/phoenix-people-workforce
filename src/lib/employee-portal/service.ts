@@ -285,6 +285,8 @@ type EmployeePortalPayrollDashboard = {
   previousRecords: SalaryRecord[];
   records: PortalPayrollRecord[];
   scope: "all_time" | "batch";
+  /** The payslip read failed: `records` is empty because nothing was read, not because there are none. */
+  unread?: boolean;
 };
 
 type PortalCurrentUser = {
@@ -1158,7 +1160,7 @@ const resolvePortalCurrentUser = cache(async (access: AccessContext): Promise<Po
   return currentUser;
 });
 
-async function fetchPortalPayslipsForOneRecord(hrId: string): Promise<PortalPayrollRecord[]> {
+async function fetchPortalPayslipsForOneRecord(hrId: string, onUnread?: () => void): Promise<PortalPayrollRecord[]> {
   const supabase = getSupabaseAdmin();
   const normalizedHrId = normalizeHrId(hrId) ?? "";
   const canonicalHrId = normalizeHrIdForAccess(normalizedHrId);
@@ -1238,6 +1240,7 @@ async function fetchPortalPayslipsForOneRecord(hrId: string): Promise<PortalPayr
     return mapped;
   } catch (error) {
     logPortalFailure("payroll query exception", { error, hr_id: normalizedHrId });
+    onUnread?.();
     return [];
   }
 }
@@ -1246,10 +1249,10 @@ async function fetchPortalPayslipsForOneRecord(hrId: string): Promise<PortalPayr
  * The employee's own payslips, and those paid under an earlier record of theirs before a re-hire
  * (src/lib/employees/continuous-service.ts) — each row keeps the HR id it was paid under. Newest first.
  */
-async function fetchPortalPayslips(hrId: string): Promise<PortalPayrollRecord[]> {
+async function fetchPortalPayslips(hrId: string, onUnread?: () => void): Promise<PortalPayrollRecord[]> {
   const hrIds = ownAndEarlierRecordHrIds(hrId);
-  if (hrIds.length <= 1) return fetchPortalPayslipsForOneRecord(hrId);
-  const lists = await Promise.all(hrIds.map((value) => fetchPortalPayslipsForOneRecord(value)));
+  if (hrIds.length <= 1) return fetchPortalPayslipsForOneRecord(hrId, onUnread);
+  const lists = await Promise.all(hrIds.map((value) => fetchPortalPayslipsForOneRecord(value, onUnread)));
   const period = (record: PortalPayrollRecord) => (record.year ?? 0) * 100 + (record.month ?? 0);
   return lists.flat().sort((left, right) => period(right) - period(left));
 }
@@ -1472,7 +1475,10 @@ async function selectPortalSalesSeatContinuityRecords({
 }
 
 async function getEmployeePortalPayrollDashboard(hrId: string): Promise<EmployeePortalPayrollDashboard> {
-  const records = await fetchPortalPayslips(hrId);
+  let unread = false;
+  const records = await fetchPortalPayslips(hrId, () => {
+    unread = true;
+  });
   const sortedRecords = [...records].sort((left, right) => {
     const leftValue = (left.year ?? 0) * 12 + (left.month ?? 0);
     const rightValue = (right.year ?? 0) * 12 + (right.month ?? 0);
@@ -1487,6 +1493,7 @@ async function getEmployeePortalPayrollDashboard(hrId: string): Promise<Employee
     previousRecords: sortedRecords.slice(1) as SalaryRecord[],
     records: sortedRecords,
     scope: "batch",
+    unread,
   };
 }
 
@@ -3843,7 +3850,9 @@ export async function getMedicalRepPortalData(
       : null;
   const incentivePeriods = closingRows ? closingPeriodsOf(closingRows) : allTimeTrend.map((point) => point.period);
   // A month before the person joined is not a gap, and a semester that ended before they joined is not theirs.
-  const serviceStart = continuousServiceStartDate(employee.hrId, employee.hireDate);
+  // THIS record's own hire date, never the linked earlier one: sales never read a re-hired person's earlier
+  // record (continuous-service.ts), so its months must not read as a gap here either.
+  const serviceStart = employee.hireDate;
   const incentiveWindow = resolveIncentiveWindow({ periods: incentivePeriods, serviceStart, todayPeriod });
   const incentiveSemesterFinished = incentiveWindow ? isSemesterFinished(incentiveWindow.semester, todayPeriod) : false;
   // A manager whose closing could not be read, or whose seat resolves no reach (the 2026-10-26 closed
@@ -4227,7 +4236,13 @@ export async function getMedicalRepPortalData(
           return null;
         })
       : {},
-    payslips: payrollDashboard?.records ?? [],
+    // The payslips of this record only: a re-hired person's earlier job is not what this incentive is for.
+    payslips: payrollDashboard?.unread
+      ? null
+      : (payrollDashboard?.records ?? []).filter(
+          (row) => !serviceStart || `${row.year}-${String(row.month ?? "").padStart(2, "0")}` >= serviceStart.slice(0, 7),
+        ),
+    salesFollowTodaysLine: closingRows !== null,
     semester: incentiveWindow?.semester,
     today: { baseSalary: fixedSalary.baseSalary, line: employee.lineName },
     todayPeriod,
@@ -4377,7 +4392,7 @@ export async function getMedicalRepPortalData(
       incentiveSemesterLabel: incentiveWindow?.semesterLabel ?? null,
       finishedSemester:
         incentiveWindow && incentiveSemesterFinished
-          ? { closed: incentiveWindow.complete, paidIn: periodMonthLabel(semesterPayPeriod(incentiveWindow.semester)) }
+          ? { closed: incentiveWindow.complete && !closingUnavailable, paidIn: periodMonthLabel(semesterPayPeriod(incentiveWindow.semester)) }
           : null,
       incentiveLine: incentiveSalary.line,
       incentiveSalaryNote: incentiveSalary.note,

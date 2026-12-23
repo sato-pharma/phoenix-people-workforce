@@ -1292,7 +1292,8 @@ async function moduleMovedOnStep(
   if (!snapshot) return false;
   const period: PayrollPeriod = { month: run.month, year: run.year };
   const { members, sources, draftRows } = await loadRunContext(period, run.id);
-  const rows = await recommendStep({ access, period, stepKey, members, sources, draftRows });
+  // A failed read must refuse, never look like "the module moved": that would open a step Part 1 locked.
+  const rows = await recommendStep({ access, period, stepKey, members, sources, draftRows, failOnUnreadDeductions: true });
   const report = detectModuleDrift({
     stepKey,
     rows,

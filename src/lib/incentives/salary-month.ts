@@ -67,7 +67,13 @@ type PayslipSalary = {
 export function resolveIncentiveSalary(input: {
   /** Null when the choice could not be read. */
   months: IncentiveSalaryMonths | null;
-  payslips: readonly PayslipSalary[];
+  /** Null when they could not be read. */
+  payslips: readonly PayslipSalary[] | null;
+  /**
+   * True for a manager, whose sales are read from the closing of the line he is on TODAY. The rule must
+   * follow the sales it scores, so his line stays today's too and only his salary comes from the payslip.
+   */
+  salesFollowTodaysLine?: boolean;
   semester: SemesterKey | null | undefined;
   today: { baseSalary: number; line: string | null };
   todayPeriod: PeriodKey;
@@ -81,15 +87,26 @@ export function resolveIncentiveSalary(input: {
   if (!month) {
     return { ...today, note: `This uses today's salary: the salary month for ${semesterLabel(semester)} has not been chosen yet.` };
   }
+  if (!input.payslips) {
+    return { ...today, note: "The payslips could not be read just now, so this uses today's salary. Reload the page to try again." };
+  }
   const payslip = input.payslips.find(
     (row) => row.baseSalary > 0 && `${row.year}-${String(row.month ?? "").padStart(2, "0")}` === month,
   );
   if (!payslip) {
     return { ...today, note: `No payslip was found for ${periodMonthLabel(month)}, so this uses today's salary.` };
   }
+  const payslipLine = payslip.line?.trim() || today.line;
+  if (input.salesFollowTodaysLine && payslipLine !== today.line) {
+    return {
+      baseSalary: payslip.baseSalary,
+      line: today.line,
+      note: `This uses the salary on the ${periodMonthLabel(month)} payslip, with the line and sales of today, because the line has changed since.`,
+    };
+  }
   return {
     baseSalary: payslip.baseSalary,
-    line: payslip.line?.trim() || today.line,
+    line: payslipLine,
     note: `This uses the salary and line on the ${periodMonthLabel(month)} payslip.`,
   };
 }

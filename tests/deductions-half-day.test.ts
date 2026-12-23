@@ -445,6 +445,7 @@ export async function runDeductionsHalfDayTests(): Promise<void> {
       /countGpsTracesByDate\(\{ days: days\.filter\(\(day\) => day < todayIso\), visits, checkins \}\)/,
       "only ENDED Cairo days are counted: a day still to come sits at zero and hides a real GPS gap",
     );
+    assert.match(connector, /const judgedDays = days\.filter\(\s*\(day\) =>\s*day < todayIso &&/, "and today is never judged while its afternoon is still to come");
     assert.match(connector, /scanVisitsForRangeIncludingDeparted[<(]/, "a resigned rep's rows — and the manager's double visits on them — must stay in view");
     assert.match(connector, /includeResignedAgents: true/, "a resigned rep's check-ins must stay in view too");
     assert.match(connector, /rawValue: 0\.5/, "each half day is half a day, never a whole one");
