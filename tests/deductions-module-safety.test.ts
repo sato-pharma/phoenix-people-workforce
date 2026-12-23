@@ -347,16 +347,22 @@ export async function runDeductionsModuleSafetyTests(): Promise<void> {
       /don't block candidate generation on it/,
       "the CRM anomaly guard must no longer swallow its own failure — an outage disabled the very check meant to catch it",
     );
+    // Read from the seeding function's OWN body: the connector takes Cairo's date in another function
+    // too, and a whole-file match was satisfied by that one while this one still read the UTC date.
+    const suspectStart = crm.indexOf("export async function getSuspectDatesForMonth");
+    assert.ok(suspectStart > -1, "getSuspectDatesForMonth not found — has it been renamed?");
+    const suspectBody = crm.slice(suspectStart, crm.indexOf("\n}\n", suspectStart));
     assert.match(
-      crm,
+      suspectBody,
       /if \(date >= todayIso\) break;/,
       "only ENDED days may be seeded as zero; seeding future days, or today while it is still running, would lower the median and make the detector less sensitive",
     );
     assert.match(
-      crm,
+      suspectBody,
       /const todayIso = cairoTodayIso\(\);/,
       "and 'today' is Cairo's date: the UTC date is still yesterday for the first hours of every Cairo day",
     );
+    assert.doesNotMatch(suspectBody, /toISOString\(\)\.slice\(0, 10\)/, "never the UTC date");
     // The job-title read at the end of collectCrmCandidates must raise its failure. Dropping the
     // error left an empty roster, every draft filtered out, and a scan that looked clean and empty.
     const lastTitleRead = crm.lastIndexOf('await getSupabaseAdmin().from("employees").select("hr_id,job_title");');

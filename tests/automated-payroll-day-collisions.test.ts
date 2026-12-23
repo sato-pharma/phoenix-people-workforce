@@ -220,7 +220,9 @@ export function runAutomatedPayrollDayCollisionTests() {
     "the gate must read through the loader that throws on a failed read",
   );
   const throwing = readFileSync("src/lib/automated-payroll/deductions-source.ts", "utf8");
-  const throwingBody = throwing.slice(throwing.indexOf("export async function loadConfirmedDeductionsOrThrow"));
+  const throwingStart = throwing.indexOf("export async function loadConfirmedDeductionsOrThrow");
+  assert.ok(throwingStart > -1, "loadConfirmedDeductionsOrThrow not found — has it been renamed?");
+  const throwingBody = throwing.slice(throwingStart);
   assert.ok(
     !/\bcatch\b/.test(throwingBody.slice(0, throwingBody.indexOf("\n}\n"))),
     "and that loader must not swallow the error it exists to raise",

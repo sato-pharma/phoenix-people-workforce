@@ -92,13 +92,14 @@ export async function runDailyDisputeRefundTests() {
 
   // NULL and [] are opposite things. A decision whose days were CLEARED but that still charges a
   // typed amount lists no charged day, so the detected days are never read as charged: no share of
-  // the 500 is guessed for the disputed day, and the reviewer is told to settle it by hand.
+  // the 500 is guessed for the disputed day (an emptiness test gave back 166.67, a third of it), and
+  // the reviewer is told to settle it by hand.
   const cleared = plan(
     ["2026-10-06"],
     [
       candidate({
         dates: ["2026-10-05", "2026-10-06", "2026-10-07"],
-        decision: { applied_amount: 500, applied_dates: [], applied_value: 1, decision_status: "Approved for Payroll" },
+        decision: { applied_amount: 500, applied_dates: [], applied_value: 3, decision_status: "Approved for Payroll" },
         estimated_amount: 900,
         raw_value: 3,
       }),
