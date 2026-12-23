@@ -151,7 +151,7 @@ export async function runCalcomSelfBookingTests() {
     const calendar = {
       tables: {
         ats_interview_bookings: [
-          { id: "booking-1", notes: "The candidate picked this time on Cal.com (booking cal-uid-2).", starts_at: "2026-12-24T12:00:00.000Z" },
+          { id: "5d0f3b9e-61c4-4f0a-8c1e-7a90b2c4d601", notes: "The candidate picked this time on Cal.com (booking cal-uid-2).", starts_at: "2026-12-24T12:00:00.000Z" },
         ] as Array<Record<string, unknown>>,
       },
     };
@@ -165,6 +165,72 @@ export async function runCalcomSelfBookingTests() {
       assert.equal(flagged.kind, "flagged", "a cancellation is put in front of HR");
       assert.equal(writesTo(seen, "ats_interview_bookings").length, 0, "and neither path wrote to the calendar");
       assert.equal(calendar.tables.ats_interview_bookings.length, 1, "the interview is still there for HR to decide");
+    });
+
+    // --- whoever conducts the interview is told (owner, 23 Dec 2026: "Tell the interviewer") --------
+    // The real functions end to end: the lead and the panel each get one notice, a webhook sent twice adds
+    // none, a lead who declined the interview is left alone, and no email is ever asked for.
+    const interviewAt = (startsAt: string, answer: string | null, panel: string[]) => ({
+      tables: {
+        ats_interview_bookings: [
+          {
+            candidate_id: null,
+            duration_minutes: 30,
+            external_name: "Mona Adel",
+            id: "7a1e0c52-3c5b-4a7e-9f10-2b6d8e4f1a02",
+            interviewer_confirmation: answer,
+            interviewer_hr_id: "CN-0013",
+            notes: "The candidate picked this time on Cal.com (booking cal-uid-1).",
+            panelist_hr_ids: panel,
+            platform: "in_office",
+            session_id: null,
+            shared_with_hr_ids: [],
+            starts_at: startsAt,
+            zoom_status: "not_needed",
+          },
+        ] as Array<Record<string, unknown>>,
+        employees: [
+          { employment_status: "Active", full_name: "Lead Interviewer", hr_id: "CN-0013", job_title: "District Manager" },
+          { employment_status: "Active", full_name: "Panel Member", hr_id: "PD-0010", job_title: "District Manager" },
+        ] as Array<Record<string, unknown>>,
+        notification_events: [] as Array<Record<string, unknown>>,
+        notification_deliveries: [] as Array<Record<string, unknown>>,
+      },
+    });
+    const noticesOf = (standIn: ReturnType<typeof interviewAt>, eventType: string) =>
+      standIn.tables.notification_events.filter((row) => row.event_type === eventType);
+    const toldBy = (rows: Array<Record<string, unknown>>) => rows.map((row) => String(row.employee_hr_id)).sort();
+
+    // Wednesday 2 January 2030, 10:00 in Cairo, moved to Thursday 3 January, 11:30.
+    const movedInterview = interviewAt("2030-01-02T08:00:00.000Z", null, ["PD-0010", "cn-0013"]);
+    await withPostgrestStandIn(movedInterview, async () => {
+      const move = { ...moved, startsAt: new Date("2030-01-03T09:30:00.000Z") };
+      assert.deepEqual(await recordCalcomBookingChange(move), { bookingId: "7a1e0c52-3c5b-4a7e-9f10-2b6d8e4f1a02", kind: "moved" });
+      const told = noticesOf(movedInterview, "interview_candidate_moved");
+      assert.deepEqual(toldBy(told), ["CN-0013", "PD-0010"], "the lead and the panel are each told once");
+      const words = JSON.stringify(told[0]);
+      assert.match(words, /Mona Adel moved the interview from Wednesday 2 January 2030 at 10:00/, "it says the time the candidate left");
+      assert.match(words, /to Thursday 3 January 2030 at 11:30/, "and the time to come instead");
+      const channels = new Set(movedInterview.tables.notification_deliveries.map((row) => String(row.channel)));
+      assert.ok(channels.has("in_app") && channels.has("telegram"), "in Phoenix and on Telegram");
+      assert.equal(channels.has("email"), false, "never by email");
+    });
+
+    const cancelledInterview = interviewAt("2030-01-02T08:00:00.000Z", null, ["PD-0010"]);
+    await withPostgrestStandIn(cancelledInterview, async () => {
+      const cancel = { ...cancelled!, previousUid: "cal-uid-1", uid: "cal-uid-1" };
+      assert.equal((await recordCalcomBookingChange(cancel)).kind, "flagged");
+      await recordCalcomBookingChange(cancel);
+      const told = noticesOf(cancelledInterview, "interview_candidate_cancelled");
+      assert.deepEqual(toldBy(told), ["CN-0013", "PD-0010"], "a webhook Cal.com sends twice tells nobody twice");
+      assert.match(JSON.stringify(told[0]), /Mona Adel cancelled the interview on Wednesday 2 January 2030 at 10:00/);
+      assert.equal(cancelledInterview.tables.ats_interview_bookings.length, 1, "and the interview still waits for HR");
+    });
+
+    const declinedInterview = interviewAt("2030-01-02T08:00:00.000Z", "declined", ["PD-0010"]);
+    await withPostgrestStandIn(declinedInterview, async () => {
+      await recordCalcomBookingChange({ ...cancelled!, previousUid: "cal-uid-1", uid: "cal-uid-1" });
+      assert.deepEqual(toldBy(noticesOf(declinedInterview, "interview_candidate_cancelled")), ["PD-0010"], "a lead who declined it is not told");
     });
 
     // --- nothing is placed for a booking that is not ours -----------------------------------------
