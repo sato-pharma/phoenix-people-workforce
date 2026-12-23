@@ -162,7 +162,7 @@ export async function loadManagerMissedRecordForm(
   const [names, products, activity] = await Promise.all([
     loadPeopleNames([subject.hrId, ...reach.map((seat) => seat.occupantHrId)]),
     writerProductNames(viewer, writer),
-    daySeat ? loadDayActivityOn(daySeat.seatId, false, date) : Promise.resolve(null),
+    daySeat ? loadDayActivityOn(daySeat, false, date, subject.hrId) : Promise.resolve(null),
   ]);
 
   const lists: ManagerMissedRecordList[] = [
@@ -380,12 +380,14 @@ export async function enterManagerMissedActivity(viewer: PhoenixCrmViewer, raw: 
 
   // 🔴 His own record stays his: the Super Admin fills a day he left empty, and changes or clears only what
   // he entered himself.
-  const existing = await loadDayActivityOn(daySeat.seatId, false, entry.activityDate);
+  const existing = await loadDayActivityOn(daySeat, false, entry.activityDate, subject.hrId);
   if (existing && !existing.enteredByAdmin) throw conflictError("The manager recorded this day, so it stays as recorded.", "manager_recorded_day");
+  // Correcting an entry keeps the person it was entered for.
+  const personHrId = existing?.repHrId ?? subject.hrId;
 
   if (entry.clear) {
     await callPhoenixCrm("phoenix_crm_save_day_activity", {
-      p: { actor_hr_id: viewer.hrId, activity_date: entry.activityDate, is_test: false, seat_id: daySeat.seatId },
+      p: { actor_hr_id: viewer.hrId, activity_date: entry.activityDate, is_test: false, rep_hr_id: personHrId, seat_id: daySeat.seatId },
     });
     return { cleared: true, activity: null };
   }
@@ -398,12 +400,12 @@ export async function enterManagerMissedActivity(viewer: PhoenixCrmViewer, raw: 
       is_test: false,
       line_code: daySeat.lineCode,
       note: entry.draft.note,
-      rep_hr_id: subject.hrId,
+      rep_hr_id: personHrId,
       seat_id: daySeat.seatId,
     },
   });
-  const activity = mapDayActivityRow({ ...saved, entered_by_hr_id: viewer.hrId, rep_hr_id: subject.hrId });
-  return { cleared: false, activity: activity ?? (await loadDayActivityOn(daySeat.seatId, false, entry.activityDate)) };
+  const activity = mapDayActivityRow({ ...saved, entered_by_hr_id: viewer.hrId, rep_hr_id: personHrId });
+  return { cleared: false, activity: activity ?? (await loadDayActivityOn(daySeat, false, entry.activityDate, personHrId)) };
 }
 
 // ── The lists a calendar review request is matched against (owner, 5 Dec 2026) ──────────────────

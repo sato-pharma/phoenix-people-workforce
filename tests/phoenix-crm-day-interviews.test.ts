@@ -63,7 +63,7 @@ export function runPhoenixCrmDayInterviewsTests(): void {
     const gate = functionBody(cvs, "interviewsForDaySave");
     assert.match(gate, /if \(booked\.length \+ added\.length === 0\)/, "the day needs one interview, booked or added");
     assert.match(gate, /"interviews_required"/, "the refusal carries its own code");
-    assert.match(gate, /storedOn\(seat\.seatId, isTest, date, "added"\)/, "the ones he added count");
+    assert.match(gate, /storedOn\(seat\.seatId, isTest, date, "added", seat\.occupantHrId\)/, "the ones he added count");
     assert.match(gate, /bookedOn\(seat\.occupantHrId, date\)/, "the hiring calendar's bookings for that person count");
 
     // An added interview needs all three: the name, the time and the CV.

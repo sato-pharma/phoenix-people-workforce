@@ -117,7 +117,7 @@ import {
 import { blindVisitForm } from "@/lib/phoenix-crm/server/blind-payloads";
 import { type CaptureClient } from "@/lib/phoenix-crm/server/capture-client";
 import { recordCaptureProvenance } from "@/lib/phoenix-crm/server/capture-provenance";
-import { loadDayActivityOn, type DayActivityRow } from "@/lib/phoenix-crm/server/day-activities";
+import { dayActivityShownTo, loadDayActivitiesOn, loadDayActivityOn, type DayActivityRow, type NamedDayActivityRow } from "@/lib/phoenix-crm/server/day-activities";
 import { callPhoenixCrm, numberOrNull, textOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { departedBy } from "@/lib/phoenix-crm/server/departures";
 import { judgeCapture } from "@/lib/phoenix-crm/server/location-integrity";
@@ -625,6 +625,8 @@ export type VisitDayView = {
    * vacation module stays the only leave record.
    */
   dayActivity: DayActivityRow | null;
+  /** Every person's record of the day, to READ: the rep's own alone for a rep, both on a territory two people hold. */
+  dayActivities: NamedDayActivityRow[];
   /** The rep's own day to describe; a manager enters his visits but never how he spent his day on a rep's seat. */
   canSetDayActivity: boolean;
   /**
@@ -684,8 +686,8 @@ export async function loadVisitDay(viewer: PhoenixCrmViewer, raw: { seatId: unkn
   // still the one that surfaces first — the early reads are handled the moment they start.
   const rowsRead = loadVisitRows(seat.seatId, isTest, date);
   const dayReads = Promise.all([
-    loadDayActivityOn(seat.seatId, isTest, date),
-    ownSeat ? loadDayActivityOn(ownSeat.seatId, isTest, date) : Promise.resolve(null),
+    loadDayActivitiesOn(seat.seatId, isTest, date),
+    ownSeat ? loadDayActivityOn(ownSeat, isTest, date, viewer.hrId) : Promise.resolve(null),
     productManagerRolesFor(viewer.org, seat.seatId),
     loadDayStartOn(seat.seatId, isTest, date),
     // A far visit kept on the board (owner, 2026-11-10; refused by default since 9 Dec 2026) counts in nothing, as the views
@@ -717,7 +719,7 @@ export async function loadVisitDay(viewer: PhoenixCrmViewer, raw: { seatId: unkn
   // The visit recordings. Their LENGTH (what draws the player) goes only to a reader who may hear them;
   // the Administrator's approval is read for every reader, because a recorded visit he has not approved
   // counts in nothing (owner, 2026-10-16) and `countsInKpi` must say what the countable view says.
-  const [names, recordings, [activity, ownDayActivity, productManagerRoles, dayStart, farHolds, rejections]] = await Promise.all([
+  const [names, recordings, [activities, ownDayActivity, productManagerRoles, dayStart, farHolds, rejections]] = await Promise.all([
     Promise.all([territoryNamesRead, othersOnVisits.length > 0 ? loadPeopleNames(othersOnVisits) : null]).then(
       ([own, others]): PeopleNames => (others ? new Map([...own, ...others]) : own),
     ),
@@ -726,6 +728,8 @@ export async function loadVisitDay(viewer: PhoenixCrmViewer, raw: { seatId: unkn
   ]);
   const sight = locationSight(viewer, seat);
   const hears = hearsVisitRecording(viewer, seat);
+  const activity = dayActivityShownTo(viewer, seat, activities);
+  const holdsSeat = viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId);
   return {
     territory: describeTerritory(viewer.org, seat, names),
     isTest,
@@ -746,6 +750,9 @@ export async function loadVisitDay(viewer: PhoenixCrmViewer, raw: { seatId: unkn
     }),
     canAdd: date === today && canEnterVisits(viewer, seat.seatId, isTest),
     dayActivity: activity,
+    dayActivities: holdsSeat
+      ? activity ? [{ ...activity, repName: null }] : []
+      : await nameDayActivities(activities, activities.length > 1 || seatOccupants(seat).length > 1),
     canSetDayActivity: date === today && canWriteAsRep(viewer, seat, isTest),
     // A manager who enters visits on this territory holds them too (owner, 24 Nov 2026: "make this for managers also").
     heldVisitsOwnerHrId: date === today && !isTest && (canWriteAsRep(viewer, seat, isTest) || canEnterVisits(viewer, seat.seatId, isTest)) ? viewer.hrId : null,
@@ -754,6 +761,13 @@ export async function loadVisitDay(viewer: PhoenixCrmViewer, raw: { seatId: unkn
     canAddVisitDetail: canWriteAsRep(viewer, seat, isTest),
     dayStart,
   };
+}
+
+/** Whose record each one is, read only for a seat two people hold: every other day's page names its one rep already. */
+async function nameDayActivities(rows: readonly DayActivityRow[], shared: boolean): Promise<NamedDayActivityRow[]> {
+  if (!shared || rows.length === 0) return rows.map((row) => ({ ...row, repName: null }));
+  const names = await loadPeopleNames(rows.map((row) => row.repHrId));
+  return rows.map((row) => ({ ...row, repName: row.repHrId ? nameOf(names, row.repHrId) : null }));
 }
 
 // ── The Add Visit form ──────────────────────────────────────────────────────────────────────────

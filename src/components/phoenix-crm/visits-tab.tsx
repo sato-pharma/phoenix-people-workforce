@@ -629,7 +629,7 @@ function DayActivityBlock({ onChanged, view }: { onChanged: () => void; view: Vi
     await action.run("day-activity", () => saveDayActivity(view.territory.seatId, view.isTest, choice), () => onChanged());
   }
 
-  const details = current ? (
+  const detailsOf = (current: DayActivityRow) => (
     <>
       {current.halfDay ? <p className="mt-1 text-xs font-semibold text-slate-500">Half day</p> : null}
       {current.note ? (
@@ -646,13 +646,23 @@ function DayActivityBlock({ onChanged, view }: { onChanged: () => void; view: Vi
         </div>
       ) : null}
     </>
-  ) : null;
+  );
 
   if (!view.canSetDayActivity) {
-    return current ? (
+    // One record a person: a territory two people hold shows both, each by name.
+    return view.dayActivities.length > 0 ? (
       <CrmBlock className="border-t border-slate-100" title="This day">
-        <p className="text-sm font-semibold text-slate-700">{current.activityLabel}</p>
-        {details}
+        <div className="grid min-w-0 gap-3">
+          {view.dayActivities.map((row, index) => (
+            <div className="min-w-0" key={row.id ?? index}>
+              <p className="break-words text-sm font-semibold text-slate-700">
+                {row.repName ? <><bdi>{row.repName}</bdi>: </> : null}
+                {row.activityLabel}
+              </p>
+              {detailsOf(row)}
+            </div>
+          ))}
+        </div>
       </CrmBlock>
     ) : null;
   }
@@ -672,7 +682,7 @@ function DayActivityBlock({ onChanged, view }: { onChanged: () => void; view: Vi
           </option>
         ))}
       </CrmSelect>
-      {details}
+      {current ? detailsOf(current) : null}
       <p className="mt-2 text-xs font-semibold text-slate-500">Recorded so your manager can see the day. It changes none of your figures.</p>
       {action.error ? <CrmSaveError message={action.error} onRetry={action.retry} tone="warn" /> : null}
     </CrmBlock>
