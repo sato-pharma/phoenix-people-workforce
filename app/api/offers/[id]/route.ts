@@ -94,6 +94,18 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     }
     if (body.totalMonthly !== undefined) patch.totalMonthly = Number(body.totalMonthly);
     if (body.costOfLiving !== undefined) patch.costOfLiving = Number(body.costOfLiving);
+    // A figure that is not a plain number, or is negative, is refused here. `Number("12,000")` is NaN,
+    // and the service would have stored it as 0 under a letter that then prints a zero package. The
+    // screen's own NaN arrives as null (JSON has no NaN), so a null is refused the same way.
+    for (const key of ["totalMonthly", "costOfLiving"] as const) {
+      const amount = patch[key];
+      if (amount !== undefined && (body[key] === null || !Number.isFinite(amount) || amount < 0)) {
+        return NextResponse.json(
+          { message: "The total package and the cost of living must be plain numbers, zero or more, without commas.", success: false },
+          { status: 400 },
+        );
+      }
+    }
     if (body.templateId !== undefined) {
       patch.templateId = typeof body.templateId === "string" && body.templateId ? body.templateId : null;
     }

@@ -17,7 +17,7 @@ import {
   readHiringDocumentFilters,
   type HiringDocumentFilterState,
 } from "../src/lib/hiring-documents/filters.ts";
-import { hiringDocumentApplies, hiringDocumentSignal } from "../src/lib/hiring-documents/readiness-signal.ts";
+import { hiringDocumentApplies, hiringDocumentSignal, startOfToday } from "../src/lib/hiring-documents/readiness-signal.ts";
 import type {
   HiringDocumentDefinition,
   HiringDocumentEmployeeRow,
@@ -185,6 +185,15 @@ export async function runHiringDocumentsExportWorkbookTests() {
     "complete",
     "a document that arrived after its deadline is finished, not late — chasing it wastes HR's morning",
   );
+  // "Today" is the Cairo calendar day. At 22:30 UTC on 23 December it is already 00:30 on the 24th in
+  // Cairo, and the server's clock is UTC: a paper due on the 24th is overdue then, not still to come.
+  const justPastCairoMidnight = startOfToday(new Date("2026-12-23T22:30:00.000Z"));
+  assert.deepEqual(
+    [justPastCairoMidnight.getFullYear(), justPastCairoMidnight.getMonth() + 1, justPastCairoMidnight.getDate()],
+    [2026, 12, 24],
+    "the day is Cairo's, whatever clock the server keeps",
+  );
+  assert.equal(hiringDocumentSignal({ dueDate: "2026-12-24", fileCount: 0, status: "missing" }, justPastCairoMidnight), "overdue");
 
   // ── 1b. an exit document only counts for somebody who has actually left (owner, 2026-09-29)
   const clearance = { isExitDocument: true };

@@ -44,6 +44,11 @@ export function offerStatusMoveRefusal(current: OfferStatus, next: OfferStatus):
   if (current === "pending_approval" && next !== "withdrawn") {
     return "This offer is waiting for the HR Manager's approval and has not reached the candidate. Approve it, reject it, or withdraw it.";
   }
+  // A draft was never approved and never sent, so the candidate cannot have answered it. An answer is
+  // recorded only on a letter that went out (sent), or to correct an answer already recorded.
+  if (current === "draft" && (next === "accepted" || next === "declined")) {
+    return "This offer has not been sent, so the candidate cannot have answered it. Send it first.";
+  }
   return null;
 }
 

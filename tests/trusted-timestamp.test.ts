@@ -138,6 +138,33 @@ export async function runTrustedTimestampTests() {
     await authority.close();
   }
 
+  // --- an oversized answer is refused at the limit, never read whole ------------------------------
+  // One says how long it is; the other streams with no length. Both pass 64 KB and both are refused.
+  const declaresTooMuch = await serve((_req, res) => {
+    res.writeHead(200, { "content-length": String(200 * 1024), "content-type": "application/timestamp-reply" });
+    res.end(Buffer.alloc(200 * 1024));
+  });
+  const streamsTooMuch = await serve((_req, res) => {
+    res.writeHead(200, { "content-type": "application/timestamp-reply" });
+    res.write(Buffer.alloc(48 * 1024));
+    res.end(Buffer.alloc(48 * 1024));
+  });
+  try {
+    const tooLarge = await requestTimestamp(HASH, [
+      { id: "freetsa", url: declaresTooMuch.url },
+      { id: "digicert", url: streamsTooMuch.url },
+    ]);
+    assert.equal(tooLarge.ok, false, "an answer past the limit is never a stamp");
+    assert.match(
+      !tooLarge.ok ? tooLarge.error : "",
+      /freetsa: response too large; digicert: response too large/,
+      "refused by its declared length, and refused mid-stream when it declares none",
+    );
+  } finally {
+    await declaresTooMuch.close();
+    await streamsTooMuch.close();
+  }
+
   // --- wired where the owner asked, after the response, photos by digest only -------------------
   const offer = readFileSync(new URL("../app/api/public/offer-acceptance/[token]/route.ts", import.meta.url), "utf8");
   assert.match(offer, /afterResponse\("trusted_timestamp_offer_acceptance"[\s\S]*?subjectType: "offer_acceptance"/, "the accepted offer is stamped, after the candidate's answer has gone");

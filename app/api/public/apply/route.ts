@@ -95,7 +95,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     await assertApiRateLimit({
       identifier: rateLimitIdentity({ request }),
-      limit: 10,
+      // Per caller address, counted before the captcha and before validation. A mobile carrier puts many
+      // phones behind one address, so a hiring ad's burst shares this allowance: at 10 an hour the
+      // eleventh real applicant was refused and the CV never arrived. 60 keeps a flood off the form while
+      // staying above that burst; the captcha and the daily AI ceiling are the real gates.
+      limit: 60,
       scope: "public_apply",
       windowMs: 60 * 60 * 1000,
     });
