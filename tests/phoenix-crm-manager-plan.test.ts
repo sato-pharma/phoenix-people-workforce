@@ -1882,7 +1882,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   const todayBody = functionBody(visitsServer, "export async function loadManagerToday(");
   assert.match(todayBody, /areas: managerAreaChoices\(reach, names\),/, "My single visits offers the areas he plans in, a vacant one among them");
   assert.match(functionBody(customerServer, "export async function loadAreaCustomers("), /vacant: seats\.every\(\(seat\) => isVacantTerritory\(seat\)\)/, "an area's list says when it is the previous rep's");
-  assert.match(source("src/lib/phoenix-crm/server/manager-plans.ts"), /vacant: !personKey\(entry\.occupantHrId\),/, "the plan board marks a vacant area too");
+  assert.match(source("src/lib/phoenix-crm/server/manager-plans.ts"), /vacant: held === null,/, "the plan board marks a vacant area too");
 
   const vacantPlaceSql = stripSqlComments(
     readFileSync(new URL("../supabase/migrations/20261019103745_phoenix_crm_manager_visit_place.sql", import.meta.url), "utf8"),
