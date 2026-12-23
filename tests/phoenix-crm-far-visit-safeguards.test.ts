@@ -32,7 +32,7 @@ import {
 import { distanceMeters } from "../src/lib/phoenix-crm/geo.ts";
 import { placesToRecheck, recheckSentence, type RecheckPlace } from "../src/lib/phoenix-crm/places-to-recheck-rules.ts";
 import { parseRefusedReason, refusalSentence } from "../src/lib/phoenix-crm/refused-readings-rules.ts";
-import { closeOffPlanApprovalOfRefusedFarVisit, loadHeldVisitIdsOf } from "../src/lib/phoenix-crm/server/far-visit-safeguards.ts";
+import { closeOffPlanApprovalOfRefusedFarVisit, loadHeldVisitIdsAmong } from "../src/lib/phoenix-crm/server/far-visit-safeguards.ts";
 import { kpiHoldBackOf, visitCountsInKpi } from "../src/lib/phoenix-crm/unplanned-rules.ts";
 import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
@@ -617,7 +617,7 @@ export async function runPhoenixCrmFarVisitSafeguardsTests(): Promise<void> {
       assert.equal(world.tables.phoenix_crm_unplanned_visit_events!.length, 1, "and says so once");
       assert.equal(await closeOffPlanApprovalOfRefusedFarVisit("decided"), true);
       assert.equal(statusOf("decided"), "approved", "a decision already taken is never rewritten");
-      assert.deepEqual([...((await loadHeldVisitIdsOf("cn-1")) ?? [])], ["far"], "his own holds that count in nothing, and no other");
+      assert.deepEqual([...((await loadHeldVisitIdsAmong(["far", "let-through", "no-hold"])) ?? [])], ["far"], "of the visits asked about, the ones that count in nothing");
     });
   }
 

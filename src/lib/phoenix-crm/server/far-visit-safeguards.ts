@@ -565,15 +565,15 @@ export async function closeOffPlanApprovalOfRefusedFarVisit(visitId: string): Pr
   }
 }
 
-/** The ids of one rep's visits that a hold keeps out of every count. Null when it cannot be read. */
-export async function loadHeldVisitIdsOf(repHrId: string): Promise<Set<string> | null> {
+/** Which of these few visits a hold keeps out of every count. Null when it cannot be read. */
+export async function loadHeldVisitIdsAmong(visitIds: readonly string[]): Promise<Set<string> | null> {
+  if (visitIds.length === 0) return new Set();
   try {
     const { data, error } = await getSupabaseAdmin()
       .from("phoenix_crm_far_visit_holds")
       .select("visit_id")
-      .eq("rep_hr_id", repHrId.toUpperCase())
-      .neq("status", "approved")
-      .limit(1000);
+      .in("visit_id", [...visitIds])
+      .neq("status", "approved");
     if (error) return null;
     return new Set(((data ?? []) as Row[]).map((row) => String(row.visit_id)));
   } catch {

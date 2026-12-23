@@ -265,8 +265,8 @@ export function runPhoenixCrmFirstVisitTests() {
     assert.match(body, /\.eq\("is_test", isTest\)/, "in one world — a Super Admin trying the form out cannot consume a real rep's one-and-only first visit");
     assert.match(body, /\.neq\("id", visitId\)/, "ignoring the visit just saved, which is already in the table");
     assert.match(body, /\.limit\(50\)/, "a few rows are enough: any other visit of his own means this is not the first");
-    assert.match(body, /const heldRead = loadHeldVisitIdsOf\(actor\);/, "🔴 a far visit kept as a refused attempt never uses the one notice up");
-    assert.match(body, /return \(\(data \?\? \[\]\) as Row\[\]\)\.every\(\(row\) => held\.has\(String\(row\.id\)\)\);/, "only refused attempts before it leave this his first");
+    assert.match(body, /const held = await loadHeldVisitIdsAmong\(others\);/, "🔴 a far visit kept as a refused attempt never uses the one notice up");
+    assert.match(body, /return others\.every\(\(id\) => held\.has\(id\)\);/, "only refused attempts before it leave this his first");
     assert.match(body, /if \(held === null\) return false;/, "and an unreadable hold answers no, like the read beside it");
     assert.match(body, /const actor = personKey\(actorHrId\);/, "asked in the shape the database stores — phoenix_crm_save_visit upper-cases the actor");
     // 🔴 A FAILED READ ANSWERS NO. An email announcing a rep's first visit cannot be taken back.

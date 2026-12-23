@@ -145,7 +145,7 @@ import {
   closeOffPlanApprovalOfRefusedFarVisit,
   farVisitOutcome,
   loadFarVisitRejections,
-  loadHeldVisitIdsOf,
+  loadHeldVisitIdsAmong,
   loadUncountedFarVisitHolds,
   stampFarVisitHoldDay,
   type FarVisitRejection,
@@ -1561,8 +1561,6 @@ export type SavedVisit = {
 async function isFirstVisitSubmittedBy(actorHrId: string, visitId: string, isTest: boolean): Promise<boolean> {
   const actor = personKey(actorHrId);
   if (!actor) return false;
-  // A far visit kept as a refused attempt is no visit, so it never stands for his first (loadHeldVisitIdsOf).
-  const heldRead = loadHeldVisitIdsOf(actor);
   const { data, error } = await getSupabaseAdmin()
     .from("phoenix_crm_visits")
     .select("id")
@@ -1576,10 +1574,12 @@ async function isFirstVisitSubmittedBy(actorHrId: string, visitId: string, isTes
     .is("linked_from_visit_id", null)
     // More than one row only so that refused attempts can be passed over; any other row means this is not the first.
     .limit(50);
-  const held = await heldRead;
   if (error) return false;
+  // A far visit kept as a refused attempt is no visit, so it never stands for his first.
+  const others = ((data ?? []) as Row[]).map((row) => String(row.id));
+  const held = await loadHeldVisitIdsAmong(others);
   if (held === null) return false;
-  return ((data ?? []) as Row[]).every((row) => held.has(String(row.id)));
+  return others.every((id) => held.has(id));
 }
 
 /**
