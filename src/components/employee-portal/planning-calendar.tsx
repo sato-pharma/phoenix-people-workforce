@@ -515,7 +515,7 @@ export function PlanningCalendar({
       {/* ── Filters ── */}
       <section className="overflow-hidden rounded-sm bg-white shadow-md ring-1 ring-slate-200/60">
         <div className="border-b border-slate-100 px-5 py-3">
-          <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">Filter &amp; Search</p>
+          <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">Filter and search</p>
         </div>
         <div className="grid gap-4 p-5 lg:grid-cols-[minmax(180px,1fr)_minmax(160px,220px)_minmax(160px,220px)_auto_auto] lg:items-end">
           <label className="block">

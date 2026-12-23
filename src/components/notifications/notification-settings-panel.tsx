@@ -361,7 +361,7 @@ export function NotificationSettingsPanel() {
             type="button"
           >
             <Send className="h-4 w-4" />
-            Test Push
+            Test push
           </button>
         ) : null}
       </div>

@@ -1713,7 +1713,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
                     type="button"
                   >
                     {isCommitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
-                    Confirm &amp; Upload
+                    Confirm and upload
                   </Button>
                 )}
               </div>

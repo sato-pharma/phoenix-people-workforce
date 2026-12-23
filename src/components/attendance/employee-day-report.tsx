@@ -291,7 +291,7 @@ export function EmployeeDayReport({
           </label>
           <div className="sm:col-span-4">
             <Button disabled={!employeeHrId || !dateFrom || !dateTo || isReportPending} type="button" onClick={viewReport}>
-              {isReportPending ? "Loading…" : "View Report"}
+              {isReportPending ? "Loading…" : "View report"}
             </Button>
           </div>
         </div>
@@ -314,7 +314,7 @@ export function EmployeeDayReport({
             tab === "summary" ? "border-b-2 border-orange-500 text-slate-900" : "text-slate-500 hover:text-slate-700"
           }`}
         >
-          FP Deductions Summary ({confirmed.length})
+          Fingerprint Deductions ({confirmed.length})
         </button>
         <button
           type="button"
@@ -388,7 +388,7 @@ export function EmployeeDayReport({
           )}
         </AdminTableShell>
       ) : !initialReport ? (
-        <AdminCallout tone="warning">Pick an employee above and click View Report to see day-by-day detail.</AdminCallout>
+        <AdminCallout tone="warning">Pick an employee above and click View report to see day-by-day detail.</AdminCallout>
       ) : initialReport.tier === null && Object.keys(initialDecisions).length === 0 ? (
         <AdminCallout tone="warning">
           {initialReport.employeeName} isn&apos;t on the flexible-hours model (no required-minutes policy) — this report has no

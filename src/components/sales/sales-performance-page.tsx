@@ -543,7 +543,7 @@ function Header({
             className="flex items-center gap-2 rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 transition-colors hover:border-orange-200 hover:bg-orange-50/60 hover:text-orange-700"
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            Reset Filters
+            Clear filters
           </button>
         )}
       </div>
@@ -618,7 +618,7 @@ function FilterBar({
               onClick={() => onPeriodsChange([])}
               className="text-phx-sm font-bold uppercase tracking-wide text-orange-600 hover:text-orange-700"
             >
-              All Periods
+              All periods
             </button>
           )}
         </div>
@@ -687,7 +687,7 @@ function FilterBar({
             className="flex h-10 w-full items-center justify-center gap-2 rounded border border-slate-200 bg-white text-sm font-bold text-slate-700 transition-colors hover:border-orange-300 hover:bg-orange-50"
           >
             <Filter className="h-3.5 w-3.5" />
-            More Filters
+            More filters
           </button>
         </div>
       </div>

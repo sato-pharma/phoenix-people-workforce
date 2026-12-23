@@ -507,7 +507,7 @@ export function EmailReplyComposer() {
             <>
               <Button className="h-11 rounded-xl border border-phx-line bg-white px-4 text-phx-ink" disabled={busy} onClick={backendPreview} type="button" variant="secondary">
                 <Eye className="mr-2 h-4 w-4" />
-                Preview &amp; Check
+                Preview and check
               </Button>
               <Button className="h-11 rounded-xl bg-phx-accent px-4 text-white" disabled={busy || policyIssues.length > 0 || !preview} onClick={pressSend} type="button">
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
@@ -723,7 +723,7 @@ export function EmailReplyComposer() {
                 ) : null}
                 <Button className="h-10 rounded-xl border border-phx-line bg-white px-3 text-phx-ink" disabled={busy} onClick={backendPreview} type="button" variant="secondary">
                   <Eye className="mr-2 h-4 w-4" />
-                  Preview &amp; Check
+                  Preview and check
                 </Button>
                 {!preview ? <span className="text-xs font-bold text-phx-ink-faint">Preview is required before sending.</span> : null}
               </div>

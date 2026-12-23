@@ -418,7 +418,7 @@ export function HrOpsReportsWorkspace({
                       className={phxButtonGhostClassName}
                       disabled={busy}
                       onClick={async () => {
-                        if (!(await askConfirm(`Decide ${bulkReady.length} ${bulkReady.length === 1 ? "row" : "rows"} as HR answered them? A row HR rejected is approved with no days; every other row is approved with HR's recommended days, or the policy's.`, { title: "Decide these rows", confirmLabel: "Decide them" }))) return;
+                        if (!(await askConfirm(`Decide ${bulkReady.length} ${bulkReady.length === 1 ? "row" : "rows"} as HR answered them? A row HR rejected is approved with no days; every other row is approved with HR's recommended days, or the policy's.`, { title: "Decide these rows", confirmLabel: "Decide them", tone: "danger" }))) return;
                         void run(async () => {
                           await hrOpsApi("POST", `/api/hr-ops-reports/${report.id}/decide`, {
                             decisions: bulkReady.map((line) => ({ days: line.defaultDecisionDays ?? 0, decision: "approved", lineId: line.id })),

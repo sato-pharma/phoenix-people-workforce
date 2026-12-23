@@ -399,7 +399,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
         >
           <span className="flex items-center gap-1.5">
             <ClipboardList className="h-3.5 w-3.5" />
-            All Reports {total > 0 && `(${total})`}
+            All reports {total > 0 && `(${total})`}
           </span>
         </button>
         <button
@@ -414,7 +414,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
         >
           <span className="flex items-center gap-1.5">
             <Plus className="h-3.5 w-3.5" />
-            New Report
+            New report
           </span>
         </button>
       </div>
@@ -424,7 +424,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
         <div>
           <div className="mb-4">
             <button type="button" className={btnGhost} onClick={() => setTab("reports")}>
-              ← Back to All Reports
+              Back to all reports
             </button>
           </div>
           <ReportItForm onSubmitSuccess={handleSubmitSuccess} />

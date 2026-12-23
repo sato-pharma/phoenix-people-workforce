@@ -295,7 +295,7 @@ export async function runEmailGovernanceTests() {
 
   const templateManagerSource = readFileSync("src/components/admin/email-template-manager.tsx", "utf8");
   assert.match(templateManagerSource, /saveTemplate\(mode: "draft" \| "publish" \| "save"\)/);
-  assert.match(templateManagerSource, /Save Changes/);
+  assert.match(templateManagerSource, /Save changes/);
   assert.match(templateManagerSource, /action: mode === "publish" \? "publish" : mode === "save" \? "save" : "draft"/);
   assert.match(templateManagerSource, /isActive: mode === "publish" \? true : draft\.isActive/);
 

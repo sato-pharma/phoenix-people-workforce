@@ -646,7 +646,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
               left={
                 <button className={phxButtonGhostClassName} disabled={isBusy} onClick={handleSaveDraft} type="button">
                   {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  Save Draft
+                  Save draft
                 </button>
               }
               right={

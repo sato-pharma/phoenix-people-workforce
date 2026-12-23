@@ -650,7 +650,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
                 </p>
                 <Button className="h-8 shrink-0 gap-1.5 rounded-xl bg-phx-accent font-black text-white hover:bg-[#EA6A0C]" disabled={saving} onClick={() => void save()} type="button">
                   {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                  Save All
+                  Save all
                 </Button>
               </div>
             </AdminCallout>

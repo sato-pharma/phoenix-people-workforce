@@ -678,7 +678,7 @@ export function MarketingFunctionsWorkspace({
                 ) : null}
                 {sheet.canReview ? (
                   <button className={phxButtonApproveClassName} disabled={busy} onClick={() => review("review")} type="button">
-                    Mark Reviewed
+                    Mark reviewed
                   </button>
                 ) : null}
               </div>

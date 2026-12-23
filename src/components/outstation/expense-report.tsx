@@ -1213,7 +1213,7 @@ export function ExpenseReport({
             ) : (
               <Upload className="mr-2 h-4 w-4" />
             )}
-            Upload Historical Expenses
+            Upload historical expenses
           </Button>
           <Button
             className="rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-white shadow-[0_14px_30px_rgba(0,0,0,0.18)] hover:bg-white/16"
@@ -1222,7 +1222,7 @@ export function ExpenseReport({
             variant="secondary"
           >
             <Download className="mr-2 h-4 w-4" />
-            Download Outstation Expenses
+            Download outstation expenses
           </Button>
           <Button
             className="rounded-2xl border border-phx-accent-line/40 bg-phx-accent px-3 py-2 text-xs text-white shadow-[0_14px_30px_rgba(249,115,22,0.22)] hover:bg-phx-accent-hover"
@@ -1235,7 +1235,7 @@ export function ExpenseReport({
             ) : (
               <FileCheck2 className="mr-2 h-4 w-4" />
             )}
-            Save HR/Admin Approvals
+            Save HR and admin approvals
           </Button>
           </div>
         </div>
@@ -1421,7 +1421,7 @@ export function ExpenseReport({
               ) : (
                 <FileCheck2 className="mr-2 h-4 w-4" />
               )}
-              Import to Payroll
+              Import to payroll
             </Button>
             <p className="text-xs text-text-secondary">
               Import requires all rows to pass validation and uses only approvals already saved by HR/admin.

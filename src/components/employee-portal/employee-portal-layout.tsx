@@ -854,8 +854,9 @@ function EmployeePortalHeaderDate() {
  * because a rep in the field needs to know BEFORE he taps Save. Before mount it reads "Employee
  * Portal" exactly as the server rendered it, so the first client pass matches the HTML.
  *
- * On a phone the greeting stays "Employee Portal": the header's identity column has ~126px at 320px
- * wide, and a name that long would push the role label to three lines inside a 56px bar.
+ * On a phone the line is the one word "Phoenix". The five buttons leave this column ~85px on a 360px
+ * phone, where "Employee Portal" broke in two and "District Sales Manager" in two more: four lines in
+ * a 56px bar, the first and the last cut off (seen on the live page, 23 Dec 2026).
  */
 function EmployeePortalGreeting({ firstName }: { firstName: string }) {
   const online = useIsOnline();
@@ -883,13 +884,15 @@ function EmployeePortalGreeting({ firstName }: { firstName: string }) {
   }
 
   return (
-    <p className="text-phx-xs font-black uppercase tracking-[0.22em] text-orange-600 sm:text-phx-xs sm:tracking-[0.26em]">
-      <span className={greeting ? "sm:hidden" : undefined}>Employee Portal</span>
+    <p className="text-phx-xs font-black uppercase leading-tight tracking-[0.14em] text-orange-600 sm:tracking-[0.26em]">
+      <span className="sm:hidden">Phoenix</span>
       {greeting ? (
         <span className="hidden normal-case tracking-[0.02em] sm:inline">
           {greeting}, {firstName}
         </span>
-      ) : null}
+      ) : (
+        <span className="hidden sm:inline">Employee Portal</span>
+      )}
     </p>
   );
 }
@@ -1865,7 +1868,7 @@ export function EmployeePortalTopNav({
                   type="button"
                 >
                   <LogOut className="h-4 w-4" />
-                  Log Out
+                  Log out
                 </button>
               </div>
             ) : null}
@@ -1995,7 +1998,7 @@ export function EmployeePortalTopNav({
               type="button"
             >
               <LogOut className="h-4 w-4" />
-              <span>Log Out</span>
+              <span>Log out</span>
             </button>
           </div>
         </nav>
@@ -2291,7 +2294,7 @@ export function EmployeePortalSidebar({
               type="button"
             >
               <LogOut className="h-[15px] w-[15px] shrink-0" />
-              <span>Log Out</span>
+              <span>Log out</span>
             </button>
           </div>
         </div>

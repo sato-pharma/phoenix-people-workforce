@@ -555,7 +555,7 @@ export function MarketingRoiReportWorkspace() {
               tab === "requester" ? "bg-phx-ink text-white" : "text-phx-ink-soft hover:bg-phx-paper",
             )}
           >
-            <Users className="h-3.5 w-3.5" /> By Requester
+            <Users className="h-3.5 w-3.5" /> By requester
           </button>
           <button
             type="button"
@@ -565,7 +565,7 @@ export function MarketingRoiReportWorkspace() {
               tab === "customer" ? "bg-phx-ink text-white" : "text-phx-ink-soft hover:bg-phx-paper",
             )}
           >
-            <ClipboardList className="h-3.5 w-3.5" /> By Customer
+            <ClipboardList className="h-3.5 w-3.5" /> By customer
           </button>
           <button
             type="button"

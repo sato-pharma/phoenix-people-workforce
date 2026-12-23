@@ -963,7 +963,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
                         type="button"
                       >
                         {isExportingRepRanking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trophy className="h-4 w-4" />}
-                        Export Rep Ranking
+                        Export rep ranking
                       </button>
                     ) : null}
                   </div>

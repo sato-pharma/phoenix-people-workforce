@@ -333,7 +333,7 @@ export function InternalMessagesPanel({
               type="button"
             >
               {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-              Send Message
+              Send message
             </button>
           </div>
         </section>

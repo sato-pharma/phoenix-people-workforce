@@ -1785,7 +1785,7 @@ function ValidationResultPanel({
       <div className="border-t border-phx-line px-4 py-4">
         <div className="flex items-center gap-2 mb-3">
           <span className="inline-flex h-5 w-5 items-center justify-center bg-[#020617] text-phx-sm font-black text-white">5</span>
-          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-ink">Confirm &amp; Upload</span>
+          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-ink">Confirm and upload</span>
         </div>
 
         {uploadDone ? (
@@ -1817,7 +1817,7 @@ function ValidationResultPanel({
               type="button"
             >
               {uploadBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              {uploadBusy ? "Uploading…" : "Confirm & Upload"}
+              {uploadBusy ? "Uploading…" : "Confirm and upload"}
             </button>
             <span className="text-xs font-medium text-phx-ink-soft">
               Validation passed. Review the tables above, then confirm to store the data.

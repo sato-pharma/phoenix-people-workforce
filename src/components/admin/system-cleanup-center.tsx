@@ -350,7 +350,7 @@ export function SystemCleanupCenter({
                 variant="secondary"
               >
                 {actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldAlert className="h-4 w-4" />}
-                Preview Selected
+                Preview selected
               </Button>
             </div>
           </div>
@@ -594,7 +594,7 @@ export function SystemCleanupCenter({
                   variant="destructive"
                 >
                   {actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                  Delete Safe Records
+                  Delete safe records
                 </Button>
               </div>
             </div>

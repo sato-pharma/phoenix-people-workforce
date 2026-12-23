@@ -1289,7 +1289,7 @@ function assertAdminRepRankingButton(): void {
     "the button goes through runExport, so its errors and its filename behave like every other export",
   );
   assert.ok(
-    workspace.includes("{showRepRankingExport ? (") && workspace.includes("Export Rep Ranking"),
+    workspace.includes("{showRepRankingExport ? (") && workspace.includes("Export rep ranking"),
     "and it is ABSENT on a line with no dress rather than disabled — the workbook does not exist there",
   );
   // 🔴 AND IT IS DRAWN IN BOTH HALVES OF THE ROW. Owner, 2026-10-13: "still no Export Rep Ranking

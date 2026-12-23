@@ -273,7 +273,7 @@ function AddEmployeePanel({
     return (
       <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="self-start gap-1.5">
         <Plus className="size-4" />
-        Add employee
+        Add Employee
       </Button>
     );
   }

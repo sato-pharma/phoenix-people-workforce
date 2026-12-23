@@ -190,7 +190,7 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
             {canEdit ? (
               <Button disabled={saving || rows.length === 0} type="button" onClick={saveAll}>
                 <Save className="h-4 w-4" />
-                {saving ? "Saving…" : "Save All Changes"}
+                {saving ? "Saving…" : "Save all changes"}
               </Button>
             ) : null}
           </div>

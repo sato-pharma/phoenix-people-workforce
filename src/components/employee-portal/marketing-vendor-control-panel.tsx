@@ -67,7 +67,7 @@ export function MarketingVendorControlPanel() {
   }, []);
 
   async function setActive(vendor: MarketingVendorControlRow, active: boolean) {
-    if (!(await askConfirm(confirmationFor(vendor, active), { title: "Vendor", confirmLabel: "Confirm" }))) return;
+    if (!(await askConfirm(confirmationFor(vendor, active), { title: active ? "Allow vendor" : "Hide vendor", confirmLabel: active ? "Allow" : "Hide" }))) return;
     setBusyId(vendor.id);
     setError(null);
     try {

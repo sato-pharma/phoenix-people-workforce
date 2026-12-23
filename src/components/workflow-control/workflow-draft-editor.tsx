@@ -154,16 +154,16 @@ export function WorkflowDraftEditor({
         {/* Actions */}
         <div className="flex flex-wrap items-center gap-2 px-5 pt-4">
           <button className="inline-flex items-center gap-1.5 rounded-lg border border-phx-line bg-white px-3 py-2 text-sm font-bold text-phx-ink hover:bg-phx-paper" onClick={runValidate} type="button">
-            <CheckCircle2 className="h-4 w-4" /> Validate Draft
+            <CheckCircle2 className="h-4 w-4" /> Validate draft
           </button>
           <button className="inline-flex items-center gap-1.5 rounded-lg bg-phx-accent px-3 py-2 text-sm font-black text-white hover:bg-phx-accent-hover" onClick={runSimulate} type="button">
-            <Play className="h-4 w-4" /> Simulate Draft
+            <Play className="h-4 w-4" /> Simulate draft
           </button>
           <button className="inline-flex items-center gap-1.5 rounded-lg border border-phx-line bg-white px-3 py-2 text-sm font-bold text-phx-ink-2 hover:bg-phx-paper" onClick={() => setShowPreview((v) => !v)} type="button">
-            <Eye className="h-4 w-4" /> {showPreview ? "Hide" : "Show"} Draft Map
+            <Eye className="h-4 w-4" /> {showPreview ? "Hide" : "Show"} Draft map
           </button>
           <button className="inline-flex items-center gap-1.5 rounded-lg border border-phx-line bg-white px-3 py-2 text-sm font-bold text-phx-ink-soft hover:bg-phx-paper disabled:opacity-50" disabled={!hasAnyChange} onClick={resetDraft} type="button">
-            <RotateCcw className="h-4 w-4" /> Reset Draft
+            <RotateCcw className="h-4 w-4" /> Reset draft
           </button>
         </div>
 

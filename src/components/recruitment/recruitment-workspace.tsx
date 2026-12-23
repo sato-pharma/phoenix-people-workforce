@@ -2018,21 +2018,27 @@ function RequisitionActionsControl({
           key={item.action}
           variant={item.variant ?? "default"}
           disabled={pending}
-          onClick={() =>
+          onClick={async () => {
+            let reason: string | undefined;
+            if (item.reason) {
+              const entered = await askText(`Why ${item.label.toLowerCase()} requisition ${requisition.requisitionCode}?`, {
+                title: `${item.label} requisition`,
+                confirmLabel: `${item.label} requisition`,
+                cancelLabel: "Go back",
+                multiline: true,
+                tone: item.variant === "destructive" ? "danger" : "commit",
+              });
+              if (entered === null) return;
+              reason = entered;
+            }
             run(async () => {
-              let reason: string | undefined;
-              if (item.reason) {
-                const entered = await askText(`Reason for "${item.label}"`, { title: "Add a reason", confirmLabel: "Continue", multiline: true });
-                if (entered === null) return;
-                reason = entered;
-              }
               await postJson(`/api/recruitment/requisitions/${requisition.id}/workflow`, {
                 action: item.action,
                 reason,
               });
               return `${item.label} complete.`;
-            })
-          }
+            });
+          }}
         >
           {item.label}
         </Button>

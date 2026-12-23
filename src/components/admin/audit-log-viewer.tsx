@@ -209,7 +209,7 @@ export function AuditLogViewer({
             type="button"
           >
             {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
-            Apply Filters
+            Apply filters
           </button>
           <button
             className="flex h-9 items-center gap-1.5 rounded-xl border border-phx-line bg-white px-3 text-xs font-black text-phx-ink-soft transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700"

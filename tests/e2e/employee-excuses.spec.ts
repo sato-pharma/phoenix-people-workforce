@@ -21,7 +21,7 @@ import { test, expect } from "@playwright/test";
  * - Accessibility: tab roles and aria-selected
  * - Focus trap on history panel
  * - Offline banner show/hide (#2)
- * - Queue Request button when offline (#2)
+ * - Queue request button when offline (#2)
  * - Date validation: past dates & weekends (#3)
  * - History search/filter input (#4)
  * - Monthly trend chart rendering (#5)
@@ -276,14 +276,14 @@ test.describe("Employee Excuses Workspace", () => {
     await expect(offlineBanner).toBeHidden({ timeout: 3000 });
   });
 
-  test("submit button shows Queue Request when offline", async ({
+  test("submit button shows Queue request when offline", async ({
     page,
     context,
   }) => {
     await context.setOffline(true);
     await page.waitForTimeout(500);
 
-    const queueBtn = page.getByRole("button", { name: /Queue Request/i });
+    const queueBtn = page.getByRole("button", { name: /Queue request/i });
     if (await queueBtn.isVisible().catch(() => false)) {
       await expect(queueBtn).toBeVisible();
     }

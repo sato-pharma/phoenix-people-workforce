@@ -194,11 +194,11 @@ export function runTelegramTemplateManagementTests() {
   assert.match(component, /Available placeholders/);
   assert.match(component, /Smart Action Buttons/);
   assert.match(component, /Smart Button Preview/);
-  assert.match(component, /Add View Details/);
+  assert.match(component, /Add “View details”/);
   assert.match(component, /Approve and Reject buttons are intentionally blocked/);
   assert.match(component, /Recommended placeholders/);
   assert.match(component, /qualityScore/);
-  assert.match(component, /Reset to Default/);
+  assert.match(component, /Reset to default/);
   assert.match(component, /insertTelegramPlaceholder/);
   assert.match(component, /insertTitlePlaceholder/);
   assert.match(component, /buttonUrlRefs/);
@@ -209,7 +209,7 @@ export function runTelegramTemplateManagementTests() {
   assert.match(component, /dropButtonPlaceholder/);
   assert.match(component, /draggable=\{canUpdate\}/);
   assert.match(component, /Live preview/);
-  assert.match(component, /Send Admin-Only Preview/);
+  assert.match(component, /Send a preview to me only/);
   assert.match(component, /Global Telegram OFF still blocks Telegram delivery/);
   assert.doesNotMatch(component, /contentEditable|dangerouslySetInnerHTML|rich text/i, "UI must remain plain text, not HTML editor based");
 

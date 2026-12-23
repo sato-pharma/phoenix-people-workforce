@@ -167,7 +167,7 @@ function PeriodFilterBar({ dateFrom, dateTo }: { dateFrom: string; dateTo: strin
         onClick={() => apply(from, to)}
         type="button"
       >
-        Apply Period
+        Apply period
       </button>
     </div>
   );
@@ -708,7 +708,7 @@ export function DvPlannerWorkspace({
               title="Pick a date per rep and check whether CRM confirmed a DV that day"
             >
               <CalendarSearch className="h-3.5 w-3.5" />
-              Date Check
+              Date check
             </button>
             <span className="ml-auto inline-flex items-center overflow-hidden border border-slate-200">
               {SORT_OPTIONS.map((option) => (

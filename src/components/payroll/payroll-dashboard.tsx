@@ -2841,13 +2841,13 @@ function GenerateReadyPayrollSheet({
             <Button asChild className="mt-4 w-full gap-2">
               <a href={`/api/payroll/template?ready=1&month=${month}&year=${year}`}>
                 <Download className="h-4 w-4" />
-                Download Ready Payroll Sheet
+                Download ready payroll sheet
               </a>
             </Button>
           ) : (
             <Button className="mt-4 w-full gap-2" disabled>
               <Download className="h-4 w-4" />
-              Download Ready Payroll Sheet
+              Download ready payroll sheet
             </Button>
           )}
         </div>
@@ -3450,7 +3450,7 @@ export function PayrollDashboard({
           : action === "approve"
             ? "Approve this payroll period and publish payslips?"
             : "Lock this payroll period permanently?",
-        { title: action === "mark_part1_paid" ? "Part 1 paid" : action === "approve" ? "Approve and publish" : "Lock the period", confirmLabel: action === "mark_part1_paid" ? "Part 1 is paid" : action === "approve" ? "Approve and publish" : "Lock", tone: action === "lock" ? "danger" : "commit" },
+        { title: action === "mark_part1_paid" ? "Part 1 paid" : action === "approve" ? "Approve and publish" : "Lock the period", confirmLabel: action === "mark_part1_paid" ? "Part 1 is paid" : action === "approve" ? "Approve and publish" : "Lock", tone: action === "mark_part1_paid" ? "commit" : "danger" },
       );
 
       if (!confirmed) return;

@@ -1178,7 +1178,7 @@ export function PrivateCalendar({
           type="button"
         >
           <span className="flex flex-wrap items-center gap-2">
-            <span className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Filter &amp; Search</span>
+            <span className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Filter and search</span>
             {activeFilterCount > 0 ? (
               <span className="bg-orange-500 px-1.5 py-0.5 text-phx-sm font-black text-white">
                 {activeFilterCount} active

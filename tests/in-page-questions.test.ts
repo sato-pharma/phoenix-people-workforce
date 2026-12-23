@@ -18,6 +18,9 @@ import { cachedIsDirectory, cachedReadFile, cachedReaddir } from "./support/sour
 //      `if (!askConfirm(…)) return;` never returns: the payroll sheet is deleted while the question
 //      is still on screen. TypeScript accepts that line, so nothing else would say so.
 //   2. NO NEW window.confirm / window.prompt / window.alert, at zero.
+//   3. NO QUESTION IS ASKED INSIDE A TRANSITION. The screen's buttons are already off and "no" still
+//      refreshes the page; and a question drawn as part of the transition waits for its own answer,
+//      which froze a requisition's Hold, Close and Cancel until ask.tsx stepped outside it.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -26,7 +29,10 @@ const NATIVE = /^(?:window\.|globalThis\.|self\.)(?:confirm|prompt|alert)$/;
 const BARE_NATIVE = /^(?:confirm|prompt|alert)$/;
 const ASK = /^ask(?:Confirm|Text)$/;
 
-type Finding = { kind: "native-box" | "not-awaited"; line: number; text: string };
+/** `startTransition(…)` and the screens' own `run(…)` around it. */
+const TRANSITION = /^(?:run|start\w*Transition|React\.startTransition)$/;
+
+type Finding = { kind: "in-transition" | "native-box" | "not-awaited"; line: number; text: string };
 
 /** Names the file declares or imports itself, so a local `confirm()` is not read as the browser's. */
 function ownNames(sourceFile: ts.SourceFile): Set<string> {
@@ -65,6 +71,12 @@ export function readQuestions(source: string, file = "fixture.tsx"): { asked: nu
       if (ASK.test(callee)) {
         asked += 1;
         if (!ts.isAwaitExpression(node.parent)) report("not-awaited");
+        for (let up: ts.Node = node; up.parent; up = up.parent) {
+          if (ts.isCallExpression(up.parent) && up.parent.arguments.includes(up as ts.Expression) && TRANSITION.test(up.parent.expression.getText())) {
+            report("in-transition");
+            break;
+          }
+        }
       }
     }
     ts.forEachChild(node, visit);
@@ -94,6 +106,19 @@ export function runInPageQuestionsTests() {
   assert.deepEqual(kinds(`async function f() { if (!(await askConfirm("Delete?", o))) return; }`), [], "awaited on the spot");
   assert.deepEqual(kinds(`async function f() { const why = (await askText("Why?", o))?.trim(); }`), [], "awaited, then read");
   assert.deepEqual(kinds(`function Row({ confirm }) { return <button onClick={() => confirm(id)}>Yes</button>; }`), [], "a function of the screen's own that is called confirm");
+
+  assert.deepEqual(
+    kinds(`const go = () => run(async () => { const why = await askText("Why?", o); await post(why); });`),
+    ["in-transition"],
+    "asked after the work has started",
+  );
+  assert.deepEqual(kinds(`const go = () => startTransition(async () => { if (!(await askConfirm("Hold?", o))) return; });`), ["in-transition"]);
+  assert.deepEqual(kinds(`const go = async () => { if (!(await askConfirm("Hold?", o))) return; run(async () => post()); };`), [], "asked first, then run");
+  assert.match(
+    cachedReadFile(path.join(REPO_ROOT, ASK_HOME)),
+    /queueMicrotask\(\(\) => \{\s*if \(!settled\) root\.render\(/,
+    "the question draws itself outside whatever asked it, so one asked inside a transition still appears",
+  );
 
   // ── The sweep.
   const offenders: string[] = [];

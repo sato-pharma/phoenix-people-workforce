@@ -511,7 +511,7 @@ export function SosDashboard({
               title="Download the full BI workbook with the current filters applied (CEO / Super Admin)"
             >
               {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-              {downloading ? "Preparing…" : "Export BI Workbook"}
+              {downloading ? "Preparing…" : "Export BI workbook"}
             </button>
           ) : undefined
         }

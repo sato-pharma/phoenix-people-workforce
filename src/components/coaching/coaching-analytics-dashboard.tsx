@@ -1002,7 +1002,7 @@ export function CoachingAnalyticsDashboard({
             type="button"
           >
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-            Apply Filters
+            Apply filters
           </button>
           <button
             className="inline-flex items-center justify-center gap-2 border border-phx-line-strong bg-white px-5 py-2 text-sm font-black text-phx-ink transition hover:border-phx-accent/60 hover:text-phx-accent disabled:cursor-not-allowed disabled:opacity-60"

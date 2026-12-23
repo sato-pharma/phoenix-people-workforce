@@ -502,7 +502,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
               variant="secondary"
             >
               <UploadCloud className="h-4 w-4" />
-              Upload Sheet
+              Upload sheet
             </Button>
           </div>
         </div>
@@ -766,7 +766,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
             ) : null}
             <Button className="gap-2" onClick={() => fileInputRef.current?.click()} variant="secondary">
               <UploadCloud className="h-4 w-4" />
-              New Upload
+              New upload
             </Button>
           </div>
         )}

@@ -146,7 +146,7 @@ export function MmInboxClient({ rows, now }: { rows: MarketingApproverInboxRow[]
                       className="text-phx-xs text-slate-400 hover:text-slate-600 whitespace-nowrap"
                       onClick={() => setOutcome(null)}
                     >
-                      dismiss
+                      Dismiss
                     </button>
                   </div>
                 ) : null}

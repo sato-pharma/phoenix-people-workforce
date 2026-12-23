@@ -1889,7 +1889,7 @@ function RecommendationRows({
         onClick={() => onSaveDecision(recommendation, status, note, reason)}
       >
         {isSavingDecisionKey === recommendation.recommendationKey ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-        Save Decision
+        Save decision
       </Button>
     );
   }
@@ -2243,7 +2243,7 @@ function RecommendationsPanel({
           <p>Load recommendations for this archived month.</p>
           <Button className="gap-2" disabled={isLoading} type="button" variant="secondary" onClick={() => onRefresh(false)}>
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            Load Recommendations
+            Load recommendations
           </Button>
         </div>
       </Card>

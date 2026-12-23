@@ -490,7 +490,7 @@ export function CoachingReportsCenter({
               type="button"
             >
               {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-              Apply Filters
+              Apply filters
             </button>
             <button
               className="inline-flex items-center justify-center gap-2 rounded-full border border-phx-line-strong bg-white px-5 py-2.5 text-sm font-black text-phx-ink shadow-sm transition hover:border-phx-accent/50 hover:text-phx-accent disabled:cursor-not-allowed disabled:opacity-60"

@@ -109,7 +109,7 @@ test.describe("Vacation Report Page", () => {
     await searchInput.fill("test");
 
     // Apply filters
-    const applyBtn = page.getByRole("button", { name: /Apply Filters/i });
+    const applyBtn = page.getByRole("button", { name: /Apply filters/i });
     await applyBtn.click();
 
     // Page should reload with filter param

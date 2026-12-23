@@ -470,7 +470,7 @@ export function DeviceUserMappingManager({
             {canRunLocalAgentSpawn ? (
               <Button disabled={!canUpdate || startingAgent} variant="secondary" type="button" onClick={() => void startAgent()}>
                 <RefreshCw className={`h-4 w-4 ${startingAgent ? "animate-spin" : ""}`} />
-                {startingAgent ? "Starting Agent" : "Run Local Agent"}
+                {startingAgent ? "Starting agent" : "Run local agent"}
               </Button>
             ) : null}
             {agentHealth?.reachable ? (

@@ -1996,7 +1996,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
                     : submitting
                       ? "Submitting..."
                       : !isOnline
-                        ? "Queue Request"
+                        ? "Queue request"
                         : "Submit Request"}
                 </button>
               </div>

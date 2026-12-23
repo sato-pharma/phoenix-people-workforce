@@ -433,7 +433,7 @@ export function ProbationTracker({
                 variant="secondary"
               >
                 <RefreshCw className="h-4 w-4" />
-                Reset Filters
+                Clear filters
               </Button>
               {canExport ? (
                 <>

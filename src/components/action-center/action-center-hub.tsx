@@ -1248,7 +1248,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                             : "text-slate-400 hover:text-slate-600"
                         }`}
                       >
-                        {tab === "details" ? "Details" : "Employee Context"}
+                        {tab === "details" ? "Details" : "Employee context"}
                       </button>
                     ))}
                   </div>
@@ -1379,7 +1379,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                 <>
                                   <button disabled={busy} onClick={() => handleOutstationAction("approve")}
                                     className={approvalActionClassName("approve")}>
-                                    {busy ? "…" : "Approve for Payroll"}
+                                    {busy ? "…" : "Approve for payroll"}
                                   </button>
                                   <button disabled={busy} onClick={() => handleOutstationAction("reject")}
                                     className={approvalActionClassName("reject")}>
@@ -1417,22 +1417,22 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                     {status === "requested" && (
                                       <button disabled={busy} onClick={() => handleContractRenewalAction("manager_review")}
                                         className={approvalActionClassName("neutral")}>
-                                        {busy ? "…" : "Mark Under Review"}
+                                        {busy ? "…" : "Mark under review"}
                                       </button>
                                     )}
                                     {status === "manager_review" && (
                                       <button disabled={busy} onClick={() => handleContractRenewalAction("hr_review")}
                                         className={approvalActionClassName("neutral")}>
-                                        {busy ? "…" : "Send to HR Review"}
+                                        {busy ? "…" : "Send to HR review"}
                                       </button>
                                     )}
                                     <button disabled={busy} onClick={() => handleContractRenewalAction("renew")}
                                       className={approvalActionClassName("approve")}>
-                                      {busy ? "…" : "Renew Contract"}
+                                      {busy ? "…" : "Renew contract"}
                                     </button>
                                     <button disabled={busy} onClick={() => handleContractRenewalAction("not_renew")}
                                       className={approvalActionClassName("reject")}>
-                                      {busy ? "…" : "Do Not Renew"}
+                                      {busy ? "…" : "Do not renew"}
                                     </button>
                                   </>
                                 );
@@ -1447,7 +1447,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                   {selected.detail.stage === "manager" && selected.detail.items.some((i) => i.activityType === "Field") && (
                                     <button disabled={busy} onClick={() => handleRequestVisitDetails()}
                                       className={approvalActionClassName("neutral")}>
-                                      {busy ? "…" : "Request Visit Details"}
+                                      {busy ? "…" : "Request visit details"}
                                     </button>
                                   )}
                                   <button disabled={busy} onClick={() => handleWeeklyPlanAction("return")}

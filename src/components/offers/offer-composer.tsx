@@ -1000,7 +1000,7 @@ export function OfferComposer({
    * request id per press, so a double-submit of that press still sends a single letter.
    */
   async function resendOffer(offer: OfferRecord) {
-    if (!(await askConfirm(`Send offer ${offer.reference} to ${offer.candidateEmail} again? The same letter goes out; nothing on the offer changes.`, { title: "Send again", confirmLabel: "Send again" }))) {
+    if (!(await askConfirm(`Send offer ${offer.reference} to ${offer.candidateEmail} again? The same letter goes out; nothing on the offer changes.`, { title: "Send again", confirmLabel: "Send again", tone: "danger" }))) {
       return;
     }
     setBusy(offer.id);
@@ -2157,7 +2157,7 @@ export function OfferComposer({
                       ) : canManage && offer.status === "accepted" ? (
                         <Button asChild size="sm" type="button">
                           <a href={`${addEmployeeHref}?fromOffer=${encodeURIComponent(offer.id)}`}>
-                            <UserPlus className="h-3.5 w-3.5" /> Add employee
+                            <UserPlus className="h-3.5 w-3.5" /> Add Employee
                           </a>
                         </Button>
                       ) : null}
@@ -2378,7 +2378,7 @@ export function OfferComposer({
                 ) : canManage && offer.status === "accepted" ? (
                   <Button asChild size="sm" type="button">
                     <a href={`${addEmployeeHref}?fromOffer=${encodeURIComponent(offer.id)}`}>
-                      <UserPlus className="h-3.5 w-3.5" /> Add employee
+                      <UserPlus className="h-3.5 w-3.5" /> Add Employee
                     </a>
                   </Button>
                 ) : null}

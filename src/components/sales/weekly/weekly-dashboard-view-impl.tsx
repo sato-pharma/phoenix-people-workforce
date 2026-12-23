@@ -375,7 +375,7 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
               ) : (
                 <FileSpreadsheet className="h-4 w-4" />
               )}
-              {downloadingSummary ? "Preparing…" : "Summarized Report"}
+              {downloadingSummary ? "Preparing…" : "Summarized report"}
             </button>
             {/* Third export, outlined like the second so the BI workbook stays the primary action.
                 This one is the field manager's book: the same seven tabs the owner reviewed, in

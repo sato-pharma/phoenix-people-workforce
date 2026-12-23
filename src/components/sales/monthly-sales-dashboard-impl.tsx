@@ -533,7 +533,7 @@ export function MonthlySalesDashboard({
             title="Download a detailed multi-sheet Excel workbook with the current filters applied"
           >
             {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            {downloading ? "Preparing…" : "Export Detailed XLSX"}
+            {downloading ? "Preparing…" : "Export detailed XLSX"}
           </button>
         }
         badges={

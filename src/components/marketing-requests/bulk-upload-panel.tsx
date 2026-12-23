@@ -255,7 +255,7 @@ export function MarketingBulkUploadPanel() {
   // Execute import
   const handleExecute = useCallback(async () => {
     if (!selectedFile || !preview) return;
-    if (!(await askConfirm(`Import ${preview.summary.canImport} requests into the system? This cannot be undone.`, { title: "Import requests", confirmLabel: "Import" }))) return;
+    if (!(await askConfirm(`Import ${preview.summary.canImport} requests into the system? This cannot be undone.`, { title: "Import requests", confirmLabel: "Import", tone: "danger" }))) return;
 
     setPhase("executing");
     setError(null);
@@ -303,7 +303,7 @@ export function MarketingBulkUploadPanel() {
             onClick={handleDownloadTemplate}
           >
             <Download className="size-4" />
-            Download Template
+            Download template
           </Button>
         </div>
       </Card>
@@ -362,7 +362,7 @@ export function MarketingBulkUploadPanel() {
                   className="gap-2"
                 >
                   {(phase === "uploading") && <Loader2 className="size-4 animate-spin" />}
-                  Validate & Preview
+                  Check and preview
                 </Button>
               )}
             </div>
@@ -447,7 +447,7 @@ export function MarketingBulkUploadPanel() {
 
           <Button variant="outline" onClick={clearFile} className="gap-2">
             <Upload className="size-4" />
-            Upload Another File
+            Upload another file
           </Button>
         </div>
       )}

@@ -118,9 +118,17 @@ function open<Answer extends string | true>(question: Question): Promise<Answer 
     const onBack = () => settle(null);
     window.addEventListener("popstate", onBack);
 
-    root.render(<AskDialog isOnTop={() => onPage.at(-1) === id} onSettle={settle} question={question} />);
+    // One microtask later, so it is drawn OUTSIDE whatever asked it. Asked inside `startTransition`,
+    // the drawing would itself be part of that transition, which waits for this very answer: the page
+    // locked and the question never appeared (a requisition's Hold and Close, 23 Dec 2026).
+    queueMicrotask(() => {
+      if (!settled) root.render(<AskDialog isOnTop={() => onPage.at(-1) === id} onSettle={settle} question={question} />);
+    });
   });
 }
+
+// The second press of a double click lands here, on a question nobody has read yet.
+const TOO_SOON_MS = 300;
 
 const FOCUSABLE = "button:not([disabled]), input, textarea";
 
@@ -139,10 +147,12 @@ function AskDialog({
   const messageId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const firstRef = useRef<HTMLElement | null>(null);
+  const shownAt = useRef(Number.POSITIVE_INFINITY);
   const [value, setValue] = useState(question.kind === "text" ? (question.options.defaultValue ?? "") : "");
   const missing = question.kind === "text" && Boolean(question.options.required) && !value.trim();
 
   useEffect(() => {
+    shownAt.current = performance.now();
     const first = firstRef.current;
     first?.focus();
     if (first instanceof HTMLInputElement) first.select();
@@ -173,7 +183,7 @@ function AskDialog({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (missing) return;
+    if (missing || performance.now() - shownAt.current < TOO_SOON_MS) return;
     onSettle(kind === "text" ? value : true);
   };
   const Icon = danger ? AlertTriangle : kind === "text" ? PencilLine : HelpCircle;

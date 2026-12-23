@@ -844,7 +844,7 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
                     ) : !isOnline ? (
                       <>
                         <WifiOff className="h-3.5 w-3.5" />
-                        Queue Request
+                        Queue request
                       </>
                     ) : (
                       <>

@@ -441,11 +441,11 @@ export function runWorkflowControlTests() {
   const vGap = validateWorkflowDraft([syntheticGapStep], { publish: { description: "edit" } });
   assert.ok(vGap.warnings.some((w) => /notification producer is not implemented/i.test(w)), "validation surfaces a notification gap warning on an edited gap step");
 
-  // Editor UX: comparison summary, Reset Draft, draft-only label, local-preview note.
+  // Editor UX: comparison summary, Reset draft, draft-only label, local-preview note.
   assert.match(editorSrc, /Current vs Draft/, "editor shows a Current vs Draft summary");
   assert.match(editorSrc, /diffDraftSteps/, "editor computes the draft diff");
   assert.match(editorSrc, /changeCount/, "editor shows a change count");
-  assert.match(editorSrc, /Reset Draft/, "editor has a Reset Draft control");
+  assert.match(editorSrc, /Reset draft/, "editor has a Reset draft control");
   assert.match(editorSrc, /function resetDraft/, "Reset clears local draft state");
   assert.match(editorSrc, /setDraft\(\{\}\)/, "Reset clears the draft to empty (local-only)");
   assert.match(editorSrc, /Draft simulation only/, "draft simulation is labelled draft-only");

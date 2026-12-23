@@ -811,7 +811,7 @@ export function MarketingControlWorkspace() {
               }, "Finance rule saved.")}
             >
               <Save className="h-4 w-4" />
-              Save Finance
+              Save finance details
             </Button>
           </div>
         </div>

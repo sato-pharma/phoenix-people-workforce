@@ -209,7 +209,7 @@ export function FinanceDownloadPanel({ initialMonth, initialYear }: { initialMon
                 onClick={() => download("full")}
                 className="w-full border border-orange-600 bg-orange-600 text-white hover:bg-orange-700"
               >
-                Download Full sheet (locked)
+                Download full sheet (locked)
               </Button>
             </div>
           </AdminTableShell>

@@ -70,7 +70,7 @@ export type BulkSlotStatus = {
   needsReview: boolean;
 };
 export type MonthlyUploadHandle = {
-  /** Confirm & Upload. True when the file went in. */
+  /** Confirm and upload. True when the file went in. */
   commit: () => Promise<boolean>;
   /** Validate. */
   check: () => Promise<void>;
@@ -192,7 +192,7 @@ export function BreakdownTable({ title, headLabel, rows }: { title: string; head
 }
 
 // EPDA's two Sato books, from October: the sheet's figures beside what the rows store. It stays on the
-// screen after Confirm & Upload, so it is the receipt as well.
+// screen after Confirm and upload, so it is the receipt as well.
 function BonusDeductionTable({ lines }: { lines: EpdaDeductionLine[] }) {
   return (
     <div className="overflow-hidden rounded-[6px] border border-phx-line lg:col-span-2">
@@ -488,9 +488,9 @@ function IgnoredItemsReview({ items, productOptions, distributorCode, onSaved, o
         // Re-validate so the newly-mapped products drop out of the ignored list.
         onSaved();
       } else {
-        // All items kept as ignored — collapse the panel and let the user scroll to "Confirm & Upload".
+        // All items kept as ignored — collapse the panel and let the user scroll to "Confirm and upload".
         const kn = keepItems.length;
-        setDoneBanner(`${kn} product${kn === 1 ? "" : "s"} confirmed as ignored — scroll down to the "Confirm & Upload" button.`);
+        setDoneBanner(`${kn} product${kn === 1 ? "" : "s"} confirmed as ignored — scroll down to the "Confirm and upload" button.`);
       }
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Failed.");
@@ -1034,7 +1034,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
 
   const rec = analysis?.success ? (analysis.reconciliation ?? null) : null;
 
-  // Bulk mode: expose the SAME commit() this component's own "Confirm & Upload" button calls, so the
+  // Bulk mode: expose the SAME commit() this component's own "Confirm and upload" button calls, so the
   // bulk grid's "Confirm & Import All" can trigger it externally without duplicating commit logic.
   // "All files together" also starts the check from outside, and answers the ignored products there.
   useImperativeHandle(ref, () => ({
@@ -1283,9 +1283,9 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
             </div>
           ) : null}
 
-          {/* Step 3 — Confirm & Upload (one button for every distributor on "All files together") */}
+          {/* Step 3 — Confirm and upload (one button for every distributor on "All files together") */}
           {given ? null : <div className="border-t border-phx-line px-4 py-4">
-            <div className="mb-3"><StepBadge active label="Confirm & Upload" n={3} /></div>
+            <div className="mb-3"><StepBadge active label="Confirm and upload" n={3} /></div>
             {committed?.success ? (
               <div className="flex items-center gap-2 rounded-[6px] border border-emerald-200 bg-emerald-50 px-4 py-3">
                 <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
@@ -1298,7 +1298,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
               <div className="flex flex-wrap items-center gap-3">
                 <button className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-phx-accent px-5 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:cursor-not-allowed disabled:bg-phx-line-strong" disabled={busy !== null} onClick={() => void commit()} type="button">
                   {busy === "commit" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                  {busy === "commit" ? "Uploading…" : "Confirm & Upload"}
+                  {busy === "commit" ? "Uploading…" : "Confirm and upload"}
                 </button>
                 <span className="text-xs font-medium text-phx-ink-soft">{productUnknowns > 0 ? `${num(rec.rowsBlocked)} unmapped product row(s) will be excluded — the rest will be stored.` : "Review the totals above, then confirm to store the data."}</span>
               </div>

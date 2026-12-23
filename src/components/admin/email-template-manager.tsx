@@ -651,11 +651,11 @@ export function EmailTemplateManager({
             <>
               <Button className="gap-2 rounded-xl border border-phx-line-strong bg-white px-4 py-2.5 font-black text-phx-ink" disabled={isPending || aiBusy} onClick={validateDraft} type="button" variant="secondary">
                 <Eye className="h-4 w-4" />
-                Backend Preview
+                Preview
               </Button>
               <Button className="gap-2 rounded-xl border border-phx-line-strong bg-white px-4 py-2.5 font-black text-phx-ink" disabled={isPending || aiBusy} onClick={() => saveTemplate("save")} type="button" variant="secondary">
                 <Save className="h-4 w-4" />
-                Save Changes
+                Save changes
               </Button>
               <Button className="gap-2 rounded-xl bg-phx-accent px-4 py-2.5 font-black text-white" disabled={isPending || aiBusy || !canPublish} onClick={() => saveTemplate("publish")} type="button">
                 <Send className="h-4 w-4" />
@@ -663,7 +663,7 @@ export function EmailTemplateManager({
               </Button>
               <Button className="gap-2 rounded-xl border border-phx-line-strong bg-white px-4 py-2.5 font-black text-phx-ink" onClick={toggleCustomVariablesPanel} type="button" variant="secondary">
                 <Sparkles className="h-4 w-4" />
-                Custom Variables
+                Custom variables
               </Button>
             </>
           }
@@ -727,7 +727,7 @@ export function EmailTemplateManager({
               </Field>
               <div className="flex items-end">
                 <Button className="h-10 w-full rounded-xl bg-phx-ink text-white" disabled={customVariableBusy} onClick={saveCustomVariable} type="button">
-                  Add Variable
+                  Add variable
                 </Button>
               </div>
             </div>
@@ -864,7 +864,7 @@ export function EmailTemplateManager({
                   </div>
                   <Button className="h-10 gap-2 rounded-xl border border-phx-line-strong bg-white px-3 text-xs font-black text-phx-ink" disabled={isPending || aiBusy} onClick={() => saveTemplate("save")} type="button" variant="secondary">
                     <Save className="h-4 w-4" />
-                    Save Changes
+                    Save changes
                   </Button>
                 </div>
               </div>
@@ -1082,12 +1082,12 @@ export function EmailTemplateManager({
                   <p>Automated emails continue using the published version until this draft is published.</p>
                 </div>
                 <div className="grid gap-2">
-                  <Button className="rounded-xl border border-phx-line-strong bg-white text-phx-ink" disabled={isPending || aiBusy} onClick={() => saveTemplate("draft")} type="button" variant="secondary"><Save className="mr-2 h-4 w-4" />Save Draft</Button>
+                  <Button className="rounded-xl border border-phx-line-strong bg-white text-phx-ink" disabled={isPending || aiBusy} onClick={() => saveTemplate("draft")} type="button" variant="secondary"><Save className="mr-2 h-4 w-4" />Save draft</Button>
                   <Button className="rounded-xl bg-phx-accent text-white" disabled={!canPublish || isPending || aiBusy} onClick={() => saveTemplate("publish")} type="button"><Send className="mr-2 h-4 w-4" />Publish</Button>
                 </div>
                 <div className="grid gap-2">
                   <Field label="Send test to"><Input type="email" value={testEmail} onChange={(event) => setTestEmail(event.target.value)} placeholder="admin@satopharma.com" /></Field>
-                  <Button className="rounded-xl border border-phx-line-strong bg-white text-phx-ink" onClick={sendTestEmail} type="button" variant="secondary">Send Test</Button>
+                  <Button className="rounded-xl border border-phx-line-strong bg-white text-phx-ink" onClick={sendTestEmail} type="button" variant="secondary">Send a test</Button>
                 </div>
               </Card>
               <Card className={cn(adminPanelClassName, "space-y-4 p-5")}>

@@ -168,7 +168,7 @@ export function DataBackupResetSection() {
                         onClick={() => executeReset(mod)}
                         type="button"
                       >
-                        {state.status === "loading" ? "Deleting…" : "Delete Now"}
+                        {state.status === "loading" ? "Deleting…" : "Delete now"}
                       </button>
                       <button
                         className="flex-1 border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-500"
@@ -205,7 +205,7 @@ export function DataBackupResetSection() {
             onClick={() => startConfirm("all")}
             type="button"
           >
-            Reset All Modules
+            Reset all modules
           </button>
         ) : (
           <div className="max-w-sm space-y-2">
@@ -227,7 +227,7 @@ export function DataBackupResetSection() {
                 onClick={() => executeReset("all")}
                 type="button"
               >
-                {state.status === "loading" ? "Deleting…" : "Delete All — Confirm"}
+                {state.status === "loading" ? "Deleting…" : "Delete all, I am sure"}
               </button>
               <button
                 className="border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-500"

@@ -2939,7 +2939,7 @@ export function EmployeeManagement({
                   variant="outline"
                 >
                   <X className="h-4 w-4" />
-                  Reset Filters {activeFilterCount > 0 ? `(${activeFilterCount})` : ""}
+                  Clear filters {activeFilterCount > 0 ? `(${activeFilterCount})` : ""}
                 </Button>
               </div>
 
@@ -3620,7 +3620,7 @@ export function EmployeeManagement({
                 className="h-11 rounded-2xl px-8 text-sm font-bold text-white bg-phx-ink hover:bg-[#1E293B] shadow-lg transition-all focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1"
                 onClick={() => setMasterDetailsEmployee(null)}
               >
-                Close Details
+                Close details
               </Button>
             </div>
           </Card>
@@ -4332,7 +4332,7 @@ export function EmployeeManagement({
                       variant="ghost"
                     >
                       <Plus className="mr-2 h-4 w-4" />
-                      Add Salary Detail
+                      Add salary detail
                     </Button>
                   </div>
                   <div className="mt-4 space-y-3">
@@ -4481,7 +4481,7 @@ export function EmployeeManagement({
                   onClick={closeForm}
                   variant="ghost"
                 >
-                  Discard Changes
+                  Discard changes
                 </Button>
                 <Button
                   className="h-11 gap-2 rounded-2xl bg-phx-ink px-8 text-sm font-bold text-white shadow-lg transition-all hover:bg-[#1E293B] hover:shadow-xl disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1"
@@ -4489,7 +4489,7 @@ export function EmployeeManagement({
                   onClick={() => void saveEmployee()}
                 >
                   {isSaving ? <LoadingSpinner /> : <Check className="h-4 w-4" />}
-                  {editingHrId ? "Update Record" : "Create Master Record"}
+                  {editingHrId ? "Update record" : "Create master record"}
                 </Button>
               </div>
             </div>
@@ -4592,7 +4592,7 @@ export function EmployeeManagement({
                 onClick={() => void submitResignation()}
               >
                 {isResigning ? <LoadingSpinner /> : <UserX className="h-4 w-4" />}
-                Confirm Resignation
+                Confirm resignation
               </Button>
             </div>
           </Card>
@@ -4698,7 +4698,7 @@ export function EmployeeManagement({
                 onClick={() => void submitDeclineOffer()}
               >
                 {isDecliningOffer ? <LoadingSpinner /> : <UserMinus className="h-4 w-4" />}
-                Confirm Declined Offer
+                Confirm declined offer
               </Button>
             </div>
           </Card>
@@ -4831,7 +4831,7 @@ export function EmployeeManagement({
                 onClick={() => void submitSeatTransfer()}
               >
                 {isTransferring ? <LoadingSpinner /> : <ArrowLeftRight className="h-4 w-4" />}
-                Confirm Transfer
+                Confirm transfer
               </Button>
             </div>
           </Card>

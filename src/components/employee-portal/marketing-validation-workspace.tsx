@@ -2110,7 +2110,7 @@ function LiveCameraModal({
                   onClick={confirmPhoto}
                   type="button"
                 >
-                  Confirm Photo
+                  Confirm photo
                 </Button>
               </>
             ) : (
@@ -2122,7 +2122,7 @@ function LiveCameraModal({
                   type="button"
                 >
                   {isStarting ? <LoadingSpinner /> : <Camera className="h-3.5 w-3.5" />}
-                  {cameraReady ? "Restart" : "Start Camera"}
+                  {cameraReady ? "Restart" : "Start camera"}
                 </Button>
                 <Button
                   className={`${CAPTURE_BUTTON_SIZE} gap-1.5 rounded-none bg-orange-500 px-3 text-phx-sm font-bold text-white hover:bg-orange-600`}
@@ -3875,7 +3875,7 @@ export function MarketingValidationWorkspace() {
                           type="button"
                         >
                           <Plus className="h-3.5 w-3.5" />
-                          Add Venue
+                          Add venue
                         </Button>
                       </div>
                       {customer.crmCustomerId && !customer.notOnCrmList && !customer.existingCustomerId ? (
@@ -4345,7 +4345,7 @@ export function MarketingValidationWorkspace() {
                 type="button"
               >
                 <Plus className="h-4 w-4" />
-                Add Another Customer
+                Add another customer
               </Button>
 
               {duplicateCustomerName ? (
@@ -4373,7 +4373,7 @@ export function MarketingValidationWorkspace() {
                   type="submit"
                 >
                   {isSaving ? <LoadingSpinner className="text-white" /> : <Save className="h-3.5 w-3.5" />}
-                  Save Validation
+                  Save validation
                 </Button>
               </div>
             </div>
@@ -4401,7 +4401,7 @@ export function MarketingValidationWorkspace() {
                   is about the CODE. Same split the save-path message already makes. */}
               {hasGovernorateHold(pendingGroups.flatMap((group) => group.rows))
                 ? "Saved, but not yet usable in marketing requests. Check the distributor code is the right one for that shop, then ask a Super Admin or the CEO to release it."
-                : "Saved, but not yet usable in marketing requests. Blocked By says what is missing. Tap Capture Evidence to add it."}
+                : "Saved, but not yet usable in marketing requests. Blocked By says what is missing. Tap Capture evidence to add it."}
             </p>
           </div>
 
@@ -4452,8 +4452,8 @@ export function MarketingValidationWorkspace() {
                             type="button"
                           >
                             {pendingNeedsOnlySave(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))
-                              ? <><ShieldCheck className="h-3.5 w-3.5" />Open and Save</>
-                              : <><Camera className="h-3.5 w-3.5" />Capture Evidence</>}
+                              ? <><ShieldCheck className="h-3.5 w-3.5" />Open and save</>
+                              : <><Camera className="h-3.5 w-3.5" />Capture evidence</>}
                           </button>
                         ) : null}
                       </div>
@@ -4523,8 +4523,8 @@ export function MarketingValidationWorkspace() {
                                   type="button"
                                 >
                                   {pendingNeedsOnlySave(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))
-                                    ? <><ShieldCheck className="h-3.5 w-3.5" />Open and Save</>
-                                    : <><Camera className="h-3.5 w-3.5" />Capture Evidence</>}
+                                    ? <><ShieldCheck className="h-3.5 w-3.5" />Open and save</>
+                                    : <><Camera className="h-3.5 w-3.5" />Capture evidence</>}
                                 </button>
                               ) : (
                                 <span className="text-phx-sm font-medium text-slate-400">Awaiting release</span>

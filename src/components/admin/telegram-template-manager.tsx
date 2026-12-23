@@ -514,7 +514,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
                     onClick={() => addButton("open_phoenix")}
                     type="button"
                   >
-                    Add Open Phoenix
+                    Add “Open Phoenix”
                   </button>
                   <button
                     className="rounded border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-xs font-bold text-orange-800 disabled:opacity-50"
@@ -522,7 +522,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
                     onClick={() => addButton("view_details")}
                     type="button"
                   >
-                    Add View Details
+                    Add “View details”
                   </button>
                   <button
                     className="rounded border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-50"
@@ -530,7 +530,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
                     onClick={() => addButton("custom")}
                     type="button"
                   >
-                    Add Custom URL
+                    Add custom link
                   </button>
                 </div>
 
@@ -587,7 +587,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
                   type="button"
                 >
                   <Send className="h-4 w-4" />
-                  Send Admin-Only Preview
+                  Send a preview to me only
                 </button>
                 <button
                   className="inline-flex items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 disabled:opacity-50"
@@ -595,7 +595,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
                   onClick={resetToDefault}
                   type="button"
                 >
-                  Reset to Default
+                  Reset to default
                 </button>
               </div>
             </div>

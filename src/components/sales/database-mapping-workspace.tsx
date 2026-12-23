@@ -918,7 +918,7 @@ export function DatabaseMappingWorkspace({
                 title="Download the full master workbook, populated live from the current system data."
               >
                 {downloadingMaster ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                Download Master Workbook
+                Download master workbook
               </Button>
               <Button asChild className="gap-2" variant="secondary">
                 <Link href="/sales/import">

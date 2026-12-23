@@ -2483,7 +2483,7 @@ export function PlansWorkspace({
                   variant="secondary"
                 >
                   <Pencil className="mr-2 h-4 w-4" />
-                  Request to Edit
+                  Request to edit
                 </Button>
               ) : (
                 <>
@@ -3130,7 +3130,7 @@ export function PlansWorkspace({
                     variant="secondary"
                   >
                     <Pencil className="mr-2 h-4 w-4" />
-                    Request to Edit
+                    Request to edit
                   </Button>
                 ) : null}
                 {plan && workspace.canMovePlanPeriod ? (
@@ -3944,7 +3944,7 @@ function VisitDetailsModal({
         {/* Header */}
         <div className="flex items-center justify-between bg-slate-900 px-4 py-3">
           <div>
-            <h2 className="text-sm font-black uppercase tracking-wide text-white">Fill Visit Details</h2>
+            <h2 className="text-sm font-black uppercase tracking-wide text-white">Fill visit details</h2>
             <p className="text-phx-xs text-slate-400">
               {planHeadingLabel(plan.planKind, plan.periodStartDate, plan.periodEndDate)} — required by your manager
             </p>
@@ -4058,7 +4058,7 @@ function VisitDetailsModal({
           </button>
           <Button disabled={!allFilled || isSubmitting} onClick={handleSubmit}>
             <Send className="mr-2 h-4 w-4" />
-            {isSubmitting ? "Submitting…" : "Submit Visit Details"}
+            {isSubmitting ? "Submitting…" : "Submit visit details"}
           </Button>
         </div>
       </div>
@@ -4131,7 +4131,7 @@ function QueueCard({
                 type="button"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Fill Visit Details
+                Fill visit details
               </button>
             )}
           </div>
@@ -4287,7 +4287,7 @@ function ReviewCard({
                   <>
                     <Button disabled={isPending} onClick={() => onDecision(p.id, "approve")}>
                       <CheckCircle2 className="mr-2 h-4 w-4" />
-                      Approve Edit
+                      Approve edit
                     </Button>
                     <Button
                       disabled={isPending}
@@ -4312,7 +4312,7 @@ function ReviewCard({
                         variant="secondary"
                       >
                         <FileText className="mr-2 h-4 w-4" />
-                        Request Visit Details
+                        Request visit details
                       </Button>
                     )}
                     <Button

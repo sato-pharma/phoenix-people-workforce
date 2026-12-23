@@ -473,7 +473,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
             type="button"
           >
             <Send className="h-4 w-4" />
-            Send Admin Test
+            Send admin test
           </button>
           <p className="mt-3 text-xs font-semibold text-slate-500">Tests from this page are restricted to the signed-in admin account. Employee-wide tests are not available.</p>
         </div>

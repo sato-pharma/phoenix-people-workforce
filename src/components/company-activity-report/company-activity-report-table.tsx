@@ -478,7 +478,7 @@ export function CompanyActivityReportTable({
             type="button"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-orange-500" />
-            <span className="whitespace-nowrap text-phx-md font-bold text-slate-800">Advanced Filters</span>
+            <span className="whitespace-nowrap text-phx-md font-bold text-slate-800">More filters</span>
             {activeFilterCount > 0 ? (
               <span className="inline-flex items-center whitespace-nowrap rounded-full border border-phx-warn-line bg-phx-warn-bg px-2 py-0.5 text-phx-2xs font-bold text-phx-warn">
                 {activeFilterCount} active
@@ -612,7 +612,7 @@ export function CompanyActivityReportTable({
                 type="button"
               >
                 {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Filter className="h-3 w-3" />}
-                {pending ? "Running…" : "Apply Filters"}
+                {pending ? "Running…" : "Apply filters"}
               </button>
             </div>
           </div>

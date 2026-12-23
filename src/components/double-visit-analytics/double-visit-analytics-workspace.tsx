@@ -239,7 +239,7 @@ function RoleFilterBar({
           onClick={() => onChange(option)}
           className={["px-3.5 py-2 text-xs font-black uppercase", value === option ? "bg-phx-accent text-white" : "bg-white text-slate-500 hover:bg-slate-50"].join(" ")}
         >
-          {option === "ALL" ? "All Roles" : option}
+          {option === "ALL" ? "All roles" : option}
         </button>
       ))}
     </div>
@@ -1152,7 +1152,7 @@ export function DoubleVisitAnalyticsWorkspace({
                 onClick={() => setPeriodFilter(p)}
                 className={["px-4 py-2 text-xs font-black uppercase", periodFilter === p ? "bg-phx-accent text-white" : "bg-white text-slate-500 hover:bg-slate-50"].join(" ")}
               >
-                {p === "ALL" ? "All Periods" : p}
+                {p === "ALL" ? "All periods" : p}
               </button>
             ))}
           </div>

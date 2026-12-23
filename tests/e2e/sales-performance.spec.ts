@@ -78,8 +78,8 @@ test.describe("Sales Performance Page", () => {
     // Click a period pill to select it
     await octPill.click();
 
-    // The "All Periods" link should appear since we deselected one
-    await expect(page.getByRole("button", { name: /All Periods/i })).toBeVisible();
+    // The "All periods" link should appear since we deselected one
+    await expect(page.getByRole("button", { name: /All periods/i })).toBeVisible();
   });
 
   test("period pills toggle selection", async ({ page }) => {
@@ -122,8 +122,8 @@ test.describe("Sales Performance Page", () => {
     await expect(page.getByText("Glucofen 500mg")).toBeVisible();
   });
 
-  test("More Filters button toggles product chips", async ({ page }) => {
-    const moreButton = page.getByRole("button", { name: /More Filters/i });
+  test("More filters button toggles product chips", async ({ page }) => {
+    const moreButton = page.getByRole("button", { name: /More filters/i });
     await moreButton.click();
 
     // Product chips should appear
@@ -166,7 +166,7 @@ test.describe("Sales Performance Page", () => {
     await page.waitForURL(/family=Cardio/);
 
     // Reset button should appear
-    const resetButton = page.getByRole("button", { name: /Reset Filters/i });
+    const resetButton = page.getByRole("button", { name: /Clear filters/i });
     await resetButton.click();
 
     // URL should be clean

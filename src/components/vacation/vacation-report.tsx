@@ -558,7 +558,7 @@ function FilterPanel({
               type="button"
             >
               <Filter className="h-3 w-3" />
-              Apply Filters
+              Apply filters
             </Button>
           </div>
         </div>
@@ -1930,7 +1930,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                       type="button"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      Add Vacation
+                      Add vacation
                     </Button>
                   ) : null}
                   <button
@@ -2009,7 +2009,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                       onClick={submitAdminForm}
                       type="button"
                     >
-                      Create Vacation
+                      Create vacation
                     </Button>
                     <Button
                       className="h-9 border border-slate-200 bg-white text-phx-sm font-bold text-slate-700 hover:bg-slate-50"

@@ -671,7 +671,7 @@ export function EmployeeCoachingReview({ allowAcknowledgment = true, initialDeta
               type="button"
             >
               {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ClipboardCheck className="mr-2 h-4 w-4" />}
-              Submit Acknowledgment
+              Submit acknowledgment
             </Button>
           </div>
         ) : (

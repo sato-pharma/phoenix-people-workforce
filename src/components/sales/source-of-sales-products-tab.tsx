@@ -276,7 +276,7 @@ function ProductModal({
           </Button>
           <Button className="gap-2 bg-[#0B0B0B] text-white hover:bg-phx-accent" disabled={saving} onClick={onSubmit}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-            Save Product
+            Save product
           </Button>
         </div>
       </div>
@@ -479,7 +479,7 @@ export function SourceOfSalesProductsTab({
             </Button>
             <Button className="gap-2 bg-[#0B0B0B] text-white hover:bg-phx-accent" onClick={openCreateModal}>
               <Plus className="h-4 w-4" />
-              Add Product
+              Add product
             </Button>
           </div>
         )}

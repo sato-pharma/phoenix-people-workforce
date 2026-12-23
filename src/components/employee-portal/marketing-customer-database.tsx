@@ -298,7 +298,7 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
       `Merge "${loser.displayName}" (${loser.pharmacyCode}) into "${survivor.displayName}" (${survivor.pharmacyCode})?\n\n`
       + "Every customer link, request target, distributor code and transfer moves to the survivor, "
       + "and the duplicate is deactivated. This is written to the audit log and is not undone from this screen.",
-      { title: "Merge customers", confirmLabel: "Merge", tone: "danger" },
+      { title: "Merge venues", confirmLabel: "Merge venues", tone: "danger" },
     );
     if (!confirmed) return;
 

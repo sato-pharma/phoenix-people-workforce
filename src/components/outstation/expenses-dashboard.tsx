@@ -654,19 +654,19 @@ export function ExpensesDashboard({
                 <Button asChild className="gap-2 rounded-xl">
                   <Link href="/admin/outstation/expense-command?tab=queue">
                     <MapPinned className="h-4 w-4" />
-                    Review Requests
+                    Review requests
                   </Link>
                 </Button>
                 <Button asChild className="gap-2 rounded-xl" variant="secondary">
                   <Link href="/admin/outstation/expense-command?tab=queue&action=create-manager-expense">
                     <ReceiptText className="h-4 w-4" />
-                    Add Manual
+                    Add by hand
                   </Link>
                 </Button>
                 <Button asChild className="gap-2 rounded-xl" variant="secondary">
                   <Link href="/admin/outstation/expenses">
                     <FileSpreadsheet className="h-4 w-4" />
-                    Historical Upload
+                    Historical upload
                   </Link>
                 </Button>
               </>
@@ -677,7 +677,7 @@ export function ExpensesDashboard({
               variant="secondary"
             >
               <BarChart3 className="h-4 w-4" />
-              Reset Filters {activeFilterCount ? `(${activeFilterCount})` : ""}
+              Clear filters {activeFilterCount ? `(${activeFilterCount})` : ""}
             </Button>
           </div>
         }
@@ -701,7 +701,7 @@ export function ExpensesDashboard({
       <AdminTableShell
         action={activeFilterCount > 0 ? (
           <Button onClick={clearFilters} variant="secondary">
-            Reset Filters ({activeFilterCount})
+            Clear filters ({activeFilterCount})
           </Button>
         ) : null}
         description="Use filters to compare exact months, payout periods, specialists, report files, statuses, and expense types."
@@ -723,7 +723,7 @@ export function ExpensesDashboard({
             <SelectFilter label="Request Type" onChange={(requestType) => setFilters((current) => ({ ...current, requestType }))} options={options.requestTypes} value={filters.requestType} />
             <SelectFilter label="Transportation" onChange={(transportationType) => setFilters((current) => ({ ...current, transportationType }))} options={options.transportationTypes} value={filters.transportationType} />
             <SelectFilter
-              label="Historical Upload"
+              label="Historical upload"
               onChange={(reportId) => setFilters((current) => ({ ...current, reportId }))}
               options={initialReports.map((report) => report.id)}
               value={filters.reportId}

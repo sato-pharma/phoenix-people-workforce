@@ -90,7 +90,7 @@ export function WorkflowControlCenter({
           onClick={() => setTab("center")}
           type="button"
         >
-          <MapIcon className="h-4 w-4" /> Map &amp; Simulator
+          <MapIcon className="h-4 w-4" /> Map and simulator
         </button>
         <button
           className={cn(

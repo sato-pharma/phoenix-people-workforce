@@ -993,10 +993,13 @@ export function OutstationRequestsAdmin({
         throw new Error(payload?.message ?? "Unable to delete outstation request.");
       }
 
-      const remaining = localRequests.filter((candidate) => candidate.id !== request.id);
-      setLocalRequests(remaining);
-      if (selectedId === request.id) setSelectedId(remaining[0]?.id ?? null);
-      if (detailRequestId === request.id) setDetailRequestId(null);
+      // From the list as it is NOW: the question and the delete both take time, and a row saved or
+      // approved meanwhile must not be put back to how it was when the button was pressed.
+      setLocalRequests((current) => current.filter((candidate) => candidate.id !== request.id));
+      setSelectedId((current) =>
+        current === request.id ? (localRequests.find((candidate) => candidate.id !== request.id)?.id ?? null) : current,
+      );
+      setDetailRequestId((current) => (current === request.id ? null : current));
       setActionMessage(payload?.message ?? "Outstation expense deleted.");
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Unable to delete outstation request.");

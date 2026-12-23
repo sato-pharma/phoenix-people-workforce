@@ -449,7 +449,7 @@ export function MarketingRoiFilterEngine({ viewSalesBasePath }: { viewSalesBaseP
                     className="inline-flex items-center gap-2 bg-phx-accent px-4 py-2 text-phx-md font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-phx-accent-hover disabled:opacity-60"
                   >
                     {state === "loading" ? <LoadingSpinner /> : <Filter aria-hidden className="h-3.5 w-3.5" />}
-                    Apply Filters
+                    Apply filters
                   </button>
                   <button
                     type="button"

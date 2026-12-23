@@ -73,7 +73,7 @@ export function MarketingPharmacyCodeRecheckPanel() {
   }, []);
 
   async function decide(code: MasterRecheckListRow, action: Action) {
-    if (!(await askConfirm(confirmationFor(code, action), { title: "Pharmacy code", confirmLabel: "Confirm" }))) return;
+    if (!(await askConfirm(confirmationFor(code, action), { title: "Pharmacy code", confirmLabel: action === "confirm" ? "Confirm match" : "Keep as decided" }))) return;
     setBusyId(code.codeId);
     setError(null);
     try {

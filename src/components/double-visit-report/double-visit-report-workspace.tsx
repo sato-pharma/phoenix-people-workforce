@@ -218,7 +218,7 @@ function DateRangeForm({ dateFrom, dateTo, tab }: { dateFrom: string; dateTo: st
         onClick={apply}
         className="h-9 border border-phx-line bg-white px-3 text-xs font-bold text-phx-ink shadow-sm transition hover:border-phx-accent-line hover:text-phx-accent"
       >
-        Apply Range
+        Apply range
       </button>
     </div>
   );
