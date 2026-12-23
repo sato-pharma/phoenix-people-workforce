@@ -4180,6 +4180,14 @@ export async function decideListRequest(
     }
     throw conflictError("This request was already decided. Reload the page.");
   }
+  // 🔴 THE FIRST STEP, ANSWERED AGAIN BY WHOEVER TOOK IT. His approval moved the request on to SFE, so it is
+  // still pending and the settled check above never sees it: a second press, or a Try again whose first answer
+  // was lost, read "waiting for SFE" about a step that had saved. The phone still names his step and the row
+  // holds his name, so he gets the answer he already has. SFE's own press names the SFE step and is not this.
+  const tookFirstStep = personKey(text(request.manager_decided_by_hr_id));
+  if (decision === "approve" && body.stage === "manager" && request.stage === "sfe" && tookFirstStep !== null && tookFirstStep === personKey(viewer.hrId)) {
+    return { requestId, status: "pending", stage: "sfe", final: false };
+  }
   const seat = viewer.org.seats.get(String(request.seat_id));
   if (!seat) throw notFoundError("This territory is no longer in the organogram. Reload the page.");
   const isTest = request.is_test === true;
@@ -4195,14 +4203,6 @@ export async function decideListRequest(
     throw validationError("This request is waiting for the rep's comment. It can be approved once the rep has answered.");
   }
   const rowStage = isRequestStage(request.stage) ? request.stage : withRep ? stageAfterReturn(kind, request.returned_from_stage) : null;
-  // 🔴 THE FIRST STEP, ANSWERED AGAIN BY WHOEVER TOOK IT. His approval moved the request on to SFE, so it is
-  // still pending and the settled check above never sees it: a second press, or a Try again whose first answer
-  // was lost, read "waiting for SFE" about a step that had saved. The phone still names his step and the row
-  // holds his name, so he gets the answer he already has. SFE's own press names the SFE step and is not this.
-  const tookFirstStep = personKey(text(request.manager_decided_by_hr_id));
-  if (decision === "approve" && body.stage === "manager" && request.stage === "sfe" && tookFirstStep !== null && tookFirstStep === personKey(viewer.hrId)) {
-    return { requestId, status: "pending", stage: "sfe", final: false };
-  }
   // The Administrator approves or declines at whichever step it waits at, in place of its holder, and is
   // no step himself (owner, 2026-10-14; before that he could only decline, 2026-10-08).
   if (!asAdministrator) assertListRequestApprover(viewer, seat, isTest, rowStage);
