@@ -436,10 +436,16 @@ under 40,000 first: a bigger file would reach that session cut.
   missing, or over 100,000 bytes; a notes file with `paths:`; a broken `continuations.json`; missing
   AGENTS.md or docs markers. Each one is caused by the change in front of it.
 - `memoryHealth()` — `--health` — lists upkeep, never a failure: the INBOX (a mirrored note no module
-  claims yet — an ORPHAN, which failed CI until this day), a dangling assignment, a stale generated
-  file, one dead glob of several, a stray file, the SOFT and SPLIT sizes, a module rule over 1,200 bytes
+  claims yet — an ORPHAN, which failed CI until this day), a dangling assignment, a rule written outside
+  the `rules:begin` and `rules:end` markers, a stale generated file, one dead glob of several, a stray file, the SOFT and SPLIT sizes, a module rule over 1,200 bytes
   that names no `docs/` file (AGENTS.md's own hooks stay strict), and duplicates and contradictions.
   `--check` prints their count on one line and still says `module memory: healthy`.
+- 🔴 **The build never deletes a rule** (owner, 23 Dec 2026: "Protect misplaced rules"). Only the part
+  between those two markers is preserved, so a rule added one line below the end marker was erased by the
+  next build with nothing said: two recruitment rules merged that way (#1482) and another branch's mirror
+  refresh dropped both within the hour. `build.mjs` now moves such a bullet inside the markers, word for
+  word, and prints a `NOTE` naming it. Prose outside the markers that is not a `- ` bullet is still
+  rewritten.
 
 **The upkeep — `scripts/module-memory/maintain.mjs`** (bare: a dry run; `--apply`: writes, then
 rebuilds). The fold runs it in its own worktree after filing the notes, and its PR carries a "Memory

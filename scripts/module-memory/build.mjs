@@ -9,7 +9,8 @@
 // WHAT IS GENERATED AND WHAT IS NOT. In each rules file only the frontmatter (`paths:` from the
 // module map), the short header and the one-line pointer to the notes file are generated. The
 // `## Rules` section between the RULES markers is hand-written and PRESERVED — that is where a session
-// adds a rule it learned in this module, in the same PR as its work. The notes list itself (the block
+// adds a rule it learned in this module, in the same PR as its work. A rule written OUTSIDE the markers is
+// moved back inside them and named, never deleted (misplacedRules below). The notes list itself (the block
 // between the NOTES markers) is generated into `.claude/module-notes/<id>.md`, which carries NO
 // `paths:` and so is never auto-loaded: Claude Code loads the WHOLE rules file the moment a session
 // reads one of the module's files, and the notes list was most of its bytes (2026-12-14, 18-35k tokens
@@ -34,6 +35,7 @@
 // what it can in its own PR and lists the rest:
 //   - inbox: a mirrored note no module claims yet (it was an ORPHAN, and a red PR, until 2026-12-21)
 //   - a dangling assignment, a stale generated file, a stray notes file, one dead glob of several
+//   - a rule written outside the RULES markers (the next build moves it back inside)
 //   - a rules or notes file past the SOFT (40,000) or SPLIT (80,000) size
 //   - a module rule over LONG_RULE_BYTES that names no docs/ file
 //   - rule duplicates and contradictions across files (scripts/module-memory/rules-text.mjs)
@@ -47,7 +49,7 @@ import {
   MODULE_FILE_SOFT_BYTES, MODULE_FILE_SPLIT_BYTES, MODULE_FILE_MAX_BYTES, rulesFileOf, globToRegExp,
   MODULE_NOTES_DIR, notesFileOf, NOTES_FILE_SOFT_BYTES, NOTES_FILE_SPLIT_BYTES, NOTES_FILE_MAX_BYTES,
 } from "./modules.mjs";
-import { findRuleClashes, ruleBullets } from "./rules-text.mjs";
+import { blockText, blocksOf, findRuleClashes, ruleBullets } from "./rules-text.mjs";
 
 import { refuseUnknownFlags } from "../lib/refuse-arguments.mjs";
 
@@ -177,16 +179,52 @@ function notesBlock(mod, assignments, notes) {
   ].join("\n");
 }
 
-/** The hand-written rules section of an existing file, or a seed, or an empty one. */
-function rulesSection(existing, seed) {
-  if (existing) {
-    const a = existing.indexOf(RULES_BEGIN);
-    const b = existing.indexOf(RULES_END);
-    if (a !== -1 && b > a) return existing.slice(a, b + RULES_END.length);
-  }
-  const body = seed && seed.trim() ? seed.trim() : "_No module rules yet. Add one here, in the PR that teaches it._";
-  return [RULES_BEGIN, "## Rules", "", body, RULES_END].join("\n");
+const NO_RULES_YET = "_No module rules yet. Add one here, in the PR that teaches it._";
+
+/** The preserved part of a rules file, markers included; null when they are missing or out of order. */
+function preservedRules(existing) {
+  const a = existing.indexOf(RULES_BEGIN);
+  const b = existing.indexOf(RULES_END);
+  return a !== -1 && b > a ? { a, end: b + RULES_END.length, text: existing.slice(a, b + RULES_END.length) } : null;
 }
+
+/**
+ * The rule bullets written OUTSIDE the preserved part, whole and in order.
+ *
+ * 🔴 THE BUILD MUST NEVER DELETE A RULE. Everything outside the markers is generated again, so a rule added
+ * one line below the end marker was gone at the next build, with nothing said: two recruitment rules merged
+ * that way on 23 Dec 2026 (#1482), and a mirror refresh in another branch dropped both within the hour. No
+ * generated line of a rules file is a bullet at the margin (the globs are indented, and the notes list an old
+ * file may still carry is cut out first), so any such bullet was written by hand.
+ */
+export function misplacedRules(existing) {
+  if (!existing) return [];
+  const kept = preservedRules(existing);
+  const outside = kept ? `${existing.slice(0, kept.a)}\n\n${existing.slice(kept.end)}` : existing;
+  // A bullet takes in the lines right under it, so the generated lines go first or one would end a rule.
+  const bullets = (text) => blocksOf(
+    text.split("\n").filter((line) => !/^(?:\*\*Memory notes \(\d+\):\*\*|<!-- module-memory:)/.test(line)).join("\n"),
+  ).filter((block) => block.type === "bullet").map(blockText);
+  const byHand = outside
+    .replace(/^---\n[\s\S]*?\n---\n/, "")
+    .replace(/<!-- module-memory:notes:begin[\s\S]*?<!-- module-memory:notes:end -->/g, "");
+  const inside = new Set(kept ? bullets(kept.text) : []);
+  return [...new Set(bullets(byHand))].filter((rule) => !inside.has(rule));
+}
+
+/** The hand-written rules section of an existing file, or a seed, or an empty one; a misplaced rule joins it. */
+function rulesSection(existing, seed) {
+  const kept = existing ? preservedRules(existing) : null;
+  const body = seed && seed.trim() ? seed.trim() : NO_RULES_YET;
+  const section = kept ? kept.text : [RULES_BEGIN, "## Rules", "", body, RULES_END].join("\n");
+  const misplaced = misplacedRules(existing);
+  if (!misplaced.length) return section;
+  const before = section.slice(0, -RULES_END.length).replace(`${NO_RULES_YET}\n`, "");
+  return [before + misplaced.join("\n"), RULES_END].join("\n");
+}
+
+/** A rule's opening words, to name it in a report. */
+const ruleName = (rule) => (/\*\*(.+?)\*\*/.exec(rule)?.[1] ?? rule.split("\n")[0].slice(2)).slice(0, 90);
 
 export function renderModuleFile(mod, assignments, notes, existing, seed) {
   return [frontmatter(mod), "", header(mod), "", rulesSection(existing, seed), "", notesPointer(mod, assignments), ""].join("\n");
@@ -385,7 +423,9 @@ export function memoryHealth(snap = memorySnapshot(), { modules = MODULES } = {}
     const rel = rulesFileOf(mod.id);
     const current = snap.rules.get(rel);
     if (current === undefined) continue;
-    if (current !== renderModuleFile(mod, assignments, notes, current, null)) add("stale", "fold", `${rel} — its generated parts are behind the module map`);
+    const misplaced = misplacedRules(current);
+    for (const rule of misplaced) add("misplaced", "fold", `${rel}: "${ruleName(rule)}" is written outside the rules:begin and rules:end markers — the next build moves it inside`);
+    if (!misplaced.length && current !== renderModuleFile(mod, assignments, notes, current, null)) add("stale", "fold", `${rel} — its generated parts are behind the module map`);
     const size = Buffer.byteLength(current);
     if (size > MODULE_FILE_SPLIT_BYTES) add("split", "fold", `${rel} is ${size} bytes, past the split size ${MODULE_FILE_SPLIT_BYTES} — the fold moves its newest rules to a continuation`);
     else if (size > MODULE_FILE_SOFT_BYTES) add("size", "report", `${rel} is ${size} bytes, past the soft size ${MODULE_FILE_SOFT_BYTES} (split at ${MODULE_FILE_SPLIT_BYTES})`);
@@ -444,9 +484,11 @@ function build(seedDir) {
   const assignments = loadAssignments();
   fs.mkdirSync(path.join(ROOT, ".claude/rules"), { recursive: true });
   const report = [];
+  const moved = [];
   for (const mod of MODULES) {
     const rel = rulesFileOf(mod.id);
     const existing = exists(rel) ? read(rel) : null;
+    for (const rule of misplacedRules(existing)) moved.push(`${rel}: "${ruleName(rule)}"`);
     const seedPath = seedDir ? path.join(seedDir, `${mod.id}.md`) : null;
     const seed = seedPath && fs.existsSync(seedPath) ? fs.readFileSync(seedPath, "utf8") : null;
     const text = renderModuleFile(mod, assignments, notes, existing, seed);
@@ -472,6 +514,7 @@ function build(seedDir) {
   const rebuiltDoc = doc === null ? null : withDirectoryTable(doc);
   if (rebuiltDoc !== null && rebuiltDoc !== doc) fs.writeFileSync(path.join(ROOT, DIRECTORY_DOC), rebuiltDoc);
   console.log(report.join("\n"));
+  for (const line of moved) console.log(`NOTE: moved a misplaced rule back between the markers — ${line}`);
   if (rebuilt === null) console.log("NOTE: AGENTS.md has no module directory markers yet — the directory was not written.");
   if (rebuiltDoc === null) console.log(`NOTE: ${DIRECTORY_DOC} has no module directory-table markers yet — the table was not written.`);
 }
