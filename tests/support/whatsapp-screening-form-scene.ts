@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 
 import { POST as receiveWebhook } from "../../app/api/webhooks/whatsapp/route.ts";
+import { invalidateAutoReplyCache } from "../../src/lib/recruitment/inbound/whatsapp-auto-replies-store.ts";
 import { handleClassifyReply, resetAreaCacheForTests } from "../../src/lib/recruitment/inbound/whatsapp-classify-session.ts";
 import { screeningFormName } from "../../src/lib/recruitment/inbound/whatsapp-form-definition.ts";
 import { resetScreeningFormIds } from "../../src/lib/recruitment/inbound/whatsapp-form-publish.ts";
@@ -30,6 +31,7 @@ const ENV = {
 
 const RESETS = [
   resetAreaCacheForTests,
+  invalidateAutoReplyCache,
   invalidateQuestionPromptCache,
   resetRecruitmentSettingsCache,
   resetScreeningFormIds,
@@ -100,7 +102,7 @@ export function scene(
       ats_whatsapp_auto_replies: [],
       ats_whatsapp_outbound_messages: [],
       ats_whatsapp_question_prompts: [],
-      ats_whatsapp_screening_questions: over.questions ?? QUESTIONS,
+      ats_whatsapp_screening_questions: [...(over.questions ?? QUESTIONS)],
       employees: [],
       au_v_canonical_areas: [
         { area_name: "Nasr City", code_region_code: "CA", is_active: true, sort_order: 1 },

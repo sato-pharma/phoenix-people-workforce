@@ -39,7 +39,7 @@ export function doubleVisitGateMissing(source: string): string[] {
 
 /** APP-B05C8CA4 — losing the open-conversation race is "already open", never "send failed". */
 export function whatsappRaceMissing(source: string): string[] {
-  const start = source.slice(source.indexOf("export async function startClassification"));
+  const start = source.slice(source.indexOf("export async function openConversation"));
   const body = start.slice(0, start.indexOf("\n}\n"));
   const raceAnswer = body.search(/if \(error && \(error as \{ code\?: string \}\)\.code === "23505"\) return "already_open";/);
   const rethrow = body.indexOf("if (error) throw error;");

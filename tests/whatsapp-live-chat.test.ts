@@ -41,7 +41,30 @@ async function aSecondCv(): Promise<void> {
     assert.equal(await sendCv("wamid.fourth", secondsAgo(0)), "already_open");
     assert.deepEqual(kinds(seen), ["list"], "and the files sent with it bring nothing more");
   });
-  assert.equal(row(later).cv_wamid, "wamid.second", "nothing answered yet: the answers belong to the newest CV");
+  assert.equal(row(later).cv_wamid, "wamid.second", "the first file was nobody's CV, so the answers will be kept with this one");
+
+  // One phone can send two people's CVs. Once the first is somebody's, or while it may still be, the chat is theirs.
+  const queued = (finished_at: string | null) => ({ ats_inbound_intake_queue: [{ channel: "whatsapp", finished_at, id: "q1", provider_message_id: "wamid.cv" }] });
+  const filed = (minutes: number) => ({ ats_cv_intake_events: [{ candidate_id: CANDIDATE_ID, channel: "whatsapp", created_at: secondsAgo(minutes * 60), id: "e1", provider_message_id: "wamid.cv" }] });
+  const anothers = { candidate_id: CANDIDATE_ID, channel: "whatsapp", created_at: secondsAgo(3700), id: "e0", provider_message_id: "wamid.anothers", sender_identifier: "+201222222222" };
+  for (const [why, over, failReads, expected] of [
+    ["read, and it is somebody's", { ...queued(secondsAgo(60)), ...filed(59) }, {}, "wamid.cv"],
+    ["read, beside another applicant's file of an hour ago", { ...queued(secondsAgo(60)), ats_cv_intake_events: [anothers, ...filed(59).ats_cv_intake_events] }, {}, "wamid.cv"],
+    ["an hour old and never answered: this one is as often somebody else's", { ...queued(secondsAgo(3700)), ...filed(61) }, {}, "wamid.second"],
+    ["how old it is cannot be known now", { ...queued(secondsAgo(3700)), ...filed(61) }, { ats_cv_intake_events: (seen) => (seen.params.get("select") === "created_at" ? { body: { message: "down" }, status: 500 } : null) }, "wamid.cv"],
+    ["not read yet", queued(null), {}, "wamid.cv"],
+    ["not to be known now", queued(secondsAgo(60)), { ats_inbound_intake_queue: { body: { message: "down" }, status: 500 } }, "wamid.cv"],
+    ["read, and it was a photo", queued(secondsAgo(60)), {}, "wamid.second"],
+  ] as Array<[string, StandIn["tables"], NonNullable<StandIn["failReads"]>, string]>) {
+    const first = chat({ updated_at: secondsAgo(180) }, { candidate: {} });
+    Object.assign(first.tables, over);
+    first.failReads = failReads;
+    await run(first, async (seen) => {
+      assert.equal(await sendCv("wamid.second", secondsAgo(0)), "reasked", why);
+      assert.deepEqual(kinds(seen), ["list"], why);
+    });
+    assert.equal(row(first).cv_wamid, expected, why);
+  }
   assert.equal(later.tables[SESSIONS].length, 1, "never a second conversation beside the first");
 
   const together = parked(20);
