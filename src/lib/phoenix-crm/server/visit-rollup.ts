@@ -40,6 +40,7 @@ import { personOnTheVisit } from "@/lib/phoenix-crm/location-integrity";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { managerChain } from "@/lib/phoenix-crm/scope";
 import {
+  belongsInRollupWindow,
   buildVisitRollupRecipients,
   planPhoenixCrmVisitRollup,
   VISIT_ROLLUP_EVENT_TYPE,
@@ -57,9 +58,16 @@ const DELIVERIES_AT_ONCE = 4;
 // `manager_hr_id` too (owner, 2026-10-20: "EVERYSINGLE ROLE THATS APLLICABLE TOAPPEAR"): a visit a manager logged on
 // a vacant territory carries no rep, and the roll-up named it after nobody. It is now filed under the person on the
 // visit — the rep, or the manager when there is no rep (`personOnTheVisit`, the rule the integrity board names by).
-const VISIT_COLUMNS = "id, seat_id, rep_hr_id, manager_hr_id";
+const VISIT_COLUMNS = "id, seat_id, rep_hr_id, manager_hr_id, captured_at, capture_source";
 
-type VisitRow = { id: string; seat_id: string | null; rep_hr_id: string | null; manager_hr_id: string | null };
+type VisitRow = {
+  id: string;
+  seat_id: string | null;
+  rep_hr_id: string | null;
+  manager_hr_id: string | null;
+  captured_at: string | null;
+  capture_source: string | null;
+};
 
 export type VisitRollupRun = {
   windowStart: string;
@@ -151,7 +159,7 @@ async function rollUpOneHour(send: (rollup: PhoenixCrmVisitRollup) => Promise<vo
   });
   const windowLabel = `${timeFmt.format(windowStart)}–${timeFmt.format(windowEnd)}`;
 
-  const rows = await fetchAllRowsKeyset<VisitRow>(
+  const saved = await fetchAllRowsKeyset<VisitRow>(
     () =>
       getSupabaseAdmin()
         .from("phoenix_crm_visits")
@@ -168,6 +176,9 @@ async function rollUpOneHour(send: (rollup: PhoenixCrmVisitRollup) => Promise<vo
         .lt("created_at", windowEnd.toISOString()),
     { cursorColumn: "id", cursorOf: (row) => row.id },
   );
+  // A visit the Super Admin entered for a day the rep missed is dated on that day but saved now: it is
+  // named only when that is the visit day this hour is in, never last week's visit under this hour.
+  const rows = saved.filter((row) => belongsInRollupWindow({ capturedAt: row.captured_at, captureSource: row.capture_source }, windowStart));
 
   const base: HourRun = { visits: rows.length, recipients: 0, delivered: 0, failed: 0 };
   if (rows.length === 0) return base;

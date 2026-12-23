@@ -2292,13 +2292,13 @@ function throwVacationDatabaseError(error: unknown) {
 /**
  * The error a failed admin create or edit throws. The overlap refusal has already run by then, so a
  * request the unique index still refuses collides with one that refusal lets through: a request
- * returned to the employee for exactly these dates, or the other half of the same day (the index
- * holds no day part). A 409 that says so, never the database's own sentence.
+ * returned to the employee for exactly these dates and the same part of the day. The other half of
+ * the day is free: the index keys on the day part. A 409 that says so, never the database's own sentence.
  */
 export function adminVacationWriteError(error: unknown): Error {
   if (isDuplicateActiveVacationError(error)) {
     return conflictError(
-      "This employee already has a request for exactly these dates, for example one returned to them or the other half of the same day. Change or remove that request first, then try again.",
+      "This employee already has a request for exactly these dates, for example one returned to them. Change or remove that request first, then try again.",
       "already_covered",
     );
   }
