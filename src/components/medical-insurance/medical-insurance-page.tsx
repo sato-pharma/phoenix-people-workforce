@@ -108,7 +108,7 @@ export function MedicalInsurancePage({ canCreate, canEdit, canExport, error, mon
           </div>
 
           {tab === "overview" ? <Overview money={money} onOpenActions={() => setTab("actions")} view={view} /> : null}
-          {tab === "actions" ? <MedicalInsuranceActionsTab canCreate={canCreate} canEdit={canEdit} canExport={canExport} view={view} /> : null}
+          {tab === "actions" ? <MedicalInsuranceActionsTab canCreate={canCreate} canEdit={canEdit} canExport={canExport} canSend={Boolean(money)} view={view} /> : null}
           {tab === "members" ? <MedicalInsuranceMembersTab canCreate={canCreate} canEdit={canEdit} canExport={canExport} view={view} /> : null}
           {tab === "deletions" ? <MedicalInsuranceDeletionsTab canEdit={canEdit} view={view} /> : null}
           {tab === "benefits" ? <MedicalInsuranceBenefitsTab view={view} /> : null}

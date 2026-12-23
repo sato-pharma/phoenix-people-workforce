@@ -86,12 +86,27 @@ export async function listDevelopmentActionsByCase(caseId: string): Promise<Prob
  * Update a development action's status / follow-up outcome (mark improvement). Authorization is the
  * caller's responsibility (the route requires company-wide probation read, matching the UI gate);
  * `actor` is recorded in the audit log. The write is bounded to the single row by id.
+ *
+ * `assertScope` is handed the HR id of the employee the action belongs to BEFORE anything is
+ * written, and refuses by throwing. The route passes the decision's own scope check, so a National
+ * Sales Manager changes an action only inside his own management chain, as he decides only there.
  */
 export async function updateDevelopmentAction(
   id: string,
   patch: { status?: ProbationDevelopmentActionStatus; followUpOutcome?: string | null },
   actor?: Pick<AccessContext, "hrId" | "loginId">,
+  assertScope?: (employeeHrId: string) => Promise<void>,
 ): Promise<ProbationDevelopmentAction> {
+  if (assertScope) {
+    const { data: target, error: targetError } = await getSupabaseAdmin()
+      .from("probation_development_actions")
+      .select("employee_hr_id")
+      .eq("id", id)
+      .maybeSingle();
+    if (targetError) throw targetError;
+    if (!target) throw new Error("Not found: this development action does not exist.");
+    await assertScope((target as { employee_hr_id: string }).employee_hr_id);
+  }
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.status) update.status = patch.status;
   if (patch.followUpOutcome !== undefined) update.follow_up_outcome = patch.followUpOutcome;

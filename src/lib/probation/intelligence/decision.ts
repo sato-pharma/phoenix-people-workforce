@@ -6,6 +6,8 @@
 import { writeRequiredAuditLog } from "@/lib/admin/audit";
 import { getEmployeeDirectoryRows, invalidateEmployeeDirectoryCache } from "@/lib/employees/employee-directory";
 import { normalizeHrId, type AccessContext } from "@/lib/auth/permissions";
+import { hrIdLookupKeys } from "@/lib/hr-id";
+import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { isProbationAdministrator } from "@/lib/probation/service";
 import { resignEmployeeAndOpenVacancy } from "@/lib/resignations/service";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -27,7 +29,7 @@ function norm(v: string | null | undefined): string {
  * Scope guard: CEO / Super Admin decide company-wide; an NSM may only decide for an employee in
  * their own management chain (they cannot decide another line's rep).
  */
-async function assertDecisionScope(access: AccessContext, employeeHrId: string): Promise<void> {
+export async function assertDecisionScope(access: AccessContext, employeeHrId: string): Promise<void> {
   if (access.role === "CEO" || isProbationAdministrator(access)) return; // company-wide
   // NSM: must be in the employee's management chain.
   const rows = await getEmployeeDirectoryRows();
@@ -198,25 +200,38 @@ async function applyDecisionSideEffects(
   // decideProbation call re-drives it for the persisted decision. Then rethrow.
   try {
     if (outcome === "pass") {
-      const { error } = await supabase
+      // The status alone: the person is already employed, and whether they are on payroll and on the
+      // organogram is what HR set — a Pass used to switch both on whatever HR had chosen.
+      // Matched on every spelling of the id (a case may hold it lowercase while the employee record
+      // holds it uppercase), and a Pass that reached nobody is a failure, never "applied": the catch
+      // below releases the slot so it can be recorded again once the record is right.
+      const { data: passed, error } = await supabase
         .from("employees")
-        .update({ employment_status: "active", organogram_visible: true, payroll_eligible: true, updated_at: now })
-        .eq("hr_id", employeeHrId);
+        .update({ employment_status: "active", updated_at: now })
+        .in("hr_id", hrIdLookupKeys(employeeHrId))
+        .select("hr_id");
       if (error) throw error;
-      // Payroll eligibility is read from the cached directory; without this a payroll draft built in the next
-      // minute and a half would still leave this employee out.
+      if ((passed ?? []).length === 0) {
+        throw new Error(
+          `Conflict: the Pass was not applied — no employee record matches ${employeeHrId}. The decision is kept and can be recorded again.`,
+        );
+      }
+      // The directory is cached; without this the status a screen reads stays stale for a minute and a half.
       invalidateEmployeeDirectoryCache();
     } else {
       // Terminate → resignation + vacancy. Access intentionally omitted (probation scope is broader
       // than the generic canSeeEmployee — see the probation-scope memory).
+      // The Cairo day, not the UTC one: between midnight and 02:00 or 03:00 Cairo the UTC date is still
+      // yesterday, which dated the last working day, the seat and the final pay a day early.
+      const todayCairo = currentCairoDateOnlyIso();
       await resignEmployeeAndOpenVacancy(
         employeeHrId,
         {
-          effectiveDate: now.slice(0, 10),
+          effectiveDate: todayCairo,
           employeeHrId,
           employeeStatus: "terminated",
           reason: reason || "Probation termination.",
-          submittedDate: now.slice(0, 10),
+          submittedDate: todayCairo,
           workflowNotes: `Probation termination from probation case ${caseId}.`,
         },
         actorHrId,

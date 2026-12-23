@@ -1782,7 +1782,9 @@ async function additionPhotos(rows: readonly LibanoMemberLine[]): Promise<Array<
  * insurer, so he can check it before the real one leaves (owner, 27 Nov 2026).
  */
 export async function sendLibanoMovementEmail(access: AccessContext, body: Record<string, unknown>): Promise<LibanoMovementEmailOutcome> {
-  await assertPermission(access, "medical_insurance", "export");
+  // The money seat alone: this email goes to the insurer under the owner's name and then changes the
+  // register. The HR seats export the same file (medical_insurance export) and never send it.
+  await assertPermission(access, "medical_insurance_invoices", "export");
   if (body.kind !== "additions" && body.kind !== "deletions") throw new MedicalInsuranceInputError("Only an additions or a deletions file is sent to Libano-Suisse.");
 
   const [{ emailNotificationsEnabled }, { sendDurableEmail, isQueuedForRetry }, { systemEmail }, { writeAuditLog }, sheet, mail, { medicalInsuranceFileDay }] = await Promise.all([

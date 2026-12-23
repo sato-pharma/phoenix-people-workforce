@@ -180,8 +180,8 @@ export async function runDepartedAccessRevocationTests() {
   );
   assert.match(
     service,
-    /const employeeStatus = normalizeEmployeeExitStatus\(cleanText\(storedRow\.employee_status\)\);/,
-    "the approvals-hub completion path must normalise the stored exit status it hands over",
+    /const employeeStatus = normalizeEmployeeExitStatus\(\s*cleanText\(storedRow\.employee_status\) \?\? \(heldStatus === "terminated" \|\| heldStatus === "inactive" \? heldStatus : null\),\s*\);/,
+    "the approvals-hub completion path must normalise the exit status it hands over, keeping a dismissal the employee record already holds",
   );
 
   // The RPC path disables Telegram outside the RPC, and that is the same revocation, so it takes

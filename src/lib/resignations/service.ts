@@ -14,6 +14,7 @@ import { resolveCanonicalActorHrId } from "@/lib/auth/canonical-actor";
 import { invalidateExecutiveDashboardCache } from "@/lib/dashboard/invalidation";
 import { getEmployeeDirectory, getEmployeeDirectoryRows, invalidateEmployeeDirectoryCache } from "@/lib/employees/employee-directory";
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
+import { hrIdLookupKeys } from "@/lib/hr-id";
 import { assertResignationWorkflowTransition } from "@/lib/employee-lifecycle/workflow";
 import { DECLINE_OFFER_WINDOW_DAYS, isDeclineOfferEligible } from "@/lib/resignations/decline-offer-eligibility";
 import { afterResponse } from "@/lib/http/after-response";
@@ -170,14 +171,11 @@ function isMissingSchemaMessage(error: unknown) {
   );
 }
 
+// Only the function itself being absent. Its own raise ("phx_resign_employee_and_open_vacancy:
+// employee X not found") names the function too, and a match on the name alone sent a real refusal
+// down the back-up path, which never frees the organogram seat.
 function isMissingResignationRpc(error: unknown) {
-  const message = lowerErrorMessage(error);
-  return (
-    message.includes("phx_resign_employee_and_open_vacancy") ||
-    message.includes("could not find the function") ||
-    (message.includes("function") && message.includes("does not exist")) ||
-    message.includes("pgrst202")
-  );
+  return isMissingFunctionError(error, "phx_resign_employee_and_open_vacancy");
 }
 
 function isLastWorkingDateConstraintError(error: unknown) {
@@ -1010,7 +1008,9 @@ export async function getMyResignations(access: AccessContext): Promise<Resignat
   const { data, error } = await supabase
     .from("employee_resignations")
     .select("*")
-    .eq("employee_hr_id", hrId)
+    // access.hrId is the lowercase comparison key; the column holds the stored spelling. An exact
+    // match on the key found none of a person's own resignations, with no error.
+    .in("employee_hr_id", hrIdLookupKeys(hrId))
     .order("created_at", { ascending: false });
   if (error) throw error;
   return (data ?? []).map((row) => mapResignation(row as ResignationRow));
@@ -1713,6 +1713,24 @@ async function createResignationForEmployee(
     throw new Error(`Forbidden: ${scopedAccess.role} cannot access employee ${employee.hrId}.`);
   }
 
+  // One open resignation per person. The table has no unique rule for it, so a double press (or two
+  // people) left two submitted rows, each with its own notices and daily reminders, and cancelling
+  // the older one was then refused because a newer exit record exists.
+  const { data: earlierRows, error: earlierRowsError } = await supabase
+    .from("employee_resignations")
+    .select("status, exit_status")
+    .in("employee_hr_id", hrIdLookupKeys(employee.hrId));
+  if (earlierRowsError) throw earlierRowsError;
+  const alreadyOpen = ((earlierRows ?? []) as Array<Pick<ResignationRow, "status" | "exit_status">>).some((row) =>
+    ["submitted", "under_review", "approved"].includes(resignationRowStatus(row)),
+  );
+  if (alreadyOpen) {
+    throw conflictError(
+      "A resignation for this employee is already open. Open it on the Resignations screen.",
+      "resignation_already_open",
+    );
+  }
+
   const resignationId = await insertResignationRecord(supabase, {
     actor,
     effectiveDate,
@@ -1796,16 +1814,19 @@ export async function resignEmployeeAndOpenVacancy(
   access?: AccessContext,
   options?: { suppressWorkflowNotification?: boolean },
 ) {
-  const employeeHrId = String(hrId || input.employeeHrId || "").trim();
-  if (!employeeHrId) {
+  const requestedHrId = String(hrId || input.employeeHrId || "").trim();
+  if (!requestedHrId) {
     throw new Error("Employee HR ID is required.");
   }
 
   const directory = await getEmployeeDirectory();
-  const employee = directory.employees.find((item) => hrIdsMatch(item.hrId, employeeHrId));
+  const employee = directory.employees.find((item) => hrIdsMatch(item.hrId, requestedHrId));
   if (!employee) {
     throw new Error("Employee was not found in the directory.");
   }
+  // The stored spelling from here on. The database function and every `.eq("hr_id")` below match the
+  // id exactly, and a caller may hand it over in another case (a probation case holds it lowercase).
+  const employeeHrId = employee.hrId;
 
   const supabase = getSupabaseAdmin();
   const submittedDate = normalizeSubmittedDate(input);
@@ -1927,54 +1948,54 @@ export async function resignEmployeeAndOpenVacancy(
   // silently skip opening the mailbox revocation task.
   await openMailboxRevocationTaskBestEffort(employeeHrId);
 
-  const { data: existingAuditRows, error: auditLookupError } = await supabase
-    .from("audit_logs")
-    .select("id")
-    .eq("entity_type", "employee_resignation")
-    .eq("entity_id", employeeHrId)
-    .limit(1);
-  if (auditLookupError) throw auditLookupError;
+  // One audit row for EVERY exit. It used to be skipped when any earlier employee_resignation row
+  // existed for the person, so a second exit (cancelled and entered again) and anyone whose dates had
+  // been changed (audited under the same entity type) were never recorded. Each exit carries its own
+  // resignation id, and a second press of the same exit is refused above, before anything is written.
+  await writeRequiredAuditLog({
+    actorLoginId: actor,
+    entityId: employeeHrId,
+    entityType: "employee_resignation",
+    newValues: {
+      employeeStatus: result.employee_status ?? employeeStatus,
+      organogramVisible: false,
+      payrollEligible: false,
+      resignationId: result.resignation_id ?? null,
+      vacancyCode: result.vacancy_code ?? vacancyCode,
+    },
+    oldValues: {
+      employeeStatus: employee.employmentStatus,
+      organogramVisible: employee.organogramVisible,
+      payrollEligible: employee.payrollEligible,
+    },
+    summary: "Employee resigned or terminated and vacancy was opened.",
+  });
 
-  if ((existingAuditRows ?? []).length === 0) {
-    await writeRequiredAuditLog({
-      actorLoginId: actor,
-      entityId: employeeHrId,
-      entityType: "employee_resignation",
-      newValues: {
-        employeeStatus: result.employee_status ?? employeeStatus,
-        organogramVisible: false,
-        payrollEligible: false,
-        resignationId: result.resignation_id ?? null,
-        vacancyCode: result.vacancy_code ?? vacancyCode,
-      },
-      oldValues: {
-        employeeStatus: employee.employmentStatus,
-        organogramVisible: employee.organogramVisible,
-        payrollEligible: employee.payrollEligible,
-      },
-      summary: "Employee resigned or terminated and vacancy was opened.",
-    });
-  }
+  // Before the notice: the person is already ended in the database, so every screen must read it.
+  invalidateEmployeeDirectoryCache();
+  invalidateExecutiveDashboardCache("employee resigned and vacancy opened", ["resignations", "employees", "vacancies", "payroll"]);
 
   // A probation-sourced termination must NOT be announced as a voluntary "Resignation Submitted"
   // (wrong framing, wrong recipient list, never reviewed for probation). The caller suppresses this;
   // the dedicated probation-termination notification (owner-confirmed recipients) is handled separately.
   if (!options?.suppressWorkflowNotification) {
-    await notifyResignationWorkflow(
-      {
-        effectiveDate,
-        employeeHrId: employee.hrId,
-        employeeName: employee.displayName,
-        id: result.resignation_id,
-        status: "submitted",
-      },
-      "Resignation Submitted",
-      "warning",
-    );
+    // After the reply (afterResponse): the exit is saved, and a notice awaited here answered HR
+    // "could not be recorded" when only the notice had failed. A failed notice is logged, never thrown.
+    const noticeResignationId = result.resignation_id;
+    await afterResponse("resignation_notice:submitted", async () => {
+      await notifyResignationWorkflow(
+        {
+          effectiveDate,
+          employeeHrId: employee.hrId,
+          employeeName: employee.displayName,
+          id: noticeResignationId,
+          status: "submitted",
+        },
+        "Resignation Submitted",
+        "warning",
+      );
+    });
   }
-
-  invalidateEmployeeDirectoryCache();
-  invalidateExecutiveDashboardCache("employee resigned and vacancy opened", ["resignations", "employees", "vacancies", "payroll"]);
 
   return {
     employeeHrId: result.employee_hr_id ?? employeeHrId,
@@ -2145,17 +2166,7 @@ export async function declineOfferAndOpenVacancy(
     employeeHrId: employee.hrId,
   });
 
-  await notifyResignationWorkflow(
-    {
-      effectiveDate: lastWorkingDate,
-      employeeHrId: employee.hrId,
-      employeeName: employee.displayName,
-      status: "declined_offer",
-    },
-    "Declined Offer Recorded",
-    "warning",
-  );
-
+  // Before the notice: the person is already ended in the database, so every screen must read it.
   invalidateEmployeeDirectoryCache();
   invalidateExecutiveDashboardCache("employee declined offer and vacancy opened", [
     "resignations",
@@ -2163,6 +2174,21 @@ export async function declineOfferAndOpenVacancy(
     "vacancies",
     "payroll",
   ]);
+
+  // After the reply (afterResponse), for the same reason as resignEmployeeAndOpenVacancy above: the
+  // decline is saved, and a failed notice must never answer HR that it was not.
+  await afterResponse("resignation_notice:declined_offer", async () => {
+    await notifyResignationWorkflow(
+      {
+        effectiveDate: lastWorkingDate,
+        employeeHrId: employee.hrId,
+        employeeName: employee.displayName,
+        status: "declined_offer",
+      },
+      "Declined Offer Recorded",
+      "warning",
+    );
+  });
 
   return {
     employeeHrId: result.employee_hr_id ?? employeeHrId,
@@ -2229,13 +2255,15 @@ async function updateEmployeeResignationDatesFallback(
 }
 
 async function loadHistoricalResignedEmployeeByHrId(supabase: SupabaseClient, hrId: string) {
-  const dbHrId = normalizeHrId(hrId)?.toUpperCase() ?? hrId.trim().toUpperCase();
+  // Every spelling the id may be stored in — not every hr_id is uppercase.
+  const dbHrIds = hrIdLookupKeys(hrId);
   const joinedResult = await supabase
     .from("employees")
     .select(
       "hr_id,full_name,nickname,job_title,employment_status,resignation_date,last_working_date,exit_reason,exit_status,created_at,updated_at,lines(name),positions(title)",
     )
-    .eq("hr_id", dbHrId)
+    .in("hr_id", dbHrIds)
+    .limit(1)
     .maybeSingle();
 
   let data: unknown | null = joinedResult.data;
@@ -2245,7 +2273,8 @@ async function loadHistoricalResignedEmployeeByHrId(supabase: SupabaseClient, hr
     const fallbackResult = await supabase
       .from("employees")
       .select("hr_id,full_name,nickname,job_title,employment_status,created_at,updated_at,resignation_date,last_working_date")
-      .eq("hr_id", dbHrId)
+      .in("hr_id", dbHrIds)
+      .limit(1)
       .maybeSingle();
 
     data = fallbackResult.data;
@@ -2307,10 +2336,36 @@ async function updateModernResignationDates(
   throw new Error("Unable to update resignation dates after removing unsupported optional columns.");
 }
 
+type SeatEndMove = { seat_id: string; vacant_from: string; vacant_from_before: string };
+
+/**
+ * Moves the organogram seat this exit closed to the new last working day + 1, with its vacant
+ * placeholder (public.phx_redate_au_seat_end). Without it the seat kept ending on the old day, so a
+ * month end could read vacant and a later Cancel found no span to reopen. Nobody still in a seat is
+ * moved, and a seat already refilled never runs over the next person.
+ *
+ * Called BEFORE the dates are written, because it finds the seat by the PREVIOUS date: a failure
+ * after it leaves the old date on the record, and saving again completes the change.
+ */
+async function moveSeatEndToNewLastWorkingDate(
+  supabase: SupabaseClient,
+  input: { employeeHrId: string; lastWorkingDate: string; previousLastWorkingDate: string | null },
+): Promise<SeatEndMove[]> {
+  if (!input.previousLastWorkingDate) return [];
+  const { data, error } = await supabase.rpc("phx_redate_au_seat_end", {
+    p_employee_hr_id: input.employeeHrId,
+    p_last_working_date: input.lastWorkingDate,
+    p_previous_last_working_date: input.previousLastWorkingDate,
+  });
+  if (error) throw schemaReadinessError("moving the organogram seat to the new last working day", error);
+  return (data as { seats_moved?: SeatEndMove[] } | null)?.seats_moved ?? [];
+}
+
 async function auditResignationDateUpdate(
   actor: string,
   record: Pick<ResignationRecord, "effectiveDate" | "employeeHrId" | "id" | "submittedDate">,
   dates: { effectiveDate: string; submittedDate: string },
+  seatsMoved: SeatEndMove[],
 ) {
   await writeRequiredAuditLog({
     actorLoginId: actor,
@@ -2319,6 +2374,7 @@ async function auditResignationDateUpdate(
     newValues: {
       effectiveDate: dates.effectiveDate,
       resignationId: record.id,
+      seatsMoved,
       submittedDate: dates.submittedDate,
     },
     oldValues: {
@@ -2369,8 +2425,13 @@ export async function updateResignationDates(
 
     const current = mapLegacyResignationEmployee(employee);
     const dates = normalizeResignationDateUpdate(input, current);
+    const seatsMoved = await moveSeatEndToNewLastWorkingDate(supabase, {
+      employeeHrId: employee.hr_id,
+      lastWorkingDate: dates.effectiveDate,
+      previousLastWorkingDate: dateOnly(employee.last_working_date),
+    });
     await updateEmployeeResignationDatesFallback(supabase, employee.hr_id, dates);
-    await auditResignationDateUpdate(actor, current, dates);
+    await auditResignationDateUpdate(actor, current, dates, seatsMoved);
     invalidateEmployeeDirectoryCache();
     invalidateExecutiveDashboardCache("resignation dates updated", ["resignations", "employees", "vacancies"]);
 
@@ -2388,13 +2449,27 @@ export async function updateResignationDates(
   if (!data) return null;
 
   const row = data as ResignationRow;
+  // A cancelled or rejected exit gave the job back: re-dating it would write a last working day onto
+  // the record of someone who is working. (A completed exit still moves — that is HR's correction.)
+  const rowStatus = resignationRowStatus(row);
+  if (rowStatus === "cancelled" || rowStatus === "rejected") {
+    throw conflictError(
+      `This resignation is ${rowStatus}, so its dates can no longer be changed.`,
+      "resignation_dates_closed",
+    );
+  }
   const current = mapResignation(row);
   const dates = normalizeResignationDateUpdate(input, current);
+  const seatsMoved = await moveSeatEndToNewLastWorkingDate(supabase, {
+    employeeHrId: row.employee_hr_id,
+    lastWorkingDate: dates.effectiveDate,
+    previousLastWorkingDate: dateOnly(row.last_working_date) ?? dateOnly(row.effective_date),
+  });
   const updatedRow = await updateModernResignationDates(supabase, row, dates, actor);
   const updatedRecord = mapResignation(updatedRow);
 
   await updateEmployeeResignationDatesFallback(supabase, updatedRecord.employeeHrId, dates);
-  await auditResignationDateUpdate(actor, current, dates);
+  await auditResignationDateUpdate(actor, current, dates, seatsMoved);
   invalidateEmployeeDirectoryCache();
   invalidateExecutiveDashboardCache("resignation dates updated", ["resignations", "employees", "vacancies"]);
 
@@ -2705,11 +2780,15 @@ export function resignationCompletionSteps(
   input: { actorHrId: string; directoryEmployee: DirectoryEmployee | null; row: ResignationRow },
 ): ResignationCompletionSteps {
   const record = mapResignation(input.row);
-  // mapResignation hardcodes employeeStatus: null, so read the stored column and let
-  // normalizeEmployeeExitStatus default it — "resigned" is the right outcome for this workflow
-  // (the Employees-page path is what produces "terminated").
+  // employee_resignations has no employee_status column, so the row cannot say how the person left.
+  // The employee record can: an exit filed from the Employees page as a dismissal already holds
+  // "terminated" there, and Complete must never write it back to "resigned" (the leaver's final pay
+  // reads that status). Anyone still active is this workflow's own resignation: "resigned".
   const storedRow = input.row as ResignationRow & { employee_status?: string | null; vacancy_id?: number | null };
-  const employeeStatus = normalizeEmployeeExitStatus(cleanText(storedRow.employee_status));
+  const heldStatus = cleanText(input.directoryEmployee?.employmentStatus)?.toLowerCase() ?? null;
+  const employeeStatus = normalizeEmployeeExitStatus(
+    cleanText(storedRow.employee_status) ?? (heldStatus === "terminated" || heldStatus === "inactive" ? heldStatus : null),
+  );
   const reason = cleanText(record.reason);
 
   return {

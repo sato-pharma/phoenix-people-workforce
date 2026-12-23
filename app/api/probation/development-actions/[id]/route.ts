@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
-import { canDecideProbation } from "@/lib/probation/intelligence/decision";
+import { assertDecisionScope, canDecideProbation } from "@/lib/probation/intelligence/decision";
 import { updateDevelopmentAction } from "@/lib/probation/intelligence/dev-actions";
 import type { ProbationDevelopmentActionStatus } from "@/lib/probation/intelligence/types";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
@@ -41,7 +41,7 @@ export async function PATCH(
     const action = await updateDevelopmentAction(id, {
       status,
       followUpOutcome: body.followUpOutcome !== undefined ? (body.followUpOutcome ? String(body.followUpOutcome) : null) : undefined,
-    }, { hrId: access.hrId, loginId: access.loginId });
+    }, { hrId: access.hrId, loginId: access.loginId }, (employeeHrId) => assertDecisionScope(access, employeeHrId));
     return NextResponse.json({ action });
   } catch (error) {
     if (isForbiddenError(error)) return NextResponse.json({ error: clientSafeErrorMessage(error, "Forbidden.") }, { status: 403 });
