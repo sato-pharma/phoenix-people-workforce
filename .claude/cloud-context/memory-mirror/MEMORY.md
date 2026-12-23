@@ -33,6 +33,7 @@
 
 ## Inbox — new notes land here
 
+- [Weekly sales, October 2026: moved depot sales corrected](weekly-october-2026-moved-depot-sales-corrected.md) - 23 Dec; 21 zero lines added on his choice, how to undo them; 🔴 never correct another month without the same proof against the monthly file.
 - 🔴 [Phoenix CRM: approving a building now validates its hospital by itself](approved-building-does-not-validate-the-hospital-row.md) - 23 Dec, PR 1492; an old one is dated by hand with the ORIGINAL approval date, his word: never today's date.
 - 🔴 [Satoslim materials folder: only finished work we made](satoslim-materials-folder-only-finished-work.md) - 23 Dec, his word; no screenshots, references, Noor or Fatma videos, old product papers, rejects or order sheets; when he points at two files he means the whole kind, in every subfolder.
 - [Satoslim: the twelve motion clips and the two-box post](satoslim-motion-clips-verdict-2026-12-23.md) - 23 Dec; which clips may be used and why; 🔴 the two-box offer video is WITHDRAWN (ordinary, about 6 of 10); never offer a flat box-and-price card as a post.

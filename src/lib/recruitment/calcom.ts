@@ -19,10 +19,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { systemAccessContext } from "@/lib/auth/permissions";
 import { previousAuthSecret } from "@/lib/auth/previous-secret";
+import { afterResponse } from "@/lib/http/after-response";
 import { logError, logWarning } from "@/lib/observability/log";
-import { updateInterviewBooking, type InterviewCalendarCaller } from "@/lib/recruitment/interview-calendar";
+import { getInterviewBooking, updateInterviewBooking, type InterviewCalendarCaller } from "@/lib/recruitment/interview-calendar";
 import { cairoDateKey, cairoMinutesOfDay, isBookableWindow, isDateKey } from "@/lib/recruitment/interview-calendar-week";
 import { recruitmentDb, textOrNull } from "@/lib/recruitment/db";
+import { notifyInterviewCandidateChange } from "@/lib/recruitment/interview-request-notifications";
 import { scheduleInterviewRequestItem } from "@/lib/recruitment/interview-requests";
 
 const TOKEN_DOMAIN = "calcom-item.v1";
@@ -265,7 +267,8 @@ export async function recordCalcomBooking(booking: CalcomBooking | null): Promis
 // Cal.com's confirmation email offers Reschedule and Cancel. Until 23 Dec 2026 both were acknowledged
 // and dropped, so Phoenix kept the old time and the interviewer was reminded for a slot nobody would
 // attend. A reschedule now MOVES the interview that booking placed; a cancellation never removes it —
-// HR reads it on the error feed and decides whether to cancel or agree another time.
+// HR reads it on the error feed and decides whether to cancel or agree another time. Either way whoever
+// conducts the interview is told, in-app and on Telegram (owner, 23 Dec 2026: "Tell the interviewer").
 //
 // Field names are Cal.com's own (its BookingPayloadBuilder, webhook version 2021-10-20): `uid`,
 // `startTime`, `endTime` on every booking event; `rescheduleUid` (the ORIGINAL booking) on
@@ -319,15 +322,15 @@ export function calcomNoteAfterMove(notes: string | null, previousUid: string | 
 }
 
 /** The interview a Cal.com booking placed, or null when it is not one of Phoenix's. A failed read throws (the route answers 503). */
-async function findInterviewForCalcomChange(change: CalcomBookingChange): Promise<{ id: string; notes: string | null } | null> {
+async function findInterviewForCalcomChange(change: CalcomBookingChange): Promise<{ id: string; notes: string | null; startsAt: string } | null> {
   const db = recruitmentDb();
   // 1. By the Cal.com booking's own uid. Letters, digits and hyphens only, so nothing in it is a LIKE wildcard.
   const uid = change.previousUid;
   if (uid && /^[A-Za-z0-9-]{6,80}$/.test(uid)) {
-    const { data, error } = await db.from("ats_interview_bookings").select("id,notes").like("notes", `%(booking ${uid})%`).limit(2);
+    const { data, error } = await db.from("ats_interview_bookings").select("id,notes,starts_at").like("notes", `%(booking ${uid})%`).limit(2);
     if (error) throw error;
-    const rows = (data ?? []) as Array<{ id: string; notes: string | null }>;
-    if (rows.length === 1) return { id: String(rows[0].id), notes: rows[0].notes };
+    const rows = (data ?? []) as Array<{ id: string; notes: string | null; starts_at: string }>;
+    if (rows.length === 1) return { id: String(rows[0].id), notes: rows[0].notes, startsAt: rows[0].starts_at };
   }
   // 2. By the Phoenix link, when Cal.com echoes the booking's metadata on the change.
   const target = change.token ? readCalcomItemToken(change.token) : null;
@@ -341,9 +344,10 @@ async function findInterviewForCalcomChange(change: CalcomBookingChange): Promis
   if (itemErr) throw itemErr;
   const bookingId = textOrNull((item as { booking_id?: unknown } | null)?.booking_id);
   if (!bookingId) return null;
-  const { data: booking, error: bookingErr } = await db.from("ats_interview_bookings").select("id,notes").eq("id", bookingId).maybeSingle();
+  const { data: booking, error: bookingErr } = await db.from("ats_interview_bookings").select("id,notes,starts_at").eq("id", bookingId).maybeSingle();
   if (bookingErr) throw bookingErr;
-  return booking ? { id: String((booking as { id: string }).id), notes: (booking as { notes: string | null }).notes } : null;
+  const row = booking as { id: string; notes: string | null; starts_at: string } | null;
+  return row ? { id: String(row.id), notes: row.notes, startsAt: row.starts_at } : null;
 }
 
 export async function recordCalcomBookingChange(change: CalcomBookingChange | null): Promise<CalcomOutcome> {
@@ -362,6 +366,9 @@ export async function recordCalcomBookingChange(change: CalcomBookingChange | nu
       error: new Error("Cal.com reported the booking cancelled. Cancel the interview on the interview calendar, or agree another time with the candidate."),
       labels: { ...labels, event: "calcom_booking_cancelled" },
     });
+    await afterResponse("interview_candidate_change:cancelled", async () =>
+      notifyInterviewCandidateChange(await getInterviewBooking(candidateSelfBookingCaller(), interview.id), { calcomUid: change.uid, kind: "cancelled" }),
+    );
     return { kind: "flagged", why: "The candidate cancelled on Cal.com; the interview was left on the calendar for HR to decide." };
   }
   if (!change.startsAt || change.durationMinutes === null) {
@@ -375,12 +382,15 @@ export async function recordCalcomBookingChange(change: CalcomBookingChange | nu
   const startMinutes = cairoMinutesOfDay(change.startsAt);
   try {
     if (!isBookableWindow(startMinutes, change.durationMinutes)) throw new Error("The new time runs outside the interview calendar's day.");
-    await updateInterviewBooking(candidateSelfBookingCaller(), interview.id, {
+    const moved = await updateInterviewBooking(candidateSelfBookingCaller(), interview.id, {
       dateKey,
       durationMinutes: change.durationMinutes,
       notes: calcomNoteAfterMove(interview.notes, change.previousUid, change.uid),
       startMinutes,
     });
+    await afterResponse("interview_candidate_change:moved", () =>
+      notifyInterviewCandidateChange(moved, { calcomUid: change.uid, kind: "moved", previousStartsAt: interview.startsAt }),
+    );
     return { bookingId: interview.id, kind: "moved" };
   } catch (error) {
     // The interview keeps its old time, which the candidate no longer holds: HR must see it.
