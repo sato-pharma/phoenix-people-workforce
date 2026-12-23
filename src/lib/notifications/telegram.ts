@@ -242,22 +242,30 @@ function isPhoenixTelegramButtonUrl(value: string | null | undefined) {
   }
 }
 
-function cleanTelegramText(value: string) {
+/**
+ * Telegram takes 4,096 characters in one message, sent here as plain text (no parse_mode). The title
+ * and the message together stay under that. Until 23 Dec 2026 both were cut at 900 and every `<` and
+ * `>` was deleted, so "achievement < 80%" arrived as "achievement  80%" and a long notice stopped in
+ * the middle of a word; plain text needs neither.
+ */
+const TELEGRAM_TITLE_MAX = 900;
+export const TELEGRAM_MESSAGE_MAX = 3000;
+
+function cleanTelegramText(value: string, max: number) {
   return value
     .replace(/\s+/g, " ")
-    .replace(/[<>]/g, "")
     .trim()
-    .slice(0, 900);
+    .slice(0, max);
 }
 
 /** Each paragraph cleaned as one line, the blank line between paragraphs kept. */
-function cleanTelegramParagraphs(value: string) {
+function cleanTelegramParagraphs(value: string, max: number) {
   return value
     .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.replace(/\s+/g, " ").replace(/[<>]/g, "").trim())
+    .map((paragraph) => paragraph.replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .join("\n\n")
-    .slice(0, 900);
+    .slice(0, max);
 }
 
 /**
@@ -265,7 +273,10 @@ function cleanTelegramParagraphs(value: string) {
  * one block, unless `keepParagraphs` asks for its paragraph breaks to stay.
  */
 export function telegramNotificationText(input: Pick<TelegramSendInput, "keepParagraphs" | "message" | "title">): string {
-  return [cleanTelegramText(input.title), input.keepParagraphs ? cleanTelegramParagraphs(input.message) : cleanTelegramText(input.message)]
+  return [
+    cleanTelegramText(input.title, TELEGRAM_TITLE_MAX),
+    input.keepParagraphs ? cleanTelegramParagraphs(input.message, TELEGRAM_MESSAGE_MAX) : cleanTelegramText(input.message, TELEGRAM_MESSAGE_MAX),
+  ]
     .filter(Boolean)
     .join("\n\n");
 }

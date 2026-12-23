@@ -796,7 +796,7 @@ async function command(turn: Turn, open: SupportConversation | null, name: Suppo
   }
 }
 
-type UnknownKey = "identity_code_limited" | "identity_code_wrong" | "identity_shared" | "link_invalid" | "welcome_unknown";
+type UnknownKey = "account_inactive" | "identity_code_limited" | "identity_code_wrong" | "identity_shared" | "link_invalid" | "welcome_unknown";
 
 /** A button's words for somebody whose language the bot does not know yet: both, when both fit one line. */
 function bothLanguages(key: SupportWordingKey, update: SupportBotUpdate, wording: SupportWordingOverrides): string {
@@ -829,8 +829,11 @@ async function askToConfirm(update: SupportBotUpdate, ports: SupportDeskPorts, w
  *
  * 🔒 "A code is on its way" is sent BEFORE the account is looked up, in the same words whoever was named —
  * so neither the reply nor the time it takes says whether an HR ID or an address belongs to anybody.
+ *
+ * `inactive`: this Telegram's saved tie names somebody who is no longer served. A message that proves
+ * nothing still hears the inactive answer, now with the two ways in under it.
  */
-async function unidentified(update: SupportBotUpdate, ports: SupportDeskPorts, wording: SupportWordingOverrides, shared: boolean): Promise<SupportDeskOutcome | SupportIdentity> {
+async function unidentified(update: SupportBotUpdate, ports: SupportDeskPorts, wording: SupportWordingOverrides, shared: boolean, inactive = false): Promise<SupportDeskOutcome | SupportIdentity> {
   if (update.kind === "tap" && update.data === SUPPORT_IDENTITY_CODE_TAP) {
     await ports.send({ chatId: update.chatId, text: renderSupportWordingBilingual("identity_ask", wording) });
     return "unidentified";
@@ -850,6 +853,10 @@ async function unidentified(update: SupportBotUpdate, ports: SupportDeskPorts, w
     if (proved) return { chatId: update.chatId, hrId: proved.hrId, language: null, linkedVia: "email_code", loginId: proved.loginId };
     await askToConfirm(update, ports, wording, "identity_code_wrong");
     return "unidentified";
+  }
+  if (inactive && !shared) {
+    await askToConfirm(update, ports, wording, "account_inactive");
+    return "inactive";
   }
   await askToConfirm(update, ports, wording, shared ? "identity_shared" : "welcome_unknown");
   return shared ? "shared_identity" : "unidentified";
@@ -881,6 +888,9 @@ export async function handleSupportBotUpdate(update: SupportBotUpdate, ports: Su
   let connectedNow = false;
   /** True when this very message was the proof (the emailed code, or an HR ID one of this Telegram's links names): it is not their question. */
   let provedByCode = false;
+  /** This Telegram's notification links, read once however many checks below ask. */
+  let linkedHrIds: string[] | null = null;
+  const notificationHrIds = async () => (linkedHrIds ??= await ports.findNotificationHrIds(update.chatId));
 
   if (linkToken) {
     const link = await ports.consumeHelpLink(linkToken, update.chatId);
@@ -895,8 +905,22 @@ export async function handleSupportBotUpdate(update: SupportBotUpdate, ports: Su
     }
   }
 
+  // A tie that rests on the notification connection lasts only as long as that connection does: once the
+  // person disconnects Telegram in Phoenix, or the link moves to another account, this chat is nobody
+  // again and is asked who it is. (The saved row itself is never removed on a disconnect.)
+  if (saved && identity === saved && saved.linkedVia === "notification_connection") {
+    if (!(await notificationHrIds()).some((hrId) => hrIdsMatch(hrId, saved.hrId))) identity = null;
+  }
+
+  let person = identity ? await ports.loadPerson(identity.hrId) : null;
+  // The saved tie names somebody who is no longer served, but the Telegram may be in other hands now (a
+  // company line passed on, a re-hire under a new HR ID). The tie is set aside and the chat is asked who
+  // it is, so the Confirm button, the emailed code and a newer notification link are all reached.
+  const setAsideHrId = saved && identity === saved && !person ? saved.hrId : null;
+  if (setAsideHrId) identity = null;
+
   if (!identity) {
-    const hrIds = await ports.findNotificationHrIds(update.chatId);
+    const hrIds = (await notificationHrIds()).filter((hrId) => !setAsideHrId || !hrIdsMatch(hrId, setAsideHrId));
     // A Telegram linked to several people, and the HR ID typed is one of them: that Telegram is already proved
     // to belong to it, so it is accepted at once (owner, 9 Dec 2026: "HR ID + quick check"). Anybody else, and
     // an HR ID that is not one of them, still gets the emailed code.
@@ -906,15 +930,15 @@ export async function handleSupportBotUpdate(update: SupportBotUpdate, ports: Su
       identity = { chatId: update.chatId, hrId: linked ?? hrIds[0]!, language: null, linkedVia: "notification_connection", loginId: null };
       if (linked) provedByCode = true;
     } else {
-      const answered = await unidentified(update, ports, wording, hrIds.length > 1);
+      const answered = await unidentified(update, ports, wording, hrIds.length > 1, setAsideHrId !== null);
       if (typeof answered === "string") return answered;
       identity = answered;
       provedByCode = true;
     }
     await ports.saveIdentity(identity);
+    person = await ports.loadPerson(identity.hrId);
   }
 
-  const person = await ports.loadPerson(identity.hrId);
   if (!person) {
     await ports.send({ chatId: update.chatId, text: renderSupportWordingBilingual("account_inactive", wording) });
     return "inactive";

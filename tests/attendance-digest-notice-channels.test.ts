@@ -5,7 +5,7 @@ import { sanitizeEmailTemplateHtml } from "../src/lib/email/email-safety.ts";
 import { interpolate } from "../src/lib/email-templates/render-core.ts";
 import { emailKeepsLineBreaks, isAttendanceDigestModule, telegramKeepsParagraphs } from "../src/lib/notifications/attendance-digest-channels.ts";
 import { resolveNotificationPolicy } from "../src/lib/notifications/policy.ts";
-import { telegramNotificationText } from "../src/lib/notifications/telegram.ts";
+import { TELEGRAM_MESSAGE_MAX, telegramNotificationText } from "../src/lib/notifications/telegram.ts";
 import { defaultTelegramPolicyFor } from "../src/lib/notifications/telegram-governance.ts";
 
 // Owner rule (2026-09-17, replacing 2026-09-15's "never email"): when a week of attendance is
@@ -134,7 +134,22 @@ export function runAttendanceDigestNoticeChannelsTests() {
       "Attendance review — Wednesday 9 September\n\nYour attendance on Wednesday 9 September has a deduction. Choose salary or balance. Please answer by Friday.",
       "every other module's message is still one block",
     );
-    assert.doesNotMatch(telegramNotificationText({ title: "t", message: "<b>x</b>\n\ny", keepParagraphs: true }), /[<>]/, "markup is still stripped when paragraphs are kept");
+    // Sent as plain text (no parse_mode), so "<" and ">" are ordinary characters: until 23 Dec 2026 they
+    // were deleted and "achievement < 80%" arrived as "achievement  80%".
+    assert.equal(
+      telegramNotificationText({ title: "t", message: "achievement < 80%\n\ntarget > 100", keepParagraphs: true }),
+      "t\n\nachievement < 80%\n\ntarget > 100",
+      "🔴 a less-than or greater-than sign reaches Telegram as written, with paragraphs kept",
+    );
+    assert.equal(telegramNotificationText({ title: "t", message: "achievement < 80%" }), "t\n\nachievement < 80%", "and in the one-block form");
+    // A notice longer than 900 characters is no longer cut in the middle of a word.
+    const longNotice = Array.from({ length: 300 }, (_, index) => `word${index}`).join(" ");
+    assert.ok(longNotice.length > 900 && longNotice.length < TELEGRAM_MESSAGE_MAX);
+    assert.equal(telegramNotificationText({ title: "t", message: longNotice }), `t\n\n${longNotice}`, "🔴 a 2,000-character notice arrives whole");
+    assert.ok(
+      telegramNotificationText({ title: "t".repeat(2000), message: "m".repeat(9000) }).length <= 4096,
+      "and the title with the message never passes Telegram's 4,096 characters",
+    );
   }
 
   {

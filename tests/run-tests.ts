@@ -2643,6 +2643,7 @@ import { runMarketingAdminOverrideNoteTests } from "./marketing-admin-override-n
 import { runRecruitmentPoolFilterTests } from "./recruitment-pool-filters.test.ts";
 import { runNotificationDrainHealthAlertTests } from "./notification-drain-health-alert.test.ts";
 import { runOrphanedDeliveryClaimTests } from "./orphaned-delivery-claims.test.ts";
+import { runDeliveryRetryOutcomeTests } from "./delivery-retry-outcomes.test.ts";
 import { runNotificationOutboxBatchWindowTests } from "./notification-outbox-batch-window.test.ts";
 import { runNotificationDrainStarvationGuardTests } from "./notification-drain-starvation-guard.test.ts";
 import { runQuietHoursTelegramDeferralTests } from "./quiet-hours-telegram-deferral.test.ts";
@@ -10531,6 +10532,12 @@ await runTest(
   "an orphaned delivery claim (a send a deploy killed between its claim and its fill-in) is closed by the retry drains once it is older than the grace, never inside it, never over a row someone filled in, "
     + "and the drain-health probe ignores the same young claims so the day's one alert is not spent on a send that is merely in flight",
   runOrphanedDeliveryClaimTests,
+);
+
+await runTest(
+  "a Telegram message or phone alert held by quiet hours stays held while the window is open, a retry that went out is never sent again because its sent write was refused, "
+    + "an email in flight is never closed as skipped, one Telegram connect link connects one chat and never a group, and a link whose switch could not be saved is not reported as connected",
+  runDeliveryRetryOutcomeTests,
 );
 
 await runTest(

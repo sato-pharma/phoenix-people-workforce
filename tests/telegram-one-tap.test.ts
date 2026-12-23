@@ -9,7 +9,7 @@ import {
   type TelegramCallbackQuery,
   type TelegramInboundMessage,
 } from "../src/lib/notifications/telegram-one-tap/handle.ts";
-import { oneTapAccountFrom } from "../src/lib/notifications/telegram-one-tap/server.ts";
+import { oneTapAccountFrom, oneTapEmploymentEnded } from "../src/lib/notifications/telegram-one-tap/server.ts";
 import {
   TELEGRAM_CALLBACK_DATA_MAX_BYTES,
   dayNumber,
@@ -247,6 +247,17 @@ export async function runTelegramOneTapTests() {
   assert.equal(access?.source, "session", "decided as a signed-in person — every check the page applies, module locks included; never 'system'");
   assert.notEqual(access?.scope, "system");
   assert.equal(oneTapAccountFrom([{ hr_id: APPROVER, is_active: false, login_id: "x", role: "District Manager" }], APPROVER), null, "an inactive account decides nothing");
+
+  // ── The leaver gate: the session's own rule, because the login row can stay active after the exit ──
+  assert.equal(
+    oneTapEmploymentEnded([{ employment_status: "resigned", last_working_date: "2026-12-10" }], "2026-12-14"),
+    true,
+    "🔴 a manager whose last working day has passed decides nothing from Telegram, although the login row is still active",
+  );
+  assert.equal(oneTapEmploymentEnded([{ employment_status: "resigned", last_working_date: "2026-12-10" }], "2026-12-10"), true, "the last working day itself is the end, as on the website");
+  assert.equal(oneTapEmploymentEnded([{ employment_status: "resigned", last_working_date: "2026-12-31" }], "2026-12-14"), false, "an exit filed for a later day has not happened yet");
+  assert.equal(oneTapEmploymentEnded([{ employment_status: "active", last_working_date: null }], "2026-12-14"), false, "somebody still employed decides as before");
+  assert.equal(oneTapEmploymentEnded([], "2026-12-14"), false, "an account with no employee record is an unlinked account, which the session allows too");
 
   // ── An alert never ends in an ellipsis (owner rule) ───────────────────────────
   const long = `${"First sentence that is fairly long. ".repeat(5)}Second part that goes over.`;

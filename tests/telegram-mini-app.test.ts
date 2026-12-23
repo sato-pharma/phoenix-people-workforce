@@ -158,6 +158,17 @@ async function testTheDecision() {
   assert.ok(!earlier.ok && earlier.status === 409 && earlier.message === "Approve the earlier one first.", "🔴 leave is never approved over an earlier waiting one");
   assert.equal(blocked.length, 0, "and the service is never called");
 
+  // A check that could not be read is not "nothing earlier is waiting": until 23 Dec 2026 it was read so.
+  const unchecked: Decided[] = [];
+  const unreadable = await decideMiniAppItem(
+    viewer,
+    { decision: "approve", id: LEAVE_ID, kind: "leave", reason: "" },
+    deps({ decided: unchecked, earlierWaiting: async () => { throw new Error("the read timed out"); } }),
+  );
+  assert.ok(!unreadable.ok && unreadable.status === 503, "🔴 leave is never approved when the earlier-waiting check itself failed");
+  assert.ok(!unreadable.ok && /could not be checked/i.test(unreadable.message) && !/timed out/.test(unreadable.message), "the person is told to decide in Phoenix, never shown the error");
+  assert.equal(unchecked.length, 0, "and the service is never called");
+
   const refusedByService = await decideMiniAppItem(
     viewer,
     { decision: "approve", id: EXCUSE_ID, kind: "excuse", reason: "" },
