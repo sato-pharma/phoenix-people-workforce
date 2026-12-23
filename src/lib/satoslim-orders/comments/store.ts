@@ -105,7 +105,7 @@ export async function knownComments(comments: readonly SatoslimComment[]): Promi
 export type RecentReplies = {
   /** Everyone who got a private message, from Phoenix or from the page itself, or may have. */
   people: Set<string>;
-  /** Everyone on the team's list. */
+  /** Everyone on the team's list since then, and everyone who still waits there, however long. */
   withTeam: Set<string>;
   /** Tries that went to Meta, refused ones too. */
   count: number;
@@ -120,7 +120,13 @@ export async function recentReplies(peopleSince: string, countSince: string): Pr
     () => getSupabaseAdmin().from(REPLIES).select("id, platform, person_id, acted_at, status, reason, tries").gte("acted_at", peopleSince),
     "id",
   );
+  // 🔴 A mother who asked a month ago and still has no answer must not get an advert instead of one.
+  const unanswered = await fetchAllRows<{ platform: string; person_id: string }>(
+    () => getSupabaseAdmin().from(REPLIES).select("id, platform, person_id").eq("status", "team").is("answered_at", null).not("person_id", "is", null),
+    "id",
+  );
   const recent: RecentReplies = { count: 0, people: new Set(), withTeam: new Set() };
+  for (const row of unanswered) recent.withTeam.add(personKey({ personId: row.person_id, platform: row.platform }) as string);
   for (const row of rows) {
     const key = personKey({ personId: row.person_id, platform: row.platform });
     // A refused try reached nobody, so that person may still be answered under another comment.
@@ -163,7 +169,7 @@ export async function claimComment(comment: SatoslimComment, status: "claimed" |
 }
 
 /** `tries` is given only to take a try back: Meta was busy, or refused the whole page, which is not this comment's fault. */
-export async function settleComment(id: string, status: "sent" | "unsure" | "failed" | "waiting", reason: string | null, at: string, tries?: number): Promise<void> {
+export async function settleComment(id: string, status: "sent" | "unsure" | "failed" | "waiting" | "skipped", reason: string | null, at: string, tries?: number): Promise<void> {
   const { error } = await getSupabaseAdmin()
     .from(REPLIES)
     .update({ reason, sent_at: status === "sent" ? at : null, status, ...(tries === undefined ? {} : { tries }) })
@@ -176,12 +182,16 @@ const daysAgo = (now: Date, days: number): string => new Date(now.getTime() - da
 
 /**
  * Nothing a stranger wrote is kept longer than it is used: Meta's id of the person for the one-message-in-seven-days
- * rule, the words and the link for the lists on the pages. The row stays, so no comment is ever answered twice.
+ * rule, or while they wait for the team; the words and the link for the lists on the pages. The row stays, so no comment
+ * is ever answered twice.
  */
 export async function forgetOldComments(now: Date): Promise<void> {
   const supabase = getSupabaseAdmin();
+  const weekOver = new Date(now.getTime() - COMMENT_PERSON_KEPT_MS).toISOString();
   const answers = await Promise.all([
-    supabase.from(REPLIES).update({ person_id: null }).lt("acted_at", new Date(now.getTime() - COMMENT_PERSON_KEPT_MS).toISOString()).not("person_id", "is", null),
+    supabase.from(REPLIES).update({ person_id: null }).lt("acted_at", weekOver).neq("status", "team").not("person_id", "is", null),
+    supabase.from(REPLIES).update({ person_id: null }).lt("acted_at", weekOver).eq("status", "team").not("answered_at", "is", null).not("person_id", "is", null),
+    supabase.from(REPLIES).update({ person_id: null }).lt("acted_at", daysAgo(now, COMMENT_TEAM_DAYS)).eq("status", "team").not("person_id", "is", null),
     supabase.from(REPLIES).update({ comment_text: "", link: null }).lt("acted_at", daysAgo(now, COMMENT_LISTED_DAYS)).neq("status", "team").neq("comment_text", ""),
     supabase.from(REPLIES).update({ comment_text: "", link: null }).lt("acted_at", daysAgo(now, COMMENT_TEAM_DAYS)).eq("status", "team").neq("comment_text", ""),
   ]);
@@ -259,16 +269,22 @@ export async function markCommentAnswered(id: string, answered: boolean, byHrId:
 
 // ── The bell ──
 
-/** The comments nobody was told of, newest first, and when the team was last told of any. */
-export async function untoldTeamComments(now: Date): Promise<{ ids: string[]; lastToldAt: string | null }> {
-  const team = () => getSupabaseAdmin().from(REPLIES).select("id, told_at").eq("status", "team");
-  const [untold, last] = await Promise.all([
-    team().is("answered_at", null).is("told_at", null).gte("acted_at", daysAgo(now, COMMENT_TEAM_DAYS)).order("acted_at", { ascending: false }).order("id", { ascending: false }).limit(COMMENT_TEAM_ROWS),
+/** The comments nobody was told of, newest first, since when the oldest waits, and when the team was last told of any. */
+export async function untoldTeamComments(now: Date): Promise<{ ids: string[]; lastToldAt: string | null; oldestAt: string | null }> {
+  const team = () => getSupabaseAdmin().from(REPLIES).select("id, told_at, acted_at").eq("status", "team");
+  const untoldRows = () => team().is("answered_at", null).is("told_at", null).gte("acted_at", daysAgo(now, COMMENT_TEAM_DAYS));
+  const [untold, oldest, last] = await Promise.all([
+    untoldRows().order("acted_at", { ascending: false }).order("id", { ascending: false }).limit(COMMENT_TEAM_ROWS),
+    untoldRows().order("acted_at", { ascending: true }).limit(1),
     team().not("told_at", "is", null).order("told_at", { ascending: false }).limit(1),
   ]);
-  for (const answer of [untold, last]) if (answer.error) throw new Error(`The team's new comments could not be read: ${answer.error.message}`);
+  for (const answer of [untold, oldest, last]) if (answer.error) throw new Error(`The team's new comments could not be read: ${answer.error.message}`);
   const told = (last.data ?? []) as Array<{ told_at: string }>;
-  return { ids: ((untold.data ?? []) as Array<{ id: string }>).map((row) => row.id), lastToldAt: told[0]?.told_at ?? null };
+  return {
+    ids: ((untold.data ?? []) as Array<{ id: string }>).map((row) => row.id),
+    lastToldAt: told[0]?.told_at ?? null,
+    oldestAt: ((oldest.data ?? []) as Array<{ acted_at: string }>)[0]?.acted_at ?? null,
+  };
 }
 
 export async function markTeamTold(ids: readonly string[], at: string): Promise<void> {

@@ -1293,18 +1293,20 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 
 - **What it is:** every five minutes `/api/cron/satoslim-comment-replies` runs `runSatoslimCommentReplies`
   (`src/lib/satoslim-orders/comments/run.ts`): one private message, with the offers and a link to order, to whoever
-  asks the price under a Satoslim post or running ad. Health questions, complaints, shops asking for a quantity and a
-  question Phoenix does not understand are never answered by Phoenix: they wait on Hossam Reda's page.
+  asks the price under a Satoslim post or running ad. Health questions, complaints, shops asking for a quantity and
+  anything else Phoenix does not understand are never answered by Phoenix: they wait on Hossam Reda's page.
   It is OFF until he turns the switch on at `/admin/satoslim/comments`.
 - **Who answers the rest** (owner, 23 Dec 2026: "hossam reda", "Phoenix bell"): `/employee-portals/satoslim/comments`
   ("Satoslim Comments" in his portal menu, under Sales Data). He opens each comment, answers on Facebook or Instagram,
   then presses "Answered"; "Not answered yet" takes it back. The bell tells him how many wait, at most once an hour, and
-  never by email, Telegram or WhatsApp. To name another person: `SATOSLIM_COMMENT_TEAM_HR_IDS` in
+  never by email, Telegram or WhatsApp. If the bell fails and somebody has waited two hours, Phoenix logs an error
+  ("satoslim_comments_bell_silent"), which reaches the Super Admin like any new error. To name another person: `SATOSLIM_COMMENT_TEAM_HR_IDS` in
   `src/lib/satoslim-orders/access.ts` moves the page, the button, the menu row and the bell together. He needs a role on
   the Satoslim Facebook page itself to answer there, which only the page's admin can give.
 - **What is kept:** `forgetOldComments` (`comments/store.ts`) runs before every run, with the switch off too: the words
-  and the link go after 30 days, 90 on the team's list, and Meta's id of the person after 8. The row stays, so nobody is
-  answered twice.
+  and the link go after 30 days, 90 on the team's list. Meta's id of the person goes after 8 days, but whoever still
+  waits on the team's list keeps it until a person answers (90 days at most), because Phoenix must not send them the
+  price message meanwhile. The row stays, so nobody is answered twice.
 - **What only he can do, in the business account "Satoslim" (`1042841721095801`):**
   1. The Meta app "Phoenix Marketing" (`1883602616322220`) needs the ten permissions of
      `SATOSLIM_COMMENTS_PERMISSIONS` (`comments/rules.ts`). Meta gives a standard-access app only the people with a
@@ -1322,7 +1324,8 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **Meta's detail codes met here** (the page shows Meta's words; the code is in `refusalKind`, `comments/rules.ts`):
   200/2534041 = Instagram's "Allow access to messages" is off · 10/2534077 = two-step verification is asked of the
   page or the Instagram account · 100/2534013 = Instagram is not linked to the page · 10/2018300 = another app holds
-  that chat (that person only) · 10/1893063, 2022 and 368 = Meta restricted the page, and Phoenix switches itself off.
+  that chat (that person only) · 10900 = that comment already had its one private message (listed as such, never an
+  error) · 1, 2 and 1200 = a passing fault at Meta (tried again, three times at most) · 10/1893063, 2022 and 368 = Meta restricted the page, and Phoenix switches itself off.
 - **What Claude does after his word:** read, never flip. After the next run:
   `select enabled, enabled_at, connection, connection_detail, last_run_at, last_read_at, next_send_at, posts_read, comments_read from satoslim_comment_settings`
   and `select status, count(*) from satoslim_comment_replies group by 1`. `ok` with a fresh `last_read_at` is the
@@ -1330,8 +1333,8 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   Phoenix waits half an hour (`next_send_at`), then tries ONE comment; `refused` with "does not say who writes" means the
   token lacks Advanced Access to people's names; `blocked` means Meta called it too many or
   against a policy and Phoenix turned the switch off by itself. `comments_read` 0 while ads run = Meta is hiding them.
-- **A comment was read wrongly:** a reply goes only to a sentence listed in `comments/sentences.ts`; who reads the
-  rest is decided by the word lists in `comments/reader.ts`. Change the one that was wrong, add the whole comment to
+- **A comment was read wrongly:** a reply goes only to a sentence listed in `comments/sentences.ts`, and a comment is
+  left alone only when every word of it is in `comments/talk.ts`; `comments/reader.ts` names why a person reads the rest. Change the one that was wrong, add the whole comment to
   `tests/support/satoslim-comment-corpus.ts` under what it should get, then run the test.
 - **Change the message:** `saveCommentSettings({ replyBody }, "B-10")` (`comments/store.ts`), then `writeAuditLog`
   with entity type `satoslim_comment_replies`. Only on his yes to the exact words; the guard refuses a health claim, a

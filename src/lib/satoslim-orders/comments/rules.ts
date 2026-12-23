@@ -66,7 +66,10 @@ export const COMMENT_TRIES = 3;
 export const COMMENT_PAUSE_MS = 30 * 60 * 1000;
 /** What ends the reading and the sending at once: the token is dead, so every further call is refused too. */
 export const DEAD_TOKEN: ReadonlySet<number | null> = new Set([102, 190]);
-/** Meta's id of a person serves only the one-message-in-seven-days rule, so it is emptied after this long. */
+/**
+ * Meta's id of a person serves two rules, one message in seven days and none to whoever waits for a person, so it is
+ * emptied after this long, or once the team answered them.
+ */
 export const COMMENT_PERSON_KEPT_MS = 8 * 24 * 60 * 60 * 1000;
 /** Instagram's limit on a message is 1,000 BYTES, and an Arabic letter is two. */
 export const COMMENT_REPLY_MAX_BYTES = 1000;
@@ -150,7 +153,7 @@ export function commentReplyViolations(body: string): string[] {
 export const COMMENT_TEAM_WORDS: Record<CommentTeamReason, string> = {
   complaint: "a complaint or an order already placed",
   health: "a health question",
-  unclear: "a question Phoenix does not understand",
+  unclear: "anything else Phoenix does not understand",
   wholesale: "a shop asking for a quantity",
 };
 
@@ -215,7 +218,7 @@ export type SatoslimComment = {
   link: string | null;
 };
 
-/** `later`: the same person's other comment is being answered first, so this one is written down only once that one went. */
+/** `later`: the same person's other comment is answered first, or Meta did not name them yet. Nothing is written, so the next run looks again. */
 export type CommentPlan = { comment: SatoslimComment; status: "reply" | "team" | "skipped" | "later"; reason: string | null };
 
 export const COMMENT_SKIP_WORDS = {
@@ -237,7 +240,7 @@ export function planComments(input: {
   known: ReadonlySet<string>;
   /** personKey of everyone privately answered in the last seven days, by Phoenix or by the page's own message. */
   people: ReadonlySet<string>;
-  /** personKey of everyone on the team's list in the last seven days. */
+  /** personKey of everyone on the team's list in the last seven days, or still waiting there. */
   withTeam: ReadonlySet<string>;
   since: Record<CommentPlatform, string | null>;
   now: Date;
@@ -274,8 +277,12 @@ export function planComments(input: {
       if (person) people.add(person);
       skip(COMMENT_SKIP_WORDS.answered);
     }
-    // 🔴 Without a name "one message a week" cannot be kept, and the page's own words cannot be told apart.
-    else if (!person) skip(COMMENT_SKIP_WORDS.unnamed);
+    // 🔴 Without a name "one message a week" cannot be kept, and the page's own words cannot be told apart. Meta may name
+    // them on the next run, or once a permission is put right, so a buyer is given up only when the day is over.
+    else if (!person) {
+      if (now - at > COMMENT_MAX_AGE_MS) skip(COMMENT_SKIP_WORDS.unnamed);
+      else plans.push({ comment, reason: COMMENT_SKIP_WORDS.unnamed, status: "later" });
+    }
     else if (people.has(person)) skip(COMMENT_SKIP_WORDS.person);
     // Meta may still refuse the first one, and then this one is their only chance: nothing is written yet.
     else if (answeredNow.has(person)) plans.push({ comment, reason: COMMENT_SKIP_WORDS.first, status: "later" });
@@ -346,15 +353,20 @@ const LINK_SUBCODES = new Set([2534013, 2534041, 2534077]);
 
 /**
  * `comment`: this one comment cannot be answered; go on to the next.
+ * `answered`: it already had its one private message, from the page itself or from a try Meta never confirmed.
+ * `passing`: Meta's own fault for a moment: the comment waits for the next run, up to three tries.
  * `connection`: the token or a permission: nothing will go until it is put right, so the comment waits.
  * `busy`: too many calls for now: the run stops and the comment waits for the next one.
  * `blocked`: Meta says the page is sending too much or broke a policy: Phoenix switches the replies OFF by itself.
  */
-export function refusalKind(code: number | null, subcode: number | null = null): "comment" | "connection" | "busy" | "blocked" {
+export function refusalKind(code: number | null, subcode: number | null = null): "comment" | "answered" | "passing" | "connection" | "busy" | "blocked" {
   if (code === 368 || code === 1390008 || code === 2022 || (subcode !== null && BLOCKED_SUBCODES.has(subcode))) return "blocked";
+  if (code === 10900) return "answered";
   if (subcode !== null && ONE_PERSON_SUBCODES.has(subcode)) return "comment";
   if (code === 36103 || (subcode !== null && LINK_SUBCODES.has(subcode))) return "connection";
   if (code === null) return "comment";
+  // "Unknown error", "service unavailable" and "temporary send failure": Meta's own words are to try again.
+  if (code === 1 || code === 2 || code === 1200) return "passing";
   if (code === 190 || code === 102 || code === 3 || code === 10 || (code >= 200 && code <= 299)) return "connection";
   // 80000 to 80014 are Meta's limits per page, Instagram account and Messenger.
   if (code === 4 || code === 9 || code === 17 || code === 32 || code === 341 || code === 613 || (code >= 80000 && code <= 80014)) return "busy";

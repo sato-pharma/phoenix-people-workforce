@@ -31,14 +31,14 @@ type Patch = { enabled?: boolean; facebookOn?: boolean; instagramOn?: boolean; r
 function tryWords(text: string): string {
   const verdict = readComment(text);
   if (verdict.action === "reply") return "Gets the private reply.";
-  if (verdict.action === "none") return "Left alone: it does not ask for the price or how to order.";
+  if (verdict.action === "none") return "Left alone: Phoenix finds no question in it.";
   return `Goes to the team's list, never answered automatically: ${commentTeamWords(verdict.why)}.`;
 }
 
 const PREVIEW_WORDS: Record<CommentPreviewRow["outcome"], string> = {
   done: "Already on the list below",
   early: "Under two minutes old, so it waits",
-  later: "Not answered now: this person's other comment is answered first",
+  later: "Not answered now.",
   none: "Left alone",
   reply: "Would get the private message",
   skipped: "Not answered.",
@@ -47,7 +47,7 @@ const PREVIEW_WORDS: Record<CommentPreviewRow["outcome"], string> = {
 
 function previewWords(row: CommentPreviewRow): string {
   if (row.outcome === "team") return `${PREVIEW_WORDS.team}: ${commentTeamWords(row.reason)}`;
-  return row.outcome === "skipped" ? `${PREVIEW_WORDS.skipped} ${row.reason ?? ""}`.trim() : PREVIEW_WORDS[row.outcome];
+  return row.outcome === "skipped" || row.outcome === "later" ? `${PREVIEW_WORDS[row.outcome]} ${row.reason ?? ""}`.trim() : PREVIEW_WORDS[row.outcome];
 }
 
 /** The switch, the two channels, the wording, a look at the real comments, and a box to try one on. */

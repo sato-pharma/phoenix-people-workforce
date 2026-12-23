@@ -17,6 +17,7 @@ import {
   COMMENT_READ_MS,
   COMMENT_SENDS_PER_DAY,
   COMMENT_SENDS_PER_RUN,
+  COMMENT_SKIP_WORDS,
   COMMENT_TRIES,
   commentKey,
   commentReplyText,
@@ -63,7 +64,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 /** Meta refusing this many comments in a row for a permission is the connection, not the comments. */
 const REFUSED_IN_A_ROW = 3;
-/** Meta not answering this many sends in a row: the rest wait. */
+/** Meta not answering, or failing for a moment, this many sends in a row: the rest wait. */
 const UNSURE_IN_A_ROW = 3;
 /** Meta refusing this many comments in a row one by one: something is wrong with every one of them, so the rest wait. */
 const FAILED_IN_A_ROW = 5;
@@ -440,7 +441,7 @@ async function sendReplies(
       return null;
     }
   };
-  const record = async (id: string, status: "sent" | "unsure" | "failed" | "waiting", reason: string | null, tries?: number) => {
+  const record = async (id: string, status: "sent" | "unsure" | "failed" | "waiting" | "skipped", reason: string | null, tries?: number) => {
     const error = await written(deps, () => deps.settle(id, status, reason, deps.now().toISOString(), tries));
     if (error === null) return;
     // The row stays "claimed", which is never sent again and counts as answered: the safe side.
@@ -538,7 +539,21 @@ async function sendReplies(
       if (unsureInARow >= limit(UNSURE_IN_A_ROW, 1)) stop(result.reason);
       continue;
     }
+    const again = claimed.tries < COMMENT_TRIES;
+    if (kind === "passing") {
+      unsureInARow += 1;
+      counts[again ? "waiting" : "failed"] += 1;
+      await record(claimed.id, again ? "waiting" : "failed", result.reason);
+      if (unsureInARow >= limit(UNSURE_IN_A_ROW, 1)) stop(result.reason);
+      continue;
+    }
     unsureInARow = 0;
+    if (kind === "answered") {
+      // This person has their one message, so they count as answered this week.
+      counts.skipped += 1;
+      await record(claimed.id, "skipped", COMMENT_SKIP_WORDS.answered);
+      continue;
+    }
     if (kind === "busy") {
       counts.waiting += 1;
       // Meta was busy, which is not this comment's fault: the try is given back.
@@ -555,7 +570,6 @@ async function sendReplies(
     }
     refusedInARow += 1;
     lastRefusal = result.reason;
-    const again = claimed.tries < COMMENT_TRIES;
     await record(claimed.id, again ? "waiting" : "failed", result.reason);
     if (again) {
       held.push({ id: claimed.id, reason: result.reason });

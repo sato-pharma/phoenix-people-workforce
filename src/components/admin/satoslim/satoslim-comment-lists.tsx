@@ -56,7 +56,7 @@ export function SatoslimCommentTeam({ team }: { team: CommentTeamList | null }) 
     <>
       <SatoslimPanel
         title="Waiting for a person"
-        description={`Health questions, complaints, shops, and questions Phoenix does not understand. Phoenix never answers these. Open each one, answer it on Facebook or Instagram, then press Answered. A comment stays here for ${COMMENT_TEAM_DAYS} days.${more}`}
+        description={`Health questions, complaints, shops, and anything else Phoenix does not understand. Phoenix never answers these. Open each one, answer it on Facebook or Instagram, then press Answered. A comment stays here for ${COMMENT_TEAM_DAYS} days.${more}`}
       >
         <CommentRows action={(row) => <SatoslimCommentAnswered answered={false} commentId={row.id} />} empty="Nobody is waiting." rows={team?.waiting ?? null}>
           {(row) => <p className="break-words font-semibold text-amber-800">{inWords(row.reason)}</p>}

@@ -73,7 +73,7 @@ function testReading(): void {
     return verdict.action === "team" ? verdict.why : verdict.action;
   };
   const never = [...HEALTH, ...COMPLAINT, ...WHOLESALE, ...LEFT_ALONE, ...NEVER_THE_REPLY, ...PASSED_ON];
-  assert.ok(never.length > 1700 && GETS_THE_REPLY.length > 760 && A_PERSON_ANSWERS.length > 120 && PASSED_ON.length > 40, "the list itself is there");
+  assert.ok(never.length > 2100 && GETS_THE_REPLY.length > 900 && A_PERSON_ANSWERS.length > 150 && PASSED_ON.length > 290, "the list itself is there");
   assert.deepEqual(never.filter((text) => got(text) === "reply"), [], "none of these may ever be answered automatically");
   for (const [want, texts] of [["reply", GETS_THE_REPLY], ["health", HEALTH], ["complaint", COMPLAINT], ["wholesale", WHOLESALE], ["none", LEFT_ALONE]] as const) {
     assert.deepEqual(texts.filter((text) => got(text) !== want), [], `every one of these reads "${want}"`);
@@ -92,9 +92,20 @@ function testReading(): void {
   for (const text of ["طلبت من اسبوع ومجاش", "نصابين", "السعر غالي ومحدش بيرد", "عايزه فلوسي", "الاوردر اتأخر", "الاوردر فين", "ممكن اعرف الاوردر فين", "الطلب ماوصلش", "الاوردر ماوصلنيش", "عملت اوردر ومحدش كلمني", "عايز الغي الاوردر", "الاوردر جه ناقص علبة", "إلغاء الطلب", "رقم الاوردر 25531"]) {
     assert.deepEqual(readComment(text), { action: "team", why: "complaint" }, `"${text}" is for a person`);
   }
-  for (const text of ["تسلم ايديكم", "❤️❤️", "", "نزلتي كام كيلو", "مش عايزه", "السعر غالي اوي", "عايزه انام", "السلام عليكم", "كلام ".repeat(60), "عندكم شغل؟", "مطلوب مندوبين"]) {
+  for (const text of ["تسلم ايديكم", "❤️❤️", "", "مش عايزه", "السعر غالي اوي", "السلام عليكم", "حلو السعر"]) {
     assert.deepEqual(readComment(text), { action: "none" }, `"${text.slice(0, 30)}" is left alone`);
   }
+  for (const text of ["نزلتي كام كيلو", "عندكم شغل؟", "مطلوب مندوبين", "حلو؟", "عايزه انام", "حد جربه", "💰💰؟", "عايزين نفهم", "كلمني حد الساعه ٩ بالليل عشان بكون في الشغل", "can u call me", "momken 7ad yefhmny", `${"كلام ".repeat(60)} ممكن حد يرد`, "غالي ليه كده"]) {
+    assert.notEqual(got(text), "none", `"${text.slice(0, 30)}" asks something, and whoever asks is never left alone`);
+  }
+  // 🔴 LEFT ALONE ONLY WHEN EVERY WORD IS KNOWN TO BE TALK. Each of these sounds friendly, or says nothing Phoenix knows.
+  for (const text of ["مش عايزه العلبه", "العلبه يا غالي", "السعر يا غالي", "المنتج ده كويس", "ده كويس", "تم الشحن", "الرد يا جماعه", "كلام في كلام", "ابو كبير", "علي الصفحه", "ساره التوصيل", "ساره التفاصيل", "Sara please", "is it good", "في منه", "احمد محمد السعر", "صباح الخير العلبه", "تحفه 🤮", "تسلم ايديكم 😡", "👎", "🤮", "وديتوها شقه غلط", "متابعين معاكم من اسبوع ومفيش حد", "انا راجعه من الشغل تعبانه", "ايه الشغل ده", "شغل فالصو", "لقيته بسعر اقل", "الخدمه مش حلوه", "المنتج ده", "wrong item delivered", "وشي احمر بعد اول واحده", "رمى الشنطه عند البواب ومشي", "شكرا بس لسه", "الحمد لله بس دايخه", "ساره الواحده", "منتج مقلد", "اختي اخدته وتعبت", "اوعوا تطلبوا", "مش عايزه الاوردر", "السعر الله", "يارب الرد", "خسيت 5 كيلو وبعدها رجعو", "غالي بس العلبه جت مفتوحه", "حلوه العلبه بس ناقصه", "انا مش عايزه المنتج", "لا شكرا رجعوه", "ممتاز لو وصل", "كلام ".repeat(60)]) {
+    assert.ok(!["none", "reply"].includes(got(text)), `"${text.slice(0, 40)}" is not known to be talk, so a person reads it`);
+  }
+  for (const text of ["Sara Hassan", "Habib Elsharkawy", "ساره الشرقاوي", "منال عبد الرحمن", "أحمد المصرى", "احمد محمد", "يا رب", "ما شاء الله تبارك الله", "الف مبروك يا كابتن", "شوفي يا ساره", "تسلم ايدك يا مصمم", "ههههه", "hahaha", "السعر حلو يا منى", "مش عايزه", "لا شكرا", "غالي اوي", "شكرا على الرد", "nice product", "السعر 330 جنيه", "جمعه مباركه", "👍👍", "تم", "متابعه", "mashallah", "اللهم صل على سيدنا محمد وعلى اله وصحبه"]) {
+    assert.equal(got(text), "none", `"${text}" is a friend, a prayer or an opinion: nobody has to answer it`);
+  }
+  for (const text of ["س ع ر", "بكا م", "السعرلوسمحت", "بي كم"]) assert.equal(got(text), "reply", `"${text}" is the price, typed oddly`);
   assert.equal(got(`بكام ${"كلام ".repeat(60)}`), "unclear", "a story that asks the price: a person reads it");
   assert.ok(!/\d{6}/.test(keptCommentText("كلموني 010 1234 5678 بكام")), "a phone number typed in public is not kept");
   assert.ok(!/[٠-٩]{6}/.test(keptCommentText("رقمي ٠١٠١٢٣٤٥٦٧٨")), "nor in Arabic digits");
@@ -141,7 +152,9 @@ function testPlan(): void {
   assert.deepEqual(plan([comment("بكام", { at: minutesAgo(20), canReply: false, personId: "x" }), comment("السعر", { personId: "x" })]).map((entry) => entry.reason), [COMMENT_SKIP_WORDS.answered, COMMENT_SKIP_WORDS.person]);
   const split = plan([comment("بكام"), comment("بكام", { platform: "instagram" })], { since: { facebook: since, instagram: minutesAgo(5) } });
   assert.deepEqual(split.map((entry) => entry.comment.platform), ["facebook"], "each channel starts from its own moment");
-  assert.deepEqual(plan([comment("بكام", { personId: null })]).map((entry) => entry.status), ["skipped"], "nobody Meta does not name is messaged: one a week could not be kept");
+  assert.deepEqual(plan([comment("بكام", { personId: null })]).map((entry) => [entry.status, entry.reason]), [["later", COMMENT_SKIP_WORDS.unnamed]], "nobody Meta does not name is messaged, and the next run asks for the name again");
+  const neverNamed = plan([comment("بكام", { at: minutesAgo(24 * 60 + 10), personId: null })], { since: both(minutesAgo(3000)) });
+  assert.deepEqual(neverNamed.map((entry) => [entry.status, entry.reason]), [["skipped", COMMENT_SKIP_WORDS.unnamed]], "a buyer nobody named all day is written down, never lost without a word");
   assert.deepEqual(namelessPlatforms([comment("بكام", { personId: null }), comment("x", { own: true }), comment("y", { platform: "instagram" })]), ["facebook"], "a platform where Meta names nobody is known");
   assert.deepEqual(namelessPlatforms([comment("بكام", { personId: null }), comment("y")]), [], "one unnamed person is only that person");
 }
@@ -314,6 +327,22 @@ async function testAudit(): Promise<void> {
   }
   assert.deepEqual([refusalKind(200, 1545041), refusalKind(10, 2018278), refusalKind(10, 2018300), refusalKind(100, 2534025)], ["comment", "comment", "comment", "comment"], "one person who cannot be messaged is not a broken connection");
   assert.deepEqual([refusalKind(100, 2534013), refusalKind(200, 2534041), refusalKind(200), refusalKind(10)], ["connection", "connection", "connection", "connection"]);
+  // "This comment had its one message already": the person is reached, never a failure and never tried again.
+  const twiceOver = world(five, five.map(() => refusal(10900)));
+  const twiceRun = await runSatoslimCommentReplies(twiceOver.deps);
+  assert.ok(twiceRun.ran && twiceRun.skipped === 5 && twiceRun.failed === 0 && twiceRun.connection === "ok" && sends(twiceOver).length === 5, "five people the page answered itself are no fault of the connection");
+  assert.ok(twiceOver.log.includes(`skipped ${five[0]?.id}`), "and each row says so");
+  // Meta's own fault for a moment: the person waits for the next run, and three in a row stop the run.
+  assert.deepEqual([refusalKind(1), refusalKind(2), refusalKind(1200), refusalKind(10900)], ["passing", "passing", "passing", "answered"]);
+  const hiccup = world(five, [refusal(2)]);
+  const hiccupRun = await runSatoslimCommentReplies(hiccup.deps);
+  assert.ok(hiccupRun.ran && hiccupRun.sent === 4 && hiccupRun.waiting === 1 && hiccupRun.failed === 0 && hiccup.saved[0]?.nextSendAt === null, "one hiccup loses nobody and stops nobody");
+  const outage = world(five, five.map(() => refusal(2)));
+  const outageRun = await runSatoslimCommentReplies(outage.deps);
+  assert.ok(outageRun.ran && sends(outage).length === 3 && outageRun.waiting === 5 && outage.saved[0]?.nextSendAt, "Meta down: three tries, then half an hour of nothing, and everybody still waits");
+  const lastTry = world([five[0] as SatoslimComment], [refusal(2)], { claim: async (entry) => ({ id: entry.id, tries: 3 }) });
+  const lastRun = await runSatoslimCommentReplies(lastTry.deps);
+  assert.ok(lastRun.ran && lastRun.failed === 1 && lastRun.waiting === 0 && lastTry.log.includes(`failed ${five[0]?.id}`), "the third try is the last");
   const barredLate = world(five, [refusal(368, true)]);
   await runSatoslimCommentReplies(barredLate.deps);
   assert.ok(barredLate.log.some((line) => line.startsWith("unsure")) && sends(barredLate).length === 1 && barredLate.saved[0]?.switchOff, "even when Meta may have sent it");
@@ -651,16 +680,20 @@ async function testStore(): Promise<void> {
       kept("own", { reason: COMMENT_SKIP_WORDS.answered, status: "skipped" }),
       kept("late", { reason: COMMENT_SKIP_WORDS.late, status: "skipped" }),
       kept("mother", { comment_text: "ينفع للحوامل", reason: "health", status: "team" }),
+      kept("still waits", { acted_at: minutesAgo(9 * 1440), commented_at: minutesAgo(9 * 1440), reason: "health", status: "team" }),
+      kept("answered then", { acted_at: minutesAgo(9 * 1440), answered_at: minutesAgo(8 * 1440), commented_at: minutesAgo(9 * 1440), reason: "health", status: "team" }),
+      kept("ninety-one days", { acted_at: minutesAgo(91 * 1440), commented_at: minutesAgo(91 * 1440), reason: "health", status: "team" }),
       kept("nine days", { acted_at: minutesAgo(9 * 1440), commented_at: minutesAgo(9 * 1440), tries: 1 }),
       kept("month", { acted_at: minutesAgo(31 * 1440), commented_at: minutesAgo(31 * 1440), person_id: null }),
       kept("month team", { acted_at: minutesAgo(31 * 1440), commented_at: minutesAgo(31 * 1440), person_id: null, reason: "complaint", status: "team" }),
       kept("season team", { acted_at: minutesAgo(91 * 1440), commented_at: minutesAgo(91 * 1440), person_id: null, reason: "complaint", status: "team" }),
     );
-    assert.deepEqual([[...(await recent()).people], [...(await recent()).withTeam]], [["facebook:own"], ["facebook:mother"]], "whoever the page answered counts as answered, whoever wrote for the team is with the team");
-    assert.equal((await recent()).count, 1, "only what was offered to Meta counts toward the day, never the team's or the skipped ones");
     await forgetOldComments(NOW);
+    assert.deepEqual([[...(await recent()).people], [...(await recent()).withTeam].sort()], [["facebook:own"], ["facebook:mother", "facebook:still waits"]], "whoever the page answered counts as answered; whoever still waits for the team is with the team, however long");
+    assert.equal((await recent()).count, 1, "only what was offered to Meta counts toward the day, never the team's or the skipped ones");
     const emptied = (column: string, empty: unknown) => replies().filter((entry) => entry[column] === empty && !String(entry.id).startsWith("month") && !String(entry.id).startsWith("season")).map((entry) => entry.id);
-    assert.deepEqual(emptied("person_id", null), ["nine days"], "Meta's id of a person is emptied once the week is over");
+    assert.deepEqual(emptied("person_id", null), ["answered then", "ninety-one days", "nine days"], "Meta's id of a person is emptied once the week is over, or three months for whoever still waits");
+    for (const id of ["still waits", "answered then", "ninety-one days"]) replies().splice(replies().findIndex((entry) => entry.id === id), 1);
     const words = (id: string) => replies().filter((entry) => entry.id === id).map((entry) => [entry.comment_text, entry.link])[0];
     assert.deepEqual([words("month"), words("season team")], [["", null], ["", null]], "a stranger's words and the way to them go after a month, and after three on the team's list");
     assert.deepEqual([words("month team")?.[0], words("nine days")?.[0]], ["بكام", "بكام"], "and not before");
@@ -681,9 +714,10 @@ async function testStore(): Promise<void> {
     assert.equal(await markCommentAnswered("mother", false, "A-9", NOW), true);
     assert.deepEqual(await lists(), [["mother", "month team"], 2, []], "and it can be taken back");
     assert.deepEqual([await markCommentAnswered("own", true, "A-9", NOW), await markCommentAnswered("nobody", true, "A-9", NOW)], [false, false], "only a comment on the team's list can be answered");
-    assert.deepEqual(await untoldTeamComments(NOW), { ids: ["mother", "month team"], lastToldAt: null });
+    const waits = minutesAgo(31 * 1440);
+    assert.deepEqual(await untoldTeamComments(NOW), { ids: ["mother", "month team"], lastToldAt: null, oldestAt: waits });
     await markTeamTold(["mother"], at);
-    assert.deepEqual(await untoldTeamComments(NOW), { ids: ["month team"], lastToldAt: at }, "told once");
+    assert.deepEqual(await untoldTeamComments(NOW), { ids: ["month team"], lastToldAt: at, oldestAt: waits }, "told once");
   });
   await withPostgrestStandIn({ failReads: { satoslim_comment_settings: { body: { message: "down" }, status: 500 } }, tables }, async () => {
     await assert.rejects(loadCommentSettings(), /could not be read/, "a switch that could not be read is never shown as off");
@@ -694,8 +728,9 @@ async function testStore(): Promise<void> {
 async function testBell(): Promise<void> {
   const notices: Array<{ newestId: string; title: string; message: string }> = [];
   const marked: string[][] = [];
-  const ring = (ids: string[], lastToldAt: string | null, takes = true) =>
-    ringTeamBell(NOW, { notify: async (notice) => (notices.push(notice), takes), told: async (told) => void marked.push([...told]), untold: async () => ({ ids, lastToldAt }) });
+  const alarms: unknown[] = [];
+  const ring = (ids: string[], lastToldAt: string | null, takes: boolean | Error = true, oldestAt = minutesAgo(30)) =>
+    ringTeamBell(NOW, { alarm: (error) => void alarms.push(error), notify: async (notice) => (takes instanceof Error ? Promise.reject(takes) : (notices.push(notice), takes)), told: async (told) => void marked.push([...told]), untold: async () => ({ ids, lastToldAt, oldestAt }) });
   assert.equal(await ring([], null), false, "nobody new, no notice");
   assert.equal(await ring(["n2", "n1"], minutesAgo(59)), false, "told within the hour: these wait for the next one");
   assert.deepEqual([notices.length, marked.length], [0, 0]);
@@ -705,7 +740,10 @@ async function testBell(): Promise<void> {
   assert.equal(await ring(["n3"], null), true);
   assert.match(notices[1]?.title ?? "", /^A Satoslim comment/);
   await assert.rejects(ring(["n4"], null, false), /did not take/);
-  assert.equal(marked.length, 2, "a notice the bell did not take is told again on the next run");
+  assert.deepEqual([marked.length, alarms.length], [2, 0], "a notice the bell did not take is told again on the next run, and one miss is no alarm");
+  await assert.rejects(ring(["n4"], null, false, minutesAgo(125)), /did not take/);
+  await assert.rejects(ring(["n4"], null, new Error("no such person"), minutesAgo(125)), /no such person/);
+  assert.equal(alarms.length, 2, "somebody has waited two hours and nobody was told, refused or thrown: that is an error, not a warning");
 
   // The real notice: in the bell of the one person named, and nowhere else.
   const outside: string[] = [];
