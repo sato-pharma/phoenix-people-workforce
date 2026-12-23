@@ -63,8 +63,8 @@ export function runPhoenixCrmMoveClearsOldSeatPlanDaysTests(): void {
   assert.match(plans, /customer:phoenix_crm_customers!customer_id\(name, grade, speciality, customer_type, status, seat_id\)/, "the planner's items carry the customer's seat");
   assert.match(plans, /customer:phoenix_crm_customers!customer_id\(status, seat_id\), place:phoenix_crm_places!place_id\(status, shared_place_id\)/, "and so do the rows a send re-reads");
   assert.match(plans, /stale: isStaleItem\(row, input\.seatId\),/, "the day builder asks with the plan's own seat");
-  assert.match(plans, /pendingLeave, seatId: seat\.seatId \}\);/, "🔴 the rep's planner hands it over");
+  assert.match(plans, /const weekDays = buildDays\(\{ weekStart, seatId: seat\.seatId, /, "🔴 the rep's planner hands it over");
   assert.match(plans, /openRows\.some\(\(row\) => isStaleItem\(row, seat\.seatId\)\)/, "🔴 and the send refuses a week that still names him on a day the rep can change");
   const monthly = stripComments(readFileSync("src/lib/phoenix-crm/server/monthly-plans.ts", "utf8"));
-  assert.match(monthly, /seatId: planRow \? textOrNull\(planRow\.seat_id\) : null,/, "the month board marks him too");
+  assert.match(monthly, /const planSeatId = planRow \? textOrNull\(planRow\.seat_id\) : null;\s+const builtDays = buildDays\(\{ weekStart, seatId: planSeatId, /, "the month board marks him too");
 }

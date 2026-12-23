@@ -265,7 +265,11 @@ export async function runPhoenixCrmFarVisitSafeguardsTests(): Promise<void> {
     // The hold is on file before the recording claim and the save: when either refuses, no visit exists.
     assert.match(saveVisit, /claimRequiredRecording\(\{ viewer, seat, isTest, visitId, raw: body \}\)\.catch\(dropHoldUnlessSaved\)/, "🔴 a hold written for a visit the recording claim then refuses goes with it");
     assert.match(saveVisit, /\}\)\.catch\(dropHoldUnlessSaved\);/, "🔴 and so does one the save itself refuses");
-    assert.match(saveVisit, /if \(keptAsRefused\) await dropFarVisitHoldWithNoVisit\(visitId\);\s+throw error;/, "the refusal still reaches the rep, and a visit with no hold is left alone");
+    assert.match(
+      saveVisit,
+      /if \(keptAsRefused && error instanceof ApiError\) await dropFarVisitHoldWithNoVisit\(visitId\);\s+throw error;/,
+      "🔴 only a refusal drops it — a lost answer may still be a saved visit, which must keep its hold — and the error still reaches the rep",
+    );
     assert.match(
       functionBody(server, /export async function dropFarVisitHoldWithNoVisit\(/),
       /if \(error \|\| \(data \?\? \[\]\)\.length > 0\) return;/,

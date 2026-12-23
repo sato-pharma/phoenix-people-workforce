@@ -40,7 +40,7 @@
 
 import { isMissingCrmRpcError } from "@/lib/crm/reads";
 import { refreshSharedCrmWindows } from "@/lib/crm/shared-windows";
-import { validationError } from "@/lib/http/api-errors";
+import { ApiError, validationError } from "@/lib/http/api-errors";
 import { afterResponse } from "@/lib/http/after-response";
 import { cairoBusinessDay, fieldWeekStart, isIsoDay, isRamadanDay, monthStartOf } from "@/lib/phoenix-crm/calendar";
 import { gradeTarget } from "@/lib/phoenix-crm/coverage";
@@ -1995,9 +1995,10 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // `admin_pending` — so here it only holds back the manager's notice and tells the rep it waits.
   //
   // 🔴 A HOLD WRITTEN ABOVE FOR A VISIT THAT IS THEN NOT SAVED GOES WITH IT. The far-visit hold is on file before
-  // these two run; when either refuses, no visit exists, and the hold would show an attempt nobody made.
+  // these two run; when either refuses, no visit exists, and the hold would show an attempt nobody made. Only a
+  // REFUSAL: when the answer was lost the visit may still land, and without its hold a far visit would count.
   const dropHoldUnlessSaved = async (error: unknown): Promise<never> => {
-    if (keptAsRefused) await dropFarVisitHoldWithNoVisit(visitId);
+    if (keptAsRefused && error instanceof ApiError) await dropFarVisitHoldWithNoVisit(visitId);
     throw error;
   };
   const recorded = enteredAs === "rep" ? await claimRequiredRecording({ viewer, seat, isTest, visitId, raw: body }).catch(dropHoldUnlessSaved) : false;
