@@ -3786,7 +3786,8 @@ export async function getMedicalRepPortalData(
         .filter((item) => item.period)
     : [];
 
-  // The payout window is the DECLARED CALENDAR semester — today that is Semester 2 2026 (Jul–Dec)
+  // The payout window is the DECLARED CALENDAR semester — the finished one until the month it is
+  // paid in (August, February), then the running one (`resolveIncentiveSemesterKey`)
   // — not "the last six rows that happen to exist" and not the rep's own latest month. `slice(-6)`
   // gave different-length semesters to different reps (June 2026 was half-loaded: 26 reps had five
   // periods and one had four while 56 colleagues had six) and would silently straddle the

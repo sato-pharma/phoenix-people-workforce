@@ -212,6 +212,19 @@ export function runAutomatedPayrollDayCollisionTests() {
     "Part 2 confirm must actually run the day-collision check — the Deductions module's own gate " +
       "never runs on the payroll path, which is what let one day be charged twice",
   );
+  // A gate that cannot be acknowledged must not pass on a list it could not read: the forgiving
+  // loader answers a failed read with nobody, which here reads as "no day is charged twice".
+  assert.match(
+    part2Body,
+    /deductions: await loadConfirmedDeductionsOrThrow\(/,
+    "the gate must read through the loader that throws on a failed read",
+  );
+  const throwing = readFileSync("src/lib/automated-payroll/deductions-source.ts", "utf8");
+  const throwingBody = throwing.slice(throwing.indexOf("export async function loadConfirmedDeductionsOrThrow"));
+  assert.ok(
+    !/\bcatch\b/.test(throwingBody.slice(0, throwingBody.indexOf("\n}\n"))),
+    "and that loader must not swallow the error it exists to raise",
+  );
   assert.match(
     part2Body,
     /dayCollisions\.length > 0[\s\S]{0,200}?throw new Error\(/,

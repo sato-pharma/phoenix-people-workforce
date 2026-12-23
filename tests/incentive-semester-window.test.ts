@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   describeIncompleteWindow,
+  resolveIncentiveSemesterKey,
   resolveIncentiveWindow,
   resolveSemesterKey,
   semesterPeriods,
@@ -20,9 +21,13 @@ import {
  * WINDOW itself moving per rep: the day a July batch was approved, that rep silently jumped from H1
  * to H2 while the colleague beside him stayed on H1, with no deploy and nothing on screen changing.
  *
- * It is now the CALENDAR semester containing today (owner decision, 2026-08-13: the incentive moves
- * forward to Semester 2 from canonical July achievement onward, and H1 payouts are closed rather
- * than restated). These tests pin that: one window for everybody, holding still.
+ * It then became the CALENDAR semester containing today (owner decision, 2026-08-13: the incentive
+ * moves forward to Semester 2 from canonical July achievement onward, and H1 payouts are closed
+ * rather than restated). These tests pin that: one window for everybody, holding still.
+ *
+ * Still the calendar, but since 23 Dec 2026 a finished semester stays until the month it is paid in
+ * (owner: Semester 1 in August, Semester 2 in February of the next year), because the last month's
+ * closing is published only after the calendar has already moved on.
  */
 export function runIncentiveSemesterWindowTests() {
   // ── The semester is a declared calendar fact ─────────────────────────────────────────────────
@@ -44,16 +49,17 @@ export function runIncentiveSemesterWindowTests() {
   assert.equal(describeIncompleteWindow(full), null, "a complete window carries no provisional notice");
 
   // ── H1 is CLOSED, not restated ───────────────────────────────────────────────────────────────
-  // The same rep, same data, read in August. The old data anchor answered "H1, complete, 140%" and
-  // put a closed semester's payout on the screen as if it were the live one.
+  // The same rep, same data, read in September, once Semester 1's pay month (August) is over. The
+  // old data anchor answered "H1, complete, 140%" and put a closed semester's payout on the screen
+  // as if it were the live one.
   const closedH1 = resolveIncentiveWindow({
     periods: ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"],
-    todayPeriod: "2026-08",
+    todayPeriod: "2026-09",
   });
-  assert.equal(closedH1?.semester, "2026-S2", "August is H2 — six months of closed H1 data must not pull the window back to H1");
+  assert.equal(closedH1?.semester, "2026-S2", "September is H2 — six months of closed H1 data must not pull the window back to H1");
   assert.deepEqual(closedH1?.present, [], "not one H1 month counts toward an H2 payout");
-  assert.deepEqual(closedH1?.missing, ["2026-07"], "July elapsed with nothing uploaded for this rep — that is a gap, and the notice has to name it");
-  assert.deepEqual(closedH1?.remaining, ["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
+  assert.deepEqual(closedH1?.missing, ["2026-07", "2026-08"], "July and August elapsed with nothing uploaded for this rep — that is a gap, and the notice has to name it");
+  assert.deepEqual(closedH1?.remaining, ["2026-09", "2026-10", "2026-11", "2026-12"]);
   assert.equal(closedH1?.complete, false);
   assert.match(String(describeIncompleteWindow(closedH1)), /July/, "the missing month is named, never just 'incomplete'");
 
@@ -61,32 +67,59 @@ export function runIncentiveSemesterWindowTests() {
   // Under the data anchor this rep was on H2 and the one above was on H1 — different semesters,
   // same screen, same day, decided by whose batch happened to be approved.
   const julyLanded = resolveIncentiveWindow({
-    periods: ["2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07"],
-    todayPeriod: "2026-08",
+    periods: ["2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08"],
+    todayPeriod: "2026-09",
   });
   assert.equal(
     julyLanded?.semester,
     closedH1?.semester,
     "the rep whose July landed and the rep whose July has not are scored on the SAME semester",
   );
-  assert.deepEqual(julyLanded?.present, ["2026-07"], "only H2 periods count toward an H2 payout");
-  assert.deepEqual(julyLanded?.missing, [], "August is the current month, not a gap");
+  assert.deepEqual(julyLanded?.present, ["2026-07", "2026-08"], "only H2 periods count toward an H2 payout");
+  assert.deepEqual(julyLanded?.missing, [], "September is the current month, not a gap");
   assert.deepEqual(
     julyLanded?.remaining,
-    ["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"],
+    ["2026-09", "2026-10", "2026-11", "2026-12"],
     "the rest of H2 has not happened yet — that is 'in progress', a different fact from 'data missing'",
   );
   assert.equal(julyLanded?.complete, false);
   assert.match(
     String(describeIncompleteWindow(julyLanded)),
-    /5 months still to come/,
-    "a semester in progress must say so, or a one-month figure reads as a full-semester payout",
+    /4 months still to come/,
+    "a semester in progress must say so, or a two-month figure reads as a full-semester payout",
   );
+
+  // ── A FINISHED SEMESTER STAYS UNTIL THE MONTH IT IS PAID IN ──────────────────────────────────
+  // Owner, 23 Dec 2026: Semester 1 is paid during August, Semester 2 in February of the next year.
+  // The window used to be the semester containing today, and a month's closing is published only
+  // after the month ends — so on 1 January every tab moved to an empty semester, December arrived
+  // after that, and Semester 2's final figure was never shown to anybody.
+  assert.equal(resolveIncentiveSemesterKey("2027-01"), "2026-S2", "January still shows the semester that ended in December");
+  assert.equal(resolveIncentiveSemesterKey("2027-02"), "2026-S2", "and so does February, the month it is paid in");
+  assert.equal(resolveIncentiveSemesterKey("2027-03"), "2027-S1", "from March the running semester takes over");
+  assert.equal(resolveIncentiveSemesterKey("2027-07"), "2027-S1", "July still shows the semester that ended in June");
+  assert.equal(resolveIncentiveSemesterKey("2027-08"), "2027-S1", "and so does August, the month it is paid in");
+  assert.equal(resolveIncentiveSemesterKey("2027-09"), "2027-S2", "from September the running semester takes over");
+  assert.equal(resolveIncentiveSemesterKey("2026-12"), "2026-S2", "a month inside its own semester is unchanged");
+  assert.equal(resolveIncentiveSemesterKey("2027-13"), null, "a malformed period selects nothing");
+  const januaryBeforeDecember = resolveIncentiveWindow({
+    periods: ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"],
+    todayPeriod: "2027-01",
+  });
+  assert.equal(januaryBeforeDecember?.semester, "2026-S2", "in January the tab is still Semester 2 2026");
+  assert.deepEqual(januaryBeforeDecember?.missing, ["2026-12"], "December is named as not published yet, across the year boundary");
+  assert.deepEqual(januaryBeforeDecember?.remaining, [], "nothing of a finished semester is still to come");
+  const februaryComplete = resolveIncentiveWindow({
+    periods: ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"],
+    todayPeriod: "2027-02",
+  });
+  assert.equal(februaryComplete?.complete, true, "once December is published the semester being paid is a settled figure");
+  assert.equal(describeIncompleteWindow(februaryComplete), null, "and it carries no provisional notice");
 
   // ── A rep with no data at all still has a semester ───────────────────────────────────────────
   // The data anchor returned null here, which left the incentive tab with no semester label and no
   // provisional notice — a blank figure with nothing explaining it.
-  const noData = resolveIncentiveWindow({ periods: [], todayPeriod: "2026-08" });
+  const noData = resolveIncentiveWindow({ periods: [], todayPeriod: "2026-09" });
   assert.equal(noData?.semester, "2026-S2", "'H2 has not started for you yet' is a fact; the absence of a window is not");
   assert.deepEqual(noData?.present, [], "nothing present, and nothing invented to fill it");
   assert.equal(noData?.complete, false, "an empty window is never 'complete' — that would read as a settled zero payout");

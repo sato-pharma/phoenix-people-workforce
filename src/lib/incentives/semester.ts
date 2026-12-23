@@ -96,11 +96,39 @@ export type IncentiveWindow = {
   complete: boolean;
 };
 
+/** The last month a FINISHED semester stays on the tab: the month it is paid in (owner, 23 Dec 2026:
+ * "the semester 1 incentive … is to be paid during August, and … the semester 2 incentive … in Feb
+ * the next year"). */
+export const SEMESTER_1_PAY_MONTH = 8;
+export const SEMESTER_2_PAY_MONTH = 2;
+
+/**
+ * The semester the incentive is shown for on `todayPeriod` — still the calendar, never the data.
+ *
+ * A finished semester stays in view until the end of the month it is paid in, then the running one
+ * takes over: January and February show Semester 2 of the year before, March to August show
+ * Semester 1, September to December show Semester 2.
+ *
+ * It used to be the semester containing today, and a month's closing is published only after the
+ * month ends: on 1 January the tab moved to a semester with nothing in it, December arrived after
+ * that, and the finished semester's final figure was never shown to anybody — not while it was being
+ * paid, and not in the stored "shown figure" either. Returns null for a malformed period.
+ */
+export function resolveIncentiveSemesterKey(todayPeriod: PeriodKey | null | undefined): SemesterKey | null {
+  if (!isPeriodKey(todayPeriod)) return null;
+  const [yearText, monthText] = todayPeriod.split("-");
+  const year = Number(yearText);
+  const month = Number(monthText);
+  if (month <= SEMESTER_2_PAY_MONTH) return `${year - 1}-S2`;
+  return `${year}-S${month <= SEMESTER_1_PAY_MONTH ? 1 : 2}`;
+}
+
 /**
  * Which semester window applies, and how much of it this rep actually has.
  *
- * The semester is the CALENDAR one containing `todayPeriod`. Today (September 2026) that is
- * Semester 2, and every rep is scored on it whether or not any of it has been uploaded for them yet.
+ * The semester is a CALENDAR fact read from `todayPeriod` (`resolveIncentiveSemesterKey`): the one
+ * being paid until its pay month ends, then the running one. Every rep is scored on it whether or
+ * not any of it has been uploaded for them yet.
  *
  * It used to be anchored on the rep's LATEST data period instead, and that was a live landmine: the
  * displayed payout would flip from Semester 1 to Semester 2 for every rep the instant a July batch
@@ -121,7 +149,7 @@ export function resolveIncentiveWindow(input: {
   periods: readonly (PeriodKey | null | undefined)[];
   todayPeriod: PeriodKey;
 }): IncentiveWindow | null {
-  const semester = resolveSemesterKey(input.todayPeriod);
+  const semester = resolveIncentiveSemesterKey(input.todayPeriod);
   if (!semester) return null;
 
   // Periods outside the semester are not "extra data" — they belong to a closed payout and are

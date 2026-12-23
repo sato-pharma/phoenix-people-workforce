@@ -349,8 +349,27 @@ export async function runDeductionsModuleSafetyTests(): Promise<void> {
     );
     assert.match(
       crm,
-      /if \(date > todayIso\) break;/,
-      "only ELAPSED days may be seeded as zero; seeding future days would lower the median and make the detector less sensitive",
+      /if \(date >= todayIso\) break;/,
+      "only ENDED days may be seeded as zero; seeding future days, or today while it is still running, would lower the median and make the detector less sensitive",
+    );
+    assert.match(
+      crm,
+      /const todayIso = cairoTodayIso\(\);/,
+      "and 'today' is Cairo's date: the UTC date is still yesterday for the first hours of every Cairo day",
+    );
+    // The job-title read at the end of collectCrmCandidates must raise its failure. Dropping the
+    // error left an empty roster, every draft filtered out, and a scan that looked clean and empty.
+    const lastTitleRead = crm.lastIndexOf('await getSupabaseAdmin().from("employees").select("hr_id,job_title");');
+    assert.ok(lastTitleRead > 0, "the CRM scan's closing job-title read was not found — has it moved?");
+    assert.match(
+      crm.slice(lastTitleRead, lastTitleRead + 700),
+      /if \(error\) \{\s*throw new Error\(/,
+      "the last job-title read of the CRM scan must throw on a failed read, never return an empty roster",
+    );
+    assert.doesNotMatch(
+      crm,
+      /const \{ data \} = await getSupabaseAdmin\(\)\.from\("employees"\)/,
+      "no employees read in the CRM connector may drop its error",
     );
   }
 

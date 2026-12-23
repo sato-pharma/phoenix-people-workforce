@@ -86,7 +86,7 @@ import {
   detectPayrollDayCollisions,
   type PayrollDayCollision,
 } from "./day-collisions.ts";
-import { loadConfirmedDeductions } from "./deductions-source.ts";
+import { loadConfirmedDeductions, loadConfirmedDeductionsOrThrow } from "./deductions-source.ts";
 import { notifyPayslipAvailable } from "@/lib/payroll/notify-payslip-available";
 import {
   assertMatchesPart2Confirm,
@@ -2391,9 +2391,11 @@ export async function confirmPart2(
   // day, and the module already treats it as something a human must clear rather than accept.
   // Which of the two claims is wrong is a judgement about what the person was doing that day, so
   // payroll cannot decide it — see day-collisions.ts.
+  // Read through the THROWING loader: the forgiving one answers a failed read with nobody, and this
+  // gate would then pass with two charges on one day.
   const dayCollisions = detectPayrollDayCollisions({
     members: assembledMembers,
-    deductions: await loadConfirmedDeductions({ month: run.month, year: run.year }),
+    deductions: await loadConfirmedDeductionsOrThrow({ month: run.month, year: run.year }),
   });
   if (dayCollisions.length > 0) {
     throw new Error(`Conflict: ${describePayrollDayCollisions(dayCollisions)}`);
@@ -2652,8 +2654,9 @@ async function assembleForRun(run: MonthlySalaryRun): Promise<{
       //
       // `carryForwardForRunAssembly`, not `outstandingCarryForwardFor`: a published run has to
       // assemble against the balances it ITSELF applied, or a sheet re-downloaded after publish
-      // quietly loses a deduction that the real payslip carries.
-      carryForwardForRunAssembly(run.id),
+      // quietly loses a deduction that the real payslip carries. A published run that applied none
+      // reads none: a debt a later month recorded must never reach this month's re-built sheets.
+      carryForwardForRunAssembly(run.id, { published: run.phase === "published" }),
       // The rates and caps as they stood in the month being run, not as they stand today — the
       // ceiling is revised most years and a re-assembled old month must file at its own.
       getStatutoryConfigForPeriod(period),

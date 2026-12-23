@@ -53,9 +53,16 @@ export function disputedDaysCharge(
   const charge = payrollCharge(candidate, candidate.decision);
   if (!(charge.amount > 0)) return { owed: 0 };
   const detected = dayKeys(candidate.dates);
-  const appliedDates = candidate.decision ? dayKeys(candidate.decision.applied_dates) : [];
-  const chargedDates = appliedDates.length > 0 ? appliedDates : detected;
+  // `applied_dates` NULL means never narrowed; [] means the reviewer cleared every day. An emptiness
+  // test reads the second as the first (calculations.ts, `resolveAppliedDeductionDates`) and priced a
+  // share of the charge on days the decision no longer lists.
+  const applied = candidate.decision?.applied_dates;
+  const chargedDates = applied == null ? detected : dayKeys(applied);
   const disputed = new Set(disputedDates.map((date) => date.slice(0, 10)));
+  // Money charged with no day listed has no share that can be worked out: by hand, never a guess.
+  if (chargedDates.length === 0) {
+    return detected.some((date) => disputed.has(date)) ? { charged: charge.amount, owed: null } : { owed: 0 };
+  }
   const overlap = chargedDates.filter((date) => disputed.has(date));
   if (overlap.length === 0) return { owed: 0 };
   if (overlap.length === chargedDates.length) return { owed: charge.amount };

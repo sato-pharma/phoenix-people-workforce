@@ -90,6 +90,24 @@ export async function runDailyDisputeRefundTests() {
   );
   assert.equal(narrowed.owed, 0, "a day not in the charged dates is not refunded");
 
+  // NULL and [] are opposite things. A decision whose days were CLEARED but that still charges a
+  // typed amount lists no charged day, so the detected days are never read as charged: no share of
+  // the 500 is guessed for the disputed day, and the reviewer is told to settle it by hand.
+  const cleared = plan(
+    ["2026-10-06"],
+    [
+      candidate({
+        dates: ["2026-10-05", "2026-10-06", "2026-10-07"],
+        decision: { applied_amount: 500, applied_dates: [], applied_value: 1, decision_status: "Approved for Payroll" },
+        estimated_amount: 900,
+        raw_value: 3,
+      }),
+    ],
+  );
+  assert.equal(cleared.owed, 0, "a cleared day selection is not read as the full detected days");
+  assert.equal(cleared.byHand.length, 1, "money charged with no day listed is settled by hand");
+  assert.match(cleared.byHand[0]!, /500\.00 EGP/, "and the sentence names what the decision charged");
+
   // A share that cannot be priced honestly is never guessed — it is handed back by hand.
   const amountUnit = plan(
     ["2026-10-05"],

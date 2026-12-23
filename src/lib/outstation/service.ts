@@ -3295,6 +3295,9 @@ export type PendingOutstationReviewRequest = {
  * (status "submitted"). These never enter the payroll ledger, so they are
  * invisible on the ledger-backed expense dashboard — this surfaces them to the
  * submitter so a governorate-held request is not silently lost.
+ *
+ * A FAILED READ THROWS. It used to answer an empty list, which the page drew as
+ * "nothing is held" — the one answer this card exists to rule out.
  */
 export async function getOwnPendingOutstationReviewRequests(
   access: AccessContext,
@@ -3307,8 +3310,8 @@ export async function getOwnPendingOutstationReviewRequests(
     .select("*")
     .eq("status", "submitted")
     .order("created_at", { ascending: false });
-  if (error || !data) return [];
-  return (data as Array<Record<string, unknown>>)
+  if (error) throw new Error(`The held outstation requests could not be read: ${error.message}`);
+  return ((data ?? []) as Array<Record<string, unknown>>)
     .map(mapOutstationRequestRow)
     .filter((row) => normalizeHrIdForAccess(row.employeeHrId) === callerHrId)
     .map((row) => ({
@@ -6205,13 +6208,24 @@ export async function runOutstationDeparturePhotoReminders(): Promise<{
 export async function runOutstationSlaDaily(): Promise<{ processed: number; errors: number }> {
   if (!(await resolveNotificationRoleEnabled("outstation_sla_reminder"))) return { processed: 0, errors: 0 };
 
-  const today = new Date().toISOString().slice(0, 10);
+  // CAIRO's day, because it is the once-a-day key below: the UTC date is still yesterday until 02:00
+  // or 03:00 Cairo, so two runs inside one Cairo day got two keys and reminded twice.
+  const today = cairoTodayIso();
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
-    .from("outstation_expense_requests")
-    .select("id, employee_name, employee_hr_id, trip_start_date, created_at")
-    .eq("status", "submitted");
-  if (error) return { processed: 0, errors: 1 };
+  // Every waiting request, page by page: a read cut at 1,000 rows would never remind about the rest.
+  let data: Array<Record<string, unknown>>;
+  try {
+    data = await fetchAllRows<Record<string, unknown>>(
+      () =>
+        supabase
+          .from("outstation_expense_requests")
+          .select("id, employee_name, employee_hr_id, trip_start_date, created_at")
+          .eq("status", "submitted"),
+      "id",
+    );
+  } catch {
+    return { processed: 0, errors: 1 };
+  }
 
   // Find HR-level approver HR IDs — resolved, filtered and deduped by person in one place.
   // This carried the identical `String(a.hr_id)` hole as the resignation reminder and was quiet only
@@ -6227,7 +6241,7 @@ export async function runOutstationSlaDaily(): Promise<{ processed: number; erro
   // the one place the employee is named to somebody who is not them, and a request that has sat
   // for three days is exactly the kind that predates a correction to the employee record.
   const liveNames = await loadLiveOutstationEmployeeNames();
-  for (const row of data ?? []) {
+  for (const row of data) {
     const ageDays = Math.max(0, Math.floor((now - new Date(row.created_at as string).getTime()) / 86400000));
     if (ageDays < 3) continue;
     const employeeName = liveOutstationEmployeeName(

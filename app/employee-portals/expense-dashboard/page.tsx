@@ -83,7 +83,8 @@ export default async function EmployeePortalExpenseDashboardPage() {
   }
 
   const [pendingReviewRequests, ticketCountsByRequestId, pendingActions] = await Promise.all([
-    getOwnPendingOutstationReviewRequests(access).catch(() => []),
+    // null = the read failed. The card says so; an empty list would read as "nothing is held".
+    getOwnPendingOutstationReviewRequests(access).catch(() => null),
     getOwnOutstationTicketCounts(access).catch(() => ({})),
     getOwnOutstationPendingActions(access).catch(() => ({ departurePhotoDue: [], missingTicket: [] })),
   ]);
@@ -96,6 +97,7 @@ export default async function EmployeePortalExpenseDashboardPage() {
   // photo, or attach the ticket, that releases his own money.
   if (
     !hasWorkloadRows &&
+    pendingReviewRequests !== null &&
     pendingReviewRequests.length === 0 &&
     departurePhotoDue.length === 0 &&
     missingTicket.length === 0
