@@ -112,7 +112,36 @@ function effectiveDefinition(name: string): { file: string; body: string } {
   return found!;
 }
 
+/**
+ * An EGD Branch row names the EGD branch that shipped (the customer code) AND the pharmacy the goods
+ * belong to, and the import places it by the pharmacy. So one branch's rows carry several bricks, and
+ * a re-stamp from the branch's own mapping flattens them onto one (September 2026 CNS was published
+ * that way). Every function that re-stamps from the customer map asks the one rule first.
+ */
+function egdBranchRowsKeepTheirPharmacyBrick() {
+  const flat = (text: string) => text.replace(/\s+/g, " ").toLowerCase();
+  const calls = (body: string, confidence: string) =>
+    flat(body).split(`and not public.sos_row_keeps_its_own_brick(r.distributor_code, r.brick_id, ${confidence})`).length - 1;
+
+  const rule = flat(effectiveDefinition("public.sos_row_keeps_its_own_brick").body);
+  assert.ok(rule.includes("coalesce(upper(btrim(p_distributor)) = 'eg-br', false)"), "🔴 the rule is EGD Branch's alone");
+  assert.ok(rule.includes("and coalesce(btrim(p_row_brick), '') <> ''"), "a row with no brick is still filled from the branch");
+  assert.ok(rule.includes("and coalesce(p_map_confidence, 0) < 100"), "🔴 an owner ruling on the branch still wins, as in resolveBrick");
+
+  for (const [name, confidence, times] of [
+    ["public.phx_sync_sos_run", "m.confidence", 1],
+    ["public.phx_sync_sos_run", "t.confidence", 1],
+    ["public.sos_reconcile_import_rows_from_customer_map", "v_confidence", 2],
+    ["public.sos_count_reconcilable_import_rows", "v_confidence", 3],
+    ["public.sos_move_brick_sales", "m.confidence", 1],
+  ] as const) {
+    const { file, body } = effectiveDefinition(name);
+    assert.equal(calls(body, confidence), times, `🔴 ${name} (latest: ${file}) must leave an EGD Branch row on its pharmacy's brick`);
+  }
+}
+
 export function runTerritoryRestampAreaChangeTests() {
+  egdBranchRowsKeepTheirPharmacyBrick();
   for (const name of RESTAMP_FUNCTIONS) {
     const { file, body } = effectiveDefinition(name);
     const t = TARGET_SPELLING[name];
