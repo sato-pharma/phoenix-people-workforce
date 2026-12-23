@@ -2943,6 +2943,7 @@ import { runSatoslimCommentRepliesTests } from "./satoslim-comment-replies.test.
 import { runSatoslimEasyOrdersWritesTests } from "./satoslim-easy-orders-writes.test.ts";
 import { runSatoslimAdCompareTests } from "./satoslim-ad-compare.test.ts";
 import { runSatoslimAdSpendTests } from "./satoslim-ad-spend.test.ts";
+import { runSatoslimTikTokSpendTests } from "./satoslim-tiktok-spend.test.ts";
 import { runSatoslimMetaHealthTests } from "./satoslim-meta-health.test.ts";
 import { runSatoslimVisitorStepsTests } from "./satoslim-visitor-steps.test.ts";
 import { runSatoslimOrdersTests } from "./satoslim-orders.test.ts";
@@ -11651,6 +11652,11 @@ await runTest(
 await runTest(
   "What each Satoslim order costs in Meta ads files an ad account's hours under their Cairo day, refuses a reading that does not add up, saves nothing from a failed read, counts a cost per confirmed order only from the day buyers were asked, keeps orders with no campaign number on their own line inside Meta's total, and names a losing campaign at most once a week",
   runSatoslimAdSpendTests,
+);
+
+await runTest(
+  "What each Satoslim order costs in TikTok ads reads TikTok with GETs only and saves nothing from a failed or half answer, refuses a report file with anything not understood, ties an order to its campaign by the name and lists a name with no spend apart, and sets Meta and TikTok side by side for the same days without ever adding them",
+  runSatoslimTikTokSpendTests,
 );
 
 await runTest(

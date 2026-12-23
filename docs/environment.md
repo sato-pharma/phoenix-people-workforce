@@ -155,6 +155,19 @@ Set it in Railway only — never in a committed file. How to make the token: `do
 |---|---|
 | META_MARKETING_ACCESS_TOKEN | The token of the read-only system user "Phoenix Marketing" in Meta Business settings, with `ads_read`, `pages_read_engagement`, `pages_show_list`, `instagram_basic` and `business_management`, and the three Satoslim ad accounts, the page and the Instagram account assigned to it. It is sent in the `Authorization` header only, never in an address, and is never logged |
 
+## Satoslim on TikTok — what the ads cost (Optional)
+
+Read by `src/lib/satoslim-orders/tiktok/spend.ts` (owner, 23 Dec 2026) in the same hourly run as Meta's spend
+(`/api/cron/satoslim-ad-spend`): what each campaign spent, by the hour, **read-only**, for the cost of each confirmed
+order. With either variable absent on production nothing is asked of TikTok, and the Satoslim dashboard takes the spend
+from a report file the Super Admin loads there; a server that is not production asks TikTok nothing either way. Set both in
+Railway only. How to get them: `docs/owner-operations-recipes.md`, "What each Satoslim order costs in TikTok ads".
+
+| Variable | Description |
+|---|---|
+| TIKTOK_MARKETING_ACCESS_TOKEN | The token of Phoenix's app on TikTok's Business API, with Ad Account Management and Reporting (read only), given once the ad account's owner approves the app. It is sent in the `Access-Token` header only, never in an address, and is taken out of every message TikTok sends back |
+| TIKTOK_ADVERTISER_IDS | The numbers of the TikTok ad accounts that sell Satoslim, with commas between. The run saves nothing when any one of them cannot be read, or is not in Egyptian pounds |
+
 ## Satoslim comment replies — Facebook and Instagram (Optional)
 
 Read by `src/lib/satoslim-orders/comments/meta.ts` (owner, 22 Dec 2026). Every five minutes

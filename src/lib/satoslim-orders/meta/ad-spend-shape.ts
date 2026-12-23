@@ -119,14 +119,14 @@ export function dayThatDoesNotAddUp(hours: ReadonlyArray<Pick<MetaSpendHour, "da
 }
 
 /** The Cairo days one run reads for one account: the last days again, or everything since the last day held. */
-export function spendWindow(heldTo: string | null, today: string): { from: string; to: string } {
+export function spendWindow(heldTo: string | null, today: string, most: number = AD_SPEND_MAX_DAYS): { from: string; to: string } {
   const again = shiftDay(today, -(AD_SPEND_REREAD_DAYS - 1));
   const from = heldTo !== null && heldTo < again ? heldTo : again;
-  const last = shiftDay(from, AD_SPEND_MAX_DAYS - 1);
+  const last = shiftDay(from, most - 1);
   return { from, to: last < today ? last : today };
 }
 
-// ── The figures (phx_satoslim_ad_costs) ──────────────────────────────────────────────────────────
+// ── The figures (phx_satoslim_ad_costs, and phx_satoslim_tiktok_costs in the same words) ─────────
 
 /** Live orders and what became of them. `unreached`: asked days only, not confirmed, and the WhatsApp never got to the buyer. */
 export type AdOrders = { orders: number; ordersAsked: number; confirmed: number; unreached: number; canceled: number; value: number; confirmedValue: number };
@@ -134,7 +134,7 @@ type AdSpent = {
   spend: number;
   /** The part of the spend on days buyers were asked to confirm. */
   spendAsked: number;
-  /** The orders META says the ads brought after a click on one. Null = not read for all of these days, never zero. */
+  /** The orders META says the ads brought after a click on one. Null = not read for all of these days, never zero; always null for TikTok. */
   metaOrders: number | null;
 };
 export type AdMoney = AdOrders & AdSpent;
@@ -147,6 +147,8 @@ export type AdCampaign = AdMoney & {
   lastDay: string;
   /** The newest day it spent anything, in or out of these days. */
   lastSpentOn: string;
+  /** TikTok's campaigns are met by name: how many of them share this one. */
+  ofName: number;
 };
 /** Orders that stand beside no campaign's spend: its campaign spent nothing in these days, its ad account is not read, or no number. */
 export type AdApart = AdOrders & { kind: "no_spend" | "unknown" | "no_number"; tag: string | null };
@@ -191,8 +193,9 @@ export function parseAdCosts(raw: unknown): AdCosts {
     campaigns: rowsOf(data.campaigns).map((row) => ({
       ...ordersOf(row),
       id: String(row.campaign_id),
-      accountId: String(row.account_id),
+      accountId: textOf(row.account_id) ?? "",
       name: textOf(row.campaign_name) ?? "A campaign with no name",
+      ofName: Math.max(1, num(row.campaigns_of_name)),
       objective: textOf(row.objective),
       firstDay: String(row.first_day),
       lastDay: String(row.last_day),
@@ -230,7 +233,7 @@ function addOrders(parts: readonly AdOrders[]): AdOrders {
   );
 }
 
-function addMoney(parts: readonly AdMoney[]): AdMoney {
+export function addMoney(parts: readonly AdMoney[]): AdMoney {
   return {
     ...addOrders(parts),
     spend: parts.reduce((sum, part) => sum + part.spend, 0),
@@ -308,8 +311,8 @@ const DAY = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", 
 const MONTH = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "long", year: "numeric" });
 const TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 export const adDayLabel = (day: string) => DAY.format(new Date(`${day}T12:00:00Z`));
-const timeLabel = (at: string) => TIME.format(new Date(at));
-const some = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${formatCount(count)} ${many}`);
+export const timeLabel = (at: string) => TIME.format(new Date(at));
+export const some = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${formatCount(count)} ${many}`);
 
 export function adAccountName(accountId: string): string {
   return SATOSLIM_META_AD_ACCOUNTS.find((account) => account.id === accountId)?.name ?? `Ad account ${accountId}`;
@@ -334,16 +337,17 @@ export function metaCountsMore(campaign: AdCampaign): boolean {
 
 const egpEach = (value: number) => `${value.toFixed(2)} EGP`;
 const metaCell = (count: number | null) => (count === null ? "Not read" : formatCount(count));
-const confirmedCell = (part: AdOrders) => (part.ordersAsked > 0 ? formatCount(part.confirmed) : part.orders > 0 ? "Not asked" : "None");
+export const confirmedCell = (part: AdOrders) => (part.ordersAsked > 0 ? formatCount(part.confirmed) : part.orders > 0 ? "Not asked" : "None");
 
-function moneyCells(part: AdMoney): string[] {
+/** Spent · Orders · Meta's count · Confirmed · Cost per order · Cost per confirmed · Sales per EGP. TikTok's tables have no count of Meta's. */
+export function moneyCells(part: AdMoney, metaCount = true): string[] {
   const order = costPerOrder(part);
   const confirmed = costPerConfirmed(part);
   const sales = salesPerEgp(part);
   return [
     part.spend > 0 ? formatEgp(part.spend) : "No spend",
     formatCount(part.orders),
-    metaCell(part.metaOrders),
+    ...(metaCount ? [metaCell(part.metaOrders)] : []),
     confirmedCell(part),
     part.spend <= 0 ? "No spend" : order === null ? "No orders" : formatEgp(order),
     part.spend <= 0 ? "No spend" : part.spendAsked <= 0 ? "Not asked" : confirmed === null ? "None confirmed" : formatEgp(confirmed),
@@ -356,6 +360,112 @@ export function periodBefore(from: string, to: string): { from: string; to: stri
   const length = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
   const before = { from: shiftDay(from, -length), to: shiftDay(from, -1) };
   return length > 0 && before.from >= SATOSLIM_AD_SPEND_FLOOR ? before : null;
+}
+
+/** Which days the figures cover, and from which of them buyers were asked: said the same way for Meta and for TikTok. */
+export function adDaysNotices(costs: { from: string; to: string }, asked: { from: string; to: string }, where: "Meta" | "TikTok"): AdSpendNotice[] {
+  const { from, to } = costs;
+  const notices: AdSpendNotice[] = [];
+  if (from > asked.from || to < asked.to) {
+    notices.push({ tone: "neutral", text: `These figures cover ${adDayLabel(from)} to ${adDayLabel(to)}, the days Phoenix holds ${where}'s spend for. Orders of other days are not counted here.` });
+  }
+  const askedDay = adDayLabel(SATOSLIM_CONFIRMED_FROM);
+  if (to < SATOSLIM_CONFIRMED_FROM) {
+    notices.push({ tone: "neutral", text: `Buyers have been asked to confirm since ${askedDay}, so these days have no cost per confirmed order.` });
+  } else if (from < SATOSLIM_CONFIRMED_FROM) {
+    notices.push({ tone: "neutral", text: `Buyers have been asked to confirm since ${askedDay}: the confirmed orders and their cost count from that day only.` });
+  }
+  return notices;
+}
+
+/** The six cards of one platform. `costs` must cover some days. */
+export function adCostCards(input: {
+  where: "Meta" | "TikTok";
+  costs: AdCosts & { from: string; to: string };
+  /** The same figures for the equal period before, when there is one. */
+  before: AdCosts | null;
+  asked: { from: string; to: string };
+  /** The end of the first card's note. */
+  spentNote: string;
+  /** What ties an order to its campaign: "a campaign number". */
+  tie: string;
+}): AdSpendCard[] {
+  const { where, costs, before, asked, spentNote, tie } = input;
+  const { from, to } = costs;
+  const totals = adTotals(costs);
+  const notRead = adOrdersNotRead(costs).orders;
+  const untied = addOrders(costs.apart.filter((part) => part.kind === "no_number")).orders;
+  const confirming = to >= SATOSLIM_CONFIRMED_FROM;
+  // Set beside the period before only when both are whole: a half-held period would look better or worse than it was.
+  const earlier = periodBefore(asked.from, asked.to);
+  const whole = from === asked.from && to === asked.to && before !== null && earlier !== null && before.from === earlier.from && before.to === earlier.to;
+  const past = whole && before ? adTotals(before) : null;
+  const length = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+  const was = (value: number | null, show: (value: number) => string) => (value === null ? "" : ` It was ${show(value)} ${length === 1 ? "the day" : `the ${length} days`} before.`);
+
+  const order = costPerOrder(totals);
+  const confirmed = costPerConfirmed(totals);
+  const sales = salesPerEgp(totals);
+  const tied = costPerOrder(addMoney(costs.campaigns));
+  const confirmedSales = totals.spendAsked > 0 ? totals.confirmedValue / totals.spendAsked : null;
+  return [
+    { label: `Spent on ${where}`, value: totals.spend > 0 ? formatEgp(totals.spend) : "No spend", description: `${some(costs.campaigns.length, "campaign", "campaigns")}, ${spentNote}` },
+    {
+      label: "Sales for each EGP spent",
+      value: sales === null ? "No spend" : egpEach(sales),
+      description: `${formatEgp(totals.value)} of products ordered, returns not taken out.${confirmedSales === null ? "" : ` Confirmed orders alone: ${egpEach(confirmedSales)}.`}${was(past && salesPerEgp(past), egpEach)}`,
+    },
+    {
+      label: `Orders from ${where}`,
+      value: formatCount(totals.orders),
+      description: `Of ${formatCount(totals.orders + costs.otherOrders + notRead)} live orders in the store.${totals.metaOrders === null ? "" : ` Meta counts ${formatCount(totals.metaOrders)} after a click on an ad.`}`,
+    },
+    {
+      label: "Cost per order",
+      value: totals.spend <= 0 ? "No spend" : order === null ? "No orders" : formatEgp(order),
+      description: `Confirmed or not.${tied === null || untied === 0 ? "" : ` ${formatEgp(tied)} counting only orders with ${tie}.`}${was(past && costPerOrder(past), formatEgp)}`,
+    },
+    {
+      label: "Cost per confirmed order",
+      value: !confirming ? "Not asked yet" : totals.spendAsked <= 0 ? "No spend" : confirmed === null ? "None confirmed" : formatEgp(confirmed),
+      description: confirming
+        ? `${formatCount(totals.confirmed)} confirmed of ${some(totals.ordersAsked, "order", "orders")}${from < SATOSLIM_CONFIRMED_FROM ? ` since ${adDayLabel(SATOSLIM_CONFIRMED_FROM)}` : ""}.${totals.unreached > 0 ? ` ${some(totals.unreached, "buyer", "buyers")} never got the WhatsApp message.` : ""}${was(past && before?.from && before.from >= SATOSLIM_CONFIRMED_FROM ? costPerConfirmed(past) : null, formatEgp)}`
+        : "Buyers were not asked in these days",
+    },
+    { label: "Canceled", value: totals.canceled > 0 ? formatCount(totals.canceled) : "None", description: `Orders from ${where} canceled in the store, in no other figure here. An order Phoenix replaced is not counted as canceled.` },
+  ];
+}
+
+/** The same figures by day, or by month over a long period. Newest first. */
+export function adDailyRows(days: readonly AdDay[], metaCount = true): { by: "day" | "month"; rows: string[][] } {
+  const by = days.length > AD_DAYS_LISTED ? ("month" as const) : ("day" as const);
+  const spans = new Map<string, AdDay[]>();
+  for (const day of days) {
+    const key = by === "month" ? day.day.slice(0, 7) : day.day;
+    spans.set(key, [...(spans.get(key) ?? []), day]);
+  }
+  return {
+    by,
+    rows: [...spans]
+      .sort(([a], [b]) => (a < b ? 1 : -1))
+      .map(([key, held]) => [by === "month" ? MONTH.format(new Date(`${key}-15T12:00:00Z`)) : adDayLabel(key), ...moneyCells(addMoney(held), metaCount)]),
+  };
+}
+
+/** The cheapest and the dearest campaign, of those with enough confirmed orders to say so. `doubt` follows the dearest. */
+export function adRankVerdicts(campaigns: readonly AdCampaign[], label: (campaign: AdCampaign) => string, doubt: (campaign: AdCampaign) => string = () => ""): string[] {
+  const ranked = campaigns
+    .flatMap((campaign) => {
+      const cost = costPerConfirmed(campaign);
+      return cost !== null && campaign.confirmed >= AD_RANK_MIN_CONFIRMED ? [{ campaign, cost }] : [];
+    })
+    .sort((a, b) => a.cost - b.cost);
+  if (ranked.length < 2) return [];
+  const [best, worst] = [ranked[0], ranked[ranked.length - 1]];
+  return [
+    `Cheapest, of those with ${AD_RANK_MIN_CONFIRMED} or more confirmed: ${label(best.campaign)}, ${formatEgp(best.cost)} for each confirmed order.`,
+    `Dearest, of those with ${AD_RANK_MIN_CONFIRMED} or more confirmed: ${label(worst.campaign)}, ${formatEgp(worst.cost)} for each confirmed order.${doubt(worst.campaign)}`,
+  ];
 }
 
 export function adSpendView(input: {
@@ -400,15 +510,8 @@ export function adSpendView(input: {
   }
   const { from, to, heldTo } = costs;
 
-  if (from > askedFrom || to < askedTo) {
-    notices.push({ tone: "neutral", text: `These figures cover ${adDayLabel(from)} to ${adDayLabel(to)}, the days Phoenix holds Meta's spend for. Orders of other days are not counted here.` });
-  }
-  const askedDay = adDayLabel(SATOSLIM_CONFIRMED_FROM);
-  if (to < SATOSLIM_CONFIRMED_FROM) {
-    notices.push({ tone: "neutral", text: `Buyers have been asked to confirm since ${askedDay}, so these days have no cost per confirmed order.` });
-  } else if (from < SATOSLIM_CONFIRMED_FROM) {
-    notices.push({ tone: "neutral", text: `Buyers have been asked to confirm since ${askedDay}: the confirmed orders and their cost count from that day only.` });
-  }
+  const asked = { from: askedFrom, to: askedTo };
+  notices.push(...adDaysNotices({ from, to }, asked, "Meta"));
 
   const groups = adApartGroups(costs);
   const noNumber = groups.filter((group) => !group.numbered && group.part.orders > 0);
@@ -424,46 +527,8 @@ export function adSpendView(input: {
     notices.push({ tone: "warning", text: `${some(notRead, "order carries", "orders carry")} the campaign number of an ad account Phoenix does not read, so what ${notRead === 1 ? "it" : "they"} cost is not known and ${notRead === 1 ? "it is" : "they are"} in no Meta figure here.` });
   }
 
-  const totals = adTotals(costs);
-  const asked = to >= SATOSLIM_CONFIRMED_FROM;
-  // Set beside the period before only when both are whole: a half-held period would look better or worse than it was.
-  const earlier = periodBefore(askedFrom, askedTo);
-  const whole = from === askedFrom && to === askedTo && before !== null && earlier !== null && before.from === earlier.from && before.to === earlier.to;
-  const past = whole && before ? adTotals(before) : null;
-  const length = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
-  const was = (value: number | null, show: (value: number) => string) => (value === null ? "" : ` It was ${show(value)} ${length === 1 ? "the day" : `the ${length} days`} before.`);
-
-  const order = costPerOrder(totals);
-  const confirmed = costPerConfirmed(totals);
-  const sales = salesPerEgp(totals);
-  const numbered = costPerOrder(addMoney(costs.campaigns));
-  const confirmedSales = totals.spendAsked > 0 ? totals.confirmedValue / totals.spendAsked : null;
-  const cards: AdSpendCard[] = [
-    { label: "Spent on Meta", value: totals.spend > 0 ? formatEgp(totals.spend) : "No spend", description: `${some(costs.campaigns.length, "campaign", "campaigns")}, Facebook and Instagram, before tax` },
-    {
-      label: "Sales for each EGP spent",
-      value: sales === null ? "No spend" : egpEach(sales),
-      description: `${formatEgp(totals.value)} of products ordered, returns not taken out.${confirmedSales === null ? "" : ` Confirmed orders alone: ${egpEach(confirmedSales)}.`}${was(past && salesPerEgp(past), egpEach)}`,
-    },
-    {
-      label: "Orders from Meta",
-      value: formatCount(totals.orders),
-      description: `Of ${formatCount(totals.orders + costs.otherOrders + notRead)} live orders in the store.${totals.metaOrders === null ? "" : ` Meta counts ${formatCount(totals.metaOrders)} after a click on an ad.`}`,
-    },
-    {
-      label: "Cost per order",
-      value: totals.spend <= 0 ? "No spend" : order === null ? "No orders" : formatEgp(order),
-      description: `Confirmed or not.${numbered === null || noNumberOrders === 0 ? "" : ` ${formatEgp(numbered)} counting only orders with a campaign number.`}${was(past && costPerOrder(past), formatEgp)}`,
-    },
-    {
-      label: "Cost per confirmed order",
-      value: !asked ? "Not asked yet" : totals.spendAsked <= 0 ? "No spend" : confirmed === null ? "None confirmed" : formatEgp(confirmed),
-      description: asked
-        ? `${formatCount(totals.confirmed)} confirmed of ${some(totals.ordersAsked, "order", "orders")}${from < SATOSLIM_CONFIRMED_FROM ? ` since ${askedDay}` : ""}.${totals.unreached > 0 ? ` ${some(totals.unreached, "buyer", "buyers")} never got the WhatsApp message.` : ""}${was(past && before?.from && before.from >= SATOSLIM_CONFIRMED_FROM ? costPerConfirmed(past) : null, formatEgp)}`
-        : "Buyers were not asked in these days",
-    },
-    { label: "Canceled", value: totals.canceled > 0 ? formatCount(totals.canceled) : "None", description: "Orders from Meta canceled in the store, in no other figure here. An order Phoenix replaced is not counted as canceled." },
-  ];
+  const confirmed = costPerConfirmed(adTotals(costs));
+  const cards = adCostCards({ asked, before, costs: { ...costs, from, to }, spentNote: "Facebook and Instagram, before tax", tie: "a campaign number", where: "Meta" });
 
   // One campaign is never folded away alone: the line would take the room its own name needs.
   const named = costs.campaigns.length > AD_ROWS_NAMED + 1 ? costs.campaigns.slice(0, AD_ROWS_NAMED) : costs.campaigns;
@@ -474,30 +539,12 @@ export function adSpendView(input: {
     if (part.orders > 0) rows.push([`${label}\n${hasNumber ? "Late orders" : "No campaign number"}`, "Not known", formatCount(part.orders), "Not known", confirmedCell(part), "Not known", "Not known", "Not known"]);
   }
 
-  const by = costs.days.length > AD_DAYS_LISTED ? ("month" as const) : ("day" as const);
-  const spans = new Map<string, AdDay[]>();
-  for (const day of costs.days) {
-    const key = by === "month" ? day.day.slice(0, 7) : day.day;
-    spans.set(key, [...(spans.get(key) ?? []), day]);
-  }
-  const daily = {
-    by,
-    rows: [...spans].sort(([a], [b]) => (a < b ? 1 : -1)).map(([key, days]) => [by === "month" ? MONTH.format(new Date(`${key}-15T12:00:00Z`)) : adDayLabel(key), ...moneyCells(addMoney(days))]),
-  };
-
-  const verdicts: string[] = [];
-  const ranked = costs.campaigns
-    .flatMap((campaign) => {
-      const cost = costPerConfirmed(campaign);
-      return cost !== null && campaign.confirmed >= AD_RANK_MIN_CONFIRMED ? [{ campaign, cost }] : [];
-    })
-    .sort((a, b) => a.cost - b.cost);
-  if (ranked.length >= 2) {
-    const [best, worst] = [ranked[0], ranked[ranked.length - 1]];
-    const doubt = metaCountsMore(worst.campaign) ? ` Meta counts ${formatCount(worst.campaign.metaOrders ?? 0)} orders after a click on it and the store ${formatCount(worst.campaign.orders)}, so it may cost less than this: check its ads' links.` : "";
-    verdicts.push(`Cheapest, of those with ${AD_RANK_MIN_CONFIRMED} or more confirmed: ${adCampaignLabel(best.campaign, costs.campaigns)}, ${formatEgp(best.cost)} for each confirmed order.`);
-    verdicts.push(`Dearest, of those with ${AD_RANK_MIN_CONFIRMED} or more confirmed: ${adCampaignLabel(worst.campaign, costs.campaigns)}, ${formatEgp(worst.cost)} for each confirmed order.${doubt}`);
-  }
+  const verdicts = adRankVerdicts(
+    costs.campaigns,
+    (campaign) => adCampaignLabel(campaign, costs.campaigns),
+    (worst) =>
+      metaCountsMore(worst) ? ` Meta counts ${formatCount(worst.metaOrders ?? 0)} orders after a click on it and the store ${formatCount(worst.orders)}, so it may cost less than this: check its ads' links.` : "",
+  );
   // Sales campaigns only: a likes or messages campaign brings no order with its number on it. One that spent its first
   // pound today or yesterday is too young: its buyers have not answered yet.
   const wasted = costs.campaigns.filter(
@@ -506,7 +553,7 @@ export function adSpendView(input: {
   if (wasted.length > 0) {
     verdicts.push(`Sales campaigns with no confirmed order: ${wasted.map((campaign) => adCampaignLabel(campaign, costs.campaigns)).join("; ")}. Together ${formatEgp(wasted.reduce((total, campaign) => total + campaign.spendAsked, 0))}.`);
   }
-  return { notices, cards, rows, daily, verdicts, readAt };
+  return { notices, cards, rows, daily: adDailyRows(costs.days), verdicts, readAt };
 }
 
 // ── The alerts: a campaign that spends far more than usual for each confirmed order, and an account not read ──

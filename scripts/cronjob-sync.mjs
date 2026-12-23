@@ -183,7 +183,7 @@ const JOBS = {
     path: "/api/cron/satoslim-ad-spend",
     // Every hour at :25 (owner, 22 Dec 2026), matching JOB_SCHEDULES. Read-only: what each Meta campaign spent over the
     // last ten Cairo days, about a dozen GETs answered in some four seconds. With no META_MARKETING_ACCESS_TOKEN the
-    // run answers { ran: false } and reads nothing.
+    // run answers { ran: false } and reads nothing. The same run reads TikTok's campaigns once their key is set.
     schedule: { hours: [-1], minutes: [25], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
