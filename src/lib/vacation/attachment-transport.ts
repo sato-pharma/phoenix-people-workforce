@@ -10,6 +10,8 @@ export type PendingVacationAttachmentKind = "sick" | "compensatory";
 
 const pendingAttachmentRoot = "pending";
 const unknownEmployeeSegment = "unknown-employee";
+/** The most a pending upload may weigh — the same 20MB the direct upload path allows (route-guards.ts). */
+const pendingAttachmentMaxBytes = 20 * 1024 * 1024;
 
 export function isPendingVacationAttachmentKind(value: unknown): value is PendingVacationAttachmentKind {
   return value === "sick" || value === "compensatory";
@@ -95,7 +97,23 @@ export async function resolvePendingVacationAttachment(
   if (!parsePendingVacationAttachmentPath(storagePath)) {
     throw new Error("Uploaded file was not found in storage. Please re-upload.");
   }
-  const { data, error } = await getSupabaseAdmin().storage.from(vacationAttachmentBucket).download(storagePath);
+  const bucket = getSupabaseAdmin().storage.from(vacationAttachmentBucket);
+  // MEASURED BEFORE IT IS COPIED. The signed upload URL takes whatever the browser streams to it, and
+  // the route's own 20MB checks only see a file that rides in the request body. The size is read
+  // from the folder listing first (a pending slot's folder holds that one upload), so an oversized
+  // object is refused without being pulled into this function's memory. An object the listing
+  // cannot name or measure is refused the same way a missing one is.
+  const lastSlash = storagePath.lastIndexOf("/");
+  const { data: listed, error: listError } = await bucket.list(storagePath.slice(0, lastSlash), { limit: 100 });
+  const listedObject = listError ? null : (listed ?? []).find((entry) => entry.name === storagePath.slice(lastSlash + 1));
+  const storedBytes = Number((listedObject?.metadata as { size?: unknown } | null | undefined)?.size);
+  if (!listedObject || !Number.isFinite(storedBytes)) {
+    throw new Error("Uploaded file was not found in storage. Please re-upload.");
+  }
+  if (storedBytes > pendingAttachmentMaxBytes) {
+    throw new Error("Vacation evidence uploads are limited to 20MB.");
+  }
+  const { data, error } = await bucket.download(storagePath);
   if (error || !data) {
     throw new Error("Uploaded file was not found in storage. Please re-upload.");
   }

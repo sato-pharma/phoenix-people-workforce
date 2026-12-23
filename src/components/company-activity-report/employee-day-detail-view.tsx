@@ -64,6 +64,7 @@ function formatFullDate(dateIso: string, weekday: string) {
  * "Company holiday" the way a two-way ternary would. */
 const DAY_TYPE_BADGE_LABEL: Partial<Record<CompanyActivityDayRow["dayType"], string>> = {
   after_exit: "Post-exit",
+  before_hire: "Pre-hire",
   holiday: "Company holiday",
   weekly_off: "Non-working",
 };
@@ -72,6 +73,7 @@ const DAY_TYPE_BADGE_LABEL: Partial<Record<CompanyActivityDayRow["dayType"], str
  * on-screen list and the downloaded workbook read as the same report, not two different ones. */
 const OUTCOME_STYLE: Record<CompanyActivityDayOutcome, { chip: string; label: string }> = {
   after_exit: { chip: "border-slate-300 bg-slate-100 text-slate-600", label: "No Longer Employed" },
+  before_hire: { chip: "border-slate-300 bg-slate-100 text-slate-600", label: "Not Employed Yet" },
   crm_field_visit: { chip: "border-sky-200 bg-sky-50 text-sky-700", label: "CRM Field Visit" },
   crm_leave: { chip: "border-violet-200 bg-violet-50 text-violet-700", label: "CRM-Reported Leave" },
   device_outage: { chip: "border-slate-300 bg-slate-100 text-slate-600", label: "Device Outage" },
