@@ -152,6 +152,21 @@ export function runAttendanceFlexibleHoursTests() {
   assert.equal(oneMinLate.status, "Late");
   assert.equal(oneMinLate.deductionDays, 0.125, "1 min late (0.25) halved because hours completed → 0.125");
 
+  // --- Lateness below the first bracket carries no penalty, so nothing was halved ---
+  // 9:40 → 17:30 : 10 min late against brackets that start at 16, hours completed.
+  const lateInDeadZone = evaluateFlexibleHoursDay({
+    firstPunchMinutes: at(9, 40),
+    lastPunchMinutes: at(17, 30),
+    visiblePunchCount: 2,
+    config: CONFIG,
+    lateBrackets: gapBrackets,
+    shortBrackets: SHORT_BRACKETS,
+  });
+  assert.equal(lateInDeadZone.lateMinutes, 10);
+  assert.equal(lateInDeadZone.deductionDays, 0, "below the first bracket there is no late penalty");
+  assert.equal(lateInDeadZone.halved, false, "HEADLINE: with no late penalty, nothing was halved");
+  assert.equal(lateInDeadZone.reason, null, "the reason never names a halved penalty that was never applied");
+
   // --- Worse-of-two ties resolve to short-hours ---
   const tieShort: DeductionBracket[] = [{ fromMinutes: 1, toMinutes: null, deductionDays: 0.5 }];
   const tie = evaluateFlexibleHoursDay({
