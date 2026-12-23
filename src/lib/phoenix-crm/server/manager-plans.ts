@@ -62,7 +62,7 @@ import {
   managerSeniorPeopleTitle,
   managerSeniorPeople,
   joinPeopleNames,
-  plannedVisitsAfterResave,
+  areaRepNames,
   repDayState,
   isManagerWeekEndedUndecided,
   managerPlanWithYou,
@@ -129,6 +129,7 @@ import {
   type ManagerSlotCustomerRow,
   type ManagerSlotRow,
 } from "@/lib/phoenix-crm/server/manager-plan-rows";
+import { settlePlannedVisitsOfDay } from "@/lib/phoenix-crm/server/manager-planned-visit-links";
 import { loadOldCrmRepWeeks, type OldCrmRep } from "@/lib/phoenix-crm/server/manager-old-crm-weeks";
 import { dmPlansInPhoenixCrm } from "@/lib/phoenix-crm/server/manager-plan-switch";
 import { notifyPhoenixCrm, type ManagerPlanNotice } from "@/lib/phoenix-crm/server/notifications";
@@ -194,7 +195,7 @@ export type RepWeek = {
   /** The old-CRM plan the halves were read from (state old_crm only): the vendor's plan id and approval status. */
   oldCrm: { crmPlanId: number; status: number | null } | null;
   /** The days of a SENT week that are back with the rep (a week returned for one day); `repDayState` reads them as not sent. */
-  notSentDays?: ReadonlySet<string>;
+  notSentDays?: ReadonlyArray<string>;
 };
 
 
@@ -248,7 +249,7 @@ export async function loadRepWeeks(
     const facts = dayFacts.get(planId);
     const notSent = facts ? weekDays.filter((date) => !isPlanDaySent({ ...facts, date })) : weekDays;
     week.state = notSent.length < weekDays.length ? "sent" : "not_sent";
-    week.notSentDays = week.state === "sent" && notSent.length > 0 ? new Set(notSent) : undefined;
+    week.notSentDays = week.state === "sent" && notSent.length > 0 ? notSent : undefined;
   }
   const items = await loadPlanItemRows([...seatOfPlan.keys()], ITEM_COLUMNS);
   const counted = new Set<string>();
@@ -324,8 +325,10 @@ export type ManagerBoardRep = {
   hrId: string;
   name: string;
   territoryName: string;
-  /** His week as a whole: sent, a draft not sent, or no plan. */
+  /** His week as a whole: sent, a draft not sent, or no plan. One day of it is asked through `repDayState`. */
   weekState: RepWeekState;
+  /** The days of a sent week that are back with the rep. */
+  notSentDays?: ReadonlyArray<string>;
 };
 
 /** One area to make single visits in. `vacant`: nobody holds it, and its list is the previous rep's (owner, 2026-10-19). */
@@ -865,11 +868,12 @@ async function buildBoard(
       name: nameOf(names, entry.occupantHrId),
       territoryName: territoryName(entry),
       weekState: repWeeks.get(entry.seatId)?.state ?? ("no_plan" as RepWeekState),
+      notSentDays: repWeeks.get(entry.seatId)?.notSentDays,
     }))
     .sort((left, right) => left.name.localeCompare(right.name));
 
   // One row an area, under its first territory. An area is vacant only when EVERY territory of it is (a region
-  // or line scope can hold a vacant one beside a held one), and a held one names its rep — as `tickedAreas` asks.
+  // or line scope can hold a vacant one beside a held one), and a held one names every rep on it — as `tickedAreas` asks.
   const areaSeats = new Map<string, Array<(typeof district)[number]>>();
   for (const entry of district) {
     const key = entry.areaCode ?? entry.areaName ?? entry.seatId;
@@ -882,7 +886,7 @@ async function buildBoard(
       return {
         seatId: entry.seatId,
         areaName: entry.areaName ?? territoryName(entry),
-        repName: held?.occupantHrId ? nameOf(names, held.occupantHrId) : null,
+        repName: areaRepNames(group, (hrId) => nameOf(names, hrId)),
         vacant: held === null,
         territoryName: territoryName(entry),
       };
@@ -1342,9 +1346,6 @@ export async function saveManagerPlanSlot(viewer: PhoenixCrmViewer, raw: unknown
     isTest,
   });
 
-  // The planned visits he already logged on this half-day, read BEFORE the save rewrites its slot (`relinkPlannedVisits`).
-  const loggedOnHalf = await loadPlannedVisitsOfHalf({ managerHrId: viewer.hrId, date: draft.date, half: draft.half, isTest });
-
   const saved = record(await callPhoenixCrm<Row>("phoenix_crm_save_manager_plan_slot", {
     p: {
       manager_hr_id: viewer.hrId,
@@ -1374,106 +1375,11 @@ export async function saveManagerPlanSlot(viewer: PhoenixCrmViewer, raw: unknown
     },
   }));
 
-  await relinkPlannedVisits({
-    managerHrId: viewer.hrId,
-    date: draft.date,
-    half: draft.half,
-    slotId: textOrNull(saved.slot_id),
-    kind: draft.kind,
-    customerKeys: draft.customers.map((entry) => ("customerId" in entry ? `c:${entry.customerId}` : `m:${entry.managerCustomerId}`)),
-    visits: loggedOnHalf,
-  });
+  await settlePlannedVisitsOfDay({ managerHrId: viewer.hrId, planId: textOrNull(saved.plan_id), date: draft.date, isTest });
 
   // The board answers in the scope the screen is showing (it sends it, since a waiting half-day of another
   // day may be the one saved), or else the one this half-day was planned in — so the screen stays where he was.
   return buildBoard(viewer, isTest, resolveManagerPlanReader(viewer, viewer.hrId), fieldWeekStart(draft.date), textOrNull(body.scope) ?? scope?.key ?? null);
-}
-
-/** A planned visit he logged on the half-day being saved: its customer, and the kind of half it was logged on. */
-type LoggedPlannedVisit = { id: string; customerKey: string | null; kind: ManagerSlotKind };
-
-/**
- * The PLANNED visits he has already logged on one half-day, each with the kind of half it was logged on — read
- * BEFORE the save, because the save deletes the slot row and the kind goes with it. A visit an earlier save
- * already left without a slot reads as a single visit, as every reader takes it. A failed read is logged and
- * answers none: the save never waits on it.
- */
-async function loadPlannedVisitsOfHalf(input: { managerHrId: string; date: string; half: ManagerHalf; isTest: boolean }): Promise<LoggedPlannedVisit[]> {
-  try {
-    const visits = await fetchAllRowsKeyset<Row>(
-      () =>
-        getSupabaseAdmin()
-          .from("phoenix_crm_manager_visits")
-          .select("id, customer_id, manager_customer_id, plan_slot_id")
-          .eq("manager_hr_id", input.managerHrId)
-          .eq("visit_date", input.date)
-          .eq("half", input.half)
-          .eq("is_unplanned", false)
-          .eq("is_test", input.isTest),
-      { cursorColumn: "id", cursorOf: (row) => String(row.id) },
-    );
-    const slotIds = dedupeIds(visits.map((visit) => textOrNull(visit.plan_slot_id)));
-    const withSenior = new Set<string>();
-    if (slotIds.length > 0) {
-      const slots = await fetchAllRowsKeyset<Row>(
-        () => getSupabaseAdmin().from("phoenix_crm_manager_plan_slots").select("id, kind").in("id", slotIds),
-        { cursorColumn: "id", cursorOf: (row) => String(row.id) },
-      );
-      for (const slot of slots) if (slot.kind === "with_senior") withSenior.add(String(slot.id));
-    }
-    return visits.map((visit) => {
-      const customerId = textOrNull(visit.customer_id);
-      const ownId = textOrNull(visit.manager_customer_id);
-      return {
-        id: String(visit.id),
-        customerKey: customerId ? `c:${customerId}` : ownId ? `m:${ownId}` : null,
-        kind: withSenior.has(textOrNull(visit.plan_slot_id) ?? "") ? "with_senior" : "single_visit",
-      };
-    });
-  } catch (error) {
-    logWarning("Phoenix CRM could not read a manager's logged visits before re-saving the half-day", {
-      labels: { event: "phoenix_crm_manager_visit_relink_failed" },
-      error,
-      context: { managerHrId: input.managerHrId, date: input.date, half: input.half },
-    });
-    return [];
-  }
-}
-
-/**
- * The save writes a half-day afresh — the old slot row is deleted and a new one inserted — so every visit
- * he had already logged against it is left with `plan_slot_id` null by the foreign key (`on delete set
- * null`) while still marked planned. `plannedVisitsAfterResave` decides each one: a visit whose customer the
- * saved half still lists, on the same kind of half, goes to the new slot; every other one — the half was
- * cleared of it, or became another kind — is an unplanned single visit from now on, so the report lists it
- * and a visit made alone never reads as one made with a manager. An unplanned visit was never read, so it
- * stays as it is. A failure here is logged and nothing more: the half-day itself is already saved.
- */
-async function relinkPlannedVisits(input: {
-  managerHrId: string;
-  date: string;
-  half: ManagerHalf;
-  slotId: string | null;
-  /** Null when he cleared the half-day. */
-  kind: ManagerSlotKind | null;
-  customerKeys: ReadonlyArray<string>;
-  visits: ReadonlyArray<LoggedPlannedVisit>;
-}): Promise<void> {
-  if (input.visits.length === 0) return;
-  const { keep, unplanned } = plannedVisitsAfterResave({ kind: input.kind, customerKeys: input.slotId ? input.customerKeys : [], visits: input.visits });
-  const table = () => getSupabaseAdmin().from("phoenix_crm_manager_visits");
-  const results = await Promise.all([
-    keep.length > 0 ? table().update({ plan_slot_id: input.slotId }).in("id", keep).eq("manager_hr_id", input.managerHrId) : null,
-    unplanned.length > 0 ? table().update({ plan_slot_id: null, is_unplanned: true }).in("id", unplanned).eq("manager_hr_id", input.managerHrId) : null,
-  ]);
-  for (const result of results) {
-    if (!result?.error) continue;
-    logWarning("Phoenix CRM could not re-link a district manager's visits to the re-saved half-day", {
-      labels: { event: "phoenix_crm_manager_visit_relink_failed" },
-      error: result.error,
-      context: { managerHrId: input.managerHrId, date: input.date, half: input.half },
-    });
-  }
 }
 
 // ── Send, approve, return ───────────────────────────────────────────────────────────────────────

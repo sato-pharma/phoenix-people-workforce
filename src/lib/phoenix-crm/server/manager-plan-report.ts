@@ -345,9 +345,12 @@ async function buildManagerReports(
       ]);
   const personName = (hrId: string) => (deciderNames.has(hrId) ? nameOf(deciderNames, hrId) : nameOf(names, hrId));
 
-  // The customer names of his unplanned visits (none for the counts alone: a name is never a count).
-  const unplannedRep = options.countsOnly ? [] : visits.filter((visit) => (visit.isUnplanned || !visit.planSlotId) && visit.customerId).map((visit) => String(visit.customerId));
-  const unplannedOwn = options.countsOnly ? [] : visits.filter((visit) => (visit.isUnplanned || !visit.planSlotId) && visit.managerCustomerId).map((visit) => String(visit.managerCustomerId));
+  // The visits listed apart: unplanned, of a week he has not sent, or marked planned on a half-day that is gone
+  // (re-saved without it). The names below and the list itself ask this one question, so no row is left nameless.
+  const listedApart = (visit: (typeof visits)[number]) => visit.isUnplanned || !visit.planSlotId || !isManagerPlanSent(planOf.get(visit.managerHrId)?.status ?? null);
+  // Their customer names (none for the counts alone: a name is never a count).
+  const unplannedRep = options.countsOnly ? [] : visits.filter((visit) => listedApart(visit) && visit.customerId).map((visit) => String(visit.customerId));
+  const unplannedOwn = options.countsOnly ? [] : visits.filter((visit) => listedApart(visit) && visit.managerCustomerId).map((visit) => String(visit.managerCustomerId));
   const [repCustomerRows, ownCustomerRows] = await Promise.all([
     unplannedRep.length === 0
       ? Promise.resolve([] as Row[])
@@ -528,10 +531,8 @@ async function buildManagerReports(
       halves.push({ half: slot.half, kind: slot.kind, kindLabel: managerSlotKindLabel(slot.kind), title, note: slot.note, customers });
       daysByDate.set(slot.date, halves);
     }
-    const weekSent = isManagerPlanSent(plan?.status ?? null);
     const unplanned = visits
-      // A visit marked planned whose half-day is gone (re-saved without it) is on no plan: listed here, never dropped.
-      .filter((visit) => visit.managerHrId === managerHrId && (visit.isUnplanned || !weekSent || !visit.planSlotId))
+      .filter((visit) => visit.managerHrId === managerHrId && listedApart(visit))
       .filter((visit) => !plannedKeys.has(`${visit.visitDate}|${visit.customerId ? `c:${visit.customerId}` : `m:${visit.managerCustomerId}`}`))
       .map((visit): ManagerReportUnplanned => ({
         date: visit.visitDate,

@@ -38,7 +38,7 @@ import { canEnterMissedRecords, recordsOwnDayOn, type PhoenixCrmViewer } from "@
 import { loadDayActivityOn, mapDayActivityRow, type DayActivityRow } from "@/lib/phoenix-crm/server/day-activities";
 import { callPhoenixCrm, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { resolveManagerDaySubject, type ManagerDaySubject } from "@/lib/phoenix-crm/server/manager-day-detail";
-import { isVacantTerritory, loadManagerCustomerRow, loadManagerCustomers } from "@/lib/phoenix-crm/server/manager-customers";
+import { isVacantOwnListArea, isVacantTerritory, loadManagerCustomerRow, loadManagerCustomers } from "@/lib/phoenix-crm/server/manager-customers";
 import { managerPlanWriterFor } from "@/lib/phoenix-crm/server/manager-plan-reach";
 import { loadManagerSlotCustomers, loadManagerSlotRows } from "@/lib/phoenix-crm/server/manager-plan-rows";
 import { managerWriterReach } from "@/lib/phoenix-crm/server/manager-plan-writers";
@@ -190,7 +190,7 @@ export async function loadManagerMissedRecordForm(
           speciality: customer.speciality,
           planned: slots.has(`m:${customer.id}`),
           visited: visited.has(`m:${customer.id}`),
-          vacant: isVacantTerritory(viewer.org.seats.get(customer.areaSeatId ?? "")),
+          vacant: isVacantOwnListArea(reach, viewer.org.seats.get(customer.areaSeatId ?? "")),
           knownAddress: customer.address,
         }));
     } else {
@@ -309,7 +309,7 @@ export async function enterManagerMissedVisit(viewer: PhoenixCrmViewer, raw: unk
     customerName = own.name;
   }
   const customerSeat = customerSeatId ? viewer.org.seats.get(customerSeatId) : undefined;
-  const vacant = customerSeatId !== null && isVacantTerritory(customerSeat);
+  const vacant = entry.customerId ? isVacantTerritory(customerSeat) : isVacantOwnListArea(reach, customerSeat);
   const placeError = vacantVisitPlaceError({ vacant, address: entry.address, captured: false });
   if (placeError) throw validationError(placeError);
 
@@ -492,7 +492,7 @@ export async function loadManagerNamedVisitList(viewer: PhoenixCrmViewer, manage
         tier: 0 as const,
         visited: visited.has(`m:${customer.id}`),
         planned: slots.has(`m:${customer.id}`),
-        vacant: isVacantTerritory(viewer.org.seats.get(customer.areaSeatId ?? "")),
+        vacant: isVacantOwnListArea(reach, viewer.org.seats.get(customer.areaSeatId ?? "")),
         knownAddress: customer.address,
       })),
     ...reached.map((row) => {

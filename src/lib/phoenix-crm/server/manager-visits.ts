@@ -19,8 +19,8 @@
  * (`vacantVisitPlaceError`, and the database's `phoenix_crm_manager_visits_vacant_place`). It binds the
  * visit only — adding a customer to Manager's own list stays as it was (his choice, the same day).
  *
- * 🔴 VACANT IS READ OFF THE CUSTOMER'S OWN TERRITORY, WHICHEVER LIST HE CAME FROM — a rep customer's seat,
- * and a Manager's-own-list customer's `area_seat_id`. The own list used to be flatly "not vacant", so the
+ * 🔴 VACANT IS READ OFF WHERE THE CUSTOMER IS FILED, WHICHEVER LIST HE CAME FROM — a rep customer's seat, and
+ * the whole area of a Manager's-own-list customer's `area_seat_id` (`isVacantOwnListArea`). The own list used to be flatly "not vacant", so the
  * area screen demanded an address for a customer the form then never asked one for (owner, 2026-10-20).
  *
  * 🔴 THESE VISITS COUNT IN HIS OWN REPORT AND NOWHERE ELSE. `phoenix_crm_manager_visits` is a table of its
@@ -43,6 +43,7 @@ import { assertManagerPlanWriter } from "@/lib/phoenix-crm/server/manager-plan-r
 import { managerWriterReach } from "@/lib/phoenix-crm/server/manager-plan-writers";
 import {
   areaChoiceSeatOf,
+  isVacantOwnListArea,
   isVacantTerritory,
   loadManagerCustomerRow,
   loadManagerCustomers,
@@ -355,7 +356,7 @@ export async function loadManagerToday(viewer: PhoenixCrmViewer, raw: { test: un
     const own = managerCustomerId ? ownById.get(managerCustomerId) : undefined;
     const seatId = customerId ? (repCustomers.get(customerId)?.seatId ?? null) : (own?.areaSeatId ?? null);
     return {
-      vacant: seatId !== null && isVacantTerritory(viewer.org.seats.get(seatId)),
+      vacant: customerId ? isVacantTerritory(viewer.org.seats.get(seatId ?? "")) : isVacantOwnListArea(reach, viewer.org.seats.get(seatId ?? "")),
       seatId,
       // The AREA's own seat, not the rep's: the form's area drop-list lists one seat per area.
       areaSeatId: areaChoiceSeatOf(reach, seatId),
@@ -427,7 +428,7 @@ export async function loadManagerToday(viewer: PhoenixCrmViewer, raw: { test: un
     plannedAreas,
     ownList: ownList
       .filter((customer) => customer.status === "active")
-      .map((customer) => ({ ...customer, vacant: isVacantTerritory(viewer.org.seats.get(customer.areaSeatId ?? "")) })),
+      .map((customer) => ({ ...customer, vacant: isVacantOwnListArea(reach, viewer.org.seats.get(customer.areaSeatId ?? "")) })),
     areas: managerAreaChoices(reach, names),
     products,
     singleVisitLimit,
@@ -535,7 +536,7 @@ export async function logManagerVisit(viewer: PhoenixCrmViewer, raw: unknown): P
     // then never offered him (owner, 2026-10-20).
     customerSeatId = own.areaSeatId;
     customerLineCode = customerSeatId ? (viewer.org.seats.get(customerSeatId)?.lineCode ?? null) : null;
-    vacant = customerSeatId !== null && isVacantTerritory(viewer.org.seats.get(customerSeatId));
+    vacant = isVacantOwnListArea(reach, viewer.org.seats.get(customerSeatId ?? ""));
   }
 
   // Planned: a single-visit or with-my-manager half-day of TODAY that holds this customer.

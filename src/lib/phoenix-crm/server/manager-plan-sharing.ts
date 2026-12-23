@@ -375,7 +375,10 @@ export async function loadSharedManagerPlans(viewer: PhoenixCrmViewer, raw: Shar
   const ownerOf = new Map(peopleHalves.map((half) => [half.slotId, half.managerHrId]));
   const halfOf = new Map(peopleHalves.map((half) => [half.slotId, half.half]));
   // By value, never by slot id: a week's own save rewrites its slot rows, so a request's slot id goes stale (migration 20261213160611).
-  const openAsked = new Set(requests.filter((request) => request.status === "open" && request.fromHrId === me).map((request) => conflictHalfKey(request.planId, request.date, request.half)));
+  // The subject too: a half-day that is about somebody else now has not been asked about.
+  const openAsked = new Set(
+    requests.filter((request) => request.status === "open" && request.fromHrId === me).map((request) => `${conflictHalfKey(request.planId, request.date, request.half)}|${request.subject}`),
+  );
 
   const people: SharedPlanPerson[] = plans.map((plan) => {
     const isViewer = personKey(plan.managerHrId) === me;
@@ -398,7 +401,7 @@ export async function loadSharedManagerPlans(viewer: PhoenixCrmViewer, raw: Shar
           })),
         ),
         canRequest: access === "planner" && !isViewer && plan.status === "approved" && isWithAPersonKind(slot.kind) && slot.date >= viewer.cairoToday,
-        requested: openAsked.has(conflictHalfKey(slot.planId, slot.date, slot.half)),
+        requested: openAsked.has(`${conflictHalfKey(slot.planId, slot.date, slot.half)}|${conflictSubject(textOf.get(slot.slotId) ?? "")}`),
       }));
     return {
       hrId: plan.managerHrId,
@@ -560,6 +563,11 @@ function conflictHalfKey(planId: string, date: string, half: string): string {
   return `${planId}|${date}|${half}`;
 }
 
+/** The half-day in words as a request stores it. */
+function conflictSubject(text: string): string {
+  return text.slice(0, 300).trim();
+}
+
 const ALREADY_ASKED = "You already sent a request about this half-day. It is waiting for an answer.";
 
 /** POST: he sends a Conflict Request about one half-day of another manager's approved week. */
@@ -586,13 +594,18 @@ export async function raiseManagerPlanConflict(viewer: PhoenixCrmViewer, raw: { 
   if (slot.date < viewer.cairoToday) throw validationError("That day has passed.");
 
   const db = getSupabaseAdmin();
-  // Asked by the half-day's own plan, date and half — the slot id changes whenever that week is saved again.
-  const { data: open, error: openError } = await db.from(TABLE).select("id").eq("plan_id", plan.planId).eq("plan_date", slot.date).eq("half", slot.half).eq("from_hr_id", me).eq("status", "open").limit(1);
-  if (openError) throw openError;
-  if ((open ?? []).length > 0) throw conflictError(ALREADY_ASKED);
-
   const names = await loadPeopleNames(peopleOf(slot, viewer));
-  const subject = halfText(slot, viewer, names).slice(0, 300);
+  const subject = conflictSubject(halfText(slot, viewer, names));
+  // Asked by the half-day's own plan, date and half — the slot id changes whenever that week is saved again.
+  const { data: open, error: openError } = await db.from(TABLE).select("id, subject").eq("plan_id", plan.planId).eq("plan_date", slot.date).eq("half", slot.half).eq("from_hr_id", me).eq("status", "open").limit(1);
+  if (openError) throw openError;
+  const asked = ((open ?? []) as Row[])[0];
+  if (asked) {
+    if (textOrNull(asked.subject) === subject) throw conflictError(ALREADY_ASKED);
+    // The half-day is about somebody else now, so that request is over: his own new one takes its place.
+    const { error: withdrawError } = await db.from(TABLE).update({ status: "withdrawn", updated_at: new Date().toISOString() }).eq("id", String(asked.id)).eq("status", "open");
+    if (withdrawError) throw withdrawError;
+  }
   const seats = halfDayPeopleSeats({ kind: slot.kind, repSeatId: slot.repSeatId, scopeDmSeatId: slot.scopeDmSeatId, areaSeatIds: areaSeatIdsOf(slot) });
   const { data, error } = await db
     .from(TABLE)

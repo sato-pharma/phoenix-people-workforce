@@ -24,6 +24,7 @@ import { loadBrickCentroids } from "@/lib/crm/brick-geo";
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { parseCapturedFix, parseCustomerPhone } from "@/lib/phoenix-crm/entry-rules";
 import {
+  areaRepNames,
   isSeatlessPlannerKind,
   managerAskStage,
   managerScopeTerritories,
@@ -318,10 +319,10 @@ export function managerAreaChoices(seats: ReadonlyArray<OrgSeat>, names: Readonl
   const out: ManagerAreaChoice[] = [];
   for (const group of areas.values()) {
     // The area stands under its first territory, but it is vacant only when EVERY territory of it is: a region
-    // or line scope can hold a vacant one beside a held one, and the held one names the rep.
+    // or line scope can hold a vacant one beside a held one, and every held one names its rep.
     const first = group[0]!;
-    const occupant = group.map((seat) => personKey(seat.occupantHrId)).find(Boolean) ?? null;
-    out.push({ seatId: first.seatId, areaName: first.areaName ?? territoryName(first), repName: occupant ? nameOf(names, occupant) : null, vacant: !occupant });
+    const repName = areaRepNames(group, (hrId) => nameOf(names, hrId));
+    out.push({ seatId: first.seatId, areaName: first.areaName ?? territoryName(first), repName, vacant: repName === null });
   }
   return out.sort((left, right) => left.areaName.localeCompare(right.areaName));
 }
@@ -343,6 +344,18 @@ export function areaChoiceSeatOf(seats: ReadonlyArray<OrgSeat>, seatId: string |
 /** A territory nobody holds: its list is the previous rep's, and a visit to one of its doctors records where he is. */
 export function isVacantTerritory(seat: Pick<OrgSeat, "occupantHrId"> | null | undefined): boolean {
   return Boolean(seat) && !personKey(seat?.occupantHrId);
+}
+
+/**
+ * 🔴 WHETHER A CUSTOMER OF MANAGER'S OWN LIST IS IN A VACANT AREA. He is filed under his AREA, which stands under its
+ * first territory (`managerAreaChoices`), so the whole area answers: vacant only when every territory of it he reaches
+ * is empty. Every form and every save asks this one question. A rep's customer is on a territory: `isVacantTerritory`.
+ */
+export function isVacantOwnListArea(reach: ReadonlyArray<OrgSeat>, seat: OrgSeat | null | undefined): boolean {
+  if (!seat) return false;
+  const areaKey = (entry: OrgSeat) => entry.areaCode ?? entry.areaName ?? entry.seatId;
+  const area = reach.filter((entry) => areaKey(entry) === areaKey(seat));
+  return (area.length > 0 ? area : [seat]).every((entry) => isVacantTerritory(entry));
 }
 
 export type AreaCustomer = {
@@ -511,7 +524,7 @@ async function nameCandidates(viewer: PhoenixCrmViewer, district: ReadonlyArray<
         detail: [customer.speciality, "Manager's own list", customer.areaName].filter(Boolean).join(" · "),
         // His own list carries the area the customer is in, so it answers vacancy the way a rep seat does.
         // Flatly false left the form asking nothing for a customer the area screen demanded an address for.
-        vacant: isVacantTerritory(seatById.get(customer.areaSeatId ?? "")),
+        vacant: isVacantOwnListArea(district, viewer.org.seats.get(customer.areaSeatId ?? "")),
         seatId: customer.areaSeatId,
         areaSeatId: customer.areaSeatId,
       })),

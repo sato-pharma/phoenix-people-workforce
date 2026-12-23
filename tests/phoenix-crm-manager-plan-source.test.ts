@@ -61,6 +61,9 @@ export function runPhoenixCrmManagerPlanSourceTests(): void {
     ],
   ]);
   const readsOwnVisits = /\b(from|join)\s+(public\.)?phoenix_crm_manager_visits\b|create\s+(or\s+replace\s+)?(view|function|materialized)/i;
+  // What a visit was planned on, stamped on the visit's own row as it takes a half-day (review of 23 Dec 2026). The
+  // one function is that row's trigger: it reads the half-day and never the visits, so nothing counts them.
+  const stampsOwnVisitsOnly = new Set(["20261223223446_phoenix_crm_manager_visit_planned_as.sql"]);
   // The Super Admin's delete (owner, 2026-10-23) takes ONE of his visits out by id, with a copy kept. It counts,
   // sums and reports nothing: its only function is that delete, and the table is named in exactly two places.
   const deletesOwnVisitsOnly = new Set(["20261023232001_phoenix_crm_admin_delete_month_and_manager_visit.sql"]);
@@ -106,6 +109,15 @@ export function runPhoenixCrmManagerPlanSourceTests(): void {
         .replace(/from public\.phoenix_crm_manager_visits x where x\.id = v_id and x\.is_test = v_is_test for update;/g, "")
         .replace(/delete from public\.phoenix_crm_manager_visits where id = v_id;/g, "");
       assert.equal(leftover.includes("phoenix_crm_manager_visits"), false, `${file} names his own visits only to lock one row and delete it`);
+      continue;
+    }
+    if (stampsOwnVisitsOnly.has(file)) {
+      const body = stripSqlComments(text);
+      assert.equal(/\b(from|join)\s+(public\.)?phoenix_crm_manager_visits\b|create\s+(or\s+replace\s+)?(view|materialized)/i.test(body), false, `${file} never reads his own visits`);
+      const functions = [...body.matchAll(/create\s+or\s+replace\s+function\s+public\.(\w+)\(\)\s+returns\s+trigger[\s\S]*?\$\$([\s\S]*?)\$\$/gi)];
+      assert.deepEqual(functions.map((match) => match[1]), ["phoenix_crm_manager_visit_planned_as"], `${file} creates the stamp's trigger and nothing else`);
+      assert.equal(functions[0]![2]!.includes("phoenix_crm_manager_visits"), false, `${file}: the stamp names the half-day, never the visits`);
+      assert.equal(body.match(/create\s+or\s+replace\s+function/gi)?.length, 1);
       continue;
     }
     const link = linksOwnVisitsOnly.get(file);

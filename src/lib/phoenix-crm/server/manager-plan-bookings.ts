@@ -171,6 +171,8 @@ export type DistrictTeamRep = {
   vacant: boolean;
   /** The rep's own week: sent, not sent, the old CRM's, or no plan. */
   weekState: RepWeekState;
+  /** The days of a sent week that are back with the rep (`districtRepWeekLine` says them). */
+  notSentDays?: ReadonlyArray<string>;
   /** The days of this week the rep is on approved leave — empty when leave could not be read. */
   leaveDays: string[];
   /** Every manager with a sent half-day on this rep this week, the district manager included — each person once. */
@@ -415,6 +417,7 @@ export async function loadDistrictManagersPlans(viewer: PhoenixCrmViewer, anyDay
           territory: territoryName(seat),
           vacant,
           weekState: repWeeks.get(seat.seatId)?.state ?? "no_plan",
+          notSentDays: repWeeks.get(seat.seatId)?.notSentDays,
         };
       })
       .sort((left, right) => left.territory.localeCompare(right.territory) || left.name.localeCompare(right.name));

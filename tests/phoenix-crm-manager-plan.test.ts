@@ -745,19 +745,9 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.match(onHalf, /row\.kind === "with_rep" && row\.repSeatId === input\.repSeatId/, "a customer kept from the same rep's half-day passes");
   assert.match(onHalf, /if \(!onHalf\.has\(id\) && !kept\.has\(id\)\) \{\s*throw conflictError\(/, "anything else is refused");
 
-  // Re-saving a half-day settles the visits he already logged on it: read BEFORE the save (the delete takes the
-  // slot's kind with it), then each one goes to the new slot or becomes an unplanned single visit
-  // (`plannedVisitsAfterResave`, exercised in phoenix-crm-manager-plan-review-fixes.test.ts).
-  assert.match(saveSlot, /const loggedOnHalf = await loadPlannedVisitsOfHalf\(\{[^}]*\}\);[\s\S]*?callPhoenixCrm<Row>\("phoenix_crm_save_manager_plan_slot"/, "his logged visits are read before the save rewrites the slot");
-  assert.match(saveSlot, /await relinkPlannedVisits\(\{[\s\S]*?kind: draft\.kind,[\s\S]*?visits: loggedOnHalf,\s*\}\);/, "every save settles them, whatever kind the half-day became");
-  const loggedRead = functionBody(plans, "async function loadPlannedVisitsOfHalf(");
-  assert.match(loggedRead, /\.eq\("is_unplanned", false\)/, "only planned visits are read");
-  assert.match(loggedRead, /\.eq\("half", input\.half\)/, "only that half-day's");
-  assert.equal(/\bthrow\b/.test(loggedRead), false, "a failed read is logged, never thrown — the save never waits on it");
-  const relink = functionBody(plans, "async function relinkPlannedVisits(");
-  assert.match(relink, /plannedVisitsAfterResave\(/, "the one rule decides which visits stay planned");
-  assert.match(relink, /update\(\{ plan_slot_id: null, is_unplanned: true \}\)/, "a visit the saved half no longer holds becomes an unplanned single visit");
-  assert.equal(/\bthrow\b/.test(relink), false, "a failed relink is logged, never thrown — the half-day is already saved");
+  // Re-saving a half-day settles the visits he already logged that day, after the save and whatever kind the half became.
+  // What it writes is run against the stand-in in phoenix-crm-manager-plan-review-fixes.test.ts.
+  assert.match(saveSlot, /callPhoenixCrm<Row>\("phoenix_crm_save_manager_plan_slot"[\s\S]*?await settlePlannedVisitsOfDay\(\{/, "every save settles them");
 
   // Every send and decision names the version its screen showed; the removal names the ask it read.
   const transition = functionBody(plans, "export async function transitionManagerPlan(");
@@ -797,7 +787,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.match(functionBody(reportFile, "export async function computeManagerWeekSummaries("), /buildManagerReports\(/, "so is the landing card's summary");
   const report = functionBody(reportFile, "async function buildManagerReports(");
   assert.match(report, /loadManagerSlotRows\(planRows\.filter\(\(plan\) => isManagerPlanSent\(plan\.status\)\)/, "an unsent week's half-days are neither planned nor missed");
-  assert.match(report, /visit\.managerHrId === managerHrId && \(visit\.isUnplanned \|\| !weekSent \|\| !visit\.planSlotId\)/, "and its visits are still shown, apart — as is a visit whose half-day is gone");
+  assert.match(report, /visit\.managerHrId === managerHrId && listedApart\(visit\)/, "and its visits are still shown, apart — as is a visit whose half-day is gone");
 
   // The board: a rep whose half emptied stays selectable while his ticks remain, and Mark all needs a customer.
   const board = source("src/components/phoenix-crm/manager-plan-board.tsx");

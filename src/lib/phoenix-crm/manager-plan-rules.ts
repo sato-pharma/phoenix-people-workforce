@@ -1576,6 +1576,12 @@ export function managerSeniorPeople(visit: Pick<ManagerSeniorVisit, "seniorHrId"
   return out;
 }
 
+/** Every rep who holds a territory of an area, by name, or null when nobody does. Two lines can each hold one. */
+export function areaRepNames(seats: ReadonlyArray<{ occupantHrId?: string | null }>, nameFor: (hrId: string) => string): string | null {
+  const reps = [...new Set(seats.map((seat) => personKey(seat.occupantHrId)).filter((key): key is string => Boolean(key)))];
+  return reps.length > 0 ? joinPeopleNames(reps.map(nameFor)) : null;
+}
+
 /** "Hany Saad", "Hany Saad and Ali Mohamed", "A, B and C" — names said as a sentence says them. */
 export function joinPeopleNames(names: ReadonlyArray<string>): string {
   const list = names.filter((name) => name.trim().length > 0);
@@ -1714,11 +1720,11 @@ export function managerEvidenceKey(input: {
  * returned for one day is still sent on its other days, and only that day is back with the rep (`notSentDays`).
  */
 export function repDayState<S extends "sent" | "not_sent" | "old_crm" | "no_plan">(
-  week: { state: S; notSentDays?: ReadonlySet<string> } | null | undefined,
+  week: { state: S; notSentDays?: ReadonlyArray<string> } | null | undefined,
   date: string,
 ): S | "not_sent" | "no_plan" {
   if (!week) return "no_plan";
-  return week.state === "sent" && week.notSentDays?.has(date) ? "not_sent" : week.state;
+  return week.state === "sent" && week.notSentDays?.includes(date) ? "not_sent" : week.state;
 }
 
 /** A duplicate-key refusal that names the client-ref index: the ref is already on a visit, which may be somebody else's. */
@@ -1744,29 +1750,64 @@ export function oneVisitNamesEveryone(keys: ReadonlySet<string> | undefined, sea
   return false;
 }
 
-/**
- * 🔴 WHICH OF THE PLANNED VISITS HE ALREADY LOGGED ON A HALF-DAY STAY PLANNED ONCE THAT HALF IS SAVED AGAIN. A visit
- * is planned only on a half-day that holds its customer (`logManagerVisit`), so it stays planned only when the saved
- * half still holds doctors, is the kind it was logged on, and still lists that customer. Every other one becomes an
- * unplanned single visit: it was made, it is on no plan any more, and a visit made alone never turns into a visit
- * with a manager because the half was re-saved as With my manager.
- */
-export function plannedVisitsAfterResave(input: {
-  /** The half-day as saved now; null when it was cleared, so it holds no visit. */
-  kind: ManagerSlotKind | null;
-  /** `c:<customer>` / `m:<own customer>` for each customer the saved half lists. */
+/** A visit he logged from his plan: the half it was made on, and what that half was planned as when he logged it. */
+export type LoggedPlannedVisit = {
+  id: string;
+  /** `c:<customer>` / `m:<own customer>`. */
+  customerKey: string | null;
+  half: ManagerHalf | null;
+  /** The half-day it stands on now; null once a save rewrote that half. */
+  slotId: string | null;
+  isUnplanned: boolean;
+  plannedKind: string | null;
+  plannedWithHrIds: ReadonlyArray<string>;
+};
+
+/** A half-day of the day as the plan holds it now. */
+export type PlannedHalfNow = {
+  slotId: string;
+  half: ManagerHalf;
+  kind: ManagerSlotKind;
+  withHrIds: ReadonlyArray<string>;
   customerKeys: ReadonlyArray<string>;
-  /** The planned visits of that day and half, with the kind of half each was logged on. */
-  visits: ReadonlyArray<{ id: string; customerKey: string | null; kind: ManagerSlotKind }>;
-}): { keep: string[]; unplanned: string[] } {
-  const held = new Set(input.customerKeys);
-  const keep: string[] = [];
+};
+
+/**
+ * 🔴 WHERE THE VISITS HE LOGGED FROM HIS PLAN STAND ONCE A HALF-DAY IS SAVED AGAIN. The save writes the half afresh, so
+ * its visits lose their half-day. Each goes to the half of that day that lists its customer, is the kind it was logged
+ * on and names the same people — its own half first, the other when the doctor was moved — and is planned again. One
+ * that fits no half is unplanned until a later save lists it, because the board saves every tick on its own: an untick
+ * put back must bring the visit back. A visit made alone never turns into one made with a manager, nor one made with
+ * one manager into one made with another. A visit still on a half-day is left as it is.
+ */
+export function plannedVisitsAfterResave(input: { visits: ReadonlyArray<LoggedPlannedVisit>; halves: ReadonlyArray<PlannedHalfNow> }): {
+  link: Array<{ slotId: string; half: ManagerHalf; visitIds: string[] }>;
+  unplanned: string[];
+} {
+  const peopleKey = (hrIds: ReadonlyArray<string>) => [...new Set(hrIds.map((hrId) => personKey(hrId)).filter(Boolean))].sort().join("+");
+  const link = new Map<string, { slotId: string; half: ManagerHalf; visitIds: string[] }>();
   const unplanned: string[] = [];
   for (const visit of input.visits) {
-    const stays = holdsPlannedDoctors(input.kind) && visit.kind === input.kind && visit.customerKey !== null && held.has(visit.customerKey);
-    (stays ? keep : unplanned).push(visit.id);
+    if (visit.slotId) continue;
+    const { customerKey } = visit;
+    const fits = input.halves.filter(
+      (half) =>
+        holdsPlannedDoctors(half.kind) &&
+        half.kind === visit.plannedKind &&
+        customerKey !== null &&
+        half.customerKeys.includes(customerKey) &&
+        peopleKey(half.withHrIds) === peopleKey(visit.plannedWithHrIds),
+    );
+    const target = fits.find((half) => half.half === visit.half) ?? fits[0];
+    if (target) {
+      const entry = link.get(target.slotId) ?? { slotId: target.slotId, half: target.half, visitIds: [] };
+      entry.visitIds.push(visit.id);
+      link.set(target.slotId, entry);
+    } else if (!visit.isUnplanned) {
+      unplanned.push(visit.id);
+    }
   }
-  return { keep, unplanned };
+  return { link: [...link.values()], unplanned };
 }
 
 /** One planned customer of a sent week, as the report's counts read it. */

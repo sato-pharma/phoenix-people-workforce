@@ -84,6 +84,7 @@ import {
   MANAGER_SLOT_CUSTOMER_MAX,
   VACANT_AREA_NOTE,
   VACANT_LIST_LABEL,
+  repDayState,
   type ManagerHalf,
   type ManagerSlotKind,
 } from "@/lib/phoenix-crm/manager-plan-rules";
@@ -1291,7 +1292,7 @@ function WithRepPart({
   const keptSeatId = slot?.kind === "with_rep" && slot.repSeatId && slot.customers.length > 0 ? slot.repSeatId : null;
   const options: Array<CrmChoiceOption<string>> = view.reps.map((rep) => {
     const repHalf = halves.get(rep.seatId);
-    const state = REP_WEEK[repHalf?.weekState ?? rep.weekState];
+    const state = REP_WEEK[repHalf?.weekState ?? repDayState({ state: rep.weekState, notSentDays: rep.notSentDays }, day.date)];
     // A rep's old-CRM plan names no brick, so the half says how many customers it holds instead; a customer
     // who is not on the rep's Phoenix list cannot be ticked, so a half of only those has nothing to tick.
     const where =
@@ -1495,7 +1496,7 @@ function RegionRepPart({
   const halves = new Map(day.repHalves.filter((entry) => entry.half === half).map((entry) => [entry.seatId, entry]));
   const options: Array<CrmChoiceOption<string>> = view.reps.map((rep) => {
     const repHalf = halves.get(rep.seatId);
-    const state = REP_WEEK[repHalf?.weekState ?? rep.weekState];
+    const state = REP_WEEK[repHalf?.weekState ?? repDayState({ state: rep.weekState, notSentDays: rep.notSentDays }, day.date)];
     const where = repHalf && repHalf.bricks.length > 0 ? repHalf.bricks.join(", ") : null;
     return {
       value: rep.seatId,
