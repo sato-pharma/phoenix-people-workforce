@@ -103,7 +103,7 @@ export default async function EmployeePortalProfilePage() {
   if (!data) {
     return (
       <EmployeePortalPageShell
-        badge="My Profile"
+        badge="Account"
         description="We could not load your profile right now. Please refresh, or contact HR if the problem continues."
         title="My Profile"
       >
@@ -195,7 +195,7 @@ export default async function EmployeePortalProfilePage() {
 
   return (
     <EmployeePortalPageShell
-      badge="My Profile"
+      badge="Account"
       description="Your identity, contract, and reporting details. Reach out to HR if anything looks wrong."
       title="My Profile"
     >

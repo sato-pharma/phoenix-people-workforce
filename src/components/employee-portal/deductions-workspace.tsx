@@ -246,11 +246,11 @@ export function DeductionsPortalWorkspace({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryCard label="Deducted From Salary" value={formatMoney(totals.deductedAmount)} />
-        <SummaryCard label="Deducted Days" value={formatNumber(totals.deductedDays)} />
-        <SummaryCard label="Cleared By HR" value={formatNumber(totals.clearedCount)} />
-        <SummaryCard label="Still Open" value={formatNumber(totals.openCount)} />
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <SummaryCard label="Deducted from salary" value={formatMoney(totals.deductedAmount)} />
+        <SummaryCard label="Deducted days" value={formatNumber(totals.deductedDays)} />
+        <SummaryCard label="Cleared by HR" value={formatNumber(totals.clearedCount)} />
+        <SummaryCard label="Still open" value={formatNumber(totals.openCount)} />
       </div>
 
       <Card className="rounded border border-slate-200 bg-white p-4 shadow-sm">

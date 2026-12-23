@@ -25,6 +25,7 @@ export default async function AdminPlanApprovalDetailPage({ params }: { params: 
     if (crm.kind !== "not_found") {
       return (
         <div className="space-y-5">
+          <h1 className="sr-only">Weekly plan request</h1>
           <ManagerPlanRequestDetail detail={crm} backHref="/admin/approvals/plan" plannerHref="/admin/field-crm?tab=plan" />
         </div>
       );
@@ -32,6 +33,7 @@ export default async function AdminPlanApprovalDetailPage({ params }: { params: 
   }
   return (
     <div className="space-y-5">
+      <h1 className="sr-only">Weekly plan request</h1>
       <PlanRequestDetail detail={detail} backHref="/admin/approvals/plan" />
     </div>
   );

@@ -988,8 +988,13 @@ function RepTile({
       <div className="@container flex flex-1 flex-col p-3">
         <div className="flex items-baseline gap-2">
           <span className="text-phx-sm font-bold uppercase tracking-[0.1em] text-slate-500">{label}</span>
+          {/* "ACHIEVEMENT" beside "NOV 2026" ran 6px past the card's own edge on a 375px phone (measured
+              24 Dec 2026). The month always stands; its year waits for a tile wide enough to hold both. */}
           {meta && (
-            <span className="ml-auto whitespace-nowrap text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-500">{meta}</span>
+            <span className="ml-auto whitespace-nowrap text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-500">
+              {meta.replace(/ \d{4}$/, "")}
+              <span className="hidden @[172px]:inline">{/ \d{4}$/.exec(meta)?.[0]}</span>
+            </span>
           )}
         </div>
         <div className="mt-2">{children}</div>

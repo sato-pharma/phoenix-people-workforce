@@ -690,7 +690,7 @@ export function PlanningCalendar({
               const isToday = date === today;
               return (
                 <button
-                  className={`min-h-[86px] bg-white p-2 text-left align-top transition-colors sm:min-h-[150px] ${
+                  className={`min-h-[86px] bg-white p-1.5 text-left align-top transition-colors sm:min-h-[150px] sm:p-2 ${
                     day.inMonth ? "text-slate-900 hover:bg-orange-50/50" : "bg-slate-50/40 text-slate-300 hover:bg-orange-50/20"
                   } ${isSelected ? "ring-2 ring-inset ring-orange-400" : ""}`}
                   disabled={!date}
@@ -713,7 +713,25 @@ export function PlanningCalendar({
                     ) : null}
                   </span>
 
-                  <span className="mt-1.5 block space-y-1">
+                  {/* A PHONE'S DAY IS 49px WIDE: "HEAD OFFICE" and a name ran 29px past it into the next day
+                      (measured 24 Dec 2026). Below sm the day says how much it holds, in the holiday's and the
+                      plan's own colours, and the names are in "Selected day" under the grid, one tap away. */}
+                  {dayHolidays.length > 0 || dayPlans.length > 0 ? (
+                    <span className="mt-1.5 flex flex-col gap-1 sm:hidden">
+                      {dayHolidays.length > 0 ? (
+                        <span className="flex h-6 w-full items-center justify-center bg-emerald-100 text-phx-xs font-black text-emerald-700">
+                          Off
+                        </span>
+                      ) : null}
+                      {dayPlans.length > 0 ? (
+                        <span className="flex h-6 w-full items-center justify-center bg-slate-900 text-phx-sm font-black tabular-nums text-white">
+                          <span className="sr-only">Plans: </span>
+                          {dayPlans.length}
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
+                  <span className="mt-1.5 hidden space-y-1 sm:block">
                     {dayHolidays.map((holiday) => (
                       <span
                         className="block whitespace-nowrap rounded bg-emerald-100 px-1.5 py-0.5 text-phx-sm font-normal text-emerald-700"

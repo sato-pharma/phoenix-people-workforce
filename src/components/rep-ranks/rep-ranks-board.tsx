@@ -180,7 +180,7 @@ function WindowTabs({ board, context }: { board: RankBoard; context: RankLinkCon
       <div className="flex flex-wrap gap-1 p-2">
         {RANK_WINDOW_KINDS.map((kind) => (
           <a
-            className={`px-3 py-1.5 text-phx-xs font-black uppercase tracking-wider ${
+            className={`inline-flex min-h-9 items-center px-3 text-phx-xs font-black uppercase tracking-wider ${
               kind === board.kind ? "bg-[#0b1f3a] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
             href={rankHref(context, { kind })}
@@ -194,7 +194,7 @@ function WindowTabs({ board, context }: { board: RankBoard; context: RankLinkCon
         <div className="flex flex-wrap gap-1 border-t border-slate-100 p-2">
           {board.windows.slice(0, 12).map((option) => (
             <a
-              className={`px-2 py-1 text-phx-3xs font-bold ${
+              className={`inline-flex min-h-8 items-center px-2.5 text-phx-xs font-bold ${
                 option.key === board.window?.key ? "bg-[#f47b20] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"
               }`}
               href={rankHref(context, { windowKey: option.key })}
@@ -208,14 +208,14 @@ function WindowTabs({ board, context }: { board: RankBoard; context: RankLinkCon
       ) : null}
       <div className="flex flex-wrap gap-1 border-t border-slate-100 p-2">
         <a
-          className={`px-2 py-1 text-phx-3xs font-bold ${!context.line ? "bg-[#0b1f3a] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
+          className={`inline-flex min-h-8 items-center px-2.5 text-phx-xs font-bold ${!context.line ? "bg-[#0b1f3a] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
           href={rankHref(context, { line: null })}
         >
           Whole company
         </a>
         {board.lines.map((line) => (
           <a
-            className={`px-2 py-1 text-phx-3xs font-bold ${context.line === line ? "bg-[#0b1f3a] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
+            className={`inline-flex min-h-8 items-center px-2.5 text-phx-xs font-bold ${context.line === line ? "bg-[#0b1f3a] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
             href={rankHref(context, { line })}
             key={line}
           >

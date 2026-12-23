@@ -24,6 +24,7 @@ export default async function AdminVacationApprovalDetailPage({ params }: { para
   ]);
   return (
     <div className="space-y-5">
+      <h1 className="sr-only">Leave request</h1>
       <VacationRequestDetail detail={detail} backHref="/admin/approvals/vacation" whoElseIsOff={whoElseIsOff} earlierWaitingMessage={earlierWaitingMessage} />
     </div>
   );

@@ -1033,7 +1033,8 @@ export function MarketingRoiLiveTracker({
       <div className="flex flex-wrap items-center gap-2">
         {dataFrontier ? (
           <AdminInsightChip tone="slate">Validated sales through {monthLabel(dataFrontier)}</AdminInsightChip>
-        ) : (
+        ) : loading ? null : (
+          // Only once the read has answered: while it loads, "no data" is not known yet.
           <AdminInsightChip tone="orange">No validated sales data loaded</AdminInsightChip>
         )}
         {report?.includedRestricted ? <AdminInsightChip tone="orange">Includes confidential products</AdminInsightChip> : null}

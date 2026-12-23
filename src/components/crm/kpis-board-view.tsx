@@ -607,7 +607,7 @@ function KpiHero({ board, showTitle, solo }: { board: KpisBoard; showTitle: bool
             here as well printed the word KPIs twice on one screen under two different type scales.
             The VERDICT stays in both shells: it changes with the month and the period, so it
             belongs beside the numbers rather than in a shell header that is written once. */}
-        <div className={`relative min-w-0 flex-1 space-y-1.5 ${showTitle ? "pl-3.5" : ""}`}>
+        <div className={`relative min-w-0 basis-full space-y-1.5 sm:flex-1 ${showTitle ? "pl-3.5" : ""}`}>
           {showTitle ? (
             <>
               <span aria-hidden="true" className={pageHeaderRailClassName} />
@@ -617,7 +617,7 @@ function KpiHero({ board, showTitle, solo }: { board: KpisBoard; showTitle: bool
           ) : null}
           <p className={pageHeaderDescriptionClassName}>{verdict.headline}</p>
           {/* On the scale (was an off-scale 11px), and one step larger on a phone only. */}
-          <p className="text-phx-lg font-semibold uppercase tracking-[0.12em] text-slate-500 sm:text-phx-md">
+          <p className="text-phx-md font-semibold uppercase tracking-[0.08em] text-slate-500 sm:tracking-[0.12em]">
             {board.scopeLabel} · {board.monthLabel} · {board.range.periodLabel}
           </p>
         </div>

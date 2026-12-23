@@ -106,7 +106,7 @@ export default async function EmployeePortalTeamPerformancePage({
 
   return (
     <EmployeePortalPageShell
-      badge="Team Performance"
+      badge="Team"
       description={`${validPeriod ? `Period: ${toPeriodLabel(validPeriod)}` : "All periods"} across ${
         teamMemberCount > 0 ? medicalRepCountLabel(teamMemberCount) : "no available team data"
       }.`}

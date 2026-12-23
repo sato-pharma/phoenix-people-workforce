@@ -208,7 +208,7 @@
      ~4,800 call sites at once. */
 
   --phx-fs-4xs: 8px;
-  --phx-fs-3xs: 9px;
+  --phx-fs-3xs: 10px; /* was 9px: 82 labels on one phone screen of Phoenix Ranks (24 Dec 2026) */
   --phx-fs-2xs: 10px;
   --phx-fs-xs: 11px;
   --phx-fs-sm: 12px;
