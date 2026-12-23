@@ -254,6 +254,9 @@ export function runWorktreeProvisionAllTests() {
       // link was tried, so where linking is refused every session-start sweep left one more dated copy of
       // `.env.local` beside a file it had not replaced. Both halves can fail: the link, and the rename.
       const own = "PHOENIX_AUTH_SECRET=kept-when-the-link-fails\n";
+      // The copy made above carries this same second in its name, and a copy never overwrites one, so it is
+      // cleared first: left in place it stopped the second copy itself, and this passed on the broken code.
+      for (const name of aside) fs.rmSync(path.join(worktree, name));
       for (const step of ["linkSync", "renameSync"] as const) {
         const target = path.join(worktree, ".env.local");
         fs.rmSync(target);
