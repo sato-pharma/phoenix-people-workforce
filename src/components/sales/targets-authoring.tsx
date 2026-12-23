@@ -7,6 +7,7 @@ import { AlertTriangle, ChevronDown, ChevronRight, Download, Layers, Upload } fr
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LABEL_CLASS, SURFACE_CLASS, SectionCard, formatEgpFull, formatPeriod } from "@/components/sales/target-visuals";
+import { savedTargetsMessage } from "@/lib/sales/targets-save-message";
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 
@@ -572,7 +573,7 @@ export function TargetsAuthoring(props: {
       if (commit) {
         setPreview(null);
         setFile(null);
-        setMessage(`Saved ${json.upserted} target row(s).${json.errors?.length ? ` ${json.errors.length} row(s) rejected.` : ""}`);
+        setMessage(savedTargetsMessage(json));
         router.refresh();
       } else {
         setPreview({
@@ -631,7 +632,7 @@ export function TargetsAuthoring(props: {
       }
       setEdits({});
       setUnitEdits({});
-      setMessage(`Saved ${json.upserted} target row(s).${json.errors?.length ? ` ${json.errors.length} rejected.` : ""}`);
+      setMessage(savedTargetsMessage(json));
       router.refresh();
     } catch {
       setMessage("Save failed (network).");
