@@ -42620,6 +42620,39 @@ $$;
 ALTER FUNCTION public.phx_refuse_publication_delete() OWNER TO postgres;
 
 --
+-- Name: phx_register_failed_login(text, integer, integer, integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) RETURNS integer
+    LANGUAGE sql
+    SET search_path TO ''
+    AS $$
+  update public.app_auth_users as u
+  set
+    failed_login_attempts = case
+      when u.last_failed_login_at >= now() - make_interval(mins => p_window_minutes)
+        then u.failed_login_attempts + 1
+      else 1
+    end,
+    last_failed_login_at = now(),
+    locked_until = case
+      when (
+        case
+          when u.last_failed_login_at >= now() - make_interval(mins => p_window_minutes)
+            then u.failed_login_attempts + 1
+          else 1
+        end
+      ) >= p_max_failures
+        then now() + make_interval(mins => p_lock_minutes)
+      else u.locked_until
+    end
+  where lower(u.login_id) = lower(p_login_id)
+  returning u.failed_login_attempts;
+$$;
+
+ALTER FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) OWNER TO postgres;
+
+--
 -- Name: phx_reject_write_to_locked_closing(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -113023,6 +113056,13 @@ GRANT ALL ON FUNCTION public.phx_refuse_audit_trail_change() TO authenticated;
 
 REVOKE ALL ON FUNCTION public.phx_refuse_publication_delete() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_refuse_publication_delete() TO service_role;
+
+--
+-- Name: FUNCTION phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) TO service_role;
 
 --
 -- Name: FUNCTION phx_reject_write_to_locked_closing(); Type: ACL; Schema: public; Owner: postgres
