@@ -231,8 +231,8 @@ async function uncountedVisitTests() {
       },
     },
     async () => {
-      const flags = new Map(["held", "moved", "read", "typed"].map((id) => [id, ["coordinate_replay"]] as const));
-      const cases = await readUncountedFlaggedSaves(flags as ReadonlyMap<string, string[]>, new Set(["read"]));
+      const flags = new Map<string, string[]>(["held", "moved", "read", "typed"].map((id) => [id, ["coordinate_replay"]]));
+      const cases = await readUncountedFlaggedSaves(flags, new Set(["read"]));
       assert.deepEqual(
         cases,
         [{ day: "2026-11-02", flags: ["coordinate_replay"], kind: "visit", repKey: "ai0029" }],
