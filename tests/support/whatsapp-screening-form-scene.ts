@@ -102,7 +102,7 @@ export function scene(
       ats_whatsapp_auto_replies: [],
       ats_whatsapp_outbound_messages: [],
       ats_whatsapp_question_prompts: [],
-      ats_whatsapp_screening_questions: over.questions ?? QUESTIONS,
+      ats_whatsapp_screening_questions: [...(over.questions ?? QUESTIONS)],
       employees: [],
       au_v_canonical_areas: [
         { area_name: "Nasr City", code_region_code: "CA", is_active: true, sort_order: 1 },

@@ -102,7 +102,7 @@ import {
 // safe the same way: only `function` declarations cross it.
 import { askInChatInstead, sendScreeningForm } from "@/lib/recruitment/inbound/whatsapp-form-session";
 // A file sent right after they finished. The same kind of cycle, safe the same way.
-import { chatJustAnswered, repeatTheClosingLine } from "@/lib/recruitment/inbound/whatsapp-answered-chat";
+import { chatJustAnswered, openedByNobodysCv, repeatTheClosingLine } from "@/lib/recruitment/inbound/whatsapp-answered-chat";
 import {
   INTERRUPTED_AFTER_MS,
   isPlainAcknowledgement,
@@ -847,12 +847,14 @@ async function askAgain(
  * conversation exactly as it was read may send, so the question goes out once and is never a stale one.
  */
 async function claimReask(session: OpenSessionRow, cvWamid: string | null): Promise<boolean> {
+  // Their answers are found by the CV that opened the conversation. A newer file takes its place only while nothing
+  // is answered and that one was nobody's CV: on one phone the next file can be a brother's. The same person's newer
+  // CV takes it when it is read (newerCvTakesTheChat).
+  const takesItsPlace = Boolean(cvWamid) && !session.job_title_family && (await openedByNobodysCv(session).catch(() => false));
   const claim = recruitmentDb()
     .from(SESSIONS_TABLE)
     .update({
-      // Their answers are found by the CV that opened the conversation. The newest one takes its place
-      // only while nothing is answered: after that, what they said belongs to the CV they said it about.
-      ...(cvWamid && !session.job_title_family ? { cv_wamid: cvWamid } : {}),
+      ...(takesItsPlace ? { cv_wamid: cvWamid } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", session.id)

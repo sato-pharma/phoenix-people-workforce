@@ -26,14 +26,26 @@ import { containsArabicLetter } from "@/lib/text/arabic-fold";
 
 /**
  * What people type in front of a name: "Ph. Sara", "Eng/ Karim", "ص/ سارة", "Name: Sara". Counted as a word it is
- * everybody's given name. Any lone letter is one too. "السيد" is not here: it is a given name as well.
+ * everybody's given name. Any lone letter is one too, unless a vowel mark or an apostrophe follows it: the م of
+ * "مُحمد" and the A of "A'laa" are letters of the name. Not here: "السيد", a given name as well, and "Mrs." or
+ * "مدام", which can stand before the husband's.
  */
-const TITLES =
-  /^(?:[^\p{L}]*(?:\p{L}|dr|doctor|prof|professor|ph|phd|pharm|pharma|pharmd|pharmacist|eng|engineer|mr|mrs|ms|miss|vet|acc|accountant|name|(?:ال)?دكتور[ةه]?|صيدلي|صيدلاني[ةه]?|مهندس[ةه]?|طبيب[ةه]?|محاسب[ةه]?|(?:ال)?حاج[ةه]?|مدام|ال[اآ]نس[ةه]|الاسم)(?!\p{L}))+/iu;
+const TITLES = new RegExp(
+  `^(?:[^\\p{L}]*(?:${[
+    "\\p{L}|dr|doctor|prof|professor|ph|phd|pharm|pharma|pharmd|pharmacist|chemist|dentist|nurse|vet|eng|engineer|acc|accountant",
+    "mr|ms|miss|capt|captain|medical|rep|representative|bsc|sc|msc|mba|bachelor|cv|resume|of|name",
+    "(?:ال)?(?:دكتور[ةه]?|صيدلي|صيدلاني[ةه]?|كيميائي[ةه]?|مهندس[ةه]?|طبيب[ةه]?|ممرض[ةه]?|محاسب[ةه]?|[اأ]خصائي[ةه]?|[اأ]ستاذ[ةه]?|كابتن|حاج[ةه]?|[اآأ]نس[ةه]|اسم)",
+    "السيد[ةه]",
+  ].join("|")})(?![\\p{L}\\p{M}'’\`]))+`,
+  "iu",
+);
+
+/** One alphabet for a name in a fancy font, and nothing in front of it. */
+const untitled = (name: string) => name.normalize("NFKC").replace(TITLES, "");
 
 function nameWords(name: string): string[] {
-  const untitled = name.replace(TITLES, "");
-  return containsArabicLetter(untitled) ? personNameWords(untitled).map((part) => part.word) : latinNameWords(untitled);
+  const own = untitled(name);
+  return containsArabicLetter(own) ? personNameWords(own).map((part) => part.word) : latinNameWords(own);
 }
 
 /**
@@ -56,7 +68,7 @@ export function sameApplicantName(left: string, right: string): boolean {
 /** The given name as it was typed. Two that differ in a letter or a script may be two brothers. */
 function givenNameAsTyped(name: string): string | undefined {
   if (containsArabicLetter(name)) return nameWords(name)[0];
-  return name.replace(TITLES, "").toLowerCase().split(/[^\p{L}]+/u).find((word) => latinNameWords(word).length > 0);
+  return untitled(name).toLowerCase().split(/[^\p{L}]+/u).find((word) => latinNameWords(word).length > 0);
 }
 
 type ReadCv = { fields: ExtractedCandidateFields } | null;
@@ -96,28 +108,30 @@ function printedOnTheCv(read: ReadCv, fileName: string | null | undefined, chatN
 
 type Page = Pick<ReturnType<typeof printedOnTheCv>, "contacts" | "name">;
 
-/** Is a number or an email printed on both? By the last ten digits: a contact line can run two numbers together. */
-function shareAContact(a: Page, b: Page): boolean {
+/** Is a number printed on both? By the last ten digits: a contact line can run two numbers together. */
+function shareANumber(a: Page, b: Page): boolean {
   const oneNumber = (x: string, y: string) =>
     Math.min(x.length, y.length) >= 10 && (x.includes(y.slice(-10)) || y.includes(x.slice(-10)));
-  return a.contacts.some((x) =>
-    b.contacts.some((y) => (x.email && x.email === y.email) || (x.phone && y.phone && oneNumber(x.phone, y.phone))),
-  );
+  return a.contacts.some((x) => b.contacts.some((y) => x.phone && y.phone && oneNumber(x.phone, y.phone)));
 }
+
+const shareAnEmail = (a: Page, b: Page) => a.contacts.some((x) => x.email && b.contacts.some((y) => x.email === y.email));
 
 /**
  * Do two pages belong to one person, with nothing left to doubt?
- *   * The same number or email, unless the given names differ: a sister prints the family's number too.
+ *   * The same email, unless the given names differ.
  *   * Or the same name, when nothing printed speaks against it. When both print a number, or both an email, and
  *     they are not the same, the name has to be three words long with the given name spelled alike: "Ahmed
  *     Mohamed" is half of Egypt.
+ * 🔴 A shared number alone is nobody's proof: a sister prints the family's too, and a name the reader could not
+ * read, or one behind a title nobody listed above, looks like no difference at all.
  */
 function clearlyOnePerson(a: Page, b: Page): boolean {
   const [aWords, bWords] = [nameWords(a.name), nameWords(b.name)];
-  if (shareAContact(a, b)) return !aWords[0] || !bWords[0] || samePersonNameWord(aWords[0], bWords[0]);
+  if (shareAnEmail(a, b)) return !aWords[0] || !bWords[0] || samePersonNameWord(aWords[0], bWords[0]);
   if (!sameApplicantName(a.name, b.name)) return false;
   const bothPrint = (kind: "email" | "phone") => [a, b].every((page) => page.contacts.some((contact) => contact[kind]));
-  if (!bothPrint("email") && !bothPrint("phone")) return true;
+  if (shareANumber(a, b) || (!bothPrint("email") && !bothPrint("phone"))) return true;
   return Math.min(aWords.length, bWords.length) >= 3 && givenNameAsTyped(a.name) === givenNameAsTyped(b.name);
 }
 
@@ -129,16 +143,18 @@ export function clearlyOnePersonsCvs(left: ReadCv, right: ReadCv, chatName: stri
 /**
  * Is this the CV of whoever sent it? For somebody who had sent us none until now, so theirs is the one we are
  * waiting for. Every word of their WhatsApp name is on it, given name first ("Mohamed Adel" is not Mohamed Samir);
- * or it prints the number they write from, and that name is not somebody else's: a brother prints it too.
+ * or it prints the number they write from, and their given name, when WhatsApp shows one, is the one on it: a
+ * brother prints that number too, and "Sara Karim" is not Karim.
  */
 export function clearlyTheSendersCv(read: ReadCv, sender: { chatName: string | null; phone: string | null }): boolean {
   const cv = printedOnTheCv(read, null, sender.chatName);
   const [theirs, [printed]] = [nameWords(sender.chatName ?? ""), nameWords(cv.name)];
-  const isTheGivenName = (word: string) => Boolean(printed) && samePersonNameWord(word, printed);
-  if (theirs.length === 1 ? isTheGivenName(theirs[0]) : sameApplicantName(sender.chatName ?? "", cv.name)) return true;
+  if (!printed) return false;
+  const isTheGivenName = theirs.length > 0 && samePersonNameWord(theirs[0], printed);
+  if (theirs.length === 1 ? isTheGivenName : sameApplicantName(sender.chatName ?? "", cv.name)) return true;
   const phone = normalizePhone(sender.phone);
-  if (!phone || !shareAContact({ contacts: [{ email: null, phone, sure: true }], name: "" }, cv)) return false;
-  return theirs.length === 0 || !printed || theirs.some(isTheGivenName);
+  if (!phone || !shareANumber({ contacts: [{ email: null, phone, sure: true }], name: "" }, cv)) return false;
+  return theirs.length === 0 || isTheGivenName;
 }
 
 type FacebookApplicantRow = {

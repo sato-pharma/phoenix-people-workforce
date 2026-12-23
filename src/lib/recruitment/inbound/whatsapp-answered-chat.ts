@@ -12,10 +12,12 @@
 // Then, once the file has been read (the intake worker), what the repeated questions used to do by accident:
 //   * the same person, on a second record (from a phone, every new document starts one): the answers go on it too;
 //   * anybody else, sent from the same phone, has answered nothing and is asked.
+// Whose a conversation is comes from the file that opened it, so a later file waits until that one is read.
 // 🔴 A DOUBT IS ANYBODY ELSE. One question too many costs an applicant a minute; another person's answers on
 // their record, or a chat that never asks them, costs them the job.
 
 import { recruitmentDb, textOrNull } from "@/lib/recruitment/db";
+import { normalizePhone } from "@/lib/recruitment/candidate-matching";
 import type { ExtractedCandidateFields } from "@/lib/recruitment/cv-extraction-fields";
 import { clearlyOnePersonsCvs, clearlyTheSendersCv } from "@/lib/recruitment/inbound/facebook-cv-join";
 import { mergeExtraAnswers } from "@/lib/recruitment/inbound/whatsapp-answer-sync";
@@ -58,25 +60,33 @@ function endedOn(question: ScreeningQuestion, answer: string | undefined): boole
   return Boolean(given && question.endOn?.values.includes(given.value));
 }
 
-/**
- * The conversation this sender finished within the hour before `atMs`, when it holds an answer to every
- * question they are asked. A closed conversation says only that it is over, so the answers are what decide.
- * `finishedBy` leaves out one that finished after the file came. Throws on a failed read.
- */
-export async function chatJustAnswered(waId: string, atMs: number, finishedBy?: string): Promise<AnsweredChat | null> {
+/** Whether a finished conversation holds an answer to every question they are asked, and nobody has decided on them since. */
+async function answeredEverything(chat: Chat): Promise<boolean> {
+  const answers = chat.extra_answers;
+  if (firstUnansweredBuiltIn(chat, await loadSavedAudiences())) return false;
+  const active = await listActiveScreeningQuestions(chat.job_title_family);
+  if (nextActiveQuestion(active, new Set(Object.keys(answers)), answers)) return false;
+  if (active.some((question) => endedOn(question, answers[question.questionKey]))) return false;
+  return !(await candidateIsClosed(chat));
+}
+
+/** The last conversation this sender finished within the hour before `atMs`, not after `finishedBy`. Throws on a failed read. */
+async function lastFinishedChat(waId: string, atMs: number, finishedBy?: string): Promise<AnsweredChat | null> {
   let read = recruitmentDb().from(SESSIONS_TABLE).select(CHAT_COLUMNS).eq("wa_id", waId).not("completed_at", "is", null);
   if (finishedBy) read = read.lte("completed_at", finishedBy);
   const { data, error } = await read.order("completed_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw error;
   const chat = data as unknown as AnsweredChat | null;
-  if (!chat || atMs - Date.parse(chat.completed_at) >= ANSWERED_CHAT_MS) return null;
+  return chat && atMs - Date.parse(chat.completed_at) < ANSWERED_CHAT_MS ? chat : null;
+}
 
-  const answers = chat.extra_answers;
-  if (firstUnansweredBuiltIn(chat, await loadSavedAudiences())) return null;
-  const active = await listActiveScreeningQuestions(chat.job_title_family);
-  if (nextActiveQuestion(active, new Set(Object.keys(answers)), answers)) return null;
-  if (active.some((question) => endedOn(question, answers[question.questionKey]))) return null;
-  return (await candidateIsClosed(chat)) ? null : chat;
+/**
+ * That conversation, when it holds an answer to every question they are asked. A closed conversation says only
+ * that it is over, so the answers are what decide. Throws on a failed read.
+ */
+export async function chatJustAnswered(waId: string, atMs: number): Promise<AnsweredChat | null> {
+  const chat = await lastFinishedChat(waId, atMs);
+  return chat && (await answeredEverything(chat)) ? chat : null;
 }
 
 /**
@@ -130,8 +140,10 @@ async function chatsThatHour(waId: string, atMs: number): Promise<Chat[]> {
   );
 }
 
+type OpenedBy = Pick<Chat, "applied_candidate_id" | "cv_wamid" | "id" | "wa_id">;
+
 /** The file that opened the conversation is still waiting to be read, so whose it is will be known then. */
-async function openingFileIsWaiting(chat: Chat): Promise<boolean> {
+async function openingFileIsWaiting(chat: OpenedBy): Promise<boolean> {
   if (!chat.cv_wamid) return false;
   const { data, error } = await recruitmentDb()
     .from("ats_inbound_intake_queue")
@@ -144,16 +156,43 @@ async function openingFileIsWaiting(chat: Chat): Promise<boolean> {
   return (data ?? []).length > 0;
 }
 
-/** Somebody whose role we have, and who was not turned down since, has been asked before, on this phone or another. */
-async function isApplyingAlready(candidateId: string): Promise<boolean> {
+const ownersOf = (chats: readonly OpenedBy[]) => linkSessionsToCandidates(chats, SURE_SESSION_LINK_RULES);
+
+/**
+ * The file that opened the conversation has been read and was nobody's CV, a photo say, so the next one can stand
+ * in its place. Once it is somebody's, or may still turn out to be, their answers stay with it.
+ */
+export async function openedByNobodysCv(chat: OpenedBy): Promise<boolean> {
+  return !(await openingFileIsWaiting(chat)) && (await ownersOf([chat])).size === 0;
+}
+
+type OnFile = {
+  archived_at: string | null;
+  declared_role_family: string | null;
+  phone_norm: string | null;
+  source: string | null;
+  status: string | null;
+  whatsapp: string | null;
+};
+
+async function recordOf(candidateId: string): Promise<OnFile | null> {
   const { data, error } = await recruitmentDb()
     .from("ats_candidates")
-    .select("archived_at,declared_role_family,status")
+    .select("archived_at,declared_role_family,phone_norm,source,status,whatsapp")
     .eq("id", candidateId)
     .maybeSingle();
   if (error) throw error;
-  const person = data as { archived_at: string | null; declared_role_family: string | null; status: string | null } | null;
-  return Boolean(textOrNull(person?.declared_role_family)) && person?.status !== "rejected" && !person?.archived_at;
+  return data as OnFile | null;
+}
+
+/** Somebody whose role we have, and who was not turned down since, has been asked before, on this phone or another. */
+const isApplyingAlready = (record: OnFile | null) =>
+  Boolean(textOrNull(record?.declared_role_family)) && record?.status !== "rejected" && !record?.archived_at;
+
+/** They gave this very number on a Facebook hiring form, and the CV joined that record by the name on it. */
+function gaveThisNumber(record: OnFile | null, senderPhone: string | null): boolean {
+  const sender = normalizePhone(senderPhone);
+  return record?.source === "facebook" && Boolean(sender) && [record.phone_norm, normalizePhone(record.whatsapp)].includes(sender);
 }
 
 /**
@@ -178,35 +217,76 @@ export async function settleFileAfterAnsweredChat(input: {
   const { candidateId, contactName } = input;
   const queuedMs = Date.parse(input.queuedAt);
   const sentMs = Date.parse(input.sentAt ?? "") || queuedMs;
-  if (!(await chatJustAnswered(input.waId, sentMs, new Date(queuedMs + QUEUED_FIRST_MS).toISOString()))) return false;
+  // The hour alone: the webhook went by the answers, and a decision or a new question since must not leave this
+  // file with no question and no answers.
+  if (!(await lastFinishedChat(input.waId, sentMs, new Date(queuedMs + QUEUED_FIRST_MS).toISOString()))) return false;
+  const thatHour = await chatsThatHour(input.waId, sentMs);
+  if (thatHour.some((chat) => chat.cv_wamid === input.cvWamid)) return false;
 
-  // One phone can have answered for two people that hour. Each one's files go to their own conversation.
-  const chats = await chatsThatHour(input.waId, sentMs);
-  const owners = await linkSessionsToCandidates(chats, SURE_SESSION_LINK_RULES);
+  // One phone can have answered for two people that hour. Each one's files go to their own conversation, and one
+  // that ended half-way or on an answer is nobody's reason to stay quiet.
+  const chats: Chat[] = [];
+  for (const chat of thatHour) if (!chat.completed_at || (await answeredEverything(chat))) chats.push(chat);
+  const owners = await ownersOf(chats);
   if ([...owners.values()].includes(candidateId)) return false;
+  for (const chat of chats) {
+    if (!owners.has(chat.id) && (await openingFileIsWaiting(chat))) throw new Error("The file that opened this WhatsApp chat is still being read");
+  }
 
-  const read = await cvsOnRecord(candidateId);
+  const [read, record] = await Promise.all([cvsOnRecord(candidateId), recordOf(candidateId)]);
+  const isTheSenders =
+    gaveThisNumber(record, input.senderPhone) ||
+    read.some((cv) => clearlyTheSendersCv(cv, { chatName: contactName, phone: input.senderPhone }));
   for (const held of chats) {
     const owner = owners.get(held.id);
     const theirs = owner ? await cvsOnRecord(owner) : [];
-    const isTheirs = read.some((cv) =>
-      owner
-        ? theirs.some((known) => clearlyOnePersonsCvs(known, cv, contactName))
-        : clearlyTheSendersCv(cv, { chatName: contactName, phone: input.senderPhone }),
-    );
+    const isTheirs = owner ? read.some((cv) => theirs.some((known) => clearlyOnePersonsCvs(known, cv, contactName))) : isTheSenders;
     if (!isTheirs) continue;
     if (held.completed_at) {
       // The link comes last: a try that stops half-way is repeated whole. The conversation stays with the person
       // it was held about; a second record only gets the answers.
       await mergeExtraAnswers(candidateId, held.extra_answers, { keepHrAnswers: true });
-      await writeClassification(candidateId, held, { finished: true, link: !owner && !(await openingFileIsWaiting(held)) });
+      await writeClassification(candidateId, held, { finished: true, link: !owner });
     }
     return true;
   }
 
-  // Nobody is asked while this phone is still answering for somebody, or while HR is writing to it.
-  if (chats.some((held) => !held.completed_at) || (await isApplyingAlready(candidateId))) return true;
-  if ((await conversationHold(chats[0])) === "person") return true;
+  // Nobody is asked while this phone is still answering for somebody, or while HR is writing to it. Nor is somebody
+  // we have asked before, unless answers are left here that may be theirs: asking again is better than losing them.
+  const leftWithNobody = chats.some((chat) => chat.completed_at && !owners.has(chat.id));
+  if (chats.some((chat) => !chat.completed_at) || (isApplyingAlready(record) && !leftWithNobody)) return true;
+  if ((await conversationHold(thatHour[0])) === "person") return true;
+  // Nor a phone whose owner has the job since: what comes from it now is a paper for that.
+  const holders = await Promise.all([...(await ownersOf(thatHour)).values()].map(recordOf));
+  if (holders.some((holder) => holder?.status === "hired")) return true;
   await openConversation({ cvWamid: input.cvWamid, phoneNumberId: input.phoneNumberId, waId: input.waId });
   return true;
+}
+
+/**
+ * A CV read while question one still waits. Nothing is answered yet, so when it is clearly the same person's newer
+ * one it takes the conversation, and the answers will be on the CV they sent last. Anybody else's leaves it alone.
+ * Best effort: a failed read leaves the conversation with the first.
+ */
+export async function newerCvTakesTheChat(input: { candidateId: string; contactName: string | null; cvWamid: string; waId: string }): Promise<void> {
+  const { data, error } = await recruitmentDb()
+    .from(SESSIONS_TABLE)
+    .select(CHAT_COLUMNS)
+    .eq("wa_id", input.waId)
+    .is("completed_at", null)
+    .is("applied_candidate_id", null)
+    .maybeSingle();
+  if (error) throw error;
+  const chat = data as unknown as Chat | null;
+  const owner = chat && (await ownersOf([chat])).get(chat.id);
+  if (!chat || !owner || owner === input.candidateId) return;
+  const [theirs, read] = await Promise.all([cvsOnRecord(owner), cvsOnRecord(input.candidateId)]);
+  if (!read.some((cv) => theirs.some((known) => clearlyOnePersonsCvs(known, cv, input.contactName)))) return;
+  // Only while no job is chosen, and the write is what says so: they may be answering at this very moment.
+  const { error: failed } = await recruitmentDb()
+    .from(SESSIONS_TABLE)
+    .update({ cv_wamid: input.cvWamid })
+    .eq("id", chat.id)
+    .is("job_title_family", null);
+  if (failed) throw failed;
 }

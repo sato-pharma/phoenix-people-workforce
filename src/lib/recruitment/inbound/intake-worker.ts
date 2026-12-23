@@ -18,7 +18,7 @@ import { applyPendingClassification, sweepFinishedClassifications } from "@/lib/
 import { resumeInterruptedConversations } from "@/lib/recruitment/inbound/whatsapp-form-session";
 import { keepScreeningFormReady } from "@/lib/recruitment/inbound/whatsapp-form-publish";
 import { isScreeningFormEnabled } from "@/lib/recruitment/recruitment-settings-db";
-import { settleFileAfterAnsweredChat } from "@/lib/recruitment/inbound/whatsapp-answered-chat";
+import { newerCvTakesTheChat, settleFileAfterAnsweredChat } from "@/lib/recruitment/inbound/whatsapp-answered-chat";
 import { decideWhatsAppCvFollowUps } from "@/lib/recruitment/inbound/whatsapp-cv-follow-ups";
 import { applyPendingExtraAnswers } from "@/lib/recruitment/inbound/whatsapp-screening-questions-session";
 import {
@@ -206,6 +206,9 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload, row: InboundQue
       unsettled = error;
     }
     if (!settled && !unsettled) {
+      if (payload.historical !== true) {
+        await newerCvTakesTheChat({ candidateId: result.candidateId, contactName: payload.contactName, cvWamid: payload.wamid, waId }).catch(() => {});
+      }
       await applyPendingClassification({ candidateId: result.candidateId, waId }).catch(() => {});
       // Same race, for the admin-defined extra questions that can finish after the fixed six.
       await applyPendingExtraAnswers({ candidateId: result.candidateId, waId }).catch(() => {});

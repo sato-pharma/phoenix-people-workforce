@@ -206,7 +206,9 @@ export function filterRows(rows: Row[], params: URLSearchParams): Row[] {
   if (order) {
     const keys = order.split(",").map((part) => {
       const [column, ...modifiers] = part.split(".");
-      return { column, descending: modifiers.includes("desc"), nullsFirst: modifiers.includes("nullsfirst") };
+      const descending = modifiers.includes("desc");
+      // As Postgres does: an empty value comes first in a descending order, unless the query says otherwise.
+      return { column, descending, nullsFirst: descending ? !modifiers.includes("nullslast") : modifiers.includes("nullsfirst") };
     });
     out = [...out].sort((left, right) => {
       for (const key of keys) {
