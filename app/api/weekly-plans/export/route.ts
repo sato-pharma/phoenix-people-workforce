@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { cairoTodayIso } from "@/lib/crm/dates";
 import { buildEmployeePlansPdf, buildEmployeePlansWorkbook } from "@/lib/weekly-planning/export";
 import { isDistrictManagerPlanTitle } from "@/lib/weekly-planning/plan-v1";
 import { getEmployeePlansWorkspace, type EmployeePlan } from "@/lib/weekly-planning/service";
@@ -28,8 +29,9 @@ function jsonError(error: unknown) {
   );
 }
 
+// The Cairo day: a file downloaded just after midnight must not be named for yesterday.
 function fileDate() {
-  return new Date().toISOString().slice(0, 10);
+  return cairoTodayIso();
 }
 
 function plansForScope(workspacePlans: EmployeePlan[], scope: string, accessHrId: string | null | undefined, canAcknowledgeHr: boolean) {

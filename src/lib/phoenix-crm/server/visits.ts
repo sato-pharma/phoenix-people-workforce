@@ -1703,6 +1703,9 @@ async function fileAsOwnSingleVisit(viewer: PhoenixCrmViewer, visitId: string, v
     products: visit.products,
     comment: visit.comment,
     slotId,
+    // "My own visit" is confirmed on Add visit as "On your own": the answer goes with it, so a doctor planned on a
+    // With my manager half never names the managers of that plan.
+    companionHrIds: [],
     pin: { lat: visit.lat, lon: visit.lon, accuracyMeters: visit.accuracyMeters },
     test: isTest,
   });

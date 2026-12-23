@@ -88,6 +88,7 @@ import {
   type ManagerSlotKind,
   type ManagerWeekState,
 } from "@/lib/phoenix-crm/manager-plan-rules";
+import { PLAN_HALVES_IN_ONE_SAVE_MAX, savePlanHalvesInOrder } from "@/lib/phoenix-crm/manager-plan-save-run";
 import { planDueLabel } from "@/lib/phoenix-crm/plan-rules";
 import { managerChain, personKey, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { canEnterMissedRecords, regionalReportWorlds, testModeFor, worldFor, type PhoenixCrmViewer, type TestWorldRead } from "@/lib/phoenix-crm/server/access";
@@ -1156,6 +1157,23 @@ function plansCustomersOptional(viewer: Pick<PhoenixCrmViewer, "role">, writer: 
 }
 
 /**
+ * POST: several half-days in one request, as the page sends them while it closes. Each is `saveManagerPlanSlot`'s own save,
+ * with the version the one before it left, so the second is never refused over the first.
+ */
+export async function saveManagerPlanHalves(viewer: PhoenixCrmViewer, raw: unknown): Promise<ManagerPlanBoardView> {
+  const { halves, expectedVersion, ...week } = record(raw);
+  if (!Array.isArray(halves) || halves.length === 0 || halves.length > PLAN_HALVES_IN_ONE_SAVE_MAX) {
+    throw validationError("These half-days could not be read. Reload the page.");
+  }
+  return savePlanHalvesInOrder(
+    halves,
+    expectedVersion,
+    (half, version) => saveManagerPlanSlot(viewer, { ...record(half), ...week, expectedVersion: version }),
+    (board) => board.plan?.version ?? null,
+  );
+}
+
+/**
  * POST: set, change or clear ONE half-day of his own week. The screen sends the plan version it showed;
  * the database refuses the save when another screen moved the week first. Answers with the board as it
  * now stands.
@@ -1713,7 +1731,7 @@ export async function runManagerPlanEditExpiry(): Promise<{ expired: number; tol
   logWarning("Phoenix CRM closed district-manager asks to edit a week that had passed", {
     labels: { event: "phoenix_crm_manager_plan_edit_expired", count: String(expired.length) },
   });
-  const org = await loadPhoenixCrmOrg();
+  let org: Awaited<ReturnType<typeof loadPhoenixCrmOrg>> | null = null;
   let told = 0;
   for (const row of expired) {
     const managerHrId = personKey(textOrNull(row.manager_hr_id));
@@ -1721,15 +1739,26 @@ export async function runManagerPlanEditExpiry(): Promise<{ expired: number; tol
     const planId = textOrNull(row.plan_id);
     const isTest = row.is_test === true;
     if (!managerHrId || !requestId || !planId) continue;
-    const plan = await loadManagerPlanRow(planId, isTest);
-    if (!plan) continue;
-    await tellManagerPlan(
-      { org },
-      plan,
-      { step: "edit_expired", recipientHrId: managerHrId, actorHrId: null, recordId: requestId, version: 0, note: null, customerName: null, byAdministrator: false },
-      isTest,
-    );
-    told += 1;
+    // The asks are already closed in the database, so the next run finds nothing left to expire: one failed read
+    // must never leave the managers after it untold. Each ask is its own attempt, and its failure is logged.
+    try {
+      org ??= await loadPhoenixCrmOrg();
+      const plan = await loadManagerPlanRow(planId, isTest);
+      if (!plan) continue;
+      await tellManagerPlan(
+        { org },
+        plan,
+        { step: "edit_expired", recipientHrId: managerHrId, actorHrId: null, recordId: requestId, version: 0, note: null, customerName: null, byAdministrator: false },
+        isTest,
+      );
+      told += 1;
+    } catch (error) {
+      logError("Phoenix CRM could not tell a manager that an ask to edit a week was closed", {
+        error,
+        labels: { event: "phoenix_crm_manager_plan_edit_expired_untold" },
+        context: { managerHrId, planId, requestId },
+      });
+    }
   }
   return { expired: expired.length, told };
 }

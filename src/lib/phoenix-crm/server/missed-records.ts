@@ -8,7 +8,7 @@
  *
  * 🔴 IT ADDS WHAT IS MISSING AND NEVER REWRITES WHAT THE REP RECORDED. A visit is one a customer a day,
  * so a customer the rep already saw that day cannot be entered again (`already_visited`); a day the
- * rep recorded himself stays his (`activityIsRepsOwn`), and only what the Super Admin entered can be
+ * rep recorded himself stays his (`enteredByAdmin` false), and only what the Super Admin entered can be
  * changed or cleared by him.
  *
  * 🔴 A VISIT ENTERED HERE HAS NO LOCATION, AND NOTHING THAT JUDGES A REP READS IT AS ONE. He was not at

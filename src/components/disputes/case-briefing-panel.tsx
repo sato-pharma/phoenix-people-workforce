@@ -35,6 +35,11 @@ function Statements({ answer }: { answer: AssistAnswer }) {
           The case has changed since this was written. Read it again for the current record.
         </p>
       ) : null}
+      {answer.id === null ? (
+        <p className="border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">
+          This could not be saved, so it will not be here when you open the case again.
+        </p>
+      ) : null}
       {answer.statements.length === 0 ? (
         <p className="text-sm text-slate-500">Nothing could be stated from the records on file.</p>
       ) : (

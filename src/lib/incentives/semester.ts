@@ -96,11 +96,69 @@ export type IncentiveWindow = {
   complete: boolean;
 };
 
+/** The last month a FINISHED semester stays on the tab: the month it is paid in (owner, 23 Dec 2026:
+ * "the semester 1 incentive … is to be paid during August, and … the semester 2 incentive … in Feb
+ * the next year"). */
+export const SEMESTER_1_PAY_MONTH = 8;
+export const SEMESTER_2_PAY_MONTH = 2;
+
+/**
+ * The semester the incentive is shown for on `todayPeriod` — still the calendar, never the data.
+ *
+ * A finished semester stays in view until the end of the month it is paid in, then the running one
+ * takes over: January and February show Semester 2 of the year before, March to August show
+ * Semester 1, September to December show Semester 2.
+ *
+ * It used to be the semester containing today, and a month's closing is published only after the
+ * month ends: on 1 January the tab moved to a semester with nothing in it, December arrived after
+ * that, and the finished semester's final figure was never shown to anybody — not while it was being
+ * paid, and not in the stored "shown figure" either. Returns null for a malformed period.
+ */
+export function resolveIncentiveSemesterKey(
+  todayPeriod: PeriodKey | null | undefined,
+  serviceStart?: string | null,
+): SemesterKey | null {
+  if (!isPeriodKey(todayPeriod)) return null;
+  const [yearText, monthText] = todayPeriod.split("-");
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const shown = month <= SEMESTER_2_PAY_MONTH ? `${year - 1}-S2` : `${year}-S${month <= SEMESTER_1_PAY_MONTH ? 1 : 2}`;
+  // Someone who joined after that semester ended has no part in it: they read the running one.
+  const startPeriod = serviceStartPeriod(serviceStart);
+  const lastPeriod = semesterPeriods(shown)[SEMESTER_MONTH_COUNT - 1];
+  return startPeriod && startPeriod > lastPeriod ? resolveSemesterKey(todayPeriod) : shown;
+}
+
+/** The month a person's service starts in, from a date or a period. Null when unknown. */
+function serviceStartPeriod(serviceStart: string | null | undefined): PeriodKey | null {
+  const period = String(serviceStart ?? "").slice(0, 7);
+  return isPeriodKey(period) ? period : null;
+}
+
+/** The month a semester is paid in: August for Semester 1, February of the next year for Semester 2. */
+export function semesterPayPeriod(semester: SemesterKey): PeriodKey {
+  const [yearText, half] = semester.split("-S");
+  return half === "2"
+    ? `${Number(yearText) + 1}-${String(SEMESTER_2_PAY_MONTH).padStart(2, "0")}`
+    : `${yearText}-${String(SEMESTER_1_PAY_MONTH).padStart(2, "0")}`;
+}
+
+/** True once the semester's last month is over. */
+export function isSemesterFinished(semester: SemesterKey, todayPeriod: PeriodKey): boolean {
+  return isPeriodKey(todayPeriod) && semesterPeriods(semester)[SEMESTER_MONTH_COUNT - 1] < todayPeriod;
+}
+
+/** "February 2027" from "2027-02". */
+export function periodMonthLabel(period: PeriodKey): string {
+  return new Date(`${period}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC", year: "numeric" });
+}
+
 /**
  * Which semester window applies, and how much of it this rep actually has.
  *
- * The semester is the CALENDAR one containing `todayPeriod`. Today (September 2026) that is
- * Semester 2, and every rep is scored on it whether or not any of it has been uploaded for them yet.
+ * The semester is a CALENDAR fact read from `todayPeriod` (`resolveIncentiveSemesterKey`): the one
+ * being paid until its pay month ends, then the running one. Every rep is scored on it whether or
+ * not any of it has been uploaded for them yet.
  *
  * It used to be anchored on the rep's LATEST data period instead, and that was a live landmine: the
  * displayed payout would flip from Semester 1 to Semester 2 for every rep the instant a July batch
@@ -116,13 +174,19 @@ export type IncentiveWindow = {
  *
  * `todayPeriod` also separates a gap from a month that has not happened yet, and is passed in rather
  * than read from a clock so the boundary is testable.
+ *
+ * `serviceStart` is the day the person's service began: a month before it is not a gap, they were not
+ * here. `semester` asks for one semester by name, for the running one shown beside a finished one.
  */
 export function resolveIncentiveWindow(input: {
   periods: readonly (PeriodKey | null | undefined)[];
+  semester?: SemesterKey | null;
+  serviceStart?: string | null;
   todayPeriod: PeriodKey;
 }): IncentiveWindow | null {
-  const semester = resolveSemesterKey(input.todayPeriod);
+  const semester = input.semester ?? resolveIncentiveSemesterKey(input.todayPeriod, input.serviceStart);
   if (!semester) return null;
+  const startPeriod = serviceStartPeriod(input.serviceStart);
 
   // Periods outside the semester are not "extra data" — they belong to a closed payout and are
   // simply not part of this window. They drop out because `all` only contains the semester's months.
@@ -134,7 +198,9 @@ export function resolveIncentiveWindow(input: {
   // A period is only "missing" once it is over. `todayPeriod` itself counts as elapsed for this
   // purpose only when it already carries data; an in-flight month with nothing uploaded yet is
   // reported as remaining, because calling it a gap would flag every rep for most of every month.
-  const missing = all.filter((period) => !presentSet.has(period) && period < input.todayPeriod);
+  const missing = all.filter(
+    (period) => !presentSet.has(period) && period < input.todayPeriod && !(startPeriod && period < startPeriod),
+  );
   const remaining = all.filter((period) => !presentSet.has(period) && period >= input.todayPeriod);
 
   return {
