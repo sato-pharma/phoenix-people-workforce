@@ -1,9 +1,10 @@
 "use client";
 
-import { Eye, FileUp, FolderOpen, Loader2 } from "lucide-react";
+import { Eye, EyeOff, FileUp, FolderOpen, Loader2 } from "lucide-react";
 import * as React from "react";
 
 import { AdminTableShell } from "@/components/admin/admin-design-system";
+import { ScanPaperView } from "@/components/hiring-documents/scan-paper-view";
 import { Button } from "@/components/ui/button";
 import { FieldLabel } from "@/components/ui/form-kit";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -74,13 +75,6 @@ const headingClassName = "text-phx-2xs font-black uppercase tracking-[0.12em] te
 
 const files = (count: number) => `${count} ${count === 1 ? "file" : "files"}`;
 
-function openInNewTab(file: File) {
-  const url = URL.createObjectURL(file);
-  window.open(url, "_blank", "noopener");
-  // The new tab has read it long before this; without it every look holds the file in memory for the whole day.
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
 /**
  * The office scanner's inbox (owner, 23 Dec 2026). Scans come from the scanner's own folder, or are dropped here.
  * Phoenix files the ones it is sure of and asks about the rest; the rule for "sure" is `scan-match.ts`.
@@ -94,6 +88,8 @@ export function HiringScanInbox({ documents, employees, leavers, onAsking, onCha
   const [unreadable, setUnreadable] = React.useState(0);
   const [refused, setRefused] = React.useState(0);
   const [over, setOver] = React.useState(false);
+  /** The one paper drawn open beside its question. One at a time: a drawn page holds a lot of memory. */
+  const [openId, setOpenId] = React.useState<string | null>(null);
 
   const inputRef = React.useRef<HTMLInputElement>(null);
   const handledRef = React.useRef<Set<string>>(new Set());
@@ -483,11 +479,18 @@ export function HiringScanInbox({ documents, employees, leavers, onAsking, onCha
                       ) : null}
                       <p className="mt-0.5 break-words text-phx-xs font-semibold text-phx-ink-soft">{row.file.name}</p>
                     </div>
-                    <Button className="h-9 gap-2" onClick={() => openInNewTab(row.file)} type="button" variant="secondary">
-                      <Eye aria-hidden className="h-4 w-4" />
-                      See the paper
+                    <Button
+                      aria-expanded={openId === row.id}
+                      className="h-9 gap-2"
+                      onClick={() => setOpenId(openId === row.id ? null : row.id)}
+                      type="button"
+                      variant="secondary"
+                    >
+                      {openId === row.id ? <EyeOff aria-hidden className="h-4 w-4" /> : <Eye aria-hidden className="h-4 w-4" />}
+                      {openId === row.id ? "Hide the paper" : "See the paper"}
                     </Button>
                   </div>
+                  {openId === row.id ? <ScanPaperView file={row.file} /> : null}
                   {row.state === "failed" ? (
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Button className="h-9" onClick={() => change(row.id, { state: "waiting" })} type="button">

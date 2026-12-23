@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { PDFDocument } from "pdf-lib";
 
@@ -195,6 +195,13 @@ function testTheDoor() {
   assert.ok(answer.includes("nameOnPaper") && !answer.includes("nationalId"), "the ID number read off a paper never leaves the server");
 }
 
+function testTheLook() {
+  const screen = stripComments(readFileSync("src/components/hiring-documents/hiring-scan-inbox.tsx", "utf8"));
+  const view = stripComments(readFileSync("src/components/hiring-documents/scan-paper-view.tsx", "utf8"));
+  assert.ok(screen.includes("<ScanPaperView file={row.file}") && !screen.includes("window.open("), "a paper asked about is drawn beside its question: a browser set to download PDFs shows nothing in a new tab");
+  assert.ok(view.includes('wasmUrl: "/pdfjs/wasm/"') && existsSync("public/pdfjs/wasm/jbig2.wasm"), "without the decoder a scan stored as JBIG2 is drawn blank");
+}
+
 export async function runHiringScanInboxTests() {
   testNames();
   testWhatFilesAlone();
@@ -203,4 +210,5 @@ export async function runHiringScanInboxTests() {
   await testTheReader();
   testTheFolder();
   testTheDoor();
+  testTheLook();
 }
