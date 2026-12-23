@@ -34,6 +34,7 @@ import { stripComments } from "./support/comment-strip.ts";
 const EXCLUDED = [
   { pattern: "api/devices/headwind/upload$", sample: "/api/devices/headwind/upload", file: "app/api/devices/headwind/upload/route.ts", auth: 'assertPermission(access, "company_devices", "approve")' },
   { pattern: "api/hiring-documents/files$", sample: "/api/hiring-documents/files", file: "app/api/hiring-documents/files/route.ts", auth: 'assertPermission(access, "employee_documents", "update")' },
+  { pattern: "api/hiring-documents/scan-inbox$", sample: "/api/hiring-documents/scan-inbox", file: "app/api/hiring-documents/scan-inbox/route.ts", auth: 'assertPermission(access, "employee_documents", "update")' },
   { pattern: "api/medical-insurance/documents$", sample: "/api/medical-insurance/documents", file: "app/api/medical-insurance/documents/route.ts", auth: 'assertPermission(access, "medical_insurance", "update")' },
   { pattern: "api/medical-insurance/invoices$", sample: "/api/medical-insurance/invoices", file: "app/api/medical-insurance/invoices/route.ts", auth: 'assertPermission(access, "medical_insurance_invoices", "create")' },
   { pattern: "api/medical-insurance/invoices/documents$", sample: "/api/medical-insurance/invoices/documents", file: "app/api/medical-insurance/invoices/documents/route.ts", auth: 'assertPermission(access, "medical_insurance_invoices", "update")' },

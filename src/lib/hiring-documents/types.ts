@@ -88,6 +88,8 @@ export type AttachHiringDocumentFilesInput = {
    * photo against "(6) personal photos", where HR still collects the six prints (owner, 2026-10-08).
    */
   markSubmitted?: boolean;
+  /** Set when Phoenix chose the person itself, off a scan (`scan-inbox.ts`). The audit row then says by what. */
+  matchedBy?: "name" | "national_id";
   scanMode?: HiringDocumentScanMode;
   uploadedByHrId: string | null;
 };

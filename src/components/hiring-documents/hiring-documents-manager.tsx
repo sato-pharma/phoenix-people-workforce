@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { HiringDocumentCapture } from "@/components/hiring-documents/hiring-document-capture";
 import { HiringJoinersPanel } from "@/components/hiring-documents/hiring-joiners-panel";
 import { HiringLeaversPanel, useHiringLeavers } from "@/components/hiring-documents/hiring-leavers-panel";
+import { HiringScanInbox } from "@/components/hiring-documents/hiring-scan-inbox";
 import { FieldLabel } from "@/components/ui/form-kit";
 import { Input } from "@/components/ui/input";
 import { PortalDesktopTable } from "@/components/employee-portal/portal-primitives";
@@ -139,6 +140,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
   const [activeTab, setActiveTab] = React.useState<ActiveTab>("joiners");
   const leavers = useHiringLeavers();
   const [arrivingCount, setArrivingCount] = React.useState<number | null>(null);
+  const [scansAsking, setScansAsking] = React.useState(0);
   // Whose papers are open beneath their row: one person at a time.
   const [openHrId, setOpenHrId] = React.useState<string | null>(null);
   const [data, setData] = React.useState<HiringDocumentsDashboardData | null>(initialData);
@@ -380,7 +382,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
     setError(null);
   }
 
-  // The press can come from far down a long list, so the tab it opens starts off the screen. Follow it.
+  // The press can come from far down a long list, so the form it opens starts off the screen. Follow it.
   React.useEffect(() => {
     if (captureTarget) captureSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [captureTarget]);
@@ -553,7 +555,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
     { id: "joiners", label: arrivingCount === null ? "Joiners arriving" : `Joiners arriving · ${arrivingCount}` },
     { id: "leavers", label: leavers.data ? `Leavers · ${leavers.data.leavers.length}` : "Leavers" },
     { id: "documents", label: `All employees · ${employees.length}` },
-    { id: "capture", label: "Scan & Upload" },
+    { id: "capture", label: scansAsking > 0 ? `Scan & Upload · ${scansAsking} to answer` : "Scan & Upload" },
     ...(canEditChecklist ? [{ id: "control" as const, label: "Checklist" }] : []),
   ];
 
@@ -737,7 +739,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
         </dl>
       ) : null}
 
-      <div className="scroll-mt-4" ref={captureSectionRef}>
+      <div>
         <div aria-label="Hiring documents sections" className="grid grid-cols-2 border-b border-phx-line sm:flex sm:flex-wrap" role="tablist">
           {tabs.map((tab) => (
             <button
@@ -782,25 +784,41 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
             />
           </div>
 
+          {/* Mounted on every tab as well: the pile goes on being read, and its questions wait, while HR works elsewhere. */}
+          {canManage ? (
+            <div className={activeTab === "capture" ? "mb-4" : "hidden"}>
+              <HiringScanInbox
+                documents={documents}
+                employees={employees}
+                leavers={leavers.data?.leavers ?? []}
+                onAsking={setScansAsking}
+                onChanged={refreshDashboard}
+                onOpenPaper={openCapture}
+              />
+            </div>
+          ) : null}
+
           {activeTab === "capture" ? (
-            <AdminTableShell
-              description="Photograph a document and Phoenix turns the pages into one clean PDF, or upload a file the office scanner already produced. Attaching a document ticks it on the checklist."
-              title="Scan & Upload"
-            >
-              <div className="p-4">
-                <HiringDocumentCapture
-                  canManage={canManage}
-                  canRemoveFiles={canRemoveFiles}
-                  documents={documents}
-                  employees={employees}
-                  initialDocumentId={captureTarget?.documentId ?? null}
-                  initialEmployeeHrId={captureTarget?.employeeHrId ?? null}
-                  key={`${captureTarget?.employeeHrId ?? ""}:${captureTarget?.documentId ?? ""}`}
-                  leavers={leavers.data?.leavers ?? []}
-                  onChanged={refreshDashboard}
-                />
-              </div>
-            </AdminTableShell>
+            <div className="scroll-mt-4" ref={captureSectionRef}>
+              <AdminTableShell
+                description="Photograph a document and Phoenix turns the pages into one clean PDF, or upload a file for the person and paper you choose. Attaching a document ticks it on the checklist."
+                title="One person, one paper"
+              >
+                <div className="p-4">
+                  <HiringDocumentCapture
+                    canManage={canManage}
+                    canRemoveFiles={canRemoveFiles}
+                    documents={documents}
+                    employees={employees}
+                    initialDocumentId={captureTarget?.documentId ?? null}
+                    initialEmployeeHrId={captureTarget?.employeeHrId ?? null}
+                    key={`${captureTarget?.employeeHrId ?? ""}:${captureTarget?.documentId ?? ""}`}
+                    leavers={leavers.data?.leavers ?? []}
+                    onChanged={refreshDashboard}
+                  />
+                </div>
+              </AdminTableShell>
+            </div>
           ) : null}
 
           {activeTab === "documents" ? (
