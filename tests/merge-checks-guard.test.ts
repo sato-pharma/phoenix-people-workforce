@@ -219,6 +219,63 @@ function hookCases(): void {
       assert.equal(runGuard(dir, cmd, ghShim(dir, [])).decision, "allow", `${cmd} must be allowed`);
     }
 
+    // 23 Dec 2026 — THE MERGE IS FOUND WORD BY WORD, WHEREVER IT STANDS. Until then it had to stand bare at
+    // a command position, so each of these walked past C21, C22 and C10 without a single read.
+    const redAnswers = phoenixAnswers([run("validate", "completed", "success"), run("checks", "completed", "failure")]);
+    for (const wrapped of [
+      "timeout 120 gh pr merge 18 --squash",
+      "if true; then gh pr merge 18 --squash; fi",
+      'bash -c "gh pr merge 18 --squash"',
+      "cd . && gh pr merge 18 --squash 2>&1 | tail -3",
+      "gh pr merge 18 --squash --match-head-commit 1234567",
+    ]) {
+      const refused = runGuard(dir, wrapped, ghShim(dir, redAnswers));
+      assert.equal(refused.decision, "deny", `a red merge is refused wherever it stands in the command: ${wrapped}`);
+      assert.match(refused.reason, /PR #18/, `and it is judged on the PR its own words name: ${wrapped}`);
+    }
+    assert.equal(runGuard(dir, "timeout 120 gh pr merge 17 --squash", ghShim(dir, phoenixAnswers(green))).decision, "allow", "a green merge behind a timeout still merges");
+
+    // THE TARGET COMES FROM THE MERGE'S OWN WORDS. The first number anywhere after it used to be taken,
+    // so this one was judged as PR 20; and a URL was ignored, so it was judged as this branch's own PR.
+    const later = runGuard(dir, "gh pr merge --squash && sleep 20", ghShim(dir, redAnswers));
+    assert.equal(later.decision, "deny");
+    assert.doesNotMatch(later.reason, /PR #20/, "a number in a LATER command is not the PR being merged");
+    const byUrl = runGuard(dir, `gh pr merge https://github.com/${REPO}/pull/18 --squash`, ghShim(dir, redAnswers));
+    assert.equal(byUrl.decision, "deny", "a pull-request URL is a target like any other");
+    assert.match(byUrl.reason, /PR #18/, "the URL is read as its number, never as this branch's own PR");
+
+    // A target it cannot pin to one PR is refused, never judged on another PR's checks — green answers here.
+    const unpinned: Array<[string, RegExp]> = [
+      ["gh pr merge codex/some-branch --squash", /names its PR as `codex\/some-branch`, not as a number/],
+      ["gh pr merge $PR --squash", /not as a number/],
+      ["cd ../elsewhere && gh pr merge --squash", /names no PR and runs other commands first/],
+      ["gh pr merge 17 --squash && gh pr merge 18 --squash", /merges more than one PR/],
+    ];
+    for (const [cmd, why] of unpinned) {
+      const refused = runGuard(dir, cmd, ghShim(dir, phoenixAnswers(green)));
+      assert.equal(refused.decision, "deny", `${cmd} must be refused: the checks cannot tell which PR it merges`);
+      assert.match(refused.reason, why);
+      assert.match(refused.reason, /gh pr merge <number> --squash/, "and the refusal names the command that works");
+    }
+    assert.equal(
+      runGuard(dir, "PHX_RED_MERGE_OK=1 gh pr merge codex/some-branch --squash", ghShim(dir, [])).decision,
+      "allow",
+      "with the red-merge and the migration stand-downs both given, nothing is left for a number to answer",
+    );
+
+    // A merge through the API is read by none of the clauses, so it is refused outright; a READ of the
+    // same address (is it merged?) is not a merge.
+    for (const api of [
+      `gh api -X PUT repos/${REPO}/pulls/18/merge -f merge_method=squash`,
+      `gh api --method PUT repos/${REPO}/pulls/18/merge`,
+      "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'",
+    ]) {
+      const refused = runGuard(dir, api, ghShim(dir, phoenixAnswers(green)));
+      assert.equal(refused.decision, "deny", `an API merge must be refused: ${api}`);
+      assert.match(refused.reason, /through `gh api`/);
+    }
+    assert.equal(runGuard(dir, `gh api repos/${REPO}/pulls/18/merge`, ghShim(dir, [])).decision, "allow", "asking whether a PR is merged is a read");
+
     // ANOTHER repository with no readable protection: judged on every check, and a repo with no CI passes.
     const other = (runs: Run[]): Array<[string, string | null]> => [
       ["required_status_checks", null],

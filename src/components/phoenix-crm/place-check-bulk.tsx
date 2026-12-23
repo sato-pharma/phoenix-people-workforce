@@ -27,7 +27,7 @@ import { useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { messageOf } from "@/components/phoenix-crm/api";
-import { bulkOutcomeSummary, isAlreadyDecided, markRowSaved, type PlaceCheckOutcome } from "@/components/phoenix-crm/place-check-done";
+import { bulkOutcomeSummary, isAlreadyDecided, markRowSaved, savedOutcomeOf, type PlaceCheckOutcome } from "@/components/phoenix-crm/place-check-done";
 import { placeCheckReread } from "@/components/phoenix-crm/place-check-reread";
 import { RefusalNoteHint, RefusalReasonField } from "@/components/phoenix-crm/refusal-reason-field";
 import { CrmButton, CrmNote, crmTextareaClassName } from "@/components/phoenix-crm/ui";
@@ -102,8 +102,12 @@ export function BulkDecideBar<Row>({
     };
   }, []);
 
+  // What an action answers: the ticked rows it takes, less any row he has answered since the page was
+  // read (`savedOutcomeOf` says why). The count on its button is the same rows.
+  const targetsOf = (action: BulkAction<Row>) => picked.filter((row) => action.takes(row) && savedOutcomeOf(row) === null);
+
   async function run(action: BulkAction<Row>) {
-    const targets = picked.filter(action.takes);
+    const targets = targetsOf(action);
     if (busy || targets.length === 0) return;
     if (action.warning && armed !== action.key) {
       setArmed(action.key);
@@ -247,7 +251,7 @@ export function BulkDecideBar<Row>({
           <RefusalNoteHint />
           <div className="grid gap-2 sm:grid-cols-2">
             {actions.map((action) => {
-              const targets = picked.filter(action.takes);
+              const targets = targetsOf(action);
               const held = action.needsReason && reason === "";
               return (
                 <CrmButton
@@ -268,7 +272,7 @@ export function BulkDecideBar<Row>({
           {actions.map((action) =>
             armed === action.key && action.warning ? (
               <CrmNote key={action.key} tone="warn">
-                {action.warning(picked.filter(action.takes).length)}
+                {action.warning(targetsOf(action).length)}
               </CrmNote>
             ) : null,
           )}

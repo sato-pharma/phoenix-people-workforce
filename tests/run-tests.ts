@@ -2374,6 +2374,7 @@ import { runPhoenixCrmLineLookalikesTests } from "./phoenix-crm-line-lookalikes.
 import { runPhoenixCrmApprovedPlaceWordsTests } from "./phoenix-crm-approved-place-words.test.ts";
 import { runPhoenixCrmLineTwinsTests } from "./phoenix-crm-line-twins.test.ts";
 import { runPhoenixCrmLineTwinArrivalTests } from "./phoenix-crm-line-twins-arrivals.test.ts";
+import { runPhoenixCrmPlaceCheckDecisionFixesTests } from "./phoenix-crm-place-check-decision-fixes.test.ts";
 import { runPhoenixCrmPlanDeadlineTests } from "./phoenix-crm-plan-deadline.test.ts";
 import { runPhoenixCrmPlanWeeklyOnlyTests } from "./phoenix-crm-plan-weekly-only.test.ts";
 import { runPhoenixCrmPlanCapOnSendTests } from "./phoenix-crm-plan-cap-on-send.test.ts";
@@ -2642,6 +2643,7 @@ import { runMarketingAdminOverrideNoteTests } from "./marketing-admin-override-n
 import { runRecruitmentPoolFilterTests } from "./recruitment-pool-filters.test.ts";
 import { runNotificationDrainHealthAlertTests } from "./notification-drain-health-alert.test.ts";
 import { runOrphanedDeliveryClaimTests } from "./orphaned-delivery-claims.test.ts";
+import { runDeliveryRetryOutcomeTests } from "./delivery-retry-outcomes.test.ts";
 import { runNotificationOutboxBatchWindowTests } from "./notification-outbox-batch-window.test.ts";
 import { runNotificationDrainStarvationGuardTests } from "./notification-drain-starvation-guard.test.ts";
 import { runQuietHoursTelegramDeferralTests } from "./quiet-hours-telegram-deferral.test.ts";
@@ -2953,6 +2955,7 @@ import { runSatoslimReturnsReminderTests } from "./satoslim-returns-reminder.tes
 import { runSatoslimSmartBotTests } from "./satoslim-smart-bot.test.ts";
 import { runSatoslimWhatsAppChatsTests } from "./satoslim-whatsapp-chats.test.ts";
 import { runSatoslimUndeliveredTests } from "./satoslim-undelivered.test.ts";
+import { runSatoslimSecondPhoneTests } from "./satoslim-second-phone.test.ts";
 import { runSatoslimAuditFixesTests } from "./satoslim-audit-fixes.test.ts";
 import { runSatoslimFourLeftoversTests } from "./satoslim-four-leftovers.test.ts";
 import { runSatoslimUnreachableNoteTests } from "./satoslim-unreachable-note.test.ts";
@@ -9445,6 +9448,11 @@ await runTest(
 );
 
 await runTest(
+  "Phoenix CRM Place checks decides as pressed (code review, 2026-12-23): approving a customer of a rejected building after all is one database call that brings the building back itself, never a building return first that reopened his review; the trusted-point gate reads a held place as held and ignores a review left on a place no longer in use; a seat rejected on its own keeps its own reason",
+  runPhoenixCrmPlaceCheckDecisionFixesTests,
+);
+
+await runTest(
   "Phoenix CRM lists the same customer on another line, written differently, for the Super Admin to confirm (owner, 2026-11-16: \"same customer diff rep same area diff line\", then \"Fix rule + review list\" — nothing is validated without that confirmation): a one-word slip, the words reordered or a middle name left out are one name, never محمد / محمود or two common given names; a waiting row and a validated row on another line of its area are listed Certain on the same phone or old-CRM contact and Very likely on the name, only where the three-lines rule did not pair them — never a clinic doctor without three names, a speciality against it, the same line, another area, a pharmacy, two kinds of facility, a copy as the source's place or a pair answered Not the same; a rep holding the customer twice is flagged; and the confirmation re-checks every guard and keeps the other line's validator",
   runPhoenixCrmLineLookalikesTests,
 );
@@ -10524,6 +10532,12 @@ await runTest(
   "an orphaned delivery claim (a send a deploy killed between its claim and its fill-in) is closed by the retry drains once it is older than the grace, never inside it, never over a row someone filled in, "
     + "and the drain-health probe ignores the same young claims so the day's one alert is not spent on a send that is merely in flight",
   runOrphanedDeliveryClaimTests,
+);
+
+await runTest(
+  "a Telegram message or phone alert held by quiet hours stays held while the window is open, a retry that went out is never sent again because its sent write was refused, "
+    + "an email in flight is never closed as skipped, one Telegram connect link connects one chat and never a group, and a link whose switch could not be saved is not reported as connected",
+  runDeliveryRetryOutcomeTests,
 );
 
 await runTest(
@@ -11611,8 +11625,13 @@ await runTest(
 );
 
 await runTest(
-  "a Satoslim confirmation Meta accepted and then refused marks its own chat Not delivered (only one still waiting for the buyer, never one who answered), the export and the chats page say so apart from Not sent, and three refusals since the last alert tell the Super Admin by Telegram in production only, at most every six hours, with Meta's reason in plain words and no link",
+  "a Satoslim confirmation Meta accepted and then refused marks its own chat Not delivered (only one still waiting for the buyer, never one who answered), the export and the chats page say so apart from Not sent, and three refusals of the account since the last alert tell the Super Admin by Telegram in production only, at most every six hours, with Meta's reason in plain words and no link, while buyers' numbers that cannot take WhatsApp are told only when they outnumber the confirmations that went through",
   runSatoslimUndeliveredTests,
+);
+
+await runTest(
+  "a Satoslim buyer whose first number cannot take WhatsApp is sent the same confirmation once on the second phone typed at checkout: only for Meta's refusal of the number (never a payment outage), only inside two hours, behind every lock the first message has, claimed before it is sent, never to the same number twice, never past the second number's daily cap, and never tried again",
+  runSatoslimSecondPhoneTests,
 );
 
 await runTest(

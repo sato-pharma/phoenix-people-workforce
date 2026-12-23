@@ -3,6 +3,7 @@ import { logError } from "@/lib/observability/log";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
+import { SATOSLIM_UNDELIVERABLE_FAILURE } from "./delivery-shape";
 import { readEasyOrdersRecord } from "./easy-orders-plan";
 import {
   autoReplyViolations,
@@ -490,6 +491,60 @@ export async function ungreetedRecentSatoslimOrders(now: Date): Promise<Satoslim
   if (claimError) throw new Error(`The Satoslim WhatsApp claims could not be read: ${claimError.message}`);
   const claimed = new Set(((claims ?? []) as Array<{ easy_orders_id: string }>).map((row) => String(row.easy_orders_id)));
   return orders.filter((order) => !claimed.has(order.easy_orders_id));
+}
+
+// ── The buyer's second phone (second-phone.ts) ──
+
+export type SatoslimChatForSecondPhone = { chat: SatoslimConversationRow; order: SatoslimOrderForMessage };
+
+/**
+ * The chats Meta refused for the buyer's NUMBER, made inside the greeting window and still silent, oldest first, with
+ * their order. A chat is made within two hours of its order (SATOSLIM_GREET_WITHIN_MS), so the chats made since then
+ * hold every chat whose order is still inside that window. `secondPhoneDue` (second-phone-shape.ts) is the verdict;
+ * this only narrows what is read. Throws on a failed read.
+ */
+export async function satoslimChatsForSecondPhone(now: Date): Promise<SatoslimChatForSecondPhone[]> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from(CONVERSATIONS)
+    .select(CONVERSATION_COLUMNS)
+    .eq("status", "failed")
+    .eq("failure", SATOSLIM_UNDELIVERABLE_FAILURE)
+    .is("last_inbound_at", null)
+    .gte("created_at", new Date(now.getTime() - SATOSLIM_GREET_WITHIN_MS).toISOString())
+    .order("created_at", { ascending: true })
+    .limit(50);
+  if (error) throw new Error(`The Satoslim chats to try on a second phone could not be read: ${error.message}`);
+  const chats = (data ?? []) as SatoslimConversationRow[];
+  if (chats.length === 0) return [];
+  const { data: orders, error: orderError } = await supabase
+    .from(ORDERS)
+    .select(ORDER_FOR_MESSAGE_COLUMNS)
+    .in("easy_orders_id", chats.map((chat) => chat.easy_orders_id));
+  if (orderError) throw new Error(`The Satoslim orders could not be read: ${orderError.message}`);
+  const byId = new Map(((orders ?? []) as Array<Record<string, unknown>>).map((row) => [String(row.easy_orders_id), orderForMessage(row)]));
+  return chats.flatMap((chat) => {
+    const order = byId.get(chat.easy_orders_id);
+    return order ? [{ chat, order }] : [];
+  });
+}
+
+/**
+ * THE SECOND PHONE'S CLAIM. Moves the chat onto the second number and back to "claimed", with the look recorded, only
+ * where it is still the refused, silent chat that was read; false means another run got there first (or the buyer
+ * just wrote), and the caller sends nothing.
+ */
+export async function claimSatoslimSecondPhone(id: string, input: { waId: string; answers: SatoslimAnswers }): Promise<boolean> {
+  const { data, error } = await getSupabaseAdmin()
+    .from(CONVERSATIONS)
+    .update({ answers: input.answers, status: "claimed", wa_id: input.waId })
+    .eq("id", id)
+    .eq("status", "failed")
+    .eq("failure", SATOSLIM_UNDELIVERABLE_FAILURE)
+    .is("last_inbound_at", null)
+    .select("id");
+  if (error) throw new Error(`The Satoslim second-phone claim could not be written: ${error.message}`);
+  return (data ?? []).length === 1;
 }
 
 export type SatoslimConversationListing = SatoslimConversationRow & {

@@ -102,6 +102,26 @@ for (const file of files) {
   }
 }
 
+// 2d. A NAME an earlier migration already carries.
+//
+// The ledger is matched by NAME as well as by version (`isRecorded`, scripts/lib/migration-inventory.ts),
+// because a migration applied through the Supabase MCP is recorded under the server's clock, never
+// under the file's timestamp. So a new file that reuses an older file's name reads as ALREADY APPLIED
+// the moment it is written: the merge gate (scripts/migration-merge-gate.mjs, bash-guard C22) and the
+// nightly drift check both pass it while production has never run it. No two files shared a name when
+// this rule was added (23 Dec 2026), so there is nothing to grandfather: a new name is the whole fix.
+const seenNames = new Map();
+for (const file of files) {
+  const name = file.slice(15, -4);
+  if (!name) continue;
+  const first = seenNames.get(name);
+  if (first) {
+    fail(`Migration name "${name}" is already used by "${first}" — "${file}" would read as applied on the strength of that older file. Give it a name of its own.`);
+  } else {
+    seenNames.set(name, file);
+  }
+}
+
 // 2c. A timestamp that collides with something ALREADY ON origin/main.
 //
 // Rule 2 above only ever saw this worktree, and that is the blind spot behind most of this check's

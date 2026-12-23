@@ -378,8 +378,12 @@ const PHONE_QUESTION = /\b(phone|mobile)\b|(رقم الموبايل|رقم ال�
 const SALARY_QUESTION = /\bsalary\b|(الراتب|المرتب|راتب|مرتب)/;
 const EXPERIENCE_QUESTION = /\bexperience\b|(الخبره|خبره|خبرتك)/;
 const BACKGROUND_QUESTION = /\b(graduat\w*|degree|faculty|university|education|qualification|major)\b|(الكليه|كليه|المؤهل|مؤهل|تخرج|تخرجت|الجامعه)/;
-const RESIDENCE_QUESTION = /\b(live|living|resid\w*|address|governorate|city)\b|(تسكن|تقيم|السكن|الاقامه|العنوان|المحافظه|محافظه|المدينه)/;
+const RESIDENCE_QUESTION = /\b(live|living|resid\w*|address|governorate|city|current location)\b|(تسكن|تقيم|السكن|الاقامه|العنوان|المحافظه|محافظه|المدينه)/;
 const WORK_PLACE_QUESTION = /\b(area|region|territory|district|work in|prefer\w*|location)\b|(المنطقه|منطقه|تعمل في|العمل في|تفضل)/;
+/** Where they are now: an address, though it says "location". */
+const LIVES_THERE = /\b(live|living|resid\w*|current location)\b|(تسكن|تقيم|السكن|الاقامه)/;
+/** A place said in so many words. "Preferred role" has none: it asks for the job, not where. */
+const NAMES_A_PLACE = /\b(area|region|territory|district|work in|location|governorate|city)\b|(المنطقه|منطقه|تعمل في|العمل في|المحافظه|محافظه|المدينه)/;
 
 const BACKGROUND_WORDS: ReadonlyArray<[RegExp, CandidateBackgroundCode]> = [
   [/\bpharm\w*\b|صيدل/, "pharmacy"],
@@ -517,7 +521,7 @@ export function readFacebookApplicant(input: {
       out.declaredBackground = backgroundLabel(value);
       return out.declaredBackground !== null;
     }
-    if (WORK_PLACE_QUESTION.test(text) && !/\b(live|living|resid\w*)\b|(تسكن|تقيم|السكن|الاقامه)/.test(text)) {
+    if (WORK_PLACE_QUESTION.test(text) && !LIVES_THERE.test(text) && !(ROLE_QUESTION.test(text) && !NAMES_A_PLACE.test(text))) {
       const area = areaByName.get(plain(value));
       if (area && !out.areaName) return Boolean((out.areaName = area));
       const region = regionOf(value);
@@ -533,7 +537,8 @@ export function readFacebookApplicant(input: {
       }
       return false;
     }
-    if (RESIDENCE_QUESTION.test(text)) {
+    // "Email address" is not where they live: an email not taken above (a second one, or one misspelt) is left unfiled.
+    if (RESIDENCE_QUESTION.test(text) && !EMAIL_QUESTION.test(text)) {
       if (out.residence) return false;
       out.residence = value;
       return true;
