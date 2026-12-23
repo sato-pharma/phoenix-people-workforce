@@ -36,6 +36,9 @@ export type WhatsAppQueuePayload = {
   // message. Optional on purpose: rows enqueued by an older build have no such key, and reading
   // one back must not become a type lie during a rolling deploy.
   historical?: boolean;
+  // When they sent it, by WhatsApp's clock: what the webhook went by when it asked them something, or did not.
+  // Absent on a row from an older build.
+  sentAt?: string | null;
   deliveredToPhoneNumberId: string | null;
   deliveredToDisplayNumber: string | null;
   // Assembled at webhook time (caption + the sender's preceding buffered messages) so the context
@@ -77,6 +80,8 @@ export type InboundQueueRow = {
   max_attempts: number;
   next_attempt_at: string;
   last_error: string | null;
+  /** When it was queued, seconds after it reached us. */
+  created_at: string;
 };
 
 // Retry backoff: first failure waits BASE, then doubles, capped at MAX. `attempts` is the

@@ -271,6 +271,21 @@ export async function claimIntakeEvent(input: InboundCvIntakeInput): Promise<Int
   };
 }
 
+/** The record a message became, for a run that filed it and stopped before what comes after. */
+export async function candidateAlreadyFiled(
+  channel: InboundCvIntakeInput["channel"],
+  providerMessageId: string,
+): Promise<string | undefined> {
+  const { data, error } = await recruitmentDb()
+    .from("ats_cv_intake_events")
+    .select("candidate_id")
+    .eq("channel", channel)
+    .eq("provider_message_id", providerMessageId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as { candidate_id: string | null } | null)?.candidate_id ?? undefined;
+}
+
 export type IntakeEventPatch = {
   outcome: InboundCvIntakeOutcome;
   candidateId?: string | null;
