@@ -50,7 +50,8 @@ export async function loadCustomerMatchBoard(viewer: PhoenixCrmViewer): Promise<
       seatScoped(getSupabaseAdmin().from("phoenix_crm_places").select(PLACE_COLUMNS).eq("status", "active").eq("is_test", false).neq("point_source", "line_twin"), placeChecksSeatScope(viewer))
         .order("created_at", { ascending: false })
         .order("id", { ascending: false }),
-    { maxRows: 10_000, whenFull: "stop", what: "The validated places in use", uniqueBy: (row) => String(row.id) },
+    // Far above the places, as on the board (`PLACES_IN_USE_CEILING`): 9,415 on production, 23 Dec 2026.
+    { maxRows: 50_000, whenFull: "stop", what: "The validated places in use", uniqueBy: (row) => String(row.id) },
   );
   throwIfError(placeRead.error);
   const places = placeRead.rows;

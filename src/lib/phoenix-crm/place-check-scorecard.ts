@@ -14,6 +14,7 @@
  * sent back are customers, not places, so they sit beside the sum, never inside it.
  */
 
+import { compareNamesInArabicOrder } from "@/lib/phoenix-crm/name-order";
 import type { ReopenedCustomerRow, ValidatedPlaceRow, ValidationReviewRow } from "@/lib/phoenix-crm/view-types";
 
 /** Where one place stands, for the scorecard. */
@@ -177,7 +178,8 @@ export function placeCheckScorecard(input: {
     const rightShare = problemsOf(right) / Math.max(1, right.places + right.sentBack);
     if (rightShare !== leftShare) return rightShare - leftShare;
     if (problemsOf(right) !== problemsOf(left)) return problemsOf(right) - problemsOf(left);
-    return left.repName.localeCompare(right.repName);
+    // The same order on the server and on every phone (`name-order.ts`), never the engine's own language.
+    return compareNamesInArabicOrder(left.repName, right.repName);
   });
 
   const total = blank("Every rep");

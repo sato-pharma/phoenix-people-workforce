@@ -7,6 +7,7 @@ import { CAIRO_MONTHS, cairoDate, cairoDateTime, cairoDateTime12h, cairoDateTime
 import { offerWhen } from "../src/components/offers/offer-ui.ts";
 import { cairoStamp } from "../src/components/recruitment/workspace/workspace-format.ts";
 import { compareMyMapNames } from "../src/lib/phoenix-crm/my-map-rules.ts";
+import { distinctValues } from "../src/lib/phoenix-crm/validation-review-filters.ts";
 import { cairoShortTime } from "../src/lib/outstation/dm-expense-rules.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -619,6 +620,8 @@ export function runReact418HydrationSafeTextTests() {
     };
     try {
       assert.deepEqual([...myMapNames].sort(compareMyMapNames), arabicOrder, `🔴 My Map's names must sort the Arabic way on an engine whose own language is ${engineLanguage}`);
+      // Place checks sorts names in client components the server draws first, too (code review, 23 Dec 2026).
+      assert.deepEqual(distinctValues(myMapNames), arabicOrder, `🔴 Place checks' filter lists must sort the same way on an engine whose own language is ${engineLanguage}`);
     } finally {
       (String.prototype as { localeCompare: unknown }).localeCompare = RealLocaleCompare;
     }
@@ -628,6 +631,12 @@ export function runReact418HydrationSafeTextTests() {
   assert.doesNotMatch(myMapScreen, /\.localeCompare\(/, "🔴 My Map's screen must not sort by the reader's own language — use compareMyMapNames");
   const myMapRules = codeOnly(read("src/lib/phoenix-crm/my-map-rules.ts"));
   assert.match(myMapRules, /compareMyMapNames\(String\(facts\.get\(left\.customerId\)/, "🔴 the server orders the pins by the same Arabic rules");
+  assert.match(
+    codeOnly(read("src/lib/phoenix-crm/shared-place-groups.ts")),
+    /return compareNamesInArabicOrder\(left\.customerName, right\.customerName\);/,
+    "🔴 a building's customers are listed in the one name order, never the reader's own language",
+  );
+  assert.doesNotMatch(codeOnly(read("src/lib/phoenix-crm/place-check-scorecard.ts")), /\.localeCompare\(/, "🔴 the scorecard's reps are ordered by the one name order too");
 
   // (d6) Direct Orders (System Audit, "/employee-portals/direct-orders/[id]", 26 and 27 Oct 2026, one
   // District Manager's iPhone, both on Back to an order she raised). No app code on her screen drew text

@@ -86,6 +86,15 @@ export function BulkDecideBar<Row>({
   const needsReason = actions.some((action) => action.needsReason);
   const busy = running !== null || anyRunGoing;
 
+  // 🔴 A COMMENT BELONGS TO THE ROWS IT WAS WRITTEN FOR (code review, 23 Dec 2026). The comment and the
+  // reason stayed in the box after a run, so the next bulk answer on other rows sent the same comment to
+  // their reps and managers. With nothing ticked any more (the run answered every row, Clear, or the rows
+  // left the list) both are emptied; the rows a run could not answer stay ticked, and keep them for the retry.
+  if (picked.length === 0 && running === null && (note !== "" || reason !== "")) {
+    setNote("");
+    setReason("");
+  }
+
   // 🔴 A RUN DIES WITH ITS BAR (17 Nov 2026, the review of the audit fixes): leaving the page stops it
   // before its next row, frees the board's lock at once, and never refreshes the page he went to — the
   // same rule as the decisions' waiting re-read (`placeCheckReread.cancel`).
@@ -126,6 +135,7 @@ export function BulkDecideBar<Row>({
     setFailures([]);
     setSummary(null);
     const failed: Array<{ name: string; problem: string }> = [];
+    const failedRows = new Set<Row>();
     const landed: PlaceCheckOutcome[] = [];
     try {
       for (const row of targets) {
@@ -142,6 +152,7 @@ export function BulkDecideBar<Row>({
         }
         // The row's own control draws what was saved, at once, until the re-read hands the row back.
         if (landed.length > before) markRowSaved(row, landed[landed.length - 1]);
+        else failedRows.add(row);
         setDone((current) => current + 1);
       }
     } finally {
@@ -157,7 +168,8 @@ export function BulkDecideBar<Row>({
     // Whatever landed, the page is re-read: the rows that settled leave their section, and the ones
     // that failed stay where they are with their reason beside them. A re-read already waiting for the
     // decisions to pause is dropped first: this one reads the same page now.
-    if (failed.length < targets.length) picks.clear();
+    // Only the rows that failed stay ticked, so one press tries them again.
+    if (failed.length < targets.length) picks.pickWhere((row) => failedRows.has(row));
     placeCheckReread.refreshNow(() => router.refresh());
   }
 

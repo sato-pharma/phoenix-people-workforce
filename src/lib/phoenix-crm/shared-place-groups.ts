@@ -29,6 +29,7 @@ import {
   type ValidationReviewOutcome,
 } from "@/lib/phoenix-crm/validation-review-filters";
 import type { EarlierDecision } from "@/lib/phoenix-crm/earlier-decision";
+import { compareNamesInArabicOrder } from "@/lib/phoenix-crm/name-order";
 import type { ScheduleHeldBecause, ScheduleLegibility, ScheduleProblem } from "@/lib/phoenix-crm/schedule-rules";
 import type { ReopenedCustomerRow, SharedPlaceBoardRow, ValidatedPlaceRow, ValidationReviewRow } from "@/lib/phoenix-crm/view-types";
 import { compareOldestFirst } from "@/lib/phoenix-crm/waiting-rules";
@@ -65,9 +66,11 @@ export type SeatedCustomer = ValidationReviewFilterable & {
   sharedPlaceId: string;
   state: SeatedState;
   isTest: boolean;
-  /** The row's own date, for the period filter and the sort. */
+  /** The row's own date: what the sort reads, and the period filter until he is decided. */
   at: string;
   atText: string;
+  /** When he was decided. The period filter reads him by this day, as History does (code review, 23 Dec 2026). */
+  decidedAt?: string | null;
   /** A WAITING customer only: how long his seating has waited for a decision. */
   waitingText?: string | null;
   waitingLong?: boolean;
@@ -154,6 +157,7 @@ function fromReview(row: ValidationReviewRow, sharedPlaceId: string, state: Seat
     isTest: row.isTest,
     at: row.createdAt,
     atText: row.createdAtText,
+    decidedAt: row.decidedAt,
     waitingText: state === "waiting" ? (row.waitingText ?? null) : null,
     waitingLong: state === "waiting" && row.waitingLong === true,
     placeId: row.placeId,
@@ -251,13 +255,14 @@ const STATE_ORDER: Record<SeatedState, number> = { waiting: 0, in_use: 1, reject
  * 🔴 THE CUSTOMERS WAITING INSIDE ONE BUILDING ARE LISTED OLDEST FIRST TOO (owner, 14 Nov 2026: "order
  * them by wait"). Live that day one held building listed its seven waiting customers by name, their
  * waits reading 5, 3, 5, 3, 5, 5, 3 days. A waiting customer's `at` is the instant his review was
- * opened, the same instant his "Waiting N days" is counted from. Everybody else keeps his name order.
+ * opened, the same instant his "Waiting N days" is counted from. Everybody else keeps his name order,
+ * which is the same on the server and on every phone (`name-order.ts`; a bare `localeCompare` is not).
  */
 function byStateThenWaitThenName(left: SeatedCustomer, right: SeatedCustomer): number {
   const state = STATE_ORDER[left.state] - STATE_ORDER[right.state];
   if (state !== 0) return state;
   if (left.state === "waiting") return compareOldestFirst({ at: left.at, id: left.key }, { at: right.at, id: right.key });
-  return left.customerName.localeCompare(right.customerName);
+  return compareNamesInArabicOrder(left.customerName, right.customerName);
 }
 
 /**
@@ -300,6 +305,7 @@ export function seatedCustomersByVenue(input: {
       customer.lockedBySuperAdmin = customer.lockedBySuperAdmin === true || review.lockedBySuperAdmin === true;
       customer.decidedByName = review.decidedByName;
       customer.decidedAtText = review.decidedAtText;
+      customer.decidedAt = review.decidedAt;
       customer.decisionNote = review.decisionNote;
       customer.timetable ??= timetableOfReview(review);
     }
@@ -445,6 +451,7 @@ export function needsYouDecisionCountWithSfe(input: {
  * box is read against the building first: a search for the polyclinic's name must show everybody seated
  * in it, not only the customers whose own name happens to contain it. The LIST filter does not reach a
  * building (it is on nobody's list), so when it is set a building is shown only through its customers.
+ * The PERIOD reads the day a building or a customer was decided, and the capture day until then.
  */
 export function narrowVenueGroups(input: {
   venues: ReadonlyArray<SharedPlaceBoardRow>;
@@ -464,14 +471,14 @@ export function narrowVenueGroups(input: {
         seatedPassesOutcome(customer, held, filters.outcome) &&
         decidedByMatches(customer.decidedByName, filters.decider) &&
         matchesValidationReviewFilters(customer, customerFilters) &&
-        withinValidationReviewPeriod(customer.at, cutoff),
+        withinValidationReviewPeriod(customer.decidedAt ?? customer.at, cutoff),
     );
     const itself =
       filters.list === "" &&
       sharedPlacePassesOutcome(venue, filters.outcome) &&
       decidedByMatches(venue.decidedByName, filters.decider) &&
       matchesSharedPlaceFilters(venue, filters) &&
-      withinValidationReviewPeriod(venue.capturedAt, cutoff);
+      withinValidationReviewPeriod(venue.decidedAt ?? venue.capturedAt, cutoff);
     if (!itself && customers.length === 0) continue;
     groups.push({ venue, customers, total: all.length });
   }

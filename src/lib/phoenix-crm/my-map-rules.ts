@@ -31,6 +31,7 @@
 import { normalizeContactName } from "@/lib/crm/campaign-contact-match";
 import { coverageTier, gradeTarget, type CoverageTier } from "@/lib/phoenix-crm/coverage";
 import { isUsableFix } from "@/lib/phoenix-crm/geo";
+import { compareNamesInArabicOrder } from "@/lib/phoenix-crm/name-order";
 import type { PhoenixCrmGrade, PhoenixCrmListType, PhoenixCrmSettings } from "@/lib/phoenix-crm/types";
 
 export type MyMapLayer = PhoenixCrmListType;
@@ -52,12 +53,10 @@ export const MY_MAP_TIER_COLOUR: Record<CoverageTier, string> = { 0: "#94a3b8", 
  * and orders أحمد / احمد and مستشفى / مستشفي one way; a phone set to Arabic orders them the other. The screen's
  * list is drawn on the server and again on hydrate, so one row apart is React #418 (System Audit,
  * "/employee-portals/my-map", 28 Oct 2026). 24,008 of the 25,060 customer names are written in Arabic, so these
- * rules are also the order a reader expects.
+ * rules are also the order a reader expects. The one comparer is `name-order.ts`, which Place checks sorts by too.
  */
-const ARABIC_NAME_ORDER = new Intl.Collator("ar");
-
 export function compareMyMapNames(left: string, right: string): number {
-  return ARABIC_NAME_ORDER.compare(left, right);
+  return compareNamesInArabicOrder(left, right);
 }
 
 /** What each tier says. A pharmacy has no grade number, so for it a visit is simply a visit. */

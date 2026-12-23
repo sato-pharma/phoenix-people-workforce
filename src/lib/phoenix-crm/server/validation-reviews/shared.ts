@@ -20,8 +20,8 @@ export type Row = Record<string, unknown>;
 /** Where the Super Admin decides them (the SFE Manager reads the page and recommends). */
 export const VALIDATION_REVIEWS_PATH = "/admin/field-crm/validation-reviews";
 
-/** How long a decided review stays on the page beside the waiting ones. */
-export const DECIDED_SHOWN_DAYS = 14;
+/** How long a decided review stays on the page beside the waiting ones: the board's own number. */
+export { DECIDED_SHOWN_DAYS } from "@/lib/phoenix-crm/validation-review-filters";
 
 /**
  * How long a REJECTED review stays, which is longer — because it still carries an action.

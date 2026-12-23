@@ -10,6 +10,7 @@ import {
   EMPTY_VALIDATION_REVIEW_FILTERS,
   hasActiveValidationReviewFilter,
   matchesValidationReviewFilters,
+  needsOlderDecisions,
   validationReviewPeriodCutoff,
   withinValidationReviewPeriod,
   type ValidationReviewFilterable,
@@ -146,6 +147,16 @@ export function runPhoenixCrmValidationReviewFiltersTests(): void {
   assert.equal(decidedSectionTitle(filtersFor({}), false), "Decided in the last 14 days");
   assert.equal(decidedSectionTitle(filtersFor({ decider: "Khaled Bedair" }), true), "Settled in the last 14 days", "a manager's board never names a decider");
 
+  // 🔴 LAST 30 DAYS HOLDS ALL THIRTY (code review, 23 Dec 2026): the board kept its 14-day window under it, so
+  // every approval 15 to 30 days old was missing while the rejections of the same days were listed.
+  assert.equal(needsOlderDecisions(filtersFor({ period: "30" })), true, "🔴 a period past the 14-day window reads the older decisions");
+  for (const period of ["all", "today", "7", "14"] as const) assert.equal(needsOlderDecisions(filtersFor({ period })), false, `period ${period} is the recent window`);
+  assert.equal(needsOlderDecisions(filtersFor({ decider: "Khaled Bedair" })), true, "and so does a chosen decider, whatever the period");
+  assert.equal(decidedSectionTitle(filtersFor({ period: "30" }), false), "Decided in the last 30 days", "and the title says the days it holds");
+  assert.equal(decidedSectionTitle(filtersFor({ period: "30", outcome: "approved" }), false), "Approved in the last 30 days");
+  assert.equal(decidedSectionTitle(filtersFor({ period: "7" }), false), "Decided in the last 14 days");
+  assert.equal(decidedSectionTitle(filtersFor({ period: "30" }), true), "Settled in the last 14 days", "🔴 a manager's board is only ever handed 14 days, so it never says 30");
+
   // ── The board wires the pure logic, declares the admin surface, and owns the search ──────────────
   const board = placeCheckBoardSource(read);
   assert.match(board, /from "@\/lib\/phoenix-crm\/validation-review-filters"/, "the board reads its logic from the pure module, never a second copy");
@@ -165,7 +176,7 @@ export function runPhoenixCrmValidationReviewFiltersTests(): void {
   assert.ok(page.includes("<ValidationReviewsBoard") || page.includes("<PlaceChecksWithDeck"), "the page delegates the sections to the board");
   // 🔴 THE 14-DAY READ WOULD HAVE HIDDEN 86 OF HIS 480 DECISIONS: the Super Admin's page reads every
   // decision, its cards count only the recent ones, and the board shows the older ones only while a
-  // decider is chosen. The manager's box is never drawn.
+  // decider is chosen or the period is Last 30 days. The manager's box is never drawn.
   // Since 23 Nov 2026 ("Fix speed next") every decision is read behind the page, once the board is on
   // screen, and no longer by the page before it draws a row: "Decided by" still answers for all of them.
   assert.match(
@@ -182,7 +193,8 @@ export function runPhoenixCrmValidationReviewFiltersTests(): void {
     /const inWindow = decided\.filter\(\(row\) => isReal\(row\) && row\.decidedAt !== null && Date\.parse\(row\.decidedAt\) >= since\);/,
     "the 14-day cards count only the decisions of the last 14 days, by the day decided",
   );
-  assert.match(board, /filters\.decider \? everyDecided : everyDecided\.filter\(\(row\) => row\.recent\)/, "the older decisions show only while a decider is chosen");
+  assert.match(board, /const olderToo = needsOlderDecisions\(filters\);/, "the older decisions show only while a decider is chosen, or the period reaches past the window");
+  assert.match(board, /olderToo \? everyDecided : everyDecided\.filter\(\(row\) => row\.recent\)/, "and the recent ones alone otherwise");
   assert.match(board, /\{team \? null : \(\s*<CrmField htmlFor="vr-decider"/, "the Decided by box is the company board's alone");
   for (const prop of ["capped={capped}", "decided={sentDecided}", "onDemand={onDemand}", "pending={waiting}", "reopened={sentReopened}", "sharedPlaces={sentVenues}", "validated={seatedInUse}"]) {
     assert.ok(page.includes(prop), `the board is handed ${prop}`);
