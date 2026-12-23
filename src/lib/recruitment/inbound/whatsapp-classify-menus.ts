@@ -774,26 +774,27 @@ export function classifyThankYouText(input: {
 // reject anyway).
 
 /**
- * How long a conversation must have been quiet before a fresh CV re-asks its question.
+ * How long after the question a file must have been SENT to bring that question again.
  *
- * Guards the ordinary case rather than the stalled one: an applicant who taps an answer and sends a
- * second document moments later is mid-conversation, not stuck, and must not be asked the same
- * thing twice. A genuinely parked conversation is silent for hours, so an hour separates them
- * cleanly with room to spare.
+ * Files sent together arrive seconds apart, and one sent before the question reached them says nothing
+ * about it: neither may bring the same question twice. A minute later the question is on their screen
+ * and they answered it with a file, so they are asked again. It was an hour until 23 Dec 2026, and
+ * everybody who sent a second CV inside that hour heard nothing. Each re-ask starts the minute again,
+ * so a handful of files brings one question and not one each.
  */
-export const CLASSIFY_REASK_QUIET_MS = 60 * 60 * 1000;
+export const CLASSIFY_REASK_QUIET_MS = 60 * 1000;
 
 /**
- * True when a parked conversation has been quiet long enough that a new CV should re-ask.
+ * True when a file sent at `sentMs` should bring a parked conversation's question again.
  *
  * An unreadable or absent timestamp answers TRUE deliberately. Silence is the failure this exists
  * to end; a duplicate question is the smaller harm of the two.
  */
-export function shouldReaskParkedSession(input: { updatedAt: string | null; nowMs: number }): boolean {
+export function shouldReaskParkedSession(input: { updatedAt: string | null; sentMs: number }): boolean {
   if (!input.updatedAt) return true;
   const last = Date.parse(input.updatedAt);
   if (!Number.isFinite(last)) return true;
-  return input.nowMs - last >= CLASSIFY_REASK_QUIET_MS;
+  return input.sentMs - last >= CLASSIFY_REASK_QUIET_MS;
 }
 
 /** What to re-send. `salary` carries no body: it is the one prompt whose wording is resolved async. */

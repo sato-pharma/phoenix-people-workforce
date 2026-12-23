@@ -8,10 +8,19 @@
 //     again" is HR asking for the bot, so that one message does not count.
 //
 // Read before the chat takes over from a form, and before a quiet conversation is asked again.
+//
+// `isHiredAndHere` is asked before a NEW conversation: somebody who already has the job and sends a file is
+// not asked what they are applying for. Somebody hired who has since left is an applicant like any other.
 
+import { logError } from "@/lib/observability/log";
+import { phoneTailForMatch } from "@/lib/recruitment/candidate-matching";
 import { recruitmentDb } from "@/lib/recruitment/db";
 import { FOLLOWUP_TEMPLATE_NAME } from "@/lib/recruitment/inbound/whatsapp-followup-template-rules";
-import { linkSessionsToCandidates, type LinkableSession } from "@/lib/recruitment/inbound/whatsapp-session-link";
+import {
+  bySendersOnlyCandidate,
+  linkSessionsToCandidates,
+  type LinkableSession,
+} from "@/lib/recruitment/inbound/whatsapp-session-link";
 
 export type ConversationHold = "closed" | "person" | null;
 
@@ -34,6 +43,46 @@ export async function candidateIsClosed(session: LinkableSession & { started_at?
     !decidedAt || !session.started_at || Date.parse(decidedAt) > Date.parse(session.started_at);
   const decided = candidate.status === "rejected" || candidate.status === "hired";
   return (decided && sinceItBegan(candidate.status_changed_at)) || (Boolean(candidate.archived_at) && sinceItBegan(candidate.archived_at));
+}
+
+/** Whether a number belongs to somebody who worked here and does not any more. */
+async function hasLeft(numbers: readonly (string | null)[]): Promise<boolean> {
+  const tails = [...new Set(numbers.map(phoneTailForMatch).filter((tail): tail is string => Boolean(tail)))];
+  const statuses: string[] = [];
+  for (const tail of tails) {
+    const { data, error } = await recruitmentDb()
+      .from("employees")
+      .select("employment_status")
+      .ilike("mobile_number", `%${tail}`)
+      .limit(20);
+    if (error) throw error;
+    for (const employee of (data ?? []) as Array<{ employment_status: string | null }>) statuses.push(employee.employment_status ?? "");
+  }
+  return statuses.length > 0 && !statuses.includes("active");
+}
+
+/**
+ * Whether the only person this number ever sent a CV for has the job already and still works here. No
+ * employee record yet means hired and not started, which counts. A read that fails answers false: one
+ * question too many is better than an applicant who hears nothing.
+ */
+export async function isHiredAndHere(waId: string): Promise<boolean> {
+  try {
+    const sender = { applied_candidate_id: null, cv_wamid: null, id: "sender", wa_id: waId };
+    const candidateId = (await bySendersOnlyCandidate([sender])).get(sender.id);
+    if (!candidateId) return false;
+    const { data, error } = await recruitmentDb().from("ats_candidates").select("status,phone").eq("id", candidateId).maybeSingle();
+    if (error) throw error;
+    const candidate = data as { status: string | null; phone: string | null } | null;
+    if (candidate?.status !== "hired") return false;
+    return !(await hasLeft([waId, candidate.phone]));
+  } catch (error) {
+    logError("Whether a WhatsApp sender is already hired could not be read, so they are asked", {
+      error,
+      labels: { event: "whatsapp_hired_sender_check_failed" },
+    });
+    return false;
+  }
 }
 
 async function personWroteSince(waId: string, since: string): Promise<boolean> {

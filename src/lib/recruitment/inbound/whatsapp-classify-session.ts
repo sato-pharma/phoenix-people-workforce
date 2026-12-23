@@ -37,6 +37,7 @@ import { SESSION_COLUMNS, type SessionRow } from "@/lib/recruitment/inbound/what
 import {
   applyPromptOverride,
   resolvePromptBody,
+  withTrueOpener,
 } from "@/lib/recruitment/inbound/whatsapp-question-prompts";
 import { loadQuestionPromptOverrides } from "@/lib/recruitment/inbound/whatsapp-question-prompts-store";
 import {
@@ -106,7 +107,7 @@ import {
   writtenBeforeTheForm,
   writtenBeforeTheQuestion,
 } from "@/lib/recruitment/inbound/whatsapp-form-waiting";
-import { candidateIsClosed, conversationHold } from "@/lib/recruitment/inbound/whatsapp-conversation-hold";
+import { candidateIsClosed, conversationHold, isHiredAndHere } from "@/lib/recruitment/inbound/whatsapp-conversation-hold";
 import { isScreeningFormEnabled } from "@/lib/recruitment/recruitment-settings-db";
 import { linkSessionsToCandidates } from "@/lib/recruitment/inbound/whatsapp-session-link";
 import {
@@ -128,7 +129,7 @@ import {
   resendExtraQuestion,
   startExtraQuestionLoop,
 } from "@/lib/recruitment/inbound/whatsapp-screening-questions-session";
-import { nextActiveQuestion } from "@/lib/recruitment/inbound/whatsapp-screening-questions";
+import { nextActiveQuestion, questionsStillToAsk } from "@/lib/recruitment/inbound/whatsapp-screening-questions";
 
 const SESSIONS_TABLE = "ats_whatsapp_classification_sessions";
 
@@ -304,12 +305,31 @@ async function sendStep(
  * The salary question's wording. It is the one built-in question sent as plain text rather than a
  * menu, so it cannot ride through `sendStep`'s override seam and resolves its own here instead.
  */
-async function salaryPromptWithOverride(): Promise<string> {
-  return resolvePromptBody({
+async function salaryPromptWithOverride(session: Pick<SessionRow, "id" | "job_title_family">): Promise<string> {
+  const body = resolvePromptBody({
     defaultBody: salaryPromptText(),
     key: "salary",
     overrides: await loadQuestionPromptOverrides(),
   });
+  return withTrueOpener(body, await questionsAfterSalary(session));
+}
+
+/** How many questions follow the salary for this applicant, or null when that could not be read. */
+async function questionsAfterSalary(session: Pick<SessionRow, "id" | "job_title_family">): Promise<number | null> {
+  try {
+    const active = await listActiveScreeningQuestions(session.job_title_family);
+    if (active.length === 0) return 0;
+    const { data, error } = await recruitmentDb().from(SESSIONS_TABLE).select("extra_answers").eq("id", session.id).maybeSingle();
+    if (error) throw error;
+    const answers = (data as { extra_answers: Record<string, string> | null } | null)?.extra_answers ?? {};
+    return questionsStillToAsk(active, new Set(Object.keys(answers)), answers).length;
+  } catch (error) {
+    logError("The questions left after the salary could not be counted", {
+      error,
+      labels: { event: "whatsapp_classify_questions_left_failed" },
+    });
+    return null;
+  }
 }
 
 /**
@@ -538,7 +558,7 @@ export async function askBuiltInQuestion(input: {
     // rather than by sendStep, and it must stay parked even if the send fails, so a typed answer
     // that arrives anyway is still understood.
     await write({ step: "salary" });
-    return { kind: "advanced", sent: await sendPromptText(withPhone, await salaryPromptWithOverride()) };
+    return { kind: "advanced", sent: await sendPromptText(withPhone, await salaryPromptWithOverride(answered)) };
   }
 
   await write({ step: next });
@@ -634,21 +654,24 @@ export type StartClassificationInput = {
   isImportSender: boolean;
   /** True for a coexistence history replay: it already happened, sometimes months ago. */
   historical: boolean;
+  /** When they sent it, by WhatsApp's clock. A file sent before the question does not bring it again. */
+  sentAt?: string | null;
 };
 
 export type StartClassificationOutcome =
   | "disabled"
   | "skipped_import_sender"
   | "skipped_historical"
+  | "skipped_hired"
   | "already_open"
   | "send_failed"
   | "reasked"
   | "asked";
 
 /**
- * Opens the conversation and asks question 1 — or, when one is already open and has gone quiet,
- * re-asks the question it is parked on (see reaskOpenSession). Returns why it did nothing when it
- * did nothing.
+ * Opens the conversation and asks question 1 — or, when one is already open, re-asks the question it
+ * is parked on (see reaskOpenSession). Somebody already hired and still here is asked nothing. Returns
+ * why it did nothing when it did nothing.
  *
  * THE IMPORT-SENDER GUARD IS NOT OPTIONAL, and it is the ONLY guard needed here. When the owner
  * forwards a CV from the HR handset, Meta reports the SENDER as the handset's own number — so
@@ -691,6 +714,8 @@ export async function startClassification(input: StartClassificationInput): Prom
       // Rejected or hired since. This CV is a new application, so it starts a new conversation.
       await closeSession(open.id, "candidate_closed");
     }
+    // They have the job. The file is captured by the caller like any other; there is nothing to ask.
+    if (await isHiredAndHere(input.waId)) return "skipped_hired";
 
     const { data: inserted, error } = await supabase
       .from(SESSIONS_TABLE)
@@ -747,6 +772,9 @@ export type OpenSessionRow = SessionRow & {
  * practice the window is open here — the CV that triggered this opened it seconds ago — so the
  * question lands.
  *
+ * A file sent with the first one, or before the question reached them, brings nothing: the question is
+ * the last thing on their screen (shouldReaskParkedSession, by the time THEY sent it).
+ *
  * The CV is captured and queued regardless, by the caller, before any of this runs. Nothing here
  * can lose one.
  */
@@ -754,13 +782,11 @@ async function reaskOpenSession(
   session: OpenSessionRow,
   input: StartClassificationInput,
 ): Promise<StartClassificationOutcome> {
-  if (!shouldReaskParkedSession({ nowMs: Date.now(), updatedAt: session.updated_at })) return "already_open";
+  const sent = Date.parse(input.sentAt ?? "");
+  const sentMs = Number.isFinite(sent) ? sent : Date.now();
+  if (!shouldReaskParkedSession({ sentMs, updatedAt: session.updated_at })) return "already_open";
 
-  const outcome = await askAgain(session, input.phoneNumberId, async () => {
-    // Write-only metadata — nothing reads it — but it is the trace of which CV last put a question in
-    // front of this person, and after a re-ask that is the one that just arrived.
-    await recruitmentDb().from(SESSIONS_TABLE).update({ cv_wamid: input.cvWamid }).eq("id", session.id);
-  });
+  const outcome = await askAgain(session, input.phoneNumberId, input.cvWamid);
   return outcome === "nothing_to_ask" ? "already_open" : outcome;
 }
 
@@ -772,10 +798,9 @@ async function reaskOpenSession(
 async function askAgain(
   session: OpenSessionRow,
   phoneNumberId: string | null,
-  beforeAsking: () => Promise<void> = async () => {},
+  cvWamid: string | null = null,
 ): Promise<"reasked" | "nothing_to_ask" | "send_failed"> {
   if (session.form_waiting) {
-    await beforeAsking();
     const outcome = await askInChatInstead(session, phoneNumberId);
     if (outcome === "asked") return "reasked";
     return outcome === "failed" ? "send_failed" : "nothing_to_ask";
@@ -785,8 +810,30 @@ async function askAgain(
   const hold = await conversationHold(session);
   if (hold === "closed") await closeSession(session.id, "candidate_closed");
   if (hold) return "nothing_to_ask";
-  await beforeAsking();
+  if (!(await claimReask(session, cvWamid))) return "nothing_to_ask";
   return (await sendParkedQuestion(session, prompt, phoneNumberId)) ? "reasked" : "send_failed";
+}
+
+/**
+ * Two files in the same second, or an answer that lands meanwhile: only the caller that finds the
+ * conversation exactly as it was read may send, so the question goes out once and is never a stale one.
+ */
+async function claimReask(session: OpenSessionRow, cvWamid: string | null): Promise<boolean> {
+  const claim = recruitmentDb()
+    .from(SESSIONS_TABLE)
+    .update({
+      // Their answers are found by the CV that opened the conversation. The newest one takes its place
+      // only while nothing is answered: after that, what they said belongs to the CV they said it about.
+      ...(cvWamid && !session.job_title_family ? { cv_wamid: cvWamid } : {}),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", session.id)
+    .is("completed_at", null);
+  const { data, error } = await (
+    session.updated_at ? claim.eq("updated_at", session.updated_at) : claim.is("updated_at", null)
+  ).select("id");
+  if (error) throw error;
+  return (data ?? []).length > 0;
 }
 
 /**
@@ -821,7 +868,7 @@ async function sendParkedQuestion(
   }
   return prompt.kind === "menu"
     ? sendStep(target, prompt.menu, prompt.regionLabel)
-    : sendPromptText(target, prompt.kind === "salary" ? await salaryPromptWithOverride() : prompt.body);
+    : sendPromptText(target, prompt.kind === "salary" ? await salaryPromptWithOverride(target) : prompt.body);
 }
 
 /**

@@ -31,6 +31,7 @@ import {
 } from "@/lib/recruitment/inbound/whatsapp-form-definition";
 import type { ScreeningFormWords } from "@/lib/recruitment/inbound/whatsapp-form-words";
 import { prefilledBuiltInKeys, type ResumePrefill } from "@/lib/recruitment/inbound/whatsapp-classify-resume-plan";
+import { withoutOpener } from "@/lib/recruitment/inbound/whatsapp-question-prompts";
 import {
   builtInQuestionAppliesToRole,
   builtInQuestionKeys,
@@ -65,8 +66,7 @@ const CHAT_INSTRUCTION = /(^|[\n.?!؟]\s*)(?:please,?\s+)?send it as a normal me
  * exactly as he wrote it.
  */
 export function formQuestionText(bodyText: string): string {
-  const text = bodyText
-    .replace(/^\s*(?:last question|almost done)\s*[—–-]\s*(\S?)/i, (_, first: string) => first.toUpperCase())
+  const text = withoutOpener(bodyText)
     .replace(CHAT_INSTRUCTION, (_, before: string, next: string) => `${before}${next.toUpperCase()}`)
     .split(/\n\s*/)
     .map((line) => line.trim())
