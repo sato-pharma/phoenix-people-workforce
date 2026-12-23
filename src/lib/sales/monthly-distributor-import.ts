@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache.js";
 import { writeAuditLog } from "@/lib/admin/audit";
 import type { PhoenixRole } from "@/lib/auth/permissions";
 import { invalidateSalesDashboardCache } from "@/lib/dashboard/invalidation";
+import { logError } from "@/lib/observability/log";
 import {
   isConfidentialRevealRole,
   isHeadOfficeLine,
@@ -20,7 +21,7 @@ import {
 } from "@/lib/sales/closing-organogram-regions";
 import { applyClosingAreaMerges, markMergedAreaRowsStatic } from "@/lib/sales/closing-area-merges";
 import { SalesWorkflowError } from "@/lib/sales/contracts";
-import { applyImportStoreRules, assertPeriodNotLocked } from "@/lib/sales/import-store-rules";
+import { applyImportStoreRules, assertPeriodNotLocked, discardPendingImportBatch } from "@/lib/sales/import-store-rules";
 // The lock check moved to import-store-rules.ts (REC-008); this address keeps working for every caller.
 export { assertPeriodNotLocked, type PeriodLockReader } from "@/lib/sales/import-store-rules";
 import { JULY_2026_DIRECT_PERIOD, JULY_2026_DIRECT_ROWS } from "@/lib/sales/july-2026-direct-orders";
@@ -42,7 +43,7 @@ import {
 import { finalizeSosBatchAndAuditSupersede } from "@/lib/sales/source-of-sales-batch-supersede";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, rpcAll, toQueryError } from "@/lib/supabase/server";
-import { writeStoreSplitNetForBatch } from "@/lib/sales/attribution-store-split-refresh";
+import { writeStoreSplitNetForBatch, writeStoreSplitNetForPeriods } from "@/lib/sales/attribution-store-split-refresh";
 import { holdImportTailRepair, releaseImportTailRepair } from "@/lib/sales/import-tail-repair";
 
 export type SalesDistributorOption = {
@@ -201,6 +202,8 @@ export type DistributorSalesValidationResult = {
    * holds those bytes, just before the save; the save stores it and the duplicate guard compares it.
    */
   fileSha256?: string | null;
+  /** Each file's own fingerprint when the batch is read from several (uploadMemberFingerprints). */
+  fileSha256Members?: readonly string[] | null;
   importableRows: number;
   issues: DistributorSalesValidationIssue[];
   period: string | null;
@@ -3347,6 +3350,8 @@ export async function persistDistributorSalesUpload(
     priceDistributorOf: (row) => row.distributorCode,
     totalRows: result.rowCount,
     sheetTotals: { totalQty: result.totals.totalQty, totalValue: result.totals.totalValue },
+    lineOf: (row) => row.officialLine,
+    fileSha256Members: result.fileSha256Members ?? null,
     fileSha256: result.fileSha256 ?? null,
   });
   const parsedRows = stored.rows;
@@ -3384,6 +3389,7 @@ export async function persistDistributorSalesUpload(
       blocking_reasons: result.blockingReasons,
       uploaded_by: uploadedBy,
       file_sha256: result.fileSha256 ?? null,
+      file_sha256_members: result.fileSha256Members?.length ? [...result.fileSha256Members] : null,
     })
     .select("id,created_at")
     .single();
@@ -3391,7 +3397,15 @@ export async function persistDistributorSalesUpload(
   if (batchInsert.error) throw batchInsert.error;
 
   const batchId = String(batchInsert.data.id);
-  await insertSourceOfSalesRows(supabase, batchId, parsedRows);
+  try {
+    await insertSourceOfSalesRows(supabase, batchId, parsedRows);
+  } catch (error) {
+    // Nothing of a pending batch counts yet. Take it back out, with the chunks already in, so a refused
+    // row never leaves an orphan the duplicate guard goes on naming. A blocked batch is not pending and
+    // stays, as it always did.
+    await discardPendingImportBatch(supabase, batchId);
+    throw error;
+  }
 
   const summaries = sourceOfSalesSummaryRows(batchId, result);
   if (summaries.length > 0) {
@@ -3527,6 +3541,8 @@ export async function createSourceOfSalesUploadFromBuffer(input: {
    * every time. Absent, the buffer is the chosen file and is hashed itself.
    */
   fileSha256?: string | null;
+  /** Each chosen file's own fingerprint when the workbook was built from several (uploadMemberFingerprints). */
+  fileSha256Members?: readonly string[] | null;
 }) {
   const references = await loadSalesReferenceData();
   const parsed = await parseDistributorSalesWorkbookBuffer({
@@ -3547,7 +3563,7 @@ export async function createSourceOfSalesUploadFromBuffer(input: {
     return { ...result, batchId: null as string | null, createdAt: null as string | null };
   }
   return persistDistributorSalesUpload(
-    { ...parsed, fileSha256: input.fileSha256 ?? fileSha256(input.buffer) },
+    { ...parsed, fileSha256: input.fileSha256 ?? fileSha256(input.buffer), fileSha256Members: input.fileSha256Members ?? null },
     input.uploadedBy,
   );
 }
@@ -3602,6 +3618,35 @@ export async function deleteSourceOfSalesUploadBatch(input: {
     },
     summary: "Source of Sales uploaded sheet deleted.",
   });
+
+  // 🔴 A DELETED UPLOAD LEAVES THE MONTH'S TOTALS TOO. The batch's own rollups go with it, but
+  // au.monthly_store_split_net and au.monthly_attribution_rollup are keyed by month, not by batch, so
+  // Sales vs Target and achievement went on counting the deleted file until some later import of that
+  // month happened to refresh them. The same pair the import's own tail runs, in the same order — the net
+  // first, because attribution reads it — and both leave a published line as it was published. Only for
+  // a batch that counted (validated), under a month there is to rebuild.
+  const deletedPeriod = typeof existing.period === "string" ? existing.period.trim() : "";
+  if (existing.status === "validated" && /^\d{4}-\d{2}$/.test(deletedPeriod)) {
+    try {
+      await writeStoreSplitNetForPeriods(supabase, [deletedPeriod]);
+      const refreshed = await supabase.rpc("phx_refresh_attribution_for_period", { p_period: deletedPeriod });
+      if (refreshed.error) throw refreshed.error;
+    } catch (error) {
+      // The upload IS gone by now, so say that, and say what is left stale: a bare failure would read
+      // as "nothing was deleted".
+      logError("Source of Sales upload deleted, but the month's totals were not rebuilt", {
+        labels: { event: "sos_delete_totals_not_rebuilt", batchId: input.batchId, period: deletedPeriod },
+        error,
+      });
+      throw new SalesWorkflowError(
+        "delete_totals_not_rebuilt",
+        `The upload was deleted, but the Sales vs Target totals for ${deletedPeriod} could not be rebuilt and still count it. Importing any sheet for ${deletedPeriod} rebuilds them.`,
+        500,
+      );
+    } finally {
+      invalidateSalesDashboardCache("source of sales upload deleted — split net rewritten, attribution refreshed");
+    }
+  }
 
   return true;
 }
