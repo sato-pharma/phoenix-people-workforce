@@ -17,7 +17,7 @@ $spareUser = "$(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'spare-user.tx
 $spare = "$spareUser@" + "$(& "$PSScriptRoot\spare-address.ps1" | Select-Object -Last 1)".Trim()
 $scpExe = "$env:SystemRoot\System32\OpenSSH\scp.exe"
 $sshOpts = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4', '-o', 'LogLevel=ERROR', '-i', $key)
-function Spare([string]$cmd) { & "$PSScriptRoot\spare.ps1" -Command $cmd -ConnectTimeout 20 }
+function Spare([string]$cmd) { & "$PSScriptRoot\spare.ps1" -Command $cmd -ConnectTimeout 20 -MaxSeconds 120 }   # a limit on every call (23 Dec 2026): this runs first in the 10-minute update of localhost
 
 # The spare keeps the installer with LF endings, so compare against this file with any CR removed.
 $text = [IO.File]::ReadAllText($src) -replace "`r", ''
@@ -26,7 +26,7 @@ $now = "$(@(Spare 'echo "HEAL $(sha256sum /usr/local/lib/phoenix-self-heal/insta
 if (-not $now) { exit 0 }                       # the spare did not answer: the next 10-minute run tries again, nothing to log
 if ($now -eq "HEAL $want") { exit 0 }           # current
 
-& $scpExe @sshOpts $src "${spare}:/tmp/phoenix-self-heal.sh"
+& "$PSScriptRoot\spare-run-limited.ps1" -Exe $scpExe -Arguments ($sshOpts + @($src, "${spare}:/tmp/phoenix-self-heal.sh")) -MaxSeconds 60
 if ($LASTEXITCODE) { Log 'the self-heal is missing or old on the spare and could not be sent'; exit 1 }
 $out = @(Spare 'sed -i "s/\r$//" /tmp/phoenix-self-heal.sh && sudo -n bash /tmp/phoenix-self-heal.sh 2>&1; rm -f /tmp/phoenix-self-heal.sh')
 foreach ($l in $out) { if ("$l".Trim()) { Log "spare: $l" } }

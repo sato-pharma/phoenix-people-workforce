@@ -35,7 +35,18 @@ $scpExe = "$env:SystemRoot\System32\OpenSSH\scp.exe"   # Windows OpenSSH even wh
 $sshOpts = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4', '-o', 'LogLevel=ERROR', '-i', $key)
 $log = Join-Path $env:USERPROFILE '.claude\logs\spare-follow-production.log'
 function Log($m) { $l = '{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m; Write-Output $l; Add-Content -LiteralPath $log -Value $l -Encoding utf8 }
-function Spare([string]$cmd) { & "$PSScriptRoot\spare.ps1" -Command $cmd -ConnectTimeout 20 }
+# EVERY CONNECTION HAS A TIME LIMIT (owner, 2026-12-23: "fix the stuck localhost update job"). One call that never returned
+# held this run, and Windows skips every later run while one is alive. A short read is ended after 60 s and tried once more;
+# the version move itself gets 15 minutes and is never repeated.
+function Spare([string]$cmd, [int]$MaxSeconds = 60) {
+  $r = @(& "$PSScriptRoot\spare.ps1" -Command $cmd -ConnectTimeout 20 -MaxSeconds $MaxSeconds)
+  if ($LASTEXITCODE -eq 124) {
+    Log "a connection to the spare never finished and was ended after $MaxSeconds s: $($cmd.Substring(0, [math]::Min(70, $cmd.Length)) -replace '\s+', ' ')" | Out-Null
+    if ($MaxSeconds -le 60) { $r = @(& "$PSScriptRoot\spare.ps1" -Command $cmd -ConnectTimeout 20 -MaxSeconds $MaxSeconds) }
+  }
+  $r
+}
+function Send-ToSpare([string]$from, [string]$to, [int]$MaxSeconds) { & "$PSScriptRoot\spare-run-limited.ps1" -Exe $scpExe -Arguments ($sshOpts + @($from, "${spare}:$to")) -MaxSeconds $MaxSeconds }
 
 # THE SPARE HEALS ITSELF (owner, 2026-12-18: "you automate doing this.") - its self-heal (earlyoom, SSH protected, an
 # every-minute SSH check that restarts SSH and then the spare) is installed or updated the first run SSH answers.
@@ -48,7 +59,7 @@ if (Test-Path -LiteralPath $runSrc) {
   $runHash = (Get-FileHash -LiteralPath $runSrc -Algorithm SHA256).Hash.ToLower()
   $runNow = "$(@(Spare 'echo "RUN $(sha256sum ~/phoenix/dev-server-run.sh 2>/dev/null | cut -d" " -f1)"') | Where-Object { "$_" -like 'RUN*' } | Select-Object -First 1)".Trim()
   if ($runNow -and $runNow -ne "RUN $runHash") {
-    & $scpExe @sshOpts $runSrc "${spare}:phoenix/dev-server-run.sh"
+    Send-ToSpare $runSrc 'phoenix/dev-server-run.sh' 60
     if (-not $LASTEXITCODE) { Spare 'sed -i "s/\r$//" ~/phoenix/dev-server-run.sh; chmod 755 ~/phoenix/dev-server-run.sh' | Out-Null }
     Log $(if ($LASTEXITCODE) { 'the dev server run script on the spare is old and could not be sent' } else { 'sent the current dev server run script (warm-up) to the spare; it applies at the next dev server start' })
   }
@@ -95,7 +106,7 @@ if ($has -ne '0') {
   git -C $repo update-ref refs/spare-send/production $rev
   git -C $repo bundle create "$tmp\prod.bundle" "$base..refs/spare-send/production" 2>$null | Out-Null
   git -C $repo update-ref -d refs/spare-send/production
-  & $scpExe @sshOpts "$tmp\prod.bundle" "${spare}:phoenix/inbox/prod.bundle"
+  Send-ToSpare "$tmp\prod.bundle" 'phoenix/inbox/prod.bundle' 180
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
   Spare "git -C ~/phoenix/phoenix-workforce fetch -q ~/phoenix/inbox/prod.bundle '+refs/spare-send/production:refs/spare/production' >/dev/null 2>&1; c=`$?; rm -f ~/phoenix/inbox/prod.bundle; exit `$c" | Out-Null
   if ($LASTEXITCODE) { Log "could not send production's commit $rev to the spare"; exit 1 }
@@ -136,6 +147,6 @@ elif systemctl is-active -q phoenix-dev; then
 fi
 echo "now at `$(git log -1 --format='%h %s')"
 "@
-$out = Spare $remote
+$out = Spare $remote 900
 $verb = if ($now -eq $rev) { 'dev server repaired at {1}' } else { 'dev server moved {0} -> {1}' }
 Log (("$verb" + ': {2}') -f $now.Substring(0, 9), $rev.Substring(0, 9), (($out | Where-Object { $_ }) -join ' | '))

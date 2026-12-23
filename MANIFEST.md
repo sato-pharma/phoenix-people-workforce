@@ -68,6 +68,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/config-review-watch.ps1` | 8974 | `16ab81c04bda987c` |
 | `scripts/deps-refresh-run.mjs` | 5016 | `efc551f19f72b885` |
 | `scripts/doctor-apply.mjs` | 2344 | `0391509ebf846c4b` |
+| `scripts/facebook-hiring-keys.ps1` | 5343 | `37e7bddc1e1500f4` |
 | `scripts/fair-queue-office-test.sh` | 2491 | `0c52878e719563ee` |
 | `scripts/ff-primary-when-free-detached.sh` | 2569 | `0ed193a11dd4fe96` |
 | `scripts/field-day-nightly.mjs` | 6525 | `0abe551cf78b101f` |
@@ -133,7 +134,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/rotate-openai-key.ps1` | 4222 | `9126a3202ed90ad8` |
 | `scripts/rotate-phoenix-db-password.mjs` | 8892 | `71f3392166c6c37f` |
 | `scripts/satoslim-easyorders-key-to-railway.ps1` | 10006 | `84692b153675a956` |
-| `scripts/satoslim-meta-token-to-railway.ps1` | 10488 | `34e266a53fcaf64c` |
+| `scripts/satoslim-meta-token-to-railway.ps1` | 11060 | `2eaf6ef26dd905f5` |
 | `scripts/scratchpad-archive.mjs` | 13149 | `8fc3e42440f69ba0` |
 | `scripts/scratchpad-find-elsewhere.mjs` | 3746 | `45405003f8407295` |
 | `scripts/scratchpad-recover.mjs` | 10255 | `e32cd288556c8af2` |
@@ -157,7 +158,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-e2e-run.sh` | 5323 | `d0a3a315303eec54` |
 | `scripts/spare-e2e.ps1` | 4575 | `b4152c82b18c9da6` |
 | `scripts/spare-five-minute-log.sh` | 2743 | `e9a006ddb43a098b` |
-| `scripts/spare-follow-production.ps1` | 11779 | `f24eae1216d6750d` |
+| `scripts/spare-follow-production.ps1` | 12662 | `1f2a6275f09aa190` |
 | `scripts/spare-laptop-ssh-setup.ps1` | 3560 | `c701f0d120aa2857` |
 | `scripts/spare-netfix.sh` | 8438 | `c8e34e53595a71fb` |
 | `scripts/spare-page-check.sh` | 8045 | `46b17757436257b9` |
@@ -168,8 +169,9 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-rebuild.ps1` | 16316 | `5b795fcfadebcab4` |
 | `scripts/spare-role-check.sh` | 7234 | `9bea84102225c1f4` |
 | `scripts/spare-rule-shrink-watch.mjs` | 4444 | `ab224f09047ff583` |
+| `scripts/spare-run-limited.ps1` | 2204 | `3a8280f2db66d158` |
 | `scripts/spare-screen-stream.mjs` | 3929 | `cdeb283945002b63` |
-| `scripts/spare-self-heal-ensure.ps1` | 2983 | `d3e22750b3341cc8` |
+| `scripts/spare-self-heal-ensure.ps1` | 3170 | `153bba5c42ebacba` |
 | `scripts/spare-self-heal.sh` | 14951 | `bf1b3a34af61e6ed` |
 | `scripts/spare-shots.mjs` | 3122 | `42a38285765b8e88` |
 | `scripts/spare-shots.ps1` | 8181 | `5638640d2fe1c6bb` |
@@ -185,7 +187,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-wifi-rejoin.sh` | 5266 | `5a6a6736e2cd1647` |
 | `scripts/spare-wifi-switch.ps1` | 12005 | `34cb56ae726f20fe` |
 | `scripts/spare-wifi-switch.sh` | 9709 | `d1262f2276cd7219` |
-| `scripts/spare.ps1` | 2720 | `0df841fe349b3c56` |
+| `scripts/spare.ps1` | 3305 | `17c3772273bf6b1b` |
 | `scripts/speak-arabic-reply.py` | 11489 | `e32d41c7adc5e013` |
 | `scripts/tests/archive/lock-racer.mjs` | 561 | `48a1e54132cc6dce` |
 | `scripts/tests/archive/run-all.mjs` | 4108 | `5ae84e5c757c2d1c` |

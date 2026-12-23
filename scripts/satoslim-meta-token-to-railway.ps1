@@ -20,6 +20,8 @@ Written 8 Dec 2026 for the Satoslim "Meta account health" section (PR 992).
 #>
 param(
   [switch]$SelfTest,
+  # Saves without restarting production; the next save that restarts carries this one too.
+  [switch]$NoRestart,
   # META_COMMENTS_ACCESS_TOKEN (22 Dec 2026) is the token of the private replies to comments.
   # FACEBOOK_LEADS_* (22 Dec 2026) are the hiring forms' token and their Meta app's secret.
   [ValidateSet('META_MARKETING_ACCESS_TOKEN', 'META_COMMENTS_ACCESS_TOKEN', 'FACEBOOK_LEADS_ACCESS_TOKEN', 'FACEBOOK_LEADS_APP_SECRET')]
@@ -137,11 +139,12 @@ if ($SelfTest) {
   function Check([string]$Label, [bool]$Pass) {
     if ($Pass) { Write-Host "ok    $Label" } else { Write-Host "FAIL  $Label" -ForegroundColor Red; $script:failed++ }
   }
-  $fake = 'EAA' + ('Ab9' * 70)
-  Check 'a token-shaped value passes the guard' (Test-MetaToken $fake)
+  # The fake wears the shape this -Name expects: an app secret is 32 hexadecimal characters.
+  $fake = if ($Name -like '*_APP_SECRET') { 'ab12' * 8 } else { 'EAA' + ('Ab9' * 70) }
+  Check 'a value of the right shape passes the guard' (Test-MetaToken $fake)
   Check 'an empty clipboard is refused' (-not (Test-MetaToken ''))
   Check 'ordinary text is refused' (-not (Test-MetaToken 'merge 992 when green'))
-  Check 'a token with a space inside is refused' (-not (Test-MetaToken ($fake.Substring(0, 50) + ' ' + $fake.Substring(50))))
+  Check 'a token with a space inside is refused' (-not (Test-MetaToken ($fake.Substring(0, 20) + ' ' + $fake.Substring(20))))
   Check 'a web address is refused' (-not (Test-MetaToken 'https://business.facebook.com/latest/settings/system_users'))
   $pipe = Test-Pipe
   Check 'node is on the path for the standard-input check' ([bool]$pipe.Ran)
@@ -162,7 +165,8 @@ if ($null -eq $token) { $token = '' }
 $token = $token.Trim()
 if (-not (Test-MetaToken $token)) {
   Write-Host 'NOT SAVED: the clipboard does not hold a Meta token.' -ForegroundColor Red
-  Write-Host 'In the Meta window press "Generate token", then "Copy", then run this again.'
+  if ($Name -like '*_APP_SECRET') { Write-Host 'In the Meta app: App settings, Basic, App secret, "Show", copy it, then run this again.' }
+  else { Write-Host 'In the Meta window press "Generate token", then "Copy", then run this again.' }
   exit 1
 }
 
@@ -173,7 +177,9 @@ if (-not $pipe.Ok) {
   exit 2
 }
 
-$set = Invoke-Native $Railway @('variable', 'set', $Name, '--stdin', '-p', $Project, '-s', $Service, '-e', $Environment) $token
+$setArguments = @('variable', 'set', $Name, '--stdin', '-p', $Project, '-s', $Service, '-e', $Environment)
+if ($NoRestart) { $setArguments += '--skip-deploys' }
+$set = Invoke-Native $Railway $setArguments $token
 if ($set.Code -ne 0) {
   $why = (($set.Err + ' ' + $set.Out).Replace($token, '<token>')).Trim()
   Write-Host "NOT SAVED: Railway refused (exit $($set.Code)). $why" -ForegroundColor Red
@@ -202,6 +208,9 @@ try {
 }
 
 Write-Host "SAVED: the Meta token is on Railway as $Name, production, and reads back whole ($($token.Length) characters)." -ForegroundColor Green
-Write-Host 'Railway is restarting production with it now. The clipboard is cleared.'
-Write-Host 'Tell Claude: Token in Railway'
+if ($NoRestart) { Write-Host 'The clipboard is cleared.' }
+else {
+  Write-Host 'Railway is restarting production with it now. The clipboard is cleared.'
+  Write-Host 'Tell Claude: Token in Railway'
+}
 exit 0
