@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { isShaLike, pickMergedPrForTip, removalVerdict } from "../scripts/lib/remove-gate.mjs";
+import { OPEN_PR_UNKNOWN, isShaLike, pickMergedPrForTip, removalVerdict } from "../scripts/lib/remove-gate.mjs";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
@@ -105,6 +105,15 @@ export function runWorktreeRemoveHeadShaGateTests() {
     // And it refuses on a worktree with nothing unpushed at all, where the safety signals are moot.
     assert.equal(removalVerdict({ openPrOnHead: "5089", unpushed: "" }).reason, "open-pr");
     assert.deepEqual(removalVerdict({ ...safeEverything, openPrOnHead: null }), { ok: true });
+    // 🔴 GITHUB NOT ANSWERING IS NOT "NO OPEN PR" (23 Dec 2026). A failed read used to come back as null,
+    // so one failed `gh` call let a pushed branch with an open PR be removed. Asked-and-unanswered is a
+    // refusal of its own, whatever the safety signals say, and with nothing unpushed too.
+    assert.deepEqual(
+      removalVerdict({ ...safeEverything, openPrOnHead: OPEN_PR_UNKNOWN }),
+      { ok: false, reason: "open-pr-unknown" },
+      "an unanswered open-PR read refuses the removal even when every safety signal passes",
+    );
+    assert.equal(removalVerdict({ openPrOnHead: OPEN_PR_UNKNOWN, unpushed: "" }).reason, "open-pr-unknown");
   }
 
   // ── 3. Any ONE safety signal clears it; none of them means stranded ─────────────────────────
@@ -148,6 +157,15 @@ export function runWorktreeRemoveHeadShaGateTests() {
     assert.match(source, /pickMergedPrForTip\(rows, headSha\(dir\)\)/, "and pick the merged PR by this tip's sha");
     assert.match(source, /"number,headRefOid"/, "which means asking gh for headRefOid, not only number");
     assert.match(source, /verdict\.reason === "open-pr"/, "the open-PR refusal must be wired to the decision");
+    assert.match(source, /verdict\.reason === "open-pr-unknown"/, "and so must the refusal for a read GitHub did not answer");
+    assert.match(source, /catch \{\s*return OPEN_PR_UNKNOWN;\s*\}\s*\}\)\(\);/, "a failed open-PR read is UNKNOWN, never the null that means none");
+    assert.doesNotMatch(
+      source,
+      /"pr", "list", "--head", entry\.branch, "--state", "open"/,
+      "the open-PR read is REST: `gh pr list` is GraphQL, which a cloud session is refused",
+    );
+    // The document guard names every kind the owner's rule names, not only spreadsheets and PDFs.
+    assert.match(source, /\\\.\(xlsx\|xlsm\|xls\|pdf\|docx\|doc\|html\|svg\)\$\/i\.test\(entry\.name\)/, "Word, HTML and SVG files are held like spreadsheets and PDFs");
     assert.match(source, /verdict\.reason === "stranded"/, "and so must the stranded refusal");
 
     // The condition must no longer be assembled inline, or the fixtures above pin a copy nobody runs.

@@ -73,6 +73,23 @@ export function prMigrationFiles(files) {
   return out;
 }
 
+/** GitHub lists a PR's files this many to a page (`per_page=100`). */
+export const PR_FILES_PER_PAGE = 100;
+
+/**
+ * Whether a `pulls/<n>/files` listing must be confirmed against the PR's own file count before it is
+ * believed. 🔴 `gh api --paginate` can stop after a page and say nothing (scripts/lib/rollup-github.mjs
+ * pages by hand for that reason), and `supabase/migrations/…` sorts near the END of the list: a 140-file
+ * PR read as its first 100 files "adds or changes no migration", and the gate opens. A listing cut that
+ * way always ends on a FULL page, so only such a listing costs the second read; one that ends on a
+ * short page is whole. Both readers ask this: the hand script below and bash-guard C22.
+ * @param {number} listed how many files the listing returned
+ * @returns {boolean}
+ */
+export function fileListNeedsCount(listed) {
+  return Number.isInteger(listed) && listed > 0 && listed % PR_FILES_PER_PAGE === 0;
+}
+
 /**
  * The names in `ACKNOWLEDGED_EXCEPTIONS`, parsed from the text of `scripts/lib/migration-inventory.ts`
  * the way `tests/migration-exception-staleness.test.ts` parses it: one quoted entry per line inside the
@@ -218,6 +235,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       .split('\n')
       .filter((l) => l.trim())
       .map((l) => JSON.parse(l));
+    if (fileListNeedsCount(files.length)) {
+      const changed = Number(gh(['pr', 'view', pr, '--json', 'changedFiles', '--jq', '.changedFiles', '--repo', repo]).trim());
+      if (changed !== files.length) {
+        throw new Error(`the file list came back as ${files.length} of the PR's ${Number.isFinite(changed) ? changed : 'unread'} files`);
+      }
+    }
     const migrations = prMigrationFiles(files);
     if (migrations.length === 0) {
       console.log(`PR #${pr} adds or changes no migration.`);

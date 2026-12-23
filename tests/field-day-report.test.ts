@@ -19,7 +19,7 @@ import {
   verifyPaper,
   awaitPaper,
 } from "../scripts/field-day/print-day.mjs";
-import { holidayNameOf, restDayOf, weekdayOf } from "../scripts/field-day/read-day.mjs";
+import { holidayNameOf, restDayOf, weekdayOf, worstReading } from "../scripts/field-day/read-day.mjs";
 import { stripComments } from "./support/comment-strip.ts";
 import { assertFetchRetriesALostLock } from "./support/launcher-fetch-retry.ts";
 
@@ -351,6 +351,26 @@ export function runFieldDayReportTests() {
   assert.match(reader, /export async function readDay/, "the day is read by a FUNCTION, so rendering can be tested without a database");
   assert.doesNotMatch(reader, /\.(insert|update|upsert|delete)\(/, "🔴 the reader only ever READS production");
   assert.match(reader, /for \(let from = 0; ; from \+= 1000\)/, "and pages past PostgREST's silent 1,000-row ceiling");
+  // 🔴 THE PLANS READ IS HELD TO THE WEEK THE DAY FALLS IN (23 Dec 2026). It took every plan the seats ever
+  // submitted and put all of their ids into one `.in("plan_id", …)` request, which PostgREST answers with
+  // an error or an empty list once the ids pass about 16 KB — every rep "planned 0" on the papers.
+  assert.match(
+    reader,
+    /\.in\("status", \["submitted", "approved"\]\)\s*\.gte\("week_start", daysBefore\(day, 6\)\)\s*\.lte\("week_start", day\)/,
+    "🔴 only the plans whose week holds the day are read, so the plan-id list never grows with the history",
+  );
+  // 🔴 A MISSING READING IS NOT A PERFECT ONE. Both accuracy columns allow null, and `?? 0` printed a
+  // place with no reading as 0 m and counted it among the places within 25 metres.
+  assert.equal(worstReading({ photo_accuracy_meters: 38, pin_accuracy_meters: null }), 38, "the worst of the readings that exist");
+  assert.equal(worstReading({ photo_accuracy_meters: "12.5", pin_accuracy_meters: 40 }), 40);
+  assert.equal(worstReading({ photo_accuracy_meters: null, pin_accuracy_meters: null }), null, "🔴 a place with no reading has none, never 0 m");
+  assert.equal(worstReading({ photo_accuracy_meters: 0, pin_accuracy_meters: null }), 0, "a real zero is still a reading");
+  assert.deepEqual(
+    [{ photo_accuracy_meters: null, pin_accuracy_meters: null }, { photo_accuracy_meters: 9, pin_accuracy_meters: 4 }].map(worstReading).filter(Number.isFinite),
+    [9],
+    "and the reader's own filter then leaves it out of the accuracy range and of both accuracy counts",
+  );
+  assert.doesNotMatch(stripComments(reader), /accuracy_meters \?\? 0/, "no accuracy column is defaulted to zero anywhere in the reader");
   // 🔴 THE HOLIDAY COMES FROM THE TABLE THE TS READERS USE, NEVER FROM A LIST OF DATES IN THIS FILE.
   // The owner moved the 6 October day off to the 8th from an admin screen; a hard-coded date here
   // would move everywhere except on the paper that reaches the Chief Executive.

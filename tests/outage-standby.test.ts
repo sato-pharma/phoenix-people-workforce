@@ -123,6 +123,16 @@ export function runOutageStandbyTests(): void {
     const refusal = ship.indexOf("if (refusal) {");
     assert.ok(refusal > 0 && refusal < ship.indexOf('"push", "--force", "origin"') && refusal < ship.indexOf('["up",'), "🔒 `ship` refuses before it pushes or uploads anything");
     assert.ok(ship.indexOf("readVerdict(config, built.snapshot)") > 0, "the verdict asked for is the one for exactly the code being shipped");
+    // 🔴 THE EXTRACT (23 Dec 2026). From a session's shell the first `tar` is Git Bash's GNU tar, which reads
+    // the `C:` of an absolute Windows path as a remote host and exits 128. It ran after the push and past the
+    // dry run's return, so a rehearsal passed and a real ship failed with the standby branch already moved.
+    const extract = ship.indexOf('run("tar", ["-xf", "tree.tar", "-C", "tree"], { cwd: folder })');
+    assert.ok(extract > 0, "🔒 the tree is extracted by relative name from inside its folder, never by an absolute Windows path");
+    assert.ok(!/run\("tar", \[[^\]]*(tarball|join\()/.test(ship), "no absolute path is handed to tar");
+    assert.ok(extract < ship.indexOf("if (dryRun) {"), "a dry run performs the extract too, so a rehearsal meets what a real ship meets");
+    assert.ok(extract < ship.indexOf('"push", "--force", "origin"'), "and it runs before the push, so a failed extract leaves the standby branch where it was");
+    assert.ok(refusal < extract, "still after the refusal");
+    assert.ok(ship.includes("if (actionsWorking === null) say("), "a status page that could not be read is SAID before `ship` goes ahead as in an outage");
     assert.ok(ship.includes('spawnSync("node", ["scripts/migration-merge-gate.mjs", String(pr)]'), "the migration gate is the repo's own");
     assert.ok(!/oauth2|PRIVATE-TOKEN.*argv|\$\{config\.token\}/.test(script.replace('headers: { "PRIVATE-TOKEN": config.token', "")), "the token is never written into a command or an address");
     assert.ok(script.includes("env: { ...process.env, ...gitAuthEnv(config.token) }"), "the push signs in through git's environment");

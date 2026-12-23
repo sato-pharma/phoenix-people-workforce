@@ -234,6 +234,20 @@ export function runWorktreeProvisionAllTests() {
         "PHOENIX_AUTH_SECRET=from-primary\n",
         "the older copy's stale value is gone — the worktree reads the primary's current one",
       );
+      // 🔴 BUT ITS BYTES ARE NOT LOST (23 Dec 2026). "Older than the primary's" is a guess: a worktree's
+      // own file, written on purpose, reads exactly the same the day after the primary's is refreshed,
+      // and it used to be replaced with no copy kept. The copy that DIFFERED is kept beside the link
+      // under a dated name that is never provisioned; the identical one lost nothing, so it leaves none.
+      const aside = fs.readdirSync(worktree).filter((name) => name.startsWith(".env.local.replaced-"));
+      assert.equal(aside.length, 1, "the differing copy is kept under a dated name, never overwritten without a trace");
+      assert.equal(fs.readFileSync(path.join(worktree, aside[0]), "utf8"), "PHOENIX_AUTH_SECRET=an-old-rotated-value\n", "with the bytes it held");
+      assert.equal(isStaleEnvName(aside[0]), true, "under a name the sweep never hands to a worktree");
+      assert.deepEqual(r.setAside, aside, "and the result names it, so the sweep can say so");
+      assert.equal(
+        fs.readdirSync(worktree).some((name) => name.startsWith(".env.production.rls.local.replaced-")),
+        false,
+        "an identical copy holds nothing the primary's file does not, so nothing is set aside for it",
+      );
       assert.equal(wasChanged(provisionDir(worktree, primary, CANDIDATES)), false, "a linked worktree changes nothing on the next run");
     } finally {
       fs.rmSync(worktree, { recursive: true, force: true });

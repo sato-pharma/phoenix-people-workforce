@@ -74,12 +74,32 @@ export function runRollupBuildVerdictTests(): void {
     assert.match(source, /function abandon\(lines\)/, "there is one abandon path");
     assert.match(source, /git\(\['switch', '--quiet', startedOn\], \{ cwd: root, allowFail: true \}\)/, "which switches back");
     assert.match(source, /git\(\['branch', '-D', branch\], \{ cwd: root, allowFail: true \}\)/, "and removes the half-built branch");
-    // The conflict path must route through it too, or that case still strands the worktree.
+    // The conflict path leaves that ONE member out with the tree clean and carries on (23 Dec 2026). It
+    // used to abandon the whole build, which a member conflicting with `main` then did on every run,
+    // under advice ("merge that one on its own") a conflicted PR cannot follow.
     assert.match(
       source,
-      /abandon\(\[\s*`#\$\{pr\.number\} would not merge cleanly/,
-      "the unexpected-conflict path abandons the same way rather than exiting where it stands",
+      /if \(merged === null\) \{[\s\S]*?git\(\['merge', '--abort'\], \{ cwd: root, allowFail: true \}\);\s*conflicted\.push\(pr\.number\);[\s\S]*?continue;\s*\}\s*carried\.push\(pr\);/,
+      "a member that will not merge is aborted, recorded and left out — never carried, never the end of the whole build, and the tree is clean for the next one",
     );
+    assert.doesNotMatch(source, /would not merge cleanly despite disjoint files/, "the abandon-everything conflict path is retired");
+    // A failed push goes back through abandon() too, and a detached start is restored by its commit.
+    assert.match(
+      source,
+      /if \(git\(\['push', '--quiet', '--set-upstream', 'origin', branch\], \{ cwd: root, allowFail: true \}\) === null\) \{\s*abandon\(/,
+      "a push that fails must put the folder back, never throw with it still on the roll-up branch",
+    );
+    assert.match(
+      source,
+      /const startedAt = startedOn === 'HEAD' \? git\(\['rev-parse', 'HEAD'\]/,
+      "a detached start keeps its commit, because `--abbrev-ref` answers the word HEAD",
+    );
+    assert.equal(
+      source.split("git(['switch', '--quiet', '--detach', startedAt], { cwd: root, allowFail: true })").length - 1,
+      2,
+      "and both restores, abandon's and the success path's, go back to that commit",
+    );
+    assert.match(source, /memberState\.set\(member\.number, \{ \.\.\.memberState\.get\(member\.number\), \.\.\.member \}\)/, "the wait's answer is merged over a member's entry, so its sha survives for the evidence line");
 
     // The saving quoted in the PR body is the one the SURVIVORS justify.
     assert.match(

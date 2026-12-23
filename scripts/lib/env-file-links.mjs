@@ -29,6 +29,12 @@
 //                                              --force re-links it
 // A link that cannot be made (another volume, a filesystem without links) falls back to a copy,
 // and an existing file is never touched when its replacement fails.
+//
+// 🔴 A FILE WHOSE BYTES EXIST NOWHERE ELSE IS COPIED ASIDE BEFORE A LINK REPLACES IT (23 Dec 2026).
+// "Older than the primary's" is a guess about a snapshot: a worktree's own file, written on purpose,
+// reads exactly the same the day after the primary's file is refreshed or a key is rotated, and it was
+// then replaced with no copy kept. It is now copied to `<name>.replaced-<date>-<time>` first, a name
+// isStaleEnvName recognises (never provisioned) and `.env*` still ignores. Nothing deletes that copy.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -90,6 +96,15 @@ function replaceWithLink(src, dest) {
   }
 }
 
+// Copy a file a link is about to replace to a dated name beside it. The copy is made BEFORE the link,
+// and never over an existing file, so a failure here leaves the worktree's file exactly as it was.
+function copyAside(dest) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+  const aside = `${dest}.replaced-${stamp}`;
+  fs.copyFileSync(dest, aside, fs.constants.COPYFILE_EXCL);
+  return aside;
+}
+
 /**
  * Make `dest` the primary's `src`. Returns what happened:
  *   "linked" | "relinked" | "copied" | "already-linked" | "kept" | "absent"
@@ -98,22 +113,31 @@ function replaceWithLink(src, dest) {
  *
  * @param {string} src  the primary's env file
  * @param {string} dest the same name in a worktree
- * @param {{ force?: boolean, dryRun?: boolean }} [options]
+ * `onSetAside` is told the path of the dated copy made of a replaced file whose bytes differed.
+ * @param {{ force?: boolean, dryRun?: boolean, onSetAside?: (aside: string) => void }} [options]
  */
-export function provisionEnvFile(src, dest, { force = false, dryRun = false } = {}) {
+export function provisionEnvFile(src, dest, { force = false, dryRun = false, onSetAside } = {}) {
   const s = statOrNull(src);
   if (!s) return "absent";
   const d = statOrNull(dest);
+  let onlyCopy = false; // dest holds bytes no other name holds, so a link over it would lose them
   if (d) {
     if (sameInode(s, d)) return "already-linked";
     const orphanedLink = d.nlink > 1n; // a link whose primary-side name now points at newer bytes
     const olderSnapshot = d.mtimeMs <= s.mtimeMs; // copied before the primary's last write
-    if (!force && !orphanedLink && !olderSnapshot && !sameBytes(src, dest)) return "kept";
+    const differs = !sameBytes(src, dest);
+    if (!force && !orphanedLink && !olderSnapshot && differs) return "kept";
+    onlyCopy = differs && !orphanedLink;
   }
   if (dryRun) return d ? "would-relink" : "would-link";
   try {
-    if (d) replaceWithLink(src, dest);
-    else fs.linkSync(src, dest);
+    if (d) {
+      if (onlyCopy) {
+        const aside = copyAside(dest);
+        if (onSetAside) onSetAside(aside);
+      }
+      replaceWithLink(src, dest);
+    } else fs.linkSync(src, dest);
     return d ? "relinked" : "linked";
   } catch {
     if (d) return "kept"; // never leave a worktree without the file it had

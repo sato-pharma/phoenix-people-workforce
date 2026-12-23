@@ -29,12 +29,15 @@
 //   4 the deploy did not ship  (--ship: NOT LIVE / NOT MERGED / CANNOT TELL)
 //   5 the PR is CLOSED without merging (check modes) — its checks are frozen at the sha it closed on
 //   7 gave up on the timeout
+//   8 GitHub could not be read several times in a row — nothing is known about the PR, NOT a verdict
 //   9 could not start (bad arguments, or the gate could not be read)
 'use strict';
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
+import { gh } from './lib/rollup-exec.mjs';
+import { readStatusCheckRollup } from './lib/rollup-github.mjs';
 import { REPO, readProtectionContexts } from './required-check-names.mjs';
 
 import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
@@ -84,12 +87,17 @@ function say(line) {
   console.log(`[wait-pr #${pr}] ${line}`);
 }
 
-function gh(argv) {
-  try {
-    return execFileSync('gh', argv, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000 });
-  } catch {
-    return '';
-  }
+/** Failed GitHub reads in a row (30 s apart) that end the wait at exit 8. One or two are a blip. */
+const UNREADABLE_LIMIT = 3;
+
+/** One REST check entry in the five buckets `gh pr checks` used, so the verdict below reads them unchanged. */
+function bucketOf(entry) {
+  const state = String(entry?.conclusion || entry?.state || entry?.status || '').toUpperCase();
+  if (state === 'SUCCESS') return 'pass';
+  if (state === 'SKIPPED' || state === 'NEUTRAL') return 'skipping';
+  if (state === 'CANCELLED') return 'cancel';
+  if (['FAILURE', 'ERROR', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes(state)) return 'fail';
+  return 'pending';
 }
 
 // ---------------------------------------------------------------------------- the gate, read live
@@ -139,6 +147,7 @@ function read() {
   if (polls) {
     const p = polls[pollIndex++];
     if (!p) return null; // out of scripted readings — treated as the timeout
+    if (p.unreadable) return { unreadable: 'the pull request' };
     return {
       mergedAt: p.mergedAt ?? null,
       state: p.state ?? '',
@@ -146,13 +155,26 @@ function read() {
       buckets: requiredRows(p.checks ?? []),
     };
   }
-  const view = JSON.parse(gh(['pr', 'view', pr, '--repo', REPO, '--json', 'mergedAt,state,headRefOid']) || '{}');
-  const checks = JSON.parse(gh(['pr', 'checks', pr, '--repo', REPO, '--json', 'name,bucket']) || '[]');
+  // 🔴 OVER REST, AND A FAILED READ IS ITS OWN READING. The two reads here were `gh pr view` and
+  // `gh pr checks`: GraphQL, which a Claude Code cloud session is refused (HTTP 403), behind a reader that
+  // turned every failure into ''. So the view read as `{}`, the checks as `[]`, every required name as
+  // `absent`, and the wait gave up at the timeout on a PR that had gone green, with no line saying GitHub
+  // was never read (found 23 Dec 2026). The check runs are paged by hand in rollup-github.mjs.
+  let pull = null;
+  try {
+    pull = JSON.parse(gh(['api', `repos/${REPO}/pulls/${pr}`], { allowFail: true }) || 'null');
+  } catch {
+    pull = null;
+  }
+  if (!pull || typeof pull.number !== 'number') return { unreadable: 'the pull request' };
+  const head = String(pull.head?.sha ?? '');
+  const rollup = head ? readStatusCheckRollup(head, { allowFail: true }) : null;
+  if (rollup === null) return { unreadable: "the head commit's checks" };
   return {
-    mergedAt: view.mergedAt ?? null,
-    state: view.state ?? '',
-    head: view.headRefOid ?? '',
-    buckets: requiredRows(checks),
+    mergedAt: pull.merged_at ?? null,
+    state: pull.merged_at ? 'MERGED' : String(pull.state ?? '').toUpperCase(),
+    head,
+    buckets: requiredRows(rollup.map((entry) => ({ name: entry.name ?? entry.context ?? '', bucket: bucketOf(entry) }))),
   };
 }
 
@@ -188,6 +210,7 @@ say(`mode ${mode} · required gate (live): ${required.join(', ') || '(none)'} ·
 
 const deadline = Math.max(1, Math.round((timeoutMinutes * 60) / 30));
 let last = '';
+let unreadable = 0;
 
 for (let i = 0; i < deadline; i += 1) {
   if (mode === 'ship') {
@@ -207,6 +230,19 @@ for (let i = 0; i < deadline; i += 1) {
 
   const r = read();
   if (r === null) break;
+  // A read GitHub did not answer is said, counted and never graded: it is not a reading of the checks.
+  if (r.unreadable) {
+    unreadable += 1;
+    last = `GitHub could not be read (${r.unreadable})`;
+    say(`could not read ${r.unreadable} from GitHub (${unreadable} in a row) — not a reading of the checks`);
+    if (unreadable >= UNREADABLE_LIMIT) {
+      say(`COULD NOT READ GITHUB ${unreadable} times in a row — nothing is known about this PR. This is NOT a verdict.`);
+      process.exit(8);
+    }
+    sleep(30);
+    continue;
+  }
+  unreadable = 0;
   if (r.mergedAt) {
     say(`ALREADY MERGED at ${r.mergedAt}`);
     process.exit(0);

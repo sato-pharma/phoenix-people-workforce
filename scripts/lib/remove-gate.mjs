@@ -42,10 +42,17 @@ export function pickMergedPrForTip(rows, tip) {
 }
 
 /**
+ * What `openPrOnHead` holds when GitHub could not be asked whether a PR is open on the branch. Not a
+ * PR number and not null (null is GitHub's own "none"): until 23 Dec 2026 a failed read came back as
+ * null, and one failed call let a pushed branch with an open PR be removed.
+ */
+export const OPEN_PR_UNKNOWN = "unknown";
+
+/**
  * Whether `--remove` may proceed, and why not when it may not.
  *
- * `{ ok: true }`, or `{ ok: false, reason }` where reason is `"open-pr"`, `"folder-gone"` or
- * `"stranded"`. The order is the point: `open-pr` is checked FIRST and is not overridable by any
+ * `{ ok: true }`, or `{ ok: false, reason }` where reason is `"open-pr-unknown"`, `"open-pr"`,
+ * `"folder-gone"` or `"stranded"`. The order is the point: `open-pr` is checked FIRST and is not overridable by any
  * safety signal, because a branch can be both fully backed up and still carrying somebody's open PR.
  *
  * 🔴 `folder-gone` COMES SECOND, AND IT IS NOT A SAFETY SIGNAL — IT IS THE ABSENCE OF THE FOLDER THE
@@ -60,6 +67,9 @@ export function pickMergedPrForTip(rows, tip) {
  */
 export function removalVerdict(signals) {
   const s = signals && typeof signals === "object" ? signals : {};
+  // Asked and unanswered is a refusal of its own, ranked with `open-pr`: GitHub not answering is not
+  // "no open PR", and nothing below can see a PR somebody is still waiting on.
+  if (s.openPrOnHead === OPEN_PR_UNKNOWN) return { ok: false, reason: "open-pr-unknown" };
   if (s.openPrOnHead) return { ok: false, reason: "open-pr", pr: String(s.openPrOnHead) };
   if (s.folderGone) return { ok: false, reason: "folder-gone" };
   if (!s.unpushed) return { ok: true };

@@ -26,6 +26,8 @@ type Poll = {
   head?: string;
   checks?: Array<{ name: string; bucket: string }>;
   ship?: number;
+  /** GitHub did not answer this poll's read. */
+  unreadable?: boolean;
 };
 
 function run(
@@ -265,5 +267,26 @@ export function runWaitPrTests(): void {
     assert.equal(merged.code, 0);
     assert.match(merged.out, /ALREADY MERGED at 2026-10-20T08:00:00Z/);
     assert.doesNotMatch(merged.out, /CLOSED/);
+  }
+
+  // ── 12. A read GitHub did not answer is its own reading — never "absent", never a timeout ────
+  // Found 23 Dec 2026: the reader swallowed every failure into '', so a cloud session (refused the
+  // GraphQL behind `gh pr view` and `gh pr checks`) printed `…=absent` for 30 minutes and gave up on a
+  // PR that had gone green, with no line saying GitHub was never read.
+  {
+    const lost = run(20, [{ unreadable: true }, { unreadable: true }, { unreadable: true }, green("neverseen")]);
+    assert.equal(lost.code, 8, `three failed reads in a row must end at 8, got ${lost.code}: ${lost.out}`);
+    assert.match(lost.out, /COULD NOT READ GITHUB 3 times in a row/);
+    assert.match(lost.out, /NOT a verdict/, "and it must say it is not a verdict");
+    assert.doesNotMatch(lost.out, /absent|GREEN|GAVE UP/, "a failed read is never shown as a missing check, a pass or a timeout");
+
+    // A blip between good readings is counted from zero again, and the wait still ends on the real verdict.
+    const blip = run(21, [{ unreadable: true }, pending(), { unreadable: true }, { unreadable: true }, green("afterblip")]);
+    assert.equal(blip.code, 0, `failed reads that never reach three in a row must not end the wait, got ${blip.code}: ${blip.out}`);
+    assert.match(blip.out, /GREEN on afterblip/);
+
+    const source = readFileSync("scripts/wait-pr.mjs", "utf8");
+    assert.doesNotMatch(source, /'pr', '(?:view|checks)'/, "the live read is REST: `gh pr view` and `gh pr checks` are GraphQL, which a cloud session is refused");
+    assert.match(source, /readStatusCheckRollup\(head, \{ allowFail: true \}\)/, "and a failed checks read comes back as null, never as an empty list");
   }
 }

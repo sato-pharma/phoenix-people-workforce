@@ -68,6 +68,8 @@ export const SERVICES = Object.freeze({
 export const GUARD_MINUTES = 50;
 export const LIVE_WAIT_MINUTES = 15;
 export const MAX_REBUILDS = 3;
+/** Failed GitHub reads in a row (30 s apart) before the guard says so on Telegram; it keeps watching either way. */
+export const GUARD_READ_FAILURES_BEFORE_ALERT = 4;
 
 // ── Pure helpers (pinned by tests/urgent-deploy.test.ts) ──────────────────────────────────────────
 
@@ -394,6 +396,11 @@ async function guard() {
   const deadline = Date.now() + GUARD_MINUTES * 60_000;
   let rebuilds = 0;
   let lastState = "";
+  // 🔴 ONE FAILED GITHUB READ MUST NOT END THE GUARD. `prInfo` throws on a 502, a timeout or a rate limit, and
+  // until 23 Dec 2026 that ended the loop: the fix stayed live with nothing watching it, and the next normal
+  // deploy without it went unanswered. The last good reading is kept and the read is tried again next pass.
+  let lastInfos = null;
+  let readFailures = 0;
   while (Date.now() < deadline) {
     // `stop` deletes the branch (and cancels this run); a newer launch replaces it. Either way the fix
     // is no longer this guard's to keep — above all when the owner is rolling a bad urgent build back,
@@ -406,7 +413,23 @@ async function guard() {
       return;
     }
     const live = await fetchLiveRevision();
-    const infos = prs.map(prInfo);
+    let infos = lastInfos;
+    try {
+      infos = prs.map(prInfo);
+      readFailures = 0;
+    } catch (error) {
+      readFailures += 1;
+      console.log(`[urgent-deploy] GitHub did not answer the PR read (${readFailures} in a row): ${String(error?.message ?? error).split("\n")[0].slice(0, 200)}`);
+      if (readFailures === GUARD_READ_FAILURES_BEFORE_ALERT) {
+        await notify(`URGENT DEPLOY: the guard could not read PRs ${prs.map((n) => `#${n}`).join(", ")} from GitHub ${readFailures} times in a row. It keeps watching production with its last reading. ${process.env.RUN_URL ?? ""}`);
+      }
+    }
+    if (!infos) {
+      // Nothing was ever read, so there is nothing to judge production against yet.
+      await sleep(30_000);
+      continue;
+    }
+    lastInfos = infos;
     const abandoned = infos.filter((i) => !i.merged && i.state !== "open");
     if (abandoned.length > 0) {
       await notify(
@@ -469,7 +492,14 @@ async function guard() {
     }
     await sleep(30_000);
   }
-  const open = prs.map(prInfo).filter((i) => !i.merged);
+  // The same read once more for the closing warning; a failure here must not swallow the warning itself.
+  let closing = lastInfos ?? prs.map((number) => ({ number, merged: false }));
+  try {
+    closing = prs.map(prInfo);
+  } catch {
+    // keep the last reading
+  }
+  const open = closing.filter((i) => !i.merged);
   await notify(
     `URGENT DEPLOY: ${GUARD_MINUTES} minutes and ${open.map((i) => `#${i.number}`).join(", ") || "the PR"} has still not reached production the normal way. The fix is live from the urgent build, but the NEXT normal deploy will remove it unless the PR merges first. ${process.env.RUN_URL ?? ""}`,
   );

@@ -67,8 +67,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const say = (text) => console.log(`[standby] ${text}`);
 const cairo = () => new Date().toLocaleTimeString("en-GB", { timeZone: "Africa/Cairo" });
 
-function run(cmd, args, { allowFail = false, env, input } = {}) {
-  const res = spawnSync(cmd, args, { encoding: "utf8", env: env ?? process.env, input, maxBuffer: 256 * 1024 * 1024 });
+function run(cmd, args, { allowFail = false, cwd, env, input } = {}) {
+  const res = spawnSync(cmd, args, { cwd, encoding: "utf8", env: env ?? process.env, input, maxBuffer: 256 * 1024 * 1024 });
   if (!allowFail && res.status !== 0) {
     throw new Error(`${cmd} ${args.slice(0, 3).join(" ")} failed (${res.status}): ${(res.stderr || res.stdout || "").trim().slice(0, 600)}`);
   }
@@ -268,8 +268,12 @@ async function ship(argv) {
   const built = info.state === "open" ? buildStandbyCommits(pr) : null;
   const verdict = built ? (await readVerdict(config, built.snapshot)).verdict : "none";
   const migrations = spawnSync("node", ["scripts/migration-merge-gate.mjs", String(pr)], { encoding: "utf8" });
+  const actionsWorking = await githubActionsWorking();
+  // An unreadable status page never shuts the standby (in an outage it may be the page that is down), but it
+  // is SAID: until 23 Dec 2026 `ship` went ahead on "could not be read" exactly as on "NOT working", in silence.
+  if (actionsWorking === null) say("GitHub's status page could not be read — going ahead as in an outage. If Actions is in fact working, stop here: the normal route is the route.");
   const refusal = shipRefusal({
-    actionsWorking: await githubActionsWorking(),
+    actionsWorking,
     force: argv.includes("--even-though-actions-work"),
     migrationsOnProduction: migrations.status === 0,
     prState: info.state,
@@ -283,28 +287,34 @@ async function ship(argv) {
 
   const services = argv.includes("--worker") ? [SERVICES.worker, SERVICES.web] : [SERVICES.web];
   const target = (service) => railwayTarget({ environment: RAILWAY_ENVIRONMENT, project: RAILWAY_PROJECT_ID, service });
+  // A clean copy of exactly that tree, OUTSIDE the repo. Every Railway command below names the project, the
+  // environment and the service: a folder outside the repo can be linked to another project.
+  // The copy is left where it is afterwards (it holds the repo's own documents, and no session deletes those);
+  // Windows clears the temp folder in its own time.
+  //
+  // 🔴 THE EXTRACT RUNS BEFORE THE PUSH, IN A DRY RUN TOO, AND WITH RELATIVE NAMES. From a session's shell the
+  // first `tar` on the path is Git Bash's GNU tar, which reads the `C:` of an absolute Windows path as a remote
+  // host and exits 128 ("Cannot connect to C: resolve failed", reproduced 23 Dec 2026). It used to run after the
+  // push and past the dry run's return, so a rehearsal passed and a real ship failed with the standby branch
+  // already moved. Inside the folder, by name, both tars extract it.
+  const folder = mkdtempSync(join(tmpdir(), "phoenix-standby-"));
+  const tree = join(folder, "tree");
+  mkdirSync(tree);
+  git(["archive", "--format=tar", "-o", join(folder, "tree.tar"), built.real]);
+  run("tar", ["-xf", "tree.tar", "-C", "tree"], { cwd: folder });
+  unlinkSync(join(folder, "tree.tar"));
+
   if (dryRun) {
     const probe = spawnSync("railway", ["deployment", "list", "--limit", "1", "--json", ...target(SERVICES.web)], { encoding: "utf8", shell: process.platform === "win32" });
     if (probe.status !== 0) throw new Error("Dry run: this laptop's Railway sign-in could not read the production service.");
-    say(`DRY RUN — ${built.real.slice(0, 9)} for #${pr} passed GitLab and every gate; the Railway sign-in works; nothing uploaded.`);
+    say(`DRY RUN — ${built.real.slice(0, 9)} for #${pr} passed GitLab and every gate; its tree extracts; the Railway sign-in works; nothing uploaded.`);
     return;
   }
 
   // The uploaded commit is named on GitHub, so the drift check and the ship skill can resolve what healthz reports.
   git(["push", "--force", "origin", `${built.real}:refs/heads/${STANDBY_GITHUB_BRANCH}`]);
 
-  // A clean copy of exactly that tree, OUTSIDE the repo. Every Railway command below names the project, the
-  // environment and the service: a folder outside the repo can be linked to another project.
-  // The copy is left where it is afterwards (it holds the repo's own documents, and no session deletes those);
-  // Windows clears the temp folder in its own time.
-  const folder = mkdtempSync(join(tmpdir(), "phoenix-standby-"));
   {
-    const tarball = join(folder, "tree.tar");
-    const tree = join(folder, "tree");
-    mkdirSync(tree);
-    git(["archive", "--format=tar", "-o", tarball, built.real]);
-    run("tar", ["-xf", tarball, "-C", tree]);
-    unlinkSync(tarball);
     mkdirSync(join(tree, "public"), { recursive: true });
     writeFileSync(resolve(tree, MARKER_PATH), standbyMarker({ builtAt: new Date().toISOString(), pr, sha: built.real }));
 
