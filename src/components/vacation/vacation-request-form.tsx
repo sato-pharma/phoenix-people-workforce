@@ -1341,6 +1341,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
     setSickDocuments((current) => current.filter((_, position) => position !== index));
   }
 
+  const weeklyOffPolicy = initialData?.weeklyOffPolicy;
   const durationPreview = useMemo(() => {
     try {
       return {
@@ -1348,7 +1349,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
           dayPart,
           endDate,
           startDate,
-          weeklyOffPolicy: initialData?.weeklyOffPolicy,
+          weeklyOffPolicy,
         }),
         error: null,
       };
@@ -1358,7 +1359,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
         error: readFailureMessage(previewError, "Invalid vacation dates."),
       };
     }
-  }, [dayPart, endDate, initialData?.weeklyOffPolicy, startDate]);
+  }, [dayPart, endDate, startDate, weeklyOffPolicy]);
 
   const policyWarnings = useMemo(
     () => getVacationPolicyWarnings({ dayPart, endDate, startDate, vacationType }),
