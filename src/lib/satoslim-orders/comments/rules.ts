@@ -163,7 +163,11 @@ export const COMMENT_TEAM_WORDS: Record<CommentTeamReason, string> = {
   wholesale: "a shop asking for a quantity",
 };
 
+/** A price question Phoenix understood and Meta would not let it answer on Instagram, so a person does. */
+export const COMMENT_INSTAGRAM_CLOSED = "instagram closed";
+
 export function commentTeamWords(reason: string | null): string {
+  if (reason === COMMENT_INSTAGRAM_CLOSED) return "a price question on Instagram, where Meta does not let Phoenix send the message";
   return COMMENT_TEAM_WORDS[reason as CommentTeamReason] ?? "for a person to read";
 }
 
@@ -387,20 +391,22 @@ export type CommentSendResult = { ok: true } | { ok: false; code: number | null;
 const BLOCKED_SUBCODES = new Set([1893063, 2534029, 2018338, 1390008]);
 /** Detail codes about ONE person or one chat, under main codes (10, 100, 200) that otherwise mean a permission. */
 const ONE_PERSON_SUBCODES = new Set([1545041, 1893015, 2018001, 2018065, 2018108, 2018278, 2018300, 2018336, 2534014, 2534022, 2534025, 2534037]);
+/** Instagram's own "already has a reply", under the main code -1 (seen 23 Dec 2026 on three comments the team had answered by hand). */
+const INSTAGRAM_ANSWERED = 2534023;
 /** The Instagram account is not linked to the page, or not allowed to use messages. */
 const LINK_SUBCODES = new Set([2534013, 2534041, 2534077]);
 
 /**
  * `comment`: this one comment cannot be answered; go on to the next.
- * `answered`: it already had its one private message, from the page itself or from a try Meta never confirmed.
+ * `answered`: it already had its one private message, from the page itself, from a person answering by hand, or from a try Meta never confirmed.
  * `passing`: Meta's own fault for a moment: the comment waits for the next run, up to three tries.
- * `connection`: the token or a permission: nothing will go until it is put right, so the comment waits.
+ * `connection`: the token or a permission: nothing will go until it is put right, so the comment waits. On Instagram alone it goes to a person (./run.ts).
  * `busy`: too many calls for now: the run stops and the comment waits for the next one.
  * `blocked`: Meta says the page is sending too much or broke a policy: Phoenix switches the replies OFF by itself.
  */
 export function refusalKind(code: number | null, subcode: number | null = null): "comment" | "answered" | "passing" | "connection" | "busy" | "blocked" {
   if (code === 368 || code === 1390008 || code === 2022 || (subcode !== null && BLOCKED_SUBCODES.has(subcode))) return "blocked";
-  if (code === 10900) return "answered";
+  if (code === 10900 || subcode === INSTAGRAM_ANSWERED) return "answered";
   if (subcode !== null && ONE_PERSON_SUBCODES.has(subcode)) return "comment";
   if (code === 36103 || (subcode !== null && LINK_SUBCODES.has(subcode))) return "connection";
   if (code === null) return "comment";

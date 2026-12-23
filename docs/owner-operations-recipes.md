@@ -1388,7 +1388,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   (`src/lib/satoslim-orders/comments/run.ts`): one private message, with the offers and a link to order, to whoever
   asks the price under a Satoslim post or running ad. Health questions, complaints, shops asking for a quantity and
   anything else Phoenix does not understand are never answered by Phoenix: they wait on Hossam Reda's page.
-  It is OFF until he turns the switch on at `/admin/satoslim/comments`.
+  ON since 23 Dec 2026, 08:32, on his "Switch on the replies"; `/admin/satoslim/comments` turns it off and on.
 - **The two readings** (owner, 23 Dec 2026: "Yes, build it"): a comment the rules call "unclear" is read by two
   different models, one after the other (`comments/readings.ts`), and gets the message only when both say it is a price
   question. Satoslim's own Anthropic key pays, alone: with no credit there, every such comment goes to Hossam Reda and
@@ -1411,8 +1411,9 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   then presses "Answered"; "Not answered yet" takes it back. The bell tells him how many wait, at most once an hour, and
   never by email, Telegram or WhatsApp. If the bell fails and somebody has waited two hours, Phoenix logs an error
   ("satoslim_comments_bell_silent"), which reaches the Super Admin like any new error. To name another person: `SATOSLIM_COMMENT_TEAM_HR_IDS` in
-  `src/lib/satoslim-orders/access.ts` moves the page, the button, the menu row and the bell together. He needs a role on
-  the Satoslim Facebook page itself to answer there, which only the page's admin can give.
+  `src/lib/satoslim-orders/access.ts` moves the page, the button, the menu row and the bell together. He
+  already has full access to the Satoslim Facebook page (read from Meta 23 Dec 2026: moderate, messages, manage); anybody
+  else named there needs it from the page's admin.
 - **What is kept:** `forgetOldComments` (`comments/store.ts`) runs before every run, with the switch off too: the words
   and the link go after 30 days, 90 on the team's list. Meta's id of the person goes after 8 days, but whoever still
   waits on the team's list keeps it until a person answers (90 days at most), because Phoenix must not send them the
@@ -1424,8 +1425,10 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
      required" for an app that serves only a business you own. Publishing did not bring the names: Facebook still hides
      who writes, and Instagram shows it. The names are not needed: read that morning, Meta answered
      `can_reply_privately: true` for 10 of the 12 Facebook comments of the week, 7 of the 8 price questions among them,
-     and Phoenix goes by that. 🔴 **What is still unproven is one real message**: the first row `sent` proves it, and a
-     refusal is written on the page in Meta's words. Only then does the request matter
+     and Phoenix goes by that. **Facebook is proven** (23 Dec 2026, 08:36: Meta confirmed five messages, and one was seen
+     in the page's Messenger). 🔴 **Instagram is not**: the first Instagram row `sent` proves it. Reading an Instagram chat
+     that morning was refused, 200/2534048 "no advanced access to instagram_manage_messages"; if a reply is refused so, its
+     buyers go to the team's list and Facebook goes on. Only then does the request matter
      (`F:\Satoslim Management\03 Facebook and Instagram replies\meta-request-comment-replies-2026-12-23.html`), and it
      opens with "become a Tech Provider", which cannot be undone and is meant for firms that handle other companies'
      data: his decision alone. Never give Meta a login to Phoenix.
@@ -1442,9 +1445,13 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **Meta's detail codes met here** (the page shows Meta's words; the code is in `refusalKind`, `comments/rules.ts`):
   200/2534041 = Instagram's "Allow access to messages" is off · 10/2534077 = two-step verification is asked of the
   page or the Instagram account · 100/2534013 = Instagram is not linked to the page · 10/2018300 = another app holds
-  that chat (that person only) · 10900 = that comment already had its one private message (listed as such, never an
-  error) · 1, 2 and 1200 = a passing fault at Meta (tried again, three times at most) · 10/1893063, 2022 and 368 = Meta restricted the page, and Phoenix switches itself off.
-- **What Claude does after his word:** read, never flip. After the next run:
+  that chat (that person only) · 10900, and -1/2534023 on Instagram = that comment already had its one private message (listed as such, never an
+  error; the team answers many Instagram comments by hand) · 10903/1893049 = that person cannot be answered (that person
+  only) · 200/2534048 = no advanced access to Instagram messages · 1, 2 and 1200 = a passing fault at Meta (tried again, three times at most) · 10/1893063, 2022 and 368 = Meta restricted the page, and Phoenix switches itself off.
+- **Switch it on or off on his word, from the code:** `loadCommentSettings`, `commentSwitchProblem` (it asks Meta, and must
+  answer null), `saveCommentSettings({ enabled: true }, "B-10")`, then the `writeAuditLog` of
+  `app/api/admin/satoslim/comments/route.ts`, through `railway run --service phoenix-people-workforce --environment
+  production --`. Without his word: read, never flip. After the next run:
   `select enabled, enabled_at, connection, connection_detail, last_run_at, last_read_at, next_send_at, posts_read, comments_read from satoslim_comment_settings`
   and `select status, count(*) from satoslim_comment_replies group by 1`. `ok` with a fresh `last_read_at` is the
   proof of reading; only a row `sent` is the proof of answering. `refused` carries Meta's own words, and

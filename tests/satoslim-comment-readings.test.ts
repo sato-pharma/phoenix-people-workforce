@@ -205,7 +205,7 @@ async function testRun(): Promise<void> {
   const closed: Array<[string, Partial<CommentRunDeps>, Parameters<typeof world>[3]]> = [
     ["Meta says too many calls", { read: async () => ({ ...reading, busy: true, failure: { code: 4, reason: "busy", subcode: null } }) as never }, {}],
     ["the token died", { read: async () => ({ ...reading, busy: false, failure: { code: 190, reason: "dead", subcode: null } }) as never }, {}],
-    ["the day is full", { recent: async () => ({ count: COMMENT_SENDS_PER_DAY, people: new Set<string>(), withTeam: new Set<string>() }) }, {}],
+    ["the day is full", { recent: async () => ({ count: COMMENT_SENDS_PER_DAY, instagramClosed: false, people: new Set<string>(), withTeam: new Set<string>() }) }, {}],
     ["Meta refused last time", {}, { connection: "refused" }],
     ["the pause has just ended", {}, { nextSendAt: minutesAgo(1) }],
   ];
@@ -276,7 +276,7 @@ async function testRefused(): Promise<void> {
   asked = 0;
   const channel = await ends(five, [], { settings: async () => ({ ...on, facebookOn: (asked += 1) === 1 }) });
   assert.deepEqual([channel.sent, channel.table], [0, five.map(() => "team unclear")], "Facebook alone was turned off: the same");
-  const lastOne = await ends(five, [], { recent: async () => ({ count: COMMENT_SENDS_PER_DAY - 1, people: new Set<string>(), withTeam: new Set<string>() }) });
+  const lastOne = await ends(five, [], { recent: async () => ({ count: COMMENT_SENDS_PER_DAY - 1, instagramClosed: false, people: new Set<string>(), withTeam: new Set<string>() }) });
   assert.deepEqual([lastOne.sent, lastOne.table.filter((row) => row === "team unclear").length], [1, 4], "one message left today: the rest are the team's, and are not paid for again in five minutes");
 
   // What the rules understood keeps its own ways: it waits for Meta, or says why it was not answered.
