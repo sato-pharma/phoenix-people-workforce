@@ -52,13 +52,6 @@ export async function recordLoginAttempt(input: {
   });
 }
 
-type AppAuthSecurityRow = {
-  failed_login_attempts?: number | null;
-  last_failed_login_at?: string | null;
-  locked_until?: string | null;
-  login_id: string;
-};
-
 export async function registerFailedLoginAttempt(input: {
   ip: string | null;
   loginId: string;
@@ -76,43 +69,18 @@ export async function registerFailedLoginAttempt(input: {
     logError("recordLoginAttempt failed to record a failed login", { labels: { event: "record_login_attempt_failed", component: "auth", context: "recordLoginAttempt.failed" }, error });
   });
 
-  // The login is matched as itself, never as a pattern: an underscore or a wildcard in it must not
-  // reach another account's counters (ilikeExactPattern, search-filter.ts).
-  const loginPattern = ilikeExactPattern(loginId);
-  if (!loginPattern) return;
-
-  const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
-    .from("app_auth_users")
-    .select("login_id, failed_login_attempts, last_failed_login_at, locked_until")
-    .ilike("login_id", loginPattern)
-    .maybeSingle();
-
-  if (error || !data) {
-    return;
+  // COUNTED IN ONE STEP, IN THE DATABASE. The count used to be read here, raised by one and written
+  // back, so wrong passwords sent at the same moment all read the same number, counted as one, and
+  // the lock was never set. The function adds to the row as it finds it and matches the login exactly.
+  const { error } = await getSupabaseAdmin().rpc("phx_register_failed_login", {
+    p_lock_minutes: loginLockoutMinutes,
+    p_login_id: loginId,
+    p_max_failures: loginThrottleMaxFailures,
+    p_window_minutes: loginThrottleWindowMinutes,
+  });
+  if (error) {
+    logError("A failed login could not be counted on the account", { labels: { event: "register_failed_login_failed", component: "auth" }, error });
   }
-
-  const row = data as AppAuthSecurityRow;
-  const now = new Date();
-  const threshold = new Date(now.getTime() - loginThrottleWindowMinutes * 60 * 1000);
-  const lastFailedAt = row.last_failed_login_at ? new Date(row.last_failed_login_at) : null;
-  const currentFailures =
-    lastFailedAt && lastFailedAt >= threshold
-      ? Number(row.failed_login_attempts ?? 0)
-      : 0;
-  const nextFailures = currentFailures + 1;
-
-  await supabase
-    .from("app_auth_users")
-    .update({
-      failed_login_attempts: nextFailures,
-      last_failed_login_at: now.toISOString(),
-      locked_until:
-        nextFailures >= loginThrottleMaxFailures
-          ? new Date(now.getTime() + loginLockoutMinutes * 60 * 1000).toISOString()
-          : row.locked_until ?? null,
-    })
-    .ilike("login_id", loginPattern);
 }
 
 export async function clearFailedLoginState(input: {
