@@ -57,7 +57,8 @@ Copy-Item -Path (Join-Path $scriptRoot "run-refresh.mjs") -Destination $launcher
 $node = (Get-Command node).Source
 $log = Join-Path $launcherDir "cloud-mirror-task.log"
 
-$action = New-ScheduledTaskAction -Execute $node -Argument "`"$launcher`"" -WorkingDirectory $primary
+# conhost --headless runs node with no window; it is not a shell, so nothing re-reads the quotes.
+$action = New-ScheduledTaskAction -Execute "conhost.exe" -Argument "--headless `"$node`" `"$launcher`"" -WorkingDirectory $primary
 $trigger = New-ScheduledTaskTrigger -Daily -At $At
 
 # 20 minutes: a fetch, a throwaway worktree, the mirror copy and one PR call. Nothing here waits on a

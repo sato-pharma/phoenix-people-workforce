@@ -151,7 +151,8 @@ import {
   parseGitConfigList,
   parseLooseObjectCount,
 } from "./repo-doctor-git-maintenance.mjs";
-import { archivePushTarget, listArchiveRefs, strandedArchives } from "./repo-doctor-archive-refs.mjs";
+import { archivePushTarget, laptopOnlyBranches, listArchiveRefs, strandedArchives } from "./repo-doctor-archive-refs.mjs";
+import { untrackedDocuments } from "./lib/untracked-documents.mjs";
 // NOT from check-required-checks.mjs: that file is a CLI and runs its whole report at import time.
 import { compareToProtection, declaredRequiredChecks, readProtectionContexts } from "./required-check-names.mjs";
 // Same reason for check-dependabot-alerts.mjs: the CLI reports at import time, so the read and the
@@ -226,11 +227,15 @@ if (stripIdle && (rawThreshold === "" || !Number.isFinite(idleThresholdMin) || i
   process.exit(1);
 }
 
+/** Node's own default is 1 MB. main's `ls-tree` passed it (1.7 MB, 23 Dec 2026) and read as "main unreadable". */
+const GIT_MAX_BUFFER = 64 * 1024 * 1024;
+
 function git(gitArgs, opts = {}) {
   try {
     return execFileSync("git", gitArgs, {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: GIT_MAX_BUFFER,
       ...opts,
     }).trim();
   } catch {
@@ -675,6 +680,7 @@ function gitTolerant(gitArgs, opts = {}) {
     return execFileSync("git", gitArgs, {
       encoding: "utf8",
       stdio: ["pipe", "pipe", "ignore"],
+      maxBuffer: GIT_MAX_BUFFER,
       ...opts,
     });
   } catch (err) {
@@ -1027,6 +1033,16 @@ if (merged.length) {
     else if (m.unpushed) warn.push(`${num(m.unpushed)} commit(s) found NOWHERE upstream`);
     const note = warn.length ? `  -- ${warn.join(" + ")}, review before removing` : "";
     console.log(`  PR #${m.pr}  ${m.branch}${note}`);
+    // `git worktree remove` deletes ignored files with the folder and says nothing, and `git status`
+    // calls such a folder clean. So no removal line is printed while one holds the only copy of a
+    // document — the same check, and the same refusal, as `new-session.mjs --remove`.
+    const onlyCopies = untrackedDocuments(m.dir);
+    if (onlyCopies.length) {
+      console.log(`    # STOP - ${num(onlyCopies.length)} spreadsheet(s), PDF(s) or document(s) here are in no commit, so this is`);
+      console.log("    #        the only copy. Move them out, then re-run for the removal commands:");
+      for (const f of onlyCopies) console.log(`    #   ${f}`);
+      continue;
+    }
     console.log(`    git worktree remove "${m.dir}"`);
     // Archive OFF this laptop before the delete, and in that order. `git update-ref
     // refs/deleted-branches/...` is what this repo reached for historically, but that ref lives in
@@ -1756,18 +1772,23 @@ let autoloadedIndexBytes = null;
   // globs against a throwaway repo; this file runs its whole report at import time and cannot be
   // imported from. `null` means git itself failed and must NOT read as "no archives".
   const archiveRefs = listArchiveRefs();
+  // `?? null`, never `?? ""` — the trap this file already documents four times over. git()
+  // returns null when the command FAILED and "" when it succeeded with no output, so collapsing
+  // the two renders an unreachable remote as "every archive is safely backed up". That inversion
+  // would make this check worse than not having it. Not knowing must read LOUDER than clean.
+  const remote = git(["ls-remote", "origin"], { timeout: 60000 });
+  const onOrigin = new Set(
+    (remote ?? "")
+      .split("\n")
+      .map((line) => line.split("\t")[0])
+      .filter(Boolean),
+  );
 
   if (archiveRefs === null) {
     console.log("  -> COULD NOT READ local archive refs (git failed). Do NOT read this as clean.");
   } else if (archiveRefs.length === 0) {
     console.log("  -> no local archive refs to check.");
   } else {
-    // `?? null`, never `?? ""` — the trap this file already documents four times over. git()
-    // returns null when the command FAILED and "" when it succeeded with no output, so collapsing
-    // the two renders an unreachable remote as "every archive is safely backed up". That inversion
-    // would make this check worse than not having it. Not knowing must read LOUDER than clean.
-    const remote = git(["ls-remote", "origin"], { timeout: 60000 });
-
     if (remote === null) {
       console.log(
         `  ${num(archiveRefs.length)} local archive ref(s) found, but ORIGIN COULD NOT BE READ.`,
@@ -1775,12 +1796,6 @@ let autoloadedIndexBytes = null;
       console.log("  -> CANNOT DETERMINE whether any of them exist off this laptop. Re-run when the");
       console.log("     remote is reachable. Do NOT read this as clean.");
     } else {
-      const onOrigin = new Set(
-        remote
-          .split("\n")
-          .map((line) => line.split("\t")[0])
-          .filter(Boolean),
-      );
       // Not `!onOrigin.has(sha)`: an archived tip is normally an ordinary ANCESTOR of main, not
       // a ref tip. See strandedArchives for why a remote-tracking ref alone cannot prove it.
       const stranded = strandedArchives(archiveRefs, onOrigin);
@@ -1808,6 +1823,28 @@ let autoloadedIndexBytes = null;
         console.log("     safe: each creates a new ref on origin and changes no branch, no history.");
       }
     }
+  }
+
+  // The ordinary branches the archive list skips. One checked out in a worktree is that session's own
+  // work in progress; one with no worktree has nobody left to push it.
+  console.log("");
+  console.log("LAPTOP-ONLY BRANCHES (no worktree, and a tip origin does not hold)");
+  const laptopOnly = remote === null ? null : laptopOnlyBranches(onOrigin);
+  if (laptopOnly === null) {
+    console.log("  -> COULD NOT DETERMINE (origin or the local branches could not be read). Do NOT read this as clean.");
+  } else if (laptopOnly.length === 0) {
+    console.log("  -> none.");
+  } else {
+    const BRANCH_LIST_LIMIT = 20;
+    const shown = deep ? laptopOnly : laptopOnly.slice(0, BRANCH_LIST_LIMIT);
+    console.log(`  ${num(laptopOnly.length)} branch(es), newest first:`);
+    for (const entry of shown) console.log(`    ${entry.sha.slice(0, 9)}  ${entry.ref.slice("refs/heads/".length)}`);
+    if (laptopOnly.length > shown.length) {
+      console.log(`    ... and ${num(laptopOnly.length - shown.length)} more not listed — re-run with --deep for the full list.`);
+    }
+    // No push line on purpose: a branch from before the 27 Nov 2026 history rewrite carries the purged commits.
+    console.log("  -> the work may be on main under another SHA. Read a branch before deleting it, and never push one");
+    console.log("     from before 27 Nov 2026: it would bring back the history that was purged that day.");
   }
 }
 
@@ -1948,11 +1985,13 @@ if (snapshotXlsx || deep) {
       console.log(`  -> --snapshot-xlsx REFUSED: ${snapshotRoot} does not exist. Nothing was copied.`);
     } else {
       const result = takeXlsxSnapshot({ repoRoot: primaryRoot, snapshotRoot });
-      if (result.dir === null) {
+      if (sourceFiles === null) {
+        console.log("  -> --snapshot-xlsx FAILED: xlsx/ could not be read. Nothing was copied.");
+      } else if (result.dir === null && result.collided.length === 0) {
         // A DELTA writes nothing on a quiet day. Say which quiet it is — an empty folder and a
         // fully-covered one are the same output otherwise, and only one of them is good news.
         console.log("  -> --snapshot-xlsx: nothing new to copy; every sheet is already in a snapshot.");
-      } else {
+      } else if (result.dir !== null) {
         console.log(`  -> snapshot written: ${result.dir}`);
         console.log(
           `     ${result.copied} copied, ${result.verified} verified identical by SHA256` +
@@ -1965,6 +2004,10 @@ if (snapshotXlsx || deep) {
           console.log(`     !! ${result.mismatched.length} FILE(S) DID NOT VERIFY — the snapshot is NOT trustworthy:`);
           for (const name of result.mismatched) console.log(`        ${name}`);
         }
+      }
+      if (result.collided.length > 0) {
+        console.log(`     !! ${result.collided.length} FILE(S) SHARE A NAME WITH ANOTHER SOURCE AND WERE NOT COPIED:`);
+        for (const name of result.collided) console.log(`        ${name}`);
       }
     }
   }
