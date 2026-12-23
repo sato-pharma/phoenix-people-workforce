@@ -406,6 +406,7 @@ export async function POST(request: Request) {
               historical: message.historical,
               isImportSender: false,
               phoneNumberId: message.deliveredToPhoneNumberId,
+              sentAt: message.sentAt,
               waId: message.userId,
             });
             if (classifyOutcome === "asked" || classifyOutcome === "reasked") classifyPromptsSent += 1;
@@ -562,6 +563,7 @@ export async function POST(request: Request) {
           historical: message.historical,
           isImportSender: isImport,
           phoneNumberId: message.deliveredToPhoneNumberId,
+          sentAt: message.sentAt,
           waId: message.from,
         });
         // A re-ask is a Graph API call like any other, so it spends the same budget. Counting only

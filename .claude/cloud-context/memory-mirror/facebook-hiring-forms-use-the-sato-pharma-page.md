@@ -18,3 +18,12 @@ The hiring adverts run, or will run, on the **Sato Pharma** Facebook Page. He pi
 - The app: a NEW one in that business with the use case "Capture & manage ad leads with Marketing API" (the only one that offers `leads_retrieval`); `pages_manage_metadata` is an optional extra added under Use cases, Customize. Never reuse "The Source of Sales" app. The app must be Published to receive real people's leads; its privacy address is `https://phoenix-hr.satopharma.com/privacy` (answers 200).
 - UNSETTLED: whether Meta wants an App Review for `leads_retrieval` when a business reads its OWN Page. Meta's own pages do not say and outside guides disagree. The first real lead settles it; never promise either way.
 - A session may prepare all of this in his Chrome only on his word, and stops before "Generate token".
+
+**Set up in his Chrome on his word "Set up Meta", 23 Dec 2026 (night, Cairo). State when he had to act:**
+
+- The Page is `https://www.facebook.com/SatoPharmaEgypt`, number `535558283473049` (5.5 thousand followers). NOT "SATO Pharma Fans", NOT the 2-follower "Sato Pharma". This is `FACEBOOK_LEADS_PAGE_ID`.
+- No company account of his holds it (read: Sato Pharma HR Recruitment, Satoslim, Phoenix HR Workforce). Adding it answered "Only people with full control access of the Page can add it into this business portfolio": his "Omar Gawish" login (`61592245927794`, Chrome device `b41c017d…`) has no control of the Page.
+- The "SatoPharma HR" login controls it (read 8 Dec). In the other browser (`f1a08c12…`) it is a saved account under "Switch accounts", but the browser is signed in as his personal "Omar Anwar", and switching LOGS THAT OUT: his click, never a session's. He approved (multiple choice) that the session then gives "Omar Gawish" full control there, accepts it, and moves the Page.
+- System user `phoenix-hiring` (`61598039096006`, Employee) CREATED in Sato Pharma HR Recruitment; no assets assigned yet.
+- App "Sato Pharma Hiring" (use case Capture & manage ad leads): filled in, terms accepted on his yes, waiting for HIS password. The wizard said "No requirements for the use cases on this app", so Meta asks for no review today.
+- Left after that: add `pages_manage_metadata` to the app, privacy address, publish; assign app + Page to `phoenix-hiring`; stop before "Generate token".
