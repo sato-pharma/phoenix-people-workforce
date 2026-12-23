@@ -3,7 +3,7 @@
 /**
  * Phoenix CRM — Place checks: what was decided.
  *
- * - **History** — the decisions of the last 14 days (or every one of a chosen decider's), and the
+ * - **History** — the decisions of the last 14 days (30 under that period, or every one of a chosen decider's), and the
  *   customers sent back and not captured again since.
  * - **Approved by the system** — the Super Admin's board alone: the places the rule approved by itself
  *   (`sign-wins-rules.ts`), each with the same take-back any approval has. On his board they are listed

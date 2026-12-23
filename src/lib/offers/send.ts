@@ -1,4 +1,4 @@
-import { defaultOfferTemplate, getOffer, getOfferTemplate, markOfferSent, setOfferStatus } from "@/lib/offers/service";
+import { defaultOfferTemplate, getOffer, getOfferTemplate, markOfferSent, withdrawOfferIfStillSent } from "@/lib/offers/service";
 import { isOfferPdfAvailable, offerPdfFilename, renderOfferPdf } from "@/lib/offers/pdf";
 import { renderOfferEmail } from "@/lib/offers/render-email";
 import { issueOfferAcceptToken, offerAcceptUrl } from "@/lib/offers/accept-token";
@@ -493,7 +493,13 @@ export async function expireOfferEmail(offerId: string): Promise<OfferSendOutcom
   // Only retire the offer when the notice actually left. A suppressed notice (testing mode,
   // unsubscribe, confidence-gate hold) must not silently withdraw a live offer the candidate was
   // never told about — the button is still there to try again.
-  const stamped = skipped ? offer : await setOfferStatus(offer.id, "withdrawn");
+  //
+  // And only while the offer is STILL out with him: the notice took seconds to send, and a joining form
+  // completing in that time has stamped the offer accepted. A plain status write would put "withdrawn"
+  // over a person who has just joined, so the write is conditional and zero rows means he answered
+  // first — the offer is returned as it now stands, not withdrawn.
+  const withdrawn = skipped ? null : await withdrawOfferIfStillSent(offer.id);
+  const stamped = withdrawn ?? (skipped ? offer : await getOffer(offer.id));
 
   return {
     attachmentIncluded: false,

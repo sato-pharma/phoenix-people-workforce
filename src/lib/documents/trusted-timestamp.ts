@@ -163,6 +163,39 @@ export type StampResult =
   | { ok: true; authority: TimestampAuthority["id"]; genTime: Date; serialNumber: string; token: Buffer }
   | { ok: false; error: string };
 
+/**
+ * An authority's answer, refused past `maxBytes` WITHOUT holding the rest in memory: the declared
+ * length is checked first, then the body is read chunk by chunk and dropped at the limit. A real
+ * token is a few kilobytes; one authority is reached over plain HTTP, so a faulty or intercepted
+ * reply must not be able to fill the web process before it is judged too large.
+ */
+async function readBoundedBody(res: Response, maxBytes: number): Promise<Buffer> {
+  const declared = Number(res.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await res.body?.cancel().catch(() => undefined);
+    throw new Error("response too large");
+  }
+  if (!res.body) {
+    const whole = Buffer.from(await res.arrayBuffer());
+    if (whole.length > maxBytes) throw new Error("response too large");
+    return whole;
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error("response too large");
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
 export async function requestTimestamp(sha256: Buffer, authorities: readonly TimestampAuthority[] = TIMESTAMP_AUTHORITIES): Promise<StampResult> {
   const errors: string[] = [];
   for (const authority of authorities) {
@@ -175,8 +208,7 @@ export async function requestTimestamp(sha256: Buffer, authorities: readonly Tim
         signal: AbortSignal.timeout(TSA_TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const body = Buffer.from(await res.arrayBuffer());
-      if (body.length > MAX_RESPONSE_BYTES) throw new Error("response too large");
+      const body = await readBoundedBody(res, MAX_RESPONSE_BYTES);
       const parsed = parseTimeStampResponse(body, { nonce, sha256 });
       return { authority: authority.id, ok: true, ...parsed };
     } catch (error) {

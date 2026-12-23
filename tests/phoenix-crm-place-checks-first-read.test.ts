@@ -277,9 +277,17 @@ function checkNoCountBeforeTheFigures() {
   assert.deepEqual([counted.inUse, counted.unseen], [3, 2], "🔴 Validated, in use is every real place, seated or not; Never looked at is the ones with no review of any kind");
   assert.deepEqual(counted.capped, { reviews: false, validated: false }, "a read that did not stop at its ceiling says so");
   const atCeiling = placeChecksSummary({ team: false, pending: [], decided: [], validated, reopened: [], sharedPlaces: [building], capped: { reviews: false, validated: true } });
-  assert.deepEqual(atCeiling.capped, { reviews: false, validated: true }, "🔴 and one that did is carried to the board, which says the page shows the newest rows only");
+  assert.deepEqual(atCeiling.capped, { reviews: false, validated: true }, "🔴 and one that did is carried to the board, which says rows are missing from the page");
 
   const board = placeCheckBoardSource(read);
+  // The warning says what is true of every capped read (code review, 23 Dec 2026): the filters run in the
+  // browser on the rows the read returned, and the places in use are cut by id, not by age.
+  assert.ok(board.includes("Some rows are missing from this page"), "🔴 a capped read says rows are missing");
+  assert.ok(!board.includes("showing the newest rows only"), "🔴 and never that narrowing the filters reaches them");
+  assert.ok(
+    board.includes("withinValidationReviewPeriod(row.decidedAt ?? row.createdAt, cutoff)"),
+    "🔴 History's Period reads the day a row was decided, never the day it was captured",
+  );
   assert.ok(board.includes('useCrmGet<PlaceChecksSummary>(onDemand ? PLACE_CHECKS_SUMMARY_ROUTE : null, "summary")'), "🔴 the board asks for the figures itself, once it is on screen, under the key the route answers");
   assert.ok(!board.includes("onDemand.summary"), "🔴 and is no longer handed them by the page");
   assert.match(board, /onDemand\?: \{ readAt: string \};/, "the page hands it only the moment it was read");

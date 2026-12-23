@@ -18,6 +18,7 @@ import { createOpenAiResponseText, hasAiApiKey, PhoenixOpenAiError } from "@/lib
 import { logError } from "@/lib/observability/log";
 import { type CampaignAssistReading } from "@/lib/crm/campaign-note";
 import { acceptAssistRow } from "@/lib/crm/campaign-note-assist";
+import { parseOutsideJson } from "@/lib/http/outside-reply";
 
 /** One page render covers a rep's month; this bounds a pathological one. */
 const MAX_SEGMENTS_PER_CALL = 60;
@@ -93,7 +94,7 @@ function rememberReading(fragment: string, reading: CampaignAssistReading | null
 function parseFragments(outputText: string): Map<number, unknown> {
   const byIndex = new Map<number, unknown>();
   if (!outputText.trim()) return byIndex;
-  const parsed: unknown = JSON.parse(outputText);
+  const parsed: unknown = parseOutsideJson(outputText, "The AI service");
   const rows = (parsed as { fragments?: unknown }).fragments;
   if (!Array.isArray(rows)) return byIndex;
   for (const row of rows) {

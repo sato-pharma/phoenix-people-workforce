@@ -13,7 +13,9 @@ import { createHash } from "node:crypto";
 //
 //   one file                      → its digest
 //   several files in one batch    → sha256("multi:" + their digests, sorted) — the order they were
-//                                   chosen in does not matter
+//                                   chosen in does not matter. Each file's own digest is kept beside
+//                                   it (`file_sha256_members`, uploadMemberFingerprints), so one of
+//                                   those files sent again on its own is still recognised
 //   one upload stored as several  → the above, qualified by what tells the batches apart (the
 //   batches (a Phoenix template     distributor, the month, or both). Without it the second batch of
 //   naming several distributors,    the SAME upload would read as the first one's bytes under another
@@ -40,6 +42,20 @@ export function uploadFingerprint(digests: readonly string[], part?: string | nu
   const base = clean.length === 1 ? clean[0] : createHash("sha256").update(`multi:${clean.join(",")}`).digest("hex");
   const qualifier = String(part ?? "").trim();
   return qualifier ? createHash("sha256").update(`part:${qualifier}|${base}`).digest("hex") : base;
+}
+
+/**
+ * Each file's OWN fingerprint, for a batch read from several — stored beside the combined one
+ * (`file_sha256_members`). The combined fingerprint is matched by no single file of the batch, so a sheet
+ * first uploaded in a group and sent again alone, or in another group, under another month was not
+ * recognised as the same bytes. Qualified by `part` exactly as the batch's own fingerprint is, so the
+ * second batch of ONE upload never reads as the first one's file. Empty for a batch read from one file:
+ * its fingerprint already is that file's.
+ */
+export function uploadMemberFingerprints(digests: readonly string[], part?: string | null): string[] {
+  const clean = [...new Set(digests.map((d) => d.trim().toLowerCase()).filter(Boolean))].sort();
+  if (clean.length < 2) return [];
+  return clean.map((digest) => uploadFingerprint([digest], part) as string);
 }
 
 /**

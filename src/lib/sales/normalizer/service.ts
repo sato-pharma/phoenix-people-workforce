@@ -7,7 +7,8 @@ import { SalesWorkflowError } from "@/lib/sales/contracts";
 import { collectUnmappedProducts, computeBrickCoverage, countBrickDrift, saveBrickCoverageSnapshot } from "@/lib/sales/import-coverage";
 import { loadMovedBricks } from "@/lib/sales/master-data/moved-bricks";
 import { loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
-import { applyImportStoreRules } from "@/lib/sales/import-store-rules";
+import { applyImportStoreRules, discardPendingImportBatch } from "@/lib/sales/import-store-rules";
+import { loadProductPeriodPrices, repriceValue } from "@/lib/sales/product-period-price";
 import type { MappingReferences } from "@/lib/sales/normalizer/brick-area";
 import { resolveDistributorProfile } from "@/lib/sales/normalizer/distributor-profile-store";
 import { applyCustomerBrickCorrections } from "@/lib/sales/normalizer/customer-map";
@@ -522,12 +523,25 @@ export async function persistNormalizedBatch(input: {
    * on the batch and compared by the duplicate guard. Absent, the batch is stored without one.
    */
   fileSha256?: string | null;
+  /** Each file's own fingerprint when the batch is read from several (uploadMemberFingerprints). */
+  fileSha256Members?: readonly string[] | null;
 }): Promise<{ batchId: string; period: string | null; importedRows: number }> {
   const supabase = getSupabaseAdmin();
   const { coded } = input.result;
   const period = input.period ?? dominantPeriod(coded);
-  // only rows in the chosen period are imported (one batch = one month, like the importer)
-  const sheetRows = coded.filter((r) => r.invoiceDate === period);
+  // Only rows in the chosen period are imported (one batch = one month, like the importer). A row whose
+  // date cell could not be read is still this sheet's sale, so it is filed under the batch's month, at
+  // that month's price. It used to be left out here without a word while the receipt went on counting
+  // it. Sales Upload files such rows before it validates (applyPeriodConsolidation), so the check shows
+  // them; this covers a caller that did not.
+  const undatedPrices = period && coded.some((r) => !r.invoiceDate) ? await loadProductPeriodPrices() : null;
+  const sheetRows = coded
+    .filter((r) => r.invoiceDate === period || (undatedPrices !== null && !r.invoiceDate))
+    .map((r) =>
+      r.invoiceDate || !undatedPrices || !period
+        ? r
+        : { ...r, invoiceDate: period, value: r.isDirect ? r.value : repriceValue(undatedPrices, r.productCode, r.value, null, period) },
+    );
   // 🔴 THE IMPORT'S MONEY RULES RUN IN ONE PLACE (import-store-rules.ts, REC-008): EPDA's bonus deduction
   // before any total is taken (`raw_row` keeps the sheet's), the locked-month refusal — which this writer
   // never ran before 14 Nov 2026, so a locked month's rows were written and left pending — and the
@@ -542,6 +556,8 @@ export async function persistNormalizedBatch(input: {
     priceMonthOf: (r) => r.invoiceDate,
     priceDistributorOf: () => input.distributorCode,
     totalRows: sheetRows.length,
+    lineOf: (r) => r.officialLine,
+    fileSha256Members: input.fileSha256Members ?? null,
     fileSha256: input.fileSha256 ?? null,
   });
   const rows = stored.rows;
@@ -559,7 +575,9 @@ export async function persistNormalizedBatch(input: {
       sheet_name: "Coded",
       period,
       status: "pending",
-      total_rows: rows.length,
+      // The sheet's own row count, as the monthly writer stores it and as the duplicate guard was handed
+      // it above. `rows` can hold more: the door adds the owner's flat rows for one book and month.
+      total_rows: sheetRows.length,
       importable_rows: rows.length,
       failed_rows: 0,
       warning_rows: input.result.exceptions.length,
@@ -573,6 +591,7 @@ export async function persistNormalizedBatch(input: {
       blocking_reasons: [IMPORT_FINALIZING_REASON],
       uploaded_by: input.uploadedBy,
       file_sha256: input.fileSha256 ?? null,
+      file_sha256_members: input.fileSha256Members?.length ? [...input.fileSha256Members] : null,
     })
     .select("id")
     .single();
@@ -582,7 +601,12 @@ export async function persistNormalizedBatch(input: {
   const inserts = buildNormalizedImportRows(rows, batchId);
   for (let i = 0; i < inserts.length; i += 500) {
     const { error } = await supabase.from("source_of_sales_import_rows").insert(inserts.slice(i, i + 500));
-    if (error) throw error;
+    if (error) {
+      // Nothing of this batch counts yet. Take the pending batch back out, with the chunks already in,
+      // so a refused row never leaves an orphan the duplicate guard goes on naming.
+      await discardPendingImportBatch(supabase, batchId);
+      throw error;
+    }
   }
 
   // RECONCILIATION GATE: what we meant to write must equal what is actually there.
@@ -714,7 +738,7 @@ export async function persistNormalizedBatch(input: {
   //
   // This path wrote no coverage snapshot at all until now — the newest row in the table predated
   // the June 2026 import entirely — and the metric it would have written (`importable_rows /
-  // total_rows`) is 100% by construction here, since both are set to `rows.length` above. So the
+  // total_rows`) was 100% by construction here, since both were set to `rows.length` above. So the
   // one mechanism that could have caught June's 3,184 brick-less rows was simultaneously not
   // running and incapable of failing. Best-effort: a coverage record must never fail an import
   // that already committed successfully.

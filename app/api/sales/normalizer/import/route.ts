@@ -6,7 +6,7 @@ import { SalesWorkflowError, isPostgresUniqueViolation } from "@/lib/sales/contr
 import { formFiles, formUndatedPeriod, recognizeWorkbookFiles } from "@/lib/sales/normalizer/multi-file";
 import { persistNormalizedBatch, recognitionErrorMessage } from "@/lib/sales/normalizer/service";
 import { combinedFileName } from "@/lib/sales/sales-upload-files";
-import { digestsOfNamedFiles, uploadFingerprint, uploadPartQualifier } from "@/lib/sales/upload-fingerprint";
+import { digestsOfNamedFiles, uploadFingerprint, uploadMemberFingerprints, uploadPartQualifier } from "@/lib/sales/upload-fingerprint";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { readNormalizerUploadForm } from "@/lib/sales/normalizer/upload-body";
@@ -60,6 +60,8 @@ export async function POST(request: Request) {
         uploadedBy: access.loginId ?? access.hrId ?? "admin",
         // The bytes of the sheets this part was read from (REC-069), told apart from the upload's other parts.
         fileSha256: uploadFingerprint(await digestsOfNamedFiles(files, part.fileNames), uploadPartQualifier(part, parts)),
+        // Each sheet's own fingerprint too, so one of them sent again on its own is still recognised.
+        fileSha256Members: uploadMemberFingerprints(await digestsOfNamedFiles(files, part.fileNames), uploadPartQualifier(part, parts)),
       });
       batches.push({ ...persisted, distributorName: part.distributorName, exceptions: part.result.exceptions.length });
     }

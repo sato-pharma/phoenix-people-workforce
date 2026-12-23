@@ -690,6 +690,8 @@ export type SharedPlaceBoardRow = SharedPlaceRow & {
   pin: SharedPlaceReading | null;
   signboard: { verdict: string; reason: string | null; signText: string | null; note: string | null } | null;
   decidedAtText: string | null;
+  /** The instant behind `decidedAtText`: what the Period filter reads a decided building by. */
+  decidedAt?: string | null;
   /** 🔴 Null for a viewer who decides nothing, with `decisionNote`: a field a browser receives counts as shown. */
   decidedByName: string | null;
   decisionNote: string | null;
@@ -853,6 +855,7 @@ export async function loadSharedPlaceBoard(viewer: PhoenixCrmViewer): Promise<{ 
         pin: readingOf(row.pin_lat, row.pin_lon, row.pin_accuracy_meters),
         signboard: signboardOf(row.signboard_check, String(row.name ?? ""), text(row.brick_name)),
         decidedAtText: text(row.decided_at) ? formatPhoenixDateTime(String(row.decided_at)) : null,
+        decidedAt: text(row.decided_at),
         decidedByName: decides && text(row.decided_by_hr_id) ? nameOf(names, text(row.decided_by_hr_id), "The administrator") : null,
         decisionNote: decides ? text(row.decision_note) : null,
         timetableExempt: text(row.timetable_exempt_at)
