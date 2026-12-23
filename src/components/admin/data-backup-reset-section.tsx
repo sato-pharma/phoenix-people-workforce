@@ -11,6 +11,7 @@ import {
   type ResetTableResult,
 } from "@/lib/admin/data-reset";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 const REQUIRED_CONFIRMATION = "CONFIRM DELETE";
@@ -81,7 +82,7 @@ export function DataBackupResetSection() {
       });
       setConfirmText("");
     } catch (err) {
-      setState({ status: "error", message: err instanceof Error ? err.message : "Network error." });
+      setState({ status: "error", message: saveFailureMessage(err, "Network error.") });
     }
   }
 

@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SortableTh, useSortableTable } from "@/components/ui/sortable-table";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import type {
   SourceOfSalesProduct,
@@ -355,7 +356,7 @@ export function SourceOfSalesProductsTab({
         setMessage({ type: "error", text: payload.error ?? "Failed to refresh products." });
       }
     } catch (caught) {
-      setMessage({ type: "error", text: caught instanceof Error ? caught.message : "Failed to refresh products." });
+      setMessage({ type: "error", text: readFailureMessage(caught, "Failed to refresh products.") });
     } finally {
       setRefreshing(false);
     }
@@ -424,7 +425,7 @@ export function SourceOfSalesProductsTab({
       });
       setModal(null);
     } catch (caught) {
-      setMessage({ type: "error", text: caught instanceof Error ? caught.message : "Product save failed." });
+      setMessage({ type: "error", text: saveFailureMessage(caught, "Product save failed.") });
     } finally {
       setSaving(false);
     }
@@ -451,7 +452,7 @@ export function SourceOfSalesProductsTab({
         setMessage({ type: "error", text: payload.error ?? "Product delete failed." });
       }
     } catch (caught) {
-      setMessage({ type: "error", text: caught instanceof Error ? caught.message : "Product delete failed." });
+      setMessage({ type: "error", text: saveFailureMessage(caught, "Product delete failed.") });
     } finally {
       setDeleteLoadingCode(null);
     }

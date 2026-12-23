@@ -106,6 +106,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminChipDepthClassName, adminControlDepthClassName, adminPanelDepthClassName, adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type PlansWorkspaceProps = {
   access: AccessContext;
@@ -1854,7 +1855,7 @@ export function PlansWorkspace({
         await action();
         await reload();
       } catch (error) {
-        showError(friendlyError(error instanceof Error ? error.message : "Action failed."));
+        showError(friendlyError(saveFailureMessage(error, "Action failed.")));
       }
     });
   }

@@ -5,6 +5,7 @@ import { FileText, Loader2, Paperclip } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import type { VacationRequestAttachment } from "@/lib/vacation/types";
 
 /*
@@ -119,7 +120,7 @@ export function VacationAttachmentHistory({
       setAddedCount(Array.isArray(payload.added) ? payload.added.length : files.length);
       router.refresh();
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "The documents could not be added.");
+      setError(saveFailureMessage(uploadError, "The documents could not be added."));
     } finally {
       setBusy(false);
     }

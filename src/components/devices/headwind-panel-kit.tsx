@@ -24,6 +24,7 @@
 
 import { Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { readFailureMessage, UNCONFIRMED_SAVE_MESSAGE, UNREACHABLE_MESSAGE } from "@/lib/http/connection-words";
 
 export const MICRO_LABEL = "text-[9px] font-black uppercase tracking-[0.14em] text-slate-500";
 
@@ -77,8 +78,6 @@ function failureOf(payload: unknown): string {
     : "The server answered with an error and no explanation.";
 }
 
-/** What a panel says when the browser could not reach Phoenix at all — never the browser's "Failed to fetch". */
-export const UNREACHABLE_MESSAGE = "Phoenix could not be reached from this browser. Check the connection and try again.";
 /** What a panel says when the server answered OK with nothing it can read. */
 export const NO_ANSWER_MESSAGE =
   "The server answered without saying what happened. Reload the page to see whether it took effect.";
@@ -90,14 +89,15 @@ export const NO_ANSWER_MESSAGE =
  * to come back as `null`: a read then rendered NOTHING — no list, no "none yet", no error — and a
  * press that had worked showed "Cannot read properties of null (reading 'message')". Both now say
  * plainly that the answer was unreadable. A network failure says Phoenix could not be reached, not the
- * browser's own "Failed to fetch".
+ * browser's own "Failed to fetch"; a press whose answer was lost says it may have gone through, because a
+ * lock or a wipe can land on a tablet with only the reply missing (src/lib/http/connection-words.ts).
  */
 async function request<T>(url: string, init: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, init);
   } catch {
-    throw new Error(UNREACHABLE_MESSAGE);
+    throw new Error(init.method === "POST" ? UNCONFIRMED_SAVE_MESSAGE : UNREACHABLE_MESSAGE);
   }
   const payload = await readBody(response);
   if (!response.ok) throw new Error(failureOf(payload));
@@ -134,7 +134,7 @@ export function useRead<T>(url: string): { data: T | null; error: string | null;
           setState({
             answered: true,
             data: null,
-            error: caught instanceof Error && caught.message ? caught.message : "Could not read this.",
+            error: readFailureMessage(caught, "Could not read this."),
             url,
           });
         }

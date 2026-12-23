@@ -69,6 +69,7 @@ import { runSystemAuditFileSinkTests } from "./system-audit-file-sink.test.ts";
 import { runSystemAuditVisitLifecycleTests } from "./system-audit-visit-lifecycle.test.ts";
 import { runClientErrorCrossOriginNoiseTests } from "./client-error-cross-origin-noise.test.ts";
 import { runClientErrorNetworkBurstTests } from "./client-error-network-burst.test.ts";
+import { runConnectionWordsRatchetTests, runConnectionWordsTests } from "./connection-words.test.ts";
 import { runForbiddenErrorAndNullRecipientTests } from "./forbidden-error-and-null-recipient.test.ts";
 import { runErrorMonitorMessageDecodeTests } from "./error-monitor-message-decode.test.ts";
 import { runErrorMonitorThirdPartyAttributionTests } from "./error-monitor-third-party-attribution.test.ts";
@@ -2006,6 +2007,7 @@ import { runOutstationExpenseApprovalStateMetricsTests } from "./outstation-expe
 
 import { runIncentiveSemesterWindowTests } from "./incentive-semester-window.test.ts";
 import { runIncentiveSalaryMonthTests } from "./incentive-salary-month.test.ts";
+import { runIncentiveRepOwnMonthsTests } from "./incentive-rep-own-months.test.ts";
 
 import { runPediaSplitIncentiveTests } from "./pedia-split-incentive.test.ts";
 
@@ -3042,6 +3044,7 @@ import { runPushTypecheckGuardTests } from "./push-typecheck-guard.test.ts";
 import { runRemoteCheckPollGuardTests } from "./remote-check-poll-guard.test.ts";
 import { runBackgroundCatGuardTests } from "./background-cat-guard.test.ts";
 import { runCloudMirrorPushGuardTests } from "./cloud-mirror-push-guard.test.ts";
+import { runPrivateNotesTests } from "./private-notes.test.ts";
 import { runSecretScanPushGuardTests } from "./secret-scan-push-guard.test.ts";
 import { runPythonReplGuardTests } from "./python-repl-guard.test.ts";
 import { runBashGrepGuardTests } from "./bash-grep-guard.test.ts";
@@ -3864,6 +3867,11 @@ await runTest(
   "client error network bursts (a rep's dropped connection wrote up to 69 bare 'Load failed' rows a second — one row per burst with its count, a framed or other error still reported alone)",
   runClientErrorNetworkBurstTests,
 );
+await runTest(
+  "a dropped connection reads as a sentence on every screen: a read asks for another try, a save never claims it was or was not saved, any other error keeps its own words, and the error monitor still gets the browser's",
+  runConnectionWordsTests,
+);
+await runTest("no client screen prints a caught error by itself: a ratchet at zero, with its own planted lines", runConnectionWordsRatchetTests);
 await runTest(
   "a 403 carrying its status and a login carrying no hr_id (552 routes answered 500; a NULL became the string \"NULL\")",
   runForbiddenErrorAndNullRecipientTests,
@@ -7530,6 +7538,7 @@ await runTest(
 
 await runTest("incentive semester window (the CALENDAR semester, the same one for every rep; Semester 1 stays closed rather than restated; a rep with no data still gets a named provisional window)", runIncentiveSemesterWindowTests);
 await runTest("incentive salary month (a finished semester is worked out on the month the Super Admin chose for everyone, read from each person's own payslip; not chosen, no payslip and a failed read each say so; the change is recorded or put back)", runIncentiveSalaryMonthTests);
+await runTest("a rep's incentive counts the rep's own months against the whole semester's target (the previous rep's sales never count; a line change counts each month on the line worked; a failed read shows no figure)", runIncentiveRepOwnMonthsTests);
 
 await runTest("Pedia split incentive (two halves SUMMED, never a 2x2 gate; it reduces exactly to the single rule when the two achievements agree; outsource is never scored on its own; the locked 2026 curve is called, not copied)", runPediaSplitIncentiveTests);
 
@@ -12267,8 +12276,13 @@ await runTest(
 );
 
 await runTest(
-  "bash-guard C20 refuses a push that touches .claude/ while the cloud mirror it would ship has drifted from the laptop's live memory — the mirror IS the Phoenix memory a cloud clone wakes up with, so it is only ever as fresh as its last merged refresh (2026-10-02: it told a cloud session an analytics.sos_fact price gap was OPEN 86 minutes after the fix shipped) — naming the drifted files rather than counting them, carrying `node scripts/sync-cloud-context.mjs` as the fix and PHX_MIRROR_OK=1 as the stand-down; it reads the mirror in HEAD, never origin/main or the SessionStart cache, so a refresh committed on the branch clears the refusal, and a push touching no .claude file, a --dry-run, both stand-down dialects and a machine with no memory directory at all (a cloud runner) every one passes",
+  "bash-guard C20 (owner, 24 Dec 2026: \"Take the notes out\"): a push never carries a memory note to this public repository, and nothing stands it down",
   runCloudMirrorPushGuardTests,
+);
+
+await runTest(
+  "private notes (owner, 24 Dec 2026): no memory note is tracked here, the module lists carry names only, and a push is judged by its commits",
+  runPrivateNotesTests,
 );
 
 await runTest(

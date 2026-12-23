@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { DISPUTE_ATTACHMENT_MAX_FILES } from "@/lib/dispute-center/attachment-rules.ts";
 import type { DisputeAttachment, DisputeCase, DisputeMessage } from "@/lib/dispute-center/types.ts";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 // ONE conversation for all three dispute modules. Both sides read the same component, so the two can
 // never drift into two different answers to "who said what, and when" — the failure the three
@@ -95,7 +96,7 @@ export function DisputeConversation({
       if (fileInput.current) fileInput.current.value = "";
       await onSent();
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "The reply was not sent.");
+      setError(saveFailureMessage(sendError, "The reply was not sent."));
     } finally {
       setBusy(false);
     }

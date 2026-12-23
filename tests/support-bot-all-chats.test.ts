@@ -372,7 +372,8 @@ function testTheScreenOffersTheTab() {
   assert.ok(screen.includes('{ id: "all", label: "All chats" }'), "the Phoenix Support screen has an All chats tab");
   assert.ok(screen.includes('tab === "all" ? <SupportBotAllChats />'), "and draws it when it is chosen");
   // It is a page for reading: it names no address that answers, closes or changes anything.
-  const tab = stripComments(readFileSync("src/components/support-bot/support-bot-all-chats.tsx", "utf8"));
+  // The path of the shared connection sentences is taken out first: it is an import, not the "/connection" address.
+  const tab = stripComments(readFileSync("src/components/support-bot/support-bot-all-chats.tsx", "utf8")).replace('"@/lib/http/connection-words"', "");
   assert.ok(tab.includes("${SUPPORT_ADMIN_API}/chats"), "the tab reads its own address");
   for (const forbidden of ["postJson", "/reply", "/close", "/wording", "/connection", "/audience"]) {
     assert.ok(!tab.includes(forbidden), `the All chats tab only reads: it never names ${forbidden}`);

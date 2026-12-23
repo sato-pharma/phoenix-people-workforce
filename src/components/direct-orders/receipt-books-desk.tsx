@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/form-tokens";
 import type { DirectOrderReceiptRegister, ReceiptRegisterBook, ReceiptRegisterOrder } from "@/lib/direct-orders/receipt-books";
 import { cairoDate, cairoDateTime, utcDate } from "@/lib/format/cairo-datetime";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 const STATUS_LABEL: Record<ReceiptRegisterBook["status"], string> = {
@@ -90,7 +91,7 @@ export function ReceiptBooksDesk({ register }: { register: DirectOrderReceiptReg
       after?.();
       router.refresh();
     } catch (actError) {
-      setError(actError instanceof Error ? actError.message : "Something went wrong.");
+      setError(saveFailureMessage(actError, "Something went wrong."));
     } finally {
       setBusy(null);
     }

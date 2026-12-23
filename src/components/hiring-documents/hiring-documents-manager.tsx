@@ -56,6 +56,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 
@@ -368,7 +369,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       );
       setNotice(`Exported ${filteredEmployees.length} employees across ${documents.length} documents.`);
     } catch (downloadError) {
-      setError(downloadError instanceof Error ? downloadError.message : "Unable to export hiring documents.");
+      setError(readFailureMessage(downloadError, "Unable to export hiring documents."));
     } finally {
       setIsExporting(false);
     }

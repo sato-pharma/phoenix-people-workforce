@@ -49,6 +49,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 // One colour per selected area. Chosen to stay distinguishable against Google's roadmap and the street map's tiles.
 const AREA_COLOURS = [
@@ -213,8 +214,8 @@ export function TerritoryMapWorkspace({
       .then((next: TerritoryFilters) => {
         if (!cancelled) setLineFilters(next);
       })
-      .catch((cause: Error) => {
-        if (!cancelled) setError(cause.message);
+      .catch((cause: unknown) => {
+        if (!cancelled) setError(readFailureMessage(cause, "Failed to load filters."));
       });
     return () => {
       cancelled = true;
@@ -246,8 +247,8 @@ export function TerritoryMapWorkspace({
         setData(next);
         setError(null);
       })
-      .catch((cause: Error) => {
-        if (!cancelled) setError(cause.message);
+      .catch((cause: unknown) => {
+        if (!cancelled) setError(readFailureMessage(cause, "Failed to load territory map."));
       })
       .finally(() => {
         if (!cancelled) setLoadedKey(key);
@@ -274,12 +275,12 @@ export function TerritoryMapWorkspace({
       .then((next) => {
         if (!cancelled) setHexagonView(next);
       })
-      .catch((cause: Error) => {
+      .catch((cause: unknown) => {
         if (cancelled) return;
         // Said in words, never drawn as an empty map.
         setHexagonView({
           hexagons: [],
-          note: cause.message,
+          note: readFailureMessage(cause, "The hexagons could not be loaded."),
           resolution: 0,
           territories: 0,
           unavailable: true,
@@ -350,7 +351,7 @@ export function TerritoryMapWorkspace({
       setLoadedKey("");
     } catch (cause) {
       setSaveState("idle");
-      setError(cause instanceof Error ? cause.message : "Failed to save pin.");
+      setError(saveFailureMessage(cause, "Failed to save pin."));
     }
   };
 

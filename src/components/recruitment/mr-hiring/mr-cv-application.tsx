@@ -24,6 +24,7 @@ import { CvDocumentView } from "@/components/recruitment/cv-preview-modal";
 import { getJson } from "@/components/recruitment/recruitment-fetch";
 import { AnswerChip } from "@/components/recruitment/workspace/answer-chip";
 import { todayInCairo } from "@/lib/date-only";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { primaryCvFile } from "@/lib/recruitment/cv-file-choice";
 import type { RecruitmentFile } from "@/lib/recruitment/types";
 import type { WorkspaceAnswerChip } from "@/lib/recruitment/workspace/types";
@@ -69,7 +70,7 @@ export function MrCvApplication({
         });
       })
       .catch((caught: unknown) => {
-        if (live) setState({ message: caught instanceof Error ? caught.message : "The CV could not be loaded.", phase: "failed" });
+        if (live) setState({ message: readFailureMessage(caught, "The CV could not be loaded."), phase: "failed" });
       });
     return () => {
       live = false;

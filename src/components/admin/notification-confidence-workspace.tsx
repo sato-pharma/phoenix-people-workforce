@@ -15,6 +15,7 @@ import {
   phxButtonApproveDenseClassName,
   phxFieldClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type AdminConfidenceCheck = {
   detail: string;
@@ -115,7 +116,7 @@ function ReviewRow({ review, onDecided }: { review: AdminNotificationSendReview;
       if (!response.ok || !payload.success) throw new Error(payload.message || `Unable to ${action} this item.`);
       onDecided(review.id, action === "approve" ? "approved" : "discarded");
     } catch (decideError) {
-      setError(decideError instanceof Error ? decideError.message : `Unable to ${action} this item.`);
+      setError(saveFailureMessage(decideError, `Unable to ${action} this item.`));
     } finally {
       setSubmitting(null);
     }

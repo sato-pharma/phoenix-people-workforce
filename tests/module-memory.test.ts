@@ -339,7 +339,9 @@ export function runModuleMemoryTests() {
   // Memory tests were 5 of the 77 red CI runs since 8 Dec. Upkeep is now listed by memoryHealth() and
   // fixed by the fold; only REAL damage stays in checkModuleMemory(). Both are pure over a snapshot,
   // so each case below is a copy changed in memory, and nothing is written into the tree.
-  const snap = memorySnapshot();
+  // The notes themselves are on the laptop only, so CI has none: every filed name stands for its note here.
+  const onDisk = memorySnapshot();
+  const snap = { ...onDisk, notes: new Map(Object.keys(onDisk.assignments).map((slug) => [slug, "a note"] as [string, string])) };
   const PAY = ".claude/rules/payroll.md";
   const pay = snap.rules.get(PAY)!;
   const withRules = (rel: string, text: string) => ({ ...snap, rules: new Map([...snap.rules, [rel, text]]) });
@@ -349,6 +351,8 @@ export function runModuleMemoryTests() {
   };
   upkeepOnly("an orphan note", { ...snap, notes: new Map([...snap.notes, ["a-note-no-module-claims-yet", "filed by nobody"]]) }, "inbox", /a-note-no-module-claims-yet/);
   upkeepOnly("an assignment whose note is gone", { ...snap, assignments: { ...snap.assignments, "a-note-deleted-on-the-laptop": "payroll" } }, "dangling", /a-note-deleted-on-the-laptop/);
+  assert.ok(!memoryHealth({ ...snap, notes: new Map() }).some((i: { kind: string }) => i.kind === "dangling"),
+    "a machine with no memory folder has nothing to compare — it must not call every note vanished");
   upkeepOnly("a stale generated pointer", withRules(PAY, pay.replace(/\*\*Memory notes \(\d+\):\*\*/, "**Memory notes (999):**")), "stale", /payroll\.md/);
   // Padded to just past the split size and well under the hard limit, whatever payroll.md weighs today.
   const toSplit = MODULE_FILE_SPLIT_BYTES - Buffer.byteLength(pay, "utf8") + 2_000;
@@ -421,7 +425,7 @@ export function runModuleMemoryTests() {
     upkeepOnly("a rule written outside the markers", withRules(PAY, pay.replace(END, () => `${END}\n${stray}`)), "misplaced", /payroll\.md: "A STRAY RULE"/);
   }
   const limits = { rulesSplit: 8_000, rulesTarget: 6_000, notesSplit: 3_000, notesTarget: 2_400 };
-  const notes = new Map(Array.from({ length: 40 }, (_, i) => [`demo-note-${String(i).padStart(2, "0")}`, "a demo note's description, long enough to fill a notes file".repeat(2)] as [string, string]));
+  const notes = new Map(Array.from({ length: 40 }, (_, i) => [`demo-note-${String(i).padStart(2, "0")}-with-a-name-long-enough-to-fill-a-notes-file-that-lists-names-only`, "a note"] as [string, string]));
   const plan = planUpkeep({ hand: [demo], continuations: {}, rules: new Map([["demo", demoText]]), assignments: Object.fromEntries([...notes.keys()].map((k) => [k, "demo"])), notes }, limits);
   const texts = (t: string) => ruleBullets(t).map((b: { text: string }) => b.text);
   const before = texts(demoText);

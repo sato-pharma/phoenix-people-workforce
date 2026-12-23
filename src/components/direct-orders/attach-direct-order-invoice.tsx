@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { prepareDirectOrderInvoiceFile, type PreparedDirectOrderInvoice } from "@/components/direct-orders/invoice-file";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { adminControlDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * Attach the distributor invoice to an order already sent (owner, 2026-09-14).
@@ -31,7 +32,7 @@ export function AttachDirectOrderInvoice({ hasInvoice, requestId }: { hasInvoice
     try {
       setInvoice(await prepareDirectOrderInvoiceFile(file));
     } catch (prepareError) {
-      setError(prepareError instanceof Error ? prepareError.message : "That file could not be attached.");
+      setError(readFailureMessage(prepareError, "That file could not be attached."));
     }
   }
 
@@ -57,7 +58,7 @@ export function AttachDirectOrderInvoice({ hasInvoice, requestId }: { hasInvoice
       clear();
       router.refresh();
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Something went wrong.");
+      setError(saveFailureMessage(sendError, "Something went wrong."));
     } finally {
       setBusy(false);
     }

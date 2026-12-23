@@ -73,6 +73,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type StatusFilter = "action" | "half" | "progress" | "revoked" | "all";
 
@@ -908,7 +909,7 @@ export function MailboxOffboardingWorkspace({
       setData(payload);
       return payload;
     } catch (fetchError) {
-      setError(fetchError instanceof Error ? fetchError.message : "Network request failed.");
+      setError(saveFailureMessage(fetchError, "Network request failed."));
       return null;
     } finally {
       setBusy(false);

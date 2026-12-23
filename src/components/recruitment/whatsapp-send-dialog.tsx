@@ -35,6 +35,7 @@ import {
   adminSoftDepthClassName,
 } from "@/components/admin/admin-design-tokens";
 import { RecruitmentEmptyState } from "@/components/recruitment/recruitment-premium";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type Template = {
   id: string;
@@ -199,7 +200,7 @@ export function WhatsAppSendDialog({
         setToNumber(context?.dialNumber ?? staff?.dialNumber ?? "");
         setSelectedId(list[0]?.id ?? null);
       } catch (loadError) {
-        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Could not load the templates.");
+        if (!cancelled) setError(readFailureMessage(loadError, "Could not load the templates."));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -289,7 +290,7 @@ export function WhatsAppSendDialog({
       }
       onClose();
     } catch (sendError) {
-      const reason = sendError instanceof Error ? sendError.message : "Could not prepare the message.";
+      const reason = saveFailureMessage(sendError, "Could not prepare the message.");
       // Close the holding tab, and if the browser refuses to close it, leave the reason IN it rather
       // than abandoning a blank tab the user has to work out for themselves.
       try {

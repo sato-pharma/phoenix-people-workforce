@@ -46,6 +46,7 @@ import {
   type ReviewMetricId,
 } from "@/lib/business-review/pack/metrics";
 import { packFileNameFromDisposition } from "@/lib/business-review/pack/filename";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 import { hiddenEntries, type HiddenFields } from "./hidden-fields";
@@ -158,7 +159,7 @@ function PackPickerForm({ action, hidden, level, selected }: Props) {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (error) {
-      setDownloadError(error instanceof Error && error.message ? error.message : "The file could not be built. Please try again.");
+      setDownloadError(readFailureMessage(error, "The file could not be built. Please try again."));
     } finally {
       busy.current = false;
       setPreparing(null);

@@ -27,6 +27,7 @@ import type {
   CustomTemplateGroup,
   CustomTemplatePrintSides,
 } from "@/lib/hiring-pack/custom-templates";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 type StoredTemplatePage = {
   id: string;
@@ -129,7 +130,7 @@ export function useCompanyTemplates(): CompanyTemplates {
       setCanManage(payload.canManage);
       setError(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not read the templates.");
+      setError(readFailureMessage(cause, "Could not read the templates."));
     } finally {
       setLoaded(true);
     }
@@ -147,7 +148,7 @@ export function useCompanyTemplates(): CompanyTemplates {
       },
       (cause: unknown) => {
         if (!live) return;
-        setError(cause instanceof Error ? cause.message : "Could not read the templates.");
+        setError(readFailureMessage(cause, "Could not read the templates."));
         setLoaded(true);
       },
     );

@@ -19,6 +19,7 @@ import {
   phxLabelClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 // Choose people, correct anything the record has wrong, and download print-ready cards — every card
 // in one PDF, or a PDF per person. What each box shows is exactly what the card prints: the values
@@ -194,7 +195,7 @@ export function BusinessCardsManager({
         saveBlob(blob, fileName);
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The cards could not be generated. Try again.");
+      setError(readFailureMessage(caught, "The cards could not be generated. Try again."));
     } finally {
       setBusy(null);
     }
@@ -213,7 +214,7 @@ export function BusinessCardsManager({
       window.setTimeout(() => URL.revokeObjectURL(url), 300_000);
     } catch (caught) {
       tab?.close();
-      setError(caught instanceof Error ? caught.message : "The card could not be generated. Try again.");
+      setError(readFailureMessage(caught, "The card could not be generated. Try again."));
     } finally {
       setBusy(null);
     }

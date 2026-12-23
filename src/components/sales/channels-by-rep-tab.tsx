@@ -7,6 +7,7 @@ import { AdminCallout } from "@/components/admin/admin-design-system";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SortableTh, TableNoResults, TableSearchInput } from "@/components/ui/sortable-table";
 import { useSortableTable } from "@/components/ui/use-sortable-table";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import { CHANNELS_BY_REP_WHOLE_HISTORY, periodProseLabel } from "@/lib/sales/periods";
 import { cn } from "@/lib/utils";
@@ -81,7 +82,7 @@ export function ChannelsByRepTab() {
         } else setError(payload.error ?? "Failed to load Channels by Rep.");
       } catch (caught) {
         if (!alive) return;
-        setError(caught instanceof Error ? caught.message : "Failed to load Channels by Rep.");
+        setError(readFailureMessage(caught, "Failed to load Channels by Rep."));
       } finally {
         if (alive) setIsLoading(false);
       }

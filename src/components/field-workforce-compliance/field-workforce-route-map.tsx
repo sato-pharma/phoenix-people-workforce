@@ -11,6 +11,7 @@ import {
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
 } from "@/lib/google-maps/browser";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { loadOpenMap } from "@/lib/maps/open-map";
 
 export type RouteCheckin = {
@@ -336,7 +337,7 @@ export function FieldWorkforceRouteMap({
         if (bounds && linePath.length + path.length + extraPins.length + tripPath.length > 1) map.fitBounds(bounds, 64);
         setError(null);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The map could not draw the route.");
+        setError(readFailureMessage(cause, "The map could not draw the route."));
       }
     };
 

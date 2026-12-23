@@ -51,6 +51,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import {
   JOB_POST_ASSET_FILES,
@@ -535,7 +536,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, places, lines, apply
       setDirty(false);
       setNotice(`Saved “${saved.title}”. Its wording is ready next time you choose it.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The title could not be saved.");
+      setError(saveFailureMessage(err, "The title could not be saved."));
     } finally {
       setBusy(null);
     }
@@ -569,7 +570,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, places, lines, apply
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The post could not be drawn.");
+      setError(readFailureMessage(err, "The post could not be drawn."));
     } finally {
       setBusy(null);
     }

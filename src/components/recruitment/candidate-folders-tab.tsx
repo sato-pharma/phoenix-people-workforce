@@ -59,7 +59,8 @@ import {
   adminHeroActionSecondaryClassName,
 } from "@/components/admin/admin-design-tokens";
 import { RecruitmentEmptyState, RecruitmentPanel } from "@/components/recruitment/recruitment-premium";
-import { phxButtonAccentClassName, phxButtonGhostClassName } from "@/components/ui/form-tokens";
+import { phxButtonAccentClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * The small square action every row on this tab uses — "Put back in the pool", "Open profile". A
@@ -148,7 +149,7 @@ export function CandidateFoldersTab({
       await deleteRequest(`/api/recruitment/candidates/${candidate.id}/folder`);
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Failed to return this CV to the pool.");
+      setError(saveFailureMessage(cause, "Failed to return this CV to the pool."));
     } finally {
       setBusyId(null);
     }
@@ -557,7 +558,7 @@ function DeclaredFilingsPanel({
       });
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Failed to file these CVs.");
+      setError(saveFailureMessage(cause, "Failed to file these CVs."));
     } finally {
       setBusy(false);
     }

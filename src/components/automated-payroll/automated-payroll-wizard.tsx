@@ -40,6 +40,7 @@ import {
   stepsWhereModuleMoved,
 } from "@/lib/automated-payroll/module-sourced-steps";
 import { cairoTimeLabel, describeChargeSource } from "@/lib/automated-payroll/cell-history-labels";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { downloadFromApiRoute } from "@/lib/navigation/browser-navigation";
 import { cn } from "@/lib/utils";
 
@@ -508,7 +509,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
     } catch (loadError) {
       if (seq !== loadSeq.current) return;
       if (loadedPeriod.current !== periodKey) setLoadState("failed");
-      setError(loadError instanceof Error ? loadError.message : "Failed to load run.");
+      setError(readFailureMessage(loadError, "Failed to load run."));
     } finally {
       if (seq === loadSeq.current) setBusy(false);
     }
@@ -587,7 +588,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
       await loadRun(month, year);
       return data;
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "Action failed.");
+      setError(saveFailureMessage(actionError, "Action failed."));
       return null;
     } finally {
       setBusy(false);
@@ -627,7 +628,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
       await loadRun(month, year);
       return data;
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "Action failed.");
+      setError(saveFailureMessage(actionError, "Action failed."));
       return null;
     } finally {
       setBusy(false);
@@ -701,7 +702,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
       // A transport failure (dropped connection, timeout, non-JSON body) answers nothing:
       // the next attempt must ask every gate again.
       setPart2AckTokens({});
-      setError(actionError instanceof Error ? actionError.message : "Action failed.");
+      setError(saveFailureMessage(actionError, "Action failed."));
     } finally {
       setBusy(false);
     }
@@ -740,7 +741,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
       setNotice("Part 1 confirmed. Finance roles notified.");
       await loadRun(month, year);
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "Action failed.");
+      setError(saveFailureMessage(actionError, "Action failed."));
     } finally {
       setBusy(false);
     }
@@ -790,7 +791,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
       if (!res.ok) throw new Error(data.error ?? "Failed to start run.");
       await loadRun(month, year);
     } catch (startError) {
-      setError(startError instanceof Error ? startError.message : "Failed to start run.");
+      setError(saveFailureMessage(startError, "Failed to start run."));
     } finally {
       setBusy(false);
     }
@@ -833,7 +834,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
       if (!res.ok) throw new Error(data.error ?? "Failed to reconcile.");
       setRecon(data.totals as ReconciliationTotals);
     } catch (reconError) {
-      setError(reconError instanceof Error ? reconError.message : "Failed to reconcile.");
+      setError(readFailureMessage(reconError, "Failed to reconcile."));
     } finally {
       setBusy(false);
     }

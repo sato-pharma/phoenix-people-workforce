@@ -30,6 +30,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * Milestones — the workspace.
@@ -173,7 +174,7 @@ function groupPictureCheck(rows: readonly MilestoneDueEntry[]): GroupCheck {
       dates: resolved.map((row) => row.on),
     };
   } catch (cause) {
-    return no(cause instanceof Error ? cause.message : "Those rows cannot share one picture.");
+    return no(readFailureMessage(cause, "Those rows cannot share one picture."));
   }
 }
 
@@ -557,7 +558,7 @@ export function MilestonesWorkspace({
       if (!response.ok) throw new Error(payload?.error ?? "The milestone list could not be read.");
       setEntries(payload.entries as MilestoneDueEntry[]);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The milestone list could not be read.");
+      setError(readFailureMessage(cause, "The milestone list could not be read."));
     } finally {
       setLoadingList(false);
     }
@@ -820,7 +821,7 @@ export function MilestonesWorkspace({
         return url;
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The preview could not be built.");
+      setError(readFailureMessage(cause, "The preview could not be built."));
     } finally {
       setBusy(null);
     }
@@ -850,7 +851,7 @@ export function MilestonesWorkspace({
       link.click();
       URL.revokeObjectURL(url);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The card could not be produced.");
+      setError(readFailureMessage(cause, "The card could not be produced."));
     } finally {
       setBusy(null);
     }
@@ -932,7 +933,7 @@ export function MilestonesWorkspace({
         setTicked(new Set());
         await refreshList();
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The batch could not be produced.");
+        setError(readFailureMessage(cause, "The batch could not be produced."));
       } finally {
         setBusy(null);
       }
@@ -1021,7 +1022,7 @@ export function MilestonesWorkspace({
         setGroupCitationEdit(null);
         await refreshList();
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The picture could not be produced.");
+        setError(readFailureMessage(cause, "The picture could not be produced."));
       } finally {
         setBusy(null);
       }
@@ -1053,7 +1054,7 @@ export function MilestonesWorkspace({
         return url;
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The preview could not be built.");
+      setError(readFailureMessage(cause, "The preview could not be built."));
     } finally {
       setBusy(null);
     }
@@ -1155,7 +1156,7 @@ export function MilestonesWorkspace({
       }
       setSavedPhotoFor(selectedHrId);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The photo could not be saved.");
+      setError(saveFailureMessage(cause, "The photo could not be saved."));
     } finally {
       setSavingPhoto(false);
     }

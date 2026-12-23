@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import {
   callClaimNotice,
   isViewersOwnClaim,
@@ -117,7 +118,7 @@ export function CandidateCallControl({
       if (action === "skip") skip?.onSkipped(candidateId);
     } catch (caught) {
       // The request never completed — a dropped connection, not an answer from the server.
-      setError(caught instanceof Error ? caught.message : "That could not be recorded just now.");
+      setError(saveFailureMessage(caught, "That could not be recorded just now."));
       if (action === "will_call") onChanged({ claim, phone: null, unavailable: true, whatsapp: null });
     } finally {
       setBusy(false);

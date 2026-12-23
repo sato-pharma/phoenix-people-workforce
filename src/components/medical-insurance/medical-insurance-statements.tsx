@@ -6,6 +6,7 @@ import * as React from "react";
 import { AdminTableShell } from "@/components/admin/admin-design-system";
 import { Button } from "@/components/ui/button";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import { costLetterRows, LIFE_INSURANCE_PER_PERSON_MONTHLY, type MonthlySplitRow } from "@/lib/medical-insurance/monthly-split";
 import { egpWords, MEMBER_TYPE_WORDS, type MedicalInsuranceMoneyView } from "@/lib/medical-insurance/view";
@@ -90,7 +91,7 @@ export function MedicalInsuranceStatementsTab({ money }: { money: MedicalInsuran
     try {
       await downloadGot(`/api/medical-insurance/cost-letter?member=${encodeURIComponent(row.employee.memberId)}`, "Medical-Cover-Statement.pdf");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The statement could not be made. Try again.");
+      setError(readFailureMessage(caught, "The statement could not be made. Try again."));
     } finally {
       setPdfBusy(null);
     }
@@ -113,7 +114,7 @@ export function MedicalInsuranceStatementsTab({ money }: { money: MedicalInsuran
         all.push(...(body?.outcomes ?? []));
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The statements could not be sent. Try again.");
+      setError(saveFailureMessage(caught, "The statements could not be sent. Try again."));
     } finally {
       setProgress(null);
       setOutcomes(all);

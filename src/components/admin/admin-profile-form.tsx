@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { formatHrIdForDisplay } from "@/lib/hr-id";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Profile = {
   loginId: string;
@@ -42,7 +43,7 @@ export function AdminProfileForm({ profile }: { profile: Profile }) {
       if (!response.ok) throw new Error(payload?.message ?? "Failed to save profile.");
       setSuccess(true);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Failed to save profile.");
+      setError(saveFailureMessage(saveError, "Failed to save profile."));
     } finally {
       setIsSaving(false);
     }

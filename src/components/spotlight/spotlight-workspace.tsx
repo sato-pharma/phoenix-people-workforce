@@ -15,6 +15,7 @@ import type {
   SpotlightWindowKind,
 } from "@/lib/spotlight/types";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -153,7 +154,7 @@ export function SpotlightWorkspace({ canExport, facets, windowsByLines }: Props)
       setResult(payload.result as SpotlightResult);
     } catch (caught) {
       setResult(null);
-      setError(caught instanceof Error ? caught.message : "Spotlight failed to load.");
+      setError(readFailureMessage(caught, "Spotlight failed to load."));
     } finally {
       setBusy(null);
     }
@@ -186,7 +187,7 @@ export function SpotlightWorkspace({ canExport, facets, windowsByLines }: Props)
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Spotlight export failed.");
+      setError(readFailureMessage(caught, "Spotlight export failed."));
     } finally {
       setBusy(null);
     }

@@ -14,6 +14,7 @@ import type { SalesDistributorOption } from "@/lib/sales/monthly-distributor-imp
 import { cn } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type Props = {
@@ -165,7 +166,7 @@ function TemplateCard({
       if (payload.success) setMessage(payload.message ?? "Mapping imported.");
       else setError(payload.error ?? "Import failed.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Import failed.");
+      setError(saveFailureMessage(caught, "Import failed."));
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -297,7 +298,7 @@ function BootstrapCard({ distributorCode, hasProfile }: { distributorCode: strin
       if (payload.success) setMessage(payload.message ?? "Mappings learned.");
       else setError(payload.error ?? "Bootstrap failed.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Bootstrap failed.");
+      setError(saveFailureMessage(caught, "Bootstrap failed."));
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -388,7 +389,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
         setError(payload.error ?? "Analysis failed.");
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Analysis failed.");
+      setError(readFailureMessage(caught, "Analysis failed."));
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -415,7 +416,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
         setError(payload.error ?? "AI suggestion failed.");
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "AI suggestion failed.");
+      setError(readFailureMessage(caught, "AI suggestion failed."));
     } finally {
       setAiKind(null);
     }
@@ -449,7 +450,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
       }
       else setError(payload.error ?? "Save failed.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Save failed.");
+      setError(saveFailureMessage(caught, "Save failed."));
     } finally {
       setSaving(false);
     }
@@ -473,7 +474,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
         setImportError(payload.error ?? "Preview failed.");
       }
     } catch (caught) {
-      setImportError(caught instanceof Error ? caught.message : "Preview failed.");
+      setImportError(readFailureMessage(caught, "Preview failed."));
     } finally {
       setImporting(false);
     }
@@ -501,7 +502,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
         setImportError(payload.error ?? "Import failed.");
       }
     } catch (caught) {
-      setImportError(caught instanceof Error ? caught.message : "Import failed.");
+      setImportError(saveFailureMessage(caught, "Import failed."));
     } finally {
       setImportCommitting(false);
     }
@@ -1024,7 +1025,7 @@ export function ProductAddForm({
       if (suggestion?.code) { setCode(suggestion.code); if (typeof suggestion.confidence === "number") setAiConfidence(suggestion.confidence); }
       else setError(payload.error ?? "AI found no confident match — pick the product manually.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "AI suggestion failed.");
+      setError(readFailureMessage(caught, "AI suggestion failed."));
     } finally {
       setAiBusy(false);
     }
@@ -1044,7 +1045,7 @@ export function ProductAddForm({
       if (payload.success) { setMessage(payload.message ?? "Mapping added."); setAlias(""); setCode(""); setAiConfidence(null); onSaved?.(); }
       else setError(payload.error ?? "Add failed.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Add failed.");
+      setError(saveFailureMessage(caught, "Add failed."));
     } finally {
       setBusy(false);
     }
@@ -1118,7 +1119,7 @@ export function CustomerBrickAddForm({
       if (suggestion?.code) { setBrickId(suggestion.code); if (typeof suggestion.confidence === "number") setAiConfidence(suggestion.confidence); }
       else setError(payload.error ?? "AI found no confident match — pick the brick manually.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "AI suggestion failed.");
+      setError(readFailureMessage(caught, "AI suggestion failed."));
     } finally {
       setAiBusy(false);
     }
@@ -1137,7 +1138,7 @@ export function CustomerBrickAddForm({
       if (payload.success) { setMessage(payload.message ?? "Mapping added."); setCustomerCode(""); setCustomerName(""); setAddress(""); setBrickId(""); setAiConfidence(null); onSaved?.(); }
       else setError(payload.error ?? "Add failed.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Add failed.");
+      setError(saveFailureMessage(caught, "Add failed."));
     } finally {
       setBusy(false);
     }
@@ -1213,7 +1214,7 @@ export function TerritoryAddForm({
       if (suggestion?.code) { setBrickId(suggestion.code); if (typeof suggestion.confidence === "number") setAiConfidence(suggestion.confidence); }
       else setError(payload.error ?? "AI found no confident match — pick the brick manually.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "AI suggestion failed.");
+      setError(readFailureMessage(caught, "AI suggestion failed."));
     } finally {
       setAiBusy(false);
     }
@@ -1232,7 +1233,7 @@ export function TerritoryAddForm({
       if (payload.success) { setMessage(payload.message ?? "Mapping added."); setRaw(""); setBrickId(""); setAiConfidence(null); onSaved?.(); }
       else setError(payload.error ?? "Add failed.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Add failed.");
+      setError(saveFailureMessage(caught, "Add failed."));
     } finally {
       setBusy(false);
     }

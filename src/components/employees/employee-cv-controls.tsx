@@ -14,6 +14,7 @@ import {
   type EmployeeCvSource,
 } from "@/lib/employees/employee-cv-limits";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * The CV on the employee master record — the two places a person touches it.
@@ -105,7 +106,7 @@ export function EmployeeCvPicker({
         sizeBytes: payload.sizeBytes ?? file.size,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The CV could not be uploaded.");
+      setError(saveFailureMessage(err, "The CV could not be uploaded."));
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -232,7 +233,7 @@ function CarryFromRecruitment({
       if (!response.ok) throw new Error(payload.message || "The candidate search failed.");
       setMatches(Array.isArray(payload.candidates) ? payload.candidates : []);
     } catch (err) {
-      setNote(err instanceof Error ? err.message : "The candidate search failed.");
+      setNote(readFailureMessage(err, "The candidate search failed."));
       setMatches(null);
     } finally {
       setSearching(false);
@@ -254,7 +255,7 @@ function CarryFromRecruitment({
       setOpen(false);
       setMatches(null);
     } catch (err) {
-      setNote(err instanceof Error ? err.message : "That CV could not be carried across.");
+      setNote(saveFailureMessage(err, "That CV could not be carried across."));
     } finally {
       setAttaching(null);
     }
@@ -453,7 +454,7 @@ export function EmployeeCvManager({
       if (!response.ok) throw new Error(payload.message || "The CV could not be uploaded.");
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The CV could not be uploaded.");
+      setError(saveFailureMessage(err, "The CV could not be uploaded."));
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -469,7 +470,7 @@ export function EmployeeCvManager({
       if (!response.ok) throw new Error(payload.message || "The CV could not be removed.");
       setCv(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The CV could not be removed.");
+      setError(saveFailureMessage(err, "The CV could not be removed."));
     } finally {
       setBusy(false);
     }

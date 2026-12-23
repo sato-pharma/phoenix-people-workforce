@@ -46,6 +46,7 @@ import {
   PortalSkeleton,
   portalInputClassName,
 } from "@/components/employee-portal/portal-primitives";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Verified Captures — the Super Admin gallery of every customer captured in the field.
@@ -543,7 +544,7 @@ function useCaptures<T>(url: string, enabled: boolean) {
         if (alive) setRows(data);
       })
       .catch((cause: unknown) => {
-        if (alive) setError(cause instanceof Error ? cause.message : "Could not load captures.");
+        if (alive) setError(readFailureMessage(cause, "Could not load captures."));
       });
     return () => {
       alive = false;

@@ -38,6 +38,7 @@ import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 import { getJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type WindowState =
   | { kind: "idle" }
@@ -99,7 +100,7 @@ export function WhatsAppReplyBox({ candidateId }: { candidateId: string }) {
       }
       setState({ kind: "none" });
     } catch (error) {
-      setState({ kind: "error", message: error instanceof Error ? error.message : "Could not check WhatsApp." });
+      setState({ kind: "error", message: readFailureMessage(error, "Could not check WhatsApp.") });
     }
   }, [candidateId]);
 
@@ -116,7 +117,7 @@ export function WhatsAppReplyBox({ candidateId }: { candidateId: string }) {
       // Re-read rather than assume, so a box left open for an hour does not lie about the time left.
       await open();
     } catch (error) {
-      setSendError(error instanceof Error ? error.message : "The reply was not sent.");
+      setSendError(saveFailureMessage(error, "The reply was not sent."));
     } finally {
       setSending(false);
     }

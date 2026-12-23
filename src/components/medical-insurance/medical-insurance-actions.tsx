@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { phxFieldClassName, phxFieldGridTwoClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
 import { formatLeftDay } from "@/lib/employees/left-flag";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { MEDICAL_INSURANCE_CATEGORIES, type MedicalInsuranceCategory } from "@/lib/medical-insurance/cost";
 import { defaultDeletionDay, deletionDayProblem, earliestDeletionDay } from "@/lib/medical-insurance/deletion-day";
 import { additionCategory, type MedicalInsuranceAction, type MedicalInsuranceActionKind } from "@/lib/medical-insurance/eligibility";
@@ -134,7 +135,7 @@ export function MedicalInsuranceActionsTab({ canCreate, canEdit, canExport, canS
         `Libano-Suisse-members-${kind}.xlsx`,
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The file could not be built. Try again.");
+      setError(readFailureMessage(caught, "The file could not be built. Try again."));
     } finally {
       setBusy(null);
     }
@@ -161,7 +162,7 @@ export function MedicalInsuranceActionsTab({ canCreate, canEdit, canExport, canS
         router.refresh();
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The email could not be sent. Try again.");
+      setError(saveFailureMessage(caught, "The email could not be sent. Try again."));
     } finally {
       setSending(false);
     }

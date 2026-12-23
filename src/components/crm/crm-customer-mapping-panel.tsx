@@ -16,6 +16,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 type ImportSummary = {
@@ -52,7 +53,7 @@ function TemplateToolbar({ onImported }: { onImported: (summary: ImportSummary) 
       }
       onImported(payload as ImportSummary);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
+      setError(saveFailureMessage(err, "Upload failed."));
     } finally {
       setUploading(false);
     }
@@ -157,7 +158,7 @@ function ResolutionCell({
             : `Kept "${customer.crmContactName}" pending.`;
       onResolved(customer.crmContactId, message);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save.");
+      setError(saveFailureMessage(err, "Failed to save."));
     } finally {
       setSaving(false);
     }

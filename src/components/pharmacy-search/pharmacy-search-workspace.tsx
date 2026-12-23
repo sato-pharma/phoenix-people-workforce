@@ -12,6 +12,7 @@ import {
   portalInputClassName,
 } from "@/components/employee-portal/portal-primitives";
 import { PharmacyProfilePanel } from "@/components/pharmacy-search/pharmacy-profile-panel";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { ExternalCandidate } from "@/lib/pharmacy-search/external";
 import type { PharmacyProfile, PharmacySearchHit } from "@/lib/pharmacy-search/types";
 
@@ -114,7 +115,7 @@ export function PharmacySearchWorkspace() {
         } catch (error) {
           if (generation.current !== current) return;
           setResults(null);
-          setSearchError(error instanceof Error ? error.message : "Search failed.");
+          setSearchError(readFailureMessage(error, "Search failed."));
         } finally {
           if (generation.current === current) setSearching(false);
         }
@@ -144,7 +145,7 @@ export function PharmacySearchWorkspace() {
         setProfile(await readJson<PharmacyProfile>(response));
       } catch (error) {
         setProfile(null);
-        setProfileError(error instanceof Error ? error.message : "Could not load the pharmacy.");
+        setProfileError(readFailureMessage(error, "Could not load the pharmacy."));
       } finally {
         setProfileLoading(false);
       }
@@ -164,7 +165,7 @@ export function PharmacySearchWorkspace() {
       setCandidates(payload.candidates);
     } catch (error) {
       setCandidates(null);
-      setGoogleError(error instanceof Error ? error.message : "Google lookup failed.");
+      setGoogleError(readFailureMessage(error, "Google lookup failed."));
     } finally {
       setGoogleLoading(false);
     }
@@ -181,7 +182,7 @@ export function PharmacySearchWorkspace() {
         setProfile(await readJson<PharmacyProfile>(response));
       } catch (error) {
         setProfile(null);
-        setProfileError(error instanceof Error ? error.message : "Could not load that place.");
+        setProfileError(readFailureMessage(error, "Could not load that place."));
       } finally {
         setProfileLoading(false);
       }
@@ -205,7 +206,7 @@ export function PharmacySearchWorkspace() {
       const payload = await readJson<{ pharmacyName: string }>(response);
       setSaveMessage(`Saved "${payload.pharmacyName}" to the discovery register.`);
     } catch (error) {
-      setSaveMessage(error instanceof Error ? error.message : "Save failed.");
+      setSaveMessage(saveFailureMessage(error, "Save failed."));
     } finally {
       setSaving(false);
     }

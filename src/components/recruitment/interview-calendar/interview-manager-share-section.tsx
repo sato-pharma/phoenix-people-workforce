@@ -13,6 +13,7 @@ import { getJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { Action } from "@/components/recruitment/workstation/workstation-look";
 import { phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { InterviewCalendarPerson, InterviewManagerSharePlan } from "@/lib/recruitment/interview-calendar-types";
 import { cairoDateKey, cairoMinutesOfDay, formatDayLong, formatTimeOfDay } from "@/lib/recruitment/interview-calendar-week";
 import { cn } from "@/lib/utils";
@@ -153,7 +154,7 @@ export function InterviewManagerShareSection() {
         setTicked(new Set(next.items.filter((item) => (anyShared ? item.shared : item.suggested)).map((item) => item.bookingId)));
       })
       .catch((reason) => {
-        if (live) setLoaded({ error: reason instanceof Error ? reason.message : "The interviews could not be read.", key, plan: null });
+        if (live) setLoaded({ error: readFailureMessage(reason, "The interviews could not be read."), key, plan: null });
       });
     return () => {
       live = false;
@@ -187,7 +188,7 @@ export function InterviewManagerShareSection() {
           : `${manager.name} now sees ${count} of ${interviewer.name}'s interviews, and was told in Phoenix.`,
       );
     } catch (reason) {
-      setSaveError(reason instanceof Error ? reason.message : "Sharing failed.");
+      setSaveError(saveFailureMessage(reason, "Sharing failed."));
     } finally {
       setSaving(false);
     }

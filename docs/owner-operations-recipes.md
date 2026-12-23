@@ -1866,6 +1866,22 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
     copies back onto the brick their sister feed holds (80). That left 26.
   - Every past sales row of the 38 was already in the mapped area, so no area's figures moved.
 
+### Give an EGD Branch pharmacy its own brick ("give them bricks")
+
+- **What it calls:** `upsertTerritoryAlias({actorLoginId: "B-10", raw: <the pharmacy's name exactly as the file writes it>,
+  brickId})` (`src/lib/sales/normalizer/mapping.ts`), once per pharmacy: the Mapping Database's own save. It replaces an
+  earlier brick for the same name and writes the audit. Never the branch's `source_of_sales_customer_map` row.
+- **Before:**
+  1. List the pharmacies with no brick: distinct `raw_row->>'FROM_COMPANY_ENTITY_NAME'` on `EG-BR` rows with no active
+     brick alias of that name.
+  2. Look up `raw_row->>'FROM_COMPANY_ENTITY_CODE'` as a customer code in `source_of_sales_customer_map` (`EG-BR`, then
+     `EG`). His own rulings are there at confidence 100 and come first. Compare the names already placed the same way: an
+     alias can go against his ruling, as الحلمية did.
+  3. Show him the brick for each and wait for his yes. Copy the existing alias rows first.
+- **Proof:** `resolveBrick` on fresh `loadCrosswalks()` gives the same brick, source `territory`, under two different branches.
+- It works from the next file on. A published month does not move.
+- First done 24 Dec 2026: 16 pharmacies. Backup and script in `F:/PHX backup/egd-branch-pharmacy-bricks-20261224`.
+
 ### Move customers to another town as final ("move the 47 customers from Minya city to Mallawi as final")
 
 - **What it calls**, in this order:

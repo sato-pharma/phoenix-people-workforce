@@ -28,6 +28,7 @@ import {
 } from "@/components/market-awareness/market-awareness-decision";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -613,7 +614,7 @@ export function MarketAwarenessWorkspace({
       setActivities(payload.activities ?? []);
       setError(null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load awareness activities.");
+      setError(readFailureMessage(caught, "Could not load awareness activities."));
       setActivities([]);
     }
   }, []);
@@ -650,7 +651,7 @@ export function MarketAwarenessWorkspace({
         setTracking(payload.tracking);
       } catch (caught) {
         if (!cancelled) {
-          setError(caught instanceof Error ? caught.message : "Could not load the tracking.");
+          setError(readFailureMessage(caught, "Could not load the tracking."));
         }
       }
     })();
@@ -679,7 +680,7 @@ export function MarketAwarenessWorkspace({
         }
         await loadActivities();
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "Could not submit that activity.");
+        setError(saveFailureMessage(caught, "Could not submit that activity."));
       } finally {
         setBusyId(null);
       }
@@ -1217,7 +1218,7 @@ function ActivitySummary({
       } catch (caught) {
         if (!cancelled) {
           setDecisionError(
-            caught instanceof Error ? caught.message : "Could not check whether this decision is yours.",
+            readFailureMessage(caught, "Could not check whether this decision is yours."),
           );
         }
       }
@@ -1241,7 +1242,7 @@ function ActivitySummary({
       setDecisionTick((tick) => tick + 1);
       await onChanged();
     } catch (caught) {
-      setDecisionError(caught instanceof Error ? caught.message : "Could not record that decision.");
+      setDecisionError(saveFailureMessage(caught, "Could not record that decision."));
     } finally {
       setDeciding(false);
     }
@@ -1568,7 +1569,7 @@ function ActivityForm({ onCancel, onCreated }: { onCancel: () => void; onCreated
           );
         }
       } catch (caught) {
-        setFormError(caught instanceof Error ? caught.message : "Could not load the form options.");
+        setFormError(readFailureMessage(caught, "Could not load the form options."));
       }
     })();
   }, []);
@@ -1731,7 +1732,7 @@ function ActivityForm({ onCancel, onCreated }: { onCancel: () => void; onCreated
       }
       onCreated();
     } catch (caught) {
-      setFormError(caught instanceof Error ? caught.message : "Could not create the activity.");
+      setFormError(saveFailureMessage(caught, "Could not create the activity."));
     } finally {
       setSaving(false);
     }

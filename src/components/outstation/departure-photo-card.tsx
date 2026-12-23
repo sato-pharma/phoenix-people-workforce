@@ -9,6 +9,7 @@ import {
   resolveEvidenceLocationStamp,
 } from "@/components/outstation/evidence-watermark";
 import { measureCanvasFrame } from "@/components/outstation/measure-blank-frame";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { formatPhoenixLongDate } from "@/lib/i18n/format";
 import { usablePosition } from "@/lib/outstation/captured-coordinates";
 import {
@@ -285,7 +286,7 @@ export function DeparturePhotoCard({
       } catch (error) {
         setState({
           kind: "error",
-          message: error instanceof Error ? error.message : "The departure photo could not be saved.",
+          message: saveFailureMessage(error, "The departure photo could not be saved."),
           requestId: request.id,
         });
       }
