@@ -7,6 +7,7 @@ import {
 } from "@/lib/payroll/copilot/holiday-bridging-row";
 import { useCallback, useEffect, useState } from "react";
 import { LoadingLine } from "@/components/ui/loading-line";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 function egp(value: number): string {
   return `EGP ${Math.round(value).toLocaleString("en-US")}`;
@@ -140,9 +141,9 @@ export function HolidayBridgingTab({ runId }: { runId: string }) {
           renderCard={(row) => (
             <div className="space-y-1.5 px-4 py-3 text-sm">
               <p className="break-words font-medium text-slate-800">{row.employeeName ?? "—"}</p>
-              <p className="text-xs text-slate-500">Hired {row.hireDate ?? "—"}</p>
+              <p className="text-xs text-slate-500">Hired {cairoDate(row.hireDate)}</p>
               <p className="break-words text-xs text-slate-600">
-                {row.bridgingDate} · {row.adjacentTo === "before" ? "day before" : "day after"} {row.holidayName} (
+                {cairoDate(row.bridgingDate)} · {row.adjacentTo === "before" ? "day before" : "day after"} {row.holidayName} (
                 {holidayRange(row)})
               </p>
               <p className="text-xs text-slate-900">
@@ -177,10 +178,10 @@ export function HolidayBridgingTab({ runId }: { runId: string }) {
                   <tr key={row.id}>
                     <td className="break-words px-4 py-2 text-slate-700">
                       <div>{row.employeeName ?? "—"}</div>
-                      <div className="text-xs text-slate-400">Hired {row.hireDate ?? "—"}</div>
+                      <div className="text-xs text-slate-400">Hired {cairoDate(row.hireDate)}</div>
                     </td>
                     <td className="break-words px-4 py-2 text-slate-600">
-                      {row.bridgingDate}
+                      {cairoDate(row.bridgingDate)}
                       <div className="text-xs text-slate-400">
                         {row.adjacentTo === "before" ? "Day before" : "Day after"} holiday
                       </div>

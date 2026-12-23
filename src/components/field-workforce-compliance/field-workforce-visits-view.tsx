@@ -13,6 +13,7 @@ import {
 } from "@/components/employee-portal/portal-primitives";
 import { Card } from "@/components/ui/card";
 import { resolveVisitTypeLabel } from "@/lib/crm/visit-types";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 /**
  * The visit's type, as a human reads it.
@@ -143,7 +144,7 @@ export function FieldWorkforceVisitsView({
           <ChevronLeft className="h-4 w-4" /> {backLabel}
         </Link>
         <h1 className="mt-2 text-2xl font-black text-slate-950">Visits — {repName}</h1>
-        <p className="mt-1 text-sm font-semibold text-slate-500">{hrId} &middot; {date}</p>
+        <p className="mt-1 text-sm font-semibold text-slate-500">{hrId} &middot; {cairoDate(date)}</p>
       </div>
 
       {!loading && !error && punches ? (

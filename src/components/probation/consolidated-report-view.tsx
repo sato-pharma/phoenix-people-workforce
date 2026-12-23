@@ -1,6 +1,7 @@
 import type { ConsolidatedReport } from "@/lib/probation/intelligence/consolidated-report";
 import { humanizeCode } from "@/lib/format/code-label";
 import { ProbationSalesEvidencePanel } from "@/components/probation/probation-sales-evidence-panel";
+import { cairoDate, cairoDateTime } from "@/lib/format/cairo-datetime";
 
 // Presentational (server) view of the live consolidated probation report. No interactivity —
 // it renders whatever the report data service composed. Human names, not codes.
@@ -62,7 +63,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
               {c.jobTitle ?? "—"} · {c.lineName ?? "—"} · {c.areaName ?? "—"}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Hired {c.hireDate ?? "—"} · Probation ends {c.probationEndDate ?? "—"} · Day{" "}
+              Hired {cairoDate(c.hireDate)} · Probation ends {cairoDate(c.probationEndDate)} · Day{" "}
               {c.currentProbationDay != null ? Math.min(c.currentProbationDay, 90) : "—"} of 90
             </p>
           </div>
@@ -76,7 +77,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
         </div>
         {report.dataFreshness.stale && (
           <p className="mt-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-700">
-            ⚠ Data may be stale — last CRM sync {report.dataFreshness.lastCrmSyncAt ?? "never"}.
+            ⚠ Data may be stale — last CRM sync {report.dataFreshness.lastCrmSyncAt ? cairoDateTime(report.dataFreshness.lastCrmSyncAt) : "never"}.
           </p>
         )}
       </div>
@@ -88,7 +89,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
             <div key={m.day} className="flex items-center gap-2 rounded border border-slate-200 px-3 py-2">
               <Badge tone={m.reached ? "green" : "grey"}>{m.reached ? "Reached" : "Upcoming"}</Badge>
               <span className="text-sm text-slate-700">{m.label}</span>
-              <span className="text-xs text-slate-400">{m.date ?? ""}</span>
+              <span className="text-xs text-slate-400">{m.date ? cairoDate(m.date) : ""}</span>
             </div>
           ))}
         </div>
@@ -179,7 +180,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
             {report.slaBreaches.map((b) => (
               <li key={b.dvDayId} className="flex items-center gap-2">
                 <Badge tone={b.state === "overdue" ? "red" : "amber"}>{humanizeCode(b.state)}</Badge>
-                <span className="text-slate-700">DV day {b.dvDate}</span>
+                <span className="text-slate-700">DV day {cairoDate(b.dvDate)}</span>
                 {b.hoursOverdue > 0 && <span className="text-xs text-slate-400">{b.hoursOverdue}h overdue</span>}
               </li>
             ))}
@@ -195,7 +196,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
             <div key={d.id} className="rounded border border-slate-200 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm text-slate-800">
-                  <strong>{d.dvDate}</strong> · {d.evaluatorRole ? ROLE_LABEL[d.evaluatorRole] : "—"} ·{" "}
+                  <strong>{cairoDate(d.dvDate)}</strong> · {d.evaluatorRole ? ROLE_LABEL[d.evaluatorRole] : "—"} ·{" "}
                   {d.evaluatorName ?? "—"} · {d.visitCount} visit{d.visitCount === 1 ? "" : "s"}
                 </div>
                 <div className="flex items-center gap-2">

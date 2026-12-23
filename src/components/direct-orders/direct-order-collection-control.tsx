@@ -7,6 +7,7 @@ import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { todayInCairo } from "@/lib/date-only";
 import type { DirectOrderCollectionHistoryEntry } from "@/lib/direct-orders/collection-rules";
 import { cn } from "@/lib/utils";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 /**
  * Finance's collection control — what has actually been PAID against the order.
@@ -144,7 +145,7 @@ export function DirectOrderCollectionControl({
           >
             {(remainingAmount ?? 0) > 0 ? `${money(remainingAmount)} outstanding` : "Paid in full"}
           </span>
-          {paymentDate ? <span className="text-phx-xs text-slate-500">last payment {paymentDate}</span> : null}
+          {paymentDate ? <span className="text-phx-xs text-slate-500">last payment {cairoDate(paymentDate)}</span> : null}
         </div>
       ) : (
         <p className="mt-0.5 text-sm font-semibold text-slate-900">
@@ -167,7 +168,7 @@ export function DirectOrderCollectionControl({
                     : entry.kind === "payment"
                       ? `Payment ${money(entry.amount)}`
                       : `Total corrected${entry.amount ? ` by ${money(entry.amount)}` : ""}`}
-                  {entry.paymentDate ? <span className="font-normal text-slate-500"> · received {entry.paymentDate}</span> : null}
+                  {entry.paymentDate ? <span className="font-normal text-slate-500"> · received {cairoDate(entry.paymentDate)}</span> : null}
                 </span>
                 <span className="text-slate-500">
                   {entry.total != null ? `${money(entry.total)} in total` : null}

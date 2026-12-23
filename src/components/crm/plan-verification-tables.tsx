@@ -25,6 +25,7 @@ import type { PlanEntryRow, PlanMissingRep, PlanSummary, PlanVerificationBoard }
 import { visitTallyText } from "@/components/phoenix-crm/labels";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 // Client half of Plan Verification. Styling copies reps-list-tables.tsx verbatim — flat borders,
 // slate-900 header rows, orange accent — because that board sits beside this one in the same shell
@@ -722,7 +723,7 @@ export function PlanDoctorsTable({
                 >
                   {kind === "weekly" ? (
                     <>
-                      <td className="px-3 py-2 text-slate-600">{row.planDate ?? "—"}</td>
+                      <td className="px-3 py-2 text-slate-600">{cairoDate(row.planDate)}</td>
                       <td className="px-3 py-2 text-slate-400">{row.ampm ?? "—"}</td>
                     </>
                   ) : (

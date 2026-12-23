@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import type { HolidayCalendarYearRow } from "@/lib/attendance/holiday-overrides";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type YearView = { rows: HolidayCalendarYearRow[]; sourceConnected: boolean };
 
@@ -215,7 +216,7 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
                 >
                   <div className="w-32 shrink-0">
                     <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Official</p>
-                    <p className="text-sm font-bold text-slate-900">{row.officialDate}</p>
+                    <p className="text-sm font-bold text-slate-900">{cairoDate(row.officialDate)}</p>
                   </div>
                   <div className="min-w-[12rem] flex-1">
                     <label className="block space-y-1">

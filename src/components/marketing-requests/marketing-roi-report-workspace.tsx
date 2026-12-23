@@ -24,6 +24,7 @@ import type { MarketingRoiExplain } from "@/lib/marketing-requests/roi-explain";
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 const moneyFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 function money(value: number) {
@@ -158,7 +159,7 @@ function RoiReportTable({
                   <span className="block font-mono font-bold text-phx-ink">{row.requestCode}</span>
                   <span className="block font-semibold text-phx-ink-2">{secondaryColumnValue(row)}</span>
                 </td>
-                <td className="break-words px-3 py-2.5 font-medium text-phx-ink-soft">{row.payDate ?? "—"}</td>
+                <td className="break-words px-3 py-2.5 font-medium text-phx-ink-soft">{cairoDate(row.payDate)}</td>
                 <td className="px-3 py-2.5 text-right font-medium text-phx-ink-soft">{money(row.estimatedCost)}</td>
                 <td className="px-3 py-2.5 text-right font-semibold text-phx-ink-2">{money(row.requiredRoiValue)}</td>
                 <td className="px-3 py-2.5 text-right font-medium text-phx-ink-soft">{money(row.expectedRoiValue)}</td>

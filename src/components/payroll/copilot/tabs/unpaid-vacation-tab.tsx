@@ -4,6 +4,7 @@ import { PortalDesktopTable, PortalResponsiveDataList } from "@/components/emplo
 import { vacationTypeLabel } from "@/lib/vacation/calculations";
 import { useCallback, useEffect, useState } from "react";
 import { LoadingLine } from "@/components/ui/loading-line";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type UnpaidVacationCandidate = {
   requestId: string;
@@ -210,7 +211,7 @@ export function UnpaidVacationTab({ runId }: { runId: string }) {
             <div className="space-y-1.5 px-4 py-3 text-sm">
               <p className="break-words font-medium text-slate-800">{row.employeeName ?? "—"}</p>
               <p className="break-words text-xs text-slate-600">
-                {vacationTypeLabel(row.vacationType)} · {row.startDate} → {row.endDate}
+                {vacationTypeLabel(row.vacationType)} · {cairoDate(row.startDate)} → {cairoDate(row.endDate)}
               </p>
               <p className="text-xs text-slate-700">
                 {row.unpaidDays} unpaid day(s) · salary deduction{" "}
@@ -247,7 +248,7 @@ export function UnpaidVacationTab({ runId }: { runId: string }) {
                     <td className="break-words px-4 py-2 text-slate-600">
                       {vacationTypeLabel(row.vacationType)} <br />
                       <span className="text-xs text-slate-400">
-                        {row.startDate} → {row.endDate}
+                        {cairoDate(row.startDate)} → {cairoDate(row.endDate)}
                       </span>
                     </td>
                     <td className="px-4 py-2 text-slate-700">{row.unpaidDays}</td>

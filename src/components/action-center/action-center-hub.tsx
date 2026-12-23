@@ -37,6 +37,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 
 // ── Snooze helpers (localStorage, no backend) ────────────────────────────────
@@ -408,7 +409,7 @@ function EmployeeContextPanel({ data, loading }: { data: ContextData | null; loa
                   <span className={d === "approved" ? "font-bold text-emerald-600" : d === "rejected" ? "font-bold text-rose-600" : "text-slate-400"}>
                     {d === "approved" ? "✓" : d === "rejected" ? "✗" : "–"}
                   </span>
-                  <span>{vacationTypeLabel(r.vacationType)} · {r.startDate} – {r.endDate}</span>
+                  <span>{vacationTypeLabel(r.vacationType)} · {cairoDate(r.startDate)} – {cairoDate(r.endDate)}</span>
                 </div>
               );
             })}
@@ -425,7 +426,7 @@ function EmployeeContextPanel({ data, loading }: { data: ContextData | null; loa
                 <span className={e.status === "approved" ? "font-bold text-emerald-600" : "font-bold text-rose-600"}>
                   {e.status === "approved" ? "✓" : "✗"}
                 </span>
-                <span>{humanizeCode(e.excuseType)} · {e.excuseDate}</span>
+                <span>{humanizeCode(e.excuseType)} · {cairoDate(e.excuseDate)}</span>
               </div>
             ))}
           </div>

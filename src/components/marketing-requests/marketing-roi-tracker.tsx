@@ -1191,7 +1191,7 @@ export function MarketingRoiTracker({
                             <dt className="text-slate-400">Requester</dt>
                             <dd className="text-slate-700">{row.requesterName ?? "Unknown requester"}</dd>
                             <dt className="text-slate-400">Paid</dt>
-                            <dd className="tabular-nums text-slate-700">{row.payDate ?? "—"}</dd>
+                            <dd className="tabular-nums text-slate-700">{cairoDate(row.payDate)}</dd>
                             <dt className="text-slate-400">Window</dt>
                             <dd className="tabular-nums text-slate-700">{row.roiWindow ?? "—"}</dd>
                           </dl>

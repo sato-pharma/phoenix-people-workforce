@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowUpRight, Clock, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CompanyActivityDayOutcome, CompanyActivityDayRow, CompanyActivityEmployeeSummary } from "@/lib/company-activity-report/types";
 import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 /* ═══════════════════════════════════════════════════════════════════ */
 /* ─── Helpers ──────────────────────────────────────────────────────── */
@@ -301,7 +302,7 @@ export function EmployeeDayDetailView({
         <div className="rounded-sm border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
           <p className="text-base font-extrabold tracking-tight text-slate-900">No days in this range</p>
           <p className="mx-auto mt-2 max-w-md text-phx-md font-medium leading-6 text-slate-500">
-            {startDate} &rarr; {endDate} produced nothing to show for {employee.displayName}.
+            {cairoDate(startDate)} &rarr; {cairoDate(endDate)} produced nothing to show for {employee.displayName}.
           </p>
         </div>
       ) : (

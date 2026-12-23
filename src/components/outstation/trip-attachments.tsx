@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { TripEvidencePhotos } from "@/components/outstation/trip-evidence-photos";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
-import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { stableEnGbFormatter, cairoDate } from "@/lib/format/cairo-datetime";
 import { classifyPhotoFrame, measureImageFrame } from "@/lib/outstation/photo-frame";
 import { type TicketTileKind, ticketTileKind, ticketTileLabel } from "@/lib/outstation/ticket-tile";
 import type { ApproverTripPhoto } from "@/lib/outstation/trip-evidence-photos";
@@ -275,8 +275,8 @@ function MissedStopForm({
             value={stoppedAtCairo}
           />
           <span className={phxHintClassName}>
-            Inside the trip&apos;s own days, {offer.tripStartDate}
-            {offer.tripEndDate !== offer.tripStartDate ? ` to ${offer.tripEndDate}` : ""}.
+            Inside the trip&apos;s own days, {cairoDate(offer.tripStartDate)}
+            {offer.tripEndDate !== offer.tripStartDate ? ` to ${cairoDate(offer.tripEndDate)}` : ""}.
           </span>
         </label>
         <label>
