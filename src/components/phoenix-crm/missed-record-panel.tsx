@@ -165,12 +165,15 @@ function MissedVisitForm({
   isTest,
   onCancel,
   onSaved,
+  repHrId,
   seatId,
 }: {
   form: MissedRecordForm;
   isTest: boolean;
   onCancel: () => void;
   onSaved: (entry: SavedEntry) => void;
+  /** The rep he chose on a seat two people hold; null until he does, and on every other seat. */
+  repHrId: string | null;
   seatId: string;
 }) {
   const action = useCrmAction();
@@ -195,6 +198,7 @@ function MissedVisitForm({
   // 🔴 Products and comment are OPTIONAL on his entry, and only on his (owner, 2026-10-24).
   const ready =
     customer !== null &&
+    (form.reps.length === 0 || repHrId !== null) &&
     planned !== null &&
     peopleReady &&
     (planned === "planned" || (reasonLength >= UNPLANNED_REASON_MIN && reasonLength <= UNPLANNED_REASON_MAX));
@@ -219,6 +223,7 @@ function MissedVisitForm({
       seatId,
       test: isTest,
       id: idRef.current,
+      repHrId,
       customerId: customer.customerId,
       visitDate: form.date,
       visitTime: time,
@@ -391,12 +396,15 @@ function MissedActivityForm({
   isTest,
   onCancel,
   onSaved,
+  repHrId,
   seatId,
 }: {
   form: MissedRecordForm;
   isTest: boolean;
   onCancel: () => void;
   onSaved: (entry: SavedEntry) => void;
+  /** The rep he chose on a seat two people hold; null until he does, and on every other seat. */
+  repHrId: string | null;
   seatId: string;
 }) {
   const action = useCrmAction();
@@ -423,7 +431,7 @@ function MissedActivityForm({
 
   async function save() {
     if (activity === null) return;
-    const body = { record: "activity", seatId, test: isTest, activityDate: form.date, activityType: activity, halfDay, note: note.trim() || null };
+    const body = { record: "activity", seatId, test: isTest, repHrId, activityDate: form.date, activityType: activity, halfDay, note: note.trim() || null };
     await action.run(
       "activity",
       () => crmPost<ActivitySaved>("/api/phoenix-crm/missed-records", body, "saved"),
@@ -469,7 +477,7 @@ function MissedActivityForm({
       <p className="text-xs font-semibold text-slate-500">A record of the day only. It changes no figure, exactly as when the rep records it.</p>
       {action.error ? <CrmSaveError message={action.error} onRetry={action.retry} title="Not saved" /> : null}
       <div className="grid gap-2 sm:flex sm:flex-wrap">
-        <CrmButton busy={action.busy === "activity"} disabled={activity === null || busy} onClick={() => void save()} variant="primary">
+        <CrmButton busy={action.busy === "activity"} disabled={activity === null || busy || (form.reps.length > 0 && repHrId === null)} onClick={() => void save()} variant="primary">
           Save the day&apos;s activity
         </CrmButton>
         {current ? (
@@ -500,12 +508,14 @@ export function MissedRecordPanel({
   const [mode, setMode] = useState<Mode | null>(null);
   const [opened, setOpened] = useState(false);
   const [saved, setSaved] = useState<SavedEntry | null>(null);
+  const [repHrId, setRepHrId] = useState<string | null>(null);
   // Read once the panel is first opened, and again after every save — the customers already visited
   // that day change with each visit entered.
   const form = useCrmGet<MissedRecordForm>(opened ? crmUrl("/api/phoenix-crm/missed-records", { date, seatId, test: isTest }) : null, "form");
 
   function open(next: Mode) {
     setSaved(null);
+    setRepHrId(null);
     setMode(next);
     if (opened) form.reload();
     else setOpened(true);
@@ -541,8 +551,20 @@ export function MissedRecordPanel({
           <>
             {form.error ? <CrmLoadError message={form.error} onRetry={form.reload} /> : null}
             {!form.data && !form.error ? <CrmLoading label="Reading the day" /> : null}
+            {form.data && form.data.reps.length > 0 ? (
+              // Two people hold this territory (a handover), so he says whose record it is.
+              <CrmField label="The rep this record is for">
+                <CrmChoice
+                  columns={2}
+                  label="The rep this record is for"
+                  onChange={(next) => setRepHrId(next)}
+                  options={form.data.reps.map((person) => ({ label: <bdi>{person.name}</bdi>, value: person.hrId }))}
+                  value={repHrId}
+                />
+              </CrmField>
+            ) : null}
             {form.data && mode === "visit" ? (
-              <MissedVisitForm form={form.data} isTest={isTest} onCancel={() => setMode(null)} onSaved={done} seatId={seatId} />
+              <MissedVisitForm form={form.data} isTest={isTest} onCancel={() => setMode(null)} onSaved={done} repHrId={repHrId} seatId={seatId} />
             ) : null}
             {form.data && mode === "activity" ? (
               <MissedActivityForm
@@ -552,6 +574,7 @@ export function MissedRecordPanel({
                 key={`${form.data.dayActivity?.activityType ?? "none"}|${form.data.dayActivity?.enteredByAdmin ?? false}`}
                 onCancel={() => setMode(null)}
                 onSaved={done}
+                repHrId={repHrId}
                 seatId={seatId}
               />
             ) : null}

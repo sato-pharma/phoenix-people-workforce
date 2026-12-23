@@ -4,11 +4,15 @@ import { readFileSync } from "node:fs";
 import { stripComments } from "./support/comment-strip.ts";
 
 import {
+  addedStockAnswers,
+  detailBagSent,
+  detailBagToSave,
   parseVisitDetailEdit,
   PHARMACY_IS_THE_CUSTOMER,
   PHARMACY_NAME_IS_ADD_ONLY,
   pharmacyNameAddable,
   VISIT_DETAIL_COMMENT_MAX,
+  VISIT_DETAIL_DOUBLE_VISIT_NOTE,
   VISIT_DETAIL_EDIT_AGAIN,
   VISIT_DETAIL_EDIT_PROMPT,
   VISIT_DETAIL_FIXED_HISTORY,
@@ -342,6 +346,60 @@ export function runPhoenixCrmVisitDetailEditTests(): void {
       !source("src/lib/phoenix-crm/server/visit-edit.ts").includes("detail_edited_at"),
       "the Super Admin's door must never write the rep's stamp — his correction is told to nobody",
     );
+  }
+
+  // ── 11. The two bags keep what the panel cannot show, and "no bag" changes nothing ────────────
+  {
+    // `phoenix_crm_edit_visit_detail` REPLACES each bag whole. The panel shows today's line only, so a
+    // stored entry for a product that has since left the line can be neither shown nor changed — and
+    // narrowing the bag to today's line erased it the first time he added a comment.
+    const onLine = (key: string) => key === "Saginko" || key === "Royanoxicam" || key === "brochure";
+    assert.deepEqual(
+      detailBagToSave({ sent: true, edited: { Saginko: "has" }, stored: { Saginko: "missing", Retired: "has" }, onLine }),
+      { Retired: "has", Saginko: "has" },
+      "🔴 the retired product's answer rides along untouched; today's product takes what he sent",
+    );
+    assert.deepEqual(
+      detailBagToSave({ sent: true, edited: {}, stored: { Saginko: "missing", Retired: "has" }, onLine }),
+      { Retired: "has" },
+      "an answer he took back on today's line is gone, and the one he could not see stays",
+    );
+    assert.deepEqual(detailBagToSave({ sent: true, edited: {}, stored: {}, onLine }), {}, "an empty bag is still a real instruction: I left nothing after all");
+    assert.deepEqual(
+      detailBagToSave({ sent: true, edited: { Saginko: 2, brochure: 1 }, stored: { Retired: 3, Saginko: 1 }, onLine }),
+      { Retired: 3, Saginko: 2, brochure: 1 },
+      "the samples keep a retired product's count the same way",
+    );
+    // 🔴 A request with NO bag is null — the function's own "keep what the visit has" — never `{}`, which
+    // would wipe every answer he had given.
+    assert.equal(detailBagToSave({ sent: false, edited: {}, stored: { Saginko: "has" }, onLine }), null, "no bag on the wire changes nothing");
+    for (const missing of [undefined, null, "", "x", 3, []]) assert.equal(detailBagSent(missing), false, `${JSON.stringify(missing)} is not a bag`);
+    assert.equal(detailBagSent({}), true, "an empty object IS a bag");
+
+    const service = source("src/lib/phoenix-crm/server/visit-detail-edit.ts");
+    assert.match(service, /sent: detailBagSent\(body\.productAvailability\),\s*edited: editedAvailability,\s*stored: storedAvailability,/, "the stock answers go through it");
+    assert.match(service, /sent: detailBagSent\(body\.samplesGiven\),\s*edited: narrowSamplesToLine\(entry\.samplesGiven, allowedProducts\),\s*stored: samplesOf\(visit\.samples_given\),/, "and so do the samples");
+    assert.match(service, /onLine: \(item\) => isSampleMaterial\(item\) \|\| allowedProducts\.has\(item\),/, "a material is always the panel's to change");
+
+    // The stock answers an edit ADDS — what the pharmacy rule counts on a visit that names no pharmacy.
+    assert.equal(addedStockAnswers({}, { Saginko: "has" }), 1);
+    assert.equal(addedStockAnswers({ Saginko: "has" }, { Saginko: "has", Royanoxicam: "missing" }), 1, "only the new one");
+    assert.equal(addedStockAnswers({ Saginko: "has" }, { Saginko: "missing" }), 0, "an answer he only changes is not added");
+    assert.equal(addedStockAnswers({ Saginko: "has" }, {}), 0, "and neither is one he takes back");
+  }
+
+  // ── 12. "Arrange a double visit" chosen here asks nobody, and the panel says so ───────────────
+  {
+    // At the door that next step asks his manager by itself. The write-up notifies nobody (section 10), so
+    // the same chip here is his own note — and a rep who picked it would wait for an answer nobody was
+    // asked for. The panel says so, with the place the ask is made from.
+    const panel = source("src/components/phoenix-crm/visit-detail-panel.tsx");
+    assert.match(panel, /\{raisesVisitAsk\(nextStep\) && nextStep !== form\.nextStep \? <p [^>]*>\{VISIT_DETAIL_DOUBLE_VISIT_NOTE\}<\/p> : null\}/, "under the next step, only for that step, and only when he picks it here: a stored one may have asked at the door");
+    assert.match(VISIT_DETAIL_DOUBLE_VISIT_NOTE, /nobody is asked/, "it says plainly that nobody is asked");
+    assert.match(VISIT_DETAIL_DOUBLE_VISIT_NOTE, /Ask for a visit with/, "and names the button that does ask");
+    assert.ok(!VISIT_DETAIL_DOUBLE_VISIT_NOTE.includes("…") && !VISIT_DETAIL_DOUBLE_VISIT_NOTE.includes("..."), "never truncated with an ellipsis");
+    const service = source("src/lib/phoenix-crm/server/visit-detail-edit.ts");
+    assert.ok(!service.includes("raiseVisitAskFromVisit"), "and the save still raises no ask: the write-up notifies nobody");
   }
 
   console.log("phoenix-crm visit detail write-up: OK");

@@ -421,7 +421,7 @@ export const MANAGER_OWN_VISIT_CLOSED =
 export const MANAGER_OWN_VISIT_ON_VACANT_NOTE = "Filed under My single visits";
 
 export const MANAGER_OWN_VISIT_ON_VACANT_LINE =
-  "Nobody holds this territory, so there is no rep to go with. Your own visit here is filed under My single visits and counts in your own report only. It keeps the products, your comment and where you were.";
+  "No rep is working on this territory now. Your own visit here is filed under My single visits and counts in your own report only. It keeps the products, your comment and where you were.";
 
 /** What he is told after the save, where a rep would read whether the visit was on his plan. */
 export const MANAGER_OWN_VISIT_ON_VACANT_SAVED = "Filed under My single visits — it counts in your own report only.";

@@ -458,7 +458,18 @@ export async function runPhoenixCrmPharmacyDetailsTests() {
         saveDetail.indexOf("if (pharmacyProblem) throw validationError(pharmacyProblem);") < saveDetail.indexOf('"phoenix_crm_edit_visit_detail"'),
       "the write-up refuses before it writes too",
     );
-    assert.ok(saveDetail.includes("const pharmacyDetails = entry.pharmacyName ? pharmacyDetailsSent(body) : null;"), "and only when a name is ADDED there");
+    // 🔴 Asked when a name is ADDED — and when a stock answer is added to a visit that names NO pharmacy,
+    // because that answer is the pharmacy's data and would otherwise belong to nobody. A visit that already
+    // names one is never held up: `stockAdded` is 0 there, whatever he changes.
+    assert.ok(
+      saveDetail.includes("const pharmacyDetails = entry.pharmacyName || stockAdded > 0 ? pharmacyDetailsSent(body) : null;"),
+      "only when a name or an unnamed visit's stock answer is ADDED there",
+    );
+    assert.ok(
+      saveDetail.includes("const stockAdded = pharmacy.addable ? addedStockAnswers(storedAvailability, editedAvailability) : 0;"),
+      "a visit that already names a pharmacy (or is the pharmacy's own) counts none",
+    );
+    assert.ok(saveDetail.includes("stockAnswers: stockAdded,"), "and the rule is handed the real count, never a fixed 0");
 
     const list = source("src/lib/phoenix-crm/server/list.ts");
     const add = list.slice(list.indexOf("export async function addPharmacy("), list.indexOf("export async function setPharmacyDetails("));
@@ -501,6 +512,11 @@ export async function runPhoenixCrmPharmacyDetailsTests() {
 
     const panel = source("src/components/phoenix-crm/visit-detail-panel.tsx");
     assert.ok(panel.includes("pharmacyDetailsProblem(pharmacyEntry, form.pharmaciesOnFile ?? [])"), "the write-up runs the same check");
+    assert.ok(
+      panel.includes("stockAnswers: form.pharmacyAddable ? addedStockAnswers(form.availability, availability) : 0,"),
+      "with the save's own count of the stock answers he added",
+    );
+    assert.ok(panel.includes("if (next[product] === answer) delete next[product];"), "and a second tap takes a stock answer back, as on Add visit");
     assert.ok(panel.includes("pharmacyDetails: {"), "and sends the key");
     assert.ok(panel.includes("<PharmacyCodeAndLocation"), "through the same boxes");
     assert.ok(

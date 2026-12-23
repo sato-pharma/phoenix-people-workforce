@@ -26,6 +26,8 @@
  * a door with a photo he cannot retake. The value is dropped and the visit saves.
  */
 
+import { personKey } from "@/lib/phoenix-crm/scope";
+
 export const VISIT_NEXT_STEPS = [
   { key: "follow_up", label: "Follow up next visit" },
   { key: "send_data", label: "Send the data" },
@@ -137,6 +139,22 @@ export type LastNextStepRow = {
 };
 
 export type LastNextStep = { date: string; nextStep: VisitNextStep; label: string; dueOn: string | null };
+
+/**
+ * HIS OWN visits out of a seat's: the rows he is the rep on, however the two ids are cased.
+ *
+ * 🔴 A NEXT STEP IS THE PROMISE OF WHOEVER MADE THE VISIT, NEVER THE SEAT'S. A seat can hold two people
+ * (a handover) and changes hands, and a manager's own single visit sits on it with no rep at all. Read
+ * seat-wide, a new rep was shown the last rep's promise as his own, and somebody else's later visit to
+ * the same customer closed his. So every reader of "what I said I would do" narrows the seat's rows
+ * through this BEFORE `pickLastNextStep`: only his own visit makes a promise his, and only his own
+ * later visit answers it.
+ */
+export function ownVisitsOf<Row extends { repHrId: string | null }>(rows: readonly Row[], readerHrId: string): Row[] {
+  const reader = personKey(readerHrId);
+  if (reader === null) return [];
+  return rows.filter((row) => personKey(row.repHrId) === reader);
+}
 
 /**
  * The newest earlier visit per customer that left something to do.

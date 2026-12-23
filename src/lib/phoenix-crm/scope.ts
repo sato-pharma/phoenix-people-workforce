@@ -281,6 +281,8 @@ const CHAIN_NEEDS_TWO = "A chain visit has the manager and at least one more per
 const DOUBLE_HAS_ONE = "A double visit has one person with the rep. Choose Chain visit for more.";
 const CHOOSE_PRODUCT_SIDE = "Choose the product manager who was on the visit from your line's product managers.";
 const CHOOSE_SENIOR_ABOVE = "Choose the manager who was on the visit: a manager above the one you chose.";
+/** A manager's double or chain visit on a seat two people hold: the form's bar and the save say it alike. */
+export const CHOOSE_THE_REP = "Choose the rep who was on the visit.";
 
 /** The companions as the form sent them, each person once; null when one cannot be read. */
 function readCompanions(raw: ReadonlyArray<{ hrId: string; side: string }> | undefined): ParticipantCompanion[] | null {
@@ -328,6 +330,12 @@ export function resolveVisitParticipants(input: {
    * above may be in it or not; every person is checked here exactly as the fixed places are.
    */
   companions?: ReadonlyArray<{ hrId: string; side: string }>;
+  /**
+   * A MANAGER's double or chain visit on a seat two people hold (a handover: the rep serving notice and
+   * the new hire): which of them he went with, as the form sent it. Checked against the seat's own
+   * occupants. Absent or empty, the visit is filed as it always was, under `occupantHrId`.
+   */
+  repHrId?: string | null;
 }): ParticipantResult {
   const territory = input.index.seats.get(input.territorySeatId);
   if (!territory) return { ok: false, error: "This territory is no longer in the organogram. Reload the page." };
@@ -381,6 +389,13 @@ export function resolveVisitParticipants(input: {
     // "make it show the visits with Omayma and highlight that she resigned"). The visit happened with her;
     // the Visit Report marks the leaver with the date instead (departure-rules.ts `leftLabel`).
     rep = territory.occupantHrId;
+    // 🔴 ON A SEAT TWO PEOPLE HOLD THE MANAGER SAYS WHICH REP HE WENT WITH. `occupantHrId` is only the last
+    // of them the organogram read, so the visit was always filed under that one, whoever was at the door.
+    const namedRep = personKey(input.repHrId ?? null);
+    if (namedRep !== null) {
+      if (!seatOccupants(territory).includes(namedRep)) return { ok: false, error: CHOOSE_THE_REP };
+      rep = namedRep;
+    }
     if (!rep || rep === actor) {
       return { ok: false, error: "This territory has no rep, so the visit can only be entered as your own single visit." };
     }

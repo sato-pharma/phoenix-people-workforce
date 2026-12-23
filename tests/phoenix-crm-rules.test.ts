@@ -42,6 +42,7 @@ import {
 } from "../src/lib/phoenix-crm/report-rules.ts";
 import {
   buildOrgIndex,
+  CHOOSE_THE_REP,
   isTerritoryReviewer,
   managerChain,
   managersInScope,
@@ -1145,6 +1146,40 @@ function runScopeTests() {
     resolveVisitParticipants.toString().includes("occupantLeft"),
     false,
     "nothing in the participant check refuses a double visit because the seat's rep has left",
+  );
+  // 🔴 A SEAT TWO PEOPLE HOLD (a handover: the rep serving notice and the new hire). `occupantHrId` is only
+  // the LAST of them the organogram read, so a manager's double or chain visit was always filed under that
+  // one, whoever was at the door. He now says which rep he went with, and the answer is checked against the
+  // seat's own people.
+  const handover = buildOrgIndex([
+    seat("CEO", "CEO", "T-1", ["CEO"]),
+    seat("DM1", "DM", "T-3", ["CEO", "DM1"]),
+    seat("R1", "REP", "T-101", ["CEO", "DM1", "R1"]),
+    seat("R1", "REP", "T-201", ["CEO", "DM1", "R1"]),
+  ]);
+  const onHandover = { index: handover, territorySeatId: "R1", managerHrId: null, seniorHrId: null, actorHrId: "T-3", enteredAs: "manager" } as const;
+  assert.deepEqual(handover.seats.get("R1")?.occupants, ["T-101", "T-201"], "the seat holds both people");
+  assert.deepEqual(
+    people3(resolveVisitParticipants({ ...onHandover, kind: "double", repHrId: "t-101" })),
+    ["T-101", "T-3", null],
+    "the rep he names is the rep on the visit, however the id is cased — not whoever the organogram read last",
+  );
+  assert.deepEqual(people3(resolveVisitParticipants({ ...onHandover, kind: "double", repHrId: "T-201" })), ["T-201", "T-3", null]);
+  assert.equal(
+    refusalOf(resolveVisitParticipants({ ...onHandover, kind: "double", repHrId: "T-102" })),
+    CHOOSE_THE_REP,
+    "a person who does not hold the seat is refused, never filed",
+  );
+  assert.deepEqual(
+    people3(resolveVisitParticipants({ ...onHandover, kind: "double" })),
+    ["T-201", "T-3", null],
+    "a form that sends no answer is filed as it always was, so a screen one release behind still saves",
+  );
+  assert.deepEqual(people3(resolveVisitParticipants({ ...onHandover, kind: "single", repHrId: "T-101" })), [null, "T-3", null], "his own single visit still has no rep");
+  assert.deepEqual(
+    people3(resolveVisitParticipants({ ...onHandover, actorHrId: "T-101", enteredAs: "rep", kind: "single", repHrId: "T-201" })),
+    ["T-101", null, null],
+    "a rep's own visit is his own, whatever the phone sent",
   );
   assert.equal(refusalOf(resolveVisitParticipants({ ...onR1, actorHrId: "T-2", enteredAs: "manager", kind: "chain", seniorHrId: "T-3" })), CHOOSE_SENIOR);
   assert.equal(refusalOf(resolveVisitParticipants({ ...onR1, actorHrId: "T-104", enteredAs: "manager", kind: "single" })), "You are not a manager of this territory.", "a manager of another district cannot enter a visit here");

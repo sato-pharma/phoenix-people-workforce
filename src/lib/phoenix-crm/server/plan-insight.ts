@@ -28,6 +28,7 @@ import { buildPlannerInsights, LAST_SEEN_WINDOW_DAYS, placesHaveDays, USUAL_DAYS
 import { numberOrNull, textOrNull } from "@/lib/phoenix-crm/server/db";
 import type { ListPlace } from "@/lib/phoenix-crm/server/list";
 import type { PlannerInsight } from "@/lib/phoenix-crm/suggestions";
+import { ownVisitsOf } from "@/lib/phoenix-crm/visit-outcome";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -43,13 +44,16 @@ type Row = Record<string, unknown>;
  * last time" reads the same table — 2026-10-16 Phoenix CRM performance audit). Its rows are cut back
  * to this window here, so the answer is exactly the one this read's own query gives, from one read
  * instead of two.
+ *
+ * `options.readerHrId` is the rep planning: a follow-up is the promise of whoever made the visit, so on a
+ * seat two people hold, or one that changed hands, only his own visits leave one (`ownVisitsOf`).
  */
 export async function loadPlannerInsights(
   seatId: string,
   isTest: boolean,
   today: string,
   customersRead: Promise<{ customers: Row[]; placesByCustomer: Map<string, ListPlace[]> }>,
-  options: { visitsRead?: Promise<Row[]> } = {},
+  options: { visitsRead?: Promise<Row[]>; readerHrId?: string } = {},
 ): Promise<Map<string, PlannerInsight>> {
   const lastSeenSince = addDaysIso(today, -LAST_SEEN_WINDOW_DAYS);
   const visitsRead = options.visitsRead
@@ -60,7 +64,7 @@ export async function loadPlannerInsights(
         () =>
           getSupabaseAdmin()
             .from("phoenix_crm_visits")
-            .select("id, customer_id, visit_date, captured_at, next_step, next_step_on, imported_from_ireports360_at")
+            .select("id, customer_id, visit_date, captured_at, next_step, next_step_on, imported_from_ireports360_at, rep_hr_id")
             .eq("seat_id", seatId)
             .eq("is_test", isTest)
             .is("archived_at", null)
@@ -88,16 +92,19 @@ export async function loadPlannerInsights(
         ? loadVisitHistoryFor(contactIds, { daysSince: addDaysIso(today, -USUAL_DAYS_WINDOW_DAYS) })
         : Promise.resolve(new Map<number, VisitHistory>()),
     ]);
+    const visits = visitRows.map((row) => ({
+      customerId: String(row.customer_id ?? ""),
+      visitDate: String(row.visit_date ?? ""),
+      capturedAt: String(row.captured_at ?? ""),
+      nextStep: textOrNull(row.next_step),
+      nextStepOn: textOrNull(row.next_step_on),
+      imported: row.imported_from_ireports360_at !== null && row.imported_from_ireports360_at !== undefined,
+      repHrId: textOrNull(row.rep_hr_id),
+    }));
     return buildPlannerInsights({
       customers: insightCustomers,
-      visits: visitRows.map((row) => ({
-        customerId: String(row.customer_id ?? ""),
-        visitDate: String(row.visit_date ?? ""),
-        capturedAt: String(row.captured_at ?? ""),
-        nextStep: textOrNull(row.next_step),
-        nextStepOn: textOrNull(row.next_step_on),
-        imported: row.imported_from_ireports360_at !== null && row.imported_from_ireports360_at !== undefined,
-      })),
+      visits,
+      ownVisits: options.readerHrId === undefined ? undefined : ownVisitsOf(visits, options.readerHrId),
       history,
     });
   } catch (error) {

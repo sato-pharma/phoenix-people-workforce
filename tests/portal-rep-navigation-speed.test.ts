@@ -101,7 +101,8 @@ export function runPortalRepNavigationSpeedTests(): void {
       "only the customer list waits for the reference mint — the mint is what can add to it",
     );
     assertBefore(form, "const wave = Promise.all([", "await ensured;", "every other read of the form starts before the mint is awaited");
-    assert.match(form, /loadLastVisits\(seat\.seatId, isTest, today, lineProductsRead\)/, "the last visits' read no longer waits for the product families");
+    // The promise itself is handed over (an argument may follow it: whose next step the rep's own form reads).
+    assert.match(form, /loadLastVisits\(seat\.seatId, isTest, today, lineProductsRead[,)]/, "the last visits' read no longer waits for the product families");
     assert.match(form, /visitRowsRead\.then\(\(rows\) =>\s*loadPeopleNames\(/, "and the names ride on the day's visits alone");
     for (const handled of ["lineProductsRead.catch(() => undefined);", "wave.catch(() => undefined);"]) {
       assert.ok(form.includes(handled), `${handled} — a read started early is handled the moment it starts`);

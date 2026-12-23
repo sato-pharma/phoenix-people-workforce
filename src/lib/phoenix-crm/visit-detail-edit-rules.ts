@@ -153,6 +153,72 @@ export function pharmacyNameAddable(visit: {
   return { addable: true };
 }
 
+// ── The two bags: what he sends, and what the visit keeps ───────────────────────────────────────────
+
+/** Whether the wire carried a bag at all. A missing key, a list or a string is "he sent no bag". */
+export function detailBagSent(raw: unknown): boolean {
+  return Boolean(raw) && typeof raw === "object" && !Array.isArray(raw);
+}
+
+/**
+ * The stock answers or the samples as the save sends them — or NULL, which tells
+ * `phoenix_crm_edit_visit_detail` to keep what the visit holds.
+ *
+ * 🔴 THE FUNCTION REPLACES THE WHOLE BAG, AND AN EMPTY OBJECT IS A REAL INSTRUCTION ("I left nothing
+ * after all"). So two things must never reach it as one:
+ *
+ *   - a request that carried NO bag (a caller one release behind, a malformed body) is null, never `{}`
+ *     — `{}` would wipe every answer he had given;
+ *   - an entry for a product the LINE NO LONGER SELLS is kept as the visit stored it. The panel can only
+ *     show today's products, so it can neither show nor change that entry, and narrowing the bag to
+ *     today's line would erase it the first time he adds a comment (the same care `visit-edit.ts` takes
+ *     with the products discussed).
+ *
+ * `edited` is already narrowed to what is on the line; `onLine` says which stored keys the panel could
+ * have changed, and every other stored key rides along untouched.
+ */
+export function detailBagToSave<Value>(input: {
+  sent: boolean;
+  edited: Readonly<Record<string, Value>>;
+  stored: Readonly<Record<string, Value>>;
+  onLine: (key: string) => boolean;
+}): Record<string, Value> | null {
+  if (!input.sent) return null;
+  const kept = Object.fromEntries(Object.entries(input.stored).filter(([key]) => !input.onLine(key)));
+  return { ...kept, ...input.edited };
+}
+
+/**
+ * How many stock answers an edit ADDS: answers for products the visit holds no answer for yet. An answer
+ * he only changes (has → doesn't have) is not one.
+ *
+ * 🔴 A STOCK ANSWER IS SOMETHING ENTERED ABOUT A PHARMACY (owner, 6 Dec 2026: "the pharmacy is optional,
+ * but if will enter its data must enter all what I said"). On a visit that names NO pharmacy, a stock
+ * answer added here belongs to nobody, so the write-up asks for the pharmacy exactly as Add visit does —
+ * its name, a code and its location. A visit that already names one is never held up: its name is
+ * add-only, and its answers may date from before the rule. The panel's bar and the save both count
+ * through this, so the bar can only name what the save would refuse.
+ */
+export function addedStockAnswers(
+  stored: Readonly<Record<string, ProductAvailability>>,
+  edited: Readonly<Record<string, ProductAvailability>>,
+): number {
+  return Object.keys(edited).filter((product) => stored[product] === undefined).length;
+}
+
+// ── "Arrange a double visit", chosen afterwards ─────────────────────────────────────────────────────
+
+/**
+ * Under the next step "Arrange a double visit" on the write-up.
+ *
+ * At the door that step asks his manager by itself (`raiseVisitAskFromVisit`). The write-up notifies
+ * nobody, in either direction (owner, 2026-10-15), so the same chip chosen here is his own note and
+ * raises no ask. Said on the panel so he does not wait for an answer nobody was asked for, with the
+ * place the ask is made from.
+ */
+export const VISIT_DETAIL_DOUBLE_VISIT_NOTE =
+  "Saved here, this is your own note and nobody is asked. To ask your manager for the visit, open the customer's page and press Ask for a visit with.";
+
 // ── What a screen prints when the detail has been edited ────────────────────────────────────────────
 
 export const VISIT_DETAIL_EDIT_PROMPT = "Add the detail";

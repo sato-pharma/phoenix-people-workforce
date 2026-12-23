@@ -182,7 +182,11 @@ export function pharmacyDetailsHolder(typed: string | null | undefined, listed: 
 export type PharmacyDetailsEntry = {
   /** The name box, as typed. */
   name: string | null | undefined;
-  /** How many stock answers he gave about it. On the write-up of a saved visit this is always 0. */
+  /**
+   * How many stock answers he gave about it. On the write-up of a saved visit: the answers he ADDS to a
+   * visit that names no pharmacy (visit-detail-edit-rules.ts `addedStockAnswers`), and 0 on a visit that
+   * already names one — its answers may date from before the rule.
+   */
   stockAnswers: number;
   /** The two code boxes, as typed. */
   codes: PharmacyCodesInput;

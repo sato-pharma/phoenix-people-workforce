@@ -53,14 +53,23 @@ import {
  * `planDayListTypes` is the one rule for that (calendar.ts): Friday holds nothing, so Thursday's
  * tomorrow is Saturday. The view carries the day it resolved to and the screen NAMES it, so a rep
  * reading this on a Thursday evening is never shown "tomorrow" over the Saturday's stops.
+ *
+ * 🔴 `closed` IS THE OTHER HALF OF "CAN HOLD A PLAN": the public holidays and his own full days of
+ * approved leave in the coming week. The plan board greys them and a save that names one is refused, so
+ * the evening before one prepares the next WORKING day rather than a day nobody can be planned on. When
+ * every field day of the week ahead is closed (a long leave), it falls back to the plain next field day,
+ * and the screen says nobody is planned for it.
  */
-export function nextFieldDayAfter(day: string): string {
+export function nextFieldDayAfter(day: string, closed?: { has(isoDay: string): boolean } | null): string {
+  let firstFieldDay: string | null = null;
   for (let step = 1; step <= 7; step += 1) {
     const next = addDaysIso(day, step);
-    if (planDayListTypes(next).length > 0) return next;
+    if (planDayListTypes(next).length === 0) continue;
+    firstFieldDay ??= next;
+    if (!closed?.has(next)) return next;
   }
-  // Unreachable: a field week always holds five days. Kept total rather than throwing on a nicety.
-  return addDaysIso(day, 1);
+  // No field day at all is unreachable (a field week always holds five). Kept total rather than throwing on a nicety.
+  return firstFieldDay ?? addDaysIso(day, 1);
 }
 
 /** One earlier visit's objection, as the server reads it back. */
