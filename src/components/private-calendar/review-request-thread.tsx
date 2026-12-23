@@ -5,6 +5,7 @@ import { MessageSquare, Send } from "lucide-react";
 
 import { phxButtonPrimaryClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import type { PrivateCalendarReviewMessage, PrivateCalendarReviewRequest } from "@/lib/private-calendar/logic";
 
 // ONE thread component for both sides of a Private Calendar review request — the employee reads and
@@ -61,7 +62,7 @@ export function PrivateCalendarReviewRequestThread({
       setDraft("");
       await onPosted?.();
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Unable to send this reply.");
+      setError(saveFailureMessage(sendError, "Unable to send this reply."));
     } finally {
       setSending(false);
     }

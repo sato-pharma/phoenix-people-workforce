@@ -52,6 +52,7 @@ import {
   phxLabelTextClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 /* ═══════════════════════════════════════════════════════════════════ */
@@ -224,7 +225,7 @@ function useOfflineQueue(onReplay: (payload: QueuedVacationPayload) => Promise<v
           await deleteQueuedVacationSubmission(item.id);
           setQueue((current) => current.filter((q) => q.id !== item.id));
         } catch (error) {
-          const failed = { ...item, lastSyncError: error instanceof Error ? error.message : "Replay failed.", retryCount: item.retryCount + 1 };
+          const failed = { ...item, lastSyncError: saveFailureMessage(error, "Replay failed."), retryCount: item.retryCount + 1 };
           await putQueuedVacationSubmission(failed).catch(() => undefined);
           setQueue((current) => current.map((q) => q.id === item.id ? failed : q));
           break; // Stop on first failure — will retry next online event
@@ -1008,7 +1009,7 @@ function NationalEgyptianVacationPanel() {
         })
         .catch((loadError) => {
           if (controller.signal.aborted) return;
-          setError(loadError instanceof Error ? loadError.message : "Unable to load Egyptian national holidays.");
+          setError(readFailureMessage(loadError, "Unable to load Egyptian national holidays."));
           setData(null);
         })
         .finally(() => {
@@ -1340,6 +1341,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
     setSickDocuments((current) => current.filter((_, position) => position !== index));
   }
 
+  const weeklyOffPolicy = initialData?.weeklyOffPolicy;
   const durationPreview = useMemo(() => {
     try {
       return {
@@ -1347,17 +1349,17 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
           dayPart,
           endDate,
           startDate,
-          weeklyOffPolicy: initialData?.weeklyOffPolicy,
+          weeklyOffPolicy,
         }),
         error: null,
       };
     } catch (previewError) {
       return {
         days: 0,
-        error: previewError instanceof Error ? previewError.message : "Invalid vacation dates.",
+        error: readFailureMessage(previewError, "Invalid vacation dates."),
       };
     }
-  }, [dayPart, endDate, initialData?.weeklyOffPolicy, startDate]);
+  }, [dayPart, endDate, startDate, weeklyOffPolicy]);
 
   const policyWarnings = useMemo(
     () => getVacationPolicyWarnings({ dayPart, endDate, startDate, vacationType }),
@@ -1490,7 +1492,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
         router.refresh();
       }, 1200);
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Vacation request failed.");
+      setError(saveFailureMessage(submitError, "Vacation request failed."));
     } finally {
       setSubmitting(false);
     }

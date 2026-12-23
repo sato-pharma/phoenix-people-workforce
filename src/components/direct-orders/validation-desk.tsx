@@ -19,6 +19,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = { rows: DirectOrderValidationRow[] };
 
@@ -93,7 +94,7 @@ export function ValidationDesk({ rows }: Props) {
       setOpenId(null);
       router.refresh();
     } catch (decideError) {
-      setError(decideError instanceof Error ? decideError.message : "Something went wrong.");
+      setError(saveFailureMessage(decideError, "Something went wrong."));
     } finally {
       setBusy(null);
     }

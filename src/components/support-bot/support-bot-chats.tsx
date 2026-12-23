@@ -26,6 +26,7 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { getJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { Action, ActionLink } from "@/components/recruitment/workstation/workstation-look";
 import { phxLabelClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { SupportDeskBoard, SupportDeskCounts, SupportMessageView, SupportThreadView, SupportTicketView } from "@/lib/support-bot/admin";
 import { SUPPORT_ADMIN_API, SUPPORT_OWNER_REPLY_MAX, type SupportDeskRole } from "@/lib/support-bot/rules";
 import { cn } from "@/lib/utils";
@@ -80,7 +81,7 @@ export function SupportBotChats({
       setBoard(next);
       setError(null);
     } catch (caught) {
-      if (view.current.selectedId === want.selectedId && view.current.status === want.status) setError(caught instanceof Error ? caught.message : "The tickets could not be read just now.");
+      if (view.current.selectedId === want.selectedId && view.current.status === want.status) setError(readFailureMessage(caught, "The tickets could not be read just now."));
     } finally {
       if (view.current.selectedId === want.selectedId) setLoading(false);
     }
@@ -309,7 +310,7 @@ function SupportThread({
       }
       onSent();
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The reply was not sent.");
+      setProblem(saveFailureMessage(caught, "The reply was not sent."));
     } finally {
       setBusy(null);
     }
@@ -329,7 +330,7 @@ function SupportThread({
       }
       onSent();
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The ticket was not marked as yours.");
+      setProblem(saveFailureMessage(caught, "The ticket was not marked as yours."));
     } finally {
       setBusy(null);
     }
@@ -347,7 +348,7 @@ function SupportThread({
       if (data.pending === true) setSaid("Saved, but switched off: this ticket has no typed question to file it under. Write the question on the Saved answers tab, then switch it on.");
       else setSaid(data.already === true ? "This answer was already saved." : "Saved. The bot can give this answer the next time somebody asks the same thing. You can change or switch it off on the Saved answers tab.");
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The answer was not saved.");
+      setProblem(saveFailureMessage(caught, "The answer was not saved."));
     } finally {
       setBusy(null);
     }
@@ -367,7 +368,7 @@ function SupportThread({
       if (url) setSaid(message);
       else setProblem(message ?? "Claude was not started.");
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "Claude was not started.");
+      setProblem(saveFailureMessage(caught, "Claude was not started."));
     } finally {
       setBusy(null);
     }
@@ -382,7 +383,7 @@ function SupportThread({
       await postJson(`${SUPPORT_ADMIN_API}/close`, { solved, ticket: ticket.id });
       onClosed();
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The ticket was not closed.");
+      setProblem(saveFailureMessage(caught, "The ticket was not closed."));
       setBusy(null);
     }
   }

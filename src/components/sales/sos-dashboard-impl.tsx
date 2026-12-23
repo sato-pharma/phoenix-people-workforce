@@ -40,6 +40,7 @@ import { SafeResponsiveContainer } from "@/components/charts/safe-responsive-con
 import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
 import { MultiSelectFilter, type MultiSelectFilterMode } from "@/components/ui/multi-select-filter";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable, visibleMax } from "@/components/ui/sortable-table";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { formatCurrency, formatNumber, formatPercent } from "@/lib/sales/format";
 import { periodProseLabel } from "@/lib/sales/periods";
 import type {
@@ -323,7 +324,7 @@ export function SosDashboard({
       })
       .catch((fetchError: unknown) => {
         if (fetchError instanceof DOMException && fetchError.name === "AbortError") return;
-        setError(fetchError instanceof Error ? fetchError.message : "Failed to load source-of-sales dashboard.");
+        setError(readFailureMessage(fetchError, "Failed to load source-of-sales dashboard."));
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
@@ -349,7 +350,7 @@ export function SosDashboard({
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (exportError) {
-      setError(exportError instanceof Error ? exportError.message : "Export failed.");
+      setError(readFailureMessage(exportError, "Export failed."));
     } finally {
       setDownloading(false);
     }

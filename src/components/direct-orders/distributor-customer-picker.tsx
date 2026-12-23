@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { DirectOrderCustomerOption } from "@/lib/direct-orders/service";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 export type DistributorOption = { distributorCode: string; distributorName: string };
 export type PickerAreaOption = { areaCode: string; areaName: string; regionCode: string; regionName: string };
@@ -88,7 +89,7 @@ export function DistributorCustomerPicker({
         .catch((error: unknown) => {
           if (seq !== requestSeq.current) return;
           setResults([]);
-          setSearchError(error instanceof Error ? error.message : "Search failed.");
+          setSearchError(readFailureMessage(error, "Search failed."));
         })
         .finally(() => {
           if (seq === requestSeq.current) setSearching(false);

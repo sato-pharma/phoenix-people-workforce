@@ -21,6 +21,7 @@ import {
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminControlDepthClassName, adminPanelHeaderClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type AreaOption = { areaCode: string; areaName: string; regionCode: string; regionName: string };
 type BrickOption = {
@@ -179,7 +180,7 @@ export function PharmacyRegistryManager({
       setOk(message);
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed.");
+      setError(saveFailureMessage(e, "Failed."));
     } finally {
       setBusy(false);
     }

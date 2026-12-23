@@ -10,6 +10,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 // The owner's gate, 2026-09-15: every week lands here first, and nothing reaches an employee until it
@@ -290,7 +291,7 @@ export function WeeklyAttendanceReview({ initialWeeks, initialWeek, initialError
       applyMark(payload as MarkPayload);
       if (days !== undefined) dropDraft(line.id);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The day could not be saved.");
+      setError(saveFailureMessage(caught, "The day could not be saved."));
       // Show what is really saved, not what was clicked.
       if (week) await load(week);
     } finally {
@@ -333,7 +334,7 @@ export function WeeklyAttendanceReview({ initialWeeks, initialWeek, initialError
       const failures = Array.isArray(payload.failures) ? (payload.failures as string[]) : [];
       if (failures.length) setError(`These employees could not be brought up to date: ${failures.join("; ")}. Press Refresh again.`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The week could not be brought up to date.");
+      setError(saveFailureMessage(caught, "The week could not be brought up to date."));
     } finally {
       await load(current);
       setBusy(null);
@@ -363,7 +364,7 @@ export function WeeklyAttendanceReview({ initialWeeks, initialWeek, initialError
             : ""),
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The week could not be released.");
+      setError(saveFailureMessage(caught, "The week could not be released."));
     } finally {
       await load(current);
       setBusy(null);
@@ -403,7 +404,7 @@ export function WeeklyAttendanceReview({ initialWeeks, initialWeek, initialError
           (othersWaiting ? ` ${countText(othersWaiting, "other employee is", "other employees are")} still waiting for release.` : ""),
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : `${name}'s days could not be released.`);
+      setError(saveFailureMessage(caught, `${name}'s days could not be released.`));
     } finally {
       await load(current);
       setBusy(null);

@@ -28,6 +28,7 @@ import { ExternalLink, Loader2, ShieldAlert, TriangleAlert } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PremiumHero } from "@/components/ui/premium-hero";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /** The minimum of Google's loader this file touches. Declared rather than pulling in a types pkg. */
 type GapiIframesContext = {
@@ -146,7 +147,7 @@ export function ManagedPlayConsole({
       });
       setStatus("open");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not open managed Google Play.");
+      setError(saveFailureMessage(caught, "Could not open managed Google Play."));
       setStatus("failed");
     }
   }, []);
@@ -170,7 +171,7 @@ export function ManagedPlayConsole({
       // eats it silently. The signup-name cookie is sameSite=lax, so the return leg still carries it.
       window.location.assign(payload.signupUrl);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not start the signup.");
+      setError(saveFailureMessage(caught, "Could not start the signup."));
       setSignupBusy(false);
     }
   }, []);

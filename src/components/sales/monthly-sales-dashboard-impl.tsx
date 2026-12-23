@@ -56,6 +56,7 @@ import {
   useSortableTable,
   visibleMax,
 } from "@/components/ui/sortable-table";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { formatCurrency, formatNumber, formatPercent, formatUnits } from "@/lib/sales/format";
 import { periodProseLabel } from "@/lib/sales/periods";
 import type { SalesDashboardData, SalesTrendPoint } from "@/lib/sales/types";
@@ -342,7 +343,7 @@ export function MonthlySalesDashboard({
       })
       .catch((fetchError: unknown) => {
         if (fetchError instanceof DOMException && fetchError.name === "AbortError") return;
-        setError(fetchError instanceof Error ? fetchError.message : "Failed to load monthly sales dashboard.");
+        setError(readFailureMessage(fetchError, "Failed to load monthly sales dashboard."));
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
@@ -368,7 +369,7 @@ export function MonthlySalesDashboard({
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (exportError) {
-      setError(exportError instanceof Error ? exportError.message : "Export failed.");
+      setError(readFailureMessage(exportError, "Export failed."));
     } finally {
       setDownloading(false);
     }

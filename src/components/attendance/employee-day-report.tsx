@@ -24,6 +24,7 @@ import type {
   FlexEligibleEmployeeOption,
 } from "@/lib/attendance/employee-day-report";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = {
   employees: FlexEligibleEmployeeOption[];
@@ -163,7 +164,7 @@ export function EmployeeDayReport({
       if (!res.ok) throw new Error(data.message ?? "Failed to load.");
       setAllSummary(data.rows ?? []);
     } catch (err) {
-      setAllSummaryError(err instanceof Error ? err.message : "Failed to load.");
+      setAllSummaryError(readFailureMessage(err, "Failed to load."));
     } finally {
       setAllSummaryLoading(false);
     }
@@ -205,7 +206,7 @@ export function EmployeeDayReport({
         const payrollNotices = Array.isArray(data.payrollNotices) ? (data.payrollNotices as string[]) : [];
         if (payrollNotices.length > 0) setDecisionError(payrollNotices.join(" "));
       } catch (err) {
-        setDecisionError(err instanceof Error ? err.message : "Failed to save the decision.");
+        setDecisionError(saveFailureMessage(err, "Failed to save the decision."));
       } finally {
         setBusyDate(null);
       }

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { Switch } from "@/components/ui/switch";
 import { phoenixRoles, type PhoenixRole } from "@/lib/auth/permissions";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { EmailControlCenterItem, EmailControlCenterSnapshot } from "@/lib/notifications/email-control-center";
 import { cn } from "@/lib/utils";
 
@@ -72,7 +73,7 @@ export function EmailControlCenterDashboard({
       if (!res.ok) throw new Error(`Refresh failed (${res.status})`);
       setSnapshot((await res.json()) as EmailControlCenterSnapshot);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to refresh.");
+      toast.error(readFailureMessage(err, "Failed to refresh."));
     } finally {
       setLoading(false);
     }
@@ -92,7 +93,7 @@ export function EmailControlCenterDashboard({
       toast.success(`${item.label} updated.`);
       await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save.");
+      toast.error(saveFailureMessage(err, "Failed to save."));
     } finally {
       setPendingId(null);
     }

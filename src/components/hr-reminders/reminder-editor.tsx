@@ -24,6 +24,7 @@ import {
   type SharingKind,
   type TeamMember,
 } from "@/lib/hr-reminders/types";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -101,7 +102,7 @@ export function ReminderEditor({ defaultDay, initial, onClose, onSaved, team, vi
         : await remindersApi<{ reminder: ReminderView }>("POST", "/api/hr-reminders", payload);
       onSaved(result.reminder);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The reminder could not be saved.");
+      setError(saveFailureMessage(caught, "The reminder could not be saved."));
       setSaving(false);
     }
   }

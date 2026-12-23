@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { phxButtonAccentClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type { CvLookupHit } from "@/lib/recruitment/cv-lookup";
 import { fetchCvLookupApplication, saveBytesAsPdf } from "@/lib/recruitment/whatsapp-application-client";
 
@@ -228,7 +229,7 @@ export function CvLookupSearch() {
       const file = await fetchCvLookupApplication(hit.candidateId);
       saveBytesAsPdf(file.bytes, file.fileName);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "That file could not be opened right now.");
+      setError(readFailureMessage(cause, "That file could not be opened right now."));
     } finally {
       setOpeningId("");
     }

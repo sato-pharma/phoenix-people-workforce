@@ -96,6 +96,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { TableRowDetail } from "@/components/ui/table-row-detail";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Make It Happen — the planner screen.
@@ -403,7 +404,7 @@ export function MakeItHappenPlanner({
       setBrickUnits({});
       setCoach({ message: String(payload.suggestion.message ?? ""), reachable: payload.suggestion.reachable ?? null });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Phoenix could not build a plan right now.");
+      setError(readFailureMessage(caught, "Phoenix could not build a plan right now."));
     } finally {
       setBusy(null);
     }
@@ -451,7 +452,7 @@ export function MakeItHappenPlanner({
       setNotice(`"${name}" is saved.`);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The plan could not be saved.");
+      setError(saveFailureMessage(caught, "The plan could not be saved."));
     } finally {
       setBusy(null);
     }
@@ -553,7 +554,7 @@ export function MakeItHappenPlanner({
       window.setTimeout(() => URL.revokeObjectURL(url), 5_000);
       setExportStatus({ ok: true, text: `${format === "xlsx" ? "Excel" : "PDF"} file ready: ${name}` });
     } catch (caught) {
-      setExportStatus({ ok: false, text: caught instanceof Error ? caught.message : "The file could not be produced." });
+      setExportStatus({ ok: false, text: readFailureMessage(caught, "The file could not be produced.") });
     } finally {
       setBusy(null);
     }

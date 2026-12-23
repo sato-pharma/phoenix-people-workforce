@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useCrmFirstRead } from "@/components/phoenix-crm/first-read";
+import { isConnectionFailure, readFailureMessage } from "@/lib/http/connection-words";
 import { firstReadFor, firstReadSpent, readFirst } from "@/lib/phoenix-crm/first-read";
 
 export class CrmRequestError extends Error {
@@ -129,8 +130,9 @@ export function crmDelete<T>(url: string, key: string): Promise<T> {
 export { crmUrl } from "@/lib/phoenix-crm/crm-url";
 
 export function messageOf(error: unknown): string {
-  if (error instanceof Error && error.message.trim()) return error.message;
-  return "Something went wrong. Try again.";
+  // A photo or a voice note goes straight to storage, past request(), so its dropped connection arrives raw.
+  if (isConnectionFailure(error)) return OFFLINE_MESSAGE;
+  return readFailureMessage(error, "Something went wrong. Try again.");
 }
 
 export function errorCodeOf(error: unknown): string | null {

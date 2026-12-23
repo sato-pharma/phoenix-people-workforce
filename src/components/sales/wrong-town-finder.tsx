@@ -5,6 +5,7 @@ import { Loader2, MoveRight } from "lucide-react";
 
 import { AdminCallout } from "@/components/admin/admin-design-system";
 import { Button } from "@/components/ui/button";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import type { AddressFindingRow } from "@/lib/sales/normalizer/address-findings";
 
@@ -50,7 +51,7 @@ export function WrongTownFinder({ distributors }: { distributors: SalesDistribut
         if (page.done) { setDone(true); return; }
       }
     } catch (e) {
-      if (alive.current) setError(e instanceof Error ? e.message : "Could not read the list.");
+      if (alive.current) setError(readFailureMessage(e, "Could not read the list."));
     } finally {
       walking.current = false;
       if (alive.current) setScanning(false);
@@ -78,7 +79,7 @@ export function WrongTownFinder({ distributors }: { distributors: SalesDistribut
         ? `${row.customerName || row.customerCode} moved to ${payload.brickName ?? row.suggested.brickName}.`
         : `${row.customerName || row.customerCode} stays on ${row.current.brickName}.`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The ruling was not saved.");
+      setError(saveFailureMessage(e, "The ruling was not saved."));
     } finally {
       setBusyId(null);
     }

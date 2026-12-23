@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxButtonGhostClassName, phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type { UnmappedCustomer, UnmappedCustomersResult } from "@/lib/sales/normalizer/unmapped-customers";
 import { cn } from "@/lib/utils";
 
@@ -59,7 +60,7 @@ export function NormalizerUnmappedCustomers() {
         if (live) setResult(json.data);
       })
       .catch((e: unknown) => {
-        if (live) setError(e instanceof Error ? e.message : "Could not load the unmapped customers.");
+        if (live) setError(readFailureMessage(e, "Could not load the unmapped customers."));
       })
       .finally(() => {
         if (live) setLoading(false);

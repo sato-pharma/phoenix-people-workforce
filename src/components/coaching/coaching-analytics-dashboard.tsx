@@ -31,6 +31,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 
 type FilterOption = {
@@ -944,7 +945,7 @@ export function CoachingAnalyticsDashboard({
       const nextData = await fetchAnalytics(filters);
       if (nextData) setData(nextData);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load coaching analytics.");
+      setError(readFailureMessage(loadError, "Unable to load coaching analytics."));
     } finally {
       setIsLoading(false);
     }
@@ -958,7 +959,7 @@ export function CoachingAnalyticsDashboard({
       const nextData = await fetchAnalytics(defaultFilters);
       if (nextData) setData(nextData);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load coaching analytics.");
+      setError(readFailureMessage(loadError, "Unable to load coaching analytics."));
     } finally {
       setIsLoading(false);
     }

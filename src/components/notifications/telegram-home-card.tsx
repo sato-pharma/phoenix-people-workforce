@@ -24,6 +24,7 @@ import { Send, X } from "lucide-react";
 import { readHomeNotificationSettings } from "@/components/notifications/home-notification-settings";
 import { openTelegramConnectInsidePress, readTelegramConnectionStatus } from "@/components/notifications/telegram-connect";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 type CardState =
   | "checking"
@@ -92,7 +93,7 @@ export function TelegramHomeCard() {
       setLink(next.link);
       setState("finishing");
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : "Unable to create Telegram link.");
+      setProblem(readFailureMessage(error, "Unable to create Telegram link."));
       setState("ask");
     }
   }

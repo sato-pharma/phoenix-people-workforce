@@ -10,6 +10,7 @@ import type {
   NonEmployeePayrollInput,
   NonEmployeePayrollRow,
 } from "@/lib/automated-payroll/types";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 import { formatPayrollMoney } from "./format";
@@ -148,7 +149,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       );
       onChange?.(part, fetched.length);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Failed to load Non-Employees Payroll.");
+      setError(readFailureMessage(loadError, "Failed to load Non-Employees Payroll."));
     } finally {
       setLoaded(true);
     }
@@ -180,7 +181,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       if (!res.ok) throw new Error(data.error ?? "Failed to save.");
       await load(id);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Failed to save.");
+      setError(saveFailureMessage(saveError, "Failed to save."));
     } finally {
       setBusyId(null);
     }
@@ -197,7 +198,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       if (!res.ok) throw new Error(data.error ?? "Failed to delete.");
       await load();
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Failed to delete.");
+      setError(saveFailureMessage(deleteError, "Failed to delete."));
     } finally {
       setBusyId(null);
     }
@@ -233,7 +234,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       setNewRows((prev) => prev.filter((row) => row.tempId !== tempId));
       await load();
     } catch (addError) {
-      setError(addError instanceof Error ? addError.message : "Failed to add.");
+      setError(saveFailureMessage(addError, "Failed to add."));
     } finally {
       setBusyId(null);
     }
@@ -287,7 +288,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       );
       await load();
     } catch (syncError) {
-      setError(syncError instanceof Error ? syncError.message : "Failed to sync the standing list.");
+      setError(saveFailureMessage(syncError, "Failed to sync the standing list."));
     } finally {
       setSyncing(false);
     }

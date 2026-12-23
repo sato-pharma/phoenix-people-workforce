@@ -13,6 +13,7 @@ import { Action } from "@/components/recruitment/workstation/workstation-look";
 import { deleteRequest, getJson, postJson, putJson } from "@/components/recruitment/recruitment-fetch";
 import { phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 import { formatListTime } from "@/components/whatsapp-inbox/inbox-format";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 import { APPROVALS_API, Notice, Panel, RecipientPicker, type ApprovalsEmployeeOption, type RecipientChoice } from "./approvals-shared";
 
@@ -50,7 +51,7 @@ export function ApprovalsLists({
         name: list.name,
       });
     } catch (caught) {
-      setMessage({ text: caught instanceof Error ? caught.message : "The list could not be opened.", tone: "warn" });
+      setMessage({ text: readFailureMessage(caught, "The list could not be opened."), tone: "warn" });
     } finally {
       setBusy(false);
     }
@@ -69,7 +70,7 @@ export function ApprovalsLists({
       setEditing(null);
       await onChanged();
     } catch (caught) {
-      setMessage({ text: caught instanceof Error ? caught.message : "The list was not saved.", tone: "warn" });
+      setMessage({ text: saveFailureMessage(caught, "The list was not saved."), tone: "warn" });
     } finally {
       setBusy(false);
     }
@@ -84,7 +85,7 @@ export function ApprovalsLists({
       setMessage({ text: `Deleted ${list.name}. Sends made from it keep their reports.`, tone: "good" });
       await onChanged();
     } catch (caught) {
-      setMessage({ text: caught instanceof Error ? caught.message : "The list was not deleted.", tone: "warn" });
+      setMessage({ text: saveFailureMessage(caught, "The list was not deleted."), tone: "warn" });
     } finally {
       setBusy(false);
     }

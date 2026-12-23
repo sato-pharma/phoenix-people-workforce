@@ -12,6 +12,7 @@ import { Loader2 } from "lucide-react";
 
 import { getJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { Action, ActionLink } from "@/components/recruitment/workstation/workstation-look";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { SupportConnectionView } from "@/lib/support-bot/admin";
 import { SUPPORT_ADMIN_API } from "@/lib/support-bot/rules";
 import { cn } from "@/lib/utils";
@@ -47,7 +48,7 @@ export function SupportBotConnection() {
       if (next) setConnection(next);
       setProblem(next ? null : "The connection could not be read just now.");
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The connection could not be read just now.");
+      setProblem(readFailureMessage(caught, "The connection could not be read just now."));
     }
   }, []);
 
@@ -66,7 +67,7 @@ export function SupportBotConnection() {
       const report = data.report as { steps?: Step[] } | undefined;
       setSteps(Array.isArray(report?.steps) ? report.steps : null);
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The bot was not connected.");
+      setProblem(saveFailureMessage(caught, "The bot was not connected."));
     } finally {
       setBusy(false);
     }

@@ -50,6 +50,7 @@ import {
   type PersonalNavigationLayout,
 } from "@/lib/navigation/personal-layout";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /** Everything a row needs to be moved without dragging it. */
 type RowControls = {
@@ -685,7 +686,7 @@ export function SidebarLayoutEditor({
       // change on a refresh — without this the editor would say "saved" beside an unchanged nav.
       router.refresh();
     } catch (error) {
-      setStatus({ tone: "error", text: error instanceof Error ? error.message : "The layout could not be saved." });
+      setStatus({ tone: "error", text: saveFailureMessage(error, "The layout could not be saved.") });
     } finally {
       setBusy(false);
     }
@@ -713,7 +714,7 @@ export function SidebarLayoutEditor({
       setDirty(false);
       router.refresh();
     } catch (error) {
-      setStatus({ tone: "error", text: error instanceof Error ? error.message : "The layout could not be reset." });
+      setStatus({ tone: "error", text: saveFailureMessage(error, "The layout could not be reset.") });
     } finally {
       setBusy(false);
     }
@@ -749,7 +750,7 @@ export function SidebarLayoutEditor({
     } catch (error) {
       setStatus({
         tone: "error",
-        text: error instanceof Error ? error.message : "The company default could not be published.",
+        text: saveFailureMessage(error, "The company default could not be published."),
       });
     } finally {
       setBusy(false);
@@ -773,7 +774,7 @@ export function SidebarLayoutEditor({
     } catch (error) {
       setStatus({
         tone: "error",
-        text: error instanceof Error ? error.message : "The company default could not be withdrawn.",
+        text: saveFailureMessage(error, "The company default could not be withdrawn."),
       });
     } finally {
       setBusy(false);

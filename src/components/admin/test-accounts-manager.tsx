@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import type { TestAccount, TestAccountPerson, TestAccountsView } from "@/lib/admin/test-accounts";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = {
   initial: TestAccountsView;
@@ -63,7 +64,7 @@ export function TestAccountsManager({ initial, initialError }: Props) {
       setPeople(json.people ?? []);
       setError(null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(readFailureMessage(caught, String(caught)));
     } finally {
       setLoading(false);
     }
@@ -78,7 +79,7 @@ export function TestAccountsManager({ initial, initialError }: Props) {
       if (message) setNotice(message);
       await refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusy(null);
     }

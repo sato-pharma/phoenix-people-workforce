@@ -13,6 +13,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 // Field labels mirror PROFILE_FIELDS in the (server-only) store — duplicated here so this client
 // component never imports the server module. Order matches the editor form + the DB columns.
@@ -108,7 +109,7 @@ export function DistributorProfileEditor({ initialProfiles }: { initialProfiles:
       const map: Partial<Record<ProfileFieldKey, { foundAlias: string | null; status: "found" | "missing" | "empty" }>> = {};
       for (const f of payload.fields ?? []) map[f.key] = { foundAlias: f.foundAlias, status: f.status };
       setPreview(map);
-    } catch (e) { setPreviewError(e instanceof Error ? e.message : "Preview failed."); }
+    } catch (e) { setPreviewError(readFailureMessage(e, "Preview failed.")); }
     finally { setPreviewing(false); }
   }
 
@@ -140,7 +141,7 @@ export function DistributorProfileEditor({ initialProfiles }: { initialProfiles:
       setMsg(payload.message ?? "Saved.");
       await refetch();
       setSelected(profile.distributorCode);
-    } catch (e) { setError(e instanceof Error ? e.message : "Save failed."); }
+    } catch (e) { setError(saveFailureMessage(e, "Save failed.")); }
     finally { setBusy(null); }
   }
 
@@ -153,7 +154,7 @@ export function DistributorProfileEditor({ initialProfiles }: { initialProfiles:
       if (!payload.success) { setError(payload.error ?? "Reset failed."); return; }
       setMsg(payload.message ?? "Reset to built-in.");
       await refetch();
-    } catch (e) { setError(e instanceof Error ? e.message : "Reset failed."); }
+    } catch (e) { setError(saveFailureMessage(e, "Reset failed.")); }
     finally { setBusy(null); }
   }
 

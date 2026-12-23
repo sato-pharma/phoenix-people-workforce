@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckSquare, Loader2, RefreshCw } from "lucide-react";
 
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxCheckInputClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import type { NamedVisitItemState, NamedVisitOutcome, NamedVisitProposal, NamedVisitProposalItem } from "@/lib/private-calendar/named-visit-rules";
 
@@ -114,7 +115,7 @@ export function NamedVisitsPanel({
       setTicked(new Set());
       setError(null);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "The visits this request names could not be read.");
+      setError(readFailureMessage(loadError, "The visits this request names could not be read."));
     } finally {
       setBusy(null);
     }
@@ -156,7 +157,7 @@ export function NamedVisitsPanel({
       if (payload.proposal) setProposal(payload.proposal);
       setTicked(new Set());
     } catch (enterError) {
-      setError(enterError instanceof Error ? enterError.message : "The ticked visits could not be entered.");
+      setError(saveFailureMessage(enterError, "The ticked visits could not be entered."));
     } finally {
       setBusy(null);
     }

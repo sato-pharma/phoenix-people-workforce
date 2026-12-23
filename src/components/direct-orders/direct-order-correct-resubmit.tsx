@@ -11,6 +11,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * The requester's answer to a return: correct the order and send it back up the SAME chain.
@@ -136,7 +137,7 @@ export function DirectOrderCorrectResubmit({
     } catch (submitError) {
       // The entered values are kept on failure — retyping a correction because the server said no
       // is exactly the frustration this flow exists to remove.
-      setError(submitError instanceof Error ? submitError.message : "Something went wrong.");
+      setError(saveFailureMessage(submitError, "Something went wrong."));
     } finally {
       setBusy(false);
     }

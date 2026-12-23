@@ -12,6 +12,7 @@ import { downloadFromApiRoute } from "@/lib/navigation/browser-navigation";
 import { SectionHeading } from "./section-shell";
 import { SelectField } from "./select-field";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 const MONTHS = [
   "January",
@@ -71,7 +72,7 @@ export function FinanceDownloadPanel({ initialMonth, initialYear }: { initialMon
       setLoadState("loaded");
     } catch (loadError) {
       if (seq !== loadSeq.current) return;
-      setError(loadError instanceof Error ? loadError.message : "Failed to load.");
+      setError(readFailureMessage(loadError, "Failed to load."));
       setLoadState("failed");
     } finally {
       if (seq === loadSeq.current) setBusy(false);

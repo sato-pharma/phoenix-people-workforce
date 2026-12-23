@@ -13,6 +13,7 @@ import {
   RecruitmentPill,
 } from "@/components/recruitment/recruitment-premium";
 import { phxButtonAccentClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 // THE LOOK (owner, 2026-10-19, the full-module premium sweep): the three counts are the module's KPI
@@ -112,7 +113,7 @@ export function ContactReviewView({ rows: initialRows }: { rows: ContactReviewRo
       });
       setRows((previous) => previous.filter((row) => !appliedIds.has(row.candidateId)));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not save those contact details.");
+      setError(saveFailureMessage(caught, "Could not save those contact details."));
     } finally {
       setBusy(null);
     }

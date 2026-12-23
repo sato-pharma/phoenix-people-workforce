@@ -13,6 +13,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import { EXCUSE_ADMIN_STATUS_OPTIONS, EXCUSE_ADMIN_TYPE_OPTIONS } from "@/lib/excuses/admin-edit";
 import type { EmployeeExcuseRequest } from "@/lib/excuses/service";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /*
  * The Super Admin's tools on one excuse request — edit it or delete it — on the request's own page
@@ -72,7 +73,7 @@ export function ExcuseAdminControls({ backHref, row }: { backHref: string; row: 
       setMode("idle");
       router.refresh();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "The request could not be saved.");
+      setError(saveFailureMessage(saveError, "The request could not be saved."));
     } finally {
       setBusy(false);
     }
@@ -90,7 +91,7 @@ export function ExcuseAdminControls({ backHref, row }: { backHref: string; row: 
       router.push(backHref);
       router.refresh();
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "The request could not be deleted.");
+      setError(saveFailureMessage(deleteError, "The request could not be deleted."));
       setBusy(false);
     }
   }

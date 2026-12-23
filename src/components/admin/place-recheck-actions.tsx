@@ -15,6 +15,7 @@ import { useState } from "react";
 
 import { crmPost } from "@/components/phoenix-crm/api";
 import { phxButtonGhostClassName, phxFieldMessageClassName, phxHintClassName, phxLabelClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 const MOVE_REASON_MIN = 10;
 
@@ -45,7 +46,7 @@ export function PlaceRecheckActions({ placeId, seatId, spot }: { placeId: string
       setMoving(false);
       router.refresh();
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : "Could not move the place.");
+      setProblem(saveFailureMessage(error, "Could not move the place."));
     } finally {
       setBusy(false);
     }

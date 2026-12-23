@@ -10,6 +10,7 @@ import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { milestoneShareCaption } from "@/lib/share/social-share";
 import type { MyMilestoneEntry } from "@/lib/milestones/service";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 type Props = {
   entries: MyMilestoneEntry[];
@@ -308,7 +309,7 @@ export function MyMilestones({ entries, photoUrl }: Props) {
         anchor.remove();
         URL.revokeObjectURL(url);
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "The card could not be produced.");
+        setError(readFailureMessage(caught, "The card could not be produced."));
       } finally {
         setBusy(null);
       }
@@ -321,7 +322,7 @@ export function MyMilestones({ entries, photoUrl }: Props) {
     try {
       return await produceCard("png");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The card could not be produced.");
+      setError(readFailureMessage(caught, "The card could not be produced."));
       return null;
     }
   }, [produceCard]);

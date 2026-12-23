@@ -32,6 +32,7 @@ import {
 import { DeductionsConfirmDialog } from "@/components/admin/deductions-confirm-dialog";
 import { CheckTile } from "@/components/ui/form-kit";
 import { phxFieldClassName, phxHintClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 // The tally line the compute route returns (DailyDeductionTallyLine). Sent back
@@ -294,7 +295,7 @@ export function DailyDeductionsWorkspace({
       .catch((error) => {
         setActive(null);
         setReleasedLines([]);
-        setActiveError(error instanceof Error ? error.message : "The released deductions could not be read.");
+        setActiveError(readFailureMessage(error, "The released deductions could not be read."));
       })
       .finally(() => setActiveLoading(false));
   }
@@ -493,7 +494,7 @@ export function DailyDeductionsWorkspace({
       } catch (error) {
         setRuns((prev) =>
           prev.map((run) =>
-            run.connector === connector ? { ...run, state: "failed", error: error instanceof Error ? error.message : String(error) } : run,
+            run.connector === connector ? { ...run, state: "failed", error: saveFailureMessage(error, String(error)) } : run,
           ),
         );
       }
@@ -548,7 +549,7 @@ export function DailyDeductionsWorkspace({
       });
       loadActive();
     } catch (error) {
-      setMessage({ tone: "error", text: error instanceof Error ? error.message : String(error) });
+      setMessage({ tone: "error", text: saveFailureMessage(error, String(error)) });
     } finally {
       setPublishing(false);
       setPending(null);
@@ -572,7 +573,7 @@ export function DailyDeductionsWorkspace({
       });
       loadActive();
     } catch (error) {
-      setMessage({ tone: "error", text: error instanceof Error ? error.message : String(error) });
+      setMessage({ tone: "error", text: saveFailureMessage(error, String(error)) });
     } finally {
       setPublishing(false);
       setPending(null);
@@ -592,7 +593,7 @@ export function DailyDeductionsWorkspace({
       setMessage({ tone: "success", text: "The active tally was withdrawn. Nothing is published now." });
       loadActive();
     } catch (error) {
-      setMessage({ tone: "error", text: error instanceof Error ? error.message : String(error) });
+      setMessage({ tone: "error", text: saveFailureMessage(error, String(error)) });
     } finally {
       setPublishing(false);
       setPending(null);

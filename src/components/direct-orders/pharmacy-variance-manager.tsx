@@ -11,6 +11,7 @@ import {
   PortalRecordFields,
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 export function PharmacyVarianceManager({ rows, canResolve }: { rows: PharmacyGeoVariance[]; canResolve: boolean }) {
   const router = useRouter();
@@ -30,7 +31,7 @@ export function PharmacyVarianceManager({ rows, canResolve }: { rows: PharmacyGe
       if (!res.ok || !data.success) throw new Error(data.message || "Failed.");
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed.");
+      setError(saveFailureMessage(e, "Failed."));
     } finally {
       setBusy(null);
     }

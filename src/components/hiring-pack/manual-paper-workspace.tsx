@@ -28,6 +28,7 @@ import { documentDefaultCopies } from "@/lib/hiring-pack/document-registry";
 import type { FormsDriveEntry } from "@/lib/hiring-pack/forms-drive";
 import { stampPaperReferenceInDocument } from "@/lib/hiring-pack/paper-reference";
 import { documentTakesAddressChoice, type PrintAddressChoice } from "@/lib/hiring-pack/print-address";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { withScriptNonce } from "@/lib/security/csp-nonce";
 
 /** One box, as the manual route describes it. Mirrors `ManualPaperInput` without importing a server module. */
@@ -68,7 +69,7 @@ async function drawManualPaper(body: {
     }
     return { ok: true, html: json.html, inputs: json.inputs ?? [] };
   } catch (cause) {
-    return { ok: false, message: cause instanceof Error ? cause.message : "Could not draw the paper." };
+    return { ok: false, message: readFailureMessage(cause, "Could not draw the paper.") };
   }
 }
 

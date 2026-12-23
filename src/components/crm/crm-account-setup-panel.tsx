@@ -15,6 +15,7 @@ import {
 import type { CrmAccountSetupTaskRow } from "@/lib/crm/account-setup";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -132,7 +133,7 @@ function PendingCard({
           : `${task.subject.displayName} marked as needing no CRM account.`,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save.");
+      setError(saveFailureMessage(err, "Failed to save."));
     } finally {
       setSaving(null);
     }

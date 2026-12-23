@@ -14,6 +14,7 @@ import type {
   HeldEntryEmployee,
   HeldMonthWithoutRoster,
 } from "@/lib/automated-payroll/held-settlements";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 import { formatPayrollMoney } from "./format";
@@ -70,7 +71,7 @@ export function HeldEnteredPanel({ runId, locked, stepDirty, onChanged }: Props)
         loadedMonths.some((month) => month.runId === current) ? current : (loadedMonths[0]?.runId ?? ""),
       );
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Failed to load the held amounts entered.");
+      setError(readFailureMessage(loadError, "Failed to load the held amounts entered."));
     } finally {
       setLoading(false);
     }
@@ -106,7 +107,7 @@ export function HeldEnteredPanel({ runId, locked, stepDirty, onChanged }: Props)
       await load();
       onChanged();
     } catch (addError) {
-      setError(addError instanceof Error ? addError.message : "Failed to record the held amount.");
+      setError(saveFailureMessage(addError, "Failed to record the held amount."));
     } finally {
       setBusy(null);
     }
@@ -128,7 +129,7 @@ export function HeldEnteredPanel({ runId, locked, stepDirty, onChanged }: Props)
       await load();
       onChanged();
     } catch (removeError) {
-      setError(removeError instanceof Error ? removeError.message : "Failed to remove the held amount.");
+      setError(saveFailureMessage(removeError, "Failed to remove the held amount."));
     } finally {
       setBusy(null);
     }

@@ -55,6 +55,7 @@ import { buildCustomerMapNameIndex } from "@/lib/sales/master-data/customer-map-
 import { masterRowLayout } from "@/lib/sales/master-data/row-layout";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 const fieldInputClass = phxFieldClassName;
 
@@ -398,7 +399,7 @@ function MasterTab({
       link.click();
       window.URL.revokeObjectURL(url);
     } catch (caught) {
-      setMessage({ type: "error", text: caught instanceof Error ? caught.message : "Export failed." });
+      setMessage({ type: "error", text: readFailureMessage(caught, "Export failed.") });
     } finally {
       setExporting(false);
     }
@@ -412,7 +413,7 @@ function MasterTab({
       if (payload.success) onRowsChange(payload.data ?? []);
       else setMessage({ type: "error", text: payload.error ?? "Failed to refresh rows." });
     } catch (caught) {
-      setMessage({ type: "error", text: caught instanceof Error ? caught.message : "Failed to refresh rows." });
+      setMessage({ type: "error", text: readFailureMessage(caught, "Failed to refresh rows.") });
     } finally {
       setRefreshing(false);
     }
@@ -438,7 +439,7 @@ function MasterTab({
         setMessage({ type: "error", text: payload.error ?? "Import failed." });
       }
     } catch (caught) {
-      setMessage({ type: "error", text: caught instanceof Error ? caught.message : "Import failed." });
+      setMessage({ type: "error", text: saveFailureMessage(caught, "Import failed.") });
     } finally {
       setImporting(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -463,7 +464,7 @@ function MasterTab({
         setMessage({ type: "error", text: payload.error ?? "Add failed." });
       }
     } catch (caught) {
-      setMessage({ type: "error", text: caught instanceof Error ? caught.message : "Add failed." });
+      setMessage({ type: "error", text: saveFailureMessage(caught, "Add failed.") });
     } finally {
       setAdding(false);
     }
@@ -520,7 +521,7 @@ function MasterTab({
         setMessage({ type: "error", text: payload.error ?? "Update failed." });
       }
     } catch (caught) {
-      setMessage({ type: "error", text: caught instanceof Error ? caught.message : "Update failed." });
+      setMessage({ type: "error", text: saveFailureMessage(caught, "Update failed.") });
     } finally {
       setSavingEdit(false);
     }
@@ -545,7 +546,7 @@ function MasterTab({
         setMessage({ type: "error", text: payload.error ?? "Update failed." });
       }
     } catch (caught) {
-      setMessage({ type: "error", text: caught instanceof Error ? caught.message : "Update failed." });
+      setMessage({ type: "error", text: saveFailureMessage(caught, "Update failed.") });
     } finally {
       setActiveKeyBusy(null);
     }
@@ -872,7 +873,7 @@ export function DatabaseMappingWorkspace({
       link.click();
       window.URL.revokeObjectURL(url);
     } catch (caught) {
-      setMasterError(caught instanceof Error ? caught.message : "Download failed.");
+      setMasterError(readFailureMessage(caught, "Download failed."));
     } finally {
       setDownloadingMaster(false);
     }

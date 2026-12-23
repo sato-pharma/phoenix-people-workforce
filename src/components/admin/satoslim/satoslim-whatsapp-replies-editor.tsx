@@ -7,9 +7,10 @@ import { AdminCallout } from "@/components/admin/admin-design-system";
 import { SatoslimPanel } from "@/components/admin/satoslim/satoslim-panel";
 import { FormField } from "@/components/ui/form-kit";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { autoReplyViolations, SATOSLIM_BODY_MAX, type SatoslimAutoReply } from "@/lib/satoslim-orders/whatsapp/rules";
 
-import { errorText, satoslimWhatsAppCall } from "./satoslim-whatsapp-api";
+import { satoslimWhatsAppCall } from "./satoslim-whatsapp-api";
 
 export type SatoslimReplyEditorRow = SatoslimAutoReply & { savedBody: string | null };
 
@@ -49,7 +50,7 @@ export function SatoslimWhatsAppRepliesEditor({ initialReplies }: { initialRepli
       setDrafts(draftsFrom(json.replies));
       setNotice(success);
     } catch (caught) {
-      setError(errorText(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusy(null);
     }

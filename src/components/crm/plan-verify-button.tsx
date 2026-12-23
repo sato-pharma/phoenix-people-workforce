@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 
 import { planStatusClass, planStatusLabel } from "@/lib/crm/plan-verification";
 import type { PlanSummary } from "@/lib/crm/plan-board";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import type { PhoenixCrmPlanStatus } from "@/lib/phoenix-crm/types";
 
 /**
@@ -75,7 +76,7 @@ export function PlanApproveButton({ canApprove, plan }: { canApprove: boolean; p
       // is re-read either way and the status beside the message is the plan's current one.
       startTransition(() => router.refresh());
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The request could not be sent.");
+      setError(saveFailureMessage(caught, "The request could not be sent."));
       setArmed(false);
     } finally {
       setBusy(false);

@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { AdminCallout, AdminInsightChip, AdminTableShell } from "@/components/admin/admin-design-system";
 import { Button } from "@/components/ui/button";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import type { CustomerChannel } from "@/lib/sales/customer-channel";
@@ -99,7 +100,7 @@ export function CustomersChannelTab() {
         else setError(payload.error ?? "Failed to load Customers.");
       } catch (caught) {
         if (!alive) return;
-        setError(caught instanceof Error ? caught.message : "Failed to load Customers.");
+        setError(readFailureMessage(caught, "Failed to load Customers."));
       } finally {
         if (alive) setIsLoading(false);
       }

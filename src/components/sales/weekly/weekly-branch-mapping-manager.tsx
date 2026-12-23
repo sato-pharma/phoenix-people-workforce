@@ -11,6 +11,7 @@ import type {
 } from "@/lib/sales/weekly/branch-region-map";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 
@@ -57,7 +58,7 @@ export function WeeklyBranchMappingManager({
         if (payload?.success && payload.data) setData(payload.data);
         else setError(payload?.error ?? "Failed to load branch mapping.");
       } catch (caught) {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "Failed to load branch mapping.");
+        if (!cancelled) setError(readFailureMessage(caught, "Failed to load branch mapping."));
       } finally {
         if (!cancelled) setBusy(false);
       }
@@ -85,7 +86,7 @@ export function WeeklyBranchMappingManager({
       setError(payload?.error ?? "Save failed.");
       return false;
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Save failed.");
+      setError(saveFailureMessage(caught, "Save failed."));
       return false;
     } finally {
       setBusy(false);
@@ -158,7 +159,7 @@ export function WeeklyBranchMappingManager({
         );
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Import failed.");
+      setError(saveFailureMessage(caught, "Import failed."));
     } finally {
       setBusy(false);
     }

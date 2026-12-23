@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import type { EgyptScene, ScenePick, SceneState } from "@/components/egypt-live/egypt-live-scene";
 import { EGYPT_LIVE_CAMERAS, cameraZoomOffset, type EgyptLiveCell, type EgyptLiveStop } from "@/lib/egypt-live/rules";
 import type { GoogleMapHandle, MapCameraView } from "@/lib/google-maps/browser";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { loadOpenMap } from "@/lib/maps/open-map";
 
 type LiveMap = GoogleMapHandle & {
@@ -88,7 +89,7 @@ export function EgyptLiveMap({
         setReady(true);
       })
       .catch((cause: unknown) => {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : "The map could not be drawn.");
+        if (!cancelled) setError(readFailureMessage(cause, "The map could not be drawn."));
       });
     return () => {
       cancelled = true;

@@ -24,6 +24,7 @@ import type {
   ExpenseSource,
   OutstationExpenseCommandData,
 } from "@/components/outstation/expense-shared/types";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 const DEFAULT_DATA_PATH = "/api/admin/outstation/expense-command";
 const DEFAULT_EXPORT_PATH = "/api/admin/outstation/expense-command/export";
@@ -80,7 +81,7 @@ export function ExpenseCommandDashboard({
         setError(null);
       } catch (cause) {
         if (cancelled) return;
-        setError(cause instanceof Error ? cause.message : "Could not load the outstation expenses.");
+        setError(readFailureMessage(cause, "Could not load the outstation expenses."));
       } finally {
         if (!cancelled) setLoading(false);
       }

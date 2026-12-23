@@ -12,6 +12,7 @@ import {
 } from "@/components/disputes/explain-reason-fields";
 import { FormActions } from "@/components/ui/form-kit";
 import { phxButtonAccentClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /** What the page knows about a dispute already raised on this line. */
@@ -64,7 +65,7 @@ export function DailyDeductionDisputeBox({ dispute, lineId }: { dispute: DailyLi
       setState({ id: payload.dispute.id, status: "open" });
       setDraft(EMPTY_EXPLAIN_DRAFT);
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Your dispute could not be sent.");
+      setError(saveFailureMessage(sendError, "Your dispute could not be sent."));
     } finally {
       setSaving(false);
     }

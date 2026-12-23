@@ -29,6 +29,7 @@ import {
   RecruitmentPanel,
   RecruitmentPill,
 } from "@/components/recruitment/recruitment-premium";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 // THE LOOK (owner, 2026-10-19, the full-module premium sweep): the four headline counts are the
 // module's KPI strip, and each section is a panel under the house dark band. Desktop shows the channel
@@ -158,7 +159,7 @@ export function IntakeHealthView({
       // Re-queued — drop it from the dead-letter list; the worker will pick it up on the next tick.
       setDeadLetters((prev) => prev.filter((row) => row.id !== id));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Retry failed.");
+      setError(saveFailureMessage(caught, "Retry failed."));
     } finally {
       setRetrying((prev) => ({ ...prev, [id]: false }));
     }

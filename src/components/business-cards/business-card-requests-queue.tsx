@@ -13,6 +13,7 @@ import {
   type BusinessCardRequestStatus,
 } from "@/lib/business-cards/request-types";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
 
 // The consolidated queue every employee's business-card request lands on. HR reads what will print,
@@ -88,7 +89,7 @@ export function BusinessCardRequestsQueue({
       }
     } catch (caught) {
       setItems(previous);
-      setError(caught instanceof Error ? caught.message : "Failed to update the request status.");
+      setError(saveFailureMessage(caught, "Failed to update the request status."));
     } finally {
       setSavingId(null);
     }

@@ -26,6 +26,7 @@ import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { humanizeCode } from "@/lib/format/code-label";
 import { claimMoneyRows } from "@/lib/outstation/claim-money-rows";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { tidyOutstationAddress } from "@/lib/outstation/description-format";
 import { claimsLabel, isPassedValidation, summarizeMyClaims } from "@/lib/outstation/my-claims-summary";
 
@@ -360,7 +361,7 @@ export function MyExpenseSubmissions({
           ...current,
           [id]: {
             kind: "error",
-            message: error instanceof Error ? error.message : "The photos could not be loaded.",
+            message: readFailureMessage(error, "The photos could not be loaded."),
           },
         }));
       }

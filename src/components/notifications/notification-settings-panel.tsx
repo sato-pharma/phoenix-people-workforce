@@ -9,6 +9,7 @@ import { onesignalAppId, pushUnsupportedMessage, requestOneSignalPermission } fr
 // The one connect path — Phoenix CRM's "Get Phoenix CRM messages on Telegram" card goes through it too.
 import { openTelegramConnectInsidePress, telegramActionErrorMessage } from "@/components/notifications/telegram-connect";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type NotificationSettings = {
   preferences: {
@@ -78,7 +79,7 @@ export function NotificationSettingsPanel() {
       if (!response.ok) throw new Error(payload.message ?? "Unable to load settings.");
       setSettings(payload.data ?? emptySettings);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load settings.");
+      setError(readFailureMessage(loadError, "Unable to load settings."));
     } finally {
       setLoading(false);
     }
@@ -93,7 +94,7 @@ export function NotificationSettingsPanel() {
         if (active) setSettings(payload.data ?? emptySettings);
       })
       .catch((loadError) => {
-        if (active) setError(loadError instanceof Error ? loadError.message : "Unable to load settings.");
+        if (active) setError(readFailureMessage(loadError, "Unable to load settings."));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -119,7 +120,7 @@ export function NotificationSettingsPanel() {
       setSettings(payload.data ?? settings);
       setMessage("Notification settings saved.");
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Unable to save settings.");
+      setError(saveFailureMessage(saveError, "Unable to save settings."));
       void loadSettings();
     } finally {
       setSaving(false);
@@ -137,7 +138,7 @@ export function NotificationSettingsPanel() {
       setConnectExpiresAt(expiresAt);
       await loadSettings();
     } catch (connectError) {
-      setError(connectError instanceof Error ? connectError.message : "Unable to create Telegram link.");
+      setError(readFailureMessage(connectError, "Unable to create Telegram link."));
     } finally {
       setSaving(false);
     }
@@ -155,7 +156,7 @@ export function NotificationSettingsPanel() {
       setConnectLink(null);
       setMessage("Telegram disconnected.");
     } catch (disconnectError) {
-      setError(disconnectError instanceof Error ? disconnectError.message : "Unable to disconnect Telegram.");
+      setError(saveFailureMessage(disconnectError, "Unable to disconnect Telegram."));
     } finally {
       setSaving(false);
     }
@@ -190,7 +191,7 @@ export function NotificationSettingsPanel() {
         setError("Your browser allowed notifications, but couldn't finish registering with the push service, so this device isn't enabled yet. This usually means a network, firewall, or VPN is blocking the connection to Google's/your browser's push service — try a different network (e.g. a phone hotspot) or an incognito/private window with no VPN, then try again.");
       }
     } catch (permissionError) {
-      setError(permissionError instanceof Error ? permissionError.message : "Unable to enable push notifications on this device.");
+      setError(readFailureMessage(permissionError, "Unable to enable push notifications on this device."));
     } finally {
       setSaving(false);
     }
@@ -207,7 +208,7 @@ export function NotificationSettingsPanel() {
       const telegramDelivery = payload.data?.deliveries?.find((delivery: { channel: string }) => delivery.channel === "telegram");
       setMessage(telegramDelivery?.status === "sent" ? "Telegram test notification sent." : telegramDelivery?.reason ?? "Test notification was recorded.");
     } catch (testError) {
-      setError(testError instanceof Error ? testError.message : "Unable to send test notification.");
+      setError(saveFailureMessage(testError, "Unable to send test notification."));
     } finally {
       setSaving(false);
     }
@@ -224,7 +225,7 @@ export function NotificationSettingsPanel() {
       const pushDelivery = payload.data?.deliveries?.find((delivery: { channel: string }) => delivery.channel === "push");
       setMessage(pushDelivery?.status === "sent" ? "Push test notification sent." : pushDelivery?.reason ?? "Test notification was recorded.");
     } catch (testError) {
-      setError(testError instanceof Error ? testError.message : "Unable to send push test notification.");
+      setError(saveFailureMessage(testError, "Unable to send push test notification."));
     } finally {
       setSaving(false);
     }

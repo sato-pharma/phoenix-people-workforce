@@ -231,6 +231,7 @@ import {
   phxLabelTextClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type ManagerOption = { hrId: string; fullName: string };
@@ -1242,7 +1243,7 @@ export function RecruitmentWorkspace(props: Props) {
         if (message) setNotice(message);
         router.refresh();
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "Something went wrong.");
+        setError(saveFailureMessage(caught, "Something went wrong."));
       }
     });
   };
@@ -1561,7 +1562,7 @@ function PipelineTab({
       setInterviewsError(null);
     } catch (caught) {
       setInterviews([]);
-      setInterviewsError(caught instanceof Error ? caught.message : "Failed to load interviews.");
+      setInterviewsError(readFailureMessage(caught, "Failed to load interviews."));
     }
   };
 
@@ -1574,7 +1575,7 @@ function PipelineTab({
       setCandidateFilesError(null);
     } catch (caught) {
       setCandidateFiles([]);
-      setCandidateFilesError(caught instanceof Error ? caught.message : "Failed to load files.");
+      setCandidateFilesError(readFailureMessage(caught, "Failed to load files."));
     }
   };
 
@@ -4619,7 +4620,7 @@ function CandidatesTab({
       setStoredExtraction(data.latestCvExtraction ?? null);
       setScreeningQuestions(data.screeningQuestions ?? null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to load candidate profile.");
+      setError(readFailureMessage(caught, "Failed to load candidate profile."));
     }
   };
 
@@ -4768,7 +4769,7 @@ function CandidatesTab({
       if (!fields) throw new Error("No fields were returned. Try again.");
       setRetryExtraction({ extractionId: typeof data.extractionId === "string" ? data.extractionId : null, fields });
     } catch (caught) {
-      setRetryError(caught instanceof Error ? caught.message : "CV extraction failed.");
+      setRetryError(saveFailureMessage(caught, "CV extraction failed."));
     } finally {
       setRetryBusy(false);
     }
@@ -4788,7 +4789,7 @@ function CandidatesTab({
       setRetryExtraction(null);
       await openProfile(candidateId);
     } catch (caught) {
-      setRetryError(caught instanceof Error ? caught.message : "Failed to save the candidate.");
+      setRetryError(saveFailureMessage(caught, "Failed to save the candidate."));
     } finally {
       setRetryBusy(false);
     }
@@ -4813,7 +4814,7 @@ function CandidatesTab({
       if (fileRef.current) fileRef.current.value = "";
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Import failed.");
+      setError(saveFailureMessage(caught, "Import failed."));
     }
   };
 
@@ -6218,7 +6219,7 @@ function InterviewsSection({
       setMeetingLink("");
       onReload();
     } catch (caught) {
-      setErr(caught instanceof Error ? caught.message : "Failed to schedule.");
+      setErr(saveFailureMessage(caught, "Failed to schedule."));
     } finally {
       setBusy(false);
     }
@@ -6252,7 +6253,7 @@ function InterviewsSection({
       setRecordingId(null);
       onReload();
     } catch (caught) {
-      setErr(caught instanceof Error ? caught.message : "Failed to record.");
+      setErr(saveFailureMessage(caught, "Failed to record."));
     } finally {
       setBusy(false);
     }
@@ -6395,7 +6396,7 @@ function FilesSection({
       if (fileRef.current) fileRef.current.value = "";
       onReload();
     } catch (caught) {
-      setErr(caught instanceof Error ? caught.message : "Upload failed.");
+      setErr(saveFailureMessage(caught, "Upload failed."));
     } finally {
       setBusy(false);
     }

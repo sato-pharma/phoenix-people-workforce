@@ -9,6 +9,7 @@ import { SatoslimPanel } from "@/components/admin/satoslim/satoslim-panel";
 import { CheckTile, FormField } from "@/components/ui/form-kit";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { readComment, worthReadingAgain } from "@/lib/satoslim-orders/comments/reader";
 import type { CommentTrial } from "@/lib/satoslim-orders/comments/readings";
 import {
@@ -26,7 +27,6 @@ import {
   type CommentSettings,
 } from "@/lib/satoslim-orders/comments/rules";
 
-import { errorText } from "./satoslim-whatsapp-api";
 
 type Patch = { enabled?: boolean; facebookOn?: boolean; instagramOn?: boolean; replyBody?: string };
 
@@ -114,7 +114,7 @@ export function SatoslimCommentRepliesPanel({
       setNotice(success);
       router.refresh();
     } catch (caught) {
-      setError(errorText(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusy(false);
     }
@@ -131,7 +131,7 @@ export function SatoslimCommentRepliesPanel({
       if (!response.ok || !json.preview) throw new Error(json.message ?? `The server answered ${response.status}.`);
       setPreview(json.preview);
     } catch (caught) {
-      setError(errorText(caught));
+      setError(readFailureMessage(caught, String(caught)));
     } finally {
       setLooking(false);
     }
@@ -148,7 +148,7 @@ export function SatoslimCommentRepliesPanel({
       if (!response.ok || !json.trial) throw new Error(json.message ?? `The server answered ${response.status}.`);
       setTried({ text, trial: json.trial });
     } catch (caught) {
-      setError(errorText(caught));
+      setError(readFailureMessage(caught, String(caught)));
     } finally {
       setTrying(false);
     }

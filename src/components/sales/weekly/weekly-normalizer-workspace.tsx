@@ -14,6 +14,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type IconType = typeof Sparkles;
 
@@ -57,13 +58,6 @@ const IGNORE_PRODUCT_CODE = "IGNORE";
 
 const pct = (n: number, d: number) => (d ? `${((100 * n) / d).toFixed(1)}%` : "—");
 const num = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
-
-function requestErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof TypeError && error.message === "Failed to fetch") {
-    return "Could not reach the server. Please check the connection and try again.";
-  }
-  return error instanceof Error ? error.message : fallback;
-}
 
 async function readJson<T>(res: Response): Promise<T | null> {
   return (await res.json().catch(() => null)) as T | null;
@@ -149,7 +143,7 @@ export function WeeklyNormalizerWorkspace({
       if (!options.quietFailure) setError(json?.error ?? `Failed to analyze. (${res.status})`);
       return null;
     } catch (e) {
-      if (!options.quietFailure) setError(requestErrorMessage(e, "Failed to analyze."));
+      if (!options.quietFailure) setError(readFailureMessage(e, "Failed to analyze."));
       return null;
     } finally {
       setBusy(null);
@@ -158,7 +152,7 @@ export function WeeklyNormalizerWorkspace({
 
   async function run(name: string, fn: () => Promise<void>) {
     setBusy(name); setError(null);
-    try { await fn(); } catch (e) { setError(requestErrorMessage(e, "Failed.")); } finally { setBusy(null); }
+    try { await fn(); } catch (e) { setError(readFailureMessage(e, "Failed.")); } finally { setBusy(null); }
   }
 
   async function downloadTemplate() {
@@ -189,7 +183,7 @@ export function WeeklyNormalizerWorkspace({
       setNotice(`Read ${d.scannedRows.toLocaleString()} row(s) — saved ${d.savedProducts} product and ${d.savedBranches} branch mapping(s).${failedNote} Re-analyzing…`);
       await analyze(true, { quietFailure: true });
     } catch (e) {
-      setError(requestErrorMessage(e, "Learn failed."));
+      setError(saveFailureMessage(e, "Learn failed."));
     } finally {
       setBusy(null);
       if (filledListRef.current) filledListRef.current.value = "";
@@ -259,7 +253,7 @@ export function WeeklyNormalizerWorkspace({
       }
       else if (!failed) setNotice("AI found no confident matches — map them by hand.");
     } catch (e) {
-      setError(requestErrorMessage(e, "AI suggest failed."));
+      setError(readFailureMessage(e, "AI suggest failed."));
     } finally {
       setBusy(null);
     }
@@ -307,7 +301,7 @@ export function WeeklyNormalizerWorkspace({
         setNotice(`Saved ${saved} mapping(s). Automatic coverage refresh could not complete — click Analyze to refresh it.`);
       }
     } catch (e) {
-      setError(requestErrorMessage(e, "Save failed."));
+      setError(saveFailureMessage(e, "Save failed."));
     } finally {
       setBusy(null);
     }

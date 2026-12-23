@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { phxButtonAccentClassName } from "@/components/ui/form-tokens";
 import { DIRECT_ORDER_INVOICE_MAX_BYTES } from "@/lib/direct-orders/invoice-evidence";
 import { formatReceiptSerial, parseReceiptQrText, RECEIPT_QR_LOCK_START, stepReceiptQrLock } from "@/lib/direct-orders/receipt-rules";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { PLACE_PHOTO_CAMERA_IDEAL } from "@/lib/phoenix-crm/place-photo-size";
 import { openRearCamera } from "@/lib/phoenix-crm/rear-camera";
 import { cn } from "@/lib/utils";
@@ -157,7 +158,7 @@ export function ReceiptQrCamera({
         doneRef.current = false;
         lock = RECEIPT_QR_LOCK_START;
         setLocked(null);
-        setProblem(error instanceof Error ? error.message : "The photo could not be taken. Try again.");
+        setProblem(saveFailureMessage(error, "The photo could not be taken. Try again."));
         // Keep looking: a photo that failed once must not leave the frame red for good.
         if (!cancelled) timer = setTimeout(() => void scan(), SCAN_EVERY_MS);
       }
@@ -257,7 +258,7 @@ export function ReceiptQrCamera({
       onShotRef.current({ dataUrl: await captureFrame(video), read: null });
     } catch (error) {
       doneRef.current = false;
-      setProblem(error instanceof Error ? error.message : "The photo could not be taken. Try again.");
+      setProblem(saveFailureMessage(error, "The photo could not be taken. Try again."));
     } finally {
       setTaking(false);
     }

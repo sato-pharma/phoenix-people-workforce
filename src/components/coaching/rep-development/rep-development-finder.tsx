@@ -78,6 +78,7 @@ import {
   type RepDevelopmentTab,
   type TeamTnaPriority,
 } from "@/lib/coaching/rep-development/vocabulary";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 import { Score, StatusText, formatFormDate } from "./rep-development-parts";
@@ -304,7 +305,7 @@ export function RepDevelopmentRepList({
         title: `Rep Development · ${year}`,
       });
     } catch (cause) {
-      setExportError(cause instanceof Error ? cause.message : "The Excel file could not be made. Please try again.");
+      setExportError(readFailureMessage(cause, "The Excel file could not be made. Please try again."));
     } finally {
       setExporting(false);
     }

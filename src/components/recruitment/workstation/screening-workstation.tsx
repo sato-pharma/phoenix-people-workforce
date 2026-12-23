@@ -102,6 +102,7 @@ import {
 } from "@/lib/recruitment/screening-tab-sync";
 import { Action, Band, BandSays } from "@/components/recruitment/workstation/workstation-look";
 import { EmptyNote, PaneSpine } from "@/components/recruitment/workstation/workstation-ui";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import { candidateDecisionTabLabels, type CandidateDecisionTab } from "@/lib/recruitment/candidate-decision-tabs";
 import { workQueueCountsAfterSession } from "@/lib/recruitment/screening-session-counts";
@@ -473,7 +474,7 @@ export function ScreeningWorkstation({
     } catch (caught) {
       setLoadError((prev) => ({
         ...prev,
-        [candidateId]: caught instanceof Error ? caught.message : "Could not load this candidate.",
+        [candidateId]: readFailureMessage(caught, "Could not load this candidate."),
       }));
       // Dropped from the in-flight set so a retry is possible; the cache entry is what stops a
       // second fetch of something that succeeded.
@@ -607,7 +608,7 @@ export function ScreeningWorkstation({
         );
         goToNext();
       } catch (caught) {
-        setActionError(caught instanceof Error ? caught.message : "Could not save that decision.");
+        setActionError(saveFailureMessage(caught, "Could not save that decision."));
       } finally {
         setBusy(false);
       }
@@ -650,7 +651,7 @@ export function ScreeningWorkstation({
         }
         goToNext();
       } catch (caught) {
-        setActionError(caught instanceof Error ? caught.message : "Could not attach that CV to the requisition.");
+        setActionError(saveFailureMessage(caught, "Could not attach that CV to the requisition."));
       } finally {
         setBusy(false);
       }
@@ -711,7 +712,7 @@ export function ScreeningWorkstation({
         tabs.current?.post({ id: row.id, kind: "rated", rating: stored });
       } catch (caught) {
         setRated((prev) => ({ ...prev, [row.id]: was }));
-        setActionError(caught instanceof Error ? caught.message : "Could not save that star.");
+        setActionError(saveFailureMessage(caught, "Could not save that star."));
       }
     },
     [rated, selected],
@@ -757,7 +758,7 @@ export function ScreeningWorkstation({
         truncated: data.truncated === true,
       });
     } catch (caught) {
-      setActionError(caught instanceof Error ? caught.message : "Could not search CV contents.");
+      setActionError(readFailureMessage(caught, "Could not search CV contents."));
     } finally {
       setCvSearching(false);
     }
@@ -861,7 +862,7 @@ export function ScreeningWorkstation({
           );
         }
       } catch (caught) {
-        setActionError(caught instanceof Error ? caught.message : "Could not save that decision.");
+        setActionError(saveFailureMessage(caught, "Could not save that decision."));
       } finally {
         setBusy(false);
       }
@@ -912,7 +913,7 @@ export function ScreeningWorkstation({
       }
       setUndoable(null);
     } catch (caught) {
-      setActionError(caught instanceof Error ? caught.message : "Could not undo that.");
+      setActionError(saveFailureMessage(caught, "Could not undo that."));
     } finally {
       setBusy(false);
     }
@@ -1140,7 +1141,7 @@ export function ScreeningWorkstation({
         setArchived((prev) => ({ ...prev, [candidateId]: true }));
         goToNext();
       } catch (caught) {
-        setActionError(caught instanceof Error ? caught.message : "Could not archive this CV.");
+        setActionError(saveFailureMessage(caught, "Could not archive this CV."));
       } finally {
         setBusy(false);
       }
@@ -1206,7 +1207,7 @@ export function ScreeningWorkstation({
           });
         }
       } catch (caught) {
-        setActionError(caught instanceof Error ? caught.message : "Could not save that reading.");
+        setActionError(saveFailureMessage(caught, "Could not save that reading."));
       } finally {
         setBusy(false);
       }

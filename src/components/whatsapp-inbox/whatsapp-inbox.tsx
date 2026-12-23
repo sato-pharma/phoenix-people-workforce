@@ -53,6 +53,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 export type InboxLineOption = { phoneNumberId: string; label: string; displayNumber: string };
 
@@ -135,7 +136,7 @@ export function WhatsAppInbox({
       setAreaOptions(Array.isArray(data.areaOptions) ? data.areaOptions.filter((area): area is string => typeof area === "string") : []);
       setListError(null);
     } catch (error) {
-      setListError(error instanceof Error ? error.message : "Could not load the chats.");
+      setListError(readFailureMessage(error, "Could not load the chats."));
     }
   }, []);
 
@@ -152,7 +153,7 @@ export function WhatsAppInbox({
       }
     } catch (error) {
       if (selectedRef.current !== conversationId) return;
-      setThreadError(error instanceof Error ? error.message : "Could not open the chat.");
+      setThreadError(readFailureMessage(error, "Could not open the chat."));
     } finally {
       if (selectedRef.current === conversationId) setThreadLoading(false);
     }
@@ -203,7 +204,7 @@ export function WhatsAppInbox({
     try {
       await postJson(`/api/whatsapp-inbox/conversations/${conversationId}/read`, read ? {} : { unread: true });
     } catch (error) {
-      setListError(error instanceof Error ? error.message : "Could not change whether the chat is read.");
+      setListError(saveFailureMessage(error, "Could not change whether the chat is read."));
     }
     await loadList(filtersRef.current);
   }
@@ -789,7 +790,7 @@ function NewChatForm({
       const data = await postJson("/api/whatsapp-inbox/conversations", { ...input, line, phone: phone.trim() });
       if (typeof data.conversationId === "string") onStarted(data.conversationId);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The chat was not started.");
+      setError(saveFailureMessage(caught, "The chat was not started."));
     } finally {
       setBusy(false);
     }

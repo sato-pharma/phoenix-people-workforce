@@ -43,6 +43,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-kit";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -820,7 +821,7 @@ export function ReportItForm({ onSubmitSuccess, variant = "employee" }: ReportIt
       if (!res.ok) throw new Error(data.error ?? "Submission failed.");
       setReportNumber(data.reportNumber ?? "—");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Submission failed. Please try again.");
+      setError(saveFailureMessage(e, "Submission failed. Please try again."));
     } finally {
       setSubmitting(false);
     }

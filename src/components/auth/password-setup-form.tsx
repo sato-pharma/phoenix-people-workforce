@@ -7,6 +7,7 @@ import { systemIdentity } from "@/config/system-settings";
 import { markSessionActivity } from "@/lib/auth/client-session";
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
 import { formatHrIdForDisplay } from "@/lib/hr-id";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = {
   /**
@@ -111,7 +112,7 @@ export function PasswordSetupForm({
       setPassword("");
       setConfirmPassword("");
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Password setup failed.");
+      setError(saveFailureMessage(submitError, "Password setup failed."));
     } finally {
       setIsSaving(false);
     }

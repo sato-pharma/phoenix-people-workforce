@@ -37,6 +37,7 @@ import {
 import { documentTakesLetterOptions } from "@/lib/hiring-pack/letter-options";
 import { documentTakesSigner, type PaperSignerKey } from "@/lib/hiring-pack/paper-signer";
 import type { HiringPackCandidate } from "@/lib/hiring-pack/types";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 const SCOPES: ReadonlyArray<{ label: string; value: BulkPrintScope }> = [
   { label: "Everyone", value: "all" },
@@ -169,7 +170,7 @@ export function BulkPrintPanel({
         },
         (person, error) => ({
           hrId: person.hrId,
-          message: error instanceof Error ? error.message : "Could not render this paper.",
+          message: readFailureMessage(error, "Could not render this paper."),
           ok: false,
         }),
         (done, total) => setRun({ done, status: "running", total }),
@@ -217,7 +218,7 @@ export function BulkPrintPanel({
         });
       } catch (cause) {
         setRun({
-          message: cause instanceof Error ? cause.message : "The papers could not be joined into one file.",
+          message: readFailureMessage(cause, "The papers could not be joined into one file."),
           status: "failed",
         });
       }

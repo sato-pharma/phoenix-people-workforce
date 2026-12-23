@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CheckTile, FormField } from "@/components/ui/form-kit";
 import { phxFieldClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import {
   SCREENING_FORM_WORDS,
   screeningFormWordProblem,
@@ -59,7 +60,7 @@ export function ScreeningFormPanel({ initialSettings }: Props) {
         setError(`One line cannot send the form yet, so its applicants are still asked in the chat. ${json.formProblems.join(" ")}`);
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusy(null);
     }

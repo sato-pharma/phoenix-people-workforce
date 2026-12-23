@@ -14,6 +14,7 @@ import {
   emptyCustomerDirectoryFilterState,
   type CustomerDirectoryFilterState,
 } from "@/components/sales/customer-directory-filters";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type {
   CustomerDirectoryFilterOptions,
   CustomerMappingResult,
@@ -76,7 +77,7 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Export failed.");
+      setError(readFailureMessage(caught, "Export failed."));
     } finally {
       setIsExporting(false);
     }
@@ -112,7 +113,7 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
         setError(payload?.error ?? "Failed to load Customer Mapping.");
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to load Customer Mapping.");
+      setError(readFailureMessage(caught, "Failed to load Customer Mapping."));
     } finally {
       setIsLoading(false);
     }

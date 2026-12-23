@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { TableRowDetail, rowDetailToggleProps } from "@/components/ui/table-row-detail";
 import type { EmployeeAttendanceData } from "@/lib/attendance/employee-attendance";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = {
   hrId: string;
@@ -106,7 +107,7 @@ export function AttendanceOverview({ hrId, initialData }: Props) {
       .catch((err) => {
         setDisputes((prev) => ({
           ...prev,
-          [rawDate]: { ...prev[rawDate], submitting: false, error: err instanceof Error ? err.message : "Failed." },
+          [rawDate]: { ...prev[rawDate], submitting: false, error: saveFailureMessage(err, "Failed.") },
         }));
       });
   }

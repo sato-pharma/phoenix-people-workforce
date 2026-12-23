@@ -40,6 +40,7 @@ import {
   parseTypedEmailAddresses,
 } from "@/lib/sato-email/typed-recipients";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 export type SatoTemplateView = {
@@ -375,7 +376,7 @@ export function SatoEmailComposer({
         const stored = await uploadOne(file, "inline");
         return stored.url ?? "";
       } catch (uploadError) {
-        setError(uploadError instanceof Error ? uploadError.message : "The picture could not be uploaded.");
+        setError(saveFailureMessage(uploadError, "The picture could not be uploaded."));
         return "";
       } finally {
         setUploading(false);
@@ -410,7 +411,7 @@ export function SatoEmailComposer({
       // The email is a different email now, so the count and the preview beside it are stale.
       invalidate();
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "The file could not be uploaded.");
+      setError(saveFailureMessage(uploadError, "The file could not be uploaded."));
     } finally {
       setUploading(false);
     }

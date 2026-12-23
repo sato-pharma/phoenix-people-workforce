@@ -24,6 +24,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { downloadRefusalMessage } from "@/lib/http/download-refusal";
 import { cn } from "@/lib/utils";
 
@@ -913,7 +914,7 @@ export function CrmMasterTable({
       URL.revokeObjectURL(url);
     } catch (error) {
       console.error("CRM master export failed:", error);
-      setExportError(error instanceof Error ? error.message : "Export failed. Try again.");
+      setExportError(readFailureMessage(error, "Export failed. Try again."));
     } finally {
       setExportBusy(false);
     }

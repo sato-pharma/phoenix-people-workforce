@@ -7,6 +7,7 @@ import { AdminSectionHeader, adminPanelClassName } from "@/components/admin/admi
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -43,7 +44,7 @@ export function ExhaustedApprovalEmails({ initialEmails }: { initialEmails: Exha
       setEmails((current) => current.filter((item) => item.id !== email.id));
       setNotice(`${email.subject ?? "The email"} is back in the queue — it goes out on the next run, within five minutes.`);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "This email could not be sent again.");
+      setNotice(saveFailureMessage(error, "This email could not be sent again."));
     } finally {
       setBusyId(null);
     }

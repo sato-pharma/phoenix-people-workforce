@@ -22,6 +22,7 @@ import type {
   HiringLeaverMailbox,
   HiringLeaversData,
 } from "@/lib/hiring-documents/types";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 export type HiringLeaversRead = {
@@ -47,7 +48,7 @@ export function useHiringLeavers(): HiringLeaversRead & { reload: () => Promise<
     } catch (error) {
       setRead((current) => ({
         data: current.data,
-        error: error instanceof Error ? error.message : fallback,
+        error: readFailureMessage(error, fallback),
         isLoading: false,
       }));
     }

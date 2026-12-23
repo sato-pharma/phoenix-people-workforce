@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
 import { phxButtonAccentClassName, phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { FormActions } from "@/components/ui/form-kit";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 const DEDUCTION_LINES_PAGE_SIZE = 25;
 
@@ -224,7 +225,7 @@ export function DeductionsPortalWorkspace({
     } catch (error) {
       setMessageByCandidate((current) => ({
         ...current,
-        [candidateId]: error instanceof Error ? error.message : "Comment could not be saved.",
+        [candidateId]: saveFailureMessage(error, "Comment could not be saved."),
       }));
     } finally {
       setSavingCandidateId(null);

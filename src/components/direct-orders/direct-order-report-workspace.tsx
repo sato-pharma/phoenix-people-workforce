@@ -20,6 +20,7 @@ import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminPanelHeaderClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 // The shell this report was opened in, so a row's link stays inside it.
 //
@@ -293,7 +294,7 @@ export function DirectOrderReportWorkspace({
       a.remove();
       URL.revokeObjectURL(url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Export failed.");
+      setError(readFailureMessage(e, "Export failed."));
     } finally {
       setExporting(false);
     }

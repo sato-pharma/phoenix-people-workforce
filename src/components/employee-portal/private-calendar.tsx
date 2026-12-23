@@ -76,6 +76,7 @@ import {
   adminPanelHeaderClassName,
   adminSoftDepthClassName,
 } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -847,7 +848,7 @@ export function PrivateCalendar({
       validateExplanation(draft, today);
       if (unloggedProblem) throw new Error(unloggedProblem);
     } catch (error) {
-      setDisputeNotice({ text: error instanceof Error ? error.message : "Check the explanation and try again.", tone: "error" });
+      setDisputeNotice({ text: readFailureMessage(error, "Check the explanation and try again."), tone: "error" });
       return;
     }
     const visits = explainingUnlogged ? unloggedVisits : undefined;
@@ -886,7 +887,7 @@ export function PrivateCalendar({
       // error message, so it is swallowed here; Sync Now retries it.
       await loadWorkspace(year, month, selectedEmployee.hrId, selectedDate, viewMode).catch(() => undefined);
     } catch (error) {
-      setDisputeNotice({ text: error instanceof Error ? error.message : "Unable to send this explanation.", tone: "error" });
+      setDisputeNotice({ text: saveFailureMessage(error, "Unable to send this explanation."), tone: "error" });
     } finally {
       setDisputeSubmitting(false);
     }
@@ -926,7 +927,7 @@ export function PrivateCalendar({
       try {
         await loadWorkspace(year, month, selectedEmployee.hrId, selectedDate, viewMode);
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Unable to sync private calendar.");
+        setMessage(readFailureMessage(error, "Unable to sync private calendar."));
       }
     });
   }
@@ -942,7 +943,7 @@ export function PrivateCalendar({
       try {
         await loadWorkspace(nextYear, nextMonth, selectedEmployee.hrId, nextSelectedDate);
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Unable to load private calendar.");
+        setMessage(readFailureMessage(error, "Unable to load private calendar."));
       }
     });
   }
@@ -954,7 +955,7 @@ export function PrivateCalendar({
       try {
         await loadWorkspace(todayYear, todayMonth, selectedEmployee.hrId, todayIso());
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Unable to load private calendar.");
+        setMessage(readFailureMessage(error, "Unable to load private calendar."));
       }
     });
   }
@@ -966,7 +967,7 @@ export function PrivateCalendar({
       try {
         await loadWorkspace(year, month, employeeHrId, selectedDate, "employee");
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Unable to load private calendar.");
+        setMessage(readFailureMessage(error, "Unable to load private calendar."));
       }
     });
   }
@@ -980,7 +981,7 @@ export function PrivateCalendar({
       try {
         await loadWorkspace(year, month, selectedEmployee.hrId, selectedDate, nextViewMode);
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Unable to load private calendar.");
+        setMessage(readFailureMessage(error, "Unable to load private calendar."));
       }
     });
   }

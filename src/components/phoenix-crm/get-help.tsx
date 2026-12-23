@@ -23,6 +23,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { LifeBuoy } from "lucide-react";
 
 import { CrmButton, CrmNote } from "@/components/phoenix-crm/ui";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { SUPPORT_NO_TELEGRAM, SUPPORT_PRESS_START } from "@/lib/support-bot/help-words";
 
 const CrmSupportHelpContext = createContext(false);
@@ -106,7 +107,7 @@ export function CrmGetHelp({
       }
     } catch (caught) {
       tab?.close();
-      setProblem(caught instanceof Error ? caught.message : NOT_AVAILABLE);
+      setProblem(readFailureMessage(caught, NOT_AVAILABLE));
     } finally {
       setBusy(false);
     }

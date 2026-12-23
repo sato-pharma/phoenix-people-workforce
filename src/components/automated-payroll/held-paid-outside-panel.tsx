@@ -9,6 +9,7 @@ import { phxButtonAccentClassName, phxSelectClassName } from "@/components/ui/fo
 import { Input } from "@/components/ui/input";
 import type { HeldBalance } from "@/lib/automated-payroll/held-settlements";
 import { monthNameAndYear } from "@/lib/automated-payroll/step-definitions";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 import { formatPayrollMoney } from "./format";
@@ -69,7 +70,7 @@ export function HeldPaidOutsidePanel({ runId, locked, stepDirty, onChanged }: Pr
       if (!res.ok) throw new Error(data.error ?? "Failed to load the held salary still owed.");
       setBalances((data.balances ?? []) as HeldBalance[]);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Failed to load the held salary still owed.");
+      setError(readFailureMessage(loadError, "Failed to load the held salary still owed."));
     } finally {
       setLoading(false);
     }
@@ -137,7 +138,7 @@ export function HeldPaidOutsidePanel({ runId, locked, stepDirty, onChanged }: Pr
       await load();
       onChanged();
     } catch (recordError) {
-      setError(recordError instanceof Error ? recordError.message : "Failed to record the transfer.");
+      setError(saveFailureMessage(recordError, "Failed to record the transfer."));
     } finally {
       setBusy(null);
     }
@@ -160,7 +161,7 @@ export function HeldPaidOutsidePanel({ runId, locked, stepDirty, onChanged }: Pr
       await load();
       onChanged();
     } catch (withdrawError) {
-      setError(withdrawError instanceof Error ? withdrawError.message : "Failed to withdraw the transfer.");
+      setError(saveFailureMessage(withdrawError, "Failed to withdraw the transfer."));
     } finally {
       setBusy(null);
     }

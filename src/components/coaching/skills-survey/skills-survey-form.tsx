@@ -56,6 +56,7 @@ import {
   skillsSurveyYearsNotFilled,
 } from "@/lib/coaching/skills-survey/vocabulary";
 import { parseTotalExperienceYears, totalExperienceMaxYears } from "@/lib/employees/total-experience-rules";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 import { PerformanceLevelText, formatSurveyDate } from "./skills-survey-parts";
@@ -343,7 +344,7 @@ export function SkillsSurveyForm({
     try {
       return { error: null, value: parseTotalExperienceYears(yearsText) };
     } catch (cause) {
-      return { error: cause instanceof Error ? cause.message : "Check the years of experience.", value: null };
+      return { error: readFailureMessage(cause, "Check the years of experience."), value: null };
     }
   }, [yearsText]);
   const liveYears = readOnly || yearsCheck.value === null ? form.yearsInRole : yearsCheck.value;
@@ -397,7 +398,7 @@ export function SkillsSurveyForm({
       setSaved(true);
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The survey could not be saved. Please try again.");
+      setError(saveFailureMessage(cause, "The survey could not be saved. Please try again."));
     } finally {
       setSubmitting(false);
     }

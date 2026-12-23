@@ -24,6 +24,7 @@ import type {
 } from "@/lib/direct-orders/receipt-books";
 import { formatReceiptSerial, parseReceiptSerial } from "@/lib/direct-orders/receipt-rules";
 import { cairoDateTime, utcDate } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 async function postReceipt(requestId: string, body: Record<string, unknown>, fallback: string): Promise<string> {
@@ -83,7 +84,7 @@ export function DirectOrderReceiptPanel({ requestId, panel: given }: { requestId
       setReleaseReason("");
       router.refresh();
     } catch (releaseError) {
-      setError(releaseError instanceof Error ? releaseError.message : "Something went wrong.");
+      setError(saveFailureMessage(releaseError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -295,7 +296,7 @@ function OriginalEntry({
     try {
       setPhoto(await prepareDirectOrderInvoiceFile(file));
     } catch (prepareError) {
-      setError(prepareError instanceof Error ? prepareError.message : "That photo could not be attached.");
+      setError(readFailureMessage(prepareError, "That photo could not be attached."));
     }
   }
 
@@ -306,7 +307,7 @@ function OriginalEntry({
       setMessage(await postReceipt(requestId, { ...(action ? { action } : {}), ...values }, "Could not save the receipt."));
       router.refresh();
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Something went wrong.");
+      setError(saveFailureMessage(sendError, "Something went wrong."));
       setPhoto(null);
       // A fresh camera for the next try: the one that saved has stopped looking.
       setAttempt((n) => n + 1);
@@ -495,7 +496,7 @@ export function HandEntryReviewButtons({ requestId, entryId }: { requestId: stri
       setMessage(await postReceipt(requestId, { action: "decide_hand_entry", entryId, decision, note }, "Could not save the review."));
       router.refresh();
     } catch (decideError) {
-      setError(decideError instanceof Error ? decideError.message : "Something went wrong.");
+      setError(saveFailureMessage(decideError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -557,7 +558,7 @@ export function WarehouseExitField({ requestId, exitDate, todayCairo }: { reques
       setMessage(await postReceipt(requestId, { action: "warehouse_exit", exitDate: value }, "Could not record the warehouse exit."));
       router.refresh();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Something went wrong.");
+      setError(saveFailureMessage(saveError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -613,7 +614,7 @@ function NoReceiptSection({ requestId, panel }: { requestId: string; panel: Pane
       setNote("");
       router.refresh();
     } catch (postError) {
-      setError(postError instanceof Error ? postError.message : "Something went wrong.");
+      setError(saveFailureMessage(postError, "Something went wrong."));
     } finally {
       setBusy(false);
     }

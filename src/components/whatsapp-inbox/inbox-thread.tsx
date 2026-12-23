@@ -12,6 +12,7 @@ import { AlertTriangle, ArrowLeft, Check, CheckCheck, Clock3, Download, FileText
 
 import { Action, ActionLink, Band, BandSays } from "@/components/recruitment/workstation/workstation-look";
 import { patchJson, postJson } from "@/components/recruitment/recruitment-fetch";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import type { InboxMessageView, InboxPersonOption, InboxThread } from "@/lib/whatsapp-inbox/store";
 import { cn } from "@/lib/utils";
 
@@ -241,7 +242,7 @@ export function InboxThreadView({
       setNotice({ text: success, tone: "accent" });
       await onChanged();
     } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : "That did not work.", tone: "warn" });
+      setNotice({ text: saveFailureMessage(error, "That did not work."), tone: "warn" });
     } finally {
       setBusy(false);
     }

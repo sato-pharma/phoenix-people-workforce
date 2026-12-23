@@ -21,6 +21,7 @@ import {
   type MarketAwarenessDecisionAction as DecisionAction,
 } from "@/components/market-awareness/market-awareness-decision";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 // Pure, and client-safe: workflow.ts imports permissions only as a TYPE, so nothing server-side
 // follows it into this bundle.
 import { describeInboxStep, describeInboxWait } from "@/lib/market-awareness/workflow";
@@ -200,7 +201,7 @@ export function MarketAwarenessInbox({ isCeoStepHolder }: { isCeoStepHolder: boo
       setRowsByScope((previous) => ({ ...previous, [which]: payload.rows ?? [] }));
       setError(null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load the approvals inbox.");
+      setError(readFailureMessage(caught, "Could not load the approvals inbox."));
       setRowsByScope((previous) => ({ ...previous, [which]: [] }));
     }
   }, []);
@@ -226,7 +227,7 @@ export function MarketAwarenessInbox({ isCeoStepHolder }: { isCeoStepHolder: boo
       const loaded = Object.keys(rowsByScope) as InboxScope[];
       await Promise.all(loaded.map((which) => load(which)));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not record that decision.");
+      setError(saveFailureMessage(caught, "Could not record that decision."));
     } finally {
       setBusyId(null);
     }

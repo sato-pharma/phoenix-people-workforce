@@ -17,6 +17,7 @@ import { Loader2 } from "lucide-react";
 
 import { getJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { Action, ActionLink } from "@/components/recruitment/workstation/workstation-look";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { SupportFixSessionView, SupportFixView, SupportFixesView } from "@/lib/support-bot/fixes-admin";
 import { SUPPORT_ADMIN_API, type SupportFixAction } from "@/lib/support-bot/rules";
 import { cn } from "@/lib/utils";
@@ -143,7 +144,7 @@ export function SupportBotFixes() {
       if (next) setView(next);
       setProblem(next ? null : "The corrections could not be read just now.");
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The corrections could not be read just now.");
+      setProblem(readFailureMessage(caught, "The corrections could not be read just now."));
     }
   }, []);
 
@@ -163,7 +164,7 @@ export function SupportBotFixes() {
       if (next) setView(next);
       setDone(typeof data.message === "string" ? data.message : null);
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "That was not done.");
+      setProblem(saveFailureMessage(caught, "That was not done."));
     } finally {
       setBusy(false);
     }

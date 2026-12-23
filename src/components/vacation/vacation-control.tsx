@@ -11,6 +11,7 @@ import type { VacationControlData, VacationWeeklyOffMode, VacationWeeklyOffPolic
 import { VACATION_WEEKLY_OFF_MODES } from "@/lib/vacation/types";
 import { cn } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type VacationControlProps = {
@@ -91,7 +92,7 @@ export function VacationControl({ initialData, initialError }: VacationControlPr
         },
       }));
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Vacation control update failed.");
+      setError(saveFailureMessage(saveError, "Vacation control update failed."));
     } finally {
       setSavingTitle(null);
     }

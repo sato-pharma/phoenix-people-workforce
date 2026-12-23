@@ -6,6 +6,7 @@ import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens"
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { todayInCairo } from "@/lib/date-only";
 import type { DirectOrderCollectionHistoryEntry } from "@/lib/direct-orders/collection-rules";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -118,7 +119,7 @@ export function DirectOrderCollectionControl({
       setPayment("");
       router.refresh();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Something went wrong.");
+      setError(saveFailureMessage(saveError, "Something went wrong."));
     } finally {
       setBusy(false);
     }

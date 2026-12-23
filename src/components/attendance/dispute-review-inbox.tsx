@@ -5,6 +5,7 @@ import { useState } from "react";
 import { disputeSalaryFallbackText } from "@/lib/attendance/digest-rules.ts";
 import type { PendingDispute } from "@/lib/attendance/digest-service.ts";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 // Square edges (owner rule 2026-09-04) and no horizontal scroll at any width: each
 // dispute is a stacked block rather than a table, so nothing needs a min-width and
@@ -76,7 +77,7 @@ export function DisputeReviewInbox({ initialDisputes, initialError }: Props) {
       if (notices.length) setNotice(notices.join(" "));
       setDisputes((current) => current.filter((item) => item.lineId !== lineId));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not record that decision.");
+      setError(saveFailureMessage(caught, "Could not record that decision."));
     } finally {
       setBusyLineId(null);
     }

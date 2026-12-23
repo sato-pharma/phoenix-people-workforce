@@ -22,6 +22,7 @@ import { Card } from "@/components/ui/card";
 import { formatVisitCountSplit, type VisitCountSplit } from "@/lib/crm/visit-count-buckets";
 import { legDistanceLabel, loggingWindowNote, stopLogNote } from "@/lib/field-activity/format";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 type Subject = {
   areaName: string | null;
@@ -505,7 +506,7 @@ export function FieldActivityView({
           setError(payload.message ?? "Could not load the people you can report on.");
         }
       } catch (caught) {
-        if (active) setError(caught instanceof Error ? caught.message : "Could not load the people you can report on.");
+        if (active) setError(readFailureMessage(caught, "Could not load the people you can report on."));
       }
     })();
     return () => {
@@ -577,7 +578,7 @@ export function FieldActivityView({
       }
     } catch (caught) {
       setReport(null);
-      setError(caught instanceof Error ? caught.message : "Could not build that report.");
+      setError(readFailureMessage(caught, "Could not build that report."));
     } finally {
       setLoading(false);
     }
@@ -605,7 +606,7 @@ export function FieldActivityView({
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The export failed.");
+      setError(readFailureMessage(caught, "The export failed."));
     } finally {
       setExporting(false);
     }

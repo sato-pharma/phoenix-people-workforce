@@ -22,6 +22,7 @@ import { CrmDoctorValidationCard } from "@/components/marketing-requests/crm-doc
 import { NotOnCrmListFlag } from "@/components/marketing-requests/not-on-crm-list-flag";
 import { SamePharmacyCrossUseNotice } from "@/components/approvals-hub/same-pharmacy-cross-use-flag";
 import { CustomerPotentialApprovalPanel } from "@/components/approvals-hub/customer-potential-approval-panel";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * One labelled field. An absent value renders "Not captured" rather than an empty cell — a blank
@@ -154,7 +155,7 @@ export function MarketingRequestDecisionConfirmation({
         `Marketing request ${decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "returned for edit"} successfully.`,
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Marketing request decision failed.");
+      setError(saveFailureMessage(caught, "Marketing request decision failed."));
     } finally {
       setIsPending(false);
     }

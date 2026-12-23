@@ -129,6 +129,7 @@ import type {
 } from "@/lib/hiring-pack/types";
 import { cn } from "@/lib/utils";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 const inputClassName =
   "h-10 border-phx-line bg-white text-sm focus:border-phx-accent-line focus:ring-phx-accent/15";
@@ -1241,7 +1242,7 @@ export function HiringPackManager({
         return true;
       } catch (cause) {
         setPack(null);
-        setError(cause instanceof Error ? cause.message : "Could not load this employee.");
+        setError(readFailureMessage(cause, "Could not load this employee."));
         return false;
       } finally {
         setBusy("");
@@ -1269,7 +1270,7 @@ export function HiringPackManager({
       setNotice("Saved. The documents will print with these values.");
       setPaperRedraw((value) => value + 1);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save.");
+      setError(saveFailureMessage(cause, "Could not save."));
     } finally {
       setBusy("");
     }
@@ -1304,7 +1305,7 @@ export function HiringPackManager({
       setNotice("Saved. The exit documents will print with these values.");
       setPaperRedraw((value) => value + 1);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save.");
+      setError(saveFailureMessage(cause, "Could not save."));
     } finally {
       setBusy("");
     }
@@ -1335,7 +1336,7 @@ export function HiringPackManager({
       setNotice("Saved to the employee record.");
       setPaperRedraw((value) => value + 1);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save.");
+      setError(saveFailureMessage(cause, "Could not save."));
     } finally {
       setBusy("");
     }
@@ -1529,7 +1530,7 @@ export function HiringPackManager({
           setNotice(`${signedLine} ${result.filing.why} ${printLine}`);
         }
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "Could not record the signature.");
+        setError(saveFailureMessage(cause, "Could not record the signature."));
       } finally {
         setBusy("");
       }

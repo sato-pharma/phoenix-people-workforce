@@ -17,6 +17,7 @@ import type {
 } from "@/lib/sales/closing-details-distributor-names";
 import type { ClosingDetailsTotals } from "@/lib/sales/monthly-closing-details";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 // The Details tab: every distributor invoice line behind the closing, with the Phoenix
 // brick -> area roll-up applied and an explicit flag for whether the row is inside the
@@ -145,7 +146,7 @@ export function ClosingDetailsPanel({ line, period, periodsInView = null, showCo
           setError(payload.error ?? "Failed to load details.");
         }
       } catch (caught) {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "Failed to load details.");
+        if (!cancelled) setError(readFailureMessage(caught, "Failed to load details."));
       } finally {
         if (!cancelled) setLoadedKey(requestKey);
       }
@@ -217,7 +218,7 @@ export function ClosingDetailsPanel({ line, period, periodsInView = null, showCo
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (caught) {
-      setExportError(caught instanceof Error ? caught.message : "Export failed.");
+      setExportError(readFailureMessage(caught, "Export failed."));
     } finally {
       setIsExporting(false);
     }

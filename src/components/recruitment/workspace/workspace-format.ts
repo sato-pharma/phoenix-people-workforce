@@ -203,8 +203,3 @@ export function filterQuery(filters: WorkspaceFilters): string {
 export function pageQuery(filters: WorkspaceFilters): string {
   return serializeWorkspaceFilters(filters).toString();
 }
-
-/** A plain, stable message from anything thrown. */
-export function errorText(error: unknown, fallback = "Something went wrong."): string {
-  return error instanceof Error && error.message ? error.message : fallback;
-}

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { getJson } from "@/components/recruitment/recruitment-fetch";
 import { pageHeaderKickerClassName, pageHeaderTitleClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type { InboxConversationSummary } from "@/lib/whatsapp-inbox/store";
 import { cn } from "@/lib/utils";
 
@@ -77,7 +78,7 @@ export function ApprovalsWhatsAppScreen({
     work.push(loadLists(), loadBroadcasts());
     Promise.all(work)
       .then(() => setLoadError(null))
-      .catch((caught: unknown) => setLoadError(caught instanceof Error ? caught.message : "Part of this tab could not be read."));
+      .catch((caught: unknown) => setLoadError(readFailureMessage(caught, "Part of this tab could not be read.")));
   }, [employees, loadBroadcasts, loadLists, tab]);
 
   return (

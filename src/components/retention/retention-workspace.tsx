@@ -56,6 +56,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type KindFilter = "all" | RetentionConversationKind;
 
@@ -212,7 +213,7 @@ export function RetentionWorkspace({
         themes: {},
       }));
     } catch (fetchError) {
-      setError(fetchError instanceof Error ? fetchError.message : "Network request failed.");
+      setError(saveFailureMessage(fetchError, "Network request failed."));
     } finally {
       setBusy(false);
     }
@@ -244,7 +245,7 @@ export function RetentionWorkspace({
       }
       setData(payload);
     } catch (fetchError) {
-      setError(fetchError instanceof Error ? fetchError.message : "Network request failed.");
+      setError(saveFailureMessage(fetchError, "Network request failed."));
     } finally {
       setBusy(false);
     }

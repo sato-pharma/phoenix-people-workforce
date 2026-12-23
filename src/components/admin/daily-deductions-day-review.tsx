@@ -17,6 +17,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { deductionsCategoryNames, type DeductionsCategory } from "@/lib/deductions/types.ts";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 const PANEL = cn("border border-slate-200 bg-white", adminPanelDepthClassName);
@@ -158,7 +159,7 @@ export function DailyDeductionsDayReview({ today }: { today: string }) {
       })
       .catch((loadError) => {
         if (!cancelled) {
-          setLoaded({ key: recordKey, record: null, error: loadError instanceof Error ? loadError.message : "Could not read that day." });
+          setLoaded({ key: recordKey, record: null, error: readFailureMessage(loadError, "Could not read that day.") });
         }
       });
     return () => {
@@ -198,7 +199,7 @@ export function DailyDeductionsDayReview({ today }: { today: string }) {
       setComment("");
       setReloadKey((key) => key + 1);
     } catch (pushError) {
-      setError(pushError instanceof Error ? pushError.message : "The deduction could not be pushed.");
+      setError(saveFailureMessage(pushError, "The deduction could not be pushed."));
     } finally {
       setPushing(false);
     }

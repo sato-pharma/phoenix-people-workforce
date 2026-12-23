@@ -27,6 +27,7 @@ import type {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 // Called directly from the BROWSER, not proxied through the Next.js server - the server only
@@ -304,7 +305,7 @@ export function DeviceUserMappingManager({
       setData(payload);
       await loadAgentHealth();
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Device user mappings failed to load.");
+      setError(readFailureMessage(loadError, "Device user mappings failed to load."));
     } finally {
       setRefreshing(false);
     }
@@ -383,7 +384,7 @@ export function DeviceUserMappingManager({
             "Make sure you're viewing this page on the machine running the agent.",
         );
       } else {
-        setError(syncError instanceof Error ? syncError.message : "Attendance sync failed.");
+        setError(saveFailureMessage(syncError, "Attendance sync failed."));
       }
     } finally {
       setSyncing(false);
@@ -409,7 +410,7 @@ export function DeviceUserMappingManager({
       setAgentHealth(payload.health ?? null);
       setNotice(payload.alreadyRunning ? "Local attendance agent is already running." : "Local attendance agent start requested.");
     } catch (startError) {
-      setError(startError instanceof Error ? startError.message : "Attendance agent failed to start.");
+      setError(saveFailureMessage(startError, "Attendance agent failed to start."));
     } finally {
       setStartingAgent(false);
     }
@@ -443,7 +444,7 @@ export function DeviceUserMappingManager({
       });
       setNotice(`Template upload complete: ${payload.imported ?? 0} imported, ${payload.failed ?? 0} failed.`);
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "Attendance device mapping upload failed.");
+      setError(saveFailureMessage(uploadError, "Attendance device mapping upload failed."));
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

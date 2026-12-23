@@ -20,6 +20,7 @@ import { isSyntheticDirectArea } from "@/lib/sales/closing-direct-area";
 import type { MonthlyClosingMatrix } from "@/lib/sales/monthly-distributor-import";
 import { filterMonthlyClosingMatrix } from "@/lib/sales/monthly-closing-matrix-cells";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 // Employee-portal render of the SAME Closing Matrix + Details view an admin sees at
 // /sales/monthly-closing — but scoped to the viewer (District/Regional/National Sales Manager,
@@ -204,7 +205,7 @@ export function PortalMonthlyClosingView({ matrix, office = null, line, availabl
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (caught) {
-      setExportError(caught instanceof Error ? caught.message : "Export failed.");
+      setExportError(readFailureMessage(caught, "Export failed."));
     } finally {
       setIsExporting(false);
     }

@@ -5,6 +5,7 @@ import * as React from "react";
 
 import { phxFormErrorClassName } from "@/components/ui/form-tokens";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 export const headerClassName =
   "bg-phx-accent-soft px-3 py-3 text-left text-phx-2xs font-black uppercase tracking-[0.16em] text-phx-ink-soft";
@@ -77,7 +78,7 @@ export function useSave() {
         afterwards?.();
         router.refresh();
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "That did not save. Try again.");
+        setError(saveFailureMessage(caught, "That did not save. Try again."));
       } finally {
         setBusy(false);
       }

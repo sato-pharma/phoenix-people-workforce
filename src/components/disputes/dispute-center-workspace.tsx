@@ -19,6 +19,7 @@ import {
   type DisputeCaseKind,
   type DisputeCaseState,
 } from "@/lib/dispute-center/types.ts";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 // THE DISPUTE CENTER — one screen over the three dispute modules, for both sides.
 //
@@ -235,7 +236,7 @@ function ReopenRequest({ dispute, onDone }: { dispute: DisputeCase; onDone: () =
                   setNote("");
                   await onDone();
                 } catch (requestError) {
-                  setError(requestError instanceof Error ? requestError.message : "That was not sent.");
+                  setError(saveFailureMessage(requestError, "That was not sent."));
                 } finally {
                   setBusy(false);
                 }
@@ -295,7 +296,7 @@ export function DisputeCenterWorkspace({
       setCases(payload.cases ?? []);
       setUnavailable(payload.unavailable ?? []);
     } catch (listError) {
-      setError(listError instanceof Error ? listError.message : "The disputes could not be loaded.");
+      setError(readFailureMessage(listError, "The disputes could not be loaded."));
     } finally {
       setLoading(false);
     }
@@ -311,7 +312,7 @@ export function DisputeCenterWorkspace({
       }
       setOpen(payload.case);
     } catch (caseError) {
-      setError(caseError instanceof Error ? caseError.message : "This dispute could not be opened.");
+      setError(readFailureMessage(caseError, "This dispute could not be opened."));
       setOpen(null);
     } finally {
       setOpenBusy(false);

@@ -18,6 +18,7 @@ import {
   phxFieldClassName,
   phxLabelTextClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 const panel = "border border-phx-line bg-white/95";
 const label = phxLabelTextClassName;
@@ -142,7 +143,7 @@ export function MappingLookupPanel() {
       if (payload.success && payload.result) setCodeResult(payload.result);
       else setCodeError(payload.error ?? "Lookup failed.");
     } catch (caught) {
-      setCodeError(caught instanceof Error ? caught.message : "Lookup failed.");
+      setCodeError(readFailureMessage(caught, "Lookup failed."));
     } finally {
       setCodeBusy(false);
     }
@@ -160,7 +161,7 @@ export function MappingLookupPanel() {
       if (payload.success && payload.result) setTerritoryResult(payload.result);
       else setTerritoryError(payload.error ?? "Lookup failed.");
     } catch (caught) {
-      setTerritoryError(caught instanceof Error ? caught.message : "Lookup failed.");
+      setTerritoryError(readFailureMessage(caught, "Lookup failed."));
     } finally {
       setTerritoryBusy(false);
     }

@@ -15,6 +15,7 @@ import {
 } from "@/lib/crm/visit-count-buckets";
 import { isWorkedTripDay } from "@/lib/crm/trip-day-meetings";
 import { humanizeCode } from "@/lib/format/code-label";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { formatDateValue, formatNumberValue } from "@/lib/i18n/format";
 import { type HiddenBorrowedCheckins, routeTripDay } from "@/lib/outstation/route-checkins";
 import { resolveWorkloadFreshness } from "@/lib/outstation/workload-freshness";
@@ -788,7 +789,7 @@ export function TripWorkloadEvidencePanel({
       } catch (error) {
         if (!cancelled) {
           setState({
-            error: error instanceof Error ? error.message : "Workload lookup failed.",
+            error: readFailureMessage(error, "Workload lookup failed."),
             sessionExpired: Boolean((error as { sessionExpired?: boolean })?.sessionExpired),
             status: "error",
           });

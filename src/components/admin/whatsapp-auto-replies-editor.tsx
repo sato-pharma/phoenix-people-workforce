@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AUTO_REPLY_BODY_MAX, autoReplyViolations } from "@/lib/recruitment/inbound/whatsapp-auto-replies";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * The messages the WhatsApp bot sends BY ITSELF — the ones around the questions rather than the
@@ -82,7 +83,7 @@ export function WhatsAppAutoRepliesEditor({ initialReplies }: Props) {
       applyServerReplies(json.replies ?? []);
       setNotice(successMessage);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusyKey(null);
     }

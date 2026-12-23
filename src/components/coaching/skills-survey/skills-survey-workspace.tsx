@@ -52,6 +52,7 @@ import {
   skillsSurveyYearsNotFilled,
   type SkillsSurveyTab,
 } from "@/lib/coaching/skills-survey/vocabulary";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 import {
@@ -95,7 +96,7 @@ function useSettingsSave() {
         router.refresh();
         return true;
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The settings could not be saved.");
+        setError(saveFailureMessage(cause, "The settings could not be saved."));
         return false;
       } finally {
         setSaving(false);

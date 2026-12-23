@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Phase = "idle" | "starting" | "processing" | "ready" | "error";
 
@@ -76,7 +77,7 @@ export function AsyncBackupDownload({
       setJobId(id);
       void poll(id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to start the export.");
+      setError(saveFailureMessage(e, "Failed to start the export."));
       setPhase("error");
     }
   }, [format, poll]);

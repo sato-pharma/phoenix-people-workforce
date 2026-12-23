@@ -64,6 +64,7 @@ import {
   offerLabelClassName,
   offerTextareaClassName,
 } from "@/components/offers/offer-ui";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { OFFER_BUILTIN_TEMPLATES, offerBuiltinTemplate } from "@/lib/offers/builtin-templates";
 import {
   OFFER_PLACEHOLDERS,
@@ -206,7 +207,7 @@ export function OfferTemplateDesigner({
       if (!response.ok) throw new Error(payload.message || "The preview could not be rendered.");
       setPreviewHtml(payload.html ?? "");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "The preview could not be rendered.", "error");
+      onReport(readFailureMessage(error, "The preview could not be rendered."), "error");
     }
   }, [blocks, font, fontSize, onReport, theme, variant]);
 
@@ -248,7 +249,7 @@ export function OfferTemplateDesigner({
       onTemplates(templates.map((t) => (t.id === saved.id ? saved : t)));
       onReport(`"${saved.name}" saved.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not save this template.", "error");
+      onReport(saveFailureMessage(error, "Could not save this template."), "error");
     } finally {
       setBusy(null);
     }
@@ -275,7 +276,7 @@ export function OfferTemplateDesigner({
         "success",
       );
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not create a template.", "error");
+      onReport(saveFailureMessage(error, "Could not create a template."), "error");
     } finally {
       setBusy(null);
     }
@@ -291,7 +292,7 @@ export function OfferTemplateDesigner({
       if (remaining[0]) loadTemplate(remaining[0]);
       onReport(`"${active.name}" deleted.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not delete this template.", "error");
+      onReport(saveFailureMessage(error, "Could not delete this template."), "error");
     } finally {
       setBusy(null);
     }
@@ -314,7 +315,7 @@ export function OfferTemplateDesigner({
       loadTemplate(restored);
       onReport(`"${restored.name}" has been restored to the design as it shipped.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not restore this design.", "error");
+      onReport(saveFailureMessage(error, "Could not restore this design."), "error");
     } finally {
       setBusy(null);
     }
@@ -332,7 +333,7 @@ export function OfferTemplateDesigner({
       );
       onReport(`New offers will now open on "${updated.name}".`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not change the default.", "error");
+      onReport(saveFailureMessage(error, "Could not change the default."), "error");
     } finally {
       setBusy(null);
     }

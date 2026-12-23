@@ -10,6 +10,7 @@ import { FormActions, FormError, FormField } from "@/components/ui/form-kit";
 import { phxButtonDangerDenseClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import type { VacationRequestRecord } from "@/lib/vacation/types";
 import { VACATION_DAY_PARTS, VACATION_STATUSES, VACATION_TYPES } from "@/lib/vacation/types";
@@ -80,7 +81,7 @@ export function VacationAdminControls({ backHref, row }: { backHref: string; row
       setMode("idle");
       router.refresh();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "The request could not be saved.");
+      setError(saveFailureMessage(saveError, "The request could not be saved."));
     } finally {
       setBusy(false);
     }
@@ -98,7 +99,7 @@ export function VacationAdminControls({ backHref, row }: { backHref: string; row
       router.push(backHref);
       router.refresh();
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "The request could not be deleted.");
+      setError(saveFailureMessage(deleteError, "The request could not be deleted."));
       setBusy(false);
     }
   }

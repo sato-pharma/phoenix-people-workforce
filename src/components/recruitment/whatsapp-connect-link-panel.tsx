@@ -6,6 +6,7 @@ import { useState } from "react";
 import { adminControlDepthClassName, adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
 import { RecruitmentPanel } from "@/components/recruitment/recruitment-premium";
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 // THE ONE-TIME WHATSAPP CONNECT LINK (S01, F-PLT-008; owner's choice, 13 Nov 2026). Connecting a
 // WhatsApp Business number to the intake happens on the handset, which has no Phoenix session, so the
@@ -35,7 +36,7 @@ export function WhatsAppConnectLinkPanel() {
       setMade({ expiresAt: body.expiresAt, url: `${window.location.origin}${body.path}` });
     } catch (caught) {
       setMade(null);
-      setError(caught instanceof Error ? caught.message : "The link could not be made.");
+      setError(saveFailureMessage(caught, "The link could not be made."));
     } finally {
       setBusy(false);
     }

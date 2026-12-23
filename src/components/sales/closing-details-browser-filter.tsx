@@ -24,6 +24,7 @@ import {
   type ClosingDetailsBrowserColumnKey,
   type ClosingDetailsBrowserRowsPayload,
 } from "@/lib/export/closing-details-browser-rows";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 // Monthly Closing → Details → "Filter in browser". Loads every row of the chosen line and month ONCE,
 // from /api/sales/monthly-closing/details/browser-rows (the Details tab's own loader, scoped and
@@ -153,7 +154,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
         setPreview(rows);
       })
       .catch((caught: unknown) => {
-        if (!cancelled) setQueryError(caught instanceof Error ? caught.message : "The filter could not run.");
+        if (!cancelled) setQueryError(readFailureMessage(caught, "The filter could not run."));
       })
       .finally(() => {
         if (!cancelled) setIsQuerying(false);
@@ -195,7 +196,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
       setOptions(nextOptions);
       setPhase({ kind: "ready", line: data.line, period: data.period, total: data.rows.length });
     } catch (caught) {
-      setPhase({ kind: "error", message: caught instanceof Error ? caught.message : "The rows could not be loaded." });
+      setPhase({ kind: "error", message: readFailureMessage(caught, "The rows could not be loaded.") });
     }
   }
 
@@ -225,7 +226,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (caught) {
-      setQueryError(caught instanceof Error ? caught.message : "The download could not be built.");
+      setQueryError(readFailureMessage(caught, "The download could not be built."));
     } finally {
       setIsDownloading(false);
     }

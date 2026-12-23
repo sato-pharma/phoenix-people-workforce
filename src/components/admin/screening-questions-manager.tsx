@@ -26,6 +26,7 @@ import {
 } from "@/lib/recruitment/inbound/whatsapp-screening-questions";
 import type { ScreeningQuestionAdminRow } from "@/lib/recruitment/inbound/whatsapp-screening-questions-admin";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = {
   initialError: string | null;
@@ -228,7 +229,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
       setRows((json.questions ?? []).map(fromServerRow));
       setError(null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(readFailureMessage(caught, String(caught)));
     } finally {
       setLoading(false);
     }
@@ -266,7 +267,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
       setRows((json.questions ?? []).map(fromServerRow));
       setNotice("Saved. The bot uses the new list on the very next reply.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setSaving(false);
     }
@@ -291,7 +292,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
       setRows((prev) => prev.filter((item) => item.clientKey !== row.clientKey));
       setNotice("Question deleted.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setDeletingKey(null);
     }

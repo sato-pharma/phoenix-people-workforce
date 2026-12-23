@@ -4,6 +4,7 @@ import { Camera, Loader2, Trash2, UploadCloud } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -56,7 +57,7 @@ export function EmployeePhotoEditor({
       router.refresh();
     } catch (err) {
       setPreview(null);
-      setError(err instanceof Error ? err.message : "Upload failed. Please try again.");
+      setError(saveFailureMessage(err, "Upload failed. Please try again."));
     } finally {
       setBusy(false);
       URL.revokeObjectURL(localPreview);
@@ -75,7 +76,7 @@ export function EmployeePhotoEditor({
       setPreview(null);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not remove the photo.");
+      setError(saveFailureMessage(err, "Could not remove the photo."));
     } finally {
       setBusy(false);
     }

@@ -31,6 +31,7 @@ import {
   phxLabelClassName,
 } from "@/components/ui/form-tokens";
 import { adminControlDepthClassName, adminPanelClassName, adminPanelHeaderClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = {
   pharmacyId: string;
@@ -438,7 +439,7 @@ export function PharmacyValidationCapture({
       onDone?.();
       router.refresh();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Something went wrong.");
+      setError(saveFailureMessage(submitError, "Something went wrong."));
     } finally {
       setBusy(false);
     }

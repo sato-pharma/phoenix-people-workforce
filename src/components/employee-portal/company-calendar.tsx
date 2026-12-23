@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 
 const emptySubscribe = () => () => {};
@@ -218,7 +219,7 @@ export function CompanyCalendar({
       try {
         await action();
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Action failed.");
+        setMessage(saveFailureMessage(error, "Action failed."));
       }
     });
   }

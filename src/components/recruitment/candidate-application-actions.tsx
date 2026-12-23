@@ -16,6 +16,7 @@ import { AlertCircle, Download, Loader2, Printer } from "lucide-react";
 import * as React from "react";
 
 import { Action, ActionLink } from "@/components/recruitment/workstation/workstation-look";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { fetchCandidateApplication, saveBytesAsPdf } from "@/lib/recruitment/whatsapp-application-client";
 import { candidateApplicationFileName, candidateApplicationPrintPath } from "@/lib/recruitment/whatsapp-application-file";
 import { cn } from "@/lib/utils";
@@ -40,7 +41,7 @@ export function CandidateApplicationActions({
       saveBytesAsPdf(application.bytes, application.fileName || candidateApplicationFileName(applicantName));
     } catch (error) {
       setProblem(
-        error instanceof Error && error.message.trim() !== "" ? error.message : "The application could not be produced right now.",
+        readFailureMessage(error, "The application could not be produced right now."),
       );
     } finally {
       setBusy(false);

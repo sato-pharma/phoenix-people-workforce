@@ -20,6 +20,7 @@ import { formatByteSize } from "@/components/whatsapp-inbox/inbox-format";
 import { inboxBubbleShadowClassName, inboxPaperClassName, LineChip } from "@/components/whatsapp-inbox/inbox-look";
 import { adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
 import { cairoStamp } from "@/components/recruitment/workspace/workspace-format";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type { InboxConversationSummary, InboxMessageView, InboxThread } from "@/lib/whatsapp-inbox/store";
 import { cn } from "@/lib/utils";
 
@@ -218,7 +219,7 @@ export function CandidateChat({
         await openChat(chats, chats[0].id, active);
       })
       .catch((error: unknown) => {
-        if (alive) setState({ message: error instanceof Error ? error.message : "The WhatsApp chat could not be loaded.", phase: "failed" });
+        if (alive) setState({ message: readFailureMessage(error, "The WhatsApp chat could not be loaded."), phase: "failed" });
       });
     return () => {
       alive = false;

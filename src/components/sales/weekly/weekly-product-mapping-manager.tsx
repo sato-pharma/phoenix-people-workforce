@@ -7,6 +7,7 @@ import type { WeeklyAliasKind, WeeklyProductAliasAdmin } from "@/lib/sales/weekl
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { CrmCard, CrmCardsOnPhone, CrmFacts } from "@/components/phoenix-crm/ui";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 
@@ -55,7 +56,7 @@ export function WeeklyProductMappingManager({
         if (payload?.success && payload.data) setData(payload.data);
         else setError(payload?.error ?? "Failed to load product mapping.");
       } catch (caught) {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "Failed to load product mapping.");
+        if (!cancelled) setError(readFailureMessage(caught, "Failed to load product mapping."));
       } finally {
         if (!cancelled) setBusy(false);
       }
@@ -83,7 +84,7 @@ export function WeeklyProductMappingManager({
       setError(payload?.error ?? "Save failed.");
       return false;
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Save failed.");
+      setError(saveFailureMessage(caught, "Save failed."));
       return false;
     } finally {
       setBusy(false);
@@ -136,7 +137,7 @@ export function WeeklyProductMappingManager({
       setDraft((prev) => ({ ...prev, productCode: suggestion.code }));
       setAiConfidence(typeof suggestion.confidence === "number" ? suggestion.confidence : null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "AI suggestion failed.");
+      setError(readFailureMessage(caught, "AI suggestion failed."));
     } finally {
       setAiBusy(false);
     }
@@ -173,7 +174,7 @@ export function WeeklyProductMappingManager({
         );
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Import failed.");
+      setError(saveFailureMessage(caught, "Import failed."));
     } finally {
       setBusy(false);
     }

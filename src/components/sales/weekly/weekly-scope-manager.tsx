@@ -7,6 +7,7 @@ import type { WeeklyProductScopeAdmin, WeeklyScopeAssignment } from "@/lib/sales
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { CrmCard, CrmCardsOnPhone, CrmFacts } from "@/components/phoenix-crm/ui";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 
@@ -39,7 +40,7 @@ export function WeeklyScopeManager({
         setError(payload?.error ?? "Failed to save.");
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to save.");
+      setError(saveFailureMessage(caught, "Failed to save."));
     } finally {
       setBusy(false);
     }

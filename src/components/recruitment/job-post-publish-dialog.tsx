@@ -9,6 +9,7 @@ import { JobPostLinkedInLinkButton } from "@/components/recruitment/job-post-lin
 import { FormError, FormField } from "@/components/ui/form-kit";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxSelectClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import { OWN_PICTURE_MAX_BYTES } from "@/lib/recruitment/job-posts/own-picture-limits";
 import { postLocation, type JobPostPlaces } from "@/lib/recruitment/job-posts/templates";
@@ -76,7 +77,7 @@ export function JobPostPublishDialog({ areaNoun, areas, draft, edits, line, plac
         setPicture(url);
       })
       .catch((err: unknown) => {
-        if (!controller.signal.aborted) setPictureError(err instanceof Error ? err.message : "The picture could not be drawn.");
+        if (!controller.signal.aborted) setPictureError(readFailureMessage(err, "The picture could not be drawn."));
       });
     return () => {
       controller.abort();
@@ -133,7 +134,7 @@ export function JobPostPublishDialog({ areaNoun, areas, draft, edits, line, plac
       setDone({ applyUrl: data.applyUrl, linkedInUrl: data.linkedInUrl ?? null, title: data.title ?? titleEn });
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The job post could not be published.");
+      setError(saveFailureMessage(err, "The job post could not be published."));
     } finally {
       setBusy(false);
     }

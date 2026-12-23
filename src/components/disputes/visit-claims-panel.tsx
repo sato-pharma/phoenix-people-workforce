@@ -13,6 +13,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { explainDayLabel } from "@/lib/dispute-center/explain-reasons";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import {
   UNLOGGED_COMMENT_MAX_CHARS,
   VISIT_CLAIM_STATUS_LABELS,
@@ -54,7 +55,7 @@ function useFetched<T>(url: string, version: number): Fetched<T> {
         if (live) setLoaded({ key, value: { data: payload.data as T, state: "ready" } });
       })
       .catch((error: unknown) => {
-        if (live) setLoaded({ key, value: { message: error instanceof Error ? error.message : "Unable to read the visits.", state: "error" } });
+        if (live) setLoaded({ key, value: { message: readFailureMessage(error, "Unable to read the visits."), state: "error" } });
       });
     return () => {
       live = false;
@@ -200,7 +201,7 @@ export function VisitClaimsDecider({
       setNote("");
       onDecided(result, decision);
     } catch (error) {
-      setOutcome({ text: error instanceof Error ? error.message : "Unable to decide these visits.", tone: "error" });
+      setOutcome({ text: saveFailureMessage(error, "Unable to decide these visits."), tone: "error" });
     } finally {
       setBusy(null);
     }

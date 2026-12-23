@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import type { DeductionMethod, MyDigest, MyDigestLine } from "@/lib/attendance/digest-service.ts";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { adminControlDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 // House rules this component is built to, not decorated with:
 //   • Square edges everywhere — owner rule 2026-09-04. No rounded-* classes.
@@ -122,7 +123,7 @@ export function WeeklyDigestPortal({ initialDigests, initialError, showAmounts }
       setDraft(null);
       await refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Your answer could not be saved.");
+      setError(saveFailureMessage(caught, "Your answer could not be saved."));
       await refresh();
     } finally {
       setBusyLineId(null);

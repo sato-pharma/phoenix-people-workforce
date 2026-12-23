@@ -61,6 +61,7 @@ import {
   type CustomTemplateGroup,
   type CustomTemplatePrintSides,
 } from "@/lib/hiring-pack/custom-templates";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 const inputClassName =
   "h-10 rounded-xl border-phx-line bg-white/95 text-sm shadow-sm focus:border-phx-accent-line focus:ring-phx-accent/15";
@@ -466,7 +467,7 @@ export function TemplateStudio({
         setSourceName(file.name);
         setName((current) => current || file.name.replace(/\.[^.]+$/, ""));
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "That file could not be read.");
+        setError(readFailureMessage(cause, "That file could not be read."));
       } finally {
         setReading(false);
         if (fileInputRef.current) fileInputRef.current.value = "";
@@ -555,7 +556,7 @@ export function TemplateStudio({
       clearDraft();
       await loadTemplates();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save the template.");
+      setError(saveFailureMessage(cause, "Could not save the template."));
     } finally {
       setSaving(false);
     }

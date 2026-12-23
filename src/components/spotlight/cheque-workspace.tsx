@@ -6,6 +6,7 @@ import type { ChequePayee } from "@/lib/spotlight/cheque-people";
 import { CHEQUE_MAX_PER_REQUEST, blankChequeInput, type ChequeInput } from "@/lib/spotlight/cheque-request";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { useCspNonce } from "@/components/security/csp-nonce-provider";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { withScriptNonce } from "@/lib/security/csp-nonce";
 import { cn } from "@/lib/utils";
 
@@ -219,7 +220,7 @@ export function ChequeWorkspace({ payees }: Props) {
       if (!response.ok) throw new Error(await readError(response, "The signature could not be saved."));
       setSignatureVersion((v) => v + 1);
     } catch (error) {
-      setSignatureError(error instanceof Error ? error.message : "The signature could not be saved.");
+      setSignatureError(saveFailureMessage(error, "The signature could not be saved."));
     } finally {
       setSignatureBusy(false);
     }
@@ -233,7 +234,7 @@ export function ChequeWorkspace({ payees }: Props) {
       if (!response.ok) throw new Error(await readError(response, "The signature could not be removed."));
       setSignatureVersion((v) => v + 1);
     } catch (error) {
-      setSignatureError(error instanceof Error ? error.message : "The signature could not be removed.");
+      setSignatureError(saveFailureMessage(error, "The signature could not be removed."));
     } finally {
       setSignatureBusy(false);
     }
@@ -258,7 +259,7 @@ export function ChequeWorkspace({ payees }: Props) {
         setPreviewError(null);
       } catch (error) {
         if (controller.signal.aborted) return;
-        setPreviewError(error instanceof Error ? error.message : "The preview could not be drawn.");
+        setPreviewError(readFailureMessage(error, "The preview could not be drawn."));
       } finally {
         if (!controller.signal.aborted) setPreviewing(false);
       }
@@ -299,7 +300,7 @@ export function ChequeWorkspace({ payees }: Props) {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (error) {
-      setDownloadError(error instanceof Error ? error.message : "The PDF could not be built.");
+      setDownloadError(readFailureMessage(error, "The PDF could not be built."));
     } finally {
       setDownloading(false);
     }

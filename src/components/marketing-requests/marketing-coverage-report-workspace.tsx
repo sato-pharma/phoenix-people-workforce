@@ -69,6 +69,7 @@ import { MARKETING_REQUEST_STATUS_LABEL, ROI_RESULT_STATUS_LABEL } from "@/lib/m
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminPanelHeaderClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 const moneyFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 function money(value: number) {
@@ -262,7 +263,7 @@ export function MarketingCoverageReportWorkspace({ isSuperAdmin }: { isSuperAdmi
           void runReport(initial);
         }
       } catch (error) {
-        if (!cancelled) setOptionsError(error instanceof Error ? error.message : "Unable to load filters.");
+        if (!cancelled) setOptionsError(readFailureMessage(error, "Unable to load filters."));
       }
     })();
     return () => {
@@ -1297,7 +1298,7 @@ function useExpandedPharmacies({
           onPharmaciesLoaded(loaded);
         }
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Unable to load target pharmacies.");
+        if (!cancelled) setError(readFailureMessage(err, "Unable to load target pharmacies."));
       } finally {
         if (!cancelled) setLoading(false);
       }

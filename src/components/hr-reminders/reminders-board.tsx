@@ -23,6 +23,7 @@ import {
   weekOf,
 } from "@/lib/hr-reminders/logic";
 import type { ReminderBoardData, ReminderView } from "@/lib/hr-reminders/types";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 type ViewKey = "notes" | "week" | "month";
@@ -127,7 +128,7 @@ export function RemindersBoard({ initial, initialOpenId }: { initial: ReminderBo
       });
       upsert(result.reminder);
     } catch (caught) {
-      setNotice(caught instanceof Error ? caught.message : "That could not be saved.");
+      setNotice(saveFailureMessage(caught, "That could not be saved."));
     } finally {
       setPendingId(null);
     }

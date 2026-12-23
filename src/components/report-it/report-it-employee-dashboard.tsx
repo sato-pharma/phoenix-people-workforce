@@ -18,6 +18,7 @@ import {
   phxFieldClassName,
   phxLabelClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 
 // ─── Premium design language (square corners, slate-900/orange) ──────────────
@@ -355,7 +356,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
       setTotal(data.total ?? 0);
       setOffset(off);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load reports.");
+      setError(readFailureMessage(e, "Failed to load reports."));
     } finally {
       setLoading(false);
     }

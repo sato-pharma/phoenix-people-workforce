@@ -97,6 +97,7 @@ import { photoFileTimeCaption, readPhotoFileTakenAt } from "@/lib/evidence/photo
 import { blankFrameRefusal } from "@/lib/outstation/blank-frame";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type MedicalTripOption = {
@@ -1266,9 +1267,7 @@ export function MobileOutstationWizard({
       } else {
         const geoError = error as Error;
         setMessage(
-          geoError instanceof Error
-            ? geoError.message
-            : "Unable to capture your current location.",
+          saveFailureMessage(geoError, "Unable to capture your current location."),
         );
       }
     } finally {
@@ -1318,7 +1317,7 @@ export function MobileOutstationWizard({
         return;
       }
       setMessage(
-        typedError instanceof Error ? typedError.message : "Unable to open the camera.",
+        readFailureMessage(typedError, "Unable to open the camera."),
       );
     } finally {
       setIsCapturingCarEvidence(false);
@@ -1415,7 +1414,7 @@ export function MobileOutstationWizard({
         return;
       }
       setMessage(
-        typedError instanceof Error ? typedError.message : "Unable to capture the live car photo.",
+        saveFailureMessage(typedError, "Unable to capture the live car photo."),
       );
     } finally {
       setIsCapturingCarEvidence(false);
@@ -1509,7 +1508,7 @@ export function MobileOutstationWizard({
       confirmToHim("Arrival photo uploaded. It is marked as uploaded, not captured live.");
     } catch (error) {
       setMessage(
-        error instanceof Error ? error.message : "Unable to upload the arrival photo.",
+        saveFailureMessage(error, "Unable to upload the arrival photo."),
       );
     } finally {
       URL.revokeObjectURL(objectUrl);
@@ -1547,7 +1546,7 @@ export function MobileOutstationWizard({
     } catch (error) {
       if (sequence === ticketPickSequenceRef.current) {
         setPickedTicketFiles([]);
-        setMessage(error instanceof Error ? error.message : "Unable to read the attached ticket. Attach it again.");
+        setMessage(readFailureMessage(error, "Unable to read the attached ticket. Attach it again."));
       }
     } finally {
       if (sequence === ticketPickSequenceRef.current) setIsReadingTickets(false);
@@ -1611,7 +1610,7 @@ export function MobileOutstationWizard({
             : await Promise.all(ticketFiles.map(prepareTicketAttachment));
         } catch (error) {
           setMessage(
-            error instanceof Error ? error.message : "Unable to read the attached ticket. Attach it again.",
+            readFailureMessage(error, "Unable to read the attached ticket. Attach it again."),
           );
           return;
         }

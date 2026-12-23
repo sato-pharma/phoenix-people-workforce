@@ -69,6 +69,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { adminPanelHeaderClassName, adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /** The person: a Recruitment candidate, or (id null) someone from outside kept on the calendar only. */
 export type ScheduleCandidate = { id: string | null; name: string; jobTitle?: string | null };
@@ -232,7 +233,7 @@ export function ScheduleInterviewDialog({
       setSaved(booking);
       onSaved?.(booking);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The interview could not be saved.");
+      setError(saveFailureMessage(reason, "The interview could not be saved."));
     } finally {
       setSaving(false);
     }

@@ -8,6 +8,7 @@ import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { Switch } from "@/components/ui/switch";
 import { phoenixRoles, type PhoenixRole } from "@/lib/auth/permissions";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 export type DistributionListView = {
   listKey: string;
@@ -94,7 +95,7 @@ export function DistributionListsCenter({
       // a list that silently resolved to nobody is the failure this screen exists to make visible.
       setMessage(`${resolved.label} saved — it now reaches ${resolved.emails.length} address(es).`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Failed to save the distribution list.");
+      setMessage(saveFailureMessage(error, "Failed to save the distribution list."));
     } finally {
       setSavingKey(null);
     }
@@ -120,7 +121,7 @@ export function DistributionListsCenter({
         current.map((alias) => (alias.aliasAddress === aliasAddress ? { ...alias, recordedAgeDays: 0 } : alias)),
       );
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Failed to record the alias membership.");
+      setMessage(saveFailureMessage(error, "Failed to record the alias membership."));
     } finally {
       setSavingKey(null);
     }

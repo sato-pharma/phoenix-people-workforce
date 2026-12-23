@@ -13,6 +13,7 @@ import type { ModuleLock } from "@/lib/auth/module-locks";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { moduleLabel } from "@/lib/navigation/module-catalog";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = {
   initialAccounts: LockableAccount[];
@@ -115,7 +116,7 @@ export function ModuleLocksManager({
       setHistory(json.history ?? []);
       setError(null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(readFailureMessage(caught, String(caught)));
     } finally {
       setLoading(false);
     }
@@ -161,7 +162,7 @@ export function ModuleLocksManager({
       setNote("");
       await refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setSaving(false);
     }
@@ -182,7 +183,7 @@ export function ModuleLocksManager({
       setNotice(`${moduleLabel(lock.moduleKey)} released for ${lock.loginId}.`);
       await refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setReleasing(null);
     }

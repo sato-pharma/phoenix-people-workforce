@@ -8,6 +8,7 @@ import { IncidentDrawer } from "@/components/admin/system-audit/incident-drawer"
 import { IncidentsFilters, type IncidentFilters, type PersonOption } from "@/components/admin/system-audit/incidents-filters";
 import { IncidentsTable } from "@/components/admin/system-audit/incidents-table";
 import { phxButtonGhostClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { incidentTotalsLine } from "@/lib/system-audit/incidents-display";
 import {
   SYSTEM_AUDIT_MAX_OFFSET,
@@ -108,7 +109,7 @@ function ExportButton({
     } catch (caught) {
       onMessage({
         tone: "error",
-        text: `The export did not finish — ${caught instanceof Error ? caught.message : "the download was interrupted"}.`,
+        text: `The export did not finish — ${readFailureMessage(caught, "the download was interrupted").replace(/\.$/, "")}.`,
       });
     } finally {
       setBusy(false);
@@ -154,7 +155,7 @@ export function IncidentsWorkspace({ initial }: { initial: IncidentsInitial }) {
       setPage(payload.page);
     } catch (caught) {
       if (controller.signal.aborted) return;
-      setError(`Unavailable — ${caught instanceof Error ? caught.message : "the request failed"}`);
+      setError(`Unavailable — ${readFailureMessage(caught, "the request failed")}`);
       setPage(null);
     } finally {
       if (pageAbort.current === controller) setLoading(false);
@@ -183,7 +184,7 @@ export function IncidentsWorkspace({ initial }: { initial: IncidentsInitial }) {
     } catch (caught) {
       if (controller.signal.aborted) return;
       setModules(null);
-      setModulesError(caught instanceof Error ? caught.message : "the request failed");
+      setModulesError(readFailureMessage(caught, "the request failed"));
     }
   }, []);
 

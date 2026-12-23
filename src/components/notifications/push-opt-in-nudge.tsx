@@ -5,6 +5,7 @@ import { BellRing, X } from "lucide-react";
 
 import { readHomeNotificationSettings } from "@/components/notifications/home-notification-settings";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { onesignalAppId, pushUnsupportedMessage, requestOneSignalPermission } from "@/lib/notifications/onesignal-client";
 // From the pure rules module, NOT from settings.ts — that file pulls in getSupabaseAdmin,
 // writeAuditLog and the `crypto` node built-in, none of which may reach a "use client" bundle.
@@ -96,7 +97,7 @@ export function PushOptInNudge() {
       }
     } catch (enableError) {
       setStatus("visible");
-      setError(enableError instanceof Error ? enableError.message : "Unable to enable push notifications right now.");
+      setError(readFailureMessage(enableError, "Unable to enable push notifications right now."));
     }
   }
 

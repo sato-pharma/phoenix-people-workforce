@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { CrmButton, CrmEmpty, CrmLoadError, CrmLoading, CrmShowMore, CrmTable, crmTdClassName, crmThClassName } from "@/components/phoenix-crm/ui";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { formatDateValue, formatNumberValue } from "@/lib/i18n/format";
 import type { DeskHistoryChoice } from "@/lib/outstation/approvals/desk-view";
 import type { DeskHistoryPage, SheetTrip } from "@/lib/outstation/approvals/history";
@@ -103,7 +104,7 @@ export function DeskHistory({
         if (!cancelled) setLoaded({ ...page, key });
       })
       .catch((error: unknown) => {
-        if (!cancelled) setFailed({ key, message: error instanceof Error ? error.message : "Unable to load the history." });
+        if (!cancelled) setFailed({ key, message: readFailureMessage(error, "Unable to load the history.") });
       });
     return () => {
       cancelled = true;
@@ -121,7 +122,7 @@ export function DeskHistory({
       const next = await readJson<DeskHistoryPage>(query(page.nextOffset));
       setLoaded((current) => (current?.key === page.key ? { ...next, claims: [...current.claims, ...next.claims], key: current.key } : current));
     } catch (caught) {
-      setFailed({ key, message: caught instanceof Error ? caught.message : "Unable to load the history." });
+      setFailed({ key, message: readFailureMessage(caught, "Unable to load the history.") });
     } finally {
       setMore(false);
     }
@@ -213,7 +214,7 @@ function SheetTrips() {
       const payload = await readJson<{ sheets: SheetTrip[] }>(`${ROUTE}?source=sheets`);
       setState({ error: null, loading: false, trips: Array.isArray(payload.sheets) ? payload.sheets : [] });
     } catch (caught) {
-      setState({ error: caught instanceof Error ? caught.message : "Unable to load the sheet trips.", loading: false, trips: null });
+      setState({ error: readFailureMessage(caught, "Unable to load the sheet trips."), loading: false, trips: null });
     }
   };
 

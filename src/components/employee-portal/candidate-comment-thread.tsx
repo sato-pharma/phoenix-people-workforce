@@ -8,6 +8,7 @@ import { personLabel, UNNAMED_AUTHOR_LABEL } from "@/lib/recruitment/person-labe
 import { CANDIDATE_COMMENT_MAX_LENGTH, type CandidateComment } from "@/lib/recruitment/types";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * What the managers above a CV have said about it.
@@ -87,7 +88,7 @@ export function CandidateCommentThread({
       setComments((prev) => [data.comment as CandidateComment, ...(prev ?? [])]);
       setDraft("");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to save your comment.");
+      setError(saveFailureMessage(caught, "Failed to save your comment."));
     } finally {
       setBusy(false);
     }
@@ -104,7 +105,7 @@ export function CandidateCommentThread({
       }
       setComments((prev) => (prev ?? []).filter((row) => row.id !== comment.id));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to delete that comment.");
+      setError(saveFailureMessage(caught, "Failed to delete that comment."));
     } finally {
       setBusy(false);
     }

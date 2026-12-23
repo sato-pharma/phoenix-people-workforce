@@ -11,6 +11,7 @@ import {
   type ShareTargetId,
 } from "@/lib/share/social-share";
 import type { RepRankStanding } from "@/lib/employee-portal/rep-rank";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * ONE STRIP: where he ranks, and the buttons that take it with him.
@@ -119,7 +120,7 @@ export function RepHonourStrip({ standing }: { standing: RepRankStanding | null 
       try {
         saveBlob(await render(format), `sato-performance-card.${format}`);
       } catch (cause) {
-        setNote(cause instanceof Error ? cause.message : "Your card could not be rendered.");
+        setNote(readFailureMessage(cause, "Your card could not be rendered."));
       } finally {
         setBusy(null);
       }
@@ -169,7 +170,7 @@ export function RepHonourStrip({ standing }: { standing: RepRankStanding | null 
       } catch (cause) {
         if (popup && !popup.closed) popup.close();
         // A share the person cancelled from the OS sheet is not an error worth shouting about.
-        const message = cause instanceof Error ? cause.message : "";
+        const message = readFailureMessage(cause, "");
         if (!/abort/i.test(message)) setNote(message || "The picture could not be shared.");
       } finally {
         setBusy(null);

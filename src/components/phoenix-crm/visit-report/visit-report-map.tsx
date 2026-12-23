@@ -33,6 +33,7 @@ import {
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
 } from "@/lib/google-maps/browser";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { loadOpenMap } from "@/lib/maps/open-map";
 import { formatDistance } from "@/lib/phoenix-crm/geo";
 import type { VisitReportRow } from "@/lib/phoenix-crm/visit-report-fields";
@@ -265,7 +266,7 @@ export function VisitReportMap({
         }
         setError(null);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The map could not draw the visits.");
+        setError(readFailureMessage(cause, "The map could not draw the visits."));
       }
     };
 

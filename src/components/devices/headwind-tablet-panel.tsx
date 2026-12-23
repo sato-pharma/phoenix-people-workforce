@@ -49,6 +49,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 type DeviceFact = { label: string; value: string };
@@ -76,10 +77,6 @@ function FactList({ facts }: { facts: DeviceFact[] }) {
       ))}
     </dl>
   );
-}
-
-function failureText(caught: unknown, fallback: string): string {
-  return caught instanceof Error && caught.message ? caught.message : fallback;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -157,7 +154,7 @@ function ActionsPanel({ deviceNumber, tabletName }: { deviceNumber: string; tabl
         ...own,
         armed: null,
         busy: null,
-        failure: failureText(caught, "Could not take that action on the tablet."),
+        failure: saveFailureMessage(caught, "Could not take that action on the tablet."),
         notice: null,
       });
     }
@@ -307,7 +304,7 @@ function MovementsPanel({ deviceNumber }: { deviceNumber: string }) {
       setSwitchResult({ message: result.message, ok: true });
       setRound((current) => current + 1);
     } catch (caught) {
-      setSwitchResult({ message: caught instanceof Error ? caught.message : "Could not switch movement history on.", ok: false });
+      setSwitchResult({ message: saveFailureMessage(caught, "Could not switch movement history on."), ok: false });
     } finally {
       setSwitching(false);
     }
@@ -456,7 +453,7 @@ function FilesPanel({ deviceNumber, tabletName }: { deviceNumber: string; tablet
       });
       setState({ ...own, armed: null, busy: null, failure: null, notice: result.message, round: own.round + 1 });
     } catch (caught: unknown) {
-      setState({ ...own, armed: null, busy: null, failure: failureText(caught, "Could not take that file off the rules."), notice: null });
+      setState({ ...own, armed: null, busy: null, failure: saveFailureMessage(caught, "Could not take that file off the rules."), notice: null });
     }
   }
 
@@ -482,7 +479,7 @@ function FilesPanel({ deviceNumber, tabletName }: { deviceNumber: string; tablet
         uploading: false,
       });
     } catch (caught: unknown) {
-      setState({ ...own, failure: failureText(caught, "Could not send that file to the tablets."), notice: null, uploading: false });
+      setState({ ...own, failure: saveFailureMessage(caught, "Could not send that file to the tablets."), notice: null, uploading: false });
     }
   }
 
@@ -505,7 +502,7 @@ function FilesPanel({ deviceNumber, tabletName }: { deviceNumber: string; tablet
           "separate from the pushed files listed above.",
       });
     } catch (caught: unknown) {
-      setState({ ...own, busy: null, failure: failureText(caught, "Could not open a session with this tablet."), notice: null });
+      setState({ ...own, busy: null, failure: saveFailureMessage(caught, "Could not open a session with this tablet."), notice: null });
     }
   }
 
@@ -701,7 +698,7 @@ function RecordingsPanel({ deviceNumber }: { deviceNumber: string }) {
       });
       setState({ ...own, busy: false, failure: null, notice: result.message, round: own.round + 1 });
     } catch (caught: unknown) {
-      setState({ ...own, busy: false, failure: failureText(caught, "Could not start a recording on this tablet."), notice: null });
+      setState({ ...own, busy: false, failure: saveFailureMessage(caught, "Could not start a recording on this tablet."), notice: null });
     }
   }
 
@@ -835,7 +832,7 @@ function WipePanel({ deviceNumber, tabletName }: { deviceNumber: string; tabletN
         ...own,
         armed: false,
         busy: false,
-        failure: failureText(caught, "Could not erase the company's data from that tablet."),
+        failure: saveFailureMessage(caught, "Could not erase the company's data from that tablet."),
         notice: null,
       });
     }
@@ -938,7 +935,7 @@ function AppsPanel({ deviceNumber }: { deviceNumber: string }) {
         ...own,
         armed: null,
         busy: null,
-        failure: failureText(caught, "Could not remove that app."),
+        failure: saveFailureMessage(caught, "Could not remove that app."),
         notice: null,
       });
     }
@@ -1059,7 +1056,7 @@ function RemoteScreenIdPanel({
       setState({
         ...own,
         busy: false,
-        failure: failureText(caught, "Could not record the tablet's remote screen ID."),
+        failure: saveFailureMessage(caught, "Could not record the tablet's remote screen ID."),
         notice: null,
       });
     }
@@ -1183,7 +1180,7 @@ function CustodyPanel(props: CustodyProps) {
       setState({ deviceNumber, ...NO_CUSTODY_PENDING, notice: "Done." });
       props.onChanged?.();
     } catch (caught: unknown) {
-      setState({ ...own, armedRevoke: false, busy: false, failure: failureText(caught, fallback) });
+      setState({ ...own, armedRevoke: false, busy: false, failure: saveFailureMessage(caught, fallback) });
     }
   }
 

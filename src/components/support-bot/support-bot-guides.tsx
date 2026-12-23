@@ -16,6 +16,7 @@ import { Loader2 } from "lucide-react";
 import { getJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { Action } from "@/components/recruitment/workstation/workstation-look";
 import { phxCheckInputClassName, phxLabelClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { SupportGuideView, SupportGuidesView } from "@/lib/support-bot/owner-admin";
 import { SUPPORT_ADMIN_API, type SupportBotLanguage } from "@/lib/support-bot/rules";
 import { cn } from "@/lib/utils";
@@ -57,7 +58,7 @@ export function SupportBotGuides({ onWaitingChange }: { onWaitingChange?: (waiti
       if (next) setView(next);
       setProblem(next ? null : "The guide pages could not be read just now.");
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The guide pages could not be read just now.");
+      setProblem(readFailureMessage(caught, "The guide pages could not be read just now."));
     }
   }, []);
 
@@ -112,7 +113,7 @@ export function SupportBotGuides({ onWaitingChange }: { onWaitingChange?: (waiti
       if (next) setView(next);
       setTicked(new Set());
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The pages were not approved.");
+      setProblem(saveFailureMessage(caught, "The pages were not approved."));
     } finally {
       setBusy(false);
     }
@@ -194,7 +195,7 @@ function GuideRow({
       const next = viewFrom(await postJson(`${SUPPORT_ADMIN_API}/guides`, { action: "withdraw", key: guide.key }));
       if (next) onChanged(next);
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The approval was not withdrawn.");
+      setProblem(saveFailureMessage(caught, "The approval was not withdrawn."));
     } finally {
       setWorking(false);
     }
@@ -275,7 +276,7 @@ function GuideCell({
       if (next) onChanged(next);
       onEdit(false);
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The page was not saved.");
+      setProblem(saveFailureMessage(caught, "The page was not saved."));
     } finally {
       setBusy(false);
     }

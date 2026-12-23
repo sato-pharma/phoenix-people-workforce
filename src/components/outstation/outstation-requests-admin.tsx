@@ -58,6 +58,7 @@ import {
   PortalRecordCard,
   PortalRecordFields,
 } from "@/components/employee-portal/portal-primitives";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type AdminAction = "approve" | "delete" | "fill-distance" | "reject";
@@ -891,7 +892,7 @@ export function OutstationRequestsAdmin({
       updateRequestInState(payload.request);
       setActionMessage(payload.message ?? "Outstation request approved for payroll.");
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Unable to approve outstation request.");
+      setActionError(saveFailureMessage(error, "Unable to approve outstation request."));
     } finally {
       setActing(null);
     }
@@ -923,7 +924,7 @@ export function OutstationRequestsAdmin({
       updateRequestInState(payload.request);
       setActionMessage(payload.message ?? "Outstation request rejected.");
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Unable to reject outstation request.");
+      setActionError(saveFailureMessage(error, "Unable to reject outstation request."));
     } finally {
       setActing(null);
     }
@@ -967,7 +968,7 @@ export function OutstationRequestsAdmin({
       );
     } catch (error) {
       setActionError(
-        error instanceof Error ? error.message : "Unable to recalculate the distance.",
+        saveFailureMessage(error, "Unable to recalculate the distance."),
       );
     } finally {
       setActing(null);
@@ -997,7 +998,7 @@ export function OutstationRequestsAdmin({
       if (detailRequestId === request.id) setDetailRequestId(null);
       setActionMessage(payload?.message ?? "Outstation expense deleted.");
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Unable to delete outstation request.");
+      setActionError(saveFailureMessage(error, "Unable to delete outstation request."));
     } finally {
       setActing(null);
     }

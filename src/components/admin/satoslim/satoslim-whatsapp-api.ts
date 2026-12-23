@@ -10,7 +10,3 @@ export async function satoslimWhatsAppCall<T>(path: string, init?: { method?: st
   if (!response.ok) throw new Error(json.message ?? json.error ?? `The server answered ${response.status}.`);
   return json;
 }
-
-export function errorText(caught: unknown): string {
-  return caught instanceof Error ? caught.message : String(caught);
-}

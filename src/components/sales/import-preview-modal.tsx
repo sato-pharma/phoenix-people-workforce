@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { Badge } from "@/components/ui/badge";
 import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
 import { Button } from "@/components/ui/button";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { customerKey, savedCustomerKeys } from "@/lib/sales/customer-key";
 import type { BrickSuggestionView, UnmappedCustomer } from "@/lib/sales/brick-suggestions";
 import type { ImportPreviewDiff } from "@/lib/sales/import-preview";
@@ -100,7 +101,7 @@ function SuggestionsSection({ suggestions }: { suggestions: BrickSuggestionView[
       if (okKeys.length > 0) setAccepted((prev) => new Set([...prev, ...okKeys]));
       setMessage(payload.message ?? payload.error ?? "Done.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Failed to add mappings.");
+      setMessage(saveFailureMessage(error, "Failed to add mappings."));
     }
   }
 

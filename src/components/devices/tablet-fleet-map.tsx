@@ -26,6 +26,7 @@ import {
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
 } from "@/lib/google-maps/browser";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { loadOpenMap } from "@/lib/maps/open-map";
 
 const FRAME = "border border-slate-200 bg-white px-4 py-3";
@@ -79,7 +80,7 @@ export function TabletFleetMap({
         setReady(true);
       })
       .catch((cause) => {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : "The map could not be loaded.");
+        if (!cancelled) setError(readFailureMessage(cause, "The map could not be loaded."));
       });
     return () => {
       cancelled = true;
@@ -155,7 +156,7 @@ export function TabletFleetMap({
         }
         setError(null);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The map could not draw the tablets.");
+        setError(readFailureMessage(cause, "The map could not draw the tablets."));
       }
     };
 

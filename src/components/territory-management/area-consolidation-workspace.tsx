@@ -11,6 +11,7 @@ import {
   portalInputClassName,
 } from "@/components/employee-portal/portal-primitives";
 import { LoadingSpinner } from "@/components/ui/loading-state";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type {
   AreaConsolidationCandidate,
   AreaConsolidationPreview,
@@ -107,7 +108,7 @@ export function AreaConsolidationWorkspace() {
       if (!response.ok) throw new Error(payload.message ?? "Could not load areas.");
       setCandidates(payload.candidates ?? []);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Could not load areas.");
+      setError(readFailureMessage(loadError, "Could not load areas."));
     } finally {
       setLoading(false);
     }
@@ -143,7 +144,7 @@ export function AreaConsolidationWorkspace() {
       if (!response.ok) throw new Error(payload.message ?? "Could not build the preview.");
       setPreview(payload.preview ?? null);
     } catch (previewError) {
-      setError(previewError instanceof Error ? previewError.message : "Could not build the preview.");
+      setError(readFailureMessage(previewError, "Could not build the preview."));
     } finally {
       setBusy(false);
     }
@@ -172,7 +173,7 @@ export function AreaConsolidationWorkspace() {
       await loadCandidates();
       await openPreview(preview.source.id);
     } catch (applyError) {
-      setError(applyError instanceof Error ? applyError.message : "Could not consolidate that area.");
+      setError(saveFailureMessage(applyError, "Could not consolidate that area."));
     } finally {
       setBusy(false);
     }
@@ -199,7 +200,7 @@ export function AreaConsolidationWorkspace() {
       await loadCandidates();
       await openPreview(preview.source.id);
     } catch (revertError) {
-      setError(revertError instanceof Error ? revertError.message : "Could not revert that consolidation.");
+      setError(saveFailureMessage(revertError, "Could not revert that consolidation."));
     } finally {
       setBusy(false);
     }

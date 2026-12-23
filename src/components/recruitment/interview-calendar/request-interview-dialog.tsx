@@ -24,6 +24,7 @@ import { MonthPicker, cursorFor, type MonthCursor } from "./month-picker";
 import { CV_LIMIT_BYTES, PersonPicker, initialPersonChoice, personLabel, personProblem, type PersonChoice } from "./person-picker";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 const MAX_ITEMS = 25;
 
@@ -108,7 +109,7 @@ export function RequestInterviewDialog({
       onCreated((created.request ?? created) as InterviewRequest);
       onClose();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The request could not be sent.");
+      setError(saveFailureMessage(reason, "The request could not be sent."));
       setBusy(false);
     }
   }

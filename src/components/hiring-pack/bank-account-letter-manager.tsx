@@ -18,6 +18,7 @@ import {
 } from "@/lib/hiring-pack/bank-account-letter";
 import type { BankLetterEmployee } from "@/lib/hiring-pack/bank-account-letter";
 import { ID_CARD_STATUS_LABELS } from "@/lib/hiring-pack/bank-letter-id-pages";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 // Tick the people the bank should open accounts for and download the Word letter. Everyone whose
@@ -140,7 +141,7 @@ export function BankAccountLetterManager({
         /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "sato-pharma-bank-accounts.docx";
       saveBlob(await response.blob(), fileName);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The letter could not be generated. Try again.");
+      setError(readFailureMessage(caught, "The letter could not be generated. Try again."));
     } finally {
       setBusy(false);
     }

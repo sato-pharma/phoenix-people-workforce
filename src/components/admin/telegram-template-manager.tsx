@@ -12,6 +12,7 @@ import {
   phxFieldClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 
@@ -269,7 +270,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
       }
       setNotice(successMessage);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Telegram template action failed.");
+      setError(saveFailureMessage(requestError, "Telegram template action failed."));
     } finally {
       setBusy(null);
     }

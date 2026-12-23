@@ -38,6 +38,7 @@ import {
   type RepDevelopmentSettings,
 } from "@/lib/coaching/rep-development/settings";
 import { appraisalKpis, fieldCoachingTitle, repDevelopmentTabs } from "@/lib/coaching/rep-development/vocabulary";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 import { FieldCoachingBoard } from "./field-coaching-board";
 import { RailNote, formatSignedDay } from "./rep-development-parts";
@@ -242,7 +243,7 @@ export function RepDevelopmentSettingsPanel() {
       setDraft(draftFrom(body.data.settings));
       setSaved(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The settings could not be saved. Please try again.");
+      setError(saveFailureMessage(cause, "The settings could not be saved. Please try again."));
     } finally {
       setSaving(false);
     }

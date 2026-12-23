@@ -19,6 +19,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cairoDateKey, cairoMinutesOfDay } from "@/lib/recruitment/interview-calendar-week";
 import type { MrRow } from "@/lib/recruitment/mr-hiring/rows";
 import type { MrBookingFact } from "@/lib/recruitment/mr-hiring/stage";
@@ -45,10 +46,6 @@ import { rejectionReasonLabels, rejectionReasons, type RejectionReason } from "@
 import { cn } from "@/lib/utils";
 
 const RATING_OPTIONS = [1, 2, 3, 4, 5].map((value) => ({ label: String(value), title: `${value} of 5`, value }));
-
-function errorText(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
-}
 
 // ─── A result at one step ─────────────────────────────────────────────────────
 
@@ -121,7 +118,7 @@ export function MrResultForm({
       });
       onDone();
     } catch (caught) {
-      setError(errorText(caught, "Could not record the result."));
+      setError(saveFailureMessage(caught, "Could not record the result."));
       setBusy(false);
     }
   }
@@ -280,7 +277,7 @@ export function MrRecommendationForm({
       });
       onDone();
     } catch (caught) {
-      setError(errorText(caught, "Could not save the recommendation."));
+      setError(saveFailureMessage(caught, "Could not save the recommendation."));
       setBusy(false);
     }
   }
@@ -368,7 +365,7 @@ function PersonPicker({ id, label, onChange, required, value }: { id: string; la
         setPeople(Array.isArray(data.people) ? (data.people as Person[]) : []);
         setError(null);
       } catch (caught) {
-        if (!cancelled) setError(errorText(caught, "Could not search for people."));
+        if (!cancelled) setError(readFailureMessage(caught, "Could not search for people."));
       }
     }, 250);
     return () => {
@@ -501,7 +498,7 @@ export function MrBookingForm({
       });
       onDone(typeof data.notice === "string" ? data.notice : null);
     } catch (caught) {
-      setError(errorText(caught, changing ? "Could not change the interview." : "Could not book the interview."));
+      setError(saveFailureMessage(caught, changing ? "Could not change the interview." : "Could not book the interview."));
       setBusy(false);
     }
   }

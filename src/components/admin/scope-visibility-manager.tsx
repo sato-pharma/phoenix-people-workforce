@@ -17,6 +17,7 @@ import {
   portalStackingTableClassName,
 } from "@/components/employee-portal/portal-primitives";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 const PRODUCT_LINES = ["Pedia", "CNS", "Anti Infective"] as const;
@@ -266,7 +267,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
         setSaveSuccess(false);
       }, 800);
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : String(err));
+      setSaveError(saveFailureMessage(err, String(err)));
     } finally {
       setSaving(false);
     }
@@ -281,7 +282,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
       const json = (await res.json()) as { overrides: UserScopeOverride[] };
       setRows(json.overrides ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(readFailureMessage(err, String(err)));
     } finally {
       setLoading(false);
     }
