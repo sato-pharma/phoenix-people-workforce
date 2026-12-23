@@ -516,6 +516,11 @@ async function checkAServerFault(): Promise<void> {
   await drainVisitOutbox(hopeless.deps);
   assert.equal(hopeless.held()[0]?.status, "refused", "🔴 after that many faults in a row he may log it again");
 
+  // Out of time after a server fault: the log says the server, not a phone with no signal.
+  const outOfTime = harness({ enabled: false, entries: [entry({ refusalCode: "internal_error", serverFaults: 3 })] });
+  await drainVisitOutbox(outOfTime.deps);
+  assert.deepEqual([outOfTime.reports[0]?.outcome, outOfTime.reportedCodes[0]], ["timed_out", "internal_error"]);
+
   // The proxy's own error page: no body, so the network layer names no refusal ("failed"), whatever the status.
   const noAnswer = harness({
     entries: [entry()],
