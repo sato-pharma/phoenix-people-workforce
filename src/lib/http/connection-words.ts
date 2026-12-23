@@ -1,4 +1,4 @@
-import { isBrowserNetworkFailureMessage } from "@/lib/error-monitor/browser-noise";
+import { isBrowserNetworkFailureMessage, withoutNamedHost } from "@/lib/error-monitor/browser-noise";
 
 /**
  * What a screen SAYS when a request failed.
@@ -38,13 +38,10 @@ const OTHER_NETWORK_FAILURE_MESSAGES = new Set([
   "Error in body stream",
 ]);
 
-/** Chrome names the host after its own words: "Failed to fetch (phoenix-hr.satopharma.com)" (seen 11 Nov 2026). */
-const NAMED_HOST = /\s\([^()\s]+\)$/;
-
 /** Is this the browser saying a request was cut off, and nothing else? Exact wording, never a loose match. */
 export function isConnectionFailure(error: unknown): boolean {
   const raw = error instanceof Error ? error.message : typeof error === "string" ? error : "";
-  const words = raw.trim().replace(NAMED_HOST, "");
+  const words = withoutNamedHost(raw.trim());
   return isBrowserNetworkFailureMessage(words) || OTHER_NETWORK_FAILURE_MESSAGES.has(words);
 }
 

@@ -80,6 +80,9 @@ export function runSystemAuditNoiseTests() {
   // ── Network: the browser's own words, client only ──────────────────────────────────────────────
   assert.equal(classifyAppErrorNoise(row({ message: "TypeError: Failed to fetch" })), "browser_network");
   assert.equal(classifyAppErrorNoise(row({ message: "Load failed" })), "browser_network");
+  assert.equal(classifyAppErrorNoise(row({ message: "Failed to fetch (phoenix-hr.satopharma.com)" })), "browser_network", "Chrome naming the host is the same words");
+  assert.equal(classifyAppErrorNoise(row({ source: "server", message: "Failed to fetch (phoenix-hr.satopharma.com)" })), null, "and on a SERVER row it is still a real fault");
+  assert.equal(classifyAppErrorNoise(row({ message: "Failed to fetch (visits)" })), null, "a word in brackets is not a host");
   assert.equal(
     classifyAppErrorNoise(row({ source: "server", message: "TypeError: Failed to fetch" })),
     null,

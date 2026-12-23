@@ -46,6 +46,7 @@ export function runConnectionWordsTests() {
   for (const words of [
     "Failed to fetch logs",
     "Failed to fetch managers",
+    "Failed to fetch (managers)",
     "Your Load failed twice",
     "Connection closed.",
     "A rejection reason is required.",
