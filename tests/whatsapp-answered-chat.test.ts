@@ -618,6 +618,7 @@ async function aUsernameSendersAnswers(): Promise<void> {
 function tellsOnePersonsCvs(): void {
   type Page = Record<string, string> | null;
   const read = (page: Page) => page && { fields: printed(page) };
+  const inCommon: Array<Record<string, string>> = [{ phone: "01000000001" }, { email: "family@example.test" }, {}];
   const him = { email: "karim@example.test", fullName: "Karim Fathy Nabil", phone: "01222222222" };
   for (const [expected, left, right, why] of [
     [true, HER, { fullName: "Sara Mahmoud" }, "the shorter name is inside the longer one, and nothing speaks against it"],
@@ -641,7 +642,7 @@ function tellsOnePersonsCvs(): void {
       ["Samer", "Sameer"], ["Amer", "Ameer"], ["Salem", "Saleem"], ["سامر", "Sameer"], ["عامر", "Ameer"], ["عمار", "Omar"], ["عامر", "Amr"],
       ["Osama", "أسماء"], ["Eman", "أيمن"], ["Mona", "منة"], ["كارم", "Kareem"], ["كامل", "Kamal"], ["Alaa", "علا"], ["نصر", "Nasser"], ["Sayed", "سعيد"], ["سالمة", "Salma"],
     ].flatMap(([one, another]) =>
-      [{ phone: "01000000001" }, { email: "family@example.test" }, {}].map((shared) => [
+      inCommon.map((shared) => [
         false, { ...shared, fullName: `${one} Adel Mahmoud` }, { ...shared, fullName: `${another} Adel Mahmoud` }, `${one} and ${another}, with ${Object.keys(shared)[0] ?? "nothing"} in common`,
       ] as [boolean, Page, Page, string]),
     ),
