@@ -13,7 +13,7 @@ import { rawProfileForDistributor } from "../src/lib/sales/normalizer/profiles.t
 import { normalizeAliasKey, normalizeCodeKey } from "../src/lib/sales/normalizer/resolvers.ts";
 import type { CodedRow, Crosswalks, NormalizeResult } from "../src/lib/sales/normalizer/types.ts";
 import { productPeriodPricesFromRows, repriceValue } from "../src/lib/sales/product-period-price.ts";
-import { applyPeriodConsolidation } from "../src/lib/sales/sales-upload.ts";
+import { applyPeriodConsolidation, buildReconciliation, pricedAtFiledMonth } from "../src/lib/sales/sales-upload.ts";
 
 // THE IMPORTER STORES EACH ROW'S VALUE AT THE PRICE OF ITS OWN MONTH — 2026-10-01.
 //
@@ -172,6 +172,20 @@ export async function runImportStoredValuePeriodPriceTests() {
     "filed under September it keeps its exact figure — repriceValue moves nothing the prices agree on",
   );
 
+  // The check shows the value the import stores (23 Dec 2026). EGD's November sheet carries no dates: the
+  // check read 114,797 and the batch went in at 133,265, because only the stored rows were re-priced.
+  const shown = pricedAtFiledMonth(undated, { kind: "ok", period: "2026-10", consolidate: true }, prices);
+  assert.deepEqual(shown.coded.map((r) => r.value), filed.coded.map((r) => r.value), "the check shows every row at the value it is stored at");
+  assert.deepEqual(shown.coded.map((r) => r.invoiceDate), ["", ""], "and still under the month the sheet gave it, which here is none");
+  assert.equal(
+    round2(buildReconciliation(shown).totalValue),
+    round2(OCTOBER_VALUE + 66_960),
+    "so the receipt's total is the batch's total",
+  );
+  assert.equal(pricedAtFiledMonth(undated, { kind: "missing" }, prices), undated, "with no month picked there is nothing to price at");
+  const dated: NormalizeResult = { ...undated, coded: [september!, october!] };
+  assert.equal(pricedAtFiledMonth(dated, { kind: "ok", period: "2026-10", consolidate: false }, prices), dated, "a sheet that dates its own rows is left alone");
+
   assert.equal(repriceValue(prices, SAGINKO, 0, "2026-09", "2026-10"), 0, "a value of 0 stays 0");
   assert.equal(repriceValue(prices, "ZZ999", 500, "2026-09", "2026-10"), 500, "an unknown product is never moved");
 
@@ -262,4 +276,12 @@ export async function runImportStoredValuePeriodPriceTests() {
     2,
     "both the analyze and the commit step re-price what they file under a picked month",
   );
+  // No figure a person reads is built from the rows before that price: one file, several files, check and receipt.
+  const figures = ["export async function analyzeMonthlyUpload(", "export async function commitMonthlyUpload(", "async function prepareUploadFiles("].map((signature) => sourceOf("sales-upload.ts", signature));
+  for (const step of figures) {
+    assert.match(step, /pricedAtFiledMonth\(/, "every step that shows figures prices them at the month they are filed under");
+    assert.doesNotMatch(step, /buildReconciliation\((rec\.)?result\b/, "the receipt is never built from the unpriced rows");
+    assert.doesNotMatch(step, /buildPreviewBreakdowns\(rec\.result\b/, "nor are the tables");
+    assert.doesNotMatch(step, /summarizePreview\([^)]*\b(rec\.)?result\b/, "nor is the preview");
+  }
 }

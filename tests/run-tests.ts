@@ -233,6 +233,7 @@ import { runOutstationExpenseImportTripIdTests } from "./outstation-expense-impo
 import { runOutstationExpenseTemplatePharmaciesTests } from "./outstation-expense-template-pharmacies.test.ts";
 import { runMarketingBulkImportAtomicityTests } from "./marketing-bulk-import-atomicity.test.ts";
 import { runSalesBulkImportGatingTests } from "./sales-bulk-import-gating.test.ts";
+import { runSalesUploadTogetherTests } from "./sales-upload-together.test.ts";
 import { runMarketingAccessGatesTests } from "./marketing-access-gates.test.ts";
 import { runMarketingProofUploadOfferTests } from "./marketing-proof-upload-offer.test.ts";
 import { runValidatedCustomerTransferTests } from "./validated-customer-transfer.test.ts";
@@ -4224,6 +4225,7 @@ await runTest("outstation expense import trip_id (R1 content-hash fallback)", ru
 await runTest("outstation expense template carries AM · PM · Pharmacies both ways", runOutstationExpenseTemplatePharmaciesTests);
 await runTest("marketing bulk-import atomicity", runMarketingBulkImportAtomicityTests);
 await runTest("sales bulk-import gating (idle/untouched never blocks Confirm & Import All)", runSalesBulkImportGatingTests);
+await runTest("sales upload: all files together (whose file it is, Office last, today's two ways kept)", runSalesUploadTogetherTests);
 await runTest("marketing access gates (bulk-upload preview/template + direct-tracking read)", runMarketingAccessGatesTests);
 await runTest("marketing approved list: the money transfer proof upload is offered only to whoever the server lets attach it, so a rep is never handed a Forbidden", runMarketingProofUploadOfferTests);
 await runTest("validated customer register + Direct Order transfer gates", runValidatedCustomerTransferTests);
