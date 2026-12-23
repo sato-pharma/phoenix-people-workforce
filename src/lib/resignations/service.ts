@@ -2336,10 +2336,36 @@ async function updateModernResignationDates(
   throw new Error("Unable to update resignation dates after removing unsupported optional columns.");
 }
 
+type SeatEndMove = { seat_id: string; vacant_from: string; vacant_from_before: string };
+
+/**
+ * Moves the organogram seat this exit closed to the new last working day + 1, with its vacant
+ * placeholder (public.phx_redate_au_seat_end). Without it the seat kept ending on the old day, so a
+ * month end could read vacant and a later Cancel found no span to reopen. Nobody still in a seat is
+ * moved, and a seat already refilled never runs over the next person.
+ *
+ * Called BEFORE the dates are written, because it finds the seat by the PREVIOUS date: a failure
+ * after it leaves the old date on the record, and saving again completes the change.
+ */
+async function moveSeatEndToNewLastWorkingDate(
+  supabase: SupabaseClient,
+  input: { employeeHrId: string; lastWorkingDate: string; previousLastWorkingDate: string | null },
+): Promise<SeatEndMove[]> {
+  if (!input.previousLastWorkingDate) return [];
+  const { data, error } = await supabase.rpc("phx_redate_au_seat_end", {
+    p_employee_hr_id: input.employeeHrId,
+    p_last_working_date: input.lastWorkingDate,
+    p_previous_last_working_date: input.previousLastWorkingDate,
+  });
+  if (error) throw schemaReadinessError("moving the organogram seat to the new last working day", error);
+  return (data as { seats_moved?: SeatEndMove[] } | null)?.seats_moved ?? [];
+}
+
 async function auditResignationDateUpdate(
   actor: string,
   record: Pick<ResignationRecord, "effectiveDate" | "employeeHrId" | "id" | "submittedDate">,
   dates: { effectiveDate: string; submittedDate: string },
+  seatsMoved: SeatEndMove[],
 ) {
   await writeRequiredAuditLog({
     actorLoginId: actor,
@@ -2348,6 +2374,7 @@ async function auditResignationDateUpdate(
     newValues: {
       effectiveDate: dates.effectiveDate,
       resignationId: record.id,
+      seatsMoved,
       submittedDate: dates.submittedDate,
     },
     oldValues: {
@@ -2398,8 +2425,13 @@ export async function updateResignationDates(
 
     const current = mapLegacyResignationEmployee(employee);
     const dates = normalizeResignationDateUpdate(input, current);
+    const seatsMoved = await moveSeatEndToNewLastWorkingDate(supabase, {
+      employeeHrId: employee.hr_id,
+      lastWorkingDate: dates.effectiveDate,
+      previousLastWorkingDate: dateOnly(employee.last_working_date),
+    });
     await updateEmployeeResignationDatesFallback(supabase, employee.hr_id, dates);
-    await auditResignationDateUpdate(actor, current, dates);
+    await auditResignationDateUpdate(actor, current, dates, seatsMoved);
     invalidateEmployeeDirectoryCache();
     invalidateExecutiveDashboardCache("resignation dates updated", ["resignations", "employees", "vacancies"]);
 
@@ -2428,11 +2460,16 @@ export async function updateResignationDates(
   }
   const current = mapResignation(row);
   const dates = normalizeResignationDateUpdate(input, current);
+  const seatsMoved = await moveSeatEndToNewLastWorkingDate(supabase, {
+    employeeHrId: row.employee_hr_id,
+    lastWorkingDate: dates.effectiveDate,
+    previousLastWorkingDate: dateOnly(row.last_working_date) ?? dateOnly(row.effective_date),
+  });
   const updatedRow = await updateModernResignationDates(supabase, row, dates, actor);
   const updatedRecord = mapResignation(updatedRow);
 
   await updateEmployeeResignationDatesFallback(supabase, updatedRecord.employeeHrId, dates);
-  await auditResignationDateUpdate(actor, current, dates);
+  await auditResignationDateUpdate(actor, current, dates, seatsMoved);
   invalidateEmployeeDirectoryCache();
   invalidateExecutiveDashboardCache("resignation dates updated", ["resignations", "employees", "vacancies"]);
 
