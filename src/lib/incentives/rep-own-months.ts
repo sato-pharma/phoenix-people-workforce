@@ -63,7 +63,7 @@ export function describeOwnMonths(input: {
       mine.length === 0
         ? "No month you worked is published yet, so no sales are counted for you so far."
         : `Your own sales are counted: ${mine.map(periodMonthLabel).join(", ")}.`,
-      "They are measured against the target of the whole semester, and reaching it earns the whole incentive.",
+      `${mine.length === 0 ? "Your sales" : "They"} are measured against the target of the whole semester, and reaching it earns the whole incentive.`,
     );
   }
   if (new Set(mine.map((period) => input.lines.get(period)).filter(Boolean)).size > 1) {
