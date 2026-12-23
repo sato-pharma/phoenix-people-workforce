@@ -114,6 +114,7 @@ export function TerritorySyncPanel({ canRun, showReconciliation }: { canRun: boo
         error?: string;
         report?: TerritorySyncReport | null;
         publishedPeriodsSkipped?: string[];
+        partlyPublishedPeriods?: string[];
       };
       if (!res.ok || !data.success) {
         setError(data.message ?? "The sync did not finish. Try again in a minute.");
@@ -123,7 +124,11 @@ export function TerritorySyncPanel({ canRun, showReconciliation }: { canRun: boo
       // report — say so in words rather than leaving the panel unchanged.
       if (data.report) setReport(data.report);
       else setReport(null);
-      if (!data.report || (data.publishedPeriodsSkipped?.length ?? 0) > 0) {
+      if (
+        !data.report ||
+        (data.publishedPeriodsSkipped?.length ?? 0) > 0 ||
+        (data.partlyPublishedPeriods?.length ?? 0) > 0
+      ) {
         setNotice(data.message ?? null);
       }
       await loadStatus();

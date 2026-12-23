@@ -1,6 +1,8 @@
 import { logError, logInfo } from "@/lib/observability/log";
 import { type ManagerAreaFinding, describeManagerAreaDrift } from "@/lib/org/manager-area-region";
 import { findManagerAreaDrift } from "@/lib/org/manager-area-region-check";
+import { normalizeClosingLine } from "@/lib/sales/monthly-closing-publication";
+import { listMonthlyClosingLines } from "@/lib/sales/monthly-distributor-import";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import {
@@ -29,9 +31,11 @@ import {
  * watching. There is also a standing instruction on record that Pedia and Anti-Infective July must
  * not be re-stamped, and July is published.
  *
- * So the scheduled run carries one guard the button does not: IT NEVER TOUCHES A PUBLISHED PERIOD.
- * A published month stays exactly as it was published, and correcting one remains a deliberate
- * human act through the existing Drilldown button. Everything still open is kept correct nightly.
+ * So IT NEVER TOUCHES A PUBLISHED LINE'S MONTH. A published closing stays exactly as it was
+ * published. A month where every closing line is published is not sent at all; in a month where only
+ * some are, `phx_sync_sos_run` itself leaves whole every sales file holding a published line and
+ * re-stamps the others (the owner's per-line freeze, 2026-11-10). Everything still open is kept
+ * correct nightly.
  *
  * Measured against production on 2026-08-29: 260 rows across 8 batches were drifted, all of them in
  * 2026-07 — the one published period — so this job's first run re-stamps nothing and reports the
@@ -49,8 +53,10 @@ export const SCHEDULED_TERRITORY_SYNC_ACTOR = "system:cron-territory-restamp";
 export type ScheduledTerritorySyncResult = {
   /** The full trailing window considered, oldest first. */
   window: string[];
-  /** Periods withheld because a closing has been published for them. Never re-stamped here. */
+  /** Periods withheld because every closing line of them has been published. Never re-stamped here. */
   publishedPeriodsSkipped: string[];
+  /** Periods re-stamped for their open lines only: at least one other line of them is published. */
+  partlyPublishedPeriods: string[];
   /** The periods actually passed to the re-stamp. */
   syncedPeriods: string[];
   restampedRows: number;
@@ -71,38 +77,55 @@ export type ScheduledTerritorySyncResult = {
   ranAt: string;
 };
 
-/**
- * Every period with at least one published closing line.
- *
- * Deliberately period-granular, not (period, line): `phx_sync_sos_run` takes periods only, so a
- * period with ANY line published must be withheld whole. Withholding too much is a stale open
- * period a human can fix; withholding too little rewrites a sent closing.
- */
-export async function listPublishedClosingPeriods(): Promise<string[]> {
+/** The closing lines ever published, by period: `2026-10` → {`anti infective`, `pedia`}. */
+export async function listPublishedClosingLines(): Promise<Map<string, Set<string>>> {
   const supabase = getSupabaseAdmin();
   // EVER published, deliberately — no `unpublished_at is null` filter here, unlike every
   // visibility reader. A month that was published and later withdrawn was still SENT, and its
   // numbers are still in someone's inbox; re-stamping its territories afterwards would rewrite a
   // closing people already have. Withholding too much is a stale open period a human can fix.
-  const { data, error } = await supabase.from("monthly_closing_publications").select("period");
+  const { data, error } = await supabase.from("monthly_closing_publications").select("period,normalized_line");
   if (error) {
     // Fail CLOSED. If we cannot prove which periods are published we must not re-stamp anything —
     // the whole safety property of this job is that it never moves a published closing.
     throw new Error(`Territory re-stamp aborted: could not read published closings (${error.message}).`);
   }
-  const periods = new Set<string>();
+  const byPeriod = new Map<string, Set<string>>();
   for (const row of data ?? []) {
-    const period = String((row as { period?: unknown }).period ?? "").trim();
-    if (period) periods.add(period);
+    const record = row as { period?: unknown; normalized_line?: unknown };
+    const period = String(record.period ?? "").trim();
+    if (!period) continue;
+    const lines = byPeriod.get(period) ?? new Set<string>();
+    lines.add(normalizeClosingLine(String(record.normalized_line ?? "")));
+    byPeriod.set(period, lines);
   }
-  return [...periods].sort();
+  return byPeriod;
 }
 
 /**
- * The periods a scheduled run may touch: the window minus every published period.
+ * The published periods, split by whether any closing line is still open in them. Pure.
  *
- * Pure and directly unit-tested — this single line is the entire safety guarantee, so it is kept
- * out of the database call so it can be proven without one.
+ * With no closing line to compare against, every published period counts as full: withholding too much
+ * is a stale open month, withholding too little rewrites a sent closing.
+ */
+export function splitPublishedPeriods(
+  publishedLines: ReadonlyMap<string, ReadonlySet<string>>,
+  closingLines: readonly string[],
+): { full: string[]; partial: string[] } {
+  const lines = closingLines.map((line) => normalizeClosingLine(line)).filter(Boolean);
+  const full: string[] = [];
+  const partial: string[] = [];
+  for (const [period, published] of publishedLines) {
+    (lines.some((line) => !published.has(line)) ? partial : full).push(period);
+  }
+  return { full: full.sort(), partial: partial.sort() };
+}
+
+/**
+ * The periods a scheduled run may touch: the window minus every fully published period.
+ *
+ * Pure and directly unit-tested, so it can be proven without a database. A partly published period
+ * passes; its published lines are held back inside `phx_sync_sos_run`, file by file.
  */
 export function selectUnpublishedPeriods(
   window: readonly string[],
@@ -122,12 +145,14 @@ export type SyncablePeriodWindow = {
   window: string[];
   /** The periods a re-stamp may touch. NEVER pass an empty array on to the RPC — see below. */
   syncablePeriods: string[];
-  /** Periods withheld because a closing has been published for them. */
+  /** Periods withheld because every closing line of them has been published. */
   publishedPeriodsSkipped: string[];
+  /** Syncable periods where some line is published: the files holding it stay as they are. */
+  partlyPublishedPeriods: string[];
 };
 
 /**
- * Resolve the window and withhold every published period. THE ONE DEFINITION OF THE GUARD.
+ * Resolve the window and withhold every fully published period. THE ONE DEFINITION OF THE GUARD.
  *
  * WHY IT IS SHARED, AND NOT A SECOND COPY. Until 2026-09-22 this guard lived only in
  * `runScheduledTerritorySync`, and the Drilldown's own Sync button called `syncTerritoryData` with
@@ -145,10 +170,12 @@ export type SyncablePeriodWindow = {
  */
 export async function resolveSyncablePeriods(monthsBack?: number, now?: Date): Promise<SyncablePeriodWindow> {
   const window = computeSyncPeriods(monthsBack ?? TERRITORY_SYNC_DEFAULT_MONTHS, now);
-  const published = await listPublishedClosingPeriods();
-  const syncablePeriods = selectUnpublishedPeriods(window, published);
+  const [published, closingLines] = await Promise.all([listPublishedClosingLines(), listMonthlyClosingLines()]);
+  const { full, partial } = splitPublishedPeriods(published, closingLines);
+  const syncablePeriods = selectUnpublishedPeriods(window, full);
   const publishedPeriodsSkipped = window.filter((period) => !syncablePeriods.includes(period));
-  return { window, syncablePeriods, publishedPeriodsSkipped };
+  const partlyPublishedPeriods = syncablePeriods.filter((period) => partial.includes(period));
+  return { window, syncablePeriods, publishedPeriodsSkipped, partlyPublishedPeriods };
 }
 
 /**
@@ -176,6 +203,7 @@ export async function runScheduledTerritorySync(
     window,
     syncablePeriods: syncedPeriods,
     publishedPeriodsSkipped,
+    partlyPublishedPeriods,
   } = await resolveSyncablePeriods(options.monthsBack, now);
 
   // Manager geography is checked on EVERY run, including the skip path below. It has nothing to do
@@ -203,6 +231,7 @@ export async function runScheduledTerritorySync(
     return {
       window,
       publishedPeriodsSkipped,
+      partlyPublishedPeriods,
       syncedPeriods,
       restampedRows: 0,
       refreshedBatches: 0,
@@ -242,6 +271,7 @@ export async function runScheduledTerritorySync(
   return {
     window,
     publishedPeriodsSkipped,
+    partlyPublishedPeriods,
     syncedPeriods,
     restampedRows: report.restampedRows,
     refreshedBatches: report.refreshedBatches,

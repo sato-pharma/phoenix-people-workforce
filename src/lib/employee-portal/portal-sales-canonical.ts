@@ -255,7 +255,7 @@ const loadAllCanonicalPortalSalesRows = cache(async (): Promise<CanonicalPortalS
         salesValue: aggregate.salesValue,
         targetValue: aggregate.targetValue,
         territory:
-          getMergedAreaName(aggregate.lineCode, aggregate.areaCode) ??
+          getMergedAreaName(aggregate.lineCode, aggregate.areaCode, aggregate.period) ??
           areaNames.get(aggregate.areaCode) ??
           aggregate.areaCode,
         year: Number(yearPart) || null,
