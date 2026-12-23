@@ -3915,7 +3915,7 @@ export const payrollManagementPageItems: readonly AdminToolsPageItem[] = [
     href: "/admin/payroll-copilot",
     icon: Sparkles,
     label: "Payroll Copilot",
-    description: "AI-assisted payroll assembly, review, and deduction recommendations.",
+    description: "Payroll assembly, review, and deduction recommendations.",
     permissions: [{ resource: "payroll" }],
     roles: ["CEO", "Super Admin"],
     excludedRoles: ["CEO"],

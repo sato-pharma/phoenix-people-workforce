@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
+import { payrollManagementPageItems } from "../src/config/system-navigation.ts";
 import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directory.ts";
 import { buildRowForEmployee } from "../src/lib/payroll/copilot/assemble.ts";
 import { evaluateEmployeeFlags } from "../src/lib/payroll/copilot/flags.ts";
@@ -17,6 +20,7 @@ import type {
 } from "../src/lib/payroll/copilot/types.ts";
 import { validateSalaryRows, type SalaryValidationRow } from "../src/lib/payroll/salary-import.ts";
 import type { PayrollSalarySource } from "../src/lib/payroll/salary-source-model.ts";
+import { stripComments } from "./support/comment-strip.ts";
 
 const PERIOD: CopilotPeriod = { month: 6, year: 2026 };
 
@@ -128,7 +132,40 @@ function rulesOf(flags: ReturnType<typeof evaluateEmployeeFlags>): string[] {
   return flags.map((flag) => flag.rule);
 }
 
+/** Nobody using Phoenix is told AI is involved (owner, 2026-08-04): the Copilot's pages and menu lines say what they do. */
+function assertCopilotNeverSaysAi() {
+  const menuItems = payrollManagementPageItems.filter((item) => item.href.startsWith("/admin/payroll-copilot"));
+  assert.equal(menuItems.length, 2, "both Payroll Copilot menu lines are read: the page itself and Insurance Wages");
+  for (const item of menuItems) {
+    assert.doesNotMatch(
+      `${item.label} ${item.description}`,
+      /\bAI\b/i,
+      `the menu line for ${item.href} must not tell anybody that AI is involved`,
+    );
+  }
+
+  const folders = ["src/components/payroll/copilot", "app/(admin)/admin/payroll-copilot"];
+  const screens = folders.flatMap((folder) =>
+    readdirSync(join(process.cwd(), folder), { recursive: true, encoding: "utf8" })
+      .filter((name) => name.endsWith(".tsx"))
+      .map((name) => join(process.cwd(), folder, name)),
+  );
+  assert.ok(
+    screens.some((path) => path.endsWith("payroll-copilot-workbench.tsx")),
+    "the Payroll Copilot page itself is among the screens read",
+  );
+  for (const path of screens) {
+    assert.doesNotMatch(
+      stripComments(readFileSync(path, "utf8")),
+      /\bAI\b|\bSparkles\b/,
+      `${path} must not tell anybody that AI is involved, in words or by the sparkle icon`,
+    );
+  }
+}
+
 export function runPayrollCopilotTests() {
+  assertCopilotNeverSaysAi();
+
   // --- assembly: green seed ---------------------------------------------------
   const green = buildRowForEmployee({
     employee: makeEmp(),
