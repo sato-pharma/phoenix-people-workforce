@@ -100,7 +100,7 @@ async function inTurns<T, R>(items: readonly T[], work: (item: T) => Promise<R>)
 export type CommentFailure = { code: number | null; subcode: number | null; reason: string };
 
 /** Which failure of a reading is told: the one that matters most, not the first to come back. */
-const WEIGHT = { blocked: 3, busy: 1, comment: 0, connection: 2 } as const;
+const WEIGHT: Record<ReturnType<typeof refusalKind>, number> = { answered: 0, blocked: 4, busy: 2, comment: 0, connection: 3, passing: 1 };
 
 /** `busy`: Meta said "too many calls" somewhere in this reading, whatever else went wrong: nothing more is asked or sent. */
 export type CommentReading =

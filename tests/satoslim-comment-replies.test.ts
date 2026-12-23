@@ -541,6 +541,9 @@ async function testReadingPages(): Promise<void> {
   // Two accounts refuse at once: the worse one is told, and "too many calls" is remembered all the same.
   const both = await readSatoslimComments(TOKEN, facebook, since, meta({ first: { data: [] } }, (path) => (path.startsWith("act_1374579301100593") ? { error: { code: 17, message: "too many" } } : path.startsWith("act_2588071191546915") ? { error: { code: 368, message: "restricted" } } : null)));
   assert.deepEqual([both.busy, both.failure?.code], [true, 368], "a worse failure never hides that Meta asked for a rest");
+  // Two posts are read at the same moment: the first is refused by a block, the second by Meta's own passing trouble.
+  const thenPassing = await readSatoslimComments(TOKEN, facebook, since, meta({ first: { data: [] } }, (path) => gone(368)(path) ?? (path.startsWith(`${post}/comments`) ? { error: { code: 1, message: "try later" } } : null)));
+  assert.equal(thenPassing.failure?.code, 368, "a passing fault read after a block never hides the block");
   const asked: string[] = [];
   const dying = await readSatoslimComments(TOKEN, facebook, since, meta({ first: { data: [row("a", "2026-12-23T11:00:00+0000")] } }, (path) => (asked.push(path), path.startsWith("act_1374579301100593") ? { error: { code: 190, message: "expired" } } : null)));
   assert.ok(dying.failure?.code === 190 && !asked.some((path) => path.includes("/comments")), "a dead token ends the reading there and then: no post is asked for after it");

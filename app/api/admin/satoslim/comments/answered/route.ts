@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     await writeAuditLog({
       actorLoginId: satoslimActor(access),
       entityId: commentId,
-      entityType: "satoslim_comment",
+      entityType: "satoslim_comment_replies",
       newValues: { answered },
       summary: answered ? "Marked a comment under Satoslim's posts answered by a person." : "Put a comment under Satoslim's posts back on the waiting list.",
     });
