@@ -8,6 +8,7 @@ import {
   der,
   parseTimeStampResponse,
   requestTimestamp,
+  stampRecord,
 } from "../src/lib/documents/trusted-timestamp.ts";
 
 // Trusted timestamps (owner, 14 Dec 2026: "Trusted timestamps (FreeTSA, DigiCert)") — each accepted offer
@@ -99,6 +100,10 @@ export async function runTrustedTimestampTests() {
     "keys sorted at every level, undefined dropped — otherwise a re-check of the same record would not match its stamp",
   );
   assert.equal(canonicalJson({ name: "عمر" }), '{"name":"عمر"}', "Arabic answers stay as written");
+  assert.equal(canonicalJson({ at: new Date("2026-12-23T10:00:00Z") }), '{"at":"2026-12-23T10:00:00.000Z"}', "a Date is its time, never {}");
+  const holdsItself: Record<string, unknown> = {};
+  holdsItself.self = holdsItself;
+  assert.equal(await stampRecord({ record: holdsItself, subjectId: "x", subjectType: "resignation" }), "not_saved", "a record that cannot be written out never fails the save it follows");
 
   // --- FreeTSA down → DigiCert; both down → a failure, never a throw ----------------------------
   const hangUp = await serve((req) => req.socket.destroy());

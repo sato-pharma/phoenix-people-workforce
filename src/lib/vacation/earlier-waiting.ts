@@ -96,7 +96,8 @@ export async function loadEarlierWaitingRequest(request: {
   }
 }
 
-async function readEarlierWaitingRequest(request: {
+/** The same read, throwing on failure: for a door where an earlier waiting request BLOCKS the approval. */
+export async function readEarlierWaitingRequest(request: {
   employeeHrId: string;
   id: string;
   startDate: string;

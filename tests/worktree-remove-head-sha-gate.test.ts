@@ -171,7 +171,7 @@ export function runWorktreeRemoveHeadShaGateTests() {
       "the open-PR read is REST: `gh pr list` is GraphQL, which a cloud session is refused",
     );
     // The document guard names every kind the owner's rule names, not only spreadsheets and PDFs.
-    assert.match(source, /\\\.\(xlsx\|xlsm\|xls\|pdf\|docx\|doc\|html\|svg\)\$\/i\.test\(entry\.name\)/, "Word, HTML and SVG files are held like spreadsheets and PDFs");
+    assert.match(source, /\\\.\(xlsx\|xlsm\|xls\|pdf\|html\?\|docx\?\|svg\)\$\/i\.test\(entry\.name\)/, "Word, HTML and SVG files are held like spreadsheets and PDFs");
     assert.match(source, /verdict\.reason === "stranded"/, "and so must the stranded refusal");
 
     // The condition must no longer be assembled inline, or the fixtures above pin a copy nobody runs.

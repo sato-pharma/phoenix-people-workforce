@@ -73,6 +73,13 @@ const FROZEN: Array<{ what: string; tool: string; input: Record<string, unknown>
   { what: "a shell write into the app", tool: "Bash", input: { command: "rm -rf mobile/src/components/ui.tsx" } },
   { what: "a redirect into the app", tool: "Bash", input: { command: "echo '{}' > mobile/app.json" } },
   { what: "an in-place sed", tool: "Bash", input: { command: "sed -i 's/a/b/' mobile/src/theme/colors.ts" } },
+  // 23 Dec 2026: the folder ITSELF, a `cd` into it, and the name in another case all passed before.
+  { what: "a delete of the whole folder", tool: "Bash", input: { command: "rm -rf mobile" } },
+  { what: "a git rm of the whole folder", tool: "Bash", input: { command: "git rm -r mobile" } },
+  { what: "a checkout over the whole folder", tool: "Bash", input: { command: "git checkout main -- mobile" } },
+  { what: "a write after a cd into the app", tool: "Bash", input: { command: "cd mobile && rm -rf src/app" } },
+  { what: "a PowerShell delete of the folder", tool: "PowerShell", input: { command: "Remove-Item -Recurse -Force mobile" } },
+  { what: "the folder spelled with a capital", tool: "Write", input: { file_path: "Mobile/app.json" } },
 ];
 
 /**
@@ -91,6 +98,13 @@ const NOT_FROZEN: Array<{ what: string; tool: string; input: Record<string, unkn
   { what: "a commit message that names the freeze", tool: "Bash", input: { command: 'git commit -m "docs(agents): the mobile app is frozen"' } },
   { what: "a status read of the mobile CI check", tool: "Bash", input: { command: "gh pr checks 4800" } },
   { what: "another tool entirely", tool: "Read", input: { file_path: "mobile/app.json" } },
+  { what: "listing the folder", tool: "Bash", input: { command: "ls mobile" } },
+  { what: "a read after a cd into it", tool: "Bash", input: { command: "cd mobile && git log --oneline -3" } },
+  {
+    what: "an add and a commit whose message says mobile",
+    tool: "Bash",
+    input: { command: 'git add -A && git commit -m "fix(ui): fits the screen, mobile and desktop"' },
+  },
 ];
 
 export function runMobileFreezeTests() {

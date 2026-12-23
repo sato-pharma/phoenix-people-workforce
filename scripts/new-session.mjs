@@ -409,12 +409,11 @@ function dropModulesJunction(dir) {
   return fs.existsSync(nm) ? "could not unlink" : "unlinked";
 }
 
-// Never delete a spreadsheet or a PDF, even a stray untracked one in a folder
-// being cleaned up. Junctions are stepped over, never walked into — following
-// one would scan the primary's whole node_modules.
-// Word, HTML and SVG files are held the same way since 23 Dec 2026: the owner's rule names all of them
-// ("never delete an HTML, PDF, XLSX/XLSM/XLS, DOCX/DOC or SVG file, anywhere"), and a gitignored one
-// passed this refusal and went with the folder.
+// Never delete a spreadsheet, a PDF or a document, even a stray untracked one in a
+// folder being cleaned up: the standing rule names HTML, PDF, XLSX/XLSM/XLS, DOCX/DOC
+// and SVG (owner, 2026-09-14), and until 23 Dec 2026 this looked for the first four
+// only — a gitignored report.html went with the folder. Junctions are stepped over,
+// never walked into — following one would scan the primary's whole node_modules.
 function findSpreadsheets(dir) {
   const hits = [];
   const walk = (d) => {
@@ -430,7 +429,7 @@ function findSpreadsheets(dir) {
       if (entry.isDirectory()) {
         if (entry.name === "node_modules" || entry.name === ".git" || entry.name === ".next") continue;
         walk(full);
-      } else if (/\.(xlsx|xlsm|xls|pdf|docx|doc|html|svg)$/i.test(entry.name)) {
+      } else if (/\.(xlsx|xlsm|xls|pdf|html?|docx?|svg)$/i.test(entry.name)) {
         hits.push(full);
       }
     }
@@ -459,21 +458,24 @@ if (args.includes("--remove")) {
   console.log("\nRemoving " + dir + "  (" + entry.branch + ")\n");
 
   // Three refusals, in the order that a mistake would hurt most.
-  const strays = findSpreadsheets(dir).filter((f) => {
-    try {
-      execFileSync("git", ["ls-files", "--error-unmatch", path.relative(dir, f)], {
-        cwd: dir,
-        stdio: "ignore",
-      });
-      return false; // tracked — an identical copy is already in the repo
-    } catch {
-      return true; // untracked — this is the only copy there is
-    }
-  });
+  // Tracked = an identical copy is already in the repo; untracked = this is the only copy there
+  // is. ONE listing, not one git process per file: the repo tracks hundreds of svg and html files.
+  // An index that cannot be read leaves the set empty, so every hit counts as a stray: it refuses.
+  let tracked = new Set();
+  try {
+    tracked = new Set(
+      execFileSync("git", ["ls-files", "-z"], { cwd: dir, encoding: "utf8", maxBuffer: 1 << 28 })
+        .split("\0")
+        .filter(Boolean),
+    );
+  } catch {
+    /* every hit below is then a stray */
+  }
+  const strays = findSpreadsheets(dir).filter((f) => !tracked.has(path.relative(dir, f).split(path.sep).join("/")));
   if (strays.length) {
-    console.error("  REFUSED — untracked documents (spreadsheets, PDFs, Word, HTML, SVG) live here and are the only copy:");
+    console.error("  REFUSED — untracked spreadsheets, PDFs or documents live here and are the only copy:");
     for (const f of strays) console.error("    " + f);
-    fail("move them out first (spreadsheets and PDFs go in the repo's xlsx/ folder), then remove this worktree.");
+    fail("move them out first (a spreadsheet goes in the repo's xlsx/ folder), then remove this worktree.");
   }
 
   const dirty = execFileSync("git", ["status", "--porcelain", "-uall"], {

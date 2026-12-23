@@ -162,9 +162,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   const outcome = await submitWebsiteApplication({
     attachment: { bytes, fileName: attachmentMeta.fileName, mimeType: attachmentMeta.mimeType },
     classification: validation.classification,
-    email: raw.email.trim(),
-    fullName: raw.fullName.trim(),
-    phone: raw.phone.trim(),
+    // As validated: a name padded with megabytes of spaces passed the length check and was stored whole.
+    email: validation.applicant.email,
+    fullName: validation.applicant.fullName,
+    phone: validation.applicant.phone,
     role,
     sourceRef: String(form.get("ref") ?? "") || null,
   });
