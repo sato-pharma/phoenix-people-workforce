@@ -6,7 +6,9 @@ import JSZip from "jszip";
 import { GET as webhookHandshake, POST as webhookPost } from "../app/api/webhooks/facebook/route.ts";
 import { ingestInboundCv, type InboundCvIntakeInput } from "../src/lib/recruitment/inbound/cv-intake-service.ts";
 import { facebookApplicantForCv, sameApplicantName } from "../src/lib/recruitment/inbound/facebook-cv-join.ts";
-import { checkFacebookLeads, FACEBOOK_LEADS_CALLBACK_URL } from "../src/lib/recruitment/inbound/facebook-lead-catch-up.ts";
+import { hiringFormDraft, readFacebookHiringForms } from "../src/lib/recruitment/inbound/facebook-form-draft.ts";
+import { makeFacebookHiringForms } from "../src/lib/recruitment/inbound/facebook-form-maker.ts";
+import { checkFacebookLeads, FACEBOOK_LEADS_CALLBACK_URL, runFacebookLeadCheck } from "../src/lib/recruitment/inbound/facebook-lead-catch-up.ts";
 import {
   ensureInstantFacebookLeads,
   FacebookGraphError,
@@ -32,6 +34,7 @@ import {
 } from "../src/lib/recruitment/inbound/facebook-lead-parse.ts";
 import { MATCH_REASON_LABEL } from "../src/lib/recruitment/inbound/recruitment-notify.ts";
 import { decideWhatsAppCvFollowUps } from "../src/lib/recruitment/inbound/whatsapp-cv-follow-ups.ts";
+import { invalidateQuestionPromptCache } from "../src/lib/recruitment/inbound/whatsapp-question-prompts-store.ts";
 import { resetPlacementAreaCache } from "../src/lib/recruitment/workspace/placements-db.ts";
 import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
 
@@ -54,6 +57,9 @@ import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgres
  *   8. the CV they then send on WhatsApp joins their form's record only when the number, the name and an open
  *      record with no CV all agree. A number alone never joins two people (owner, 30 Aug and 23 Dec 2026).
  *      The name is the CV's own, never the chat's, and a CV that prints somebody else's contacts is theirs.
+ *   9. Phoenix makes one form for each open job title (owner, 23 Dec 2026: "AUTOMATE THAT"), once for ever: never
+ *      one that is on the Page already, never one it made before, never two at once, never before the Page
+ *      accepted Meta's terms, and never at the cost of a lead. What it asks, it can read back.
  */
 
 const PAGE = "111000111000";
@@ -720,6 +726,210 @@ async function joinsTheirWhatsAppCv() {
   assert.doesNotMatch(MATCH_REASON_LABEL.facebook_applicant, /_/, "a person reads words, never the stored code");
 }
 
+const FIELD_JOBS = ["medical_rep", "district_manager", "area_regional_manager", "national_sales_manager", "sales"];
+const ASKED = { experience: [...FIELD_JOBS, "human_resources", "office_coordinator", "other"], region: FIELD_JOBS };
+
+function writesAFormItCanRead() {
+  const audiences = new Map(Object.entries(ASKED));
+  for (const [jobTitle, role, asksWhere] of [
+    ["Medical Representative", "medical_rep", true],
+    ["District Sales Manager", "district_manager", true],
+    ["HR Operations Specialist", "human_resources", false],
+    ["Office Coordinator", "office_coordinator", false],
+  ] as const) {
+    const draft = hiringFormDraft({ audiences, jobTitle, whatsappNumber: "201000000009" });
+    const made = form({ id: FORM, name: draft.name, questions: draft.questions.map((question) => ({ ...question, key: question.key ?? question.type.toLowerCase() })) });
+    assert.equal(isHiringForm({ name: made.name, questions: [] }), true, `"${made.name}" is known by its name alone`);
+    assert.equal(facebookFormRole(made.name), role);
+    assert.deepEqual(draft.questions.slice(0, 4).map((question) => question.type), ["FULL_NAME", "PHONE", "EMAIL", "CITY"]);
+    assert.doesNotMatch(JSON.stringify(draft), /salary|income|wage|earn/i, "Meta refuses a question about income");
+    assert.match(draft.lastScreen.url, /^https:\/\/wa\.me\/201000000009\?text=Hello/);
+    assert.ok(decodeURIComponent(draft.lastScreen.url).includes(jobTitle), "the message they send names the job");
+
+    const where = made.questions.find((question) => question.key === "work_governorate");
+    assert.equal(where !== undefined, asksWhere, `${jobTitle}: the governorate is asked of the jobs the WhatsApp questions ask`);
+    if (where) assert.equal(where.options.length, 27);
+    const years = made.questions.find((question) => question.key === "years_of_experience");
+    assert.ok(years, jobTitle);
+
+    // Whatever they pick is filed, by the option's key as by its words.
+    for (const option of where?.options ?? []) {
+      for (const value of [option.key, option.value]) {
+        const person = readFacebookApplicant({ form: made, lead: lead({ field_data: [{ name: where!.key, values: [value] }], id: LEAD }) });
+        assert.ok(person.regionCode, `${option.value} is a region`);
+        assert.deepEqual(person.unfiled, []);
+        assert.equal(person.residence, null, "where they want to work is never where they live");
+      }
+    }
+    for (const option of years.options) {
+      const person = readFacebookApplicant({ form: made, lead: lead({ field_data: [{ name: years.key, values: [option.key] }], id: LEAD }) });
+      assert.equal(person.experienceLabel, option.value);
+      assert.equal(person.roleFamily, role);
+    }
+  }
+}
+
+async function makesTheForms() {
+  const now = new Date("2026-12-23T01:00:00.000Z");
+  const later = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+  const page = { id: PAGE, name: null, token: "page-key" };
+  const REP = "Hiring - Medical Representative";
+  const HR = "Hiring - HR Operations Specialist";
+  const vacancies = () => [
+    { created_at: "2026-11-01", id: "r1", job_title: "Medical Representative", status: "req_open" },
+    { created_at: "2026-11-02", id: "r2", job_title: "medical  representative ", status: "req_published" },
+    { created_at: "2026-11-03", id: "r3", job_title: "HR Operations Specialist", status: "req_open" },
+    { created_at: "2026-11-04", id: "r4", job_title: "District Sales Manager", status: "req_on_hold" },
+    { created_at: "2026-11-05", id: "r5", job_title: "Product Manager", status: "req_closed" },
+  ];
+  /** Meta's Page: what is on it, what it says to a new form, and whether it accepted the terms. */
+  const metaPage = (over: { terms?: boolean; refuse?: string } = {}) => {
+    const state = { forms: [] as Array<{ id: string; name: string }>, refuse: over.refuse ?? null, terms: over.terms ?? true };
+    let nextId = 900_000_000_001;
+    const facebook = meta({
+      [`${PAGE}?fields=leadgen_tos_accepted`]: () => ({ id: PAGE, leadgen_tos_accepted: state.terms }),
+      [`${PAGE}?`]: PAGE_ANSWER,
+      [`${PAGE}/leadgen_forms`]: (call: Call) => {
+        if (call.init.method !== "POST") return { data: state.forms };
+        const name = new URLSearchParams(String(call.init.body)).get("name") ?? "";
+        if (name === state.refuse) return { body: { error: { code: 100, message: "Invalid parameter" } }, status: 400 };
+        const made = { id: String(nextId++), name };
+        state.forms.push(made);
+        return { id: made.id };
+      },
+    });
+    const posts = () => facebook.calls.filter((call) => call.init.method === "POST").map((call) => new URLSearchParams(String(call.init.body)));
+    return { ...facebook, names: () => posts().map((body) => body.get("name")), posts, state };
+  };
+  const inHiring = (body: (standIn: StandIn) => Promise<void>, extraEnv: Record<string, string> = {}) => {
+    const standIn = world();
+    standInTables.current = standIn.tables;
+    Object.assign(standIn.tables, {
+      ats_requisitions: vacancies(),
+      ats_whatsapp_question_prompts: Object.entries(ASKED).map(([question_key, applies_to_role_families]) => ({ applies_to_role_families, question_key })),
+    });
+    standIn.rpc = { claim_job_lease: () => [{ expires_at: later(1).toISOString(), held: true, holder: "this-run" }] };
+    return withPostgrestStandIn(standIn, () => body(standIn), { env: { ...env, ...extraEnv }, resets: [resetPlacementAreaCache, invalidateQuestionPromptCache] });
+  };
+  const recorded = (standIn: StandIn) =>
+    readFacebookHiringForms(standIn.tables.ats_recruitment_settings.find((row) => row.key === "facebook_hiring_forms")?.value);
+
+  // One form for each open title, however it is typed; none for a vacancy on hold or closed; and never twice.
+  await inHiring(async (standIn) => {
+    const facebook = metaPage();
+    assert.deepEqual(await makeFacebookHiringForms(page, now, facebook.fetcher), [REP, HR]);
+    const [first] = facebook.posts();
+    assert.match(String(first.get("questions")), /work_governorate/);
+    assert.match(String(first.get("privacy_policy")), /satopharma\.com/);
+    assert.match(String(first.get("thank_you_page")), /"button_type":"VIEW_WEBSITE".*wa\.me/);
+    assert.ok(facebook.calls.every((call) => !call.url.includes("page-key")), "the key is never in an address");
+    assert.deepEqual(recorded(standIn)?.forms.map((entry) => [entry.jobTitle, entry.madeBy]), [["Medical Representative", "phoenix"], ["HR Operations Specialist", "phoenix"]]);
+    assert.deepEqual(recorded(standIn)?.waiting, []);
+
+    const asked = facebook.calls.length;
+    assert.deepEqual(await makeFacebookHiringForms(page, later(10), facebook.fetcher), []);
+    assert.equal(facebook.calls.length, asked, "with nothing missing Meta is not even asked");
+
+    facebook.state.forms.length = 0;
+    standIn.tables.ats_requisitions.push({ created_at: "2026-12-23", id: "r6", job_title: "Office Coordinator", status: "req_open" });
+    assert.deepEqual(await makeFacebookHiringForms(page, later(20), facebook.fetcher), ["Hiring - Office Coordinator"], "a new vacancy gets its form, and one gone from Meta is never remade");
+  });
+
+  // Somebody built one by hand, and the record does not know it yet.
+  await inHiring(async (standIn) => {
+    const facebook = metaPage();
+    facebook.state.forms.push({ id: "700000000007", name: "hiring – Medical representative" });
+    assert.deepEqual(await makeFacebookHiringForms(page, now, facebook.fetcher), [HR]);
+    assert.deepEqual(recorded(standIn)?.forms.map((entry) => [entry.formId, entry.madeBy])[0], ["700000000007", "page"]);
+  });
+
+  // The terms come first, and once they are accepted nothing waits.
+  await inHiring(async (standIn) => {
+    const facebook = metaPage({ terms: false });
+    assert.deepEqual(await makeFacebookHiringForms(page, now, facebook.fetcher), []);
+    assert.deepEqual(facebook.names(), [], "nothing is sent before the Page accepted the terms");
+    const waiting = recorded(standIn);
+    assert.deepEqual(waiting?.waiting, ["Medical Representative", "HR Operations Specialist"]);
+    assert.match(String(waiting?.reason), /has not accepted Meta's lead form terms/);
+    assert.equal(waiting?.termsUrl, `https://www.facebook.com/ads/leadgen/tos/?page_id=${PAGE}`);
+    facebook.state.terms = true;
+    assert.deepEqual(await makeFacebookHiringForms(page, later(10), facebook.fetcher), [REP, HR]);
+    assert.deepEqual([recorded(standIn)?.reason, recorded(standIn)?.termsUrl], [null, null]);
+  });
+
+  // A form Meta will not take holds up nobody else, says why, and is not sent again for an hour.
+  await inHiring(async (standIn) => {
+    const facebook = metaPage({ refuse: REP });
+    assert.deepEqual(await makeFacebookHiringForms(page, now, facebook.fetcher), [HR]);
+    assert.deepEqual(recorded(standIn)?.waiting, ["Medical Representative"]);
+    assert.match(String(recorded(standIn)?.reason), /Hiring - Medical Representative: Invalid parameter/);
+    facebook.state.refuse = null;
+    const asked = facebook.calls.length;
+    await makeFacebookHiringForms(page, later(50), facebook.fetcher);
+    assert.equal(facebook.calls.length, asked, "Meta is left alone for the hour");
+    assert.deepEqual(await makeFacebookHiringForms(page, later(61), facebook.fetcher), [REP]);
+    assert.equal(recorded(standIn)?.reason, null);
+  });
+
+  // A record that cannot be read, or cannot be written, never ends in a second form.
+  await inHiring(async (standIn) => {
+    const facebook = metaPage();
+    standIn.failReads = { ats_recruitment_settings: { body: { message: "down" }, status: 500 } };
+    await assert.rejects(makeFacebookHiringForms(page, now, facebook.fetcher));
+    delete standIn.failReads;
+    standIn.tables.ats_recruitment_settings.push({ key: "facebook_hiring_forms", value: "not a record" });
+    await assert.rejects(makeFacebookHiringForms(page, now, facebook.fetcher), /could not be understood/);
+    assert.deepEqual(facebook.names(), []);
+
+    standIn.tables.ats_recruitment_settings.length = 0;
+    standIn.failWrites = { ...standIn.failWrites, ats_recruitment_settings: { body: { message: "down" }, status: 500 } };
+    await assert.rejects(makeFacebookHiringForms(page, now, facebook.fetcher));
+    assert.deepEqual(facebook.names(), [REP], "a run that cannot remember stops at once");
+    delete standIn.failWrites.ats_recruitment_settings;
+    await makeFacebookHiringForms(page, later(10), facebook.fetcher);
+    assert.deepEqual(facebook.names(), [REP, HR], "and the next one finds the first form on the Page");
+  });
+
+  await inHiring(async (standIn) => {
+    const facebook = metaPage();
+    standIn.rpc = { claim_job_lease: () => [{ expires_at: later(1).toISOString(), held: false, holder: "another-process" }] };
+    assert.deepEqual(await makeFacebookHiringForms(page, now, facebook.fetcher), []);
+    assert.equal(facebook.calls.length, 0, "while another run is making them, this one does nothing");
+  });
+
+  // Inside the regular check: the applicants first, and neither one's trouble is the other's.
+  const status = (standIn: StandIn) => readFacebookLeadsStatus(standIn.tables.ats_recruitment_settings.find((row) => row.key === "facebook_leads_status")?.value);
+  await inHiring(
+    async (standIn) => {
+      const facebook = metaPage();
+      facebook.state.forms.push({ id: FORM, name: "Medical Representative - Apply now" });
+      const down = await runFacebookLeadCheck(now, facebook.fetcher);
+      assert.deepEqual([down.formsMade, facebook.names().filter(Boolean)], [[], []], "no form is made while the leads cannot be read");
+      assert.match(String(status(standIn)?.error), /could not be read/);
+
+      facebook.state.forms.length = 0;
+      const good = await runFacebookLeadCheck(later(10), facebook.fetcher);
+      assert.deepEqual(good.formsMade, [REP, HR]);
+      assert.deepEqual(status(standIn)?.hiringForms, [REP, HR], "the screen names them at once");
+    },
+    { APP_ENV: "production" },
+  );
+  await inHiring(
+    async (standIn) => {
+      standIn.failReads = { ats_requisitions: { body: { message: "down" }, status: 500 } };
+      const run = await runFacebookLeadCheck(now, metaPage().fetcher);
+      assert.deepEqual([run.formsMade, run.skipped], [[], null]);
+      assert.equal(status(standIn)?.error, null, "a form that cannot be made never marks the leads as failing");
+    },
+    { APP_ENV: "production" },
+  );
+  await inHiring(async () => {
+    const facebook = metaPage();
+    assert.equal((await runFacebookLeadCheck(now, facebook.fetcher)).skipped, "not_production");
+    assert.equal(facebook.calls.length, 0, "only production ever makes one");
+  }, { APP_ENV: "staging" });
+}
+
 async function guardsTheDoor() {
   const body = JSON.stringify({ entry: [{ changes: [{ field: "leadgen", value: { form_id: FORM, leadgen_id: LEAD, page_id: PAGE } }], id: PAGE }], object: "page" });
   const url = "http://localhost/api/webhooks/facebook";
@@ -765,5 +975,7 @@ export async function runRecruitmentFacebookLeadFormsTests() {
   await leavesTheRestAlone();
   knowsOneName();
   await joinsTheirWhatsAppCv();
+  writesAFormItCanRead();
+  await makesTheForms();
   await guardsTheDoor();
 }

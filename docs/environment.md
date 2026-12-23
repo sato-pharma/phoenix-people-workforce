@@ -177,7 +177,7 @@ two may be absent: applicants then arrive up to ten minutes later. How to connec
 
 | Variable | Description |
 |---|---|
-| FACEBOOK_LEADS_ACCESS_TOKEN | A Meta system user's token that may read the Page's leads: `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`, `pages_read_engagement`, `ads_management`. Sent in the `Authorization` header only and scrubbed from every message Meta sends back. Never the Satoslim token, which stays read-only |
+| FACEBOOK_LEADS_ACCESS_TOKEN | A Meta system user's token that may read the Page's leads and make its hiring forms: `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`, `pages_read_engagement`, `ads_management`, `pages_manage_ads`. Sent in the `Authorization` header only and scrubbed from every message Meta sends back. Never the Satoslim token, which stays read-only |
 | FACEBOOK_LEADS_PAGE_ID | The number of the one Facebook Page that runs the hiring adverts. A lead from any other Page is ignored |
 | FACEBOOK_LEADS_APP_SECRET | The Meta app's secret. It proves a webhook call came from Meta; without it the webhook answers 503 |
 | FACEBOOK_LEADS_VERIFY_TOKEN | Any long random word. Meta repeats it back once, when the webhook address is set |

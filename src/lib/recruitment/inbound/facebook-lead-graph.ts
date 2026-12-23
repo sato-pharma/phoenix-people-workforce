@@ -140,6 +140,19 @@ export async function listFacebookForms(page: FacebookPage, fetcher?: MetaFetch)
   return items.map(parseFacebookForm).filter((form): form is FacebookForm => form !== null);
 }
 
+/** Whether the Page accepted Meta's lead form terms. Without them Meta takes no new form. Null = Meta did not say. */
+export async function facebookLeadTermsAccepted(page: FacebookPage, fetcher?: MetaFetch): Promise<boolean | null> {
+  const answer = (await graph(`${page.id}?fields=leadgen_tos_accepted`, page.token, { fetcher })).leadgen_tos_accepted;
+  return typeof answer === "boolean" ? answer : null;
+}
+
+/** Makes one lead form on the Page and answers its id. Meta offers no way to change or delete it afterwards. */
+export async function createFacebookForm(page: FacebookPage, fields: Record<string, string>, fetcher?: MetaFetch): Promise<string> {
+  const id = text((await graph(`${page.id}/leadgen_forms`, page.token, { fetcher, form: fields })).id);
+  if (!id) throw new FacebookGraphError("Meta did not answer with the new form's id.", null);
+  return id;
+}
+
 /** The leads one form took since a moment: ids and times only. */
 export async function listFacebookLeadsSince(
   formId: string,

@@ -385,15 +385,15 @@ both CVs. Find them in Needs placing by a `phone_norm` that another live record 
   candidate, with their answers, and Talent Acquisition gets the usual new-applicant notice. Meta calls
   `/api/webhooks/facebook` at once; every ten minutes `runFacebookLeadCheck`
   (`src/lib/recruitment/inbound/facebook-lead-catch-up.ts`) asks Meta for anything missed. The state is the "Facebook
-  hiring forms" panel on Inbound CV Intake Health. Phoenix sends nothing to the applicant and changes no advert.
+  hiring forms" panel on Inbound CV Intake Health. Phoenix sends nothing to the applicant and changes no advert. It also
+  makes the forms themselves (below).
 - **His hand, and only his:** a Meta app and a system user in the business that OWNS the hiring Page (a system user
   can use only an app of its own business), with the Page assigned to the system user including its adverts and leads,
-  and the token generated with `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`, `pages_read_engagement`
-  and `ads_management`. If the business limits who may read leads (Business settings → Integrations → Leads access),
+  and the token generated with all six of `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`,
+  `pages_read_engagement`, `ads_management` and `pages_manage_ads` (without the last, Meta neither lists nor makes a form). If the business limits who may read leads (Business settings → Integrations → Leads access),
   the system user and the app are added there. A session never generates, reads or pastes the token or the app secret.
-- **Storing them:** he presses Copy in Meta, then runs one line for each:
-  `& ~/.claude/scripts/satoslim-meta-token-to-railway.ps1 -Name FACEBOOK_LEADS_ACCESS_TOKEN`, and the same with
-  `-Name FACEBOOK_LEADS_APP_SECRET`. The session sets `FACEBOOK_LEADS_PAGE_ID` and a random
+- **Storing them:** he runs `& ~/.claude/scripts/facebook-hiring-keys.ps1`, then presses Copy in Meta on the token and on the
+  app secret. Each is checked with Meta and saved as he copies it, never printed. The session sets `FACEBOOK_LEADS_PAGE_ID` and a random
   `FACEBOOK_LEADS_VERIFY_TOKEN` on the app, and all four on the worker as references to the app's.
 - **Nothing is clicked for the webhook:** once the four keys are live the next check sets the address and switches on
   the Page's `leadgen` notice itself. If the Meta app already sends its Page events elsewhere it changes nothing,
@@ -409,20 +409,25 @@ both CVs. Find them in Needs placing by a `phone_norm` that another live record 
 - **Their CV on WhatsApp joins the same record** (owner, 23 Dec 2026) when it comes from their own chat, on the number
   the form gave, with their name on the CV, onto an open record that has no CV yet (`facebook-cv-join.ts`). A CV that prints
   another person's number or email stays apart. Anything less, or WhatsApp first and the form afterwards, makes two records that the duplicate check pairs.
-- **The form he builds on Meta** (his hand; a session never makes or edits one):
-  - One form per job, named `Hiring - <job title>`, for example `Hiring - Medical Representative`. The name is how
-    Phoenix knows the form is for hiring and which job it is.
-  - Meta's own questions: Full name, Phone number, Email, City. Email is always asked: it is the surest match later.
-  - His own questions, multiple choice: "Which governorate do you want to work in?" with the governorates by name, and
-    "Years of experience" with Fresh graduate, Less than 1 year, 1 - 3 years, 3 - 5 years, More than 5 years. Short
-    answer: "Expected salary". All of these were read into the right fields on 23 Dec 2026.
-  - The last screen's button is "Visit website" to the hiring WhatsApp line with a message ready to send, the job's
-    name in it: `https://wa.me/<hiring line>?text=Hello%2C%20I%20applied%20on%20Facebook%20for%20Medical%20Representative.%20This%20is%20my%20CV.`
-    The line is read live from the recruitment settings, never from memory.
-  - Its words, in Arabic: "شكرًا لك. باقي خطوة واحدة: السيرة الذاتية" · "اضغط الزر لفتح واتساب، ثم أرفق سيرتك الذاتية (PDF أو Word)
-    وأرسلها من نفس الرقم الذي كتبته في النموذج." · button "إرسال السيرة الذاتية". In English: "Thank you. One step left: your CV" ·
-    "Press the button to open WhatsApp, then attach your CV (PDF or Word) and send it from the same number you wrote
-    in this form." · button "Send my CV". Somebody who sends the message without a CV is asked for the file by the bot.
+- **Phoenix makes the forms** (owner, 23 Dec 2026: "AUTOMATE THAT"): one for each different job title among the open
+  vacancies (`req_open`, `req_published`; on hold is left out), named `Hiring - <job title>`, inside the same ten-minute
+  check, after the leads were read (`facebook-form-maker.ts`; the words are `facebook-form-draft.ts`). A form shows nowhere
+  until a hiring advert is pointed at it.
+  - **First, once, by somebody who manages the Page:** accept Meta's lead form terms at
+    `https://www.facebook.com/ads/leadgen/tos/?page_id=<Page>`. Meta takes no form before that. The panel shows the link while
+    it is waiting, and the forms follow within ten minutes.
+  - **It asks:** full name, phone, email, city; "Which governorate do you want to work in?" (27) and "Years of experience",
+    each only for the jobs the WhatsApp screening questions ask it of (Recruitment → Screening questions). 🔴 Never a salary
+    question: Meta wants its permission before a form asks about income, and one refused question stops the advert.
+  - **The last screen's button** opens WhatsApp on `NEW_CHANNEL_APPLY_WHATSAPP_NUMBER` (01159888247), the line every job post
+    uses, with "Hello, I applied on Facebook for <job>. This is my CV." ready to send. Never
+    `RECRUITMENT_APPLY_WHATSAPP_NUMBER`: that is the 010 line recruitment left on 6 Dec 2026.
+  - **Once for ever:** Meta lets nobody change or delete a form. What was made is in `ats_recruitment_settings`,
+    `facebook_hiring_forms`: a title in it is never made again, not even when its form is archived on Meta, and a form
+    somebody built under the same name counts. To have one made again after a change of words, archive it on Meta, take
+    its title out of that record, and give the new form another name in `hiringFormName`.
+  - **A form Meta refuses** holds up no other; the panel says why, and it is tried again an hour later.
+  - **A form somebody builds by hand** works too when its name or a question mentions the job.
 
 ## Medical insurance
 
