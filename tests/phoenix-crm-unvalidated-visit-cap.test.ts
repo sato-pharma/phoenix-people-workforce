@@ -115,6 +115,29 @@ export function runPhoenixCrmUnvalidatedVisitCapTests() {
     /validateFirst:\s*enteredAs === "rep" &&\s*!checksWaived &&\s*unvalidatedVisitRefused\(\{\s*listType: row\.list_type,\s*validated: row\.validated_at !== null && row\.validated_at !== undefined,\s*earlierVisits: unvalidatedVisits\.get\(customerId\) \?\? 0,/,
     "🔴 the save's own rule, with the save's own answers: the raw list, validated_at and the counted visits",
   );
+  // 🔴 AND THE SAVE'S OWN EXCEPTION (owner, 20 Nov 2026). A customer whose name photo waits for the Super
+  // Admin is NOT refused a third visit by the save (`awaitsNameReview`) — so the form must not close him
+  // first: the picker disables a "validate first" customer, and a rep who can never open the form can
+  // never reach the save that would have taken his visit.
+  assert.match(saveVisit, /customer &&\s*!awaitsNameReview &&\s*unvalidatedVisitRefused\(\{/, "the save lets the waiting customer through");
+  assert.match(
+    form,
+    /earlierVisits: unvalidatedVisits\.get\(customerId\) \?\? 0,\s*\}\) &&\s*!nameReviewWaiting\.has\(customerId\),/,
+    "🔴 and so does the form: a customer the save would accept is never marked validate-first",
+  );
+  assert.match(
+    form,
+    /Promise\.all\(\[customersRead, unvalidatedVisitsRead\]\)\.then\(\(\[\{ customers \}, counts\]\) => loadNameReviewWaiting\(isTest, customers, counts\)\)/,
+    "read once the list and its counts are in, on the rep's own form only",
+  );
+  const waiting = functionBody(visits, /async function loadNameReviewWaiting\(/);
+  assert.match(waiting, /\.from\("phoenix_crm_camera_items"\)/, "the camera's own items");
+  for (const filter of ['.eq("is_test", isTest)', '.eq("outcome", "waiting")', '.neq("photo_kind", "place")']) {
+    assert.ok(saveVisit.includes(filter), `the save's name-photo read carries ${filter}`);
+    assert.ok(waiting.includes(filter), `🔴 and the form's carries the same ${filter} — the two must read the same waiting photos`);
+  }
+  assert.match(waiting, /unvalidatedVisitRefused\(\{/, "asked only of the customers the count would refuse, so a list with none costs no read");
+  assert.match(waiting, /if \(error\) continue;/, "an unreadable read answers nobody waiting, exactly as the save's unreadable read does");
 
   const picker = stripComments(read("src/components/phoenix-crm/visit-customer-picker.tsx"));
   assert.match(

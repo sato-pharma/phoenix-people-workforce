@@ -20,6 +20,8 @@ import { inlineLocalAssets } from "@/lib/hiring-pack/paper-artwork";
 import { stampPremiumPageNumbers } from "@/lib/hiring-pack/paper-pdf";
 import { ChromiumUnavailableError, withChromiumPage } from "@/lib/pdf/chromium";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
+import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,6 +39,8 @@ export async function GET(request: Request) {
     // access control is THE security boundary in this repo, and a boundary a route handler does
     // not name is one the next edit can quietly move.
     await assertPermission(access, "double_visit_analytics", "read");
+    // Ten a minute per person: every request behind this line reads a period and launches a browser.
+    await assertExportRateLimit({ actor: access.loginId ?? access.hrId, request, scope: "export:admin:field-activity-pdf" });
     const resolved = await resolveFieldActivityAccess(access);
     if (!resolved) {
       return NextResponse.json({ error: "forbidden", success: false }, { status: 403 });
@@ -147,6 +151,12 @@ export async function GET(request: Request) {
   } catch (error) {
     if (isForbiddenError(error)) {
       return NextResponse.json({ error: "forbidden", success: false }, { status: 403 });
+    }
+    if (isApiRateLimitError(error)) {
+      return NextResponse.json(
+        { error: "rate_limited", message: error.message, success: false },
+        { headers: { "Retry-After": String(error.retryAfterSeconds) }, status: 429 },
+      );
     }
     if (error instanceof ChromiumUnavailableError) {
       return NextResponse.json(

@@ -31,6 +31,7 @@ import { narrowBatchesToCycleMonths } from "@/lib/sales/weekly/batch-scope";
 import { cycleMonthOf } from "@/lib/sales/weekly/cycle-month";
 import { bumpWeeklyRowsGeneration, getOrLoadWeeklyRows, weeklyRowCacheKey } from "@/lib/sales/weekly/row-cache";
 import { shareDerivedWeeklyRows, weeklyPriceFingerprint } from "@/lib/sales/weekly/derived-rows";
+import { vanishedCells, vanishedDepotSalesInView } from "@/lib/sales/weekly/vanished-depot-sales";
 import {
   decumulateProductNet,
   decumulateRows,
@@ -1117,6 +1118,11 @@ export async function loadWeeklyDashboard(filters: {
   narrowRowsToCycleMonths?: string[] | null;
   /** Export only: drop rows whose product is unmapped (no master / no line) from EVERY aggregate. */
   excludeUnmapped?: boolean;
+  /**
+   * The Weekly Sales Dashboard only: also return `vanishedDepotSales`, the sales this selection counts that
+   * are gone from the distributor's later sheets of the month (vanished-depot-sales.ts).
+   */
+  includeVanishedDepotSales?: boolean;
   /** Export only: also return the row-level fact grain (factRows) for the BI workbook's Data sheet. */
   includeFactRows?: boolean;
   /**
@@ -1577,7 +1583,7 @@ export async function loadWeeklyDashboard(filters: {
     // subtracted from: a depot's week spans a gap only when the depot sent no sheet at all for the week
     // before it, whatever lines or regions this viewer may see.
     const depotGaps = depotWeekGaps(allRows);
-    return { realRows, depotGaps };
+    return { realRows, depotGaps, vanishedCells: vanishedCells(realRows) };
   });
   const realRows = derived.realRows;
   const depotGaps = derived.depotGaps;
@@ -2016,6 +2022,17 @@ export async function loadWeeklyDashboard(filters: {
         }))
       : undefined,
     factRowDepotWeekGaps: filters?.includeFactRows ? depotGaps : undefined,
+    // The viewer's own rows, before the latest-stock step (which moves stock only), so each amount is what
+    // his figures count and nothing outside his scope is named.
+    vanishedDepotSales: filters?.includeVanishedDepotSales
+      ? vanishedDepotSalesInView(weekRows, derived.vanishedCells ?? [], (sheet) =>
+          timeFilterActive || selectedWeekSet.has(sheet.weekStart)
+            ? passesMultiFilter(cycleMonthFilter, normalizeText(sheet.cycleMonth)) &&
+              passesMultiFilter(weekNumberFilter, sheet.weekNumber != null ? String(sheet.weekNumber) : "") &&
+              (batchIdFilter.size === 0 || batchIdFilter.has(sheet.batchId))
+            : false,
+        )
+      : undefined,
   };
 }
 

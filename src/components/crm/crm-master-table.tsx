@@ -24,6 +24,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { downloadRefusalMessage } from "@/lib/http/download-refusal";
 import { cn } from "@/lib/utils";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 
@@ -898,14 +899,7 @@ export function CrmMasterTable({
       if (!response.ok) {
         // The stream only starts after the server has passed auth + started the query, so a non-ok
         // response is always a JSON error body here — surface its message, not a bare status.
-        let message = `Export failed (${response.status})`;
-        try {
-          const body = (await response.json()) as { error?: string };
-          if (body?.error) message = body.error;
-        } catch {
-          // non-JSON body — keep the status-based message
-        }
-        throw new Error(message);
+        throw new Error(await downloadRefusalMessage(response, `Export failed (${response.status})`));
       }
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") ?? "";

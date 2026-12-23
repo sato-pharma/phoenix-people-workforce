@@ -231,8 +231,12 @@ async function loadVisitTallies(
   for (const row of rows) {
     const seatId = String(row.seat_id);
     const tally = out.get(seatId) ?? { am: 0, pm: 0, lastDay: 0 };
+    // 🔴 A PHARMACY CALL IS IN NEITHER RATE (the AM · PM · Pharmacies golden rule). The countable view carries
+    // `list_type = 'Pharmacy'` rows, and they pass `customer_validated` by construction, so a bare `else` filed
+    // every one of them among the PM doctors: 393 beside 6,168 PM rows in a fortnight, across 34 territories,
+    // which lifted a territory under its PM rate off this board. The last day still asks only "anything?".
     if (row.list_type === "AM") tally.am += 1;
-    else tally.pm += 1;
+    else if (row.list_type === "PM") tally.pm += 1;
     if (String(row.visit_date) === lastDay) tally.lastDay += 1;
     out.set(seatId, tally);
   }

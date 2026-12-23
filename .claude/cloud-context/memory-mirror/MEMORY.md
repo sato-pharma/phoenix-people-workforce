@@ -33,13 +33,14 @@
 
 ## Inbox — new notes land here
 
-- 🔴 [Phoenix CRM: an approved building does not validate the hospital on the list](approved-building-does-not-validate-the-hospital-row.md) - 23 Dec; validate it with the ORIGINAL approval date, his word: never today's date.
+- 🔴 [Phoenix CRM: approving a building now validates its hospital by itself](approved-building-does-not-validate-the-hospital-row.md) - 23 Dec, PR 1492; an old one is dated by hand with the ORIGINAL approval date, his word: never today's date.
 - 🔴 [Satoslim materials folder: only finished work we made](satoslim-materials-folder-only-finished-work.md) - 23 Dec, his word; no screenshots, references, Noor or Fatma videos, old product papers, rejects or order sheets; when he points at two files he means the whole kind, in every subfolder.
 - [Satoslim: the twelve motion clips and the two-box post](satoslim-motion-clips-verdict-2026-12-23.md) - 23 Dec; which clips may be used and why; 🔴 the two-box offer video is WITHDRAWN (ordinary, about 6 of 10); never offer a flat box-and-price card as a post.
 - 🥇 [Files he drops with no words: judge the best use and use them](assets-he-sends-are-used-at-claudes-judgment.md) - 23 Dec, his word; never ask what they are for; nothing goes live without his yes; the real Satoslim box closing shot for videos is in `F:/Satoslim Management/01 Meta Ads`.
 - [Pedia nearest fill, six reps](pedia-nearest-fill-six-reps-2026-12-23.md) - 23 Dec; 151 links as the reps on his "Link the nearest"; only Norhan Samir's 2 doctors stay at 1; undo list in `F:/PHX backup/phoenix-crm-pedia-19-sheets-20261223`.
 - 🔴 [Satoslim REAL box: what it prints](satoslim-real-box-print-file-facts.md) - 23 Dec; from the printer's file: it prints the OLD number 6059/2023; 2025/12088 is current (his word, 23 Dec), never show the small-print side readable; dose panel, directions, true colours; kit in `F:/Satoslim Management/09 Identity/Real box kit`.
 - 🔴 [Satoslim identity: the orange line and خلّيها بنظام](satoslim-identity-khalliha-benezam.md) - ✅ APPROVED by him 23 Dec about 14:45; read before any Satoslim design, page or picture; skill `satoslim-identity`; `F:/Satoslim Management/09 Identity`; its moving character زحمة (his drawings) is LIVE on the store page since 23 Dec 16:54 ("Save it live"), on no other screen; ChatGPT has a taught "Satoslim" project; 🔴 the Cairo cover is NOT live (his word, 14:52).
+- [Resignations: 37 approved exits completed in bulk, no notices](resignations-completed-in-bulk-without-notices.md) - 23 Dec, his word; the screen's Complete sends one notice per person; prove the four steps hold first; Momen Shehata's decision is still his.
 - [Tulango Slim, Satoslim's main competitor: studied](tulango-slim-competitor-study-2026-12-23.md) - 23 Dec; no live Meta ads found, sells through doctors, pharmacies and buses; its box lasts 10 days, ours 15; never name it in an ad.
 - 🔴 [Satoslim pictures: the Nutriville way](satoslim-pictures-the-nutriville-way.md) - 23 Dec; the look he said he liked: a real person, the box in the hand, one short spoken line in huge tilted letters; never their fat-burning claim, doctor or children.
 - 🥇 [Pictures: prompts first, he sends, Claude assembles](pictures-prompts-first-then-he-sends-then-claude-assembles.md) - 23 Dec, his golden rule; never show a finished design before handing him the ChatGPT prompts; 🔴 never an ordinary product-on-white picture, every prompt carries an idea.
@@ -57,6 +58,7 @@
 - [Charger alert: skipped](charger-alert-skipped.md) - 23 Dec, his word "skip"; never offer it again; on a "make it faster" request apply what is safe first and lead with the measured gain, no ideas beside it.
 - 🔴 [Satoslim free tools audit](satoslim-free-tools-audit-2026-12-23.md) - 23 Dec; read before proposing any tool or connection for Satoslim; the store keeps a list of 317 refused orders nobody works; Meta and TikTok run their own free ads connectors; nothing set up, each waits for his choice.
 - [Integration lists of 22 and 23 Dec: 61, then 52 free](integration-lists-2026-12-22-23.md) - 23 Dec; read before listing any integration again; never re-serve these or November's 117; WHO data, Google News feeds and Cloudflare's outage data are not free for a company; SOS and PHAROS share nothing with Phoenix.
+- [Recipe: settle Location integrity cases in bulk, from the code](settle-integrity-cases-in-bulk-from-the-code.md) - 23 Dec; `settleManyIntegrityCases` as B-10 from his real login row, dry run then `--apply`; first used on the 52 "place outside its brick" cases on retired places; script and the list of ids in `F:/PHX backup/phoenix-crm-integrity-settle-retired-places-20261223`; not yet in the recipes file.
 
 
 

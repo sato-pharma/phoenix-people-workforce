@@ -679,8 +679,8 @@ export function runPhoenixCrmSharedPlaceTests(): void {
   );
   assert.ok(reviewsServer.includes("sharedPlaceName: venue?.sharedPlaceName ?? null"), "and names the venue beside the reason");
   assert.ok(
-    venueServer.includes('.eq("status", "retired").not("shared_place_id", "is", null)'),
-    "the join is the customer's RETIRED seated place → the venue behind it",
+    venueServer.includes('.eq("status", "retired").or("shared_place_id.not.is.null,trusted_basis->>kind.eq.approved_building")'),
+    "the join is the customer's RETIRED seated place, or the place of the hospital the building is → the venue behind it",
   );
   assert.ok(
     venueServer.includes('if (!venue || venue.status !== "retired") continue;'),

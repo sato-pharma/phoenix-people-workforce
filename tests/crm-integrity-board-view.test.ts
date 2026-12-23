@@ -215,6 +215,19 @@ function runUrlMirrorTests() {
   assert.equal(mangled.photo, "all");
   assert.equal(mangled.distance, "all");
 
+  // 🔴 AND SO MUST A CUT-OFF DATE (review, 23 Dec 2026). The four dates passed through as raw text and are compared
+  // as strings, so a link truncated in a message (`vto=2026-1`) sorted below every real day and hid every case,
+  // on the screen and in the export. Only a whole yyyy-mm-dd narrows.
+  const cutOff = integrityFiltersFromParams(new URLSearchParams("vfrom=2026-1&vto=2026-1&ffrom=abc&fto=2026-13"));
+  assert.deepEqual(
+    [cutOff.visitFrom, cutOff.visitTo, cutOff.filedFrom, cutOff.filedTo],
+    ["", "", "", ""],
+    "a date that is not a whole day is no date — the board shows, it does not read as 'no cases'",
+  );
+  const dated = filterable({ visitDay: "2026-12-01", filedDay: "2026-12-02" });
+  assert.equal(matchesIntegrityFilters(dated, cutOff), true, "and the case is still on the board under that link");
+  assert.equal(integrityFiltersFromParams(new URLSearchParams("vto=2026-10-12")).visitTo, "2026-10-12", "a whole day still narrows");
+
   // A plain object of search params — what a server component is handed — reads the same as a
   // URLSearchParams, including the repeated-key case a hand-built link can produce.
   assert.equal(integrityFiltersFromParams({ rep: ["Nada Saied", "Someone Else"] }).rep, "Nada Saied");
@@ -609,7 +622,16 @@ function runOneSourceTests() {
   // 🔴 NO HR ID IN ANY CELL (standing rule: names, never codes). The loader resolves the settling
   // person's name, so the route has no reason to reach for `byHrId` — and `repHrId` is on every case.
   assert.ok(exportRoute.includes("settlement?.byName"), "who settled a case is named");
-  assert.ok(!/byHrId|repHrId|\bhrId\b/.test(exportRoute.replace(/access\.hrId/g, "")), "no HR id may reach a cell");
+  // 🔴 THE BY REP SHEET IS KEYED BY THE PERSON (code review, 23 Dec 2026). Keyed by the printed name,
+  // two reps who share a name became ONE row carrying the first one's line and area. The HR id is the
+  // map's key and nothing else, so it is taken out before the no-HR-id sweep and still reaches no cell.
+  const perRepKey = "const key = row.entry.repHrId || row.entry.repName;";
+  assert.ok(exportRoute.includes(perRepKey), "the By rep sheet groups by the person, never by the name alone");
+  assert.ok(!/rep: words\(key\)/.test(exportRoute), "and the cell prints the name, never the key");
+  assert.ok(
+    !/byHrId|repHrId|\bhrId\b/.test(exportRoute.replace(/access\.hrId/g, "").replace(perRepKey, "")),
+    "no HR id may reach a cell",
+  );
 
   // 🔴 THE PERSON COLUMN DOES NOT CALL EVERYBODY A REP. A manager's own single visit is filed under
   // his own name (`personOnTheVisit`), and two District Sales Managers already hold 17 such visits on
@@ -668,6 +690,11 @@ function runBulkSettleTests() {
   // Every id is checked, and a failure on one row never stops the rest.
   assert.ok(bulk.includes("isUuid(given)"), "every id is checked");
   assert.ok(/failed\.push\(/.test(bulk) && /return \{ settled, failed \}/.test(bulk), "each failure comes back named");
+  // 🔴 A failed row answers a fixed sentence (review, 23 Dec 2026): the database's own words name constraints
+  // and columns, and this message is printed on the board beside the case. They are logged instead.
+  assert.ok(bulk.includes("return INTEGRITY_BULK_SETTLE_FAILED;"), "a row that was not settled says only that");
+  assert.ok(!/updated\.error\.message/.test(bulk), "🔴 the database's error text is never the answer");
+  assert.ok(bulk.includes('event: "phoenix_crm_integrity_bulk_settle_failed"'), "and the real error is logged");
   assert.ok(/index \+= 50/.test(bulk), "the lookup is chunked — an over-long .in() returns an empty set with no error");
 
   // Nothing deleted, nobody notified: no rep is ever told he was flagged, so none can be told a flag

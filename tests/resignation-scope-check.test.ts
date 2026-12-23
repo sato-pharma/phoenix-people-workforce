@@ -141,4 +141,70 @@ export async function runResignationScopeCheckTests() {
     /Forbidden:/.test(createScopeWindow),
     "createResignationForEmployee's scope check must throw an error prefixed with \"Forbidden:\" (matches isForbiddenError convention)",
   );
+
+  // (h) ONE OPEN RESIGNATION PER PERSON. The table has no unique rule, so the create path asks first.
+  const createOpenCheckIdx = createFnBody.indexOf('"resignation_already_open"');
+  assert.ok(
+    createOpenCheckIdx > createScopeCheckIdx && createOpenCheckIdx < createInsertIdx,
+    "createResignationForEmployee must refuse a second open resignation after the scope check and before the insert",
+  );
+  assert.match(
+    createFnBody,
+    /\.in\("employee_hr_id", hrIdLookupKeys\(employee\.hrId\)\)[\s\S]{0,400}\["submitted", "under_review", "approved"\]\.includes\(resignationRowStatus\(row\)\)/,
+    "open means submitted, under review or approved, for the same employee in any spelling of the id",
+  );
+
+  // (i) THE STORED SPELLING. The database function matches the id exactly and raises
+  // "phx_resign_employee_and_open_vacancy: employee X not found" — a message that names the function,
+  // which the old check read as "the function is missing" and answered with the back-up path that
+  // never frees the seat.
+  assert.match(
+    fnBody,
+    /const employeeHrId = employee\.hrId;/,
+    "resignEmployeeAndOpenVacancy must hand the stored spelling to the database function and every write after it",
+  );
+  assert.match(
+    resignationsService,
+    /function isMissingResignationRpc\(error: unknown\) \{\s*return isMissingFunctionError\(error, "phx_resign_employee_and_open_vacancy"\);\s*\}/,
+    "only the function itself being absent may take the back-up path",
+  );
+
+  // (j) EVERY EXIT IS AUDITED. The row used to be skipped when any earlier employee_resignation
+  // audit row existed for the person (a second exit, or one whose dates had been changed).
+  assert.doesNotMatch(fnBody, /existingAuditRows|\.from\("audit_logs"\)/, "no lookup stands between an exit and its audit row");
+  assert.match(fnBody, /summary: "Employee resigned or terminated and vacancy was opened\."/, "the exit's audit row is still written");
+
+  // (k) THE CACHES ARE FRESH BEFORE THE NOTICE, in both Employee Master paths.
+  for (const [label, body] of [
+    ["resignEmployeeAndOpenVacancy", fnBody],
+    ["declineOfferAndOpenVacancy", resignationsService.slice(resignationsService.indexOf("export async function declineOfferAndOpenVacancy(")).split("\nfunction ")[0]],
+  ] as const) {
+    const invalidateAt = body.indexOf("invalidateEmployeeDirectoryCache();");
+    const noticeAt = body.indexOf("notifyResignationWorkflow(");
+    assert.ok(invalidateAt >= 0 && noticeAt > invalidateAt, `${label}: the directory is invalidated before the notice, never after it`);
+  }
+
+  // (l) MY REQUESTS and the legacy exit lookup ask for every spelling of the id.
+  assert.match(
+    resignationsService,
+    /export async function getMyResignations\([\s\S]{0,500}\.in\("employee_hr_id", hrIdLookupKeys\(hrId\)\)/,
+    "a person's own resignations are found although access.hrId is the lowercase key",
+  );
+  assert.match(resignationsService, /const dbHrIds = hrIdLookupKeys\(hrId\);/, "the legacy exit lookup asks for every spelling");
+  assert.doesNotMatch(resignationsService, /\.eq\("hr_id", dbHrId\)/, "never the uppercased id alone");
+
+  // (m) A CANCELLED OR REJECTED RESIGNATION IS NOT RE-DATED: the job was given back, and the dates
+  // would be written onto a working person's record. The route answers it as a 409 in words.
+  const datesFn = resignationsService.slice(resignationsService.indexOf("export async function updateResignationDates("));
+  const refusalAt = datesFn.indexOf('"resignation_dates_closed"');
+  const dateWriteAt = datesFn.indexOf("updateModernResignationDates(supabase, row, dates, actor)");
+  assert.ok(refusalAt >= 0 && dateWriteAt > refusalAt, "updateResignationDates refuses a cancelled or rejected row before any write");
+  assert.match(datesFn, /if \(rowStatus === "cancelled" \|\| rowStatus === "rejected"\) \{\s*throw conflictError\(/);
+  for (const route of ["app/api/resignations/[id]/dates/route.ts", "app/api/resignations/route.ts"]) {
+    assert.match(
+      readFileSync(route, "utf8"),
+      /if \(error instanceof ApiError\) \{\s*return \{ message: error\.message, status: error\.status \};/,
+      `${route} answers a refusal written for HR with its own status, never a 500`,
+    );
+  }
 }

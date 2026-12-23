@@ -7,6 +7,7 @@ import { bulkImportCrmCustomerBrickMappings, type CrmCustomerBulkImportInputRow 
 import { excelCellText, loadExcelWorkbook } from "@/lib/uploads/exceljs-rows";
 import { canUseAdminCrmWorkspace } from "@/lib/crm/admin-access";
 import { validateSpreadsheetFile, xlsxSpreadsheetValidation } from "@/lib/uploads/spreadsheets";
+import { hrIdForStorage } from "@/lib/hr-id";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 
 export const runtime = "nodejs";
@@ -120,7 +121,8 @@ export async function POST(request: Request) {
       rows.push({ brickId, crmContactId, crmContactName, row: rowNumber, statusText });
     }
 
-    const result = await bulkImportCrmCustomerBrickMappings({ resolvedByHrId: access.hrId ?? null, rows });
+    // The stored form of the id, never the lowercase key the session compares with.
+    const result = await bulkImportCrmCustomerBrickMappings({ resolvedByHrId: hrIdForStorage(access.hrId), rows });
     const blockedRows = [...parseErrors, ...result.blockedRows.map((b) => ({ reason: b.reason, row: b.row }))].sort((a, b) => a.row - b.row);
 
     return NextResponse.json({

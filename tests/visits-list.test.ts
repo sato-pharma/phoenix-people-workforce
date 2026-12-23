@@ -2,7 +2,9 @@ import { strict as assert } from "node:assert";
 
 import { getNavigationSections } from "../src/config/system-navigation.ts";
 import { isPortalShellRole } from "../src/lib/auth/portal-shell-roles.ts";
+import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directory.ts";
 import { FIELD_ACTIVITY_ROLES } from "../src/lib/field-activity/access.ts";
+import { leaversInScope, visitsReportPeople, visitsReportPersonLine } from "../src/lib/visits-list/people.ts";
 import {
   brickOptions,
   countByList,
@@ -136,6 +138,73 @@ export async function runVisitsListTests() {
     assert.equal(search.get("brick"), "كوم حماده");
     assert.equal(search.get("list"), "PM");
   }
+
+  // ── People who left are offered too, after everybody still working, each marked (owner, 23 Dec 2026) ──
+  const employee = (hrId: string, displayName: string, employmentStatus: string, lastWorkingDate: string | null = null) =>
+    ({
+      areaName: null,
+      displayName,
+      employmentStatus,
+      fullName: displayName,
+      hrId,
+      jobTitle: "Product Manager",
+      lastWorkingDate,
+      lineName: "Pedia",
+      organogramVisible: employmentStatus === "active",
+      resignationDate: null,
+    }) as unknown as EmployeeDirectoryRow;
+  const directory = [
+    employee("T-1", "Adel Left", "resigned", "2026-10-20"),
+    employee("T-2", "Zaki Working", "active"),
+    employee("T-3", "Badr Dismissed", "terminated", "2026-09-09"),
+    employee("T-4", "Mona Serving", "resigned", "2026-12-31"),
+    employee("T-5", "Never Joined", "declined_offer"),
+    employee("T-6", "Payroll Record", "historical_payroll_record"),
+    employee("T-7", "Out Of Scope", "resigned", "2026-10-20"),
+  ];
+  const offered = visitsReportPeople(directory, (hrId) => hrId !== "T-7", "2026-12-23");
+  assert.deepEqual(
+    offered.map((entry) => [entry.name, entry.left]),
+    [
+      ["Mona Serving", null],
+      ["Zaki Working", null],
+      ["Adel Left", "Resigned on 20 Oct 2026"],
+      ["Badr Dismissed", "Left on 9 Sep 2026"],
+    ],
+    "leavers come last and say when; notice is still work; an offer never taken is nobody; the scope still refuses",
+  );
+  assert.equal(visitsReportPersonLine(offered[2]), "Product Manager · Pedia · Resigned on 20 Oct 2026");
+
+  // ── A manager opens the leavers of HIS OWN team or line, and nobody else's (owner, 23 Dec 2026: "managers too") ──
+  const staff = (hrId: string, jobTitle: string, managerHrId: string | null, lineId: number, employmentStatus = "active") => ({
+    employmentStatus,
+    hrId,
+    jobTitle,
+    lineId,
+    lineName: `Line ${lineId}`,
+    managerHrId,
+    pendingManagerReplacementForHrId: null,
+  });
+  const company = [
+    staff("N-1", "National Sales Manager", null, 1),
+    staff("N-0", "National Sales Manager", null, 1, "resigned"),
+    staff("R-1", "Regional Sales Manager", "N-1", 1),
+    staff("D-1", "District Sales Manager", "R-1", 1),
+    staff("D-2", "District Sales Manager", "R-1", 1, "resigned"),
+    staff("M-1", "Medical Representative", "D-1", 1),
+    staff("M-2", "Medical Representative", "D-1", 1, "resigned"),
+    staff("M-3", "Medical Representative", "D-2", 1, "terminated"),
+    staff("M-4", "Medical Representative", "D-9", 2, "resigned"),
+    staff("M-5", "Medical Representative", "D-1", 1, "declined_offer"),
+  ];
+  const leaversOf = (role: string, viewerHrId: string) => {
+    const opens = leaversInScope({ employees: company, role, viewerHrId });
+    return company.map((entry) => entry.hrId).filter(opens);
+  };
+  assert.deepEqual(leaversOf("District Manager", "D-1"), ["M-2"], "his own rep who left; not another district's, not an offer never taken, not a current rep");
+  assert.deepEqual(leaversOf("Regional Manager", "R-1"), ["D-2", "M-2", "M-3"], "through a district manager who has himself left");
+  assert.deepEqual(leaversOf("National Sales Manager", "N-1"), ["D-2", "M-2", "M-3"], "his line below him: never the manager before him, never another line");
+  assert.deepEqual(leaversOf("Medical Rep", "M-1"), [], "a rep opens nobody");
 
   // ── Reach: every Field Activity role gets a row in its own shell; the Medical Rep gets none ───────
   const offeredTo = (role: string, mode: "admin" | "employee-portal") =>
