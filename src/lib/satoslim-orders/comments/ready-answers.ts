@@ -1,9 +1,11 @@
 /**
  * The ready answers to the health questions under Satoslim's posts, on the page where a person answers them.
  *
- * 🔒 THE OWNER APPROVED THESE FIVE WORD FOR WORD (23 Dec 2026, "Approve all five"): any other wording needs a new yes. They
- * repeat the warning printed on the store's own page and end at "ask your doctor": never a promise, never "it suits
- * you", never a word about blood sugar, a cure or weight. A person copies one and sends it; Phoenix never does.
+ * 🔒 THE OWNER APPROVED THESE SIX WORD FOR WORD (23 Dec 2026, "Approve all five", then the liver, "Do not take it"): any
+ * other wording needs a new yes. They repeat the warning printed on the store's own page, and for the liver the drug
+ * authority's newsletter of September 2024 (Garcinia can harm it in rare cases). They end at "ask your doctor": never a
+ * promise, never "it suits you", never a word about blood sugar, a cure or weight. A person copies one and sends it;
+ * Phoenix never does.
  */
 export type CommentReadyAnswer = { key: string; /** What the person asked about, as the page says it. */ label: string; text: string };
 
@@ -22,6 +24,11 @@ export const COMMENT_READY_ANSWERS: readonly CommentReadyAnswer[] = [
     key: "kidney",
     label: "Kidney disease",
     text: "أهلاً بيكي 💚 ساتوسليم مكمل غذائي ومش مناسب لمرضى الغسيل الكلوي. ولو عندك أي مشكلة تانية في الكلى، لازم تسألي طبيبك الأول قبل ما تاخديه.",
+  },
+  {
+    key: "liver",
+    label: "Liver disease",
+    text: "أهلاً بيكي 💚 ساتوسليم مكمل غذائي ومش مناسب لمرضى الكبد. لو عندك أو كان عندك أي مشكلة في الكبد، بلاش تاخديه، ولأي سؤال صحي اسألي طبيبك.",
   },
   {
     key: "diabetes",
