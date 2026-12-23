@@ -5,7 +5,7 @@ import { stripComments } from "./support/comment-strip.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // AGENTS.md §4 and docs/tables-said-once-fit.md rule 4: names, never codes or ids, on every screen.
-// Four spellings put a stored value or a filler word in front of a person; this counts each in the .tsx
+// Five spellings put a stored value or a filler word in front of a person; this counts each in the .tsx
 // that draws screens. A count may FALL as a screen is fixed and may never RISE.
 //
 //   underscoreReplace  `.replace(/_/g, " ")` on a value people read — prints "pending manager" and
@@ -13,13 +13,15 @@ import { stripComments } from "./support/comment-strip.ts";
 //                      (@/lib/format/code-label) is the answer.
 //   naFiller           the literal "N/A" — a "—" in a table cell, left out of a card.
 //   noHrId             the literal "No HR ID" — an id is never on screen beside or instead of a name.
+//   optionalPlural     "3 row(s)" — the reader is left to finish the sentence. `plural` from
+//                      @/lib/format/plural picks the word.
 //   hrIdFallback       `hrId ||` — falling back to the HR id when a name is missing prints "B-10".
 //
 // Comments are stripped first (tests/support/comment-strip.ts), so prose naming the rule never counts.
 // Not scanned: src/lib (builds data, exports and emails with their own rules), tests, mobile.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const BASELINE = { hrIdFallback: 21, naFiller: 1, noHrId: 0, underscoreReplace: 4 };
+const BASELINE = { hrIdFallback: 21, naFiller: 1, noHrId: 0, optionalPlural: 0, underscoreReplace: 4 };
 
 const ROOTS = ["app", "src/components"];
 
@@ -27,6 +29,7 @@ const PATTERNS: Readonly<Record<keyof typeof BASELINE, RegExp>> = {
   hrIdFallback: /\bhrId\s*\|\|/,
   naFiller: /(["'`])N\/A\1/,
   noHrId: /No HR ID/,
+  optionalPlural: / [a-z-]{2,}\(s\)/,
   underscoreReplace: /\.replace\(\s*\/_\/g/,
 };
 
@@ -34,6 +37,7 @@ const ADVICE: Readonly<Record<keyof typeof BASELINE, string>> = {
   hrIdFallback: "never fall back to the HR id on screen: show the name, and tell namesakes apart by job title or line",
   naFiller: 'a "—" in a table cell, left out of a card',
   noHrId: "an HR id is never on screen beside or instead of a name",
+  optionalPlural: '"3 rows", never "3 row(s)": `${n} ${plural(n, "row")}` from @/lib/format/plural',
   underscoreReplace: "use the domain's label function, else humanizeCode / codeOrWords from @/lib/format/code-label",
 };
 
@@ -63,13 +67,15 @@ export function runNoRawCodeOnScreenRatchetTests() {
   assert.equal(countIn("<td>{value ?? 'N/A'}</td>", "naFiller"), 1, "a single-quoted N/A is seen");
   assert.equal(countIn('<td>{value ?? "—"}</td>', "naFiller"), 0, "the dash is the way");
   assert.equal(countIn('"No HR ID"', "noHrId"), 1);
+  assert.equal(countIn("<p>{n} row(s) saved</p>", "optionalPlural"), 1, "the bracketed plural is seen");
+  assert.equal(countIn("onClick={() => setStatus(s)}", "optionalPlural"), 0, "a function call is not a plural");
   assert.equal(countIn("{row.name || row.hrId}", "hrIdFallback"), 0, "only an hrId on the LEFT of || is the fallback shape");
   assert.equal(countIn("{row.hrId || row.name}", "hrIdFallback"), 1, "the id-first fallback is seen");
 
   const files = ROOTS.flatMap((root) => walk(root));
   assert.ok(files.length > 800, `only ${files.length} .tsx files were scanned — the walk is not reaching the tree`);
 
-  const sites: Record<keyof typeof BASELINE, string[]> = { hrIdFallback: [], naFiller: [], noHrId: [], underscoreReplace: [] };
+  const sites: Record<keyof typeof BASELINE, string[]> = { hrIdFallback: [], naFiller: [], noHrId: [], optionalPlural: [], underscoreReplace: [] };
   for (const file of files) {
     const lines = stripComments(readFileSync(file, "utf8")).split("\n");
     lines.forEach((line, index) => {

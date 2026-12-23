@@ -429,7 +429,7 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
             {`${outcome.codesMoved} distributor ${plural(outcome.codesMoved, "code")} and ${outcome.transfersMoved} ${plural(outcome.transfersMoved, "transfer")}; `}
             {`${outcome.alreadyOnSurvivor} were already on the survivor.`}
             {outcome.duplicateCodesRetired > 0
-              ? ` Switched off ${outcome.duplicateCodesRetired} duplicate distributor ${plural(outcome.duplicateCodesRetired, "code")} the survivor already had, and moved ${outcome.repointed} ${plural(outcome.repointed, "link")} and target(s) onto the survivor's copy.`
+              ? ` Switched off ${outcome.duplicateCodesRetired} duplicate distributor ${plural(outcome.duplicateCodesRetired, "code")} the survivor already had, and moved ${outcome.repointed} ${plural(outcome.repointed, "link or target", "links and targets")} onto the survivor's copy.`
               : null}
           </div>
         ) : null}
