@@ -128,6 +128,9 @@ function theCodes() {
   assert.equal(salesPair("EP-PHS", "1234"), null);
   assert.equal(salesPair("EP-PHS", "1234", "BR-1")?.brickId, "BR-1");
   assert.equal(salesPair("IS", "1234", "BR-1")?.brickId, null, "any other distributor ignores the brick");
+  // Zeros alone are no code. Typed to get past the box, they made fourteen pharmacies one shop (24 Dec 2026).
+  for (const zeros of ["0", "0000", " 00 "]) assert.equal(salesPair("PS", zeros), null, `"${zeros}" is no code`);
+  assert.deepEqual(typedCodePairs("ibn_sina", "0/428628").map((pair) => pair.codeKey), ["428628", "428628", "428628"], "the real code beside it still counts");
   // El Qema is never counted.
   assert.equal(salesPair("QM", "1234"), null);
 

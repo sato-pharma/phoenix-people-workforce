@@ -59,9 +59,11 @@ import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
 import { heldPotentialSalesBasis } from "@/lib/phoenix-crm/server/potential-sales-basis-cache";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { peopleToName, placesOf } from "@/lib/phoenix-crm/server/potential-territories";
+import { withSameShopCodes } from "@/lib/phoenix-crm/same-shop-rules";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { foldAreaCodeForLine } from "@/lib/sales/closing-area-merges";
 import { loadClosingCustomerProducts } from "@/lib/sales/closing-customer-products";
+import { loadSameShopGroups } from "@/lib/sales/same-shop-codes";
 import { loadMonthlyClosingPartsWithStoreSplit } from "@/lib/sales/monthly-closing-with-store-split";
 import type { MonthlyClosingMatrix } from "@/lib/sales/monthly-distributor-import";
 import { loadAchievementRange, loadPublishedPeriodKeys } from "@/lib/sales/vs-target";
@@ -325,9 +327,14 @@ async function companyCustomers(company: { potentials: Row[] }): Promise<{ custo
   return { customers, rows, active };
 }
 
-/** The links of the active customers only: a customer taken off the list takes no share of a shop. */
-function activeLinks(company: { links: Row[] }, active: ReadonlySet<string>): Promise<SalesLink[]> {
-  return linksWithCodes(company.links.filter((row) => active.has(String(row.customer_id))));
+/**
+ * The links of the active customers only: a customer taken off the list takes no share of a shop. Each carries every
+ * code Phoenix is certain is the same pharmacy, so its sales are what it bought from every distributor and by direct
+ * order (owner, 24 Dec 2026; `same-shop-rules.ts`).
+ */
+async function activeLinks(company: { links: Row[] }, active: ReadonlySet<string>): Promise<SalesLink[]> {
+  const links = await linksWithCodes(company.links.filter((row) => active.has(String(row.customer_id))));
+  return withSameShopCodes(links, await loadSameShopGroups(links.flatMap((link) => link.pairs)));
 }
 
 /** The company-wide read both readers start from — the same three steps, in the same order, as before it was held. */
