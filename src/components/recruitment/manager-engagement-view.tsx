@@ -175,7 +175,7 @@ function ManagerCandidateList({ candidates }: { candidates: readonly ManagerCvEn
     <div className="space-y-3">
       {groups.map(({ area, list }) => (
         <div className={`border border-slate-200 bg-white ${adminSoftDepthClassName}`} key={area}>
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2">
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-3 py-2">
             <span className="break-words text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-600">{area}</span>
             <span
               className={`border border-orange-200 bg-orange-50 px-1.5 py-0.5 text-phx-2xs font-black tabular-nums text-orange-800 ${adminChipDepthClassName}`}

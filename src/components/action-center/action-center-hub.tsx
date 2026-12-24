@@ -963,7 +963,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
 
       {allItems.length === 0 ? (
         <div className={`flex min-h-[420px] flex-col items-center justify-center gap-5 p-12 text-center ${adminPanelClassName}`}>
-          <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/70 shadow-[0_12px_30px_rgba(16,185,129,0.18)]">
+          <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-emerald-50 to-emerald-100 text-emerald-600 ring-1 ring-emerald-200/70 shadow-[0_12px_30px_rgba(16,185,129,0.18)]">
             <span className="absolute inset-0 rounded-full bg-emerald-400/10 blur-xl" aria-hidden />
             <CheckCircle2 className="h-10 w-10" />
           </div>
@@ -1009,7 +1009,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
             )}
 
             {/* Rail header */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5EAF1] bg-white px-4 py-3">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E5EAF1] bg-gradient-to-b from-white to-slate-50/60 px-4 py-3">
               <div className="flex items-center gap-2">
                 <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-500">Queue</span>
                 <span className="inline-flex min-w-[1.5rem] items-center justify-center rounded-full bg-phx-ink px-2 py-0.5 text-phx-xs font-black leading-none text-white">{stats.total}</span>
@@ -1213,7 +1213,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
               <div>
                 {/* Detail header — branded dark band */}
                 <div className="relative overflow-hidden border-b border-slate-200 bg-[linear-gradient(135deg,#0a0a0c_0%,#101016_58%,#1b1003_100%)] px-5 py-4 sm:px-7">
-                  <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-orange-400/80" />
+                  <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-orange-500/0 via-orange-400/80 to-orange-500/0" />
                   <div className="mb-2 flex flex-wrap items-center gap-1.5">
                     <ModuleBadge module={selected.module} />
                     <UrgencyBadge urgency={selected.urgency} />

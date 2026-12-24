@@ -148,10 +148,10 @@ function MetricCard({
   trend?: "up" | "down" | "neutral";
 }) {
   const toneClasses = {
-    danger: "bg-rose-50 text-rose-700 ring-rose-200/60",
-    neutral: "bg-orange-50 text-orange-700 ring-orange-200/60",
-    success: "bg-emerald-50 text-emerald-700 ring-emerald-200/60",
-    warning: "bg-amber-50 text-amber-700 ring-amber-200/60",
+    danger: "bg-gradient-to-r from-rose-50 to-rose-100/50 text-rose-700 ring-rose-200/60",
+    neutral: "bg-gradient-to-r from-orange-50 to-orange-100/50 text-orange-700 ring-orange-200/60",
+    success: "bg-gradient-to-r from-emerald-50 to-emerald-100/50 text-emerald-700 ring-emerald-200/60",
+    warning: "bg-gradient-to-r from-amber-50 to-amber-100/50 text-amber-700 ring-amber-200/60",
   };
 
   return (
@@ -332,7 +332,7 @@ function DonutChart({ rows, total }: { rows: AnyRow[]; total: number }) {
               </span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-phx-paper-2">
-                <div className={cn("h-full rounded-full transition-all duration-160 ease-out", index === 0 ? "bg-orange-500" : "bg-phx-ink")} style={{ width: `${Math.min(rate * 100, 100)}%` }} />
+                <div className={cn("h-full rounded-full transition-all duration-160 ease-out", index === 0 ? "bg-gradient-to-r from-orange-400 to-orange-600" : "bg-phx-ink")} style={{ width: `${Math.min(rate * 100, 100)}%` }} />
               </div>
             </div>
           );
@@ -635,7 +635,7 @@ function ComparativeLineSales({ rows }: { rows: AnyRow[] }) {
             const rate = valueAsNumber(row.achievementRate);
             const isTopPerformer = index === 0;
             return (
-              <div className={cn("rounded-xl border bg-white/80 px-3 py-2.5 shadow-sm transition-all duration-160 ease-out hover:border-phx-accent-line hover:bg-white hover:shadow-md", isTopPerformer ? "border-orange-200/60 bg-orange-50/30" : "border-phx-line")} key={valueAsText(row.line)}>
+              <div className={cn("rounded-xl border bg-white/80 px-3 py-2.5 shadow-sm transition-all duration-160 ease-out hover:border-phx-accent-line hover:bg-white hover:shadow-md", isTopPerformer ? "border-orange-200/60 bg-gradient-to-r from-orange-50/30 to-white" : "border-phx-line")} key={valueAsText(row.line)}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
@@ -651,7 +651,7 @@ function ComparativeLineSales({ rows }: { rows: AnyRow[] }) {
                 </div>
                 <div className="mt-2 grid gap-1">
                   <div className="h-2 overflow-hidden rounded-full bg-phx-paper-2 shadow-[inset_0 1px 2px_rgba(15,23,42,0.06)]">
-                    <div className={cn("h-full rounded-full shadow-[0_0_14px_rgba(249,115,22,0.35)] transition-all duration-160 ease-out", isTopPerformer ? "bg-orange-500" : "bg-orange-500")} style={{ width: `${Math.min((sales / maxSales) * 100, 100)}%` }} />
+                    <div className={cn("h-full rounded-full shadow-[0_0_14px_rgba(249,115,22,0.35)] transition-all duration-160 ease-out", isTopPerformer ? "bg-gradient-to-r from-orange-400 to-orange-600" : "bg-gradient-to-r from-amber-400 to-orange-600")} style={{ width: `${Math.min((sales / maxSales) * 100, 100)}%` }} />
                   </div>
                   <div className="flex justify-between text-phx-sm font-semibold text-slate-500">
                     <span>Tgt {shortCurrency(target)}</span>
@@ -688,10 +688,10 @@ function AchievementBars({ rows }: { rows: AnyRow[] }) {
                 className={cn(
                   "w-full rounded-t-xl shadow-[0_10px_20px_rgba(15,23,42,0.12)] transition-all duration-160 ease-out hover:shadow-lg",
                   achievement >= 100
-                    ? "bg-emerald-500"
+                    ? "bg-gradient-to-b from-emerald-400 to-emerald-600"
                     : achievement >= 80
-                      ? "bg-orange-500"
-                      : "bg-rose-500",
+                      ? "bg-gradient-to-b from-amber-400 to-orange-600"
+                      : "bg-gradient-to-b from-rose-400 to-rose-600",
                 )}
                 style={{ height: `${Math.min(Math.max(achievement, 4), 120) / 120 * 100}%` }}
               />
@@ -1126,10 +1126,10 @@ function SalesDashboardContent({
 
       {/* Executive Summary */}
       {hasData && (
-        <div className="relative overflow-hidden rounded-2xl border border-phx-line bg-slate-50 p-5 shadow-sm">
+        <div className="relative overflow-hidden rounded-2xl border border-phx-line bg-gradient-to-r from-slate-50 to-white p-5 shadow-sm">
           <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-orange-200/25 blur-3xl" />
           <div className="relative flex items-start gap-4">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-white shadow-lg">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 text-white shadow-lg">
               <Brain className="h-5 w-5" />
             </div>
             <div className="flex-1">
@@ -1174,10 +1174,10 @@ function SalesDashboardContent({
       {/* Focal Intelligence Blocks */}
       {hasData && (
         <div className="grid gap-4 lg:grid-cols-3">
-          <div className="relative overflow-hidden rounded-2xl border border-phx-line bg-emerald-50 p-5 shadow-sm transition-all duration-160 ease-out hover:shadow-md">
+          <div className="relative overflow-hidden rounded-2xl border border-phx-line bg-gradient-to-br from-emerald-50 to-white p-5 shadow-sm transition-all duration-160 ease-out hover:shadow-md">
             <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-emerald-200/30 blur-3xl" />
             <div className="relative flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-md">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-md">
                 <TrendingUp className="h-4.5 w-4.5" />
               </div>
               <div className="flex-1">
@@ -1187,10 +1187,10 @@ function SalesDashboardContent({
               </div>
             </div>
           </div>
-          <div className="relative overflow-hidden rounded-2xl border border-phx-line bg-orange-50 p-5 shadow-sm transition-all duration-160 ease-out hover:shadow-md">
+          <div className="relative overflow-hidden rounded-2xl border border-phx-line bg-gradient-to-br from-orange-50 to-white p-5 shadow-sm transition-all duration-160 ease-out hover:shadow-md">
             <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-orange-200/30 blur-3xl" />
             <div className="relative flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-white shadow-md">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 text-white shadow-md">
                 <BarChart3 className="h-4.5 w-4.5" />
               </div>
               <div className="flex-1">
@@ -1200,10 +1200,10 @@ function SalesDashboardContent({
               </div>
             </div>
           </div>
-          <div className="relative overflow-hidden rounded-2xl border border-phx-line bg-sky-50 p-5 shadow-sm transition-all duration-160 ease-out hover:shadow-md">
+          <div className="relative overflow-hidden rounded-2xl border border-phx-line bg-gradient-to-br from-sky-50 to-white p-5 shadow-sm transition-all duration-160 ease-out hover:shadow-md">
             <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-sky-200/30 blur-3xl" />
             <div className="relative flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-white shadow-md">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-sky-600 text-white shadow-md">
                 <Users className="h-4.5 w-4.5" />
               </div>
               <div className="flex-1">

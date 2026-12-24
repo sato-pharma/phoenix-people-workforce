@@ -69,7 +69,7 @@ function Meter({ share, tone = "orange" }: { share: number; tone?: "orange" | "s
   return (
     <span aria-hidden="true" className={`mt-1.5 block h-1.5 w-full bg-slate-100 ${adminRecessedDepthClassName}`}>
       <span
-        className={tone === "orange" ? "block h-full bg-orange-500" : "block h-full bg-slate-400"}
+        className={tone === "orange" ? "block h-full bg-gradient-to-r from-orange-500 to-amber-400" : "block h-full bg-slate-400"}
         style={{ width: `${width}%` }}
       />
     </span>

@@ -128,7 +128,7 @@ export function PasswordSetupForm({
             Your password is ready. Sign in with <span className="font-semibold text-white">{displayLoginId}</span> and the password you just created.
           </p>
           <a
-            className="mt-8 inline-flex h-12 items-center justify-center bg-orange-500 px-5 text-sm font-black text-white"
+            className="mt-8 inline-flex h-12 items-center justify-center bg-gradient-to-b from-[#ff8a00] to-[#ff4d00] px-5 text-sm font-black text-white"
             href="/login"
           >
             Go to sign in
@@ -200,7 +200,7 @@ export function PasswordSetupForm({
           ) : null}
 
           <button
-            className="flex h-14 w-full items-center justify-center gap-3 bg-orange-500 text-lg font-black text-white shadow-[0_14px_38px_rgba(255,106,0,0.34)] transition disabled:cursor-not-allowed disabled:opacity-70"
+            className="flex h-14 w-full items-center justify-center gap-3 bg-gradient-to-b from-[#ff8a00] to-[#ff4d00] text-lg font-black text-white shadow-[0_14px_38px_rgba(255,106,0,0.34)] transition disabled:cursor-not-allowed disabled:opacity-70"
             disabled={isSaving}
             type="submit"
           >

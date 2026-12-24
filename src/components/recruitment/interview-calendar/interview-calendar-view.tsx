@@ -1047,7 +1047,7 @@ function LinkBanner({ link, role }: { link: InterviewCalendarLinkView; role: Int
     link.accessLevel === "editor" ? "book, move and cancel interviews" : link.accessLevel === "commenter" ? "leave notes on interviews" : null;
   return (
     <section
-      className={`flex flex-col gap-3 border border-sky-200 border-l-[3px] border-l-sky-600 bg-sky-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${adminSoftDepthClassName}`}
+      className={`flex flex-col gap-3 border border-sky-200 border-l-[3px] border-l-sky-600 bg-gradient-to-r from-sky-50 to-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${adminSoftDepthClassName}`}
     >
       <div className="flex min-w-0 items-start gap-3 text-[13px] text-slate-800">
         <span aria-hidden className={`mt-0.5 hidden h-9 w-9 shrink-0 items-center justify-center border border-sky-200 bg-white text-sky-700 sm:inline-flex ${adminSoftDepthClassName}`}>

@@ -950,7 +950,7 @@ function EmployeePortalRouteProgress() {
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-x-0 top-0 z-[70] h-[3px] origin-left bg-orange-500 shadow-[0_0_18px_rgba(249,115,22,0.45)] transition duration-300 ${
+      className={`fixed inset-x-0 top-0 z-[70] h-[3px] origin-left bg-gradient-to-r from-orange-500 via-amber-400 to-sky-500 shadow-[0_0_18px_rgba(249,115,22,0.45)] transition duration-300 ${
         visible ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
       }`}
     />
@@ -1612,7 +1612,7 @@ export function EmployeePortalTopNav({
         }`}
       >
         {/* The brand's three-colour hairline along the bar's top edge. */}
-        <div aria-hidden="true" className="h-[2px] w-full bg-[#F05A1A]" />
+        <div aria-hidden="true" className="h-[2px] w-full bg-gradient-to-r from-sky-500 via-[#F05A1A] to-emerald-500" />
         <div className="mx-auto flex h-[54px] w-full max-w-[1560px] items-center gap-1.5 px-2 sm:gap-2.5 sm:px-4 lg:h-[62px] lg:px-8">
           <button
             aria-label="Menu"
@@ -2556,7 +2556,7 @@ export function EmployeePortalChrome({
         style={appShell || focusMode ? { paddingTop: 0 } : undefined}
       >
         <EmployeePortalRouteProgress />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-orange-500" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-sky-500 via-orange-500 to-emerald-500" />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(15,23,42,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(15,23,42,0.035)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:linear-gradient(180deg,rgba(0,0,0,0.52),transparent_58%)] dark:hidden" />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[linear-gradient(180deg,rgba(255,255,255,0.92),rgba(255,255,255,0)_72%)] dark:hidden" />
         {/* NO ARRANGEABLE NAV ROWS ON THE PORTAL — owner rule, 2026-09-03, stated twice in one

@@ -265,7 +265,7 @@ export default async function CompanyDsmPerformancePage({
 
         {/* ── Company-wide charts ── */}
         <div className="grid gap-5 lg:grid-cols-1">
-          <div className="min-w-0 overflow-hidden rounded-[20px] border border-slate-100 bg-white p-6 sm:p-8 shadow-[0_20px_25px_-5px_rgba(0,0,0,0.05),0_8px_10px_-6px_rgba(0,0,0,0.05)]">
+          <div className="min-w-0 overflow-hidden rounded-[20px] border border-slate-100 bg-gradient-to-br from-white to-slate-50 p-6 sm:p-8 shadow-[0_20px_25px_-5px_rgba(0,0,0,0.05),0_8px_10px_-6px_rgba(0,0,0,0.05)]">
             <h3 className="mb-6 break-words text-xl font-extrabold text-slate-900 tracking-tight border-b border-slate-100 pb-4">
               DSM Sales vs Target — company
             </h3>

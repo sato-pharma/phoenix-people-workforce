@@ -103,7 +103,7 @@ function ChartCard({
   return (
     <div className={`rounded-[6px] border border-slate-200 bg-white p-5 shadow-sm ${className ?? ""}`}>
       <div className="mb-4 flex items-center gap-2.5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-[6px] bg-orange-50 text-orange-600">{icon}</span>
+        <span className="flex h-8 w-8 items-center justify-center rounded-[6px] bg-gradient-to-br from-orange-50 to-orange-100 text-orange-600">{icon}</span>
         <div>
           <h3 className="text-sm font-black tracking-tight text-slate-900">{title}</h3>
           <p className="text-xs text-slate-500">{subtitle}</p>
@@ -724,7 +724,7 @@ export function SosDashboard({
             <div className="rounded-[6px] border border-slate-200 bg-white p-5 shadow-sm">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[6px] bg-orange-50 text-orange-600"><Sparkles className="h-4 w-4" /></span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-[6px] bg-gradient-to-br from-orange-50 to-orange-100 text-orange-600"><Sparkles className="h-4 w-4" /></span>
                   <div>
                     <h3 className="text-sm font-black tracking-tight text-slate-900">Month-over-Month Momentum</h3>
                     <p className="text-xs text-slate-500">{data?.period ? periodProseLabel(data.period) : "—"} vs {priorLabel}</p>
@@ -797,7 +797,7 @@ export function SosDashboard({
             <div className="rounded-[6px] border border-slate-200 bg-white p-5 shadow-sm">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[6px] bg-orange-50 text-orange-600"><Sparkles className="h-4 w-4" /></span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-[6px] bg-gradient-to-br from-orange-50 to-orange-100 text-orange-600"><Sparkles className="h-4 w-4" /></span>
                   <div>
                     <h3 className="text-sm font-black tracking-tight text-slate-900">Year-over-Year Momentum</h3>
                     <p className="text-xs text-slate-500">{data?.period ? periodProseLabel(data.period) : "—"} vs {yoyLabel}</p>

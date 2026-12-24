@@ -451,7 +451,7 @@ export function PlanningCalendar({
 
       {/* ── Header + Metrics ── */}
       <section className="overflow-hidden rounded-sm bg-white shadow-lg ring-1 ring-slate-200/60">
-        <div className="bg-slate-950 px-6 py-5">
+        <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 px-6 py-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">

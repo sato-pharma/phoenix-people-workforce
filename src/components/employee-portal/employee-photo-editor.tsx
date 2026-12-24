@@ -92,7 +92,7 @@ export function EmployeePhotoEditor({
       </div>
 
       <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
-        <div className="group relative flex h-[92px] w-[92px] shrink-0 items-center justify-center overflow-hidden rounded border border-orange-100 bg-orange-50/80 shadow-[0_10px_28px_rgba(249,115,22,0.12)]">
+        <div className="group relative flex h-[92px] w-[92px] shrink-0 items-center justify-center overflow-hidden rounded border border-orange-100 bg-gradient-to-tr from-orange-50/80 to-white shadow-[0_10px_28px_rgba(249,115,22,0.12)]">
           {displaySrc ? (
             // Not next/image any more: this frame hard-crops a portrait to 92px at
             // `object-[center_18%]`, so what the employee is actually approving is a sliver of

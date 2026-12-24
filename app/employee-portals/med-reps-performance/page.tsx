@@ -298,8 +298,8 @@ export default async function MedRepsPerformancePage({
         </Card>
 
         {/* ── Sales vs Target (full width, premium) ── */}
-        <Card className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_4px_20px_rgba(15,23,42,0.08)] print:shadow-none print:break-inside-avoid">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-slate-900 px-5 py-4 sm:px-6">
+        <Card className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 shadow-[0_4px_20px_rgba(15,23,42,0.08)] print:shadow-none print:break-inside-avoid">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-gradient-to-r from-slate-900 to-slate-800 px-5 py-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-500/15">
                 <TrendingUp className="h-4.5 w-4.5 text-orange-400" />

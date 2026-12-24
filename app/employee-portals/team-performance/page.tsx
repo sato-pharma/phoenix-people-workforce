@@ -160,8 +160,8 @@ export default async function EmployeePortalTeamPerformancePage({
         </div>
 
         {/* ── KPI cards ───────────────────────────────────────────────── */}
-        <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-          <div className="rounded-2xl border border-orange-100 bg-orange-50 px-3 py-3 sm:px-4 sm:py-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl border border-slate-100 bg-gradient-to-br from-orange-50 to-amber-50 px-4 py-4">
             <div className="flex items-center gap-2 mb-1">
               <Award className="h-4 w-4 text-orange-500" />
               <p className="text-xs font-medium text-slate-500">Team Achievement</p>

@@ -4088,7 +4088,7 @@ function QueueCard({
   return (
     <div className={`overflow-hidden border border-slate-200 bg-white ${adminSoftDepthClassName}`}>
       <div className="flex items-center gap-2.5 bg-slate-900 px-4 py-3">
-        <span aria-hidden className="h-4 w-1 bg-orange-500" />
+        <span aria-hidden className="h-4 w-1 bg-gradient-to-b from-orange-400 to-orange-600" />
         <h3 className="text-sm font-black uppercase tracking-wide text-white">{title}</h3>
         {readOnly ? (
           <span title="Read-only — decided by HR, not you">

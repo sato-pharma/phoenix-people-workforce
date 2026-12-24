@@ -97,20 +97,20 @@ function waitTone(days: number | null): { accent: string; header: string; pill: 
   if (days !== null && days >= 7) {
     return {
       accent: "border-l-rose-500",
-      header: "bg-rose-50/50",
+      header: "from-white via-rose-50/50 to-white",
       pill: "border-rose-200 bg-rose-50 text-rose-800",
     };
   }
   if (days !== null && days >= 3) {
     return {
       accent: "border-l-amber-500",
-      header: "bg-amber-50/50",
+      header: "from-white via-amber-50/50 to-white",
       pill: "border-amber-200 bg-amber-50 text-amber-900",
     };
   }
   return {
     accent: "border-l-orange-500",
-    header: "bg-orange-50/50",
+    header: "from-white via-orange-50/30 to-white",
     pill: "border-slate-200 bg-slate-50 text-slate-600",
   };
 }
@@ -205,7 +205,7 @@ function InboxRowCard({
       className={`rounded-sm border border-l-[3px] border-slate-200 bg-white p-0 shadow-[0_8px_24px_rgba(15,23,42,0.05)] ${tone.accent}`}
     >
       <div
-        className={`flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 px-4 py-3 ${tone.header}`}
+        className={`flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 bg-gradient-to-r px-4 py-3 ${tone.header}`}
       >
         <div className="min-w-0">
           <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-orange-600">
@@ -399,7 +399,7 @@ function InboxRowCard({
 function AdvisoryRowCard({ onPosted, row }: { onPosted: () => void; row: MarketingApproverInboxRow }) {
   return (
     <Card className="rounded-sm border border-l-[3px] border-sky-200 border-l-sky-500 bg-white p-0 shadow-[0_8px_24px_rgba(15,23,42,0.05)]">
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 bg-white px-4 py-3">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 bg-gradient-to-r from-white via-sky-50/40 to-white px-4 py-3">
         <div className="min-w-0">
           <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-sky-600">{row.requestCode}</p>
           {/* IT WRAPS. The note here used to read "never truncate with an ellipsis, never wrap to a

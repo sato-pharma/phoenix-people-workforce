@@ -19,32 +19,32 @@ const TONE_CLASSES = {
   orange: {
     border: "hover:border-orange-300/80",
     bg: "bg-orange-200/15",
-    icon: "bg-orange-50 text-orange-600 shadow-[0_8px_20px_rgba(249,115,22,0.15)] ring-orange-200",
+    icon: "from-orange-50 to-orange-100 text-orange-600 shadow-[0_8px_20px_rgba(249,115,22,0.15)] ring-orange-200",
   },
   blue: {
     border: "hover:border-blue-300/80",
     bg: "bg-blue-200/15",
-    icon: "bg-blue-50 text-blue-600 shadow-[0_8px_20px_rgba(59,130,246,0.15)] ring-blue-200",
+    icon: "from-blue-50 to-blue-100 text-blue-600 shadow-[0_8px_20px_rgba(59,130,246,0.15)] ring-blue-200",
   },
   emerald: {
     border: "hover:border-emerald-300/80",
     bg: "bg-emerald-200/15",
-    icon: "bg-emerald-50 text-emerald-600 shadow-[0_8px_20px_rgba(16,185,129,0.15)] ring-emerald-200",
+    icon: "from-emerald-50 to-emerald-100 text-emerald-600 shadow-[0_8px_20px_rgba(16,185,129,0.15)] ring-emerald-200",
   },
   amber: {
     border: "hover:border-amber-300/80",
     bg: "bg-amber-200/15",
-    icon: "bg-amber-50 text-amber-600 shadow-[0_8px_20px_rgba(217,119,6,0.15)] ring-amber-200",
+    icon: "from-amber-50 to-amber-100 text-amber-600 shadow-[0_8px_20px_rgba(217,119,6,0.15)] ring-amber-200",
   },
   violet: {
     border: "hover:border-violet-300/80",
     bg: "bg-violet-200/15",
-    icon: "bg-violet-50 text-violet-600 shadow-[0_8px_20px_rgba(139,92,246,0.15)] ring-violet-200",
+    icon: "from-violet-50 to-violet-100 text-violet-600 shadow-[0_8px_20px_rgba(139,92,246,0.15)] ring-violet-200",
   },
   slate: {
     border: "hover:border-slate-300/80",
     bg: "bg-slate-200/15",
-    icon: "bg-slate-50 text-slate-600 shadow-[0_8px_20px_rgba(15,23,42,0.15)] ring-slate-200",
+    icon: "from-slate-50 to-slate-100 text-slate-600 shadow-[0_8px_20px_rgba(15,23,42,0.15)] ring-slate-200",
   },
 } as const;
 
@@ -109,7 +109,7 @@ export function CoverageKpiCard({
         </div>
         <div
           className={cn(
-            "hidden h-11 w-11 shrink-0 items-center justify-center rounded-none p-2.5 ring-1 transition-transform duration-300 hover:scale-110 sm:flex",
+            "hidden h-11 w-11 shrink-0 items-center justify-center rounded-none bg-gradient-to-br p-2.5 ring-1 transition-transform duration-300 hover:scale-110 sm:flex",
             toneClasses.icon,
           )}
         >

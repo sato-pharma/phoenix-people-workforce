@@ -1032,10 +1032,10 @@ function MetricCard({
   value: number;
 }) {
   const accentStyles = {
-    green: "border-l-emerald-500 bg-emerald-50/60",
-    amber: "border-l-amber-500 bg-amber-50/60",
-    blue: "border-l-sky-500 bg-sky-50/60",
-    red: "border-l-rose-500 bg-rose-50/60",
+    green: "border-l-emerald-500 bg-gradient-to-r from-emerald-50/60 to-white",
+    amber: "border-l-amber-500 bg-gradient-to-r from-amber-50/60 to-white",
+    blue: "border-l-sky-500 bg-gradient-to-r from-sky-50/60 to-white",
+    red: "border-l-rose-500 bg-gradient-to-r from-rose-50/60 to-white",
   };
   const iconStyles = {
     green: "text-emerald-600",
@@ -3457,19 +3457,19 @@ export function MarketingValidationWorkspace() {
           <div className="mt-3 flex h-2 w-full overflow-hidden rounded-none bg-slate-100">
             {totalValidated > 0 && (
               <div
-                className="bg-emerald-600 transition-all duration-500"
+                className="bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-500"
                 style={{ width: `${(totalValidated / (totalValidated + workspace.summary.pending + workspace.summary.rejected)) * 100}%` }}
               />
             )}
             {workspace.summary.pending > 0 && (
               <div
-                className="bg-amber-500 transition-all duration-500"
+                className="bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-500"
                 style={{ width: `${(workspace.summary.pending / (totalValidated + workspace.summary.pending + workspace.summary.rejected)) * 100}%` }}
               />
             )}
             {workspace.summary.rejected > 0 && (
               <div
-                className="bg-rose-600 transition-all duration-500"
+                className="bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-500"
                 style={{ width: `${(workspace.summary.rejected / (totalValidated + workspace.summary.pending + workspace.summary.rejected)) * 100}%` }}
               />
             )}
@@ -3513,7 +3513,7 @@ export function MarketingValidationWorkspace() {
       {effectiveTab === "validation" ? (
         <Card className="overflow-hidden rounded-none border border-slate-200 bg-white p-0 shadow-sm">
           <form aria-busy={isSaving} onSubmit={submitValidation}>
-            <div className="border-b border-slate-100 bg-white px-4 py-4 sm:px-5">
+            <div className="border-b border-slate-100 bg-gradient-to-r from-white via-orange-50/40 to-white px-4 py-4 sm:px-5">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-none bg-orange-50 text-orange-600 ring-1 ring-orange-100">
                   <ClipboardCheck className="h-4 w-4" />

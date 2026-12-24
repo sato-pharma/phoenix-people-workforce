@@ -247,7 +247,7 @@ function metricTone(accent: MetricAccent = "orange") {
   const tones = {
     amber: {
       border: "border-amber-200 border-t-amber-500 hover:border-amber-300",
-      card: "border-amber-200 bg-amber-50 ring-1 ring-amber-200/70",
+      card: "border-amber-200 from-amber-50 to-white ring-1 ring-amber-200/70",
       icon: "bg-amber-50 text-amber-600 ring-amber-100",
       line: "bg-amber-500",
       lineGradient: "linear-gradient(to right, #d97706, #fcd34d)",
@@ -256,7 +256,7 @@ function metricTone(accent: MetricAccent = "orange") {
     },
     blue: {
       border: "border-sky-200 border-t-sky-500 hover:border-sky-300",
-      card: "border-slate-200 bg-white",
+      card: "border-slate-200 from-white to-slate-50",
       icon: "bg-sky-50 text-sky-600 ring-sky-100",
       line: "bg-sky-500",
       lineGradient: "linear-gradient(to right, #0284c7, #7dd3fc)",
@@ -265,7 +265,7 @@ function metricTone(accent: MetricAccent = "orange") {
     },
     green: {
       border: "border-emerald-200 border-t-emerald-500 hover:border-emerald-300",
-      card: "border-emerald-200 bg-emerald-50 ring-1 ring-emerald-200/70",
+      card: "border-emerald-200 from-emerald-50 to-white ring-1 ring-emerald-200/70",
       icon: "bg-emerald-50 text-emerald-600 ring-emerald-100",
       line: "bg-emerald-500",
       lineGradient: "linear-gradient(to right, #059669, #6ee7b7)",
@@ -274,7 +274,7 @@ function metricTone(accent: MetricAccent = "orange") {
     },
     orange: {
       border: "border-orange-200 border-t-orange-500 hover:border-orange-300",
-      card: "border-orange-200 bg-orange-50 ring-1 ring-orange-200/70",
+      card: "border-orange-200 from-orange-50 to-white ring-1 ring-orange-200/70",
       icon: "bg-orange-50 text-orange-600 ring-orange-100",
       line: "bg-orange-500",
       lineGradient: "linear-gradient(to right, #ea580c, #fdba74)",
@@ -283,7 +283,7 @@ function metricTone(accent: MetricAccent = "orange") {
     },
     purple: {
       border: "border-violet-200 border-t-violet-500 hover:border-violet-300",
-      card: "border-violet-200 bg-violet-50 ring-1 ring-violet-200/70",
+      card: "border-violet-200 from-violet-50 to-white ring-1 ring-violet-200/70",
       icon: "bg-violet-50 text-violet-600 ring-violet-100",
       line: "bg-violet-500",
       lineGradient: "linear-gradient(to right, #7c3aed, #c4b5fd)",
@@ -427,7 +427,7 @@ function insightMeta(text: string) {
 function sectionTitle(kicker: string, title: string) {
   return (
     <div className="mb-2 flex items-center gap-3">
-      <div className="h-8 w-[3px] rounded-sm bg-orange-500" />
+      <div className="h-8 w-[3px] rounded-sm bg-gradient-to-b from-orange-400 to-orange-600" />
       <div>
         <p className="text-phx-sm font-bold uppercase tracking-[0.18em] text-orange-500">{kicker}</p>
         <h2 className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight text-slate-900">{title}</h2>
@@ -511,7 +511,7 @@ export function EmptyStateCard({
   title: string;
 }) {
   return (
-    <Card className="rounded border border-slate-200/90 bg-white p-10 text-center shadow-[0_12px_34px_rgba(15,23,42,0.05)]">
+    <Card className="rounded border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/50 p-10 text-center shadow-[0_12px_34px_rgba(15,23,42,0.05)]">
       <p className="mt-4 text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">{title}</p>
       <p className="mt-2 text-sm text-slate-600">{message}</p>
     </Card>
@@ -529,7 +529,7 @@ export function MetricCard({
 }) {
   return (
     <div
-      className="group relative overflow-hidden rounded border border-slate-200/90 bg-white px-4 py-3 shadow-[0_4px_14px_rgba(15,23,42,0.04)] transition-all duration-160 ease-out hover:-translate-y-px hover:shadow-md hover:border-slate-300"
+      className="group relative overflow-hidden rounded border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/50 px-4 py-3 shadow-[0_4px_14px_rgba(15,23,42,0.04)] transition-all duration-160 ease-out hover:-translate-y-px hover:shadow-md hover:border-slate-300"
       title={tooltip}
     >
       <div className="flex items-center gap-1.5 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">
@@ -548,7 +548,7 @@ export function SmartInsightCard({
   value: string;
 }) {
   return (
-    <div className="group relative overflow-hidden rounded border border-slate-200/90 bg-white p-4 shadow-[0_4px_16px_rgba(15,23,42,0.04)] transition-all duration-160 ease-out hover:-translate-y-px hover:shadow-md hover:border-slate-300">
+    <div className="group relative overflow-hidden rounded border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/50 p-4 shadow-[0_4px_16px_rgba(15,23,42,0.04)] transition-all duration-160 ease-out hover:-translate-y-px hover:shadow-md hover:border-slate-300">
       <div className="flex items-center gap-2 text-slate-700">
         <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">{label}</p>
       </div>
@@ -815,7 +815,7 @@ function SmartInsightsStrip({ data }: { data: MedicalRepPortalData }) {
         {items.map((insight) => {
           const meta = insightMeta(insight);
           return (
-            <div key={insight} className="group relative overflow-hidden rounded border border-slate-200/90 bg-white px-4 py-3 shadow-[0_4px_14px_rgba(15,23,42,0.04)] transition-all duration-160 ease-out hover:-translate-y-px hover:shadow-md hover:border-slate-300">
+            <div key={insight} className="group relative overflow-hidden rounded border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/50 px-4 py-3 shadow-[0_4px_14px_rgba(15,23,42,0.04)] transition-all duration-160 ease-out hover:-translate-y-px hover:shadow-md hover:border-slate-300">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-slate-700">
                   <span className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">Insight</span>
@@ -1103,7 +1103,7 @@ function IncentiveSimulatorCard({
         </div>
 
         {/* Payout result */}
-        <div className="rounded border border-orange-200 bg-orange-50 p-4">
+        <div className="rounded border border-orange-200 bg-gradient-to-br from-orange-50 to-amber-50/60 p-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Payout Rate</p>
@@ -1697,7 +1697,7 @@ function PediaIncentiveSimulatorCard({
           ))}
         </div>
 
-        <div className="rounded border border-orange-200 bg-orange-50 p-4">
+        <div className="rounded border border-orange-200 bg-gradient-to-br from-orange-50 to-amber-50/60 p-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="min-w-0">
               <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Payout Rate</p>
@@ -2161,7 +2161,7 @@ function OverviewPagePanel({
 }) {
   return (
     <Card className="group relative flex h-full flex-col overflow-hidden rounded border border-slate-200 bg-white p-4 shadow-[0_4px_16px_rgba(15,23,42,0.05)] transition-shadow duration-200 hover:shadow-[0_8px_24px_rgba(15,23,42,0.08)] lg:p-5">
-      <div className="absolute inset-x-0 top-0 h-0.5 bg-orange-400 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
+      <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-orange-400 to-orange-300 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
       <div className="relative mb-3 flex flex-wrap items-center justify-between gap-3 lg:mb-4">
         <div className="flex items-center gap-2">
           <span className="h-1.5 w-1.5 rounded-sm bg-orange-500" />

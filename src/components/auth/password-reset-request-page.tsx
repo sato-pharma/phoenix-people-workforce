@@ -112,7 +112,7 @@ export function PasswordResetRequestPage() {
   const inputClass =
     "h-14 w-full border border-white/14 bg-white/[0.045] px-5 text-base text-white outline-none transition placeholder:text-white/34 focus:border-[#ff7900] focus:ring-4 focus:ring-[#ff6a00]/16";
   const buttonClass =
-    "flex h-14 w-full items-center justify-center gap-3 bg-orange-500 text-lg font-black text-white shadow-[0_14px_38px_rgba(255,106,0,0.34)] transition disabled:cursor-not-allowed disabled:opacity-70";
+    "flex h-14 w-full items-center justify-center gap-3 bg-gradient-to-b from-[#ff8a00] to-[#ff4d00] text-lg font-black text-white shadow-[0_14px_38px_rgba(255,106,0,0.34)] transition disabled:cursor-not-allowed disabled:opacity-70";
 
   return (
     <main className="min-h-screen bg-[#020202] px-4 py-10 text-white">

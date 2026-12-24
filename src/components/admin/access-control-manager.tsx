@@ -206,37 +206,37 @@ function formatDate(value: string) {
 function getScopeSemanticClasses(scope: BusinessScope) {
   const scopeClasses = {
     SELF: {
-      bg: "bg-sky-50",
+      bg: "bg-gradient-to-r from-sky-50 to-blue-50",
       text: "text-sky-700",
       border: "border-sky-200/60",
       shadow: "shadow-sm"
     },
     TEAM: {
-      bg: "bg-teal-50",
+      bg: "bg-gradient-to-r from-teal-50 to-cyan-50",
       text: "text-teal-700",
       border: "border-teal-200/60",
       shadow: "shadow-sm"
     },
     HIERARCHY: {
-      bg: "bg-indigo-50",
+      bg: "bg-gradient-to-r from-indigo-50 to-violet-50",
       text: "text-indigo-700",
       border: "border-indigo-200/60",
       shadow: "shadow-sm"
     },
     LINE: {
-      bg: "bg-amber-50",
+      bg: "bg-gradient-to-r from-amber-50 to-orange-50",
       text: "text-amber-700",
       border: "border-amber-200/60",
       shadow: "shadow-sm"
     },
     COMPANY: {
-      bg: "bg-violet-50",
+      bg: "bg-gradient-to-r from-violet-50 to-purple-50",
       text: "text-violet-700",
       border: "border-violet-200/60",
       shadow: "shadow-sm"
     },
     NONE: {
-      bg: "bg-slate-50",
+      bg: "bg-gradient-to-r from-slate-100 to-stone-50",
       text: "text-slate-600",
       border: "border-slate-200/60",
       shadow: "shadow-sm"
@@ -1002,7 +1002,7 @@ export function AccessControlManager({
     const filtered = query || roleFilter !== "all" || lineFilter !== "all" || passwordFilter !== "all";
     return (
       <div className="mx-auto flex max-w-md flex-col items-center px-4 py-12 text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200/80 bg-slate-50 text-slate-400 shadow-sm">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200/80 bg-gradient-to-br from-slate-50 to-white text-slate-400 shadow-sm">
           <Users className="h-6 w-6" />
         </div>
         <p className="mt-5 text-base font-semibold text-slate-900">{filtered ? "No matching users" : "No users added yet"}</p>
@@ -1018,7 +1018,7 @@ export function AccessControlManager({
   }
 
   return (
-    <div className="min-h-[calc(100vh-7rem)] rounded-[24px] border border-slate-200/80 bg-stone-50 p-6 shadow-[0_1px_3px_rgba(0,0,0,0.05)] sm:p-8">
+    <div className="min-h-[calc(100vh-7rem)] rounded-[24px] border border-slate-200/80 bg-gradient-to-b from-stone-50 to-stone-100/50 p-6 shadow-[0_1px_3px_rgba(0,0,0,0.05)] sm:p-8">
       <div className="space-y-8">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex-1">
@@ -1274,8 +1274,8 @@ export function AccessControlManager({
               const getCardAccent = () => {
                 if (card.label === "Active users") {
                   return {
-                    bg: "bg-orange-50",
-                    iconBg: "bg-orange-100",
+                    bg: "bg-gradient-to-r from-orange-50 to-orange-100/50",
+                    iconBg: "bg-gradient-to-br from-orange-100 to-orange-50",
                     iconText: "text-orange-600",
                     border: "border-orange-200/60",
                     glow: ""
@@ -1283,8 +1283,8 @@ export function AccessControlManager({
                 }
                 if (card.label === "Company payroll") {
                   return {
-                    bg: "bg-sky-50",
-                    iconBg: "bg-sky-100",
+                    bg: "bg-gradient-to-r from-sky-50 to-sky-100/50",
+                    iconBg: "bg-gradient-to-br from-sky-100 to-sky-50",
                     iconText: "text-sky-600",
                     border: "border-sky-200/60",
                     glow: ""
@@ -1292,8 +1292,8 @@ export function AccessControlManager({
                 }
                 if (card.label === "Sales overrides") {
                   return {
-                    bg: "bg-violet-50",
-                    iconBg: "bg-violet-100",
+                    bg: "bg-gradient-to-r from-violet-50 to-violet-100/50",
+                    iconBg: "bg-gradient-to-br from-violet-100 to-violet-50",
                     iconText: "text-violet-600",
                     border: "border-violet-200/60",
                     glow: ""
@@ -1301,16 +1301,16 @@ export function AccessControlManager({
                 }
                 if (card.label === "Audit entries") {
                   return {
-                    bg: "bg-rose-50",
-                    iconBg: "bg-rose-100",
+                    bg: "bg-gradient-to-r from-rose-50 to-rose-100/50",
+                    iconBg: "bg-gradient-to-br from-rose-100 to-rose-50",
                     iconText: "text-rose-600",
                     border: "border-rose-200/60",
                     glow: ""
                   };
                 }
                 return {
-                  bg: "bg-slate-50",
-                  iconBg: "bg-slate-50",
+                  bg: "bg-gradient-to-r from-slate-50 to-white",
+                  iconBg: "bg-gradient-to-br from-slate-100 to-slate-50",
                   iconText: "text-slate-600",
                   border: "border-slate-200",
                   glow: ""
@@ -1415,7 +1415,7 @@ export function AccessControlManager({
                   </div>
                 </div>
 
-                <div className="h-px bg-slate-200" />
+                <div className="h-px bg-gradient-to-r from-transparent via-slate-200 to-transparent" />
 
                 <div className="space-y-4">
                   <div className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">Organization</div>
@@ -1459,7 +1459,7 @@ export function AccessControlManager({
                   </div>
                 </div>
 
-                <div className="h-px bg-slate-200" />
+                <div className="h-px bg-gradient-to-r from-transparent via-slate-200 to-transparent" />
 
                 <div className="space-y-4">
                   <div className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">Access scope</div>
@@ -1480,7 +1480,7 @@ export function AccessControlManager({
                         </option>
                       ))}
                     </SearchableSelect>
-                    <div className="rounded-lg border border-orange-200/80 bg-orange-50/50 p-3 text-sm text-orange-800 shadow-sm transition-all duration-160 ease-out hover:shadow-md">
+                    <div className="rounded-lg border border-orange-200/80 bg-gradient-to-r from-orange-50/50 to-white p-3 text-sm text-orange-800 shadow-sm transition-all duration-160 ease-out hover:shadow-md">
                       <div className="flex items-center gap-2 font-medium">
                         <LockKeyhole className="h-4 w-4" />
                         Scope preview
@@ -1500,7 +1500,7 @@ export function AccessControlManager({
                   </div>
                 </div>
 
-                <div className="h-px bg-slate-200" />
+                <div className="h-px bg-gradient-to-r from-transparent via-slate-200 to-transparent" />
 
                 <div className="space-y-4">
                   <div className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">Status</div>
@@ -1542,7 +1542,7 @@ export function AccessControlManager({
                 title="Users list"
               />
 
-              <div className="border-b border-slate-200/80 bg-white px-4 py-3">
+              <div className="border-b border-slate-200/80 bg-gradient-to-b from-white to-slate-50/50 px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <div className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700 border border-emerald-200/60">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" style={{ animationDuration: '1.5s' }} />
@@ -1559,7 +1559,7 @@ export function AccessControlManager({
                 </div>
               </div>
 
-              <div className="border-b border-slate-200/80 bg-white p-4">
+              <div className="border-b border-slate-200/80 bg-gradient-to-b from-white to-slate-50/50 p-4">
                 <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_170px_140px_170px]">
                   <div className="relative group">
                     <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400 transition-colors duration-160 ease-out group-focus-within:text-orange-500" />
@@ -1618,10 +1618,10 @@ export function AccessControlManager({
                 </div>
               </div>
 
-              <div className="h-px bg-slate-200 shadow-[0_1px_0_0_rgba(0,0,0,0.02)]" />
+              <div className="h-px bg-gradient-to-r from-transparent via-slate-200 to-transparent shadow-[0_1px_0_0_rgba(0,0,0,0.02)]" />
 
               {canManageUsers && (
-                <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-gradient-to-r from-sky-50/50 via-white to-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 font-semibold text-sky-700">
                       <Mail className="h-3.5 w-3.5" />
@@ -1710,7 +1710,7 @@ export function AccessControlManager({
                         const isHighAuthority = user.role === "Super Admin" || user.role === "CEO";
                         return (
                           <tr
-                            className={`group relative transition-all duration-160 ease-out hover:bg-orange-50/50 hover:shadow-[0_0_0_1px_rgba(249,115,22,0.12)_inset,0_2px_8px_rgba(249,115,22,0.06),0_1px_4px_rgba(15,23,42,0.03)] hover:-translate-y-0.5 ${isHighAuthority ? "bg-violet-50/30" : ""}`}
+                            className={`group relative transition-all duration-160 ease-out hover:bg-gradient-to-r hover:from-orange-50/50 hover:via-orange-50/30 hover:to-transparent hover:shadow-[0_0_0_1px_rgba(249,115,22,0.12)_inset,0_2px_8px_rgba(249,115,22,0.06),0_1px_4px_rgba(15,23,42,0.03)] hover:-translate-y-0.5 ${isHighAuthority ? "bg-gradient-to-r from-violet-50/30 via-violet-50/10 to-transparent" : ""}`}
                             key={user.loginId}
                           >
                           {canManageUsers && (
@@ -1728,7 +1728,7 @@ export function AccessControlManager({
                           )}
                           <td className="min-w-0 break-words px-3 py-3 align-top">
                             <div className="flex items-start gap-2.5">
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-700 font-semibold text-sm shadow-sm transition-all duration-160 ease-out group-hover:scale-110 group-hover:shadow-md group-hover:from-orange-200 group-hover:to-orange-100">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-100 to-orange-50 text-orange-700 font-semibold text-sm shadow-sm transition-all duration-160 ease-out group-hover:scale-110 group-hover:shadow-md group-hover:from-orange-200 group-hover:to-orange-100">
                                 {user.name.charAt(0).toUpperCase()}
                               </div>
                               <div className="min-w-0 flex-1">
@@ -1833,7 +1833,7 @@ export function AccessControlManager({
                 )}
               </div>
 
-              <div className="flex items-center justify-between border-t border-slate-200/80 bg-white px-5 py-4 text-sm">
+              <div className="flex items-center justify-between border-t border-slate-200/80 bg-gradient-to-b from-white to-slate-50/50 px-5 py-4 text-sm">
                 <span className="text-slate-600 font-medium">{filteredUsers.length} users</span>
                 <div className="flex items-center gap-2">
                   <Button
@@ -1846,7 +1846,7 @@ export function AccessControlManager({
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
-                  <span className="px-3 py-1.5 text-sm font-medium text-slate-700 bg-slate-50 rounded-lg shadow-sm">
+                  <span className="px-3 py-1.5 text-sm font-medium text-slate-700 bg-gradient-to-r from-slate-100 to-slate-50 rounded-lg shadow-sm">
                     {page} / {pageCount}
                   </span>
                   <Button

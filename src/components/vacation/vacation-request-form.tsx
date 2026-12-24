@@ -422,10 +422,10 @@ function BalanceUsageBar({
 
   const barColor =
     remainPct >= 60
-      ? "bg-emerald-600"
+      ? "from-emerald-600 to-emerald-300"
       : remainPct >= 30
-        ? "bg-amber-500"
-        : "bg-rose-600";
+        ? "from-amber-500 to-amber-300"
+        : "from-rose-600 to-rose-300";
 
   return (
     <div className="mt-3 space-y-1">
@@ -438,7 +438,7 @@ function BalanceUsageBar({
       </div>
       <div className="flex h-2 w-full overflow-hidden bg-slate-100">
         <div
-          className={cn("h-full transition-all duration-500", barColor)}
+          className={cn("h-full bg-gradient-to-r transition-all duration-500", barColor)}
           style={{ width: `${usedPct}%` }}
         />
         <div

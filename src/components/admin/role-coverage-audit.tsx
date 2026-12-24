@@ -170,7 +170,7 @@ export function RoleCoverageAuditView({ audit }: { audit: RoleCoverageAudit }) {
     <section className="@container" id="role-coverage">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-3">
-          <span aria-hidden="true" className="mt-1 h-9 w-1.5 shrink-0 bg-orange-500" />
+          <span aria-hidden="true" className="mt-1 h-9 w-1.5 shrink-0 bg-gradient-to-b from-orange-500 to-amber-400" />
           <div>
             <p className="text-phx-xs font-bold uppercase tracking-[0.22em] text-orange-600">Who each module can see</p>
             <h2 className="mt-1 text-xl font-bold tracking-[-0.025em] text-slate-950">Role Coverage</h2>

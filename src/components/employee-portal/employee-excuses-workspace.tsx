@@ -304,21 +304,21 @@ function UsageDistributionBar({
       <div className="mt-2.5 flex h-3 w-full overflow-hidden bg-slate-100">
         {approvedPct > 0 ? (
           <div
-            className="h-full bg-emerald-600 transition-all duration-500"
+            className="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-500"
             style={{ width: `${approvedPct}%` }}
             title={`Approved: ${approved}`}
           />
         ) : null}
         {pendingPct > 0 ? (
           <div
-            className="h-full bg-amber-500 transition-all duration-500"
+            className="h-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-500"
             style={{ width: `${pendingPct}%` }}
             title={`Pending: ${pending}`}
           />
         ) : null}
         {remainingPct > 0 ? (
           <div
-            className="h-full bg-slate-200 transition-all duration-500"
+            className="h-full bg-gradient-to-r from-slate-200 to-slate-100 transition-all duration-500"
             style={{ width: `${remainingPct}%` }}
             title={`Remaining: ${remaining}`}
           />
@@ -380,7 +380,7 @@ function MonthlyTrendSparkline({ requests }: { requests: EmployeeExcuseRequest[]
             <div key={b.key} className="flex flex-1 flex-col items-center gap-1">
               <span className="text-phx-sm font-bold text-slate-700">{b.count}</span>
               <div
-                className="w-full bg-orange-500 transition-all duration-500"
+                className="w-full bg-gradient-to-t from-orange-500 to-orange-300 transition-all duration-500"
                 style={{ height: `${h}px` }}
                 title={`${b.label}: ${b.count} excuses`}
               />
@@ -925,28 +925,28 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
                   <div className="flex h-2 w-full overflow-hidden bg-slate-100">
                     {statusCounts.approved > 0 ? (
                       <div
-                        className="h-full bg-emerald-600 transition-all duration-500"
+                        className="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-500"
                         style={{ width: `${(statusCounts.approved / historyTotal) * 100}%` }}
                         title={`Approved: ${statusCounts.approved}`}
                       />
                     ) : null}
                     {statusCounts.pending > 0 ? (
                       <div
-                        className="h-full bg-amber-500 transition-all duration-500"
+                        className="h-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-500"
                         style={{ width: `${(statusCounts.pending / historyTotal) * 100}%` }}
                         title={`Pending: ${statusCounts.pending}`}
                       />
                     ) : null}
                     {statusCounts.rejected > 0 ? (
                       <div
-                        className="h-full bg-rose-600 transition-all duration-500"
+                        className="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-500"
                         style={{ width: `${(statusCounts.rejected / historyTotal) * 100}%` }}
                         title={`Rejected: ${statusCounts.rejected}`}
                       />
                     ) : null}
                     {statusCounts.returned > 0 ? (
                       <div
-                        className="h-full bg-orange-600 transition-all duration-500"
+                        className="h-full bg-gradient-to-r from-orange-600 to-orange-400 transition-all duration-500"
                         style={{ width: `${(statusCounts.returned / historyTotal) * 100}%` }}
                         title={`Returned: ${statusCounts.returned}`}
                       />

@@ -401,8 +401,8 @@ export function WeeklyNormalizerWorkspace({
                 ] as { label: string; value: string; icon: IconType; ratio?: number; strong?: boolean }[]).map((k) => {
                   const Icon = k.icon;
                   return (
-                    <div className={cn("group relative overflow-hidden border border-slate-200 bg-white p-3.5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md", k.strong && "border-orange-200 bg-orange-50")} key={k.label}>
-                      <span aria-hidden="true" className={cn("absolute inset-x-0 top-0 h-1", k.strong ? "bg-orange-500" : "bg-slate-400")} />
+                    <div className={cn("group relative overflow-hidden border border-slate-200 bg-gradient-to-br from-white to-slate-50/60 p-3.5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md", k.strong && "border-orange-200 from-orange-50 to-white")} key={k.label}>
+                      <span aria-hidden="true" className={cn("absolute inset-x-0 top-0 h-1 bg-gradient-to-r", k.strong ? "from-orange-500 via-orange-400 to-amber-300" : "from-slate-400 via-slate-300 to-slate-200")} />
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="break-words text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">{k.label}</p>
@@ -412,7 +412,7 @@ export function WeeklyNormalizerWorkspace({
                       </div>
                       {k.ratio != null ? (
                         <div className="mt-2.5 h-1 w-full overflow-hidden bg-slate-100">
-                          <div className={cn("h-full transition-all duration-500", k.strong ? "bg-orange-500" : "bg-slate-400")} style={{ width: `${Math.min(100, Math.max(0, k.ratio * 100)).toFixed(1)}%` }} />
+                          <div className={cn("h-full bg-gradient-to-r transition-all duration-500", k.strong ? "from-orange-500 to-amber-400" : "from-slate-400 to-slate-300")} style={{ width: `${Math.min(100, Math.max(0, k.ratio * 100)).toFixed(1)}%` }} />
                         </div>
                       ) : null}
                     </div>

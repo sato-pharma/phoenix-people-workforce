@@ -213,7 +213,7 @@ export function OrganogramAudienceDialog({ onClose, rows, scope = "line", scopeL
         role="dialog"
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-phx-line bg-slate-900 px-5 py-4 text-white">
+        <div className="flex items-start justify-between gap-4 border-b border-phx-line bg-gradient-to-br from-slate-800 to-slate-950 px-5 py-4 text-white">
           <div className="flex min-w-0 items-center gap-3">
             <span
               aria-hidden

@@ -115,8 +115,8 @@ function OrganogramView({
     >
       <div className="p-3 sm:p-4">
         {!selectedLine ? (
-          <div className="border border-dashed border-phx-line-strong bg-white p-10 text-center shadow-[0_18px_55px_rgba(15,23,42,0.08)]">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center bg-orange-50 text-phx-accent shadow-[0_8px_20px_rgba(249,115,22,0.15)] ring-1 ring-orange-200">
+          <div className="border border-dashed border-phx-line-strong bg-gradient-to-b from-white to-orange-50/40 p-10 text-center shadow-[0_18px_55px_rgba(15,23,42,0.08)]">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center bg-gradient-to-br from-orange-50 to-orange-100 text-phx-accent shadow-[0_8px_20px_rgba(249,115,22,0.15)] ring-1 ring-orange-200">
               <Network className="h-5 w-5" />
             </div>
             <h2 className="text-base font-semibold text-text">

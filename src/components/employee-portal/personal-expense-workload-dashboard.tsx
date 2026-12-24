@@ -1401,7 +1401,7 @@ export function PersonalExpenseWorkloadDashboard({
 
       {/* ---- Submit CTA ---- */}
       <Link
-        className={`group flex items-center justify-between gap-4 rounded border border-orange-200 bg-orange-50 p-4 transition-all hover:border-orange-300 hover:shadow-md print:hidden ${cardShadow}`}
+        className={`group flex items-center justify-between gap-4 rounded border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50 to-white p-4 transition-all hover:border-orange-300 hover:shadow-md print:hidden ${cardShadow}`}
         href={submitExpenseHref}
       >
         <div className="flex min-w-0 items-start gap-3">

@@ -169,7 +169,7 @@ export function RecruitmentEmptyState({
     <div className="px-4 py-10 text-center sm:px-6">
       <div
         className={cn(
-          "mx-auto flex h-12 w-12 items-center justify-center border border-orange-200 bg-orange-50 text-orange-600",
+          "mx-auto flex h-12 w-12 items-center justify-center border border-orange-200 bg-gradient-to-b from-orange-50 to-white text-orange-600",
           adminChipDepthClassName,
         )}
       >

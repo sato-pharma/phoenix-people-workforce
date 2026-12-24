@@ -1211,7 +1211,7 @@ export function ActivityControlDashboard({
                       </div>
                       <div className="h-2 overflow-hidden rounded-full bg-phx-paper-2">
                         <div
-                          className="h-full rounded-full bg-phx-accent"
+                          className="h-full rounded-full bg-gradient-to-r from-phx-accent to-[#FB923C]"
                           style={{ width: `${Math.max(2, Math.min(100, module.sharePct))}%` }}
                         />
                       </div>
