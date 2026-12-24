@@ -76,15 +76,15 @@ function managerKeyOf(hrId: string | null | undefined, seatId: string | null | u
   return vacantDistrictLabel(seatId, seats) ? `seat:${seatId}` : NO_MANAGER;
 }
 
-/** Published closing rows folded to one cell per (month, line, area, manager). Products add up by VALUE only. */
-export function closingCells(rows: readonly AchievementRow[], seats: SalesSeatTree): ClosingCell[] {
+/** Closing rows folded to one cell per (month, line, area, manager). Products add up by VALUE only. */
+export function closingCells(rows: readonly AchievementRow[], seats: SalesSeatTree, open = false): ClosingCell[] {
   const cells = new Map<string, ClosingCell>();
   for (const row of rows) {
     if (!row.lineCode) continue;
     const managerKey = managerKeyOf(row.dmHrId, row.dmSeatId, seats);
     const areaCode = String(row.areaCode ?? "").trim().toUpperCase();
     const key = `${row.period}|${row.lineCode}|${areaCode}|${managerKey}`;
-    const cell = cells.get(key) ?? { areaCode, lineCode: row.lineCode, managerKey, period: row.period, sales: 0, target: 0 };
+    const cell = cells.get(key) ?? { areaCode, lineCode: row.lineCode, managerKey, ...(open ? { open } : {}), period: row.period, sales: 0, target: 0 };
     cell.sales += row.actualValue;
     cell.target += row.targetValue ?? 0;
     cells.set(key, cell);
@@ -192,7 +192,6 @@ export async function buildIncentiveBoard(access: AccessContext, params: { semes
   ]);
 
   const publishedOf = (lineCode: string | null) => new Set(periods.filter((period) => lineCode && sales.publishedKeys.has(`${lineCode}|${period}`)));
-  const shownPeriods = periods.filter((period) => SALES_LINES.some((line) => sales.publishedKeys.has(`${line.code}|${period}`)));
   const { areas, bricks, nameOfPair } = placeOptions({ areaNames: sales.areaNames, bricks: places.bricks, seatAreas: places.seatAreas });
 
   const districts = [...seats.values()].filter((seat) => DISTRICT_TIERS.has(seat.tier) && !seat.isOtherPseudoDm && seat.lineCode);
@@ -214,7 +213,7 @@ export async function buildIncentiveBoard(access: AccessContext, params: { semes
   }
 
   const board = reps.map((person): BoardRep => {
-    const own = sales.byRep.get(person.hrId) ?? { held: [], rows: [] };
+    const own = sales.byRep.get(person.hrId) ?? { held: [], openTargets: [], rows: [] };
     const salary = salaries.get(person.hrId);
     if (!salary) throw new Error("Conflict: a rep's salary could not be read. Try again in a moment.");
     const lineCode = resolveTargetLineCode(person.lineName);
@@ -228,8 +227,9 @@ export async function buildIncentiveBoard(access: AccessContext, params: { semes
         hireDate: person.hireDate,
         line: person.lineName,
         months: salaryMonths,
+        openTargets: own.openTargets,
         payslips: salary.payslips,
-        periods: shownPeriods,
+        periods,
         publishedForLine: publishedOf(lineCode),
         rows: own.rows,
         salary: salary.fixedSalary,
@@ -255,12 +255,16 @@ export async function buildIncentiveBoard(access: AccessContext, params: { semes
   return {
     areas,
     bricks,
-    closing: closingCells(sales.closing, seats),
+    closing: [...closingCells(sales.closing, seats), ...closingCells(sales.openTargets, seats, true)],
     formerReps: new Set([...sales.creditedHrIds].map((hrId) => canonicalHrIdKey(hrId)).filter((key) => key && !listed.has(key))).size,
     lines: SALES_LINES.map((line) => ({ label: lineName(line.code), value: line.code })),
     managers: [...managers.values()].sort((a, b) => a.label.localeCompare(b.label)),
-    months: shownPeriods.map((period) => ({ label: periodMonthLabel(period).slice(0, -5), period })),
-    pendingMonths: periods.filter((period) => !shownPeriods.includes(period)).map((period) => periodMonthLabel(period)),
+    months: periods.map((period) => ({ label: periodMonthLabel(period).slice(0, -5), period })),
+    pendingMonths: periods.flatMap((period) => {
+      const lines = SALES_LINES.filter((line) => !sales.publishedKeys.has(`${line.code}|${period}`));
+      if (lines.length === 0) return [];
+      return [`${periodMonthLabel(period)}${lines.length < SALES_LINES.length ? ` (${lines.map((line) => lineName(line.code)).join(", ")})` : ""}`];
+    }),
     reps: board,
     semester,
     semesterFinished,

@@ -10,8 +10,9 @@ import {
   resolveIncentiveWindow,
   resolveSemesterKey,
   semesterPayPeriod,
+  type IncentiveWindow,
 } from "@/lib/incentives/semester";
-import { describeOwnMonths } from "@/lib/incentives/rep-own-months";
+import { describeOpenTargets, describeOwnMonths, measureRepSemester } from "@/lib/incentives/rep-own-months";
 import { resolveIncentiveSalary } from "@/lib/incentives/salary-month";
 import { getIncentiveSalaryMonths } from "@/lib/incentives/salary-month-store";
 import { measurePediaAchievement } from "@/lib/incentives/pedia-achievement";
@@ -3954,12 +3955,18 @@ export async function getMedicalRepPortalData(
       (closingIncentive === null || closingIncentive.boundKind === "none")) ||
     // A rep whose own months could not be read is never shown the seat's figure instead.
     (isRep && repIncentive === null);
+  // A rep is measured over the WHOLE semester's target: a month whose closing is not published brings its target
+  // and no sales (owner, 24 Dec 2026). A manager stays on the published months of the closing.
+  const measureOwnSemester = (own: NonNullable<typeof repIncentive>, span: IncentiveWindow | null) =>
+    span
+      ? measureRepSemester({ openTargets: own.openTargets, rows: own.rows, semester: span.semester })
+      : measurePediaAchievement({ rows: [], windowPeriods: [] });
   const closingSemester = closingRows
     ? measureClosingSemesterAchievement({ rows: closingRows, windowPeriods: incentiveWindow?.present ?? [] })
     : closingUnavailable
       ? measureClosingSemesterAchievement({ rows: [], windowPeriods: [] })
       : repIncentive
-        ? measurePediaAchievement({ rows: repIncentive.rows, windowPeriods: incentiveWindow?.present ?? [] })
+        ? measureOwnSemester(repIncentive, incentiveWindow)
         : null;
   // While a finished semester waits for its pay month, the running one is shown apart (owner, 23 Dec 2026).
   const runningWindow =
@@ -3971,8 +3978,13 @@ export async function getMedicalRepPortalData(
     : closingRows
       ? measureClosingSemesterAchievement({ rows: closingRows, windowPeriods: runningWindow.present })
       : repIncentive
-        ? measurePediaAchievement({ rows: repIncentive.rows, windowPeriods: runningWindow.present })
+        ? measureOwnSemester(repIncentive, runningWindow)
         : null;
+  // Which months' targets are counted before their closing is published (owner, 24 Dec 2026).
+  const openTargetsNote = (span: IncentiveWindow | null) =>
+    repIncentive && span
+      ? describeOpenTargets({ openTargets: repIncentive.openTargets, unpublished: [...span.missing, ...span.remaining] })
+      : null;
   const ownMonthsNote = (periods: readonly string[]) =>
     repIncentive
       ? describeOwnMonths({
@@ -3997,7 +4009,8 @@ export async function getMedicalRepPortalData(
             : 0,
         label: runningWindow.semesterLabel,
         months: runningWindow.present.map(periodMonthLabel),
-        notice: [describeIncompleteWindow(runningWindow), ownMonthsNote(runningWindow.present)].filter(Boolean).join(" ") || null,
+        notice:
+          [describeIncompleteWindow(runningWindow), openTargetsNote(runningWindow), ownMonthsNote(runningWindow.present)].filter(Boolean).join(" ") || null,
         sales: runningSales,
         sato: runningPedia ? { achievementPercent: runningPedia.satoAchievementPercent, target: runningPedia.satoTarget } : null,
         target: runningTarget,
@@ -4510,7 +4523,7 @@ export async function getMedicalRepPortalData(
         ? isRep
           ? "The months you worked could not be read just now, so no incentive figure is shown. Reload the page to try again."
           : "The published closing could not be read for your reach, so no incentive figure is shown."
-        : describeIncompleteWindow(incentiveWindow),
+        : [describeIncompleteWindow(incentiveWindow), openTargetsNote(incentiveWindow)].filter(Boolean).join(" ") || null,
       incentiveClosingUnread: closingUnavailable,
       incentiveOwnMonthsNote: ownMonthsNote(incentiveWindow?.present ?? []),
       // The Pedia split, or null on every other line and in a closed semester. Null is what tells

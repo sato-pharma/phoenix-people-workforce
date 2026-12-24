@@ -2,7 +2,7 @@
  * ONE REP'S ROW ON THE INCENTIVES BOARD — the rep's own Incentive tab, worked out by the tab's own functions.
  *
  * Nothing here is a second rule: the window is `resolveIncentiveWindow`, sales and target are
- * `measurePediaAchievement` over the rep's own months, the salary is `resolveIncentiveSalary`, and the EGP is
+ * `measureRepSemester` over the rep's own months and the whole semester's target, the salary is `resolveIncentiveSalary`, and the EGP is
  * the owner-locked curve through `calculateIncentive2026` or `calculatePediaSplitIncentive`. The order is the
  * order `getMedicalRepPortalData` (src/lib/employee-portal/service.ts) uses, so a board figure and the figure
  * the rep reads are the same number. Pure: every read is passed in.
@@ -11,6 +11,7 @@ import type { BoardIncentive, BoardMonth, BoardRep } from "@/lib/incentives/ince
 import { measurePediaAchievement, type PediaAchievementRow } from "@/lib/incentives/pedia-achievement";
 import { calculatePediaSplitIncentive, pediaSplitApplies, type IncentiveSalaryBasis } from "@/lib/incentives/pedia-split";
 import { resolveIncentiveSalary, type IncentiveSalaryMonths } from "@/lib/incentives/salary-month";
+import { measureRepSemester } from "@/lib/incentives/rep-own-months";
 import { calculateIncentive2026 } from "@/lib/incentives/scheme-2026";
 import { resolveIncentiveWindow, type PeriodKey, type SemesterKey } from "@/lib/incentives/semester";
 
@@ -25,8 +26,10 @@ export function scoreBoardRep(input: {
   /** The line on the rep's record today. */
   line: string | null;
   months: IncentiveSalaryMonths;
+  /** The months whose closing is not published: their target, with no sales. */
+  openTargets: readonly PediaAchievementRow[];
   payslips: Parameters<typeof resolveIncentiveSalary>[0]["payslips"];
-  /** The months at least one line has published, ascending: the board's columns. */
+  /** The semester's months, ascending: the board's columns. */
   periods: readonly PeriodKey[];
   /** The months this rep's own line has published. */
   publishedForLine: ReadonlySet<PeriodKey>;
@@ -44,22 +47,20 @@ export function scoreBoardRep(input: {
     todayPeriod,
   });
   const present = window?.present ?? [];
-  const total = measurePediaAchievement({ rows, windowPeriods: present });
+  const total = measureRepSemester({ openTargets: input.openTargets, rows, semester });
 
   const months = input.periods.map((period): BoardMonth => {
     const month = measurePediaAchievement({ rows, windowPeriods: [period] });
     const hasRows = present.includes(period);
+    if (!held.includes(period) && !hasRows && !input.publishedForLine.has(period)) {
+      const { totalTarget } = measurePediaAchievement({ rows: input.openTargets, windowPeriods: [period] });
+      return { achievement: null, period, sales: 0, state: "open", target: totalTarget };
+    }
     return {
       achievement: fraction(month.totalSales, month.totalTarget),
       period,
       sales: month.totalSales,
-      state: held.includes(period)
-        ? "own"
-        : hasRows
-          ? "target_only"
-          : input.publishedForLine.has(period)
-            ? "none"
-            : "unpublished",
+      state: held.includes(period) ? "own" : hasRows ? "target_only" : "none",
       target: month.totalTarget,
     };
   });

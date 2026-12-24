@@ -94,20 +94,38 @@ function Figure({ align = "right", value }: { align?: "left" | "right"; value: C
   );
 }
 
+/** A month whose closing is not published: the target it brings to the semester, and the sales left empty. */
+function OpenMonth({ align = "right", target }: { align?: "left" | "right"; target: number }) {
+  return (
+    <div className={align === "right" ? "text-right" : "text-left"}>
+      <AchievementMeter align={align} value={null} />
+      <p className="mt-1 text-phx-xs font-bold leading-[18px] text-slate-500">Not published</p>
+      <p className="text-phx-xs tabular-nums text-slate-500">{target > 0 ? `of ${formatNumber(target)}` : "No target"}</p>
+    </div>
+  );
+}
+
 /** A month with no row at all is a dash, never a zero. */
 function ClosingMonth({ align, summary, period }: { align?: "left" | "right"; period: string; summary: ClosingSummary }) {
   const month = summary.months.get(period);
   if (!month) return <p className={cn("text-phx-sm text-slate-400", align === "left" ? "text-left" : "text-right")}>—</p>;
-  return <Figure align={align} value={month} />;
+  if (month.published === "none") return <OpenMonth align={align} target={month.target} />;
+  return (
+    <>
+      <Figure align={align} value={month} />
+      {month.published === "some" ? (
+        <p className={cn("mt-0.5 text-phx-xs leading-tight text-amber-700", align === "left" ? "text-left" : "text-right")}>Not every line is published</p>
+      ) : null}
+    </>
+  );
 }
 
 /** One rep's month. A month the rep did not work says so in words: a bare 0% would accuse them of it. */
 function RepMonth({ align = "right", month }: { align?: "left" | "right"; month: BoardMonth }) {
   if (month.state === "own") return <Figure align={align} value={month} />;
+  if (month.state === "open") return <OpenMonth align={align} target={month.target} />;
   const side = align === "right" ? "text-right" : "text-left";
-  if (month.state !== "target_only") {
-    return <p className={cn("text-phx-xs text-slate-400", side)}>{month.state === "unpublished" ? "Not published" : "—"}</p>;
-  }
+  if (month.state === "none") return <p className={cn("text-phx-xs text-slate-400", side)}>—</p>;
   return (
     <div className={side}>
       <p className="text-phx-xs font-bold leading-tight text-slate-500">Not in this seat</p>
@@ -116,12 +134,15 @@ function RepMonth({ align = "right", month }: { align?: "left" | "right"; month:
   );
 }
 
-function SemesterFigure({ align = "right", rep }: { align?: "left" | "right"; rep: BoardRep }) {
+function SemesterFigure({ align = "right", monthLabels, rep }: { align?: "left" | "right"; monthLabels: ReadonlyMap<string, string>; rep: BoardRep }) {
   const sato = rep.incentive?.split;
+  // The semester is only as whole as its targets: a month with none is named, or the percentage reads too high.
+  const untargeted = rep.months.filter((month) => month.state !== "none" && !(month.target > 0)).map((month) => monthLabels.get(month.period));
   return (
     <div className={align === "right" ? "text-right" : "text-left"}>
       <Figure align={align} value={rep} />
       {sato ? <p className="mt-0.5 text-phx-xs font-bold tabular-nums text-slate-600">Sato {formatPct(sato.satoAchievement)}</p> : null}
+      {untargeted.length > 0 ? <p className="mt-0.5 text-phx-xs leading-tight text-amber-700">No target set for {untargeted.join(", ")}</p> : null}
     </div>
   );
 }
@@ -291,6 +312,7 @@ function RepsTable({ data, onSort, reps, showLine, sort }: { data: IncentiveBoar
   const headTop = useHeadTop();
   const ariaSort = (key: string) => (sort.key === key ? (sort.direction === "asc" ? ("ascending" as const) : ("descending" as const)) : undefined);
   const monthOf = (rep: BoardRep, period: string) => rep.months.find((month) => month.period === period);
+  const monthLabels = new Map(data.months.map((month) => [month.period, month.label]));
   const choices = [
     { key: "achievement", label: "Semester achievement" },
     { key: "incentive", label: "Incentive" },
@@ -347,7 +369,7 @@ function RepsTable({ data, onSort, reps, showLine, sort }: { data: IncentiveBoar
                   );
                 })}
                 <td className="border-l border-slate-200 px-3 py-3 align-top">
-                  <SemesterFigure rep={rep} />
+                  <SemesterFigure monthLabels={monthLabels} rep={rep} />
                 </td>
                 <td className="border-l border-slate-200 px-3 py-3 align-top">
                   <IncentiveFigure rep={rep} />
@@ -363,7 +385,7 @@ function RepsTable({ data, onSort, reps, showLine, sort }: { data: IncentiveBoar
             <RepName rep={rep} showLine={showLine} />
             <div className="mt-3 grid grid-cols-2 gap-x-5 border-y border-slate-100 bg-slate-50/60 py-3">
               <Labelled label="Semester so far">
-                <SemesterFigure align="left" rep={rep} />
+                <SemesterFigure align="left" monthLabels={monthLabels} rep={rep} />
               </Labelled>
               <Labelled label="Incentive">
                 <IncentiveFigure align="left" rep={rep} />
@@ -432,14 +454,20 @@ export function IncentiveBoardView({ data }: { data: IncentiveBoardData }) {
     <div className={cn("space-y-4 transition-opacity", pending && "opacity-60")}>
       <section className={cn(SURFACE_CLASS, "border-t-[3px] border-t-orange-500")}>
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5 px-5 py-5 sm:px-7 sm:py-6">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1 basis-80">
             <p className="text-phx-xs font-black uppercase tracking-[0.24em] text-orange-600">Commercial Performance</p>
             <h1 className="mt-1 text-3xl font-black leading-tight tracking-tight text-slate-900 sm:text-[2.2rem]">Incentives</h1>
             <p className="mt-2 text-sm text-slate-600">
               {data.semesterLabel}
-              {data.pendingMonths.length > 0 ? ` · Provisional: ${data.pendingMonths.join(", ")} not published yet` : " · Every month is published"}
+              {data.pendingMonths.length > 0 ? "" : " · Every month is published"}
               {data.semesterFinished ? "" : " · On today's salaries"}
             </p>
+            {data.pendingMonths.length > 0 ? (
+              <p className="mt-1 text-sm text-slate-600">
+                Measured on the whole semester&apos;s target. {data.pendingMonths.join(", ")}{" "}
+                {data.pendingMonths.length === 1 ? "is not published yet: its target counts and its sales stay empty." : "are not published yet: their targets count and their sales stay empty."}
+              </p>
+            ) : null}
           </div>
           <dl className="flex flex-wrap items-end gap-x-6 gap-y-3">
             {[
@@ -533,13 +561,13 @@ export function IncentiveBoardView({ data }: { data: IncentiveBoardData }) {
 
       <SectionCard
         icon={BarChart3}
-        subtitle="Published Monthly Closing: every sale, with vacant areas and direct orders. EGP."
+        subtitle="Published Monthly Closing: every sale, with vacant areas and direct orders, over the whole semester's target. EGP."
         title={place.length > 0 ? `Achievement by line: ${place.join(", ")}` : "Achievement by line"}
       >
         {lineRows.length > 0 ? (
           <LinesTable data={data} rows={lineRows} />
         ) : (
-          <p className="px-4 py-6 text-center text-sm text-slate-600">No published sales or target for this choice.</p>
+          <p className="px-4 py-6 text-center text-sm text-slate-600">No sales or target for this choice.</p>
         )}
       </SectionCard>
 

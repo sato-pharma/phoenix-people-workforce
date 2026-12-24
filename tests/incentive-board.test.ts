@@ -37,6 +37,7 @@ const score = (over: Partial<Parameters<typeof scoreBoardRep>[0]> = {}) =>
     hireDate: "2025-01-01",
     line: "CNS",
     months: {},
+    openTargets: [],
     payslips: [],
     periods: PERIODS,
     publishedForLine: new Set(PERIODS),
@@ -81,8 +82,13 @@ export async function runIncentiveBoardTests() {
   const joined = score({ held: ["2026-09"], hireDate: "2026-09-01", rows: [saleRow("2026-07", 0, 100_000), saleRow("2026-08", 0, 100_000), saleRow("2026-09", 90_000, 100_000)] });
   assert.deepEqual(joined.months.map((month) => month.state), ["target_only", "target_only", "own"], "another person's month is named as one, never shown as the rep's 0%");
   assert.equal(joined.achievement, 0.3, "and its target still counts: the whole semester's target");
-  const late = score({ held: ["2026-07", "2026-08"], publishedForLine: new Set(["2026-07", "2026-08"]), rows: [saleRow("2026-07", 1, 2), saleRow("2026-08", 1, 2)] });
-  assert.equal(late.months[2].state, "unpublished", "a month this line has not published is not a zero");
+  // ── A month still to be published: its target counts and its sales are left empty ───────────
+  const late = score({ held: ["2026-07", "2026-08"], openTargets: [saleRow("2026-09", 0, 100_000)], publishedForLine: new Set(["2026-07", "2026-08"]), rows: [saleRow("2026-07", 110_000, 100_000), saleRow("2026-08", 110_000, 100_000)] });
+  assert.deepEqual(late.months[2], { achievement: null, period: "2026-09", sales: 0, state: "open", target: 100_000 }, "the month shows its target and no percentage, never 0%");
+  assert.deepEqual([late.sales, late.target], [220_000, 300_000], "HEADLINE: two months' sales over the whole semester's target");
+  assert.equal(late.incentive?.payoutEgp, 0, "and the EGP follows it: 110% of two months is 73.3% of the semester");
+  const none = score({ held: ["2026-07"], publishedForLine: new Set(PERIODS), rows: [saleRow("2026-07", 1, 2)] });
+  assert.equal(none.months[2].state, "none", "a published month that is not the rep's is a dash");
 
   // ── What cannot be worked out is said, never printed as EGP 0 ───────────────────────────────
   assert.deepEqual([score({ rows: [] }).incentive, score({ rows: [] }).incentiveMissing], [null, "No target yet"]);
@@ -112,6 +118,12 @@ export async function runIncentiveBoardTests() {
   assert.deepEqual([closing.achievement, closing.sales, closing.target], [engine.achievementValue, engine.actualValue, engine.targetValue], "HEADLINE: the browser's total is totalRows' total");
   assert.equal(closing.months.get("2026-08")?.achievement, null, "a month with no target has no percentage, never 0%");
   assert.deepEqual([...new Set(cells.map((cell) => cell.managerKey))].sort(), ["m-1", "seat:SEAT-DM-2"], "an empty district keeps its own name instead of joining another manager");
+
+  const opened = sumClosing([...cells, ...closingCells([closingRow("2026-10", "A1", 0, 350)], seats, true)]);
+  assert.deepEqual([opened.sales, opened.target, opened.achievement], [closing.sales, closing.target + 350, 190 / 700], "HEADLINE: a line's semester is over its whole target too");
+  assert.deepEqual(opened.months.get("2026-10"), { achievement: null, published: "none", sales: 0, target: 350 }, "with the open month left empty");
+  const partly = sumClosing([{ areaCode: "A1", lineCode: "cns", managerKey: "m-1", period: "2026-10", sales: 50, target: 100 }, { areaCode: "A1", lineCode: "pedia", managerKey: "m-1", open: true, period: "2026-10", sales: 0, target: 100 }]);
+  assert.deepEqual([partly.months.get("2026-10")?.published, partly.achievement], ["some", 0.25], "a month one line has published says so in the total");
 
   // ── Areas and bricks ────────────────────────────────────────────────────────────────────────
   const places = placeOptions({
