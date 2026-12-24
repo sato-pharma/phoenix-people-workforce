@@ -116,7 +116,7 @@ export function CrmFirstVisitBoard({
         right={
           <span className="flex min-w-0 items-center gap-2">
             <span
-              className="whitespace-nowrap text-phx-xs font-bold uppercase tracking-widest text-slate-500"
+              className="whitespace-nowrap text-phx-xs font-bold uppercase tracking-widest text-slate-300"
               title={crm?.lastSyncAt ? `Newest visit mirrored at ${cairoTime(crm.lastSyncAt)}` : undefined}
             >
               {syncLabel}

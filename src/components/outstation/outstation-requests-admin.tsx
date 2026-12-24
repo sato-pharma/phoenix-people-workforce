@@ -464,7 +464,7 @@ function RequestDetailsModal({
                 <Calculator className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-xs font-black uppercase tracking-[0.16em] text-phx-accent-hover">Allowance calculation</p>
+                <p className="text-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Allowance calculation</p>
                 <h3 className="mt-1 text-lg font-black text-phx-ink">How fuel &amp; allowance are calculated</h3>
               </div>
             </div>
@@ -508,7 +508,7 @@ function RequestDetailsModal({
                   <Camera className="h-5 w-5" />
                 </span>
                 <div>
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-phx-accent-hover">Evidence</p>
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Evidence</p>
                   <h3 className="mt-1 text-lg font-black text-phx-ink">Photos and attachments</h3>
                 </div>
               </div>
@@ -1189,7 +1189,7 @@ export function OutstationRequestsAdmin({
                 className="pointer-events-none absolute -right-16 -top-20 h-44 w-44 rounded-full bg-phx-accent/20 blur-3xl"
               />
               <div className="relative z-10 space-y-1.5">
-                <p className="inline-flex rounded-full border border-phx-accent/35 bg-phx-accent/12 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-phx-accent">Request queue</p>
+                <p className="inline-flex rounded-full border border-phx-accent/35 bg-phx-accent/12 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Request queue</p>
                 <h2 className="text-xl font-black text-white">Outstation expense queue</h2>
                 <p className="text-sm text-phx-line-strong">Open any row to inspect evidence, route metrics, location validation, and admin decisions.</p>
               </div>

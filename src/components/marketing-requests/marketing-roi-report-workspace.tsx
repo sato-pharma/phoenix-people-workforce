@@ -87,7 +87,7 @@ function RoiReportTable({
     <button
       type="button"
       onClick={() => onSelectRow(row)}
-      className="inline-flex items-center gap-1 rounded-[5px] border border-phx-line bg-white px-2 py-1 text-phx-xs font-black text-phx-accent transition hover:border-phx-accent-line hover:bg-phx-accent-soft shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:shadow-[0_2px_6px_rgba(15,23,42,0.10)]"
+      className="inline-flex items-center gap-1 rounded-[5px] border border-phx-line bg-white px-2 py-1 text-phx-xs font-black text-phx-accent-press transition hover:border-phx-accent-line hover:bg-phx-accent-soft shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:shadow-[0_2px_6px_rgba(15,23,42,0.10)]"
     >
       View details
     </button>
@@ -108,7 +108,7 @@ function RoiReportTable({
         >
           <PortalRecordFields
             fields={[
-              { label: "Pay date", value: row.payDate ?? "—" },
+              { label: "Pay date", value: cairoDate(row.payDate) },
               { label: "Cost", value: money(row.estimatedCost) },
               { label: "Required ROI", value: money(row.requiredRoiValue) },
               { label: "Forecast ROI", value: money(row.expectedRoiValue) },
@@ -208,14 +208,14 @@ function RequestDetailPanel({ row }: { row: RoiBusinessRow }) {
     <section className={`${adminPanelClassName} overflow-hidden rounded-[6px]`}>
       <div className="flex items-center justify-between border-b border-phx-line px-4 py-3">
         <div>
-          <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent">Request details</p>
+          <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent-press">Request details</p>
           <h3 className="text-phx-base font-black tracking-tight text-phx-ink">{row.requestCode} · {row.customerName}</h3>
         </div>
         <a
           href={`/admin/marketing-requests/${row.requestId}/view-sales`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 rounded-[5px] border border-phx-line bg-white px-2 py-1 text-phx-xs font-black text-phx-accent transition hover:border-phx-accent-line hover:bg-phx-accent-soft shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:shadow-[0_2px_6px_rgba(15,23,42,0.10)]"
+          className="inline-flex items-center gap-1 rounded-[5px] border border-phx-line bg-white px-2 py-1 text-phx-xs font-black text-phx-accent-press transition hover:border-phx-accent-line hover:bg-phx-accent-soft shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:shadow-[0_2px_6px_rgba(15,23,42,0.10)]"
         >
           <ExternalLink className="h-3 w-3" /> View Sales
         </a>

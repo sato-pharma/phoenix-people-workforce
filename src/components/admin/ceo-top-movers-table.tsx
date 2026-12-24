@@ -164,7 +164,7 @@ export function CeoTopMoversTable({
           </colgroup>
           <thead>
             <tr className="bg-slate-900 text-left">
-              <th className="px-2 py-2 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
+              <th className="px-2 py-2 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-300">
                 #
               </th>
               <SortableTh

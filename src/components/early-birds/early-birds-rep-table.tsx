@@ -105,7 +105,7 @@ export function EarlyBirdsRepTable({
       <SectionHead
         title="Every rep, in detail"
         right={
-          <span className="text-phx-2xs font-bold uppercase tracking-widest text-slate-500">
+          <span className="text-phx-2xs font-bold uppercase tracking-widest text-slate-300">
             {scores.length} rows
           </span>
         }

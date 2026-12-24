@@ -486,7 +486,7 @@ export function WeeklyUploadWorkspace({
       {retagId === batch.id ? (
         <>
           <button
-            className="inline-flex h-8 items-center gap-1 bg-phx-accent px-2.5 text-xs font-black text-white transition hover:bg-[#EA6A0C] disabled:opacity-60"
+            className="inline-flex h-8 items-center gap-1 bg-orange-600 px-2.5 text-xs font-black text-white transition hover:bg-[#EA6A0C] disabled:opacity-60"
             disabled={retagBusy}
             onClick={handleRetag}
             type="button"
@@ -544,7 +544,7 @@ export function WeeklyUploadWorkspace({
       <header>
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 bg-phx-accent" aria-hidden />
-          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent">Weekly Sales</span>
+          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Weekly Sales</span>
         </div>
         <h1 className="mt-1 text-xl font-black text-phx-ink">Upload &amp; Validate</h1>
         <p className="mt-1 text-sm font-medium text-phx-ink-soft">
@@ -591,7 +591,7 @@ export function WeeklyUploadWorkspace({
               <button
                 className={`h-10 w-[88px] border px-4 text-sm font-black transition disabled:opacity-60 ${
                   weekNumber === w
-                    ? "border-phx-accent bg-phx-accent text-white"
+                    ? "border-orange-600 bg-orange-600 text-white"
                     : "border-phx-line bg-white text-phx-ink hover:border-phx-accent-line"
                 }`}
                 disabled={busy}
@@ -1616,7 +1616,7 @@ function ValidationResultPanel({
             This week only{selectedWeek ? ` — Week ${selectedWeek}` : ""} (de-cumulated)
           </div>
           <div className="mt-1 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm font-bold text-phx-ink">
-            <span>Net units{ofProduct}: <span className="text-phx-accent">{thisWeekUnits == null ? "—" : num(thisWeekUnits)}</span></span>
+            <span>Net units{ofProduct}: <span className="text-phx-accent-press">{thisWeekUnits == null ? "—" : num(thisWeekUnits)}</span></span>
             <span className="text-xs font-medium text-phx-ink-soft">
               {tw.priorWeekStart
                 ? thisWeekUnits == null
@@ -1814,7 +1814,7 @@ function ValidationResultPanel({
               </div>
             )}
             <button
-              className="inline-flex h-10 items-center gap-2 bg-phx-accent px-5 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:cursor-not-allowed disabled:bg-phx-line-strong disabled:hover:bg-phx-line-strong"
+              className="inline-flex h-10 items-center gap-2 bg-orange-600 px-5 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:cursor-not-allowed disabled:bg-phx-line-strong disabled:hover:bg-phx-line-strong"
               disabled={uploadBusy}
               onClick={onUpload}
               type="button"
@@ -1991,7 +1991,7 @@ function VerifyPanel({ result, verified, onConfirm }: { result: WeeklyVerifyResu
         ) : (
           <>
             <button
-              className="inline-flex h-10 items-center gap-2 bg-phx-accent px-4 text-sm font-black text-white transition hover:bg-[#EA6A0C]"
+              className="inline-flex h-10 items-center gap-2 bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-[#EA6A0C]"
               onClick={onConfirm}
               type="button"
             >
@@ -2199,7 +2199,7 @@ function Metric({ label, value, accent }: { label: string; value: string; accent
   return (
     <div className="bg-white px-3 py-2.5">
       <div className="text-phx-sm font-black uppercase tracking-wide text-phx-ink-faint">{label}</div>
-      <div className={`mt-0.5 text-sm font-black tabular-nums ${accent ? "text-phx-accent" : "text-phx-ink"}`}>{value}</div>
+      <div className={`mt-0.5 text-sm font-black tabular-nums ${accent ? "text-phx-accent-press" : "text-phx-ink"}`}>{value}</div>
     </div>
   );
 }

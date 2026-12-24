@@ -318,7 +318,7 @@ function runCardCases(): void {
   assert.doesNotMatch(card, /router\.refresh|useRouter/, "no refresh after the run — it would erase the reading");
   assert.match(card, /fetch\("\/api\/mailbox-offboarding\/edit-form-controls"/);
   assert.match(card, /className=\{phxSelectClassName\}/, "the select wears the one form design");
-  assert.match(card, /\{candidate\.name\} — \{cairoDate\(candidate\.lastDay\)\}/, "the leaver is chosen by NAME, not by address");
+  assert.match(card, /\{candidate\.name\} — \{candidate\.lastDay\}/, "the leaver is chosen by NAME, not by address");
   assert.doesNotMatch(card, /rounded|overflow-x-auto|truncate/, "square corners, no sideways scroll, no truncation");
 
   const page = readable("../app/(admin)/mailbox-offboarding/page.tsx");

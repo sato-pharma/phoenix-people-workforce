@@ -749,22 +749,22 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
               </div>
               <div className="mt-5 space-y-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">Scope</p>
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-300">Scope</p>
                   <p className="mt-1 text-lg font-black text-white">{formatTargetType(form.targetType)}</p>
                   <p className="mt-1 text-sm leading-5 text-slate-300">{policyScopeDetail(form)}</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-white/10 bg-white/[0.06] p-3">
-                    <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Shift</p>
+                    <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-300">Shift</p>
                     <p className="mt-1 text-sm font-black text-white">{form.scheduledStart} - {form.scheduledEnd}</p>
                   </div>
                   <div className="rounded-lg border border-white/10 bg-white/[0.06] p-3">
-                    <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Grace</p>
+                    <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-300">Grace</p>
                     <p className="mt-1 text-sm font-black text-white">{form.graceMinutes || 0} minutes</p>
                   </div>
                 </div>
                 <div className="rounded-lg border border-white/10 bg-white/[0.06] p-3">
-                  <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Workdays</p>
+                  <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-300">Workdays</p>
                   <p className="mt-1 text-sm font-black text-white">{formatAttendanceWorkingWeekdays(form.workingWeekdays)}</p>
                 </div>
                 <div className="rounded-lg border border-orange-400/25 bg-orange-500/10 p-3">

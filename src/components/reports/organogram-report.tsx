@@ -78,7 +78,7 @@ function LineButtons({
                 className={cn(
                   "border px-4 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-phx-accent/40",
                   isActive
-                    ? "border-phx-accent bg-phx-accent text-white shadow-[0_10px_24px_rgba(249,115,22,0.28)]"
+                    ? "border-orange-600 bg-orange-600 text-white shadow-[0_10px_24px_rgba(249,115,22,0.28)]"
                     : "border-[#D7E0EA] bg-white/95 text-phx-ink shadow-[0_10px_28px_rgba(15,23,42,0.06)] hover:-translate-y-0.5 hover:border-phx-accent-line hover:text-phx-accent-hover hover:shadow-[0_14px_30px_rgba(15,23,42,0.1)]",
                 )}
                 key={option}

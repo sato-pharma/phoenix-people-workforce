@@ -458,7 +458,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
               <div className={`${adminSoftPanelClassName} overflow-hidden`} key={group.category}>
                 <div className="flex flex-col gap-2 border-b border-phx-line bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="text-phx-2xs font-black uppercase tracking-[0.18em] text-phx-accent">
+                    <p className="text-phx-2xs font-black uppercase tracking-[0.18em] text-phx-accent-press">
                       {categoryLetters[group.category]}) Parameter
                     </p>
                     <h3 className="mt-1 text-base font-black tracking-[-0.02em] text-phx-ink">{group.label}</h3>
@@ -485,7 +485,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
                                 className={cn(
                                   "h-10 w-full border text-sm font-black transition lg:w-10",
                                   selected
-                                    ? "border-phx-accent bg-phx-accent text-white shadow-[0_10px_20px_rgba(249,115,22,0.22)]"
+                                    ? "border-orange-600 bg-orange-600 text-white shadow-[0_10px_20px_rgba(249,115,22,0.22)]"
                                     : "border-phx-line bg-white text-phx-ink-2 hover:border-phx-accent-line hover:bg-phx-accent-soft",
                                 )}
                                 key={rating}
@@ -640,7 +640,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
               <div className={`${adminInsetPanelClassName} p-4`}>
                 <p className="text-phx-2xs font-black uppercase tracking-[0.16em] text-phx-ink-soft">Latest Result</p>
                 <p className="mt-1 text-sm font-black text-phx-ink">{result.report.report_number}</p>
-                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-phx-accent">{humanizeCode(result.report.status)}</p>
+                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-phx-accent-press">{humanizeCode(result.report.status)}</p>
               </div>
             ) : null}
 

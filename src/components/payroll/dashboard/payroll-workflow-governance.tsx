@@ -102,7 +102,7 @@ export function PayrollWorkflowPanel({
               className={cn(
                 "h-9 rounded-xl px-3 py-2 text-xs",
                 item.tone === "danger" && "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100",
-                item.tone === "primary" && "bg-phx-accent text-white hover:bg-phx-accent-hover",
+                item.tone === "primary" && "bg-orange-600 text-white hover:bg-orange-700",
               )}
               disabled={Boolean(busyAction)}
               key={item.action}

@@ -146,7 +146,7 @@ function Metric({ label, value, accent }: { label: string; value: string; accent
   return (
     <div className="bg-white px-3 py-2.5">
       <div className="text-phx-sm font-black uppercase tracking-wide text-phx-ink-faint">{label}</div>
-      <div className={cn("mt-0.5 text-sm font-black tabular-nums", accent ? "text-phx-accent" : "text-phx-ink")}>{value}</div>
+      <div className={cn("mt-0.5 text-sm font-black tabular-nums", accent ? "text-phx-accent-press" : "text-phx-ink")}>{value}</div>
     </div>
   );
 }
@@ -305,7 +305,7 @@ async function postSalesUpload(endpoint: string, files: readonly File[], fields:
 
 function ProfileViewer({ summary }: { summary?: DistributorProfileSummary }) {
   if (!summary) {
-    return <AdminCallout tone="neutral"><span>No recognition profile for this distributor yet. Set one up in <Link className="font-semibold text-phx-accent underline" href="/sales/database-mapping">Master Data &amp; Profiles</Link>.</span></AdminCallout>;
+    return <AdminCallout tone="neutral"><span>No recognition profile for this distributor yet. Set one up in <Link className="font-semibold text-phx-accent-press underline" href="/sales/database-mapping">Master Data &amp; Profiles</Link>.</span></AdminCallout>;
   }
   const rows: { label: string; value: string[] }[] = [
     { label: "Product", value: summary.productColumns },
@@ -981,7 +981,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
     ? "border border-amber-300 bg-white text-amber-800 hover:bg-amber-50"
     : verifyStep.panel === "unrecognized"
       ? "bg-phx-ink text-white hover:bg-[#1E293B]"
-      : "bg-phx-accent text-white hover:bg-[#EA6A0C]";
+      : "bg-orange-600 text-white hover:bg-[#EA6A0C]";
   const confirmLabel = verifyStep.panel === "mismatch"
     ? `Yes, this is the ${distributorCode} sheet — continue`
     : verifyStep.panel === "unrecognized"
@@ -1297,7 +1297,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
               </div>
             ) : canImport ? (
               <div className="flex flex-wrap items-center gap-3">
-                <button className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-phx-accent px-5 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:cursor-not-allowed disabled:bg-phx-line-strong" disabled={busy !== null} onClick={() => void commit()} type="button">
+                <button className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-orange-600 px-5 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:cursor-not-allowed disabled:bg-phx-line-strong" disabled={busy !== null} onClick={() => void commit()} type="button">
                   {busy === "commit" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                   {busy === "commit" ? "Uploading…" : "Confirm and upload"}
                 </button>
@@ -1422,7 +1422,7 @@ export function SalesUploadWorkspace({ distributors, summaries, batches, product
           <div>
             <div className="flex items-center gap-2">
               <span aria-hidden className="h-2 w-2 rounded-full bg-phx-accent" />
-              <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent">Sales · One connected module</span>
+              <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Sales · One connected module</span>
             </div>
             <h1 className="mt-1 text-xl font-black text-phx-ink">Sales Upload</h1>
             <p className="mt-1 text-sm font-medium text-phx-ink-soft">

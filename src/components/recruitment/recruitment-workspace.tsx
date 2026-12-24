@@ -2682,7 +2682,7 @@ function PoolIconButton({
   return (
     <button
       aria-label={label}
-      className={cn(poolIconButtonClass, toneClass, active && "border-phx-accent-line bg-orange-50 text-phx-accent")}
+      className={cn(poolIconButtonClass, toneClass, active && "border-phx-accent-line bg-orange-50 text-phx-accent-press")}
       disabled={disabled}
       onClick={onClick}
       title={label}
@@ -5801,7 +5801,7 @@ function CandidatesTab({
            */}
           {wayBackOffScreen ? (
             <button
-              className="fixed bottom-6 right-6 z-50 inline-flex items-center gap-1.5 whitespace-nowrap border border-phx-accent-line bg-white px-4 py-2.5 text-xs font-semibold text-phx-accent shadow-[0_10px_30px_rgba(15,23,42,0.18)] transition hover:bg-phx-accent-soft"
+              className="fixed bottom-6 right-6 z-50 inline-flex items-center gap-1.5 whitespace-nowrap border border-phx-accent-line bg-white px-4 py-2.5 text-xs font-semibold text-phx-accent-press shadow-[0_10px_30px_rgba(15,23,42,0.18)] transition hover:bg-phx-accent-soft"
               onClick={returnToPool}
               type="button"
             >

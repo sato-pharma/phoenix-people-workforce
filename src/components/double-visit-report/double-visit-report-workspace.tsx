@@ -548,11 +548,11 @@ export function DoubleVisitReportWorkspace({
             onClick={() => setShowAdvanced((v) => !v)}
             className={cn(
               "inline-flex h-9 items-center gap-1.5 border px-3 text-xs font-bold uppercase tracking-wider transition",
-              showAdvanced || advancedActive ? "border-phx-accent-line bg-orange-50 text-phx-accent" : "border-phx-line bg-white text-phx-ink hover:border-phx-accent-line hover:text-phx-accent",
+              showAdvanced || advancedActive ? "border-phx-accent-line bg-orange-50 text-phx-accent-press" : "border-phx-line bg-white text-phx-ink hover:border-phx-accent-line hover:text-phx-accent",
             )}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" /> Advanced filters
-            {advancedActive && <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-phx-accent px-1 text-phx-xs text-white">on</span>}
+            {advancedActive && <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-orange-600 px-1 text-phx-xs text-white">on</span>}
           </button>
           {(advancedActive || search) && (
             <button type="button" onClick={clearFilters} className="text-xs font-bold text-slate-400 underline transition hover:text-slate-700">

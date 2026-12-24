@@ -14,6 +14,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { plural } from "@/lib/format/plural";
 
 // CEO exception dashboard: exception-first table of active probation cases with filters, search,
@@ -318,7 +319,7 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
         )}
       />
       <p className="text-phx-xs text-slate-400">
-        {rows.length} of {data.rows.length} cases · generated {data.generatedAt.slice(0, 16).replace("T", " ")}
+        {rows.length} of {data.rows.length} cases · updated {cairoDateTime(data.generatedAt)}
       </p>
     </div>
   );

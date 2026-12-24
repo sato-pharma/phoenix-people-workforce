@@ -95,7 +95,7 @@ export function SalesDiagnosticsWorkspace({ distributors }: Props) {
             <FileText className="h-4 w-4" />{file ? file.name.slice(0, 28) : "Choose file"}
           </Button>
           <input accept=".xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setResult(null); } }} ref={fileRef} type="file" />
-          <Button className="h-9 gap-2 bg-phx-accent font-black text-white hover:bg-[#EA6A0C]" disabled={!file || busy} onClick={() => void run()} type="button">
+          <Button className="h-9 gap-2 bg-orange-600 font-black text-white hover:bg-[#EA6A0C]" disabled={!file || busy} onClick={() => void run()} type="button">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Stethoscope className="h-4 w-4" />}Diagnose
           </Button>
         </div>

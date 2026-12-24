@@ -1179,7 +1179,7 @@ export function ExpenseReport({
         />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="relative z-10">
-            <p className="inline-flex rounded-full border border-phx-accent/35 bg-phx-accent/12 px-3 py-1 text-phx-xs font-black uppercase tracking-[0.22em] text-phx-accent">
+            <p className="inline-flex rounded-full border border-phx-accent/35 bg-phx-accent/12 px-3 py-1 text-phx-xs font-black uppercase tracking-[0.22em] text-phx-accent-press">
               Outstation Expense Operations
             </p>
             <h2 className="mt-3 text-2xl font-black tracking-tight text-white">Outstation Expenses Report</h2>
@@ -1227,7 +1227,7 @@ export function ExpenseReport({
             Download outstation expenses
           </Button>
           <Button
-            className="rounded-2xl border border-phx-accent-line/40 bg-phx-accent px-3 py-2 text-xs text-white shadow-[0_14px_30px_rgba(249,115,22,0.22)] hover:bg-phx-accent-hover"
+            className="rounded-2xl border border-phx-accent-line/40 bg-orange-600 px-3 py-2 text-xs text-white shadow-[0_14px_30px_rgba(249,115,22,0.22)] hover:bg-orange-700"
             disabled={!analysis || savingApprovals || analysisRefused}
             onClick={saveApprovals}
             variant="secondary"
@@ -1493,7 +1493,7 @@ export function ExpenseReport({
                           </span>
                           <div className="flex items-center gap-2">
                             <button
-                              className="text-phx-xs font-semibold text-phx-accent-hover hover:underline"
+                              className="text-phx-xs font-semibold text-phx-accent-press hover:underline"
                               onClick={() => setHiddenColumns(new Set())}
                               type="button"
                             >

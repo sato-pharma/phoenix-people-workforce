@@ -169,7 +169,7 @@ export function CoachingImportWorkspace() {
           <AdminSectionHeader
             action={
               <button
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-phx-accent px-5 py-2.5 text-sm font-black text-white shadow-[0_18px_42px_rgba(249,115,22,0.22)] transition hover:bg-phx-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-orange-600 px-5 py-2.5 text-sm font-black text-white shadow-[0_18px_42px_rgba(249,115,22,0.22)] transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={busy !== "idle" || totals.matched + totals.archived === 0 || Boolean(result)}
                 onClick={() => void runCommit()}
                 type="button"
@@ -194,7 +194,7 @@ export function CoachingImportWorkspace() {
                 className={cn(
                   "rounded-full border px-4 py-1.5 text-xs font-black transition",
                   tab === key
-                    ? "border-phx-accent bg-phx-accent text-white"
+                    ? "border-orange-600 bg-orange-600 text-white"
                     : "border-phx-line bg-white text-phx-ink-2 hover:border-phx-accent-line",
                 )}
                 key={key}

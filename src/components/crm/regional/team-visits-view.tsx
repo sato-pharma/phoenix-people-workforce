@@ -105,7 +105,7 @@ function Figures({ day }: { day: TeamVisitDay }) {
           return (
             <div className={`min-w-0 px-2 py-1 ${index > 0 ? "border-l border-slate-200" : ""}`} key={cell.key}>
               <dt className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">{cell.label}</dt>
-              <dd className={`text-phx-lg font-black leading-tight tabular-nums ${value === 0 ? "text-slate-300" : "text-slate-900"}`}>{value}</dd>
+              <dd className={`text-phx-lg font-black leading-tight tabular-nums ${value === 0 ? "text-slate-400" : "text-slate-900"}`}>{value}</dd>
             </div>
           );
         })}

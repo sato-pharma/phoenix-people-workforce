@@ -161,6 +161,11 @@ function AskDialog({
   useEffect(() => {
     // On the window, in the capture phase, so it answers before a dialog this question was asked FROM:
     // that one traps Tab and closes on Escape too, and Escape must only take away the question.
+    // A press on the question's own words leaves the focus on the page, so a key pressed then would reach the
+    // page's own shortcuts: an arrow moved the box selected in the paper editor behind "Delete this page?".
+    const outside = (event: KeyboardEvent) => {
+      if (isOnTop() && !formRef.current?.contains(event.target as Node)) event.stopImmediatePropagation();
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isOnTop()) return;
       if (event.key === "Escape") {
@@ -169,7 +174,7 @@ function AskDialog({
         onSettle(null);
         return;
       }
-      if (event.key !== "Tab" || !formRef.current) return;
+      if (event.key !== "Tab" || !formRef.current) return outside(event);
       event.preventDefault();
       event.stopPropagation();
       const stops = [...formRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
@@ -178,7 +183,11 @@ function AskDialog({
       stops[next]?.focus();
     };
     window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keyup", outside, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keyup", outside, true);
+    };
   }, [isOnTop, onSettle]);
 
   const submit = (event: FormEvent) => {

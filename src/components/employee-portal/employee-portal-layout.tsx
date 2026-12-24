@@ -1008,7 +1008,7 @@ function EmployeePortalInbox({ mailboxConnected }: { mailboxConnected: boolean }
         {total > 0 ? (
           <span
             aria-hidden="true"
-            className="nav-badge-alarm absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center bg-phx-accent px-1 text-phx-xs font-black text-white"
+            className="nav-badge-alarm absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center bg-orange-600 px-1 text-phx-xs font-black text-white"
             ref={alarmGlowRef}
           >
             {total > 99 ? "99+" : total}
@@ -1399,7 +1399,7 @@ function EmployeePortalMenu({
                           isMobile ? "text-phx-md font-semibold duration-200" : "text-phx-sm font-bold duration-150"
                         } transition ${
                           pending
-                            ? "bg-phx-accent-soft text-phx-accent-hover ring-1 ring-orange-200/80"
+                            ? "bg-phx-accent-soft text-phx-accent-press ring-1 ring-orange-200/80"
                             : highlighted && !active
                               ? NAV_HIGHLIGHT_CLASS
                               : navItemClass(active)

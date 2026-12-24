@@ -482,7 +482,7 @@ export function MarketingCoverageReportWorkspace({ isSuperAdmin }: { isSuperAdmi
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="h-4 w-4 text-phx-accent" />
               <div>
-                <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent">Coverage Report</p>
+                <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent-press">Coverage Report</p>
                 <h2 className="text-phx-lg font-black tracking-tight text-phx-ink">Filter by hierarchy, geography or person</h2>
               </div>
             </div>
@@ -688,7 +688,7 @@ export function MarketingCoverageReportWorkspace({ isSuperAdmin }: { isSuperAdmi
                     type="button"
                     onClick={() => void runReport(filters)}
                     disabled={state === "loading" || !hasAnyFilter}
-                    className="inline-flex items-center gap-2 rounded-none bg-phx-accent px-4 py-2 text-phx-md font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-phx-accent-hover disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-none bg-orange-600 px-4 py-2 text-phx-md font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-orange-700 disabled:opacity-60"
                   >
                     {state === "loading" ? <LoadingSpinner /> : <Filter className="h-3.5 w-3.5" />}
                     Apply filters
@@ -1014,7 +1014,7 @@ function CoverageBreakdownPanel({
     <section className={`${adminPanelClassName} overflow-hidden rounded-none`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-phx-line px-4 py-3 sm:px-5">
         <div>
-          <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent">Coverage breakdown</p>
+          <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent-press">Coverage breakdown</p>
           <h3 className="text-phx-base font-black tracking-tight text-phx-ink">Where is coverage failing?</h3>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -1026,7 +1026,7 @@ function CoverageBreakdownPanel({
               className={cn(
                 "rounded-none border px-3 py-1.5 text-phx-sm font-bold uppercase tracking-wide transition",
                 dimension === tab.key
-                  ? "border-phx-accent bg-phx-accent text-white"
+                  ? "border-orange-600 bg-orange-600 text-white"
                   : "border-phx-line bg-white text-phx-ink-soft hover:border-phx-accent-line hover:text-phx-accent",
               )}
             >

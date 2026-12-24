@@ -2777,7 +2777,7 @@ export function EmployeeManagement({
               <span className="hidden lg:inline">Sync</span>
             </Button>
             {canEdit && canCreate ? (
-              <Button className="h-11 gap-2 rounded-2xl bg-phx-accent px-6 text-xs font-bold text-white shadow-[0_14px_30px_rgba(249,115,22,0.3)] transition-all hover:bg-phx-accent-hover hover:shadow-[0_18px_36px_rgba(249,115,22,0.4)] focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1" onClick={startCreate}>
+              <Button className="h-11 gap-2 rounded-2xl bg-orange-600 px-6 text-xs font-bold text-white shadow-[0_14px_30px_rgba(249,115,22,0.3)] transition-all hover:bg-orange-700 hover:shadow-[0_18px_36px_rgba(249,115,22,0.4)] focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1" onClick={startCreate}>
                 <UserPlus className="h-4 w-4" />
                 Add Employee
               </Button>
@@ -3653,7 +3653,7 @@ export function EmployeeManagement({
                 {/* Names the seat that was pressed on the organogram, so whoever lands here from
                     a chart box can see the form opened on the right one before typing a name. */}
                 {!editingHrId && vacancySeatLabel ? (
-                  <p className="mt-2 border border-phx-accent-line bg-orange-50 px-2.5 py-1.5 text-xs font-semibold text-phx-accent-hover">
+                  <p className="mt-2 border border-phx-accent-line bg-orange-50 px-2.5 py-1.5 text-xs font-semibold text-phx-accent-press">
                     Filling the open seat — {vacancySeatLabel}
                   </p>
                 ) : null}

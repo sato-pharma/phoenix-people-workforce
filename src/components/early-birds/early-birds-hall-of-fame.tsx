@@ -96,7 +96,7 @@ export function EarlyBirdsHallOfFame({ winners }: { winners: EarlyBirdsWinnerRec
       <SectionHead
         title="Hall of Fame"
         right={
-          <span className="text-phx-2xs font-bold uppercase tracking-widest text-slate-500">
+          <span className="text-phx-2xs font-bold uppercase tracking-widest text-slate-300">
             {winners.length} {winners.length === 1 ? "fortnight" : "fortnights"}
           </span>
         }

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { stripComments } from "./support/comment-strip.ts";
+import { cachedIsDirectory, cachedReadFile, cachedReaddir } from "./support/source-corpus.ts";
 
 // THE HOUSE ACCENTS PASS CONTRAST (owner, 15 Dec 2026: "darken the house colours to pass contrast").
 //
@@ -13,7 +16,18 @@ import { fileURLToPath } from "node:url";
 //   - each colour is inside sRGB, so no browser clips it into a different, lighter colour;
 //   - each ramp still steps visibly darker (a hover shade must differ from the shade under it).
 
+const TOKENS = readFileSync(fileURLToPath(new URL("../src/styles/tokens.css", import.meta.url)), "utf8");
 const GLOBALS = readFileSync(fileURLToPath(new URL("../app/globals.css", import.meta.url)), "utf8");
+
+const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
+
+function sourceFiles(directory: string): string[] {
+  return cachedReaddir(directory).flatMap((entry) => {
+    const full = path.join(directory, entry);
+    if (cachedIsDirectory(full)) return sourceFiles(full);
+    return /\.tsx?$/.test(entry) ? [full] : [];
+  });
+}
 
 type Oklch = { l: number; c: number; h: number };
 
@@ -105,6 +119,46 @@ export function runHouseAccentContrastTests(): void {
     const r = ratio(pale, ground);
     assert.ok(r >= 4.5, `the ${name} pale grey on slate-900 reads ${r.toFixed(2)}:1 — under 4.5:1`);
   }
+
+  // The admin menu is bare black (#000000), which the rule above does not name. Its links read 4:1 and its
+  // group names 3.3:1 from 15 to 24 Dec 2026, so a grey made for white paper is refused in that file.
+  const menu = stripComments(readFileSync(fileURLToPath(new URL("../src/components/layout/sidebar.tsx", import.meta.url)), "utf8"));
+  assert.deepEqual(
+    menu.match(/(?<![\w:-])(?:placeholder:)?text-slate-(?:400|500|600|700)(?![\w/-])/g) ?? [],
+    [],
+    "the black admin menu uses text-[color:var(--phx-pale-on-dark)], never a grey darkened for white paper",
+  );
+
+  // The ink scale is the other half of the same words: faint ink sat at 2.6:1 on 637 labels and hints until
+  // 24 Dec 2026. Read on white and on each page ground, in the shell that declares it.
+  const inkRatios: Record<string, number> = {};
+  for (const step of ["soft", "faint"]) {
+    const warm = admin.match(new RegExp(`--phx-ink-${step}:\\s*([^;]+);`));
+    assert.ok(warm, `the admin shell no longer declares --phx-ink-${step}`);
+    const cool = TOKENS.match(new RegExp(`--phx-ink-${step}:\\s*#([0-9a-f]{6});`));
+    assert.ok(cool, `src/styles/tokens.css no longer declares --phx-ink-${step} as a hex colour first`);
+    const lit = [0, 2, 4].map((at) => {
+      const v = parseInt(cool[1].slice(at, at + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    const coolLight = 0.2126 * lit[0] + 0.7152 * lit[1] + 0.0722 * lit[2];
+    inkRatios[`admin ${step} ink`] = ratio(parseOklch(warm[1], `admin ${step} ink`), pageGround);
+    inkRatios[`portal ${step} ink`] = (luminance(portalGround) + 0.05) / (coolLight + 0.05);
+  }
+  for (const [name, r] of Object.entries(inkRatios)) assert.ok(r >= 4.5, `${name} reads ${r.toFixed(2)}:1 on its page ground — under 4.5:1`);
+  assert.ok(inkRatios["admin soft ink"] - inkRatios["admin faint ink"] > 0.8 && inkRatios["portal soft ink"] - inkRatios["portal faint ink"] > 0.8, "the soft and the faint ink have drifted into one grey");
+
+  // White words never sit on the bright brand orange (#f97316, 2.8:1): 103 buttons and counts wore it beside
+  // 208 that wear the darkened one. The house button is bg-orange-600 (phxButtonAccentClassName).
+  const bright: string[] = [];
+  for (const root of ["app", "src"]) {
+    for (const file of sourceFiles(path.join(REPO_ROOT, root))) {
+      for (const [text] of cachedReadFile(file).matchAll(/(["'`])(?:(?!\1)[^\\\n])*\1/g)) {
+        if (/(?<![\w:/-])bg-phx-accent(?![\w/-])/.test(text) && /(?<![\w:-])text-white(?![\w/])/.test(text)) bright.push(`${path.relative(REPO_ROOT, file)}: ${text.slice(0, 90)}`);
+      }
+    }
+  }
+  assert.deepEqual(bright, [], "white words on bg-phx-accent read 2.8:1 — use bg-orange-600, hover bg-orange-700");
 
   // The faint grey and the muted grey must stay two greys, in both shells.
   assert.ok((slate400.l - slate500.l) * 100 >= 4, "admin slate-400 and slate-500 have drifted into one grey");

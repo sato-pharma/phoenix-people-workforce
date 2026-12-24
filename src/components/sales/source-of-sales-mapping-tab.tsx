@@ -251,14 +251,14 @@ function TipsPanel({ onNavigate }: { onNavigate?: (scrollId: string) => void }) 
         <div className="grid gap-4 border-t border-[#FED7AA] px-4 pb-4 pt-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {TIPS.map((tip, index) => (
             <div className="flex gap-2.5" key={tip.title}>
-              <span aria-hidden className="shrink-0 text-base font-black leading-5 tabular-nums text-phx-accent">{index + 1}</span>
+              <span aria-hidden className="shrink-0 text-base font-black leading-5 tabular-nums text-phx-accent-press">{index + 1}</span>
               <div className="flex flex-col gap-1.5">
                 <p className="text-xs font-black text-phx-ink">{tip.title}</p>
                 <p className="text-xs leading-5 text-phx-ink-soft">{tip.body}</p>
                 {tip.href ? (
-                  <Link className="inline-flex w-fit items-center gap-1 rounded-lg border border-phx-accent px-2.5 py-1 text-phx-xs font-black text-phx-accent transition hover:bg-phx-accent hover:text-white" href={tip.href}>{tip.actionLabel}</Link>
+                  <Link className="inline-flex w-fit items-center gap-1 rounded-lg border border-phx-accent px-2.5 py-1 text-phx-xs font-black text-phx-accent-press transition hover:bg-phx-accent hover:text-white" href={tip.href}>{tip.actionLabel}</Link>
                 ) : tip.scrollId ? (
-                  <button className="inline-flex w-fit items-center gap-1 rounded-lg border border-phx-accent px-2.5 py-1 text-phx-xs font-black text-phx-accent transition hover:bg-phx-accent hover:text-white" onClick={() => { if (onNavigate) onNavigate(tip.scrollId!); else document.getElementById(tip.scrollId!)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} type="button">{tip.actionLabel}</button>
+                  <button className="inline-flex w-fit items-center gap-1 rounded-lg border border-phx-accent px-2.5 py-1 text-phx-xs font-black text-phx-accent-press transition hover:bg-phx-accent hover:text-white" onClick={() => { if (onNavigate) onNavigate(tip.scrollId!); else document.getElementById(tip.scrollId!)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} type="button">{tip.actionLabel}</button>
                 ) : null}
               </div>
             </div>
@@ -620,7 +620,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-phx-line">
                     <div className={cn("h-full rounded-full transition-all duration-300", productsMapped === productsTotal ? "bg-emerald-500" : "bg-phx-accent")} style={{ width: `${Math.round((productsMapped / productsTotal) * 100)}%` }} />
                   </div>
-                  <span className={cn("w-10 shrink-0 text-right text-xs font-black tabular-nums", productsMapped === productsTotal ? "text-emerald-600" : "text-phx-accent")}>{productsMapped}/{productsTotal}</span>
+                  <span className={cn("w-10 shrink-0 text-right text-xs font-black tabular-nums", productsMapped === productsTotal ? "text-emerald-600" : "text-phx-accent-press")}>{productsMapped}/{productsTotal}</span>
                 </div>
               ) : null}
               {territoriesTotal > 0 ? (
@@ -629,7 +629,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-phx-line">
                     <div className={cn("h-full rounded-full transition-all duration-300", territoriesMapped === territoriesTotal ? "bg-emerald-500" : "bg-phx-accent")} style={{ width: `${Math.round((territoriesMapped / territoriesTotal) * 100)}%` }} />
                   </div>
-                  <span className={cn("w-10 shrink-0 text-right text-xs font-black tabular-nums", territoriesMapped === territoriesTotal ? "text-emerald-600" : "text-phx-accent")}>{territoriesMapped}/{territoriesTotal}</span>
+                  <span className={cn("w-10 shrink-0 text-right text-xs font-black tabular-nums", territoriesMapped === territoriesTotal ? "text-emerald-600" : "text-phx-accent-press")}>{territoriesMapped}/{territoriesTotal}</span>
                 </div>
               ) : null}
               {customersTotal > 0 ? (
@@ -638,7 +638,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-phx-line">
                     <div className={cn("h-full rounded-full transition-all duration-300", customersMapped === customersTotal ? "bg-emerald-500" : "bg-phx-accent")} style={{ width: customersTotal > 0 ? `${Math.round((customersMapped / customersTotal) * 100)}%` : "0%" }} />
                   </div>
-                  <span className={cn("w-10 shrink-0 text-right text-xs font-black tabular-nums", customersMapped === customersTotal ? "text-emerald-600" : "text-phx-accent")}>{customersMapped}/{customersTotal}</span>
+                  <span className={cn("w-10 shrink-0 text-right text-xs font-black tabular-nums", customersMapped === customersTotal ? "text-emerald-600" : "text-phx-accent-press")}>{customersMapped}/{customersTotal}</span>
                 </div>
               ) : null}
             </div>
@@ -651,7 +651,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
                 <p className="text-sm font-semibold">
                   {[productsMapped > 0 ? `${productsMapped} product${productsMapped === 1 ? "" : "s"}` : "", territoriesMapped > 0 ? `${territoriesMapped} area${territoriesMapped === 1 ? "" : "s"}` : "", customersMapped > 0 ? `${customersMapped} customer${customersMapped === 1 ? "" : "s"}` : ""].filter(Boolean).join(" + ")} ready — save now
                 </p>
-                <Button className="h-8 shrink-0 gap-1.5 rounded-xl bg-phx-accent font-black text-white hover:bg-[#EA6A0C]" disabled={saving} onClick={() => void save()} type="button">
+                <Button className="h-8 shrink-0 gap-1.5 rounded-xl bg-orange-600 font-black text-white hover:bg-[#EA6A0C]" disabled={saving} onClick={() => void save()} type="button">
                   {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                   Save all
                 </Button>
@@ -695,7 +695,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
 
           {hasUnknowns ? (
             <Button
-              className="h-10 w-fit gap-2 rounded-xl bg-phx-accent font-black text-white transition hover:bg-[#EA6A0C]"
+              className="h-10 w-fit gap-2 rounded-xl bg-orange-600 font-black text-white transition hover:bg-[#EA6A0C]"
               disabled={saving}
               onClick={() => void save()}
               type="button"
@@ -816,7 +816,7 @@ function UnknownTable({
           <p className="text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">
             Unknown {label} ({rows.length})
           </p>
-          {busyAi ? <span className="animate-pulse text-xs font-bold text-phx-accent">AI working…</span> : null}
+          {busyAi ? <span className="animate-pulse text-xs font-bold text-phx-accent-press">AI working…</span> : null}
         </div>
         {onAi ? (
           <Button className="h-8 gap-2" disabled={busyAi} onClick={onAi} type="button" variant="secondary">
@@ -833,7 +833,7 @@ function UnknownTable({
               meta={row.rawName && row.rawName !== row.raw ? row.raw : undefined}
               title={row.rawName || row.raw}
             >
-              {row.suggestionLabel ? <p className="mb-2 break-words text-xs text-phx-accent">suggest: {row.suggestionLabel}</p> : null}
+              {row.suggestionLabel ? <p className="mb-2 break-words text-xs text-phx-accent-press">suggest: {row.suggestionLabel}</p> : null}
               <CrmFacts facts={[{ label: "Rows", value: row.count }]} />
               <div className="mt-2">{mapCell(row)}</div>
             </CrmCard>
@@ -853,7 +853,7 @@ function UnknownTable({
                 <td className="break-words px-4 py-2 align-top">
                   <span className="block font-semibold text-phx-ink">{row.rawName || row.raw}</span>
                   {row.rawName && row.rawName !== row.raw ? <span className="block text-xs text-phx-ink-soft">{row.raw}</span> : null}
-                  {row.suggestionLabel ? <span className="block text-xs text-phx-accent">suggest: {row.suggestionLabel}</span> : null}
+                  {row.suggestionLabel ? <span className="block text-xs text-phx-accent-press">suggest: {row.suggestionLabel}</span> : null}
                 </td>
                 <td className="px-4 py-2 text-right align-top tabular-nums text-phx-ink-soft">{row.count}</td>
                 <td className="px-4 py-2 align-top">{mapCell(row)}</td>
@@ -986,7 +986,7 @@ export function ProductAddForm({
         </Field>
         <AiSuggestButton busy={aiBusy} disabled={aiBusy || busy || !alias.trim()} onClick={() => void aiSuggestOne()} />
         {aiConfidence != null ? <AiConfidenceBadge confidence={aiConfidence} /> : null}
-        <Button className="h-9 gap-1 rounded-xl bg-phx-accent font-black text-white transition hover:bg-[#EA6A0C]" disabled={busy || !distributorCode} onClick={() => void add()} type="button">
+        <Button className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-[#EA6A0C]" disabled={busy || !distributorCode} onClick={() => void add()} type="button">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add
         </Button>
       </div>
@@ -1085,7 +1085,7 @@ export function CustomerBrickAddForm({
         </Field>
         <AiSuggestButton busy={aiBusy} disabled={aiBusy || busy || !(customerName.trim() || customerCode.trim())} onClick={() => void aiSuggestOne()} />
         {aiConfidence != null ? <AiConfidenceBadge confidence={aiConfidence} /> : null}
-        <Button className="h-9 gap-1 rounded-xl bg-phx-accent font-black text-white transition hover:bg-[#EA6A0C]" disabled={busy || !distributorCode} onClick={() => void add()} type="button">
+        <Button className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-[#EA6A0C]" disabled={busy || !distributorCode} onClick={() => void add()} type="button">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add
         </Button>
       </div>
@@ -1174,7 +1174,7 @@ export function TerritoryAddForm({
         </Field>
         <AiSuggestButton busy={aiBusy} disabled={aiBusy || busy || !raw.trim()} onClick={() => void aiSuggestOne()} />
         {aiConfidence != null ? <AiConfidenceBadge confidence={aiConfidence} /> : null}
-        <Button className="h-9 gap-1 rounded-xl bg-phx-accent font-black text-white transition hover:bg-[#EA6A0C]" disabled={busy} onClick={() => void add()} type="button">
+        <Button className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-[#EA6A0C]" disabled={busy} onClick={() => void add()} type="button">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add
         </Button>
       </div>
@@ -1226,7 +1226,7 @@ export function SourceOfSalesMappingTab({ distributors, distributorCode, onDistr
         <p className="text-sm">
           <b>Map once, reuse forever.</b> Pick a distributor, set its <b>Product</b> and <b>Customer / Brick</b> mappings,
           then upload the raw sheet on the <b>Upload &amp; Status</b> tab. Anything still unmapped appears in{" "}
-          <Link className="font-semibold text-phx-accent underline" href="/sales/missing-data">Missing Data</Link>.
+          <Link className="font-semibold text-phx-accent-press underline" href="/sales/missing-data">Missing Data</Link>.
         </p>
       </AdminCallout>
 

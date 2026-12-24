@@ -510,7 +510,7 @@ export function SosDashboard({
               type="button"
               onClick={() => void handleExport()}
               disabled={downloading || loading || !hasData}
-              className="inline-flex items-center gap-1.5 rounded-[6px] border border-phx-accent bg-phx-accent px-3.5 py-2 text-sm font-black text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-[6px] border border-orange-600 bg-orange-600 px-3.5 py-2 text-sm font-black text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
               title="Download the full BI workbook with the current filters applied (CEO / Super Admin)"
             >
               {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}

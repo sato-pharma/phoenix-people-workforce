@@ -3,7 +3,7 @@
 import { useState, useCallback } from "react";
 import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
 import { AlertTriangle, ChevronDown, ChevronUp, RefreshCw, X } from "lucide-react";
-import { cairoDate, cairoDateTime } from "@/lib/format/cairo-datetime";
+import { cairoDate, cairoDateTime, cairoDateTimeSortable } from "@/lib/format/cairo-datetime";
 import type { ReportItKpis } from "@/lib/report-it/service";
 import type { ReportItReportRow } from "@/lib/report-it/types";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -196,7 +196,7 @@ const EXPORT_COLUMNS = [
 function rowToExport(r: ReportItReportRow) {
   return {
     report_number: r.report_number,
-    submitted_at: cairoDateTime(r.created_at),
+    submitted_at: cairoDateTimeSortable(r.created_at),
     submitted_by_hr_id: r.submitted_by_hr_id ?? "",
     submitted_by_name: r.submitted_by_name ?? "",
     department: r.department ?? "",

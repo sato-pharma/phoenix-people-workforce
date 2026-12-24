@@ -824,7 +824,7 @@ function RepCard({
 type WeekRank = { text: string; peak: boolean };
 
 function rankWeek(value: number, peak: number): WeekRank {
-  if (!(value > 0) || !(peak > 0)) return { text: "font-medium text-slate-300", peak: false };
+  if (!(value > 0) || !(peak > 0)) return { text: "font-medium text-slate-400", peak: false };
   const share = value / peak;
   if (share >= 0.999) return { text: "font-bold text-slate-900", peak: true };
   if (share >= 0.5) return { text: "font-semibold text-slate-700", peak: false };

@@ -357,7 +357,7 @@ function Field({
       <span className="mb-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <MicroLabel>{label}</MicroLabel>
         {required ? (
-          <span className="text-phx-3xs font-black uppercase tracking-[0.10em] text-phx-accent">
+          <span className="text-phx-3xs font-black uppercase tracking-[0.10em] text-phx-accent-press">
             Required
           </span>
         ) : null}
@@ -1460,7 +1460,7 @@ function MultiSelectList<T>({
         </span>
         <span className="flex flex-wrap gap-2">
           <button
-            className="text-phx-3xs font-black uppercase tracking-[0.10em] text-phx-accent transition hover:text-phx-accent-press"
+            className="text-phx-3xs font-black uppercase tracking-[0.10em] text-phx-accent-press transition hover:text-phx-accent-press"
             onClick={() => onChange(items.map(keyOf))}
             type="button"
           >

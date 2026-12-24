@@ -5,6 +5,7 @@ import {
   PortalRecordFields,
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import type { OutcomesAnalytics, OutcomeGroup } from "@/lib/probation/intelligence/outcomes-analytics";
 
 // Historical outcomes analytics view (Enhancement E4). Read-only. Shows pass/terminate rates + average
@@ -188,8 +189,8 @@ export function ProbationAnalyticsView({ data }: { data: OutcomesAnalytics }) {
       </section>
 
       <p className="text-phx-xs text-slate-400">
-        {data.totalDecided} decided case{data.totalDecided === 1 ? "" : "s"} · scores frozen at decision time · generated{" "}
-        {data.generatedAt.slice(0, 16).replace("T", " ")}
+        {data.totalDecided} decided case{data.totalDecided === 1 ? "" : "s"} · scores frozen at decision time · updated{" "}
+        {cairoDateTime(data.generatedAt)}
       </p>
     </div>
   );

@@ -143,7 +143,7 @@ function StatTile({
           <p className="text-phx-2xs font-black uppercase tracking-[0.16em] text-phx-ink-soft">{label}</p>
           <p className="mt-1 text-sm font-black text-phx-ink">{value}</p>
         </div>
-        {icon ? <div className="text-phx-accent">{icon}</div> : null}
+        {icon ? <div className="text-phx-accent-press">{icon}</div> : null}
       </div>
     </div>
   );
@@ -160,7 +160,7 @@ function Pill({ children, className }: { children: ReactNode; className: string 
 function FeedbackBlock({ label, text }: { label: string; text: string | null }) {
   return (
     <Card className={cn(adminPanelClassName, "p-5")}>
-      <p className="text-xs font-black uppercase tracking-[0.16em] text-phx-accent">{label}</p>
+      <p className="text-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">{label}</p>
       <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-phx-ink-2">
         {text?.trim() || "No feedback was provided."}
       </p>
@@ -177,7 +177,7 @@ function ScoreItemNotes({ score }: { score: CoachingScoreItemRow | undefined }) 
     <div className="mt-3 grid gap-2 md:grid-cols-2">
       {area ? (
         <div className="rounded-md border border-orange-100 bg-orange-50/70 px-3 py-2.5">
-          <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-phx-accent-hover">Area to be Improved</p>
+          <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-phx-accent-press">Area to be Improved</p>
           <p className="mt-1 whitespace-pre-wrap text-xs font-semibold leading-5 text-[#7C2D12]">{area}</p>
         </div>
       ) : null}
@@ -208,7 +208,7 @@ export function CoachingReportDetail({ detail }: CoachingReportDetailProps) {
       <Card className={cn(adminPanelClassName, "overflow-hidden p-0")}>
         <div className="grid gap-5 border-b border-phx-line bg-[linear-gradient(135deg,#FFFFFF_0%,#FFF7ED_58%,#F8FAFC_100%)] p-5 sm:p-6 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
           <div>
-            <p className="text-phx-xs font-black uppercase tracking-[0.18em] text-phx-accent">
+            <p className="text-phx-xs font-black uppercase tracking-[0.18em] text-phx-accent-press">
               {report.report_number}
             </p>
             <h2 className="mt-2 text-3xl font-black tracking-[-0.04em] text-phx-ink">
@@ -324,7 +324,7 @@ export function CoachingReportDetail({ detail }: CoachingReportDetailProps) {
                             <p className="text-sm font-bold text-phx-ink">{item.label}</p>
                             <p className="mt-1 text-xs font-semibold text-phx-ink-soft">Point {item.displayOrder}</p>
                           </div>
-                          <span className="inline-flex h-9 min-w-12 items-center justify-center rounded-md bg-phx-accent-soft px-3 text-sm font-black text-phx-accent-hover ring-1 ring-[#FED7AA]">
+                          <span className="inline-flex h-9 min-w-12 items-center justify-center rounded-md bg-phx-accent-soft px-3 text-sm font-black text-phx-accent-press ring-1 ring-[#FED7AA]">
                             {score ?? "-"} / 5
                           </span>
                         </div>

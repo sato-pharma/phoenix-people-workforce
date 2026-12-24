@@ -312,7 +312,7 @@ function EditDrawer({
                 onClick={() => toggle(product.code)}
                 type="button"
               >
-                <span className={`flex h-4 w-4 items-center justify-center border ${checked ? "border-phx-accent bg-phx-accent text-white" : "border-phx-line-strong"}`}>
+                <span className={`flex h-4 w-4 items-center justify-center border ${checked ? "border-orange-600 bg-orange-600 text-white" : "border-phx-line-strong"}`}>
                   {checked && <Check className="h-3 w-3" />}
                 </span>
                 <span className="font-semibold text-phx-ink">{product.name}</span>
@@ -323,7 +323,7 @@ function EditDrawer({
 
         <div className="flex items-center gap-2 border-t border-phx-line p-3">
           <button
-            className="inline-flex h-10 items-center gap-2 bg-phx-accent px-4 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:opacity-60"
+            className="inline-flex h-10 items-center gap-2 bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:opacity-60"
             disabled={busy}
             onClick={() => onSave([...selected])}
             type="button"

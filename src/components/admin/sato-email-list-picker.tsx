@@ -284,7 +284,7 @@ function Group({ children, icon, title }: { children: ReactNode; icon: ReactNode
   return (
     <div>
       <p className="mb-2 flex items-center gap-1.5 text-phx-xs font-black uppercase tracking-wide text-phx-ink-2">
-        <span className="text-phx-accent">{icon}</span>
+        <span className="text-phx-accent-press">{icon}</span>
         {title}
       </p>
       {children}
@@ -299,7 +299,7 @@ function TileGrid({ children }: { children: ReactNode }) {
 function Tick({ state }: { state: TileState }) {
   if (state.picked) {
     return (
-      <span className="flex h-4 w-4 shrink-0 items-center justify-center bg-phx-accent text-white">
+      <span className="flex h-4 w-4 shrink-0 items-center justify-center bg-orange-600 text-white">
         <Check className="h-3 w-3" strokeWidth={3.5} />
       </span>
     );

@@ -319,7 +319,7 @@ export default async function MedRepsPerformancePage({
                 <div className="flex items-center gap-2">
                   <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                   <div className="min-w-0 text-left">
-                    <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-300">
                       Top rep
                     </p>
                     <p className="max-w-[10rem] break-words text-xs font-bold leading-snug text-white">
@@ -332,7 +332,7 @@ export default async function MedRepsPerformancePage({
                 </div>
               )}
               <div className="text-right">
-                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-300">
                   {scopeWord} achievement
                 </p>
                 <p className={`text-sm font-black ${achievementColorOnDark(teamAchievementPercent)}`}>
@@ -340,7 +340,7 @@ export default async function MedRepsPerformancePage({
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-300">
                   Gap to target
                 </p>
                 <p className="text-sm font-black text-white">{egp(totalGap)}</p>

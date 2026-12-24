@@ -179,7 +179,7 @@ export function NavRowAddButton({
   );
   const headingClass = cn(
     "px-2 pb-0.5 pt-1.5 text-[10px] font-bold uppercase tracking-[0.08em]",
-    dark ? "text-[#5A6B80]" : "text-phx-ink-soft",
+    dark ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft",
   );
 
   return (

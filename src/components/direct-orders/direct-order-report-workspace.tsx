@@ -16,7 +16,8 @@ import {
   PortalRecordFields,
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
-import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { cairoDateTime, utcDate } from "@/lib/format/cairo-datetime";
+import { periodShortLabel } from "@/lib/sales/periods";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminPanelHeaderClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
@@ -155,13 +156,13 @@ const COLUMNS: Col[] = [
     facts: (r) => [
       { label: "Created", value: cairoDateTime(r.createdAt) },
       ...(has(r.decidedAt) ? [{ label: "Decided", value: cairoDateTime(r.decidedAt) }] : []),
-      ...(has(r.collectionDate) ? [{ label: "Collection", value: r.collectionDate }] : []),
-      ...(has(r.paymentDate) ? [{ label: "Payment", value: r.paymentDate }] : []),
+      ...(has(r.collectionDate) ? [{ label: "Collection", value: utcDate(r.collectionDate) }] : []),
+      ...(has(r.paymentDate) ? [{ label: "Payment", value: utcDate(r.paymentDate) }] : []),
       // An APPROVED order with no sales month is money that has been signed off but is not in
       // Source of Sales — a state someone has to act on, not an absent value. Rendering it as the
       // same "—" every other empty cell uses is what let it stay invisible. Non-approved rows are
       // not expected to carry a month, so those keep the neutral dash.
-      { label: "Sales month", value: r.salesMonth ? r.salesMonth : r.status === "approved" ? "Not booked" : "—" },
+      { label: "Sales month", value: r.salesMonth ? periodShortLabel(r.salesMonth) : r.status === "approved" ? "Not booked" : "—" },
     ],
   },
 ];

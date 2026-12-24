@@ -1042,7 +1042,7 @@ export function CoachingAnalyticsDashboard({
             </p>
             {showSkillsSurveyLink ? (
               <Link
-                className="mt-5 inline-flex items-center justify-center gap-2 bg-phx-accent px-5 py-2 text-sm font-black text-white transition hover:bg-phx-accent-hover"
+                className="mt-5 inline-flex items-center justify-center gap-2 bg-orange-600 px-5 py-2 text-sm font-black text-white transition hover:bg-orange-700"
                 href={skillsSurveyHref}
               >
                 <ListChecks className="h-4 w-4" />

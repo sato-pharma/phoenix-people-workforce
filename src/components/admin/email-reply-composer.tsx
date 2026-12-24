@@ -511,7 +511,7 @@ export function EmailReplyComposer() {
                 <Eye className="mr-2 h-4 w-4" />
                 Preview and check
               </Button>
-              <Button className="h-11 rounded-xl bg-phx-accent px-4 text-white" disabled={busy || policyIssues.length > 0 || !preview} onClick={pressSend} type="button">
+              <Button className="h-11 rounded-xl bg-orange-600 px-4 text-white" disabled={busy || policyIssues.length > 0 || !preview} onClick={pressSend} type="button">
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                 {sendLabel ?? "Send Email"}
               </Button>
@@ -538,7 +538,7 @@ export function EmailReplyComposer() {
           <Card className={cn(adminPanelClassName, "overflow-hidden p-0")}>
             <div className="flex items-center justify-between bg-[#070b12] px-5 py-3.5">
               <p className="text-sm font-black text-white">New HR Email</p>
-              <p className="text-xs font-bold text-phx-ink-faint">From: {form.senderName}</p>
+              <p className="text-xs font-bold text-slate-300">From: {form.senderName}</p>
             </div>
 
             <div className="border-b border-[#E8EDF3] px-5">
@@ -714,7 +714,7 @@ export function EmailReplyComposer() {
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E8EDF3] bg-phx-paper px-5 py-3">
               <div className="flex flex-wrap items-center gap-2">
-                <Button className="h-10 rounded-xl bg-phx-accent px-4 text-white" disabled={busy || policyIssues.length > 0 || !preview} onClick={pressSend} type="button">
+                <Button className="h-10 rounded-xl bg-orange-600 px-4 text-white" disabled={busy || policyIssues.length > 0 || !preview} onClick={pressSend} type="button">
                   {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                   {sendLabel ?? "Send"}
                 </Button>

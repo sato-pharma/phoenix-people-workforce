@@ -1220,15 +1220,15 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                     <SlaBadge item={selected} />
                   </div>
                   <h2 className="text-lg font-black text-white">{selected.employeeName}</h2>
-                  <p className="text-sm text-slate-500">{selected.title}</p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
+                  <p className="text-sm text-slate-300">{selected.title}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-300">
                     <span>Status: <span className="font-semibold text-slate-300">{selected.statusLabel}</span></span>
                     <span>Submitted {new Date(selected.submittedAt).toLocaleDateString("en", { day: "2-digit", month: "short", year: "numeric" })}</span>
                     {priorLeaveHint && priorLeaveHint.length > 0 && (
                       <span>
                         Prior:{" "}
                         {priorLeaveHint.map((d, i) => (
-                          <span key={i} className={d === "approved" ? "font-bold text-emerald-400" : d === "rejected" ? "font-bold text-rose-400" : "text-slate-500"}>
+                          <span key={i} className={d === "approved" ? "font-bold text-emerald-400" : d === "rejected" ? "font-bold text-rose-400" : "text-slate-300"}>
                             {d === "approved" ? "✓" : d === "rejected" ? "✗" : "–"}{" "}
                           </span>
                         ))}

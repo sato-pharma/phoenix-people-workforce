@@ -512,7 +512,7 @@ export function CoachingReportsCenter({
       <Card className={cn(adminPanelClassName, "overflow-hidden p-0")}>
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-phx-line px-5 py-4 sm:px-6">
           <div>
-            <p className="text-phx-xs font-black uppercase tracking-[0.18em] text-phx-accent">Reports</p>
+            <p className="text-phx-xs font-black uppercase tracking-[0.18em] text-phx-accent-press">Reports</p>
             <h2 className="mt-1 text-xl font-black tracking-[-0.03em] text-phx-ink">
               Coaching reports center
             </h2>

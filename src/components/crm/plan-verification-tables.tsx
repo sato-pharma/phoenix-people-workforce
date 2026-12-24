@@ -659,7 +659,7 @@ export function PlanDoctorsTable({
               fields={
                 kind === "weekly"
                   ? [
-                      { label: "Day", value: row.planDate ?? "—" },
+                      { label: "Day", value: cairoDate(row.planDate) },
                       { label: "AM/PM", value: row.ampm ?? "—" },
                       { label: "Address", value: addressText(row) },
                     ]

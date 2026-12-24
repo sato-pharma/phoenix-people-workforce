@@ -75,7 +75,7 @@ export function daysInPeriod(period: string): number {
 export const CHANNELS_BY_REP_WHOLE_HISTORY = "all";
 
 /** Human label: "2026-04" → "April 2026" (distinct from format.ts periodLabel(year, month)). */
-export function periodProseLabel(period: string | null): string {
+export function periodProseLabel(period: string | null | undefined): string {
   if (!period) return "All time";
   const match = /^(\d{4})-(\d{2})$/.exec(period);
   if (!match) return period;
@@ -86,7 +86,7 @@ export function periodProseLabel(period: string | null): string {
 }
 
 /** The same month where there is little room, a table head or a chart axis: "2026-04" → "Apr 2026". */
-export function periodShortLabel(period: string | null): string {
+export function periodShortLabel(period: string | null | undefined): string {
   const words = periodProseLabel(period);
   const match = /^([A-Z][a-z]{2})[a-z]* (\d{4})$/.exec(words);
   return match ? match[1] + " " + match[2] : words;

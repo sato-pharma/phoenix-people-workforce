@@ -1463,7 +1463,7 @@ export function PrivateCalendar({
           <div className="grid grid-cols-[repeat(5,minmax(0,1fr))_56px_minmax(0,1fr)] bg-slate-950">
             {weekdays.map((weekday) => (
               <div
-                className={["px-1 py-3 text-center text-phx-sm font-black uppercase tracking-[0.14em]", weekday === "Fri" ? "text-slate-500" : "text-slate-300"].join(" ")}
+                className={["px-1 py-3 text-center text-phx-sm font-black uppercase tracking-[0.14em]", weekday === "Fri" ? "text-slate-400" : "text-slate-300"].join(" ")}
                 key={weekday}
               >
                 {weekday}

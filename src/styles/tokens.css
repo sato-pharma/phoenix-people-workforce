@@ -81,12 +81,14 @@
   --phx-surface-2: #fbfaf8;
 
   /* ====================================================================== INK
-     Never #000. Four steps: body, secondary, meta, disabled. */
+     Never #000. Four steps: body, secondary, meta, faint. Every one is read as words on white, so
+     every one passes 4.5:1 there (24 Dec 2026: faint was 2.6:1, on 637 labels and hints). On a black
+     panel use --phx-pale-on-dark, never faint. */
 
   --phx-ink: #0d1015;
   --phx-ink-2: #383d45;
-  --phx-ink-soft: #6b7078;
-  --phx-ink-faint: #9aa0a8;
+  --phx-ink-soft: #575d66;
+  --phx-ink-faint: #6b7078;
 
   /* ==================================================================== LINES
      Two weights, deliberately. A border-first layout needs a quiet hairline for

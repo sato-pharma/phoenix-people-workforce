@@ -299,11 +299,13 @@
 /* THE PALE GREY ON A DARK BAND KEEPS ITS LIGHT VALUE. The darker slate-400 above is for light grounds;
    on a near-black band header (Needs You's section heads are bg-slate-900) it fell to 3.5:1. Inside
    a dark band the pale grey is the OLD light value again — 6.8:1 there — in the shell's own hue
-   (--phx-pale-on-dark: cool here, warm in the admin-shell block). Only these named dark grounds;
+   (--phx-pale-on-dark: cool here, warm in the admin-shell block). Only these named dark grounds, and a band
+   that sets its own words too (Finance Overview's footer);
    tests/house-accent-contrast.test.ts holds the list and the ratio. */
 :root {
   --phx-pale-on-dark: oklch(70.4% 0.04 256.788);
 }
+:is(.bg-slate-800, .bg-slate-900, .bg-slate-950, .bg-gray-800, .bg-gray-900, .bg-gray-950, .bg-zinc-800, .bg-zinc-900, .bg-zinc-950, .bg-neutral-800, .bg-neutral-900, .bg-neutral-950, .bg-stone-800, .bg-stone-900, .bg-stone-950, .bg-black).text-slate-400,
 :is(.bg-slate-800, .bg-slate-900, .bg-slate-950, .bg-gray-800, .bg-gray-900, .bg-gray-950, .bg-zinc-800, .bg-zinc-900, .bg-zinc-950, .bg-neutral-800, .bg-neutral-900, .bg-neutral-950, .bg-stone-800, .bg-stone-900, .bg-stone-950, .bg-black) .text-slate-400 {
   color: var(--phx-pale-on-dark);
 }
@@ -1766,11 +1768,11 @@ html:has(.admin-shell):not(:has(.employee-portal-shell)) {
   /* The ink ramp was the other half of the split: --phx-ink and its three
      companions sit at hue 255-260 (cool) while paper and line sit at 84-91
      (warm), so the app's own tokens disagreed with each other before any slate
-     class was involved. Same lightness, warm hue — text weight is unchanged. */
+     class was involved. Warm hue, and the two greys one step darker since 24 Dec 2026, so every step passes 4.5:1. */
   --phx-ink: oklch(17.2% 0.010 74);
   --phx-ink-2: oklch(35.8% 0.014 76);
-  --phx-ink-soft: oklch(54.4% 0.017 79);
-  --phx-ink-faint: oklch(70.3% 0.018 82);
+  --phx-ink-soft: oklch(48.5% 0.017 79);
+  --phx-ink-faint: oklch(54% 0.018 82);
 }
 
 /* The ground. `adminShellBackgroundClassName` is the literal `bg-[#F3F6FA]`, an

@@ -1618,7 +1618,7 @@ function BarRows({
               <button
                 className={cn(
                   "rounded-lg px-2 py-1 text-phx-2xs font-semibold transition",
-                  zoomPreset === preset ? "bg-phx-accent/10 text-phx-accent" : "text-phx-ink-soft hover:bg-phx-paper",
+                  zoomPreset === preset ? "bg-phx-accent/10 text-phx-accent-press" : "text-phx-ink-soft hover:bg-phx-paper",
                 )}
                 key={preset}
                 onClick={() => {
@@ -1632,7 +1632,7 @@ function BarRows({
             ))}
           </div>
           <button
-            className="text-phx-2xs font-semibold uppercase tracking-[0.14em] text-phx-accent"
+            className="text-phx-2xs font-semibold uppercase tracking-[0.14em] text-phx-accent-press"
             onClick={() => {
               setZoomPreset("All");
               setViewStart(0);
@@ -1755,7 +1755,7 @@ function InteractiveVerticalBars({
               <button
                 className={cn(
                   "rounded-lg px-2 py-1 text-phx-2xs font-semibold transition",
-                  zoomPreset === preset ? "bg-phx-accent/10 text-phx-accent" : "text-phx-ink-soft hover:bg-phx-paper",
+                  zoomPreset === preset ? "bg-phx-accent/10 text-phx-accent-press" : "text-phx-ink-soft hover:bg-phx-paper",
                 )}
                 key={preset}
                 onClick={() => {
@@ -1769,7 +1769,7 @@ function InteractiveVerticalBars({
             ))}
           </div>
           <button
-            className="text-phx-2xs font-semibold uppercase tracking-[0.14em] text-phx-accent"
+            className="text-phx-2xs font-semibold uppercase tracking-[0.14em] text-phx-accent-press"
             onClick={() => {
               setZoomPreset("All");
               setViewStart(0);
@@ -2028,7 +2028,7 @@ function ComparePayrollChart({
               "rounded-full border px-3 py-1 text-xs font-semibold transition",
               hiddenKeys.includes(option.key)
                 ? "border-phx-line bg-phx-paper text-phx-ink-soft opacity-50"
-                : "border-phx-accent/20 bg-phx-accent/10 text-phx-accent",
+                : "border-phx-accent/20 bg-phx-accent/10 text-phx-accent-press",
             )}
             key={option.key}
             onClick={() =>
@@ -2319,7 +2319,7 @@ function PayrollOverviewChart({
             <button
               className={cn(
                 "rounded-lg px-2.5 py-1 text-phx-xs font-semibold transition",
-                zoomPreset === preset ? "bg-phx-accent/10 text-phx-accent" : "text-phx-ink-soft hover:bg-phx-paper",
+                zoomPreset === preset ? "bg-phx-accent/10 text-phx-accent-press" : "text-phx-ink-soft hover:bg-phx-paper",
               )}
               key={preset}
               onClick={() => setPreset(preset)}
@@ -2791,7 +2791,7 @@ function GenerateReadyPayrollSheet({
         </div>
 
         <div className="rounded-2xl border border-orange-200 bg-orange-50/50 p-5 shadow-[0_18px_45px_rgba(249,115,22,0.10)]">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-phx-accent">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-phx-accent-press">
             Payroll Period
           </p>
           <div className="mt-4 grid gap-3">
@@ -2937,7 +2937,7 @@ function IntelligenceSkeleton() {
           <div className="phoenix-skeleton h-28 rounded-2xl" key={item} />
         ))}
       </div>
-      <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-phx-accent">
+      <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-phx-accent-press">
         Analyzing payroll…
       </p>
     </Card>
@@ -3000,7 +3000,7 @@ function AiPayrollInsights({
             </p>
             <p className="mt-2 min-h-12 text-sm text-text-secondary">{insight.summary}</p>
             <div className="mt-4 rounded-xl border border-white/70 bg-white/70 p-3">
-              <p className="text-phx-2xs font-bold uppercase tracking-[0.16em] text-phx-accent">
+              <p className="text-phx-2xs font-bold uppercase tracking-[0.16em] text-phx-accent-press">
                 Suggested action
               </p>
               <p className="mt-1 text-xs text-text">{insight.action}</p>
@@ -3089,7 +3089,7 @@ function PayrollScoringPanel({
                       className={cn(
                         "rounded-full px-2.5 py-1 text-xs font-bold",
                         row.score >= 90 && "bg-green-50 text-success",
-                        row.score >= 75 && row.score < 90 && "bg-phx-accent/10 text-phx-accent",
+                        row.score >= 75 && row.score < 90 && "bg-phx-accent/10 text-phx-accent-press",
                         row.score >= 60 && row.score < 75 && "bg-amber-50 text-amber-600",
                         row.score < 60 && "bg-red-50 text-danger",
                       )}
@@ -3146,7 +3146,7 @@ function ExecutiveActionPanel({
     <Card className="overflow-hidden border-orange-200 bg-gradient-to-br from-white via-white to-orange-50/55">
       <div className="grid gap-5 xl:grid-cols-[0.72fr_1fr_1fr]">
         <div className="rounded-2xl border border-phx-line bg-white p-5 shadow-[0_0_32px_rgba(249,115,22,0.12)]">
-          <p className="text-xs font-bold uppercase tracking-[0.22em] text-phx-accent">
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-phx-accent-press">
             Executive Action Panel
           </p>
           <p className="mt-4 text-5xl font-semibold tracking-tight text-text">
@@ -3156,7 +3156,7 @@ function ExecutiveActionPanel({
             Payroll readiness
           </p>
           <button
-            className="phoenix-action-button mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-phx-accent px-4 py-3 text-sm font-semibold text-white shadow-[0_16px_34px_rgba(249,115,22,0.28)]"
+            className="phoenix-action-button mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-orange-600 px-4 py-3 text-sm font-semibold text-white shadow-[0_16px_34px_rgba(249,115,22,0.28)]"
             onClick={onApprove}
             type="button"
           >
@@ -3201,7 +3201,7 @@ function ExecutiveActionPanel({
             ))}
           </div>
           <button
-            className="mt-3 text-xs font-semibold text-phx-accent"
+            className="mt-3 text-xs font-semibold text-phx-accent-press"
             onClick={onDrilldown}
             type="button"
           >
@@ -3921,7 +3921,7 @@ export function PayrollDashboard({
         {/* The screen you are on: a marker, not a button — it has nowhere to go. */}
         <span
           aria-current="page"
-          className="inline-flex h-8 items-center border border-[#FED7AA] bg-phx-accent-soft px-4 text-sm font-medium text-phx-accent-hover"
+          className="inline-flex h-8 items-center border border-[#FED7AA] bg-phx-accent-soft px-4 text-sm font-medium text-phx-accent-press"
         >
           Payroll Sheet
         </span>

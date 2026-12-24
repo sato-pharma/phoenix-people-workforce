@@ -67,7 +67,7 @@ export default async function AdminDataBackupPage() {
           <AsyncBackupDownload format="xlsx" label="XLSX — All Modules" variant="primary" />
           <AsyncBackupDownload format="json" label="JSON — all modules" variant="secondary" />
         </div>
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-slate-400">
           The complete backup is generated in the background — keep this page open; a download
           link appears when it&apos;s ready.
         </p>

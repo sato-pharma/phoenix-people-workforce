@@ -523,7 +523,7 @@ function SummaryTable({
             {hiddenCount > 0 && (
               <div className="px-3 py-3 text-center">
                 <button
-                  className="text-sm font-semibold text-phx-accent hover:underline"
+                  className="text-sm font-semibold text-phx-accent-press hover:underline"
                   onClick={() => setShowAll(true)}
                   type="button"
                 >
@@ -585,7 +585,7 @@ function SummaryTable({
                     <tr>
                       <td className="px-4 py-3 text-center" colSpan={columns.length}>
                         <button
-                          className="text-sm font-semibold text-phx-accent hover:underline"
+                          className="text-sm font-semibold text-phx-accent-press hover:underline"
                           onClick={() => setShowAll(true)}
                           type="button"
                         >
@@ -755,7 +755,7 @@ function UploadedSheetsTable({
                       className={cn(
                         "h-7 rounded-full border px-2.5 text-xs font-bold transition",
                         active
-                          ? "border-phx-accent bg-phx-accent text-white"
+                          ? "border-orange-600 bg-orange-600 text-white"
                           : "border-phx-line bg-white text-phx-ink hover:border-phx-accent",
                       )}
                       key={period}
@@ -1632,7 +1632,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
                       <span className="flex min-w-0 items-center gap-3">
                         <span className={cn(
                           "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border shadow-[0_8px_20px_rgba(249,115,22,0.10)]",
-                          selectedFile ? "border-emerald-200 bg-emerald-50 text-emerald-600" : "border-[#FED7AA] bg-phx-accent-soft text-phx-accent",
+                          selectedFile ? "border-emerald-200 bg-emerald-50 text-emerald-600" : "border-[#FED7AA] bg-phx-accent-soft text-phx-accent-press",
                         )}>
                           {selectedFile ? <CheckCircle2 className="h-5 w-5" /> : <FileSpreadsheet className="h-5 w-5" />}
                         </span>
@@ -1711,7 +1711,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
                   </p>
                 ) : (
                   <Button
-                    className="h-11 gap-2 bg-phx-accent font-black text-white shadow-[0_8px_20px_rgba(249,115,22,0.25)] transition hover:bg-phx-accent-hover"
+                    className="h-11 gap-2 bg-orange-600 font-black text-white shadow-[0_8px_20px_rgba(249,115,22,0.25)] transition hover:bg-orange-700"
                     disabled={isCommitting}
                     onClick={() => void handleConfirmImport()}
                     type="button"

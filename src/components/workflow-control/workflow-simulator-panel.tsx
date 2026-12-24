@@ -107,7 +107,7 @@ export function WorkflowSimulatorPanel({
       </div>
 
       <button
-        className="mt-4 inline-flex items-center gap-2 rounded-lg bg-phx-accent px-4 py-2 text-sm font-black text-white transition hover:bg-phx-accent-hover"
+        className="mt-4 inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-black text-white transition hover:bg-orange-700"
         onClick={run}
         type="button"
       >

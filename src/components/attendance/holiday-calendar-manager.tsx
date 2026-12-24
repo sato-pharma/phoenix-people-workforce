@@ -25,7 +25,7 @@ type Props = {
 };
 
 function observedRangeLabel(observedDate: string, observedEndDate: string) {
-  return observedDate === observedEndDate ? observedDate : `${observedDate} to ${observedEndDate}`;
+  return observedDate === observedEndDate ? cairoDate(observedDate) : `${cairoDate(observedDate)} to ${cairoDate(observedEndDate)}`;
 }
 
 export function HolidayCalendarManager({ initialYear, initialView, initialError, canEdit, focusDate = null }: Props) {

@@ -182,7 +182,7 @@ export function EarlyBirdsRacePanel({
       <SectionHead
         title="The Race"
         right={
-          <span className="inline-flex min-w-0 items-center gap-1.5 text-phx-2xs font-bold uppercase tracking-widest text-slate-500">
+          <span className="inline-flex min-w-0 items-center gap-1.5 text-phx-2xs font-bold uppercase tracking-widest text-slate-300">
             <Sunrise className="h-3.5 w-3.5 shrink-0 text-orange-400" />
             {scores.length} reps
           </span>

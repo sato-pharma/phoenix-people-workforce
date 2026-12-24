@@ -115,7 +115,7 @@ export function UploadedSheetsPanel({
         <div>
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-phx-accent" aria-hidden />
-            <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent">Uploaded Sheets</span>
+            <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Uploaded Sheets</span>
           </div>
           <p className="mt-1 text-sm font-medium text-phx-ink-soft">
             Every monthly sheet uploaded for the chosen month, across all distributors — and who is still pending.

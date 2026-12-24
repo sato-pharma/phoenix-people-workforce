@@ -60,7 +60,7 @@ function EmployeePicker({
             onSelect(null);
             setQuery("");
           }}
-          className="shrink-0 font-bold text-phx-accent hover:underline"
+          className="shrink-0 font-bold text-phx-accent-press hover:underline"
         >
           Change
         </button>

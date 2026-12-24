@@ -64,7 +64,7 @@ export function WorkflowMap({ steps, compact = false }: { steps: readonly Workfl
               <>
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="min-w-0">
-                    <p className="text-phx-2xs font-black uppercase tracking-[0.12em] text-phx-accent">Actor / Role</p>
+                    <p className="text-phx-2xs font-black uppercase tracking-[0.12em] text-phx-accent-press">Actor / Role</p>
                     <p className="mt-0.5 text-phx-sm font-semibold leading-5 text-phx-ink">{step.actor}</p>
                     <p className="text-phx-sm leading-5 text-phx-ink-soft">{step.role}</p>
                   </div>
@@ -74,7 +74,7 @@ export function WorkflowMap({ steps, compact = false }: { steps: readonly Workfl
                   <FieldList label="Email" values={step.emailRecipients} />
                   {step.fallbackEscalation ? (
                     <div className="min-w-0">
-                      <p className="text-phx-2xs font-black uppercase tracking-[0.12em] text-phx-accent">Fallback / escalation</p>
+                      <p className="text-phx-2xs font-black uppercase tracking-[0.12em] text-phx-accent-press">Fallback / escalation</p>
                       <p className="mt-0.5 text-phx-sm leading-5 text-phx-ink-2">{step.fallbackEscalation}</p>
                     </div>
                   ) : null}

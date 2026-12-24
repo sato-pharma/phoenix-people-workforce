@@ -38,6 +38,7 @@ import {
   formatPct,
   formatPeriod,
 } from "@/components/sales/target-visuals";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 import { cn } from "@/lib/utils";
 import { replyMessage } from "@/lib/http/reply-words";
 import { LoadingLine } from "@/components/ui/loading-line";
@@ -1093,7 +1094,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
                       <p className="break-words text-sm font-black text-slate-900">{sourceFile.distributorName}</p>
                       <p className="break-all text-phx-xs text-slate-500" dir="auto">{sourceFile.fileName}</p>
                       <p className="mt-0.5 text-phx-xs text-slate-500">
-                        {sourceFile.uploadedBy || "—"} · {sourceFile.uploadedAt ? sourceFile.uploadedAt.slice(0, 10) : "—"}
+                        {sourceFile.uploadedBy || "—"} · {sourceFile.uploadedAt ? cairoDate(sourceFile.uploadedAt) : "—"}
                       </p>
                       <dl className="mt-2 grid grid-cols-3 gap-x-3 border-t border-slate-100 pt-2 text-phx-xs">
                         <div>
@@ -1141,7 +1142,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
                         <td className="break-words px-3 py-2.5 font-bold text-slate-900">{sourceFile.distributorName}</td>
                         <td className="break-all px-3 py-2.5 text-slate-500" dir="auto">{sourceFile.fileName}</td>
                         <td className="break-words px-3 py-2.5 text-slate-700">{sourceFile.uploadedBy || "—"}</td>
-                        <td className="px-3 py-2.5 tabular-nums text-slate-700">{sourceFile.uploadedAt ? sourceFile.uploadedAt.slice(0, 10) : "—"}</td>
+                        <td className="px-3 py-2.5 tabular-nums text-slate-700">{sourceFile.uploadedAt ? cairoDate(sourceFile.uploadedAt) : "—"}</td>
                         <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{fmtUnits(sourceFile.importableRows)}</td>
                         <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{fmtUnits(sourceFile.totalQty)}</td>
                         <td className="px-3 py-2.5 text-right font-black tabular-nums text-slate-900">{formatEgp(sourceFile.totalValue)}</td>

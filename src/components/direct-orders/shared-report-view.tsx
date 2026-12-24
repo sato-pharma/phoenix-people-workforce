@@ -6,6 +6,7 @@ import type { DirectOrderReportRow } from "@/lib/direct-orders/types";
 import { describeDirectOrderStatus } from "@/lib/direct-orders/status-labels";
 import { PortalDesktopTable, PortalRecordCard, PortalRecordFields, PortalResponsiveDataList } from "@/components/employee-portal/portal-primitives";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { periodShortLabel } from "@/lib/sales/periods";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminPanelHeaderClassName, adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
@@ -152,7 +153,7 @@ export function SharedDirectOrderReport({ token }: Props) {
                 { label: "Qty", value: qtyText(r) },
                 { label: "Value", value: money(r.salesValue) },
                 { label: "Area", value: r.areaName || "—" },
-                { label: "Sales month", value: r.salesMonth ?? "—" },
+                { label: "Sales month", value: r.salesMonth ? periodShortLabel(r.salesMonth) : "—" },
               ]}
             />
           </PortalRecordCard>
@@ -194,7 +195,7 @@ export function SharedDirectOrderReport({ token }: Props) {
                   <td className="break-words px-3 py-1.5 text-right tabular-nums">{qtyText(r)}</td>
                   <td className="break-words px-3 py-1.5 text-right font-bold tabular-nums">{money(r.salesValue)}</td>
                   <td className="break-words px-3 py-1.5 text-slate-600">{r.areaName || "—"}</td>
-                  <td className="break-words px-3 py-1.5 text-slate-600">{r.salesMonth ?? "—"}</td>
+                  <td className="break-words px-3 py-1.5 text-slate-600">{r.salesMonth ? periodShortLabel(r.salesMonth) : "—"}</td>
                 </tr>
               ))}
             </tbody>

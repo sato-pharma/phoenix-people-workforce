@@ -210,7 +210,7 @@ function ControlCenterRow({
               {expanded ? "Close" : "Edit roles"}
             </button>
           ) : null}
-          <a className="inline-flex items-center gap-1 text-phx-xs font-black text-phx-accent hover:underline" href={item.deepLinkHref}>
+          <a className="inline-flex items-center gap-1 text-phx-xs font-black text-phx-accent-press hover:underline" href={item.deepLinkHref}>
             Full editor <ExternalLink className="h-3 w-3" />
           </a>
         </div>

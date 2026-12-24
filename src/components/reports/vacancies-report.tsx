@@ -138,7 +138,7 @@ function BreakdownPanel({
           </p>
           <p className="mt-1 text-sm text-phx-ink-soft">Top groups by visible vacancies.</p>
         </div>
-        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-phx-accent-soft text-phx-accent shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]">
+        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-phx-accent-soft text-phx-accent-press shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]">
           {icon}
         </div>
       </div>
@@ -654,7 +654,7 @@ export function VacanciesReport({
                   />
                   {canAddEmployee && row.status === "open" ? (
                     <a
-                      className="mt-3 flex w-full items-center justify-center gap-2 border border-phx-accent bg-phx-accent px-4 py-2.5 text-sm font-bold text-white transition hover:bg-phx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
+                      className="mt-3 flex w-full items-center justify-center gap-2 border border-orange-600 bg-orange-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
                       href={buildSeatHireHref(hireBasePath, row, row.pendingOffer)}
                     >
                       <UserPlus className="h-4 w-4" />
@@ -710,7 +710,7 @@ export function VacanciesReport({
                             </Badge>
                             {canAddEmployee && row.status === "open" ? (
                               <a
-                                className="mt-2 flex w-full items-center justify-center gap-1.5 border border-phx-accent bg-phx-accent px-2.5 py-1 text-center text-xs font-bold leading-tight text-white transition hover:bg-phx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
+                                className="mt-2 flex w-full items-center justify-center gap-1.5 border border-orange-600 bg-orange-600 px-2.5 py-1 text-center text-xs font-bold leading-tight text-white transition hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
                                 href={buildSeatHireHref(hireBasePath, row, row.pendingOffer)}
                                 title={`Add an employee to the open ${row.positionTitle ?? row.jobTitle ?? "seat"}`}
                               >

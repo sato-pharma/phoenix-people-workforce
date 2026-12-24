@@ -529,7 +529,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
                 <span className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.16em] text-phx-ink-soft">
                   Line
                   <a
-                    className="inline-flex items-center gap-1 text-phx-xs font-bold normal-case tracking-normal text-phx-accent hover:underline"
+                    className="inline-flex items-center gap-1 text-phx-xs font-bold normal-case tracking-normal text-phx-accent-press hover:underline"
                     href="/api/sales/import/template"
                   >
                     <Download className="h-3 w-3" />

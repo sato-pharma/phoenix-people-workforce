@@ -503,7 +503,7 @@ function DayOfWeekBars({ counts, title }: { counts: number[]; title: string }) {
                 title={i === OFF_DAY ? `${c} (Fri — off)` : i === HALF_DAY ? `${c} (Thu — AM only)` : `${c}`}
               />
             </div>
-            <span className={cn("text-phx-2xs font-semibold", i === OFF_DAY ? "text-slate-300" : "text-slate-400")}>{DOW_LABELS[i]}</span>
+            <span className={cn("text-phx-2xs font-semibold", i === OFF_DAY ? "text-slate-400" : "text-slate-500")}>{DOW_LABELS[i]}</span>
           </div>
         ))}
       </div>
@@ -2006,11 +2006,11 @@ function BrickCoverageSection({ panel }: { panel: Employee360BrickPanel }) {
                       <span className="block text-phx-xs text-slate-500">{brick.areaName}</span>
                     ) : null}
                   </td>
-                  <td className={cn("px-2 py-1.5 text-right tabular-nums", brick.salesValue > 0 ? "font-bold text-slate-800" : "text-slate-300")}>
+                  <td className={cn("px-2 py-1.5 text-right tabular-nums", brick.salesValue > 0 ? "font-bold text-slate-800" : "text-slate-400")}>
                     {brick.salesValue > 0 ? compactFmt.format(brick.salesValue) : "—"}
                   </td>
                   <td className="px-2 py-1.5 text-right tabular-nums">
-                    <span className={cn("block", brick.doctors > 0 ? "font-bold text-slate-800" : "text-slate-300")}>{intFmt.format(brick.doctors)}</span>
+                    <span className={cn("block", brick.doctors > 0 ? "font-bold text-slate-800" : "text-slate-400")}>{intFmt.format(brick.doctors)}</span>
                     <span className="block text-phx-xs text-slate-500">{intFmt.format(brick.pharmacies)}</span>
                   </td>
                   <td className="py-1.5 pl-2">

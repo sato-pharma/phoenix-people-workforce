@@ -132,7 +132,7 @@ export function Topbar({
           aria-label="Open command palette"
           className={`relative hidden h-10 flex-1 items-center gap-2 rounded border pl-9 pr-2 text-left text-sm md:flex md:max-w-[280px] xl:max-w-xl ${
             isAdminMode
-              ? "border-[#333333] bg-[#0B0B0B] text-phx-ink-soft shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] hover:border-phx-accent"
+              ? "border-[#333333] bg-[#0B0B0B] text-[color:var(--phx-pale-on-dark)] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] hover:border-phx-accent"
               : "border-phx-line bg-[#FCFDFE] text-phx-ink-soft shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] hover:border-phx-accent-line"
           }`}
           onClick={() => window.dispatchEvent(new Event(COMMAND_PALETTE_EVENT))}
@@ -143,7 +143,7 @@ export function Topbar({
               ended in an ellipsis. It wraps instead, and `leading-tight` keeps two lines inside h-10. */}
           <span className="leading-tight">{systemUiText.globalSearchPlaceholder}</span>
           <kbd className={`ml-auto hidden shrink-0 items-center gap-0.5 border px-1.5 py-0.5 text-phx-2xs font-semibold sm:flex ${
-            isAdminMode ? "border-[#333333] bg-[#111111] text-phx-ink-faint" : "border-phx-line bg-white text-phx-ink-soft"
+            isAdminMode ? "border-[#333333] bg-[#111111] text-[color:var(--phx-pale-on-dark)]" : "border-phx-line bg-white text-phx-ink-soft"
           }`}>
             ⌘K
           </kbd>
@@ -194,7 +194,7 @@ export function Topbar({
               />
               <div className="hidden text-left sm:block">
                 <p className={`text-sm font-semibold ${isAdminMode ? "text-white" : "text-phx-ink"}`}>{viewer.displayName}</p>
-                <p className={`text-xs ${isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft"}`}>{viewer.roleLabel}</p>
+                <p className={`text-xs ${isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft"}`}>{viewer.roleLabel}</p>
               </div>
               <ChevronDown className={`hidden h-4 w-4 sm:block ${isAdminMode ? "text-[#F8B56B]" : "text-phx-ink-soft"}`} />
             </button>
@@ -266,7 +266,7 @@ export function Topbar({
                     desktop removes the repetition without costing anything on mobile.
 
                     Admin chrome only: the portal shell keeps exactly what it has today. */}
-                <div className={`px-4 py-2 text-xs ${isAdminMode ? "text-phx-ink-faint sm:hidden" : "text-phx-ink-soft"}`}>
+                <div className={`px-4 py-2 text-xs ${isAdminMode ? "text-[color:var(--phx-pale-on-dark)] sm:hidden" : "text-phx-ink-soft"}`}>
                   <p className="font-semibold">{viewer.roleLabel}</p>
                   <p className="mt-0.5 whitespace-nowrap">{viewer.displayName}</p>
                 </div>

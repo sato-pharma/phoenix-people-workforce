@@ -115,7 +115,7 @@ function FindingList({ items }: { items: Array<{ href?: string; key: string; tex
       {item.href ? (
         <>
           {" "}
-          <Link className="font-bold text-phx-accent underline" href={item.href}>Review</Link>
+          <Link className="font-bold text-phx-accent-press underline" href={item.href}>Review</Link>
         </>
       ) : null}
     </li>

@@ -345,7 +345,7 @@ function BulkMapTable({ bricks, onSaved, rows }: { bricks: BrickOption[]; onSave
           <thead>
             <tr className="bg-[#020617] text-left">
               {["Customer", "Distributor", "Imports", "Assign brick"].map((h) => (
-                <th key={h} className="px-4 py-3 text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft first:text-white">{h}</th>
+                <th key={h} className="px-4 py-3 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-300 first:text-white">{h}</th>
               ))}
             </tr>
           </thead>

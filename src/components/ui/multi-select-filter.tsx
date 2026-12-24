@@ -121,7 +121,7 @@ export function MultiSelectFilter({
               onClick={() => onModeChange("include")}
               className={cn(
                 "px-2 py-1.5 text-phx-2xs font-black uppercase tracking-wide transition",
-                mode === "include" ? "bg-phx-accent text-white shadow-sm" : "text-phx-ink-soft hover:text-phx-ink",
+                mode === "include" ? "bg-orange-600 text-white shadow-sm" : "text-phx-ink-soft hover:text-phx-ink",
               )}
             >
               Include

@@ -156,7 +156,7 @@ export function WorkflowDraftEditor({
           <button className="inline-flex items-center gap-1.5 rounded-lg border border-phx-line bg-white px-3 py-2 text-sm font-bold text-phx-ink hover:bg-phx-paper" onClick={runValidate} type="button">
             <CheckCircle2 className="h-4 w-4" /> Validate draft
           </button>
-          <button className="inline-flex items-center gap-1.5 rounded-lg bg-phx-accent px-3 py-2 text-sm font-black text-white hover:bg-phx-accent-hover" onClick={runSimulate} type="button">
+          <button className="inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-3 py-2 text-sm font-black text-white hover:bg-orange-700" onClick={runSimulate} type="button">
             <Play className="h-4 w-4" /> Simulate draft
           </button>
           <button className="inline-flex items-center gap-1.5 rounded-lg border border-phx-line bg-white px-3 py-2 text-sm font-bold text-phx-ink-2 hover:bg-phx-paper" onClick={() => setShowPreview((v) => !v)} type="button">

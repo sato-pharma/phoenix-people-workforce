@@ -323,13 +323,13 @@ export function OutstationPolicyAdmin({
         <Card className={`${panelClassName} p-5`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.16em] text-phx-accent-hover">Save policy</p>
+              <p className="text-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Save policy</p>
               <h3 className="mt-1 text-lg font-black tracking-[-0.03em] text-phx-ink">Publish updates</h3>
               <p className="mt-1 text-sm text-phx-ink-soft">Persist edits so new rules are used for eligibility and allowance calculations.</p>
             </div>
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <Button
-                className="rounded-2xl bg-phx-accent px-4 py-2.5 font-semibold text-white shadow-[0_14px_30px_rgba(249,115,22,0.22)] hover:bg-phx-accent-hover"
+                className="rounded-2xl bg-orange-600 px-4 py-2.5 font-semibold text-white shadow-[0_14px_30px_rgba(249,115,22,0.22)] hover:bg-orange-700"
                 disabled={saving}
                 onClick={savePolicies}
                 type="button"

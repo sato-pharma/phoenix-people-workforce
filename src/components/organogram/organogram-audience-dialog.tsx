@@ -500,7 +500,7 @@ export function OrganogramAudienceDialog({ onClose, rows, scope = "line", scopeL
                   "inline-flex h-9 items-center gap-2 whitespace-nowrap border px-3 text-xs font-bold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-phx-accent/40 disabled:opacity-50",
                   copySucceeded
                     ? "border-emerald-500 bg-emerald-50 text-emerald-700"
-                    : "border-phx-accent bg-phx-accent text-white hover:bg-phx-accent-hover",
+                    : "border-orange-600 bg-orange-600 text-white hover:bg-orange-700",
                 )}
                 disabled={emails.length === 0 || copying}
                 onClick={handleCopy}

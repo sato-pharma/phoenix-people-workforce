@@ -209,7 +209,7 @@ function ChartCard({ children, subtitle, title }: { children: React.ReactNode; s
       <div className="flex items-start justify-between gap-3">
         <SectionHeader title={title} subtitle={subtitle} />
         <div className="flex items-center gap-2">
-          <span className="rounded-full border border-[#FED7AA] bg-phx-accent-soft px-2.5 py-1 text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent-hover">
+          <span className="rounded-full border border-[#FED7AA] bg-phx-accent-soft px-2.5 py-1 text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent-press">
             Live
           </span>
         </div>
@@ -500,7 +500,7 @@ function LeadershipTable({ rows, title }: { rows: AnyRow[]; title: string }) {
       <div className="flex items-center justify-between gap-3">
         <SectionHeader title={title} />
         <div className="flex items-center gap-2">
-          <span className="rounded-full border border-[#FED7AA] bg-phx-accent-soft px-2 py-0.5 text-phx-xs font-black uppercase tracking-[0.14em] text-phx-accent-hover">
+          <span className="rounded-full border border-[#FED7AA] bg-phx-accent-soft px-2 py-0.5 text-phx-xs font-black uppercase tracking-[0.14em] text-phx-accent-press">
             Live
           </span>
         </div>
@@ -543,7 +543,7 @@ function LeadershipTable({ rows, title }: { rows: AnyRow[]; title: string }) {
               ) : table.rows.map((row, index) => (
                 <tr className="transition-all duration-160 ease-out hover:bg-phx-paper/80" key={`${valueAsText(row.name)}-${index}`}>
                   <td className="break-words px-2 py-1.5 align-top text-xs font-semibold text-phx-ink">{valueAsText(row.name)}</td>
-                  <td className="break-words px-2 py-1.5 align-top text-xs font-black text-phx-accent">{shortCurrency(row.sales)}</td>
+                  <td className="break-words px-2 py-1.5 align-top text-xs font-black text-phx-accent-press">{shortCurrency(row.sales)}</td>
                   <td className="break-words px-2 py-1.5 align-top text-xs text-phx-ink-soft">{shortCurrency(row.target)}</td>
                   <td className="break-words px-2 py-1.5 align-top text-xs font-black">{formatPercent(valueAsNumber(row.achievementRate))}</td>
                 </tr>

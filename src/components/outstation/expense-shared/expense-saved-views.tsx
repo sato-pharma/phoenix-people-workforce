@@ -83,7 +83,7 @@ export function ExpenseSavedViews({
           />
           <button
             type="button"
-            className="rounded-full bg-phx-accent px-3 py-1 text-xs font-bold text-white transition-colors hover:bg-phx-accent-hover"
+            className="rounded-full bg-orange-600 px-3 py-1 text-xs font-bold text-white transition-colors hover:bg-orange-700"
             onClick={commitSave}
           >
             Save

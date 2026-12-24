@@ -279,14 +279,14 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
         <ol className="flex flex-col gap-1 text-xs text-slate-600">
           {report.auditTimeline.map((e, i) => (
             <li key={i} className="flex gap-2">
-              <span className="text-slate-400">{e.at.slice(0, 16).replace("T", " ")}</span>
+              <span className="text-slate-400">{e.at.length > 10 ? cairoDateTime(e.at) : cairoDate(e.at)}</span>
               <span className="text-slate-700">{e.detail}</span>
               {e.actor && <span className="text-slate-400">· {e.actor}</span>}
             </li>
           ))}
         </ol>
         <p className="mt-2 text-phx-xs text-slate-400">
-          Generated {report.generatedAt.slice(0, 16).replace("T", " ")} · Last CRM sync {report.dataFreshness.lastCrmSyncAt?.slice(0, 16).replace("T", " ") ?? "never"}
+          Updated {cairoDateTime(report.generatedAt)} · Last CRM sync {report.dataFreshness.lastCrmSyncAt ? cairoDateTime(report.dataFreshness.lastCrmSyncAt) : "never"}
         </p>
       </Section>
     </div>

@@ -237,7 +237,7 @@ function RoleFilterBar({
           key={option}
           type="button"
           onClick={() => onChange(option)}
-          className={["px-3.5 py-2 text-xs font-black uppercase", value === option ? "bg-phx-accent text-white" : "bg-white text-slate-500 hover:bg-slate-50"].join(" ")}
+          className={["px-3.5 py-2 text-xs font-black uppercase", value === option ? "bg-orange-600 text-white" : "bg-white text-slate-500 hover:bg-slate-50"].join(" ")}
         >
           {option === "ALL" ? "All roles" : option}
         </button>
@@ -264,7 +264,7 @@ function SortHeader({
   const active = sortKey === field;
   return (
     <th className={`px-3 py-3 ${align === "right" ? "text-right" : "text-left"}`}>
-      <button type="button" onClick={() => onSort(field)} className={`inline-flex items-center gap-1 ${active ? "text-phx-accent" : ""}`}>
+      <button type="button" onClick={() => onSort(field)} className={`inline-flex items-center gap-1 ${active ? "text-phx-accent-press" : ""}`}>
         {label}
         {active ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />) : null}
       </button>
@@ -1150,7 +1150,7 @@ export function DoubleVisitAnalyticsWorkspace({
                 key={p}
                 type="button"
                 onClick={() => setPeriodFilter(p)}
-                className={["px-4 py-2 text-xs font-black uppercase", periodFilter === p ? "bg-phx-accent text-white" : "bg-white text-slate-500 hover:bg-slate-50"].join(" ")}
+                className={["px-4 py-2 text-xs font-black uppercase", periodFilter === p ? "bg-orange-600 text-white" : "bg-white text-slate-500 hover:bg-slate-50"].join(" ")}
               >
                 {p === "ALL" ? "All periods" : p}
               </button>

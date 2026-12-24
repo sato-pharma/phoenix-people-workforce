@@ -128,10 +128,10 @@ function palette(isAdminMode: boolean) {
     input: isAdminMode
       ? "border-[#333333] bg-[#0B0B0B] text-white focus:border-phx-accent"
       : "border-phx-line bg-white text-phx-ink focus:border-phx-accent-line",
-    label: isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft",
-    muted: isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft",
+    label: isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft",
+    muted: isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft",
     rowHover: isAdminMode ? "hover:bg-[#0B0B0B]" : "hover:bg-phx-paper",
-    tabOff: isAdminMode ? "text-phx-ink-faint hover:bg-[#111111]" : "text-phx-ink-soft hover:bg-phx-paper",
+    tabOff: isAdminMode ? "text-[color:var(--phx-pale-on-dark)] hover:bg-[#111111]" : "text-phx-ink-soft hover:bg-phx-paper",
   };
 }
 
@@ -350,7 +350,7 @@ function ConnectCard({
           </div>
         </label>
         <button
-          className="inline-flex h-10 w-full items-center justify-center bg-phx-accent px-4 text-sm font-black text-white transition hover:bg-phx-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-10 w-full items-center justify-center bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
           disabled={busy || !password.trim()}
           type="submit"
         >
@@ -579,7 +579,7 @@ function Mailbox({
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1">
           <button
-            className="inline-flex h-8 items-center gap-1.5 bg-phx-accent px-3 text-xs font-black text-white hover:bg-phx-accent-hover"
+            className="inline-flex h-8 items-center gap-1.5 bg-orange-600 px-3 text-xs font-black text-white hover:bg-orange-700"
             onClick={() => {
               setNotice(null);
               setView({ back: { kind: "list" }, draft: emptyDraft, kind: "compose" });
@@ -1071,7 +1071,7 @@ function Composer({
 
       <div className="flex flex-wrap gap-2">
         <button
-          className="inline-flex h-10 flex-1 items-center justify-center bg-phx-accent px-4 text-sm font-black text-white transition hover:bg-phx-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-10 flex-1 items-center justify-center bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
           disabled={sending}
           type="submit"
         >

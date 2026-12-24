@@ -120,6 +120,12 @@ export function runInPageQuestionsTests() {
     "the question draws itself outside whatever asked it, so one asked inside a transition still appears",
   );
 
+  assert.match(
+    cachedReadFile(path.join(REPO_ROOT, ASK_HOME)),
+    /if \(isOnTop\(\) && !formRef\.current\?\.contains\(event\.target as Node\)\) event\.stopImmediatePropagation\(\);[\s\S]*if \(event\.key !== "Tab" \|\| !formRef\.current\) return outside\(event\);/,
+    "a key pressed while a question is open never reaches the page behind it, wherever the focus is",
+  );
+
   // ── The sweep.
   const offenders: string[] = [];
   let asked = 0;

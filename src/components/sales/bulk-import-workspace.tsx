@@ -282,7 +282,7 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
 
           <div className="flex flex-wrap items-center gap-3 border-t border-phx-line pt-4">
             <button
-              className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-phx-accent px-5 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:cursor-not-allowed disabled:bg-phx-line-strong"
+              className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-orange-600 px-5 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:cursor-not-allowed disabled:bg-phx-line-strong"
               disabled={!canConfirmAll || confirmBusy}
               onClick={() => void confirmAll()}
               type="button"

@@ -109,7 +109,7 @@ export function EarlyBirdsBoard({
             action ?? (
               // No nowrap: SectionHead's bar is overflow-hidden, so a chip that cannot wrap is
               // CLIPPED rather than scrolled — invisible to a scrollWidth check (AGENTS.md §4).
-              <span className="text-phx-2xs font-bold uppercase tracking-widest text-slate-500">
+              <span className="text-phx-2xs font-bold uppercase tracking-widest text-slate-300">
                 {data.scopeLabel}
               </span>
             )

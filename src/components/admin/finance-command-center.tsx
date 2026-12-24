@@ -262,7 +262,7 @@ function PipelineStat({
   tone?: "slate" | "emerald" | "amber" | "rose";
 }) {
   const toneClass = muted
-    ? "text-slate-300"
+    ? "text-slate-400"
     : { amber: "text-amber-700", emerald: "text-emerald-700", rose: "text-rose-700", slate: "text-slate-900" }[tone];
 
   return (
@@ -535,7 +535,7 @@ function PayrollCycle({ view }: { view: FinanceCommandCenterView }) {
               </div>
               <div className="hidden shrink-0 text-right sm:block">
                 <p
-                  className={`text-sm font-black tabular-nums ${run.on_hold_count > 0 ? "text-amber-700" : "text-slate-300"}`}
+                  className={`text-sm font-black tabular-nums ${run.on_hold_count > 0 ? "text-amber-700" : "text-slate-400"}`}
                 >
                   {n(run.on_hold_count)}
                 </p>

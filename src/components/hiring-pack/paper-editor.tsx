@@ -2287,7 +2287,7 @@ export function HiringPackPaperEditor({
                   className={cn(
                     "flex-1 rounded-lg px-3 py-1.5 text-phx-2xs font-semibold",
                     layoutTab === tab
-                      ? "bg-phx-accent text-white"
+                      ? "bg-orange-600 text-white"
                       : "text-phx-ink-soft hover:bg-phx-accent/10",
                   )}
                   key={tab}

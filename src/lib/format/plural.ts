@@ -7,6 +7,6 @@
  * what the message printed as it came, so a count held as text or not read yet does not need its own
  * check. Pure and import-free: a client component and a server route share it.
  */
-export function plural(count: number | string | null | undefined, one: string, many = `${one}s`): string {
+export function plural(count: number | bigint | string | null | undefined, one: string, many = `${one}s`): string {
   return Number(count) === 1 ? one : many;
 }

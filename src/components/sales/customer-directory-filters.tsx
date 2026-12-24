@@ -68,7 +68,7 @@ function MultiSelect({
       >
         {label}
         {count > 0 ? (
-          <span className="bg-phx-accent px-1.5 text-xs font-black text-white">{count}</span>
+          <span className="bg-orange-600 px-1.5 text-xs font-black text-white">{count}</span>
         ) : (
           <span className="text-xs font-normal text-slate-500">All</span>
         )}
@@ -80,7 +80,7 @@ function MultiSelect({
       >
         <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2">
           <span className="text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">{count} selected</span>
-          <button className="text-xs font-bold text-phx-accent hover:underline" onClick={onClear} type="button">Clear</button>
+          <button className="text-xs font-bold text-phx-accent-press hover:underline" onClick={onClear} type="button">Clear</button>
         </div>
         {options.length === 0 ? (
           <p className="px-2 py-3 text-xs text-slate-500">No options.</p>

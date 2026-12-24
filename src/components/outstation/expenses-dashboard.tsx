@@ -280,7 +280,7 @@ function MonthlyComparison({ rows }: { rows: GroupRow[] }) {
             <PortalRecordCard
               accent="orange"
               meta={`${formatNumber(row.count)} trips · ${formatNumber(row.km)} km`}
-              status={<span className="text-sm font-black tabular-nums text-phx-accent-hover">{formatEGP(row.total)}</span>}
+              status={<span className="text-sm font-black tabular-nums text-phx-accent-press">{formatEGP(row.total)}</span>}
               title={compactMonth(row.key)}
             >
               <PortalRecordFields
@@ -335,7 +335,7 @@ function MonthlyComparison({ rows }: { rows: GroupRow[] }) {
                   <td className="px-3 py-2 text-phx-ink-soft">{formatEGP(row.meeting)}</td>
                   <td className="px-3 py-2 text-phx-ink-soft">{formatEGP(row.allowance)}</td>
                   <td className="px-3 py-2 text-phx-ink-soft">{formatEGP(row.other)}</td>
-                  <td className="px-3 py-2 font-black text-phx-accent-hover">{formatEGP(row.total)}</td>
+                  <td className="px-3 py-2 font-black text-phx-accent-press">{formatEGP(row.total)}</td>
                   <td className="px-3 py-2 text-phx-ink-soft">{formatNumber(row.km)}</td>
                   <td className="px-3 py-2">
                     <div className="h-2 w-full bg-phx-paper-2">
@@ -368,7 +368,7 @@ function SpecialistComparison({ rows }: { rows: GroupRow[] }) {
             <PortalRecordCard
               accent="orange"
               meta={`${formatNumber(row.count)} trips · ${formatNumber(row.km)} km`}
-              status={<span className="text-sm font-black tabular-nums text-phx-accent-hover">{formatEGP(row.total)}</span>}
+              status={<span className="text-sm font-black tabular-nums text-phx-accent-press">{formatEGP(row.total)}</span>}
               title={row.key}
             >
               <PortalRecordFields
@@ -420,7 +420,7 @@ function SpecialistComparison({ rows }: { rows: GroupRow[] }) {
                 <tr className="transition-colors hover:bg-phx-accent-soft/70" key={row.key}>
                   <td className="break-words px-3 py-2 font-bold text-phx-ink">{row.key}</td>
                   <td className="px-3 py-2 text-phx-ink-soft">{formatNumber(row.count)}</td>
-                  <td className="px-3 py-2 font-black text-phx-accent-hover">{formatEGP(row.total)}</td>
+                  <td className="px-3 py-2 font-black text-phx-accent-press">{formatEGP(row.total)}</td>
                   <td className="px-3 py-2 text-phx-ink-soft">{formatEGP(row.travel)}</td>
                   <td className="px-3 py-2 text-phx-ink-soft">{formatEGP(row.meeting)}</td>
                   <td className="px-3 py-2 text-phx-ink-soft">{formatEGP(row.allowance)}</td>
@@ -463,7 +463,7 @@ function DestinationChart({ rows }: { rows: GroupRow[] }) {
             return (
               <div className="grid gap-2" key={row.key}>
                 <div className="grid grid-cols-[28px_minmax(0,1fr)_120px] items-center gap-3">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-phx-accent-soft text-xs font-black text-phx-accent-hover">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-phx-accent-soft text-xs font-black text-phx-accent-press">
                     {index + 1}
                   </span>
                   <div className="min-w-0">
@@ -473,7 +473,7 @@ function DestinationChart({ rows }: { rows: GroupRow[] }) {
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm font-black text-phx-accent-hover">{formatEGP(row.total)}</p>
+                    <p className="text-sm font-black text-phx-accent-press">{formatEGP(row.total)}</p>
                     <p className="text-phx-xs font-semibold text-phx-ink-soft">{formatEGP(costPerVisit)} / visit</p>
                   </div>
                 </div>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 /**
  * Finance's sales-month control.
@@ -77,7 +78,7 @@ export function DirectOrderSalesMonthControl({
 
       {!canEdit ? (
         <p className="mt-0.5 text-sm font-semibold text-slate-900">
-          {salesMonth ?? "— not booked into any month yet"}
+          {salesMonth ? periodProseLabel(salesMonth) : "Not booked into any month yet"}
         </p>
       ) : (
         <div className="mt-1.5 space-y-2">

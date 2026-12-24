@@ -328,14 +328,14 @@ export function CalculatorPanel({
   const tone = {
     accentKey: isAdminMode
       ? "bg-[#F8B56B] text-[#1a1200] hover:bg-[#ffc98c]"
-      : "bg-phx-accent text-white hover:brightness-110",
+      : "bg-orange-600 text-white hover:brightness-110",
     bg: isAdminMode ? "bg-[#050505]" : "bg-white",
     border: isAdminMode ? "border-[#333333]" : "border-phx-line",
     digitKey: isAdminMode
       ? "border-[#2a2a2a] bg-[#111111] text-white hover:bg-[#1c1c1c]"
       : "border-phx-line bg-white text-phx-ink hover:bg-phx-paper",
     handle: isAdminMode ? "bg-[#0B0B0B]" : "bg-[#FCFDFE]",
-    muted: isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft",
+    muted: isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft",
     operatorKey: isAdminMode
       ? "border-[#3a2c1a] bg-[#181206] text-[#F8B56B] hover:bg-[#221808]"
       : "border-phx-accent-line bg-[#FFF7EE] text-phx-accent hover:bg-[#FFEFDF]",

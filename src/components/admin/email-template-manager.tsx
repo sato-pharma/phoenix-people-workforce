@@ -659,7 +659,7 @@ export function EmailTemplateManager({
                 <Save className="h-4 w-4" />
                 Save changes
               </Button>
-              <Button className="gap-2 rounded-xl bg-phx-accent px-4 py-2.5 font-black text-white" disabled={isPending || aiBusy || !canPublish} onClick={() => saveTemplate("publish")} type="button">
+              <Button className="gap-2 rounded-xl bg-orange-600 px-4 py-2.5 font-black text-white" disabled={isPending || aiBusy || !canPublish} onClick={() => saveTemplate("publish")} type="button">
                 <Send className="h-4 w-4" />
                 Publish
               </Button>
@@ -1085,7 +1085,7 @@ export function EmailTemplateManager({
                 </div>
                 <div className="grid gap-2">
                   <Button className="rounded-xl border border-phx-line-strong bg-white text-phx-ink" disabled={isPending || aiBusy} onClick={() => saveTemplate("draft")} type="button" variant="secondary"><Save className="mr-2 h-4 w-4" />Save draft</Button>
-                  <Button className="rounded-xl bg-phx-accent text-white" disabled={!canPublish || isPending || aiBusy} onClick={() => saveTemplate("publish")} type="button"><Send className="mr-2 h-4 w-4" />Publish</Button>
+                  <Button className="rounded-xl bg-orange-600 text-white" disabled={!canPublish || isPending || aiBusy} onClick={() => saveTemplate("publish")} type="button"><Send className="mr-2 h-4 w-4" />Publish</Button>
                 </div>
                 <div className="grid gap-2">
                   <Field label="Send test to"><Input type="email" value={testEmail} onChange={(event) => setTestEmail(event.target.value)} placeholder="admin@satopharma.com" /></Field>

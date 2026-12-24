@@ -285,7 +285,7 @@ export function BuildingGrowthCard({ areaCodes, lineCode, regionCode }: Props) {
                 </span>
                 <span className="tabular-nums">
                   <strong>{buildingGainText(buildingGain(place.counts, "all"))}</strong> of {buildingCountText(place.all)} buildings{" "}
-                  <a className="font-bold text-phx-accent underline" href={satelliteHref(place)} rel="noreferrer" target="_blank">
+                  <a className="font-bold text-phx-accent-press underline" href={satelliteHref(place)} rel="noreferrer" target="_blank">
                     See it from above
                   </a>
                 </span>

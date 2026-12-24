@@ -355,7 +355,7 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
               type="button"
               onClick={handleExport}
               disabled={downloading || loading}
-              className="flex items-center gap-1.5 border border-phx-accent bg-phx-accent px-3 py-2 text-sm font-black text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
+              className="flex items-center gap-1.5 border border-orange-600 bg-orange-600 px-3 py-2 text-sm font-black text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
               title="Download Excel report with current filters applied"
             >
               {downloading ? (
@@ -371,7 +371,7 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
               type="button"
               onClick={handleSummaryExport}
               disabled={downloadingSummary || loading}
-              className="flex items-center gap-1.5 border border-phx-accent bg-white px-3 py-2 text-sm font-black text-phx-accent-hover shadow-sm transition-colors hover:bg-phx-accent-soft disabled:opacity-60"
+              className="flex items-center gap-1.5 border border-phx-accent bg-white px-3 py-2 text-sm font-black text-phx-accent-press shadow-sm transition-colors hover:bg-phx-accent-soft disabled:opacity-60"
               title="Download the 5-tab management summary: weekly by branch and manager, month-to-date, year-to-date, and low-sales branches holding stock"
             >
               {downloadingSummary ? (
@@ -388,7 +388,7 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
               type="button"
               onClick={handleNsmDsmExport}
               disabled={downloadingNsmDsm || loading}
-              className="flex items-center gap-1.5 border border-phx-accent bg-white px-3 py-2 text-sm font-black text-phx-accent-hover shadow-sm transition-colors hover:bg-phx-accent-soft disabled:opacity-60"
+              className="flex items-center gap-1.5 border border-phx-accent bg-white px-3 py-2 text-sm font-black text-phx-accent-press shadow-sm transition-colors hover:bg-phx-accent-soft disabled:opacity-60"
               title="Download the field-manager workbook: sales by area, branch and distributor week by week in units, branches ranked, stock with no sales, and full details — with the current filters applied"
             >
               {downloadingNsmDsm ? (
@@ -412,7 +412,7 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
               screen. A faint "Updating" was too easy to miss, so a stale unfiltered total read as
               "the period filter did nothing" — make the pending state unmissable instead. */}
           {loading ? (
-            <span className="flex items-center gap-1.5 bg-phx-accent px-2 py-0.5 text-white">
+            <span className="flex items-center gap-1.5 bg-orange-600 px-2 py-0.5 text-white">
               <Loader2 className="h-3 w-3 animate-spin" />
               Updating…
             </span>
@@ -1581,7 +1581,7 @@ function TrendTooltip({
           {datum.label}
         </span>
         {datum.selected && (
-          <span className="bg-phx-accent-soft px-1.5 py-0.5 text-phx-xs font-black uppercase tracking-wide text-phx-accent-hover">
+          <span className="bg-phx-accent-soft px-1.5 py-0.5 text-phx-xs font-black uppercase tracking-wide text-phx-accent-press">
             Selected
           </span>
         )}
@@ -1738,7 +1738,7 @@ function TrendStrip({ trend, selected }: { trend: WeeklyDashboard["trend"]; sele
             <div className="text-sm font-black tabular-nums text-phx-ink-2">{money(meta.average)}</div>
           </div>
           <div className="border-l border-phx-line pl-3">
-            <div className="text-phx-sm font-black uppercase tracking-wide text-phx-accent-hover">
+            <div className="text-phx-sm font-black uppercase tracking-wide text-phx-accent-press">
               {meta.selectedCount > 1 ? `${meta.selectedCount} selected weeks` : "Highlighted week"}
             </div>
             <div className="text-lg font-black tabular-nums text-phx-ink">{money(meta.highlightTotal)}</div>

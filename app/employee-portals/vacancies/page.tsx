@@ -461,7 +461,7 @@ export default async function EmployeePortalVacanciesPage({
                           </span>
                           {canAddEmployee && vacancy.status === "open" ? (
                             <a
-                              className="mt-1.5 flex w-full items-center justify-center border border-phx-accent bg-phx-accent px-2 py-1 text-center text-phx-sm font-bold leading-tight text-white transition hover:bg-phx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
+                              className="mt-1.5 flex w-full items-center justify-center border border-orange-600 bg-orange-600 px-2 py-1 text-center text-phx-sm font-bold leading-tight text-white transition hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
                               href={buildSeatHireHref("/employee-portals/employees", vacancy, vacancy.pendingOffer)}
                             >
                               Add employee to this seat
@@ -549,7 +549,7 @@ export default async function EmployeePortalVacanciesPage({
 
                     {canAddEmployee && vacancy.status === "open" ? (
                       <a
-                        className="mt-2.5 flex w-full items-center justify-center gap-2 border border-phx-accent bg-phx-accent px-4 py-2 text-sm font-bold text-white transition hover:bg-phx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
+                        className="mt-2.5 flex w-full items-center justify-center gap-2 border border-orange-600 bg-orange-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
                         href={buildSeatHireHref("/employee-portals/employees", vacancy, vacancy.pendingOffer)}
                       >
                         Add employee to this seat

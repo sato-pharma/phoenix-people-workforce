@@ -184,7 +184,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
   const addNameInput = <input className={phxFieldClassName} onChange={(e) => setAddName(e.target.value)} placeholder="name (optional)" value={addName} />;
   const addBrickPicker = <MappingCombobox onChange={setAddBrick} options={brickOptions} placeholder="brick (B10…)" value={addBrick} />;
   const addButton = (
-    <Button className="h-8 w-full gap-1 bg-phx-accent font-black text-white hover:bg-[#EA6A0C] md:w-auto" disabled={busyKey === "add" || !addCode.trim() || !addBrick}
+    <Button className="h-8 w-full gap-1 bg-orange-600 font-black text-white hover:bg-[#EA6A0C] md:w-auto" disabled={busyKey === "add" || !addCode.trim() || !addBrick}
       onClick={async () => { if (await post({ action: "upsert", distributorCode, customerCode: addCode.trim(), customerName: addName.trim(), brickId: addBrick }, "add")) { setAddCode(""); setAddName(""); setAddBrick(""); void load(offset, search, sourceFilter); } }}
       type="button">{busyKey === "add" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}Add</Button>
   );
@@ -331,7 +331,7 @@ function AliasTab({ distributorCode, kind, options, codeLabel }: { distributorCo
   const addRawInput = <input className={phxFieldClassName} onChange={(e) => setAddRaw(e.target.value)} placeholder={kind === "product" ? "item code or name" : "area text"} value={addRaw} />;
   const addCodePicker = <MappingCombobox onChange={setAddCode} options={options} placeholder={codeLabel} value={addCode} />;
   const addButton = (
-    <Button className="h-8 w-full gap-1 bg-phx-accent font-black text-white hover:bg-[#EA6A0C] md:w-auto" disabled={busyKey === "add" || !addRaw.trim() || !addCode}
+    <Button className="h-8 w-full gap-1 bg-orange-600 font-black text-white hover:bg-[#EA6A0C] md:w-auto" disabled={busyKey === "add" || !addRaw.trim() || !addCode}
       onClick={async () => { if (await post({ action: "upsert", distributorCode, raw: addRaw.trim(), code: addCode }, "add")) { setAddRaw(""); setAddCode(""); void load(); } }}
       type="button">{busyKey === "add" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}Add</Button>
   );
@@ -469,7 +469,7 @@ export function MappingDatabaseWorkspace({ distributors, products, bricks }: Pro
       <header>
         <div className="flex items-center gap-2">
           <span aria-hidden className="h-2 w-2 rounded-full bg-phx-accent" />
-          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent">Sales · One connected module</span>
+          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Sales · One connected module</span>
         </div>
         <h1 className="mt-1 text-xl font-black text-phx-ink">Mapping Database</h1>
         <p className="mt-1 text-sm font-medium text-phx-ink-soft">

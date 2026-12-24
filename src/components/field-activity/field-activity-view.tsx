@@ -704,6 +704,16 @@ export function FieldActivityView({
         {error ? <p className="mt-3 text-sm font-semibold text-rose-700">{error}</p> : null}
       </Card>
 
+      {!report && !loading && !error ? (
+        <Card className="border border-slate-200 bg-white p-8 text-center shadow-sm">
+          <MapPin aria-hidden className="mx-auto h-6 w-6 text-orange-600" />
+          <p className="mt-3 text-sm font-black text-slate-950">{hrId ? "Ready to build" : "Pick a person to begin"}</p>
+          <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
+            Choose the days and press Build the report. The visits, stops, movement and expenses show here, day by day.
+          </p>
+        </Card>
+      ) : null}
+
       {report ? (
         <>
           <Card className="border border-slate-200 bg-white p-4 shadow-sm">

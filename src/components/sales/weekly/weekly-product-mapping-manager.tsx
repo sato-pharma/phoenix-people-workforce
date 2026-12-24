@@ -201,7 +201,7 @@ export function WeeklyProductMappingManager({
       <header>
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-phx-accent" aria-hidden />
-          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent">Weekly Sales</span>
+          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Weekly Sales</span>
         </div>
         <h1 className="mt-1 text-xl font-black text-phx-ink">Product Mapping</h1>
         <p className="mt-1 text-sm font-medium text-phx-ink-soft">
@@ -319,7 +319,7 @@ export function WeeklyProductMappingManager({
           </span>
         )}
         <button
-          className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-phx-accent px-4 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:opacity-60"
+          className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:opacity-60"
           disabled={busy}
           onClick={addDraft}
           type="button"

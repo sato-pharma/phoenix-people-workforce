@@ -120,7 +120,7 @@ export function InAppNotificationsPanel({
   const panelText = {
     border: isAdminMode ? "border-[#333333]" : "border-phx-line",
     title: isAdminMode ? "text-white" : "text-phx-ink",
-    muted: isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft",
+    muted: isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft",
     body: isAdminMode ? "text-phx-line-strong" : "text-phx-ink-2",
     rowHover: isAdminMode ? "hover:bg-[#111111]" : "hover:bg-phx-paper",
     // Carded rows, matching InternalMessagesMenu's own `rounded border px-3 py-2.5` treatment. The
@@ -150,7 +150,7 @@ export function InAppNotificationsPanel({
               onClick={() => void onMarkAllRead()}
               type="button"
             >
-              <CheckCheck className={cn("h-4 w-4", isAdminMode ? "text-phx-ink-soft" : "text-phx-ink-faint")} />
+              <CheckCheck className={cn("h-4 w-4", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-faint")} />
             </button>
             <button
               aria-label="Clear all notifications"
@@ -163,7 +163,7 @@ export function InAppNotificationsPanel({
               onClick={() => void onClearAll()}
               type="button"
             >
-              <Trash2 className={cn("h-4 w-4", isAdminMode ? "text-phx-ink-soft" : "text-phx-ink-faint")} />
+              <Trash2 className={cn("h-4 w-4", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-faint")} />
             </button>
             <button
               aria-label="Refresh notifications"
@@ -178,7 +178,7 @@ export function InAppNotificationsPanel({
               {loading ? (
                 <Loader2 className={cn("h-4 w-4 animate-spin", isAdminMode ? "text-[#F8B56B]" : "text-phx-accent")} />
               ) : (
-                <RefreshCw className={cn("h-4 w-4", isAdminMode ? "text-phx-ink-soft" : "text-phx-ink-faint")} />
+                <RefreshCw className={cn("h-4 w-4", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-faint")} />
               )}
             </button>
           </div>

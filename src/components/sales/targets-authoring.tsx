@@ -676,7 +676,7 @@ export function TargetsAuthoring(props: {
       // Typing for the dropped grid is stale now; leaving it would offer to re-save the dropped numbers.
       setEdits({});
       setUnitEdits({});
-      setMessage(`Dropped ${json.dropped} ${lineLabel} target ${plural(lineLabel, "row")} for ${formatPeriod(props.selectedPeriod)}.`);
+      setMessage(`Dropped ${json.dropped} ${lineLabel} target ${plural(json.dropped, "row")} for ${formatPeriod(props.selectedPeriod)}.`);
       router.refresh();
     } catch {
       setMessage("Drop failed (network).");

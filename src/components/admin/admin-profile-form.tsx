@@ -60,7 +60,7 @@ export function AdminProfileForm({ profile }: { profile: Profile }) {
   return (
     <div className="mx-auto min-h-screen max-w-[900px] space-y-8 p-6 lg:p-8">
       <div>
-        <p className="text-phx-xs font-black uppercase tracking-[0.24em] text-phx-accent">Admin / Profile</p>
+        <p className="text-phx-xs font-black uppercase tracking-[0.24em] text-phx-accent-press">Admin / Profile</p>
         <h1 className="mt-2 text-3xl font-black tracking-tight text-phx-ink">My Profile</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-phx-ink-soft">
           View your account details and update your display name. Your sign-in email is managed by HR.

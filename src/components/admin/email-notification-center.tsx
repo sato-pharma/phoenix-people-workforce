@@ -359,7 +359,7 @@ export function EmailNotificationCenter({
                   </div>
                 </div>
                 <Button
-                  className="h-11 rounded-xl bg-phx-accent px-4 text-white hover:bg-phx-accent-hover"
+                  className="h-11 rounded-xl bg-orange-600 px-4 text-white hover:bg-orange-700"
                   disabled={savingType === policy.type}
                   onClick={() => void savePolicy(policy)}
                 >

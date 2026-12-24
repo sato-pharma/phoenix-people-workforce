@@ -364,7 +364,7 @@ export function WeeklySalesDepotDetail({
               Reset {activeFilterCount}
             </button>
           ) : (
-            <span className="hidden text-phx-sm font-bold uppercase tracking-widest text-slate-500 md:inline">No filters applied</span>
+            <span className="hidden text-phx-sm font-bold uppercase tracking-widest text-slate-400 md:inline">No filters applied</span>
           )}
         </div>
       }
