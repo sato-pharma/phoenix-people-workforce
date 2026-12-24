@@ -171,11 +171,11 @@ export function runMailboxWatchWhoTests() {
       + "A mailbox deleted in the last 45 days can be restored at https://ecp.turbify.com/satopharma.com by pressing Email user, typing the address, pressing Save, then restore. "
       + "This message comes once a week until it is back.",
   );
-  assert.match(sent([holder("T-1"), holder("T-2")]), /^2 current employees .*lost: Colleague T-1 \(t-1@satopharma\.com\), Colleague T-2 \(t-2@satopharma\.com\)\. A mailbox/s);
+  assert.match(sent([holder("T-1"), holder("T-2")]), /^2 current employees [\s\S]*lost: Colleague T-1 \(t-1@satopharma\.com\), Colleague T-2 \(t-2@satopharma\.com\)\. A mailbox/);
   const long = { displayName: "A Colleague With Four Very Long Names", workEmail: "a.colleague.with.a.very.long.address@satopharma.com" };
   assert.match(
     sent(Array.from({ length: 34 }, (_, index) => holder(`T-${index}`, long))),
-    /^34 current employees .* and 14 more\. .*until they are back\.$/s,
+    /^34 current employees [\s\S]* and 14 more\. .*until they are back\.$/,
     "however many are missing, the end of the message still arrives",
   );
 }
