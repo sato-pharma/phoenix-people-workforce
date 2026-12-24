@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "add-camera-boards", "confirm-seated", "close-camera-items", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-offplan-visit", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "remove-crm-pharmacy", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "record-resignation", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "add-camera-boards", "confirm-seated", "close-camera-items", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "reject-crm-validation", "approve-offplan-visit", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "remove-crm-pharmacy", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "record-resignation", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -87,6 +87,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "enter-missed-visits": ["--seat", "--body"],
   "restore-crm-validation": ["--review", "--name"],
   "approve-crm-validation": ["--review"],
+  "reject-crm-validation": ["--review", "--reason"],
   "approve-offplan-visit": ["--visit"],
   "approve-crm-building": ["--building"],
   "crm-building-no-timetable": ["--building"],
@@ -170,6 +171,7 @@ export type OwnerOpsPlan =
   | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
   | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null }
   | { job: "approve-crm-validation"; apply: boolean; reviewId: string }
+  | { job: "reject-crm-validation"; apply: boolean; reviewId: string; reason: string }
   | { job: "approve-offplan-visit"; apply: boolean; visitId: string }
   | { job: "approve-crm-building"; apply: boolean; buildingId: string }
   | { job: "crm-building-no-timetable"; apply: boolean; buildingId: string }
@@ -426,6 +428,10 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       Place checks' "Approve" on a validation still WAITING for the Super Admin (decideValidationReview):
       the customer is validated in the rep's name, or waits for his building if it is still being
       checked. A rejected review is refused here; that is restore-crm-validation. No note is sent.
+  reject-crm-validation --review <validation review id> --reason <refusal reason key>
+      Place checks' "Reject" on a validation still WAITING for the Super Admin (decideValidationReview): the
+      place is retired and the customer goes back to To validate. The rep reads the reason's own sentence
+      about the photo. The keys are VALIDATION_REFUSAL_REASONS. An approved review is refused here. No note is sent.
   approve-offplan-visit --visit <off-plan visit id>
       The Team tab's "Approve" on an off-plan visit, pressed as the Administrator (decideUnplannedVisit) at the
       step it waits at: the manager's step sends it to SFE, SFE's step makes it count. One step per run, so a
@@ -634,6 +640,16 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (typeof reviewId !== "string") return { ok: false, ...reviewId };
     if (!UUID.test(reviewId)) return { ok: false, error: `--review must be a validation review id (a uuid), got "${reviewId}"` };
     return { ok: true, plan: { job, apply, reviewId: reviewId.toLowerCase() } };
+  }
+
+  if (job === "reject-crm-validation") {
+    const reviewId = need("--review");
+    if (typeof reviewId !== "string") return { ok: false, ...reviewId };
+    if (!UUID.test(reviewId)) return { ok: false, error: `--review must be a validation review id (a uuid), got "${reviewId}"` };
+    const reason = need("--reason");
+    if (typeof reason !== "string") return { ok: false, ...reason };
+    if (!/^[a-z]+(?:_[a-z]+)*$/.test(reason)) return { ok: false, error: `--reason must be a refusal reason's key (such as schedule_other_name), got "${reason}"` };
+    return { ok: true, plan: { job, apply, reviewId: reviewId.toLowerCase(), reason } };
   }
 
   if (job === "approve-crm-building" || job === "crm-building-no-timetable") {
