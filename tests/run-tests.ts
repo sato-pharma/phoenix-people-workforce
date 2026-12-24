@@ -3059,6 +3059,7 @@ import { runAwsSdkClientS3BuildStubTests } from "./aws-sdk-client-s3-build-stub.
 import { runDevServerGracefulRestartTests } from "./dev-server-graceful-restart.test.ts";
 import { runDevServerPageRetentionTests } from "./dev-server-page-retention.test.ts";
 import { runDevServerDoorTests } from "./dev-server-door.test.ts";
+import { runDevServerPagePartsTests } from "./dev-server-page-parts.test.ts";
 import { runRawNextDevGuardTests } from "./raw-next-dev-guard.test.ts";
 import { runLocalTypecheckGuardTests } from "./local-typecheck-guard.test.ts";
 import { runRailwayIacPreapplyTests } from "./railway-iac-preapply.test.ts";
@@ -12279,6 +12280,11 @@ await runTest(
 await runTest(
   "a page opened while the dev server restarts waits for it instead of failing: the launcher holds the public port through a restart, repeats a page cut before its first byte but never a save, holds new requests while a restart is due, passes live reload through, and Next still believes it listens on the public port",
   runDevServerDoorTests,
+);
+
+await runTest(
+  "a page on the dev server keeps finding its own parts while another page opens: with Next's own installer, a page that waits for its data no longer fails with \"Cannot read properties of undefined (reading 'call')\", and what a request leaves running does not hold its page's code",
+  runDevServerPagePartsTests,
 );
 
 await runTest(
