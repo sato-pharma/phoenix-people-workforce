@@ -82,6 +82,9 @@ function scoreboard(board: ReturnType<typeof seats>) {
   assert.equal(cards[2].rate, 0.5);
   assert.deepEqual(adminScoreboardKpis(null, published()).map((card) => card.key), ["closing"], "an unread staff list leaves its cards out, never at 0%");
   assert.deepEqual(adminScoreboardKpis(null, null), [], "nothing read, nothing drawn");
+  // Rounded to millions first these read 68%; the exact figures are 68.6%, which is what the page prints.
+  const close = published({ byLine: [{ name: "CNS", share: 1, target: 22_450_000, value: 15_400_000 }], totalValue: 15_400_000 });
+  assert.equal(Math.round((adminScoreboardKpis(null, close)[0].rate ?? 0) * 100), 69, "the banner and the page give one percentage for one month");
   const noTarget = published({ byLine: [{ name: "CNS", share: 1, target: 0, value: 9_000_000 }] });
   assert.equal(adminScoreboardKpis(null, noTarget)[0].rate, null, "a month with no target has no percentage");
 }

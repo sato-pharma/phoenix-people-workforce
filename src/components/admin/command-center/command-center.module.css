@@ -271,7 +271,7 @@
 .columns,
 .lineRow {
   display: grid;
-  grid-template-columns: 136px minmax(0, 1fr) 316px;
+  grid-template-columns: 136px minmax(0, 1fr) 292px;
   gap: 0 28px;
 }
 
@@ -305,7 +305,7 @@
 
 .seats {
   display: flex;
-  gap: 26px;
+  gap: 24px;
 }
 
 .group > p {
@@ -316,13 +316,13 @@
 
 .managers {
   flex: none;
-  width: 122px;
+  width: 144px;
 }
 
 .reps {
   flex: 1;
   min-width: 0;
-  max-width: 416px;
+  max-width: 418px;
 }
 
 .squares {
@@ -645,12 +645,6 @@
   text-underline-offset: 3px;
 }
 
-.asOf {
-  padding: 0 28px 22px;
-  color: var(--soft);
-  font-size: 13px;
-}
-
 .skeleton {
   height: 320px;
   border-top: 2px solid var(--ink);
@@ -691,8 +685,7 @@
   .pane,
   .stars,
   .places,
-  .notice,
-  .asOf {
+  .notice {
     padding-inline: 16px;
   }
 
@@ -752,6 +745,10 @@
 
   .act a {
     padding: 8px 0 6px;
+  }
+
+  .go {
+    padding: 8px 0 5px;
   }
 
   .root .act .button {

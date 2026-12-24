@@ -189,8 +189,8 @@ export function runOverviewCoachingLeaverTests() {
 const PUBLISHED: PublishedClosingSales = {
   period: "2026-10",
   totalValue: 14_710_556.07,
-  byLine: [{ name: "CNS", value: 8_000_000, share: 0.54 }],
-  byRegion: [{ name: "Delta (1)", value: 3_000_000, share: 0.2 }],
+  byLine: [{ name: "CNS", value: 8_000_000, share: 0.54, target: 10_000_000 }],
+  byRegion: [{ name: "Delta (1)", value: 3_000_000, share: 0.2, target: 4_000_000 }],
   monthly: [
     { period: "2026-08", value: 13_000_000, target: 15_000_000 },
     { period: "2026-09", value: 14_000_000, target: 15_000_000 },

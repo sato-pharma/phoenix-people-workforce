@@ -157,10 +157,12 @@ export function adminScoreboardKpis(seats: SeatBoard | null, published: Publishe
     );
   }
   if (published) {
-    cards.push(
-      kpi({
+    const target = published.byLine.reduce((sum, row) => sum + row.target, 0);
+    // The rate comes from the exact figures. From the rounded millions it read 68% here and 69% on the page below.
+    cards.push({
+      ...kpi({
         caption: "The last published monthly closing against the same month's target.",
-        denominator: millions(published.byLine.reduce((sum, row) => sum + row.target, 0)),
+        denominator: millions(target),
         denominatorLabel: "million EGP target",
         emptyLabel: "No target is set for the closed month",
         href: "/sales/monthly-closing",
@@ -170,7 +172,8 @@ export function adminScoreboardKpis(seats: SeatBoard | null, published: Publishe
         numerator: millions(published.totalValue),
         numeratorLabel: "million sold",
       }),
-    );
+      rate: target > 0 ? published.totalValue / target : null,
+    });
   }
   return cards;
 }
