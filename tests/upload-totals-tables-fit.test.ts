@@ -48,4 +48,9 @@ export function runUploadTotalsTablesFitTests() {
   for (const [file, source] of [["Sales Upload", screen], ["Bulk Import", read("bulk-import-workspace.tsx")]]) {
     assert.match(source, /<TotalsGrid[^>]*>[\s\S]*?<BreakdownTable[\s\S]*?<\/TotalsGrid>/, `${file} lays its totals out through that grid`);
   }
+
+  // The template and Save buttons share one row. Unable to wrap, it squeezed them on a phone until the
+  // template's name was cut at the right edge (owner, 2026-12-24: "Fix the button").
+  const buttons = screen.match(/Map these here, then save<\/p>\s*<div className="([^"]+)">/)?.[1] ?? "";
+  assert.match(buttons, /\bflex-wrap\b/, "🔴 the buttons above the unmapped list wrap instead of cutting each other");
 }
