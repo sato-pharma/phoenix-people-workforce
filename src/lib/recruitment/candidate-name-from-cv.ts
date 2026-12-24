@@ -151,7 +151,7 @@ export function personNameFromFileName(fileName: string | null | undefined): str
  *
  *   "REHAB MOHAMEDDakahlia"              <- her governorate, GLUED with no space at all
  *   "MONA YOUSSEF SAYED Veterinarian"    <- her former profession
- *   "Mustafa Mohamed Al-Laqqani Single"  <- her marital status
+ *   "B-114 Al-Laqqani Single"  <- her marital status
  *   "Abdelrhman Attia Medical Representative" <- the job title printed under her name
  *
  * Sourced from the same dictionaries the personal-block rules already match against, so this list

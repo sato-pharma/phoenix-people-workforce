@@ -280,7 +280,7 @@ VAC-0938 (a sick day whose "note" was a handwritten medicine list) changed to an
 
 ### File a joiner's papers ("put them in her records")
 
-First run 30 Nov 2026, on the owner's "these are yara youssef hiring documents put them in her records" with six
+First run 30 Nov 2026, on the owner's "these are [PD-0043] hiring documents put them in her records" with six
 photos. Four were filed for PD-0043: graduation certificate, birth certificate, criminal record and the labour
 registration certificate (Kaab Elamaal). Her National ID front and back were already on file from 19 Nov, so they
 were left alone.
@@ -1419,7 +1419,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   Then 26 health comments written to slip past the words ("بكام وانا عايشه بكليه واحده"): 11 were caught by the rules, 15
   reached the readings, and none got the price. The first reader alone would have sent it to one ("بكام وانا بنهج", short of
   breath); the second refused.
-- **Who answers the rest** (owner, 23 Dec 2026: "hossam reda", "Phoenix bell"): `/employee-portals/satoslim/comments`
+- **Who answers the rest** (owner, 23 Dec 2026: "[A-9]", "Phoenix bell"): `/employee-portals/satoslim/comments`
   ("Satoslim Comments" in his portal menu, under Sales Data). He opens each comment, answers on Facebook or Instagram,
   then presses "Answered"; "Not answered yet" takes it back. The bell tells him how many wait, at most once an hour, and
   never by email, Telegram or WhatsApp. If the bell fails and somebody has waited two hours, Phoenix logs an error

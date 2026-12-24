@@ -3,7 +3,7 @@
 // When a targets workbook is COMMITTED, every rep who received a target is told it is on Phoenix —
 // "your target for Oct, Nov, Dec 2026 is now on Phoenix", with NO figure in the email (owner,
 // 2026-10-15). The rep's manager (District Manager), the Regional Sales Manager where the line has
-// one, the line's National Sales Manager and Omar Anwar are copied.
+// one, the line's National Sales Manager and the owner are copied.
 //
 // ONE EMAIL PER TEAM, NOT ONE PER REP AND NOT ONE PER LINE, and a file that sets a whole quarter is
 // still ONE email per team, never three. The grouping and the recipients are decided in

@@ -1085,7 +1085,7 @@ export const HR_PAPER_HEALTH_INSURANCE_AUTHORIZATION_V1: HrPaperTemplate = {
 };
 
 /**
- * 13a — تفويض مستشفى. The owner, 2026-11-24: Rania Alaa's letter is "only Kafr El Sheikh University
+ * 13a — تفويض مستشفى. The owner, 2026-11-24: CN-0016's letter is "only Kafr El Sheikh University
  * Hospital" — "add to HR Forms". ONE hospital per letter, named in the address, in the body and in a
  * line of its own that limits the authorisation to it. The hospital is typed by HR on the paper
  * (HOSPITAL_NAME, kept on the person's hiring profile) and rules until it is, because Phoenix holds no

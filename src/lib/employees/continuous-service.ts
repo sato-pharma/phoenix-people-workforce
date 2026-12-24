@@ -3,7 +3,7 @@ import { canonicalHrIdKey } from "@/lib/hr-id";
 /**
  * One person, two HR records: the EARLIER record's history belongs to the person's current account.
  *
- * WHY (owner, 2026-11-05, Omayma Wael El Habashy): she resigned from the Anti Infective line as
+ * WHY (owner, 2026-11-05, PD-0039): she resigned from the Anti Infective line as
  * AI-0009 on 31 Oct 2026 and was re-hired onto Pedia through a new offer, which opened a new record,
  * PD-0039, starting 7 Nov 2026. "This is the same person": her August and September payslips and her
  * vacation history must show in her new account, and her vacation balance counts from her first day,
@@ -39,7 +39,7 @@ type ContinuousServiceLink = {
 
 const CONTINUOUS_SERVICE_LINKS: readonly ContinuousServiceLink[] = [
   { hrId: "PD-0039", earlierHrIds: ["AI-0009"], serviceStartDate: "2026-08-17", decidedOn: "2026-11-05" },
-  // Ahmed Helal (owner, 2026-11-12: "pull ahmed helal number and data from his resigned account to his
+  // CN-0013 (owner, 2026-11-12: "pull [his] number and data from his resigned account to his
   // new, put leave under the new code"): B-3 on Delta (2) from 4 Mar 2023, resigned 9 Aug 2026, re-hired
   // onto CNS as CN-0013 from 1 Nov 2026. His leave and history count from his first record's hire date.
   { hrId: "CN-0013", earlierHrIds: ["B-3"], serviceStartDate: "2023-03-04", decidedOn: "2026-11-12" },

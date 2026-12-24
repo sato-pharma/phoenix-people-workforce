@@ -21,7 +21,7 @@
  * a new district manager, or a vacant seat, keeps the team and its dates. Every REP seat hangs directly
  * from a DM or ACTING_DM seat (measured 2026-10-02: 108 + 3), so the parent seat IS the team.
  *
- *   - Delta (1)'s three teams (Dina Hamdy · Anti Infective, Mahmoud ElHassanin · CNS, Nermeen Salah ·
+ *   - Delta (1)'s three teams (B-12 · Anti Infective, B-120 · CNS, B-154 ·
  *     Pedia) are SEEDED from the owner's ruling with Saturday 3 October 2026 — never the week of 26
  *     September, never anything that drops their iReports360 visits of 30 September.
  *   - Every other team starts ONLY when the Super Admin presses Start on the CRM hub (`/admin/crm`,
@@ -516,7 +516,7 @@ export type PhoenixTeamFirstPlan = { repName: string | null; weekStart: string }
 /** One team as the Super Admin reads it on the CRM hub. Names only; the seat id is the key and the payload. */
 export type PhoenixTeamRow = {
   teamSeatId: string;
-  /** "Dina Hamdy · Anti Infective · Delta (1)". */
+  /** "B-12 · Anti Infective · Delta (1)". */
   team: string;
   /** Territories under the team's seat today, and the reps on them. */
   territories: number;

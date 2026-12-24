@@ -120,7 +120,7 @@ export const JOB_TITLE_AR_SEEDS: readonly ArabicSeed[] = [
   // against `Admin Assistant`. EDITING the older row instead would have been wrong twice over: it
   // is the wording on contracts already signed against it, and this table's stated job is to MATCH
   // the data rather than to correct it. Two rows, one answer, no row rewritten.
-  // Nobody holds "R&D Manager" since 2026-11-10: the owner renamed Dr. Sahar Khalil's seat (the
+  // Nobody holds "R&D Manager" since 2026-11-10: the owner renamed AB's seat (the
   // position keeps its code r_and_d_manager). The row stays, because papers already signed carry it.
   { en: "R&D Manager", ar: "مدير البحث والتطوير", confirmed: true, people: 0 },
   // THE OWNER'S OWN WORDING, 2026-11-11, for the title he gave that seat on 2026-11-10. `en` must

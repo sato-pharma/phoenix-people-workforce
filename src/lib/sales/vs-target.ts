@@ -1253,7 +1253,7 @@ export function rollupByProduct(
  * and district manager on a prior row are the ones that held the area THEN, so an area that moved
  * region between the two months folded its prior sales under a key the selected month no longer has:
  * Anti Infective's areas moved into Upper Egypt 1 and Upper Egypt 2 in September, the two regions and
- * their District Managers (Osama Mohamed El-said, Mohamed Ramadan) found no August node, and printed
+ * their District Managers (PD-0014-said, PD-0015) found no August node, and printed
  * "—" against August.
  *
  * Each prior row whose (line, area) the selected month also carries takes that month's region code,

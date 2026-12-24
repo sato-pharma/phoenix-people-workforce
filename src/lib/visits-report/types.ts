@@ -28,7 +28,7 @@ export type VisitsReportRow = {
    * with him. Always null on a vendor row, which has one partner column; set only on a Phoenix CRM
    * row. Slot 2 is never filled while slot 1 is empty, so "was anybody out with him" is still answered
    * by slot 1 alone. Added 2026-10-07: before it a chain visit lost its second person and a
-   * product-manager visit carried nobody at all, which is why 18 of Ahmed SharafEldeen's visits read
+   * product-manager visit carried nobody at all, which is why 18 of B-155's visits read
    * as a day he did not work. */
   double2CrmId: number | null;
   double2HrId: string | null;

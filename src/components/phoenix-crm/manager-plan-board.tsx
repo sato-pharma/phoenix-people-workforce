@@ -140,7 +140,7 @@ type HalfDraft = {
   areaSeatIds: string[];
   /**
    * With my manager or product manager: everyone a district manager goes with, one or more, in the order the list
-   * offers them (owner, 2026-11-17: Mohamed Eleiwa with Hany Saad and Ali Mohamed together).
+   * offers them (owner, 2026-11-17: PD-0012 with PD-0001 and Ali PD-0012 together).
    */
   seniorHrIds: string[];
   note: string;
@@ -333,7 +333,7 @@ export function ManagerPlanBoard({
   const [nextHeldAt, setNextHeldAt] = useState<string | null>(null);
   const [nextWarnedDay, setNextWarnedDay] = useState<string | null>(null);
   // The save on its way, the timer it held up, and whether the week's version is known (`PlanSaveTurn`). 🔴 A SAVE WHOSE
-  // ANSWER NEVER CAME BACK MAY STILL HAVE LANDED (production, 24 Oct 2026: Osama Mohamed's phone lost two answers in ten
+  // ANSWER NEVER CAME BACK MAY STILL HAVE LANDED (production, 24 Oct 2026: Osama PD-0012's phone lost two answers in ten
   // minutes), and the next one was refused as "changed on another screen", raised against his own save.
   const saveTurn = useRef(newPlanSaveTurn());
   // The half-days not saved yet, read by a save as they are when it gets its turn.
@@ -570,7 +570,7 @@ export function ManagerPlanBoard({
       window.removeEventListener("online", tryAgain);
     };
   }, []);
-  // The board leaving the screen — Nosiba Salah switching "My territory · My district", a tab change —
+  // The board leaving the screen — B-1 switching "My territory · My district", a tab change —
   // clears the autosave timer with it, so an edit made inside its 1.5 s would be lost. It is sent on the
   // way out instead, the way a hidden page sends it.
   useEffect(() => () => onHidden(), []);
@@ -735,7 +735,7 @@ export function ManagerPlanBoard({
       {plan ? (
         <CrmBlock>
           <CrmNote title={plan.statusLine} tone={plan.status === "returned" ? "warn" : plan.status === "approved" ? "good" : "neutral"}>
-            {/* Each date names what it is (owner walk, 2026-10-28: a bare date under "Waiting for Hany Saad to
+            {/* Each date names what it is (owner walk, 2026-10-28: a bare date under "Waiting for PD-0001 to
                 approve" read as either the send or the deadline). */}
             <span className="block">
               {plan.sentText
@@ -883,7 +883,7 @@ function WeekStep({ onWeek, view }: { onWeek: (week: string) => void; view: Mana
       <p className="text-xs font-semibold leading-5 text-slate-500">
         You plan the coming week, due Thursday 23:55. A week you are already in and never sent can still be sent; it is marked late.
       </p>
-      {/* Managers' plans (owner, 2026-12-13, Hossam Reda's "Plan alignment"): the other sales, product and training managers' approved
+      {/* Managers' plans (owner, 2026-12-13, A-9's "Plan alignment"): the other sales, product and training managers' approved
           weeks, to plan around them or send a Conflict Request. Never offered to a district manager. */}
       {view.writer && isSharedPlannerKind(view.writer.kind) ? (
         <a
@@ -1172,7 +1172,7 @@ function HalfStep({
           )}
         </div>
       ) : null}
-      {/* A regional sales manager's board (owner, 2026-11-08, Dr. Hany Saad: "when planning with the manager, know who
+      {/* A regional sales manager's board (owner, 2026-11-08, PD-0001: "when planning with the manager, know who
           he goes with and whom he will visit"): the district manager picked for the day, his own plan for the day.
           The "With a district manager" half shows the same panel itself, so it is not drawn twice. */}
       {view.writer?.kind === "rsm" && dayScope?.startsWith("dm:") && dayScope === view.scope && draft.kind !== "with_dm" ? (

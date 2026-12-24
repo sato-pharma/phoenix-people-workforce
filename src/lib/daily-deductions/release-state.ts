@@ -1,7 +1,7 @@
 // Daily Deductions module: every deduction stands ALONE — one employee, one type, one day — and what
 // state is it in, against what has been released?
 //
-// Owner, 2026-11-13: "never group a group of deductions ... Ahmad Sharaf Din have a 3 days unpaid
+// Owner, 2026-11-13: "never group a group of deductions ... [B-155] have a 3 days unpaid
 // vacation, 9, 10, 11 ... I can select day 9 alone and release, or day 10 alone and release ... Never
 // group them. I want each deduction to be single." So the tally the server returns (one line per
 // employee x type, every day of the range) is split here into SINGLE deductions, one per day, each

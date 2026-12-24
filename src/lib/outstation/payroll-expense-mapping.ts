@@ -157,7 +157,7 @@ export function outstationPayableTotal(input: {
   // Falling back to the whole `expected` double-counted every meeting trip that also carried
   // travel, because `expected` is itself travel + meeting + allowance + other (see
   // `reportExpectedTotal` in service.ts): the trip's own total was added on top of the very
-  // components it was computed from. Request 72 (Dina Hamdy Fadel Mohamed Bdair, B-12,
+  // components it was computed from. Request 72 (B-12, B-12,
   // 12 August 2026 — LIVE, production ozucdzovmcqvepbozvqf) priced 323.14 of fuel with a zero
   // meeting amount, and reached payroll at 646.28 against the 323.14 the Expense Approvals page
   // showed the approver. The residual is 0 there, so both sides now read 323.14.
@@ -348,8 +348,7 @@ export function mapOutstationRequestRowToPayrollApproval(
   // column that says what kind of expense this is, and it is the one the push mapper reads
   // (`request.expenseType === "meeting"`). Deriving the classification from `tripType` instead
   // meant the duration string always won: all 93 live rows carry one, so the display side NEVER
-  // once resolved to "meeting" while the push side did — and on request 72 (Dina Hamdy Fadel
-  // Mohamed Bdair, B-12, 12 August 2026) the two priced the same trip at 323.14 and 646.28.
+  // once resolved to "meeting" while the push side did — and on request 72 (B-12, B-12, 12 August 2026) the two priced the same trip at 323.14 and 646.28.
   //
   // A label and a classification are two different things; keeping them one expression is what
   // let a display change silently move money. Same divergence class as PR #2951 (total), #2957

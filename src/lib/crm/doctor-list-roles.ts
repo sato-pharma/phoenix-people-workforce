@@ -62,7 +62,7 @@ const COMPANY_ROLES = [
  * data rather than as a permission fault.
  *
  * The line walk itself is NOT reimplemented for this board — `getDoctorListScope` delegates a `line`
- * basis to `getDoctorCoverageScope`, which already carries the multi-line overrides (Ahmed Sharaf
+ * basis to `getDoctorCoverageScope`, which already carries the multi-line overrides (B-155
  * covers Pedia and Anti Infective both) and the empty-result handling.
  */
 const LINE_ROLES = ["National Sales Manager", "Product Manager", "Group Product Manager"] as const;

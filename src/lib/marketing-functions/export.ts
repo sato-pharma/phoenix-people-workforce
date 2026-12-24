@@ -73,7 +73,7 @@ function categoryRichText(category: MarketingFunctionCategory): ExcelJS.CellRich
 
 export type BandRow = {
   description: string;
-  /** "Note from Rasha Sabry: Add the printing quote." — the reviewer's note on this item, or null. */
+  /** "Note from A-8: Add the printing quote." — the reviewer's note on this item, or null. */
   reviewerNote: string | null;
   dueDate: string;
   overdue: boolean;
@@ -81,7 +81,7 @@ export type BandRow = {
   end: string;
 };
 
-/** "Note from Rasha Sabry: …" — the name from the sheet's reviewer names, else "the reviewer". */
+/** "Note from A-8: …" — the name from the sheet's reviewer names, else "the reviewer". */
 export function reviewerNoteLine(item: MarketingFunctionItem, reviewerNames: Record<string, string>): string | null {
   if (!item.reviewerNote) return null;
   const name = (item.reviewerNoteByHrId && reviewerNames[item.reviewerNoteByHrId]) || "the reviewer";

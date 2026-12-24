@@ -78,7 +78,7 @@ export type CandidateMergeResult = {
  * for an outside person, so the record a recruiter merges away is precisely the one holding the
  * interview. Measured on production 2026-09-27, all three byte-identical-CV duplicate pairs were one
  * intake record with 0 bookings and one calendar record with exactly 1 — merging the calendar record
- * away, which is the direction the owner chose on the Norhan Gamal Hamed pair, would have destroyed
+ * away, which is the direction the owner chose on the AI-0025 pair, would have destroyed
  * three booked interviews and told nobody.
  *
  * Safe as a plain reassign: the only UNIQUE index on the table is its primary key on `id`, so

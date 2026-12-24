@@ -1,6 +1,6 @@
 /**
  * Phoenix CRM — Managers' plans: the sales, product and training managers' approved weeks side by side, and the Conflict Request
- * (owner, 2026-12-13: "implement this", on Hossam Reda's email "Plan alignment"). The rules are in
+ * (owner, 2026-12-13: "implement this", on A-9's email "Plan alignment"). The rules are in
  * `manager-plan-sharing-rules.ts`; this file reads the weeks, writes the requests and tells the people.
  *
  * 🔴 It reads the weeks through the module's own row readers and names `phoenix_crm_manager_plan_conflicts` only —

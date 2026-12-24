@@ -965,8 +965,7 @@ export function ActivityControlDashboard({
   // Prefer live data for the online section when available.
   const displayedOnline = liveData?.online ?? overview?.online ?? [];
 
-  // Search by name, folded and accent-stripped so "Yasmeena" finds "Yasmeena
-  // Elsafory" and a typed Arabic name finds the Arabic spelling. Hoisted once so
+  // Search by name, folded and accent-stripped so "HR-009" finds "HR-009" and a typed Arabic name finds the Arabic spelling. Hoisted once so
   // the table, the count chip and the empty state can never disagree about who
   // matched. An empty query is NOT a filter — it returns everyone.
   const filteredPeople = useMemo(() => {

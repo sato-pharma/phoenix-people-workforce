@@ -17,7 +17,7 @@ import {
   summarizeMarketingWatchedRequests,
 } from "../src/lib/marketing-requests/service.ts";
 
-// Marketing PRODUCT WATCHERS (owner, 2026-11-19): "make Ahmed Sharaf have access and notification
+// Marketing PRODUCT WATCHERS (owner, 2026-11-19): "make B-155 have access and notification
 // for Guamusin and Ivyronc marketing requests — he can not approve or reject but he can comment —
 // also show the historical requests for these products."
 //

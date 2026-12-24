@@ -940,8 +940,7 @@ export async function recordDirectOrderDelivery(
 }
 
 /**
- * Finance records the day the goods of an approved order left the warehouse (owner, 27 Nov 2026: Ahmed
- * El Maraghy records it). Both receipt deadlines count from the next day — Original 1 in 3 calendar
+ * Finance records the day the goods of an approved order left the warehouse (owner, 27 Nov 2026: B-185 records it). Both receipt deadlines count from the next day — Original 1 in 3 calendar
  * days, Original 2 in 6 working days, Friday off. A correction overwrites the day; the old and new
  * days are kept in the audit log and on the order's history.
  */

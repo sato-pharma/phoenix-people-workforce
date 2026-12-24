@@ -521,7 +521,7 @@ function item(overrides: Partial<PrivateCalendarItem>): PrivateCalendarItem {
 
 /**
  * ── 7. Everyone's visits, exactly as B-116's (owner, 2026-10-21) ────────────────────────────────────────────
- * "make everyone's visits appear in details in private calendar and phoenix crm calendar exactly as mina farouk".
+ * "make everyone's visits appear in details in private calendar and phoenix crm calendar exactly as [B-116]".
  * A rep's own visit is the same record (`source: "rep"`), drawn by the same table, and on the private calendar it
  * hangs on the ONE entry of his day that already counts it — never a new entry, never two.
  */

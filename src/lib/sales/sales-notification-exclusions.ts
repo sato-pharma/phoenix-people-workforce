@@ -23,7 +23,7 @@ import { canonicalHrIdKey } from "@/lib/hr-id";
  * both senders start including them again with no other change.
  */
 const EXCLUDED_HR_IDS = [
-  "B-156", // Sara Samir Jacoub Yohana — long vacation, expected back. Owner, 2026-08-08 (monthly
+  "B-156", // long vacation, expected back. Owner, 2026-08-08 (monthly
   //          closing publish) and 2026-09-09 (weekly upload notification).
 ] as const;
 

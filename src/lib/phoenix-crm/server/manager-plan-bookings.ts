@@ -27,7 +27,7 @@ import { loadPeopleNames, nameOf, type PeopleNames } from "@/lib/phoenix-crm/ser
 
 /**
  * Who is with which rep on which day — and the district managers' own weeks, as the Regional Sales Manager reads
- * them (owner, 2026-11-08, Dr. Hany Saad's fifth and sixth needs: "when the manager picks the day to go with a
+ * them (owner, 2026-11-08, PD-0001's fifth and sixth needs: "when the manager picks the day to go with a
  * rep, is someone already working with him, is anyone else going with him", "when planning with the manager,
  * know who he goes with and whom he will visit").
  *
@@ -50,7 +50,7 @@ export type RepDayBooking = {
 
 export type ChainVisitPerson = { name: string; title: string };
 
-/** "Chain visit — Mohamed Alaa Eleiwa (District manager) is also with Ahmed Ali this day". */
+/** "Chain visit — PD-0012 (District manager) is also with Ahmed Ali this day". */
 export function chainVisitLine(other: ChainVisitPerson, repName: string): string {
   return `Chain visit — ${other.name} (${other.title}) is also with ${repName} this day`;
 }
@@ -105,7 +105,7 @@ const REP_DAY_LABEL: Record<RepWeekState, string> = {
 };
 
 /**
- * One customer ticked for a half-day, as the list holds it now (owner, 2026-11-08, Dr. Hany Saad's sixth need: "know
+ * One customer ticked for a half-day, as the list holds it now (owner, 2026-11-08, PD-0001's sixth need: "know
  * who he goes with and whom he will visit"). The grade is the list's A, B or C, or null when it has none.
  */
 export type DistrictPlanCustomer = {
@@ -499,7 +499,7 @@ export type RegionalBoardDayNotes = {
 };
 
 /**
- * What the Regional Sales Manager's board adds beside every rep in his picker (owner, 2026-11-08, Dr. Hany Saad's
+ * What the Regional Sales Manager's board adds beside every rep in his picker (owner, 2026-11-08, PD-0001's
  * sixth need): who else is with that rep that day, and whether the rep is on leave. The district manager's own
  * plan for the day is the board's `districtManagerDays` (`server/manager-dm-day.ts`), never read twice. The board
  * asks for this for a regional sales manager only, and a failed read leaves the board as it was.

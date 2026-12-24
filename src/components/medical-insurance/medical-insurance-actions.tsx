@@ -646,7 +646,7 @@ function ActionForm({ action, endDay, onDone }: { action: MedicalInsuranceAction
 }
 
 /**
- * Medical insurance is optional (owner, 2026-11-17: "people like rasha sama reham salma labib doent
+ * Medical insurance is optional (owner, 2026-11-17: "people like [four colleagues] doent
  * want to be in medical insurance so make an option of exclude"). One press records that they are
  * kept off the policy, so the add list stops asking; the exceptions list below reverses it.
  */

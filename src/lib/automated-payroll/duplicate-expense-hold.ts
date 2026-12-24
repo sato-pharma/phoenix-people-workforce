@@ -5,7 +5,7 @@ import { roundCurrency } from "@/lib/payroll/money";
  * The duplicate-claim hold: the same trip claimed twice in one payout run is held out of the
  * proposed figure until a human releases it.
  *
- * WHY THIS EXISTS. Ahmed Mohamed Ahmed Mohamed Heikal was reimbursed 351.00 twice for one trip to
+ * WHY THIS EXISTS. B-5 was reimbursed 351.00 twice for one trip to
  * As Satamuni on 23 May 2026. TRP-00261 and TRP-00262 are the same person, the same day, the same
  * destination and the same amount; both arrived `hr_approved` from one import, both were tagged to
  * payout month 6, and payroll summed both. Nobody approved it twice — the uploaded sheet carried

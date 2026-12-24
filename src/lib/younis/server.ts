@@ -53,7 +53,7 @@ import {
 
 export type YounisTerritory = {
   seatId: string;
-  /** "Aya Mamdouh" — every person on the seat, a handover seat's two joined by "&". */
+  /** "PD-0029" — every person on the seat, a handover seat's two joined by "&". */
   repNames: string;
   /** The same people's HR ids, in the same order — the call rate is read per person, never per seat. */
   repHrIds: string[];

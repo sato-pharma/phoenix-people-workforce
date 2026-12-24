@@ -314,7 +314,7 @@ export function RmCommandCenter({ snapshot, access }: { snapshot: PortalHomeSnap
 
       <DashboardsGrid items={DASHBOARDS} />
 
-      {/* Dr. Hany Saad's team reports (owner, 2026-11-08) — one shortcut per report, in his order. */}
+      {/* PD-0001's team reports (owner, 2026-11-08) — one shortcut per report, in his order. */}
       <DashboardsGrid items={teamReportTiles(cairoTodayIso())} title="My Team's Reports" />
 
       {access ? (

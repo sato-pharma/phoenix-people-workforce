@@ -1,8 +1,8 @@
 /**
  * One trip day's GPS check-ins as the approver reads them — the route, not the raw rows.
  *
- * Two things the CRM rows say that a route must not (owner, 2026-11-07, on Saad Salama's 6 Sep and
- * Sally Saied's 20 Sep claims):
+ * Two things the CRM rows say that a route must not (owner, 2026-11-07, on B-119's 6 Sep and
+ * B-184's 20 Sep claims):
  *  - A phone that saves every tap: five check-ins at one doctor inside four seconds are ONE stop.
  *    Consecutive rows at the same place, logged the same way, within REPEAT_TAP_WINDOW_SECONDS of the
  *    group's first row fold into one, carrying `taps`.

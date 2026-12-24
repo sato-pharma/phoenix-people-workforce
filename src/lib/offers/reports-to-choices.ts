@@ -43,7 +43,7 @@ export type ReportsToPerson = {
  *
  * WHY. The record's manager used to come from the vacancy alone, so a Product Manager whose offer
  * said "reporting to the Group Product Manager" was filed under the Marketing Manager, and the new
- * joiner announcement told Head Office the wrong name (Nourhan Abdelmoniem, 18 Nov 2026: the offer
+ * joiner announcement told Head Office the wrong name (AI-0037, 18 Nov 2026: the offer
  * named the Group Product Manager, the record and the email named the Marketing Manager).
  *
  * Only for a title that offers choices, and only when the offer's words are one of them: every other

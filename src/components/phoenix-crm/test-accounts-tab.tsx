@@ -110,7 +110,7 @@ function TestApprovalCard({ item, onDecided }: { item: TestApprovalItem; onDecid
       return;
     }
     // 🔴 A 409 means the entry moved on since this card was drawn — decided in another tab, or by an earlier
-    // press whose answer never came back (production, 4 Nov 2026: Rasha Sabry's week of 31 October was
+    // press whose answer never came back (production, 4 Nov 2026: A-8's week of 31 October was
     // approved, the card stayed at the first step, and every later press was refused as "changed on
     // another screen" with nothing on the page to reload). The list is read again at once, so the entry
     // shows where it really is — at its next step, or gone — and is never decided again on old facts.

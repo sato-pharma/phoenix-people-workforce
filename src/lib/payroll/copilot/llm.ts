@@ -240,7 +240,7 @@ async function parseWithLlm(text: string, context: ParseContext): Promise<Propos
     "If an instruction is genuinely ambiguous (no plausible person match, or no way to tell what action is meant), omit that one instruction rather than guessing — but do not omit instructions just because the phrasing is casual or indirect.",
     "Return every unrelated field as null.",
     "",
-    "Examples (roster: B-100 Ahmed Sharaf, B-142 Mona Khalil, B-155 Youssef Adel):",
+    "Examples (roster: B-100 Akram Shokry, B-142 Mona Khalil, B-155 Youssef Adel):",
     'Input: "give ahmed a 2000 bonus, mona is fine, deduct 500 from youssef for the late deliveries"',
     'Output actions: [{kind:"bonus",hrId:"B-100",amount:2000,reason:"2000 bonus"}, {kind:"confirm",hrId:"B-142",reason:"confirmed as-is"}, {kind:"penalty",hrId:"B-155",amount:500,reason:"late deliveries"}]',
     'Input: "loan youssef 1000 a month for half a year"',

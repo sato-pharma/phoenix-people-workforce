@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 /**
  * SFE recommendations — the place checks the SFE Manager recommended, waiting for the Super Admin.
  *
- * Owner, 19 November 2026: "in place checks make Khaled Bedair only able to recommend validation or not
+ * Owner, 19 November 2026: "in place checks make A-2 only able to recommend validation or not
  * recommend, never able to take a decision, and the recommended by him goes separately in a separate page
  * for admin decision."
  *

@@ -12,7 +12,7 @@ export const maxDuration = 60;
 
 /**
  * The Satoslim daily email — 08:30 Cairo, yesterday's online orders and returns with the month so far, to the
- * CEO, copied to the Finance and Admin Manager, the Marketing Manager, Ahmed Amin and the HR Manager (owner, 6 and
+ * CEO, copied to the Finance and Admin Manager, the Marketing Manager, OF-0001 and the HR Manager (owner, 6 and
  * 10 Dec 2026). One email a day:
  * the send carries the idempotency key satoslim-daily-report:<date>. See src/lib/satoslim-orders/daily-report.ts.
  * The same run sends the weekly email on a Saturday and the monthly one on the 1st (owner, 10 Dec 2026), each once by

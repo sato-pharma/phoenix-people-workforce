@@ -14,7 +14,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * The comments under Satoslim's posts and ads that a person must answer, for Hossam Reda (owner, 23 Dec 2026). Only the
+ * The comments under Satoslim's posts and ads that a person must answer, for A-9 (owner, 23 Dec 2026). Only the
  * team's list: the switch, the message and the price questions are the Super Admin's, at /admin/satoslim/comments. The
  * gate is canAnswerSatoslimComments (src/lib/satoslim-orders/access.ts), asked here on the server and again by the
  * button's own route.

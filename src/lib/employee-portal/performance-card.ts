@@ -71,7 +71,7 @@ export type PerformanceCardData = {
   fullName: string;
   /**
    * The name his identity banner signs with: the full name, with a middle name cut to its initial
-   * once there are three parts or more — "Hager N. Abdelmaged". The portal banner's own rule —
+   * once there are three parts or more — "First M. Last". The portal banner's own rule —
    * `signatureNameFor`, which pins itself to the design-locked banner's copy.
    */
   signatureName: string;

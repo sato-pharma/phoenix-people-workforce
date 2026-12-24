@@ -45,7 +45,7 @@ export default async function EmployeePlanningCalendarPage() {
     );
   }
 
-  // Managers' plans (owner, 2026-12-13, Hossam Reda's "Plan alignment"): the sales, product and training managers'
+  // Managers' plans (owner, 2026-12-13, A-9's "Plan alignment"): the sales, product and training managers'
   // approved weeks, for the circle only. The href is written out so the reachability sweep sees the link. A viewer Phoenix CRM cannot resolve simply has no button.
   const sharedPlans = (await canAccess(access, "phoenix_crm", "read"))
     ? await resolvePhoenixCrmViewer(access).then(mayOpenSharedPlans).catch(() => false)

@@ -317,7 +317,7 @@ async function liveProposeToOwner(fix: SupportFix): Promise<void> {
   }
 }
 
-/** One fixed text to the person, in their language, with "Talk to Omar Gawish" under a refusal or an undo. Never throws. */
+/** One fixed text to the person, in their language, with "Talk to the owner" under a refusal or an undo. Never throws. */
 async function liveTell(fix: SupportFix, key: SupportWordingKey): Promise<boolean> {
   try {
     if (!fix.chatId) return false;

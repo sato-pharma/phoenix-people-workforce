@@ -17,9 +17,8 @@
 // saved.
 //
 // 🔒 A LETTER WITH NO CANDIDATE BEHIND IT IS NOT A GAP TO FILL — owner's ruling, 2026-09-28: *"leave
-// Esraa Awad and Taha Sheeba without ATS records"*. On production that day, 11 of the 27 offer letters
-// pointed at nobody because nine people never entered the ATS at all, and TWO of them — Esraa Awad
-// Hemida and Taha Sheeba Alhammed — are active Medical Representatives hired 01/10 on accepted
+// PD-0017 and PD-0018 without ATS records"*. On production that day, 11 of the 27 offer letters
+// pointed at nobody because nine people never entered the ATS at all, and TWO of them — PD-0017 and PD-0018 — are active Medical Representatives hired 01/10 on accepted
 // letters. They were seated without passing through recruitment, and an empty pointer is the TRUTH
 // about them.
 //

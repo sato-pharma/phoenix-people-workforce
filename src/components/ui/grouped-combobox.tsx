@@ -404,7 +404,7 @@ export function GroupedComboBox({
           leadingIcon
         )}
         {/* The picked names while the field is closed, as text that WRAPS. An input is one line, so at
-            375px "Hager Abdelmaged and Mohamed Eleiwa" was cut off mid-name with no way to read the
+            375px "B-135 and PD-0012" was cut off mid-name with no way to read the
             rest; the field grows a line instead (min-h-8, not h-8). The input stays mounted, see-
             through and still holding the names for a screen reader, so a press anywhere opens it.
             16px under md, 12px above, because globals.css floors every admin-shell input at 16px on
@@ -445,7 +445,7 @@ export function GroupedComboBox({
           value={open ? query : selected.length > 0 ? joinNames(selected.map((item) => item.name)) : ""}
         />
         {/* The extra fact beside the name while the field is closed and holds exactly one thing.
-            Picking the right Giza District Manager and then being shown only "Sameh El Hoseiny" puts
+            Picking the right Giza District Manager and then being shown only "B-117" puts
             the ambiguity the grouping just removed straight back. Hidden while typing, where the
             query owns the field, and dropped on a narrow field rather than allowed to squeeze the
             name. */}

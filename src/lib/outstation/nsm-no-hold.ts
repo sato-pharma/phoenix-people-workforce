@@ -2,8 +2,7 @@
  * The National Sales Manager no-hold rule.
  *
  * Owner rule, 2026-08-28, in his own words: *"Don't hold the expenses of the national sales
- * manager for any reason. Once submitted, once accepted."* He gave it after finding Magdy El
- * Senosey's 26 August claim (request 101, EGP 935.87, Anti Infective) sitting held on
+ * manager for any reason. Once submitted, once accepted."* He gave it after finding AI-0008's 26 August claim (request 101, EGP 935.87, Anti Infective) sitting held on
  * `workload_gate_status = 'pending_workload'`.
  *
  * That hold could never have cleared on its own, which is the point. The workload gate reads the

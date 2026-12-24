@@ -46,14 +46,14 @@ import type { OfferBlock, OfferFields } from "../src/lib/offers/types.ts";
 
 const FIELDS: OfferFields = {
   candidateEmail: "candidate@example.com",
-  candidateName: "SAMAA SHALABY",
+  candidateName: "SANAA SHOKEIR",
   contractTerm: "One year, renewable",
   costOfLiving: 3500,
   dateOfIssue: "26 August 2026",
   reference: "SP-HR-DSM-2026-019",
   reportsTo: "National Sales Manager",
   roleSummary: "",
-  salutationName: "Dr SAMAA SHALABY",
+  salutationName: "Dr SANAA SHOKEIR",
   startDate: "1 September 2026",
   territory: "Delta 3",
   title: "District Sales Manager",

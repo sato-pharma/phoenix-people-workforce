@@ -354,8 +354,7 @@ async function collectVacationCandidatesByReason(input: {
   // B6. This connector used to emit no estimatedAmount at all, so every approved
   // unpaid-vacation candidate landed as a NULL amount — and publishMonth refuses a
   // month containing one. A single 0.5-day request therefore blocked the WHOLE
-  // month's publish with no in-app way to resolve it (July 2026: Hany Saad Mohamed
-  // Omar). Compute the money here, exactly as the CRM and No-Records connectors do.
+  // month's publish with no in-app way to resolve it (July 2026: PD-0001). Compute the money here, exactly as the CRM and No-Records connectors do.
   const [baseSalaryByCompact, alreadyDeducted] = await Promise.all([
     getBaseSalaryMap(),
     // Another category's live candidate can already have claimed some of these

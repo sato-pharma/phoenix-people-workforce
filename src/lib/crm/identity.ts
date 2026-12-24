@@ -283,7 +283,7 @@ export function recordsNoWorkToAttribute(visitType: number | null | undefined): 
 /**
  * Manual override first (an admin's explicit "map to this HR ID" decision from the Unmapped
  * Agents tab always wins); then crm_id; then falls back to matching the CRM's display name
- * (which IS the crm_username, e.g. "Rasha.Sabry ( P.M / F )" — confirmed from real captured
+ * (which IS the crm_username, e.g. "A-8 ( P.M / F )" — confirmed from real captured
  * iReports360 data) against a unique crm_username on the roster.
  *
  * `visitDate` (the record's own date, YYYY-MM-DD) enables the employment guard on ALL THREE tiers,
@@ -454,11 +454,11 @@ function peopleNamedByLabel(row: UnmappedSlotRow, maps: CrmIdentityMaps): string
  *      2026-09-21, 21 of the 25 accounts left on the list carried nothing but these markers.
  *   2. Its label names a KNOWN employee, and nobody it names was employed that day. The employee
  *      is known and the date rule answers the row: "GIVE HIM STARTING FROM HIS HIRING DATE" (owner,
- *      2026-09-21, on Ahmed Nabil's account; his rule since 2026-08-28: "If matches, then credit
+ *      2026-09-21, on AI-0002's account; his rule since 2026-08-28: "If matches, then credit
  *      him. If not matches, leave him."). When an account changes hands, iReports360 relabels the
  *      previous holder's rows with the new holder's name. Those rows are not the new holder's, and
  *      no decision on this screen could make them so. Listing them made every handed-over account
- *      look broken. Ahmed Nabil's 33 rows from 7 to 15 May, before he joined on 16 May, are the case.
+ *      look broken. AI-0002's 33 rows from 7 to 15 May, before he joined on 16 May, are the case.
  *
  * Three shapes stay listed, because each is work that someone still has to act on:
  *   - the label names NOBODY we know: a stranger, a stripped "( Area / X )" label, or no label at

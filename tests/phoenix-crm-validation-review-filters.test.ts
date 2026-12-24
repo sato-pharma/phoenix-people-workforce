@@ -134,7 +134,7 @@ export function runPhoenixCrmValidationReviewFiltersTests(): void {
   }
   assert.equal(hasActiveValidationReviewFilter(filtersFor({ text: "   " })), false, "a whitespace-only search is not an active filter");
 
-  // ── Decided by (owner, 2026-10-26: "view only approved by me or only by khaled bedair") ───────────
+  // ── Decided by (owner, 2026-10-26: "view only approved by me or only by [A-2]") ───────────
   assert.equal(decidedByMatches("Kareem Bahaa", ""), true, "nobody chosen passes a decided row");
   assert.equal(decidedByMatches(null, ""), true, "nobody chosen passes a waiting row too");
   assert.equal(decidedByMatches("Kareem Bahaa", "Kareem Bahaa"), true, "his own decision passes his name");

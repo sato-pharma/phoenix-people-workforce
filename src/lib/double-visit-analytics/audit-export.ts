@@ -9,7 +9,7 @@
 //
 // Every number comes from the SAME loaders the board uses — getLiveDoubleVisitRows' mirror +
 // identity resolution (so a reused/resigned CRM slot is credited to the right person, the
-// Nosiba case) and buildManagerSummariesDetailed for the per-coach KPI strip and role code —
+// B-1 case) and buildManagerSummariesDetailed for the per-coach KPI strip and role code —
 // so the export can never drift from the screen. The three board filters flow straight through:
 //   • date range  → the read window (server-side, as the board already does),
 //   • role        → which coaches become tabs (roleCode === role; ALL = every coach, so the

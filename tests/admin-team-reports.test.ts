@@ -17,7 +17,7 @@ import { stripComments } from "./support/comment-strip.ts";
 
 /**
  * PD-0001's team reports for the Super Admin, over the whole company, in the admin shell (owner, 2026-11-11:
- * "add for the admin the reports u added to hany saad in his overview dashboard"). The gate is the Super Admin's
+ * "add for the admin the reports u added to [PD-0001] in his overview dashboard"). The gate is the Super Admin's
  * alone, the reach is every rep and every district manager, the tiles sit on /admin, and each link stays in the admin
  * shell. Account: docs/regional-team-reports.md, "The Super Admin's copy".
  */

@@ -10,7 +10,7 @@
  * requests"*, and, with her handbook attached, *"here is her job description and kpis tailor based
  * on this"*.
  *
- * So the spine of this page is **section 06 of SATO-DIS-2026-01 v1.0** — Yomna Gamal, Talent
+ * So the spine of this page is **section 06 of SATO-DIS-2026-01 v1.0** — HR-011, Talent
  * Acquisition Specialist, first day Sunday 18 October 2026 — and its figures are her own KPI
  * families, in her handbook's order:
  *

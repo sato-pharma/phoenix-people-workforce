@@ -103,7 +103,7 @@ export function legOnClaim(tickets: unknown): LegOnClaim | null {
 
 /**
  * A ticket picked for the missing second leg that runs the SAME WAY as the one already on the claim is refused
- * (owner, 2026-11-28, after Weaam Gweed attached the same Cairo → Luxor photo three times over 23–25 Nov and the
+ * (owner, 2026-11-28, after AI-0013 attached the same Cairo → Luxor photo three times over 23–25 Nov and the
  * same Sohag → Hurghada ticket twice: each was taken, the screen said "Return ticket attached", and the card came
  * back the next visit because two copies of one leg are not a return). Refused at the pick, with the leg named and
  * the way it must run instead, so she knows on the spot which ticket is wanted.

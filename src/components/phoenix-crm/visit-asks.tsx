@@ -4,7 +4,7 @@
  * Phoenix CRM — a rep's ask for a visit with somebody (owner, 2026-10-02), on the two screens it lives on.
  *
  *   CustomerVisitAsks  the customer's page: the rep's own asks for this customer, each in plain words —
- *                      "Waiting for Dina Hamdy", "Accepted, Tue 6 Oct", "Declined" — and his one action,
+ *                      "Waiting for B-12", "Accepted, Tue 6 Oct", "Declined" — and his one action,
  *                      "Ask for a visit with…": My manager, A product manager, or Chain visit. One tap and
  *                      a confirm; the wished day is optional and nothing is typed (Golden Rule #1: easy).
  *   VisitAskInbox      the people asked: the district manager's "Asked by your reps" in the Team tab's
@@ -66,7 +66,7 @@ const STATUS_TONE: Record<VisitAskStatus, PillTone> = {
 /** Settled asks on the inbox, a page at a time. */
 const PAGE = 10;
 
-/** "Waiting for Dina Hamdy", "Accepted, Tue 6 Oct", "Declined", "Cancelled". */
+/** "Waiting for B-12", "Accepted, Tue 6 Oct", "Declined", "Cancelled". */
 function statusText(ask: VisitAskView): string {
   return visitAskStatusText({ status: ask.status, askedName: ask.askedName, visitOnText: ask.visitOn ? dayLabel(ask.visitOn) : null });
 }

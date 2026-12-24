@@ -34,7 +34,7 @@ const FONT = "Aptos,'Segoe UI',Arial,Helvetica,sans-serif";
 export const LETTER_DOCUMENT_CODE = 'Sato Pharma &middot; Human Resources &middot; <span style="white-space:nowrap">SATO-DIS-2026-01 v1.0</span>';
 
 export type LibanoLetterSigner = {
-  /** Set in two weights, as the owner's own signature sets it: "Omar Anwar" light, "Gawish" bold. */
+  /** Set in two weights, as the owner's own signature sets it: "the owner" light, "Gawish" bold. */
   nameLight: string;
   nameBold: string;
   /** "HR Manager". */

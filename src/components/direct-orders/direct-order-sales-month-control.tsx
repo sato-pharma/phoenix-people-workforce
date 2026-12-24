@@ -9,7 +9,7 @@ import { saveFailureMessage } from "@/lib/http/connection-words";
  * Finance's sales-month control.
  *
  * The month decides which month's sales this order lands in — it is NOT the approval date.
- * Only Finance (Ahmed El Maraghy) and Super Admin see the editable form; everyone else sees the
+ * Only Finance (B-185) and Super Admin see the editable form; everyone else sees the
  * chosen month read-only, so the CEO and SFE Manager can check it without being able to move it.
  */
 export function DirectOrderSalesMonthControl({

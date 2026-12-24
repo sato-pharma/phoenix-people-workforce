@@ -3,13 +3,13 @@ import { ownAndEarlierRecordHrIds } from "@/lib/employees/continuous-service";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 /**
- * 🔒 APPROVE THE EARLIER REQUEST FIRST — A WARNING, NEVER A BLOCK (owner, 2026-11-17, from the Ragaa
+ * 🔒 APPROVE THE EARLIER REQUEST FIRST — A WARNING, NEVER A BLOCK (owner, 2026-11-17, from the B-107
  * audit: "Warn the approver").
  *
  * A request is priced when it is approved, against the paid days already APPROVED in its balance
  * pool (calculatePaymentForRequest → approvedPaidDaysInPeriod). So the approval ORDER decides which
  * request gets the paid days: approving a later request first lets it take the balance, and the
- * earlier one, approved afterwards, comes out unpaid. Ragaa's VAC-0729 (November) was approved 22
+ * earlier one, approved afterwards, comes out unpaid. B-107's VAC-0729 (November) was approved 22
  * seconds before VAC-0647 (October) and took the whole sick allowance.
  *
  * The owner chose a warning: the approver of a request is told when the same person has an EARLIER

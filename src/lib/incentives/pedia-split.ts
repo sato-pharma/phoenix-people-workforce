@@ -24,7 +24,7 @@
 // against him: 95/91 pays 13,650 under this rule and 5,775 under the gate, and a rep over 90% on
 // Sato with the line under 90% pays 5,250 rather than the gate's full amount.
 //
-// 🔴 THE SATO HALF NEEDS THE TOTAL AT 80% OR MORE (owner, 2026-11-08, on Dr Anwar's instruction,
+// 🔴 THE SATO HALF NEEDS THE TOTAL AT 80% OR MORE (owner, 2026-11-08, on the CEO's instruction,
 // Semester 2 2026 onward, Pedia only — "others as they are"). The Sato targets are small (12.7% of
 // Pedia's target value, Jul–Sep 2026) and the half they unlock is a whole month of basic, so teams
 // were steered to hit Guamusin and Ivyronc and leave Lacto Advanced. From this rule on: total under
@@ -86,7 +86,7 @@ export const PEDIA_SPLIT_FIRST_SEMESTER: SemesterKey = "2026-S2";
 
 /**
  * The total achievement the Sato half needs before it can pay anything (owner, 2026-11-08, on
- * Dr Anwar's instruction). Under it, the Sato half is withheld whatever the Sato achievement.
+ * The CEO's instruction). Under it, the Sato half is withheld whatever the Sato achievement.
  *
  * It starts in the same semester the split does (Semester 2 2026, his choice), so it rides on
  * `pediaSplitApplies` and needs no date of its own: every call of `calculatePediaSplitIncentive`

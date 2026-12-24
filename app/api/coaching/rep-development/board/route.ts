@@ -8,7 +8,7 @@ import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// The Field coaching board (owner, 13 Dec 2026, part D — Salma Labib follows every District Manager's
+// The Field coaching board (owner, 13 Dec 2026, part D — OF-0006 follows every District Manager's
 // coaching): one month of planned rep-days, reports, owed days and the chain, per District Manager,
 // and the company's average of each skill. `?month=YYYY-MM&line=&region=`. The permission here is the
 // coarse gate; who opens the board, and over which reps, is asked again inside the service

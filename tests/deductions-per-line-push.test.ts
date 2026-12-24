@@ -195,7 +195,7 @@ export async function runDeductionsPerLinePushTests() {
 
   // ---------------------------------------------------------------------------
   // 1b. The named email copy (owner, 2026-11-19: "in deduction notifications to reps reporting to
-  //     manager reporting to hany saad make hany saad informed with the deductions emails and
+  //     manager reporting to [PD-0001] make [PD-0001] informed with the deductions emails and
   //     notifications"). PD-0001 is emailed a rep's deduction detail; nobody else is.
   // ---------------------------------------------------------------------------
   assert.deepEqual(

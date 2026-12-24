@@ -37,16 +37,16 @@ import type { OfferFields } from "../src/lib/offers/types.ts";
  *      offer whose big blue number disagrees with the sum beneath it.
  */
 
-const SAMAA: OfferFields = {
-  candidateEmail: "samaa@example.com",
-  candidateName: "SAMAA SHALABY",
+const SANAA: OfferFields = {
+  candidateEmail: "sanaa@example.com",
+  candidateName: "SANAA SHOKEIR",
   contractTerm: "One year, renewable",
   costOfLiving: 3500,
   dateOfIssue: "26-Aug-26",
   reference: "SP-HR-DSM-2026-019",
   reportsTo: "National Sales Manager",
   roleSummary: "",
-  salutationName: "Dr SAMAA SHALABY",
+  salutationName: "Dr SANAA SHOKEIR",
   startDate: "1 September 2026",
   territory: "Delta (3)",
   title: "District Sales Manager",
@@ -117,7 +117,7 @@ export function runOfferLetterPayAndRenderTests() {
   // signed PDFs actually say — not what this code computes — so a drift shows up as a mismatch
   // against a real document rather than against another line of our own code.
   const signedOffers = [
-    { basic: 18550, costOfLiving: 3500, name: "Dr Samaa Shalaby (DSM, Delta 3)", total: 30000, transport: 7950 },
+    { basic: 18550, costOfLiving: 3500, name: "Dr Sanaa Shokeir (DSM, Delta 3)", total: 30000, transport: 7950 },
     { basic: 10150, costOfLiving: 2500, name: "Omayma Talaat (MR, Tanta)", total: 17000, transport: 4350 },
     { basic: 11550, costOfLiving: 2500, name: "Abdelazim Saiid (Senior MR, Downtown)", total: 19000, transport: 4950 },
   ];
@@ -204,7 +204,7 @@ export function runOfferLetterPayAndRenderTests() {
   assert.equal(byTitle.get("Medical Representative"), 2500, "Medical Rep cost of living");
 
   // ------------------------------------------------------------------- tokens --
-  const tokens = buildOfferTokens(SAMAA);
+  const tokens = buildOfferTokens(SANAA);
   assert.equal(tokens.basicMonthly, "18,550", "the basic token is formatted with separators");
   assert.equal(tokens.basicAnnual, "222,600", "the annual basic token");
   assert.equal(tokens.transportMonthly, "7,950", "the transport token");
@@ -213,11 +213,11 @@ export function runOfferLetterPayAndRenderTests() {
 
   // An unknown token stays visible. Blanking it would print a hole in a signed document.
   const filled = fillOfferTokens("{{salutationName}} / {{reprotsTo}}", tokens);
-  assert.ok(filled.includes("Dr SAMAA SHALABY"), "a known token is substituted");
+  assert.ok(filled.includes("Dr SANAA SHOKEIR"), "a known token is substituted");
   assert.ok(filled.includes("{{reprotsTo}}"), "an unknown token must stay visible, not blank out");
 
   // A candidate's name is data, not markup — it must never reach the document as live HTML.
-  const injected = buildOfferTokens({ ...SAMAA, candidateName: '<img src=x onerror="alert(1)">' });
+  const injected = buildOfferTokens({ ...SANAA, candidateName: '<img src=x onerror="alert(1)">' });
   const injectedOut = fillOfferTokens("{{candidateName}}", injected);
   assert.ok(!injectedOut.includes("<img"), "a name containing markup must be escaped");
   assert.ok(injectedOut.includes("&lt;img"), "the escaped form is what reaches the page");
@@ -265,10 +265,10 @@ export function runOfferLetterPayAndRenderTests() {
   // ------------------------------------------------------------ whole document --
   const doc = renderOfferDocument(
     { blocks, fontFamily: "'Open Sans',Arial,sans-serif", fontSizePt: 9.9, theme: {} },
-    SAMAA,
+    SANAA,
   );
   assert.ok(doc.html.startsWith("<!doctype html>"), "the document is standalone");
-  assert.ok(doc.html.includes("SAMAA SHALABY"), "the candidate is named in the document");
+  assert.ok(doc.html.includes("SANAA SHOKEIR"), "the candidate is named in the document");
   assert.ok(doc.html.includes("@page"), "the print page size must be declared");
   assert.ok(doc.css.includes("--brand:#0879b8"), "the SATO brand colour must reach the stylesheet");
   assert.equal(
@@ -278,7 +278,7 @@ export function runOfferLetterPayAndRenderTests() {
   );
 
   // A theme override must actually repaint, or the colour picker in the UI is decorative.
-  const themed = renderOfferDocument({ blocks, theme: { brand: "#c0392b" } }, SAMAA);
+  const themed = renderOfferDocument({ blocks, theme: { brand: "#c0392b" } }, SANAA);
   assert.ok(themed.css.includes("--brand:#c0392b"), "a theme override must reach the stylesheet");
   assert.ok(!themed.css.includes("--brand:#0879b8"), "the overridden colour must not also survive");
 
@@ -290,7 +290,7 @@ export function runOfferLetterPayAndRenderTests() {
   // The email is a SECOND renderer over the same blocks, and the reason is mechanical: Outlook
   // on Windows lays mail out with Word's engine, which implements neither grid nor flex. Every
   // assertion below is something that silently destroys the layout in a real client.
-  const email = renderOfferEmail({ blocks, theme: {} }, SAMAA);
+  const email = renderOfferEmail({ blocks, theme: {} }, SANAA);
 
   assert.ok(!/display\s*:\s*grid/i.test(email.html), "grid does not exist in Outlook — it must not be emitted");
   assert.ok(!/display\s*:\s*flex/i.test(email.html), "flex does not exist in Outlook — it must not be emitted");
@@ -325,14 +325,14 @@ export function runOfferLetterPayAndRenderTests() {
   // A raw-HTML block is the one escape hatch that could smuggle grid/flex past every guarantee
   // above, so the email renderer drops it. The print renderer still honours it.
   const withRaw = [...blocks, { id: "raw", props: { raw: '<div style="display:grid">X</div>' }, type: "html" as const }];
-  const rawEmail = renderOfferEmail({ blocks: withRaw, theme: {} }, SAMAA);
+  const rawEmail = renderOfferEmail({ blocks: withRaw, theme: {} }, SANAA);
   assert.ok(!/display\s*:\s*grid/i.test(rawEmail.html), "a raw-HTML block must not reach the email body");
   assert.ok(
-    renderOfferDocument({ blocks: withRaw }, SAMAA).body.includes("display:grid"),
+    renderOfferDocument({ blocks: withRaw }, SANAA).body.includes("display:grid"),
     "the print renderer must still honour a raw-HTML block",
   );
 
   // A theme override must repaint the email too, not just the PDF.
-  const redEmail = renderOfferEmail({ blocks, theme: { brand: "#c0392b" } }, SAMAA);
+  const redEmail = renderOfferEmail({ blocks, theme: { brand: "#c0392b" } }, SANAA);
   assert.ok(redEmail.html.includes("#c0392b"), "a theme override must reach the email body");
 }

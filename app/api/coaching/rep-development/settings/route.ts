@@ -14,7 +14,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Rep Development's Settings tab (owner, 9 Dec 2026: "make a settings tab to control such rules";
-// "setting page for administrator and Salma") — the days that make a coaching visit overdue, the
+// "setting page for administrator and [the Training Manager]") — the days that make a coaching visit overdue, the
 // channels a reminder travels on, each line's focus products and their target share, and the
 // pharmacy visits a working day asks for. The permission here is the coarse gate; that only the
 // Training Manager and the Super Admin read or change the tab is asked again inside the service

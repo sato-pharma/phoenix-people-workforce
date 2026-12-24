@@ -114,7 +114,7 @@ export type PrivateCalendarItem = {
   tileWith?: string[];
   // The same people as `tileWith`, each WITH their HR id where the loader knows it. The tile dedupes on the id, because
   // one person reaches it under two spellings — the visit mirror's full name and Phoenix's nickname — and printed twice
-  // ("With Hana Abdelaziz Samir Abdelaziz, Hana Abdelaziz", audit 2026-10-26).
+  // ("With B-110, B-110", audit 2026-10-26).
   tileWithPeople?: PrivateCalendarTilePerson[];
   time: string | null;
   title: string;
@@ -145,7 +145,7 @@ export type PrivateCalendarItem = {
  */
 export type PrivateCalendarPlanActivity = {
   half: "AM" | "PM" | "Full day";
-  /** The plan's own words: "Double Visit", "With Hassan Mohamed", "Office". */
+  /** The plan's own words: "Double Visit", "With B-158", "Office". */
   label: string;
   /** The plan's area, when it named one. */
   place: string | null;
@@ -868,7 +868,7 @@ export function buildAcceptedCorrectionItems(disputes: PrivateCalendarAcceptedCo
   }
   return Array.from(byDay.entries()).map(([key, accepted]) => {
     const first = accepted[0]!;
-    // The same claim filed twice for one day (Shahd's "Training" twice, 2026-10-29) is ONE claim with two proofs:
+    // The same claim filed twice for one day (PD-0026's "Training" twice, 2026-10-29) is ONE claim with two proofs:
     // listed once, its sources joined, never "Training · Training".
     const byClaim = new Map<string, { claim: string; origin: string; sources: string[]; notes: string[] }>();
     for (const dispute of accepted) {

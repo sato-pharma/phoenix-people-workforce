@@ -217,7 +217,7 @@ export type LibanoAdditionFacts = {
 /**
  * Everything an addition lacks, in plain words (owner, 27 Nov 2026, rule 1: "if any data is missing, flag that person,
  * so the email cannot be sent while this person is selected"). The name comes from the ID card the joiner uploaded,
- * because a Phoenix name of two words sent Nourhan Abdelmoniem's Father Name blank; the personal photo goes with the
+ * because a Phoenix name of two words sent AI-0037's Father Name blank; the personal photo goes with the
  * sheet named by the staff ID (rule 2). An empty list means the person may be sent.
  */
 export function libanoAdditionGaps(facts: LibanoAdditionFacts): string[] {

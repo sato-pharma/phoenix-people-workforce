@@ -1,7 +1,7 @@
 /**
  * Phoenix CRM — the SFE Manager's recommendations on place checks, set apart for the Super Admin.
  *
- * Owner, 19 November 2026: "in place checks make Khaled Bedair only able to recommend validation or not
+ * Owner, 19 November 2026: "in place checks make A-2 only able to recommend validation or not
  * recommend, never able to take a decision, and the recommended by him goes separately in a separate page
  * for admin decision."
  *

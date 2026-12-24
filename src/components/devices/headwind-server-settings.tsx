@@ -743,7 +743,7 @@ function UsersPanel() {
                 <input
                   className={cn(phxFieldClassName, "mt-1")}
                   onChange={(event) => setState({ ...state, name: event.target.value })}
-                  placeholder="Omar Gawish"
+                  placeholder="First and last name"
                   type="text"
                   value={state.name}
                 />

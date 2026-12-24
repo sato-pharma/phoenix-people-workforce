@@ -2,7 +2,7 @@
 //
 // Owner, 24 Nov 2026: "in the monthly closing in the sales sheet every month, each area and each
 // brick, how many pharmacy … the same what we did for Ibtisam". So the rule is the one his
-// Ebtissam Alaa sheet used, which he read and accepted:
+// PD-0013 sheet used, which he read and accepted:
 //
 //   • ONE PHARMACY = one distributor customer — the distributor and its customer code together.
 //     One distributor uses the same code for different pharmacies, so the code alone is not one.

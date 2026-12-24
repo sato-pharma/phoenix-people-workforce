@@ -1246,8 +1246,8 @@ export async function loadIntegrityBoard(viewer: PhoenixCrmViewer, options: { in
         .map((hrId) => nameOf(people, hrId) || hrId),
       replayByName: (() => {
         const replay = signals.replay && typeof signals.replay === "object" ? (signals.replay as Record<string, unknown>) : {};
-        // The rep's own earlier reading is not somebody else, and saying "used before by Nada Saied"
-        // of Nada Saied's own fix would read as an accusation about two people.
+        // The rep's own earlier reading is not somebody else, and saying "used before by B-129"
+        // of B-129's own fix would read as an accusation about two people.
         if (replay.sameRep === true) return null;
         const hrId = String(replay.byRepHrId ?? "");
         return hrId === "" ? null : nameOf(people, hrId) || hrId;

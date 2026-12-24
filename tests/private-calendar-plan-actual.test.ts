@@ -18,7 +18,7 @@ import {
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
- * One person's day in the private calendar is ONE Plan | Actual table (owner, 2026-10-29, on Ahmed Sharaf's October:
+ * One person's day in the private calendar is ONE Plan | Actual table (owner, 2026-10-29, on B-155's October:
  * "put in a table, put each point beside the point"). Before, 28 Oct read two APPROVED PLAN cards "With B-158" beside a double visit with B-158, and 27 Oct an attendance card beside two Office plan cards, and
  * the reader paired them by eye.
  *
@@ -67,7 +67,7 @@ function withRepHalf(half: "AM" | "PM", rep = "Hoseiny Merna"): PrivateCalendarI
 
 function weeklyPlanItem(activityType: string, start: string | null, end: string | null, extra: Record<string, string | null> = {}): PrivateCalendarItem {
   return mapPlanRowToPrivateCalendarItem(
-    { employee_hr_id: "B-155", employee_name: "Ahmed Sharaf", manager_name: "Atta Gehad", period_key: "2026-W44", status: "hr_acknowledged" },
+    { employee_hr_id: "B-155", employee_name: "Akram Shokry", manager_name: "Atta Gehad", period_key: "2026-W44", status: "hr_acknowledged" },
     {
       activity_date: DATE,
       activity_title: activityType,
@@ -96,7 +96,7 @@ function doubleVisit(withName: string, counts: { am: number; pm: number; pharmac
     employeeHrId: "B-155",
     employeeJobTitle: null,
     employeeLineName: null,
-    employeeName: "Ahmed Sharaf",
+    employeeName: "Akram Shokry",
     endDate: DATE,
     exceptionFlags: [],
     id,
@@ -124,7 +124,7 @@ function attendance(firstPunch: string, lastPunch: string, status = "Present"): 
     deductionDays: "0",
     earlyLeaveMinutes: "",
     employeeHrId: "B-155",
-    employeeName: "Ahmed Sharaf",
+    employeeName: "Akram Shokry",
     lateMinutes: "",
     recommendedAction: "",
     scheduledEnd: "5:00 PM",

@@ -426,7 +426,7 @@ export type ManagerBoardDay = {
    * manager's and the Training Manager's board.
    */
   districtManagerDays: DistrictManagerDay[];
-  /** A regional sales manager's board only (owner, 2026-11-08, Dr. Hany Saad): each rep seat's neutral Chain visit and "On leave" lines. Never a block. */
+  /** A regional sales manager's board only (owner, 2026-11-08, PD-0001): each rep seat's neutral Chain visit and "On leave" lines. Never a block. */
   repNotes?: Record<string, string[]>;
 };
 
@@ -1090,7 +1090,7 @@ export async function loadManagerPlanBoardFor(viewer: PhoenixCrmViewer, managerH
 
 /**
  * A district manager whose team has not started in Phoenix CRM keeps the legacy form (owner, 2026-10-16:
- * Mohamed Alaa until his team starts), so his week is never filed in both places; so does a regional or
+ * PD-0012 until his team starts), so his week is never filed in both places; so does a regional or
  * national sales manager with no live team below him. A product manager files BOTH (owner, 2026-10-17 —
  * the no-weekly-plan deduction still reads his legacy form), so he is never refused here. A TEST- login
  * keeps its whole world, as everywhere in the module.
@@ -1277,7 +1277,7 @@ export async function saveManagerPlanSlot(viewer: PhoenixCrmViewer, raw: unknown
 
   // With my manager or product manager (owner, 2026-10-23: "follow organogram"): people offered from the organogram
   // above HIS seat and his line's product managers, and areas of his own district. One OR MORE of them (owner,
-  // 2026-11-17: Mohamed Eleiwa goes with Hany Saad and Ali Mohamed together) — the first in the list's own order is
+  // 2026-11-17: PD-0012 goes with PD-0001 and Ali PD-0012 together) — the first in the list's own order is
   // `senior_hr_id`, the shape every reader of "the manager" has always had; `people` holds everyone.
   let seniorVisit: {
     senior_hr_id: string;

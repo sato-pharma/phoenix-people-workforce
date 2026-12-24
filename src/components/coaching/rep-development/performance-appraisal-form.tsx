@@ -1,6 +1,6 @@
 "use client";
 
-// THE PERFORMANCE APPRAISAL — Salma Labib's paper "Medical Representative — Performance Appraisal"
+// THE PERFORMANCE APPRAISAL — OF-0006's paper "Medical Representative — Performance Appraisal"
 // (owner, 9 Dec 2026). Final score = 60% Results + 40% Competencies, and any "No" on a compliance
 // item caps it at 2.0: the paper's own arithmetic, in src/lib/coaching/rep-development/calculations.ts.
 //

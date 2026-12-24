@@ -474,7 +474,7 @@ export type HiringPackProfileInput = {
   contractObjectiveReasonCode?: string | null;
   /**
    * THE ONE HOSPITAL A تفويض IS ADDRESSED TO — the hospital authorisation letter (owner, 2026-11-24:
-   * Rania Alaa's letter is "only Kafr El Sheikh University Hospital"). Typed by HR on the paper, per
+   * CN-0016's letter is "only Kafr El Sheikh University Hospital"). Typed by HR on the paper, per
    * person, because Phoenix holds no register of which hospital a representative carries a letter to.
    * Null prints the dotted rule: a letter naming the wrong hospital is the one error on it that matters.
    */

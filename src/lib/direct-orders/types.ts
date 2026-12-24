@@ -935,7 +935,7 @@ export type DirectOrderApprovalDetail = {
    */
   geographyCheck: DirectOrderGeographyCheck | null;
   /**
-   * Whether THIS viewer may book the order into a sales month. Finance (Ahmed El Maraghy) and
+   * Whether THIS viewer may book the order into a sales month. Finance (B-185) and
    * Super Admin can; the CEO and SFE Manager see the month but cannot change it.
    */
   canSetSalesMonth: boolean;

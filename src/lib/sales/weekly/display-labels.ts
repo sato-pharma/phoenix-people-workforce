@@ -33,7 +33,7 @@ export function weeklyRegionLabel(name: string | null | undefined): string {
 }
 
 /**
- * A person's name as a screen prints it. A name stored entirely in capitals ("SAHAR EL GALLAD") reads in title
+ * A person's name as a screen prints it. A name stored entirely in capitals ("PD-0028") reads in title
  * case; a name with any lower-case letter, and every Arabic name, is returned as stored.
  */
 export function weeklyPersonLabel(name: string | null | undefined): string {

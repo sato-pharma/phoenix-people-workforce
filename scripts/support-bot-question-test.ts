@@ -2,7 +2,7 @@
  * Phoenix Support — the owner's test questions, sent to the REAL desk with the REAL label step, and
  * nothing sent to anybody or written anywhere.
  *
- * WHY THIS EXISTS. On 6 Dec 2026 the owner complained that "every question was looping to Omar Gawish"
+ * WHY THIS EXISTS. On 6 Dec 2026 the owner complained that "every question was looping to the owner"
  * and asked for "the narrowest scale that it loops it to me". On 7 Dec he asked to send the bot
  * questions "and see what happens". This script is that test: 40 questions people really ask, then three
  * flows ("Something else", then "Still not working" twice). Each one is a fresh chat from one fake

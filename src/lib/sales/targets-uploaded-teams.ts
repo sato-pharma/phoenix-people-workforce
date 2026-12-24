@@ -79,7 +79,7 @@ export type TargetTeam = {
 };
 
 /** Named by the owner (2026-10-14: "and of course cc the omar.anwar"), copied on every team's email whatever the seats say. */
-export const NAMED_CC_HR_IDS = ["B-10"] as const; // Omar Anwar (Super Admin)
+export const NAMED_CC_HR_IDS = ["B-10"] as const; // The owner (Super Admin)
 
 const MANAGER_CHAIN_TIERS = new Set(["RSM", "NSM"]);
 const MAX_CHAIN_DEPTH = 8;

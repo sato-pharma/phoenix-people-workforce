@@ -45,7 +45,7 @@ export default async function SatoslimCommentsPage() {
       <AdminPageHero
         eyebrow="Satoslim"
         title="Facebook and Instagram comments"
-        description="Whoever asks the price under a Satoslim post or ad gets one private message with the offers and a link to order, and whoever asks only about pharmacies gets the pharmacy reply. Health questions and complaints are never answered automatically: Hossam Reda answers them, from Satoslim Comments in the portal."
+        description="Whoever asks the price under a Satoslim post or ad gets one private message with the offers and a link to order, and whoever asks only about pharmacies gets the pharmacy reply. Health questions and complaints are never answered automatically: the Marketing Manager answers them, from Satoslim Comments in the portal."
         icon={<MessageSquareReply className="h-3.5 w-3.5" />}
         actions={
           <Link className="text-sm font-semibold text-blue-700 underline underline-offset-2" href="/admin/satoslim">

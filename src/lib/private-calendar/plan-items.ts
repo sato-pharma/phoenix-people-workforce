@@ -275,7 +275,7 @@ export function mapManagerHalfDayToPrivateCalendarItem(
     managerName: names.approver,
     planActivity: {
       half: halfDay.half,
-      // "With Hassan Mohamed" says it all; "Field · With Hassan Mohamed" said Field twice over in the table.
+      // "With B-158" says it all; "Field · With B-158" said Field twice over in the table.
       label: halfDay.kind === "admin" ? label : title,
       // managerHalfDayText already names the area of every kind that has one.
       place: null,

@@ -81,7 +81,7 @@ export type OfferBuiltinTemplate = {
 export const OFFER_BUILTIN_TEMPLATES: OfferBuiltinTemplate[] = [
   {
     blocks: defaultOfferBlocks,
-    description: "The signed Dr Samaa letter — white sheet, blue rail, hairline rules.",
+    description: "The signed district manager letter — white sheet, blue rail, hairline rules.",
     fontFamily: OFFER_DEFAULT_FONT,
     fontSizePt: OFFER_DEFAULT_FONT_SIZE_PT,
     key: "classic",

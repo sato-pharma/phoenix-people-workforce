@@ -914,8 +914,8 @@ export type ManagerReportView = {
 };
 
 /**
- * 🔴 THE VISITS A PRODUCT MANAGER RODE, AND HIS ALONE (owner, 2026-10-07 — the visits Nada Abdullah
- * filed with Ahmed SharafEldeen "are not appearing in his data").
+ * 🔴 THE VISITS A PRODUCT MANAGER RODE, AND HIS ALONE (owner, 2026-10-07 — the visits B-91
+ * filed with B-155 "are not appearing in his data").
  *
  * He holds no seat in the sales organogram, so `managersInScope` can never name him and
  * `chooseTerritories` gives him nothing: the manager branch above would return an empty report

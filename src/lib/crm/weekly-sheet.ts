@@ -20,7 +20,7 @@ import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 /**
- * The Weekly Sheet — the Regional Sales Manager's week of his team (owner, 2026-11-08, Dr. Hany Saad's seventh
+ * The Weekly Sheet — the Regional Sales Manager's week of his team (owner, 2026-11-08, PD-0001's seventh
  * need: "a weekly sheet per rep: the AM and the PM, 50 PM a week and 2 AM accounts a day — 10 a week — and at
  * least 3 doctors of each speciality, Pediatrics, Internal / GP and ENT, inside every account").
  *

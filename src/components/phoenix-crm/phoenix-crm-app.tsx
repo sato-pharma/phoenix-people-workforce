@@ -302,7 +302,7 @@ export function PhoenixCrmApp({
   // the visit he just logged is on screen under it rather than one reload behind.
   const [ownSingleVisitNonce, setOwnSingleVisitNonce] = useState(0);
   const [planWeekNonce, setPlanWeekNonce] = useState(0);
-  // Nosiba Salah holds a rep seat AND plans as acting district manager (owner, 2026-10-16: she files
+  // B-1 holds a rep seat AND plans as acting district manager (owner, 2026-10-16: she files
   // both): which of her two weeks the Plan tab shows. Everyone else has one of them, or none.
   const [planScope, setPlanScope] = useState<"territory" | "district">("territory");
   const topRef = useRef<HTMLDivElement>(null);

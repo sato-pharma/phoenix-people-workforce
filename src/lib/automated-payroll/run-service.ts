@@ -1080,7 +1080,7 @@ function manualRowCandidates(
   if (!stepDefinition(stepKey).allowsManualRows) return [];
   const listed = new Set(rows.map((row) => compactHrKey(row.hrId)).filter(Boolean));
   // Held Salary Release pays people who have LEFT (owner, 2026-11-09: "every employee even if resigned …
-  // I want Ahmed Helal"), so its picker is every employee record, not this month's population.
+  // I want [CN-0013]"), so its picker is every employee record, not this month's population.
   if (stepKey === "p1_held_release" || stepKey === "p2_held_release") {
     const seen = new Set<string>();
     const everyone: ManualRowCandidate[] = [];

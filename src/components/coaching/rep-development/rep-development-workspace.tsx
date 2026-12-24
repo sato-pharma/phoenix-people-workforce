@@ -1,4 +1,4 @@
-// REP DEVELOPMENT — the list a manager or a company reader opens (owner, 9 Dec 2026, Salma Labib's
+// REP DEVELOPMENT — the list a manager or a company reader opens (owner, 9 Dec 2026, OF-0006's
 // three forms): every Medical Rep he may read, and where each of the Field Coaching Report, the MR
 // Competency Survey and the Performance Appraisal stands for the year. Under it, the Competency
 // Survey's last page — the Team Training Needs Analysis — worked out from the District Manager

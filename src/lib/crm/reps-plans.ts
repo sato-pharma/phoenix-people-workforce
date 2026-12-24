@@ -552,7 +552,7 @@ function resolveAppliedRepKey(requested: string | null | undefined, rows: readon
  *
  * THE DIRECTORY NAMES THE PERSON; THE CRM NAMES THE TERRITORY — the owner's instruction of
  * 2026-08-27, applied to Doctor Coverage in #2480 and to this board here. The CRM's `agent_name`
- * is a LOGIN HANDLE with a territory bolted on ("Adel.Srour ( Down-town / C )"), so showing it
+ * is a LOGIN HANDLE with a territory bolted on ("CN-0006 ( Down-town / C )"), so showing it
  * whole breaks the standing rule that a human-readable name is always shown, while dropping it
  * whole throws away the territory a manager reads to tell two reps apart.
  *

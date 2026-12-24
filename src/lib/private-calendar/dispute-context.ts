@@ -11,7 +11,7 @@ import { getPrivateCalendarDayEvidence, type PrivateCalendarDayEvidence } from "
 // Everything a reviewer needs to answer "what is she disputing about?" without opening her
 // calendar, her plan and the org chart in three other tabs.
 //
-// WHY (owner, 2026-10-08): the inbox showed `04 Oct 2026 · Weaam Mahmoud (ai-0013) · whole day` over
+// WHY (owner, 2026-10-08): the inbox showed `04 Oct 2026 · AI-0013 (ai-0013) · whole day` over
 // three bare strings — "No Activity Recorded", "Traveling", "Manager Confirmation" — and his words
 // were *"I don't know what is she disputing about. Make this thing more clear."* Every fact below
 // already existed in Phoenix; none of it was on the screen where the decision is taken. Her approved

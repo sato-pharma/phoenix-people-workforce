@@ -173,8 +173,7 @@ const CV_FOLDER_ROLES = new Set(["District Manager", "Regional Manager", "Nation
  * The rosters handed to getNsmCrmCompliance come from the sales-performance services
  * (getDsmTeamPerformance / national / regional), which are membership-by-sales-history and
  * legitimately keep a leaver who booked sales in the period. A compliance board is a different
- * question — "who started work today" — and a leaver can only ever answer it in red. B-97 Nada
- * Elsharkawy sat on her manager's red list for six weeks after resigning on 2026-06-28.
+ * question — "who started work today" — and a leaver can only ever answer it in red. B-97 sat on her manager's red list for six weeks after resigning on 2026-06-28.
  *
  * Guarded on a NON-EMPTY directory on purpose: getEmployeeDirectoryRows is called with
  * `.catch(() => [])` at every one of these call sites, and filtering against an empty active-set
@@ -1061,7 +1060,7 @@ async function loadMrFieldKpis(access: AccessContext, hrId: string, month: strin
   let board = await getKpisBoard({ access, includeReports: false, month, todayIso });
   let row = rowOf(board, hrId);
   // A re-hired rep's month from before this record began is scored on her earlier record
-  // (continuous-service.ts, owner 2026-11-05: field work carries over, sales never). Omayma's October
+  // (continuous-service.ts, owner 2026-11-05: field work carries over, sales never). PD-0039's October
   // read blank on PD-0039 while AI-0009 held it: 72 planned, 31 seen. Only a month with NO row of her
   // own falls back, and the earlier board is her own one-person panel, so nothing wider is opened.
   for (const earlierHrId of row ? [] : earlierRecordHrIds(hrId)) {

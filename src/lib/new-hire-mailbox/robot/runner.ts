@@ -194,8 +194,8 @@ export async function runTurbifyJoinerRobot(options: {
   //
   // 🔴 AN EXISTING MAILBOX TAKES NO SLOT. The cap used to be a `slice(0, 3)` over a stable order, and
   // `createMailbox` refuses a mailbox the console already holds (the `alreadyExists` throw, before
-  // any create control is pressed). So the same three hires — Esraa Ibrahim Saad, Ahmed Abd-Elnaim
-  // and Norhan Samir Selim Ramla, read in the production logs on 10 and 11 Nov 2026 — came first
+  // any create control is pressed). So the same three hires — CN-0009, AI-0026
+  // and PD-0021, read in the production logs on 10 and 11 Nov 2026 — came first
   // every morning, were declined, and used up the whole run: the seven hires behind them were never
   // looked at. Now the slot is counted per hire the run actually tried to CREATE (provisioned,
   // partial or a real failure), and an already-exists hire hands its slot to the next allowed hire.

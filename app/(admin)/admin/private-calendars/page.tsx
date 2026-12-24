@@ -71,7 +71,7 @@ export default async function AdminPrivateCalendarsPage({ searchParams }: PagePr
   const year = rawYear ? parseInt(rawYear, 10) : currentYear;
 
   // 🔴 The directory read WITH leavers. `getEmployeeDirectory()` is active-only, so reading it here
-  // left "Left the company" empty and Esraa Awad unfindable (owner, 2026-11-24).
+  // left "Left the company" empty and PD-0017 unfindable (owner, 2026-11-24).
   const allEmployees = await getEmployeeDirectoryRows({ includeInactive: true }).catch(() => []);
 
   // The pool is the whole company. Only the employment-status choice narrows it, and the

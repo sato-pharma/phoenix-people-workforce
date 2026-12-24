@@ -365,7 +365,7 @@ const TYPED_COORDINATE_DECIMALS = 4;
  * position, and with it off the OS stops giving the app a receiver reading: it hands back a
  * grid-snapped coordinate for a ~1–2 km tile with a FIXED accuracy. That is not a degraded GPS fix,
  * it is a different kind of number — and every detector above read it as a preset. One rep,
- * Yasmeen Samy, had her phone that way for one morning on 3 October and the board accused her
+ * B-130, had her phone that way for one morning on 3 October and the board accused her
  * three times over with `coordinate_replay` (a STRONG flag) and `constant_accuracy`: 11 fixes,
  * 4 customers, `spreadMeters: 0`, every reading exactly 2000 m, and `deviceMocked: null` — the
  * phone never confessed anything, because there was nothing to confess. She was working.
@@ -1121,7 +1121,7 @@ export type VisitPhotographInput = {
  *
  * 🔴 AN ACCURACY CIRCLE THAT REACHES THE DOOR IS NOT A FINDING, AND THAT GUARD IS THE WHOLE
  * DIFFERENCE BETWEEN 48 AND 46. Measured on production 13 Oct 2026, the 48 visits past the 300 m
- * line include two of Yasmeen Samy's from 3 October, each reported accurate to 2,000 m — a phone
+ * line include two of B-130's from 3 October, each reported accurate to 2,000 m — a phone
  * with precise location switched off, which is the one explanation on this board that is not a
  * judgement call (§8). A fix whose own margin covers the distance has not measured anything, so it
  * accuses nobody: both are dropped here rather than filed and settled later. The photograph's own

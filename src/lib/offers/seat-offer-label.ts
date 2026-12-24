@@ -26,7 +26,7 @@ export type SeatOfferOut = {
 };
 
 /**
- * `Offer out — Norhan Gamal, starts 01 October 2026`, or `Offer accepted — …` once the candidate
+ * `Offer out — AI-0025, starts 01 October 2026`, or `Offer accepted — …` once the candidate
  * has said yes.
  *
  * The two headings are not decoration: "out" is a chair that may yet come back, "accepted" is one

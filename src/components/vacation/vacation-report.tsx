@@ -882,7 +882,7 @@ function RequestCard({
   return (
     <div className={cn("flex flex-col p-3.5", reportCardSurfaceClassName)}>
       {/*
-        The name keeps at least 10rem. A long status ("Waiting for Saad Salama approval") used to sit
+        The name keeps at least 10rem. A long status ("Waiting for B-119 approval") used to sit
         beside it at full width and squeeze it to one letter a line on a phone (9 Dec 2026); the badges
         now drop to their own line when they would leave the name less.
       */}

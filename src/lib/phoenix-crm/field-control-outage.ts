@@ -1,5 +1,5 @@
 // REP EXCEPTIONS AND POLYCLINIC CAPS ARE THE SUPER ADMIN'S ALONE — owner, 19 Nov 2026: "i want to make him
-// when he goes to those pages the screen tell him server down". "Him" is the SFE Manager (Khaled Bedair, the
+// when he goes to those pages the screen tell him server down". "Him" is the SFE Manager (A-2, the
 // only one), who had both pages from 3 Nov 2026. He keeps the two sidebar cards; opening either page, or a save
 // sent from a page left open, answers that the server is down, never that he was refused.
 //

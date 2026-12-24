@@ -2,8 +2,8 @@ import type { OrgSeat } from "@/lib/phoenix-crm/scope";
 
 /**
  * Every screen built for the Regional Sales Manager groups the reps by their REGION and their DISTRICT MANAGER
- * (owner, 2026-11-09: "in every screen u build for Hany group reps by their manager and region"). Each group's
- * heading names both — "Delta (2) · Sahar El Gallad" — and the groups run in region order.
+ * (owner, 2026-11-09: "in every screen u build for PD-0001 group reps by their manager and region"). Each group's
+ * heading names both — "Delta (2) · PD-0028" — and the groups run in region order.
  *
  * The region is the organogram's (`au_v_org_tree.region_name`: Alex-BHR, Delta (1), Delta (2)), read off the
  * district manager's seat, or off the rep's own seat when no district manager sits above him. Two reps with no
@@ -73,7 +73,7 @@ export function groupByRegionAndManager<T>(
   );
 }
 
-/** The heading every group wears: "Delta (2) · Sahar El Gallad". */
+/** The heading every group wears: "Delta (2) · PD-0028". */
 export function regionManagerTitle(regionName: string, managerName: string): string {
   return `${regionName} · ${managerName}`;
 }

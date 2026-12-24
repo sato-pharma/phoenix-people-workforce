@@ -229,8 +229,8 @@ export type ManagerTodayCustomer = {
    */
   withSenior: string | null;
   /**
-   * Everyone that half-day goes with, the first person first (owner, 2026-11-17: Mohamed Eleiwa with Hany Saad and Ali
-   * Mohamed) — the form starts with them ticked under "Who went with you". Empty off such a half-day.
+   * Everyone that half-day goes with, the first person first (owner, 2026-11-17: PD-0012 with PD-0001 and Ali
+   * PD-0012) — the form starts with them ticked under "Who went with you". Empty off such a half-day.
    */
   withSeniorHrIds: string[];
   /** Once logged: everyone who went with him, by name and title (owner, 2026-10-27). Empty when he went alone. */

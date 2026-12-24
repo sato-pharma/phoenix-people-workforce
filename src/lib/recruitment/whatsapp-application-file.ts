@@ -83,7 +83,7 @@ function safeApplicantName(name: string): string {
 }
 
 /**
- * The saved file's name, from the applicant's own name: "Sara Ahmed - WhatsApp application.pdf".
+ * The saved file's name, from the applicant's own name: "B-183 - WhatsApp application.pdf".
  * Anything a file system refuses is dropped, and an all-Arabic name stays Arabic. The route sends it
  * as a UTF-8 `filename*`, since a header value cannot carry those letters as they are.
  */
@@ -92,7 +92,7 @@ export function applicationFileName(name: string): string {
 }
 
 /**
- * The candidate-application file's name: "Sara Ahmed - application.pdf". Plain "application", because a
+ * The candidate-application file's name: "B-183 - application.pdf". Plain "application", because a
  * candidate reached from the screening page may never have applied on WhatsApp; the WhatsApp form keeps
  * its own name above.
  */

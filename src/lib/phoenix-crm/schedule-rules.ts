@@ -312,7 +312,7 @@ export function scheduleDoorAction(check: PhoenixCrmScheduleCheck, earlierTries:
   if (check.verdict === "match") return { kind: "save" };
   const tried = Math.max(0, Math.floor(Number.isFinite(earlierTries) ? earlierTries : 0));
   // 🔴 A TIMETABLE ON A SCREEN IS SAVED AND HELD, NEVER REFUSED (owner, 2026-10-28: "some polyclinics
-  // have their timetable only online", then "Save it, hold for me"). Nada Saied was refused twice at
+  // have their timetable only online", then "Save it, hold for me"). B-129 was refused twice at
   // Alma, whose only timetable is the picture it posts online — no photograph of a wall could ever pass.
   // `judgeSchedule` still calls it "no timetable", so it never validates by itself: the administrator
   // looks at the screen and decides. No try is spent, because a retake cannot fix it.
@@ -340,7 +340,7 @@ export function scheduleDoorAction(check: PhoenixCrmScheduleCheck, earlierTries:
  * The door's answer for the building's board ON FILE — the timetable the venue already holds, reused
  * because this phone sent no photograph of its own.
  *
- * 🔴 A BOARD ON FILE IS NEVER THE THIRD PHOTOGRAPH (Hadeer Abdelnaser, Sobhy Atallah at El Kholafaa,
+ * 🔴 A BOARD ON FILE IS NEVER THE THIRD PHOTOGRAPH (B-95, Sobhy Atallah at El Kholafaa,
  * 23 Nov 2026). Her two photos of the board were refused, and the save after them sent none, so it fell
  * back to the board she had photographed on 1 Nov — a different sheet that never carried his name.
  * `scheduleDoorAction` counted her two refusals, called that old picture the third try that "still

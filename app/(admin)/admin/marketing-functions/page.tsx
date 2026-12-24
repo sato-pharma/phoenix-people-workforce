@@ -35,7 +35,7 @@ export default async function AdminMarketingFunctionsPage({ searchParams }: Page
           <p className={pageHeaderKickerClassName}>Marketing</p>
           <h1 className={pageHeaderTitleClassName}>Monthly Marketing Functions</h1>
           <p className={pageHeaderDescriptionClassName}>
-            Each Product Manager’s month in the eight categories of Dr. Rasha’s sheet: planned, actual, and where each item stands.
+            Each Product Manager’s month in the eight categories of the Group Product Manager’s sheet: planned, actual, and where each item stands.
           </p>
         </div>
       </div>

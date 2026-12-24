@@ -22,7 +22,7 @@ import type { OrganogramReportRow } from "../src/lib/reports/vacancies.ts";
  *
  *     A-10      Product Manager        line 1, reports to A-9
  *     A-8      Group Product Manager  line 2, reports to A-9
- *     Ahmed Sharaf Eldeen (B-155)    Product Manager        line 2, reports to A-8
+ *     B-155    Product Manager        line 2, reports to A-8
  *
  * — and all three were on no chart in the system. Not hidden by a permission: absent. The
  * Marketing Manager rendered with one report (the Training Manager) instead of four, and the
@@ -102,7 +102,7 @@ export function runOrganogramHeadOfficeMarketingAndOpenSeatsTests() {
   }
 
   // ── 2. …under the RIGHT manager, and transitively ────────────────────────────────────
-  // Ahmed Sharaf is two hops from Head Office: he reports to the Group Product Manager, who
+  // B-155 is two hops from Head Office: he reports to the Group Product Manager, who
   // reports to the Marketing Manager. A single non-repeating pass would find A-8 and stop,
   // leaving him off — so this asserts the chain is walked to a fixed point, not once.
   assert.equal(byHrId(marketing, "A-10")?.managerHrId, "A-9", "Nermeen reports to the Marketing Manager");

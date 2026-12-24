@@ -528,7 +528,7 @@ export function evaluateRepDay(input: RepDayInputs): RepDayVerdict {
   for (const visit of countable) {
     // A counted copy is served as the old-CRM row it was converted from (`counts_in_kpi`), never under its
     // own id — the door's Phoenix arm keeps `imported_from_ireports360_at is null` only. Expecting it there
-    // read every counted copy as lost at S2 and a call-rate shortfall (Nahla Youssef, 1–2 Nov 2026).
+    // read every counted copy as lost at S2 and a call-rate shortfall (B-108, 1–2 Nov 2026).
     if (visit.importedFromIreports360At) {
       bump(excluded, "ireports360_copy_served_as_old_row");
       continue;

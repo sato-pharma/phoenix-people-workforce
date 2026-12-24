@@ -2,7 +2,7 @@
  * Phoenix CRM — the four safeguards around a customer's place and the visits measured against it, with
  * no I/O (owner, 2026-11-10).
  *
- * WHY THEY EXIST. On 10 November 2026 Momen Fathy validated Dr. Doria Darraz indoors, on a stairwell. With
+ * WHY THEY EXIST. On 10 November 2026 PD-0005 validated Dr. Doria Darraz indoors, on a stairwell. With
  * no sky his phone placed him by nearby Wi-Fi in Moharam Bek — 8.3 km from the clinic in El Raml — and
  * claimed 46 m. The photo's reading and the Capture-location pin were the SAME wrong point, to the seventh
  * decimal, so the two-reading check caught nothing, and 46 m is inside the place's 250 m line. Five minutes
@@ -25,7 +25,7 @@
  *
  * Measured on production before the numbers were chosen (30 days to 10 Nov 2026): of 12,244 consecutive
  * readings within an hour of each other (accuracy 50 m or better), 5 pairs implied more than 60 km/h over
- * 3 km or more — Momen's 93 km/h among them. And EXACT-duplicate coordinates are common on honest visits
+ * 3 km or more — PD-0005's 93 km/h among them. And EXACT-duplicate coordinates are common on honest visits
  * (53 pairs from 7 reps), so "repeats any earlier point" would refuse honest reps: only a point ALREADY
  * refused as impossible is remembered.
  */

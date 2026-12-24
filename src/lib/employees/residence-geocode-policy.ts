@@ -46,7 +46,7 @@ export type StoredResidence = {
  *
  * A whole-record save (the hiring pack's facts, the employee form) carries the address it read, so
  * `residenceUnchanged` is false on every save of ANY field, and each one re-ran the geocode and moved
- * the pin to whatever the lookup answered that day — 3 km for Yara Youssef on 30 Nov 2026, when only
+ * the pin to whatever the lookup answered that day — 3 km for PD-0043 on 30 Nov 2026, when only
  * her insurance number was being saved. The home pin is where outstation distance is measured from,
  * so it moves only when the address does. The hiring pack's own address sync makes the same check
  * (`syncResidenceFromHiringAddress`). A row with no pin is looked up again, as before.

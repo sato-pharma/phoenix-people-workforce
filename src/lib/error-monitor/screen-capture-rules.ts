@@ -357,7 +357,7 @@ export function sameOriginApiPath(url: string, origin: string): string | null {
  * Until 23 Oct 2026 an off-screen element was dropped whole. Its space went with it, so everything
  * after it moved up by its height, and THEN the picture moved the page up by the scroll position: a
  * person scrolled down a long list was photographed with the page shifted up twice, out of the
- * picture. Khaled Mohamed Ali Bedair's refusal on Phoenix CRM at 18:51 Cairo, the first real one, was
+ * picture. A-2's refusal on Phoenix CRM at 18:51 Cairo, the first real one, was
  * a white card with nothing on it but the sidebar and the top bar around it (System Audit,
  * 84aae968-c5ea-4a1a-afbd-b7abf25938d7).
  *

@@ -5,8 +5,8 @@ import { workEmailsOf } from "./daily-report";
 import { cairoToday } from "./summary-shape";
 
 /**
- * The daily 11:00 Cairo reminder to load the Satoslim returns (owner, 22 Dec 2026: every day an email to Ahmed Amin,
- * copied to Ahmed El Maraghy, at 11 AM, telling him not to forget, if there are returns, to upload them to Phoenix
+ * The daily 11:00 Cairo reminder to load the Satoslim returns (owner, 22 Dec 2026: every day an email to OF-0001,
+ * copied to B-185, at 11 AM, telling him not to forget, if there are returns, to upload them to Phoenix
  * that day).
  *
  * Easy Orders records no returns, so the sheet loaded on the Satoslim page is their only way into Phoenix, and by
@@ -18,7 +18,7 @@ import { cairoToday } from "./summary-shape";
 export const SATOSLIM_RETURNS_REMINDER_TO_HR_IDS = ["OF-0001"] as const;
 export const SATOSLIM_RETURNS_REMINDER_CC_HR_IDS = ["B-185"] as const;
 
-/** Ahmed Amin holds a portal seat, so the button opens the portal's Satoslim page, at its returns box. */
+/** OF-0001 holds a portal seat, so the button opens the portal's Satoslim page, at its returns box. */
 export const SATOSLIM_RETURNS_UPLOAD_PATH = "/employee-portals/satoslim#returns-sheet";
 
 export type SatoslimReturnsReminderResult = { sent: true; day: string } | { sent: false; day: string; reason: string };

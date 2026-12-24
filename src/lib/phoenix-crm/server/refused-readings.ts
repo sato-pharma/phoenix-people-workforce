@@ -736,7 +736,7 @@ export type BlockedPermissionInput = {
  * 🔴 IT IS THE ONE ROW THE SERVER DOES NOT DECIDE, AND WITHOUT IT THE BOARD HAS A HOLE THE SHAPE OF
  * EVERY BLOCKED REP. The three recorded reasons all begin with a reading that arrived. A blocked
  * permission produces no reading, reaches no door, and until this function existed reached no row:
- * Norhan Gamal's iPhone answered PERMISSION_DENIED five times across 10 and 12 October 2026 and
+ * AI-0025's iPhone answered PERMISSION_DENIED five times across 10 and 12 October 2026 and
  * `phoenix_crm_refused_readings` held nothing at all for her seat, so answering "why was she blocked"
  * meant reading 72 touch-trail messages by hand.
  *

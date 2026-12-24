@@ -1798,7 +1798,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // on the legacy form keeps it. Double and chain are unchanged.
   // A seat whose rep left before today files a manager's SINGLE visit as his own, exactly as a vacant seat
   // does. 🔴 His double or chain visit still credits that rep (owner, 11 Nov 2026: "make it show the visits
-  // with Omayma and highlight that she resigned") — the Visit Report marks her "Resigned on <date>".
+  // with PD-0039 and highlight that she resigned") — the Visit Report marks her "Resigned on <date>".
   const occupantLeft =
     enteredAs === "manager" && visit.kind === "single" && !isVacantTerritory(seat) && !isTest
       ? await everyOccupantLeft(seatOccupants(seat), viewer.visitDay)

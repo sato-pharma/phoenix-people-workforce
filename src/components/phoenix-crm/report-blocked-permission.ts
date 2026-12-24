@@ -6,7 +6,7 @@
  *
  * 🔴 WHY THIS EXISTS AT ALL. Every other refusal on that board was decided by the server: the phone
  * sent a reading and a door turned it away. A blocked permission never produces a reading, so it
- * never reaches a door and never reached a row — on 10 and 12 October 2026 Norhan Gamal's iPhone
+ * never reaches a door and never reached a row — on 10 and 12 October 2026 AI-0025's iPhone
  * answered PERMISSION_DENIED five times, `phoenix_crm_refused_readings` held NOTHING for her seat,
  * and the only trace anywhere was the touch trail (since retired), which recorded the message only if
  * the rep happened to press it. So the one place that knows is the browser, and the browser now says so.

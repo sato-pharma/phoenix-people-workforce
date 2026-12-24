@@ -3,7 +3,7 @@
 // WHY THIS EXISTS, MEASURED. Owner-reported 2026-10-06, then again 2026-10-07 in his own words:
 // *"i presss approv to payroll nothing happns and kept needs review"*, and before that *"those
 // are the vacation no balanace deductions i approved on deductions module automated payroll is
-// only showing me mohamed khaled"*.
+// only showing me [AI-0011]"*.
 //
 // Neither was a broken button, and no figure was ever wrong. Since the push cutover (owner rule
 // 2026-09-22) the gate for pay is the PUSH, not the decision — "nothing is deducted until the

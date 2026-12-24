@@ -7,7 +7,7 @@
  *
  * ── Genderless by construction, and why it is not optional here ──────────────────────────────────
  *
- * Both primary users are women: Dr. Sahar Khalil, the Toll Manufacturing Manager, and Reham Elwiy, the Regulatory
+ * Both primary users are women: AB, the Toll Manufacturing Manager, and OF-0004, the Regulatory
  * Affairs Supervisor. Arabic marks gender on verbs in the imperative and on the second-person
  * pronoun, so the ordinary way to write a UI — "اختر", "احسب", "بياناتك" — addresses a man. The whole
  * app was swept neutral in English on 2026-10-05 for exactly this reason; this file is that ruling
@@ -390,7 +390,7 @@ export const PP = {
   stockCountAfter: "بعد الإنتاج — يُحفظ كما هو",
   stockCountTimingHint: "تم تسجيل إنتاج من هذه الخامة وما زال في انتظار رصيد المصنع",
 
-  // ── The audit of 24 Nov 2026 (Dr. Sahar) ──────────────────────────────────────────────────────
+  // ── The audit of 24 Nov 2026 (AB) ──────────────────────────────────────────────────────
   productBarHint: "كل التبويبات تعرض هذا المنتج",
   awaitingBannerTitle: "إنتاج في انتظار رصيد المصنع",
   awaitingBannerOpen: "الانتقال إلى التنفيذ",
@@ -905,7 +905,7 @@ export const PP_EN: Record<ProductionPlanningStringKey, string> = {
   stockCountAfter: "After the production — kept as typed",
   stockCountTimingHint: "A production waiting for the factory's balance has drawn on this material",
 
-  // ── The audit of 24 Nov 2026 (Dr. Sahar) ──────────────────────────────────────────────────────
+  // ── The audit of 24 Nov 2026 (AB) ──────────────────────────────────────────────────────
   productBarHint: "Every tab shows this product",
   awaitingBannerTitle: "A production is waiting for the factory's balance",
   awaitingBannerOpen: "Go to Execution",

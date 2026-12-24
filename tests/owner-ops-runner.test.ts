@@ -777,7 +777,7 @@ function thePayrollDeductionJobIsTheGridsOwnSave() {
   assert.match(source, /plan\.job === "payroll-deduction"\) outcome = await runPayrollDeduction\(plan, owner\.access\)/, "dispatched");
 }
 
-// "Validate with my photo" from the runner (owner, 12 Dec 2026: "validate him for shahd mohamed" — a doctor whose
+// "Validate with my photo" from the runner (owner, 12 Dec 2026: "validate him for [PD-0026]" — a doctor whose
 // clinic has no readable sign): the screen's own armAdminPhotoValidation on a photo the territory's OWN rep took in
 // the app, then its own applyAdminPhotoValidation once her live reading is in. The watch validates nobody by
 // itself, the photo is never one the Super Admin took, and the runner writes no row itself.

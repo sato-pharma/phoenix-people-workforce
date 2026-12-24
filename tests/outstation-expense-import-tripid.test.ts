@@ -9,7 +9,7 @@ import { syntheticTripId } from "../src/lib/outstation/expense-import.ts";
 export function runOutstationExpenseImportTripIdTests() {
   const base = {
     hrId: "B-155",
-    specialist: "Ahmed Sharaf",
+    specialist: "Akram Shokry",
     date: "2026-07-01",
     to: "Assiut",
     location: "Assiut",

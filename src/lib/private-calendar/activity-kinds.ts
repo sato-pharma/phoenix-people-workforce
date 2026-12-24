@@ -5,7 +5,7 @@
 // apart — see src/lib/crm/visit-count-buckets.ts, THE golden-rule helper.
 //
 // 🔴 PHOENIX WORDS, NEVER THE VENDOR'S (owner, 2026-10-29: "what is double regular, double campaign? … write
-// double visit with Hana Abdelaziz"). Regular and campaign are iReports360's visit types ("Regular Visit",
+// double visit with B-110"). Regular and campaign are iReports360's visit types ("Regular Visit",
 // "Campaign (Prospection)"); Phoenix CRM calls a visit Single, Double or Chain, planned or unplanned. So the kind
 // is WHO went and nothing else, named as Phoenix CRM names it (PHOENIX_VISIT_KIND_LABELS), and a campaign visit
 // joins its day's entry instead of making a second one beside it. The ids keep their `_regular` ending so a saved

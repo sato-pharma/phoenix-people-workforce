@@ -1,6 +1,6 @@
 /**
  * The Regional Sales Manager's team reports — one shortcut per report on his overview landing page, in the order
- * Dr. Hany Saad listed his needs (owner, 2026-11-08: "make a shortcut in his overview landing page for every
+ * PD-0001 listed his needs (owner, 2026-11-08: "make a shortcut in his overview landing page for every
  * report … use what we already use … he presses on the report, he is redirected to the report").
  *
  * Every label is a name Phoenix already shows for that page — the sidebar row, the tab or the page title — never a
@@ -34,7 +34,7 @@ export function previousMonthKey(cairoTodayIso: string): string {
   return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, "0")}`;
 }
 
-/** The shortcuts, in Dr. Hany's order. `cairoTodayIso` is today in Cairo, "YYYY-MM-DD". */
+/** The shortcuts, in PD-0001's order. `cairoTodayIso` is today in Cairo, "YYYY-MM-DD". */
 export function regionalTeamReportLinks(cairoTodayIso: string): RegionalTeamReportLink[] {
   const lastMonth = previousMonthKey(cairoTodayIso);
   return [
@@ -61,7 +61,7 @@ export function regionalTeamReportLinks(cairoTodayIso: string): RegionalTeamRepo
 
 /**
  * The same shortcuts on a District Manager's overview, each over that manager's own district (owner, 2026-11-09:
- * "all shortcuts we built for Hany, build it for all district managers, but every one based on his scope"). Same
+ * "all shortcuts we built for PD-0001, build it for all district managers, but every one based on his scope"). Same
  * pages, same order, same words — the scope is decided by each page's own gate, never by the link. One label
  * differs: District Managers' Plans is their own sent week beside their reps' days, so it reads "My Plans", the
  * title that page carries for a District Manager.
@@ -73,7 +73,7 @@ export function districtTeamReportLinks(cairoTodayIso: string): RegionalTeamRepo
 }
 
 /**
- * The Super Admin's band carries one shortcut more than Hany's: the Visits Report (owner, 2026-12-06: "make this module
+ * The Super Admin's band carries one shortcut more than PD-0001's: the Visits Report (owner, 2026-12-06: "make this module
  * accessible for the system administrator"). Its own key, so the Regional and District overviews are untouched.
  */
 export type AdminTeamReportKey = RegionalTeamReportKey | "visits-list";
@@ -83,14 +83,14 @@ export type AdminTeamReportLink = Omit<RegionalTeamReportLink, "key"> & { key: A
 
 /**
  * The same shortcuts on the Super Admin's overview (/admin), each over the WHOLE COMPANY and in the admin shell (owner,
- * 2026-11-11: "add for the admin the reports u added to hany saad in his overview dashboard"). Same order, same words.
+ * 2026-11-11: "add for the admin the reports u added to [PD-0001] in his overview dashboard"). Same order, same words.
  *
  * - Visits — Yesterday and Today, District Managers' Plans and the Weekly Sheet open their admin twins under
  *   /admin/field-crm, gated by `readsCompanyTeamReports`.
  * - Reps weekly plans, Coverage, Frequency and ROI Tracking open the admin pages the Super Admin already reads.
  * - "Plan your week in Phoenix CRM" is left out: it is the Regional Sales Manager's OWN planning board, and the Super
  *   Admin plans no week. Every district manager's week is on District Managers' Plans.
- * - The Visits Report comes last, after Hany's reports: one person's visits over any dates, a brick and a list, and
+ * - The Visits Report comes last, after PD-0001's reports: one person's visits over any dates, a brick and a list, and
  *   the same rows as Excel (/admin/visits-list; owner, 2026-12-06).
  */
 export function adminTeamReportLinks(cairoTodayIso: string): AdminTeamReportLink[] {

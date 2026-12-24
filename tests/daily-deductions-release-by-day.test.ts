@@ -32,7 +32,7 @@ function draft(partial: Partial<DeductionsCandidateDraft> & Pick<DeductionsCandi
     sourceSystem: "vacation",
     sourceRecordId: "r1",
     employeeHrId: "M-22",
-    employeeName: "Ahmed Sharaf Eldeen",
+    employeeName: "Akram Shokry Eldeen",
     monthKey: "2026-11",
     month: 11,
     year: 2026,
@@ -171,7 +171,7 @@ export async function runDailyDeductionsReleaseByDayTests() {
       deductionDate: date,
       employeeHrId: "M-22",
       employeeHrIdCompact: "M22",
-      employeeName: "Ahmed Sharaf Eldeen",
+      employeeName: "Akram Shokry Eldeen",
       id: `line-${index + 1}`,
       rangeEnd: date,
     }));

@@ -596,13 +596,13 @@ function buildEmployeePortalSections({
         // A Medical Rep's VIEW-ONLY window onto the direct orders their District Manager booked on
         // pharmacies in the rep's own area (owner, 2026-09-24).
         ...(showAreaDirectOrdersTab ? [{ href: "/employee-portals/direct-orders-in-my-area", label: "Area Direct Orders", icon: PackageSearch }] : []),
-        // Satoslim Online Sales — the confidential online-store dashboard: the Marketing Manager and Ahmed Amin
+        // Satoslim Online Sales — the confidential online-store dashboard: the Marketing Manager and OF-0001
         // (owner, 7 Dec 2026). The flag carries canViewSatoslimDashboard in; the page asks it again.
         ...(showSatoslimTab ? [{ href: "/employee-portals/satoslim", label: "Satoslim Online Sales", icon: ShoppingBag }] : []),
-        // Satoslim WhatsApp chats — Ahmed Amin, by HR id (owner, 8 Dec 2026). The flag carries canViewSatoslimChats in;
+        // Satoslim WhatsApp chats — OF-0001, by HR id (owner, 8 Dec 2026). The flag carries canViewSatoslimChats in;
         // the page asks it again.
         ...(showSatoslimChatsTab ? [{ href: "/employee-portals/satoslim/chats", label: "Satoslim WhatsApp Chats", icon: MessageCircle }] : []),
-        // Satoslim comments — Hossam Reda, by HR id (owner, 23 Dec 2026). The flag carries canAnswerSatoslimComments in;
+        // Satoslim comments — A-9, by HR id (owner, 23 Dec 2026). The flag carries canAnswerSatoslimComments in;
         // the page asks it again.
         ...(showSatoslimCommentsTab ? [{ href: "/employee-portals/satoslim/comments", label: "Satoslim Comments", icon: MessageSquareReply }] : []),
       ],
@@ -725,7 +725,7 @@ function buildEmployeePortalSections({
           ? [{ href: "/employee-portals/roi-tracker", label: "ROI Tracker", icon: Target }]
           : []),
         ...(showMarketAwarenessTab ? [{ href: "/employee-portals/market-awareness", label: "Market Awareness", icon: Sparkles }] : []),
-        // Dr. Rasha's two sheets (2026-11-10): the Product Manager fills both; his managers read them.
+        // A-8's two sheets (2026-11-10): the Product Manager fills both; his managers read them.
         ...(showMarketingFunctionsTab ? [{ href: "/employee-portals/marketing-functions", label: "Marketing Functions", icon: ClipboardList }] : []),
         ...(showMarketingFeedbackTab ? [{ href: "/employee-portals/marketing-feedback", label: "Field Visit Feedback", icon: ClipboardCheck }] : []),
         ...(showMarketingFunctionsTab ? [{ href: "/employee-portals/clinical-trials", label: "Clinical Trials", icon: FlaskConical }] : []),
@@ -850,7 +850,7 @@ function EmployeePortalHeaderDate() {
 }
 
 /**
- * "Good morning, Ahmed" by Cairo's clock — and, when the connection drops, the warning instead,
+ * "Good morning, OF-0001" by Cairo's clock — and, when the connection drops, the warning instead,
  * because a rep in the field needs to know BEFORE he taps Save. Before mount it reads "Employee
  * Portal" exactly as the server rendered it, so the first client pass matches the HTML.
  *

@@ -16,14 +16,14 @@
 //   3. Every reply passes the same word check as the owner's own edits (`supportForbiddenTextProblems`): no
 //      distance, GPS, metres, tracking, flags, reviewers, deductions or penalties, and no ask for a password.
 //      A reply that fails is never sent; the chat goes to the owner instead.
-//   4. A hand-over is never Claude's sentence: the desk saves it and then sends the fixed "passed to Omar Gawish"
+//   4. A hand-over is never Claude's sentence: the desk saves it and then sends the fixed "passed to the owner"
 //      text (wording.ts), so "passed on" is said only after it is true.
 //   5. A private matter (pay, a deduction, a penalty, resigning, dismissal) is never discussed: it is a hand-over.
 //
 // THE GUIDE MODE (owner, 9 Dec 2026): any other question a medical rep asks about Phoenix — "either you answer him,
-// or you help him, or you guide him, and the last thing, you make him talk to Omar Gawish". Claude is handed only
+// or you help him, or you guide him, and the last thing, you make him talk to the owner". Claude is handed only
 // the guide pages the owner approved, for the screens a rep has (assistant-guide.ts), and walks him through them
-// one step at a time. A question they cannot answer is a hand-over to Omar Gawish.
+// one step at a time. A question they cannot answer is a hand-over to the owner.
 
 import type { SupportBotLanguage } from "@/lib/support-bot/rules";
 import {

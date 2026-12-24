@@ -988,7 +988,7 @@ export async function getMyApprovalHistory(
       // manager_decision_by_hr_id column (only direct_manager is). Query the
       // steps table directly so the secondary manager sees their history too.
       // EVERY step key is read, not just those two (owner, 2026-10-26): the request row stores the
-      // direct manager's id as typed at the time, and it drifts — Hany Saad's leave carries "AA"
+      // direct manager's id as typed at the time, and it drifts — PD-0001's leave carries "AA"
       // there while the step is his own A-12 — so the request feed alone misses a request the
       // viewer really decided, and only the steps table, keyed on the approver, finds it. A request
       // in both feeds is listed once. The request's `status` rides along: it is the FINAL outcome.
@@ -1059,7 +1059,7 @@ export async function getMyApprovalHistory(
     for (const row of plans.value.data ?? []) {
       // A District Manager plan has no CEO stage, so a header CEO stamp on one is never this
       // viewer's decision — it must not put the row in his history, nor date it. The one exception
-      // is the second approver of the DMs reporting to Hany Saad (second-approver.ts): his own
+      // is the second approver of the DMs reporting to PD-0001 (second-approver.ts): his own
       // stamp on those plans is a real decision and belongs in his history.
       const ceo = resolvePlanCeoDecision(row.employee_job_title, row.ceo_decision_at, row.ceo_decision_by_hr_id, row.manager_hr_id);
       const isMgrDecider = decidedByMe(row.manager_decision_by_hr_id);

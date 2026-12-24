@@ -597,16 +597,16 @@ export function readsFieldHeardByProduct(viewer: Pick<PhoenixCrmViewer, "role">)
 
 /**
  * 🔒 THE DOUBLE VISITOR READS THE VISITS HE WAS ON — and for a product manager that is a report about
- * HIMSELF and nobody else (owner, 2026-10-07: *"nada abdullah yesterday submitted double visits with
- * ahmed sharaf those visists are not appearing in his data also check all double visists are
+ * HIMSELF and nobody else (owner, 2026-10-07: *"[B-91] yesterday submitted double visits with
+ * [B-155] those visists are not appearing in his data also check all double visists are
  * appearing to the double visitor"*).
  *
  * A manager already reads his own double and chain visits on "Double and chain visits", because the
  * rep's seat is inside his downward scope. A PRODUCT manager holds no seat in the sales organogram at
  * all, so `scopeTerritories` is empty for him and every visit, team, plan and report route answered
  * him with nothing — the visits he personally rode existed in his column of the row and on no screen
- * he could open. Measured on production the day he said so: 11 visits, 8 of them Nada Abdullah's with
- * Ahmed SharafEldeen on 2026-10-06.
+ * he could open. Measured on production the day he said so: 11 visits, 8 of them B-91's with
+ * B-155 on 2026-10-06.
  *
  * 🔴 IT IS HIS OWN ROW AND NOTHING ELSE — the loader passes HIS hr id alone, so this is not a widened
  * team board and it adds no line, area or rep comparison to the one report the 2026-10-02 ruling gave
@@ -740,7 +740,7 @@ export function assertUnplannedVisitApprover(
 // ── Asking to edit a sent week: the manager, then SFE — and the Administrator may decline ───────
 
 /**
- * The Administrator — Omar Gawish himself (owner, 2026-10-08: "call it the Administrator"). Compared as a
+ * The Administrator — the owner himself (owner, 2026-10-08: "call it the Administrator"). Compared as a
  * PERSON, never as a raw id: he also signs in as the system console, which is the same human
  * (identity-aliases.ts).
  *
@@ -1015,7 +1015,7 @@ export function canDecideValidationReviews(viewer: PhoenixCrmViewer): boolean {
 
 /**
  * Who READS the company Place checks board: the Super Admin, who decides it, and the SFE Manager, who
- * recommends on it (owner, 2026-11-19: "in place checks make Khaled Bedair only able to recommend
+ * recommends on it (owner, 2026-11-19: "in place checks make A-2 only able to recommend
  * validation or not recommend, never able to take a decision, and the recommended by him goes separately
  * in a separate page for admin decision"). Never a test account.
  *
@@ -1307,7 +1307,7 @@ const REGIONAL_TEAM_REPORT_TIERS = new Set(["RSM"]);
 
 /**
  * Who opens the Regional Sales Manager's team reports — Visits — Yesterday and Today, District Managers'
- * Plans and the Weekly Sheet (owner, 2026-11-08, for Dr. Hany Saad's list: "we are talking here in the
+ * Plans and the Weekly Sheet (owner, 2026-11-08, for PD-0001's list: "we are talking here in the
  * regional sales manager account only"). A viewer holding a Regional Sales Manager SEAT, and nobody else:
  * not a District Manager, not the National Sales Manager, not the CEO, not a rep. His test account mirrors
  * his seat, so the owner checks the pages through it.
@@ -1330,7 +1330,7 @@ export function regionalTeamRepSeats(viewer: PhoenixCrmViewer): OrgSeat[] {
 const DISTRICT_TEAM_REPORT_TIERS = new Set(["DM", "ACTING_DM"]);
 
 /**
- * Who opens the team reports over their OWN district (owner, 2026-11-09: "all shortcuts we built for Hany, build
+ * Who opens the team reports over their OWN district (owner, 2026-11-09: "all shortcuts we built for PD-0001, build
  * it for all district managers, but every one based on his scope"): a viewer holding a District Manager or an
  * acting District Manager seat. Never the line's "Others" pseudo seat — it is not a team.
  *
@@ -1355,7 +1355,7 @@ export function readsRegionOrDistrictReports(viewer: PhoenixCrmViewer): boolean 
 
 /**
  * The same three team reports over the WHOLE COMPANY, for the Super Admin (owner, 2026-11-11: "add for the admin the
- * reports u added to hany saad in his overview dashboard"). They open in the admin shell (/admin/field-crm/…) from the
+ * reports u added to [PD-0001] in his overview dashboard"). They open in the admin shell (/admin/field-crm/…) from the
  * Team Reports band on /admin; the portal pages keep `readsRegionOrDistrictReports` and still send the Super Admin home.
  *
  * 🔴 THE SUPER ADMIN ALONE — never the CEO or the SFE Manager, whom the RSM's own gate already left out on purpose.
@@ -1384,7 +1384,7 @@ export function teamReportRepSeats(viewer: PhoenixCrmViewer): OrgSeat[] {
  * The worlds a Regional Sales Manager team report reads (Visits — Yesterday and Today, District Managers' Plans,
  * the Weekly Sheet): a real viewer the real one; a `TEST-` login the real team AND its own test work beside it,
  * the way every report does for one (`docs/test-accounts.md`, "Reports"). Read in the test world alone, the test
- * account mirroring Dr. Hany Saad showed every rep at zero and every plan empty (owner, 2026-11-09).
+ * account mirroring PD-0001 showed every rep at zero and every plan empty (owner, 2026-11-09).
  */
 export function regionalReportWorlds(viewer: Pick<PhoenixCrmViewer, "isTestPersona">): boolean[] {
   return viewer.isTestPersona ? [false, true] : [false];

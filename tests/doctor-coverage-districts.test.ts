@@ -327,7 +327,7 @@ export function runDoctorCoverageDistrictTests() {
   // District Manager, because he owns a brand rather than a territory of reps — but never pull his
   // row out of the rep table the way a manager is pulled. His own board access is scoped to his
   // product line and built from this same table, so removing him here would take his own view away
-  // along with the false alarm. Production, 2026-08: Ahmed Sharaf (B-155), 17 campaign calls, no
+  // along with the false alarm. Production, 2026-08: B-155, 17 campaign calls, no
   // list since at least June.
   const productManager = buildDoctorCoverageBoard([visit({ contact_crm_id: 501 })], MONTH, {
     campaignVisits: [
@@ -349,7 +349,7 @@ export function runDoctorCoverageDistrictTests() {
     planRows: [plan({ contact_crm_id: 501 })],
     repNameByHrId: new Map([
       ["m-1", "Rep One"],
-      ["pm-1", "Ahmed Sharaf"],
+      ["pm-1", "Akram Shokry"],
     ]),
   });
   assert.deepEqual(

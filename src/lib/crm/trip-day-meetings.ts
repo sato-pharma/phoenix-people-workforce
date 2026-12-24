@@ -1,7 +1,7 @@
 /**
  * A MEETING DAY IS A WORKED TRIP DAY — never "no field activity".
  *
- * Owner, 2026-11-07, on Weaam Gweed's 5 Oct 2026 trip to the Sheraton head office, whose only CRM
+ * Owner, 2026-11-07, on AI-0013's 5 Oct 2026 trip to the Sheraton head office, whose only CRM
  * entry was a Meeting: "since meeting not field work do not flag as no field work, and especially
  * that the meeting and expense in Sheraton in head office". The trip had been stamped "no activity"
  * at its departure photo, before the meeting was saved, and the approver read "she did nothing" on
@@ -18,7 +18,7 @@
  *
  * TRAINING AND CONFERENCE COUNT AS MEETINGS TOO (owner, 23 Nov 2026: "Count them as meetings", then
  * "Count them there too" for these older trip screens, after the 19 Nov training in Cairo and
- * Weaam's Hurghada conference read as days with nothing done): Training (-9), the training the
+ * AI-0013's Hurghada conference read as days with nothing done): Training (-9), the training the
  * vendor sent as "Unknown" (-16, owner ruling 2026-09-17: the same activity) and Conference (-1).
  * Phoenix CRM serves its own Training and Conference under -9 and -1, so Expense Approvals
  * (approvals/field-evidence.ts) and these screens read one rule. Admin work, Travelling, Health day,

@@ -26,7 +26,7 @@ Regional Sales Manager reads the region and a District Manager reads the distric
 
 ## The Super Admin's copy (2026-11-11)
 
-Owner: "add for the admin the reports u added to hany saad in his overview dashboard". The Super Admin's overview
+Owner: "add for the admin the reports u added to [PD-0001] in his overview dashboard". The Super Admin's overview
 (`/admin`, `system-admin-overview.tsx`) carries a **Team Reports** band, one tile per report in PD-0001's order and
 words (`adminTeamReportLinks`), every one over the whole company and in the admin shell:
 

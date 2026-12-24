@@ -373,7 +373,7 @@ export function runPayrollCopilotTests() {
 
   // --- deterministic parser ---------------------------------------------------
   const candidates = [
-    { hrId: "B-100", name: "Ahmed Sharaf" },
+    { hrId: "B-100", name: "Akram Shokry" },
     { hrId: "B-142", name: "Mona Ali" },
   ];
   const bonusActions = parseDeterministic("give B-100 a 2000 bonus", { candidates });

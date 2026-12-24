@@ -1,8 +1,8 @@
 // Who a winner IS today, as opposed to what the row said the day it was written.
 //
 // THE DEFECT (owner audit of the Early Birds page, 2026-10-26). The Hall of Fame printed "—" in the
-// area slot of 90 of 125 winners and showed the same rep under two spellings ("Mostafa Saied" and
-// "Mostafa Saied Basiouny Hamd"). Both come from one fact: `early_birds_winners` is a FROZEN copy
+// area slot of 90 of 125 winners and showed the same rep under two spellings ("B-177" and
+// "B-177"). Both come from one fact: `early_birds_winners` is a FROZEN copy
 // (the announcement is copied, never joined, so a later transfer cannot relabel a past crown), and
 // the copy was thin. A fortnight confirmed automatically carried no area and no display name at all,
 // and one confirmed by the manager took both from the ACTIVE-only directory, so a rep who had since

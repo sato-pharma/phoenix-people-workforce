@@ -6,13 +6,13 @@
 // dropdown this replaces rendered 30 people and **16 of them could not be told apart from their own
 // label**:
 //
-//     Mina Farouk    · District Sales Manager · Cairo
-//     Momen Shehata  · District Sales Manager · Cairo        <- a different line, same words
-//     Mahmoud Eldaly · District Sales Manager · Giza
-//     Sameh El Hoseiny · District Sales Manager · Giza
-//     Taha Mohamed Taha · District Sales Manager · Giza      <- three Gizas, nothing to choose on
+//     B-116    · District Sales Manager · Cairo
+//     AI-0001  · District Sales Manager · Cairo        <- a different line, same words
+//     AI-0007 · District Sales Manager · Giza
+//     B-117 · District Sales Manager · Giza
+//     B-94 · District Sales Manager · Giza      <- three Gizas, nothing to choose on
 //     Ali Moh Ali    · National Sales Manager · Egypt
-//     Amr Naguib     · National Sales Manager · Egypt        <- and the NSM is held once PER LINE
+//     B-122     · National Sales Manager · Egypt        <- and the NSM is held once PER LINE
 //
 // The company runs one District Manager per line per region, so the LINE is the only discriminator
 // there is — and the old label did not carry it. Three more read as a bare "District Sales Manager"

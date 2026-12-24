@@ -182,7 +182,7 @@ function personName(people: Record<string, string>, hrId: string | null | undefi
   return people[id] ?? UNNAMED_USER_LABEL;
 }
 
-/** "Omar Gawish · 18 Sept 2026, 15:53", either half alone, or null when there is neither. */
+/** "the owner · 18 Sept 2026, 15:53", either half alone, or null when there is neither. */
 function byLine(name: string | null, at: string | null | undefined): string | null {
   const when = cairoStamp(at);
   if (name && when) return `${name} · ${when}`;

@@ -6,30 +6,30 @@
  *
  * ── Who the owner named (2026-10-05) ────────────────────────────────────────────────────────────
  *
- *   "the main user of this function will be Dr. Sahar Khalil the R&D manager and of course the CEO
- *    and the system administrator as usual … and the R&D supervisor … Reham, let her get access but
- *    read only … and the finance manager, Mr. Ahmed El Maraghi, also open to him, read only, read
+ *   "the main user of this function will be AB the R&D manager and of course the CEO
+ *    and the system administrator as usual … and the R&D supervisor … OF-0004, let her get access but
+ *    read only … and the finance manager, [B-185], also open to him, read only, read
  *    only."
  *
  * | Person            | HR id     | App role        | Shell  | Level |
  * | ----------------- | --------- | --------------- | ------ | ----- |
- * | Omar Gawish       | `B-10`    | Super Admin     | admin  | full  |
- * | Anwar Gaweesh     | `AA`      | CEO             | admin  | full  |
- * | Ahmed Al Maraghi  | `B-185`   | Finance Manager | admin  | read  |
- * | Dr. Sahar Khalil  | `AB`      | Manager         | PORTAL | full  |
- * | Reham Elwiy       | `OF-0004` | Employee        | PORTAL | read  |
+ * | the owner       | `B-10`    | Super Admin     | admin  | full  |
+ * | the CEO     | `AA`      | CEO             | admin  | full  |
+ * | B-185  | `B-185`   | Finance Manager | admin  | read  |
+ * | AB  | `AB`      | Manager         | PORTAL | full  |
+ * | OF-0004       | `OF-0004` | Employee        | PORTAL | read  |
  *
  * ── Why the gate is a named list and NOT a grant to `Manager` / `Employee` ───────────────────────
  *
- * Dr. Sahar's app role is `Manager`, which has two holders — her and Samaa Mosaad, the QPPV — and
- * Reham's is `Employee`, which is the entire company. Granting `production_planning` to either role
+ * AB's app role is `Manager`, which has two holders — her and A-3, the QPPV — and
+ * OF-0004's is `Employee`, which is the entire company. Granting `production_planning` to either role
  * would make this list the only thing standing between the company and a screen carrying raw-material
  * prices and order costs. And this list is not read by `canAccess`, the sidebar, the command palette,
  * Modules Control, or anything written next year: every one of those would answer "yes, for the whole
  * company."
  *
  * So the matrix grants those two roles NOTHING and the door is this helper. The failure mode is the
- * one worth having: if the list is wrong, Dr. Sahar gets a 403 — loud, and fixed in one line — rather
+ * one worth having: if the list is wrong, AB gets a 403 — loud, and fixed in one line — rather
  * than the whole company quietly reading his costs.
  *
  * HR ids are compared with `hrIdsMatch`, never `===`: production stores them in mixed case, so `===`
@@ -42,12 +42,12 @@ export type ProductionPlanningLevel = "full" | "read" | "none";
 
 /**
  * Draft and commit a plan, record a run, edit the materials, the formula, the prices and the
- * settings. Omar Gawish (B-10), Anwar Gaweesh (AA) and Dr. Sahar Khalil (AB).
+ * settings. The owner (B-10), the CEO (AA) and AB (AB).
  */
 export const PRODUCTION_PLANNING_FULL_CONTROL_HR_IDS: readonly string[] = ["B-10", "AA", "AB"] as const;
 
 /**
- * Read everything and take the workbook; change nothing. Ahmed Al Maraghi (B-185) and Reham Elwiy
+ * Read everything and take the workbook; change nothing. B-185 and OF-0004
  * (OF-0004) — "now only read only access", with her upgrade left to a Settings row rather than a
  * deployment (see `prodplan_access_grants`).
  */

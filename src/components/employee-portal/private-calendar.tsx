@@ -445,7 +445,7 @@ function employeeOptionLabel(employee: { fullName: string; hrId: string; jobTitl
  * mention names … when I press on the day, the details appear down"). Every customer, address and per-visit card is
  * the Daily Timeline's.
  *
- * Owner, 2026-10-29, in Phoenix words: the bold line is "Double visit with Hana Abdelaziz" (never iReports360's
+ * Owner, 2026-10-29, in Phoenix words: the bold line is "Double visit with B-110" (never iReports360's
  * "Double · Regular"), then planned or unplanned, then ONE plain counts line "AM 1 · PM 7 · PH 0" where every figure
  * wears the same ink (the pharmacy count no longer shouts in violet), then the brick and the area.
  * Every name that may be Arabic sits in a `bdi`, so the browser's bidirectional rules never reorder it across a dot.

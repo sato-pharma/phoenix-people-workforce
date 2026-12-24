@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
  * cash is a different event that must never move that month. Two controls make that visible to the
  * person using them, not just true in the service.
  *
- * Only Finance (Ahmed El Maraghy) and Super Admin get the form; everyone else — the CEO, the
+ * Only Finance (B-185) and Super Admin get the form; everyone else — the CEO, the
  * requesting rep, the SFE Manager — sees the figures read-only, which is why a rep can see whether
  * their own order has been settled without being able to claim it has.
  *

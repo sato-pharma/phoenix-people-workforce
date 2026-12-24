@@ -14,8 +14,8 @@
 // Pedia carries BOTH an open Medical Representative seat and an open District Sales Manager seat.
 // In the flat list this replaces, those two rows read:
 //
-//     Behira 1  |  Alex-BHR · Hany Saad
-//     Behira 1  |  Alex-BHR · Hany Saad        <- a different SEAT, every visible word identical
+//     Behira 1  |  Alex-BHR · PD-0001
+//     Behira 1  |  Alex-BHR · PD-0001        <- a different SEAT, every visible word identical
 //
 // I read that as a duplicated row myself before checking the table. Sending a district manager's CV
 // to the rep vacancy files it under the wrong seat, and nothing downstream can tell. With the title

@@ -3,7 +3,7 @@
 /**
  * The Talent Acquisition seat's landing page.
  *
- * WHOSE PAGE AND WHY IT IS NOT `HrCommandCenter`. Yomna Gamal, Talent Acquisition Specialist, first
+ * WHOSE PAGE AND WHY IT IS NOT `HrCommandCenter`. HR-011, Talent Acquisition Specialist, first
  * day Sunday 18 October 2026. The owner's instruction on 13 October 2026: *"donot touch photo or
  * identity banner and from scratch build her overview landing page … totally donot show employee
  * requests"*, then, with her handbook attached, *"here is her job description and kpis tailor based

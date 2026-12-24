@@ -45,7 +45,7 @@ const JOB_FUNCTION_BY_TITLE: Record<string, PhoenixRole> = {
   nsm: "National Sales Manager",
   "product manager": "Product Manager",
   // A SENIOR Product Manager is a Product Manager with a seniority grade, not a different job
-  // (B-10's promotion of Nourhan Abdelmoniem, 2026-11-20). She keeps the same line, the same
+  // (B-10's promotion of AI-0037, 2026-11-20). She keeps the same line, the same
   // seat and the same app role, so every rule keyed off the job FUNCTION must land where it did
   // the day before. Without this the title falls through to normalizeRole and classifies as the
   // baseline "Employee", which is silent and wrong, as the senior-DM entry above documents.

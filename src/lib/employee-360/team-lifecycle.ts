@@ -62,7 +62,7 @@ const TEAM_MANAGER_CATEGORIES = new Set<Employee360RoleCategory>(["district-mana
 /**
  * Split the subject's subtree into the Medical Reps and the district/regional managers beneath him.
  * The subject himself is never his own team member, and a person listed twice is counted once.
- * Only the people working today are on the team (2026-10-27): Dina Hamdy's page read "Plans 3 / 10" because six
+ * Only the people working today are on the team (2026-10-27): B-12's page read "Plans 3 / 10" because six
  * people who had left still named her as their manager; her team is four, so the true figure is 3 / 4.
  * Pure, so the membership rule is pinned without a database.
  */
@@ -153,7 +153,7 @@ export async function getEmployee360TeamLifecycle(input: {
   // Probation — the tracker's rule (probation/service.ts): the field roles, Medical Reps and the District,
   // Regional and National Sales Managers (owner, 13-14 Nov 2026), so a manager on the team who is still in
   // their first 90 days is listed too. Days left counted on the Cairo calendar by the canonical helper. A
-  // hand-rolled UTC count here read 5 for Dina where the tracker reads 2.
+  // hand-rolled UTC count here read 5 for B-12 where the tracker reads 2.
   const today = input.now ? new Date(input.now) : new Date();
   const probationReps: TeamProbationRep[] = [];
   for (const e of teamPeople) {
@@ -328,7 +328,7 @@ async function fetchFieldDiscipline(
       const batch = compactKeys.slice(i, i + 100);
       // Unified Deductions module: a confirmed no-activity day is category `no_records_activity` (legacy
       // deduction_type = "no_activity"). The `crm` category is a CRM-data deduction, not an absence — counting it
-      // here put three people on Dina's "No-activity flags" tile who had no no-activity day at all (2026-10-27).
+      // here put three people on B-12's "No-activity flags" tile who had no no-activity day at all (2026-10-27).
       const { data, error } = await getSupabaseAdmin()
         .from("deductions_candidates")
         .select("employee_hr_id_compact, dates")

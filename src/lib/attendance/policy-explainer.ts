@@ -292,7 +292,7 @@ function graceRows(input: {
 
 /**
  * The policy's name as its employee reads it. A policy written for ONE person (target_type
- * employee_hr_id) is stored under an administrator's label such as "Ali Elsayed (A-12)" — an HR id
+ * employee_hr_id) is stored under an administrator's label such as "A-12" — an HR id
  * and a spelling the portal never prints. That policy is introduced by the employee's portal display
  * name instead; every other policy keeps its stored name.
  */

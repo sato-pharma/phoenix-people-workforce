@@ -5,9 +5,9 @@
 // compared that number against the shop in front of the rep at the moment he typed it. Both real
 // incidents were transcription errors on shops standing beside the doctor:
 //
-//   2026-09-29  Samaa Shalaby  typed 443359  (احمد عبدالشافى, Haram/Faisal, Giza)
+//   2026-09-29  AI-0014        typed 443359  (احمد عبدالشافى, Haram/Faisal, Giza)
 //                              meant 442359  (اسعد جديدة, ناحية نشوة, الزقازيق)   — ONE DIGIT
-//   2026-09-23  Taha AboElftouh typed 1510270 (a real pharmacy in Sherbin, Dakahlia)
+//   2026-09-23  B-94 typed 1510270 (a real pharmacy in Sherbin, Dakahlia)
 //                              while standing at house 75 of his doctor's own street in 6th of
 //                              October City — 59 m from the doctor
 //
@@ -99,7 +99,7 @@ export function normalizePlaceName(value: string | null | undefined): string {
  * The two sides speak different languages: Google reverse-geocodes the rep's position into ENGLISH
  * ("Zagazig, Al-Sharqia Governorate") while the distributor's reference import is ARABIC
  * ("الزقازيق", "الشرقية"). A raw string comparison therefore matches nothing across that boundary —
- * the first version of this module scored Samaa's own capture as `elsewhere` against the very code
+ * the first version of this module scored AI-0014's own capture as `elsewhere` against the very code
  * that belonged to it, which its test caught.
  *
  * GOVERNORATE goes through `resolveGovernorate`, the repository's single canonical place vocabulary

@@ -55,7 +55,7 @@ import {
 } from "../src/lib/marketing-functions/vocabulary.ts";
 
 // Monthly Marketing Functions and the Marketing Field Visit Feedback (owner, 2026-11-10). The people
-// are the live chain: Ahmed Sharaf (B-155, Product Manager) → A-8 (Group Product
+// are the live chain: B-155 (Product Manager) → A-8 (Group Product
 // Manager) → A-9 (Marketing Manager) → the CEO.
 
 const ABDELNASER = { role: "Product Manager" as PhoenixRole, hrId: "B-155" };

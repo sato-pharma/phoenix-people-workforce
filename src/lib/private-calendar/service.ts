@@ -163,7 +163,7 @@ function decorateItemsWithEmployeeMetadata(items: PrivateCalendarItem[], employe
       employeeJobTitle: employee.jobTitle,
       employeeLineName: employee.lineName,
       // The directory's display name wins over the one a source row carries: a vacation row
-      // stores the legal name the request was filed under ("Mina Farouk Nawar Rizkallah"),
+      // stores the legal name the request was filed under ("B-116"),
       // which made one person read as two different people across a team calendar.
       employeeName: employee.fullName || item.employeeName,
       managerName: employee.managerName,
@@ -536,8 +536,7 @@ export async function getPrivateCalendarWorkspace(input: {
       // employee and date range alone — nothing loaded beside it feeds it — so it loads with the
       // sources instead of after them. Each employee's read still falls back to none on failure.
       disputesPromise,
-      // EVERY Phoenix CRM visit in full, not only a manager's own (owner, 2026-10-21: "everyone, exactly as Mina
-      // Farouk") — hung on the entry that already counts it, never an entry of its own. Best-effort: none on failure.
+      // EVERY Phoenix CRM visit in full, not only a manager's own (owner, 2026-10-21: "everyone, exactly as B-116") — hung on the entry that already counts it, never an entry of its own. Best-effort: none on failure.
       loadPrivateCalendarVisitDetails(scopeHrIds, start, end),
       deductionCorrectionsPromise,
       messagesPromise,

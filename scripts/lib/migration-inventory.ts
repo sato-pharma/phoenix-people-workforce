@@ -2670,7 +2670,7 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   "20261119143529_outstation_release_claim_to_payroll_atomically.sql",
   "20261119163918_late_expense_reservations_replace_atomically.sql",
   // A duplicate merge never joins two people the owner split (owner, 23 Nov 2026: the 13 November bulk merge
-  // re-joined the two أحمد محمد الصباغ on Aya Ibrahim's list, El Bagour and Sers El Layan, a month after his split).
+  // re-joined the two أحمد محمد الصباغ on B-7's list, El Bagour and Sers El Layan, a month after his split).
   // Applied 2026-11-23 through scripts/apply-sql-file.mjs, staging then production — the standing route, since the
   // merge body contains `delete` — which writes NO ledger row. Read back on ozucdzovmcqvepbozvqf (project name
   // Phoenix HR) and on cifwmndunmlxjhyjugxa straight after, md5(prosrc) equal to the file's bodies as-is LF on
@@ -2795,7 +2795,7 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // 7980777a78f7723fcebe98924b34ee02 on both, equal to the file's own body; not executable by anon or
   // authenticated; production's list 14 rows, 4,597 ms. Re-applying is a no-op (`create or replace`).
   "20261212133000_sos_unmapped_customers_answers_in_seconds.sql",
-  // Managers' plans and the Conflict Request (owner, 13 Dec 2026: "implement this", on Hossam Reda's email "Plan
+  // Managers' plans and the Conflict Request (owner, 13 Dec 2026: "implement this", on A-9's email "Plan
   // alignment"). One new empty table, public.phoenix_crm_manager_plan_conflicts; no existing row touched. The Supabase
   // MCP rejected its credential (HTTP 401), so it was applied through scripts/apply-sql-file.mjs, staging then
   // production, which writes NO ledger row (file md5 d44dee31318640489cd18d1b5c27f2b2). Read back from pg_class on

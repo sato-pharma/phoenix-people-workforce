@@ -53,7 +53,7 @@ export const ORG_TITLE_ACRONYMS: ReadonlySet<string> = new Set([
   // fixed point of itself is a trap waiting for the first caller that re-normalizes a display name.
   "r&d",
   "sfe",
-  // `TMM`, Toll Manufacturing Manager — Dr. Sahar Khalil's title is "Toll Manufacturing Manager (TMM)"
+  // `TMM`, Toll Manufacturing Manager — AB's title is "Toll Manufacturing Manager (TMM)"
   // since 2026-11-10 (owner). Matched inside its brackets by isOrgAcronym below.
   "tmm",
 ]);

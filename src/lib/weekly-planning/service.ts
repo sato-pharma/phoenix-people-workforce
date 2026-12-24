@@ -2809,8 +2809,7 @@ export type ApproverPlanStage = "manager" | "ceo";
  *     plan has no manager_hr_id at all, the CEO — see assertManagerReviewer's null-manager
  *     fallback).
  *   • manager_approved → CEO stage, only for the actual CEO — EXCEPT a District Manager plan whose
- *     manager has a configured second approver (second-approver.ts: the DMs reporting to Hany
- *     Saad), where that stage is Ali Mohamed Ali's and the CEO has no turn at all.
+ *     manager has a configured second approver (second-approver.ts: the DMs reporting to PD-0001), where that stage is A-12's and the CEO has no turn at all.
  * Super Admin has NO standing bypass here (owner-confirmed: he cannot act on someone else's
  * turn — only where he's personally the assigned manager, which hrIdsMatch already covers, or
  * at the final HR-acknowledge stage, handled separately by acknowledgeEmployeePlan/isHrReviewer).
@@ -4046,8 +4045,8 @@ export async function decideEmployeePlan(access: AccessContext, planId: string, 
   // Representative title (isDistrictManagerPlanSubmitter). Resolved once: the guards below and the
   // cascade both turn on it.
   const isDistrictManagerPlan = isDistrictManagerPlanSubmitter(plan.employee_job_title, await authRoleForHrId(plan.employee_hr_id));
-  // The DMs reporting to Hany Saad take a second stage: Hany's approval rests at manager_approved
-  // and Ali Mohamed Ali decides it (second-approver.ts, owner 2026-09-20) instead of it landing on
+  // The DMs reporting to PD-0001 take a second stage: PD-0001's approval rests at manager_approved
+  // and A-12 decides it (second-approver.ts, owner 2026-09-20) instead of it landing on
   // final_approved in one decision.
   const hasSecondApprover = planHasSecondApprover(plan.manager_hr_id, isDistrictManagerPlan);
   if (input.action.startsWith("manager_")) {
@@ -4092,7 +4091,7 @@ export async function decideEmployeePlan(access: AccessContext, planId: string, 
   // manager_approved, waiting on a CEO stage a DM plan does not have.
   //
   // The one exception is a DM whose manager has a second approver (hasSecondApprover above): that
-  // plan is NOT bypassed — Hany's approval rests at manager_approved for Ali's decision.
+  // plan is NOT bypassed — PD-0001's approval rests at manager_approved for A-12's decision.
   const bypassCeo = input.action === "manager_approve" && isDistrictManagerPlan && !hasSecondApprover;
 
   // The next status is computed client-side for the audit-log entry and the

@@ -1,6 +1,6 @@
 "use client";
 
-// THE FIELD COACHING BOARD (owner, 13 Dec 2026, part D — Salma Labib follows every District Manager's
+// THE FIELD COACHING BOARD (owner, 13 Dec 2026, part D — OF-0006 follows every District Manager's
 // coaching). A tab beside the Rep Development list for the Training Manager and the managers above the
 // District Managers (access.ts, canOpenFieldCoachingBoard). One month at a time, narrowed by line and
 // by region:

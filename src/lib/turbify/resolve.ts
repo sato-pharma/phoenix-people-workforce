@@ -394,7 +394,7 @@ export type ExistenceReading =
  * SUBSTRING match, so searching the full address `el.sayed@satopharma.com` returns the row for
  * `adel.sayed@satopharma.com` — a different employee, whose address literally contains the one
  * asked about ("ad" + "el.sayed@satopharma.com"). That is ONE row, so a count-based reader called it
- * EXISTS and the robot refused to create El Sayed Rady's mailbox for ever, blaming Phoenix's record
+ * EXISTS and the robot refused to create PD-0023's mailbox for ever, blaming Phoenix's record
  * while Phoenix was right. The same shape in reverse is worse: a real new hire whose address is a
  * substring of somebody else's would be silently skipped.
  *
@@ -458,7 +458,7 @@ export const MAILBOX_ROW_QUERY = "tr, [role=row]" as const;
  * Read one row per mailbox out of the DOM, taking each address from ITS OWN CELL.
  *
  * 🔴 NOT FROM THE ROW'S TEXT. The row renders the display name immediately before the address with
- * no separator, so `(row.textContent)` reads "Ahmed Mohamed Abd-Elnaimahmed.mohamed@satopharma.com"
+ * no separator, so `(row.textContent)` reads "AI-0026-Elnaimahmed.mohamed@satopharma.com"
  * and an email pattern over that string matches `Abd-Elnaimahmed.mohamed@satopharma.com` — an
  * address that belongs to nobody. Every row then fails to match the address asked about, and a
  * mailbox that plainly exists reads as absent. Measured on production 2026-10-03.

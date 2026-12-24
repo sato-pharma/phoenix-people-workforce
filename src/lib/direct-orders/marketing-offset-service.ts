@@ -62,7 +62,7 @@ type PharmacyRow = { id: string; pharmacy_name: string | null; doctor_name: stri
 
 function assertCanSettle(access: AccessContext) {
   if (!canRecordDirectOrderCollection(access)) {
-    throw forbiddenError("Forbidden: only Finance (Ahmed El Maraghy) or a System Admin can settle a request against a direct order.");
+    throw forbiddenError("Forbidden: only the Finance and Admin Manager or a System Admin can settle a request against a direct order.");
   }
 }
 

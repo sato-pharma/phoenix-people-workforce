@@ -14,9 +14,9 @@
 // The measurement that shaped it, taken against production the same morning. 36 CVs have been pushed
 // to 9 managers. Two people hold a National Sales Manager seat:
 //
-//   a-12   Ali Mohamed Ali Elsayed  — 17 pushed to him, and beneath him: b-94 (7), pd-0001 (2),
+//   a-12   A-12  — 17 pushed to him, and beneath him: b-94 (7), pd-0001 (2),
 //                                      pd-0010 (1), plus b-23 and b-154 with none.
-//   ai-0008 Magdy El Senosey        —  1 pushed to him, and beneath him: b-12 (4), plus six DSMs
+//   ai-0008 AI-0008        —  1 pushed to him, and beneath him: b-12 (4), plus six DSMs
 //                                      with none.
 //
 // Two things in that shape decide the design:

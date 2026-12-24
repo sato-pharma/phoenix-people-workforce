@@ -712,7 +712,7 @@ export function DirectOrderSubmitForm({ products, areas, bricks, distributors, c
                 setBonus(payload.bonus);
               }
               // The pharmacy the invoice names, when the master database confirmed it (owner,
-              // 2026-09-14). This used to be shown and then dropped: Weaam's invoice matched
+              // 2026-09-14). This used to be shown and then dropped: AI-0013's invoice matched
               // PharmaOverseas 1533756 four times, she registered the pharmacy by hand, and it was
               // saved with no code at all. Routing it through the ordinary pick means the server
               // re-reads the customer map by the pair and reuses a Phoenix pharmacy already holding

@@ -584,7 +584,7 @@ function finalizeSlice<Target extends number | null>(
  * whatever its speciality says. The same rule `isPharmacyVisitRow` (crm/visit-count-buckets.ts) has
  * applied since 2026-10-04; this board kept reading the speciality alone, and a pharmacy a rep added in
  * Phoenix has none — measured on production 2026-10-22, 257 October Phoenix pharmacy calls had a NULL
- * speciality and landed in "unspecified", in no lane at all (35 of them Mariam Younan's). No
+ * speciality and landed in "unspecified", in no lane at all (35 of them AI-0023's). No
  * iReports360 row carries `ampm = 'Pharmacy'`, so no vendor figure moves.
  */
 export function isPharmacyVisit(visit: VisitForCallRate): boolean {

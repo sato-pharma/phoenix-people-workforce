@@ -52,12 +52,12 @@ export const PHARMACY_LINKS_MIN = 2;
 
 /**
  * The customers the owner named as needing ONE linked pharmacy, not two: no second pharmacy with a code and a known
- * location stands within 1,500 m of the clinic. Dr بهاء محمد الشيخ (Samir Saad, CNS October-Zayed), who holds Bloom,
+ * location stands within 1,500 m of the clinic. Dr بهاء محمد الشيخ (B-137, CNS October-Zayed), who holds Bloom,
  * Mall of Arabia — owner, 22 Dec 2026: "make exception for him for this dr to be 1 ph only". 🔴 One customer at a
  * time, only on his word about that customer; never a rep, a seat, an area or a line.
  */
 export const ONE_PHARMACY_CUSTOMERS: ReadonlySet<string> = new Set([
-  "e4f751f9-442e-467d-a581-754669a48efe", // Dr بهاء محمد الشيخ — Samir Saad, CNS October-Zayed
+  "e4f751f9-442e-467d-a581-754669a48efe", // Dr بهاء محمد الشيخ — B-137, CNS October-Zayed
 ]);
 
 /** The fewest linked pharmacies this customer needs before its potential can be filled. */

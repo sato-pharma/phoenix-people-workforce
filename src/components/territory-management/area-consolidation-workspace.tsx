@@ -27,8 +27,8 @@ import type {
 // So this screen is built around CHECKING, not around acting. The action is one button at the end
 // of a list of names. Three things follow from that and must not be "tidied away" later:
 //
-//   1. Rows are NAMED, not counted. "3 employees" cannot be checked by a human; "Nosiba Salah,
-//      Aisha Ehab, Hanan Safwat" can.
+//   1. Rows are NAMED, not counted. "3 employees" cannot be checked by a human; "B-1,
+//      B-79, AI-0012" can.
 //   2. The confirmation restates the move in full, including the two numbers that matter — how many
 //      rows move, and how many are deliberately left alone.
 //   3. Revert is offered on the same screen, not buried in an admin log.

@@ -24,7 +24,7 @@
  *    (`ireports360_crm_customer_brick_resolutions`), kept for a doctor Phoenix CRM knows nothing more
  *    about, exactly as Phoenix CRM's own List (`groupOf`) keeps it; and last the contact's region.
  *    Before 2026-10-31 only the last two existed, so every doctor a rep added in Phoenix CRM — no
- *    iReports360 contact, no region — sat under "No CRM region recorded" (Shahd's whole list).
+ *    iReports360 contact, no region — sat under "No CRM region recorded" (PD-0026's whole list).
  *
  * 3. AN UNMAPPED CONTACT IS SHOWN, NAMED BY ITS CRM REGION — NEVER DROPPED, NEVER POOLED.
  *    Measured against production 2026-08-31: only 5,608 of 9,518 contacts (58.9%) resolve to a brick

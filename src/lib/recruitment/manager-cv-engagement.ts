@@ -9,7 +9,7 @@
 // WHAT "RECEIVED" MEANS — HIS WHOLE FOLDER, NOT JUST THE HAND-OFFS. Owner call, 2026-09-01: the
 // report must match what the manager actually sees in My Candidates. That surface is his DISTRICT
 // FOLDER — every CV whose applicant is in one of his areas, plus the governorate-backfilled
-// historicals — and it is far larger than the handful a recruiter explicitly pushed him (Dina's
+// historicals — and it is far larger than the handful a recruiter explicitly pushed him (B-12's
 // folder held 41 the day the report showed 6). So RECEIVED = the union of his folder
 // (placeCandidatesInDistrictFolders, the same rule that fills My Candidates) and anything hand-pushed
 // straight to him (the send trail + manager_notified_hr_id), deduplicated per candidate. The union,
@@ -511,7 +511,7 @@ export async function loadManagerCvEngagement(access: AccessContext): Promise<Ma
 
   // Manager identity from the directory — the authoritative name, job title, area and (via the lines
   // table) the product LINE, plus the employment status that decides the inactive badge. The HR prefix
-  // is NOT the line here (Dina's id starts b- yet she is on Anti Infective), so line_id is read, never
+  // is NOT the line here (B-12's id starts b- yet she is on Anti Infective), so line_id is read, never
   // the id. Chunked, and matched case-insensitively because the two tables store the id in different
   // cases.
   const lineNameById = new Map<number, string>();
@@ -776,7 +776,7 @@ export async function resolveManagerEngagementViewerName(access: AccessContext):
   const hrId = String(access.hrId ?? "").trim();
   if (!hrId) return UNNAMED_USER_LABEL;
   try {
-    // Nickname-aware, like every other live surface: the cover says "Omar Gawish", not the legal
+    // Nickname-aware, like every other live surface: the cover says "the owner", not the legal
     // name that only payroll and the signed documents use. That rule lives in the shared lookup.
     const names = await namesByHrId([hrId]);
     return names.get(hrId) ?? UNNAMED_USER_LABEL;

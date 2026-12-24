@@ -111,7 +111,7 @@ function pharmacyCalled(name: string): string {
  * another name, none placed, and no Damanhour doctor offered a sheet pharmacy (owner, 18 Dec 2026: "Fix Damanhour
  * first"). Never a rule over every brick whose name holds a town's: that sends دار السلام -سوهاج to Cairo.
  *
- * Two villages a brick's one town centre is too far from (owner, 22 Dec 2026, Ahmed Abd-Elnaim's Minia 2 sheet: "find
+ * Two villages a brick's one town centre is too far from (owner, 22 Dec 2026, AI-0026's Minia 2 sheet: "find
  * a Google pin since they have codes"): البدرمان stands 11.3 km from the دير مواس centre and الروضة 7 km from the ملوى
  * one, so every shop of both was refused as far from its brick and two doctors there were offered none. Each village's
  * centre is its OpenStreetMap place point; a shop that names no village keeps its brick's centre.

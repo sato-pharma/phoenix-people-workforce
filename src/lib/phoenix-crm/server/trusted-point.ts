@@ -126,7 +126,7 @@ async function loadCustomer(customerId: string): Promise<CustomerRow> {
 /**
  * The old-CRM contacts of THIS customer's own archived copy on the same territory — the row the old list import
  * archived as `imported_history` when the territory's list was loaded again under Phoenix ids (owner, 5 Dec 2026:
- * "check old crm locations", Ibrahim Hawas's Pedia list in Port Said - Domiat). The waiting row cannot carry that
+ * "check old crm locations", PD-0038's Pedia list in Port Said - Domiat). The waiting row cannot carry that
  * contact itself: one territory holds a contact once (`phoenix_crm_customers_reference_uidx`) and a reference is
  * never added late (`phoenix_crm_customers_no_late_reference`). Without this, a doctor the previous rep checked in
  * on for months read as "no reading at all". Matched strictly: same seat, same test flag, the same name once its

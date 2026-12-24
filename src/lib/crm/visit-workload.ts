@@ -104,7 +104,7 @@ export type RepCheckinDetail = {
   via: string | null;
   /**
    * On a borrowed check-in: true when the rep checked in at a place this person was NOT visited with
-   * that day (owner, 2026-11-07, Sally Saied's 20 Sep trip: two shared visits drew the rep's whole
+   * that day (owner, 2026-11-07, B-184's 20 Sep trip: two shared visits drew the rep's whole
    * day as hers). Display only — route-checkins.ts lists these apart; nothing counts or judges them.
    */
   withoutPerson?: boolean;

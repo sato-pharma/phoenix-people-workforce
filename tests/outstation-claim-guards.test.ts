@@ -4,7 +4,7 @@
  *   1. One ticket, one parking cost and one receipt photo are claimed once. Three real copies passed
  *      the same-trip guard because their destinations were worded differently: A-12's
  *      OUTSTATION-318/320 (same 130 + 220 train and 200 parking, one day), PD-0015's
- *      401/402 (same 230 + 230 fare, overlapping days) and Nahed's 164/175 (the same bus-ticket
+ *      401/402 (same 230 + 230 fare, overlapping days) and A-10's 164/175 (the same bus-ticket
  *      photo, IMG_1649.jpg, 361,687 bytes). Submission refuses the copy naming the earlier claim;
  *      the approvals screen flags every stored pair. A refused claim never blocks.
  *   2. A departure photo after the trip's last Cairo day is REFUSED — the first capture as well as a

@@ -1,6 +1,6 @@
 /**
  * Phoenix CRM — the sales, product and training managers see one another's approved weeks, and send a Conflict Request
- * (owner, 2026-12-13: "implement this", on Hossam Reda's email "Plan alignment" of the same day).
+ * (owner, 2026-12-13: "implement this", on A-9's email "Plan alignment" of the same day).
  *
  * His words: "a tab or a button in the calendar plan that shows other team plans, so whoever submit a plan on the
  * system and got approved it shows to others managers (mentioned in this email), so they can either plan or send a
@@ -266,7 +266,7 @@ export type SharedPlansView = {
   focus: PlanBrowseFocus | null;
 };
 
-// ── The company browser (owner, 13 Dec 2026, on Hossam Reda's email) ───────────────────────────
+// ── The company browser (owner, 13 Dec 2026, on A-9's email) ───────────────────────────
 //
 // His words: "marketing and training managers see all company plans … filter by district manager, medical rep, regional
 // manager … and of course he can see the plan of his team. Regarding the product manager, the same, but for the line,
@@ -490,7 +490,7 @@ export function browsedManagerWeek<T extends { status: ManagerPlanStatus }>(role
 export const SHARED_WEEKS_BACK = 4;
 
 /**
- * An area half-day in the reader's words: the rep who covers that area, by name, then the place — "With Rana Adel ·
+ * An area half-day in the reader's words: the rep who covers that area, by name, then the place — "With B-13 ·
  * Assuit 2" (owner, 13 Dec 2026: "show the rep name, not an area"). A vacant area, or one that is not a rep's, keeps
  * "An area · <place>".
  */

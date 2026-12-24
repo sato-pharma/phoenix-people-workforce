@@ -1004,7 +1004,7 @@ export async function handleSupportBotUpdate(update: SupportBotUpdate, ports: Su
 
 /**
  * The desk itself failed on a message. The person is told so ONLY when the sentence is true — the ticket
- * exists and the owner has it ("Your message is saved and Omar Gawish has been told"). When even that
+ * exists and the owner has it ("Your message is saved and the owner has been told"). When even that
  * cannot be done, nothing is sent: a false comfort is worse than a silence the error log already carries.
  * Returns whether the person was told. It never throws.
  */

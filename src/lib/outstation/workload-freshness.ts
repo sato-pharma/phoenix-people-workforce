@@ -137,7 +137,7 @@ export function resolveWorkloadFreshness(input: {
     };
   }
 
-  // A meeting is not a visit, but it IS the day's work (owner, 2026-11-07, Weaam Gweed's 5 Oct trip:
+  // A meeting is not a visit, but it IS the day's work (owner, 2026-11-07, AI-0013's 5 Oct trip:
   // stamped at 13:09, her meeting saved at 13:54). "No activity" beside a recorded meeting is wrong.
   const liveMeetingDays = count(input.liveMeetingDays);
   if (storedSaysNothingHappened && liveMeetingDays > 0) {

@@ -73,7 +73,7 @@ export const PREMIUM_DRESS: {
   clearance: false,
   custody: false,
   workerForm: false,
-  // The hospital authorisation joined on 2026-11-24: he asked for Rania Alaa's letter in this dress.
+  // The hospital authorisation joined on 2026-11-24: he asked for CN-0016's letter in this dress.
   hrPapers: new Set(["exit-interview", "hospital-authorization"]),
 };
 

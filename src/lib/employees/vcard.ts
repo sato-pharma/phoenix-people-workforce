@@ -69,7 +69,7 @@ export function buildContactVCard(card: ContactVCardSource): string {
   return `${lines.map(fold).join("\r\n")}\r\n`;
 }
 
-/** A plain file name for the download, e.g. "Rana Adel.vcf"; Arabic letters kept, path characters out. */
+/** A plain file name for the download, e.g. "B-13.vcf"; Arabic letters kept, path characters out. */
 export function vCardFileName(displayName: string): string {
   const clean = displayName.replace(/[\\/:*?"<>|\r\n]+/g, " ").replace(/\s+/g, " ").trim();
   return `${clean || "Contact"}.vcf`;

@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 const COMMENT_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /**
- * "Answered" on a Satoslim comment that waits for a person: { commentId, answered }. Hossam Reda and the Super Admin only
+ * "Answered" on a Satoslim comment that waits for a person: { commentId, answered }. A-9 and the Super Admin only
  * (canAnswerSatoslimComments). It records that a person answered on Facebook or Instagram, or takes that back; it sends
  * nothing to anyone.
  */

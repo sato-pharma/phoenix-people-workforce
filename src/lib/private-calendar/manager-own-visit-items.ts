@@ -6,7 +6,7 @@
 // figures or a territory's. Nothing in that ruling was about whether he WORKED, but the two questions
 // share a source, and when his visit left `phoenix_crm_visits` it left this calendar with it.
 //
-// Measured on production 2026-10-19: Mina Farouk Nawar Rizkallah and Mohamed Alaa Eleiwa Abozaid each
+// Measured on production 2026-10-19: B-116 and PD-0012 each
 // logged a day of their own single visits and held NO other record — no row in the visits door, no
 // fingerprint punch, no vacation, no business trip. Both would have read as "No Activity Recorded",
 // which is exactly the exception the Daily Deductions no-records connector adjudicates.

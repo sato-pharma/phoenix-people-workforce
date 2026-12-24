@@ -32,7 +32,7 @@ export type EmployeePortalNavVisibility = {
   showMarketAwarenessTab?: boolean;
   /** The Market Awareness approvals queue — its own inbox under Approvals Hub, beside Marketing. */
   showMarketAwarenessInboxTab?: boolean;
-  // Dr. Rasha's two sheets (owner, 2026-11-10): the Product Manager's Monthly Marketing Functions and
+  // A-8's two sheets (owner, 2026-11-10): the Product Manager's Monthly Marketing Functions and
   // the Marketing Field Visit Feedback. UX only; the pages and routes gate on their own resources.
   showMarketingFunctionsTab?: boolean;
   showMarketingFeedbackTab?: boolean;
@@ -136,7 +136,7 @@ export type EmployeePortalNavVisibility = {
    */
   showCoachingSkillsSurveyTab?: boolean;
   /**
-   * Rep Development (owner, 9 Dec 2026, Salma Labib's three forms): the Field Coaching Report, the MR
+   * Rep Development (owner, 9 Dec 2026, OF-0006's three forms): the Field Coaching Report, the MR
    * Competency Survey and the MR Performance Appraisal. The District Manager fills them; the Regional
    * Manager, the National Sales Manager and the Training Manager read; a Medical Rep opens his OWN
    * three forms from the same row once it is opened to the reps (rollout.ts). Mirrors canOpenRepDevelopment
@@ -328,7 +328,7 @@ export type EmployeePortalNavVisibility = {
   // asks the database (resolveProductionPlanningLevel), so this row is UX only.
   showProductionPlanningTab?: boolean;
   // Watched Products — every marketing request for the products a named person follows without a
-  // rung (owner, 2026-11-19: Ahmed SharafEldeen, Guamusin and Ivyronc). BY HR ID, never by role:
+  // rung (owner, 2026-11-19: B-155, Guamusin and Ivyronc). BY HR ID, never by role:
   // `Product Manager` is shared by every PM on every line. The page and its service re-ask the same
   // list (src/lib/marketing-requests/product-watchers.ts), so this row is UX only.
   showMarketingWatchedProductsTab?: boolean;
@@ -337,14 +337,14 @@ export type EmployeePortalNavVisibility = {
   // with the Toll Manufacturing Manager. The page re-asks the same helper (src/lib/pv-training/access.ts).
   showPvTrainingEvidenceTab?: boolean;
   // Satoslim Online Sales — the confidential online-store dashboard (owner, 6 and 7 Dec 2026): the Marketing
-  // Manager by role, and Ahmed Amin by HR id (his app role is the plain Employee). The page and the returns route
+  // Manager by role, and OF-0001 by HR id (his app role is the plain Employee). The page and the returns route
   // re-ask the same helper (src/lib/satoslim-orders/access.ts), so this row is UX only.
   showSatoslimTab?: boolean;
-  // Satoslim WhatsApp chats — every chat the order-confirmation bot had, for Ahmed Amin by HR id (owner, 8 Dec 2026:
-  // "a page for Ahmed Amin with all the WhatsApp conversations"). Never by role: his app role is the plain Employee.
+  // Satoslim WhatsApp chats — every chat the order-confirmation bot had, for OF-0001 by HR id (owner, 8 Dec 2026:
+  // "a page for OF-0001 with all the WhatsApp conversations"). Never by role: his app role is the plain Employee.
   // The page re-asks canViewSatoslimChats (src/lib/satoslim-orders/access.ts), so this row is UX only.
   showSatoslimChatsTab?: boolean;
-  // Satoslim comments — the comments a person must answer, for Hossam Reda by HR id (owner, 23 Dec 2026). The page
+  // Satoslim comments — the comments a person must answer, for A-9 by HR id (owner, 23 Dec 2026). The page
   // re-asks canAnswerSatoslimComments (src/lib/satoslim-orders/access.ts), so this row is UX only.
   showSatoslimCommentsTab?: boolean;
   showVacationApprovalsTab?: boolean;
@@ -851,9 +851,9 @@ export function resolveEmployeePortalNavVisibility(
   const showPvTrainingEvidenceTab = canOpenPvTrainingEvidence(viewerHrId);
   // Satoslim Online Sales — the dashboard's own gate, role or named HR id (see the field's comment above).
   const showSatoslimTab = canViewSatoslimDashboard(resolvedRole, viewerHrId);
-  // Satoslim WhatsApp chats — Ahmed Amin by HR id (see the field's comment above).
+  // Satoslim WhatsApp chats — OF-0001 by HR id (see the field's comment above).
   const showSatoslimChatsTab = canViewSatoslimChats(resolvedRole, viewerHrId);
-  // Satoslim comments — Hossam Reda by HR id (see the field's comment above).
+  // Satoslim comments — A-9 by HR id (see the field's comment above).
   const showSatoslimCommentsTab = canAnswerSatoslimComments(resolvedRole, viewerHrId);
 
   return {

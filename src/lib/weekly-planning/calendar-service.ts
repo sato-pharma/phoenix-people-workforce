@@ -166,7 +166,7 @@ const PEDIA_LINE = "Pedia";
 const ANTI_INFECTIVE_LINE = "Anti Infective";
 const CNS_LINE = "CNS";
 
-// B-155 (Ahmed Sharaf Eldeen) is the Product Manager for a named set of cross-line products
+// B-155 is the Product Manager for a named set of cross-line products
 // spanning Pedia + Anti Infective, not a generic "two-line PM" — see
 // PRODUCT_SCOPE_EXCLUSIVE_HR_IDS in marketing-requests/service.ts for the same
 // named-exception pattern applied to this one person's sales/marketing scope. The products
@@ -197,7 +197,7 @@ export type CalendarViewerContext = {
 //   - Marketing Manager: Training Manager's plans + every Product Manager's and
 //     Group Product Manager's plans, company-wide (not line-scoped — Marketing
 //     Manager has no line of their own to scope to).
-//   - B-155 (Ahmed Sharaf): Pedia plans + Anti Infective plans + Training Manager's plans.
+//   - B-155: Pedia plans + Anti Infective plans + Training Manager's plans.
 //   - Group Product Manager on the Pedia line: Training Manager's plans + all Pedia plans.
 //   - National Sales Manager on the Pedia line: the Group Product Manager's plans + all Pedia plans.
 //   - National Sales Manager on the Anti Infective line: Training Manager's plans + all Anti Infective plans.

@@ -29,7 +29,7 @@ import {
 } from "@/lib/phoenix-crm/manager-plan-sharing-rules";
 
 /**
- * Managers' plans (owner, 2026-12-13, Hossam Reda's "Plan alignment"): the sales, product and training managers' approved weeks side by
+ * Managers' plans (owner, 2026-12-13, A-9's "Plan alignment"): the sales, product and training managers' approved weeks side by
  * side, one section a person, each day's morning and afternoon under it. Two managers with the same person the same
  * day is a sky line with the people icon — never red, never a warning (owner, 2026-10-24). A Conflict Request is
  * sent from a half-day, and answered in the requests panel on top.
@@ -278,7 +278,7 @@ function BrowseSelect({
   );
 }
 
-/** The names of what is picked, line first: "Pedia › Hany Saad › Nermeen Salah · Delta (1)". */
+/** The names of what is picked, line first: "Pedia › PD-0001 › B-154 · Delta (1)". */
 function pickedPath(view: SharedPlansView): string[] {
   const { browse } = view;
   const labelOf = (options: PlanBrowseOption[], value: string | null) => (value ? (options.find((option) => option.value === value)?.label ?? null) : null);
