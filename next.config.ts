@@ -354,7 +354,16 @@ const nextConfig: NextConfig = {
       "./assets/business-cards/*.pdf",
       "./assets/business-cards/*.ttf",
       "./node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js/src/worker-script/**",
-      "./node_modules/.pnpm/tesseract.js-core@*/node_modules/tesseract.js-core/**",
+      // What that worker script require()s, named at the path it looks in: its own sibling folder. The
+      // tracer follows none of it, and the core's own store path (the entry here until 24 Dec 2026) shipped
+      // the bytes without the link, so on production the worker died on start-up and every free read of a
+      // photographed CV waited out its 60 s deadline. tests/pdf-canvas-trace.test.ts derives this list from
+      // the script itself.
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/bmp-js/**",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/is-url/**",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/regenerator-runtime/**",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js-core/**",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/wasm-feature-detect/**",
       "./node_modules/@napi-rs/*/**",
       // The isolated CV reader (src/lib/recruitment/cv-text-isolation.ts) runs in a worker thread that
       // require()s its library BY BARE NAME from /app/node_modules. Next links a package there only when
