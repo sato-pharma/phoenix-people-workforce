@@ -2032,8 +2032,9 @@ const employeePortalNavigationSectionSeeds = [
       { href: "/employee-portals/visits-list", icon: ListChecks, label: "Visits Report", permissions: [{ resource: "double_visit_analytics", action: "read" }], roles: ["District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager"] },
       // Younis (owner, 18 Dec 2026) — one rep's month: every doctor against every day, the visits against the grade and the
       // days between them, as a sheet and as Excel. Field Activity's scope, its audience plus Marketing and Training
-      // (YOUNIS_ROLES), and its own rail flag (showYounisTab).
-      { href: "/employee-portals/younis", icon: CalendarCheck2, label: "Younis", permissions: [{ resource: "double_visit_analytics", action: "read" }], roles: ["District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager", "Marketing Manager", "Training Manager"] },
+      // (YOUNIS_ROLES), and its own rail flag (showYounisTab). The Medical Rep joined on 24 Dec 2026 ("show Younis to
+      // reps"), on his own month and his own crm_visits grant (younisGrant).
+      { href: "/employee-portals/younis", icon: CalendarCheck2, label: "Younis", permissions: [{ resource: "double_visit_analytics", action: "read" }, { resource: "crm_visits", action: "read" }], roles: ["Medical Rep", "District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager", "Marketing Manager", "Training Manager"] },
       // Field Absence Calendar — the portal half, the National Sales Manager's own line. The portal
       // rail row is drawn by showFieldAbsenceTab; this row feeds the command palette and Modules Control.
       { href: "/employee-portals/field-absence", icon: CalendarX2, label: "Field Absence Calendar", permissions: [{ resource: "field_absence", action: "read" }], roles: ["National Sales Manager"] },

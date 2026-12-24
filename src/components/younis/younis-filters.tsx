@@ -23,6 +23,7 @@ export function YounisFilters({
   exportHref,
   initial,
   months,
+  pickRep,
   territories,
 }: {
   basePath: string;
@@ -30,6 +31,8 @@ export function YounisFilters({
   exportHref: string | null;
   initial: { seat: string; month: string };
   months: YounisFilterOption[];
+  /** False for a rep on his own month: there is nobody else to choose. */
+  pickRep: boolean;
   territories: YounisFilterOption[];
 }) {
   const router = useRouter();
@@ -51,17 +54,19 @@ export function YounisFilters({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
-        <label className="block">
-          <span className={phxLabelClassName}>Rep</span>
-          <SearchableSelect noResultsText="Nobody by that name in your team" onValueChange={setSeat} placeholder="Type a name or an area" value={seat}>
-            <option value="">Choose a rep</option>
-            {territories.map((entry) => (
-              <option key={entry.value} value={entry.value}>
-                {entry.label}
-              </option>
-            ))}
-          </SearchableSelect>
-        </label>
+        {pickRep ? (
+          <label className="block">
+            <span className={phxLabelClassName}>Rep</span>
+            <SearchableSelect noResultsText="Nobody by that name in your team" onValueChange={setSeat} placeholder="Type a name or an area" value={seat}>
+              <option value="">Choose a rep</option>
+              {territories.map((entry) => (
+                <option key={entry.value} value={entry.value}>
+                  {entry.label}
+                </option>
+              ))}
+            </SearchableSelect>
+          </label>
+        ) : null}
         <label className="block">
           <span className={phxLabelClassName}>Month</span>
           <SearchableSelect onValueChange={setMonth} placeholder="Month" value={month}>

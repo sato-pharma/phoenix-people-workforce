@@ -24,12 +24,14 @@ import {
   younisTeamTabs,
   younisRepTabLabel,
   younisVisitNote,
+  younisDroppedLine,
+  younisIdleDay,
   younisWhereToLook,
   type YounisCardTone,
   type YounisDay,
   type YounisDoctorRow,
 } from "@/lib/younis/rules";
-import { loadYounisReport, loadYounisTerritories, type YounisReport } from "@/lib/younis/server";
+import { loadYounisReport, loadYounisTerritories, readsOwnYounis, type YounisReport } from "@/lib/younis/server";
 
 export const YOUNIS_EXPORT_ROUTE = "/api/admin/younis/export";
 
@@ -58,8 +60,11 @@ function recentMonths(cairoToday: string): Array<{ value: string; label: string 
  */
 export async function YounisScreen({ access, basePath, params }: { access: FieldActivityAccess; basePath: string; params: Params }) {
   const today = cairoTodayIso();
-  const raw = { month: first(params.month) || today.slice(0, 7), seat: first(params.seat) };
   const territories = await loadYounisTerritories(access);
+  // A rep has one month to read, his own, so it opens at once: no rep to pick, no team tabs, no team file.
+  const own = readsOwnYounis(access);
+  const noTerritory = own && territories.length === 0;
+  const raw = { month: first(params.month) || today.slice(0, 7), seat: first(params.seat) || (own ? (territories[0]?.seatId ?? "") : "") };
   // A District Manager's tabs are his team; everyone wider walks line → region → area → rep (owner, 18 Dec 2026).
   const tabs = younisTeamTabs(territories, { area: first(params.area), line: first(params.line), region: first(params.region), seat: raw.seat }, { flatTeam: access.role === "District Manager" });
   const teamLines = new Set(tabs.team.map((entry) => entry.lineName ?? "")).size > 1;
@@ -71,35 +76,43 @@ export async function YounisScreen({ access, basePath, params }: { access: Field
     if (!parsed.ok) problem = parsed.reason;
     else {
       report = await loadYounisReport(access, parsed.query);
-      if (!report) problem = "That rep is not in your team.";
+      if (!report) problem = own ? "That is not your territory." : "That rep is not in your team.";
     }
   }
 
   return (
     <div className="space-y-5">
-      <section className={`${adminPanelClassName} p-5 sm:p-6`}>
-        <YounisFilters
-          basePath={basePath}
-          exportHref={report ? `${YOUNIS_EXPORT_ROUTE}?${younisSearch(report.query)}` : null}
-          initial={raw}
-          months={recentMonths(today)}
-          territories={territories.map((entry) => ({ label: `${entry.repNames} — ${entry.territory}`, value: entry.seatId }))}
-        />
-        <div className="mt-5 space-y-4 border-t border-slate-200 pt-4">
-          <YounisTeamTabsBar basePath={basePath} month={raw.month} tabs={tabs} />
-          <YounisTeamExport
-            exportRoute={YOUNIS_EXPORT_ROUTE}
-            maxReps={YOUNIS_TEAM_MAX}
-            month={raw.month}
-            reps={tabs.team.map((entry) => ({ area: entry.area, label: younisRepTabLabel(entry, teamLines), seatId: entry.seatId }))}
-            teamLabel={[tabs.line, tabs.region].filter(Boolean).join(" · ") || "your team"}
+      {noTerritory ? null : (
+        <section className={`${adminPanelClassName} p-5 sm:p-6`}>
+          <YounisFilters
+            basePath={basePath}
+            exportHref={report ? `${YOUNIS_EXPORT_ROUTE}?${younisSearch(report.query)}` : null}
+            initial={raw}
+            months={recentMonths(today)}
+            pickRep={!own || territories.length > 1}
+            territories={territories.map((entry) => ({ label: `${entry.repNames} — ${entry.territory}`, value: entry.seatId }))}
           />
-        </div>
-      </section>
+          {own ? null : (
+            <div className="mt-5 space-y-4 border-t border-slate-200 pt-4">
+              <YounisTeamTabsBar basePath={basePath} month={raw.month} tabs={tabs} />
+              <YounisTeamExport
+                exportRoute={YOUNIS_EXPORT_ROUTE}
+                maxReps={YOUNIS_TEAM_MAX}
+                month={raw.month}
+                reps={tabs.team.map((entry) => ({ area: entry.area, label: younisRepTabLabel(entry, teamLines), seatId: entry.seatId }))}
+                teamLabel={[tabs.line, tabs.region].filter(Boolean).join(" · ") || "your team"}
+              />
+            </div>
+          )}
+        </section>
+      )}
 
       {problem ? <p className="border border-rose-200 bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-800">{problem}</p> : null}
 
-      {!raw.seat ? (
+      {noTerritory ? (
+        <p className="border border-slate-200 bg-white px-5 py-6 text-sm text-slate-600">You hold no territory on the organogram yet, so there is no month to show.</p>
+      ) : null}
+      {!raw.seat && !own ? (
         <p className="border border-slate-200 bg-white px-5 py-6 text-sm text-slate-600">
           Pick a rep&rsquo;s tab, or choose a rep and a month and press Show the month. Every doctor on the list appears against every day, with the visit
           days, the frequency (Exact, Below, Above) and the days between them. Excel downloads the same sheet.
@@ -264,7 +277,7 @@ function Masthead({ report }: { report: YounisReport }) {
     <header className="border-b-2 border-[#F97316]">
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 px-4 pb-3 pt-4 sm:px-5">
         <div className="min-w-0">
-          <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#C2410C]">Younis · one rep&apos;s month</p>
+          <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#C2410C]">{report.repView ? "Younis · your month" : "Younis · one rep's month"}</p>
           <h2 className="mt-1 min-w-0 break-words text-xl font-bold leading-tight text-[#0D1015] sm:text-2xl">{territory.repNames}</h2>
           <p className="mt-0.5 break-words text-[12.5px] text-[#334155]">
             <span className="font-bold text-[#0D1015]">{monthLabel(month.month)}</span>
@@ -349,7 +362,7 @@ function KeyCards({ report }: { report: YounisReport }) {
 }
 
 /** The grid's colours named once, above the grid — the full key stays under the table, as on the sheet. */
-function Legend({ inProgress }: { inProgress: boolean }) {
+function Legend({ inProgress, repView }: { inProgress: boolean; repView: boolean }) {
   const swatch = "inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[9px] font-bold leading-none";
   const items: Array<{ key: string; mark: string; look: string; text: string }> = [
     { key: "visit", look: "bg-[#0D1015] text-white", mark: "✓", text: "Visit" },
@@ -358,7 +371,7 @@ function Legend({ inProgress }: { inProgress: boolean }) {
     { key: "close", look: "bg-[#FCF1DC] text-[#8A5A00]", mark: "✓", text: `Again inside ${CLOSE_REPEAT_DAYS} days` },
     { key: "rest", look: "bg-[#F1F5F9]", mark: "", text: "Thursday, Friday, holiday" },
     { key: "today", look: "bg-[#FFF7ED] shadow-[inset_0_3px_0_#F97316]", mark: "", text: "Today" },
-  ].filter((item) => inProgress || item.key !== "today");
+  ].filter((item) => (inProgress || item.key !== "today") && !(repView && item.key === "close"));
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-[#F9731638] px-4 py-2 text-[11px] text-[#334155] sm:px-5">
       {items.map((item) => (
@@ -531,7 +544,7 @@ function SheetTable({ report }: { report: YounisReport }) {
                 </th>
                 {days.map((day) => {
                   // A lived field day with no visit at all is the one figure on this row that must be seen: a red 0.
-                  const idle = day.working && !day.ahead && !perDay[day.iso];
+                  const idle = younisIdleDay(day, perDay[day.iso] ?? 0, report.dropped[list], report.repView);
                   return (
                     <td
                       className={`border-y border-[#F97316] py-1 text-center text-[11px] font-bold tabular-nums ${idle ? "bg-[#FBE4E1] text-[#B3261E]" : "text-[#0D1015]"} ${!idle && !day.working ? "bg-[#F1F5F9]" : ""}`}
@@ -627,12 +640,16 @@ function SheetCards({ report }: { report: YounisReport }) {
 /** Under the table, as on the sheet: each list's month in one line, who waits for validation, and the key. */
 function Figures({ report }: { report: YounisReport }) {
   const lines = [
-    ...YOUNIS_LISTS.map((list) => ({ emphasis: true, text: younisSummaryLine(list, report.summaries[list]) })),
+    ...YOUNIS_LISTS.map((list) => ({ emphasis: true, text: younisSummaryLine(list, report.summaries[list], report.repView) })),
+    ...YOUNIS_LISTS.flatMap((list) => {
+      const line = younisDroppedLine(list, report.dropped[list]);
+      return line ? [{ emphasis: false, text: line }] : [];
+    }),
     ...YOUNIS_LISTS.filter((list) => report.waitingForValidation[list] > 0).map((list) => ({
       emphasis: false,
       text: `${report.waitingForValidation[list]} ${YOUNIS_LIST_LABEL[list]} are waiting for validation — not on this sheet, and their visits count in nothing until they are validated.`,
     })),
-    { emphasis: false, text: younisKeyText() },
+    { emphasis: false, text: younisKeyText(report.repView) },
     ...(report.holidaysUnread ? [{ emphasis: false, text: "The holiday calendar could not be read, so a holiday may show as a working day." }] : []),
   ];
   return (
@@ -654,13 +671,13 @@ function SheetBody({ report }: { report: YounisReport }) {
       <KeyCards report={report} />
       {report.rows.length > 0 ? (
         <>
-          <Legend inProgress={report.month.inProgress} />
+          <Legend inProgress={report.month.inProgress} repView={report.repView} />
           <SheetTable report={report} />
           <SheetCards report={report} />
           <VisitPopovers days={report.days} rows={report.rows} />
         </>
       ) : (
-        <p className="px-4 py-5 text-[13px] italic text-[#475569] sm:px-5">No validated doctor on this territory&apos;s list this month.</p>
+        <p className="px-4 py-5 text-[13px] italic text-[#475569] sm:px-5">No validated doctor on {report.repView ? "your" : "this territory's"} list this month.</p>
       )}
       <Figures report={report} />
     </section>

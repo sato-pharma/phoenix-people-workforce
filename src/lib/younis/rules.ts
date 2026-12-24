@@ -18,9 +18,14 @@
  * AM AND PM ARE APART (golden rule, `.claude/rules/crm.md`): two sections, two summaries, never one figure. The
  * sheet is the DOCTORS' — the PM doctors and the AM accounts; pharmacies are not on it and it says so.
  *
- * WHO READS IT. The days-between and the "then not again" note judge how a rep worked his month, so they are a
- * manager's (Phoenix CRM golden rule #1: the rep's app is blind). The audience is Field Activity's, never the
- * Medical Rep, and a manager's OWN rep seat is never offered to him (`server.ts`).
+ * WHO READS IT. A manager reads his team's months; since 24 Dec 2026 a Medical Rep reads his OWN ("show Younis to
+ * reps"). The note ("Back after 3 days", "then not again"), the amber repeat and the red 0 on a day with no visit judge
+ * how a rep worked his month, so they stay a manager's (Phoenix CRM golden rule #1: the rep's app is blind):
+ * `younisRowForRep` takes them off his rows before anything is counted, so no screen or file can print them.
+ *
+ * A DROPPED DOCTOR IS NOT ON THE SHEET (owner, 24 Dec 2026: "make sure the dropped drs are not appearing"), visited or
+ * not, for a rep and a manager alike — `droppedByMonthEnd`. A doctor dropped AFTER a month ended was on the list all
+ * that month, so that month's sheet keeps him. The count, and the visits made to them, are one line under the table.
  *
  * Pure: no database. The reads are in `server.ts`, the workbook in `workbook.ts`.
  */
@@ -350,6 +355,42 @@ export function shapeYounisRow(source: YounisDoctorSource, month: { inProgress: 
   };
 }
 
+/**
+ * A rep's own row: the same visits, planned number, frequency and days between — without the note and the "back inside a
+ * week" marks, which judge how he spaced them and are a manager's (Phoenix CRM golden rule #1).
+ */
+export function younisRowForRep(row: YounisDoctorRow): YounisDoctorRow {
+  return { ...row, closeDays: [], closeRepeats: 0, note: null };
+}
+
+/**
+ * Was this doctor off the list by the end of the month on the sheet? `droppedOn` is the CAIRO day he was dropped. On a
+ * running month that is every dropped doctor; a closed month keeps the ones dropped after it ended.
+ */
+export function droppedByMonthEnd(status: string | null, droppedOn: string | null, monthEnd: string): boolean {
+  return status === "dropped" && droppedOn !== null && droppedOn <= monthEnd;
+}
+
+/** The doctors dropped by the month's end, one list at a time: how many, and the days of the visits made to them. */
+export type YounisDropped = { doctors: number; visitDays: string[] };
+
+/** "Dropped from the list, so not on this sheet: 35 PM doctors (6 visits)." — a number, never a name; null for none. */
+export function younisDroppedLine(list: YounisList, dropped: YounisDropped): string | null {
+  if (dropped.doctors === 0) return null;
+  const noun = dropped.doctors === 1 ? YOUNIS_LIST_LABEL[list].replace(/s$/, "") : YOUNIS_LIST_LABEL[list];
+  const visits = dropped.visitDays.length;
+  const made = visits === 0 ? "" : ` (${visits} ${visits === 1 ? "visit" : "visits"})`;
+  return `Dropped from the list, so not on this sheet: ${dropped.doctors} ${noun}${made}.`;
+}
+
+/**
+ * The red 0 under the grid: a field day already lived with no visit on that list. Never on a rep's own sheet, and never
+ * on a day whose only visits were to doctors dropped since — he worked that day.
+ */
+export function younisIdleDay(day: Pick<YounisDay, "ahead" | "iso" | "working">, visitsThatDay: number, dropped: YounisDropped, repView: boolean): boolean {
+  return !repView && day.working && !day.ahead && visitsThatDay === 0 && !dropped.visitDays.includes(day.iso);
+}
+
 /** Brick by brick (no brick last), then by name — the order a manager walks a territory in. */
 export function sortYounisRows(rows: readonly YounisDoctorRow[]): YounisDoctorRow[] {
   return [...rows].sort((left, right) => {
@@ -536,7 +577,7 @@ export function younisKeyCards(summaries: Record<YounisList, YounisSummary>, cal
     if (side.notAsked) return { ...base, caption: "Afternoons only — no morning visit asked", meter: null, tone: "muted", value: "Not asked" };
     if (side.perDay === null) return { ...base, caption: "No working day scored yet", meter: null, tone: "muted", value: "—" };
     const against = side.attainmentPct === null ? `target ${side.target} a day` : `${side.attainmentPct}% of ${side.target} a day`;
-    if (callRate.justStarted) return { ...base, caption: `${against} · just started, not judged`, meter: meterOf(side.attainmentPct), tone: "muted", value: callRateText(side.perDay) };
+    if (callRate.justStarted) return { ...base, caption: `${against} · just started, not scored yet`, meter: meterOf(side.attainmentPct), tone: "muted", value: callRateText(side.perDay) };
     const tone: YounisCardTone = side.attainmentPct === null ? "plain" : side.attainmentPct >= 100 ? "good" : inProgress ? "warn" : "bad";
     return { ...base, caption: against, meter: meterOf(side.attainmentPct), tone, value: callRateText(side.perDay) };
   });
@@ -596,7 +637,7 @@ export function younisWhereToLook(rows: readonly YounisDoctorRow[], list: Younis
 }
 
 /** The month's figures for one list in one sentence — the same line under the sheet's table and under the screen's. */
-export function younisSummaryLine(list: YounisList, summary: YounisSummary): string {
+export function younisSummaryLine(list: YounisList, summary: YounisSummary, repView = false): string {
   if (summary.doctors === 0) return `${YOUNIS_LIST_LABEL[list]} — none on the list this month`;
   return [
     `${YOUNIS_LIST_LABEL[list]} — ${summary.doctors} on the list`,
@@ -605,13 +646,14 @@ export function younisSummaryLine(list: YounisList, summary: YounisSummary): str
     summary.withTarget > 0
       ? `frequency: exact ${summary.exact} of ${summary.withTarget} (${percentText(summary.frequencyPct)}), ${summary.below} below, ${summary.above} above`
       : "all ungraded",
-    `${summary.closeRepeatDoctors} with a repeat inside ${CLOSE_REPEAT_DAYS} days`,
+    ...(repView ? [] : [`${summary.closeRepeatDoctors} with a repeat inside ${CLOSE_REPEAT_DAYS} days`]),
   ].join(" · ");
 }
 
 /** The key under the table — word for word the same under the Excel sheet and under the screen. */
-export function younisKeyText(): string {
-  return `A tick is a counted visit; a number is two or more on one day. Indigo is a double visit, teal a chain visit; amber is a visit back inside ${CLOSE_REPEAT_DAYS} days. Click a tick (or rest the mouse on it) for its time, who went, the products and the rep's comment. Grey days are Thursday, Friday and national holidays. Pharmacies are not on this sheet.`;
+export function younisKeyText(repView = false): string {
+  const amber = repView ? "" : `; amber is a visit back inside ${CLOSE_REPEAT_DAYS} days`;
+  return `A tick is a counted visit; a number is two or more on one day. Indigo is a double visit, teal a chain visit${amber}. Click a tick (or rest the mouse on it) for its time, who went, the products and ${repView ? "your" : "the rep's"} comment. Grey days are Thursday, Friday and national holidays. Pharmacies and dropped doctors are not on this sheet.`;
 }
 
 // ── The team tabs and the team file (owner, 18 Dec 2026: "make every DM in system UI have tabs for his team to

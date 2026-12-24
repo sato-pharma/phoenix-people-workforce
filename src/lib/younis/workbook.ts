@@ -12,6 +12,7 @@
  * Colour is a signal, never decoration (`younisRowSignal`): a name, its visits and its result wear red for nobody
  * visited, amber for Above or Below once closed, green for Exact, with a bar down the name's edge; a
  * visit back inside a week is amber on its day; a lived field day with no visit reads a red 0 in the foot.
+ * A rep's own file (`report.repView`) is the same sheet without the Note column, the amber and the red 0.
  */
 
 import ExcelJS from "exceljs";
@@ -33,6 +34,8 @@ import {
   younisRowSignal,
   younisVisitNote,
   younisVisitPrompt,
+  younisDroppedLine,
+  younisIdleDay,
   younisSheetNames,
   younisWhereToLook,
   type YounisCardTone,
@@ -256,11 +259,13 @@ function writeYounisSheet(workbook: ExcelJS.Workbook, sheet: ExcelJS.Worksheet, 
   const days = report.days;
   const dayStart = LEAD.length + 1;
   const tailStart = dayStart + days.length;
-  const columnCount = tailStart + TAIL.length - 1;
+  // The note judges how a rep spaced his visits, so his own file has no column for it.
+  const tail = report.repView ? TAIL.filter((column) => column.label !== "Note") : TAIL;
+  const columnCount = tailStart + tail.length - 1;
 
   LEAD.forEach((column, index) => (sheet.getColumn(index + 1).width = column.width));
   days.forEach((_, index) => (sheet.getColumn(dayStart + index).width = 4.2));
-  TAIL.forEach((column, index) => (sheet.getColumn(tailStart + index).width = column.width));
+  tail.forEach((column, index) => (sheet.getColumn(tailStart + index).width = column.width));
 
   const title = `${report.territory.repNames} — ${monthLabel(report.month.month)}`;
   let row = writeHouseMasthead(workbook, sheet, {
@@ -295,7 +300,7 @@ function writeYounisSheet(workbook: ExcelJS.Workbook, sheet: ExcelJS.Worksheet, 
   };
   LEAD.forEach((column, index) => headerCell(index + 1, column.label, false));
   days.forEach((day, index) => headerCell(dayStart + index, `${day.day}\n${day.weekday.slice(0, 2)}`, true, !day.working));
-  TAIL.forEach((column, index) => headerCell(tailStart + index, column.label, index < 2));
+  tail.forEach((column, index) => headerCell(tailStart + index, column.label, index < 2));
   row += 1;
 
   // ── One row per doctor ───────────────────────────────────────────────────────────────────────────
@@ -368,7 +373,7 @@ function writeYounisSheet(workbook: ExcelJS.Workbook, sheet: ExcelJS.Worksheet, 
     put(tailStart + 2, doctor.resultLabel, { bold: true, fill: signal.marked ? signalTint(signal.tone) : undefined, ink: signalInk(signal.tone) });
     put(tailStart + 3, visitDaysText(doctor));
     put(tailStart + 4, gapsText(doctor.gaps), { bold: doctor.closeRepeats > 0, ink: doctor.closeRepeats > 0 ? HOUSE_XLSX_SIGNAL.warn.ink : undefined });
-    put(tailStart + 5, doctor.note);
+    if (!report.repView) put(tailStart + 5, doctor.note);
     row += 1;
   });
   const lastDataRow = row - 1;
@@ -387,7 +392,7 @@ function writeYounisSheet(workbook: ExcelJS.Workbook, sheet: ExcelJS.Worksheet, 
       days.forEach((day, dayIndex) => {
         const cell = excelRow.getCell(dayStart + dayIndex);
         // A lived field day with no visit at all is the one figure on this row that must be seen: a red 0.
-        const idle = day.working && !day.ahead && !perDay[day.iso];
+        const idle = younisIdleDay(day, perDay[day.iso] ?? 0, report.dropped[list], report.repView);
         cell.value = idle ? 0 : (perDay[day.iso] ?? null);
         cell.font = { bold: true, color: { argb: idle ? HOUSE_XLSX_SIGNAL.bad.ink : HOUSE_XLSX_COLORS.deep }, name: HOUSE_XLSX_FONT, size: 8.5 };
         cell.alignment = { horizontal: "center", vertical: "middle" };
@@ -411,14 +416,18 @@ function writeYounisSheet(workbook: ExcelJS.Workbook, sheet: ExcelJS.Worksheet, 
   // ── The month's figures, PM and AM apart, and the key — under the table, out of the frozen head ─────────
   row += 2;
   const lines = [
-    ...YOUNIS_LISTS.map((list) => ({ emphasis: true, text: younisSummaryLine(list, report.summaries[list]) })),
+    ...YOUNIS_LISTS.map((list) => ({ emphasis: true, text: younisSummaryLine(list, report.summaries[list], report.repView) })),
+    ...YOUNIS_LISTS.flatMap((list) => {
+      const line = younisDroppedLine(list, report.dropped[list]);
+      return line ? [{ emphasis: false, text: line }] : [];
+    }),
     ...YOUNIS_LISTS.filter((list) => report.waitingForValidation[list] > 0).map((list) => ({
       emphasis: false,
       text: `${report.waitingForValidation[list]} ${YOUNIS_LIST_LABEL[list]} are waiting for validation — not on this sheet, and their visits count in nothing until they are validated.`,
     })),
     {
       emphasis: false,
-      text: younisKeyText(),
+      text: younisKeyText(report.repView),
     },
     ...(report.holidaysUnread ? [{ emphasis: false, text: "The holiday calendar could not be read, so a holiday may show as a working day." }] : []),
   ];
