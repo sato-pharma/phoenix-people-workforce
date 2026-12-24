@@ -1,6 +1,7 @@
 // Personal mailbox — pure rules. No I/O and no mail-client imports, so everything here is unit-tested
 // directly (tests/personal-mailbox.test.ts) and the envelope's client component can import it too.
 
+import { isPasswordRefusal } from "@/lib/mailbox-monitor/imap-error";
 import type {
   PersonalMailboxAlertItem,
   PersonalMailboxFolder,
@@ -209,14 +210,8 @@ export function validateSendInput(input: PersonalMailboxSendInput): void {
  */
 export function isAuthenticationFailure(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
-  const e = error as {
-    authenticationFailed?: unknown;
-    code?: unknown;
-    responseCode?: unknown;
-    serverResponseCode?: unknown;
-  };
-  if (e.authenticationFailed === true) return true;
-  if (e.serverResponseCode === "AUTHENTICATIONFAILED") return true;
+  if (isPasswordRefusal(error)) return true;
+  const e = error as { code?: unknown; responseCode?: unknown };
   if (e.code === "EAUTH") return true;
   return e.responseCode === 535;
 }
