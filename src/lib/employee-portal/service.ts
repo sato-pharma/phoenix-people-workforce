@@ -1290,7 +1290,7 @@ export async function loadIncentiveSalaryInputs(input: {
           .eq("salary_batches.year", year)
           .eq("salary_batches.month", month)
           .order("created_at", { ascending: false })
-      : Promise.resolve({ data: [], error: null }),
+      : Promise.resolve({ data: [] as Array<Record<string, unknown>>, error: null }),
   ]);
   if (structures.error) throw structures.error;
   if (payslips.error) throw payslips.error;
