@@ -44,7 +44,7 @@ function MemberCard({ member }: { member: PharmacyMatchMember }) {
   const geo = [member.areaName, member.regionName, member.governorateName].filter(Boolean).join(" · ");
   return (
     <div className="min-w-0 flex-1 rounded-[6px] border border-phx-line bg-phx-paper p-3">
-      <p className="truncate text-phx-md font-black text-phx-ink" title={member.displayName}>{member.displayName}</p>
+      <p className="break-words text-left text-phx-md font-black text-phx-ink" dir="auto">{member.displayName}</p>
       <p className="mt-1 font-mono text-phx-xs font-bold text-phx-ink-soft">{member.pharmacyCode}</p>
       <div className="mt-2 space-y-1 text-phx-xs font-semibold text-phx-ink-2">
         <p>Distributor: <span className="text-phx-ink">{member.distributorName}</span></p>
