@@ -161,7 +161,7 @@ export function runTerritoryBuildingGrowthTests(): void {
   assert.match(migration, /revoke execute on function public\.geo_open_building_counts_packed\(\) from public, anon, authenticated;/, "nor calls its reader");
 
   const card = stripComments(read("src/components/territory-management/building-growth-card.tsx"));
-  assert.match(card, /<table className="hidden w-full table-fixed @3xl:table">/, "the table is fitted to its own width");
+  assert.match(card, /<table className="hidden w-full table-fixed @\[48rem\]:table">/, "the table is fitted to its own width");
   assert.match(card, /<ol className="divide-y divide-slate-200 @3xl:hidden">/, "and under it every brick is a card");
   assert.doesNotMatch(card, /overflow-x|min-w-\[|truncate|line-clamp|whitespace-nowrap|rounded/, "nothing scrolls sideways, nothing is cut, no round corner");
   const widths = [...card.matchAll(/<col className="w-\[([\d.]+)%\]"( key=\{year\})?/g)].map(([, width, perYear]) => Number(width) * (perYear ? BUILDING_YEARS.length - 1 : 1));

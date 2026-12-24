@@ -32,7 +32,7 @@ import { cn } from "@/lib/utils";
  * and in all seven; pressing one ranks the list by it. The list follows the screen's own line, region and areas,
  * and with nothing picked it is the whole line.
  *
- * The table is fitted to its OWN width (the admin sidebar may be open): from 768px every year is a column, below
+ * The table is fitted to its OWN width (the admin sidebar may be open): from 48rem (768px, `@3xl`) every year is a column, below
  * that each brick is a card carrying the same figures. Nothing is cut and nothing scrolls sideways.
  */
 
@@ -190,7 +190,7 @@ export function BuildingGrowthCard({ areaCodes, lineCode, regionCode }: Props) {
             </div>
           </div>
 
-          <table className="hidden w-full table-fixed @3xl:table">
+          <table className="hidden w-full table-fixed @[48rem]:table">
             <colgroup>
               <col className="w-[5%]" />
               <col className="w-[23%]" />
