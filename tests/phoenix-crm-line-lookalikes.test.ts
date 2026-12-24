@@ -13,6 +13,7 @@ import {
   type LookalikeCustomer,
   type LookalikeInput,
 } from "../src/lib/phoenix-crm/line-lookalikes.ts";
+import { lookalikeVisitNotes, type LookalikeVisit } from "../src/lib/phoenix-crm/line-lookalike-visits.ts";
 import type { TwinPlace } from "../src/lib/phoenix-crm/line-twins.ts";
 import { placeCheckBoardSource } from "./support/place-check-board-source.ts";
 
@@ -362,10 +363,58 @@ function runJoinTests(): void {
   assert.ok(screen.includes("mode: row.mode") && screen.includes("Same customer — join them") && screen.includes("row.joiningPlaces.map"), "the card sends its mode, says what it does and draws both photographs");
 }
 
+// ── 6. The rep's own visits on the card (owner, 2026-12-24: "Add the visits") ────────────────────────
+
+function runVisitNoteTests(): void {
+  const names: Record<string, string> = { "R-1": "Rep One", "R-2": "Rep Two", "R-3": "Rep Three" };
+  const nameOf = (hrId: string | null) => (hrId && names[hrId]) || "Name not recorded";
+  const visit = (overrides: Partial<LookalikeVisit>): LookalikeVisit => ({ personHrId: "R-1", visitDate: "2026-12-16", ...north(4), fromOldCrm: false, ...overrides });
+  const notes = (visits: LookalikeVisit[], holders = ["R-1"], places = [CAIRO]) => lookalikeVisitNotes({ visits, holders, places, nameOf });
+
+  assert.deepEqual(notes([visit({})]), [{ whose: "own", text: "Rep One: 1 visit, on Wednesday, 16 December 2026, 4 m from the validated place." }]);
+  assert.deepEqual(notes([]), [{ whose: "own", text: "Rep One: no visit yet." }], "a rep with none says so, never a blank");
+  assert.deepEqual(notes([], []), [{ whose: "nobody", text: "Nobody has visited this customer yet." }], "a vacant list names no rep");
+
+  assert.equal(
+    notes([visit({ ...north(1500), visitDate: "2026-12-20" }), visit({ ...north(65), visitDate: "2026-12-10" }), visit({ lat: null, lon: null })])[0].text,
+    "Rep One: 3 visits. The closest, on Thursday, 10 December 2026, was 65 m from the validated place, the farthest 1.5 km; 1 with no usable location.",
+    "🔴 the farthest and the unlocated are said beside the closest, so one near visit never hides the others",
+  );
+  assert.ok(notes([visit(north(900))], ["R-1"], [CAIRO, north(890)])[0].text.includes(", 10 m from"), "measured to the nearest of the places");
+
+  // 🔴 24 Dec 2026: seven were confirmed on a reason that put one rep's visits under another's name.
+  assert.deepEqual(
+    notes([visit({ personHrId: "R-2" })]).map((note) => [note.whose, note.text.split(":")[0]]),
+    [["own", "Rep One"], ["other", "Rep Two"]],
+    "🔴 another rep's visit is never put under the name of the one who holds the list",
+  );
+  assert.equal(notes([visit({ personHrId: "R-2" })])[0].text, "Rep One: no visit yet.");
+  assert.deepEqual(notes([visit({ personHrId: "R-3" })], ["R-1", "R-3"]).map((note) => note.whose), ["own", "own"], "both people on a shared seat are the list's own reps");
+  assert.deepEqual(notes([visit({ personHrId: null })], []), [{ whose: "other", text: "Name not recorded: 1 visit, on Wednesday, 16 December 2026, 4 m from the validated place." }]);
+
+  const rounded = { lat: 30.05, lon: 31.23 };
+  assert.equal(notes([visit({ ...rounded, fromOldCrm: true })])[0].text, "Rep One: 1 visit, with no usable location.", "🔴 an old-CRM point rounded to about 1 km is no distance");
+  assert.ok(notes([visit(rounded)])[0].text.includes(", 0 m from"), "a Phoenix reading on the grid is a real one");
+  assert.ok(notes([visit({ fromOldCrm: true })])[0].text.includes("16 December 2026 (old CRM), 4 m"), "an old-CRM visit says it is one");
+  assert.equal(notes([visit({ lat: 0, lon: 0 })])[0].text, "Rep One: 1 visit, with no usable location.");
+
+  const server = read("src/lib/phoenix-crm/server/line-lookalikes.ts");
+  assert.ok(server.includes('selectByIds<Row>("phoenix_crm_visits", VISIT_COLUMNS, "customer_id"'), "🔴 paged, and by the customer's own id");
+  assert.ok(server.includes('query.eq("is_test", false).is("archived_at", null)'), "never a test or an archived visit");
+  assert.ok(
+    server.includes("[...pairs.map((pair) => pair.waitingCustomerId), ...joins.map((join) => join.joiningCustomerId)]") && server.includes("loadOwnVisits(firstRowIds)"),
+    "🔴 the first row's visits only: the other line's would prove the other line's customer",
+  );
+  assert.ok(server.includes("visitNotes: visitNotesOf(waiting, pair.sourcePlaceIds)") && server.includes("visitNotes: visitNotesOf(joining, join.anchorPlaceIds)"), "on both kinds of card");
+  assert.ok(server.includes("seatOccupants(seat)"), "everyone on a shared seat, never only the last of them");
+  assert.ok(read("src/components/phoenix-crm/line-lookalike-board.tsx").includes("<VisitNotes notes={row.visitNotes} />"), "drawn on the first row's side");
+}
+
 export function runPhoenixCrmLineLookalikesTests(): void {
   runNameTests();
   runListTests();
   runConfirmTests();
   runSourceTests();
   runJoinTests();
+  runVisitNoteTests();
 }

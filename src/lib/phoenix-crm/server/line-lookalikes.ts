@@ -42,7 +42,8 @@ import {
   type LookalikeCustomer,
   type LookalikeInput,
 } from "@/lib/phoenix-crm/line-lookalikes";
-import { territoryName, type OrgIndex } from "@/lib/phoenix-crm/scope";
+import { lookalikeVisitNotes, type LookalikeVisit } from "@/lib/phoenix-crm/line-lookalike-visits";
+import { personKey, seatOccupants, territoryName, type OrgIndex } from "@/lib/phoenix-crm/scope";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm, numberOrNull, selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { applyLineTwinMerges, loadTwinWorld, withdrawValidateAgainNoticeQuietly, type WorldScope } from "@/lib/phoenix-crm/server/line-twins";
@@ -69,6 +70,33 @@ const SHARE_SKIP_TEXT: Record<string, string> = {
 /** What Place checks reads of a validated place, read here for the places a pair would copy. */
 const PLACE_EVIDENCE_COLUMNS =
   "id, label, address, brick_name, area_name, lat, lon, pin_lat, pin_lon, pin_accuracy_meters, photo_lat, photo_lon, photo_accuracy_meters, photo_path, created_by_hr_id, created_at, signboard_check, shared_place_id, schedule_check, point_source";
+
+/** A visit as the card's visit notes read it. */
+const VISIT_COLUMNS = "id, customer_id, rep_hr_id, entered_by_hr_id, visit_date, lat, lon, imported_from_ireports360_at";
+
+/**
+ * The first rows' own visits, by customer. 🔴 BY THE WAITING OR JOINING CUSTOMER'S ID, never the other line's
+ * and never the old CRM's contact, which mixes the lines. A visit no rep made carries whoever entered it.
+ */
+async function loadOwnVisits(customerIds: ReadonlyArray<string>): Promise<Map<string, LookalikeVisit[]>> {
+  const rows = await selectByIds<Row>("phoenix_crm_visits", VISIT_COLUMNS, "customer_id", [...new Set(customerIds)], (query) =>
+    query.eq("is_test", false).is("archived_at", null),
+  );
+  const byCustomer = new Map<string, LookalikeVisit[]>();
+  for (const row of rows) {
+    const customerId = String(row.customer_id);
+    const held = byCustomer.get(customerId) ?? [];
+    held.push({
+      personHrId: personKey(textOf(row.rep_hr_id) ?? textOf(row.entered_by_hr_id)),
+      visitDate: String(row.visit_date),
+      lat: numberOrNull(row.lat),
+      lon: numberOrNull(row.lon),
+      fromOldCrm: row.imported_from_ireports360_at !== null,
+    });
+    byCustomer.set(customerId, held);
+  }
+  return byCustomer;
+}
 
 function textOf(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
@@ -148,8 +176,16 @@ export async function loadLineLookalikeBoard(viewer: PhoenixCrmViewer): Promise<
 
   const customerById = new Map(input.customers.map((customer) => [customer.id, customer]));
   // Every place a pair would copy or join, with its evidence — the photograph is what the Super Admin judges by.
-  const sourcePlaces = await selectByIds<Row>("phoenix_crm_places", PLACE_EVIDENCE_COLUMNS, "id", [
-    ...new Set([...pairs.flatMap((pair) => pair.sourcePlaceIds), ...joins.flatMap((join) => [...join.anchorPlaceIds, ...join.joiningPlaceIds])]),
+  const firstRowIds = [...pairs.map((pair) => pair.waitingCustomerId), ...joins.map((join) => join.joiningCustomerId)];
+  const holdersOf = (seatId: string | undefined) => {
+    const seat = seatId ? viewer.org.seats.get(seatId) : undefined;
+    return seat ? seatOccupants(seat).map((hrId) => personKey(hrId)).filter((hrId): hrId is string => hrId !== null) : [];
+  };
+  const [sourcePlaces, ownVisits] = await Promise.all([
+    selectByIds<Row>("phoenix_crm_places", PLACE_EVIDENCE_COLUMNS, "id", [
+      ...new Set([...pairs.flatMap((pair) => pair.sourcePlaceIds), ...joins.flatMap((join) => [...join.anchorPlaceIds, ...join.joiningPlaceIds])]),
+    ]),
+    loadOwnVisits(firstRowIds),
   ]);
   const placeById = new Map(sourcePlaces.map((row) => [String(row.id), row]));
   const [names, venues] = await Promise.all([
@@ -160,6 +196,8 @@ export async function loadLineLookalikeBoard(viewer: PhoenixCrmViewer): Promise<
       ...pairs.map((pair) => customerById.get(pair.sourceCustomerId)?.validatedByHrId),
       ...joins.map((join) => customerById.get(join.anchorCustomerId)?.validatedByHrId),
       ...sourcePlaces.map((row) => textOf(row.created_by_hr_id)),
+      ...firstRowIds.flatMap((customerId) => holdersOf(customerById.get(customerId)?.seatId)),
+      ...[...ownVisits.values()].flatMap((visits) => visits.map((visit) => visit.personHrId)),
     ]),
     loadSharedPlaceNames(sourcePlaces.map((row) => textOf(row.shared_place_id))),
   ]);
@@ -176,6 +214,18 @@ export async function loadLineLookalikeBoard(viewer: PhoenixCrmViewer): Promise<
       territory: seat ? territoryName(seat) : "Territory no longer in the organogram",
     };
   };
+
+  const visitNotesOf = (customer: LookalikeCustomer, placeIds: ReadonlyArray<string>) =>
+    lookalikeVisitNotes({
+      visits: ownVisits.get(customer.id) ?? [],
+      holders: holdersOf(customer.seatId),
+      places: placeIds.flatMap((placeId) => {
+        const lat = numberOrNull(placeById.get(placeId)?.lat);
+        const lon = numberOrNull(placeById.get(placeId)?.lon);
+        return lat === null || lon === null ? [] : [{ lat, lon }];
+      }),
+      nameOf: (hrId) => nameOf(names, hrId, "Name not recorded"),
+    });
 
   const evidenceOf = (placeIds: ReadonlyArray<string>) =>
     placeIds
@@ -210,6 +260,7 @@ export async function loadLineLookalikeBoard(viewer: PhoenixCrmViewer): Promise<
       region: seat?.regionName ?? null,
       areaName: seat?.areaName ?? null,
       waiting: side(joining),
+      visitNotes: visitNotesOf(joining, join.anchorPlaceIds),
       source: {
         ...side(anchor),
         validatedByName: anchor.validatedByHrId ? nameOf(names, anchor.validatedByHrId, "A rep") : null,
@@ -255,6 +306,7 @@ export async function loadLineLookalikeBoard(viewer: PhoenixCrmViewer): Promise<
       region: seat?.regionName ?? null,
       areaName: seat?.areaName ?? null,
       waiting: side(waiting),
+      visitNotes: visitNotesOf(waiting, pair.sourcePlaceIds),
       source: {
         ...side(source),
         validatedByName: source.validatedByHrId ? nameOf(names, source.validatedByHrId, "A rep") : null,

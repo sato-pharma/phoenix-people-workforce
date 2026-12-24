@@ -9,7 +9,7 @@ import { AllFilesTogetherWorkspace } from "@/components/sales/all-files-together
 import { BulkImportWorkspace } from "@/components/sales/bulk-import-workspace";
 
 import { AdminCallout } from "@/components/admin/admin-design-system";
-import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
+import { CrmCard, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
 import { DistributorWorkspaceShell } from "@/components/sales/distributor-workspace-shell";
 import { MappingCombobox } from "@/components/sales/mapping-combobox";
 import { UploadedSheetsPanel } from "@/components/sales/uploaded-sheets-panel";
@@ -152,18 +152,30 @@ function Metric({ label, value, accent }: { label: string; value: string; accent
   );
 }
 
+// The totals tables sit in a column far narrower than the window, so each one measures its OWN box
+// (`@container`): a table when there is room for whole headings and whole figures, cards when there is
+// not. The figure columns have a fixed width; the name takes the rest. As shares of a narrow box they
+// cut "Bonus" into "Bonu" and "s". Two of them stand side by side only when both fit as tables.
+const TOTALS_COLUMNS = [null, "5.75rem", "5.25rem", "8.5rem"];
+const BOOKS_COLUMNS = [null, "6.25rem", "6.25rem", "8.5rem", "8.5rem"];
+
+/** Holds the totals tables: two across when the panel has room for two, otherwise one under the other. */
+export function TotalsGrid({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn("@container min-w-0", className)}><div className="grid grid-cols-1 gap-4 @min-[880px]:grid-cols-2">{children}</div></div>;
+}
+
 export function BreakdownTable({ title, headLabel, rows }: { title: string; headLabel: string; rows: BreakdownRow[] }) {
   return (
-    <div className="overflow-hidden rounded-[6px] border border-phx-line">
+    <div className="@container min-w-0 overflow-hidden rounded-[6px] border border-phx-line">
       <div className={darkHead}>{title}</div>
       <div className="max-h-72 overflow-y-auto">
-        <CrmTable columns={["46%", "14%", "14%", "26%"]}>
+        <div className="hidden @min-[420px]:block"><CrmTable columns={TOTALS_COLUMNS} desktopOnly={false}>
           <thead className="text-left text-phx-xs font-bold uppercase text-phx-ink-faint">
             <tr>
-              <th className="break-words px-3 py-1.5">{headLabel}</th>
-              <th className="break-words px-3 py-1.5 text-right">Qty</th>
-              <th className="break-words px-3 py-1.5 text-right">Bonus</th>
-              <th className="break-words px-3 py-1.5 text-right">Value</th>
+              <th className="px-3 py-1.5">{headLabel}</th>
+              <th className="px-3 py-1.5 text-right">Qty</th>
+              <th className="px-3 py-1.5 text-right">Bonus</th>
+              <th className="px-3 py-1.5 text-right">Value</th>
             </tr>
           </thead>
           <tbody>
@@ -177,8 +189,8 @@ export function BreakdownTable({ title, headLabel, rows }: { title: string; head
               </tr>
             ))}
           </tbody>
-        </CrmTable>
-        <CrmCardsOnPhone>
+        </CrmTable></div>
+        <div className="divide-y divide-slate-100 @min-[420px]:hidden">
           {rows.length === 0 ? <p className="px-3 py-3 text-center text-phx-ink-faint">—</p> : null}
           {rows.map((r) => (
             <CrmCard key={`${r.code}-card`} title={<>{r.label}{r.parent ? <span className="ml-1 font-medium text-slate-500">· {r.parent}</span> : null}</>}>
@@ -191,7 +203,7 @@ export function BreakdownTable({ title, headLabel, rows }: { title: string; head
               />
             </CrmCard>
           ))}
-        </CrmCardsOnPhone>
+        </div>
       </div>
     </div>
   );
@@ -201,16 +213,16 @@ export function BreakdownTable({ title, headLabel, rows }: { title: string; head
 // screen after Confirm and upload, so it is the receipt as well.
 function BonusDeductionTable({ lines }: { lines: EpdaDeductionLine[] }) {
   return (
-    <div className="overflow-hidden rounded-[6px] border border-phx-line lg:col-span-2">
+    <div className="@container min-w-0 overflow-hidden rounded-[6px] border border-phx-line @min-[880px]:col-span-2">
       <div className={darkHead}>Actual and reduced</div>
-      <CrmTable columns={["24%", "19%", "19%", "19%", "19%"]}>
+      <div className="hidden @min-[640px]:block"><CrmTable columns={BOOKS_COLUMNS} desktopOnly={false}>
         <thead className="text-left text-phx-xs font-bold uppercase text-phx-ink-faint">
           <tr>
-            <th className="break-words px-3 py-1.5">Product</th>
-            <th className="break-words px-3 py-1.5 text-right">Actual units</th>
-            <th className="break-words px-3 py-1.5 text-right">Reduced units</th>
-            <th className="break-words px-3 py-1.5 text-right">Actual value</th>
-            <th className="break-words px-3 py-1.5 text-right">Reduced value</th>
+            <th className="px-3 py-1.5">Product</th>
+            <th className="px-3 py-1.5 text-right">Actual units</th>
+            <th className="px-3 py-1.5 text-right">Reduced units</th>
+            <th className="px-3 py-1.5 text-right">Actual value</th>
+            <th className="px-3 py-1.5 text-right">Reduced value</th>
           </tr>
         </thead>
         <tbody>
@@ -227,8 +239,8 @@ function BonusDeductionTable({ lines }: { lines: EpdaDeductionLine[] }) {
             </tr>
           ))}
         </tbody>
-      </CrmTable>
-      <CrmCardsOnPhone>
+      </CrmTable></div>
+      <div className="divide-y divide-slate-100 @min-[640px]:hidden">
         {lines.map((line) => (
           <CrmCard key={`${line.productCode}-card`} title={line.productName}>
             <CrmFacts
@@ -242,7 +254,7 @@ function BonusDeductionTable({ lines }: { lines: EpdaDeductionLine[] }) {
             />
           </CrmCard>
         ))}
-      </CrmCardsOnPhone>
+      </div>
     </div>
   );
 }
@@ -1277,13 +1289,13 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
 
           {/* Per product / region / brick / line breakdowns */}
           {breakdowns ? (
-            <div className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-2">
+            <TotalsGrid className="p-4">
               {analysis?.bonusDeduction?.length ? <BonusDeductionTable lines={analysis.bonusDeduction} /> : null}
               <BreakdownTable headLabel="Product" rows={breakdowns.byProduct} title="By product" />
               <BreakdownTable headLabel="Region" rows={breakdowns.byRegion} title="By region" />
               {!analysis?.isRegionOnly && <BreakdownTable headLabel="Brick" rows={breakdowns.byBrick} title="By brick" />}
               <BreakdownTable headLabel="Line" rows={breakdowns.byLine} title="By line" />
-            </div>
+            </TotalsGrid>
           ) : null}
 
           {/* Step 3 — Confirm and upload (one button for every distributor on "All files together") */}
