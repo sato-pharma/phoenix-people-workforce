@@ -3,7 +3,7 @@ import { createServer, type AddressInfo } from "node:net";
 
 import { backoffMs, enqueueInbound, shouldDeadLetter } from "../src/lib/recruitment/inbound/intake-queue.ts";
 import { emailQueueKey } from "../src/lib/recruitment/inbound/email-poll-planner.ts";
-import { fetchAndParseEmailMessagesByUid } from "../src/lib/recruitment/inbound/email-poller.ts";
+import { fetchAndParseEmailMessagesByUid, pollFolder } from "../src/lib/recruitment/inbound/email-poller.ts";
 import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 /** 24 Dec 2026: Yahoo refused every login for a while, and an emailed CV was given up on after 16 minutes. */
@@ -56,7 +56,57 @@ async function aRefusedLoginIsNamed() {
   }
 }
 
+const TEXT = { childNodes: [{ type: "text/plain" }, { type: "text/html" }], type: "multipart/alternative" };
+const WITH_FILE = { childNodes: [TEXT, { disposition: "attachment", type: "application/pdf" }], type: "multipart/mixed" };
+
+/** One new INBOX email per entry, polled by the real folder poll. Returns what was queued and where the cursor stopped. */
+async function poll(emails: Array<{ from: string; bodyStructure?: unknown }>, senderReadFails = false) {
+  const messages = emails.map((email, index) => ({ bodyStructure: email.bodyStructure, envelope: { from: [{ address: email.from }] }, uid: 101 + index }));
+  const client = {
+    async *fetch(range: string) {
+      if (senderReadFails) throw new Error("Command failed");
+      yield* messages.filter((message) => range.split(",").includes(String(message.uid)));
+    },
+    getMailboxLock: async () => ({ release() {} }),
+    mailbox: { uidNext: 101 + messages.length, uidValidity: BigInt(1) },
+    search: async () => messages.map((message) => message.uid),
+  };
+  const standIn: StandIn = {
+    tables: { ats_email_intake_cursors: [{ imap_uidvalidity: 1, last_processed_uid: 100, mailbox_label: "hr" }], ats_inbound_intake_queue: [] },
+  };
+  await withPostgrestStandIn(standIn, async () => {
+    const mailClient = client as unknown as Parameters<typeof pollFolder>[0];
+    const summary = await pollFolder(mailClient, { cursorLabel: "hr", folderPath: "INBOX" }, { mailboxLabel: "hr" });
+    assert.equal(summary.error, undefined, "the poll itself reports no failure");
+  });
+  return {
+    cursor: Number(standIn.tables.ats_email_intake_cursors[0].last_processed_uid),
+    queued: standIn.tables.ats_inbound_intake_queue.map((row) => emails[(row.payload as { uid: number }).uid - 101].from),
+  };
+}
+
+/** 24 Dec 2026: the "Inbound CV needs manual review" alert was about a LinkedIn job alert. */
+async function linkedInsOwnMailIsNeverQueued() {
+  const alert = "jobalerts-noreply@linkedin.com";
+  assert.deepEqual(
+    await poll([{ bodyStructure: TEXT, from: "applicant@example.com" }, { bodyStructure: TEXT, from: "JobAlerts-NoReply@LinkedIn.com" }, { bodyStructure: TEXT, from: "invitations@linkedin.com" }]),
+    { cursor: 103, queued: ["applicant@example.com"] },
+    "a LinkedIn alert is not queued, the applicant beside it is, and the cursor moves past both",
+  );
+  // A skipped applicant is lost without a trace, so every doubt is queued.
+  const doubts = [
+    { bodyStructure: WITH_FILE, from: alert },
+    { bodyStructure: undefined, from: alert },
+    { bodyStructure: TEXT, from: "messaging-digest-noreply@linkedin.com" },
+    { bodyStructure: TEXT, from: "someone@linkedin.com" },
+    { bodyStructure: TEXT, from: "jobalerts-noreply@linkedin.com.example.com" },
+  ];
+  assert.deepEqual((await poll(doubts)).queued, doubts.map((email) => email.from), "a file, an unread structure, a person's message or another sender is read as before");
+  assert.deepEqual(await poll([{ bodyStructure: TEXT, from: alert }], true), { cursor: 101, queued: [alert] }, "a failed sender read queues everything");
+}
+
 export async function runRecruitmentInboundQueueTests() {
+  await linkedInsOwnMailIsNeverQueued();
   await anEmailedCvOutlastsAMailOutage();
   await aRefusedLoginIsNamed();
 

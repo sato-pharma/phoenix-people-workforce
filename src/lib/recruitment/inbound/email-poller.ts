@@ -12,8 +12,8 @@
 // The poll only DISCOVERS + ENQUEUES now: it searches for new UIDs and drops a lightweight row
 // into ats_inbound_intake_queue for each. The durable worker (intake-worker.ts) re-fetches the
 // message by UID and does the parse + AI + candidate creation, with retries. That keeps this cron
-// fast and cheap (no per-message fetch, no AI in the 120s route) and gives every email the same
-// retry/dead-letter safety net as WhatsApp.
+// fast and cheap (one header read per folder, no message body, no AI in the 120s route) and gives
+// every email the same retry/dead-letter safety net as WhatsApp.
 //
 // Polls the junk/spam folder as well as INBOX. Applicant CVs arrive from addresses the mailbox
 // has never corresponded with, carrying attachments — exactly the profile consumer spam filters
@@ -25,12 +25,13 @@ import { ImapFlow, type ListResponse } from "imapflow";
 import { simpleParser } from "mailparser";
 
 import { describeImapError } from "@/lib/mailbox-monitor/imap-error";
-import { logError } from "@/lib/observability/log";
+import { logError, logWarning } from "@/lib/observability/log";
 import { recruitmentDb } from "@/lib/recruitment/db";
 import type { InboundCvIntakeInput } from "@/lib/recruitment/inbound/cv-intake-service";
 import { enqueueInbound } from "@/lib/recruitment/inbound/intake-queue";
 import {
   emailQueueKey,
+  isAutomaticLinkedInEmail,
   junkCursorLabel,
   pickJunkFolder,
   planFolderPoll,
@@ -127,7 +128,29 @@ async function saveCursor(cursorLabel: string, uidValidity: bigint, lastProcesse
   if (error) throw error;
 }
 
-async function pollFolder(
+/**
+ * The UIDs that are LinkedIn's own automatic mail. One read of the senders and part types, no bodies.
+ * A read that fails skips nothing more: what it did not reach is queued and handled as before. It is a
+ * warning, because an error would message the Super Admin about mail that was not lost.
+ */
+async function findAutomaticLinkedInUids(client: ImapFlow, uids: readonly number[]): Promise<Set<number>> {
+  const automatic = new Set<number>();
+  if (uids.length === 0) return automatic;
+  try {
+    for await (const message of client.fetch(uids.join(","), { bodyStructure: true, envelope: true, uid: true }, { uid: true })) {
+      if (isAutomaticLinkedInEmail(message)) automatic.add(message.uid);
+    }
+  } catch (error) {
+    logWarning("Careers mailbox senders could not be read; the unread ones are queued", {
+      error,
+      labels: { event: "recruitment_email_sender_read_failed" },
+    });
+  }
+  return automatic;
+}
+
+/** Exported for its test; the poll itself goes through pollAllRecruitmentMailboxes. */
+export async function pollFolder(
   client: ImapFlow,
   target: { cursorLabel: string; folderPath: string },
   options: { mailboxLabel: string },
@@ -174,12 +197,18 @@ async function pollFolder(
     });
     summary.backlogRemaining = plan.backlogRemaining;
 
-    // Enqueue one durable row per new UID — no source fetch, no parse, no AI here. The worker
-    // re-fetches by UID and does the heavy lifting. The queue key carries UIDVALIDITY so a rebuilt
+    // Enqueue one durable row per new UID, LinkedIn's automatic mail aside — no source fetch, no
+    // parse, no AI here. The worker re-fetches by UID and does the heavy lifting. The queue key carries UIDVALIDITY so a rebuilt
     // mailbox (UIDs reset) can't collide a fresh message onto an old row's dedupe key.
+    const automaticLinkedIn = await findAutomaticLinkedInUids(client, plan.uids);
     let maxUidProcessed = plan.baselineUid;
     for (const uid of plan.uids) {
       summary.messagesSeen += 1;
+      if (automaticLinkedIn.has(uid)) {
+        summary.results.push({ outcome: "skipped_linkedin", uid });
+        maxUidProcessed = Math.max(maxUidProcessed, uid);
+        continue;
+      }
       const { enqueued } = await enqueueInbound({
         channel: "email",
         payload: { kind: "email", folderPath: target.folderPath, mailboxLabel: options.mailboxLabel, messageId: null, uid },
