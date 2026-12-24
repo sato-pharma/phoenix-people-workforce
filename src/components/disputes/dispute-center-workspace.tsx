@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowLeft, Loader2, RefreshCw, RotateCcw } from "lucide-react";
 
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { cn } from "@/lib/utils";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { CaseBriefingPanel } from "@/components/disputes/case-briefing-panel";
@@ -349,6 +351,8 @@ export function DisputeCenterWorkspace({
   }, [audience, cases]);
 
   const visible = useMemo(() => cases.filter((dispute) => tabOf(dispute, audience).includes(tab)), [audience, cases, tab]);
+  // Named by the tab, not by the rows: an answer reloads them, and the reader stays on the page they were on.
+  const [visiblePage, markListTop] = usePagedList(visible, 25, tab);
 
   // The case on screen is the one that was PICKED, never the one still in state from the last pick:
   // while a new case loads, the old one must not be read as it, and a reader deciding somebody pay
@@ -391,7 +395,7 @@ export function DisputeCenterWorkspace({
       {error ? <p className="border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">{error}</p> : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
-        <div className={`border border-slate-200 bg-white ${selected ? "hidden lg:block" : ""}`}>
+        <div className={`scroll-mt-28 border border-slate-200 bg-white ${selected ? "hidden lg:block" : ""}`} ref={markListTop}>
           {loading ? (
             <p className="flex items-center gap-2 px-4 py-6 text-sm text-slate-500">
               <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
@@ -401,7 +405,7 @@ export function DisputeCenterWorkspace({
             <p className="px-4 py-6 text-sm text-slate-500">Nothing in this tab.</p>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {visible.map((dispute) => (
+              {visiblePage.rows.map((dispute) => (
                 <CaseRow
                   active={selected?.kind === dispute.kind && selected?.ref === dispute.ref}
                   audience={audience}
@@ -412,6 +416,7 @@ export function DisputeCenterWorkspace({
               ))}
             </ul>
           )}
+          {loading ? null : <PaginationControls {...visiblePage.controls} />}
         </div>
 
         <div className="min-w-0 space-y-4">

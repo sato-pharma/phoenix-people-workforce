@@ -17,6 +17,8 @@ import {
   portalInputClassName,
 } from "@/components/employee-portal/portal-primitives";
 import { LoadingSpinner } from "@/components/ui/loading-state";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { cairoDateTime as sharedCairoDateTime } from "@/lib/format/cairo-datetime";
 import type { ValidatedCustomerListRow } from "@/lib/marketing-requests/validated-customer-transfer";
 
@@ -140,6 +142,8 @@ export function ValidatedCustomerRegister() {
     });
   }, [ownerFilter, search, transferFilter, workspace.rows]);
 
+  const [filteredPage, markListTop] = usePagedList(filtered, 50, `${ownerFilter}|${transferFilter}|${search}`);
+
   const duplicateCount = useMemo(
     () => workspace.rows.filter((row) => row.duplicateCount > 0).length,
     [workspace.rows],
@@ -232,117 +236,120 @@ export function ValidatedCustomerRegister() {
             <LoadingSpinner />
           </div>
         ) : (
-          <PortalResponsiveDataList
-            empty={
-              <PortalEmptyState
-                message="No validated customer matches these filters."
-                title="Nothing to show"
-              />
-            }
-            getKey={(row) => row.id}
-            items={filtered}
-            renderCard={(row) => (
-              <PortalRecordCard
-                accent={row.transfer ? "emerald" : row.duplicateCount > 0 ? "rose" : "slate"}
-                actions={
-                  <Link
-                    className="inline-flex items-center gap-1.5 rounded border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-black text-orange-700"
-                    href={`/admin/marketing-requests/validated-customers/${row.id}`}
-                  >
-                    Check data
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                }
-                meta={row.customerCode}
-                status={statusBadge(row)}
-                title={row.displayName || "Unnamed customer"}
-              >
-                <PortalRecordFields
-                  fields={[
-                    { label: "Validated by", value: row.validatedByName },
-                    { label: "Manager", value: row.managerName },
-                    { label: "Area", value: row.areaName },
-                    { label: "Line", value: row.lineName },
-                    { label: "Captured", value: row.createdAt ? cairoDateTime(row.createdAt) : null },
-                    {
-                      label: "Duplicates",
-                      value: row.duplicateCount > 0 ? `${row.duplicateCount} same name` : "None",
-                    },
-                  ].filter((field): field is { label: string; value: string } => Boolean(field.value))}
+          <div className="scroll-mt-28" ref={markListTop}>
+            <PortalResponsiveDataList
+              empty={
+                <PortalEmptyState
+                  message="No validated customer matches these filters."
+                  title="Nothing to show"
                 />
-              </PortalRecordCard>
-            )}
-            renderTable={() => (
-              <PortalDesktopTable
-                cols={
-                  <colgroup>
-                    <col className="w-[20%]" />
-                    <col className="w-[13%]" />
-                    <col className="w-[13%]" />
-                    <col className="w-[12%]" />
-                    <col className="w-[14%]" />
-                    <col className="w-[11%]" />
-                    <col className="w-[10%]" />
-                    <col className="w-[7%]" />
-                  </colgroup>
-                }
-              >
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">
-                    <th className="px-4 py-3">Customer</th>
-                    <th className="px-4 py-3">Validated by</th>
-                    <th className="px-4 py-3">Manager</th>
-                    <th className="px-4 py-3">Area</th>
-                    <th className="px-4 py-3">Captured</th>
-                    <th className="px-4 py-3">Duplicates</th>
-                    <th className="px-4 py-3">Direct Order</th>
-                    <th className="px-4 py-3" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((row) => (
-                    <tr className="border-b border-slate-100 hover:bg-orange-50/40" key={row.id}>
-                      <td className="break-words px-4 py-3">
-                        <span className="font-black text-slate-900">{row.displayName || "Unnamed customer"}</span>
-                        <span className="ml-2 break-words rounded bg-slate-100 px-1.5 py-0.5 font-mono text-phx-xs font-bold text-slate-600">
-                          {row.customerCode || "-"}
-                        </span>
-                      </td>
-                      <td className="break-words px-4 py-3 font-bold text-slate-700">
-                        {row.validatedByName || "—"}
-                      </td>
-                      <td className="break-words px-4 py-3 font-semibold text-slate-600">
-                        {row.managerName || "—"}
-                      </td>
-                      <td className="break-words px-4 py-3 font-semibold text-slate-600">
-                        {row.areaName || "—"}
-                      </td>
-                      <td className="break-words px-4 py-3 font-semibold text-slate-600">
-                        {sharedCairoDateTime(row.createdAt)}
-                      </td>
-                      <td className="px-4 py-3">
-                        {row.duplicateCount > 0 ? (
-                          <Badge variant="danger">{row.duplicateCount} same name</Badge>
-                        ) : (
-                          <span className="font-semibold text-slate-500">None</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">{statusBadge(row)}</td>
-                      <td className="px-4 py-3 text-right">
-                        <Link
-                          className="inline-flex items-center gap-1.5 rounded border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-black text-orange-700 transition hover:bg-orange-100"
-                          href={`/admin/marketing-requests/validated-customers/${row.id}`}
-                        >
-                          Check data
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </Link>
-                      </td>
+              }
+              getKey={(row) => row.id}
+              items={filteredPage.rows}
+              renderCard={(row) => (
+                <PortalRecordCard
+                  accent={row.transfer ? "emerald" : row.duplicateCount > 0 ? "rose" : "slate"}
+                  actions={
+                    <Link
+                      className="inline-flex items-center gap-1.5 rounded border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-black text-orange-700"
+                      href={`/admin/marketing-requests/validated-customers/${row.id}`}
+                    >
+                      Check data
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  }
+                  meta={row.customerCode}
+                  status={statusBadge(row)}
+                  title={row.displayName || "Unnamed customer"}
+                >
+                  <PortalRecordFields
+                    fields={[
+                      { label: "Validated by", value: row.validatedByName },
+                      { label: "Manager", value: row.managerName },
+                      { label: "Area", value: row.areaName },
+                      { label: "Line", value: row.lineName },
+                      { label: "Captured", value: row.createdAt ? cairoDateTime(row.createdAt) : null },
+                      {
+                        label: "Duplicates",
+                        value: row.duplicateCount > 0 ? `${row.duplicateCount} same name` : "None",
+                      },
+                    ].filter((field): field is { label: string; value: string } => Boolean(field.value))}
+                  />
+                </PortalRecordCard>
+              )}
+              renderTable={() => (
+                <PortalDesktopTable
+                  cols={
+                    <colgroup>
+                      <col className="w-[20%]" />
+                      <col className="w-[13%]" />
+                      <col className="w-[13%]" />
+                      <col className="w-[12%]" />
+                      <col className="w-[14%]" />
+                      <col className="w-[11%]" />
+                      <col className="w-[10%]" />
+                      <col className="w-[7%]" />
+                    </colgroup>
+                  }
+                >
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">
+                      <th className="px-4 py-3">Customer</th>
+                      <th className="px-4 py-3">Validated by</th>
+                      <th className="px-4 py-3">Manager</th>
+                      <th className="px-4 py-3">Area</th>
+                      <th className="px-4 py-3">Captured</th>
+                      <th className="px-4 py-3">Duplicates</th>
+                      <th className="px-4 py-3">Direct Order</th>
+                      <th className="px-4 py-3" />
                     </tr>
-                  ))}
-                </tbody>
-              </PortalDesktopTable>
-            )}
-          />
+                  </thead>
+                  <tbody>
+                    {filteredPage.rows.map((row) => (
+                      <tr className="border-b border-slate-100 hover:bg-orange-50/40" key={row.id}>
+                        <td className="break-words px-4 py-3">
+                          <span className="font-black text-slate-900">{row.displayName || "Unnamed customer"}</span>
+                          <span className="ml-2 break-words rounded bg-slate-100 px-1.5 py-0.5 font-mono text-phx-xs font-bold text-slate-600">
+                            {row.customerCode || "-"}
+                          </span>
+                        </td>
+                        <td className="break-words px-4 py-3 font-bold text-slate-700">
+                          {row.validatedByName || "—"}
+                        </td>
+                        <td className="break-words px-4 py-3 font-semibold text-slate-600">
+                          {row.managerName || "—"}
+                        </td>
+                        <td className="break-words px-4 py-3 font-semibold text-slate-600">
+                          {row.areaName || "—"}
+                        </td>
+                        <td className="break-words px-4 py-3 font-semibold text-slate-600">
+                          {sharedCairoDateTime(row.createdAt)}
+                        </td>
+                        <td className="px-4 py-3">
+                          {row.duplicateCount > 0 ? (
+                            <Badge variant="danger">{row.duplicateCount} same name</Badge>
+                          ) : (
+                            <span className="font-semibold text-slate-500">None</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">{statusBadge(row)}</td>
+                        <td className="px-4 py-3 text-right">
+                          <Link
+                            className="inline-flex items-center gap-1.5 rounded border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-black text-orange-700 transition hover:bg-orange-100"
+                            href={`/admin/marketing-requests/validated-customers/${row.id}`}
+                          >
+                            Check data
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </PortalDesktopTable>
+              )}
+            />
+            <PaginationControls {...filteredPage.controls} />
+          </div>
         )}
       </PortalSection>
     </div>

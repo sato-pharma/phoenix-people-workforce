@@ -20,6 +20,8 @@ import {
 } from "@/lib/new-hire-mailbox/messages";
 import type { NewHireMailboxTask } from "@/lib/new-hire-mailbox/service";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
@@ -283,6 +285,7 @@ export function NewHireMailboxPanel({
       return leftHit - rightHit;
     });
   }, [rows, spotlightKey, term]);
+  const [pendingPage, markPendingTop] = usePagedList(filtered, 20, term);
 
   const spotlightAlreadyDone = spotlightKey
     ? recentlyResolved.find((task) => task.subject.hrId.toLowerCase() === spotlightKey)
@@ -403,8 +406,8 @@ export function NewHireMailboxPanel({
             </p>
           </div>
         ) : (
-          <div className="space-y-3">
-            {filtered.map((task) => (
+          <div className="scroll-mt-28 space-y-3" ref={markPendingTop}>
+            {pendingPage.rows.map((task) => (
               <PendingCard
                 canConnect={canConnect}
                 key={task.subject.hrId}
@@ -413,6 +416,7 @@ export function NewHireMailboxPanel({
                 task={task}
               />
             ))}
+            <PaginationControls {...pendingPage.controls} />
           </div>
         )}
 
