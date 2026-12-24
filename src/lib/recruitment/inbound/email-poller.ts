@@ -43,6 +43,7 @@ import {
   type RecruitmentMailboxConfig,
 } from "@/lib/recruitment/inbound/email-mailboxes-config";
 import { parseEmailImportSenders, parseInboundEmailMessages } from "@/lib/recruitment/inbound/email-message-parser";
+import { isLinkedInPaymentFailure, raiseLinkedInPaymentAlert } from "@/lib/recruitment/inbound/linkedin-payment-alert";
 
 export { summarizePollFailures, type FolderPollSummary, type MailboxPollSummary } from "@/lib/recruitment/inbound/email-poll-planner";
 
@@ -132,19 +133,33 @@ async function saveCursor(cursorLabel: string, uidValidity: bigint, lastProcesse
  * The UIDs that are LinkedIn's own automatic mail. One read of the senders and part types, no bodies.
  * A read that fails skips nothing more: what it did not reach is queued and handled as before. It is a
  * warning, because an error would message the Super Admin about mail that was not lost.
+ *
+ * A failed LinkedIn payment is told to him from here. One he could not be told about is left out of the
+ * answer, so it is queued and the worker tells him.
  */
-async function findAutomaticLinkedInUids(client: ImapFlow, uids: readonly number[]): Promise<Set<number>> {
+async function findAutomaticLinkedInUids(
+  client: ImapFlow,
+  uids: readonly number[],
+  source: { folderPath: string; mailboxLabel: string },
+): Promise<Set<number>> {
   const automatic = new Set<number>();
+  const failedPayments: Array<{ subject: string | undefined; uid: number }> = [];
   if (uids.length === 0) return automatic;
   try {
     for await (const message of client.fetch(uids.join(","), { bodyStructure: true, envelope: true, uid: true }, { uid: true })) {
-      if (isAutomaticLinkedInEmail(message)) automatic.add(message.uid);
+      if (!isAutomaticLinkedInEmail(message)) continue;
+      automatic.add(message.uid);
+      const { from, subject } = message.envelope ?? {};
+      if (isLinkedInPaymentFailure({ folderPath: source.folderPath, from: from?.[0]?.address, subject })) failedPayments.push({ subject, uid: message.uid });
     }
   } catch (error) {
     logWarning("Careers mailbox senders could not be read; the unread ones are queued", {
       error,
       labels: { event: "recruitment_email_sender_read_failed" },
     });
+  }
+  for (const { subject, uid } of failedPayments) {
+    if (!(await raiseLinkedInPaymentAlert({ mailboxLabel: source.mailboxLabel, subject }))) automatic.delete(uid);
   }
   return automatic;
 }
@@ -198,9 +213,13 @@ export async function pollFolder(
     summary.backlogRemaining = plan.backlogRemaining;
 
     // Enqueue one durable row per new UID, LinkedIn's automatic mail aside — no source fetch, no
-    // parse, no AI here. The worker re-fetches by UID and does the heavy lifting. The queue key carries UIDVALIDITY so a rebuilt
-    // mailbox (UIDs reset) can't collide a fresh message onto an old row's dedupe key.
-    const automaticLinkedIn = await findAutomaticLinkedInUids(client, plan.uids);
+    // parse, no AI here. The worker re-fetches by UID and does the heavy lifting. The queue key carries
+    // UIDVALIDITY so a rebuilt mailbox (UIDs reset) can't collide a fresh message onto an old row's
+    // dedupe key.
+    const automaticLinkedIn = await findAutomaticLinkedInUids(client, plan.uids, {
+      folderPath: target.folderPath,
+      mailboxLabel: options.mailboxLabel,
+    });
     let maxUidProcessed = plan.baselineUid;
     for (const uid of plan.uids) {
       summary.messagesSeen += 1;

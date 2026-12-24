@@ -4,6 +4,7 @@ import { createServer, type AddressInfo } from "node:net";
 import { backoffMs, enqueueInbound, shouldDeadLetter } from "../src/lib/recruitment/inbound/intake-queue.ts";
 import { emailQueueKey } from "../src/lib/recruitment/inbound/email-poll-planner.ts";
 import { fetchAndParseEmailMessagesByUid, pollFolder } from "../src/lib/recruitment/inbound/email-poller.ts";
+import { processEmailRow } from "../src/lib/recruitment/inbound/intake-worker.ts";
 import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 /** 24 Dec 2026: Yahoo refused every login for a while, and an emailed CV was given up on after 16 minutes. */
@@ -59,9 +60,30 @@ async function aRefusedLoginIsNamed() {
 const TEXT = { childNodes: [{ type: "text/plain" }, { type: "text/html" }], type: "multipart/alternative" };
 const WITH_FILE = { childNodes: [TEXT, { disposition: "attachment", type: "application/pdf" }], type: "multipart/mixed" };
 
-/** One new INBOX email per entry, polled by the real folder poll. Returns what was queued and where the cursor stopped. */
-async function poll(emails: Array<{ from: string; bodyStructure?: unknown }>, senderReadFails = false) {
-  const messages = emails.map((email, index) => ({ bodyStructure: email.bodyStructure, envelope: { from: [{ address: email.from }] }, uid: 101 + index }));
+/** The Super Admin and an empty notification centre. `nobodyToTell`: the list of who to tell cannot be read. */
+const people = (nobodyToTell = false): StandIn => ({
+  ...(nobodyToTell ? { failReads: { app_auth_users: { body: { code: "57014", message: "statement timeout" }, status: 500 } } } : {}),
+  tables: {
+    app_auth_users: [
+      { auth_email: "admin@example.com", hr_id: "B-10", is_active: true, role: "Super Admin" },
+      { auth_email: "ta@example.com", hr_id: "TA-1", is_active: true, role: "HR Resourcing" },
+    ],
+    ats_cv_intake_events: [],
+    notification_deliveries: [],
+    notification_events: [],
+  },
+});
+
+/** One new email per entry, polled by the real folder poll. Returns what was queued and where the cursor stopped. */
+async function poll(
+  emails: Array<{ from: string; bodyStructure?: unknown; subject?: string }>,
+  { folderPath = "INBOX", senderReadFails = false, world = people() }: { folderPath?: string; senderReadFails?: boolean; world?: StandIn } = {},
+) {
+  const messages = emails.map((email, index) => ({
+    bodyStructure: email.bodyStructure,
+    envelope: { from: [{ address: email.from }], subject: email.subject },
+    uid: 101 + index,
+  }));
   const client = {
     async *fetch(range: string) {
       if (senderReadFails) throw new Error("Command failed");
@@ -71,12 +93,12 @@ async function poll(emails: Array<{ from: string; bodyStructure?: unknown }>, se
     mailbox: { uidNext: 101 + messages.length, uidValidity: BigInt(1) },
     search: async () => messages.map((message) => message.uid),
   };
-  const standIn: StandIn = {
-    tables: { ats_email_intake_cursors: [{ imap_uidvalidity: 1, last_processed_uid: 100, mailbox_label: "hr" }], ats_inbound_intake_queue: [] },
-  };
+  const standIn = world;
+  standIn.tables.ats_email_intake_cursors = [{ imap_uidvalidity: 1, last_processed_uid: 100, mailbox_label: "hr" }];
+  standIn.tables.ats_inbound_intake_queue = [];
   await withPostgrestStandIn(standIn, async () => {
     const mailClient = client as unknown as Parameters<typeof pollFolder>[0];
-    const summary = await pollFolder(mailClient, { cursorLabel: "hr", folderPath: "INBOX" }, { mailboxLabel: "hr" });
+    const summary = await pollFolder(mailClient, { cursorLabel: "hr", folderPath }, { mailboxLabel: "hr" });
     assert.equal(summary.error, undefined, "the poll itself reports no failure");
   });
   return {
@@ -102,10 +124,44 @@ async function linkedInsOwnMailIsNeverQueued() {
     { bodyStructure: TEXT, from: "jobalerts-noreply@linkedin.com.example.com" },
   ];
   assert.deepEqual((await poll(doubts)).queued, doubts.map((email) => email.from), "a file, an unread structure, a person's message or another sender is read as before");
-  assert.deepEqual(await poll([{ bodyStructure: TEXT, from: alert }], true), { cursor: 101, queued: [alert] }, "a failed sender read queues everything");
+  assert.deepEqual(await poll([{ bodyStructure: TEXT, from: alert }], { senderReadFails: true }), { cursor: 101, queued: [alert] }, "a failed sender read queues everything");
+}
+
+/** 13 Dec 2026, 00:35: LinkedIn sent hr@ these four in one minute, and nobody was told. */
+async function aFailedLinkedInPaymentIsTold() {
+  const billing = (subject: string) => ({ bodyStructure: TEXT, from: "billing-noreply@linkedin.com", subject });
+  const failed = "Your Job Views payment failed";
+  const four = [billing(failed), billing(failed), billing(`Reminder: ${failed}`), billing(`Reminder: ${failed}`)];
+
+  const world = people();
+  assert.deepEqual((await poll(four, { world })).queued, [], "the emails themselves stay out of the CV queue");
+  await poll([billing(`Reminder: ${failed}`)], { world });
+  const told = world.tables.notification_events!;
+  assert.deepEqual(told.map((row) => [row.event_type, row.employee_hr_id]), [["recruitment_linkedin_payment_failed", "B-10"]], "one alert that day, to the Super Admin alone");
+  assert.match(JSON.stringify(told[0]!.metadata), /Your Job Views payment failed/);
+  assert.deepEqual(world.tables.notification_deliveries!.map((row) => row.channel).sort(), ["in_app", "telegram"], "on Telegram, never by email");
+
+  const silent = people();
+  await poll([billing("Your receipt for Job Views"), billing("Your payment was received"), { ...billing(failed), from: "jobalerts-noreply@linkedin.com" }], { world: silent });
+  await poll([billing(failed)], { folderPath: "Bulk Mail", world: silent });
+  assert.deepEqual(silent.tables.notification_events, [], "a receipt, another sender and a junk email raise nothing");
+
+  // He could not be told: the email is queued, and the worker keeps trying until he is.
+  assert.equal((await poll(four, { world: people(true) })).queued.length, 4, "an alert that failed is not lost");
+  const readMail: typeof fetchAndParseEmailMessagesByUid = async () => [
+    { attachment: null, candidate: { email: null, fullName: "LinkedIn", notes: null, phone: null }, providerMessageId: "<payment@test>", senderIdentifier: "billing-noreply@linkedin.com", subject: failed },
+  ];
+  const row = { folderPath: "INBOX", kind: "email" as const, mailboxLabel: "hr", messageId: null, uid: 101 };
+  const stillNobody = people(true);
+  await withPostgrestStandIn(stillNobody, () => assert.rejects(processEmailRow(row, readMail), /could not be told/));
+  assert.deepEqual(stillNobody.tables.ats_cv_intake_events, [], "the row is left for another try");
+  const later = people();
+  await withPostgrestStandIn(later, async () => void (await processEmailRow(row, readMail)));
+  assert.equal(later.tables.notification_events!.length, 1, "told by the worker");
 }
 
 export async function runRecruitmentInboundQueueTests() {
+  await aFailedLinkedInPaymentIsTold();
   await linkedInsOwnMailIsNeverQueued();
   await anEmailedCvOutlastsAMailOutage();
   await aRefusedLoginIsNamed();
