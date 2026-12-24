@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { formatDurationMonths, type CvExperienceStatus } from "@/lib/cv/cv-database";
 import {
   CV_LIBRARY_BLANK,
@@ -404,11 +405,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
     });
   }, [backgroundFilter, experienceBand, experienceFilter, governorate, gradeFilter, graduationFilter, query, regionFilter, roleFilter, rows]);
 
-  // The page number belongs to the list it was turned on, so a new search or filter opens at page 1.
-  const [paging, setPaging] = React.useState<{ list: CvLibraryRow[]; page: number }>({ list: filteredRows, page: 0 });
-  const page = paging.list === filteredRows ? paging.page : 0;
-  const pageRows = filteredRows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
-  const listTop = React.useRef<HTMLDivElement>(null);
+  const paged = usePagedList(filteredRows, PAGE_SIZE);
 
   const hasActiveFilters = Boolean(
     query ||
@@ -690,7 +687,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
         description="The same candidates as the Recruitment pool. Open one to read the CV and its extracted fields."
         title="Candidate records"
       >
-        <div className="scroll-mt-28" ref={listTop} />
+        <div className="scroll-mt-28" ref={paged.topRef} />
         <PortalResponsiveDataList
           empty={
             <RecruitmentEmptyState
@@ -704,7 +701,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
             />
           }
           getKey={(row) => row.id}
-          items={pageRows}
+          items={paged.rows}
           renderCard={(row) => (
             <PortalRecordCard
               accent={experienceCardAccent(row.medicalSales)}
@@ -768,7 +765,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-phx-line">
-                {pageRows.map((row) => (
+                {paged.rows.map((row) => (
                   <tr className="transition-colors hover:bg-phx-paper" key={row.id}>
                     <td className={cellClassName}>
                       <Link
@@ -833,15 +830,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
             </PortalDesktopTable>
           )}
         />
-        <PaginationControls
-          onPageChange={(next) => {
-            setPaging({ list: filteredRows, page: next });
-            listTop.current?.scrollIntoView({ block: "start" });
-          }}
-          page={page}
-          pageSize={PAGE_SIZE}
-          total={filteredRows.length}
-        />
+        <PaginationControls {...paged.controls} />
       </AdminTableShell>
     </div>
   );
