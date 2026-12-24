@@ -101,8 +101,9 @@ const defaultDeps: RobotSweepDeps = {
  * that build throws here, is caught, and the pass reports the reason without having touched anything.
  */
 export async function runRobotSweepPass(
-  deps: RobotSweepDeps = defaultDeps,
+  overrides: Partial<RobotSweepDeps> = {},
 ): Promise<RobotSweepReport> {
+  const deps = { ...defaultDeps, ...overrides };
   const config = deps.resolveConfig();
 
   if (!config.enabled) {

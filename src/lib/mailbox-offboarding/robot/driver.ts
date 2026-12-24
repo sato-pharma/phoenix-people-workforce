@@ -80,6 +80,12 @@ export type TurbifyConsoleDriver = {
   close(): Promise<void>;
 };
 
+/** The real console driver, which can also read the whole list. Only the mailbox watch asks it to. */
+export type TurbifyListingDriver = TurbifyConsoleDriver & {
+  /** The address of every mailbox in the console, or a throw. It presses nothing but "next page". */
+  listMailboxes(): Promise<string[]>;
+};
+
 /**
  * A driver that touches nothing and reports what it would have done.
  *

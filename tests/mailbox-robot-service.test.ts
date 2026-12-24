@@ -174,7 +174,7 @@ async function runRobotOnlyRouteCases() {
   assert.ok(denied > -1 && wrongProcess > denied && answer > wrongProcess, "bearer, then role, then the answer — in that order");
   assert.match(cronSource, /claimJobLease\(client\(\), \{ holder, jobKey: LEASE_KEY, ttlSeconds: LEASE_TTL_SECONDS \}\)/, "one run at a time, by lease");
   assert.match(cronSource, /if \(!lease\.held\)/, "a run that does not hold the lease does nothing");
-  assert.match(cronSource, /runRobotSweepPass\(\)/);
+  assert.match(cronSource, /runRobotSweepPass\(\{ createDriver: session\.borrow \}\)/);
   assert.match(cronSource, /runJoinerSweepPass\(defaultJoinerSweepDeps\(\)\)/);
 
   // ── The four internal routes, called for real ────────────────────────────────────────────────
@@ -455,7 +455,7 @@ function runHeartbeatVerdictCases() {
   // The route pings its heartbeat FROM the verdict — never a bare success after the passes.
   const route = code("../app/api/cron/mailbox-robots/route.ts");
   const run = route.slice(route.indexOf("const joiner = await runJoinerSweepPass("));
-  const verdictAt = run.indexOf("mailboxRobotsRunFailure(robot, joiner)");
+  const verdictAt = run.indexOf("mailboxRobotsRunFailure(robot, joiner, watch)");
   const failAt = run.indexOf('pingDeadMansSwitch(JOB_SLUG, "fail", failure)');
   const successAt = run.indexOf('pingDeadMansSwitch(JOB_SLUG, "success")');
   assert.ok(verdictAt > -1, "the route reads the passes' reports");

@@ -535,6 +535,7 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
       "github_workflow_overdue",
       "search_console_not_indexed",
       "fuel_price_changed",
+      "employee_mailbox_missing",
       "scheduled_job_stranded",
       "notification_drain_stranded",
       "notification_held_for_review",
