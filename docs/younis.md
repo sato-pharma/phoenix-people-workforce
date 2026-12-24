@@ -1,4 +1,4 @@
-# Younis — the tick's pop-up, and the team tabs
+# Younis — the tick's pop-up, the team tabs, the rep's own month and dropped doctors
 
 The account behind the Younis pop-up and team rules in `.claude/rules/crm-field-reports.md`.
 
@@ -28,6 +28,22 @@ The account behind the Younis pop-up and team rules in `.claude/rules/crm-field-
 - The copied-visit mark (`imported_from_ireports360_at`) is read in `reports.ts` for this display only — the
   pop-up says a copied visit has no clock. `tests/phoenix-crm-imported-history.test.ts` pins that nothing filters
   on it.
+
+## The rep's own month, and dropped doctors (24 Dec 2026)
+
+- His words: "show Younis to reps and make sure the dropped drs are not appearing".
+- **The rep.** 85 Medical Reps, one seat each, opened on their own month with no rep to pick and no team file. They read
+  it on `crm_visits`, the grant their KPIs pages stand on, because `double_visit_analytics` would open the managers'
+  boards. An acting District Manager's own rep seat is still not offered to him.
+- **What his copy leaves out** (`YounisReport.repView`): the note, the amber "back inside 7 days" and its counts, and the
+  red 0 on a field day with no visit. The tracking sheet has kept the same note from a rep since 2026-10-02
+  (`showsSpacing`). The Excel has no Note column. Everything else is the sheet his manager reads.
+- **Dropped doctors.** `listedCustomers` keeps a doctor dropped during the month, because the Frequency and Coverage tabs
+  judge the month he was worked in. On Younis that put 390 dropped doctors on December's sheets across 51 territories on
+  24 Dec 2026: 302 nobody had visited, drawn in red as "Not visited", and 88 visited 101 times. `droppedByMonthEnd`
+  takes them off in Younis's own loader, so the reports' tabs and the KPIs are unchanged.
+- A doctor dropped in December stays on November's sheet: he was on the list all November, and taking him off would
+  change a closed month every time somebody is dropped.
 
 ## The team tabs and the team file (18 Dec 2026)
 
