@@ -798,7 +798,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
     <div className="space-y-2 rounded-[6px] border border-amber-200 bg-amber-50/40 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-amber-800">Map these here, then save</p>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {msg ? <span className="text-xs font-semibold text-emerald-700">{msg}</span> : null}
           {err ? <span className="text-xs font-semibold text-rose-700">{err}</span> : null}
           {customers.length > 0 ? (
