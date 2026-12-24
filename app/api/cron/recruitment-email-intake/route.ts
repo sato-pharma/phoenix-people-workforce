@@ -22,6 +22,7 @@ import {
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
 import { refuseOnPageServer } from "@/lib/platform/worker-only-route";
+import { runWhatsAppNumberWarning } from "@/lib/whatsapp-inbox/number-warning";
 
 const DEFAULT_SPIKE_THRESHOLD = 8;
 
@@ -81,6 +82,9 @@ export const maxDuration = 120;
 // for the sibling inbound channel gives that blind spot 10-minute detection with no new
 // infrastructure. It is reported separately from the mailbox result (see below), so a WhatsApp
 // problem never disguises itself as an email-intake failure.
+//
+// Since 24 Dec 2026 it also carries the WhatsApp number warning (owner: "Build the warning"): the Super Admin hears by
+// Telegram when Meta lowers a number's quality or limit or holds it back, before messages stop going out.
 //
 // Since 2026-08-15 it also carries the daily CV digest, for the same "no new infrastructure"
 // reason — see reportDailyCvDigest below.
@@ -181,6 +185,13 @@ export async function GET(request: Request) {
       labels: { event: "whatsapp_health_check_failed", job: "recruitment-email-intake" },
     });
     return null;
+  });
+
+  await runWhatsAppNumberWarning().catch((error) => {
+    logError("WhatsApp number warning failed to run", {
+      error,
+      labels: { event: "whatsapp_number_warning_check_failed", job: "recruitment-email-intake" },
+    });
   });
 
   await reportInboundIntakeSpike().catch((error) => {
