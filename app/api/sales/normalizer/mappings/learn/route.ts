@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { assertPermission, resolveEmployeeIdentityId } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { hrIdForStorage } from "@/lib/hr-id";
 import { learnFromUploadedMappings } from "@/lib/sales/normalizer/mapping";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
     if (!(file instanceof File)) return NextResponse.json({ success: false, error: "No file uploaded." }, { status: 400 });
     const distributorCode = String(form.get("distributorCode") ?? "") || undefined;
 
-    const actorLoginId = resolveEmployeeIdentityId(access) ?? access.loginId ?? "system";
+    const actorLoginId = hrIdForStorage(access.hrId) ?? resolveEmployeeIdentityId(access) ?? access.loginId ?? "system";
     const result = await learnFromUploadedMappings(await file.arrayBuffer(), distributorCode, actorLoginId);
     return NextResponse.json({ success: true, data: result });
   } catch (error) {

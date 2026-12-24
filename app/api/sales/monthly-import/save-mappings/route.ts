@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { assertPermission, resolveEmployeeIdentityId } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { hrIdForStorage } from "@/lib/hr-id";
 import { saveMappings, type MappingInput } from "@/lib/sales/normalizer/mapping";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 
@@ -31,9 +32,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "No mappings to save." }, { status: 400 });
     }
 
-    const result = await saveMappings(mappings);
+    const actorLoginId = hrIdForStorage(access.hrId) ?? resolveEmployeeIdentityId(access) ?? access.loginId ?? "system";
+    const result = await saveMappings(mappings, { matchEgdListsFor: actorLoginId });
     await writeAuditLog({
-      actorLoginId: resolveEmployeeIdentityId(access) ?? access.loginId ?? "system",
+      actorLoginId,
       entityId: "source_of_sales_product_aliases",
       entityType: "sales_import_batch",
       newValues: { count: mappings.length, saved: result.saved, skipped: result.skipped, invalid: result.invalid, source: "mapping_save" },
@@ -43,7 +45,7 @@ export async function POST(request: Request) {
       success: true,
       result,
       invalidEntries: result.invalidEntries,
-      message: `${result.saved} mappings saved (${result.skipped} skipped, ${result.invalid} invalid).`,
+      message: [`${result.saved} mappings saved (${result.skipped} skipped, ${result.invalid} invalid).`, result.egdLists].filter(Boolean).join(" "),
     });
   } catch (error) {
     if (isForbiddenError(error)) {

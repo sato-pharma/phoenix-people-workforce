@@ -6,6 +6,7 @@ import { logError, logWarning } from "@/lib/observability/log";
 import { writeMappingAudit, writeMappingAuditBatch, type MappingAuditEntry } from "@/lib/sales/mapping-audit";
 import { SalesWorkflowError } from "@/lib/sales/contracts";
 import { loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
+import { egdMatchNote, matchEgdLists } from "@/lib/sales/normalizer/egd-lists-match";
 import { BACKFILL_MAX_MAPPINGS, backfillCustomerRows } from "@/lib/sales/normalizer/mapping";
 import { normalizeCodeKey } from "@/lib/sales/normalizer/resolvers";
 import type { CustomerBrickCorrection } from "@/lib/sales/normalizer/types";
@@ -240,6 +241,8 @@ export type CustomerMapImportResult = {
   updated: number;
   backfilled: number;
   backfillSkipped: boolean;
+  /** What was set in EGD's other list, in words; empty when nothing was. */
+  egdLists: string;
 };
 
 export type BrickRef = { areaCode: string; brickId: string; regionCode: string };
@@ -607,6 +610,11 @@ export async function importCustomerMap(input: { actorLoginId: string; file: Fil
   // summary row below stays: it is the batch header this trail hangs from.
   const audited = await writeMappingAuditBatch(auditEntries);
 
+  // Only the rows this sheet really changed: an untouched line of a downloaded sheet is not a decision.
+  const egdLists = egdMatchNote(await matchEgdLists(auditEntries.filter((entry) => entry.action === "add" || normalizeCodeKey(String(entry.before?.brick_id ?? "")) !== normalizeCodeKey(String(entry.after?.brick_id ?? ""))).map((entry) => ({
+    brickId: String(entry.after?.brick_id ?? ""), customerCode: entry.entityKey, distributorCode: String(entry.distributorCode ?? ""), list: "own" as const,
+  })), { actorLoginId: input.actorLoginId }));
+
   // The blocked rows ride on the summary record itself, so the list outlives the page that showed it.
   const blockedRecord = customerMapImportBlockedRecord(blockedRows);
   await writeAuditLog({
@@ -617,7 +625,7 @@ export async function importCustomerMap(input: { actorLoginId: string; file: Fil
     summary: `Customer map import — ${inserted} added, ${updated} updated, ${skipped} skipped, ${blockedRows.length} blocked${blockedRecord.note}${backfilled ? `, ${backfilled} historical rows healed` : ""}, ${audited} recorded in the mapping history.`,
   });
 
-  return { audited, backfillSkipped, backfilled, blockedRows, inserted, skipped, totalRead, updated };
+  return { audited, backfillSkipped, backfilled, blockedRows, egdLists, inserted, skipped, totalRead, updated };
 }
 
 // Add/update ONE customer->brick mapping from the inline "add by field" form (vs the bulk upload).
@@ -632,7 +640,7 @@ export async function addCustomerMapRow(input: {
   backfill?: boolean;
   /** A person's ruling on this row: it sticks at confidence 100, and the history keeps what it replaced. */
   ruling?: { before: Record<string, unknown>; source: string };
-}): Promise<{ backfilled: number }> {
+}): Promise<{ backfilled: number; egdLists: string }> {
   const refs = await loadSalesReferenceData({ includeCustomerBricks: false });
   const brickById = new Map<string, BrickRef>(
     (refs.bricks ?? []).map((b) => [normalizeCodeKey(b.brickId), { areaCode: b.areaCode, brickId: b.brickId, regionCode: b.regionCode }]),
@@ -690,7 +698,10 @@ export async function addCustomerMapRow(input: {
       { brick_id: result.payload.brick_id, customer_code: result.payload.customer_code, distributor_code: result.payload.distributor_code },
     ]);
   }
-  return { backfilled };
+  const match = await matchEgdLists([{
+    brickId: String(result.payload.brick_id), customerCode: String(result.payload.customer_code), distributorCode: String(result.payload.distributor_code), list: "own",
+  }], { actorLoginId: input.actorLoginId });
+  return { backfilled, egdLists: egdMatchNote(match) };
 }
 
 // Self-heal the customer->brick crosswalk from a LIVE upload: the sheet itself just resolved a
