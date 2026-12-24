@@ -22,6 +22,10 @@
 //   remove-customer-pharmacy removePharmacyFromMarketingCustomer (the Customer Check page's "Remove")
 //                 Switches one pharmacy off one customer, with the reason in the link's notes and the audit.
 //                 First used for the customers holding one pharmacy twice through two venue copies.
+//   rename-marketing-customer updateMarketingCustomerDetails (the Customer Check page's name edit)
+//                 The marketing request form keeps its own copy of a customer's name, so rename-crm-customer
+//                 does not reach it. The speciality and phone on file are sent back as they are. First used
+//                 24 Dec 2026 for a Nasr City account a rep had mistyped, on the owner's "Fix the spelling".
 //   pin-pharmacy  the desk-entry pin: captured_latitude/longitude/at on marketing_pharmacies with
 //                 evidence_status 'pending' (no shop photo). No route writes this; the 25 Nov pins were
 //                 one hand UPDATE, so it is done here with that UPDATE's own guard (no pin yet) plus a
@@ -559,6 +563,52 @@ async function runRemoveCustomerPharmacy(plan: Extract<OwnerOpsPlan, { job: "rem
     process.exitCode = 3;
   }
   return { employees: [], focus: {}, proofDone: true };
+}
+
+/** The customer's name, and the contact whose speciality and phone the page's edit writes with it. */
+async function readCustomerDetails(customerId: string) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const supabase = getSupabaseAdmin();
+  const customer = await supabase.from("marketing_customers").select("display_name, customer_code, owner_hr_id").eq("id", customerId).maybeSingle();
+  if (customer.error) throw customer.error;
+  // The same contact updateMarketingCustomerDetails writes: the first live one.
+  const contacts = await supabase
+    .from("marketing_customer_contacts")
+    .select("specialty, mobile_number")
+    .eq("customer_id", customerId)
+    .neq("active", false)
+    .order("created_at", { ascending: true })
+    .limit(1);
+  if (contacts.error) throw contacts.error;
+  return {
+    customer: customer.data as { customer_code: string; display_name: string; owner_hr_id: string | null } | null,
+    contact: ((contacts.data ?? [])[0] ?? null) as { mobile_number: string | null; specialty: string | null } | null,
+  };
+}
+
+async function runRenameMarketingCustomer(plan: Extract<OwnerOpsPlan, { job: "rename-marketing-customer" }>, owner: AccessContext) {
+  const { updateMarketingCustomerDetails } = await import("@/lib/marketing-requests/customer-edit");
+  const before = await readCustomerDetails(plan.customerId);
+  if (!before.customer) throw new Error(`no marketing customer ${plan.customerId}`);
+  console.log(`${before.customer.customer_code}:  ${before.customer.display_name}  ->  ${plan.name}`);
+  // The edit writes all three fields together, so the two he did not ask about go back as they stand.
+  await updateMarketingCustomerDetails(owner, plan.customerId, {
+    displayName: plan.name,
+    mobileNumber: before.contact?.mobile_number ?? null,
+    speciality: before.contact?.specialty ?? null,
+  });
+
+  // PROOF — read back, not the function's own report; then the owner's request form, below.
+  const after = await readCustomerDetails(plan.customerId);
+  console.log(`\nThe name on file now: ${after.customer?.display_name ?? "not found"}`);
+  const kept = after.contact?.specialty === before.contact?.specialty && after.contact?.mobile_number === before.contact?.mobile_number;
+  if (plan.apply && (after.customer?.display_name !== plan.name || !kept)) {
+    // Exit 3, never a refusal: the write has already happened, and "refused" would read as "nothing changed".
+    console.error("\nPROOF FAILED — the name, speciality or phone on file is not what this run meant to leave.");
+    process.exitCode = 3;
+  }
+  const holder = before.customer.owner_hr_id;
+  return { employees: holder ? [holder] : [], focus: { doctorNames: [plan.name, before.customer.display_name] }, proofDone: !holder };
 }
 
 async function readVenueCodes(pharmacyId: string) {
@@ -3112,6 +3162,7 @@ async function main() {
     else if (plan.job === "merge-customers") outcome = await runMergeCustomers(plan, owner.access);
     else if (plan.job === "finish-crm-proof") outcome = await runFinishCrmProof(plan);
     else if (plan.job === "remove-customer-pharmacy") outcome = await runRemoveCustomerPharmacy(plan, owner.access);
+    else if (plan.job === "rename-marketing-customer") outcome = await runRenameMarketingCustomer(plan, owner.access);
     else if (plan.job === "load-crm-list") outcome = await runLoadCrmList(plan, owner.access);
     else if (plan.job === "seat-in-building") outcome = await runSeatInBuilding(plan, owner.access);
     else if (plan.job === "add-camera-boards") outcome = await runAddCameraBoards(plan, owner.access);
