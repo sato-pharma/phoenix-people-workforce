@@ -34,6 +34,7 @@ import {
   recordMailboxOffboardingStep,
 } from "@/lib/mailbox-offboarding/service";
 import type { MailboxOffboardingTask, MailboxTaskStatus } from "@/lib/mailbox-offboarding/types";
+import { rotateForToday } from "@/lib/turbify/daily-window";
 
 import { createDryRunDriver, type TurbifyConsoleDriver } from "./driver";
 import {
@@ -139,6 +140,17 @@ export async function performRobotAction(input: {
   await driver.deleteMailbox(task.workEmail);
   if (dryRun) return "revoked";
   return record(task.id, "delete");
+}
+
+/**
+ * Whose password is reset today, from everyone who is due.
+ *
+ * A mailbox the console refuses (already deleted by hand, still Pending) stays due and stays at the
+ * front of the register, so five of those would fill every run and nobody behind them would ever be
+ * reached. The window moves on each day, as the new-hire robot's does.
+ */
+export function resetsForToday<T>(due: readonly T[], maxPerRun: number, todayIso: string) {
+  return capForRun(rotateForToday(due, maxPerRun, todayIso), maxPerRun);
 }
 
 function emptyResult(overrides: Partial<RobotRunResult>): RobotRunResult {
@@ -248,7 +260,7 @@ export async function runTurbifyRevocationRobot(options: RobotRunOptions = {}): 
     });
   }
 
-  const { run: resetRun, deferred: resetDeferred } = capForRun(resetQueue, maxPerRun);
+  const { run: resetRun, deferred: resetDeferred } = resetsForToday(resetQueue, maxPerRun, todayIso);
   const { run: deleteRun, deferred: deleteDeferred } = capForRun(deleteQueue, maxDeletesPerRun);
   const plan: Array<{ action: RobotAction; task: MailboxOffboardingTask }> = [
     // Resets first: cheap and reversible, so a sign-in that survives long enough to do them buys the

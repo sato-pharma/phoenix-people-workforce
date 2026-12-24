@@ -72,6 +72,9 @@ longer log in. Reset is reversible; deletion is not, and cannot happen yet — t
 uncalibrated, and a reset mailbox is not eligible to delete until 30 days after the robot reset it.
 The 13 overdue clear over three runs.
 
+The owner asked for it on 24 Dec 2026, and what had to change first is the last section of this document.
+The variable is set on the ROBOT SERVICE, where the robots run.
+
 ## Step 4 — calibrate DELETE (about 30 days later, first supervised deletion)
 
 The delete-confirmation behaviour was deliberately never guessed — the console executes destructive
@@ -1714,3 +1717,37 @@ log, and the clean-up also drops invisible formatting characters.
 
 **The robot could not look for itself.** The read-only capture that evening met a captcha on
 `mail.turbify.com/login`. The robot never answers one, so it cannot mint this password either.
+
+## 2026-12-24: the leaver robot is asked to go live, and its press could have landed on somebody else
+
+**Why now.** The Leavers list showed 27 mailboxes still `pending` in the register since 11 October, and 2 more
+with a password reset only. The leaver robot ran every morning, on a dry run. The owner said to turn it on.
+
+**What reading it first found.** `resetPassword` had never run live, and three things in it were wrong:
+
+1. **It pressed the first "Reset password" on the page.** `rowIdentityRefusal` proves that the leaver's row is
+   on the page. It passes on the whole unfiltered list, and on two rows the substring search both matched. The
+   next line was `page.click('button[aria-label="Reset password"]')`, which takes the first button in the
+   document, and one press resets with no confirm step. There was no pause between typing the search and
+   reading the rows. A filter that was a moment late would have locked a working employee out of their mail,
+   and the dialog check would have refused to record it only after it had happened. The new-hire driver was
+   never exposed: `resolveOne` refuses more than one matching button.
+2. **It searched twice on one page.** Only the first search after a page load filters, so the second person of
+   every run would have been refused.
+3. **The same five could have filled every run.** A mailbox the console refuses stays at the front of the queue.
+
+**What changed.** Each reset loads the list afresh, waits for the leaver's own row, and then checks and presses in
+ONE in-page call on the button that sits in that row (`pressIfOwnRowInPage`). Nothing can come between the
+check and the press, and no banner can take the press. The reset queue moves on each day (`rotateForToday`, now
+in `src/lib/turbify/daily-window.ts` for both robots). `runOwnRowCases` in
+`tests/mailbox-offboarding-robot.test.ts` drives the reset against a page that behaves as measured. Eight
+breaks were made by hand and each one failed a case. Putting the first-button press back pressed a working
+employee's button.
+
+**What a live run still does not do.**
+
+- **It deletes nothing.** The delete step is not written (step 4). From 30 days after the first robot reset, each
+  mailbox due for deletion fails loudly every morning until a person deletes it or step 4 is done.
+- **It does not end a phone that is already connected.** An app password survives a reset. The register's
+  "App passwords live" list keeps every one of them until the app passwords are cleared or the mailbox is deleted.
+- **It leaves alone** a mailbox a person reset, and anyone whose live status is not resigned or terminated.
