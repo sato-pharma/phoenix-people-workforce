@@ -245,7 +245,7 @@ function UniversityFilter({ chosen, counts, onChange }: { chosen: readonly strin
       {choices.length > UNIVERSITIES_FIRST ? (
         <button
           aria-expanded={all}
-          className="border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
+          className={cn(denseButton, "h-auto border-slate-300 bg-white px-2 py-1.5 text-slate-700 hover:bg-slate-100", adminControlDepthClassName)}
           onClick={() => setAll((open) => !open)}
           type="button"
         >
