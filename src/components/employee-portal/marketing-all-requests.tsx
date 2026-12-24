@@ -283,52 +283,50 @@ export function MarketingAllRequests() {
               breakpoint="lg"
               cols={
                 <colgroup>
-                  <col className="w-[9%]" />
-                  <col className="w-[8%]" />
+                  <col className="w-[17%]" />
+                  <col className="w-[20%]" />
+                  <col className="w-[17%]" />
+                  <col className="w-[17%]" />
                   <col className="w-[13%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
+                  <col className="w-[16%]" />
                 </colgroup>
               }
             >
               <thead className="bg-slate-50 text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">
                 <tr>
-                  <th className="px-4 py-3">Request Code</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Pending With</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Requester</th>
-                  <th className="px-4 py-3">Line</th>
-                  <th className="px-4 py-3">Area</th>
-                  <th className="px-4 py-3">Estimated Cost</th>
-                  <th className="px-4 py-3">Pay Date</th>
-                  <th className="px-4 py-3">Submitted</th>
-                  <th className="px-4 py-3">ROI Status</th>
+                  <th className="px-3 py-3">Request · Status</th>
+                  <th className="px-3 py-3">Pending With</th>
+                  <th className="px-3 py-3">Customer</th>
+                  <th className="px-3 py-3">Requester · Line · Area</th>
+                  <th className="px-3 py-3">Cost · ROI Status</th>
+                  <th className="px-3 py-3">Pay Date · Submitted</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
                 {pagedRows.map((row: MarketingAllRequestsRow) => (
                   <tr className="text-sm font-semibold" key={row.id}>
-                    <td className="px-4 py-3"><CodeCell value={row.requestCode} /></td>
-                    <td className="px-4 py-3">
-                      <Badge variant={statusVariant(row.status)}>{statusLabel(row.status)}</Badge>
+                    <td className="px-3 py-3">
+                      <span className="block"><CodeCell value={row.requestCode} /></span>
+                      <span className="mt-1.5 block">
+                        <Badge variant={statusVariant(row.status)}>{statusLabel(row.status)}</Badge>
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-slate-900">{trackingText(row)}</td>
-                    <td className="px-4 py-3"><TextCell value={row.customerName} /></td>
-                    <td className="px-4 py-3"><TextCell value={row.requesterName} /></td>
-                    <td className="px-4 py-3"><TextCell value={row.lineName} /></td>
-                    <td className="px-4 py-3"><TextCell value={row.areaName} /></td>
-                    <td className="px-4 py-3 text-slate-900">{egp(row.estimatedCost)}</td>
-                    <td className="px-4 py-3"><TextCell value={cairoDate(row.payDate)} /></td>
-                    <td className="px-4 py-3"><TextCell value={cairoDate(row.submittedAt)} /></td>
-                    <td className="px-4 py-3">
-                      <TextCell value={row.roiStatus ? forecastRoiStatusLabel(row.roiStatus) : null} />
+                    <td className="break-words px-3 py-3 text-slate-900">{trackingText(row)}</td>
+                    <td className="break-words px-3 py-3"><TextCell value={row.customerName} /></td>
+                    <td className="break-words px-3 py-3">
+                      <TextCell value={row.requesterName} />
+                      <span className="mt-1 block text-xs"><TextCell value={row.lineName} /></span>
+                      <span className="block text-xs"><TextCell value={row.areaName} /></span>
+                    </td>
+                    <td className="break-words px-3 py-3 text-slate-900">
+                      {egp(row.estimatedCost)}
+                      <span className="mt-1 block text-xs">
+                        <TextCell value={row.roiStatus ? forecastRoiStatusLabel(row.roiStatus) : null} />
+                      </span>
+                    </td>
+                    <td className="break-words px-3 py-3">
+                      <TextCell value={cairoDate(row.payDate)} />
+                      <span className="mt-1 block text-xs text-slate-700">Submitted {cairoDate(row.submittedAt)}</span>
                     </td>
                   </tr>
                 ))}
