@@ -649,8 +649,8 @@ export async function listWeeklyBranchAreaExamples(distributorCode?: string | nu
  * The softened names an upload may match by, one set for a sales file and one for a stock file.
  *
  * Softening drops a trailing number, so mapped branches of different places can share one softened
- * name: Overseas "القباري" 1 and 2 are Alexandria and 3 is Delta. A new "القباري 4" says nothing about
- * which it is, so a name whose branches disagree on region, area or excluded is left out, and the
+ * name: Overseas "كفر الشيخ" is Kafr El-Sheikh 1 and "كفر الشيخ 2" is Kafr El-Sheikh 2. A new "كفر الشيخ 3" says
+ * nothing about which it is, so a name whose branches disagree on region, area or excluded is left out, and the
  * upload answers that the branch is not mapped.
  *
  * Each side reads a branch the way the exact lookup does (its own row, then the "any" row) and gets

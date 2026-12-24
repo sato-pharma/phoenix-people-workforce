@@ -18,8 +18,8 @@ import { withPostgrestStandIn, type Row } from "./support/postgrest-stand-in.ts"
 // no warning. The fallback was written for Overseas branch NAMES that drift ("Mansoura2"). It stays
 // for those, and a short depot CODE never reaches it.
 //
-// A name can be just as unsure: Overseas "القباري" 1 and 2 are Alexandria and 3 is Delta, and a new
-// "القباري 4" was filed under whichever row the database answered first. So a softened name resolves
+// A name can be just as unsure: on 24 Dec 2026 Overseas "القباري" 1 and 2 were mapped to Alexandria and 3
+// to Delta, and a new "القباري 4" was filed under whichever row the database answered first. So a softened name resolves
 // only when every mapped branch behind it is in the same place.
 //
 // The index is built by the real loader over an in-memory table and read by the real parser, so both
