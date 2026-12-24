@@ -4,7 +4,9 @@ import * as React from "react";
 import { AlertTriangle, MapPin, Search } from "lucide-react";
 
 import { LoadingSpinner } from "@/components/ui/loading-state";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { WorkspaceErrorBoundary } from "@/components/ui/workspace-error-boundary";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import {
   PHARMACY_MATCH_CONFIDENCE_LABEL,
   PHARMACY_MATCH_REASON_LABEL,
@@ -93,6 +95,13 @@ async function fetchJson<T>(url: string): Promise<{ data: T | null; error: strin
   }
 }
 
+/** Pairs on one page: all of them at once was a page 62,000 pixels tall. */
+const PAGE_SIZE = 50;
+
+/** The same two pharmacies can be paired through two distributor links, so the pair alone is no key. */
+const candidateKey = (group: PharmacyMatchCandidateGroup) =>
+  [group.groupKey, ...group.members.map((member) => `${member.distributorId}:${member.distributorPharmacyCode}`)].join("|");
+
 export function PharmacyMasterWorkspace() {
   const [data, setData] = React.useState<CandidatesResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -143,6 +152,11 @@ export function PharmacyMasterWorkspace() {
       return true;
     });
   }, [data, search, confidenceFilter, distributorFilter, highConfidenceOnly, showAmbiguous]);
+
+  // The page number belongs to the list it was turned on, so a new filter opens at page 1.
+  const [paging, setPaging] = React.useState<{ list: PharmacyMatchCandidateGroup[]; page: number }>({ list: filteredGroups, page: 0 });
+  const page = paging.list === filteredGroups ? paging.page : 0;
+  const listTop = React.useRef<HTMLElement>(null);
 
   const counts = React.useMemo(() => {
     const all = data?.candidates ?? [];
@@ -225,18 +239,29 @@ export function PharmacyMasterWorkspace() {
             </section>
 
             {/* Candidate list */}
-            <section className="space-y-2">
+            <section className="scroll-mt-28 space-y-2" ref={listTop}>
               {filteredGroups.length === 0 ? (
                 <div className="rounded-[6px] border border-phx-line bg-white px-4 py-8 text-center text-phx-md font-medium text-phx-ink-soft shadow-sm">
                   No candidates match these filters.
                 </div>
               ) : (
-                filteredGroups.map((group) => <CandidateCard key={group.groupKey} group={group} />)
+                filteredGroups
+                  .slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+                  .map((group) => <CandidateCard group={group} key={candidateKey(group)} />)
               )}
             </section>
+            <PaginationControls
+              onPageChange={(next) => {
+                setPaging({ list: filteredGroups, page: next });
+                listTop.current?.scrollIntoView({ block: "start" });
+              }}
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={filteredGroups.length}
+            />
             <p className="text-phx-2xs font-medium text-phx-ink-faint">
               Read-only, suggestion-only report — nothing on this page merges, creates, or changes any pharmacy record.
-              Generated {data.generatedAtIso}.
+              Read {cairoDateTime(data.generatedAtIso)}, Cairo time.
             </p>
           </>
         ) : null}
