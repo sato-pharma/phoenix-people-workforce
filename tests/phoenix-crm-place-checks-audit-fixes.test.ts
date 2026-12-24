@@ -579,8 +579,8 @@ function checkEarlierDecision() {
 
   const loader = placeCheckSplitSource("validation-reviews", code);
   assert.ok(
-    /await Promise\.all\(\[markDoorsCapturedAgain\(rows, reviews, placeById\), markEarlierDecisions\(rows, reviews, decides\)\]\);/.test(loader),
-    "🔴 the board's read marks every waiting review with the decision before it",
+    /await Promise\.all\(\[markDoorsCapturedAgain\(rows, reviews, placeById\), markEarlierDecisions\(rows, reviews, decides\), markOtherTimetablePhotos\(rows, decides\)\]\);/.test(loader),
+    "🔴 the board's read marks every waiting review with the decision before it, and with another timetable photo naming the customer",
   );
   const mark = fn(loader, "async function markEarlierDecisions(");
   assert.ok(mark.includes('row.status === "pending"'), "only a waiting review is marked");

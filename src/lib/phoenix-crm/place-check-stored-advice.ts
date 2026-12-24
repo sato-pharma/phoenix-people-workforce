@@ -28,6 +28,7 @@ import {
   type SignEvidence,
 } from "@/lib/phoenix-crm/place-check-advice";
 import { parseScheduleHeldBecause, parseScheduleLegibility, parseScheduleProblem } from "@/lib/phoenix-crm/schedule-rules";
+import type { OtherTimetablePhoto } from "@/lib/phoenix-crm/timetable-other-photos";
 
 type Row = Record<string, unknown>;
 
@@ -62,6 +63,8 @@ export function adviceOnReviewRecord(input: {
   signboard: SignEvidence;
   nearestListingMeters: number | null;
   buildingHasNoTimetable: boolean;
+  /** Another photo of the building's timetable that names him, as the board's row carried it. */
+  otherPhoto?: OtherTimetablePhoto | null;
 }): PlaceCheckAdvice {
   const record = isRecord(input.google) ? input.google : {};
   const schedule = record.verdict === "schedule";
@@ -80,6 +83,7 @@ export function adviceOnReviewRecord(input: {
         legibility: schedule ? parseScheduleLegibility(record.legibility) : null,
         problem: schedule ? parseScheduleProblem(record.problem) : null,
         uploaded: schedule && record.uploaded === true,
+        otherPhoto: schedule ? (input.otherPhoto ?? null) : null,
         signboard: input.signboard,
       },
     },

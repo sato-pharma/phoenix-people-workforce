@@ -156,7 +156,7 @@ fold splits off is in its parent's group by itself.
 | `phoenix-crm-list-sheet` — Phoenix CRM — the SFE's list sheet: loading a whole list from a template | `src/lib/phoenix-crm/{list-template-rules,list-sheet-hours}.ts` and 4 more |
 | `phoenix-crm-list-speed` — How fast the Phoenix CRM List, Team and Plan tabs open | `src/components/phoenix-crm/list-tab.tsx` and 8 more |
 | `phoenix-crm-focus-list` — Phoenix CRM — the Focus list | `src/lib/phoenix-crm/focus-list-rules.ts` and 5 more |
-| `phoenix-crm-polyclinic` — Phoenix CRM — the polyclinic: one building, one timetable, and seating in it | `src/lib/phoenix-crm/{schedule-rules,shared-place-rules,failing-timetable-rules}.ts` and 5 more |
+| `phoenix-crm-polyclinic` — Phoenix CRM — the polyclinic: one building, one timetable, and seating in it | `src/lib/phoenix-crm/{schedule-rules,shared-place-rules,failing-timetable-rules,timetable-other-photos}.ts` and 5 more |
 | `phoenix-crm-new-hire-accounts` — Phoenix CRM — the New hire accounts page | `src/lib/new-hire-accounts/**` and 3 more |
 | `phoenix-crm-requests` — Phoenix CRM — how a request answers the screen | `src/components/phoenix-crm/api.ts` and 23 more |
 
