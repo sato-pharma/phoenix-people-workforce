@@ -28,6 +28,9 @@
  * checks. 86% leaves about 600 MB of room on a 4 GB cap. A streamed page finishes in seconds, so 20 s
  * still covers the 419 case this file exists for.
  *
+ * While it waits, the front door (scripts/dev-server-door.mjs) is told to hold new requests, so the open ones are the last
+ * and the wait ends sooner; everything held is served by the restarted server.
+ *
  * Only ever active inside the dev server's own process (start-server.js), only when the launcher
  * asked for it (PHOENIX_DEV_GRACEFUL_RESTART=1), never in production. Pinned by
  * tests/dev-server-graceful-restart.test.ts.
@@ -82,6 +85,7 @@ export function shouldInstall(env = process.env, argv = process.argv) {
  *   serverPrototypes?: Array<{ emit: (...args: any[]) => any }>,
  *   getHeapStatistics?: () => { used_heap_size: number, heap_size_limit: number },
  *   exit?: (code: number) => unknown,
+ *   tellDoor?: (word: "hold" | "open") => unknown,
  *   log?: (line: string) => unknown,
  *   now?: () => number,
  *   intervalMs?: number,
@@ -91,6 +95,7 @@ export function installGracefulRestart({
   serverPrototypes = [http.Server.prototype, https.Server.prototype],
   getHeapStatistics = () => v8.getHeapStatistics(),
   exit = (code) => process.exit(code),
+  tellDoor = (word) => globalThis[Symbol.for("phoenix.devDoor")]?.(word),
   log = (line) => console.warn(line),
   now = () => Date.now(),
   intervalMs = 2_000,
@@ -107,12 +112,14 @@ export function installGracefulRestart({
     const { used_heap_size: usedBytes, heap_size_limit: limitBytes } = getHeapStatistics();
     const decision = decideRestart({ usedBytes, limitBytes, inFlight: state.inFlight, waitingSinceMs: state.waitingSinceMs, nowMs: now() });
     if (decision.action === "none") {
+      if (state.waitingSinceMs !== null) tellDoor("open");
       state.waitingSinceMs = null;
       return;
     }
     if (decision.action === "wait") {
       if (state.waitingSinceMs === null) {
         state.waitingSinceMs = now();
+        tellDoor("hold");
         log(`[dev-server] heap ${mb(usedBytes)} of ${mb(limitBytes)} MB — restarting once the ${decision.reason} finish`);
       }
       return;

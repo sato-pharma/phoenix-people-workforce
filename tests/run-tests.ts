@@ -3057,6 +3057,7 @@ import { runDevServerLeanTests } from "./dev-server-lean.test.ts";
 import { runAwsSdkClientS3BuildStubTests } from "./aws-sdk-client-s3-build-stub.test.ts";
 import { runDevServerGracefulRestartTests } from "./dev-server-graceful-restart.test.ts";
 import { runDevServerPageRetentionTests } from "./dev-server-page-retention.test.ts";
+import { runDevServerDoorTests } from "./dev-server-door.test.ts";
 import { runRawNextDevGuardTests } from "./raw-next-dev-guard.test.ts";
 import { runLocalTypecheckGuardTests } from "./local-typecheck-guard.test.ts";
 import { runRailwayIacPreapplyTests } from "./railway-iac-preapply.test.ts";
@@ -12268,6 +12269,11 @@ await runTest(
 await runTest(
   "the dev server keeps more compiled pages only when asked: PHOENIX_DEV_PAGES_KEPT and PHOENIX_DEV_PAGE_IDLE_MINUTES reach Next's onDemandEntries outside production, unset or nonsense leaves Next's 5 pages and 1 minute, and the installed Next still reads both",
   runDevServerPageRetentionTests,
+);
+
+await runTest(
+  "a page opened while the dev server restarts waits for it instead of failing: the launcher holds the public port through a restart, repeats a page cut before its first byte but never a save, holds new requests while a restart is due, passes live reload through, and Next still believes it listens on the public port",
+  runDevServerDoorTests,
 );
 
 await runTest(
