@@ -20,6 +20,7 @@
  *   - ONE SHOP: links that share a code, or the same pharmacy, are one shop. Its boxes and value of a product are split
  *     between every customer linked to it, company-wide, by their prescriptions of that product. A customer with no
  *     prescription of a product takes none of it.
+ *   - An Ibn Sina code is one pharmacy on all three of its channels (IS, IS-S, IS-L), whichever one it is filed under.
  *   - A code that is not proof of a shop on its own (EP-PHS) counts only with its brick; El Qema (QM) never counts.
  *   - The CONTRIBUTION is the customer's share of the value sold in the areas his rep's seat held that month, over that
  *     seat's whole sales in the month (`phx_monthly_achievement`). No sales on the seat → no share, never 0%.
@@ -107,6 +108,21 @@ export function typedCodePairs(kind: keyof typeof TYPED_CODE_CHANNELS, raw: unkn
     .map((part) => part.trim())
     .filter(Boolean);
   return codes.flatMap((code) => TYPED_CODE_CHANNELS[kind].flatMap((distributor) => salesPair(distributor, code) ?? []));
+}
+
+/**
+ * The pairs of a code already filed under ONE distributor: a Phoenix CRM pharmacy's distributor link, a marketing
+ * pharmacy's mapped code, a direct-order venue's code. An Ibn Sina code is the same pharmacy on all three of its channels
+ * and is billed on whichever one the product ships through, so it is read on every one, as a typed code is (owner,
+ * 24 Dec 2026: "Count all three Ibn Sina channels in Potential vs sales"). Read on its own channel alone, a pharmacy
+ * filed under IS hid everything it bought on IS-S and IS-L. Every other distributor is read as it is filed; the tender
+ * channel (IS-T) is not one of the three.
+ */
+export function filedCodePairs(distributorCode: unknown, code: unknown, brickId: unknown = null): SalesPair[] {
+  const filed = salesPair(distributorCode, code, brickId);
+  if (!filed) return [];
+  const channels: readonly string[] = TYPED_CODE_CHANNELS.ibn_sina;
+  return channels.includes(filed.distributorCode) ? channels.map((channel) => ({ ...filed, distributorCode: channel })) : [filed];
 }
 
 /**
