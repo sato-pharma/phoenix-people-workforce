@@ -21,6 +21,7 @@ import { chosenTerritories } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import {
   brickMonths,
   buildPotentialSales,
+  filedCodePairs,
   groupByBrick,
   groupShops,
   halfOf,
@@ -111,7 +112,8 @@ async function readCompany(): Promise<{ potentials: Row[]; links: Row[] }> {
 /**
  * Every code each link reaches the closing by: what the rep typed on it; a Phoenix CRM pharmacy's distributor links and
  * codes; a marketing pharmacy's master-resolved codes; a direct-order venue's codes, its Sato code (DIRECTREQ) and the
- * old Sato codes of the venues merged into it (customer-360 `server/sources.ts`).
+ * old Sato codes of the venues merged into it (customer-360 `server/sources.ts`). A code filed under one Ibn Sina channel
+ * is read on all three (`filedCodePairs`).
  */
 async function linksWithCodes(rows: ReadonlyArray<Row>): Promise<SalesLink[]> {
   const ids = (kind: string) => rows.filter((row) => row.source_kind === kind).map((row) => textOrNull(row.source_id));
@@ -131,23 +133,20 @@ async function linksWithCodes(rows: ReadonlyArray<Row>): Promise<SalesLink[]> {
   const mergedCodes = await selectByIds<Row>("direct_order_pharmacy_distributor_codes", "id, pharmacy_id, distributor_code, customer_code, mapped_brick_id", "pharmacy_id", [...survivorOf.keys()]);
 
   const pairsBy = new Map<string, SalesPair[]>();
-  const add = (key: string, pair: SalesPair | null) => {
-    if (!pair) return;
-    const list = pairsBy.get(key) ?? [];
-    list.push(pair);
-    pairsBy.set(key, list);
+  const add = (key: string, pairs: ReadonlyArray<SalesPair>) => {
+    if (pairs.length > 0) pairsBy.set(key, [...(pairsBy.get(key) ?? []), ...pairs]);
   };
-  for (const row of crmLinks) add(`crm:${row.crm_customer_id}`, salesPair(row.distributor_code, row.customer_code));
+  for (const row of crmLinks) add(`crm:${row.crm_customer_id}`, filedCodePairs(row.distributor_code, row.customer_code));
   for (const row of crmCodes) {
     const kind = row.distributor === "ibn_sina" ? "ibn_sina" : row.distributor === "pharma_overseas" ? "pharma_overseas" : null;
-    if (kind) for (const pair of typedCodePairs(kind, row.code)) add(`crm:${row.crm_customer_id}`, pair);
+    if (kind) add(`crm:${row.crm_customer_id}`, typedCodePairs(kind, row.code));
   }
-  for (const row of marketing) add(`mkt:${row.pharmacy_id}`, salesPair(row.mapped_distributor_code, row.mapped_customer_code, row.mapped_brick_id));
+  for (const row of marketing) add(`mkt:${row.pharmacy_id}`, filedCodePairs(row.mapped_distributor_code, row.mapped_customer_code, row.mapped_brick_id));
   for (const row of [...venueCodes, ...mergedCodes]) {
     const venue = survivorOf.get(String(row.pharmacy_id)) ?? String(row.pharmacy_id);
-    add(`dop:${venue}`, salesPair(row.distributor_code, row.customer_code, row.mapped_brick_id));
+    add(`dop:${venue}`, filedCodePairs(row.distributor_code, row.customer_code, row.mapped_brick_id));
   }
-  for (const row of [...merged, ...mergedTwice]) add(`dop:${survivorOf.get(String(row.id))}`, salesPair("DIRECTREQ", row.phoenix_pharmacy_code));
+  for (const row of [...merged, ...mergedTwice]) add(`dop:${survivorOf.get(String(row.id))}`, filedCodePairs("DIRECTREQ", row.phoenix_pharmacy_code));
 
   return rows.map((row): SalesLink => {
     const satoCode = textOrNull(row.sato_code);
