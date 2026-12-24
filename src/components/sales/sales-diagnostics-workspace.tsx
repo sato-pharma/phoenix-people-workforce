@@ -91,8 +91,8 @@ export function SalesDiagnosticsWorkspace({ distributors }: Props) {
               {distributors.map((d) => <option key={d.code} value={d.code}>{d.name} ({d.code})</option>)}
             </SearchableSelect></div>
           </label>
-          <Button className="h-9 gap-2 bg-[#0B0B0B] font-black text-white hover:bg-phx-accent" onClick={() => fileRef.current?.click()} type="button">
-            <FileText className="h-4 w-4" />{file ? file.name.slice(0, 28) : "Choose file"}
+          <Button className="h-auto min-h-9 max-w-full gap-2 bg-[#0B0B0B] font-black text-white hover:bg-phx-accent" onClick={() => fileRef.current?.click()} type="button">
+            <FileText className="h-4 w-4" /><span className="min-w-0 break-all text-left">{file ? file.name : "Choose file"}</span>
           </Button>
           <input accept=".xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setResult(null); } }} ref={fileRef} type="file" />
           <Button className="h-9 gap-2 bg-orange-600 font-black text-white hover:bg-orange-700" disabled={!file || busy} onClick={() => void run()} type="button">
@@ -101,6 +101,12 @@ export function SalesDiagnosticsWorkspace({ distributors }: Props) {
         </div>
         {error ? <AdminCallout tone="danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></AdminCallout> : null}
       </Card>
+
+      {!result && !busy && !error ? (
+        <AdminCallout tone="neutral">
+          <span>Choose a distributor&apos;s Excel file, then press Diagnose to see how Phoenix would read it. Nothing is imported.</span>
+        </AdminCallout>
+      ) : null}
 
       {result ? (
         <Card className={cn(panel, "space-y-4 p-5")}>
@@ -115,7 +121,7 @@ export function SalesDiagnosticsWorkspace({ distributors }: Props) {
             {result.detection.matches.length > 1 ? (
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
                 {result.detection.matches.slice(0, 5).map((m) => (
-                  <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-phx-ink" key={m.distributorCode}>{m.distributorCode}: {m.matchedRequired}/{m.requiredTotal} req</span>
+                  <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-phx-ink" key={m.distributorCode}>{m.distributorCode}: {m.matchedRequired} of {m.requiredTotal} needed columns</span>
                 ))}
               </div>
             ) : null}
@@ -155,8 +161,8 @@ export function SalesDiagnosticsWorkspace({ distributors }: Props) {
                   <div className="flex items-center gap-2 text-xs font-bold">
                     <span className="uppercase tracking-[0.12em] text-phx-ink-soft">Strict checks</span>
                     <span className="ml-auto flex gap-2">
-                      <span className={cn("rounded-full border px-2 py-0.5", analyze.validation.errorCount > 0 ? "border-rose-200 bg-rose-50 text-rose-700" : "border-phx-line bg-[#FCFDFE] text-phx-ink-soft")}>{analyze.validation.errorCount} error</span>
-                      <span className={cn("rounded-full border px-2 py-0.5", analyze.validation.warningCount > 0 ? "border-amber-200 bg-amber-50 text-amber-800" : "border-phx-line bg-[#FCFDFE] text-phx-ink-soft")}>{analyze.validation.warningCount} warning</span>
+                      <span className={cn("rounded-full border px-2 py-0.5", analyze.validation.errorCount > 0 ? "border-rose-200 bg-rose-50 text-rose-700" : "border-phx-line bg-[#FCFDFE] text-phx-ink-soft")}>{analyze.validation.errorCount} {plural(analyze.validation.errorCount, "error")}</span>
+                      <span className={cn("rounded-full border px-2 py-0.5", analyze.validation.warningCount > 0 ? "border-amber-200 bg-amber-50 text-amber-800" : "border-phx-line bg-[#FCFDFE] text-phx-ink-soft")}>{analyze.validation.warningCount} {plural(analyze.validation.warningCount, "warning")}</span>
                     </span>
                   </div>
                   {analyze.validation.findings.filter((f) => f.severity !== "info").length > 0 ? (

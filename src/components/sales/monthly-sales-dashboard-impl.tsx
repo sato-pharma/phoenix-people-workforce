@@ -60,6 +60,7 @@ import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber, formatPercent, formatUnits } from "@/lib/sales/format";
 import { periodProseLabel } from "@/lib/sales/periods";
+import { wrapAxisLabel } from "@/lib/sales/sos-portal-words";
 import type { SalesDashboardData, SalesTrendPoint } from "@/lib/sales/types";
 import { chartLegendLabel } from "@/components/ui/chart-legend-label";
 
@@ -208,6 +209,19 @@ function CurrencyTooltip({ active, payload, label }: { active?: boolean; payload
         })}
       </div>
     </div>
+  );
+}
+
+/** A product name under its column, slanted and on whole lines. It is never cut. */
+function SlantedNameTick({ x, y, payload }: { x?: number | string; y?: number | string; payload?: { value?: unknown } }) {
+  return (
+    <text fill="#64748B" fontSize={10} fontWeight={700} textAnchor="end" transform={`translate(${Number(x ?? 0)},${Number(y ?? 0)}) rotate(-45)`}>
+      {wrapAxisLabel(String(payload?.value ?? ""), 15).map((line, index) => (
+        <tspan dy={index === 0 ? 4 : 11} key={index} x={0}>
+          {line}
+        </tspan>
+      ))}
+    </text>
   );
 }
 
@@ -424,7 +438,7 @@ export function MonthlySalesDashboard({
   const paretoChartData = useMemo(
     () =>
       pareto.slice(0, 12).map((row) => ({
-        name: row.name.length > 14 ? `${row.name.slice(0, 13)}...` : row.name,
+        name: row.name,
         Sales: Math.round(row.sales),
         "Cumulative %": Math.round(row.cumulativePercent * 1000) / 10,
       })),
@@ -816,7 +830,7 @@ export function MonthlySalesDashboard({
                 <SafeResponsiveContainer minHeight={280}>
                   <ComposedChart data={paretoChartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
-                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} interval={0} angle={-30} textAnchor="end" height={56} />
+                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={<SlantedNameTick />} interval={0} height={86} />
                     <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
                     <YAxis yAxisId="right" orientation="right" domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={36} tickFormatter={(v: number) => `${v}%`} />
                     <Tooltip content={<CurrencyTooltip />} />

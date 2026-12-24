@@ -1138,8 +1138,8 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
             </select>
           </div>
         </div>
-        <Button className="h-9 gap-2 bg-[#0B0B0B] font-black text-white hover:bg-phx-accent" disabled={!hasProfile || busy !== null} onClick={() => fileRef.current?.click()} type="button">
-          <FileText className="h-4 w-4" />{files.length > 1 ? `${files.length} sheets chosen` : file ? file.name.slice(0, 28) : "Choose raw sheets"}
+        <Button className="h-auto min-h-9 max-w-full gap-2 bg-[#0B0B0B] font-black text-white hover:bg-phx-accent" disabled={!hasProfile || busy !== null} onClick={() => fileRef.current?.click()} type="button">
+          <FileText className="h-4 w-4 shrink-0" /><span className="min-w-0 break-all text-left">{files.length > 1 ? `${files.length} sheets chosen` : file ? file.name : "Choose raw sheets"}</span>
         </Button>
         <input
           accept=".xlsx"

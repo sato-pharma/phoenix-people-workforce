@@ -211,8 +211,7 @@ function buildRepComparisonData(reports: CoachingReportSummaryRow[]) {
       avg: round2(rep.scores.reduce((s, v) => s + v, 0) / rep.scores.length),
       count: rep.scores.length,
       hrId: rep.hrId,
-      name: rep.name.length > 20 ? `${rep.name.slice(0, 18)}..` : rep.name,
-      fullName: rep.name,
+      name: rep.name,
     }))
     .sort((a, b) => b.avg - a.avg);
 }
@@ -643,7 +642,7 @@ function ScoreTrendChart({ data, title }: { data: { avg: number; count: number; 
   );
 }
 
-function RepComparisonChart({ data }: { data: { avg: number; name: string; fullName: string }[] }) {
+function RepComparisonChart({ data }: { data: { avg: number; name: string }[] }) {
   if (data.length === 0) return null;
   return (
     <ErrorBoundaryChart title="Rep comparison">
