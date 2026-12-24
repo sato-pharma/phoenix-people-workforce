@@ -70,7 +70,7 @@ export function runPayrollHoldReviewTests() {
     rows: [
       holdRow({
         hrId: "B-156",
-        fullName: "Sara Samir",
+        fullName: "Sawsan Samir",
         reason: "Carried forward from July 2026 — Not paid through this system at all",
         reasonCarriedForward: true,
         priorHold: { hrId: "B-156", reason: "Not paid through this system at all", month: 7, year: 2026 },

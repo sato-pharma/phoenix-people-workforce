@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-// 11 Nov 2026: Youmna's drawer for Merna Sobhy Abdelatty showed the browser's own "Failed to fetch
+// 11 Nov 2026: Youmna's drawer for Marwa Samy Abdelaty showed the browser's own "Failed to fetch
 // (phoenix-hr.satopharma.com)" under the Zoom invitation and the polls. The server was up and answered
 // every request it received — her laptop was off the internet for about two minutes, and the panels
 // never asked again. These drive the calendar's request client with a stand-in fetch: a read keeps

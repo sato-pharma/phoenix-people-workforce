@@ -296,7 +296,7 @@ export function runPlanAdherenceTests(): void {
   }
 
   // A district manager's Phoenix CRM week REPLACES the legacy plan for the same dates (owner,
-  // 2026-10-16). AI-0013, B-116 and Taha Mohamed hold both for the week of 17 Oct 2026;
+  // 2026-10-16). AI-0013, B-116 and Talaat Mohamed hold both for the week of 17 Oct 2026;
   // concatenating them scored that one real week twice (re-audit, 2026-10-22).
   {
     const legacy: PlanAdherenceHistoryEntry[] = [

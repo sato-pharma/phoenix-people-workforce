@@ -95,13 +95,13 @@ function checkWhoIsBlocked(): void {
   assert.equal(doctorNeedsFullName(base), true);
   assert.equal(doctorNeedsFullName({ ...base, status: "pending" }), true, "every status, the owner's choice");
   assert.equal(doctorNeedsFullName({ ...base, name: "Dr. Omar" }), true, "the title is not a name");
-  assert.equal(doctorNeedsFullName({ ...base, name: "عمر حردان" }), false, "two names are not blocked (owner, 2026-11-26)");
+  assert.equal(doctorNeedsFullName({ ...base, name: "عمر زهدان" }), false, "two names are not blocked (owner, 2026-11-26)");
   assert.equal(doctorNeedsFullName({ ...base, name: "محمد محروس" }), false, "the Shorouk doctors visit with two names");
-  assert.equal(doctorNeedsFullName({ ...base, name: "عمر علي حردان" }), false);
+  assert.equal(doctorNeedsFullName({ ...base, name: "عمر علي زهدان" }), false);
   assert.equal(doctorNeedsFullName({ ...base, origin: "reference" }), true, "any doctor on the list, the iReports360 list too");
   assert.equal(doctorNeedsFullName({ ...base, listType: "AM" }), false);
   assert.equal(doctorNeedsFullName({ ...base, status: "dropped" }), false);
-  assert.equal(doctorNeedsFullName({ ...base, fullNameHeld: "عمر علي حردان" }), false, "a name waiting for a decision unblocks him");
+  assert.equal(doctorNeedsFullName({ ...base, fullNameHeld: "عمر علي زهدان" }), false, "a name waiting for a decision unblocks him");
 }
 
 function checkTheBoardMatch(): void {
@@ -344,7 +344,7 @@ function checkAddVisitOffersTheWayToTheFullName(): void {
 }
 
 function checkANameWrittenTwiceIsRefused(): void {
-  // Owner, 2026-11-10: "مصطفي مصطفي شلش" was validated off a sign reading "دكتور مصطفى شلش" — "block later
+  // Owner, 2026-11-10: "مصطفي مصطفي قلش" was validated off a sign reading "دكتور مصطفى قلش" — "block later
   // validations like this example mostafa mostafa shalaby … mostafa shalaby shalaby blocked".
   const twice = (first: string, middle: string, last: string) => doctorFullNameProblem({ first, middle, last }) ?? "";
   assert.match(twice("مصطفى", "مصطفي", "شلبي"), /is written twice/, "the first name copied into the middle box is refused, ى and ي alike");
@@ -360,13 +360,13 @@ function checkANameWrittenTwiceIsRefused(): void {
 
   // The server takes the same answer, from the three boxes and from a caller one release behind.
   assert.equal(parseDoctorFullName({ first: "مصطفى", middle: "مصطفى", last: "شلبي" }, null).ok, false, "the boxes are refused on the server");
-  assert.equal(parseDoctorFullName(null, "مصطفى شلبي شلبي").ok, false, "and a whole name too");
+  assert.equal(parseDoctorFullName(null, "مصطفى زغبي شلبي").ok, false, "and a whole name too");
   assert.equal(parseDoctorFullName(null, "محمد محمد عيسى").ok, true, "محمد محمد still saves");
 
   // A doctor already on the list under a doubled name is asked for the three names at his next
   // validation, and Place checks never approves him — sent back, the boxes open on what is there.
-  assert.equal(validationNeedsFullName({ listType: "PM", name: "مصطفي مصطفي شلش" }), true, "the doubled name is asked for again");
-  assert.equal(validationNeedsFullName({ listType: "PM", name: "ياسر الدغيدي الدغيدي" }), true, "a doubled family name too");
+  assert.equal(validationNeedsFullName({ listType: "PM", name: "مصطفي مصطفي قلش" }), true, "the doubled name is asked for again");
+  assert.equal(validationNeedsFullName({ listType: "PM", name: "ياسر الجعيدي الجعيدي" }), true, "a doubled family name too");
   assert.equal(validationNeedsFullName({ listType: "PM", name: "محمد محمد عيسى" }), false, "محمد محمد validates as before");
   assert.equal(validationNeedsFullName({ listType: "AM", name: "مستشفى مستشفى" }), false, "an AM place is never asked");
   assert.equal(approvalNeedsFullName({ listType: "PM", customerName: "اسامه اسامه يونس" }), true, "Place checks sends it back");

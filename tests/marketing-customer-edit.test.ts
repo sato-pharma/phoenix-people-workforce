@@ -15,7 +15,7 @@ import { distributorCodeMatchKey, isDeskAttachEntry } from "../src/lib/marketing
 // The Super Admin edits a customer already on file (owner, 2026-11-25: "make the super admin able
 // to open the customer and edit"), and Save Validation finds before it creates.
 //
-// 25 Nov 2026 23:12: saving Dr Othman El Shewehy a second time, to add one pharmacy, copied him AND
+// 25 Nov 2026 23:12: saving Dr Osman El Sherify a second time, to add one pharmacy, copied him AND
 // his four Damietta pharmacies. These pin the pieces that stop that: who may edit, what an edit may
 // save, how an "add pharmacy" becomes the one entry the shared save receives, and the key two
 // distributor codes are matched under.
@@ -40,7 +40,7 @@ export function runMarketingCustomerEditTests() {
   // What the details form may save.
   assert.deepEqual(
     normalizeCustomerDetailsEdit({ displayName: "  Dr  Othman   El Shewehy ", mobileNumber: " 010 1234 5678 ", speciality: "cardiology" }),
-    { displayName: "Dr Othman El Shewehy", mobileNumber: "010 1234 5678", speciality: "Cardiology" },
+    { displayName: "Dr Osman El Sherify", mobileNumber: "010 1234 5678", speciality: "Cardiology" },
     "spacing is tidied and the speciality is matched to the list's own spelling",
   );
   assert.deepEqual(
@@ -97,7 +97,7 @@ export function runMarketingCustomerEditTests() {
 
   // A desk save that NAMES the doctor on file and brings no capture of him only adds pharmacies.
   // 26 Nov 2026 00:06: linking Salah El Hol this way took the "complete the customer" branch,
-  // re-stamped Dr Othman El Shewehy's validation and added a third copy of his contact.
+  // re-stamped Dr Osman El Sherify's validation and added a third copy of his contact.
   const othman = "2911d0e4-9a97-4017-ae48-415ccca258a9";
   assert.equal(isDeskAttachEntry({ evidenceStatus: "missing", existingCustomerId: othman, isOnBehalf: true }), true,
     "a desk save naming the doctor on file, with no capture of him, leaves his row and contacts alone");

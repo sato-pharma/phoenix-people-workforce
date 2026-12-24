@@ -89,9 +89,9 @@ export function runAutomatedPayrollNonEmployeeCopyPreviousTests() {
     paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 158487, bankAccount: "A2" }),
     paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 90000, bankAccount: "A2", part: "second" }),
     paid({ fullNameEn: "Medhat Makram", bankName: "QNB", bankAccount: "A3" }),
-    paid({ fullNameEn: "Nabil Adly", bankName: "QNB", bankAccount: "A4" }),
+    paid({ fullNameEn: "another", bankName: "QNB", bankAccount: "A4" }),
     paid({ fullNameEn: "Shawky Khalifa Kamel Merna Kamel", totalSalary: 53687, bankAccount: "A5" }),
-    paid({ fullNameEn: "Walaa Abdelwahab", totalSalary: 5000, bankName: "Instapay", bankAccount: "A6" }),
+    paid({ fullNameEn: "a third", totalSalary: 5000, bankName: "Instapay", bankAccount: "A6" }),
   ];
   const november = planPreviousRunCopy({ previous: october, roster: [], current: [], phase: "part1" });
   assert.equal(november.length, 7, "every person October paid is offered");
@@ -109,7 +109,7 @@ export function runAutomatedPayrollNonEmployeeCopyPreviousTests() {
   const typedByHand = planPreviousRunCopy({
     previous: [
       paid({ fullNameEn: "Medhat Makram", bankAccount: "QNB-77" }),
-      paid({ fullNameEn: "Nabil Adly", bankAccount: "QNB-88" }),
+      paid({ fullNameEn: "another", bankAccount: "QNB-88" }),
       paid({ fullNameEn: "Shawky Kamel", bankAccount: "CIB-99", part: "second" }),
     ],
     roster: [],
@@ -152,7 +152,7 @@ export function runAutomatedPayrollNonEmployeeCopyPreviousTests() {
 
   // ---- A standing entry the person still has is reused, switched off or not ------------------
   const reused = planPreviousRunCopy({
-    previous: [paid({ fullNameEn: "Walaa Abdelwahab", bankAccount: "IP-1" }), paid({ fullNameEn: "Walaa Abdelwahab", bankAccount: "IP-1", part: "second" })],
+    previous: [paid({ fullNameEn: "a third", bankAccount: "IP-1" }), paid({ fullNameEn: "a third", bankAccount: "IP-1", part: "second" })],
     roster: [standing({ id: "walaa-p1", fullNameEn: "walaa abdelwahab", active: false })],
     current: [],
     phase: "part1",

@@ -533,8 +533,8 @@ export function runDriveCabinetFolderTests() {
 
   // The label goes BEFORE the extension.
   assert.equal(
-    withCopyLabel("Amr Mohamed Rozza - 01004316664.docx", "2026-08-14"),
-    "Amr Mohamed Rozza - 01004316664 (2026-08-14).docx",
+    withCopyLabel("Amr Mohamed Rezk - 01000000000.docx", "2026-08-14"),
+    "Amr Mohamed Rezk - 01000000000 (2026-08-14).docx",
   );
   assert.equal(withCopyLabel("Acheampong Augustine.jpg", "2026-08-14 #2"), "Acheampong Augustine (2026-08-14 #2).jpg");
   assert.equal(withCopyLabel("Unnamed CV", "2026-08-14"), "Unnamed CV (2026-08-14)");

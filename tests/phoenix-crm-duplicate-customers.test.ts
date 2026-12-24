@@ -29,7 +29,7 @@ export function runPhoenixCrmDuplicateCustomerTests() {
   //    doctors into one, and this page would have invited the SFE to delete one of each.
   for (const [left, right] of [
     ["محمود اسماعيل", "محمد اسماعيل"],
-    ["محمود هجرس", "محمد هجرس"],
+    ["محمود هدرس", "محمد هدرس"],
     ["محمد سعيد", "محمد سعد"],
     ["محمد جمال", "محمد جميل"],
   ]) {
@@ -45,12 +45,12 @@ export function runPhoenixCrmDuplicateCustomerTests() {
   //    name typed twice, and raw text misses it — which is why the bar is `normalizeContactName`
   //    rather than the string itself.
   assert.equal(
-    groupSameRepDuplicates([row("احمد شلبى", "1"), row("احمد شلبي", "2")]).size,
+    groupSameRepDuplicates([row("احمد زغبى", "1"), row("احمد زغبي", "2")]).size,
     1,
-    "احمد شلبى and احمد شلبي are one doctor spelled two ways",
+    "احمد زغبى and احمد زغبي are one doctor spelled two ways",
   );
   assert.equal(
-    groupSameRepDuplicates([row("عادل المليسي", "1"), row("عادل المليسي", "2")]).size,
+    groupSameRepDuplicates([row("عادل المنيسي", "1"), row("عادل المنيسي", "2")]).size,
     1,
     "the identical name twice on one list is the plainest case there is",
   );
@@ -62,12 +62,12 @@ export function runPhoenixCrmDuplicateCustomerTests() {
 
   // ── A speciality conflict ends it, and ends it for the WHOLE group ───────────────────────────
   assert.equal(
-    groupSameRepDuplicates([row("احمد شلبي", "1", "Pediatrics"), row("احمد شلبي", "2", "Dermatology")]).size,
+    groupSameRepDuplicates([row("احمد زغبي", "1", "Pediatrics"), row("احمد زغبي", "2", "Dermatology")]).size,
     0,
     "one name and two specialities is two people, which on one rep's list is ordinary",
   );
   assert.equal(
-    groupSameRepDuplicates([row("احمد شلبي", "1", "Pediatrics"), row("احمد شلبي", "2", null)]).size,
+    groupSameRepDuplicates([row("احمد زغبي", "1", "Pediatrics"), row("احمد زغبي", "2", null)]).size,
     1,
     "a missing speciality is not a disagreement — unknown must not behave like a conflict",
   );
@@ -75,16 +75,16 @@ export function runPhoenixCrmDuplicateCustomerTests() {
   // page that invites someone to remove a row is the harm this rule exists to prevent.
   assert.equal(
     groupSameRepDuplicates([
-      row("احمد شلبي", "1", "Pediatrics"),
-      row("احمد شلبي", "2", "Pediatrics"),
-      row("احمد شلبي", "3", "Dermatology"),
+      row("احمد زغبي", "1", "Pediatrics"),
+      row("احمد زغبي", "2", "Pediatrics"),
+      row("احمد زغبي", "3", "Dermatology"),
     ]).size,
     0,
     "a conflict anywhere in the group drops the whole group, never just the row that clashes",
   );
 
   // A lone row is not a duplicate, however it is spelled.
-  assert.equal(groupSameRepDuplicates([row("احمد شلبي", "1")]).size, 0, "one row is not a duplicate");
+  assert.equal(groupSameRepDuplicates([row("احمد زغبي", "1")]).size, 0, "one row is not a duplicate");
 
   // ── It is housekeeping, and it never reaches the rep ─────────────────────────────────────────
   const service = stripComments(readFileSync("src/lib/phoenix-crm/server/duplicate-customers.ts", "utf8"));
@@ -161,7 +161,7 @@ export function runPhoenixCrmDuplicateCustomerTests() {
   assert.doesNotMatch(counts, /is_test/, "no is_test narrowing — the row reads never had one, so adding it would change a keeper");
 
   // ── A manager's picker shows a doctor once (owner, 2026-10-28: "Merge and hide") ─────────────────
-  // 🔴 REAL SHAPE: احمد الصواف on one test seat, an active row of 12 Oct beside a not-validated copy of
+  // 🔴 REAL SHAPE: احمد الطواف on one test seat, an active row of 12 Oct beside a not-validated copy of
   //    19 Oct — the With my manager list showed him twice. The fold hides; it never drops a row.
   const listed = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
     id,
@@ -175,32 +175,32 @@ export function runPhoenixCrmDuplicateCustomerTests() {
   });
   const ids = (rows: { id: string }[]) => rows.map((one) => one.id).sort();
   assert.deepEqual(
-    ids(oneRowPerDoctor([listed("b", "احمد الصواف"), listed("a", "احمد الصواف", { status: "active", created_at: "2026-10-12T09:00:00Z" })])),
+    ids(oneRowPerDoctor([listed("b", "احمد الطواف"), listed("a", "احمد الطواف", { status: "active", created_at: "2026-10-12T09:00:00Z" })])),
     ["a"],
     "an active row beside a not-validated copy: the active one is shown, once",
   );
   assert.deepEqual(
-    ids(oneRowPerDoctor([listed("z", "احمد الصواف", { status: "active", created_at: "2026-10-20T09:00:00Z" }), listed("y", "احمد الصواف", { created_at: "2026-10-01T09:00:00Z" })])),
+    ids(oneRowPerDoctor([listed("z", "احمد الطواف", { status: "active", created_at: "2026-10-20T09:00:00Z" }), listed("y", "احمد الطواف", { created_at: "2026-10-01T09:00:00Z" })])),
     ["z"],
     "active wins even over an older not-validated row",
   );
   assert.deepEqual(
-    ids(oneRowPerDoctor([listed("x", "عادل المليسي", { created_at: "2026-10-20T09:00:00Z" }), listed("w", "عادل المليسي", { created_at: "2026-10-10T09:00:00Z" })])),
+    ids(oneRowPerDoctor([listed("x", "عادل المنيسي", { created_at: "2026-10-20T09:00:00Z" }), listed("w", "عادل المنيسي", { created_at: "2026-10-10T09:00:00Z" })])),
     ["w"],
     "two not-validated copies: the older is shown",
   );
   assert.deepEqual(
-    ids(oneRowPerDoctor([listed("1", "احمد شلبي", { speciality: "Pediatrics" }), listed("2", "احمد شلبي", { speciality: "Dermatology" })])),
+    ids(oneRowPerDoctor([listed("1", "احمد زغبي", { speciality: "Pediatrics" }), listed("2", "احمد زغبي", { speciality: "Dermatology" })])),
     ["1", "2"],
     "two specialities are two doctors — both stay",
   );
   assert.deepEqual(
-    ids(oneRowPerDoctor([listed("1", "احمد شلبي", { list_type: "AM" }), listed("2", "احمد شلبي", { list_type: "PM" })])),
+    ids(oneRowPerDoctor([listed("1", "احمد زغبي", { list_type: "AM" }), listed("2", "احمد زغبي", { list_type: "PM" })])),
     ["1", "2"],
     "AM and PM never fold — the hospital row and the clinic row are both his",
   );
   assert.deepEqual(
-    ids(oneRowPerDoctor([listed("1", "احمد شلبي"), listed("2", "احمد شلبي", { seat_id: "seat-2" })])),
+    ids(oneRowPerDoctor([listed("1", "احمد زغبي"), listed("2", "احمد زغبي", { seat_id: "seat-2" })])),
     ["1", "2"],
     "two reps each holding the doctor is two lists — both stay",
   );

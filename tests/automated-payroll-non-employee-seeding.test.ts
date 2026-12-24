@@ -118,7 +118,7 @@ export async function runAutomatedPayrollNonEmployeeSeedingTests() {
 
   // The bank account wins over the name, because it is what the money is actually sent to.
   const renamed = world(
-    [rosterEntry({ full_name_en: "Nabil Adly", bank_account: "100 200 300" })],
+    [rosterEntry({ full_name_en: "another", bank_account: "100 200 300" })],
     [runEntry({ full_name_en: "Nabil  ADLY  ", bank_account: "100200300" })],
   );
   await seedRunFromRecurring({ runId: RUN, actorHrId: "B-10", phase: "part1", client: renamed as never });

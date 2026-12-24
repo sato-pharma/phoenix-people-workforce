@@ -108,10 +108,10 @@ export function runPrivateCalendarDayTileTests(): void {
     const two = privateCalendarDayTile(
       entry({
         tileWithPeople: [{ hrId: "B-110", name: "Hanafi Adly Soad Adly" }],
-        managerVisits: [phoenixVisit({ withPeople: [{ hrId: "B-94", name: "Taha Mohamed", role: "Manager" }] })],
+        managerVisits: [phoenixVisit({ withPeople: [{ hrId: "B-94", name: "Talaat Mohamed", role: "Manager" }] })],
       }),
     );
-    assert.deepEqual(two?.withNames, ["Hanafi Adly Soad Adly", "Taha Mohamed"], "two people stay two");
+    assert.deepEqual(two?.withNames, ["Hanafi Adly Soad Adly", "Talaat Mohamed"], "two people stay two");
 
     const legacy = privateCalendarDayTile(
       entry({

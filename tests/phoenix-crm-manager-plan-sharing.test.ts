@@ -204,16 +204,16 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
     "one manager's halves never meet each other, however his HR ID is spelled",
   );
 
-  // Preview of PR 1090 (2026-12-13): OF-0006's morning read "Same person that day: Ali Mohamed" twice, once per
+  // Preview of PR 1090 (2026-12-13): OF-0006's morning read "Same person that day: Adly Mohamed" twice, once per
   // half of his — one line per manager and plan, naming both halves.
   assert.deepEqual(
     overlapLines([
-      { name: "Ali Mohamed", half: "AM", text: "With Osama Mohamed (district manager) · Assuit 2" },
-      { name: "Ali Mohamed", half: "PM", text: "With Osama Mohamed (district manager) · Assuit 2" },
+      { name: "Adly Mohamed", half: "AM", text: "With Osama Mahmoud (district manager) · Assuit 2" },
+      { name: "Adly Mohamed", half: "PM", text: "With Osama Mahmoud (district manager) · Assuit 2" },
       { name: "Hafez Shehata", half: "PM", text: "With Yasmeen Yacob · Dakahlia 3" },
     ]),
     [
-      { name: "Ali Mohamed", halves: "AM and PM", text: "With Osama Mohamed (district manager) · Assuit 2" },
+      { name: "Adly Mohamed", halves: "AM and PM", text: "With Osama Mahmoud (district manager) · Assuit 2" },
       { name: "Hafez Shehata", halves: "PM", text: "With Yasmeen Yacob · Dakahlia 3" },
     ],
     "one manager's two halves with the same person are ONE line naming both, never the same line twice",

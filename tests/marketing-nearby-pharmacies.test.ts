@@ -115,11 +115,11 @@ export function runMarketingNearbyPharmaciesTests() {
       pharmacy({ id: "file", name: left, point: north(100) }),
       pharmacy({ id: "crm", name: right, point: north(100 + apart), source: "phoenix_crm", validated: false }),
     ]).map((entry) => entry.id);
-    assert.deepEqual(pair("علياء شاكر", "صيدليات د/علياء شاكر"), ["file"], "a title does not make a second shop");
+    assert.deepEqual(pair("لمياء شاكر", "صيدليات د/لمياء شاكر"), ["file"], "a title does not make a second shop");
     assert.deepEqual(pair("الدكتور احمد عبدالفتاح الجديدة", "صيدلية احمد عبدالفتاح الجديدة"), ["file"]);
     assert.equal(pair("احمد", "احمد ماهر").length, 2, "one shared first name is two shops");
     assert.equal(pair("احمد سعيد", "احمد ماهر").length, 2, "half a name is two shops");
-    assert.equal(pair("علياء شاكر", "صيدليات د/علياء شاكر", 900).length, 2, "far apart is two branches");
+    assert.equal(pair("لمياء شاكر", "صيدليات د/لمياء شاكر", 900).length, 2, "far apart is two branches");
 
     const chain = rankNearbyPharmacies([CLINIC], [
       pharmacy({ id: "crm", name: "الشروق", point: north(900), source: "phoenix_crm", validated: false }),

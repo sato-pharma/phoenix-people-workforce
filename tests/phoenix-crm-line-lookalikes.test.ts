@@ -48,7 +48,7 @@ function customer(overrides: Partial<LookalikeCustomer>): LookalikeCustomer {
     areaCode: "CA1",
     isTest: false,
     listType: "PM",
-    name: "احمد صبري مشعل",
+    name: "احمد صبري مسفر",
     speciality: null,
     status: "pending",
     validatedAt: null,
@@ -90,9 +90,9 @@ function listFor(waiting: LookalikeCustomer, source: LookalikeCustomer, extra: P
 
 function runNameTests(): void {
   const none = new Set<string>();
-  assert.equal(compareLookalikeNames(["احمد", "صبري", "مشعل"], ["احمد", "صبري", "معشل"], none), "typo", "two letters swapped is one slip");
-  assert.equal(compareLookalikeNames(["احمد", "صبري", "مشعل"], ["صبري", "احمد", "مشعل"], none), "reordered");
-  assert.equal(compareLookalikeNames(["احمد", "مشعل"], ["احمد", "صبري", "مشعل"], none), "middle_dropped");
+  assert.equal(compareLookalikeNames(["احمد", "صبري", "مسفر"], ["احمد", "صبري", "معشل"], none), "typo", "two letters swapped is one slip");
+  assert.equal(compareLookalikeNames(["احمد", "صبري", "مسفر"], ["صبري", "احمد", "مسفر"], none), "reordered");
+  assert.equal(compareLookalikeNames(["احمد", "مسفر"], ["احمد", "صبري", "مسفر"], none), "middle_dropped");
   assert.equal(compareLookalikeNames(["محمود", "علي", "حسن"], ["محمد", "علي", "حسن"], none), null, "محمد and محمود are two men");
   assert.equal(nearWord("سعيد", "سعد"), false, "a long vowel is never a slip");
   assert.equal(compareLookalikeNames(["محمد", "علي", "حسن"], ["احمد", "علي", "حسن"], none), null, "a short given name one letter apart is never a slip");
@@ -134,7 +134,7 @@ function runListTests(): void {
     assert.equal(list[0].confidence, "certain", "the rule itself would have paired them");
     assert.equal(list[0].nameKind, "same");
   }
-  assert.deepEqual(listFor(customer({ name: "احمد" }), validated({ name: "احمد صبري مشعل" })), [], "a clinic doctor with one name cannot be validated");
+  assert.deepEqual(listFor(customer({ name: "احمد" }), validated({ name: "احمد صبري مسفر" })), [], "a clinic doctor with one name cannot be validated");
   assert.deepEqual(
     listFor(customer({ speciality: "Pediatrics" }), validated({ name: "احمد صبري معشل", speciality: "Chest" })),
     [],
@@ -179,7 +179,7 @@ function runListTests(): void {
   {
     // One rep holds the customer twice: both rows are listed, each flagged.
     const first = customer({});
-    const second = customer({ name: "احمد صبرى مشعل" });
+    const second = customer({ name: "احمد صبرى مسفر" });
     const source = validated({ name: "احمد صبري معشل" });
     const list = planLineLookalikes({ customers: [first, second, source], places: [place(source)], notSame: new Set() });
     assert.equal(list.length, 2);
@@ -300,7 +300,7 @@ function north(meters: number): { lat: number; lon: number } {
 }
 
 function runJoinTests(): void {
-  const cns = validated({ seatId: "cns-ca1", lineCode: "cns", name: "احمد صبري مشعل" });
+  const cns = validated({ seatId: "cns-ca1", lineCode: "cns", name: "احمد صبري مسفر" });
   const pedia = validated({ name: "احمد صبري معشل" });
   const cnsPlace = place(cns, { accuracyMeters: 5 });
   const pediaPlace = place(pedia, { ...north(40), accuracyMeters: 12 });

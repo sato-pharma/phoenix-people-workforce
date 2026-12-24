@@ -246,9 +246,9 @@ function checkManySigns(): void {
       ...over,
     });
 
-  // 1 · رضوان محمد — the clothes shop was read clearly; the practice's own board was not read at all.
+  // 1 · رشدان محمد — the clothes shop was read clearly; the practice's own board was not read at all.
   const shop = judgeMany({
-    customerName: "رضوان محمد",
+    customerName: "رشدان محمد",
     signs: [
       sign({
         box: { height: 0.3, left: 0.1, top: 0.1, width: 0.7 },
@@ -262,9 +262,9 @@ function checkManySigns(): void {
   assert.equal(shop.verdict, "unjudged", "a clothes shop read clearly beside a board that was not read holds nothing");
   assert.equal(signboardHoldsForReview(shop), false);
 
-  // 2 · اسلام عبدالعال — a room sign read clearly under an Arabic nameplate it could not transcribe.
+  // 2 · اسلام عبدالبر — a room sign read clearly under an Arabic nameplate it could not transcribe.
   const roomSign = judgeMany({
-    customerName: "اسلام عبدالعال",
+    customerName: "اسلام عبدالبر",
     note: "Arabic text above the Clinic sign is not clear enough to transcribe confidently.",
     signs: [
       sign({ kind: "medical", placeNames: ["Clinic 4"], text: "Clin ic 4" }),
@@ -273,10 +273,10 @@ function checkManySigns(): void {
   });
   assert.equal(roomSign.verdict, "unjudged", "a PM capture is asked WHO, and a room number does not answer it");
 
-  // 3 · احمد صباح الشعراوي — one line of a board the reader itself called unclear. الشرباوي for
-  //     الشعراوي is two letters lost to scale, and a partial read may not file a flag on it.
+  // 3 · احمد سماح الشعلاوي — one line of a board the reader itself called unclear. الشرباوي for
+  //     الشعلاوي is two letters lost to scale, and a partial read may not file a flag on it.
   const partialBoard = judgeMany({
-    customerName: "احمد صباح الشعراوي",
+    customerName: "احمد سماح الشعلاوي",
     note: "نص اللافتة غير واضح بالكامل بخلاف اسم الدكتور الظاهر في أعلى اللافتة.",
     signs: [
       sign({ kind: "medical", legibility: "partial", personNames: ["أحمد الشرباوي"], text: "عيادات\nدكتور أحمد الشرباوي" }),
@@ -286,7 +286,7 @@ function checkManySigns(): void {
 
   // 3b · The SAME board, read clearly, is still a flag. The rule is the legibility, never the name.
   const clearBoard = judgeMany({
-    customerName: "احمد صباح الشعراوي",
+    customerName: "احمد سماح الشعلاوي",
     signs: [sign({ kind: "medical", personNames: ["أحمد الشرباوي"], text: "عيادات\nدكتور أحمد الشرباوي" })],
   });
   assert.equal(clearBoard.verdict, "other_name", "a clear board naming another person is held, exactly as before");
@@ -341,13 +341,13 @@ function checkManySigns(): void {
   assert.equal(plate.verdict, "match", "the practice's own plate is routinely the smallest sign in the photograph");
 
   // 8 · 🔴 A FLAG IS NEVER FILED ACROSS TWO SCRIPTS ON A NAME THE PLACE COMPILER CANNOT WRITE DOWN, and
-  //     عبدالعال is still one: it may be FOUND on an English plate since 16 Dec 2026
+  //     عبدالبر is still one: it may be FOUND on an English plate since 16 Dec 2026
   //     (`personNamesAcrossScripts`), and its absence still proves nothing.
   assert.equal(nameIsPinnableAcrossScripts("مستشفى المنشاوى العام", "AM"), true);
-  assert.equal(nameIsPinnableAcrossScripts("اسلام عبدالعال", "PM"), false, "an عبد compound does not pin in Latin letters");
+  assert.equal(nameIsPinnableAcrossScripts("اسلام عبدالبر", "PM"), false, "an عبد compound does not pin in Latin letters");
   const englishPlate = (name: string) =>
-    judgeMany({ customerName: "اسلام عبدالعال", signs: [sign({ kind: "medical", personNames: [name], text: name })] });
-  assert.equal(englishPlate("Dr Islam Abdelaal").verdict, "match", "his own plate in English is his plate");
+    judgeMany({ customerName: "اسلام عبدالبر", signs: [sign({ kind: "medical", personNames: [name], text: name })] });
+  assert.equal(englishPlate("Dr Islam Abdelbar").verdict, "match", "his own plate in English is his plate");
   const anotherPlate = englishPlate("Dr Islam Abdelhamid");
   assert.equal(anotherPlate.verdict, "unjudged", "and a plate he is not found on is never a mismatch");
   assert.equal(anotherPlate.reason, "not_comparable");
@@ -414,15 +414,15 @@ function checkManySigns(): void {
 
   // 13 · WHICH sign is cropped out and read again — the opposite question to which sign is quoted.
   //      Judging the crop on its own, and cropping the sign that was already read clearly, held
-  //      رضوان محمد a second time: a clothes shop read clearly, and above it a practice board read
-  //      only in part — "مركز الدكتور رضوان القصصي", which is the sign that would answer.
+  //      رشدان محمد a second time: a clothes shop read clearly, and above it a practice board read
+  //      only in part — "مركز الدكتور رشدان القصصي", which is the sign that would answer.
   const clearShop = sign({ box: { height: 0.3, left: 0.1, top: 0.1, width: 0.7 }, kind: "other", placeNames: ["DOKANAT BANAT EL BALAD"], text: "DOKANAT BANAT EL BALAD" });
   const partialPractice = sign({
     box: { height: 0.12, left: 0.15, top: 0.45, width: 0.4 },
     kind: "medical",
     legibility: "partial",
-    personNames: ["رضوان القصصي"],
-    text: "مركز الدكتور رضوان القصصي",
+    personNames: ["رشدان القصصي"],
+    text: "مركز الدكتور رشدان القصصي",
   });
   assert.equal(
     chooseSignToReadAgain([clearShop, partialPractice], "PM"),
@@ -433,14 +433,14 @@ function checkManySigns(): void {
   // Two plates that BOTH name a person: the one read only in part is the one worth the second call,
   // because the other has already given up everything it has.
   const readPlate = sign({ box: { height: 0.1, left: 0.1, top: 0.1, width: 0.3 }, kind: "medical", personNames: ["د. هاني فؤاد"], text: "د. هاني فؤاد" });
-  const halfReadPlate = sign({ box: { height: 0.1, left: 0.5, top: 0.1, width: 0.3 }, kind: "medical", legibility: "partial", personNames: ["… رضوان"], text: "مركز … رضوان" });
+  const halfReadPlate = sign({ box: { height: 0.1, left: 0.5, top: 0.1, width: 0.3 }, kind: "medical", legibility: "partial", personNames: ["… رشدان"], text: "مركز … رشدان" });
   assert.equal(
     chooseSignToReadAgain([readPlate, halfReadPlate], "PM"),
     halfReadPlate,
     "between two plates that both answer, the half-read one is what the second call is for",
   );
   const shopAndPractice = judgeMany({
-    customerName: "رضوان محمد",
+    customerName: "رشدان محمد",
     signs: [clearShop, partialPractice],
   });
   assert.equal(shopAndPractice.verdict, "unjudged", "and the frame's own unread board keeps it out of the flag list");
@@ -471,12 +471,12 @@ function checkManySigns(): void {
   //       surrogate, the recorder swallows the error by design, and the place then sits in the
   //       nightly backlog for ever — re-read every night, never recorded.
   const dirty = {
-    signText: "مركز الدكتور\u0000 رضوان",
+    signText: "مركز الدكتور\u0000 رشدان",
     signs: [{ personNames: ["\uD83D\uDE00 اسلام\uDFFF"], text: "Clinic\u00004\uD800" }],
     verdict: "match",
   };
   const safe = jsonbSafe(dirty);
-  assert.equal(safe.signText, "مركز الدكتور رضوان", "the NUL goes and nothing else in the Arabic moves");
+  assert.equal(safe.signText, "مركز الدكتور رشدان", "the NUL goes and nothing else in the Arabic moves");
   assert.equal(safe.signs[0].text, "Clinic4", "including a NUL and a lone surrogate inside a sign's own text");
   assert.equal(safe.signs[0].personNames[0], "\uD83D\uDE00 اسلام", "a PAIRED surrogate is a character and survives; a lone one is not");
   assert.equal(safe.verdict, "match", "and the verdict itself is untouched");
@@ -506,11 +506,11 @@ function checkManySigns(): void {
 /**
  * One name, two spellings: the space inside a compound, and the professor's title (12 Oct 2026).
  *
- * Every reading below is a stored production reading. ابراهيم عبدالشافى was filed on the owner's
+ * Every reading below is a stored production reading. ابراهيم عبدالوافى was filed on the owner's
  * integrity board at 03:37 Cairo on 11 Oct, two readings agreeing, off a plate read clearly as
- * "إبراهيم عبد الشافى" — the same person, held as another for one space. Replaying all 389 stored
+ * "إبراهيم عبد الوافى" — the same person, held as another for one space. Replaying all 389 stored
  * readings through the fix moved six, and none of them onto the board: five to a match, and one false
- * match (ابو الدهب on an ابو الوفا plate) to `unjudged`.
+ * match (ابو الورد on an ابو الوفا plate) to `unjudged`.
  */
 function checkNameSpelling(): void {
   const pm = (customerName: string, personNames: string[]) =>
@@ -519,7 +519,7 @@ function checkNameSpelling(): void {
   // 1 · 🔴 THE HOLD THAT STARTED IT, as the night read the frame: one clear plate, three partial ones.
   const shafi = judgeSignboards({
     croppedFraction: 0.18,
-    customerName: "ابراهيم عبدالشافى",
+    customerName: "ابراهيم عبدالوافى",
     listType: "PM",
     note: null,
     signPresent: true,
@@ -528,32 +528,32 @@ function checkNameSpelling(): void {
         box: null,
         kind: "medical",
         legibility: "clear",
-        personNames: ["إبراهيم عبد الشافى"],
+        personNames: ["إبراهيم عبد الوافى"],
         placeNames: [],
-        text: "الأستاذ الدكتور\nإبراهيم عبد الشافى\nأستاذ واستشارى\nالأنف والأذن والحنجرة\nوجراحة الرأس والرقبه\nبكلية الطب",
+        text: "الأستاذ الدكتور\nإبراهيم عبد الوافى\nأستاذ واستشارى\nالأنف والأذن والحنجرة\nوجراحة الرأس والرقبه\nبكلية الطب",
       },
       { box: null, kind: "medical", legibility: "partial", personNames: ["إبراهيم الأعمر"], placeNames: [], text: null },
-      { box: null, kind: "medical", legibility: "partial", personNames: ["إبراهيم الأحمر"], placeNames: [], text: null },
+      { box: null, kind: "medical", legibility: "partial", personNames: ["إبراهيم الأشقر"], placeNames: [], text: null },
     ],
   });
-  assert.equal(shafi.verdict, "match", "عبد الشافى on the plate is عبدالشافى on the list — one space is not another person");
+  assert.equal(shafi.verdict, "match", "عبد الوافى on the plate is عبدالوافى on the list — one space is not another person");
   assert.equal(signboardHoldsForReview(shafi), false);
-  assert.equal(pm("عبدالعزيز القاضي", ["عبد العزيز القاضي محمد"]), true, "and the other way round, list split, plate joined");
+  assert.equal(pm("عبدالعزيز الراضي", ["عبد العزيز الراضي محمد"]), true, "and the other way round, list split, plate joined");
   assert.equal(pm("اسامة عبد الله", ["أسامة عبدالله"]), true);
   assert.equal(pm("محمد نور الدين", ["د. محمد نورالدين"]), true, "a tail joins the word before it");
   assert.equal(pm("احمد ابو عبد الله", ["احمد ابوعبدالله"]), true, "a head swallowed by an open compound keeps it open");
 
   // 2 · 🔴 THE SAME SPACE MADE FALSE MATCHES. عبد and ابو counted as words of the name and spent the
   //      allowance a three-word name gets, so the head and the first name were enough.
-  assert.equal(pm("د.هشام ابو الدهب", ["د/ هشام أحمد أبو الوفا"]), false, "ابو الدهب is not ابو الوفا");
+  assert.equal(pm("د.هشام ابو الورد", ["د/ هشام أحمد أبو الوفا"]), false, "ابو الورد is not ابو الوفا");
   assert.equal(pm("عبد الله محمد", ["محمد عبد الرحمن"]), false, "عبد الله is not عبد الرحمن");
   assert.equal(pm("عبد الله محمد", ["عبد الله حسن"]), false, "a compound first name is still only a first name");
 
   // 3 · 🔴 A READER THAT DROPS THE HEAD HAS STILL READ THE NAME. Joining strictly turned the first of
   //      these from a match into a FLAG, filed by the other doctors' plates in the same frame.
-  assert.equal(pm("عبد الله عفيفي", ["الله عفيفي"]), true, "the reader dropped عبد");
-  assert.equal(pm("النعماني ابو نار", ["النعماني نار"]), true, "the reader dropped ابو");
-  assert.equal(pm("اسامه العيلة", ["اسامة ابراهيم ابو العيلة"]), true, "the list dropped ابو");
+  assert.equal(pm("عبد الله حنيفي", ["الله حنيفي"]), true, "the reader dropped عبد");
+  assert.equal(pm("العثماني ابو نور", ["العثماني نور"]), true, "the reader dropped ابو");
+  assert.equal(pm("اسامه العملة", ["اسامة ابراهيم ابو العملة"]), true, "the list dropped ابو");
   assert.equal(pm("محمد عبد الله", ["محمد جاد الله"]), false, "but only ALONE: the الله inside جاد الله is not عبد الله");
 
   // 4 · The title. The shared fold already strips د, دكتور and الدكتور; الأستاذ is the one it keeps,
@@ -565,22 +565,22 @@ function checkNameSpelling(): void {
   // 6 · 🔴 A FAMILY NAME WITH AND WITHOUT ITS ال IS ONE NAME. Three clear plates the re-read of 18 Oct
   //      2026 found unmatched, as the strong reader returned them.
   assert.equal(pm("ايمن بدوي", ["مركز الدكتور أيمن البدوى"]), true, "البدوى on the plate is بدوي on the list");
-  assert.equal(pm("عبير الراوي", ["دكتورة عبير محمد راوي"]), true, "and the other way round");
-  assert.equal(pm("إبراهيم عفيفي", ["دكتور إبراهيم عبد الله العفيفي"]), true, "a three-word plate keeps the allowance it had");
+  assert.equal(pm("عبير الداوي", ["دكتورة عبير محمد داوي"]), true, "and the other way round");
+  assert.equal(pm("إبراهيم حنيفي", ["دكتور إبراهيم عبد الله الحنيفي"]), true, "a three-word plate keeps the allowance it had");
   //      Only the ال: a letter the reader got wrong is another name, and الله never sheds it.
   assert.equal(pm("محمد ابو العنيين", ["مجدي أبو العينين"]), false, "مجدي is not محمد, and العينين is not العنيين");
-  assert.equal(pm("احمد البدري", ["أحمد البدوي"]), false, "البدري is not البدوي");
-  assert.equal(pm("حمدي نوفل", ["مجدي أمين نوفل"]), false, "a surname alone is not the name");
+  assert.equal(pm("احمد البحري", ["أحمد البدوي"]), false, "البحري is not البدوي");
+  assert.equal(pm("حمدي نوبل", ["مجدي أمين نوبل"]), false, "a surname alone is not the name");
   assert.equal(pm("علي الحج", ["علي حج"]), false, "a word left with two letters is not a name");
 
   // 7 · 🔴 THE ALLOWANCE IS NEVER HIS GIVEN NAME LOST BEHIND ANOTHER MAN'S. Three shapes the decoy check
   //      of 18 Oct 2026 found among the strong reader's confirmations.
   const onSign = (customerName: string, personNames: string[], signText: string) =>
     signNamesCustomer({ customerName, listType: "PM", personNames, placeNames: [], signText }).matches;
-  assert.equal(pm("وائل محمد بلحة", ["احمد محمد بلحة"]), false, "his father's and family name behind another given name");
-  assert.equal(pm("محمد الشحري", ["أحمد محمد الشحرى"]), false, "his given name standing as somebody else's father");
+  assert.equal(pm("وائل محمد بلطة", ["احمد محمد بلطة"]), false, "his father's and family name behind another given name");
+  assert.equal(pm("محمد الشهري", ["أحمد محمد الشهرى"]), false, "his given name standing as somebody else's father");
   assert.equal(
-    onSign("وائل محمد بلحة", [], "دكتور احمد محمد بلحة استشاري الباطنة"),
+    onSign("وائل محمد بلطة", [], "دكتور احمد محمد بلطة استشاري الباطنة"),
     false,
     "and the same in the sign's whole text: the run must open on his given name",
   );
@@ -595,11 +595,11 @@ function checkNameSpelling(): void {
   );
   //      What stays a match: a given name the plate's damage took, the practice's kind in front, and a
   //      reader that split the name badly while the text still reads it whole.
-  assert.equal(pm("محمود عبدالنبي الخولي", ["عبد النبي الخولي"]), true, "د / ... عبد النبي الخولي");
+  assert.equal(pm("محمود عبدالنبي الخطلي", ["عبد النبي الخطلي"]), true, "د / ... عبد النبي الخطلي");
   assert.equal(pm("ايمن بدوي", ["مركز أيمن البدوى"]), true, "مركز is never a given name");
   assert.equal(pm("محمد علي", ["أ.د/ محمد علي"]), true, "nor the letter أ.د leaves behind");
   assert.equal(onSign("بسمة احمد", ["أحمد حمدى زكى"], "د/بسمة أحمد حمدى زكى إستشارى طب الأطفال"), true, "the text reads it whole");
-  assert.equal(onSign("عادل البكري", [], "دكتور عادل البكاري البكري استشاري اطفال"), true, "one stray word between two of his");
+  assert.equal(onSign("عادل الشكري", [], "دكتور عادل البكاري الشكري استشاري اطفال"), true, "one stray word between two of his");
   assert.equal(pm("مي احمد", ["مي احمد"]), true, "a two-letter given name is still read");
   assert.equal(pm("وائل احمد", ["مي احمد"]), false, "and is still another given name");
   //      🔴 And the other direction (code review, 19 Oct 2026): the quorum's floor never asks for "مي", so
@@ -610,13 +610,13 @@ function checkNameSpelling(): void {
   assert.equal(pm("مي احمد", ["د/ مي احمد"]), true, "her own plate still reads her");
 
   // 8 · 🔴 ONE ALEF WHERE A NAME ENDING IN ا MEETS ITS TAIL (B-95, 23 Nov 2026): El Kholafaa's
-  // board wrote "د. صبحي عطا الله", the list holds صبحي عطالله محمد, and both photos were refused.
-  assert.equal(pm("صبحي عطالله محمد", ["د. صبحي عطا الله"]), true, "🔴 عطا الله on the board is عطالله on the list");
-  assert.equal(pm("صبحي عطا الله محمد", ["د. صبحي عطالله"]), true, "and the other way round");
-  assert.equal(pm("صبحي عطاالله محمد", ["د. صبحي عطالله"]), true, "and a list row written with both alefs");
-  assert.deepEqual(personNameWords("صبحي عطا الله").map((word) => word.word), ["صبحي", "عطالله"], "the compound is one word, one alef");
-  assert.deepEqual(personNameWords("وسام عبد الله").map((word) => word.word), ["وسام", "عبدالله"], "a head's compound is unchanged");
-  assert.equal(pm("صبحي عطالله محمد", ["د. صبحي جاد الله"]), false, "another family's compound is still another man");
+  // board wrote "د. صبحي جاد الله", the list holds صبحي جادالله محمد, and both photos were refused.
+  assert.equal(pm("صبحي جادالله محمد", ["د. صبحي جاد الله"]), true, "🔴 جاد الله on the board is جادالله on the list");
+  assert.equal(pm("صبحي جاد الله محمد", ["د. صبحي جادالله"]), true, "and the other way round");
+  assert.equal(pm("صبحي عطاالله محمد", ["د. صبحي جادالله"]), true, "and a list row written with both alefs");
+  assert.deepEqual(personNameWords("صبحي جاد الله").map((word) => word.word), ["صبحي", "جادالله"], "the compound is one word, one alef");
+  assert.deepEqual(personNameWords("وئام عبد الله").map((word) => word.word), ["وئام", "عبدالله"], "a head's compound is unchanged");
+  assert.equal(pm("صبحي جادالله محمد", ["د. صبحي جاد الله"]), false, "another family's compound is still another man");
 
   // 5 · A facility name is untouched: its quorum is the stemmed distinctive words, as before.
   assert.equal(
@@ -732,13 +732,13 @@ function checkTwoReaders(): void {
   );
   assert.ok(
     /const evidence = \[\.\.\.close\.signs[\s\S]{0,400}signs: evidence,/.test(stripped),
-    "the closer reading is judged WITH the rest of the frame — judging the crop alone re-held رضوان محمد",
+    "the closer reading is judged WITH the rest of the frame — judging the crop alone re-held رشدان محمد",
   );
   assert.ok(stripped.includes("remaining() < 2_000"), "and it is not started with no budget left to read it in");
 
   // 14 · 🔴 THE VERDICT IS ACTUALLY KEPT. `recordPlaceSignboard` swallows its error by design, so
   //      nothing could see a lost write — and on 2026-10-09 the re-read pass printed "written to the
-  //      place row" for all five places while اسلام عبدالعال still held its old verdict. It answers
+  //      place row" for all five places while اسلام عبدالبر still held its old verdict. It answers
   //      its caller now, and what it sends is a payload `jsonb` cannot refuse.
   assert.ok(
     /recordPlaceSignboard\([\s\S]{0,160}Promise<boolean>/.test(stripped),
@@ -1204,7 +1204,7 @@ function checkBoardTooFullForOneAnswer(): void {
   });
   const merged = mergeSignboardParts(
     [
-      reading([plateSign("ريمون صالح", { height: 0.2, left: 0.1, top: 0.1, width: 0.3 })]),
+      reading([plateSign("رومان صالح", { height: 0.2, left: 0.1, top: 0.1, width: 0.3 })]),
       reading([]),
       reading([]),
       reading([plateSign("طلعت فؤاد", { height: 0.5, left: 0, top: 0, width: 0.5 })], { problem: "none" }),
@@ -1277,7 +1277,7 @@ function checkBoardTooFullForOneAnswer(): void {
 
 /**
  * 🔴 20 DEC 2026, 13:08–13:10 CAIRO: THE AL-QOTT MEDICAL GROUP'S BOARDS IN SOHAG RAN OUT OF ROOM SEVEN
- * TIMES, AND ONE PLACE WAS LOST EVERY NIGHT. Replayed through the night's own read, عصام القاضي مصطقي's
+ * TIMES, AND ONE PLACE WAS LOST EVERY NIGHT. Replayed through the night's own read, عصام الراضي مصطقي's
  * photo: the whole-photo answer filled 2,400 tokens in 13.1 s, the quarters got the 11.9 s left, and the
  * two densest timed out — then, read in quarters at once, those two filled 2,400 tokens in 13.2 s. With
  * both halves of this fix: four quarters in 8.1–15.8 s, 1,316–2,919 tokens, a match with his name.
@@ -1325,10 +1325,10 @@ function checkOwnersSpellingRulings(): void {
   const pm = (customerName: string, personNames: string[]) =>
     signNamesCustomer({ customerName, listType: "PM", personNames, placeNames: [], signText: null }).matches;
   assert.equal(pm("د.طلعت فؤاد", ["طلعت فواد"]), true, "🔴 فؤاد and فواد are one name");
-  assert.equal(pm("ناشى نبيل", ["ناشئ نبيل"]), true, "ناشئ and ناشي are one name");
+  assert.equal(pm("باشى نبيل", ["باشئ نبيل"]), true, "باشئ and باشي are one name");
   assert.equal(pm("احمد دكى", ["أحمد ذكي"]), true, "🔴 ذ, ز and د are one letter");
   assert.equal(pm("اسامة ذكي", ["أسامه زكى"]), true, "ذكي and زكى are one name");
-  assert.equal(pm("شريف مصطفي ابوخشبه", ["شريف أبو حشبة"]), true, "ح and خ are one letter");
+  assert.equal(pm("شريف مصطفي ابوخضره", ["شريف أبو حشبة"]), true, "ح and خ are one letter");
   assert.equal(pm("محمود السيد", ["محمد السيد"]), false, "🔴 a long vowel is never forgiven: محمود is not محمد");
   assert.equal(pm("سعيد علي حسن", ["سعد علي"]), false, "nor سعيد سعد");
   assert.equal(pm("محمد ابو العنيين", ["مجدي أبو العينين"]), false, "and another given name is still another person");
@@ -1381,9 +1381,9 @@ function checkNamesWrittenTwoWays(): void {
   // 1 · A doctor listed in English, his plate in Arabic — and the other way round.
   for (const [listed, plate] of [
     ["Elsayed Abd Elatey", "السيد عبد العاطى"],
-    ["Ehab Elkholy", "إيهاب الخولي"],
+    ["Ehab Elkhotly", "إيهاب الخطلي"],
     ["Mostafa Mohamed Elsayed", "مصطفى محمد السيد"],
-    ["Khaled Agameya", "خالد عبدالمنعم عجمية"],
+    ["Khaled Agaweya", "خالد عبدالمنعم عجمية"],
     ["Osama Abd Elhamed", "اسامه عبدالحميد سالم"],
     ["Ahmed Ismael Neuro", "أحمد إسماعيل"],
     ["Samy Danial Danial", "سامي دانيال"],
@@ -1392,8 +1392,8 @@ function checkNamesWrittenTwoWays(): void {
     ["Tharwat Khamis", "ثروت خميس"],
     ["Mikhael Fouad", "ميخائيل فؤاد توفيق"],
     ["Walid Awad Awad", "وليد عوض"],
-    ["مؤمن شاكر حلبى", "Moamen Shaker"],
-    ["اسلام عبدالعال", "Dr Islam Abdelaal"],
+    ["مؤمن شاكر حمصى", "Moamen Shaker"],
+    ["اسلام عبدالبر", "Dr Islam Abdelbar"],
     ["محمد عبد الرحمن", "Dr. Mohammed Abdulrahman"],
   ]) {
     assert.equal(pm(listed, plate), true, `🔴 ${listed} and ${plate} are one name in two scripts`);
@@ -1405,9 +1405,9 @@ function checkNamesWrittenTwoWays(): void {
     ["Amr Saad", "عمر سعد"],
     ["Ahmed Saeed", "أحمد سعد"],
     ["Karim Adel", "كرم عادل"],
-    ["Ehab Elkholy", "أحمد الخولي"],
-    ["Ehab Elkholy", "أحمد إيهاب الخولي"],
-    ["Ehab Elkholy", "إيهاب"],
+    ["Ehab Elkhotly", "أحمد الخطلي"],
+    ["Ehab Elkhotly", "أحمد إيهاب الخطلي"],
+    ["Ehab Elkhotly", "إيهاب"],
   ]) {
     assert.equal(pm(listed, plate), false, `🔴 ${listed} is not ${plate}`);
   }
@@ -1436,11 +1436,11 @@ function checkNamesWrittenTwoWays(): void {
     assert.equal(pm(listed, plate), false, `🔴 the list is closed: ${listed} is not ${plate}`);
   }
 
-  assert.equal(pm("عزت محمد ابو الحمايل", "عزت أبوحمايل"), true, "🔴 ابو الحمايل is ابوحمايل");
-  assert.equal(pm("هشام ابو الدهب", "هشام ابو الوفا"), false);
-  assert.equal(pm("طه الحسيني محمد", "طه الحسيني"), true, "🔴 a two-letter name is a word of the name");
-  assert.equal(pm("ثناء طه عوض", "ثناء طه"), true);
-  assert.equal(pm("ثناء طه عوض", "ثناء محمد"), false, "🔴 and two of the three must be there");
+  assert.equal(pm("عزت محمد ابو الخمايل", "عزت أبوحمايل"), true, "🔴 ابو الخمايل is ابوحمايل");
+  assert.equal(pm("هشام ابو الورد", "هشام ابو الوفا"), false);
+  assert.equal(pm("طه الحفناوي محمد", "طه الحفناوي"), true, "🔴 a two-letter name is a word of the name");
+  assert.equal(pm("سناء طه عوض", "سناء طه"), true);
+  assert.equal(pm("سناء طه عوض", "سناء محمد"), false, "🔴 and two of the three must be there");
   assert.equal(pm("طه محمد علي", "أحمد محمد علي"), false, "🔴 another man's given name is another man");
 
   // 4 · A place: its spaces, its short forms, and the word that says it is private.
@@ -1476,7 +1476,7 @@ function checkNamesWrittenTwoWays(): void {
   // 6 · One word on a plate answers for ONE word of his name. Every refusal here is a stored plate that had confirmed.
   for (const [listed, plate] of [
     ["محمد محمد عيد", "محمد حميدة"],
-    ["محمد محمد محرز", "محمد مجدي"],
+    ["محمد محمد محرم", "محمد مجدي"],
     ["محمد الشيخ محمد", "محمد علي"],
     ["محمد محمد سلطان", "محمد محمود عوض"],
     ["خليل مجدي خليل", "خليل"],
@@ -1488,14 +1488,14 @@ function checkNamesWrittenTwoWays(): void {
   assert.equal(pm("محمد محمد عيد", "محمد محمد"), true, "and a plate that repeats it has both");
   assert.equal(pm("احمد جاد جاد الله", "أحمد جادالله"), true, "🔴 the compound on the plate goes to the compound in his name");
   assert.equal(pm("جاد الله جاد احمد", "جادالله جاد"), true, "🔴 and the one word to the one word");
-  assert.equal(pm("مصطفي الجدوي مصطفي الجدوي", "مصطفى الجدوى"), true, "🔴 a whole name typed twice on the list is one name");
-  assert.equal(pm("مصطفي الجدوي مصطفي الجدوي", "مصطفى حسن"), false);
+  assert.equal(pm("مصطفي العدوي مصطفي العدوي", "مصطفى العدوى"), true, "🔴 a whole name typed twice on the list is one name");
+  assert.equal(pm("مصطفي العدوي مصطفي العدوي", "مصطفى حسن"), false);
   assert.equal(pm("محمد محمد", "محمد علي"), false, "🔴 but محمد محمد is a real name, never shortened to any محمد");
 
   // 7 · His words in HIS order: one man's given name is another's father's.
   for (const [listed, plate] of [
     ["محمد احمد مصطفى", "أحمد محمد مصطفى"],
-    ["حماده حشمت عبد العزيز", "عبد العزيز حشمت حمادة"],
+    ["حماده بهجت عبد العزيز", "عبد العزيز بهجت حمادة"],
     ["احمد سعيد", "سعيد أحمد"],
     ["جاد الله جاد احمد", "جاد جادالله"],
   ]) {
@@ -1510,18 +1510,18 @@ function checkNamesWrittenTwoWays(): void {
   // 9 · Another name where his is missing: another man when the two words left are among the commonest, or when
   //     the one missing is his given name. Otherwise the list's middle name is usually the wrong one.
   for (const [listed, plate] of [
-    ["احمد حسين محمد", "أحمد محمد عليوه"],
+    ["احمد حسين محمد", "أحمد محمد عطيوه"],
     ["محمد محمد عيد", "محمد محمد السيد"],
-    ["محمد محمود دغا", "محمد محمود رضا"],
+    ["محمد محمود دنا", "محمد محمود رضا"],
   ]) {
     assert.equal(pm(listed, plate), false, `🔴 ${plate} shares only common names with ${listed}`);
     assert.equal(pm(listed, plate, `دكتور ${plate} استشاري الباطنة`), false, "🔴 nor does the sign's whole text bring him back");
   }
-  assert.equal(pm("محمد مأمون البرعي", "مأمون عمر البرعي"), false, "🔴 a plate that opens on his father's name and adds another is not his");
-  assert.equal(pm("محمد مأمون البرعي", "مأمون البرعي"), true, "a given name the plate's damage took still matches");
-  assert.equal(pm("أحمد حسن الشيشيني", "احمد محمد الشيشيني"), true, "🔴 a family name that says who he is outweighs a wrong middle name");
-  assert.equal(pm("محمد احمد الشبراوي", "محمد أحمد شبراوي"), true);
-  assert.equal(pm("محمد السيد العزايزي", "محمد السيد العزيز"), true, "🔴 his own family name misread by two letters is still his");
+  assert.equal(pm("محمد مأمون الربعي", "مأمون عمر الربعي"), false, "🔴 a plate that opens on his father's name and adds another is not his");
+  assert.equal(pm("محمد مأمون الربعي", "مأمون الربعي"), true, "a given name the plate's damage took still matches");
+  assert.equal(pm("أحمد حسن الشنشيني", "احمد محمد الشنشيني"), true, "🔴 a family name that says who he is outweighs a wrong middle name");
+  assert.equal(pm("محمد احمد الطنطاوي", "محمد أحمد شبراوي"), true);
+  assert.equal(pm("محمد السيد العزازي", "محمد السيد العزيز"), true, "🔴 his own family name misread by two letters is still his");
   assert.equal(pm("محمد احمد عبد الحليم", "محمد أحمد"), true, "and nothing in the gap is no other name");
   assert.equal(pm("محمد احمد سالم", "محمد أحمد محمود"), false, "🔴 a common name is never his own misread");
 }

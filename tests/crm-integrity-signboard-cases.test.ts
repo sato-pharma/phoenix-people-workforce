@@ -39,7 +39,7 @@ import { withPostgrestStandIn, writesTo, writtenRow, type Row, type StandIn } fr
 //      so a night on which the reader simply failed took the case off the standing list — and with
 //      it the settle button, leaving a flag nobody could ever decide. Measured on production:
 //      مستشفى المنشاوى العام, filed STRONG `sign_other_name` on 9 Oct, withdrawn by the 12 Oct 03:36
-//      pass reading `unjudged`; and رضوان محمد the same way. Because `SIGNBOARD_REREAD_REASONS`
+//      pass reading `unjudged`; and رشدان محمد the same way. Because `SIGNBOARD_REREAD_REASONS`
 //      retries exactly those unreadable places, such a case flickers on and off the board with each
 //      night's legibility instead of resting on its evidence, and the page's own counter text —
 //      "read again to a verdict that no longer carries them" — is untrue of a reading that reached
@@ -120,7 +120,7 @@ function runJudgeTests() {
   assert.ok(again?.supportsFlag && again.sameFinding, "a later reading of the same verdict confirms the flag");
   assert.equal(again.withdrawsFlag, false, "a reading that confirms the flag cannot withdraw it");
 
-  // Still a finding, but a DIFFERENT one — اسلام عبدالعال was filed `sign_no_name` and reads
+  // Still a finding, but a DIFFERENT one — اسلام عبدالبر was filed `sign_no_name` and reads
   // `other_name` now. The flag stands (somebody is still named) and the board must not pretend the
   // two readings agreed.
   const changed = judge({ verdict: "other_name", reason: "sign_other_name" }, ["sign_no_name"]);

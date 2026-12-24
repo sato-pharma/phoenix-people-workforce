@@ -32,7 +32,7 @@ import type { AchievementRow } from "../src/lib/sales/monthly-targets.ts";
 // THE PHOENIX SUPPORT ASSISTANT — the pure rules (owner, 9 Dec 2026).
 //
 // "The bot ask him what the problem you are facing. The rep tell him, for example, I cannot validate Dr.
-// Muhammad Morsi. And then the bot go with him step by step, click by click, with links." And, of the closing,
+// Muhammad Borsi. And then the bot go with him step by step, click by click, with links." And, of the closing,
 // "Also for managers". Claude writes the reply; what is pinned here is everything that keeps it honest:
 //   1. a reply with a link Phoenix did not hand it, a word the rep's-app golden rule forbids, an ask for a
 //      password, or an over-long or empty reply is NO answer — the desk hands the chat over instead;
@@ -80,7 +80,7 @@ function testTheAnswerIsCheckedBeforeItIsSent() {
 }
 
 function testTheConversationKeepsItsThread() {
-  let state = initialSupportAssistant("validation", { id: "c-1", name: "Dr. Mohamed Morsi" });
+  let state = initialSupportAssistant("validation", { id: "c-1", name: "Dr. Mohamed Borsi" });
   for (let index = 0; index < SUPPORT_ASSISTANT_HISTORY_MAX + 4; index += 1) state = supportAssistantRemember(state, { text: `line ${index}`, who: index % 2 ? "bot" : "person" });
   assert.equal(state.history.length, SUPPORT_ASSISTANT_HISTORY_MAX, "only the newest lines are kept");
   assert.equal(state.history[state.history.length - 1]!.text, `line ${SUPPORT_ASSISTANT_HISTORY_MAX + 3}`);
@@ -92,12 +92,12 @@ function testTheConversationKeepsItsThread() {
 
 function testThePromptCarriesOnlyWhatPhoenixRead() {
   const facts: SupportAssistantFacts = {
-    customers: { matches: [{ appSays: null, id: "c-1", link: url(SUPPORT_CRM_LIST_PATH), listType: "AM", name: "Dr. Mohamed Morsi", status: "Not validated yet", where: "Doctor" }], readable: true },
+    customers: { matches: [{ appSays: null, id: "c-1", link: url(SUPPORT_CRM_LIST_PATH), listType: "AM", name: "Dr. Mohamed Borsi", status: "Not validated yet", where: "Doctor" }], readable: true },
     guide: supportValidationGuide(new Map()),
     mode: "validation",
     validationLink: url(SUPPORT_CRM_LIST_PATH),
   };
-  const state = supportAssistantRemember(initialSupportAssistant("validation"), { text: "I cannot validate Dr. Muhammad Morsi", who: "person" });
+  const state = supportAssistantRemember(initialSupportAssistant("validation"), { text: "I cannot validate Dr. Muhammad Borsi", who: "person" });
   const prompt = JSON.parse(supportAssistantPrompt({ facts, firstName: "Mona", language: "ar", state })) as Record<string, unknown>;
   assert.equal(prompt.reply_language, "Egyptian Arabic");
   assert.equal(prompt.employee_first_name, "Mona", "the first name, and nothing else about the person");
@@ -111,13 +111,13 @@ function testThePromptCarriesOnlyWhatPhoenixRead() {
 }
 
 function testTheCustomerIsFoundOnHisOwnList() {
-  assert.equal(supportCustomerMatchScore("I cannot validate Dr. Muhammad Morsi", "د. محمد مرسي عبد الله"), 2, "English letters find the Arabic name");
-  assert.equal(supportCustomerMatchScore("مش قادر اوثق د محمد مرسي", "د. محمد مرسي عبد الله"), 2);
+  assert.equal(supportCustomerMatchScore("I cannot validate Dr. Muhammad Borsi", "د. محمد برسي عبد الله"), 2, "English letters find the Arabic name");
+  assert.equal(supportCustomerMatchScore("مش قادر اوثق د محمد برسي", "د. محمد برسي عبد الله"), 2);
   assert.equal(supportCustomerMatchScore("mona abdelsalam", "د/ منى عبد السلام"), 3, "a joined name matches its two words");
-  assert.equal(supportCustomerMatchScore("محمد", "د. محمد مرسي عبد الله"), 0, "one common word names half of every list, so it names nobody");
-  assert.equal(supportCustomerMatchScore("hello", "د. محمد مرسي عبد الله"), 0);
+  assert.equal(supportCustomerMatchScore("محمد", "د. محمد برسي عبد الله"), 0, "one common word names half of every list, so it names nobody");
+  assert.equal(supportCustomerMatchScore("hello", "د. محمد برسي عبد الله"), 0);
 
-  const list = [customer({ customerId: "a", name: "Dr. Mohamed Morsi", status: "active" }), customer({ customerId: "b", name: "Dr. Mohamed Morsy" }), customer({ customerId: "c", name: "Dr. Abdelnaser Farag" })];
+  const list = [customer({ customerId: "a", name: "Dr. Mohamed Borsi", status: "active" }), customer({ customerId: "b", name: "Dr. Mohamed Borsy" }), customer({ customerId: "c", name: "Dr. Abdelnaser Farag" })];
   assert.deepEqual(supportMatchCustomers("help with mohamed morsi", list).map((entry) => entry.customerId), ["b", "a"], "on a tie the customer still to validate comes first");
 }
 
@@ -178,7 +178,7 @@ function testTheClosingLines() {
 
 function testAClosingQuestionIsFoundByItsWords() {
   for (const question of ["What were my team's sales in November?", "achievement of Delta this month", "كام مبيعات التيم الشهر ده", "التارجت اتحقق ولا لا"]) assert.ok(supportAsksAboutClosing(question), question);
-  for (const question of ["How do I approve my team's leave?", "I cannot validate Dr. Mohamed Morsi", "مش عارف افتح فينيكس"]) assert.equal(supportAsksAboutClosing(question), false, question);
+  for (const question of ["How do I approve my team's leave?", "I cannot validate Dr. Mohamed Borsi", "مش عارف افتح فينيكس"]) assert.equal(supportAsksAboutClosing(question), false, question);
 }
 
 // "Either you answer him, or you help him, or you guide him, and the last thing, you make him talk to the owner."
