@@ -38731,6 +38731,12 @@ begin
   get diagnostics v_count = row_count;
   v_reassigned := v_reassigned || jsonb_build_object('ats_whatsapp_template_sends', v_count);
 
+  -- The WhatsApp question about an address that cannot receive mail (24 Dec 2026): the applicant's reply is saved on
+  -- the record this row names, so it must name the one being kept.
+  update public.ats_whatsapp_email_checks set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_reassigned := v_reassigned || jsonb_build_object('ats_whatsapp_email_checks', v_count);
+
   update public.whatsapp_inbox_conversations set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
   get diagnostics v_count = row_count;
   v_reassigned := v_reassigned || jsonb_build_object('whatsapp_inbox_conversations', v_count);
@@ -82218,13 +82224,6 @@ ALTER TABLE ONLY public.ats_whatsapp_cv_archive
     ADD CONSTRAINT ats_whatsapp_cv_archive_pkey PRIMARY KEY (id);
 
 --
--- Name: ats_whatsapp_email_checks ats_whatsapp_email_checks_candidate_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.ats_whatsapp_email_checks
-    ADD CONSTRAINT ats_whatsapp_email_checks_candidate_id_key UNIQUE (candidate_id);
-
---
 -- Name: ats_whatsapp_email_checks ats_whatsapp_email_checks_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -88800,6 +88799,12 @@ CREATE INDEX ats_whatsapp_cv_archive_received_idx ON public.ats_whatsapp_cv_arch
 --
 
 CREATE INDEX ats_whatsapp_cv_archive_unrestored_idx ON public.ats_whatsapp_cv_archive USING btree (received_at DESC) WHERE (restored_at IS NULL);
+
+--
+-- Name: ats_whatsapp_email_checks_candidate_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX ats_whatsapp_email_checks_candidate_idx ON public.ats_whatsapp_email_checks USING btree (candidate_id);
 
 --
 -- Name: ats_whatsapp_email_checks_one_open_idx; Type: INDEX; Schema: public; Owner: postgres

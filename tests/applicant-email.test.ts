@@ -136,11 +136,11 @@ function chat(over: { candidate?: Row; checks?: Row[]; metaRefuses?: "all"; empl
   const meta = standIn.outbound!;
   standIn.outbound = (seen, world) => lookupAnswer(seen) ?? meta(seen, world);
   Object.assign(standIn.tables, { [CHECKS]: over.checks ?? [], employees: over.employees ?? [], whatsapp_inbox_messages: [], ...over.tables });
-  // The two unique indexes the stand-in does not know: one question an applicant, one open question a chat.
+  // The unique index the stand-in does not know: one open question a chat.
   standIn.failWrites = {
     [CHECKS]: (seen) => {
       const row = seen.body as Row;
-      const taken = seen.method === "POST" && standIn.tables[CHECKS].some((had) => had.candidate_id === row.candidate_id || (had.wa_id === row.wa_id && !had.closed_at));
+      const taken = seen.method === "POST" && standIn.tables[CHECKS].some((had) => had.wa_id === row.wa_id && !had.closed_at);
       return taken ? { body: { code: "23505", message: "duplicate key" }, status: 409 } : null;
     },
   };
@@ -159,6 +159,17 @@ async function testTheBotAsks() {
     assert.equal(words.length, 1);
     assert.ok(words[0].includes(BROKEN) && /cannot receive email/.test(words[0]) && !words[0].includes("{email}"), "it names the address it read");
     assert.equal(asked.tables[SESSIONS][0].step, "salary", "🔴 the question they are on is untouched");
+  });
+
+  const atOnce = chat();
+  await run(atOnce, async (seen) => {
+    assert.deepEqual((await Promise.all([askHer(), askHer()])).sort(), ["already_asked", "asked"]);
+    assert.equal(said(seen).length, 1, "🔴 one file read twice at the same moment asks once");
+  });
+  const answeredBefore = chat({ checks: [open({ closed_at: new Date().toISOString(), outcome: "not_saved" })] });
+  await run(answeredBefore, async (seen) => {
+    assert.equal(await askHer(), "already_asked");
+    assert.equal(said(seen).length, 0, "🔴 an applicant asked before is not asked again by their next CV");
   });
 
   for (const [why, standIn] of Object.entries({

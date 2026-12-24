@@ -5,8 +5,8 @@
  * THE RULES.
  * 1. It stands beside the questions, never inside them: the question they are on stays open, and an address is
  *    never taken as its answer.
- * 2. One applicant is asked once, and one chat holds one open question. The insert is the claim, before anything
- *    is sent. An address that cannot receive mail either is asked about again, twice at most.
+ * 2. One applicant is asked once, and one chat holds one open question: that index makes the insert the claim, before
+ *    anything is sent. An address that cannot receive mail either is asked about again, twice at most.
  * 3. Nobody rejected, hired or archived is asked, nor somebody who works here, nor a chat a person of ours is
  *    writing in. A read that fails asks nobody: the pool's "Check email" still tells HR.
  * 4. The answer replaces the address only while it is still the broken one. Somebody's correction stands, and an
@@ -61,6 +61,9 @@ export async function askForWorkingEmail(input: { candidateId: string; phoneNumb
     const email = candidate?.email?.trim() ?? "";
     if (!candidate || !email || !(await applicantEmailProblem(email))) return "email_works";
     if (candidate.status === "rejected" || candidate.status === "hired" || candidate.archived_at) return "held";
+    const before = await db.from(TABLE).select("id").eq("candidate_id", input.candidateId).limit(1);
+    if (before.error) throw before.error;
+    if ((before.data ?? []).length > 0) return "already_asked";
     if (await personWroteSince(input.waId, new Date(Date.now() - PERSON_HOLD_MS).toISOString())) return "held";
     if (await isHiredAndHere(input.waId)) return "held";
 
