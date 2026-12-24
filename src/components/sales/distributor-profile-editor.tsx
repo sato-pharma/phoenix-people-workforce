@@ -7,6 +7,7 @@ import { AdminCallout, AdminPageHero } from "@/components/admin/admin-design-sys
 import { MappingAuditHistory } from "@/components/sales/mapping-audit-history";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import type { EditableProfile, ProfileFieldKey } from "@/lib/sales/normalizer/distributor-profile-store";
 import { FREE_GOODS_FLAG_HINT, FREE_GOODS_FLAG_LABEL } from "@/lib/sales/normalizer/free-goods-flag";
 import {
@@ -174,7 +175,7 @@ export function DistributorProfileEditor({ initialProfiles }: { initialProfiles:
             <span className="text-phx-sm font-black uppercase tracking-[0.12em] text-phx-ink-faint">Distributor</span>
             <select className={`${phxSelectClassName} min-w-64`} onChange={(e) => pick(e.target.value)} value={selected}>
               {profiles.map((p) => (
-                <option key={p.distributorCode} value={p.distributorCode}>{p.distributorName} ({p.distributorCode}){p.isCustom ? " · edited" : ""}</option>
+                <option key={p.distributorCode} value={p.distributorCode}>{distributorFileLabel(p.distributorCode, p.distributorName)} ({p.distributorCode}){p.isCustom ? " · edited" : ""}</option>
               ))}
               <option value={NEW}>New distributor</option>
             </select>

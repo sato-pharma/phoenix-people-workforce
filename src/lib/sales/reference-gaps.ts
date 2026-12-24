@@ -1,3 +1,4 @@
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 // Source-of-Sales "Missing Data" gaps are computed live against the master tables.
@@ -277,7 +278,8 @@ export async function loadSalesReferenceGaps(): Promise<SalesReferenceGaps> {
 
   const groups: ReferenceGapGroup[] = GROUP_ORDER.map((kind) => {
     const gaps: ReferenceGap[] = [...buckets[kind].entries()]
-      .map(([code, entry]) => ({ code, affectedRows: entry.rows, distributors: [...entry.distributors].sort(), periods: [...entry.periods].sort() }))
+      // The files the code turned up in, by name.
+      .map(([code, entry]) => ({ code, affectedRows: entry.rows, distributors: [...entry.distributors].map((file) => distributorFileLabel(file)).sort(), periods: [...entry.periods].sort() }))
       .sort((left, right) => right.affectedRows - left.affectedRows);
     return {
       kind,

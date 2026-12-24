@@ -1,5 +1,6 @@
 ﻿import { unstable_cache } from "next/cache.js";
 
+import { distributorCompanyName, distributorCompanyOptions, foldDistributorCodes } from "@/lib/sales/distributor-company";
 import { forbiddenError } from "@/lib/http/api-errors";
 import type { AccessContext, PhoenixRole } from "@/lib/auth/permissions";
 import { resolveEmployeeIdentityId } from "@/lib/auth/permissions";
@@ -307,14 +308,25 @@ function normalizeDashboardSnapshot(value: unknown): SalesMarketingDashboardSnap
     toMonth: cleanMonth(selected.toMonth),
   };
 
+  // A customer's distributors arrive as one text of stored names ("Ibn sina · overseas").
+  const storedDistributors = asArray(filters.distributors).map(normalizeOption);
+  const companyByStoredName = new Map(storedDistributors.map((option) => [option.label, distributorCompanyName(option.value, option.label)]));
+  const namedByCompany = (names: string): string =>
+    [...new Set(names.split(" · ").map((name) => companyByStoredName.get(name) ?? name))].join(" · ");
+
   return {
     attributionHealth: normalizeAttribution(row.attributionHealth),
-    customerImpact: asArray(row.customerImpact).map(normalizeCustomerImpact),
+    customerImpact: asArray(row.customerImpact)
+      .map(normalizeCustomerImpact)
+      .map((customer) => ({ ...customer, distributorName: customer.distributorName && namedByCompany(customer.distributorName) })),
     decisionSummary: normalizeDecisionSummary(row.decisionSummary),
-    distributorRoi: asArray(row.distributorRoi).map(normalizeRoiComparisonRow),
+    distributorRoi: asArray(row.distributorRoi)
+      .map(normalizeRoiComparisonRow)
+      .map((company) => ({ ...company, label: distributorCompanyName(company.value, company.label) })),
     filters: {
       attributionQualities: asArray(filters.attributionQualities).map(normalizeOption),
-      distributors: asArray(filters.distributors).map(normalizeOption),
+      distributors: distributorCompanyOptions(storedDistributors.map((option) => ({ code: option.value, name: option.label })))
+        .map((company) => ({ label: company.name, value: company.code })),
       lines: asArray(filters.lines).map(normalizeOption),
       products: asArray(filters.products).map(normalizeOption),
       regions: asArray(filters.regions).map(normalizeOption),
@@ -372,7 +384,8 @@ export function parseSalesMarketingDashboardFilters(input: {
   return {
     attributionQualities: cleanArray(input.attribution),
     customerSearch: cleanText(Array.isArray(input.customer) ? input.customer[0] : input.customer),
-    distributors: cleanArray(input.distributor),
+    // The facts are kept by company, so an old link naming one of its files means the company.
+    distributors: foldDistributorCodes(cleanArray(input.distributor)),
     fromMonth: cleanMonth(input.fromMonth),
     limit,
     lines: cleanArray(input.line),

@@ -45,6 +45,7 @@ import {
 import { adminControlDepthClassName, adminPanelClassName, adminPanelHeaderClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 
 type ProductOption = {
   productCode: string;
@@ -1104,7 +1105,7 @@ export function DirectOrderSubmitForm({ products, areas, bricks, distributors, c
                     {myPharmacies.map((pharmacy) => {
                       const chosen = pickedMine?.id === pharmacy.id;
                       const codeLine = pharmacy.distributorCodes
-                        .map((code) => `${code.distributorName || code.distributorCode} ${code.customerCode}`)
+                        .map((code) => `${distributorFileLabel(code.distributorCode, code.distributorName)} ${code.customerCode}`)
                         .join(" · ");
                       return (
                         <button
@@ -1142,7 +1143,7 @@ export function DirectOrderSubmitForm({ products, areas, bricks, distributors, c
                       </p>
                       <p className="mt-0.5 text-phx-xs font-semibold text-slate-600">
                         {pickedHit.phoenixPharmacyCode ? `${pickedHit.phoenixPharmacyCode} · ` : ""}
-                        {pickedHit.distributorCode ? `${pickedHit.distributorCode} · ${pickedHit.customerCode}` : ""}
+                        {pickedHit.distributorCode ? `${distributorFileLabel(pickedHit.distributorCode)} · ${pickedHit.customerCode}` : ""}
                       </p>
                       {pickedHit.address ? (
                         <p className="mt-0.5 text-phx-xs text-slate-500" dir="auto">{pickedHit.address}</p>
@@ -1284,7 +1285,7 @@ export function DirectOrderSubmitForm({ products, areas, bricks, distributors, c
                             </span>
                             <span className="block break-words text-phx-xs font-semibold text-slate-600">
                               {hit.distributorCode
-                                ? `${hit.distributorName || hit.distributorCode} · code ${hit.customerCode}`
+                                ? `${distributorFileLabel(hit.distributorCode, hit.distributorName)} · code ${hit.customerCode}`
                                 : "No distributor code on file"}
                             </span>
                             <span className="block break-words text-phx-xs text-slate-500" dir="auto">

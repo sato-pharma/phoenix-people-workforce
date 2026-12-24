@@ -7,6 +7,7 @@ import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxButtonGhostClassName, phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { distributorCompanyCode, distributorCompanyOptions, distributorFileLabel } from "@/lib/sales/distributor-company";
 import type { UnmappedCustomer, UnmappedCustomersResult } from "@/lib/sales/normalizer/unmapped-customers";
 import { cn } from "@/lib/utils";
 import { LoadingLine } from "@/components/ui/loading-line";
@@ -73,14 +74,18 @@ export function NormalizerUnmappedCustomers() {
   }, [reloads]);
 
   const customers = useMemo(() => result?.customers ?? [], [result]);
-  const distributors = useMemo(() => [...new Set(customers.map((c) => c.distributorCode))].sort(), [customers]);
+  // One choice per company; each row still says which of its files the customer is in.
+  const distributors = useMemo(
+    () => distributorCompanyOptions(customers.map((c) => ({ code: c.distributorCode, name: c.distributorCode }))),
+    [customers],
+  );
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return customers.filter((c) => {
-      if (distributor !== "all" && c.distributorCode !== distributor) return false;
+      if (distributor !== "all" && distributorCompanyCode(c.distributorCode) !== distributor) return false;
       if (why !== "all" && c.why !== why) return false;
       if (!needle) return true;
-      return [c.customerName, c.customerCode, c.address, c.distributorCode].some((v) => v.toLowerCase().includes(needle));
+      return [c.customerName, c.customerCode, c.address, c.distributorCode, distributorFileLabel(c.distributorCode)].some((v) => v.toLowerCase().includes(needle));
     });
   }, [customers, distributor, why, query]);
   const switchedOff = customers.filter((c) => c.why === "switched off").length;
@@ -103,8 +108,8 @@ export function NormalizerUnmappedCustomers() {
           />
           <select aria-label="Distributor" className={cn(phxSelectClassName, "h-9 w-auto")} onChange={(e) => setDistributor(e.target.value)} value={distributor}>
             <option value="all">All distributors</option>
-            {distributors.map((code) => (
-              <option key={code} value={code}>{code}</option>
+            {distributors.map((company) => (
+              <option key={company.code} value={company.code}>{company.name}</option>
             ))}
           </select>
           <select aria-label="Status" className={cn(phxSelectClassName, "h-9 w-auto")} onChange={(e) => setWhy(e.target.value as WhyFilter)} value={why}>
@@ -150,7 +155,7 @@ export function NormalizerUnmappedCustomers() {
                   <tr className={cn("hover:bg-orange-50/50", i % 2 && "bg-slate-50/60")} key={`${c.distributorCode}-${c.customerCode}`}>
                     <td className="break-words px-3 py-1.5 align-top text-slate-600">
                       <span className="block font-semibold text-slate-900" dir="auto">{c.customerName || "(no name)"}</span>
-                      <span className="block font-mono text-xs">{c.distributorCode} · {c.customerCode}</span>
+                      <span className="block text-xs">{distributorFileLabel(c.distributorCode)} · <span className="font-mono">{c.customerCode}</span></span>
                     </td>
                     <td className="break-words px-3 py-1.5 align-top text-slate-600" dir="auto">{c.address}</td>
                     <td className="break-words px-3 py-1.5 align-top text-slate-600">
@@ -171,7 +176,7 @@ export function NormalizerUnmappedCustomers() {
             {shown.map((c) => (
               <li className="space-y-1 border border-phx-line bg-white p-3 text-sm text-slate-600" key={`${c.distributorCode}-${c.customerCode}`}>
                 <p className="font-semibold text-slate-900" dir="auto">{c.customerName || "(no name)"}</p>
-                <p className="font-mono text-xs">{c.distributorCode} · {c.customerCode}</p>
+                <p className="text-xs">{distributorFileLabel(c.distributorCode)} · <span className="font-mono">{c.customerCode}</span></p>
                 {c.address ? <p className="break-words" dir="auto">{c.address}</p> : null}
                 <p className="font-semibold text-slate-900">{status(c)}{c.switchedOffAt ? ` · ${when(c.switchedOffAt)}` : ""}</p>
                 <p>{salesSummary(c)}{c.lines ? ` · ${c.lines}` : ""}</p>

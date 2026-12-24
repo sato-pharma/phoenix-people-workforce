@@ -1,4 +1,5 @@
 import { canRevealClosingSource, MASKED_SOURCE_DISTRIBUTORS, type SourceMaskViewer } from "@/lib/sales/closing-source-mask";
+import { distributorCompanyCode, distributorCompanyOptions, distributorFileLabel } from "@/lib/sales/distributor-company";
 import type { ClosingDetailRow, ClosingDetailsResult } from "@/lib/sales/monthly-closing-details";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -13,6 +14,9 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 // viewer who may not reveal them (closing-source-mask.ts), so there is nothing of theirs left to
 // name. The masked-code check below is a second lock, not the mechanism: a masked row that ever
 // did arrive for such a viewer gets NO name, never El Qema's and never another distributor's.
+//
+// A row is one line of one FILE, so it is named as that file of its company: "Ibn Sina (Sato file)". The filter offers
+// the company once (owner, 24 Dec 2026), and the routes widen it back to its files' codes.
 //
 // A BLANK code stays blank. A Main Stores row carries no distributor on purpose — it stands in for
 // El Qema's money — and "Unnamed distributor" on it would announce a supplier that is being hidden.
@@ -33,7 +37,7 @@ export type NamedClosingDetailRow = ClosingDetailRow & {
 export type NamedClosingDetailsResult = Omit<ClosingDetailsResult, "rows" | "options"> & {
   rows: NamedClosingDetailRow[];
   options: Omit<ClosingDetailsResult["options"], "distributors"> & {
-    /** The filter's choices: the CODE is the value sent back, the NAME is the label shown. */
+    /** The filter's choices, one per company: the CODE is the value sent back, the NAME is the label shown. */
     distributors: { code: string; name: string }[];
   };
 };
@@ -42,7 +46,7 @@ function key(code: string | null | undefined): string {
   return String(code ?? "").trim().toUpperCase();
 }
 
-/** Code → name, keyed case-insensitively. Blank names are skipped so the fallback applies. */
+/** Code → the name of its file, keyed case-insensitively. Blank names are skipped so the fallback applies. */
 export function buildDistributorNameIndex(
   entries: readonly { code: string; name: string }[],
 ): ReadonlyMap<string, string> {
@@ -50,7 +54,7 @@ export function buildDistributorNameIndex(
   for (const entry of entries) {
     const code = key(entry.code);
     const name = String(entry.name ?? "").trim();
-    if (code && name) index.set(code, name);
+    if (code && name) index.set(code, distributorFileLabel(code, name));
   }
   return index;
 }
@@ -72,17 +76,18 @@ export function closingDetailDistributorName(
   return names.get(normalized) ?? UNNAMED_DISTRIBUTOR_LABEL;
 }
 
-/** Put the display name on every row and label every Distributor filter option by name. */
+/** Put the display name on every row and offer every company once, by name, in the Distributor filter. */
 export function nameClosingDetailDistributors(
   result: ClosingDetailsResult,
   names: ReadonlyMap<string, string>,
   viewer: SourceMaskViewer,
 ): NamedClosingDetailsResult {
-  const distributors = result.options.distributors
-    .map((code) => ({ code, name: closingDetailDistributorName(code, names, viewer) }))
-    // An option with no name is one this viewer may not see: dropped, never offered blank.
-    .filter((option) => option.name !== "")
-    .sort((left, right) => left.name.localeCompare(right.name) || left.code.localeCompare(right.code));
+  const distributors = distributorCompanyOptions(
+    result.options.distributors
+      .map((code) => ({ code, name: closingDetailDistributorName(code, names, viewer) }))
+      // An option with no name is one this viewer may not see: dropped, never offered blank.
+      .filter((option) => option.name !== ""),
+  );
 
   return {
     ...result,

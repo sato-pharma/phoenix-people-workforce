@@ -102,7 +102,7 @@ export function runCustomerIdentitySuggestionTests(): void {
   assert.equal(judgePair(shopA, sameDistributor)?.band, "fact");
   assert.match(
     String(judgePair(shopA, sameDistributor)?.reason),
-    /421993 at IS-S/,
+    /421993 at Ibn Sina\./,
     "the reason names the code AND whose numbering it is, because a bare code cannot be checked",
   );
 
@@ -217,7 +217,7 @@ export function runCustomerIdentitySuggestionTests(): void {
       distributorPairs: [{ code: "0001509893", distributorId: "PS" }],
     });
     assert.equal(judgePair(mixed, psOnly)?.band, "fact", "a PS code on the same row still proves it");
-    assert.match(String(judgePair(mixed, psOnly)?.reason), /0001509893 at PS/, "and the reason names the code that did prove it");
+    assert.match(String(judgePair(mixed, psOnly)?.reason), /0001509893 at Pharma Overseas/, "and the reason names the code that did prove it");
 
     // 🔴 Spelling of the id must not be what lets it through, and the case that matters is BOTH sides
     //    spelling it the same unexpected way: two ids that differ never match as a shared code at

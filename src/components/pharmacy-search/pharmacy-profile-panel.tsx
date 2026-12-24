@@ -10,6 +10,7 @@ import {
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
 import { codeOrWords } from "@/lib/format/code-label";
+import { countDistributorCompanies } from "@/lib/sales/distributor-company";
 import {
   phoenixCodeFromProfileId,
   type NearbyDoctor,
@@ -313,8 +314,8 @@ export function PharmacyProfilePanel({
       <section className="overflow-hidden border border-slate-200/90 bg-white/95">
         <SectionTitle
           icon={<Building2 className="h-4 w-4" />}
-          subtitle="Every distributor that carries this pharmacy, with its own code for it."
-          title={`Distributor codes (${profile.distributorCodes.length})`}
+          subtitle="Every code this pharmacy has at a distributor, and the file each one is in."
+          title={`Distributors (${countDistributorCompanies(profile.distributorCodes.map((entry) => entry.distributorCode))})`}
         />
         <PortalResponsiveDataList
           empty={<EmptyNote>No distributor code on record for this pharmacy.</EmptyNote>}

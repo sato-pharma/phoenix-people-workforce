@@ -7,6 +7,7 @@
 
 import { foldCustomerName } from "@/lib/customer-master/name-key";
 import type { SourceMaskViewer } from "@/lib/sales/closing-source-mask";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import {
   isSalesPeriodReleasedCompanyWide,
   loadSalesReleaseKeys,
@@ -347,7 +348,7 @@ export async function loadPharmacyProfile(
     distributorCodes.push({
       customerCode: code.customerCode,
       distributorCode: code.distributorCode,
-      distributorName: reference.distributorNames.get(code.distributorCode) ?? code.distributorCode,
+      distributorName: distributorFileLabel(code.distributorCode, reference.distributorNames.get(code.distributorCode)),
       fromReferenceList: false,
       territory,
     });
@@ -365,7 +366,7 @@ export async function loadPharmacyProfile(
     distributorCodes.push({
       customerCode,
       distributorCode,
-      distributorName: reference.distributorNames.get(distributorCode) ?? distributorCode,
+      distributorName: distributorFileLabel(distributorCode, reference.distributorNames.get(distributorCode)),
       fromReferenceList: false,
       territory: resolveTerritory(reference, {
         areaCode: row.area_code,

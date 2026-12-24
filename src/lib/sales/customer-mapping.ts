@@ -1,4 +1,5 @@
 import type { PhoenixRole } from "@/lib/auth/permissions";
+import { countDistributorCompanies } from "@/lib/sales/distributor-company";
 import {
   loadCustomerDirectoryFilterOptions,
   loadCustomerDirectoryRows,
@@ -135,7 +136,8 @@ export function consolidateCustomers(input: CustomerDirectoryRow[]): {
 
   for (const [groupKey, members] of groups) {
     const masterCustomerId = `MC-${stableGroupId(groupKey)}`;
-    const distributorSpan = new Set(members.map((member) => member.distributorCode)).size;
+    // Companies: a pharmacy in two of Ibn Sina's files is still one distributor's customer.
+    const distributorSpan = countDistributorCompanies(members.map((member) => member.distributorCode));
     const matched = distributorSpan > 1;
     // Representative record (drives the merged name/address/geography) = the biggest member by value.
     const representative = [...members].sort((left, right) => right.totalValue - left.totalValue)[0];

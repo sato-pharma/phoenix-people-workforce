@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 
 import { AdminCallout, AdminInsightChip, AdminPageHero, AdminTableShell } from "@/components/admin/admin-design-system";
 import { ComboBox, ConfidenceBadge, CopyBtn } from "@/components/sales/normalizer-controls";
+import { weeklyDistributorLabel } from "@/lib/sales/weekly/display-labels";
 import { Button } from "@/components/ui/button";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { CrmCard, CrmCardsOnPhone, CrmFacts } from "@/components/phoenix-crm/ui";
@@ -357,7 +358,7 @@ export function WeeklyNormalizerWorkspace({
             <label className="flex flex-col gap-1 sm:w-44">
               <span className="text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">Distributor</span>
               <SearchableSelect className={selectClass} disabled={busy !== null} onChange={(e) => { setDistributorCode(e.target.value); setStockFile(null); resetPreview(); }} value={distributorCode}>
-                {distributors.map((d) => <option key={d.code} value={d.code}>{d.name} / {d.code}</option>)}
+                {distributors.map((d) => <option key={d.code} value={d.code}>{weeklyDistributorLabel(d.name, d.code)} / {d.code}</option>)}
               </SearchableSelect>
             </label>
             <label className="flex flex-col gap-1 sm:w-56">

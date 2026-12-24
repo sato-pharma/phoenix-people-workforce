@@ -138,12 +138,12 @@ export function closingIntro(input: {
   return `${subject} for ${latest}, compared with ${earlier}. Published closings only.${gap}`;
 }
 
-/** The distributor upload state, in words shown at every width (it was hidden on a phone). */
+/** The upload state, in words shown at every width (it was hidden on a phone): files, and the companies they come from. */
 export function uploadWords(
-  status: { uploadedCount: number; expectedCount: number; awaitingCount: number } | null | undefined,
+  status: { uploadedCount: number; expectedCount: number; companyCount: number; awaitingCount: number } | null | undefined,
 ): { text: string; tone: "done" | "waiting" } | null {
   if (!status || status.expectedCount <= 0) return null;
-  const base = `${status.uploadedCount} of ${status.expectedCount} distributors uploaded`;
+  const base = `${status.uploadedCount} of ${status.expectedCount} files in from ${status.companyCount} distributors`;
   return status.awaitingCount > 0
     ? { text: `${base} · ${status.awaitingCount} still to come`, tone: "waiting" }
     : { text: base, tone: "done" };

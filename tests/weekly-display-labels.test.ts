@@ -27,18 +27,19 @@ export function runWeeklyDisplayLabelsTests() {
   assert.equal(weeklyPersonLabel("سحر الجلاد"), "سحر الجلاد");
   assert.equal(weeklyPersonLabel(undefined), "");
 
-  // Distributors: the code decides when the screen has it, the registry name decides otherwise.
-  assert.equal(weeklyDistributorLabel("overseas", "PS"), "Overseas");
+  // Distributors: the company, and the file where the row is one of several (owner, 24 Dec 2026). The code decides
+  // when the screen has it, the stored name otherwise.
+  assert.equal(weeklyDistributorLabel("overseas", "PS"), "Pharma Overseas");
   assert.equal(weeklyDistributorLabel("Ibn sina", "IS"), "Ibn Sina");
-  assert.equal(weeklyDistributorLabel("ramco", "RM"), "RAMCO");
-  assert.equal(weeklyDistributorLabel("Ibn Sina-Lacto", "IS-L"), "Ibn Sina Lacto");
-  assert.equal(weeklyDistributorLabel("Ibn Sina-Sato", "IS-S"), "Ibn Sina Sato");
+  assert.equal(weeklyDistributorLabel("ramco", "RM"), "Ramco");
+  assert.equal(weeklyDistributorLabel("Ibn Sina-Lacto", "IS-L"), "Ibn Sina (Lacto file)");
+  assert.equal(weeklyDistributorLabel("Ibn Sina-Sato", "IS-S"), "Ibn Sina (Sato file)");
   assert.equal(weeklyDistributorLabel("EGD", "EG"), "EGD");
   assert.equal(weeklyDistributorLabel("Direct (Company)", "Direct"), "Direct (Company)");
   // Name only (an option built without a code): matched to the registry ignoring case, spaces and hyphens.
   assert.equal(weeklyDistributorLabel("Ibn sina"), "Ibn Sina");
-  assert.equal(weeklyDistributorLabel("ibn sina-lacto"), "Ibn Sina Lacto");
-  assert.equal(weeklyDistributorLabel("overseas"), "Overseas");
+  assert.equal(weeklyDistributorLabel("ibn sina-lacto"), "Ibn Sina (Lacto file)");
+  assert.equal(weeklyDistributorLabel("overseas"), "Pharma Overseas");
   // A code the registry has never heard of keeps its stored words, capitalised — never dropped or invented.
   assert.equal(weeklyDistributorLabel("new depot", "ZZ"), "New Depot");
 
@@ -55,6 +56,7 @@ export function runWeeklyDisplayLabelsTests() {
     availableRegions: [{ code: "UE", name: "UPPER EGYPT" }],
     availableUploads: [{ name: "overseas · 2026-10-19 · W3" }],
     distributors: [{ code: "PS", name: "overseas" }],
+    distributorFiles: [{ code: "IS-S", name: "Ibn Sina-Sato" }],
     regions: [{ code: "UE", name: "UPPER EGYPT", value: 10 }],
     distributorBreakdown: [{ code: "RM", name: "ramco", value: 5 }],
     branchBreakdown: [{ regionName: "UPPER EGYPT", branchName: "Sohag1 depot" }],
@@ -63,12 +65,13 @@ export function runWeeklyDisplayLabelsTests() {
   const labelled = labelWeeklyDashboardNames(raw);
   assert.equal(labelled.availableRegions[0].name, "Upper Egypt");
   assert.equal(labelled.availableRegions[0].code, "UE");
-  assert.equal(labelled.availableUploads[0].name, "Overseas · 2026-10-19 · W3");
-  assert.equal(labelled.distributors[0].name, "Overseas");
+  assert.equal(labelled.availableUploads[0].name, "Pharma Overseas · 2026-10-19 · W3");
+  assert.equal(labelled.distributors[0].name, "Pharma Overseas");
+  assert.equal(labelled.distributorFiles[0].name, "Ibn Sina (Sato file)");
   assert.equal(labelled.distributors[0].code, "PS");
   assert.equal(labelled.regions[0].name, "Upper Egypt");
   assert.equal(labelled.regions[0].value, 10);
-  assert.equal(labelled.distributorBreakdown[0].name, "RAMCO");
+  assert.equal(labelled.distributorBreakdown[0].name, "Ramco");
   assert.equal(labelled.distributorBreakdown[0].code, "RM");
   assert.equal(labelled.distributorBreakdown[0].value, 5);
   assert.equal(labelled.branchBreakdown[0].regionName, "Upper Egypt");

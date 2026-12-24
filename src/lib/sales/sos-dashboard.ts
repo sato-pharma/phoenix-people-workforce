@@ -39,6 +39,14 @@ import {
   foldDirectDistributorCode,
   isDirectChannelCode,
 } from "@/lib/sales/direct-channel";
+import {
+  countDistributorCompanies,
+  distributorCompanyCode,
+  distributorCompanyName,
+  distributorCompanyOptions,
+  distributorFileLabel,
+  expandDistributorCompanies,
+} from "@/lib/sales/distributor-company";
 import { loadOperationalRegionResolver } from "@/lib/sales/closing-organogram-regions";
 import { resolveTargetLineCode } from "@/lib/sales/monthly-targets";
 import {
@@ -868,8 +876,12 @@ export async function getSosDashboard(
   const distributorLabel = new Map<string, string>();
   references.distributors.forEach((d) => distributorLabel.set(canonicalDistributorKey(d.code), d.name || d.code));
   distributorLabel.set(DIRECT_CHANNEL_CODE, DIRECT_CHANNEL_LABEL);
-  const labelForDistributor = (code: string): string =>
-    distributorLabel.get(canonicalDistributorKey(code)) ?? norm(code);
+  const storedDistributorName = (code: string): string => distributorLabel.get(canonicalDistributorKey(code)) ?? norm(code);
+  // One row and one choice per COMPANY (owner, 24 Dec 2026): Ibn Sina's four files are one distributor. A customer
+  // keeps the file it was sold through, because a customer code is unique only inside one file.
+  const distributorKey = (code: string): string => distributorCompanyCode(foldDirectDistributorCode(code));
+  const labelForDistributor = (code: string): string => distributorCompanyName(code, storedDistributorName(code));
+  const labelForDistributorFile = (code: string): string => distributorFileLabel(code, storedDistributorName(code));
   const brickLabel = new Map<string, string>();
   (references.bricks ?? []).forEach((b) => brickLabel.set(b.brickId, b.brickName || b.brickId));
   const productLabel = new Map<string, string>();
@@ -917,11 +929,12 @@ export async function getSosDashboard(
     // One Direct option standing for both vintages. The master carries DirectReq active and the
     // retired DIRECT inactive, so an unfolded list offered "Direct Order Requests" (2026-08 on) and
     // no way at all to pick the uploaded months; the selection is widened back to both codes by
-    // expandDirectChannelFilter before it reaches the RPCs.
+    // expandDirectChannelFilter before it reaches the RPCs. A company is one option too, widened back to
+    // its files' codes by expandDistributorCompanies.
     distributors: [
-      ...references.distributors
-        .filter((d) => !isDirectChannelCode(d.code))
-        .map((d) => ({ code: d.code, label: d.name || d.code })),
+      ...distributorCompanyOptions(references.distributors.filter((d) => !isDirectChannelCode(d.code))).map(
+        (company) => ({ code: company.code, label: company.name }),
+      ),
       { code: DIRECT_CHANNEL_CODE, label: DIRECT_CHANNEL_LABEL },
     ],
     // Regions the viewer can PICK are the ones the board can SHOW, so this list is the organogram's
@@ -1040,6 +1053,9 @@ export async function getSosDashboard(
   // would be discarded by keepExec anyway, so this is a pure latency win with no behavior change.
   const canSeeCrossLineGeography = salesScope.canViewAllSales;
 
+  // A picked company as the codes its rows are stored under, both Direct vintages included.
+  const filterDistributorCodes = expandDirectChannelFilter(expandDistributorCompanies(filters.distributors));
+
   // Heavy phx_exec_* fan-out, cached (300s, tag "sos-dashboard"). The key is the fully scope-resolved
   // input set below (scope ∩ user filters, exclude sets, geo gate) — arrays are sorted so the same
   // logical query always maps to the same cache entry. Two callers share an entry ONLY when entitled
@@ -1059,7 +1075,7 @@ export async function getSosDashboard(
       filterAreas: [...(trendAreaCodes ?? [])].sort(),
       // Picking the Direct channel must reach both codes: the RPCs match the stored code, so an
       // unexpanded selection silently drops one side of the 2026-07/08 cutover.
-      filterDistributors: expandDirectChannelFilter(filters.distributors).sort(),
+      filterDistributors: [...filterDistributorCodes].sort(),
       excludeCodes: [...excludeCodes].sort(),
       trendExcludeCodes: [...trendExcludeCodes].sort(),
       trendForcedEmpty,
@@ -1067,7 +1083,7 @@ export async function getSosDashboard(
     });
 
   // Shared leaf-row filter (line / distributor / region / area / product + restricted stripping).
-  const distSet = toFilterSet(expandDirectChannelFilter(filters.distributors));
+  const distSet = toFilterSet(filterDistributorCodes);
   const regionSet = toFilterSet(filters.regions);
   // The same widened pick, so a filter on a merged area keeps both halves' rows through keepExec
   // (they authorize on the real area code, then re-key onto the surviving one for display below).
@@ -1241,11 +1257,11 @@ export async function getSosDashboard(
   // Distributors carry reach counts (distinct regions / real areas / products).
   // Keyed on the canonical code so the two Direct vintages are ONE row: a window covering the
   // 2026-07/08 cutover otherwise reports DIRECT and DirectReq side by side, which reads as one
-  // source that died and another that appeared — and makes the same split in distributorCount and
-  // in every MoM/YoY mover table below.
+  // source that died and another that appeared — and makes the same split in every MoM/YoY mover table
+  // below. A company's files are one row for the same reason. distributorCount leaves the channels out.
   const distAccum = new Map<string, { value: number; units: number; regions: Set<string>; areas: Set<string>; products: Set<string> }>();
   for (const row of detail) {
-    const code = foldDirectDistributorCode(row.distributorCode);
+    const code = distributorKey(row.distributorCode);
     if (!code) continue;
     const current = distAccum.get(code) ?? { value: 0, units: 0, regions: new Set(), areas: new Set(), products: new Set() };
     current.value += row.value;
@@ -1327,7 +1343,7 @@ export async function getSosDashboard(
     code: row.clientCode,
     distributorCode: row.distributorCode,
     name: row.clientName || row.clientCode,
-    distributor: labelForDistributor(row.distributorCode),
+    distributor: labelForDistributorFile(row.distributorCode),
     region: regionLabel.get(row.regionCode) ?? row.regionCode,
     area: row.areaCode === "DIRECT" ? "Direct" : areaLabel.get(foldAreaForDisplay(row.areaCode)) ?? row.areaCode,
     value: row.value,
@@ -1351,7 +1367,7 @@ export async function getSosDashboard(
     totalValue,
     totalUnits,
     avgPricePerUnit: totalUnits > 0 ? totalValue / totalUnits : 0,
-    distributorCount: distAccum.size,
+    distributorCount: countDistributorCompanies(distAccum.keys()),
     productCount: new Set(detail.map((row) => row.productCode).filter(Boolean)).size,
     customerCount: aggregatedCustomers.length,
     directValue,
@@ -1384,7 +1400,7 @@ export async function getSosDashboard(
       const priorByArea = groupByArea(priorDetail, priorTotalValue);
       const priorByDistributor = group(
         priorDetail,
-        (row) => foldDirectDistributorCode(row.distributorCode),
+        (row) => distributorKey(row.distributorCode),
         (code) => labelForDistributor(code),
         () => null,
         priorTotalValue,
@@ -1395,9 +1411,7 @@ export async function getSosDashboard(
       const priorAreasReached = new Set(
         priorDetail.map((row) => row.areaCode).filter((code) => code && code !== "DIRECT"),
       ).size;
-      const priorDistributorCount = new Set(
-        priorDetail.map((row) => foldDirectDistributorCode(row.distributorCode)).filter(Boolean),
-      ).size;
+      const priorDistributorCount = countDistributorCompanies(priorByDistributor.map((row) => row.code));
       const priorProductCount = new Set(priorDetail.map((row) => row.productCode).filter(Boolean)).size;
       const isRealArea = (row: { code: string }) => row.code !== "DIRECT";
       const newLostProducts = computeNewAndLost(byProduct, priorByProduct);
@@ -1454,7 +1468,7 @@ export async function getSosDashboard(
       const yoyByArea = groupByArea(yoyDetail, yoyTotalValue);
       const yoyByDistributor = group(
         yoyDetail,
-        (row) => foldDirectDistributorCode(row.distributorCode),
+        (row) => distributorKey(row.distributorCode),
         (code) => labelForDistributor(code),
         () => null,
         yoyTotalValue,
@@ -1465,9 +1479,7 @@ export async function getSosDashboard(
       const yoyAreasReached = new Set(
         yoyDetail.map((row) => row.areaCode).filter((code) => code && code !== "DIRECT"),
       ).size;
-      const yoyDistributorCount = new Set(
-        yoyDetail.map((row) => foldDirectDistributorCode(row.distributorCode)).filter(Boolean),
-      ).size;
+      const yoyDistributorCount = countDistributorCompanies(yoyByDistributor.map((row) => row.code));
       const yoyProductCount = new Set(yoyDetail.map((row) => row.productCode).filter(Boolean)).size;
       const isRealArea = (row: { code: string }) => row.code !== "DIRECT";
       const newLostProductsYoy = computeNewAndLost(byProduct, yoyByProduct);
@@ -1514,7 +1526,8 @@ export async function getSosDashboard(
   const detailLeafRows: SosDetailLeafRow[] | undefined = options?.includeDetailRows
     ? detail.map((row) => ({
         period: row.period,
-        distributorCode: row.distributorCode,
+        // The company, as on the board: the workbook's distributor formulas match this code to byDistributor's.
+        distributorCode: distributorKey(row.distributorCode),
         distributorName: labelForDistributor(row.distributorCode),
         officialLine: row.officialLine,
         // The BI workbook's region tree is built off these two, so they carry the SAME organogram
@@ -1603,9 +1616,8 @@ async function loadSosCoverageReport(): Promise<SosCoverageReport> {
     () =>
       supabase
         .from("source_of_sales_import_batches")
-        // The NAME comes along because the banner must say "EPDA-BULK", not "EP-BK" (standing rule:
-        // names, never raw codes). It is the name entered on the batch, so a distributor renamed
-        // mid-year reads under the name of its latest file.
+        // The NAME comes along for a code distributor-company.ts cannot name (standing rule: names, never
+        // raw codes). The banner is about a missing FILE, so it says "EPDA (bulk file)", not "EP-BK".
         .select("period,distributor_code,distributor_name,total_value")
         .eq("status", "validated"),
     "id",
@@ -1614,7 +1626,7 @@ async function loadSosCoverageReport(): Promise<SosCoverageReport> {
     rows.map((row) => ({
       period: String(row.period ?? ""),
       distributorCode: String(row.distributor_code ?? ""),
-      distributorName: row.distributor_name,
+      distributorName: distributorFileLabel(row.distributor_code, row.distributor_name),
       totalValue: row.total_value == null ? 0 : Number(row.total_value),
     })),
   );
@@ -1664,7 +1676,8 @@ export function buildInsights(input: {
       text: `Total value is ${momValue.deltaPct >= 0 ? "up" : "down"} ${pct(Math.abs(momValue.deltaPct))} vs ${input.mom!.priorPeriod}.`,
     });
   }
-  const lead = input.byDistributor[0];
+  // Direct is our own channel: it never leads distribution, and has its own line below.
+  const lead = input.byDistributor.find((row) => !isDirect(row.code));
   if (lead) out.push({ tone: "neutral", text: `${lead.label} leads distribution with ${pct(lead.share)} of value across ${lead.regions} ${plural(lead.regions, "region")}.` });
   if (input.singleRegion) {
     // One region only → "top region = 100%" is noise. Surface the strongest area instead

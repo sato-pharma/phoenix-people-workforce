@@ -29,14 +29,15 @@ export function runClosingDetailsDistributorNamesTests() {
     { code: "ps", name: "overseas" },
     { code: "QM", name: "El Qema" },
     { code: "EG", name: "   " }, // a blank master name falls through to the fallback
+    { code: "IS", name: "Ibn sina" },
   ]);
   const manager = { role: "National Sales Manager" as const, scope: "line" as const };
   const superAdmin = { role: "Super Admin" as const, scope: "company" as const };
   const system = { role: "National Sales Manager" as const, scope: "system" as const };
 
   // ── The name ────────────────────────────────────────────────────────────────────────────────
-  assert.equal(closingDetailDistributorName("IS-S", names, manager), "Ibn Sina-Sato");
-  assert.equal(closingDetailDistributorName(" Ps ", names, manager), "overseas", "matched case- and space-insensitively");
+  assert.equal(closingDetailDistributorName("IS-S", names, manager), "Ibn Sina (Sato file)", "a row is a line of one file, named under its company");
+  assert.equal(closingDetailDistributorName(" Ps ", names, manager), "Pharma Overseas", "matched case- and space-insensitively");
   assert.equal(closingDetailDistributorName("ZZ", names, manager), UNNAMED_DISTRIBUTOR_LABEL, "an unknown code never shows the code");
   assert.equal(closingDetailDistributorName("EG", names, manager), UNNAMED_DISTRIBUTOR_LABEL);
   assert.equal(UNNAMED_DISTRIBUTOR_LABEL, "Unnamed distributor");
@@ -53,19 +54,19 @@ export function runClosingDetailsDistributorNamesTests() {
   const row = (id: number, distributorCode: string) => ({ id, distributorCode }) as unknown as ClosingDetailRow;
   const result = {
     rows: [row(1, "IS-S"), row(2, "PS"), row(3, ""), row(4, "ZZ"), row(5, "QM")],
-    options: { regions: [], areas: [], products: [], distributors: ["IS-S", "PS", "QM", "ZZ"] },
+    options: { regions: [], areas: [], products: [], distributors: ["IS", "IS-S", "PS", "QM", "ZZ"] },
   } as unknown as ClosingDetailsResult;
 
   const forManager = nameClosingDetailDistributors(result, names, manager);
-  assert.deepEqual(forManager.rows.map((r) => r.distributorName), ["Ibn Sina-Sato", "overseas", "", UNNAMED_DISTRIBUTOR_LABEL, ""]);
+  assert.deepEqual(forManager.rows.map((r) => r.distributorName), ["Ibn Sina (Sato file)", "Pharma Overseas", "", UNNAMED_DISTRIBUTOR_LABEL, ""]);
   assert.deepEqual(
     forManager.options.distributors,
     [
-      { code: "IS-S", name: "Ibn Sina-Sato" },
-      { code: "PS", name: "overseas" },
+      { code: "IS", name: "Ibn Sina" },
+      { code: "PS", name: "Pharma Overseas" },
       { code: "ZZ", name: UNNAMED_DISTRIBUTOR_LABEL },
     ],
-    "El Qema is dropped from the options, never offered blank; the rest sort by name",
+    "El Qema is dropped from the options, never offered blank; Ibn Sina is one choice; the rest sort by name",
   );
   for (const r of forManager.rows) {
     if (r.distributorCode) assert.notEqual(r.distributorName, r.distributorCode, `row ${r.id} must not show its code`);
@@ -83,6 +84,8 @@ export function runClosingDetailsDistributorNamesTests() {
     route.indexOf("loadMonthlyClosingDetails({") < route.indexOf("nameClosingDetailDistributors(details"),
     "names go on after the load, so after the El Qema mask",
   );
+
+  assert.match(route, /distributorCodes: expandDistributorCompanies\(/, "a picked company is widened back to its files' codes");
 
   const panel = readFileSync(resolve("src/components/sales/closing-details-panel.tsx"), "utf8");
   assert.doesNotMatch(panel, /\{row\.distributorCode\}/, "the panel never renders a row's distributor code");

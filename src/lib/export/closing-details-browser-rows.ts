@@ -2,6 +2,7 @@ import type { BrowserFilterColumn } from "@/lib/export/browser-filter";
 import type { NamedClosingDetailRow } from "@/lib/sales/closing-details-distributor-names";
 // Value import from the dependency-free leaf, so this file stays safe in a client bundle.
 import { countsInClosingHeadline } from "@/lib/sales/closing-headline";
+import { distributorCompanyName } from "@/lib/sales/distributor-company";
 
 // ─── Monthly Closing → Details, as a flat table for the browser filter ───────
 //
@@ -18,7 +19,9 @@ import { countsInClosingHeadline } from "@/lib/sales/closing-headline";
 
 export const CLOSING_DETAILS_BROWSER_COLUMNS = [
   { key: "invoiceDate", label: "Invoice date", kind: "text" },
+  // The company, which the filter picks on, then the file the row came in.
   { key: "distributor", label: "Distributor", kind: "text" },
+  { key: "distributorFile", label: "Distributor file", kind: "text" },
   { key: "region", label: "Region", kind: "text" },
   { key: "area", label: "Area", kind: "text" },
   { key: "brick", label: "Brick", kind: "text" },
@@ -49,7 +52,9 @@ export function closingDetailsInClosingLabel(row: Pick<NamedClosingDetailRow, "e
 export function projectClosingDetailRow(row: NamedClosingDetailRow): ClosingDetailsBrowserCell[] {
   const cells: Record<ClosingDetailsBrowserColumnKey, ClosingDetailsBrowserCell> = {
     invoiceDate: row.invoiceDate ?? "",
-    distributor: row.distributorName,
+    // A row whose name the source mask left blank stays blank: never fall back to its code.
+    distributor: row.distributorName && distributorCompanyName(row.distributorCode, row.distributorName),
+    distributorFile: row.distributorName,
     region: row.operationalRegionName || row.regionName,
     area: row.areaName,
     brick: row.brickName || row.brickId,

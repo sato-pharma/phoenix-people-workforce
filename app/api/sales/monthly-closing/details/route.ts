@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { loadDistributorNameIndex, nameClosingDetailDistributors } from "@/lib/sales/closing-details-distributor-names";
+import { expandDistributorCompanies } from "@/lib/sales/distributor-company";
 import { gateClosingDetailsPeriod } from "@/lib/sales/closing-details-publication-gate";
 import { loadMonthlyClosingDetails } from "@/lib/sales/monthly-closing-details";
 import {
@@ -76,7 +77,8 @@ export async function GET(request: Request) {
         regionCodes: list(searchParams, "regionCodes"),
         areaCodes: list(searchParams, "areaCodes"),
         productCodes: list(searchParams, "productCodes"),
-        distributorCodes: list(searchParams, "distributorCodes"),
+        // The filter picks a company; its rows are kept under its files' codes.
+        distributorCodes: expandDistributorCompanies(list(searchParams, "distributorCodes")),
         inclusion: searchParams.get("inclusion") ?? "",
         search: searchParams.get("search") ?? "",
       },

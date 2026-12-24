@@ -395,7 +395,7 @@ export function runDirectOrderHoldReleaseTests() {
   assert.equal(twoDistributors.products[0]?.cells[0]?.units, 10, "units from both distributors add up in the cell");
   assert.deepEqual(
     twoDistributors.products[0]?.cells[0]?.distributors,
-    ["overseas", "Ibn Sina"],
+    ["Pharma Overseas", "Ibn Sina"],
     "both distributors must be named in the cell, never collapsed to one",
   );
 

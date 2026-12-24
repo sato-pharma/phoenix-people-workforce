@@ -7,6 +7,15 @@ import { canonicalHrIdForDisplay, canonicalHrIdKey } from "@/lib/hr-id";
 import { logError } from "@/lib/observability/log";
 import { recordTiming } from "@/lib/observability/timings";
 import { yieldToEventLoop } from "@/lib/platform/yield-to-event-loop";
+import {
+  countDistributorCompanies,
+  distributorCompanyCode,
+  distributorCompanyName,
+  distributorCompanyOptions,
+  distributorFileLabel,
+  expandDistributorCompanies,
+  foldDistributorCodes,
+} from "@/lib/sales/distributor-company";
 import { loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
 import {
   applyWeeklyAccessScope,
@@ -1200,18 +1209,22 @@ export async function loadWeeklyDashboard(filters: {
   for (const g of weekGroups) for (const m of g.members) memberToCanonical.set(m, g.canonical);
   const availableWeeks = weekGroups.map((g) => g.canonical).reverse();
   const availableWeekSet = new Set(availableWeeks);
-  const distributors: WeeklyDistributorOption[] = [
+  const distributorFiles: WeeklyDistributorOption[] = [
     ...new Map(batches.map((batch) => [String(batch.distributor_code), String(batch.distributor_name)])).entries(),
   ]
-    .map(([code, name]) => ({ code, name }))
+    .map(([code, name]) => ({ code, name: distributorFileLabel(code, name) }))
     .sort((left, right) => left.name.localeCompare(right.name));
 
+  // The screen picks a COMPANY (Ibn Sina); the rows carry the file it sent (IS, IS-S, IS-L). Widened here,
+  // for include and exclude alike, so everything below keeps matching the stored code.
+  const askedDistributors = filters?.distributorCodes?.length ? filters.distributorCodes : [filters?.distributorCode ?? ""];
   const distributor = resolveMultiFilter(
-    filters?.distributorCodes,
-    filters?.distributorCode,
+    expandDistributorCompanies(askedDistributors),
+    null,
     filters?.distributorFilterMode,
     normalizeCode,
   );
+  const pickedCompanies = foldDistributorCodes([...distributor.set]);
   const region = resolveMultiFilter(filters?.regionCodes, filters?.regionCode, filters?.regionFilterMode, normalizeCode);
   const product = resolveMultiFilter(filters?.productCodes, filters?.productCode, filters?.productFilterMode, normalizeCode);
   const line = resolveMultiFilter(filters?.lineCodes, filters?.line, filters?.lineFilterMode, normalizeComparableLine);
@@ -1273,13 +1286,13 @@ export async function loadWeeklyDashboard(filters: {
     weekStart: selectedWeekAnchor,
     weekStarts: selectedCanonicals,
     allWeeks: allWeeksRequested,
-    distributorCode: distributor.single,
+    distributorCode: distributor.mode === "include" && pickedCompanies.length === 1 ? pickedCompanies[0] : null,
     regionCode: region.single,
     productCode: product.single,
     lineCode: line.single,
     productCodes: [...product.set],
     productFilterMode: product.mode,
-    distributorCodes: [...distributor.set],
+    distributorCodes: pickedCompanies,
     distributorFilterMode: distributor.mode,
     regionCodes: [...region.set],
     regionFilterMode: region.mode,
@@ -1297,14 +1310,14 @@ export async function loadWeeklyDashboard(filters: {
   // restricted (non-full) tier that hits one of these "nothing to show" shortcuts has no visible
   // rows to derive an in-scope distributor set from, so it must see an empty catalog here rather
   // than the raw company-wide list — otherwise these shortcuts would leak it right back.
-  const distributorsForEmpty = accessScope.tier === "full" ? distributors : [];
+  const distributorsForEmpty = accessScope.tier === "full" ? distributorFiles : [];
 
   // Upload picker options, newest first. Built from the batch list already in hand, so this costs no
   // extra query. Label is human-readable per the owner's standing rule — never a bare uuid.
   const uploadOption = (batch: (typeof batches)[number]) => ({
     code: String(batch.id),
     name: [
-      String(batch.distributor_name ?? batch.distributor_code ?? "—"),
+      distributorFileLabel(batch.distributor_code, batch.distributor_name) || "—",
       batch.week_start ? String(batch.week_start) : "undated",
       batch.week_number != null ? `W${batch.week_number}` : null,
     ]
@@ -1326,7 +1339,8 @@ export async function loadWeeklyDashboard(filters: {
     // Still offered even when there is nothing to show: the viewer must be able to pick a different
     // upload to get out of an empty view.
     availableUploads: distributorsForEmpty.length > 0 ? batches.map(uploadOption) : [],
-    distributors: distributorsForEmpty,
+    distributors: distributorCompanyOptions(distributorsForEmpty),
+    distributorFiles: distributorsForEmpty,
     appliedFilters,
     kpis: { salesValue: 0, salesUnits: 0, stockUnits: 0, branchCount: 0, regionCount: 0, productCount: 0, distributorCount: 0 },
     compare: { salesValue: delta(0, null), salesUnits: delta(0, null), stockUnits: delta(0, null) },
@@ -1755,9 +1769,10 @@ export async function loadWeeklyDashboard(filters: {
     if (rows.length === 0) return [];
     const distMap = new Map<string, { name: string; value: number }>();
     for (const row of rows) {
-      const entry = distMap.get(row.distributorCode);
+      const company = distributorCompanyCode(row.distributorCode);
+      const entry = distMap.get(company);
       if (entry) entry.value += row.salesValue;
-      else distMap.set(row.distributorCode, { name: row.distributorName, value: row.salesValue });
+      else distMap.set(company, { name: distributorCompanyName(row.distributorCode, row.distributorName), value: row.salesValue });
     }
     // Week-of-month label source: take the (cycleMonth, weekNumber) from this week's tagged rows.
     const tagged = rows.find((row) => row.cycleMonth && row.weekNumber != null);
@@ -1858,7 +1873,7 @@ export async function loadWeeklyDashboard(filters: {
     })
     .map((batch) => ({
       distributorCode: String(batch.distributor_code ?? ""),
-      distributorName: String(batch.distributor_name ?? ""),
+      distributorName: distributorFileLabel(batch.distributor_code, batch.distributor_name),
       cycleMonth: batch.cycle_month ? String(batch.cycle_month) : null,
       weekNumber: batch.week_number != null ? Number(batch.week_number) : null,
       weekStart: batch.week_start ? String(batch.week_start) : null,
@@ -1874,6 +1889,12 @@ export async function loadWeeklyDashboard(filters: {
   // One product's units for every unit figure that would add products (WeeklyDashboardUnitView). A
   // product filter pinning one code already makes every figure that product's, so there is none then.
   // Built with the same rank / rankBranches as the rows it stands beside, so its codes are theirs.
+  const rankCompanies = (rows: FactRow[]) =>
+    rank(
+      rows,
+      (row) => distributorCompanyCode(row.distributorCode),
+      (row) => distributorCompanyName(row.distributorCode, row.distributorName),
+    );
   const productRanking = rank(weekRowsAdj, (row) => row.productCode, (row) => row.productName);
   const unitProduct = appliedFilters.productCode ? null : weeklyUnitViewProduct(productRanking, filters?.unitProductCode);
   let unitView: WeeklyDashboardUnitView | null = null;
@@ -1904,7 +1925,7 @@ export async function loadWeeklyDashboard(filters: {
         stockUnits: delta(sum(unitRows, (row) => row.stockQty), unitPriorRows ? sum(unitPriorRows, (row) => row.stockQty) : null),
       },
       regions: unitsByCode(rank(unitRows, (row) => row.regionCode, (row) => row.regionName)),
-      distributors: unitsByCode(rank(unitRows, (row) => row.distributorCode, (row) => row.distributorName)),
+      distributors: unitsByCode(rankCompanies(unitRows)),
       branches: unitsByCode(rankBranches(unitRows)),
       // The week's own gap rule, not the product's: a week whose figure spans a missing upload is nulled
       // for every product alike, exactly as weekComparison nulls it.
@@ -1922,6 +1943,10 @@ export async function loadWeeklyDashboard(filters: {
       ),
     };
   }
+
+  const visibleDistributorFiles = scopeVisibleDistributorCodes
+    ? distributorFiles.filter((file) => scopeVisibleDistributorCodes.has(normalizeCode(file.code)))
+    : distributorFiles;
 
   // Whole-load time into the per-minute process_health line (PERF-011), beside the fetch's own log.
   recordTiming("weekly_dashboard_load", Date.now() - loadStartedAt);
@@ -1947,9 +1972,8 @@ export async function loadWeeklyDashboard(filters: {
           scopeVisibleDistributorCodes.has(normalizeCode(String(batch.distributor_code ?? ""))),
       )
       .map(uploadOption),
-    distributors: scopeVisibleDistributorCodes
-      ? distributors.filter((d) => scopeVisibleDistributorCodes.has(normalizeCode(d.code)))
-      : distributors,
+    distributors: distributorCompanyOptions(visibleDistributorFiles),
+    distributorFiles: visibleDistributorFiles,
     appliedFilters,
     kpis: {
       salesValue: Number(sum(weekRowsAdj, (row) => row.salesValue).toFixed(2)),
@@ -1958,7 +1982,7 @@ export async function loadWeeklyDashboard(filters: {
       branchCount: new Set(weekRowsAdj.map((row) => row.branchCode || row.branchName)).size,
       regionCount: new Set(weekRowsAdj.map((row) => row.regionCode)).size,
       productCount: new Set(weekRowsAdj.map((row) => row.productCode || row.productName)).size,
-      distributorCount: new Set(weekRowsAdj.map((row) => row.distributorCode)).size,
+      distributorCount: countDistributorCompanies(new Set(weekRowsAdj.map((row) => row.distributorCode))),
     },
     compare: {
       salesValue: delta(sum(weekRowsAdj, (row) => row.salesValue), !timeFilterActive && priorCanonical ? sum(priorRowsAdj, (row) => row.salesValue) : null),
@@ -1967,7 +1991,7 @@ export async function loadWeeklyDashboard(filters: {
     },
     regions: rank(weekRowsAdj, (row) => row.regionCode, (row) => row.regionName),
     products: productRanking,
-    distributorBreakdown: rank(weekRowsAdj, (row) => row.distributorCode, (row) => row.distributorName),
+    distributorBreakdown: rankCompanies(weekRowsAdj),
     branchBreakdown: rankBranches(weekRowsAdj),
     zeroSalesBranches: zeroSalesBranches.slice(0, 100),
     weekComparison,

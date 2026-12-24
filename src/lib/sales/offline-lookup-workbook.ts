@@ -32,6 +32,7 @@
 
 import ExcelJS from "exceljs";
 
+import { countDistributorCompanies } from "@/lib/sales/distributor-company";
 import { normalizeAliasKey } from "@/lib/sales/normalizer/resolvers";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -442,7 +443,7 @@ export function buildOfflineLookupWorkbook(data: OfflineLookupData): { stats: Of
     bricks: data.bricks.length,
     builtAt: new Date().toISOString(),
     customers: data.customers.length,
-    distributors: distributors.length,
+    distributors: countDistributorCompanies(distributors),
     territoryAliases: data.territoryAliases.length,
   };
   const lines: [string, boolean][] = [

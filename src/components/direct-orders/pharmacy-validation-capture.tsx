@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { adminControlDepthClassName, adminPanelClassName, adminPanelHeaderClassName } from "@/components/admin/admin-design-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 
 type Props = {
   pharmacyId: string;
@@ -513,7 +514,7 @@ export function PharmacyValidationCapture({
                 {suggestions.map((s) => (
                   <li key={`${s.distributorCode}:${s.customerCode}`} className="text-phx-sm text-slate-700">
                     <span className="font-bold" dir="auto">{s.customerName}</span>
-                    <span className="text-slate-500"> — {s.distributorCode} · {s.customerCode}</span>
+                    <span className="text-slate-500"> — {distributorFileLabel(s.distributorCode)} · {s.customerCode}</span>
                     {s.areaCode ? <span className="text-slate-500"> · {s.areaCode}</span> : null}
                   </li>
                 ))}

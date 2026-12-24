@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 
 type Props = { rows: DirectOrderValidationRow[] };
 
@@ -336,7 +337,7 @@ export function ValidationDesk({ rows }: Props) {
                             <span className="text-phx-sm font-bold text-slate-800" dir="auto">
                               {match[row.id]?.customerName ?? match[row.id]?.customerCode}
                               <span className="ml-1 font-normal text-slate-500">
-                                {match[row.id]?.distributorCode} · {match[row.id]?.customerCode}
+                                {distributorFileLabel(match[row.id]?.distributorCode)} · {match[row.id]?.customerCode}
                               </span>
                             </span>
                             <button type="button" className="text-phx-xs font-bold text-orange-600" onClick={() => setMatch((p) => ({ ...p, [row.id]: null }))}>

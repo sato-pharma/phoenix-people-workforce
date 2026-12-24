@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 const ABOUT: Readonly<Record<RegisterTab, string>> = {
-  pharmacies: "Every pharmacy that two or more distributors sell to, once, with its Sato code and what each distributor calls it. New codes join by themselves every night.",
+  pharmacies: "Every pharmacy found in two or more distributor lists, once, with its Sato code and what each list calls it. New codes join by themselves every night.",
   confirm: "Two names that may be one pharmacy, with too little to be certain. They stay apart until you answer.",
   marketing: "Marketing pharmacies that may be recorded twice. This is a report only; nothing changes here.",
 };

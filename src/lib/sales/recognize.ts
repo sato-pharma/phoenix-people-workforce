@@ -18,6 +18,7 @@ import {
 } from "@/lib/sales/normalizer/phoenix-template";
 import { normalizeCodeKey } from "@/lib/sales/normalizer/resolvers";
 import type { CodedRow, DistributorProfile, NormalizeResult } from "@/lib/sales/normalizer/types";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import type { ProductPeriodPrices } from "@/lib/sales/product-period-price";
 
 // ── The Sales recognition spine ──────────────────────────────────────────────────────────────
@@ -339,7 +340,7 @@ export async function recognizeDistributorWorkbook(distributorCode: string, file
     return {
       status: "template_error",
       distributorName: PHOENIX_TEMPLATE_NAME,
-      message: `This file carries ${recognized.parts.length} distributors (${recognized.parts.map((p) => p.distributorName).join(", ")}). Upload it on the Source Normalizer, which files one batch per distributor.`,
+      message: `This workbook carries ${recognized.parts.length} distributor files (${recognized.parts.map((p) => distributorFileLabel(p.distributorCode, p.distributorName)).join(", ")}). Upload it on the Source Normalizer, which saves one batch for each.`,
     };
   }
   return {

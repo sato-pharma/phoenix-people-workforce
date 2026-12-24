@@ -8,6 +8,7 @@ import {
   normalizeProductNameKey,
   RESTRICTED_PRODUCT_NAME_FALLBACKS,
 } from "@/lib/sales/access-scope";
+import { countDistributorCompanies, distributorCompanyName } from "@/lib/sales/distributor-company";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/http/uuid";
 
@@ -480,7 +481,8 @@ export async function getMarketingSalesEvidence(
   );
   const byDistributor = foldBreakdown(
     salesRows.map((row) => ({
-      label: String(row.distributor_code ?? "").trim(),
+      // By company: what Ibn Sina's files sold is one row, "Ibn Sina".
+      label: distributorCompanyName(row.distributor_code),
       qty: toNumber(row.qty),
       value: toNumber(row.value),
     })),
@@ -511,7 +513,7 @@ export async function getMarketingSalesEvidence(
     },
     verdict: {
       activeMonths,
-      distributorCount: byDistributor.length,
+      distributorCount: countDistributorCompanies(salesRows.map((row) => String(row.distributor_code ?? ""))),
       hasHistory: activeMonths > 0,
       monthlyRunRate,
       productCount: byProduct.length,

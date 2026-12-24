@@ -15,6 +15,7 @@ import { applyCustomerBrickCorrections } from "@/lib/sales/normalizer/customer-m
 import { pickBestSheet, profileForWorkbook } from "@/lib/sales/normalizer/engine";
 import { HEADER_SCAN_ROWS } from "@/lib/sales/normalizer/header-normalize";
 import { saveMappings, type MappingInput } from "@/lib/sales/normalizer/mapping";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import { EPDA_COMBINED_CODE, EPDA_COMBINED_NAME, SECOND_TEMPLATES, withSecondTemplates } from "@/lib/sales/normalizer/distributor-templates";
 import { PHOENIX_TEMPLATE_CODE, PHOENIX_TEMPLATE_NAME } from "@/lib/sales/normalizer/phoenix-template-code";
 import { RAW_DISTRIBUTOR_PROFILES } from "@/lib/sales/normalizer/profiles";
@@ -220,7 +221,7 @@ export async function learnFromImportHistory(distributorCode?: string): Promise<
 export type NormalizerDistributorOption = { code: string; name: string };
 
 export function listNormalizerDistributors(): NormalizerDistributorOption[] {
-  return RAW_DISTRIBUTOR_PROFILES.map((p) => ({ code: p.distributorCode, name: p.distributorName }))
+  return RAW_DISTRIBUTOR_PROFILES.map((p) => ({ code: p.distributorCode, name: distributorFileLabel(p.distributorCode, p.distributorName) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

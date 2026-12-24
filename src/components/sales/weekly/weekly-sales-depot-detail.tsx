@@ -819,13 +819,12 @@ const TH = "px-3 py-2.5 font-black";
 const TH_NUM = "px-3 py-2.5 text-right font-black";
 const TD_NUM = "px-3 py-2.5 text-right tabular-nums text-slate-700";
 
-const cellKey = (cell: WeeklySalesDetailCell) => `${cell.branchKey}|${cell.productCode}|${cell.areaCode ?? ""}`;
+const cellKey = (cell: WeeklySalesDetailCell) => `${cell.distributorCode}|${cell.branchKey}|${cell.productCode}|${cell.areaCode ?? ""}`;
 
 function cellPlace(cell: WeeklySalesDetailCell, isRep: boolean): string {
   const area = cell.areaName ? weeklyAreaLabel(cell.areaName) : "";
   const region = cell.regionName ? weeklyRegionLabel(cell.regionName) : "";
-  const distributor = weeklyDistributorLabel(cell.distributorName, cell.distributorCode);
-  return (isRep ? [area, distributor] : [area, region, distributor])
+  return (isRep ? [area, cell.distributorName] : [area, region, cell.distributorName])
     .filter(Boolean)
     .join(" · ");
 }

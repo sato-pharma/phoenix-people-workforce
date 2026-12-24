@@ -20,7 +20,7 @@ export const REGISTER_COMPANIES = {
   SF: "Sofico",
   EG: "EGD",
   EP: "EPDA",
-  EPPHS: "EPDA pharmacies",
+  EPPHS: "EPDA (pharmacies file)",
   MC: "MEC",
   EZB: "El Ezaby",
 } as const;

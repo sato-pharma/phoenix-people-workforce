@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import { importDiagnosticsVerdict } from "@/lib/sales/import-diagnostics-verdict";
 import { cn } from "@/lib/utils";
@@ -114,7 +115,7 @@ export function SalesDiagnosticsWorkspace({ distributors }: Props) {
             <h3 className="text-sm font-black uppercase tracking-[0.14em] text-phx-ink-soft">Detection</h3>
             <p className="mt-1 text-sm">
               {result.detection.best
-                ? <>Best match: <b>{result.detection.best.distributorName}</b> ({result.detection.best.distributorCode}) · confidence <b className={result.detection.confidence === "high" ? "text-emerald-600" : "text-amber-600"}>{result.detection.confidence}</b>{result.detection.ambiguous ? " · ambiguous" : ""}</>
+                ? <>Best match: <b>{distributorFileLabel(result.detection.best.distributorCode, result.detection.best.distributorName)}</b> ({result.detection.best.distributorCode}) · confidence <b className={result.detection.confidence === "high" ? "text-emerald-600" : "text-amber-600"}>{result.detection.confidence}</b>{result.detection.ambiguous ? " · ambiguous" : ""}</>
                 : "No distributor matched this file's headers."}
               {result.chosenDistributor ? <> · analyzed as <b>{result.chosenDistributor}</b></> : null}
             </p>

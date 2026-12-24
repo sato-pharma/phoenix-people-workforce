@@ -229,7 +229,7 @@ export function HubDetail({
                     <p className="break-words">
                       {pharmacy.pairs.length === 0
                         ? "No distributor code — its sales cannot be found yet"
-                        : pharmacy.pairs.map((pair) => `${distributorNames[pair.distributorCode] ?? "Unnamed distributor"} · customer ${pair.customerCode}`).join(" — ")}
+                        : [...new Set(pharmacy.pairs.map((pair) => `${distributorNames[pair.distributorCode] ?? "Unnamed distributor"} · customer ${pair.customerCode}`))].join(" — ")}
                     </p>
                   </div>
                   <div className="space-y-0.5 sm:text-right">

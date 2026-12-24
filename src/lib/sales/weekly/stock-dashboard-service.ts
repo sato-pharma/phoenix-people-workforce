@@ -35,6 +35,7 @@ import {
   type WeeklyStockStatus,
   type WeeklyStockView,
 } from "@/lib/sales/weekly/stock-dashboard";
+import { distributorCompanyOptions } from "@/lib/sales/distributor-company";
 import type { WeeklyDistributorOption, WeeklyFilterMode } from "@/lib/sales/weekly/types";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -342,7 +343,7 @@ export async function loadWeeklyStockDashboard(
     const distributorUniverse = liftGrain
       ? withExtraWeeklyOptions(
           data.distributors,
-          scopedStockRows.map((row) => ({ code: row.distributorCode, name: row.distributorName })),
+          distributorCompanyOptions(scopedStockRows.map((row) => ({ code: row.distributorCode, name: row.distributorName }))),
         )
       : data.distributors;
     const showLines = accessScope.tier === "full" || ctx.role === "Marketing Manager";

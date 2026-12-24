@@ -68,7 +68,7 @@ function dashboardOf(factRows: WeeklyFactExportRow[]): WeeklyDashboard {
   return {
     weekStart: null, priorWeekStart: null, availableWeeks: [], weekGroupMembers: {},
     availableLines: ["CNS"], availableRegions: [], availableProducts: [], availableMonths: [],
-    availableWeekNumbers: [], availableUploads: [], distributors: [],
+    availableWeekNumbers: [], availableUploads: [], distributors: [], distributorFiles: [],
     appliedFilters: {
       weekStart: null, weekStarts: [], allWeeks: true, distributorCode: null, regionCode: null,
       productCode: null, lineCode: null, productCodes: [], productFilterMode: "include",

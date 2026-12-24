@@ -51,6 +51,7 @@ import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { distributorCompanyName } from "@/lib/sales/distributor-company";
 import { periodShortLabel } from "@/lib/sales/periods";
 
 const money = (value: number) => `EGP ${Math.round(value).toLocaleString("en-US")}`;
@@ -336,7 +337,17 @@ const FACETS: Facet[] = [
   { key: "coverage", label: "Sales data", values: (row) => [ROI_DATA_COVERAGE_LABEL[row.dataCoverage]] },
   { key: "status", label: "Request status", values: (row) => [readableRequestStatus(row.status)] },
   { key: "product", label: "Product", values: (row) => row.products.map((product) => product.productName) },
-  { key: "distributor", label: "Distributor", values: (row) => row.distributorCodes },
+  {
+    key: "distributor",
+    label: "Distributor",
+    values: (row) => [
+      ...new Set(
+        row.distributorCodes.map((code) =>
+          distributorCompanyName(code, row.pharmacies.find((pharmacy) => pharmacy.distributorCode === code)?.distributorName),
+        ),
+      ),
+    ],
+  },
 ];
 
 type FacetState = Record<string, string[]>;

@@ -20,7 +20,7 @@ export function runSamePharmacyBrickTests() {
   const named: SamePharmacyQuestion = { raw: "صيدلية تجربة النور", type: "territory" };
   const atEgd = ask("EG-BR", named, known([["EG", "7", "صيدليه تجربه النور", "", "B1"], ["EG-HOS", "9", "تجربة النور", "", "B1"]]));
   assert.equal(atEgd?.code, "B1");
-  assert.equal(atEgd?.reason, "In المنيا (Minia 2) at EGD and EGD Hospital: same name.", "it says where the brick came from, by name");
+  assert.equal(atEgd?.reason, "In المنيا (Minia 2) at EGD: same name.", "it says where the brick came from, by name");
   assert.equal(ask("EG-BR", named, known([["PS", "7", "صيدلية تجربة النور", "", "B1"]])), null, "🔴 a name alone at another company is never shown");
   assert.equal(ask("EG-BR", named, known([["EG", "7", named.raw, "", "B1"], ["EG", "8", named.raw, "", "B2"]])), null, "🔴 one name on two bricks settles nothing");
   assert.equal(ask("EG-BR", named, known([["EG-BR", "7", named.raw, "", "B1"]])), null, "its own list is not another distributor");
@@ -38,11 +38,11 @@ export function runSamePharmacyBrickTests() {
   const customer: SamePharmacyQuestion = { raw: "0001500", rawAddress: "12 شارع التجربة برج السلام", rawName: "صيدلية د تجربة أمل", type: "customer" };
   const sister = ask("IS", customer, known([["IS-S", "0001500", "تجربه امل", "", "B2"], ["IS-S", "77", "تجربة امل", "", "B1"]]));
   assert.equal(sister?.code, "B2", "the code picks between two pharmacies of one name");
-  assert.match(sister?.reason ?? "", /at Ibn Sina-Sato: same customer code and name\.$/);
+  assert.match(sister?.reason ?? "", /at Ibn Sina \(Sato file\): same customer code and name\.$/);
   assert.equal(ask("IS", customer, known([["IS-S", "0001500", "صيدلية اخرى تماما", "", "B2"]])), null, "🔴 one code under two names is two pharmacies");
   assert.equal(ask("IS", customer, known([["IS-S", "1500", "تجربة امل", "", "B2"]])), null, "🔴 a leading zero is part of the code");
   assert.equal(ask("IS", customer, known([["IS-S", "77", "تجربة امل", "", "B2"]])), null, "🔴 a name alone inside Ibn Sina was right one time in seven");
-  assert.equal(ask("IS", customer, known([["PS", "3", "تجربة امل", "12 شارع التجربة برج السلام", "B2"]]))?.reason, "In العجمى (Alex West) at Overseas: same name and address.");
+  assert.equal(ask("IS", customer, known([["PS", "3", "تجربة امل", "12 شارع التجربة برج السلام", "B2"]]))?.reason, "In العجمى (Alex West) at Pharma Overseas: same name and address.");
   assert.equal(ask("IS", customer, known([["PS", "3", "تجربة امل", "9 شارع اخر الدقى", "B2"]])), null, "🔴 the same name at another address is another pharmacy");
   assert.equal(ask("IS", { ...customer, rawAddress: "" }, known([["PS", "3", "تجربة امل", "", "B2"]])), null, "two blank addresses do not agree");
   assert.equal(ask("IS", customer, known([["QM", "3", "تجربة امل", "12 شارع التجربة برج السلام", "B2"]])), null, "🔴 El Qema is never named, so it never explains a suggestion");

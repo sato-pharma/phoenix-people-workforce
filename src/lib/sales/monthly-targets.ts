@@ -7,6 +7,7 @@ import {
   loadProductPeriodPrices,
   loadProductPriceMapForPeriod,
 } from "@/lib/sales/product-period-price";
+import { distributorCompanyName } from "@/lib/sales/distributor-company";
 import { getSupabaseAdmin, rpcAll } from "@/lib/supabase/server";
 import { memoInFlight, type SingleFlightEntry } from "@/lib/crm/ttl-single-flight";
 import { periodProseLabel } from "@/lib/sales/periods";
@@ -872,6 +873,36 @@ export type DirectBreakdownRow = {
 
 export type LineSourceBreakdownRow = SourceBreakdownRow & { areaCode: string };
 
+/**
+ * The breakdown functions answer with a distributor's STORED name and no code, so its company is found through the
+ * same master they read the name from. A name that is not there (a bare code, "(direct)") is resolved as it stands.
+ */
+async function loadCompanyNameOf(): Promise<(storedName: string) => string> {
+  const { data, error } = await getSupabaseAdmin().from("source_of_sales_distributors").select("distributor_code,distributor_name");
+  if (error) throw error;
+  const byName = new Map(
+    ((data ?? []) as Record<string, unknown>[]).map((row) => {
+      const name = str(row.distributor_name);
+      return [name, distributorCompanyName(row.distributor_code, name)] as const;
+    }),
+  );
+  return (storedName) => byName.get(storedName) ?? distributorCompanyName(storedName);
+}
+
+/** A company's files, added together wherever the rest of the row is the same. The totals cannot move. */
+function foldSameRows<R extends { units: number; value: number }>(rows: R[], grain: (row: R) => string): R[] {
+  const folded = new Map<string, R>();
+  for (const row of rows) {
+    const key = grain(row);
+    const held = folded.get(key);
+    if (held) {
+      held.units += row.units;
+      held.value += row.value;
+    } else folded.set(key, { ...row });
+  }
+  return [...folded.values()];
+}
+
 /** Direct (company) channel breakdown for one (period, line). */
 export async function loadDirectBreakdown(period: string, lineCode: string): Promise<DirectBreakdownRow[]> {
   if (!isValidPeriod(period) || !lineCode) return [];
@@ -909,20 +940,24 @@ export async function loadSourceBreakdownDetail(
 ): Promise<SourceDetailRow[]> {
   if (!isValidPeriod(period) || !lineCode || !areaCode) return [];
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase.rpc("phx_sales_source_breakdown_detail", {
-    p_period: period,
-    p_line_code: lineCode,
-    p_area_code: areaCode,
-    p_product_code: productCode || null,
-  });
+  const [{ data, error }, companyNameOf] = await Promise.all([
+    supabase.rpc("phx_sales_source_breakdown_detail", {
+      p_period: period,
+      p_line_code: lineCode,
+      p_area_code: areaCode,
+      p_product_code: productCode || null,
+    }),
+    loadCompanyNameOf(),
+  ]);
   if (error) throw error;
-  return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
+  const rows = ((data ?? []) as Record<string, unknown>[]).map((row) => ({
     brickName: str(row.brick_name),
-    distributorName: str(row.distributor_name),
+    distributorName: companyNameOf(str(row.distributor_name)),
     customerName: str(row.customer_name),
     units: num(row.units),
     value: num(row.value),
   }));
+  return foldSameRows(rows, (row) => JSON.stringify([row.brickName, row.distributorName, row.customerName]));
 }
 
 export type AreaTrendPoint = { period: string; units: number; value: number };
@@ -959,21 +994,25 @@ export type SourceFileRow = {
 export async function loadLineSourceBreakdown(period: string, lineCode: string): Promise<LineSourceBreakdownRow[]> {
   if (!isValidPeriod(period) || !lineCode) return [];
   const supabase = getSupabaseAdmin();
-  const rows = await rpcAll<Record<string, unknown>>(
-    supabase,
-    "phx_sales_source_breakdown_line",
-    { p_period: period, p_line_code: lineCode },
-    ["area_code", "product_code"],
-  );
-  return rows.map((row) => ({
+  const [rows, companyNameOf] = await Promise.all([
+    rpcAll<Record<string, unknown>>(
+      supabase,
+      "phx_sales_source_breakdown_line",
+      { p_period: period, p_line_code: lineCode },
+      ["area_code", "product_code"],
+    ),
+    loadCompanyNameOf(),
+  ]);
+  const named = rows.map((row) => ({
     areaCode: str(row.area_code),
     productCode: str(row.product_code),
     productName: str(row.product_name) || str(row.product_code),
-    distributorName: str(row.distributor_name),
+    distributorName: companyNameOf(str(row.distributor_name)),
     brickName: str(row.brick_name),
     units: num(row.units),
     value: num(row.value),
   }));
+  return foldSameRows(named, (row) => JSON.stringify([row.areaCode, row.productCode, row.distributorName, row.brickName]));
 }
 
 /** Areas that CARRY a target for a line (occupied + vacant; excludes "Other"). */

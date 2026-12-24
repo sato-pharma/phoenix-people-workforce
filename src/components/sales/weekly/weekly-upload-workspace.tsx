@@ -14,6 +14,7 @@ import type {
   WeeklyVerifyColumnStatus,
   WeeklyVerifyResult,
 } from "@/lib/sales/weekly/types";
+import { weeklyDistributorLabel } from "@/lib/sales/weekly/display-labels";
 import { WEEKLY_DISTRIBUTORS } from "@/lib/sales/weekly/distributors";
 import { weeklyProductKeysAreOne, weeklyUploadThisWeekUnits, weeklyUploadUnitScope } from "@/lib/sales/weekly/unit-totals";
 import { weeklyVerifyAiBadge } from "@/lib/sales/weekly/verify-ai-state";
@@ -205,7 +206,7 @@ export function WeeklyUploadWorkspace({
   const uploadDistributors = useMemo(() => {
     const byCode = new Map<string, string>();
     for (const b of batches) {
-      if (b.distributorCode) byCode.set(b.distributorCode, b.distributorName || b.distributorCode);
+      if (b.distributorCode) byCode.set(b.distributorCode, weeklyDistributorLabel(b.distributorName, b.distributorCode));
     }
     return [...byCode.entries()].sort((a, z) => a[1].localeCompare(z[1]));
   }, [batches]);
@@ -628,7 +629,7 @@ export function WeeklyUploadWorkspace({
               {distributors.length === 0 && <option value="">No distributors registered</option>}
               {distributors.map((d) => (
                 <option key={d.code} value={d.code}>
-                  {d.name}
+                  {weeklyDistributorLabel(d.name, d.code)}
                 </option>
               ))}
             </SearchableSelect>
@@ -877,7 +878,7 @@ export function WeeklyUploadWorkspace({
                       <div className="mt-1">{renderBatchWeek(batch)}</div>
                     </td>
                     <td className="px-3 py-2">
-                      <div className="break-words">{batch.distributorName}</div>
+                      <div className="break-words">{weeklyDistributorLabel(batch.distributorName, batch.distributorCode)}</div>
                       <div className="mt-1">{renderBatchStatus(batch)}</div>
                     </td>
                     <td className="break-words px-3 py-2 text-right tabular-nums">{num(batch.totalRows)}</td>
@@ -926,7 +927,7 @@ export function WeeklyUploadWorkspace({
                     type="checkbox"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="break-words text-sm font-black text-phx-ink">{batch.distributorName}</p>
+                    <p className="break-words text-sm font-black text-phx-ink">{weeklyDistributorLabel(batch.distributorName, batch.distributorCode)}</p>
                     <div className="mt-1">{renderBatchStatus(batch)}</div>
                   </div>
                   {renderBatchActions(batch)}
@@ -1579,7 +1580,7 @@ function ValidationResultPanel({
       <div className={`flex flex-wrap items-center gap-2 border-b border-phx-line px-4 py-3 text-sm font-black ${validated ? "text-emerald-700" : "text-amber-700"}`}>
         {validated ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
         {validated ? `Validation passed — ${result.rowCount} rows ready for upload` : "Validation blocked — fix the issues below"}
-        <span className="ml-auto text-xs font-bold text-phx-ink-soft">{result.distributor.name} · {result.weekStart ? cairoDate(result.weekStart) : "no date"}</span>
+        <span className="ml-auto text-xs font-bold text-phx-ink-soft">{weeklyDistributorLabel(result.distributor.name, result.distributor.code)} · {result.weekStart ? cairoDate(result.weekStart) : "no date"}</span>
         {hasFailures && (
           <button
             className="inline-flex h-8 items-center gap-1 border border-phx-line px-3 text-xs font-bold text-phx-ink-2 transition hover:border-phx-accent-line"
@@ -2077,7 +2078,7 @@ function MonthCompletenessTracker({ batches }: { batches: WeeklyBatch[] }) {
           : "na";
       return { week, state, date: up.get(week) ?? null, counted: isUploaded && isExpected };
     });
-    return { code: dist.code, name: dist.name, expectedCount: expectedWeeks.length, cells };
+    return { code: dist.code, name: weeklyDistributorLabel(dist.name, dist.code), expectedCount: expectedWeeks.length, cells };
   });
   const expected = rows.reduce((acc, row) => acc + row.expectedCount, 0);
   const done = rows.reduce((acc, row) => acc + row.cells.filter((cell) => cell.counted).length, 0);
@@ -2085,7 +2086,7 @@ function MonthCompletenessTracker({ batches }: { batches: WeeklyBatch[] }) {
   const allIn = done >= expected;
 
   const cellTitle = (cell: (typeof rows)[number]["cells"][number]) =>
-    cell.date ? `Uploaded — ${cairoDate(cell.date)}` : cell.state === "overdue" ? "Expected but not uploaded yet" : cell.state === "na" ? "Not expected for this distributor" : "Upcoming";
+    cell.date ? `Uploaded — ${cairoDate(cell.date)}` : cell.state === "overdue" ? "Expected but not uploaded yet" : cell.state === "na" ? "Not expected for this file" : "Upcoming";
   const cellMark = (cell: (typeof rows)[number]["cells"][number]) =>
     cell.state === "done" ? "✓" : cell.state === "overdue" ? "!" : cell.state === "na" ? "·" : "–";
 

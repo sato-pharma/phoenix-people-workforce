@@ -27,6 +27,7 @@ import {
   resolveSalesAccessScope,
   type SalesAccessScope,
 } from "@/lib/sales/access-scope";
+import { distributorCompanyCode } from "@/lib/sales/distributor-company";
 import {
   getDistributorUploadStatus,
   loadSalesReferenceData,
@@ -529,8 +530,11 @@ function trimFilterOptions(filters: SosFilterOptions, scope: PortalSosScope): So
     if (allowedProductCodes && !allowedProductCodes.has(product.code.toUpperCase())) return false;
     return true;
   });
-  const distributors = allowedDistributorCodes
-    ? filters.distributors.filter((distributor) => allowedDistributorCodes.has(distributor.code.toUpperCase()))
+  // An option is a company, so it stays when any of its files sold in his scope.
+  const allowedCompanies =
+    allowedDistributorCodes && new Set([...allowedDistributorCodes].map((code) => distributorCompanyCode(code).toUpperCase()));
+  const distributors = allowedCompanies
+    ? filters.distributors.filter((distributor) => allowedCompanies.has(distributor.code.toUpperCase()))
     : filters.distributors;
 
   return { ...filters, lines, regions, areas, products, distributors };

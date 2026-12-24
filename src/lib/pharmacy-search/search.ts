@@ -19,6 +19,7 @@
 
 import { foldCustomerName, removeCustomerStopWords } from "@/lib/customer-master/name-key";
 import type { SourceMaskViewer } from "@/lib/sales/closing-source-mask";
+import { distributorCompanyCode, distributorCompanyName, distributorFileLabel } from "@/lib/sales/distributor-company";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, toQueryError } from "@/lib/supabase/server";
 
@@ -98,7 +99,7 @@ function toHit(
     customerCode,
     distributorCode,
     distributorCount: 1,
-    distributorName: distributorCode ? reference.distributorNames.get(distributorCode) ?? distributorCode : null,
+    distributorName: distributorCode ? distributorCompanyName(distributorCode, reference.distributorNames.get(distributorCode)) : null,
     id: hitId(distributorCode, customerCode, `name:${name}`),
     matchedOn,
     name,
@@ -239,7 +240,7 @@ function registryHits(
     customerCode: code.customerCode,
     distributorCode: code.distributorCode,
     distributorCount: 1,
-    distributorName: reference.distributorNames.get(code.distributorCode) ?? code.distributorCode,
+    distributorName: distributorCompanyName(code.distributorCode, reference.distributorNames.get(code.distributorCode)),
     // Never `${distributor}:${customer}` on its own: a registry hit that survives beside a
     // directory row for a different pharmacy must not collide with it as a React key.
     id: `${PHOENIX_PROFILE_ID_PREFIX}${pharmacy.phoenixPharmacyCode}:${code.customerCode}`,
@@ -375,7 +376,8 @@ function collapseByPharmacy(hits: PharmacySearchHit[]): PharmacySearchHit[] {
     const key = `${normalized}|${hit.territory.brickId ?? ""}`;
 
     const distributors = seenDistributors.get(key) ?? new Set<string>();
-    if (hit.distributorCode) distributors.add(hit.distributorCode);
+    // Companies: a pharmacy in two of Ibn Sina's files has one distributor.
+    if (hit.distributorCode) distributors.add(distributorCompanyCode(hit.distributorCode));
     seenDistributors.set(key, distributors);
 
     const existing = byKey.get(key);
@@ -448,10 +450,20 @@ export async function searchPharmacies(rawQuery: string, viewer: SourceMaskViewe
   // anything else, because "Ibn Sina" as a query means "show me Ibn Sina's pharmacies", not
   // "find a pharmacy called Ibn Sina".
   const normalizedQuery = foldCustomerName(safe);
-  const matchedDistributor = [...reference.distributorNames.entries()].find(([code, name]) => {
-    const normalizedName = foldCustomerName(name);
-    return normalizedName === normalizedQuery || code.toLowerCase() === safe.toLowerCase();
-  }) ?? null;
+  // A company is all of its files: "Ibn Sina" lists the pharmacies of every file Ibn Sina sends.
+  const matchedEntry = [...reference.distributorNames.entries()].find(
+    ([code, name]) =>
+      code.toLowerCase() === safe.toLowerCase()
+      || [name, distributorCompanyName(code, name), distributorFileLabel(code, name)].some((said) => foldCustomerName(said) === normalizedQuery),
+  );
+  const matchedDistributor = matchedEntry
+    ? {
+        codes: [...reference.distributorNames.keys()].filter(
+          (code) => distributorCompanyCode(code) === distributorCompanyCode(matchedEntry[0]),
+        ),
+        name: distributorCompanyName(matchedEntry[0], matchedEntry[1]),
+      }
+    : null;
 
   const like = `%${safe}%`;
   // `PromiseLike`, not `Promise`: a PostgREST query builder is a thenable, and calling `.then()` on
@@ -487,7 +499,7 @@ export async function searchPharmacies(rawQuery: string, viewer: SourceMaskViewe
   if (matchedDistributor) {
     branches.push(
       visibleDistributorRows(
-        supabase.from("source_of_sales_customer_map").select(CUSTOMER_MAP_COLUMNS).eq("distributor_code", matchedDistributor[0]),
+        supabase.from("source_of_sales_customer_map").select(CUSTOMER_MAP_COLUMNS).in("distributor_code", matchedDistributor.codes),
         viewer,
       )
         .order("customer_name")
@@ -535,7 +547,7 @@ export async function searchPharmacies(rawQuery: string, viewer: SourceMaskViewe
     if (matchedDistributor) {
       // "Ibn Sina" means "show me Ibn Sina's pharmacies", and a registered venue Ibn Sina has a
       // code for is one of them. One carrying no code of theirs is not, however it is named.
-      const carried = pharmacy.codes.filter((code) => code.distributorCode === matchedDistributor[0]);
+      const carried = pharmacy.codes.filter((code) => matchedDistributor.codes.includes(code.distributorCode));
       if (carried.length === 0) continue;
       fromRegistry.push(...registryHits({ ...pharmacy, codes: carried }, reference, "distributor"));
       continue;
@@ -555,7 +567,7 @@ export async function searchPharmacies(rawQuery: string, viewer: SourceMaskViewe
     // spending a billed Places call to be told about a pharmacy we registered ourselves is the
     // exact thing that happened on 2026-09-08.
     isEmpty: ranked.length === 0,
-    matchedDistributorName: matchedDistributor?.[1] ?? null,
+    matchedDistributorName: matchedDistributor?.name ?? null,
     query,
     truncated: ranked.length > PHARMACY_SEARCH_LIMIT,
   };

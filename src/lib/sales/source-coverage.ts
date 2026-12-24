@@ -23,6 +23,7 @@
 import { normalizeLineKey } from "@/lib/sales/access-scope";
 import { maskSourceCoverage, type SourceMaskViewer } from "@/lib/sales/closing-source-mask";
 import { DIRECT_CHANNEL_CODE, canonicalDistributorKey } from "@/lib/sales/direct-channel";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import { normalizeCodeKey } from "@/lib/sales/normalizer/resolvers";
 import { loadProductPeriodPrices, type ProductPeriodPrices } from "@/lib/sales/product-period-price";
 import { sourceQuietIn } from "@/lib/sales/source-quiet-periods";
@@ -411,7 +412,8 @@ export async function loadMonthlySourceCoverage(
   const sources = classifyCoverage(
     aggregates.sourcesPrev,
     aggregates.sourcesCur,
-    (key) => sourceNameByCode.get(key) ?? key,
+    // Each entry is a FILE that is in or not, so it is named as its company's file.
+    (key) => distributorFileLabel(key, sourceNameByCode.get(key)),
   );
   const directRegions = classifyCoverage(
     aggregates.directPrev,

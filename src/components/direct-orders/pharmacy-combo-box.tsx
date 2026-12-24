@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 
 // One hit from /api/direct-orders/pharmacy-search — mirror of the service type.
 export type PharmacySearchHit = {
@@ -208,7 +209,7 @@ export function PharmacyComboBox({ onSelect, inputClassName, distributorCode }: 
                 <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-phx-xs text-slate-500">
                   {hit.distributorCode ? (
                     <span className="font-semibold text-slate-600">
-                      {hit.distributorCode} · {hit.customerCode}
+                      {distributorFileLabel(hit.distributorCode)} · {hit.customerCode}
                     </span>
                   ) : null}
                   {hit.areaCode ? <span>{hit.areaName || hit.areaCode}</span> : null}
