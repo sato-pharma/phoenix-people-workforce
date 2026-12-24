@@ -3367,6 +3367,7 @@ import { runNotificationDrainTwoInstancesTests } from "./notification-drain-two-
 import { runPermissionMatrixSharedVersionTests } from "./permission-matrix-shared-version.test.ts";
 import { runWorkerOnlyCronRoutesTests } from "./worker-only-cron-routes.test.ts";
 import { runMailboxRobotServiceTests } from "./mailbox-robot-service.test.ts";
+import { runMailboxListReaderTests, runMailboxWatchPassTests, runMailboxWatchRouteTests, runMailboxWatchTellingTests, runMailboxWatchWhoTests } from "./mailbox-watch.test.ts";
 import { runIntegrationDeadlinesTests } from "./integration-deadlines.test.ts";
 import { runErrorScreenshotIntakeTests } from "./error-screenshot-intake.test.ts";
 import { runErrorScreenPictureFilterTests } from "./error-screenshot-picture-filter.test.ts";
@@ -14212,6 +14213,11 @@ await runTest("petrol prices: the per-km rate that matches petrol 92, from the d
 await runTest("petrol prices: a new price is told once, to the Super Admin, never by email; the rate is never written; a missed notice goes out the next morning", runFuelPriceWatchTests);
 await runTest("petrol prices: the card on Outstation Policy counts three finished months of fuel really paid, and says when its price is old", runFuelPriceCardTests);
 await runTest("petrol prices: the daily job is guarded, scheduled and declared", runFuelPriceWiringTests);
+await runTest("the mailbox watch (24 Dec 2026) reads the whole Turbify list or nothing, and presses only the next-page button", runMailboxListReaderTests);
+await runTest("the mailbox watch: everybody who works here is watched, a joiner after 14 days, a leaver never", runMailboxWatchWhoTests);
+await runTest("the mailbox watch: the Super Admin is told once a week on Telegram, never by email, and a check that could not be made is never a clean answer", runMailboxWatchTellingTests);
+await runTest("the mailbox watch shares the leaver robot's one sign-in, and any failure turns the robots' heartbeat red", runMailboxWatchPassTests);
+await runTest("the mailbox watch's door: the secret first, never on the robot service, and only a list of company mailboxes", runMailboxWatchRouteTests);
 await runTest("the office scanner (23 Dec 2026): a scanned paper files itself only when the person and the paper are both certain, and every doubt is a question", runHiringScanInboxTests);
 await runTest("Source of Sales and weekly sales, the 23 Dec 2026 review: a deleted upload leaves the month's totals, a row with no readable date is filed under the sheet's month and said so, a weekly cell left off one sheet is never booked twice, a weekly upload counts only once its rows are in, a dead save never makes the retry a repeat, a locked closing is refused before anything is written, one sheet of a group is still recognised, a month-cycle is the first of its month, a name alone matches nobody, a switched-off customer row is never a candidate, and a weekly database failure is said in our words", runSosWeeklyReviewFixesTests);
 await runTest("dead links: a Head Office attendance day cell opens that person's day on the Fingerprint Report, a real page, and only for a viewer who can open it", runHeadOfficeAttendanceCellLinkTests);
