@@ -588,39 +588,100 @@
   height: 0;
 }
 
-.plume {
-  position: relative;
-  margin-top: 26px;
+/* Each line has its own regions; the dashed line is 100% of the target, at one height for all of them. */
+.regionLines {
+  margin-top: 30px;
 }
 
-.plume ol {
+.regionLines > section {
   display: grid;
-  align-items: end;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 44px;
+  padding: 26px 0 22px;
+  border-top: 1px solid var(--line);
 }
 
-.plume li {
+.root .regionLines h3 {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.regionLines header b {
+  display: block;
+  margin-top: 14px;
+  font-size: 50px;
+  line-height: 0.9;
+  font-weight: 500;
+  font-stretch: 112%;
+  letter-spacing: -0.04em;
+}
+
+.root .regionLines header p {
+  margin: 11px 0 0;
+  font-size: 14px;
+}
+
+.regionLines ol {
   position: relative;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.regionLines ol::before {
+  position: absolute;
+  top: var(--full);
+  right: 0;
+  left: 0;
+  border-top: 1px dashed #b9a68c;
+  content: "";
+}
+
+.regionLines ol::after {
+  position: absolute;
+  top: var(--full);
+  right: calc(100% + 7px);
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1;
+  content: "100%";
+  transform: translateY(-50%);
+}
+
+/* The picture, the name and the amounts share their rows, so a name on two lines moves nobody else. */
+.regionLines li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  grid-row: span 3;
   min-width: 0;
-  padding: 0 3px;
   text-align: center;
 }
 
 .upright {
   display: block;
-  width: 100%;
-  max-width: 96px;
-  height: auto;
   margin: 0 auto;
   overflow: visible;
   transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.plume li:hover .upright {
-  transform: translateY(-7px);
-}
-
 .lying {
   display: none;
+}
+
+.untargeted {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin-top: 16px;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.untargeted b {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .toSell {
@@ -662,7 +723,7 @@
   letter-spacing: -0.02em;
 }
 
-.plume strong {
+.regionLines li > strong {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -670,45 +731,44 @@
   clip-path: inset(50%);
 }
 
-.root .plume h4 {
-  display: grid;
-  height: 38px;
-  margin-top: 6px;
-  align-items: center;
-  font-size: 13.5px;
+.root .regionLines h4 {
+  margin-top: 8px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
   text-wrap: balance;
 }
 
-.plume p {
-  height: 30px;
-  font-size: 12.5px;
-  line-height: 1.2;
+.regionLines li > p {
+  margin-top: 3px;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.3;
 }
 
-.plume p b {
+.regionLines li > p b {
   display: block;
+  color: var(--ink);
   font-size: 13.5px;
   font-weight: 600;
-}
-
-.plume p span,
-.reading {
-  color: var(--soft);
 }
 
 .reading {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 6px 26px;
-  margin-top: 26px;
+  margin-top: 30px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
   font-size: 13.5px;
 }
 
-.reading .mark {
-  margin-right: 4px;
+.reading > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* ---------------------------------------------------------------- Sato products beside outsource products */
@@ -716,7 +776,7 @@
 .sides {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 34px;
+  margin-top: 16px;
   border-top: 1px solid var(--line);
 }
 
@@ -737,20 +797,13 @@
   gap: 28px;
 }
 
-.root .side h3,
-.root .regions {
+.root .side h3 {
   display: flex;
   align-items: center;
   gap: 9px;
   font-size: 19px;
   font-weight: 600;
   letter-spacing: -0.015em;
-}
-
-.root .regions {
-  margin-top: 34px;
-  padding-top: 26px;
-  border-top: 1px solid var(--line);
 }
 
 .side header b {
@@ -1439,6 +1492,45 @@
 
 /* ---------------------------------------------------------------- Narrower */
 
+/* The months need their own width: under the figure while the two sides stand together, beside it once they stack. */
+@container command-center (max-width: 1060px) {
+  .side > header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+
+@container command-center (max-width: 860px) {
+  .regionLines > section {
+    grid-template-columns: 132px minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .regionLines header b {
+    font-size: 42px;
+  }
+
+  .sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side > header {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 48px;
+  }
+
+  .side,
+  .side + .side {
+    padding: 28px 0 8px;
+    border-left: 0;
+  }
+
+  .side + .side {
+    margin-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+}
+
 @container command-center (max-width: 980px) {
   .jobs {
     flex-wrap: wrap;
@@ -1682,24 +1774,9 @@
     gap: 26px;
   }
 
-  .sides,
   .side > header {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .side > header {
     gap: 20px;
-  }
-
-  .side,
-  .side + .side {
-    padding: 26px 0 8px;
-    border-left: 0;
-  }
-
-  .side + .side {
-    margin-top: 14px;
-    border-top: 1px solid var(--line);
   }
 
   .side header b {
@@ -1730,21 +1807,31 @@
     font-size: 66px;
   }
 
-  /* Eleven feathers side by side would be too thin to read, so on a phone each one lies down as its row. */
-  .plume {
-    margin-top: 28px;
+  /* Eight feathers side by side would be too thin to read, so on a phone each one lies down as its row. */
+  .regionLines > section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
 
-  .plume ol {
+  .regionLines ol {
     display: block;
   }
 
-  .plume li {
-    display: grid;
+  .regionLines ol::before,
+  .regionLines ol::after {
+    content: none;
+  }
+
+  .regionLines li {
     grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: none;
     padding: 11px 0;
     border-top: 1px solid var(--line);
     text-align: left;
+  }
+
+  .regionLines li:first-child {
+    border-top: 0;
   }
 
   .upright {
@@ -1753,50 +1840,38 @@
 
   .lying {
     display: block;
-    grid-column: 1 / -1;
-    grid-row: 2;
+    grid-area: 2 / 1 / 3 / 3;
     width: 100%;
     height: auto;
     margin-top: 5px;
     overflow: visible;
   }
 
-  .plume strong {
+  .regionLines li > strong {
     position: static;
+    grid-area: 1 / 2;
     width: auto;
     height: auto;
     overflow: visible;
     font-size: 17px;
     font-weight: 600;
     clip-path: none;
-    grid-column: 2;
-    grid-row: 1;
-    margin: 0;
-    align-self: center;
   }
 
-  .root .plume h4 {
-    display: block;
-    grid-column: 1;
-    grid-row: 1;
-    height: auto;
+  .root .regionLines h4 {
+    grid-area: 1 / 1;
     margin: 0;
     font-size: 15px;
   }
 
-  .plume p {
+  .regionLines li > p {
     display: flex;
-    grid-column: 1 / -1;
-    height: auto;
+    grid-area: 3 / 1 / 4 / 3;
     gap: 5px;
     margin-top: 4px;
     font-size: 13.5px;
   }
 
-  .reading {
-    justify-content: flex-start;
-    margin-top: 18px;
-  }
 
   .statement b {
     font-size: 20px;

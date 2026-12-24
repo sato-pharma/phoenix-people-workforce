@@ -1,15 +1,16 @@
 import css from "@/components/admin/command-center/command-center.module.css";
 import { featherPath } from "@/lib/admin/seat-wings";
 
-/** The longest feather, and the shortest one that still reads as a feather. */
-export const LONGEST = 290;
-const SHORTEST = 34;
-
 export const tenth = (value: number) => Math.round(value * 10) / 10;
 
-/** The size of a feather is its area, so its length goes by the square root. */
-export const featherLength = (size: number, largest: number) =>
-  tenth(Math.max(SHORTEST, LONGEST * Math.sqrt(Math.max(0, size) / Math.max(largest, 1))));
+/** A feather past its target grows past the 100% line, up to here; beyond it the figure says the rest. */
+const FURTHEST = 1.3;
+
+/** What was sold over its target, 1 is 100%. Null without a target: there is no 100% to measure against. */
+export const rateOf = (value: number, target: number) => (target > 0 ? Math.max(0, value / target) : null);
+
+/** How far past the 100% line the longest of these feathers reaches, so each picture leaves the room it needs. */
+export const reachOf = (rates: readonly number[]) => Math.min(FURTHEST, Math.max(1, ...rates));
 
 /** The fine lines of the vane, as an engraver cuts them. */
 function barbs(length: number, width: number) {
@@ -40,37 +41,37 @@ export function FeatherPaint() {
 }
 
 /**
- * The feather itself, lying along x: the whole of it is the target, the coloured part is what was sold. `sato` is the
- * part of the target that Sato's own products sold; it lies at the tip end of the colour, in gold.
+ * One feather, lying along x. 100% of the target is at `full` on every feather, whoever's it is, so two feathers can
+ * be compared by eye; the colour stops at the share that was sold. `satoShare` is the part of the sales that is Sato's
+ * own products, in gold at the tip end of the colour.
  */
-export function SoldFeather({ fine = false, id, length, sato, sold, width }: { fine?: boolean; id: string; length: number; sato: number; sold: number; width: number }) {
+export function SoldFeather({ fine = false, full, id, rate, satoShare, width }: { fine?: boolean; full: number; id: string; rate: number; satoShare: number; width: number }) {
+  const length = tenth(full * reachOf([rate]));
+  const sold = tenth(Math.min(length, full * rate));
+  const gold = tenth(sold * Math.min(1, Math.max(0, satoShare)));
   const lines = fine ? barbs(length, width) : null;
-  const top = tenth(length * sold);
-  const gold = tenth(length * Math.min(sold, Math.max(0, sato)));
+  const vane = featherPath(length, width);
   return (
     <>
       <defs>
         <clipPath id={`${id}-vane`}>
-          <path d={featherPath(length, width)} />
+          <path d={vane} />
         </clipPath>
         <clipPath id={`${id}-sold`}>
-          <rect height={2 * width} width={top + 1} x="-1" y={-width} />
+          <rect height={2 * width} width={sold + 1} x="-1" y={-width} />
         </clipPath>
       </defs>
-      <path className={css.toSell} d={featherPath(length, width)} />
+      <path className={css.toSell} d={vane} />
       <g clipPath={`url(#${id}-vane)`}>
         {lines ? <path className={css.barbs} d={lines} /> : null}
         <g clipPath={`url(#${id}-sold)`}>
-          {gold < top ? <rect fill="url(#cc-ember)" height={2 * width} width={length} x="0" y={-width} /> : null}
-          {gold > 0 ? <rect fill="url(#cc-gold)" height={2 * width} width={gold} x={tenth(top - gold)} y={-width} /> : null}
+          {gold < sold ? <rect fill="url(#cc-ember)" height={2 * width} width={length} x="0" y={-width} /> : null}
+          {gold > 0 ? <rect fill="url(#cc-gold)" height={2 * width} width={gold} x={tenth(sold - gold)} y={-width} /> : null}
           {lines ? <path className={css.soldBarbs} d={lines} /> : null}
         </g>
-        {sold > 0 && sold < 1 ? <path className={css.level} d={`M${top} ${-width}V${width}`} /> : null}
+        {rate > 0 && rate !== 1 ? <path className={css.level} d={`M${rate < 1 ? sold : full} ${-width}V${width}`} /> : null}
       </g>
       <path className={css.quill} d={`M-9 0H${tenth(length * 0.95)}`} />
     </>
   );
 }
-
-/** How much of the target was sold, 0 to 1; without a target the whole feather is coloured. */
-export const soldPart = (value: number, target: number) => (target > 0 ? Math.min(1, Math.max(0, value / target)) : value > 0 ? 1 : 0);

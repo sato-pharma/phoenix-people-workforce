@@ -105,7 +105,20 @@ export type PublishedClosingSales = {
   /** Share 0..1 of totalValue, sorted by value, largest first. `target` is the same month's, 0 when none is set. */
   byLine: Array<{ name: string; value: number; share: number; target: number }>;
   /** Sorted by value, largest first; region names as the closing shows them. */
-  byRegion: Array<{ name: string; value: number; share: number; target: number; /** The part of value that is Sato's own products. */ sato?: number }>;
+  byRegion: Array<{ name: string; value: number; share: number; target: number }>;
+  /**
+   * Each line with its OWN regions, in `byLine`'s order. A percentage of target is only ever read here, never
+   * from `byRegion`: the lines cut the country differently and one line may sell in a region where it has no
+   * target, so the lines added together gave Upper Egypt 1 "130%" for November 2026 while the one line with a
+   * target there was at 58% (owner, 24 Dec 2026: "100% means 100%").
+   */
+  regionsByLine: Array<{
+    name: string;
+    value: number;
+    target: number;
+    /** `sato` is the part of value that is Sato's own products; left out when the product master was not read. */
+    regions: Array<{ name: string; value: number; target: number; sato?: number }>;
+  }>;
   /**
    * Sato's own products and the outsource ones, apart (owner, 24 Dec 2026). The sides add up to
    * `totalValue`: a product whose master names neither gets a third side, owner null, and is never
@@ -388,7 +401,7 @@ export function aggregatePublishedClosingSales(input: {
   const regionSums = new Map<string, number>();
   const lineTargets = new Map<string, number>();
   const regionTargets = new Map<string, number>();
-  const regionSato = new Map<string, number>();
+  const lineRegions = new Map<string, Map<string, { value: number; target: number; sato: number }>>();
   for (const row of headline) {
     total += row.actualValue;
     const line = lineName(row.lineCode);
@@ -398,9 +411,12 @@ export function aggregatePublishedClosingSales(input: {
     regionSums.set(region, (regionSums.get(region) ?? 0) + row.actualValue);
     lineTargets.set(line, (lineTargets.get(line) ?? 0) + (row.targetValue ?? 0));
     regionTargets.set(region, (regionTargets.get(region) ?? 0) + (row.targetValue ?? 0));
-    if (input.products?.get(row.productCode.trim().toUpperCase())?.owner === "sato") {
-      regionSato.set(region, (regionSato.get(region) ?? 0) + row.actualValue);
-    }
+    const own = lineRegions.get(line) ?? new Map<string, { value: number; target: number; sato: number }>();
+    const cell = own.get(region) ?? { sato: 0, target: 0, value: 0 };
+    cell.value += row.actualValue;
+    cell.target += row.targetValue ?? 0;
+    if (input.products?.get(row.productCode.trim().toUpperCase())?.owner === "sato") cell.sato += row.actualValue;
+    lineRegions.set(line, own.set(region, cell));
   }
 
   // ── The year, one point per fully published month ───────────────────────────
@@ -441,12 +457,25 @@ export function aggregatePublishedClosingSales(input: {
       toPeriod: graded[graded.length - 1],
     };
 
+  const byLine = shareRows(lineSums, lineTargets, total);
   return {
     period,
     totalValue: toPiastre(total),
-    byLine: shareRows(lineSums, lineTargets, total),
-    byRegion: shareRows(regionSums, regionTargets, total)
-      .map((region) => (input.products ? { ...region, sato: toPiastre(regionSato.get(region.name) ?? 0) } : region)),
+    byLine,
+    byRegion: shareRows(regionSums, regionTargets, total),
+    regionsByLine: byLine.map((line) => ({
+      name: line.name,
+      value: line.value,
+      target: line.target,
+      regions: [...(lineRegions.get(line.name) ?? [])]
+        .map(([name, cell]) => ({
+          name,
+          value: toPiastre(cell.value),
+          target: toPiastre(cell.target),
+          ...(input.products ? { sato: toPiastre(cell.sato) } : {}),
+        }))
+        .sort((left, right) => right.value - left.value || left.name.localeCompare(right.name)),
+    })),
     bySide: input.products ? sidesOf(rows, input.products, period, monthly.map((month) => month.period)) : null,
     monthly,
     achievement,

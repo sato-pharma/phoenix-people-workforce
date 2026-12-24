@@ -148,18 +148,52 @@ function testSides() {
   assert.deepEqual(outsource.products.map((one) => [one.name, one.value]), [["Tebofortin", 700], ["Lacto Advanced", 90]], "a family is one row by value, its packs never counted");
   assert.deepEqual(sato.monthly, [{ period: "2026-08", target: 22, value: 11 }, { period: "2026-10", target: 700, value: 100 }]);
   assert.deepEqual(outsource.monthly[0], { period: "2026-08", target: 0, value: 0 }, "every side carries the same months");
-  assert.deepEqual(result.byRegion.map((region) => region.sato), [30, 70], "each region carries its own Sato part");
+  assert.deepEqual(result.regionsByLine.map((line) => line.regions.map((region) => region.sato)), [[0], [30, 0], [70]], "each line's region carries its own Sato part");
 
   const unread = aggregatePublishedClosingSales({ rows, products: null, publishedKeys, now: NOW });
   assert.equal(unread?.bySide, null, "an unreadable product list is a null, never two empty sides");
-  assert.equal(unread?.byRegion[0].sato, undefined);
+  assert.equal(unread?.regionsByLine[0].regions[0].sato, undefined);
   assert.equal(unread?.totalValue, result.totalValue, "and the closing itself still reads");
+}
+
+/**
+ * "100% means 100%" (owner, 24 Dec 2026). A region is read inside its own line: the lines cut the country differently,
+ * and a line's sales where it has no target must never lift another line's percentage of target.
+ */
+function testRegionsStayInsideTheirLine() {
+  const publishedKeys = new Set(keysFor(["cns", "pedia", "anti_infective"], ["2026-10"]));
+  const month = { hasTarget: true, period: "2026-10" };
+  const names: Record<string, string> = { D1: "Delta (1)", OT: "Others", UE: "Upper Egypt", "UE-1": "Upper Egypt 1" };
+  const result = aggregatePublishedClosingSales({
+    rows: [
+      row({ ...month, lineCode: "cns", regionCode: "UE", actualValue: 700, targetValue: 1000 }),
+      row({ ...month, lineCode: "cns", regionCode: "D1", actualValue: 200, targetValue: 400 }),
+      row({ ...month, lineCode: "cns", regionCode: "OT", actualValue: 50 }),
+      row({ ...month, lineCode: "pedia", regionCode: "UE-1", actualValue: 170, targetValue: 0 }),
+      row({ ...month, lineCode: "pedia", regionCode: "D1", actualValue: 60, targetValue: 120 }),
+      row({ ...month, lineCode: "anti_infective", regionCode: "UE-1", actualValue: 130, targetValue: 230 }),
+    ],
+    publishedKeys,
+    regionNameOf: (code) => names[code],
+    now: NOW,
+  });
+  assert.ok(result);
+  assert.deepEqual(result.regionsByLine, [
+    { name: "CNS", target: 1400, value: 950, regions: [
+      { name: "Upper Egypt", target: 1000, value: 700 }, { name: "Delta (1)", target: 400, value: 200 }, { name: "Others", target: 0, value: 50 }] },
+    { name: "Pedia", target: 120, value: 230, regions: [{ name: "Upper Egypt 1", target: 0, value: 170 }, { name: "Delta (1)", target: 120, value: 60 }] },
+    { name: "Anti Infective", target: 230, value: 130, regions: [{ name: "Upper Egypt 1", target: 230, value: 130 }] },
+  ], "130 of 230 is Anti Infective's Upper Egypt 1; Pedia's 170 without a target stays on Pedia");
+  for (const line of result.regionsByLine) {
+    assert.equal(line.regions.reduce((sum, region) => sum + region.value, 0), line.value, `${line.name}'s regions add up to the line`);
+  }
 }
 
 export function runCeoPublishedClosingSalesTests() {
   assert.equal(noUnitKeyOnTheType, true);
   testManagerLinkageByMonth();
   testSides();
+  testRegionsStayInsideTheirLine();
 
   // Published: Jul–Oct on all three lines; November on CNS only (and it is the running month);
   // Head Office keyed too, as a hostile publication row would be.
