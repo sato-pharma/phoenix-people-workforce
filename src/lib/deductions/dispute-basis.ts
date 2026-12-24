@@ -282,6 +282,7 @@ const FACT_SPECS: Record<string, FactSpec[]> = {
     { key: "requestStartDate", label: "Request starts", format: asDate },
     { key: "requestEndDate", label: "Request ends", format: asDate },
     { key: "totalUnpaidDaysOnRequest", label: "Unpaid days on the whole request" },
+    { key: "alsoWorked", label: "Work recorded on the leave day", format: plainList },
     { key: "apportionment", label: "Share charged to this month" },
     { key: "paymentStatus", label: "Payment status", format: (value) => (str(value) ? humanize(String(value)) : null) },
   ],

@@ -15,10 +15,15 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { canonicalHrIdKey } from "@/lib/hr-id.ts";
 import { scanVisitsForRangeIncludingDeparted } from "@/lib/crm/reads.ts";
+import { normalizeVacationDayPart } from "@/lib/vacation/calculations.ts";
 import { calculatePaymentForRequest } from "@/lib/vacation/service.ts";
 import { getBaseSalaryMap } from "@/lib/payroll/copilot/feeders.ts";
 import { assertBaseSalaryMapLoaded, assertSourceScanned } from "./health.ts";
 import { calculateDeductionAmountFromBaseSalary } from "../calculations.ts";
+import { deductedDayLabel } from "../day-label.ts";
+import { reasonWithDayNotes } from "../day-notes.ts";
+import { loadProvenWorkedDays, provenWorkedDayReason, type ProvenWorkedDays } from "../proven-worked-days.ts";
+import { phoenixWorkedDayKey } from "../phoenix-worked-days.ts";
 import { compactDeductionsHrId } from "../candidate-key.ts";
 import { collectClaimedLedgerDays, ledgerReadErrorText, type LedgerClaimRow } from "../conflict.ts";
 import { ledgerClaimMonthKeys } from "../cycle.ts";
@@ -36,6 +41,7 @@ type VacationRequestRow = {
   unpaid_duration_days: number | string | null;
   unpaid_reason: string | null;
   vacation_type: string | null;
+  day_part: string | null;
   manager_hr_id: string | null;
   manager_of_manager_hr_id: string | null;
 };
@@ -329,6 +335,39 @@ async function loadAlreadyDeductedDays(input: {
   );
 }
 
+export type LeaveDayAlsoWorked = { date: string; work: string };
+
+/**
+ * 🔴 AN UNPAID LEAVE DAY ON WHICH WORK IS RECORDED IS CHECKED BEFORE IT IS CHARGED (24 Dec 2026).
+ *
+ * The owner's rule of 2026-08-03 — a day holding leave AND work must not be charged as a full day unattended —
+ * lived only in the CRM leave path below. Since the old CRM closed, leave is filed in the HR system alone, and that
+ * path never looked at work: on 23 December a rep with an approved unpaid day and ten Phoenix CRM visits on it was
+ * proposed for the whole day with nothing on the row to say so. This names those days on the row and marks it for his
+ * review. It never drops a day and never changes an amount: whether she took the leave is his to say.
+ *
+ * WHOLE-DAY LEAVE ONLY. On a half-day leave the other half is meant to be worked, so work there is no contradiction.
+ * Pure. `work` is what proved the day, in the words every other deduction reader prints.
+ */
+export function leaveDaysAlsoWorked(input: {
+  dates: readonly string[];
+  dayPart: string | null | undefined;
+  employeeHrId: string;
+  worked: ProvenWorkedDays;
+}): LeaveDayAlsoWorked[] {
+  if ((normalizeVacationDayPart(input.dayPart) ?? "full_day") !== "full_day") return [];
+  return input.dates.flatMap((date) => {
+    const key = phoenixWorkedDayKey(input.employeeHrId, date);
+    if (!key || !input.worked.keys.has(key)) return [];
+    return [{ date, work: provenWorkedDayReason(input.worked, key) ?? "work is recorded" }];
+  });
+}
+
+/** "Work is also recorded on Wednesday 23 Dec 2026 (Phoenix CRM: 10 visits), so that day is checked before it is deducted". */
+export function leaveAlsoWorkedNote(day: LeaveDayAlsoWorked): string {
+  return `Work is also recorded on ${deductedDayLabel(day.date)} (${day.work}), so that day is checked before it is deducted`;
+}
+
 async function collectVacationCandidatesByReason(input: {
   month: number;
   year: number;
@@ -343,7 +382,7 @@ async function collectVacationCandidatesByReason(input: {
   const { data, error } = await getSupabaseAdmin()
     .from("v2_vacation_requests")
     .select(
-      "id,employee_hr_id,employee_name,start_date,end_date,status,payment_status,unpaid_duration_days,unpaid_reason,vacation_type,manager_hr_id,manager_of_manager_hr_id",
+      "id,employee_hr_id,employee_name,start_date,end_date,status,payment_status,unpaid_duration_days,unpaid_reason,vacation_type,day_part,manager_hr_id,manager_of_manager_hr_id",
     )
     .eq("status", "approved")
     .gt("unpaid_duration_days", 0)
@@ -356,8 +395,11 @@ async function collectVacationCandidatesByReason(input: {
   // unpaid-vacation candidate landed as a NULL amount — and publishMonth refuses a
   // month containing one. A single 0.5-day request therefore blocked the WHOLE
   // month's publish with no in-app way to resolve it (July 2026: PD-0001). Compute the money here, exactly as the CRM and No-Records connectors do.
-  const [baseSalaryByCompact, alreadyDeducted] = await Promise.all([
+  const [baseSalaryByCompact, worked, alreadyDeducted] = await Promise.all([
     getBaseSalaryMap(),
+    // What proves a day was worked, to name a leave day that also holds work (leaveDaysAlsoWorked). It throws on a
+    // failed read: without it a day someone worked would be proposed with nothing on the row to say so.
+    (data ?? []).length > 0 ? loadProvenWorkedDays({ end, start }) : Promise.resolve(null),
     // Another category's live candidate can already have claimed some of these
     // days — see excludeAlreadyClaimedVacationDays. This run's OWN category is
     // excluded unless the row is locked, because reconcile retires whatever this
@@ -404,6 +446,10 @@ async function collectVacationCandidatesByReason(input: {
       year: input.year,
     });
 
+    const alsoWorked = worked
+      ? leaveDaysAlsoWorked({ dates: afterLedger.datesInMonth, dayPart: row.day_part, employeeHrId: row.employee_hr_id, worked })
+      : [];
+
     drafts.push({
       category: input.category,
       sourceSystem: "vacation_balance",
@@ -416,9 +462,10 @@ async function collectVacationCandidatesByReason(input: {
       unit: "days",
       rawValue: afterLedger.daysInMonth,
       estimatedAmount,
-      calculationStatus: estimatedAmount != null ? "calculated" : "requires_review",
-      severity: "Medium",
-      reason: [
+      // requires_review is the flag, as on the CRM leave path: a day holding leave and work never looks settled.
+      calculationStatus: estimatedAmount != null && alsoWorked.length === 0 ? "calculated" : "requires_review",
+      severity: alsoWorked.length > 0 ? "Review" : "Medium",
+      reason: reasonWithDayNotes([
         input.reasonLabel,
         clipped.spansMonthBoundary
           ? `${clipped.daysInMonth} of ${totalUnpaidDays} unpaid ${plural(totalUnpaidDays, "day")} fall in this month (request runs ${startDate} to ${endDate})`
@@ -428,7 +475,7 @@ async function collectVacationCandidatesByReason(input: {
           : null,
       ]
         .filter(Boolean)
-        .join(" — "),
+        .join(" — "), alsoWorked.map(leaveAlsoWorkedNote)),
       evidence: {
         requestId: row.id,
         paymentStatus: row.payment_status,
@@ -452,6 +499,13 @@ async function collectVacationCandidatesByReason(input: {
         // request is priced below its own unpaid total.
         daysAlreadyClaimedByAnotherCandidate: afterLedger.droppedDates,
         daysInMonthBeforeLedgerCheck: afterLedger.droppedDates.length > 0 ? clipped.daysInMonth : null,
+        // Absent when no day of the leave holds work, so an ordinary leave row reads exactly as it did.
+        ...(alsoWorked.length > 0
+          ? {
+              alsoWorked: alsoWorked.map((day) => `${deductedDayLabel(day.date)}: ${day.work}`),
+              dayNotes: alsoWorked.map((day) => ({ date: day.date, note: leaveAlsoWorkedNote(day) })),
+            }
+          : {}),
       },
       // Every real in-month calendar day, not just [start, end]. The old two-date
       // form made days 2..n-1 invisible to same-day overlap detection.

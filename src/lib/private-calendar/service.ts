@@ -514,7 +514,8 @@ export async function getPrivateCalendarWorkspace(input: {
       loadFieldVisitPrivateCalendarItems(scopeHrIds, start, end, scopeEmployees.map((employee) => employee.crmId)),
       // The Phoenix CRM work the read door above does NOT carry — a team the Super Admin has not
       // started yet. Without it those days render empty and read as "No Activity Recorded".
-      loadPhoenixWorkEvidencePrivateCalendarItems(scopeHrIds, start, end),
+      // It also carries a day another manager named him on his own visits (24 Dec 2026), each listed in full here.
+      loadPhoenixWorkEvidencePrivateCalendarItems(scopeHrIds, start, end, { details: true }),
       // His OWN single visits (owner, 2026-10-19): since 16 Oct they are written to his own record,
       // which no door above reads — a manager's whole day of them rendered empty here.
       // The workspace names every visit in full (owner, 2026-10-20); the company-wide pass below stays a count.
@@ -873,7 +874,7 @@ export async function getPrivateCalendarDayEvidence(
     // Load-bearing on THIS pass above all: this is what a reviewer reads for a disputed day, and
     // without it a day the rep spent logging Phoenix CRM visits renders as "Phoenix has nothing for
     // this day" — the confident blank that makes a reviewer reject a true claim.
-    loadPhoenixWorkEvidencePrivateCalendarItems(hrIds, start, end),
+    loadPhoenixWorkEvidencePrivateCalendarItems(hrIds, start, end, { details: true }),
     // Load-bearing here for the same reason: a district manager disputing a day he spent on his own
     // single visits would otherwise be read against a blank (owner, 2026-10-19).
     loadManagerOwnVisitPrivateCalendarItems(hrIds, start, end, { details: true }),

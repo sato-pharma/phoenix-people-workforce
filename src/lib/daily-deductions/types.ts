@@ -17,6 +17,8 @@
 // exclusion, the manager/zero-signal exclusions, the vacation double-charge
 // guards) is inherited rather than re-implemented.
 
+import type { DeductionDayNote } from "@/lib/deductions/day-notes.ts";
+
 export type { DeductionsCategory } from "@/lib/deductions/types.ts";
 
 /** The daily module counts every automated category the month module collects. */
@@ -111,7 +113,10 @@ export type DailyDeductionTallyLine = {
    * release 9 and 11 November and leave the 10th. Absent when a day could not be priced alone. */
   days?: DailyDeductionDayFigure[];
   sourceSystem: string;
+  /** The shared reason, then every remark about one of the days (`dayNotes`), each once. */
   reason: string | null;
+  /** What the connector said about single days of this row; absent when it said nothing. */
+  dayNotes?: DeductionDayNote[];
   /** True when part of this row has no computable amount (usually no base salary on file). The
    * `amount` then reads 0 only because nothing could be priced — such a row is never released, so an
    * employee is never emailed "EGP 0.00" or a figure that is silently too low. */

@@ -20,7 +20,8 @@ import type { DayRecordListRow, DayRecordPickerGroup, DayRecordSaveResult } from
 import { cn } from "@/lib/utils";
 
 // PRIVATE CALENDAR DAY RECORDS — the Super Admin's own screen (owner, 2026-11-28). Three parts, in the
-// order he works them: the questions Phoenix asks him (a line's training days, a rep's conference), the
+// order he works them: the questions Phoenix asks him (a line's training days, a rep's conference, a name in a
+// colleague's note), the
 // one-step record for a group ("we all had a meeting on Thursday"), and the month's standing records.
 // Nothing here covers a day until he saves it; the AI's suggestion only pre-ticks a box.
 
@@ -51,6 +52,11 @@ async function post(body: Record<string, unknown>) {
   return payload.data;
 }
 
+function questionLabel(question: DayQuestion): string {
+  if (question.kind === "line_training") return `${question.lineName ?? "Line"} training · ${question.name}`;
+  return question.kind === "named_in_note" ? `Named by a colleague · ${question.name}` : `Conference · ${question.name}`;
+}
+
 function QuestionCard({ onAnswered, question }: { onAnswered: (message: string) => void; question: DayQuestion }) {
   const [ticked, setTicked] = useState<Set<string>>(() => new Set(question.days.filter((day) => day.suggested === true).map((day) => day.date)));
   const [busy, setBusy] = useState(false);
@@ -61,8 +67,8 @@ function QuestionCard({ onAnswered, question }: { onAnswered: (message: string) 
     setError(null);
     try {
       const result =
-        question.kind === "line_training"
-          ? await post({ action: "answer", dates: question.days.map((day) => day.date), hrId: question.hrId, kind: "line_training", ticked: [...ticked] })
+        question.kind !== "rep_named"
+          ? await post({ action: "answer", dates: question.days.map((day) => day.date), hrId: question.hrId, kind: question.kind, ticked: [...ticked] })
           : await post({
               action: "answer",
               confirm: question.days.filter((day) => ticked.has(day.date)).map((day) => day.recordId),
@@ -77,7 +83,7 @@ function QuestionCard({ onAnswered, question }: { onAnswered: (message: string) 
   }
 
   return (
-    <FormBlock label={question.kind === "line_training" ? `${question.lineName ?? "Line"} training · ${question.name}` : `Conference · ${question.name}`}>
+    <FormBlock label={questionLabel(question)}>
       <p className="text-sm leading-relaxed text-slate-700">{question.prompt}</p>
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {question.days.map((day) => (
@@ -97,7 +103,14 @@ function QuestionCard({ onAnswered, question }: { onAnswered: (message: string) 
             <span className="min-w-0 break-words">
               <span className="block font-bold text-slate-900">{dayLabel(day.date)}</span>
               {day.people ? <span className="block text-xs font-medium text-slate-500">{day.people} of the line logged Training</span> : null}
-              {day.notes.length > 0 ? <span className="mt-1 block text-xs font-normal text-slate-600">{day.notes.join(" · ")}</span> : null}
+              {day.notes.length > 0 && question.kind !== "named_in_note" ? <span className="mt-1 block text-xs font-normal text-slate-600">{day.notes.join(" · ")}</span> : null}
+              {question.kind === "named_in_note"
+                ? day.notes.map((note) => (
+                    <span className="mt-1 block text-xs font-normal text-slate-600" dir="auto" key={note}>
+                      {note}
+                    </span>
+                  ))
+                : null}
               {day.suggestionReason ? (
                 <span className="mt-1 flex items-start gap-1 text-xs font-medium text-indigo-900">
                   <Sparkles aria-hidden className="mt-0.5 h-3 w-3 shrink-0" />
@@ -244,9 +257,9 @@ export function PrivateCalendarDayRecordsWorkspace({
         {notice ? <p className="mb-3 border-l-2 border-indigo-900 bg-white px-3 py-2 text-sm text-slate-700">{notice}</p> : null}
         {!data && !loadError ? <p className="text-sm text-slate-500">Reading the month.</p> : null}
         {data && questions.length === 0 ? (
-          <p className="text-sm text-slate-500">No questions for this month. Every line training day is answered, and no rep has named anyone on a conference.</p>
+          <p className="text-sm text-slate-500">No questions for this month. Every line training day is answered, and nobody with an empty day is named on a conference or in a colleague&apos;s note.</p>
         ) : null}
-        {data && questions.length > 0 && !data.questions.aiAnswered ? (
+        {data && questions.some((question) => question.kind === "line_training") && !data.questions.aiAnswered ? (
           <p className="mb-3 text-xs text-slate-500">No suggestion this time — every day starts unticked.</p>
         ) : null}
         <div className="space-y-3">

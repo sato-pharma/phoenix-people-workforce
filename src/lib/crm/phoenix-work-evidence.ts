@@ -33,6 +33,12 @@
  *     visit, and a rep who drove to a doctor and logged him has worked whether or not his manager has
  *     approved the detour yet. The visit credits everyone named on it — the rep, and the manager,
  *     senior or product manager who stood beside him — because each of them was there.
+ *   - SOMEONE NAMED ON ANOTHER MANAGER'S OWN VISIT (`phoenix_crm_manager_visits` and its companions) PROVES
+ *     the day for the person named (24 Dec 2026). A manager's own visits live in a table of their own, and the
+ *     people he ticks under "Who went with you" were read by nobody: a regional manager named on seven visits a
+ *     district manager logged on 14 December had no record anywhere, and a full day was proposed against him.
+ *     Only people really ticked on a visit he logged — never the half-day's planned people, because a plan is
+ *     never coverage. The manager who logged it is proved by `loadManagerOwnVisitDays`, not here.
  *   - A real DAY ACTIVITY (`phoenix_crm_day_activities`) PROVES the day. All seven kinds are working
  *     time and LEAVE IS NOT AMONG THEM by the owner's own ruling (`phoenix-crm/day-activities.ts`:
  *     "LEAVE IS NOT HERE"), so there is no kind to screen out — an unapproved vacation cannot be
@@ -65,6 +71,7 @@
  */
 
 import { isDayActivity, dayActivityLabel } from "@/lib/phoenix-crm/day-activities";
+import { loadManagerVisitCompanionDays, type ManagerVisitCompanionDay } from "@/lib/phoenix-crm/server/manager-plan-readers";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -89,23 +96,55 @@ export type PhoenixWorkEvidenceDay = {
   dayActivities: string[];
   /** "I started working" presses. Carried for the reviewer; proves nothing on its own. */
   dayStarts: number;
+  /**
+   * Visits ANOTHER manager logged as his own and named this person on. Kept apart from `visits` because no
+   * reader may count one as this person's: it says he was there, nothing more. Absent when there are none.
+   */
+  withManager?: PhoenixManagerVisitEvidence;
 };
+
+/** The visits of another manager a person was named on, on one day. */
+export type PhoenixManagerVisitEvidence = {
+  /** The managers who logged them, each once. */
+  loggedByHrIds: string[];
+  visitIds: string[];
+  visits: number;
+};
+
+/** Two folds of one person-day into one: visits added up, managers and visit ids kept once each. */
+export function mergeManagerVisitEvidence(
+  left: PhoenixManagerVisitEvidence | undefined,
+  right: PhoenixManagerVisitEvidence | undefined,
+): PhoenixManagerVisitEvidence | undefined {
+  if (!left || !right) {
+    const only = left ?? right;
+    return only ? { loggedByHrIds: [...only.loggedByHrIds], visitIds: [...only.visitIds], visits: only.visits } : undefined;
+  }
+  return {
+    loggedByHrIds: [...new Set([...left.loggedByHrIds, ...right.loggedByHrIds])],
+    visitIds: [...new Set([...left.visitIds, ...right.visitIds])],
+    visits: left.visits + right.visits,
+  };
+}
 
 /**
  * Whether this day's evidence PROVES work was done — the one place that line is drawn.
  *
- * A visit or a day activity proves it. A day start alone does not: it is a press, not an outcome.
+ * A visit, a day activity or a colleague manager's visit he is named on proves it. A day start alone does not:
+ * it is a press, not an outcome.
  */
 export function phoenixWorkEvidenceProvesWorkedDay(
-  day: Pick<PhoenixWorkEvidenceDay, "dayActivities" | "visits">,
+  day: Pick<PhoenixWorkEvidenceDay, "dayActivities" | "visits" | "withManager">,
 ): boolean {
-  return day.visits > 0 || day.dayActivities.length > 0;
+  return day.visits > 0 || day.dayActivities.length > 0 || (day.withManager?.visits ?? 0) > 0;
 }
 
-/** "Phoenix CRM: 18 visits" / "Phoenix CRM: Training" / "Phoenix CRM: 4 visits · Meeting". */
+/** "Phoenix CRM: 18 visits" / "Phoenix CRM: Training" / "Phoenix CRM: 7 visits with another manager". */
 export function describePhoenixWorkEvidence(day: PhoenixWorkEvidenceDay): string {
   const parts: string[] = [];
   if (day.visits > 0) parts.push(day.visits === 1 ? "1 visit" : `${day.visits} visits`);
+  const withManager = day.withManager?.visits ?? 0;
+  if (withManager > 0) parts.push(withManager === 1 ? "1 visit with another manager" : `${withManager} visits with another manager`);
   for (const label of day.dayActivities) parts.push(label);
   if (parts.length === 0 && day.dayStarts > 0) parts.push("day started, nothing recorded after it");
   return `Phoenix CRM: ${parts.join(" · ")}`;
@@ -134,6 +173,8 @@ export function indexPhoenixWorkEvidence(
     }
     existing.visits += day.visits;
     existing.dayStarts += day.dayStarts;
+    const withManager = mergeManagerVisitEvidence(existing.withManager, day.withManager);
+    if (withManager) existing.withManager = withManager;
     for (const label of day.dayActivities) {
       if (!existing.dayActivities.includes(label)) existing.dayActivities.push(label);
     }
@@ -180,12 +221,14 @@ function storedHrId(value: string | null | undefined): string | null {
 }
 
 /**
- * Fold the three reads into one row per (hr id as stored, day). Pure, so the whole shape of the
+ * Fold the reads into one row per (hr id as stored, day). Pure, so the whole shape of the
  * evidence — who a visit credits, which kinds prove a day, how a day start is carried — is pinned by
  * a test without a database.
  */
 export function foldPhoenixWorkEvidence(input: {
   activities: readonly ActivityRow[];
+  /** Everyone named on another manager's own visit, one entry per person-day (`loadManagerVisitCompanionDays`). */
+  managerVisitCompanions?: readonly ManagerVisitCompanionDay[];
   starts: readonly StartRow[];
   visits: readonly VisitRow[];
 }): PhoenixWorkEvidenceDay[] {
@@ -230,6 +273,14 @@ export function foldPhoenixWorkEvidence(input: {
     const hrId = storedHrId(row.rep_hr_id);
     if (!date || !hrId) continue;
     dayOf(hrId, date).dayStarts += 1;
+  }
+
+  for (const row of input.managerVisitCompanions ?? []) {
+    const date = isoDay(row.date);
+    const hrId = storedHrId(row.hrId);
+    if (!date || !hrId || row.visits <= 0) continue;
+    const day = dayOf(hrId, date);
+    day.withManager = mergeManagerVisitEvidence(day.withManager, row);
   }
 
   return [...byKey.values()].sort((left, right) => left.date.localeCompare(right.date) || left.hrId.localeCompare(right.hrId));
@@ -282,7 +333,18 @@ export async function loadPhoenixWorkEvidenceDays(input: {
       );
     }
   };
-  const [visits, activities, starts] = await Promise.all([
+  const companions = async (): Promise<ManagerVisitCompanionDay[]> => {
+    try {
+      return await loadManagerVisitCompanionDays({ end, start });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
+      throw new Error(
+        `Failed to read who went on managers' own visits for work evidence: ${message}. ` +
+          "Without them a day someone worked beside another manager would be charged a deduction.",
+      );
+    }
+  };
+  const [visits, activities, starts, managerVisitCompanions] = await Promise.all([
     read<VisitRow>("visits", () =>
       supabase
         .from(PHOENIX_CRM_VISITS_TABLE)
@@ -308,7 +370,8 @@ export async function loadPhoenixWorkEvidenceDays(input: {
         .gte("started_on", start)
         .lte("started_on", end),
     ),
+    companions(),
   ]);
 
-  return foldPhoenixWorkEvidence({ activities, starts, visits });
+  return foldPhoenixWorkEvidence({ activities, managerVisitCompanions, starts, visits });
 }

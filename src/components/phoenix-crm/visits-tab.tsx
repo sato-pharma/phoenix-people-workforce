@@ -798,6 +798,7 @@ function filledReason(customer: Pick<VisitCustomerOption, "plannedOtherDays"> | 
 function AddFlow({
   canSetDayActivity,
   dayActivity,
+  dayOnly,
   onActivitySaved,
   onClose,
   onQueued,
@@ -814,6 +815,8 @@ function AddFlow({
   /** Null while the day is still loading (see VisitStart). */
   canSetDayActivity: boolean | null;
   dayActivity: DayActivityRow | null;
+  /** A regional manager's: he records his own day here and logs no visit, so there are no steps and no visit form. */
+  dayOnly: boolean;
   onActivitySaved: (activity: DayActivityRow | null, label: string) => void;
   onClose: () => void;
   /** The signal failed on the save and the phone kept the visit. */
@@ -843,12 +846,11 @@ function AddFlow({
   if (!flow.screens) {
     return (
       <CrmPanel>
-        <CrmBackBar backLabel="Visits" onBack={onClose} title="Add visit" />
-        {flow.failed ? (
-          <CrmLoadError message="Add visit could not open on this signal. Try again." onRetry={flow.retry} />
-        ) : (
-          <CrmLoading label="Opening Add visit" />
-        )}
+        <CrmBackBar backLabel="Visits" onBack={onClose} title={dayOnly ? "Record my day" : "Add visit"} />
+        {flow.failed && !dayOnly ? <CrmLoadError message="Add visit could not open on this signal. Try again." onRetry={flow.retry} /> : null}
+        {flow.failed && dayOnly ? <CrmLoadError message="Record my day could not open on this signal. Try again." onRetry={flow.retry} /> : null}
+        {!flow.failed && !dayOnly ? <CrmLoading label="Opening Add visit" /> : null}
+        {!flow.failed && dayOnly ? <CrmLoading label="Opening your day" /> : null}
       </CrmPanel>
     );
   }
@@ -897,8 +899,7 @@ function AddFlow({
   }
 
   if (step.name === "start") {
-    return shell(
-      step,
+    const start = (
       <VisitStart
         canSetDayActivity={canSetDayActivity}
         dayActivity={dayActivity}
@@ -912,9 +913,12 @@ function AddFlow({
         plannedCount={form ? customersFor("planned", form.customers).length : null}
         seatId={seatId}
         test={test}
-      />,
-      onClose,
+        visitsOpen={!dayOnly}
+      />
     );
+    // Recording a day has no steps after it, so a regional manager's screen carries no step rail.
+    if (dayOnly) return start;
+    return shell(step, start, onClose);
   }
 
   const back = <CrmBackBar backLabel="Visits" onBack={onClose} title="Add visit" />;
@@ -1349,7 +1353,10 @@ export function VisitsTab({
   // 1,034 ms on production, 24 Oct, every time the button was pressed). Opening Add visit still reads
   // it AGAIN when it was read ahead (`form.reload()` beside each `setStep` below), because the form is
   // what he picks today's customers from and it must be the one as of now, not as of the tab opening.
-  const formWanted = step !== null || (date === null && (view ? view.canAdd : guessOwn));
+  // A regional manager records his own day here and enters no visit (24 Dec 2026), so the visit form, which would
+  // refuse him, is never read for him.
+  const dayOnly = view != null && !view.canAdd && view.canSetOwnDayActivity;
+  const formWanted = (step !== null && !dayOnly) || (date === null && (view ? view.canAdd : guessOwn));
   const form = useCrmGet<VisitFormView>(formWanted ? crmUrl("/api/phoenix-crm/visits/form", { seatId, test }) : null, "form");
 
   // The visit day, learned from the server's own answer rather than from the phone's clock.
@@ -1405,6 +1412,7 @@ export function VisitsTab({
     return (
       <AddFlow
         canSetDayActivity={date !== null ? false : view ? view.canSetDayActivity || view.canSetOwnDayActivity : null}
+        dayOnly={dayOnly}
         dayActivity={date === null && view ? (view.canSetOwnDayActivity ? view.ownDayActivity : view.dayActivity) : null}
         onActivitySaved={(activity, label) => {
           closeFlow();
@@ -1464,10 +1472,10 @@ export function VisitsTab({
   }
 
   const addButton =
-    isToday && view?.canAdd ? (
+    isToday && (view?.canAdd || dayOnly) ? (
       <CrmButton onClick={openAdd} variant="primary">
         <Plus aria-hidden className="h-4 w-4" />
-        Add visit
+        {dayOnly ? "Record my day" : "Add visit"}
       </CrmButton>
     ) : null;
 

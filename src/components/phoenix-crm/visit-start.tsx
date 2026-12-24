@@ -257,6 +257,7 @@ export function VisitStart({
   plannedCount,
   seatId,
   test,
+  visitsOpen = true,
 }: {
   /**
    * The territory's own rep describes his day, and so does a district manager (on his own seat, never
@@ -284,12 +285,14 @@ export function VisitStart({
   plannedCount: number | null;
   seatId: string;
   test: boolean;
+  /** False for a regional manager, who records his own day and logs no visit: only the day's tiles are shown. */
+  visitsOpen?: boolean;
 }) {
   const [activity, setActivity] = useState<PhoenixCrmDayActivity | null>(null);
 
   return (
     <CrmPanel>
-      <CrmBackBar backLabel="Visits" onBack={onBack} title="Add visit" />
+      <CrmBackBar backLabel="Visits" onBack={onBack} title={visitsOpen ? "Add visit" : "Record my day"} />
       {activity ? (
         <ActivityEntry
           activity={activity}
@@ -303,33 +306,35 @@ export function VisitStart({
         <>
           {/* Two groups, in the order he reaches for them: a visit (almost every tap), then the day's
               record. Planned spans the phone's width — the target he hits most is the biggest one. */}
-          <CrmBlock title="A customer visit">
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <StartTarget
-                icon={CalendarCheck}
-                label="Planned visit"
-                note={
-                  plannedCount === null || planToday === null
-                    ? "A customer on today's plan"
-                    : plannedCount === 0
-                      ? // Never a bare "nobody": it says whether the plan is a draft, was sent back, or
-                        // was never started, and how many he has already placed (today-rules.ts).
-                        plannedStartEmptyNote(planToday)
-                      : `${countText(plannedCount)} on today's plan`
-                }
-                onClick={onPlanned}
-                primary
-              />
-              <StartTarget icon={Route} label="Unplanned visit" note="Out of plan, or out of list" onClick={onUnplanned} />
-              <StartTarget
-                icon={Pill}
-                label="Pharmacy visit"
-                note={pharmacyCount === null || pharmacyCount === 0 ? "No plan and no approval" : `No plan and no approval · ${countText(pharmacyCount)} on your list`}
-                onClick={onPharmacy}
-              />
-            </div>
-          </CrmBlock>
-          <CrmBlock className="border-t border-slate-100" title="Or record the day as">
+          {visitsOpen ? (
+            <CrmBlock title="A customer visit">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <StartTarget
+                  icon={CalendarCheck}
+                  label="Planned visit"
+                  note={
+                    plannedCount === null || planToday === null
+                      ? "A customer on today's plan"
+                      : plannedCount === 0
+                        ? // Never a bare "nobody": it says whether the plan is a draft, was sent back, or
+                          // was never started, and how many he has already placed (today-rules.ts).
+                          plannedStartEmptyNote(planToday)
+                        : `${countText(plannedCount)} on today's plan`
+                  }
+                  onClick={onPlanned}
+                  primary
+                />
+                <StartTarget icon={Route} label="Unplanned visit" note="Out of plan, or out of list" onClick={onUnplanned} />
+                <StartTarget
+                  icon={Pill}
+                  label="Pharmacy visit"
+                  note={pharmacyCount === null || pharmacyCount === 0 ? "No plan and no approval" : `No plan and no approval · ${countText(pharmacyCount)} on your list`}
+                  onClick={onPharmacy}
+                />
+              </div>
+            </CrmBlock>
+          ) : null}
+          <CrmBlock className={visitsOpen ? "border-t border-slate-100" : undefined} title={visitsOpen ? "Or record the day as" : "Record today as"}>
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
               {PHOENIX_CRM_DAY_ACTIVITIES.map((entry) => (
                 <StartTarget

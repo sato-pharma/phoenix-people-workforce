@@ -14,6 +14,8 @@
  *   - **Conference: ask the rep.** A rep logging a whole-day Conference names who from the line was with
  *     him; each named person gets a `pending` record (`origin = rep_named`) that covers nothing until
  *     the Super Admin confirms it.
+ *   - **A colleague's own day note that names him** (24 Dec 2026) is a question of the same kind: nothing is written
+ *     until he answers, then the ticked day is `confirmed` under that colleague's name (`origin = rep_named`).
  *   - **The Super Admin records it for a group in one step** — "we all had a meeting on Thursday": every
  *     District Sales Manager but one, ticked from groups (`origin = super_admin`, confirmed on save).
  *
@@ -194,7 +196,10 @@ export function selectStoredDayRecords(rows: readonly StoredDayRecordRow[], wind
 export function describeDayRecord(day: DayRecord): string {
   const label = DAY_RECORD_ACTIVITY_LABELS[day.activityType];
   if (day.origin === "line_training") return `Training — confirmed by the Super Admin${day.note ? `: ${day.note}` : ""}`;
-  if (day.origin === "rep_named") return `${label} — named by ${day.namedByName ?? "the rep who logged it"} on the Conference day`;
+  if (day.origin === "rep_named") {
+    // A Conference asks the rep who was with him; on any other day the name was read in the colleague's own note.
+    return `${label} — named by ${day.namedByName ?? "the rep who logged it"} ${day.activityType === "conference" ? "on the Conference day" : "in the day's own note"}`;
+  }
   return `${label} — recorded by the Super Admin${day.note ? `: ${day.note}` : ""}`;
 }
 

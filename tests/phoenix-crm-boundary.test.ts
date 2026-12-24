@@ -429,13 +429,15 @@ const ROUTE_GATES: RouteGate[] = [
   get("manager-day/best-order"),
   get("day-activities"),
   // Who from his line a rep can name on a whole-day Conference (owner, 2026-11-28): the day's own writer gate.
-  get("day-activities/companions", "create"),
-  post("day-activities", "create"),
+  // Recording a day asks `read` (24 Dec 2026): a regional manager records his own day and holds no `create`. The writer
+  // rule refuses everyone else without it (`territoryForDayWrite`, tests/phoenix-crm-dm-records-his-day.test.ts).
+  get("day-activities/companions"),
+  post("day-activities", "read"),
   // The interviews on an Interviews day (owner, 2026-10-29): the read, an add (multipart, with the CV)
   // and a remove are the day's own; opening an added CV hands back a candidate's file, so it audits.
   get("day-interviews"),
-  post("day-interviews", "create"),
-  post("day-interviews/remove", "create"),
+  post("day-interviews", "read"),
+  post("day-interviews/remove", "read"),
   exportGet("day-interviews/cv"),
   // "Show your manager you started working" (owner, 2026-10-03): the read is any reader of the
   // territory — a manager looking at whether his rep started, and on which day — while the press is

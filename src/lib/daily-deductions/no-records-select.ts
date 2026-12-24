@@ -30,14 +30,40 @@
 // (owner, 2026-11-18: two or more interviews in a half are that half worked). The Half Day (CRM)
 // tab charges the other half for reps and district managers; for everyone this connector owns, it
 // is charged here at 0.5 — before this, every reader dropped the day and nobody charged it.
+//
+// 🔴 A FIELD MANAGER'S THURSDAY IS A MORNING, SO AN EMPTY ONE IS HALF A DAY (24 Dec 2026). A regional or national
+// sales manager, a product manager and the Training Manager plan Thursday as a morning only (owner, 2026-11-01), and
+// every other Thursday in the deductions already weighs 0.5 (`fieldWorkforceDeductionDayWeight`, owner, 2026-08-02).
+// This connector charged theirs as a whole day: a regional manager's three empty Thursdays in December came to three
+// days instead of one and a half. An office employee's Thursday is a full working day and stays one.
 
+import { resolveJobFunctionRole } from "@/lib/employees/job-function.ts";
 import { logsOwnCrmVisitsTitle, isSfeManagerTitle } from "@/lib/field-workforce-compliance/eligibility.ts";
+import { isFieldWorkforceThursday } from "@/lib/field-workforce-compliance/weekend-policy.ts";
 import { canonicalHrIdKey } from "@/lib/hr-id.ts";
 import { calculateDeductionAmountFromBaseSalary } from "@/lib/deductions/calculations.ts";
 import { compactDeductionsHrId } from "@/lib/deductions/candidate-key.ts";
+import { reasonWithDayNotes } from "@/lib/deductions/day-notes.ts";
 import type { DeductionsCandidateDraft } from "@/lib/deductions/types.ts";
 
 const DISTRICT_MANAGER_TITLE = /district\s+(sales\s+)?manager/i;
+
+/** The managers this connector owns whose working Thursday is a morning (`planDayListTypes`, the manager plan's rule). */
+const MORNING_THURSDAY_ROLES: ReadonlySet<string> = new Set([
+  "Regional Manager",
+  "National Sales Manager",
+  "Product Manager",
+  "Group Product Manager",
+  "Training Manager",
+]);
+
+/** Printed on the row, so a half day beside an empty whole Thursday explains itself. */
+const MORNING_THURSDAY_NOTE = "An empty Thursday is half a day, because Thursday is a morning";
+
+/** True when an empty Thursday costs this person half a day, because the morning is all that day holds for him. */
+export function thursdayIsAMorning(jobTitle: string | null | undefined): boolean {
+  return MORNING_THURSDAY_ROLES.has(resolveJobFunctionRole(jobTitle));
+}
 
 /** One "No Activity Recorded" day, as the Private Calendar engine reports it. */
 export type NoRecordsDay = {
@@ -106,7 +132,8 @@ export function selectNoRecordsDrafts(input: {
     if (day.coveredOnlyByInterviews && !interviewHalf) continue;
     // A day another source proves was worked is never charged. Keyed compact, like the salary map.
     if (!interviewHalf && provenKey && input.provenWorkedDayKeys.has(provenKey)) continue;
-    const deductionDays = interviewHalf ? 0.5 : 1;
+    const morningOnly = isFieldWorkforceThursday(day.date) && thursdayIsAMorning(key ? input.jobTitleByCanonicalKey.get(key) : null);
+    const deductionDays = interviewHalf || morningOnly ? 0.5 : 1;
     const baseSalary = compactKey ? (input.baseSalaryByCompact.get(compactKey) ?? null) : null;
     const estimatedAmount = calculateDeductionAmountFromBaseSalary({
       baseSalary,
@@ -133,10 +160,10 @@ export function selectNoRecordsDrafts(input: {
       calculationStatus: "calculated" as const,
       reason: interviewHalf
         ? `Interviews in the ${worked} only — nothing recorded for the ${owed}: no punch, visit, approved vacation or excuse`
-        : day.description || "No records — no punch and no other activity recorded",
+        : reasonWithDayNotes(day.description || "No records — no punch and no other activity recorded", morningOnly ? [MORNING_THURSDAY_NOTE] : []),
       evidence: interviewHalf
         ? { description: day.description, interviewsCoveredHalf: interviewHalf, deductionDays }
-        : { description: day.description },
+        : { description: day.description, ...(morningOnly ? { dayNotes: [{ date: day.date, note: MORNING_THURSDAY_NOTE }], deductionDays } : {}) },
       dates: [day.date],
     } satisfies DeductionsCandidateDraft);
   }

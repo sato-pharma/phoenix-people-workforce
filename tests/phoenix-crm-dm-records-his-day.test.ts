@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { stripComments } from "./support/comment-strip.ts";
 
-import { ownDaySeat, territoryForDayWrite, type PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
+import { ownDaySeat, territoryForDayWrite, territoryForRepWrite, type PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
 import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 
 /**
@@ -120,7 +120,9 @@ function viewer(patch: Partial<PhoenixCrmViewer> = {}): PhoenixCrmViewer {
 }
 
 const repViewer = viewer({ hrId: "B-7", role: "Medical Rep", canApprove: false, ownTerritories: [REP], scopeTerritories: [REP], managerSeats: [] });
-const rsmViewer = viewer({ hrId: "B-3", role: "Regional Manager", scopeTerritories: [REP, OTHER_REP], managerSeats: [RSM] });
+// 🔴 AS HE REALLY IS: the Regional Manager role reads and approves Phoenix CRM and holds no `create`. This viewer had
+// create until 24 Dec 2026, so the suite was green while the live role was refused its own day.
+const rsmViewer = viewer({ hrId: "B-3", role: "Regional Manager", canCreate: false, scopeTerritories: [REP, OTHER_REP], managerSeats: [RSM] });
 const peerViewer = viewer({ hrId: "B-20", scopeTerritories: [OTHER_REP], managerSeats: [OTHER_DM] });
 const nsmViewer = viewer({ hrId: "B-1", role: "National Sales Manager", scopeTerritories: [NSM_REP], managerSeats: [NSM] });
 
@@ -156,12 +158,16 @@ export function runPhoenixCrmDmRecordsHisDayTests(): void {
     const regional = territoryForDayWrite(rsmViewer, REP.seatId, false);
     assert.equal(regional.seat.seatId, RSM.seatId, "never on the district manager's seat between them");
     assert.equal(regional.own, "manager");
+    assert.equal(ownDaySeat(viewer({ hrId: "B-3", role: "Regional Manager", scopeTerritories: [REP, OTHER_REP], managerSeats: [RSM] }), REP)?.seatId, RSM.seatId, "a grant of create changes nothing for him");
+    refused(() => territoryForRepWrite(rsmViewer, REP.seatId, false), /Your role cannot change/, "and his own day opens nothing else: the rep's list and plan still refuse him");
     // A national manager was named in neither word.
     assert.equal(ownDaySeat(nsmViewer, NSM_REP), null, "a national manager is not widened");
     refused(() => territoryForDayWrite(nsmViewer, NSM_REP.seatId, false), /Only the territory's rep/, "a national manager is refused");
     assert.equal(ownDaySeat(viewer({ isSuperAdmin: true }), REP), null, "the Super Admin records nothing in the field");
     refused(() => territoryForDayWrite(viewer({ isSuperAdmin: true }), REP.seatId, false), /Super Admin does not/, "and is told so by name");
-    assert.equal(ownDaySeat(viewer({ canCreate: false }), REP), null, "a role that cannot create anything records no day");
+    assert.equal(ownDaySeat(viewer({ canCreate: false }), REP), null, "a district manager still needs create");
+    refused(() => territoryForDayWrite(viewer({ canCreate: false }), REP.seatId, false), /Your role cannot/, "and is refused without it, now that the route asks only read");
+    refused(() => territoryForDayWrite(viewer({ hrId: "S-1", role: "SFE Manager", canCreate: false, managerSeats: [] }), REP.seatId, false), /Your role cannot/, "as is every reader who sits on no regional seat");
   }
 
   // ── 4. Wired through, not just decided ────────────────────────────────────────────────────────
@@ -174,6 +180,15 @@ export function runPhoenixCrmDmRecordsHisDayTests(): void {
     assert.ok(visits.includes("canSetDayActivity: date === today && canWriteAsRep(viewer, seat, isTest)"), "and the rep's own gate is untouched — the panels it guards stay the rep's");
     const tab = source("src/components/phoenix-crm/visits-tab.tsx");
     assert.ok(tab.includes("view.canSetDayActivity || view.canSetOwnDayActivity"), "the start screen unlocks the tiles for him");
+    // A regional manager enters no visit, so the way in is a button of its own and the visit form is never asked for.
+    assert.ok(tab.includes("const dayOnly = view != null && !view.canAdd && view.canSetOwnDayActivity;"), "the day screen knows a reader who only records his own day");
+    assert.ok(tab.includes("isToday && (view?.canAdd || dayOnly) ? ("), "and offers him the button");
+    assert.ok(tab.includes("(step !== null && !dayOnly) ||"), "without reading the visit form, which refuses him");
+    assert.ok(source("src/components/phoenix-crm/visit-start.tsx").includes("{visitsOpen ? ("), "and shows no visit to log");
+    for (const route of ["day-activities", "day-activities/companions", "day-interviews", "day-interviews/remove"]) {
+      const code = source(`app/api/phoenix-crm/${route}/route.ts`);
+      assert.equal(code.includes('"phoenix_crm", "create"'), false, `${route}: the grant is not the gate, or the live regional role is refused before the writer rule is asked`);
+    }
     assert.ok(tab.includes("view.canSetOwnDayActivity ? view.ownDayActivity : view.dayActivity"), "and shows HIS recorded day, not the rep's");
   }
 }

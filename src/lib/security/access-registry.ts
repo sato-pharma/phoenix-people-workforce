@@ -1168,16 +1168,18 @@ export const accessRegistry = [
   sessionApi({ methods: ["GET"], pattern: "/api/phoenix-crm/manager-day/best-order", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: false }),
   // A working day that was not a call (owner, 2026-09-26). A record only — nothing downstream reads
   // it — and the rep's own to write, exactly like his list and his plan.
+  // Recording a day asks `read`, and the writer rule decides (`territoryForDayWrite`): a regional manager records his
+  // own day and holds no `create` (24 Dec 2026). Everyone else without it is refused in the service.
   sessionApi({ methods: ["GET"], pattern: "/api/phoenix-crm/day-activities", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: false }),
-  sessionApi({ methods: ["GET"], pattern: "/api/phoenix-crm/day-activities/companions", permission: { resource: "phoenix_crm", action: "create" }, guard: "assert-permission", csrfRequired: false }),
-  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/day-activities", permission: { resource: "phoenix_crm", action: "create" }, guard: "assert-permission", csrfRequired: true }),
+  sessionApi({ methods: ["GET"], pattern: "/api/phoenix-crm/day-activities/companions", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: false }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/day-activities", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: true }),
   // The interviews on an Interviews day (owner, 2026-10-29: "if interviews attach the cvs and scheduled time").
   // The read is any reader of the territory for a recorded day, and the person recording it for today's
   // entry; adding and removing one is the day's own writer's (`territoryForDayWrite`, narrowed in the
   // service). Opening an added CV is audited like an export: a candidate's CV leaves the screen.
   sessionApi({ methods: ["GET"], pattern: "/api/phoenix-crm/day-interviews", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: false }),
-  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/day-interviews", permission: { resource: "phoenix_crm", action: "create" }, guard: "assert-permission", csrfRequired: true }),
-  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/day-interviews/remove", permission: { resource: "phoenix_crm", action: "create" }, guard: "assert-permission", csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/day-interviews", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/day-interviews/remove", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: true }),
   sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/phoenix-crm/day-interviews/cv", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: false }),
   // "Show your manager you started working" (owner, 2026-10-03): the rep's own press, before his first
   // AM visit. The service narrows the POST to the territory's own rep (`territoryForRepWrite`), the

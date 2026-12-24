@@ -24,6 +24,7 @@ import {
 } from "./calculations.ts";
 import { findDayCollisions } from "./conflict.ts";
 import { allowedDraftDateWindow } from "./cycle.ts";
+import { dayNotesDiffer } from "./day-notes.ts";
 import { dropDeductionExemptDrafts } from "./exempt-employees.ts";
 import { computeHolidayBridgeDays, isFieldForceWorkingDay, type HolidayBridgeDay } from "./holiday-bridge.ts";
 import { getConfirmedNationalHolidays } from "@/lib/vacation/national-holidays";
@@ -373,6 +374,63 @@ export async function supersedeCandidate(input: {
   }
 }
 
+type LiveCandidateRow = { candidate_key: string; category: string; day_notes: unknown; id: string; locked_at: string | null };
+
+/**
+ * A ROW ALREADY COLLECTED TAKES WHAT ITS SOURCE NOW SAYS ABOUT ITS DAYS (24 Dec 2026).
+ *
+ * The key is built on the days, so a row whose days did not move is skipped — and "work is also recorded on that day"
+ * never reached a leave collected before the visits were logged, or before the remark existed. Only the words, the
+ * evidence and the review flag are rewritten: never the days or the amount, never a row a payroll holds, and never one
+ * already decided, which says what the decision was taken on. Returns warnings; the collection never fails on it.
+ */
+async function restateDayNotes(
+  rows: ReadonlyArray<{ id: string; payload: CandidateInsertPayload }>,
+  sourceLabel: string,
+  actorHrId: string,
+): Promise<string[]> {
+  if (rows.length === 0) return [];
+  const supabase = getSupabaseAdmin();
+  const warnings: string[] = [];
+  const pending = new Set<string>();
+  for (const chunk of chunkList(rows, 100)) {
+    const { data, error } = await supabase
+      .from("deductions_decisions")
+      .select("candidate_id")
+      .in("candidate_id", chunk.map((row) => row.id))
+      .eq("decision_status", "Pending");
+    if (error) return [`${sourceLabel}: ${rows.length} ${plural(rows.length, "row")} kept an older remark: ${error.message}`];
+    for (const row of (data ?? []) as Array<{ candidate_id: string }>) pending.add(row.candidate_id);
+  }
+  for (const { id, payload } of rows) {
+    if (!pending.has(id)) continue;
+    const { error } = await supabase
+      .from("deductions_candidates")
+      .update({
+        calculation_status: payload.calculation_status,
+        evidence: payload.evidence,
+        reason: payload.reason,
+        refreshed_at: new Date().toISOString(),
+        severity: payload.severity,
+      })
+      .eq("id", id)
+      .is("locked_at", null)
+      .is("superseded_at", null);
+    if (error) {
+      warnings.push(`${sourceLabel}: ${payload.employee_name ?? payload.employee_hr_id} kept an older remark: ${error.message}`);
+      continue;
+    }
+    await writeAuditLog({
+      actorLoginId: actorHrId,
+      entityId: id,
+      entityType: "deductions_candidate",
+      newValues: { calculationStatus: payload.calculation_status, reason: payload.reason },
+      summary: "Deduction candidate reason restated by its source",
+    });
+  }
+  return warnings;
+}
+
 /**
  * Bulk insert-only sync: skips a draft whose deterministic candidate_key
  * already exists live (the unique partial index on (category, candidate_key)
@@ -444,18 +502,18 @@ export async function insertCandidateDrafts(input: {
   //    averages 145 and reaches 367. A flat 200-row chunk therefore built a
   //    ~73 KB URL and the request died as `TypeError: fetch failed`, which
   //    (correctly) failed the run closed and collected nothing.
-  const alreadyLive = new Set<string>();
+  const alreadyLive = new Map<string, LiveCandidateRow>();
   let probeFailed = false;
 
   const probeChunk = async (chunk: CandidateInsertPayload[]): Promise<boolean> => {
     const probe = await supabase
       .from("deductions_candidates")
-      .select("category, candidate_key")
+      .select("id, category, candidate_key, locked_at, day_notes:evidence->dayNotes")
       .in("candidate_key", chunk.map((payload) => payload.candidate_key))
       .is("superseded_at", null);
     if (!probe.error) {
-      for (const row of (probe.data ?? []) as Array<{ category: string; candidate_key: string }>) {
-        alreadyLive.add(pairKey(row.category, row.candidate_key));
+      for (const row of (probe.data ?? []) as unknown as LiveCandidateRow[]) {
+        alreadyLive.set(pairKey(row.category, row.candidate_key), row);
       }
       return true;
     }
@@ -482,13 +540,18 @@ export async function insertCandidateDrafts(input: {
   // and guessing here would either double-insert or silently skip real rows.
   if (probeFailed) return { created: 0, skippedExisting, warnings };
 
-  const toInsert = deduped.filter((payload) => {
-    if (alreadyLive.has(pairKey(payload.category, payload.candidate_key))) {
-      skippedExisting += 1;
-      return false;
+  const toInsert: CandidateInsertPayload[] = [];
+  const restated: Array<{ id: string; payload: CandidateInsertPayload }> = [];
+  for (const payload of deduped) {
+    const live = alreadyLive.get(pairKey(payload.category, payload.candidate_key));
+    if (!live) {
+      toInsert.push(payload);
+      continue;
     }
-    return true;
-  });
+    skippedExisting += 1;
+    if (!live.locked_at && dayNotesDiffer({ dayNotes: live.day_notes }, payload.evidence)) restated.push({ id: live.id, payload });
+  }
+  warnings.push(...(await restateDayNotes(restated, input.sourceLabel, input.createdBy)));
 
   // 3. Bulk insert. A chunk that trips the unique index (another run racing us)
   //    is retried row-by-row so one collision cannot discard its whole chunk.
