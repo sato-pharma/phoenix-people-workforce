@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { valueAfterTyping } from "@/lib/sales/typed-option";
 import { placeOptionList, type OptionListPlacement } from "@/lib/ui/option-list-placement";
 
 /**
@@ -28,6 +29,8 @@ export function MappingCombobox({
   const [searchQuery, setSearchQuery] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  // The choice the box held when it was opened, kept while a search names nothing.
+  const heldRef = useRef(value);
 
   // The list follows its box while the page scrolls, and is not drawn while the box is out of sight or
   // under the top bar. The hit-test at the box's centre answers both.
@@ -68,6 +71,14 @@ export function MappingCombobox({
     setOpen(true);
   }
 
+  function typed(text: string) {
+    setSearchQuery(text);
+    if (!text.trim()) heldRef.current = "";
+    const next = valueAfterTyping(text, heldRef.current, options);
+    if (next !== value) onChange(next);
+    openDropdown();
+  }
+
   const q = searchQuery.toLowerCase();
   const filtered = q
     ? options.filter((o) => o.code.toLowerCase().includes(q) || o.name.toLowerCase().includes(q)).slice(0, 50)
@@ -80,8 +91,8 @@ export function MappingCombobox({
         disabled={disabled}
         className={phxFieldClassName}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
-        onChange={(e) => { setSearchQuery(e.target.value); onChange(e.target.value); openDropdown(); }}
-        onFocus={() => { setSearchQuery(""); openDropdown(); }}
+        onChange={(e) => typed(e.target.value)}
+        onFocus={() => { heldRef.current = value; setSearchQuery(""); openDropdown(); }}
         placeholder={placeholder}
         value={displayValue}
       />
@@ -95,7 +106,7 @@ export function MappingCombobox({
           ref={listRef}
           style={pos}
         >
-          {filtered.length === 0 ? <p className="p-2 text-xs text-phx-ink-soft">No results</p> : null}
+          {filtered.length === 0 ? <p className="p-2 text-xs text-phx-ink-soft">{options.length ? "No results" : "The list did not load. Refresh the page."}</p> : null}
           {filtered.map((o) => (
             <button
               className="flex w-full min-w-0 items-start gap-3 px-3 py-1.5 text-left hover:bg-phx-accent-soft"
