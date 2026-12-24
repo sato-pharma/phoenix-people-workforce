@@ -56,6 +56,7 @@ import { humanizeCode } from "@/lib/format/code-label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxWhatsAppShareButtonClassName, phxWhatsAppSendButtonClassName } from "@/components/ui/brand-tokens";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { useDetailUnderList } from "@/components/ui/use-detail-under-list";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
@@ -819,6 +820,9 @@ export function AccessControlManager({
     }
   }
 
+  // Below the wide layout the editor sits above a long table, out of sight of the row pressed.
+  const [editorRef, showEditor] = useDetailUnderList<HTMLFormElement>();
+
   function editUser(user: AccessUserRow) {
     if (!canManageUsers) {
       setError("You do not have permission to edit users.");
@@ -835,6 +839,7 @@ export function AccessControlManager({
       role: user.role,
       salesScopeOverride: user.salesScopeOverride ?? "",
     });
+    showEditor();
   }
 
   const users = data?.users ?? [];
@@ -1376,7 +1381,7 @@ export function AccessControlManager({
                 </div>
               )}
 
-              <form className="grid gap-5 px-5 py-5" onSubmit={saveUser}>
+              <form className="grid scroll-mt-28 gap-5 px-5 py-5" onSubmit={saveUser} ref={editorRef}>
                 <div className="space-y-4">
                   <div className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">Identity</div>
                   <div className="grid gap-3">

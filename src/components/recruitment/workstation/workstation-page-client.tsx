@@ -576,7 +576,7 @@ export function WorkstationPageClient({
               ? "Every CV for this seat — filed to its folder, chosen on WhatsApp, or named in an email. Why each one is here is printed under their name."
               : whatsAppSearchLabel
                 ? whatsAppSearchSubtitle(whatsAppSearchLabel)
-                : "The whole pool, sorted by what has been decided. Narrow it to one pile, or to one vacant seat, from the work queue on the left."
+                : "The whole pool, sorted by what has been decided. Narrow it to one pile, or to one vacant seat, from the work queue."
           }
           title={pileTitle}
         />

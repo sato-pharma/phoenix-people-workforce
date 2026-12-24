@@ -7,6 +7,7 @@ import { AlertCircle, CheckCircle2, Eye, Save, Send, ToggleLeft, ToggleRight } f
 import type { TelegramTemplateView } from "@/lib/notifications/telegram-templates";
 import { insertTelegramPlaceholder } from "@/lib/notifications/telegram-template-placeholders";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { useDetailUnderList } from "@/components/ui/use-detail-under-list";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
 import {
   phxFieldClassName,
@@ -100,7 +101,10 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
   const titleRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
+  const [editorRef, showEditor] = useDetailUnderList<HTMLElement>();
+
   function selectTemplate(template: TelegramTemplateView) {
+    showEditor();
     setSelectedKey(template.templateKey);
     setDraft(createDraft(template));
     setPreview({
@@ -331,7 +335,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
           </div>
         </section>
 
-        <section className="rounded border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="scroll-mt-24 rounded border border-slate-200 bg-white p-5 shadow-sm" ref={editorRef}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Edit Template</p>

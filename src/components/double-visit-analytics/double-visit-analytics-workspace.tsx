@@ -56,6 +56,7 @@ import { entryCountBucket, entryPeriodLabel } from "@/lib/double-visit-analytics
 import { visitLogPerDoubleVisitor } from "@/lib/double-visit-analytics/chain-visitors";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { useDetailUnderList } from "@/components/ui/use-detail-under-list";
 
 type Tab = "summary" | "managers" | "mr-status" | "trends";
 type PeriodFilter = "ALL" | "AM" | "PM" | "Pharmacies";
@@ -853,6 +854,11 @@ export function DoubleVisitAnalyticsWorkspace({
 }) {
   const [activeTab, setActiveTab] = useState<Tab>("summary");
   const [selectedManagerKey, setSelectedManagerKey] = useState<string>("");
+  const [profileRef, showProfile] = useDetailUnderList();
+  const chooseManager = (key: string) => {
+    setSelectedManagerKey(key);
+    if (key) showProfile();
+  };
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("ALL");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("ALL");
   const [sortKey, setSortKey] = useState<SortKey>("totalDvs");
@@ -1436,7 +1442,7 @@ export function DoubleVisitAnalyticsWorkspace({
                 <button
                   key={m.managerHrId}
                   type="button"
-                  onClick={() => setSelectedManagerKey(selectedManagerKey === mKey ? "" : mKey)}
+                  onClick={() => chooseManager(selectedManagerKey === mKey ? "" : mKey)}
                   className={[
                     "w-full border-t border-slate-100 px-4 py-3 text-left transition-colors hover:bg-slate-50",
                     selectedManagerKey === mKey ? "bg-orange-50 border-l-2 border-l-phx-accent" : "",
@@ -1466,11 +1472,11 @@ export function DoubleVisitAnalyticsWorkspace({
           </Card>
 
           {/* Manager profile panel */}
-          <div className="space-y-4">
+          <div className="scroll-mt-24 space-y-4" ref={profileRef}>
             {!selectedManagerKey ? (
               <Card className="rounded border border-slate-200 bg-white p-8 text-center shadow-sm">
                 <Users className="mx-auto h-10 w-10 text-slate-300" />
-                <p className="mt-3 text-sm font-semibold text-slate-500">Select a manager on the left to see their full DV profile.</p>
+                <p className="mt-3 text-sm font-semibold text-slate-500">Choose a manager to see their full double-visit profile.</p>
               </Card>
             ) : managerProfile ? (
               <>
