@@ -986,10 +986,15 @@ function RepTile({
       <div aria-hidden="true" className={`h-0.5 w-full ${rail ?? "bg-slate-300"}`} />
       {/* A container, so what fits in the tile is decided by the TILE's width, not the window's. */}
       <div className="@container flex flex-1 flex-col p-3">
-        <div className="flex items-baseline gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-phx-sm font-bold uppercase tracking-[0.1em] text-slate-500">{label}</span>
+          {/* "ACHIEVEMENT" beside "NOV 2026" ran 6px past the card's own edge on a 375px phone (measured
+              24 Dec 2026). The month always stands; its year waits for a tile wide enough to hold both. */}
           {meta && (
-            <span className="ml-auto whitespace-nowrap text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-400">{meta}</span>
+            <span className="ml-auto whitespace-nowrap text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-500">
+              {meta.replace(/ \d{4}$/, "")}
+              <span className="hidden @[172px]:inline">{/ \d{4}$/.exec(meta)?.[0]}</span>
+            </span>
           )}
         </div>
         <div className="mt-2">{children}</div>
@@ -1030,6 +1035,9 @@ function RepPercent({ pct, note }: { pct: number; note?: React.ReactNode }) {
  *   - Below  (yellow) — seen at least once but FEWER times than planned (`underDoctors`).
  * The colours are the house emerald / rose / amber, the same scale every other tone on this page
  * uses, so a red here means the same as a red anywhere else.
+ *
+ * The count LEADS its row. This tile is the right-hand one on a phone, and a count at its right edge
+ * sat under the floating "+" button, so a rep could read "EXACT" but not how many (24 Dec 2026).
  */
 function RepFrequencyBreakdown({ exact, above, below }: { exact: number; above: number; below: number }) {
   const rows: { label: string; value: number; tone: string }[] = [
@@ -1040,9 +1048,9 @@ function RepFrequencyBreakdown({ exact, above, below }: { exact: number; above: 
   return (
     <dl className="mt-2.5 space-y-1 border-t border-slate-100 pt-2">
       {rows.map((r) => (
-        <div className="flex items-baseline justify-between gap-2" key={r.label}>
+        <div className="flex flex-row-reverse items-baseline justify-end gap-2" key={r.label}>
           <dt className={`text-phx-xs font-bold uppercase tracking-[0.08em] ${r.tone}`}>{r.label}</dt>
-          <dd className={`text-phx-base font-bold tabular-nums ${r.tone}`}>{r.value}</dd>
+          <dd className={`min-w-6 text-phx-base font-bold tabular-nums ${r.tone}`}>{r.value}</dd>
         </div>
       ))}
     </dl>
@@ -1076,12 +1084,12 @@ function RepCallHalf({
   return (
     <div className="relative min-w-0 pl-3">
       <div aria-hidden="true" className={`absolute inset-y-0 left-0 w-0.5 ${tone?.rail ?? "bg-slate-300"}`} />
-      <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="w-7 shrink-0 text-phx-sm font-black tracking-[0.06em] text-slate-900">{code}</span>
+      <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 @[13rem]:gap-x-2">
+        <span className="w-6 shrink-0 text-phx-sm font-black tracking-[0.06em] text-slate-900">{code}</span>
         <span className={`text-[26px] font-bold leading-none tracking-[-0.02em] tabular-nums ${tone?.text ?? "text-slate-700"}`}>
           {rate.toFixed(1)}
         </span>
-        <span className="text-phx-sm font-semibold tabular-nums text-slate-500">
+        <span className="whitespace-nowrap text-phx-xs font-semibold tabular-nums text-slate-500 @[13rem]:text-phx-sm">
           {target != null ? `of ${target}` : "no target"}
         </span>
         {/* Only where the tile itself has room for it (a container query on RepTile's body): the

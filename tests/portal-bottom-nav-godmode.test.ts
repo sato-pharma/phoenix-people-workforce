@@ -318,6 +318,24 @@ export function runPortalBottomNavGodmodeTests() {
     "the button is rendered from the bar, so it inherits the focus-mode guard and the shell's square corners for free",
   );
 
+  // A phone shows ONE "+" (24 Dec 2026): the top bar's copy of the same list starts at `sm`. Side by side
+  // they squeezed the role label to ~85px, where four lines ran out of the 54px bar.
+  assert.match(
+    layoutStripped,
+    /<div className="relative hidden shrink-0 sm:block" ref=\{ref\}>\s*<button\s+aria-expanded=\{open\}\s+aria-haspopup="menu"\s+aria-label="New — start something"/,
+    "the top bar's + New is off on a phone — the floating button is the phone's one plus",
+  );
+  assert.match(
+    layoutStripped,
+    /max-sm:group-has-\[\[data-offline\]\]\/identity:hidden/,
+    "offline on a phone the warning has the bar to itself — with the role under it the text ran out of the bar",
+  );
+  // The rep's Frequency tile sits under the floating button, so its counts lead their rows.
+  const commandCenter = stripComments(readFileSync("src/components/employee-portal/portal-command-center.tsx", "utf8"));
+  const breakdown = /function RepFrequencyBreakdown[\s\S]*?\n\}/.exec(commandCenter.replace(/\r\n/g, "\n"))?.[0] ?? "";
+  assert.match(breakdown, /flex-row-reverse[^"]*justify-end/, "Exact / Above / Below print the count first, clear of the floating button");
+  assert.doesNotMatch(breakdown, /justify-between/, "a count at the tile's right edge is hidden by the floating button on a phone");
+
   // ── 7. The two bottom reservations must agree, and both must clear bar + gap + button ────────
   // They cover DIFFERENT widths: the CSS rule stops at 767px, the <main> class runs at every width,
   // so the 768–1023px band — where the bar is still on screen — is served by the class alone. If
