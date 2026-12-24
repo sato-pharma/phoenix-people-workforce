@@ -10,7 +10,7 @@ import { ROBOT_ACTOR } from "../src/lib/mailbox-offboarding/robot/safety.ts";
 import { mailboxRobotsRunFailure } from "../src/lib/new-hire-mailbox/robot/robots-run-verdict.ts";
 import { telegramNotificationText } from "../src/lib/notifications/telegram.ts";
 import { findAccessRegistryEntry } from "../src/lib/security/access-registry.ts";
-import { readAllMailboxes, type MailboxListPage } from "../src/lib/turbify/mailbox-list.ts";
+import { readAllMailboxes, type MailboxList, type MailboxListPage } from "../src/lib/turbify/mailbox-list.ts";
 import {
   MAILBOX_WATCH_PATH,
   runMailboxWatchPass,
@@ -20,6 +20,7 @@ import {
 import {
   checkMailboxList,
   mailboxMissingNotice,
+  mailboxNeverOpenedNotice,
   peopleWithoutMailbox,
   type MailboxHolder,
 } from "../src/lib/turbify/missing-mailboxes.ts";
@@ -38,6 +39,8 @@ function consoleList(options: {
   count: number;
   /** What the second button beside the label really is, when the page is not laid out as expected. */
   next?: "in a row" | "a password key" | "missing";
+  /** The mailboxes the console shows as Pending. */
+  pending?: number[];
   /** Rows of this page that never draw. */
   shortPage?: number;
   /** Reads after a press that still answer with the page before it. */
@@ -79,7 +82,7 @@ function consoleList(options: {
     $$eval: async (_selector, read) =>
       read(
         rows().map((index) => {
-          const cells = ["Somebody", ` ${box(index).toUpperCase()} `, "Add", "Active"].map((textContent) => ({ textContent }));
+          const cells = ["Somebody", ` ${box(index).toUpperCase()} `, "Add", options.pending?.includes(index) ? "Pending" : "Active"].map((textContent) => ({ textContent }));
           return { querySelectorAll: () => cells, textContent: cells.map((cell) => cell.textContent).join("") };
         }) as unknown as Element[],
       ),
@@ -106,12 +109,13 @@ function consoleList(options: {
 /** 1. THE WHOLE LIST OR NOTHING, and nothing pressed but "next page". */
 export async function runMailboxListReaderTests() {
   for (const slowReads of [0, 3]) {
-    const list = consoleList({ count: 207, slowReads });
+    const list = consoleList({ count: 207, pending: [3, 150, 206], slowReads });
     const read = await list.read();
-    assert.deepEqual(read, Array.from({ length: 207 }, (_, index) => box(index)), "every mailbox once, in lower case");
+    assert.deepEqual(read.addresses, Array.from({ length: 207 }, (_, index) => box(index)), "every mailbox once, in lower case");
+    assert.deepEqual(read.neverOpened, [box(3), box(150), box(206)], "and the Pending ones, from every page");
     assert.equal(list.nexts(), 20, "207 mailboxes are 21 pages, so 20 presses");
   }
-  assert.equal((await consoleList({ count: 7 }).read()).length, 7, "a list of one page presses nothing");
+  assert.deepEqual(await consoleList({ count: 1 }).read(), { addresses: [box(0)], neverOpened: [] }, "a list of one page presses nothing");
 
   await assert.rejects(consoleList({ count: 207, shortPage: 4 }).read(), /could not be read in full \(40 of 207\).*Nobody was compared/, "a page that never draws whole");
   await assert.rejects(
@@ -144,7 +148,7 @@ const holder = (hrId: string, change: Partial<MailboxHolder> = {}): MailboxHolde
 /** 2. WHO IS WATCHED: everybody who works here, and nobody else. */
 export function runMailboxWatchWhoTests() {
   const missing = (person: MailboxHolder, addresses: string[] = ["somebody.else@satopharma.com"]) =>
-    peopleWithoutMailbox({ addresses, people: [person], todayIso: TODAY }).missing.length === 1;
+    peopleWithoutMailbox({ list: { addresses, neverOpened: [] }, people: [person], todayIso: TODAY }).missing.length === 1;
 
   assert.equal(missing(holder("T-1")), true, "a current employee with no mailbox on the list");
   assert.equal(missing(holder("T-1"), ["T-1@SatoPharma.com "]), false, "the same address in another case is the same mailbox");
@@ -161,10 +165,24 @@ export function runMailboxWatchWhoTests() {
   for (const workEmail of [null, "", "somebody@example.com"]) {
     assert.equal(missing(holder("T-1", { workEmail })), false, "no company address, so no company mailbox to lose");
   }
-  assert.equal(peopleWithoutMailbox({ addresses: [], people: [holder("T-1"), holder("T-2", { employmentStatus: "resigned" })], todayIso: TODAY }).watched, 1);
+  const nothing: MailboxList = { addresses: [], neverOpened: [] };
+  assert.equal(peopleWithoutMailbox({ list: nothing, people: [holder("T-1"), holder("T-2", { employmentStatus: "resigned" })], todayIso: TODAY }).watched, 1);
+
+  // A Pending mailbox is on the list and takes no mail. The same people are watched for it.
+  const pending = (person: MailboxHolder, neverOpened = ["T-1@SatoPharma.com "]) => {
+    const list = { addresses: ["t-1@satopharma.com", "at-1@satopharma.com"], neverOpened };
+    const found = peopleWithoutMailbox({ list, people: [person], todayIso: TODAY });
+    assert.equal(found.missing.length, 0, "a mailbox that is on the list is never called missing");
+    return found.neverOpened.length === 1;
+  };
+  assert.equal(pending(holder("T-1")), true, "on the list, and never opened");
+  assert.equal(pending(holder("T-1"), ["at-1@satopharma.com"]), false, "somebody else's was never opened, not theirs");
+  assert.equal(pending(holder("T-1", { employmentStatus: "resigned" })), false, "a leaver's unopened mailbox is not news");
+  assert.equal(pending(holder("T-1", { hireDate: "2026-12-10" })), false, "a joiner still has time to open it");
 
   // Read as Telegram sends it: one block, cut without a word at its own limit.
   const sent = (people: MailboxHolder[]) => telegramNotificationText(mailboxMissingNotice(people));
+  const unopened = (people: MailboxHolder[]) => telegramNotificationText(mailboxNeverOpenedNotice(people));
   assert.equal(
     sent([holder("T-1")]),
     "Colleague T-1 has no company mailbox\n\n"
@@ -173,7 +191,17 @@ export function runMailboxWatchWhoTests() {
       + "This message comes once a week until it is back.",
   );
   assert.match(sent([holder("T-1"), holder("T-2")]), /^2 current employees [\s\S]*lost: Colleague T-1 \(t-1@satopharma\.com\), Colleague T-2 \(t-2@satopharma\.com\)\. A mailbox/);
+  assert.equal(
+    unopened([holder("T-1")]),
+    "Colleague T-1's company mailbox was never opened\n\n"
+      + "Colleague T-1 (t-1@satopharma.com) works here, and this mailbox was made in Turbify but never opened, so every email to it is lost. "
+      + "To fix it, open https://ecp.turbify.com/satopharma.com, search for the address, press Resend invitation (the envelope) and send it to the person's own personal email. "
+      + "They open the link, accept Yahoo's terms and choose a password. "
+      + "This message comes once a week until it is opened.",
+  );
+  assert.match(unopened([holder("T-1"), holder("T-2")]), /^2 company mailboxes were never opened\n\n[\s\S]*lost: Colleague T-1 \(t-1@satopharma\.com\), Colleague T-2 /);
   const long = { displayName: "A Colleague With Four Very Long Names", workEmail: "a.colleague.with.a.very.long.address@satopharma.com" };
+  assert.match(unopened(Array.from({ length: 34 }, (_, index) => holder(`T-${index}`, long))), / and 14 more\. .*until they are opened\.$/);
   assert.match(
     sent(Array.from({ length: 34 }, (_, index) => holder(`T-${index}`, long))),
     /^34 current employees [\s\S]* and 14 more\. .*until they are back\.$/,
@@ -204,15 +232,16 @@ const database = (employees: Row[], admin = true): StandIn => ({
 /** 3. HE IS TOLD ONCE A WEEK, never by email, and a check that could not be made never reads as "all well". */
 export async function runMailboxWatchTellingTests() {
   const all = [employee("T-1"), employee("T-2"), employee("T-3"), employee("T-4", { employment_status: "resigned", last_working_date: "2026-11-30" })];
-  const list = (...ids: string[]) => ids.map((id) => `${id}@satopharma.com`);
+  const addresses = (ids: string[]) => ids.map((id) => `${id}@satopharma.com`);
+  const list = (...ids: string[]): MailboxList => ({ addresses: addresses(ids), neverOpened: [] });
 
   const standIn = database(all);
   const told = () => standIn.tables.notification_events!.map((row) => row.subject);
   await withPostgrestStandIn(standIn, async (seen) => {
-    assert.deepEqual(await checkMailboxList(list("t-1", "t-2", "t-3"), NOW), { missing: 0, watched: 3 });
+    assert.deepEqual(await checkMailboxList(list("t-1", "t-2", "t-3"), NOW), { missing: 0, neverOpened: 0, watched: 3 });
     assert.equal(seen.filter((entry) => entry.kind === "write").length, 0, "everybody has one: nothing is written and nobody is told");
 
-    assert.deepEqual(await checkMailboxList(list("t-1", "t-3"), NOW), { missing: 1, watched: 3 });
+    assert.deepEqual(await checkMailboxList(list("t-1", "t-3"), NOW), { missing: 1, neverOpened: 0, watched: 3 });
     await checkMailboxList(list("t-1", "t-3"), new Date("2026-12-25T06:21:00Z"));
     assert.deepEqual(told(), ["Colleague T-2 has no company mailbox"], "the next morning of the same week says nothing new");
 
@@ -227,8 +256,28 @@ export async function runMailboxWatchTellingTests() {
   const channels = standIn.tables.notification_deliveries!.map((row) => row.channel);
   assert.ok(channels.includes("telegram") && !channels.includes("email"), `Telegram and never email: ${channels.join()}`);
 
+  // Never opened: everybody's mailbox is there, and one message a week whoever is on it.
+  const second = database(all);
+  const said = () => second.tables.notification_events!.map((row) => row.subject);
+  const withUnopened = (...ids: string[]): MailboxList => ({ addresses: addresses(["t-1", "t-2", "t-3", "t-4"]), neverOpened: addresses(ids) });
+  await withPostgrestStandIn(second, async (seen) => {
+    assert.deepEqual(await checkMailboxList(withUnopened("t-1", "t-2", "t-4"), NOW), { missing: 0, neverOpened: 2, watched: 3 });
+    assert.deepEqual(said(), ["2 company mailboxes were never opened"], "the two who work here, not the leaver");
+    await checkMailboxList(withUnopened("t-2"), new Date("2026-12-25T06:21:00Z"));
+    await checkMailboxList(withUnopened("t-2", "t-3"), new Date("2026-12-26T06:21:00Z"));
+    assert.equal(said().length, 1, "one opening theirs, or another falling due, brings no second message that week");
+    await checkMailboxList(withUnopened("t-2"), new Date("2026-12-28T06:21:00Z"));
+    assert.deepEqual(said().slice(1), ["Colleague T-2's company mailbox was never opened"], "the week after, whoever is left");
+
+    const both: MailboxList = { addresses: addresses(["t-1", "t-2"]), neverOpened: addresses(["t-2"]) };
+    assert.deepEqual(await checkMailboxList(both, new Date("2027-01-05T06:21:00Z")), { missing: 1, neverOpened: 1, watched: 3 });
+    assert.deepEqual(said().slice(2).sort(), ["Colleague T-2's company mailbox was never opened", "Colleague T-3 has no company mailbox"], "each has its own fix, so each has its own message");
+    assert.ok(!seen.some((entry) => entry.table === "notification_outbox"), "never an email");
+  });
+
   await withPostgrestStandIn(database(all, false), async () => {
     await assert.rejects(checkMailboxList(list("t-1"), NOW), /nobody to tell/);
+    await assert.rejects(checkMailboxList(withUnopened("t-1"), NOW), /nobody to tell/);
   });
   await withPostgrestStandIn(database([]), async () => {
     await assert.rejects(checkMailboxList(list("t-1"), NOW), /no mailbox was compared/, "no employees read is a failed read");
@@ -251,11 +300,12 @@ async function withEnv(values: Record<string, string>, body: () => Promise<void>
 
 /** 4. THE ROBOT'S HALF: one sign-in for both, and every failure is said. */
 export async function runMailboxWatchPassTests() {
+  const found: MailboxList = { addresses: [box(1), box(2)], neverOpened: [box(2)] };
   const consoleWith = (change: Partial<TurbifyListingDriver> = {}) => {
     const log: string[] = [];
     const driver: TurbifyListingDriver = {
       close: async () => void log.push("close"),
-      listMailboxes: async () => (log.push("list"), [box(1), box(2)]),
+      listMailboxes: async () => (log.push("list"), found),
       resetPassword: async () => assert.fail("the watch resets nothing"),
       signIn: async () => void log.push("sign in"),
       ...change,
@@ -268,12 +318,12 @@ export async function runMailboxWatchPassTests() {
   const robot = await session.borrow();
   await robot.signIn();
   await robot.close();
-  const sent: string[][] = [];
-  const send = async (addresses: readonly string[]) => (sent.push([...addresses]), { missing: 1 });
+  const sent: MailboxList[] = [];
+  const send = async (list: MailboxList) => (sent.push(list), { missing: 1, neverOpened: 1 });
   const report = await runMailboxWatchPass({ enabled: true, openConsole: session.borrow, send });
   await session.end();
-  assert.deepEqual(report, { enabled: true, error: null, missing: 1, seen: 2 });
-  assert.deepEqual(sent, [[box(1), box(2)]]);
+  assert.deepEqual(report, { enabled: true, error: null, missing: 1, neverOpened: 1, seen: 2 });
+  assert.deepEqual(sent, [found]);
   assert.deepEqual(log, ["open", "sign in", "list", "close"], "one browser and one sign-in, closed at the end and not by the first borrower");
 
   const quiet = consoleWith();
@@ -306,13 +356,13 @@ export async function runMailboxWatchPassTests() {
     const calls: Array<{ init: RequestInit; url: string }> = [];
     const answer = (status: number) => async (url: string, init: RequestInit) => {
       calls.push({ init, url });
-      return Response.json({ missing: 2 }, { status });
+      return Response.json({ missing: 2, neverOpened: 3, success: true }, { status });
     };
-    assert.deepEqual(await sendMailboxListToWebsite([box(1)], answer(200)), { missing: 2 });
+    assert.deepEqual(await sendMailboxListToWebsite(found, answer(200)), { missing: 2, neverOpened: 3 });
     assert.equal(calls[0]!.url, "https://phoenix.test/api/internal/mailbox-watch");
     assert.equal(new Headers(calls[0]!.init.headers).get("authorization"), `Bearer ${SECRET}`);
-    assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { addresses: [box(1)] });
-    await assert.rejects(sendMailboxListToWebsite([box(1)], answer(500)), /answered 500.*did not finish/);
+    assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), found);
+    await assert.rejects(sendMailboxListToWebsite(found, answer(500)), /answered 500.*did not finish/);
   });
 
   // The route runs them in this order, on the shared console, and closes it before the next robot's browser.
@@ -337,7 +387,9 @@ export async function runMailboxWatchRouteTests() {
   await withEnv({ CRON_SECRET: SECRET, PHOENIX_PROCESS_ROLE: "web" }, async () => {
     assert.equal((await post({ addresses: [box(1)] }, null)).status, 401);
     assert.equal((await post({ addresses: [box(1)] }, "wrong")).status, 401);
-    for (const body of [null, {}, { addresses: [] }, { addresses: "x@satopharma.com" }, { addresses: [box(1), 7] }, { addresses: [box(1), "x@example.com"] }]) {
+    const lists = [null, {}, { addresses: [] }, { addresses: "x@satopharma.com" }, { addresses: [box(1), 7] }, { addresses: [box(1), "x@example.com"] }];
+    const unopenedLists = [box(1), [7], ["x@example.com"]].map((neverOpened) => ({ addresses: [box(1)], neverOpened }));
+    for (const body of [...lists, ...unopenedLists]) {
       assert.equal((await post(body)).status, 400, JSON.stringify(body));
     }
     const people = [employee("T-1"), employee("T-2"), employee("T-3", { employment_status: "resigned", last_working_date: "2025-12-01" })];
@@ -359,9 +411,16 @@ export async function runMailboxWatchRouteTests() {
     const addresses = ["t-1@satopharma.com", "t-3@satopharma.com"];
     await withPostgrestStandIn(standIn, async () => {
       const answer = await post({ addresses });
-      assert.deepEqual([answer.status, await answer.json()], [200, { dueForDeletion: 1, missing: 1, success: true, watched: 2 }]);
+      assert.deepEqual([answer.status, await answer.json()], [200, { dueForDeletion: 1, missing: 1, neverOpened: 0, success: true, watched: 2 }], "a list from the version before, with no unopened part");
     });
     assert.deepEqual(events(standIn), ["employee_mailbox_missing", "mailboxes_due_for_deletion"], "one list, two readings of it");
+
+    const third = database(people);
+    await withPostgrestStandIn(third, async () => {
+      const answer = await post({ addresses: ["t-1@satopharma.com", "t-2@satopharma.com"], neverOpened: ["t-2@satopharma.com"] });
+      assert.equal((await answer.json()).neverOpened, 1);
+    });
+    assert.deepEqual(third.tables.notification_events!.map((row) => row.subject), ["Colleague T-2's company mailbox was never opened"]);
 
     const unreadable = { ...database(people), failReads: { mailbox_offboarding_tasks: { body: { message: "unreadable" }, status: 400 } } };
     await withPostgrestStandIn(unreadable, async () => {

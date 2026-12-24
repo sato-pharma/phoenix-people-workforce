@@ -8,6 +8,8 @@
 import type { TurbifyListingDriver } from "@/lib/mailbox-offboarding/robot/driver";
 import { logError, logInfo } from "@/lib/observability/log";
 
+import type { MailboxList } from "./mailbox-list";
+
 export const MAILBOX_WATCH_PATH = "/api/internal/mailbox-watch";
 
 /**
@@ -37,46 +39,50 @@ export type MailboxWatchReport = {
   /** Set when the list could not be read, or the website could not be told. The heartbeat turns red on it. */
   error: string | null;
   missing: number;
+  neverOpened: number;
   seen: number;
 };
 
+type WebsiteAnswer = Pick<MailboxWatchReport, "missing" | "neverOpened">;
+
 export async function sendMailboxListToWebsite(
-  addresses: readonly string[],
+  list: MailboxList,
   fetchImpl: (url: string, init: RequestInit) => Promise<Response> = fetch,
-): Promise<{ missing: number }> {
+): Promise<WebsiteAnswer> {
   const base = (process.env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "");
   const secret = (process.env.CRON_SECRET ?? "").trim();
   if (!base || !secret) throw new Error("NEXT_PUBLIC_APP_URL or CRON_SECRET is not set, so the mailbox list could not be sent to the website.");
   const response = await fetchImpl(`${base}${MAILBOX_WATCH_PATH}`, {
-    body: JSON.stringify({ addresses }),
+    body: JSON.stringify(list),
     cache: "no-store",
     headers: { Authorization: `Bearer ${secret}`, "content-type": "application/json" },
     method: "POST",
     signal: AbortSignal.timeout(60_000),
   });
   if (!response.ok) throw new Error(`The website answered ${response.status} to the mailbox list, so its check did not finish.`);
-  const { missing } = (await response.json()) as { missing: number };
-  return { missing };
+  const { missing, neverOpened } = (await response.json()) as WebsiteAnswer;
+  return { missing, neverOpened };
 }
 
 /** One watch. Never throws: it runs between the two robots, and neither may be lost to it. */
 export async function runMailboxWatchPass(input: {
   enabled: boolean;
   openConsole: () => Promise<TurbifyListingDriver>;
-  send?: (addresses: readonly string[]) => Promise<{ missing: number }>;
+  send?: (list: MailboxList) => Promise<WebsiteAnswer>;
 }): Promise<MailboxWatchReport> {
-  if (!input.enabled) return { enabled: false, error: null, missing: 0, seen: 0 };
+  if (!input.enabled) return { enabled: false, error: null, missing: 0, neverOpened: 0, seen: 0 };
   try {
     const driver = await input.openConsole();
     await driver.signIn();
-    const addresses = await driver.listMailboxes();
-    const { missing } = await (input.send ?? sendMailboxListToWebsite)(addresses);
+    const list = await driver.listMailboxes();
+    const seen = list.addresses.length;
+    const { missing, neverOpened } = await (input.send ?? sendMailboxListToWebsite)(list);
     logInfo("Mailbox watch compared Turbify's list with the current employees", {
-      labels: { event: "mailbox_watch_run", missing, seen: addresses.length },
+      labels: { event: "mailbox_watch_run", missing, neverOpened, seen },
     });
-    return { enabled: true, error: null, missing, seen: addresses.length };
+    return { enabled: true, error: null, missing, neverOpened, seen };
   } catch (error) {
     logError("The mailbox watch could not run", { error, labels: { event: "mailbox_watch_failed" } });
-    return { enabled: true, error: error instanceof Error ? error.message : String(error), missing: 0, seen: 0 };
+    return { enabled: true, error: error instanceof Error ? error.message : String(error), missing: 0, neverOpened: 0, seen: 0 };
   }
 }
