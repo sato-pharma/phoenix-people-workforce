@@ -18,7 +18,10 @@ $heap = "$(Get-Content (Join-Path $root 'dev-heap-mb.txt') -ErrorAction Silently
 $env:PHOENIX_DEV_HEAP_MB = $(if ($heap -match '^\d{4}$') { $heap } else { '3072' })
 $env:UV_THREADPOOL_SIZE = "$([Math]::Max(4, [Environment]::ProcessorCount))"
 $env:PHOENIX_DEV_PAGES_KEPT = '6'
-$env:PHOENIX_DEV_PAGE_IDLE_MINUTES = '60'
+# 1 minute, not 60 (24 Dec 2026, owner: "Fix the restarts"): at 60 every page opened in the last hour stayed in memory, so a
+# session touring the admin pages held 15 to 40 of them and filled the 3 GB heap - a memory restart every 9 minutes all day,
+# each one cutting whatever page was loading. The 6 last opened pages, and any page open in a browser, still stay.
+$env:PHOENIX_DEV_PAGE_IDLE_MINUTES = '1'
 $warmLog = Join-Path $root 'warm.log'
 function W($m) { Add-Content $warmLog ('{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) }
 function FreeMB { [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024) }
@@ -63,6 +66,7 @@ function Set-DevPriority {
 }
 
 $deaths = New-Object System.Collections.Generic.List[datetime]
+$lastRewarm = [datetime]::MinValue   # the home runner's guard: a second memory restart within 30 minutes of a re-warm is not re-warmed
 while ($true) {
   $node = Start-Process node -ArgumentList 'scripts\dev-server.mjs', '--port', '3000', '--lean' -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $root 'dev-server.log') -RedirectStandardError (Join-Path $root 'dev-server.err.log')
   $up = $false
@@ -80,7 +84,8 @@ while ($true) {
     if ($node.HasExited) { break }
     Set-DevPriority
     $now = Read-StartedAt
-    if ($now -and $startedAt -and $now -ne $startedAt) { W "the server restarted in place (startedAt $startedAt -> $now); warming again"; $startedAt = $now; Invoke-Warm $node 'after a memory restart' }
+    if ($now -and $startedAt -and $now -ne $startedAt -and ((Get-Date) - $lastRewarm).TotalMinutes -lt 30) { W "the server restarted in place AGAIN within 30 minutes (startedAt $startedAt -> $now); NOT warming, so a warm-up never fills the memory it just got back"; $startedAt = $now }
+    elseif ($now -and $startedAt -and $now -ne $startedAt) { $lastRewarm = Get-Date; W "the server restarted in place (startedAt $startedAt -> $now); warming again"; $startedAt = $now; Invoke-Warm $node 'after a memory restart' }
     elseif ($now -and -not $startedAt) { $startedAt = $now }
   }
   $code = $node.ExitCode
