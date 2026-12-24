@@ -78,6 +78,7 @@ import {
 } from "@/components/admin/admin-design-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { utcDate } from "@/lib/format/cairo-datetime";
+import { utcWeekdayDay } from "@/lib/format/weekday-day";
 
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -113,12 +114,7 @@ function monthLabel(year: number, month: number) {
 }
 
 function dayLabel(value: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-    weekday: "long",
-  }).format(new Date(`${value}T00:00:00Z`));
+  return utcWeekdayDay(value);
 }
 
 function shortMonthLabel(value: string) {

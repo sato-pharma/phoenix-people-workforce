@@ -21,6 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { utcWeekdayDay } from "@/lib/format/weekday-day";
 
 
 const emptySubscribe = () => () => {};
@@ -347,12 +348,7 @@ export function CompanyCalendar({
         <div className="mb-3 flex items-center gap-2">
           <CalendarDays className="h-4 w-4 text-orange-500" />
           <h3 className="text-sm font-black text-slate-900">
-            {new Intl.DateTimeFormat("en-GB", {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-              timeZone: "UTC",
-            }).format(new Date(`${selectedDate}T00:00:00Z`))}
+            {utcWeekdayDay(selectedDate)}
           </h3>
         </div>
         {selectedItems.length === 0 ? (

@@ -32,6 +32,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
+import { utcWeekdayDay } from "@/lib/format/weekday-day";
 
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -66,12 +67,7 @@ function monthDateIso(year: number, month: number, preferredDay = 1) {
 }
 
 function dayLabel(value: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-    weekday: "long",
-  }).format(new Date(`${value}T00:00:00Z`));
+  return utcWeekdayDay(value);
 }
 
 function isPlanItem(item: PlanningCalendarItem): item is PlanningCalendarPlanItem {
