@@ -1,6 +1,7 @@
 "use client";
 
 import { humanizeCode } from "@/lib/format/code-label";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   AlertCircle,
   BriefcaseBusiness,
@@ -244,7 +245,7 @@ export function VacanciesReport({
       const payload = await response.json();
 
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "vacancy_report_failed");
+        setError(replyMessage(payload, "The vacancies could not be loaded. Try again."));
         return;
       }
 
@@ -252,7 +253,7 @@ export function VacanciesReport({
     } catch (caughtError) {
       setError(
         caughtError instanceof Error && caughtError.name === "AbortError"
-          ? "Vacancy report request timed out. Check Supabase connection and schema setup."
+          ? "This took too long to load. Refresh the page; if it stays like this, try again in a few minutes."
           : "Unable to load vacancy report.",
       );
     } finally {

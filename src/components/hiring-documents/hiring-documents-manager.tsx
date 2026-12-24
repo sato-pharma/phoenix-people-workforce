@@ -57,6 +57,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 import { askConfirm } from "@/components/ui/ask";
 
@@ -337,7 +338,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       const response = await fetch("/api/hiring-documents", { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Hiring documents failed to load.");
+        setError(replyMessage(payload, "Hiring documents failed to load."));
         return;
       }
       setData(payload);
@@ -417,7 +418,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to update document status.");
+        setError(replyMessage(payload, "Unable to update document status."));
         return;
       }
       setData(payload);
@@ -447,7 +448,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to save notes.");
+        setError(replyMessage(payload, "Unable to save notes."));
         return;
       }
       setData(payload);
@@ -482,7 +483,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to add hiring document.");
+        setError(replyMessage(payload, "Unable to add hiring document."));
         return;
       }
       setData(payload);
@@ -510,7 +511,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to delete hiring document.");
+        setError(replyMessage(payload, "Unable to delete hiring document."));
         return;
       }
       setData(payload);

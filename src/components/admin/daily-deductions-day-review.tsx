@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { deductionsCategoryNames, type DeductionsCategory } from "@/lib/deductions/types.ts";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 const PANEL = cn("border border-slate-200 bg-white", adminPanelDepthClassName);
@@ -69,7 +70,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error || payload?.message || `Request failed (${response.status})`);
+    throw new Error(replyMessage(payload, `Request failed (${response.status})`));
   }
   return payload as T;
 }

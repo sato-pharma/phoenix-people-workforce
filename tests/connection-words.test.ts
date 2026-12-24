@@ -12,6 +12,7 @@ import {
   UNCONFIRMED_SAVE_MESSAGE,
   UNREACHABLE_MESSAGE,
 } from "../src/lib/http/connection-words.ts";
+import { replyMessage } from "../src/lib/http/reply-words.ts";
 
 /**
  * A dropped connection rejects with the browser's own words, and some 770 places printed them as they came: "Failed to
@@ -34,7 +35,25 @@ const BROWSER_WORDS: ReadonlyArray<readonly [string, string]> = [
   ["Error in body stream", "Firefox, an answer cut off half way"],
 ];
 
+/** Phoenix answered, and the answer was no: the sentence, never the code (src/lib/http/reply-words.ts). */
+function aRefusalIsASentence() {
+  const said = (reply: Parameters<typeof replyMessage>[0]) => replyMessage(reply, "The employee was not saved. Try again.");
+  assert.equal(said({ error: "area_required", message: "Choose an area first." }), "Choose an area first.", "the server's sentence wins");
+  assert.equal(said({ message: "Saved." }), "Saved.", "one word with a full stop was written for a person");
+  assert.equal(said({ error: "The month is locked." }), "The month is locked.", "an error that is a sentence is kept");
+  assert.equal(said({ error: "forbidden" }), "You do not have access to do this.", "a code everybody shares has its own words");
+  for (const reply of [{ error: "employee_save_failed" }, { message: "employee_save_failed" }, {}, null, undefined, { error: 500 }, { error: "constructor" }]) {
+    assert.equal(said(reply), "The employee was not saved. Try again.", `${JSON.stringify(reply)} says what the screen was doing`);
+  }
+}
+
+/** `payload.message ?? payload.error` prints the code the moment a route sends no sentence. */
+const CODE_ON_SCREEN = /\b([\w.]+)\??\.(?:message|error)\s*(?:\?\?|\|\|)\s*\1\??\.(?:message|error)\s*(?:\?\?|\|\|)/;
+
 export function runConnectionWordsTests() {
+  aRefusalIsASentence();
+  assert.match('setError(payload.message ?? payload.error ?? "save_failed")', CODE_ON_SCREEN, "the old spelling is seen");
+  assert.doesNotMatch('setError(replyMessage(payload, "Not saved."))', CODE_ON_SCREEN, "the shared door is not");
   for (const [words, browser] of BROWSER_WORDS) {
     const error = new TypeError(words);
     assert.equal(isConnectionFailure(error), true, `${browser}: "${words}" is a dropped connection`);
@@ -204,6 +223,7 @@ export function runConnectionWordsRatchetTests() {
     .split("\n")
     .filter((file) => /\.tsx?$/.test(file));
   const offenders: string[] = [];
+  const codes: string[] = [];
   const stillRaw = new Set<string>();
   let read = 0;
   let throughADoor = 0;
@@ -217,6 +237,9 @@ export function runConnectionWordsRatchetTests() {
     const client = USE_CLIENT.test(source);
     if (!client && !file.startsWith("src/components/")) continue;
     read += 1;
+    source.split("\n").forEach((line, index) => {
+      if (CODE_ON_SCREEN.test(line)) codes.push(`${file}:${index + 1}`);
+    });
     throughADoor += (source.match(/\b(?:read|save)FailureMessage\(/g) ?? []).length;
     const sites = rawErrorSites(file, source);
     if (sites.length === 0) continue;
@@ -231,6 +254,7 @@ export function runConnectionWordsRatchetTests() {
   }
   assert.ok(read > 1_000, `the sweep read only ${read} files, so a clean answer would prove nothing`);
   assert.ok(throughADoor > 700, `only ${throughADoor} screens ask for a sentence, so the sweep was undone or is not reading them`);
+  assert.deepEqual(codes, [], "a reply is read with replyMessage(payload, \"…\") from src/lib/http/reply-words.ts, never `payload.message ?? payload.error`");
   assert.deepEqual(
     offenders,
     [],

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EVERYONE_ELSE_ROLE } from "@/lib/outstation/policy-for-role";
+import { replyMessage } from "@/lib/http/reply-words";
 import type { OutstationPolicyRule } from "@/lib/outstation/types";
 
 type EditableRule = OutstationPolicyRule;
@@ -131,12 +132,12 @@ export function OutstationPolicyAdmin({
 
       const payload = await response.json();
       if (!response.ok) {
-        setMessage(payload.message ?? payload.error ?? "Unable to save outstation policy.");
+        setMessage(replyMessage(payload, "Unable to save outstation policy."));
         return;
       }
 
       setRules(buildManagedRules(Array.isArray(payload.policies) ? payload.policies : []));
-      setMessage("Outstation policy updated successfully.");
+      setMessage("Outstation policy saved.");
       // The petrol card compares against the saved rates.
       router.refresh();
     } catch {

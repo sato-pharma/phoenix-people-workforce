@@ -34,6 +34,7 @@ import type {
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type Props = {
   canManage: boolean;
@@ -198,7 +199,7 @@ export function HiringDocumentCapture({
     const params = new URLSearchParams({ documentId, employeeHrId });
     const response = await fetch(`/api/hiring-documents/files?${params.toString()}`, { cache: "no-store" });
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload.message ?? payload.error ?? "Unable to load the files on record.");
+    if (!response.ok) throw new Error(replyMessage(payload, "Unable to load the files on record."));
     return (payload.files ?? []) as HiringDocumentFile[];
   }, [documentId, employeeHrId]);
 
@@ -295,7 +296,7 @@ export function HiringDocumentCapture({
       const response = await fetch("/api/hiring-documents/files", { body, method: "POST" });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to attach the document.");
+        setError(replyMessage(payload, "Unable to attach the document."));
         return;
       }
 
@@ -329,7 +330,7 @@ export function HiringDocumentCapture({
       const response = await fetch(`/api/hiring-documents/files/${file.id}`, { method: "DELETE" });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to remove the file.");
+        setError(replyMessage(payload, "Unable to remove the file."));
         return;
       }
       setNotice(

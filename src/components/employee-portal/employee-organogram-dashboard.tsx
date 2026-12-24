@@ -8,6 +8,7 @@ import { OrganogramAsOfPicker } from "@/components/organogram/organogram-as-of";
 import { Card } from "@/components/ui/card";
 import { WorkspaceErrorBoundary } from "@/components/ui/workspace-error-boundary";
 import { buildOrganogramChartCounts, formatDistrictLaneCount } from "@/lib/reports/organogram-counts";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   buildLinePickerOptions,
   buildOrganogramLanes,
@@ -97,7 +98,7 @@ export function EmployeeOrganogramDashboard({
       // A newer pick has already gone out: this answer is for a date nobody is looking at.
       if (request !== latestRequest.current) return;
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "organogram_failed");
+        setError(replyMessage(payload, "The organogram could not be loaded. Try again."));
         // Put the picker back on the date the chart still shows.
         setAsOfMonth(reportAsOfRef.current);
         return;

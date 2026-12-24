@@ -542,7 +542,7 @@ export function EmailTemplateManager({
     setError(null);
     setMessage(null);
     if (mode === "publish" && !canPublish) {
-      setError("Run backend validation and add a publish reason of at least 10 characters.");
+      setError("Check the final email first, and add a reason for publishing of at least 10 characters.");
       return;
     }
     startTransition(async () => {
@@ -568,12 +568,12 @@ export function EmailTemplateManager({
       setValidation(null);
       setMessage(
         mode === "publish"
-          ? "Published and saved to the backend. Every upcoming automated email of this type now uses this version."
+          ? "Published. Every upcoming automated email of this type now uses this version."
           : mode === "save"
             ? saved.isActive
-              ? "Saved to the backend. Upcoming automated emails of this type now use this version."
-              : "Saved to the backend - but this template is INACTIVE, so automated emails of this type are skipped until you switch it to Active."
-            : "Draft saved to the backend. Automated emails keep using the published version until you publish this draft.",
+              ? "Saved. Upcoming automated emails of this type now use this version."
+              : "Saved, but this template is switched off, so automated emails of this type are skipped until you switch it to Active."
+            : "Draft saved. Automated emails keep using the published version until you publish this draft.",
       );
     });
   }

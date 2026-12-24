@@ -32,6 +32,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
 import { askConfirm } from "@/components/ui/ask";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 type Props = {
@@ -601,7 +602,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
             {uploadResult && (
               <div className="mt-3 space-y-3">
                 <StatusBanner
-                  message={uploadResult.code ? `${uploadResult.error ?? uploadResult.message} (${uploadResult.code})` : (uploadResult.error ?? uploadResult.message ?? "")}
+                  message={replyMessage(uploadResult, isUploadFailure ? "The workbook could not be checked. Try again." : "The workbook was checked.")}
                   title={isUploadFailure ? "Validation failed" : "Validation completed"}
                   tone={isUploadFailure ? "danger" : "success"}
                 />

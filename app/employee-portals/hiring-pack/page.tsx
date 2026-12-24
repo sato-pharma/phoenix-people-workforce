@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 
 function hiringPackPageError(error: unknown) {
   if (isHiringPackSchemaMissing(error)) {
-    return "HR forms schema is not ready. Run the Supabase migrations for employee_hiring_profile and employee_offboarding_profile.";
+    return "This page is not set up yet. Tell the system administrator.";
   }
   if (isHiringPackEmployeeMissing(error)) {
     return "That employee does not exist. Choose one from the list.";

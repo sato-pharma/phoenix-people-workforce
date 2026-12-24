@@ -25,6 +25,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import { isOrganogramSalesStructureRole } from "@/lib/reports/organogram-safety";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   type OrganogramRow,
   filterOrganogramRows as filterSharedOrganogramRows,
@@ -201,7 +202,7 @@ export function OrganogramReport({
       if (request !== latestRequest.current) return;
 
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "organogram_failed");
+        setError(replyMessage(payload, "The organogram could not be loaded. Try again."));
         // Put the picker back on the date the chart still shows.
         setAsOfMonth(reportAsOfRef.current);
         return;

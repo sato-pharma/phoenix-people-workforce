@@ -57,6 +57,7 @@ import {
   visibleMax,
 } from "@/components/ui/sortable-table";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber, formatPercent, formatUnits } from "@/lib/sales/format";
 import { periodProseLabel } from "@/lib/sales/periods";
 import type { SalesDashboardData, SalesTrendPoint } from "@/lib/sales/types";
@@ -355,7 +356,7 @@ export function MonthlySalesDashboard({
       const response = await fetch(`/api/sales/monthly-dashboard/export?${queryKey}`, { cache: "no-store" });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-        throw new Error(payload?.message ?? payload?.error ?? "Export failed.");
+        throw new Error(replyMessage(payload, "Export failed."));
       }
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") ?? "";

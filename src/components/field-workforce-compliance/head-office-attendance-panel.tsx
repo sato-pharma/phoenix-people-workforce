@@ -13,6 +13,7 @@ import type {
 } from "@/lib/field-workforce-compliance/head-office-attendance";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type ApiResponse = {
   /** Whether this viewer can open the Fingerprint Report a day cell links to — the route decides. */
@@ -207,7 +208,7 @@ export function HeadOfficeAttendancePanel() {
           setResult(payload.data);
           setCanOpenFingerprintReport(payload.canOpenFingerprintReport === true);
         } else {
-          setError(payload.message ?? payload.error ?? "Head Office attendance could not be loaded.");
+          setError(replyMessage(payload, "Head Office attendance could not be loaded."));
         }
       } catch (caught) {
         if (active) setError(readFailureMessage(caught, "Head Office attendance could not be loaded."));

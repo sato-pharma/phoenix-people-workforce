@@ -52,14 +52,14 @@ async function readExpensesApiPayload(response: Response) {
       .trim()
       .slice(0, 260);
     const redirectedMessage = response.redirected
-      ? " The request was redirected, so your session may need a refresh."
+      ? " You may have been signed out: refresh the page and sign in again."
       : "";
 
     return {
       error: "non_json_response",
       message: compactBody
-        ? `Outstation expenses API returned a non-JSON response (${status}).${redirectedMessage} ${compactBody}`
-        : `Outstation expenses API returned an empty or unreadable response (${status}).${redirectedMessage}`,
+        ? `The server did not answer properly (${status}).${redirectedMessage} ${compactBody}`
+        : `The server gave no answer (${status}).${redirectedMessage || " Try again in a moment."}`,
     };
   }
 }

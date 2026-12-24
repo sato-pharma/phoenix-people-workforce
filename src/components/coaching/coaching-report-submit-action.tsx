@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Send } from "lucide-react";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type ApiResponse<T> = {
   data?: T;
@@ -14,10 +15,10 @@ type ApiResponse<T> = {
 async function parseApiResponse<T>(response: Response): Promise<T> {
   const payload = (await response.json().catch(() => ({}))) as ApiResponse<T>;
   if (!response.ok) {
-    throw new Error(payload.message || payload.error || "Failed to submit coaching report.");
+    throw new Error(replyMessage(payload, "Failed to submit coaching report."));
   }
   if (!payload.data) {
-    throw new Error("Coaching API returned no data.");
+    throw new Error("The report came back empty. Try again.");
   }
   return payload.data;
 }

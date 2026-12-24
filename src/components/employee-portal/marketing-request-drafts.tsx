@@ -1385,7 +1385,7 @@ function MarketingRequestDraftWorkspaceInner() {
           return next;
         });
         resetForm();
-        showMessage("Request resubmitted successfully.", "success");
+        showMessage("Request sent again.", "success");
         await loadWorkspace();
         return;
       }

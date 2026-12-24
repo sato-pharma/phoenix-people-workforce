@@ -457,7 +457,7 @@ function MasterTab({
       });
       const payload = await readJson<{ success: boolean; message?: string; error?: string }>(response);
       if (payload.success) {
-        setMessage({ type: "success", text: payload.message ?? "Row added successfully." });
+        setMessage({ type: "success", text: payload.message ?? "Row added." });
         setAddFormValues({});
         await refresh();
       } else {
@@ -512,7 +512,7 @@ function MasterTab({
       );
       const payload = await readJson<{ success: boolean; message?: string; error?: string; move?: unknown }>(response);
       if (payload.success) {
-        setMessage({ type: "success", text: payload.message ?? "Row updated successfully." });
+        setMessage({ type: "success", text: payload.message ?? "Row saved." });
         setEditingKey(null);
         setEditValues({});
         if (isBrickRelocate) onBrickMoved(parseBrickRelocation(payload.move)?.pendingFiles ?? 0);

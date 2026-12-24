@@ -41,6 +41,7 @@ import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoen
 import { MultiSelectFilter, type MultiSelectFilterMode } from "@/components/ui/multi-select-filter";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable, visibleMax } from "@/components/ui/sortable-table";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber, formatPercent } from "@/lib/sales/format";
 import { periodProseLabel } from "@/lib/sales/periods";
 import type {
@@ -337,7 +338,7 @@ export function SosDashboard({
       const response = await fetch(`/api/sales/sos-dashboard/export?${queryKey}`, { cache: "no-store" });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-        throw new Error(payload?.message ?? payload?.error ?? "Export failed.");
+        throw new Error(replyMessage(payload, "Export failed."));
       }
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);

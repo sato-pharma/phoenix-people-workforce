@@ -27,6 +27,7 @@ import {
 import type { ScreeningQuestionAdminRow } from "@/lib/recruitment/inbound/whatsapp-screening-questions-admin";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type Props = {
   initialError: string | null;
@@ -224,7 +225,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
     setLoading(true);
     try {
       const response = await fetch("/api/admin/screening-questions");
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) throw new Error(`Phoenix could not do this just now (${response.status}). Try again.`);
       const json = (await response.json()) as { questions: ScreeningQuestionAdminRow[] };
       setRows((json.questions ?? []).map(fromServerRow));
       setError(null);
@@ -261,7 +262,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
       });
       if (!response.ok) {
         const json = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
-        throw new Error(json.error ?? json.message ?? `HTTP ${response.status}`);
+        throw new Error(replyMessage(json, `Phoenix could not do this just now (${response.status}). Try again.`));
       }
       const json = (await response.json()) as { questions: ScreeningQuestionAdminRow[] };
       setRows((json.questions ?? []).map(fromServerRow));
@@ -287,7 +288,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
       });
       if (!response.ok) {
         const json = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
-        throw new Error(json.error ?? json.message ?? `HTTP ${response.status}`);
+        throw new Error(replyMessage(json, `Phoenix could not do this just now (${response.status}). Try again.`));
       }
       setRows((prev) => prev.filter((item) => item.clientKey !== row.clientKey));
       setNotice("Question deleted.");

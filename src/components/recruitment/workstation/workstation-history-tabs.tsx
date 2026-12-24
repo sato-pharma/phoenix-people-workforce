@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { phxButtonAccentClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import { adminControlDepthClassName, adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 /** The dot beside each line. Colour is the only thing carrying the kind, so it stays semantic. */
 const kindTone: Record<CandidateTimelineKind, string> = {
@@ -175,7 +176,7 @@ export function WorkstationNotesTab({
         method: "POST",
       });
       const data = (await res.json().catch(() => ({}))) as { note?: CandidateComment; message?: string; error?: string };
-      if (!res.ok || !data.note) throw new Error(data.message ?? data.error ?? "Could not save the note.");
+      if (!res.ok || !data.note) throw new Error(replyMessage(data, "Could not save the note."));
       // Newest first, matching what the route returns on a reload — a note that jumps position the
       // next time the tab opens reads as a second note.
       report([data.note, ...(notes ?? [])]);

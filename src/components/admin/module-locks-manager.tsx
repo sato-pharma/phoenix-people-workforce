@@ -14,6 +14,7 @@ import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { moduleLabel } from "@/lib/navigation/module-catalog";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type Props = {
   initialAccounts: LockableAccount[];
@@ -105,7 +106,7 @@ export function ModuleLocksManager({
     setLoading(true);
     try {
       const response = await fetch("/api/admin/module-locks");
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) throw new Error(`Phoenix could not do this just now (${response.status}). Try again.`);
       const json = (await response.json()) as {
         accounts: LockableAccount[];
         active: ModuleLock[];
@@ -150,7 +151,7 @@ export function ModuleLocksManager({
         });
         if (!response.ok) {
           const json = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
-          throw new Error(json.error ?? json.message ?? `HTTP ${response.status}`);
+          throw new Error(replyMessage(json, `Phoenix could not do this just now (${response.status}). Try again.`));
         }
       }
 
@@ -178,7 +179,7 @@ export function ModuleLocksManager({
       });
       if (!response.ok) {
         const json = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
-        throw new Error(json.error ?? json.message ?? `HTTP ${response.status}`);
+        throw new Error(replyMessage(json, `Phoenix could not do this just now (${response.status}). Try again.`));
       }
       setNotice(`${moduleLabel(lock.moduleKey)} released for ${lock.loginId}.`);
       await refresh();

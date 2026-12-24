@@ -16,6 +16,7 @@ import { resolveVisitTypeLabel } from "@/lib/crm/visit-types";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 /**
  * The visit's type, as a human reads it.
@@ -117,7 +118,7 @@ export function FieldWorkforceVisitsView({
         const payload = (await response.json()) as VisitsResponse;
         if (!active) return;
         if (payload.success && payload.data) setData(payload.data);
-        else setError(payload.message ?? payload.error ?? "Could not load the day's visits.");
+        else setError(replyMessage(payload, "Could not load the day's visits."));
       } catch (caught) {
         if (active) setError(readFailureMessage(caught, "Could not load the day's visits."));
       } finally {

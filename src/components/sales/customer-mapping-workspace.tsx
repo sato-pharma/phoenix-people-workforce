@@ -15,6 +15,7 @@ import {
   type CustomerDirectoryFilterState,
 } from "@/components/sales/customer-directory-filters";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import type {
   CustomerDirectoryFilterOptions,
   CustomerMappingResult,
@@ -102,7 +103,7 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
 
       if (!response.ok) {
         setError(
-          payload?.error ?? payload?.message ?? `Request failed${response.status ? ` (${response.status} ${response.statusText})` : ""}.`,
+          replyMessage(payload, `Request failed${response.status ? ` (${response.status} ${response.statusText})` : ""}.`),
         );
         return;
       }

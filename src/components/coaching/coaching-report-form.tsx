@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { humanizeCode } from "@/lib/format/code-label";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 type CoachingEmployeeOption = {
@@ -167,10 +168,10 @@ function completeScorePayload(
 async function parseApiResponse<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => ({})) as ApiResponse<T>;
   if (!response.ok) {
-    throw new Error(payload.message || payload.error || "Coaching request failed.");
+    throw new Error(replyMessage(payload, "Coaching request failed."));
   }
   if (!payload.data) {
-    throw new Error("Coaching API returned no data.");
+    throw new Error("The report came back empty. Try again.");
   }
   return payload.data;
 }

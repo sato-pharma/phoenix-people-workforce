@@ -107,7 +107,7 @@ function escapeHtml(value: string) {
 
 function chipHtml(token: string, label: string) {
   const safeToken = token.replace(/[^a-zA-Z0-9_]/g, "");
-  return `<span class="phx-var-chip" contenteditable="false" data-token="${safeToken}" title="Filled automatically by the backend">${escapeHtml(label)}</span>`;
+  return `<span class="phx-var-chip" contenteditable="false" data-token="${safeToken}" title="Filled in automatically by Phoenix">${escapeHtml(label)}</span>`;
 }
 
 /**

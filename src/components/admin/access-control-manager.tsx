@@ -567,7 +567,9 @@ export function AccessControlManager({
       return;
     }
     requestGovernanceConfirmation({
-      body: `${user.isActive ? "Deactivate" : "Reactivate"} ${user.name} (${user.loginId}). Deactivation revokes active Phoenix sessions, updates Supabase Auth access state, and blocks future sign-in.`,
+      body: user.isActive
+        ? `Deactivate ${user.name} (${user.loginId}). This signs the person out everywhere and stops them signing in again.`
+        : `Reactivate ${user.name} (${user.loginId}). The person can sign in again.`,
       confirmLabel: user.isActive ? "Deactivate user" : "Reactivate user",
       onConfirm: async (reason) => {
         await performToggleUser(user, reason);

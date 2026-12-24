@@ -33,6 +33,7 @@ import { DeductionsConfirmDialog } from "@/components/admin/deductions-confirm-d
 import { CheckTile } from "@/components/ui/form-kit";
 import { phxFieldClassName, phxHintClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 import { LoadingLine } from "@/components/ui/loading-line";
 import { plural as pluralWord } from "@/lib/format/plural";
@@ -201,7 +202,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error || payload?.message || `Request failed (${response.status})`);
+    throw new Error(replyMessage(payload, `Request failed (${response.status})`));
   }
   return payload as T;
 }

@@ -67,6 +67,7 @@ import {
 import { cn } from "@/lib/utils";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 import { DisputesTab } from "./deductions-disputes-tab";
 import { LoadingLine } from "@/components/ui/loading-line";
@@ -751,7 +752,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   if (!response.ok || payload?.success === false) {
     // The refusal's own body rides on the error: a decision refused after a pushed line came off
     // says where that line stands now (pushedLineAfterRefusal).
-    throw Object.assign(new Error(payload?.error || payload?.message || `Request failed (${response.status})`), { payload });
+    throw Object.assign(new Error(replyMessage(payload, `Request failed (${response.status})`)), { payload });
   }
   return payload;
 }
@@ -1838,7 +1839,7 @@ function PushControl({
       };
       const lineId = payload.line?.lineId;
       if (!response.ok || payload.success === false || !lineId) {
-        throw new Error(payload.error || payload.message || `Push failed (${response.status})`);
+        throw new Error(replyMessage(payload, `Push failed (${response.status})`));
       }
       onPushChange(row.id, String(lineId));
     } catch (pushError) {
@@ -1864,7 +1865,7 @@ function PushControl({
       // with success:false, and the end-state is still "not pushed" — only a real
       // HTTP error is a failure worth showing.
       if (!response.ok) {
-        throw new Error(payload.error || payload.message || `Withdraw failed (${response.status})`);
+        throw new Error(replyMessage(payload, `Withdraw failed (${response.status})`));
       }
       onPushChange(row.id, null);
     } catch (withdrawError) {

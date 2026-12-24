@@ -245,7 +245,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
 
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        throw new Error((json as { message?: string }).message ?? `HTTP ${res.status}`);
+        throw new Error((json as { message?: string }).message ?? `Phoenix could not do this just now (${res.status}). Try again.`);
       }
 
       setRows((prev: UserScopeOverride[]) =>
@@ -278,7 +278,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
     setError(null);
     try {
       const res = await fetch("/api/admin/scope-visibility");
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error(`Phoenix could not do this just now (${res.status}). Try again.`);
       const json = (await res.json()) as { overrides: UserScopeOverride[] };
       setRows(json.overrides ?? []);
     } catch (err) {

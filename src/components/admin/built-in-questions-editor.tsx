@@ -30,6 +30,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 /**
  * The six questions the WhatsApp CV bot has always asked — the question itself, the answers the
@@ -340,7 +341,7 @@ export function BuiltInQuestionsEditor({ initialPrompts }: Props) {
       });
       if (!response.ok) {
         const json = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
-        throw new Error(json.message ?? json.error ?? `HTTP ${response.status}`);
+        throw new Error(replyMessage(json, `Phoenix could not do this just now (${response.status}). Try again.`));
       }
       const json = (await response.json()) as { prompts: BuiltInPromptRow[] };
       applyServerPrompts(json.prompts ?? []);

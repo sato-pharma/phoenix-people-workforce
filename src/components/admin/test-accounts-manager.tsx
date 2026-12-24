@@ -11,6 +11,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import type { TestAccount, TestAccountPerson, TestAccountsView } from "@/lib/admin/test-accounts";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type Props = {
   initial: TestAccountsView;
@@ -37,7 +38,7 @@ async function send(url: string, method: "POST" | "PATCH", body: Record<string, 
     method,
   });
   const json = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!response.ok) throw new Error(String(json.message ?? json.error ?? `HTTP ${response.status}`));
+  if (!response.ok) throw new Error(replyMessage(json, `Phoenix could not do this just now (${response.status}). Try again.`));
   return json;
 }
 
@@ -59,7 +60,7 @@ export function TestAccountsManager({ initial, initialError }: Props) {
     try {
       const response = await fetch("/api/admin/test-accounts");
       const json = (await response.json().catch(() => ({}))) as Partial<TestAccountsView> & { message?: string };
-      if (!response.ok) throw new Error(json.message ?? `HTTP ${response.status}`);
+      if (!response.ok) throw new Error(json.message ?? `Phoenix could not do this just now (${response.status}). Try again.`);
       setAccounts(json.accounts ?? []);
       setPeople(json.people ?? []);
       setError(null);

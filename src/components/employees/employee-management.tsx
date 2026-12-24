@@ -1,6 +1,7 @@
 ﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿"use client";
 
 import { humanizeCode } from "@/lib/format/code-label";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   AlertCircle,
   ArrowLeftRight,
@@ -1391,7 +1392,7 @@ export function EmployeeManagement({
       };
 
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "employee_load_failed");
+        setError(replyMessage(payload, "The employees could not be loaded. Try again."));
         return;
       }
 
@@ -2302,7 +2303,7 @@ export function EmployeeManagement({
         });
         const payload = await response.json();
         if (!response.ok) {
-          setTransferError(payload.message ?? payload.error ?? "seat_transfer_options_failed");
+          setTransferError(replyMessage(payload, "The vacant seats could not be loaded. Try again."));
           return;
         }
         setTransferOptions(payload.data as SeatTransferOptions);
@@ -2351,7 +2352,7 @@ export function EmployeeManagement({
       const payload = await response.json();
 
       if (!response.ok) {
-        setTransferError(payload.message ?? payload.error ?? "seat_transfer_failed");
+        setTransferError(replyMessage(payload, "The move was not saved. Try again."));
         return;
       }
 
@@ -2417,7 +2418,7 @@ export function EmployeeManagement({
       };
 
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "employee_save_failed");
+        setError(replyMessage(payload, "The employee was not saved. Try again."));
         return;
       }
 
@@ -2519,7 +2520,7 @@ export function EmployeeManagement({
       const payload = await response.json();
 
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "template_import_failed");
+        setError(replyMessage(payload, "The file was not imported. Try again."));
         return;
       }
 
@@ -2612,7 +2613,7 @@ export function EmployeeManagement({
       const payload = await response.json();
 
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "template_import_failed");
+        setError(replyMessage(payload, "The file was not imported. Try again."));
         return;
       }
 
@@ -2660,7 +2661,7 @@ export function EmployeeManagement({
       const payload = await response.json();
 
       if (!response.ok) {
-        setResignationError(payload.message ?? payload.error ?? "employee_resign_failed");
+        setResignationError(replyMessage(payload, "The resignation was not saved. Try again."));
         return;
       }
 
@@ -2705,7 +2706,7 @@ export function EmployeeManagement({
       const payload = await response.json();
 
       if (!response.ok) {
-        setDeclineOfferError(payload.message ?? payload.error ?? "employee_decline_offer_failed");
+        setDeclineOfferError(replyMessage(payload, "The declined offer was not saved. Try again."));
         return;
       }
 

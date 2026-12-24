@@ -77,8 +77,8 @@ function Flag({ children, tone }: { children: ReactNode; tone: "rose" | "slate" 
 
 /** "no one signed in successfully" / "1 person signed in successfully" / "3 people …", from it. */
 function successfulSignInsLine(count: number) {
-  if (count === 0) return "no one signed in successfully from it";
-  return `${count.toLocaleString("en-US")} ${count === 1 ? "person" : "people"} signed in successfully from it`;
+  if (count === 0) return "nobody signed in from it";
+  return `${count.toLocaleString("en-US")} ${count === 1 ? "person" : "people"} signed in from it`;
 }
 
 /** The address waiting on the second press, and the count that made it wait. */

@@ -31,6 +31,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 /**
  * Milestones — the workspace.
@@ -1152,7 +1153,7 @@ export function MilestonesWorkspace({
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.message ?? payload?.error ?? "The photo could not be saved.");
+        throw new Error(replyMessage(payload, "The photo could not be saved."));
       }
       setSavedPhotoFor(selectedHrId);
     } catch (cause) {

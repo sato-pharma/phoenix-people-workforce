@@ -12,6 +12,7 @@ import { formatNumber } from "@/lib/sales/format";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type DriftAlert = CoverageSummary["driftAlerts"][number];
 
@@ -276,7 +277,7 @@ function BulkMapTable({ bricks, onSaved, rows }: { bricks: BrickOption[]; onSave
           return next;
         });
       }
-      setMessage(payload.message ?? payload.error ?? "Done.");
+      setMessage(replyMessage(payload, "Done."));
       if (okKeys.length > 0) onSaved();
     } catch (error) {
       setMessage(saveFailureMessage(error, "Failed to save mappings."));

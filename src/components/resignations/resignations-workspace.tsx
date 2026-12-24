@@ -28,6 +28,7 @@ import {
 } from "@/components/resignations/resignations-ui";
 import { CrmWorkAfterWarning } from "@/components/resignations/crm-work-after-warning";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   ALL_RESIGNATION_FILTER,
   buildPayrollCandidateExportRows,
@@ -232,7 +233,7 @@ export function ResignationsWorkspace({
       const response = await fetch("/api/resignations", { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to load resignations.");
+        setError(replyMessage(payload, "Unable to load resignations."));
         return;
       }
       setData(payload);
@@ -351,7 +352,7 @@ export function ResignationsWorkspace({
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to create the resignation.");
+        setError(replyMessage(payload, "Unable to create the resignation."));
         return;
       }
       setData(payload);
@@ -377,7 +378,7 @@ export function ResignationsWorkspace({
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to update the dates.");
+        setError(replyMessage(payload, "Unable to update the dates."));
         return;
       }
       setData(payload.dashboard);
@@ -438,7 +439,7 @@ export function ResignationsWorkspace({
       const response = await fetch("/api/resignations/export", { cache: "no-store" });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-        setError(payload?.message ?? payload?.error ?? "Unable to export the resignation history.");
+        setError(replyMessage(payload, "Unable to export the resignation history."));
         return;
       }
       const blob = await response.blob();

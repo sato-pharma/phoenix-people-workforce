@@ -849,9 +849,9 @@ function AgendaDayBlock({
           {dayItems.map((item) => {
             if (!isPlanItem(item)) {
               return (
-                <div className="flex items-center gap-2 px-4 py-3" key={item.id}>
+                <div className="flex flex-wrap items-center gap-2 px-4 py-3" key={item.id}>
                   <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" />
-                  <span className="whitespace-nowrap text-sm font-black text-slate-900">{item.title}</span>
+                  <span className="min-w-0 flex-1 break-words text-sm font-black text-slate-900">{item.title}</span>
                   <span className="ml-auto inline-flex items-center whitespace-nowrap rounded-full bg-phx-ok-bg px-2 py-0.5 text-phx-sm font-black uppercase tracking-wide text-phx-ok">
                     National vacation
                   </span>
@@ -863,11 +863,11 @@ function AgendaDayBlock({
             ) as string[];
             return (
               <div className="px-4 py-3" key={item.id}>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${employeeHueFor(dayHues, item.employeeHrId).dot}`}
                   />
-                  <span className="whitespace-nowrap text-sm font-black text-slate-900">{item.title}</span>
+                  <span className="min-w-0 flex-1 break-words text-sm font-black text-slate-900">{item.title}</span>
                   <span className="ml-auto inline-flex items-center whitespace-nowrap rounded-full bg-phx-paper px-2 py-0.5 text-phx-sm font-black uppercase tracking-wide text-phx-ink-soft">
                     {planStatusLabels[item.status] ?? item.status}
                   </span>

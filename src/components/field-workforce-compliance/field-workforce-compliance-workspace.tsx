@@ -59,6 +59,7 @@ import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { complianceLabel } from "@/lib/field-workforce-compliance/compliance-label";
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 type LiveMonthsListResponse = {
@@ -2358,7 +2359,7 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
       if (payload.success && payload.data) {
         setRecommendationsReport(payload.data);
       } else {
-        setRecommendationsError(payload.message ?? payload.error ?? "Recommendations could not be loaded.");
+        setRecommendationsError(replyMessage(payload, "Recommendations could not be loaded."));
       }
     } catch (error) {
       setRecommendationsError(readFailureMessage(error, "Recommendations could not be loaded."));
@@ -2383,7 +2384,7 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
         if (payload.success && payload.data) {
           setRecentMonths(payload.data);
         } else {
-          setMonthOptionsError(payload.message ?? payload.error ?? "Recent months could not be loaded.");
+          setMonthOptionsError(replyMessage(payload, "Recent months could not be loaded."));
         }
       } catch (error) {
         if (!cancelled) setMonthOptionsError(readFailureMessage(error, "Recent months could not be loaded."));
@@ -2431,7 +2432,7 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
         setActiveTab("timeline");
       } else {
         setActiveTab("overview");
-        setMessage(payload.message ?? payload.error ?? "This month's compliance data could not be computed.");
+        setMessage(replyMessage(payload, "This month's compliance data could not be computed."));
       }
     } catch (error) {
       setMessage(readFailureMessage(error, "This month's compliance data could not be computed."));
@@ -2474,7 +2475,7 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
         setRecommendationsReport(payload.data);
         setRecommendationsMessage("HR decision saved for the recommendation report only. No payroll or leave action was executed.");
       } else {
-        setRecommendationsError(payload.message ?? payload.error ?? "Decision update failed.");
+        setRecommendationsError(replyMessage(payload, "Decision update failed."));
       }
     } catch (error) {
       setRecommendationsError(saveFailureMessage(error, "Decision update failed."));
@@ -2542,7 +2543,7 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
                 <AlertTriangle className="mt-0.5 h-4 w-4" />
                 <p>
                   {mirrorFreshness.isStale
-                    ? `The visits mirror hasn't synced successfully in ${mirrorFreshness.ageHours != null ? formatSyncAge(mirrorFreshness.ageHours) : "over a day"}${mirrorFreshness.latestStatus === "failed" ? " (last sync failed)" : ""}. This month's latest days may be incomplete — verify before approving any leave or deduction.`
+                    ? `The visits copy has not been refreshed in ${mirrorFreshness.ageHours != null ? formatSyncAge(mirrorFreshness.ageHours) : "over a day"}${mirrorFreshness.latestStatus === "failed" ? " (last sync failed)" : ""}. This month's latest days may be incomplete — verify before approving any leave or deduction.`
                     : "This month is still in progress. Its most recent days are still filling in, so treat late “N” days as provisional and confirm before approving any leave or deduction."}
                 </p>
               </AdminCallout>

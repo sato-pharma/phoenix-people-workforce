@@ -18,6 +18,7 @@ import type {
 import type { ClosingDetailsTotals } from "@/lib/sales/monthly-closing-details";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // The Details tab: every distributor invoice line behind the closing, with the Phoenix
 // brick -> area roll-up applied and an explicit flag for whether the row is inside the
@@ -204,7 +205,7 @@ export function ClosingDetailsPanel({ line, period, periodsInView = null, showCo
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-        throw new Error(payload?.error ?? payload?.message ?? "Export failed.");
+        throw new Error(replyMessage(payload, "Export failed."));
       }
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") ?? "";
