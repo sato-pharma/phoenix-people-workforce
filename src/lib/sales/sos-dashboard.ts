@@ -62,7 +62,7 @@ import {
   describeSosCoverageGaps,
   type SosCoverageReport,
 } from "@/lib/sales/sos-coverage";
-import { maskSosCoverageReport } from "@/lib/sales/closing-source-mask";
+import { maskDistributorBreakdown, maskSosCoverageReport } from "@/lib/sales/closing-source-mask";
 import {
   computeContribution,
   computeDelta,
@@ -127,7 +127,8 @@ export type SosFilterOptions = {
 export type SosGroupRow = { code: string; label: string; line: string | null; value: number; units: number; share: number };
 export type SosDistributorRow = SosGroupRow & { regions: number; areas: number; products: number };
 export type SosTrendPoint = { period: string; value: number; units: number };
-export type SosCustomerRow = { code: string; name: string; distributor: string; region: string; area: string; value: number; units: number; share: number };
+/** `distributor` is the name to show; `distributorCode` is what a rule keys on (closing-source-mask.ts). */
+export type SosCustomerRow = { code: string; name: string; distributorCode: string; distributor: string; region: string; area: string; value: number; units: number; share: number };
 export type SosWhiteSpaceRow = { code: string; label: string; region: string | null };
 
 export type SosDashboardData = {
@@ -1299,6 +1300,7 @@ export async function getSosDashboard(
   const sortedCustomers = [...aggregatedCustomers].sort((a, b) => b.value - a.value);
   const topCustomers: SosCustomerRow[] = sortedCustomers.slice(0, 15).map((row) => ({
     code: row.clientCode,
+    distributorCode: row.distributorCode,
     name: row.clientName || row.clientCode,
     distributor: labelForDistributor(row.distributorCode),
     region: regionLabel.get(row.regionCode) ?? row.regionCode,
@@ -1528,14 +1530,15 @@ export async function getSosDashboard(
     whiteSpaceAreas,
     insights: buildInsights({
       // 🔴 MASKED HERE, BEFORE THE SENTENCE IS WRITTEN. The coverage banner names the costliest gap
-      // by estimated value, and `maskPortalSosDashboard` cannot reach it — it masks four structural
+      // by estimated value, and `maskPortalSosDashboard` cannot reach it — it masks structural
       // fields, while this is free text inside `insights`. El Qema is the costliest remaining gap on
       // Pedia, so without this the dashboard would name it to every role holding `sales:read`.
       coverage: coverage ? maskSosCoverageReport(coverage, accessContext) : coverage,
       // Same array that fills `incompleteReason` above. It is surfaced here because that field is
       // read by no component, so a failed aggregate had no way to reach the screen.
       incompleteReason: failedRpcs,
-      byDistributor,
+      // Masked for the same reason: the first row's name opens "<name> leads distribution with …".
+      byDistributor: maskDistributorBreakdown(byDistributor, accessContext),
       byRegion,
       byArea,
       byProduct,
