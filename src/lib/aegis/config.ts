@@ -1,14 +1,17 @@
 /**
  * AEGIS INSIDE PHOENIX: what the host has to say before anything of it runs (docs/aegis-in-phoenix.md).
  *
- * AEGIS is the company's quality system: its own code, database, sign-in and hosting. Phoenix does two
- * things for it, and nothing else: it shows people the short messages AEGIS prepared for them, and it
+ * AEGIS is the company's quality system: its own code, database, sign-in and hosting. Phoenix does three
+ * things for it, and nothing else: it shows people the short messages AEGIS prepared for them; it
  * vouches for a person who wants to choose their first AEGIS password (they are signed in here and typed
- * their Phoenix password again).
+ * their Phoenix password again); and it shows HR what a leaver still holds there, and its audit and
+ * training days (hr.ts).
  *
  * Three variables, each off until it is set, so the code can ship before any of them exists:
  *   - AEGIS_URL                 the address of AEGIS (https). Unset: no page, no messages, no way in.
- *   - AEGIS_MESSAGES_TOKEN      the token AEGIS knows Phoenix by when it reads the messages (32+ characters).
+ *   - AEGIS_MESSAGES_TOKEN      the token AEGIS knows Phoenix by when it reads the messages, and what HR sees
+ *                               of it (32+ characters). The worker needs it for the first, the page server for
+ *                               the second.
  *   - AEGIS_ENTRY_PRIVATE_KEY   the private half of the Ed25519 key the way in is signed with: its 32 bytes,
  *                               base64url, 43 characters. AEGIS holds the public half only.
  */

@@ -9,10 +9,12 @@ import { Button } from "@/components/ui/button";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
 import { formatLeftDay } from "@/lib/employees/left-flag";
 import {
+  leaverAegisLine,
   leaverDaysLabel,
   leaverExitPapers,
   leaverHrFormsHref,
   leaverNamedPapers,
+  type LeaverAegisStanding,
   type LeaverExitPapers,
 } from "@/lib/hiring-documents/leavers-logic";
 import type { HiringDocumentSignal } from "@/lib/hiring-documents/readiness-signal";
@@ -91,6 +93,13 @@ const MAILBOX_LINE: Record<HiringLeaverMailbox, { tone: string; word: string }> 
   revoked: { tone: "text-phx-ok", word: "Revoked" },
 };
 
+const AEGIS_TONE: Record<LeaverAegisStanding, string> = {
+  held: "font-black text-phx-danger",
+  nothing: "text-phx-ok",
+  not_in_aegis: "text-phx-ink-soft",
+  not_read: "text-phx-ink-faint",
+};
+
 const headerClassName =
   "bg-phx-accent-soft px-3 py-3 text-left text-phx-2xs font-black uppercase tracking-[0.16em] text-phx-ink-soft";
 const cellClassName = "border-b border-phx-line px-3 py-3 align-top";
@@ -98,7 +107,7 @@ const cellClassName = "border-b border-phx-line px-3 py-3 align-top";
 /**
  * WHO HAS LEFT, AND WHAT IS STILL OWED ON EACH (owner, 2026-11-03: "build 1"). Their last working day,
  * how far their exit papers have come with Form 6 and the two clearances named, and what the mailbox
- * register and the device list say. One line each; the papers open beneath their own row, one at a time.
+ * register, the device list and AEGIS say. One line each; the papers open beneath their own row, one at a time.
  *
  * It decides nothing and sends nothing. A paper is received through Scan & Upload, as any other is, and
  * a failed read says so, never "nobody has left".
@@ -177,6 +186,7 @@ export function HiringLeaversPanel({ canManage, documents, onReceivePapers, onRe
   function renderOpen(leaver: HiringLeaver) {
     const mailbox = leaver.mailbox ? MAILBOX_LINE[leaver.mailbox] : { tone: "text-phx-ink-faint", word: "Not read" };
     const devices = leaver.devicesOutstanding;
+    const aegis = leaverAegisLine(leaver.aegis);
     return (
       <ul aria-label="What else is open" className="space-y-0.5 text-phx-xs font-semibold">
         <li className="break-words">
@@ -193,6 +203,12 @@ export function HiringLeaversPanel({ canManage, documents, onReceivePapers, onRe
             </span>
           )}
         </li>
+        {read.data?.aegisLinked ? (
+          <li className="break-words">
+            <span className="text-phx-ink-soft">AEGIS: </span>
+            <span className={AEGIS_TONE[aegis.standing]}>{aegis.word}</span>
+          </li>
+        ) : null}
       </ul>
     );
   }
@@ -203,14 +219,54 @@ export function HiringLeaversPanel({ canManage, documents, onReceivePapers, onRe
     return (
       <Button
         {...rowDetailToggleProps(panelId, open)}
-        aria-label={`${open ? "Close" : "Open"} the exit papers of ${leaver.fullName}`}
+        aria-label={`${open ? "Close" : "Open"} the exit papers and what ${leaver.fullName} still holds`}
         className="h-9 w-full gap-1.5"
         onClick={() => setOpenHrId(open ? null : leaver.hrId)}
         variant="secondary"
       >
-        {open ? "Close" : "Papers"}
+        {open ? "Close" : "Details"}
         <Chevron className="h-4 w-4" />
       </Button>
+    );
+  }
+
+  /** The printed copies to collect and the quality work to hand over, by name. Only what is there: nothing held shows no box. */
+  function renderAegis(leaver: HiringLeaver) {
+    const { aegis } = leaver;
+    if (aegis === null) {
+      return (
+        <p className="text-phx-xs font-semibold text-phx-ink-soft">
+          AEGIS could not be read just now, so this does not mean that nothing is in their name there.
+        </p>
+      );
+    }
+    if (aegis === "not_in_aegis" || aegis.copies.length + aegis.work.length === 0) return null;
+    return (
+      <div className="border border-phx-line bg-white shadow-none">
+        <p className="border-b border-phx-line px-3 py-2 text-phx-xs font-black text-phx-ink">Still in their name in AEGIS</p>
+        <ul className="divide-y divide-phx-line">
+          {aegis.copies.map((copy) => (
+            <li className="px-3 py-2" key={`${copy.code}-${copy.copy}`}>
+              <p className="break-words text-left text-sm font-bold text-phx-ink" dir="auto">{copy.title}</p>
+              <p className="break-words text-phx-xs font-semibold text-phx-danger">Printed copy to collect</p>
+              <p className="break-words text-phx-xs font-semibold text-phx-ink-soft">
+                {copy.code}, copy {copy.copy} · {copy.place}, {copy.department} · since {formatLeftDay(copy.since)}
+              </p>
+            </li>
+          ))}
+          {aegis.work.map((work) => (
+            <li className="px-3 py-2" key={`${work.what}-${work.ref}-${work.due ?? ""}`}>
+              {/* A CAPA's number begins with the word already. */}
+              <p className="break-words text-sm font-bold text-phx-ink">
+                {work.ref.startsWith(work.what) ? work.ref : `${work.what} ${work.ref}`}
+              </p>
+              <p className="break-words text-phx-xs font-semibold text-phx-warn">
+                Needs a new owner in AEGIS{work.due ? `, due ${formatLeftDay(work.due)}` : ""}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </div>
     );
   }
 
@@ -243,6 +299,7 @@ export function HiringLeaversPanel({ canManage, documents, onReceivePapers, onRe
             </li>
           ))}
         </ul>
+        {read.data?.aegisLinked ? renderAegis(leaver) : null}
         <a className="inline-block text-phx-xs font-bold text-phx-accent hover:underline" href={leaverHrFormsHref(pathname, leaver.hrId)}>
           Print their papers in HR Forms
         </a>

@@ -2151,13 +2151,16 @@ const HAND_MODULES = [
   {
     id: "aegis-in-phoenix",
     title: "AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password",
-    scope: "What Phoenix does for AEGIS, the separate quality system: its messages in the bell and on the phone, telling its administrators when it is down, the page /aegis, the signed ticket a person chooses an AEGIS password with, and the nightly staff list AEGIS reads.",
+    scope: "What Phoenix does for AEGIS, the separate quality system: its messages in the bell and on the phone, telling its administrators when it is down, the page /aegis, the signed ticket a person chooses an AEGIS password with, the nightly staff list AEGIS reads, what a leaver still holds in AEGIS, and its audit and training days on the HR Calendar and on a leave request.",
     globs: [
       "src/lib/aegis/**",
       "app/aegis/**",
       "app/api/aegis/**",
       "app/api/integrations/aegis/**",
       "src/lib/employees/aegis-staff-feed.ts",
+      "src/lib/vacation/aegis-days.ts",
+      "src/lib/hr-calendar/quality-days.ts",
+      "src/components/approvals-hub/aegis-days-notice.tsx",
       "tests/aegis-*",
       "docs/aegis-*",
       "supabase/migrations/*aegis*",

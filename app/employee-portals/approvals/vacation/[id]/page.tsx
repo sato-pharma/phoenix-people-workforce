@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 
 import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
+import { AegisDaysNotice } from "@/components/approvals-hub/aegis-days-notice";
 import { VacationRequestDetail } from "@/components/approvals-hub/vacation-request-detail";
 import {
+  getAegisDaysNoteForApprovalDetail,
   getEarlierWaitingMessageForApprovalDetail,
   getVacationApprovalDetail,
   getWhoElseIsOffForApprovalDetail,
@@ -25,7 +27,13 @@ export default async function PortalVacationApprovalDetailPage({ params }: { par
   ]);
   return (
     <EmployeePortalPageShell badge="Approvals Hub" title="Vacation Approval" description="Review and respond to this leave request.">
-      <VacationRequestDetail detail={detail} backHref="/employee-portals/approvals/vacation" whoElseIsOff={whoElseIsOff} earlierWaitingMessage={earlierWaitingMessage} />
+      <VacationRequestDetail
+        detail={detail}
+        backHref="/employee-portals/approvals/vacation"
+        whoElseIsOff={whoElseIsOff}
+        earlierWaitingMessage={earlierWaitingMessage}
+        aegisDaysNotice={<AegisDaysNotice note={getAegisDaysNoteForApprovalDetail(access, detail)} />}
+      />
     </EmployeePortalPageShell>
   );
 }

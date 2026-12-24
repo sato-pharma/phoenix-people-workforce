@@ -54,6 +54,8 @@ export type MiniAppItem = {
   balance: { before: number; after: number } | null;
   /** Leave only: the earlier waiting request this one must not be approved over. */
   earlierWaiting: string | null;
+  /** Leave only: Quality needs this person on one of these days. Shown, and it blocks nothing. */
+  aegisDays: string | null;
   /** The request's own Phoenix page, for anything the Mini App does not show. */
   openUrl: string | null;
 };

@@ -19,15 +19,17 @@ function text(value: unknown): string | null {
 
 async function loadLeave(access: AccessContext): Promise<MiniAppItem[]> {
   const { getVacationApprovalsForResponder, vacationApprovalHref } = await import("@/lib/approvals-hub/service");
+  const { loadAegisDaysNote } = await import("@/lib/vacation/aegis-days");
   const { vacationTypeLabel } = await import("@/lib/vacation/calculations");
   const { awaiting } = await getVacationApprovalsForResponder(access);
-  return awaiting
+  return Promise.all(awaiting
     // Only a request this person can Approve now. Acknowledge-only and override-only rows stay on the page.
     .filter((row) => row.actionAvailability?.approve?.enabled === true)
-    .map((row) => {
+    .map(async (row) => {
       const days = Number(row.durationDays);
       const sameDay = row.startDate === row.endDate;
       return {
+        aegisDays: await loadAegisDaysNote(row),
         balance:
           Number.isFinite(row.balanceBeforeDays) && Number.isFinite(row.balanceAfterDays)
             ? { after: row.balanceAfterDays, before: row.balanceBeforeDays }
@@ -45,13 +47,14 @@ async function loadLeave(access: AccessContext): Promise<MiniAppItem[]> {
           ? formatPhoenixLongDate(row.startDate)
           : `${formatPhoenixLongDate(row.startDate)} to ${formatPhoenixLongDate(row.endDate)}`,
       };
-    });
+    }));
 }
 
 async function loadExcuses(access: AccessContext): Promise<MiniAppItem[]> {
   const { excuseApprovalHref, getExcuseApprovalsForResponder } = await import("@/lib/approvals-hub/service");
   const { awaiting } = await getExcuseApprovalsForResponder(access);
   return awaiting.map((row) => ({
+    aegisDays: null,
     balance: null,
     code: row.requestCode,
     earlierWaiting: null,

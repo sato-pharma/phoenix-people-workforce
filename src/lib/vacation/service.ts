@@ -34,6 +34,7 @@ import {
   type EmployeeDirectoryRow,
 } from "@/lib/employees/employee-directory";
 import { continuousServiceStartDate, ownAndEarlierRecordHrIds } from "@/lib/employees/continuous-service";
+import { loadAegisDaysNote } from "@/lib/vacation/aegis-days";
 import { earlierWaitingMessage, findEarlierWaitingRequest, loadEarlierWaitingRequest } from "@/lib/vacation/earlier-waiting";
 import type { SystemNotificationChannel } from "@/lib/notifications/system";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
@@ -2410,6 +2411,9 @@ async function notifyVacationSubmittedByGovernance(input: {
       status: "Review / reject only until management approves",
     };
   };
+  // Approve can be pressed on this very notice in Telegram, so whoever decides reads here that Quality needs the
+  // person during this leave (owner, 24 Dec 2026). It is on the copy of the one who can decide, never on an FYI.
+  const aegisDays = await loadAegisDaysNote(input.request);
   const primaryRecipient = input.approvalRecipients.find((recipient) => recipient.stepKey === "direct_manager")
     ?? input.approvalRecipients[0]
     ?? null;
@@ -2466,7 +2470,7 @@ async function notifyVacationSubmittedByGovernance(input: {
           ? {}
           : { email: { cc: ccEmails, recipients: primaryDeliverableEmail ? [primaryDeliverableEmail] : undefined } }),
         eventType: "request_submitted",
-        message: copy.message,
+        message: aegisDays && copy.status === "Action required" ? `${copy.message} ${aegisDays}` : copy.message,
         metadata: {
           ...(input.metadata ?? {}),
           actionUrl: actionCenterUrl,
@@ -2732,6 +2736,7 @@ async function dispatchVacationNextManagerStep(input: {
     { label: "Type", value: vacationTypeLabel(input.request.vacationType) },
     { label: "Period", value: `${input.request.startDate} → ${input.request.endDate}` },
   ];
+  const aegisDays = await loadAegisDaysNote(input.request);
   // Gap 3: call createSystemNotification directly (not notifyRecipients) so we can attach
   // a Telegram "Review Request" button — mirroring exactly what the direct manager received
   // on submission. notifyRecipients doesn't expose the telegram.buttons param.
@@ -2743,7 +2748,7 @@ async function dispatchVacationNextManagerStep(input: {
     // receive a duplicate generic email.
     channels: ["in_app", "telegram", "push"],
     eventType: "next_manager_review",
-    message: `${actingName} approved ${input.request.employeeName}'s ${vacationTypeLabel(input.request.vacationType)} request (${input.request.startDate} to ${input.request.endDate}). Your review is now required.`,
+    message: `${actingName} approved ${input.request.employeeName}'s ${vacationTypeLabel(input.request.vacationType)} request (${input.request.startDate} to ${input.request.endDate}). Your review is now required.${aegisDays ? ` ${aegisDays}` : ""}`,
     metadata: {
       requestId: input.request.id,
       status: input.request.status,

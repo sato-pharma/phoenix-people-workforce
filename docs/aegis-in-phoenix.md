@@ -1,15 +1,17 @@
 # AEGIS inside Phoenix
 
 What Phoenix does for AEGIS, Sato Pharma's quality management system, beyond the nightly staff list
-(`docs/aegis-staff-feed.md`). AEGIS keeps its own code, database, sign-in and hosting. Phoenix does two
+(`docs/aegis-staff-feed.md`). AEGIS keeps its own code, database, sign-in and hosting. Phoenix does three
 things for it and nothing else:
 
 1. **Shows people the short messages AEGIS prepared for them**, in the bell and on the phone.
 2. **Vouches once for a person who wants to choose an AEGIS password**: they are signed in here and typed
    their Phoenix password again.
+3. **Shows Human Resources two things of AEGIS** on screens Phoenix already had: what a leaver still holds
+   there, and the days of its audits and training.
 
 Nothing of AEGIS is kept here: no record, no document, no report. A message says how many things wait and
-by when, never what about. AEGIS decides whom it is open to, team by team; until a System Administrator
+by when, never what about. The notice of a leave request may name the audit or training day it falls on. AEGIS decides whom it is open to, team by team; until a System Administrator
 there chooses somebody, nobody in Phoenix sees anything of this.
 
 ## The messages
@@ -57,12 +59,33 @@ row, service role only) remembers since when, who was told, and whom AEGIS is op
 - AEGIS decides again when the ticket arrives. Whoever controls documents, approves, or administers AEGIS
   never sets a password this way. AEGIS tells the person and their line manager at once, in both systems.
 
+## What HR sees of AEGIS
+
+`src/lib/aegis/hr.ts` asks `GET <AEGIS_URL>/api/phoenix/hr` with the token of the messages, when somebody
+opens a screen that shows it: 4 seconds, no redirect, 1 MB at most. One answer serves a minute from memory,
+a failed one 15 seconds. Nothing is stored.
+
+- **A leaver's clearance** (Hiring Documents, Leavers): a line under "Also open" with how many printed copies
+  are to be collected and how many open tasks are in their name, and each of them under Details, with the
+  copy's place or the task's number and due day. A record is named by its number only. "Nothing held" is said
+  only of somebody AEGIS named; somebody it does not know is "Not in AEGIS"; no answer is "Not read". One line
+  Phoenix cannot read makes the whole answer unreadable, because leaving it out would clear a person of a
+  document they still have. The printed clearance paper is not changed by any of this.
+- **The HR Calendar**: audits, inspections and approved training days, on each of their squares, with the
+  people each needs. AEGIS gives an audit only once its notice is sent, and never says why it is held. It
+  goes 92 days back; an older month says so.
+- **A leave request on such a day** tells whoever decides it, in one sentence (`src/lib/vacation/aegis-days.ts`):
+  on the request, in the approvals list, in Telegram, and in the notice to the person who can decide now. A sick leave's notice is also an email, so it
+  carries none, and the request's page says it. It
+  blocks nothing, and is never shown to the person who asked. No answer from AEGIS shows nothing there, and
+  the failed read is in the log (`aegis_hr_read_failed`).
+
 ## The host
 
 | Variable | Where | What it is |
 | --- | --- | --- |
 | `AEGIS_URL` | the page server and the worker | The https address of AEGIS. Unset: all of this is off. |
-| `AEGIS_MESSAGES_TOKEN` | the worker | What AEGIS knows Phoenix by. 32 characters or more. AEGIS holds the same value. Unset: no messages. |
+| `AEGIS_MESSAGES_TOKEN` | the worker and the page server | What AEGIS knows Phoenix by. 32 characters or more. AEGIS holds the same value. Unset on the worker: no messages. Unset on the page server: HR's screens say nothing of AEGIS. |
 | `AEGIS_ENTRY_PRIVATE_KEY` | the page server | The private half of the Ed25519 key, its 32 bytes in base64url (43 characters). Unset: no password from here. |
 
 To change the key, make a new pair, set the public half in AEGIS (`AEGIS_PHOENIX_KEY`) and the private half
@@ -70,9 +93,10 @@ here. A ticket on its way at that moment stops working; the person opens the pag
 
 ## Where it lives
 
-- `src/lib/aegis/`: `config`, `feed`, `link`, `messages`, `ticket`, `entry`, `door`
+- `src/lib/aegis/`: `config`, `feed`, `link`, `messages`, `ticket`, `entry`, `door`, `hr`
+- `src/lib/vacation/aegis-days.ts`, `src/lib/hr-calendar/quality-days.ts`
 - `app/aegis/`, `app/api/aegis/entry/route.ts`
 - Migration `20261222211500_aegis_link.sql`; the code works before it is applied, and then does less
-- Tests: `tests/aegis-in-phoenix.test.ts`, registered in `tests/run-tests.ts`
-- The other half: AEGIS's `src/lib/messages.ts` and `src/lib/phoenix-entry.ts`. The shape of the answer and
+- Tests: `tests/aegis-in-phoenix.test.ts` and `tests/aegis-for-hr.test.ts`, registered in `tests/run-tests.ts`
+- The other half: AEGIS's `src/lib/messages.ts`, `src/lib/phoenix-entry.ts` and `src/lib/for-phoenix.ts`. The shape of the answer and
   of the ticket is a contract: change both sides or neither.

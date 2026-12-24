@@ -245,6 +245,7 @@ function testTheReadAndThePanel() {
   }
   assert.equal((service.match(/sideRead\("/g) ?? []).length, 3, "each side read goes through the wrapper");
   assert.ok(/async function sideRead[\s\S]*?catch \(error\)[\s\S]*?return null;/.test(service), "one failing side read costs only its own line");
+  assert.ok(service.includes("aegis: leaverAegisFrom(aegis, row.hrId)"), "what AEGIS still has in their name is AEGIS's own answer, asked live (tests/aegis-for-hr.test.ts)");
   assert.ok(service.includes("devices ? (devices.get(") && service.includes("mailboxes ? leaverMailboxStanding("), "a failed read stays null, never zero");
   assert.ok(service.includes('.eq("status", "outstanding")') && service.includes('.eq("is_placeholder", false)'), "only a device actually out counts");
   for (const write of [".insert(", ".update(", ".upsert(", ".delete("]) {

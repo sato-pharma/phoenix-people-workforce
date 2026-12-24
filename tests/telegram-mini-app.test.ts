@@ -69,6 +69,7 @@ const ACCESS = { hrId: "M-1", role: "District Manager", scope: "team", source: "
 
 function leaveItem(overrides: Partial<MiniAppItem> = {}): MiniAppItem {
   return {
+    aegisDays: null,
     balance: { after: 18, before: 21 },
     code: "VR-1",
     earlierWaiting: null,

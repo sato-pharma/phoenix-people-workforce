@@ -4,6 +4,8 @@
 // component imports it.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
+import type { AegisHr } from "@/lib/aegis/hr";
+import { canonicalHrIdKey } from "@/lib/hr-id";
 import { hiringDocumentSignal, type HiringDocumentSignal } from "@/lib/hiring-documents/readiness-signal";
 import type { ExitRoute } from "@/lib/hiring-pack/types";
 import type {
@@ -23,6 +25,27 @@ export function leaversNewestFirst<T extends { fullName: string; hrId: string; l
       left.fullName.localeCompare(right.fullName) ||
       left.hrId.localeCompare(right.hrId),
   );
+}
+
+/** What one leaver still has in AEGIS's answer: null when there is no answer, never an empty list. */
+export function leaverAegisFrom(answer: AegisHr, hrId: string): HiringLeaver["aegis"] {
+  if (answer.state !== "ready") return null;
+  return answer.leavers.get(canonicalHrIdKey(hrId) ?? "") ?? "not_in_aegis";
+}
+
+export type LeaverAegisStanding = "held" | "not_in_aegis" | "not_read" | "nothing";
+
+const counted = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** The one line on what still stands in their name in AEGIS. "Nothing held" is said only of somebody AEGIS named. */
+export function leaverAegisLine(aegis: HiringLeaver["aegis"]): { standing: LeaverAegisStanding; word: string } {
+  if (aegis === null) return { standing: "not_read", word: "Not read" };
+  if (aegis === "not_in_aegis") return { standing: "not_in_aegis", word: "Not in AEGIS" };
+  const held = [
+    aegis.copies.length ? `${counted(aegis.copies.length, "copy", "copies")} to collect` : "",
+    aegis.work.length ? counted(aegis.work.length, "open task", "open tasks") : "",
+  ].filter(Boolean);
+  return held.length ? { standing: "held", word: held.join(", ") } : { standing: "nothing", word: "Nothing held" };
 }
 
 /**
