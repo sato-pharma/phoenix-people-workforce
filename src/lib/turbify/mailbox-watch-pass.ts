@@ -12,8 +12,8 @@ export const MAILBOX_WATCH_PATH = "/api/internal/mailbox-watch";
 /**
  * One signed-in console for the leavers' robot and the watch that follows it.
  *
- * Turbify has refused and stalled this administrator's sign-in before, so the watch adds no second one a
- * day. A borrower's `close` does nothing; whoever opened the session ends it. A sign-in that failed is not
+ * Turbify has refused and stalled this administrator's sign-in before, so the two never sign in twice.
+ * The leavers' robot signs in only when somebody is due; on the other mornings the watch does. A borrower's `close` does nothing; whoever opened the session ends it. A sign-in that failed is not
  * tried again: the next borrower gets the same refusal.
  */
 export function shareConsoleSession(create: () => Promise<TurbifyListingDriver>) {

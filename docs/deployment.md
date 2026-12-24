@@ -1503,7 +1503,7 @@ it is.
 | Work | Where it ran before | Where it runs once switched on |
 |---|---|---|
 | The two daily robot passes | Inside the 08:15 `mailbox-offboarding-sweep` on the website | `/api/cron/mailbox-robots` on the robot service, its own cron-job.org job at 08:20 Cairo, under a `job_leases` lease |
-| The mailbox watch (24 Dec 2026) | — | Between the two passes, on the leavers' robot's sign-in: it reads Turbify's whole mailbox list and POSTs it to `/api/internal/mailbox-watch` on the website, which tells the Super Admin about a current employee with no mailbox. It needs `NEXT_PUBLIC_APP_URL` and the same `CRON_SECRET` as the website |
+| The mailbox watch (24 Dec 2026) | — | Between the two passes, on one sign-in shared with the leavers' robot (its own when no leaver is due): it reads Turbify's whole mailbox list and POSTs it to `/api/internal/mailbox-watch` on the website, which tells the Super Admin about a current employee with no mailbox. It needs `NEXT_PUBLIC_APP_URL` and the same `CRON_SECRET` as the website |
 | The four live buttons on New-hire mailboxes (adopt, invite inbox, App Passwords capture, rehearsal) | The website's own routes | The website still checks the session, CSRF, role and rate limit, then POSTs to `/api/internal/mailbox-robot/<action>` with the CRON_SECRET bearer and returns the answer unchanged. A dry run never leaves the website |
 
 The robot routes answer **503 `wrong_process`** anywhere but the robot service. Both driver factories

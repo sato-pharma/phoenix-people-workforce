@@ -45,7 +45,7 @@ const LEASE_TTL_SECONDS = 3600;
  * failed a mailbox turns it red (`mailboxRobotsRunFailure`). The sweep-hook files' "must not turn
  * that switch red" is about the LEAVER SWEEP's switch; this heartbeat belongs to the robots alone.
  *
- * Between them, on the leaver robot's own sign-in, the mailbox watch reads the whole mailbox list and
+ * Between them, on one shared sign-in, the mailbox watch reads the whole mailbox list and
  * posts it to the website, which tells the Super Admin about a current employee who has none (24 Dec
  * 2026). It only reads, so it runs live even while that robot is on a dry run.
  *

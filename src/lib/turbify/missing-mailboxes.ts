@@ -27,8 +27,8 @@ import { MAILBOX_LIST_URL } from "./mailbox-list";
 /** A joiner's mailbox is still being made. The New Hire Mailboxes page carries them until then. */
 export const NEW_HIRE_GRACE_DAYS = 14;
 
-/** Named in the message; the rest are counted, so it stays inside Telegram's length. */
-const NAMED_AT_MOST = 30;
+/** Named in the message; the rest are counted, so Telegram never cuts the end off (TELEGRAM_MESSAGE_MAX). */
+const NAMED_AT_MOST = 20;
 
 const MAILBOXES_PAGE = "/mailbox-offboarding";
 
@@ -63,21 +63,19 @@ export function peopleWithoutMailbox(input: {
   };
 }
 
+/** Written as sentences: Telegram sends a system notice as one block, so a line per person would run together. */
 export function mailboxMissingNotice(missing: readonly MailboxHolder[]): { message: string; title: string } {
+  const named = missing.slice(0, NAMED_AT_MOST).map((person) => `${person.displayName} (${person.workEmail})`);
+  const rest = missing.length - named.length;
   const one = missing.length === 1;
-  const rest = missing.length - NAMED_AT_MOST;
   return {
     message: [
       one
-        ? "Turbify's list has no mailbox for this current employee, so every email to them is lost:"
-        : "Turbify's list has no mailbox for these current employees, so every email to them is lost:",
-      ...missing.slice(0, NAMED_AT_MOST).map((person) => `${person.displayName}: ${person.workEmail}`),
-      ...(rest > 0 ? [`and ${rest} more.`] : []),
-      "",
-      `A mailbox deleted in the last 45 days can be restored at ${MAILBOX_LIST_URL}: press Email user, type the address, press Save, then restore.`,
-      "",
+        ? `Turbify has no mailbox for ${named[0]}, who works here, so every email to them is lost.`
+        : `Turbify has no mailbox for these current employees, so every email to them is lost: ${named.join(", ")}${rest > 0 ? ` and ${rest} more` : ""}.`,
+      `A mailbox deleted in the last 45 days can be restored at ${MAILBOX_LIST_URL} by pressing Email user, typing the address, pressing Save, then restore.`,
       `This message comes once a week until ${one ? "it is" : "they are"} back.`,
-    ].join("\n"),
+    ].join("\n\n"),
     title: one ? `${missing[0].displayName} has no company mailbox` : `${missing.length} current employees have no company mailbox`,
   };
 }

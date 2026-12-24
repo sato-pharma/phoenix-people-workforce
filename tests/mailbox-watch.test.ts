@@ -7,6 +7,7 @@ import { POST as mailboxWatchRoute } from "../app/api/internal/mailbox-watch/rou
 import { proxy } from "../proxy.ts";
 import type { TurbifyListingDriver } from "../src/lib/mailbox-offboarding/robot/driver.ts";
 import { mailboxRobotsRunFailure } from "../src/lib/new-hire-mailbox/robot/robots-run-verdict.ts";
+import { telegramNotificationText } from "../src/lib/notifications/telegram.ts";
 import { findAccessRegistryEntry } from "../src/lib/security/access-registry.ts";
 import { readAllMailboxes, type MailboxListPage } from "../src/lib/turbify/mailbox-list.ts";
 import {
@@ -161,14 +162,22 @@ export function runMailboxWatchWhoTests() {
   }
   assert.equal(peopleWithoutMailbox({ addresses: [], people: [holder("T-1"), holder("T-2", { employmentStatus: "resigned" })], todayIso: TODAY }).watched, 1);
 
-  const one = mailboxMissingNotice([holder("T-1")]);
-  assert.equal(one.title, "Colleague T-1 has no company mailbox");
-  assert.match(one.message, /Colleague T-1: t-1@satopharma\.com/);
-  assert.match(one.message, /last 45 days can be restored.*press Save, then restore/);
-  const many = mailboxMissingNotice(Array.from({ length: 34 }, (_, index) => holder(`T-${index}`)));
-  assert.equal(many.title, "34 current employees have no company mailbox");
-  assert.match(many.message, /Colleague T-29: .*\nand 4 more\./);
-  assert.ok(many.message.length < 3_500, `it fits one Telegram message: ${many.message.length}`);
+  // Read as Telegram sends it: one block, cut without a word at its own limit.
+  const sent = (people: MailboxHolder[]) => telegramNotificationText(mailboxMissingNotice(people));
+  assert.equal(
+    sent([holder("T-1")]),
+    "Colleague T-1 has no company mailbox\n\n"
+      + "Turbify has no mailbox for Colleague T-1 (t-1@satopharma.com), who works here, so every email to them is lost. "
+      + "A mailbox deleted in the last 45 days can be restored at https://ecp.turbify.com/satopharma.com by pressing Email user, typing the address, pressing Save, then restore. "
+      + "This message comes once a week until it is back.",
+  );
+  assert.match(sent([holder("T-1"), holder("T-2")]), /^2 current employees .*lost: Colleague T-1 \(t-1@satopharma\.com\), Colleague T-2 \(t-2@satopharma\.com\)\. A mailbox/s);
+  const long = { displayName: "A Colleague With Four Very Long Names", workEmail: "a.colleague.with.a.very.long.address@satopharma.com" };
+  assert.match(
+    sent(Array.from({ length: 34 }, (_, index) => holder(`T-${index}`, long))),
+    /^34 current employees .* and 14 more\. .*until they are back\.$/s,
+    "however many are missing, the end of the message still arrives",
+  );
 }
 
 const employee = (hr_id: string, change: Row = {}): Row => ({
@@ -265,6 +274,11 @@ export async function runMailboxWatchPassTests() {
   assert.deepEqual(report, { enabled: true, error: null, missing: 1, seen: 2 });
   assert.deepEqual(sent, [[box(1), box(2)]]);
   assert.deepEqual(log, ["open", "sign in", "list", "close"], "one browser and one sign-in, closed at the end and not by the first borrower");
+
+  const quiet = consoleWith();
+  await runMailboxWatchPass({ enabled: true, openConsole: quiet.session.borrow, send });
+  await quiet.session.end();
+  assert.deepEqual(quiet.log, ["open", "sign in", "list", "close"], "a morning with no leaver due: the watch signs in itself");
 
   const off = consoleWith();
   assert.equal((await runMailboxWatchPass({ enabled: false, openConsole: off.session.borrow, send })).enabled, false);
