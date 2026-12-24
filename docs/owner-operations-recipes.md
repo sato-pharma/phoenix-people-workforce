@@ -676,6 +676,23 @@ without irritating the usage."*
 
 ## Phoenix CRM
 
+### Merge the customers the duplicates page lists ("One doctor, two rows")
+
+- **Where the list comes from:** `/admin/phoenix-crm/duplicates`. A pair marked "Not merged" because the owner
+  split it is two people and stays apart, always.
+- **Read first, before offering anything:** visits, plan lines, places, linked pharmacies and moves on both rows.
+  The page does not say when the merge will be refused. Two visits on one day (`visit_same_day`) or two plan
+  lines on one day (`plan_same_day`) refuse it, and only the owner says which visit goes.
+- **What runs, in one transaction through `scripts/apply-sql-file.mjs`:** a dated backup schema
+  (`phoenix_crm_merge_backup_<date>`) first; then, only on his word, `phoenix_crm_admin_delete` with kind
+  `visit` for the repeated visit (it keeps a copy in `phoenix_crm_admin_deletions`) and the repeated plan lines
+  by id; then `phoenix_crm_merge_duplicate_customer` with him as the actor.
+- **Dry run:** the same block ending in `raise exception`, which prints the counts and rolls everything back.
+- 🔴 **The merge does not move linked pharmacies** (`phoenix_crm_customer_pharmacy_links`, four at most). Move the
+  ones the kept row lacks in the same block. Grade and potential stay the kept row's.
+- **Proof:** the spare row is `dropped` / `duplicate` with no visits, and the page's own loader no longer lists the pair.
+- **Done this way first, 25 Dec 2026:** five pairs on three reps' lists, two of them with a repeated visit removed.
+
 ### Put doctors on a rep's list for her to validate (and their hours)
 
 - **Run:** `owner-ops.ts load-crm-list --seat <territory seat id> --body <file.json>`
