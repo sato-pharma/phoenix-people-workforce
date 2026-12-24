@@ -12,7 +12,7 @@ export default async function EmployeePortalMarketingCustomerDatabasePage() {
   return (
     <EmployeePortalPageShell
       badge="Marketing"
-      description="Admin validation dev database for customer, pharmacy, and distributor-code rows."
+      description="Every customer and venue Marketing holds, with its distributor codes and how each was validated."
       title="Customer Database"
     >
       <MarketingCustomerDatabase />
