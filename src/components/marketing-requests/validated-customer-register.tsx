@@ -16,6 +16,7 @@ import {
   PortalSection,
   portalInputClassName,
 } from "@/components/employee-portal/portal-primitives";
+import { countNotReadLabel, countOrDash } from "@/components/employee-portal/read-count";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { usePagedList } from "@/components/ui/use-paged-list";
@@ -60,9 +61,7 @@ type Workspace = {
   summary: { total: number; transferred: number; owners: number };
 };
 
-function emptyWorkspace(): Workspace {
-  return { rows: [], summary: { owners: 0, total: 0, transferred: 0 } };
-}
+const EMPTY_WORKSPACE: Workspace = { rows: [], summary: { owners: 0, total: 0, transferred: 0 } };
 
 function statusBadge(row: ValidatedCustomerListRow) {
   if (!row.transfer) {
@@ -85,7 +84,10 @@ function statusBadge(row: ValidatedCustomerListRow) {
  * production today and the duplicate column below is what surfaces it.
  */
 export function ValidatedCustomerRegister() {
-  const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace);
+  // Null until the list was read, and again after a failed read: an empty list is a fact, not a default.
+  const [loaded, setLoaded] = useState<Workspace | null>(null);
+  const workspace = loaded ?? EMPTY_WORKSPACE;
+  const isRead = loaded !== null;
   const [isLoading, setIsLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [ownerFilter, setOwnerFilter] = useState("all");
@@ -99,13 +101,13 @@ export function ValidatedCustomerRegister() {
       const response = await fetch("/api/marketing-requests/validated-customers", { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok) {
-        setWorkspace(emptyWorkspace());
+        setLoaded(null);
         setMessage(payload.message ?? "Unable to load the validated customer register.");
         return;
       }
-      setWorkspace({ rows: payload.rows ?? [], summary: payload.summary ?? emptyWorkspace().summary });
+      setLoaded({ rows: payload.rows ?? [], summary: payload.summary ?? EMPTY_WORKSPACE.summary });
     } catch {
-      setWorkspace(emptyWorkspace());
+      setLoaded(null);
       setMessage("Unable to load the validated customer register.");
     } finally {
       setIsLoading(false);
@@ -153,14 +155,14 @@ export function ValidatedCustomerRegister() {
     <div className="space-y-6">
       <PortalSection className="p-4 sm:p-5">
         <div className="grid gap-3 md:grid-cols-5">
-          <PortalMetricCard label="Validated" value={workspace.summary.total} />
-          <PortalMetricCard accent="sky" icon={Users} label="Employees" value={workspace.summary.owners} />
-          <PortalMetricCard accent="emerald" label="Transferred" value={workspace.summary.transferred} />
+          <PortalMetricCard label="Validated" value={countOrDash(isRead, workspace.summary.total)} />
+          <PortalMetricCard accent="sky" icon={Users} label="Employees" value={countOrDash(isRead, workspace.summary.owners)} />
+          <PortalMetricCard accent="emerald" label="Transferred" value={countOrDash(isRead, workspace.summary.transferred)} />
           <PortalMetricCard
             accent={duplicateCount > 0 ? "rose" : "slate"}
             label="Possible duplicates"
             note={duplicateCount > 0 ? "Same name captured more than once" : undefined}
-            value={duplicateCount}
+            value={countOrDash(isRead, duplicateCount)}
           />
           <button
             className="flex min-h-[78px] items-center justify-center gap-2 rounded border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-700 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
@@ -173,7 +175,9 @@ export function ValidatedCustomerRegister() {
         </div>
       </PortalSection>
 
-      <PortalFilterBar countLabel={`${filtered.length} of ${workspace.rows.length} shown`}>
+      <PortalFilterBar
+        countLabel={isRead ? `${filtered.length} of ${workspace.rows.length} shown` : countNotReadLabel(isLoading)}
+      >
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="block">
             <span className="mb-1 block text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">
@@ -239,10 +243,17 @@ export function ValidatedCustomerRegister() {
           <div className="scroll-mt-28" ref={markListTop}>
             <PortalResponsiveDataList
               empty={
-                <PortalEmptyState
-                  message="No validated customer matches these filters."
-                  title="Nothing to show"
-                />
+                isRead ? (
+                  <PortalEmptyState
+                    message="No validated customer matches these filters."
+                    title="Nothing to show"
+                  />
+                ) : (
+                  <PortalEmptyState
+                    message="The validated customers could not be read. Press Refresh to try again."
+                    title="Could not be loaded"
+                  />
+                )
               }
               getKey={(row) => row.id}
               items={filteredPage.rows}
