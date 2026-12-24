@@ -40,6 +40,8 @@ type Props = {
   productOptions: MapOption[];
   brickOptions: MapOption[];
   aiEnabled: boolean;
+  /** Called after each distributor's sheet goes in. */
+  onImported: () => void;
 };
 
 const STAGE_STYLE: Record<BulkSlotStage, { dot: string; card: string; text: string; label: string }> = {
@@ -69,7 +71,7 @@ function consolidateByProduct(rowsList: BreakdownRow[][]): BreakdownRow[] {
   return [...merged.values()].sort((a, b) => b.totalValue - a.totalValue);
 }
 
-export function BulkImportWorkspace({ distributors, summaries, productOptions, brickOptions, aiEnabled }: Props) {
+export function BulkImportWorkspace({ distributors, summaries, productOptions, brickOptions, aiEnabled, onImported }: Props) {
   const monthly = useMemo(() => distributors.filter((d) => d.monthlySupported), [distributors]);
   const [query, setQuery] = useState("");
   const filtered = useMemo(() => {
@@ -249,6 +251,7 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
                 hasProfile={Boolean(summary)}
                 initialPeriod={period}
                 onStatusChange={statusHandlers[code]}
+                onUploaded={onImported}
                 productOptions={productOptions}
                 ref={(h) => { refsMap.current[code] = h; }}
               />

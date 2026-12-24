@@ -11,6 +11,7 @@ import { BulkImportWorkspace } from "@/components/sales/bulk-import-workspace";
 import { AdminCallout } from "@/components/admin/admin-design-system";
 import { CrmCard, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
 import { DistributorWorkspaceShell } from "@/components/sales/distributor-workspace-shell";
+import { MonthlyUploadChecklist } from "@/components/sales/monthly-upload-checklist";
 import { MappingCombobox } from "@/components/sales/mapping-combobox";
 import { useSamePharmacyBricks } from "@/components/sales/use-same-pharmacy-bricks";
 import { UploadedSheetsPanel } from "@/components/sales/uploaded-sheets-panel";
@@ -41,6 +42,8 @@ type Props = {
   products: MapOption[];
   bricks: { id: string; name: string }[];
   aiEnabled: boolean;
+  /** Today in Cairo, from the server, so the checklist reads one date on both sides. */
+  today: string;
 };
 
 export type Reconciliation = { rowsRead: number; rowsCoded: number; rowsIgnored: number; rowsBlankCustomer: number; rowsBlocked: number; totalQty: number; totalValue: number; freeGoodsQty?: number; rowsFreeGoods?: number };
@@ -1419,7 +1422,7 @@ function HealthDashboard({ distributorCode }: { distributorCode: string }) {
   );
 }
 
-function DistributorUpload({ selected, templateCode, summary, productOptions, brickOptions, aiEnabled }: { selected: SalesDistributorEntry; templateCode: string; summary?: DistributorProfileSummary; productOptions: MapOption[]; brickOptions: MapOption[]; aiEnabled: boolean }) {
+function DistributorUpload({ selected, templateCode, summary, productOptions, brickOptions, aiEnabled, onImported }: { selected: SalesDistributorEntry; templateCode: string; summary?: DistributorProfileSummary; productOptions: MapOption[]; brickOptions: MapOption[]; aiEnabled: boolean; onImported: () => void }) {
   // Bumped after a successful upload so the health panel ("Last monthly") re-reads.
   const [uploadNonce, setUploadNonce] = useState(0);
   return (
@@ -1440,7 +1443,7 @@ function DistributorUpload({ selected, templateCode, summary, productOptions, br
 
       <Card className={cn(panel, "space-y-3 p-5")}>
         <h3 className="text-base font-black tracking-tight text-slate-950">Upload Monthly Sales</h3>
-        <MonthlyUpload aiEnabled={aiEnabled} brickOptions={brickOptions} distributorCode={selected.code} distributorName={selected.name} hasDateColumn={summary?.hasDateColumn ?? true} hasProfile={Boolean(summary)} onUploaded={() => setUploadNonce((n) => n + 1)} productOptions={productOptions} />
+        <MonthlyUpload aiEnabled={aiEnabled} brickOptions={brickOptions} distributorCode={selected.code} distributorName={selected.name} hasDateColumn={summary?.hasDateColumn ?? true} hasProfile={Boolean(summary)} onUploaded={() => { setUploadNonce((n) => n + 1); onImported(); }} productOptions={productOptions} />
       </Card>
 
       {selected.weeklySupported ? (
@@ -1453,14 +1456,24 @@ function DistributorUpload({ selected, templateCode, summary, productOptions, br
   );
 }
 
-export function SalesUploadWorkspace({ distributors, summaries, batches, products, bricks, aiEnabled }: Props) {
+export function SalesUploadWorkspace({ distributors, summaries, batches, products, bricks, aiEnabled, today }: Props) {
   const brickOptions: MapOption[] = bricks.map((b) => ({ code: b.id, name: b.name }));
   const [mode, setMode] = useState<"single" | "bulk" | "together">("single");
   // Once opened, "All files together" stays mounted (hidden), so looking at another way never loses the
   // files dropped there.
   const [togetherOpened, setTogetherOpened] = useState(false);
-  // Its imports refresh the Uploaded Sheets list above; a new key makes the panel read the newer list.
-  const [uploaded, setUploaded] = useState<{ batches: SourceOfSalesUploadBatch[]; version: number }>({ batches, version: 0 });
+  // The one list the checklist and Uploaded Sheets both draw. Every import, whichever way it went in,
+  // and every delete reads it again, so the green check appears without reloading the page.
+  const [uploaded, setUploaded] = useState(batches);
+  const uploadsRead = useRef(0);
+  const refreshUploaded = useCallback(async () => {
+    // Bulk import finishes several sheets at once: only the newest read may be drawn.
+    const turn = ++uploadsRead.current;
+    try {
+      const payload = await readJson<{ success: boolean; data?: SourceOfSalesUploadBatch[] }>(await fetch("/api/sales/monthly-import/batches", { cache: "no-store" }));
+      if (payload.success && payload.data && turn === uploadsRead.current) setUploaded(payload.data);
+    } catch { /* the list as it was; the upload itself already said how it went */ }
+  }, []);
   return (
     <div className="space-y-5 p-4 sm:p-6">
       {/* Header styled to match /sales/weekly exactly — same content as before, just re-skinned. */}
@@ -1493,26 +1506,27 @@ export function SalesUploadWorkspace({ distributors, summaries, batches, product
           </div>
         </div>
       </header>
-      <UploadedSheetsPanel batches={uploaded.batches} distributors={distributors} key={uploaded.version} />
+      <MonthlyUploadChecklist batches={uploaded} distributors={distributors} today={today} />
+      <UploadedSheetsPanel batches={uploaded} distributors={distributors} onChanged={refreshUploaded} today={today} />
       {mode === "single" ? (
         <DistributorWorkspaceShell distributors={withSecondTemplates(distributors)}>
           {(picked) => {
             // EPDA Bulk 2 keeps its name on screen and files under the real distributor.
             const selected = { ...picked, code: salesDistributorCode(picked.code) };
-            return <DistributorUpload aiEnabled={aiEnabled} brickOptions={brickOptions} key={picked.code} productOptions={products} selected={selected} summary={summaries[selected.code]} templateCode={picked.code} />;
+            return <DistributorUpload aiEnabled={aiEnabled} brickOptions={brickOptions} key={picked.code} onImported={refreshUploaded} productOptions={products} selected={selected} summary={summaries[selected.code]} templateCode={picked.code} />;
           }}
         </DistributorWorkspaceShell>
       ) : mode === "bulk" ? (
-        <BulkImportWorkspace aiEnabled={aiEnabled} brickOptions={brickOptions} distributors={distributors} productOptions={products} summaries={summaries} />
+        <BulkImportWorkspace aiEnabled={aiEnabled} brickOptions={brickOptions} distributors={distributors} onImported={refreshUploaded} productOptions={products} summaries={summaries} />
       ) : null}
       {togetherOpened ? (
         <div className={cn(mode !== "together" && "hidden")}>
           <AllFilesTogetherWorkspace
             aiEnabled={aiEnabled}
-            batches={uploaded.batches}
+            batches={uploaded}
             brickOptions={brickOptions}
             distributors={distributors}
-            onImported={(latest) => setUploaded((prev) => ({ batches: latest, version: prev.version + 1 }))}
+            onImported={(latest) => { uploadsRead.current += 1; setUploaded(latest); }}
             productOptions={products}
             summaries={summaries}
           />
