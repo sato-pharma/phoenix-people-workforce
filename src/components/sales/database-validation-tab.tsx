@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { AdminCallout, AdminTableShell } from "@/components/admin/admin-design-system";
 import { Button } from "@/components/ui/button";
 import { customerMapNames, type CustomerMapNameIndex, type CustomerMapNames, type ResolvedName } from "@/lib/sales/master-data/customer-map-names";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import type { HeaderGrid } from "@/lib/sales/normalizer/profile-grid";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
@@ -115,7 +116,7 @@ export function DatabaseValidationTab({
   nameIndex: CustomerMapNameIndex;
   openingDistributor: string;
 }) {
-  const distributors = headerGrid.rows.map((r) => ({ code: r.distributorCode, name: r.distributorName }));
+  const distributors = headerGrid.rows.map((r) => ({ code: r.distributorCode, name: distributorFileLabel(r.distributorCode, r.distributorName) }));
   const [headerFilter, setHeaderFilter] = useState("ALL");
   // Opens on the first distributor with customers (pickOpeningCustomerDistributor), not an empty one.
   const [custFilter, setCustFilter] = useState(openingDistributor);
@@ -233,7 +234,7 @@ export function DatabaseValidationTab({
                 {headerRows.map((r) => (
                   <tr className="border-b border-[#F1D9C0]/50" key={r.distributorCode}>
                     <td className="break-words px-3 py-2 align-top">
-                      <div className="font-bold text-[#0B0B0B]">{r.distributorName}</div>
+                      <div className="font-bold text-[#0B0B0B]">{distributorFileLabel(r.distributorCode, r.distributorName)}</div>
                       <div className="mt-1.5 text-phx-sm font-semibold leading-snug text-slate-400">{distrubLabel}</div>
                       <div className="break-words text-slate-700">{r.cells.distrub ?? r.distributorCode}</div>
                     </td>
@@ -252,7 +253,7 @@ export function DatabaseValidationTab({
           <div className="space-y-2 text-xs md:hidden">
             {headerRows.map((r) => (
               <div className="border border-phx-line bg-white p-3" key={r.distributorCode}>
-                <p className="break-words text-sm font-bold text-[#0B0B0B]">{r.distributorName}</p>
+                <p className="break-words text-sm font-bold text-[#0B0B0B]">{distributorFileLabel(r.distributorCode, r.distributorName)}</p>
                 <p className="break-words text-phx-sm font-semibold text-slate-500">{distrubLabel} {r.cells.distrub ?? r.distributorCode}</p>
                 <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
                   {headerGroups.map((g) => (

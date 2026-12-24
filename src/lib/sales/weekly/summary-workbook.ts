@@ -22,6 +22,7 @@ import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 // Only MUTED and sanitizeSheetName remain from the shared kit: every tab now draws its own premium
 // grid, so bandHeader/writeTable/UNITS_FMT/VALUE_FMT are no longer reachable from this workbook.
 import { MUTED, sanitizeSheetName } from "@/lib/sales/sales-workbook-kit";
+import { distributorCompanyCode, distributorCompanyName } from "@/lib/sales/distributor-company";
 import { monthlyClosingRegionRank } from "@/lib/sales/monthly-distributor-import";
 import {
   ATTRIBUTION_CAVEAT,
@@ -1896,8 +1897,9 @@ function buildDistributorSheet(
   const valueByDistributor = new Map<string, number>();
   const nameByDistributor = new Map<string, string>();
   for (const r of rows) {
-    valueByDistributor.set(r.distributorCode, (valueByDistributor.get(r.distributorCode) ?? 0) + r.salesValue);
-    if (!nameByDistributor.has(r.distributorCode)) nameByDistributor.set(r.distributorCode, r.distributorName || r.distributorCode);
+    const company = distributorCompanyCode(r.distributorCode);
+    valueByDistributor.set(company, (valueByDistributor.get(company) ?? 0) + r.salesValue);
+    if (!nameByDistributor.has(company)) nameByDistributor.set(company, distributorCompanyName(r.distributorCode, r.distributorName));
   }
   const axis = [...valueByDistributor.keys()]
     .sort((a, z) => (valueByDistributor.get(z) ?? 0) - (valueByDistributor.get(a) ?? 0) || a.localeCompare(z))
@@ -1921,7 +1923,7 @@ function buildDistributorSheet(
   );
   const widestAxis = groups.reduce((widest, group) => {
     const moved = new Set(
-      group.rows.filter((r) => r.salesUnits !== 0 || r.stockUnits !== 0).map((r) => r.distributorCode),
+      group.rows.filter((r) => r.salesUnits !== 0 || r.stockUnits !== 0).map((r) => distributorCompanyCode(r.distributorCode)),
     );
     return Math.max(widest, axis.filter((d) => moved.has(d.key)).length);
   }, 0);
@@ -1976,7 +1978,7 @@ function writeProductDistributorBlock(
 
   const cell = new Map<string, SummaryTotals>();
   for (const r of rows) {
-    const key = `${r.productCode}||${r.distributorCode}`;
+    const key = `${r.productCode}||${distributorCompanyCode(r.distributorCode)}`;
     const current = cell.get(key) ?? { ...ZERO };
     addInto(current, r);
     cell.set(key, current);
@@ -1991,7 +1993,7 @@ function writeProductDistributorBlock(
   // sheet-wide width (pageCols) so the masthead, footnote and border still line up.
   const moved = new Set<string>();
   for (const r of rows) {
-    if (r.salesUnits !== 0 || r.stockUnits !== 0) moved.add(r.distributorCode);
+    if (r.salesUnits !== 0 || r.stockUnits !== 0) moved.add(distributorCompanyCode(r.distributorCode));
   }
   const axis = sheetAxis.filter((d) => moved.has(d.key));
   if (axis.length === 0) return startRow;
@@ -2147,7 +2149,7 @@ function writeProductDistributorBlock(
       const c = 2 + i * 2 + offset;
       const letter = sheet.getColumn(c).letter;
       const cached = rows
-        .filter((r) => r.distributorCode === dist.key)
+        .filter((r) => distributorCompanyCode(r.distributorCode) === dist.key)
         .reduce((sum, r) => sum + (offset === 0 ? r.salesUnits : r.stockUnits), 0);
       const target = totalRow.getCell(c);
       target.value = !totalsAreOneProduct
@@ -2223,7 +2225,7 @@ function buildLowSalesSheet(
     const existing =
       byCell.get(key) ?? {
         manager,
-        distributorName: row.distributorName || row.distributorCode,
+        distributorName: distributorCompanyName(row.distributorCode, row.distributorName),
         branchName: row.branchName || row.branchCode,
         // Short form here: the full Tab 2 wording would not fit a narrow column, and on this tab the
         // point is simply "no area owns this branch" — it is a key account, chain or wholesale depot.

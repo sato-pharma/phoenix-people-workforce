@@ -3,6 +3,7 @@ import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { buildPhoenixTableWorkbook, type ExportColumn, type ExportRow } from "@/lib/export/table-workbook";
 import type { CustomerChannel } from "@/lib/sales/customer-channel";
 import { loadCustomerDirectoryRows, type CustomerDirectoryFilters } from "@/lib/sales/customer-directory";
+import { foldDistributorCodes } from "@/lib/sales/distributor-company";
 import { NextResponse } from "next/server";
 import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
@@ -48,7 +49,8 @@ function scopeLabel(filters: CustomerDirectoryFilters) {
   } else {
     parts.push("All time");
   }
-  if (filters.distributorCodes?.length) parts.push(`${filters.distributorCodes.length} ${plural(filters.distributorCodes.length, "distributor")}`);
+  const companies = foldDistributorCodes(filters.distributorCodes).length;
+  if (companies) parts.push(`${companies} ${plural(companies, "distributor")}`);
   if (filters.regionCodes?.length) parts.push(`${filters.regionCodes.length} ${plural(filters.regionCodes.length, "region")}`);
   if (filters.areaCodes?.length) parts.push(`${filters.areaCodes.length} ${plural(filters.areaCodes.length, "area")}`);
   if (filters.brickCodes?.length) parts.push(`${filters.brickCodes.length} ${plural(filters.brickCodes.length, "brick")}`);

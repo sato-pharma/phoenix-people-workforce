@@ -16,6 +16,7 @@ import { loadAdminClosingPharmacyCounts, loadPortalClosingPharmacyCounts } from 
 import { type ClosingDetailsFilters, loadMonthlyClosingDetails } from "@/lib/sales/monthly-closing-details";
 import { maskedClosingClientCodes, withoutMaskedSourceRows } from "@/lib/sales/closing-source-mask";
 import { resolveClosingFileName } from "@/lib/sales/closing-export-file-name";
+import { expandDistributorCompanies, foldDistributorCodes } from "@/lib/sales/distributor-company";
 import {
   buildScopedRepRankingExport,
   isRepRankingLine,
@@ -108,7 +109,8 @@ export async function POST(request: Request) {
     // code or name, while the Details tab's box also matches customer, brick and product text.
     // Feeding a customer-name search into the matrix filter would match no area at all and blank
     // the Matrix sheet, so the Details text arrives as `detailSearch` and stays on the rows.
-    const distributorCodes = Array.isArray(body.distributorCodes) ? body.distributorCodes : [];
+    // The screen filters by company; the rows are kept under its files' codes.
+    const distributorCodes = expandDistributorCompanies(Array.isArray(body.distributorCodes) ? body.distributorCodes : []);
     const inclusion = typeof body.inclusion === "string" ? body.inclusion : "";
     const detailSearch = typeof body.detailSearch === "string" ? body.detailSearch : "";
     const detailFilters: ClosingDetailsFilters = {
@@ -511,7 +513,7 @@ export async function POST(request: Request) {
         noteParts.push(`Product: ${matrixFilter.productCodes.map((code) => nameOf(details.options.products, code)).join(", ")}`);
       }
       if (distributorCodes.length > 0) {
-        noteParts.push(`Distributor: ${distributorCodes.map((code) => nameOf(comparison.distributors, code)).join(", ")}`);
+        noteParts.push(`Distributor: ${foldDistributorCodes(distributorCodes).map((code) => nameOf(comparison.distributors, code)).join(", ")}`);
       }
       if (inclusion === "included") noteParts.push("Rows feeding the closing only");
       if (inclusion === "excluded") noteParts.push("Excluded rows only");

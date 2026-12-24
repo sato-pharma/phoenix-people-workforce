@@ -130,7 +130,7 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
   // actually picked (statuses[code] already exists at "idle" the instant the slot mounts).
   async function removeCard(code: string) {
     const hasProgress = Boolean(statuses[code]?.fileName);
-    if (hasProgress && !(await askConfirm(`Remove ${code} from this bulk session? Its picked file and progress will be discarded — the other distributors are unaffected.`, { title: "Remove distributor", confirmLabel: "Remove", tone: "danger" }))) return;
+    if (hasProgress && !(await askConfirm(`Remove ${code} from this bulk session? Its picked file and progress will be discarded — the other files are unaffected.`, { title: "Remove distributor", confirmLabel: "Remove", tone: "danger" }))) return;
     setTouchedCodes((prev) => prev.filter((c) => c !== code));
     setStatuses((prev) => { const next = { ...prev }; delete next[code]; return next; });
     delete refsMap.current[code];
@@ -178,7 +178,7 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
       {/* Horizontal distributor grid */}
       <Card className="space-y-3 rounded-[6px] border border-phx-line bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">Distributors ({filtered.length})</span>
+          <span className="text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">Distributor files ({filtered.length})</span>
           <div className="relative w-56">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-phx-ink-faint" />
             <input className={cn(phxFieldClassName, "pl-8")} onChange={(e) => setQuery(e.target.value)} placeholder="Search distributor" value={query} />

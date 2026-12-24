@@ -4,6 +4,7 @@ import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 import { canExportSosDashboard } from "@/lib/sales/access-scope";
 import { buildSosBiWorkbook } from "@/lib/sales/sos-bi-workbook";
+import { distributorCompanyName } from "@/lib/sales/distributor-company";
 import { getSosDashboard, type SosDashboardFilters } from "@/lib/sales/sos-dashboard";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { cairoDateTimeSortable } from "@/lib/format/cairo-datetime";
@@ -77,7 +78,7 @@ export async function GET(request: Request) {
 
     const filterParts = [
       filters.lines?.length ? `lines: ${filters.lines.join(", ")}` : null,
-      filters.distributors?.length ? `distributors: ${filters.distributors.join(", ")}` : null,
+      filters.distributors?.length ? `distributors: ${filters.distributors.map((code) => distributorCompanyName(code)).join(", ")}` : null,
       filters.regions?.length ? `regions: ${filters.regions.join(", ")}` : null,
       filters.areas?.length ? `areas: ${filters.areas.join(", ")}` : null,
       filters.products?.length ? `products: ${filters.products.join(", ")}` : null,

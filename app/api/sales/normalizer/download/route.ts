@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { SalesWorkflowError } from "@/lib/sales/contracts";
+import { countDistributorCompanies } from "@/lib/sales/distributor-company";
 import { formFiles, formUndatedPeriod, recognizeWorkbookFiles } from "@/lib/sales/normalizer/multi-file";
 import { buildCodedWorkbook, recognitionErrorMessage } from "@/lib/sales/normalizer/service";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
@@ -47,13 +48,14 @@ export async function POST(request: Request) {
       exceptions: parts.flatMap((part) => part.result.exceptions),
     }, fileNames);
     const period = parts[0].period;
-    const distributors = new Set(parts.map((part) => part.distributorCode)).size;
+    const codes = new Set(parts.map((part) => part.distributorCode));
+    const distributors = countDistributorCompanies(codes);
     // Named for the RESOLVED distributor — a Phoenix-template upload would otherwise download as
     // "phoenix-coded-phx-template-2026-09.xlsx" and tell nobody whose month it is. One distributor's
     // sheets of several months are named for every month they hold.
-    const fileName = distributors === 1
+    const fileName = codes.size === 1
       ? `phoenix-coded-${slug(parts[0].distributorCode)}-${slug(parts.map((part) => part.period ?? "coded").join("-"))}.xlsx`
-      : `phoenix-coded-${distributors}-distributors-${slug(period)}.xlsx`;
+      : `phoenix-coded-${distributors}-${distributors === 1 ? "distributor" : "distributors"}-${slug(period)}.xlsx`;
 
     return new Response(new Uint8Array(buffer as ArrayBuffer), {
       headers: {

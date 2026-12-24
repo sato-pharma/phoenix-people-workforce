@@ -8,6 +8,7 @@
 // Client-safe on purpose (no server imports): the portal dashboard and its sibling views run it in the browser.
 
 import { tidyAllCapitalsName } from "@/lib/employees/display-name";
+import { DISTRIBUTOR_COMPANIES, distributorFileLabel } from "@/lib/sales/distributor-company";
 import { WEEKLY_DISTRIBUTORS, weeklyDistributorByCode } from "@/lib/sales/weekly/distributors";
 
 /** Letters and digits only, lower case — so "Ibn Sina-Lacto" and the registry's "Ibn Sina Lacto" are one key. */
@@ -40,20 +41,28 @@ export function weeklyPersonLabel(name: string | null | undefined): string {
   return tidyAllCapitalsName(squash(name));
 }
 
-const DISTRIBUTOR_BY_NAME_KEY: ReadonlyMap<string, string> = new Map(
-  WEEKLY_DISTRIBUTORS.map((distributor) => [nameKey(distributor.name), distributor.name] as const),
-);
+/** Every spelling a weekly sheet, the registry or a label already built uses, to the label. */
+const DISTRIBUTOR_BY_NAME_KEY: ReadonlyMap<string, string> = new Map([
+  ...DISTRIBUTOR_COMPANIES.flatMap((company) =>
+    [company.code, ...Object.keys(company.files)].map((code) => {
+      const label = company.name ? distributorFileLabel(code) : "";
+      return [nameKey(label), label] as const;
+    }),
+  ).filter(([key]) => key),
+  ...WEEKLY_DISTRIBUTORS.map((distributor) => [nameKey(distributor.name), distributorFileLabel(distributor.code, distributor.name)] as const),
+]);
 
 /**
- * A distributor's label. The registry (`WEEKLY_DISTRIBUTORS`) is the one list of canonical names, so the CODE
- * decides when the screen has it ("IS" → "Ibn Sina", "RM" → "RAMCO", "PS" → "Overseas"); a screen that holds only
- * the stored name is matched to the registry ignoring case, spaces and hyphens ("Ibn Sina-Lacto" → "Ibn Sina
- * Lacto"). A distributor the registry has never heard of keeps its stored words, capitalised.
+ * A distributor's label: its company, and the file where the row is one of several ("IS-S" → "Ibn Sina (Sato file)",
+ * "RM" → "Ramco"), from `distributor-company.ts`, the one list of names (owner, 24 Dec 2026: Ibn Sina's files are
+ * one distributor). The CODE decides when the screen has it; a screen that holds only the stored name is matched
+ * ignoring case, spaces and hyphens ("Ibn Sina-Lacto" → "Ibn Sina (Lacto file)"). A distributor nobody has listed
+ * keeps its stored words, capitalised.
  */
 export function weeklyDistributorLabel(storedName: string | null | undefined, code?: string | null): string {
   const stored = squash(storedName);
   const byCode = code ? weeklyDistributorByCode(code) : undefined;
-  if (byCode) return byCode.name;
+  if (byCode) return distributorFileLabel(byCode.code, byCode.name);
   const byName = DISTRIBUTOR_BY_NAME_KEY.get(nameKey(stored));
   if (byName) return byName;
   return capitaliseLowerWords(tidyAllCapitalsName(stored));
@@ -97,6 +106,7 @@ export function labelWeeklyDashboardNames<
     availableRegions: CodedName[];
     availableUploads: Named[];
     distributors: CodedName[];
+    distributorFiles: CodedName[];
     regions: CodedName[];
     distributorBreakdown: CodedName[];
     branchBreakdown: { regionName: string }[];
@@ -110,6 +120,7 @@ export function labelWeeklyDashboardNames<
     availableRegions: data.availableRegions.map(region),
     availableUploads: data.availableUploads.map((row) => ({ ...row, name: weeklyUploadLabel(row.name) })),
     distributors: data.distributors.map(distributor),
+    distributorFiles: data.distributorFiles.map(distributor),
     regions: data.regions.map(region),
     distributorBreakdown: data.distributorBreakdown.map(distributor),
     branchBreakdown: data.branchBreakdown.map((row) => ({ ...row, regionName: weeklyRegionLabel(row.regionName) })),

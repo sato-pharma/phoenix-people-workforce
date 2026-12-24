@@ -1,3 +1,4 @@
+import { distributorCompanyName, distributorFileLabel } from "@/lib/sales/distributor-company";
 import { loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
 import type {
   DirectOrderCodeName,
@@ -84,14 +85,14 @@ export function resolveDirectOrderGeo(
   };
 }
 
-/** Pure: "Ibn Sina: 1234567; Overseas: 7654321" — the projection the report and email use. */
+/** Pure: "Ibn Sina: 1234567; Pharma Overseas: 7654321" — the projection the report and email use. */
 export function formatDistributorCodesText(codes: DirectOrderPharmacyDistributorCode[] | null | undefined): string {
-  return (codes ?? []).map((code) => `${code.distributorName}: ${code.customerCode}`).join("; ");
+  return (codes ?? []).map((code) => `${distributorFileLabel(code.distributorCode, code.distributorName)}: ${code.customerCode}`).join("; ");
 }
 
-/** Pure: distributor NAMES only — "Ibn Sina · Overseas". Bounded length, for list rows. */
+/** Pure: the distributors, each company once — "Ibn Sina · Pharma Overseas". Bounded length, for list rows. */
 export function formatDistributorNames(codes: DirectOrderPharmacyDistributorCode[] | null | undefined): string {
-  return (codes ?? []).map((code) => code.distributorName || code.distributorCode).join(" · ");
+  return [...new Set((codes ?? []).map((code) => distributorCompanyName(code.distributorCode, code.distributorName)))].join(" · ");
 }
 
 /**
@@ -109,7 +110,7 @@ export function toDistributorRows(
     return names.get(trimmed) ?? trimmed;
   };
   return (codes ?? []).map((code) => ({
-    distributorName: code.distributorName || code.distributorCode,
+    distributorName: distributorFileLabel(code.distributorCode, code.distributorName),
     distributorCode: code.distributorCode,
     customerCode: code.customerCode,
     mappedBrickName: named(code.mappedBrickId, maps.brickNameById),

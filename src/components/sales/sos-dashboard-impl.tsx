@@ -690,7 +690,7 @@ export function SosDashboard({
             />
             <KpiTile label="Total Units" icon={<Boxes className="h-4 w-4" />} value={formatNumber(summary.totalUnits)} sub="invoiced units" delta={deltas?.totalUnits} />
             <KpiTile label="Avg Price / Unit" icon={<Gauge className="h-4 w-4" />} value={compactEGP(summary.avgPricePerUnit)} sub="value ÷ units" delta={deltas?.avgPricePerUnit} />
-            <KpiTile label="Distributors" icon={<Truck className="h-4 w-4" />} value={formatNumber(summary.distributorCount)} sub="active channels" delta={deltas?.distributorCount} />
+            <KpiTile label="Distributors" icon={<Truck className="h-4 w-4" />} value={formatNumber(summary.distributorCount)} sub="companies" delta={deltas?.distributorCount} />
             <KpiTile label="Products" icon={<PackageSearch className="h-4 w-4" />} value={formatNumber(summary.productCount)} sub="SKUs sold" delta={deltas?.productCount} />
             <KpiTile label="Customers" icon={<Users className="h-4 w-4" />} value={formatNumber(summary.customerCount)} sub="distributor clients" />
             <KpiTile label="Direct Share" icon={<Building2 className="h-4 w-4" />} value={formatPercent(summary.directShare, { digits: 1 })} sub={`${compactEGP(summary.directValue)} direct`} delta={deltas?.directShare} />

@@ -21,6 +21,12 @@ import {
 } from "@/lib/sales/closing-organogram-regions";
 import { applyClosingAreaMerges, markMergedAreaRowsStatic } from "@/lib/sales/closing-area-merges";
 import { SalesWorkflowError } from "@/lib/sales/contracts";
+import {
+  countDistributorCompanies,
+  distributorCompanyCode,
+  distributorCompanyName,
+  distributorFileLabel,
+} from "@/lib/sales/distributor-company";
 import { applyImportStoreRules, assertPeriodNotLocked, discardPendingImportBatch } from "@/lib/sales/import-store-rules";
 // The lock check moved to import-store-rules.ts (REC-008); this address keeps working for every caller.
 export { assertPeriodNotLocked, type PeriodLockReader } from "@/lib/sales/import-store-rules";
@@ -2310,10 +2316,13 @@ export async function listSalesImportDistributors(): Promise<SalesDistributorOpt
     .order("distributor_name", { ascending: true });
 
   if (error) throw error;
-  return (data ?? []).map((row) => ({
-    code: String(row.distributor_code ?? ""),
-    name: String(row.distributor_name ?? ""),
-  }));
+  // Each option is a FILE to upload, named under its company. The name is only shown; a step or a batch keys on the code.
+  return (data ?? [])
+    .map((row) => ({
+      code: String(row.distributor_code ?? ""),
+      name: distributorFileLabel(row.distributor_code, String(row.distributor_name ?? "")),
+    }))
+    .sort((left, right) => left.name.localeCompare(right.name));
 }
 
 function mapSourceOfSalesProduct(row: Record<string, unknown>): SourceOfSalesProduct {
@@ -2521,7 +2530,8 @@ function mapSourceOfSalesBatch(row: Record<string, unknown>): SourceOfSalesUploa
       : [],
     createdAt: String(row.created_at ?? ""),
     distributorCode: String(row.distributor_code ?? ""),
-    distributorName: String(row.distributor_name ?? ""),
+    // The batch is one file. Shown only; the stored name is untouched.
+    distributorName: distributorFileLabel(row.distributor_code, String(row.distributor_name ?? "")),
     failedRows: Number(row.failed_rows ?? 0),
     fileName: String(row.file_name ?? ""),
     fileSha256: typeof row.file_sha256 === "string" && row.file_sha256 ? row.file_sha256 : null,
@@ -2558,9 +2568,11 @@ export async function listSourceOfSalesUploadBatches(): Promise<SourceOfSalesUpl
 }
 
 export type DistributorUploadStatus = {
-  /** Active distributors in the master (the "expected to upload" set). */
+  /** Active codes in the master (the "expected to upload" set). A code is one FILE; a company can send several. */
   expectedCount: number;
-  /** Distinct active distributors with a VALIDATED batch for the period. */
+  /** The companies those files come from (distributor-company.ts). */
+  companyCount: number;
+  /** Distinct active codes with a VALIDATED batch for the period. */
   uploadedCount: number;
   /** Expected − uploaded; "awaiting upload" so a low total isn't read as real zero. */
   awaitingCount: number;
@@ -2569,7 +2581,7 @@ export type DistributorUploadStatus = {
 };
 
 /**
- * Upload coverage for a period: how many distributors have a validated batch vs how many are
+ * Upload coverage for a period: how many distributor files have a validated batch vs how many are
  * expected (active master). Lets a dashboard distinguish "awaiting upload" from a genuine zero.
  */
 export async function getDistributorUploadStatus(period: string): Promise<DistributorUploadStatus> {
@@ -2601,7 +2613,13 @@ export async function getDistributorUploadStatus(period: string): Promise<Distri
   }
   const expectedCount = expected.size;
   const uploadedCount = uploaded.size;
-  return { expectedCount, uploadedCount, awaitingCount: Math.max(0, expectedCount - uploadedCount), lastUploadedAt };
+  return {
+    expectedCount,
+    companyCount: countDistributorCompanies(expected),
+    uploadedCount,
+    awaitingCount: Math.max(0, expectedCount - uploadedCount),
+    lastUploadedAt,
+  };
 }
 
 /** Exported so tests can drive the pure `buildSourceOfSalesDashboard` directly (it already takes
@@ -2794,8 +2812,10 @@ export function buildSourceOfSalesDashboard(input: {
     countedBatches.forEach((batch) => {
       const batchTotals = { rowCount: batch.rowCount, totalBonusQty: batch.totalBonusQty, totalQty: batch.totalQty, totalValue: batch.totalValue };
       addDashboardTotals(totals, batchTotals);
-      const key = batch.distributorCode;
-      const distributor = distributorMap.get(key) ?? { ...emptyTotals(), distributorCode: batch.distributorCode, distributorName: batch.distributorName, sheetCount: 0 };
+      // One row per company: Ibn Sina's sheets add up into Ibn Sina.
+      const key = distributorCompanyCode(batch.distributorCode);
+      const distributor = distributorMap.get(key)
+        ?? { ...emptyTotals(), distributorCode: key, distributorName: distributorCompanyName(key, batch.distributorName), sheetCount: 0 };
       distributor.sheetCount += 1;
       addDashboardTotals(distributor, batchTotals);
       distributorMap.set(key, distributor);
@@ -2866,13 +2886,17 @@ export function buildSourceOfSalesDashboard(input: {
   // byDistributor: re-aggregate from the visible product rows via batchId
   const batchById = new Map(countedBatches.map((b) => [b.batchId, b]));
   const sheetCountByCode = new Map<string, number>();
-  countedBatches.forEach((b) => sheetCountByCode.set(b.distributorCode, (sheetCountByCode.get(b.distributorCode) ?? 0) + 1));
+  countedBatches.forEach((b) => {
+    const company = distributorCompanyCode(b.distributorCode);
+    sheetCountByCode.set(company, (sheetCountByCode.get(company) ?? 0) + 1);
+  });
   const distMap = new Map<string, SourceOfSalesDashboardDistributor>();
   visibleProducts.forEach((row) => {
     const batch = batchById.get(row.batchId ?? "");
     if (!batch) return;
-    const key = batch.distributorCode;
-    const current = distMap.get(key) ?? { ...emptyTotals(), distributorCode: batch.distributorCode, distributorName: batch.distributorName, sheetCount: sheetCountByCode.get(key) ?? 0 };
+    const key = distributorCompanyCode(batch.distributorCode);
+    const current = distMap.get(key)
+      ?? { ...emptyTotals(), distributorCode: key, distributorName: distributorCompanyName(key, batch.distributorName), sheetCount: sheetCountByCode.get(key) ?? 0 };
     addDashboardTotals(current, row);
     distMap.set(key, current);
   });

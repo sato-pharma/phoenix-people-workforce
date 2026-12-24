@@ -84,8 +84,9 @@ export function runNeedsYouOfficeAllocationDriftTests() {
 
   // The cause is named, in NAMES — the owner's standing rule — and both of them.
   assert.ok(row.note, "the row must carry a note");
-  assert.match(row.note!, /EPDA-Pharmacies/, `the note names the cause: ${row.note}`);
-  assert.match(row.note!, /Ibn sina/, `the note names every cause, not just the newest: ${row.note}`);
+  // By company: Ibn Sina's files are one distributor (owner, 24 Dec 2026).
+  assert.match(row.note!, /EPDA/, `the note names the cause: ${row.note}`);
+  assert.match(row.note!, /Ibn Sina/, `the note names every cause, not just the newest: ${row.note}`);
   assert.ok(
     !/\bEP-PHS\b/.test(row.note!),
     `the note must print names, never distributor codes: ${row.note}`,

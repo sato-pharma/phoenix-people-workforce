@@ -21,6 +21,7 @@ import type { ExportColumn, ExportRow } from "@/lib/export/table-workbook";
 import type { BulkSlotStage } from "@/lib/sales/bulk-import-gating";
 import type { DistributorProfileSummary, SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import type { SourceOfSalesUploadBatch } from "@/lib/sales/monthly-distributor-import";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import { salesDistributorCode, withSecondTemplates } from "@/lib/sales/normalizer/distributor-templates";
 import { periodToAutoFill } from "@/lib/sales/upload-period-autofill";
 import { blockedFileWords, CUSTOMER_FIX_IMPORT, notReadyWords } from "@/lib/sales/upload-blocked-words";
@@ -1001,7 +1002,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
       const payload = await readJson<DetectResponse>(res);
       // best is null when detection is ambiguous (a tie) or matched no profile — leave detected null
       // and let verifyRan drive the "couldn't recognize, confirm to continue" panel below.
-      if (payload.data?.best) setDetected({ code: payload.data.best.distributorCode, name: payload.data.best.distributorName, confidence: payload.data.confidence });
+      if (payload.data?.best) setDetected({ code: payload.data.best.distributorCode, name: distributorFileLabel(payload.data.best.distributorCode, payload.data.best.distributorName), confidence: payload.data.confidence });
     } catch { /* detection is advisory only */ }
     finally { setVerifyRan(true); }
   }

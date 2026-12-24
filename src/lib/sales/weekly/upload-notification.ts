@@ -25,6 +25,7 @@ import { escapeEmailHtml, renderPhoenixMetadataTable, renderPhoenixMetadataTable
 import { sendTemplatedEmail } from "@/lib/email-templates/service";
 import { formatPhoenixLongDate } from "@/lib/i18n/format";
 import { logError } from "@/lib/observability/log";
+import { weeklyDistributorLabel } from "@/lib/sales/weekly/display-labels";
 import { isWeeklyTrackedLine } from "@/lib/sales/weekly/tracked-lines";
 import { resolveWeeklyUploadLineRecipients } from "@/lib/sales/weekly/upload-notification-recipients";
 import type { WeeklyProductSummary } from "@/lib/sales/weekly/types";
@@ -106,7 +107,9 @@ async function sendOneLine(input: {
   weekStart: string | null;
   weekNumber: number | null;
 }): Promise<WeeklyUploadLineSend> {
-  const { batchId, distributorName, line, products, weekStart, weekNumber } = input;
+  const { batchId, line, products, weekStart, weekNumber } = input;
+  // One file came in: "Ibn Sina (Sato file)", never a distributor of its own.
+  const distributorName = weeklyDistributorLabel(input.distributorName);
   const productNames = products.map((product) => product.productName);
   const { to, cc, warnings } = await resolveWeeklyUploadLineRecipients(line);
 

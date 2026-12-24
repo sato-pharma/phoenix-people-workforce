@@ -30,6 +30,7 @@
 // its uploads span, never a count of uploads — the same telescoping Weekly Stock's cover average uses.
 // A non-cumulative distributor (Direct) and an untagged upload cover exactly one week each.
 
+import { countDistributorCompanies, distributorCompanyCode, distributorCompanyName } from "@/lib/sales/distributor-company";
 import { weeklyDistributorIsCumulative } from "@/lib/sales/weekly/distributors";
 import { weeklyDistributorLabel } from "@/lib/sales/weekly/display-labels";
 import type { WeeklyFilterMode } from "@/lib/sales/weekly/types";
@@ -470,7 +471,8 @@ function weeklySalesDetailGroupKey(
   if (cut === "regions") {
     return cell.regionCode || (cell.regionName === WEEKLY_SALES_DETAIL_UNMAPPED_REGION_LABEL ? "" : up(cell.regionName));
   }
-  return cell.distributorCode;
+  // A distributor row is the COMPANY: Ibn Sina's files are one row, while each cell keeps the file it came from.
+  return distributorCompanyCode(cell.distributorCode);
 }
 
 /** One product's own net units at one group. */
@@ -660,7 +662,7 @@ export function buildWeeklySalesDepotDetail(input: {
       exact,
       cell: {
         distributorCode: up(row.distributorCode),
-        distributorName: row.distributorName || row.distributorCode,
+        distributorName: weeklyDistributorLabel(row.distributorName || row.distributorCode, row.distributorCode),
         regionCode: up(row.regionCode),
         regionName: row.regionName || row.regionCode || WEEKLY_SALES_DETAIL_UNMAPPED_REGION_LABEL,
         areaCode: row.areaCode?.trim() ? row.areaCode.trim().toUpperCase() : null,
@@ -686,7 +688,7 @@ export function buildWeeklySalesDepotDetail(input: {
 
   // The filter cascade, in Weekly Stock's order: each option list is read before its own filter, so
   // picking one value never hides the others from the same list.
-  const distributorFilter = includeSet(filters.distributorCodes);
+  const distributorFilter = includeSet((filters.distributorCodes ?? []).map((code) => distributorCompanyCode(code)));
   const areaFilter = includeSet(filters.areaCodes);
   const branchFilter = includeSet(filters.branchKeys);
   const productFilter = includeSet(filters.productCodes);
@@ -698,11 +700,12 @@ export function buildWeeklySalesDepotDetail(input: {
 
   const entries = allEntries
     .filter(({ cell }) => {
-      distributorOptions.set(cell.distributorCode, cell.distributorName);
-      if (distributorFilter.size > 0 && !distributorFilter.has(cell.distributorCode)) return false;
+      const company = distributorCompanyCode(cell.distributorCode);
+      distributorOptions.set(company, distributorCompanyName(cell.distributorCode, cell.distributorName));
+      if (distributorFilter.size > 0 && !distributorFilter.has(company)) return false;
       areaOptions.set(cell.areaCode ?? WEEKLY_SALES_DETAIL_UNMAPPED_AREA, cell.areaName);
       if (areaFilter.size > 0 && !areaFilter.has(up(cell.areaCode ?? WEEKLY_SALES_DETAIL_UNMAPPED_AREA))) return false;
-      branchOptions.set(cell.branchKey, `${cell.branchName} · ${weeklyDistributorLabel(cell.distributorName, cell.distributorCode)}`);
+      branchOptions.set(cell.branchKey, `${cell.branchName} · ${cell.distributorName}`);
       if (branchFilter.size > 0 && !branchFilter.has(up(cell.branchKey))) return false;
       productOptions.set(cell.productCode, cell.productName);
       if (productFilter.size > 0 && !productFilter.has(cell.productCode)) return false;
@@ -779,7 +782,14 @@ export function buildWeeklySalesDepotDetail(input: {
     accumulate(depots, weeklySalesDetailGroupKey(cell, "depots"), cell.branchName, depotParent, cell, exact);
     accumulate(areas, weeklySalesDetailGroupKey(cell, "areas"), cell.areaName, cell.regionName, cell, exact);
     if (audience === "manager") accumulate(regions, weeklySalesDetailGroupKey(cell, "regions"), cell.regionName, "", cell, exact);
-    accumulate(distributors, weeklySalesDetailGroupKey(cell, "distributors"), cell.distributorName, "", cell, exact);
+    accumulate(
+      distributors,
+      weeklySalesDetailGroupKey(cell, "distributors"),
+      distributorCompanyName(cell.distributorCode, cell.distributorName),
+      "",
+      cell,
+      exact,
+    );
   }
 
   const productRows = [...products.values()]
@@ -810,7 +820,7 @@ export function buildWeeklySalesDepotDetail(input: {
       productCount: products.size,
       areaCount: areaKeys.size,
       regionCount: new Set(cells.map((cell) => cell.regionCode || up(cell.regionName))).size,
-      distributorCount: inViewDistributors.size,
+      distributorCount: countDistributorCompanies(inViewDistributors),
       returnsCount,
       returnsValue: round2(returnsValue),
       unmappedValue: round2(unmappedValue),

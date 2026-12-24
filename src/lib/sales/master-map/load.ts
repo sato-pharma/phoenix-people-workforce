@@ -19,6 +19,7 @@ import type {
   OrganogramAreaInput,
   RegionInput,
 } from "@/lib/sales/master-map/tree";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import { prettyDistributorName } from "@/lib/sales/master-map/tree";
 
 const PAGE_SIZE = 1000;
@@ -279,7 +280,8 @@ export async function loadMasterMapSource(): Promise<MasterMapSource & { regions
   const distributorNames = new Map<string, string>();
   for (const row of distributorsResult.data ?? []) {
     const code = String(row.distributor_code ?? "");
-    if (code) distributorNames.set(code, prettyDistributorName(String(row.distributor_name ?? "")) || code);
+    // Each code on the sheet is a customer's code in one FILE, so it is named as that file of its company.
+    if (code) distributorNames.set(code, distributorFileLabel(code, prettyDistributorName(String(row.distributor_name ?? ""))));
   }
 
   return {

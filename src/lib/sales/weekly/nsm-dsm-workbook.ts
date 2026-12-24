@@ -30,6 +30,7 @@
 import ExcelJS from "exceljs";
 
 import { systemIdentity } from "@/config/system-settings";
+import { distributorCompanyName, distributorFileLabel } from "@/lib/sales/distributor-company";
 import { sanitizeSheetName } from "@/lib/sales/sales-workbook-kit";
 import type { WeeklyAreaSplitIndex } from "@/lib/sales/weekly/branch-area-split";
 import { splitWeeklyRowsByBranch } from "@/lib/sales/weekly/branch-attribution";
@@ -302,7 +303,7 @@ function idOf(input: NsmDsmWorkbookInput, row: Split, tab: TabKey): Record<strin
     if (column === "Region") out[column] = regionOf(input, row);
     else if (column === "Area") out[column] = areaLabel(input, row);
     else if (column === "Branch") out[column] = row.branchName || row.branchCode;
-    else if (column === "Distributor") out[column] = row.distributorName || row.distributorCode;
+    else if (column === "Distributor") out[column] = distributorCompanyName(row.distributorCode, row.distributorName);
   }
   return out;
 }
@@ -597,22 +598,24 @@ const DAY_MONTH = (iso: string) => {
   return `${Number(day)} ${names[Number(month) - 1] ?? month}`;
 };
 
-/** Short, recognisable distributor name for a header that must fit on one line. */
+/** Short, recognisable distributor name for a header that must fit on one line. A file is named as its company's. */
 function shortDistributor(name: string): string {
   const trimmed = name.trim();
+  if (/ file\)$/.test(trimmed)) return trimmed;
   if (/^pos/i.test(trimmed)) return "POS";
-  if (/ibn\s*sina[-\s]*sato/i.test(trimmed)) return "Ibn Sina-Sato";
+  if (/ibn\s*sina[-\s]*sato/i.test(trimmed)) return "Ibn Sina (Sato file)";
   if (/ibn\s*sina/i.test(trimmed)) return "Ibn Sina";
-  if (/overseas/i.test(trimmed)) return "Overseas";
+  if (/overseas/i.test(trimmed)) return "Pharma Overseas";
   return trimmed.split(/\s+/).slice(0, 2).join(" ");
 }
 
 type Upload = { name: string; weeks: number[]; latest: string; value: number };
 
+/** One entry per FILE, not per company: this is the note that says which sheet stopped early. */
 function uploadsOf(rows: Split[]): Upload[] {
   const byDistributor = new Map<string, Upload>();
   for (const row of rows) {
-    const name = row.distributorName || row.distributorCode;
+    const name = distributorFileLabel(row.distributorCode, row.distributorName);
     const upload = byDistributor.get(name) ?? { name, weeks: [], latest: "", value: 0 };
     if (row.weekNumber !== null && !upload.weeks.includes(row.weekNumber)) upload.weeks.push(row.weekNumber);
     if (row.weekStart > upload.latest) upload.latest = row.weekStart;
@@ -1635,9 +1638,9 @@ function drawStockByBranchSheet(workbook: ExcelJS.Workbook, context: SheetContex
 
   const reporting = new Set<string>();
   for (const row of context.rawRows) {
-    if (num(row.stockUnits) !== 0) reporting.add(row.distributorName || row.distributorCode);
+    if (num(row.stockUnits) !== 0) reporting.add(distributorCompanyName(row.distributorCode, row.distributorName));
   }
-  const rows = context.rawRows.filter((row) => reporting.has(row.distributorName || row.distributorCode));
+  const rows = context.rawRows.filter((row) => reporting.has(distributorCompanyName(row.distributorCode, row.distributorName)));
 
   // Only products that are actually held somewhere in scope. A column of zeros across every branch
   // in the line is a column the eye has to cross and learn nothing from.
@@ -1661,7 +1664,7 @@ function drawStockByBranchSheet(workbook: ExcelJS.Workbook, context: SheetContex
     const region = regionOf(input, row);
     const area = areaLabel(input, row);
     const branch = row.branchName || row.branchCode;
-    const distributor = row.distributorName || row.distributorCode;
+    const distributor = distributorCompanyName(row.distributorCode, row.distributorName);
     const key = entryKeyOf({ area, branch, distributor, region });
     let entry = byKey.get(key);
     if (!entry) {

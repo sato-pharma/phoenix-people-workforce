@@ -19,6 +19,7 @@
 //   • One product at a time (owner, 2026-09-19): a group row still totals VALUE only, and beside it the
 //     screen shows ONE picked product's own units there (weeklyStockProductUnitsByGroup).
 
+import { distributorCompanyCode, distributorCompanyName } from "@/lib/sales/distributor-company";
 import { weeklyDistributorLabel } from "@/lib/sales/weekly/display-labels";
 
 export const WEEKLY_STOCK_COVER_LOW_WEEKS = 2;
@@ -132,9 +133,13 @@ export type WeeklyStockGroupRow = {
   outOfStockCount: number;
 };
 
+/** One row per company. Its files arrive on their own days, so each late one is named under it. */
 export type WeeklyStockDistributorRow = WeeklyStockGroupRow & {
+  /** the company's newest stock file in view */
   asOfWeekStart: string;
-  /** latest upload is WEEKLY_STOCK_STALE_AFTER_DAYS+ older than the newest distributor's */
+  /** its files whose latest upload is WEEKLY_STOCK_STALE_AFTER_DAYS+ older than the newest file in view */
+  staleFiles: { name: string; asOfWeekStart: string }[];
+  /** at least one of its files is that old */
   stale: boolean;
 };
 
@@ -183,7 +188,7 @@ function weeklyStockGroupKey(
   if (cut === "depots") return cell.branchKey;
   if (cut === "areas") return cell.areaCode ?? WEEKLY_STOCK_UNMAPPED_AREA;
   if (cut === "regions") return up(cell.regionCode) || cell.regionName;
-  return up(cell.distributorCode);
+  return up(distributorCompanyCode(cell.distributorCode));
 }
 
 /** One product's own stock at one group. */
@@ -445,7 +450,7 @@ export function buildWeeklyStockView(
       }
       allCells.push({
         distributorCode: row.distributorCode,
-        distributorName: row.distributorName || row.distributorCode,
+        distributorName: weeklyDistributorLabel(row.distributorName || row.distributorCode, row.distributorCode),
         regionCode: row.regionCode,
         regionName: row.regionName || row.regionCode,
         areaCode,
@@ -470,7 +475,7 @@ export function buildWeeklyStockView(
     .filter((cell) => {
       areaOptions.set(cell.areaCode ?? WEEKLY_STOCK_UNMAPPED_AREA, cell.areaName);
       if (areaFilter.size > 0 && !areaFilter.has(up(cell.areaCode ?? WEEKLY_STOCK_UNMAPPED_AREA))) return false;
-      branchOptions.set(cell.branchKey, `${cell.branchName} · ${weeklyDistributorLabel(cell.distributorName, cell.distributorCode)}`);
+      branchOptions.set(cell.branchKey, `${cell.branchName} · ${cell.distributorName}`);
       if (branchFilter.size > 0 && !branchFilter.has(up(cell.branchKey))) return false;
       if (statusFilter.size > 0 && !statusFilter.has(cell.status)) return false;
       return true;
@@ -488,7 +493,7 @@ export function buildWeeklyStockView(
   const areas = new Map<string, GroupAccumulator>();
   const regions = new Map<string, GroupAccumulator>();
   const distributors = new Map<string, GroupAccumulator>();
-  const distributorSnapshot = new Map<string, string>();
+  const fileSnapshot = new Map<string, { company: string; name: string; asOfWeekStart: string }>();
   const depotKeys = new Set<string>();
 
   for (const cell of cells) {
@@ -526,8 +531,9 @@ export function buildWeeklyStockView(
     accumulate(depots, weeklyStockGroupKey(cell, "depots"), cell.branchName, cell.regionName, cell, avgWeeklyValue);
     accumulate(areas, weeklyStockGroupKey(cell, "areas"), cell.areaName, cell.regionName, cell, avgWeeklyValue);
     accumulate(regions, weeklyStockGroupKey(cell, "regions"), cell.regionName, "", cell, avgWeeklyValue);
-    accumulate(distributors, weeklyStockGroupKey(cell, "distributors"), cell.distributorName, "", cell, avgWeeklyValue);
-    distributorSnapshot.set(up(cell.distributorCode), cell.asOfWeekStart);
+    const company = weeklyStockGroupKey(cell, "distributors");
+    accumulate(distributors, company, distributorCompanyName(cell.distributorCode, cell.distributorName), "", cell, avgWeeklyValue);
+    fileSnapshot.set(up(cell.distributorCode), { company, name: cell.distributorName, asOfWeekStart: cell.asOfWeekStart });
   }
 
   const productRows: WeeklyStockProductRow[] = [...products.values()]
@@ -544,13 +550,17 @@ export function buildWeeklyStockView(
     })
     .sort((a, b) => a.line.localeCompare(b.line) || a.productName.localeCompare(b.productName));
 
-  const newestSnapshot = [...distributorSnapshot.values()].sort().at(-1) ?? null;
+  const newestSnapshot = [...fileSnapshot.values()].map((file) => file.asOfWeekStart).sort().at(-1) ?? null;
   const distributorRows: WeeklyStockDistributorRow[] = finishGroups(distributors).map((group) => {
-    const asOfWeekStart = distributorSnapshot.get(group.code) ?? "";
+    const files = [...fileSnapshot.values()].filter((file) => file.company === group.code && file.asOfWeekStart);
+    const staleFiles = files
+      .filter((file) => newestSnapshot && daysBetween(file.asOfWeekStart, newestSnapshot) >= WEEKLY_STOCK_STALE_AFTER_DAYS)
+      .map(({ name, asOfWeekStart }) => ({ name, asOfWeekStart }));
     return {
       ...group,
-      asOfWeekStart,
-      stale: Boolean(newestSnapshot && asOfWeekStart && daysBetween(asOfWeekStart, newestSnapshot) >= WEEKLY_STOCK_STALE_AFTER_DAYS),
+      asOfWeekStart: files.map((file) => file.asOfWeekStart).sort().at(-1) ?? "",
+      staleFiles,
+      stale: staleFiles.length > 0,
     };
   });
 

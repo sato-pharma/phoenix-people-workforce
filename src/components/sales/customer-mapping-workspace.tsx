@@ -45,6 +45,10 @@ const PAGE_SIZE = 100;
 
 const headerCell = "break-words px-3 py-2 text-left text-xs font-black uppercase tracking-[0.12em]";
 
+/** The files a pharmacy is in, each once, by name: "Ibn Sina, Ibn Sina (Sato file)". */
+const memberFiles = (master: CustomerMappingResult["consolidated"][number]) =>
+  [...new Set(master.members.map((member) => member.distributorName))].join(", ");
+
 export function CustomerMappingWorkspace({ initialError, initialResult, options }: Props) {
   const [result, setResult] = useState<CustomerMappingResult | null>(initialResult);
   const [filter, setFilter] = useState<CustomerDirectoryFilterState>(emptyCustomerDirectoryFilterState);
@@ -339,7 +343,7 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
                               {`${master.brickName || master.brickId || "—"} · ${master.areaName || "—"} / ${master.regionName || "—"}`}
                             </span>
                             <span className="block text-xs text-slate-500 md:hidden">
-                              {`${formatNumber(master.distributorSpan)} distributors · ${master.members.map((member) => member.distributorCode).join(", ")}`}
+                              {`${formatNumber(master.distributorSpan)} ${master.distributorSpan === 1 ? "distributor" : "distributors"} · ${memberFiles(master)}`}
                             </span>
                             <span className="block text-xs tabular-nums text-slate-500 md:hidden">{`${formatNumber(master.totalUnits)} units`}</span>
                           </td>
@@ -351,7 +355,7 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
                           <td className="hidden break-words px-3 py-2.5 align-top text-slate-600 md:table-cell">{master.regionName || "—"}</td>
                           <td className="hidden break-words px-3 py-2.5 align-top text-slate-600 md:table-cell">
                             <span className="block font-semibold tabular-nums text-slate-900">{formatNumber(master.distributorSpan)}</span>
-                            <span className="block text-xs text-slate-400">{master.members.map((member) => member.distributorCode).join(", ")}</span>
+                            <span className="block text-xs text-slate-400">{memberFiles(master)}</span>
                           </td>
                           <td className="hidden break-words px-3 py-2.5 text-right align-top tabular-nums font-semibold text-slate-900 md:table-cell">{formatNumber(master.totalUnits)}</td>
                           <td className="break-words px-3 py-2.5 text-right align-top tabular-nums font-semibold text-slate-900">{formatCurrency(master.totalValue)}</td>

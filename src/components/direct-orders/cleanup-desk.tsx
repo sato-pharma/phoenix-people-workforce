@@ -15,6 +15,7 @@ import { humanizeCode } from "@/lib/format/code-label";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminPanelHeaderClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { plural } from "@/lib/format/plural";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 
 type Props = { plan: DirectOrderCleanupPlan };
 
@@ -317,7 +318,7 @@ export function DirectOrderCleanupDesk({ plan }: Props) {
                         <span className="block text-phx-sm text-slate-600">
                           {merge.provenBy.kind === "code" ? (
                             <>
-                              Proven by the same distributor customer: {merge.provenBy.distributorCode} /{" "}
+                              Proven by the same distributor customer: {distributorFileLabel(merge.provenBy.distributorCode)} /{" "}
                               {merge.provenBy.customerCode}. A distributor customer cannot belong to two venues.
                             </>
                           ) : (

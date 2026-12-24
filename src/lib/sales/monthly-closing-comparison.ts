@@ -8,6 +8,14 @@ import {
 } from "@/lib/sales/closing-organogram-regions";
 import { closingAreaOf } from "@/lib/sales/closing-row-area";
 import {
+  companyCustomerKey,
+  countDistributorCompanies,
+  distributorCompanyCode,
+  distributorCompanyName,
+  distributorFileLabel,
+  isDistributorChannel,
+} from "@/lib/sales/distributor-company";
+import {
   MASKED_SOURCE_LABEL,
   maskComparisonLeaves,
   type SourceMaskViewer,
@@ -90,7 +98,14 @@ export type InsightBullet = { category: string; text: string };
 export type ClosingExportData = {
   areaByDist: { areaCode: string; distributorCode: string; value: number }[];
   bricks: { brickId: string; brickName: string; distributorCode: string; units: number; value: number }[];
-  customers: { clientCode: string; clientName: string; distributorCode: string; units: number; value: number }[];
+  /**
+   * Kept at FILE grain (a customer code is unique only inside one file), so the customer figures never move.
+   * `companyCode` and `countsOnce` (1 on a company's first row of a shop, else 0) carry the company's own count.
+   */
+  customers: {
+    clientCode: string; clientName: string; companyCode: string; countsOnce: number;
+    distributorCode: string; distributorName: string; units: number; value: number;
+  }[];
   distProduct: { areaCode: string; areaName: string; distributorCode: string; distributorName: string; productCode: string; productName: string; regionCode: string; regionName: string; units: number; value: number }[];
   masterAreas: { areaCode: string; areaName: string; regionName: string }[];
   masterBricks: { areaName: string; brickId: string; brickName: string; regionName: string }[];
@@ -135,18 +150,45 @@ function nameOf(map: Map<string, string>, code: string) {
   return map.get(code) ?? code;
 }
 
+const companyNameOf = (maps: ComparisonNameMaps, code: string) => distributorCompanyName(code, maps.distributorName.get(code));
+
+/**
+ * One row per COMPANY (owner, 24 Dec 2026): Ibn Sina's files add up into Ibn Sina. Called last, on rows already scoped
+ * and masked by their file's own code, and it only ADDS rows together, so no total can move. `grain` is the rest of
+ * the row's key; every row that shares it carries the same product or brick.
+ */
+function foldFilesIntoCompanies<R extends { distributorCode: string; units: number; value: number }>(
+  rows: R[],
+  grain: (row: R) => string,
+): R[] {
+  const folded = new Map<string, R>();
+  rows.forEach((row) => {
+    const distributorCode = distributorCompanyCode(row.distributorCode);
+    const key = `${distributorCode}|${grain(row)}`;
+    const held = folded.get(key);
+    if (held) {
+      held.units += row.units;
+      held.value += row.value;
+    } else {
+      folded.set(key, { ...row, distributorCode });
+    }
+  });
+  return [...folded.values()];
+}
+
 // ── Pure helpers (unit-tested) ───────────────────────────────────────────────
 
 function distinctDistributors(rows: { distributorCode: string }[], maps: ComparisonNameMaps) {
   const seen = new Map<string, { code: string; name: string }>();
   rows.forEach((row) => {
     if (row.distributorCode && !seen.has(row.distributorCode)) {
-      seen.set(row.distributorCode, { code: row.distributorCode, name: nameOf(maps.distributorName, row.distributorCode) });
+      seen.set(row.distributorCode, { code: row.distributorCode, name: companyNameOf(maps, row.distributorCode) });
     }
   });
   return [...seen.values()].sort((left, right) => left.name.localeCompare(right.name));
 }
 
+/** The product and brick rows come folded into companies; the customer rows stay at file grain and are counted by shop. */
 export function rollupByDistributor(input: {
   brickRows: BrickRow[];
   customerRows: CustomerRow[];
@@ -159,7 +201,7 @@ export function rollupByDistributor(input: {
     if (!entry) {
       entry = {
         areaCount: 0, areas: new Set(), avgValuePerCustomer: 0, brickCount: 0, bricks: new Set(),
-        customerCount: 0, customers: new Set(), distributorCode: code, distributorName: nameOf(input.maps.distributorName, code),
+        customerCount: 0, customers: new Set(), distributorCode: code, distributorName: companyNameOf(input.maps, code),
         productCount: 0, products: new Set(), units: 0, value: 0, valueShare: 0,
       };
       byCode.set(code, entry);
@@ -179,7 +221,7 @@ export function rollupByDistributor(input: {
     if (row.value > 0 || row.units > 0) ensure(row.distributorCode).bricks.add(row.brickId);
   });
   input.customerRows.forEach((row) => {
-    ensure(row.distributorCode).customers.add(`${row.clientCode}`);
+    ensure(distributorCompanyCode(row.distributorCode)).customers.add(companyCustomerKey(row.distributorCode, row.clientCode));
   });
 
   const nationalValue = [...byCode.values()].reduce((sum, entry) => sum + entry.value, 0);
@@ -230,7 +272,7 @@ export function buildValueGrid(
         const value = entry.byDistributor[code] ?? 0;
         if (value > best) {
           best = value;
-          leader = best > 0 ? { distributorCode: code, distributorName: nameOf(maps.distributorName, code), share: entry.total > 0 ? round(value / entry.total) : 0 } : null;
+          leader = best > 0 ? { distributorCode: code, distributorName: companyNameOf(maps, code), share: entry.total > 0 ? round(value / entry.total) : 0 } : null;
         }
       });
       distributorCodes.forEach((code) => { entry.byDistributor[code] = round(entry.byDistributor[code] ?? 0); });
@@ -317,7 +359,7 @@ export function singleDistributorAreas(
       result.push({
         areaCode,
         areaName: nameOf(maps.areaName, areaCode),
-        distributorName: nameOf(maps.distributorName, code),
+        distributorName: companyNameOf(maps, code),
         regionName: nameOf(maps.regionName, maps.areaRegion.get(areaCode) ?? ""),
         value: round(entry.total),
       });
@@ -367,7 +409,7 @@ export function avgRealizedPrice(distProductRows: DistProductRow[], maps: Compar
     .map((entry) => ({
       avgPrice: entry.units > 0 ? round(entry.value / entry.units) : 0,
       distributorCode: entry.distributorCode,
-      distributorName: nameOf(maps.distributorName, entry.distributorCode),
+      distributorName: companyNameOf(maps, entry.distributorCode),
       productCode: entry.productCode,
       productName: entry.name,
       units: round(entry.units),
@@ -399,7 +441,15 @@ export function buildInsights(comparison: Omit<MonthlyClosingComparison, "insigh
     bullets.push({ category: "Distributors", text: `${leader.distributorName} leads the line with ${pct(leader.valueShare)} of value (EGP ${Math.round(leader.value).toLocaleString("en-US")}).` });
   }
   if (comparison.byDistributor.length > 1) {
-    bullets.push({ category: "Distributors", text: `${comparison.byDistributor.length} distributors active: ${comparison.byDistributor.map((d) => `${d.distributorName} ${pct(d.valueShare)}`).join(", ")}.` });
+    // Direct and Office are channels: their share is said, and they are never counted as distributors.
+    const said = (rows: DistributorRollup[]) => rows.map((d) => `${d.distributorName} ${pct(d.valueShare)}`).join(", ");
+    const companies = comparison.byDistributor.filter((d) => !isDistributorChannel(d.distributorCode));
+    const channels = comparison.byDistributor.filter((d) => isDistributorChannel(d.distributorCode));
+    const active = countDistributorCompanies(companies.map((d) => d.distributorCode));
+    bullets.push({
+      category: "Distributors",
+      text: `${active} ${active === 1 ? "distributor" : "distributors"} active: ${said(companies)}.${channels.length > 0 ? ` Beside them: ${said(channels)}.` : ""}`,
+    });
   }
   const topProduct = comparison.rankings.products[0];
   if (topProduct) {
@@ -668,7 +718,9 @@ async function loadOrganogramRegionOfArea(line: string, period: string): Promise
 // higher-level number is DERIVED from the leaf rows the RPCs return — never by summing
 // subtotals (no double counting).
 export function assembleComparison(input: AssembleComparisonInput): MonthlyClosingComparison {
-  const { brickRows, customerRows, distProductRows, line, masterAreas, masterBricks, period } = input;
+  const { customerRows, line, masterAreas, masterBricks, period } = input;
+  const distProductRows = foldFilesIntoCompanies(input.distProductRows, (row) => `${row.regionCode}|${row.areaCode}|${row.productCode}`);
+  const brickRows = foldFilesIntoCompanies(input.brickRows, (row) => `${row.regionCode}|${row.areaCode}|${row.brickId}`);
   const { areaName, areaRegion, distributorName, regionName } = input.maps;
   const baseMaps: ComparisonNameMaps = { areaName, distributorName, regionName };
 
@@ -695,6 +747,7 @@ export function assembleComparison(input: AssembleComparisonInput): MonthlyClosi
     const entry = brickAgg.get(row.brickId) ?? { units: 0, value: 0 };
     entry.units += row.units; entry.value += row.value; brickAgg.set(row.brickId, entry);
   });
+  const fileNameOf = (code: string) => distributorFileLabel(code, distributorName.get(code));
   const customerAgg = new Map<string, { name: string; units: number; value: number; distributorCode: string }>();
   customerRows.forEach((row) => {
     const key = `${row.clientCode} ${row.distributorCode}`;
@@ -730,12 +783,22 @@ export function assembleComparison(input: AssembleComparisonInput): MonthlyClosi
     const a = areaByDistMap.get(aKey) ?? { areaCode: row.areaCode, distributorCode: row.distributorCode, value: 0 };
     a.value += row.value; areaByDistMap.set(aKey, a);
   });
+  const countedShops = new Set<string>();
+  const countsOnce = (row: CustomerRow) => {
+    const shop = `${distributorCompanyCode(row.distributorCode)}|${companyCustomerKey(row.distributorCode, row.clientCode)}`;
+    if (countedShops.has(shop)) return 0;
+    countedShops.add(shop);
+    return 1;
+  };
   const exportData: ClosingExportData = {
     areaByDist: [...areaByDistMap.values()].map((a) => ({ areaCode: a.areaCode, distributorCode: a.distributorCode, value: round(a.value) })),
     bricks: brickRows.map((b) => ({ brickId: b.brickId, brickName: nameOf(brickNameMap, b.brickId), distributorCode: b.distributorCode, units: round(b.units), value: round(b.value) })),
-    customers: customerRows.map((cr) => ({ clientCode: cr.clientCode, clientName: cr.clientName, distributorCode: cr.distributorCode, units: round(cr.units), value: round(cr.value) })),
+    customers: customerRows.map((cr) => ({
+      clientCode: cr.clientCode, clientName: cr.clientName, companyCode: distributorCompanyCode(cr.distributorCode), countsOnce: countsOnce(cr),
+      distributorCode: cr.distributorCode, distributorName: fileNameOf(cr.distributorCode), units: round(cr.units), value: round(cr.value),
+    })),
     distProduct: distProductRows.map((row) => ({
-      areaCode: row.areaCode, areaName: nameOf(areaName, row.areaCode), distributorCode: row.distributorCode, distributorName: nameOf(distributorName, row.distributorCode),
+      areaCode: row.areaCode, areaName: nameOf(areaName, row.areaCode), distributorCode: row.distributorCode, distributorName: companyNameOf(baseMaps, row.distributorCode),
       productCode: row.productCode, productName: row.productName, regionCode: row.regionCode, regionName: nameOf(regionName, row.regionCode), units: round(row.units), value: round(row.value),
     })),
     masterAreas: masterAreas.map((a) => ({ areaCode: a.areaCode, areaName: a.areaName, regionName: nameOf(regionName, a.regionCode) })),
@@ -756,14 +819,14 @@ export function assembleComparison(input: AssembleComparisonInput): MonthlyClosi
       product: computeMix([...productAgg.entries()].map(([, v]) => ({ label: v.name, value: v.value }))),
       region: computeMix([...regionAgg.entries()].map(([code, v]) => ({ label: nameOf(regionName, code), value: v.value }))),
     },
-    national: { areaCount: soldAreaCodes.size, customerCount: customerAgg.size, productCount: productAgg.size, units: round(nationalUnits), value: round(nationalValue) },
+    national: { areaCount: soldAreaCodes.size, customerCount: countedShops.size, productCount: productAgg.size, units: round(nationalUnits), value: round(nationalValue) },
     pareto: { customers: pareto([...customerAgg.values()].map((c) => ({ label: c.name, value: c.value })), 10) },
     period,
     productByDistributor,
     rankings: {
       areas: topN([...areaAgg.entries()].map(([code, v]) => ({ key: code, label: nameOf(areaName, code), sublabel: nameOf(regionName, areaRegion.get(code) ?? ""), units: v.units, value: v.value })), 10),
       bricks: topN([...brickAgg.entries()].map(([code, v]) => ({ key: code, label: nameOf(brickNameMap, code), sublabel: code, units: v.units, value: v.value })), 10),
-      customers: topN([...customerAgg.values()].map((c) => ({ key: c.name, label: c.name, sublabel: nameOf(distributorName, c.distributorCode), units: c.units, value: c.value })), 10),
+      customers: topN([...customerAgg.values()].map((c) => ({ key: c.name, label: c.name, sublabel: fileNameOf(c.distributorCode), units: c.units, value: c.value })), 10),
       products: topN([...productAgg.entries()].map(([code, v]) => ({ key: code, label: v.name, sublabel: code, units: v.units, value: v.value })), 10),
       regions: topN([...regionAgg.entries()].map(([code, v]) => ({ key: code, label: nameOf(regionName, code), units: v.units, value: v.value })), 10),
     },
@@ -771,7 +834,8 @@ export function assembleComparison(input: AssembleComparisonInput): MonthlyClosi
     totalAreas: masterAreas.length,
     totalBricks: masterBricks.length,
     whiteSpace: {
-      productGaps: productGaps(distProductRows, [...regionName.keys()], baseMaps),
+      // Read from the files, not the companies: one file's returns must not hide a region another file sold in.
+      productGaps: productGaps(input.distProductRows, [...regionName.keys()], baseMaps),
       singleDistributorAreas: singleDistributorAreas(distProductRows, { ...baseMaps, areaName, areaRegion }),
       zeroSalesAreas: whiteSpaceAreas(masterAreas, soldAreaCodes, baseMaps),
       zeroSalesBricks: whiteSpaceBricks(masterBricks, soldBrickIds, { ...baseMaps, areaName }),

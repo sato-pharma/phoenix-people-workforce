@@ -2,6 +2,7 @@ import { Workbook, type Worksheet } from "@node-projects/excelforge";
 import { HOUSE_XLSX_DISPLAY_FONT, HOUSE_XLSX_FONT } from "@/lib/export/house-xlsx-palette";
 import JSZip from "jszip";
 
+import { distributorCompanyCode, distributorCompanyName } from "@/lib/sales/distributor-company";
 import type { WeeklyDashboard, WeeklyFactExportRow } from "@/lib/sales/weekly/types";
 import {
   DEEP, BLUE, LIGHT, MUTED, BODY, WHITE, GOOD, WARN, BAD,
@@ -147,8 +148,9 @@ const PIVOT_CACHE_PART = "xl/pivotCache/pivotCacheDefinition1.xml";
 function buildDataSheet(wb: Workbook, rows: WeeklyFactExportRow[]): number {
   const sheet = wb.addSheet("Data", { state: "hidden" });
   sheet.writeRow(1, 1, DATA_HEADERS);
+  // The company, as on the screen: every distributor formula and the pivot match the breakdown's own code.
   const matrix = rows.map((r) => [
-    cleanText(r.distributorName || r.distributorCode), cleanText(r.distributorCode),
+    cleanText(distributorCompanyName(r.distributorCode, r.distributorName)), cleanText(distributorCompanyCode(r.distributorCode)),
     cleanText(r.productName || r.productCode), cleanText(r.productCode), cleanText(r.line),
     cleanText(r.regionName || r.regionCode), cleanText(r.regionCode),
     cleanText(r.branchName || r.branchCode), cleanText(r.branchCode),

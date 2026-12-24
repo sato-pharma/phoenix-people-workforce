@@ -577,9 +577,9 @@ export async function runWeeklySalesDepotDetailTests() {
   assert.deepEqual(
     view.depots.map((depot) => [depot.name, depot.parentName, depot.value]),
     [
-      ["Minia Branch", "Upper Egypt · POS Purchasing Sales", 3700],
+      ["Minia Branch", "Upper Egypt · Pharma Overseas (purchasing sales file)", 3700],
       ["Cairo Wholesale", "Cairo · Ibn Sina", 700],
-      ["UE Key Accounts", "Upper Egypt · POS Purchasing Sales", 500],
+      ["UE Key Accounts", "Upper Egypt · Pharma Overseas (purchasing sales file)", 500],
     ],
   );
   assert.deepEqual(
@@ -636,7 +636,7 @@ export async function runWeeklySalesDepotDetailTests() {
     );
     assert.equal(
       noRegion.depots.find((depot) => depot.name === "Unallocated POS")?.parentName,
-      `${WEEKLY_SALES_DETAIL_UNMAPPED_REGION_LABEL} · Overseas`,
+      `${WEEKLY_SALES_DETAIL_UNMAPPED_REGION_LABEL} · Pharma Overseas`,
     );
     const book = buildWeeklySalesDepotDetailWorkbook(
       {
@@ -666,7 +666,7 @@ export async function runWeeklySalesDepotDetailTests() {
     assert.deepEqual(ibnSina.cells.map((item) => item.branchName), ["Cairo Wholesale"]);
     assert.deepEqual(
       ibnSina.availableDistributors.map((option) => option.code),
-      ["IS", "POS"],
+      ["IS", "PS"],
       "picking one distributor never hides the others from the same list",
     );
     assert.deepEqual(
@@ -792,7 +792,7 @@ export async function runWeeklySalesDepotDetailTests() {
     ],
   );
   assert.equal(twoAreaRep.regions.length, 0, "a rep sees no region total, not even one that would only restate his own");
-  assert.equal(twoAreaRep.depots[0].parentName, "POS Purchasing Sales", "a rep's depot sits under its distributor alone");
+  assert.equal(twoAreaRep.depots[0].parentName, "Pharma Overseas (purchasing sales file)", "a rep's depot sits under its distributor alone");
 
   // ── 9. a rep's detail is his own share, and it is the figure on his own page ──────────────────
   const index = selectFieldForceSeats(SEATS, nameOf);

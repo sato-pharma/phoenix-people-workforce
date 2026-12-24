@@ -5,6 +5,7 @@ import { directRowsCarryOwnArea, isSyntheticDirectArea } from "@/lib/sales/closi
 import { CLOSING_EPDA_SHEET_NAME, closingEpdaSheetSpec } from "@/lib/sales/closing-epda-sheet";
 import type { ClosingPharmacyCounts } from "@/lib/sales/closing-pharmacy-counts";
 import { buildPharmacyLookup, pharmacyBrickRows } from "@/lib/sales/closing-pharmacy-lookup";
+import { countDistributorCompanies } from "@/lib/sales/distributor-company";
 import { normalizeCode } from "@/lib/sales/master-data/definitions";
 import {
   emptyClosingCell,
@@ -149,7 +150,7 @@ const CALC_SHEET = "Calc";
 type DataRefs = {
   abdArea: string; abdDist: string; abdValue: string;
   brkDist: string; brkId: string; brkUnits: string; brkValue: string;
-  custCode: string; custDist: string; custUnits: string; custValue: string;
+  custCode: string; custCompany: string; custDist: string; custOnce: string; custUnits: string; custValue: string;
   dpArea: string; dpDist: string; dpProduct: string; dpRegion: string; dpUnits: string; dpValue: string;
   maCode: string; mbId: string;
   pbdDist: string; pbdProduct: string; pbdValue: string;
@@ -166,7 +167,10 @@ function planDataLayout(data: ClosingExportData): { blocks: DataBlock[]; ref: Da
       headers: ["Distributor", "Region Code", "Region", "Area Code", "Area", "Product Code", "Product", "Units", "Value"],
       rows: data.distProduct.map((r) => [r.distributorCode, r.regionCode, r.regionName, r.areaCode, r.areaName, r.productCode, r.productName, r.units, r.value]),
     },
-    { headers: ["Client Code", "Client", "Distributor", "Units", "Value"], rows: data.customers.map((c) => [c.clientCode, c.clientName, c.distributorCode, c.units, c.value]) },
+    {
+      headers: ["Client Code", "Client", "Distributor", "Units", "Value", "Company", "Counted Once"],
+      rows: data.customers.map((c) => [c.clientCode, c.clientName, c.distributorCode, c.units, c.value, c.companyCode, c.countsOnce]),
+    },
     { headers: ["Distributor", "Brick ID", "Brick", "Units", "Value"], rows: data.bricks.map((b) => [b.distributorCode, b.brickId, b.brickName, b.units, b.value]) },
     { headers: ["Distributor", "Product Code", "Value"], rows: data.productByDist.map((p) => [p.distributorCode, p.productCode, p.value]) },
     { headers: ["Distributor", "Area Code", "Value"], rows: data.areaByDist.map((a) => [a.distributorCode, a.areaCode, a.value]) },
@@ -190,7 +194,7 @@ function planDataLayout(data: ClosingExportData): { blocks: DataBlock[]; ref: Da
   const ref: DataRefs = {
     abdArea: range("B", abd), abdDist: range("A", abd), abdValue: range("C", abd),
     brkDist: range("A", brk), brkId: range("B", brk), brkUnits: range("D", brk), brkValue: range("E", brk),
-    custCode: range("A", cust), custDist: range("C", cust), custUnits: range("D", cust), custValue: range("E", cust),
+    custCode: range("A", cust), custCompany: range("F", cust), custDist: range("C", cust), custOnce: range("G", cust), custUnits: range("D", cust), custValue: range("E", cust),
     dpArea: range("D", dp), dpDist: range("A", dp), dpProduct: range("F", dp), dpRegion: range("B", dp), dpUnits: range("H", dp), dpValue: range("I", dp),
     maCode: range("A", ma), mbId: range("A", mb),
     pbdDist: range("A", pbd), pbdProduct: range("B", pbd), pbdValue: range("C", pbd),
@@ -1427,8 +1431,8 @@ function writeComparisonSheet(workbook: ExcelJS.Workbook, c: MonthlyClosingCompa
       F(countifs([[ref.pbdDist, d.distributorCode], [ref.pbdValue, ">0"]]), d.productCount),
       F(countifs([[ref.abdDist, d.distributorCode], [ref.abdValue, ">0"]]), d.areaCount),
       F(countifs([[ref.brkDist, d.distributorCode], [ref.brkValue, ">0"]]), d.brickCount),
-      F(countifs([[ref.custDist, d.distributorCode]]), d.customerCount),
-      F(div0(sumifs(ref.dpValue, [[ref.dpDist, d.distributorCode]]), countifs([[ref.custDist, d.distributorCode]])), d.avgValuePerCustomer),
+      F(sumifs(ref.custOnce, [[ref.custCompany, d.distributorCode]]), d.customerCount),
+      F(div0(sumifs(ref.dpValue, [[ref.dpDist, d.distributorCode]]), sumifs(ref.custOnce, [[ref.custCompany, d.distributorCode]])), d.avgValuePerCustomer),
     ]),
     title: "By Distributor",
     totals: ["TOTAL", F(sumAll(ref.dpUnits), c.national.units), F(sumAll(ref.dpValue), c.national.value), null, null, null, null, null, null],
@@ -2162,11 +2166,10 @@ function writeRankingsSheet(workbook: ExcelJS.Workbook, c: MonthlyClosingCompari
   const sheet = workbook.addWorksheet(sanitizeSheetName("Rankings & Mix"));
   bandHeader(sheet, c.line, c.period, "Rankings & Mix", 6);
   let row = 4;
-  const distName = new Map(c.distributors.map((d) => [d.code, d.name]));
 
-  const rankCols = (label: string, sub?: string): TableColumn[] => [
+  const rankCols = (label: string, sub?: string, subWidth = 16): TableColumn[] => [
     { label: "#", numFmt: UNITS_FMT, right: true, width: 5 }, { label, width: 24 },
-    ...(sub ? [{ label: sub, width: 16 } as TableColumn] : []),
+    ...(sub ? [{ label: sub, width: subWidth } as TableColumn] : []),
     { label: "Units", numFmt: UNITS_FMT, right: true }, { dataBar: true, label: "Value", numFmt: VALUE_FMT, right: true }, { label: "% Share", numFmt: PCT_FMT, right: true },
   ];
   const keyRank = (rows: MonthlyClosingComparison["rankings"]["products"], keyUnits: string, keyValue: string, keyRange: string, withSub: boolean) =>
@@ -2186,9 +2189,10 @@ function writeRankingsSheet(workbook: ExcelJS.Workbook, c: MonthlyClosingCompari
   const topCustomers = [...c.data.customers].sort((a, b) => b.value - a.value).slice(0, 10);
   const custTotal = c.data.customers.reduce((sum, cu) => sum + cu.value, 0);
   row = writeTable(sheet, row, {
-    columns: rankCols("Customer", "Distributor"),
+    // Wide enough for a file's full name: "Pharma Overseas (tender file)".
+    columns: rankCols("Customer", "Distributor", 30),
     rows: topCustomers.map((cu, index) => [
-      index + 1, cu.clientName, distName.get(cu.distributorCode) ?? cu.distributorCode,
+      index + 1, cu.clientName, cu.distributorName,
       F(sumifs(ref.custUnits, [[ref.custCode, cu.clientCode], [ref.custDist, cu.distributorCode]]), cu.units),
       F(sumifs(ref.custValue, [[ref.custCode, cu.clientCode], [ref.custDist, cu.distributorCode]]), cu.value),
       F(div0(sumifs(ref.custValue, [[ref.custCode, cu.clientCode], [ref.custDist, cu.distributorCode]]), sumAll(ref.custValue)), custTotal > 0 ? cu.value / custTotal : 0),
@@ -2392,10 +2396,10 @@ function writeSummarySheet(workbook: ExcelJS.Workbook, c: MonthlyClosingComparis
       ["Line", c.line ?? "—"], ["Month", c.period ?? "—"],
       ["Total Value (EGP)", F(sumAll(ref.dpValue), c.national.value)],
       ["Total Units", F(sumAll(ref.dpUnits), c.national.units)],
-      ["Distributors", c.distributors.length],
+      ["Distributors", countDistributorCompanies(c.distributors.map((d) => d.code))],
       ["Products sold", c.national.productCount],
       ["Areas with sales", c.national.areaCount],
-      ["Customers", F(`COUNTA(${ref.custCode})`, c.national.customerCount)],
+      ["Customers", F(`SUM(${ref.custOnce})`, c.national.customerCount)],
       ["Leading distributor", leader ? `${leader.distributorName} (${(leader.valueShare * 100).toFixed(1)}%)` : "—"],
     ],
     title: "Key Metrics",
@@ -2881,7 +2885,7 @@ function writeSourceCoverageSheet(workbook: ExcelJS.Workbook, coverage: MonthlyS
         + "by the owner's instruction. Nothing is owed.";
   row = writeTable(sheet, row, {
     columns: [
-      { label: "Source", width: 26 },
+      { label: "Source", width: 32 },
       { label: `${coverage.prevPeriod} Units`, numFmt: UNITS_FMT, right: true, width: 15 },
       { dataBar: true, label: `${coverage.prevPeriod} Value (EGP)`, numFmt: VALUE_FMT, right: true, width: 19 },
     ],
@@ -2923,7 +2927,7 @@ function writeSourceCoverageSheet(workbook: ExcelJS.Workbook, coverage: MonthlyS
   const asOf = formatCairoTimestamp(coverage.latestUploadAt);
   writeTable(sheet, row, {
     columns: [
-      { label: "Source", width: 26 },
+      { label: "Source", width: 32 },
       { label: `${coverage.prevPeriod} Units`, numFmt: UNITS_FMT, right: true, width: 15 },
       { label: `${coverage.prevPeriod} Value`, numFmt: VALUE_FMT, right: true, width: 17 },
       { label: `${coverage.period} Units`, numFmt: UNITS_FMT, right: true, width: 15 },

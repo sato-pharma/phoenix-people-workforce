@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { DirectOrderCustomerOption } from "@/lib/direct-orders/service";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { distributorCompanyCode, distributorCompanyOptions, distributorFileLabel } from "@/lib/sales/distributor-company";
 
 export type DistributorOption = { distributorCode: string; distributorName: string };
 export type PickerAreaOption = { areaCode: string; areaName: string; regionCode: string; regionName: string };
@@ -98,6 +99,15 @@ export function DistributorCustomerPicker({
     return () => clearTimeout(timer);
   }, [query, areaCode, row.distributorCode, searchable]);
 
+  const companies = useMemo(
+    () =>
+      distributorCompanyOptions(distributors.map((d) => ({ code: d.distributorCode, name: d.distributorName }))).map((company) => ({
+        ...company,
+        files: distributors.filter((d) => distributorCompanyCode(d.distributorCode) === company.code),
+      })),
+    [distributors],
+  );
+
   const picked = Boolean(row.customerCode && row.customerName);
   // A distributor chosen with no customer behind it. The server refuses this now rather than
   // dropping the row in silence — the silent drop is how two pharmacies reached approval recorded
@@ -122,11 +132,22 @@ export function DistributorCustomerPicker({
           }}
         >
           <option value="">Distributor…</option>
-          {distributors.map((distributor) => (
-            <option key={distributor.distributorCode} value={distributor.distributorCode}>
-              {distributor.distributorName}
-            </option>
-          ))}
+          {companies.map((company) =>
+            company.files.length === 1 ? (
+              <option key={company.code} value={company.files[0]!.distributorCode}>
+                {company.name}
+              </option>
+            ) : (
+              // One company, and under it the file the customer code comes from: the code is unique only in its file.
+              <optgroup key={company.code} label={company.name}>
+                {company.files.map((file) => (
+                  <option key={file.distributorCode} value={file.distributorCode}>
+                    {distributorFileLabel(file.distributorCode, file.distributorName)}
+                  </option>
+                ))}
+              </optgroup>
+            ),
+          )}
         </select>
         {onRemove ? (
           <button type="button" className="px-2 text-slate-400 hover:text-rose-600" onClick={onRemove}>

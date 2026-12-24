@@ -42,6 +42,7 @@ import type { SystemNotificationChannel } from "@/lib/notifications/system";
 import { logError } from "@/lib/observability/log";
 import { canonicalizeRegionName, resolveSalesAccessScope } from "@/lib/sales/access-scope";
 import { customerGeographyKey, resolveCustomerGeography } from "@/lib/sales/customer-geography";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import { listSourceOfSalesProducts, loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
 import {
   isSalesPeriodReleasedCompanyWide,
@@ -942,13 +943,13 @@ async function attachCodeOwnership(pharmacy: DirectOrderPharmacy): Promise<Direc
   }
 }
 
-/** distributor_code → distributor_name, for display. */
+/** distributor_code → its file's name under its company, for display. */
 async function loadDistributorNames(): Promise<Map<string, string>> {
   const supabase = getSupabaseAdmin();
   const { data } = await supabase.from("source_of_sales_distributors").select("distributor_code, distributor_name");
   const map = new Map<string, string>();
   for (const row of (data ?? []) as Array<{ distributor_code: string; distributor_name: string | null }>) {
-    if (row.distributor_code) map.set(row.distributor_code, row.distributor_name ?? row.distributor_code);
+    if (row.distributor_code) map.set(row.distributor_code, distributorFileLabel(row.distributor_code, row.distributor_name));
   }
   return map;
 }
@@ -1061,7 +1062,7 @@ function normalizeDistributorCodePairs(
       // UNIQUE (pharmacy_id, distributor_code) would reject this anyway, but as an opaque
       // database error. Say plainly what is wrong instead.
       badRequest(
-        `${distributorCode} appears twice. A pharmacy holds ONE customer code per distributor — ` +
+        `${distributorFileLabel(distributorCode)} appears twice. A pharmacy holds ONE customer code per distributor — ` +
           "add the second code under the distributor it actually belongs to.",
       );
     }
@@ -2853,7 +2854,7 @@ export async function listReturnedDirectOrdersAgeing(
       pharmacyName: pharmacy?.pharmacyName ?? "—",
       phoenixPharmacyCode: pharmacy?.phoenixPharmacyCode ?? "—",
       distributorCodes: (pharmacy?.distributorCodes ?? []).map(
-        (pair) => `${pair.distributorCode} ${pair.customerCode}`,
+        (pair) => `${distributorFileLabel(pair.distributorCode, pair.distributorName)} ${pair.customerCode}`,
       ),
       returnedAt,
       daysWaiting,
@@ -4135,7 +4136,8 @@ export async function listDirectOrderDistributorOptions(): Promise<Array<{ distr
   return ((data ?? []) as Array<{ distributor_code: string; distributor_name: string | null }>)
     .filter((row) => row.distributor_code)
     .filter((row) => !DIRECT_ORDER_EXCLUDED_DISTRIBUTOR_CODES.has(row.distributor_code.trim().toLowerCase()))
-    .map((row) => ({ distributorCode: row.distributor_code, distributorName: row.distributor_name ?? row.distributor_code }));
+    .map((row) => ({ distributorCode: row.distributor_code, distributorName: distributorFileLabel(row.distributor_code, row.distributor_name) }))
+    .sort((left, right) => left.distributorName.localeCompare(right.distributorName));
 }
 
 // ── Submit ────────────────────────────────────────────────────────────────────

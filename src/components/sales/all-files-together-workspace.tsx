@@ -617,13 +617,13 @@ export function AllFilesTogetherWorkspace({ aiEnabled, batches, brickOptions, di
           {/* ── One confirm for all of them ── */}
           <div className="space-y-2 border-t border-phx-line pt-4">
             {imported.length > 0 && !isImporting ? (
-              <AdminCallout tone="success"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /><span>{imported.length} {imported.length === 1 ? "distributor is" : "distributors are"} imported into {monthWords(period)}: {imported.map((r) => r.slot.name).join(", ")}.</span></AdminCallout>
+              <AdminCallout tone="success"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /><span>{imported.length} {imported.length === 1 ? "distributor file is" : "distributor files are"} imported into {monthWords(period)}: {imported.map((r) => r.slot.name).join(", ")}.</span></AdminCallout>
             ) : null}
             {isImporting || going.length > 0 || checking.length + ticking.length + unplaced.length + reading.length > 0 ? (
               <div className="flex flex-wrap items-center gap-3">
                 <button className={phxButtonAccentClassName} disabled={!canImport} onClick={() => void importAll()} type="button">
                   {isImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                  {importing ? `Importing ${importing.at} of ${importing.of}: ${importing.name}` : going.length > 0 ? `Import ${going.length} ${going.length === 1 ? "distributor" : "distributors"} into ${monthWords(period)}` : `Import into ${monthWords(period)}`}
+                  {importing ? `Importing ${importing.at} of ${importing.of}: ${importing.name}` : going.length > 0 ? `Import ${going.length} ${going.length === 1 ? "distributor file" : "distributor files"} into ${monthWords(period)}` : `Import into ${monthWords(period)}`}
                 </button>
                 {isImporting ? <span className="text-xs font-medium text-phx-ink-soft">Keep this page open until it ends.</span> : going.length > 0 ? <span className="text-xs font-medium text-phx-ink-soft">Worth {money(goingValue)} together.</span> : null}
               </div>

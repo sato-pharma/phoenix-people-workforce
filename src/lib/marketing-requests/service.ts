@@ -1,3 +1,4 @@
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import { approvalIdentity, raiseApproval } from "@/lib/approvals/raise-approval";
 import { actedBySuperAdmin } from "@/lib/phoenix-crm/super-admin-approval-rules";
 import { assertSuperAdminDecisionStands, loadSuperAdminHrIds } from "@/lib/phoenix-crm/server/super-admin-approval";
@@ -5115,7 +5116,7 @@ function mapDistributor(row: MarketingDistributorDbRow): MarketingDistributor {
   return {
     active: row.active,
     createdAt: nowIsoFallback(row.created_at),
-    displayName: row.display_name,
+    displayName: distributorFileLabel(row.distributor_code, row.display_name),
     distributorCode: row.distributor_code,
     id: Number(row.id),
     normalizedName: row.normalized_name,

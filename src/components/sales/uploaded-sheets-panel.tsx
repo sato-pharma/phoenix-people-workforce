@@ -118,7 +118,7 @@ export function UploadedSheetsPanel({
             <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Uploaded Sheets</span>
           </div>
           <p className="mt-1 text-sm font-medium text-phx-ink-soft">
-            Every monthly sheet uploaded for the chosen month, across all distributors — and who is still pending.
+            Every monthly sheet uploaded for the chosen month, from every distributor — and which files are still to come.
           </p>
         </div>
         <label className="flex flex-col gap-1">
@@ -141,12 +141,12 @@ export function UploadedSheetsPanel({
       {selectedPeriod && pending.length > 0 && (
         <div className="mt-3 flex flex-wrap items-start gap-2 rounded-[6px] border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs font-semibold text-amber-800">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span><b>{pending.length}</b> still pending for {formatPeriod(selectedPeriod)}: {pending.map((d) => d.name).join(", ")}</span>
+          <span><b>{pending.length}</b> {pending.length === 1 ? "file" : "files"} still pending for {formatPeriod(selectedPeriod)}: {pending.map((d) => d.name).join(", ")}</span>
         </div>
       )}
       {selectedPeriod && pending.length === 0 && periods.length > 0 && (
         <div className="mt-3 flex items-center gap-2 rounded-[6px] border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs font-bold text-emerald-700">
-          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> All distributors have uploaded for {formatPeriod(selectedPeriod)}.
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> Every distributor file is in for {formatPeriod(selectedPeriod)}.
         </div>
       )}
 

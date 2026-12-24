@@ -10,6 +10,7 @@
  * ten minutes only bound the writes this process never sees (the vendor sync, direct SQL).
  */
 
+import { distributorNumberingName } from "@/lib/sales/distributor-company";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { canAccess } from "@/lib/auth/permissions";
 import { CUSTOMER_360_CACHE_TTL_MS, customer360CacheGeneration } from "@/lib/cache/namespaces";
@@ -149,7 +150,7 @@ export async function loadCustomer360Report(access: AccessContext): Promise<Cust
   const assembly: HubAssembly = reveal ? base.assembly : withoutMaskedPharmacies(base.assembly, visibleCode);
   const hideVerdictAmounts = reveal ? undefined : hubsWithMaskedCodes(base.assembly, visibleCode);
   const distributorNames: Record<string, string> = {};
-  for (const [code, name] of base.distributorNames) if (visibleCode(code)) distributorNames[code] = name || UNNAMED_DISTRIBUTOR_LABEL;
+  for (const [code, name] of base.distributorNames) if (visibleCode(code)) distributorNames[code] = distributorNumberingName(code, name || UNNAMED_DISTRIBUTOR_LABEL);
   const views = buildHubViews({
     assembly,
     hideVerdictAmounts,

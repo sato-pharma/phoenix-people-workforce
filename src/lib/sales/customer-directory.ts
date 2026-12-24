@@ -11,6 +11,7 @@ import {
   storeOverrideReason,
   type CustomerChannel,
 } from "@/lib/sales/customer-channel";
+import { distributorCompanyOptions, distributorFileLabel, expandDistributorCompanies } from "@/lib/sales/distributor-company";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import {
   listMonthlyClosingPeriods,
@@ -327,8 +328,9 @@ async function loadNameMaps(): Promise<{ maps: NameMaps; options: CustomerDirect
     const id = String(brick.brick_id ?? "");
     if (id) brickName.set(normalizeCode(id), String(brick.brick_name ?? "") || id);
   });
+  // A directory row is a customer of one FILE (its code is unique only there), so the file is named under its company.
   references.distributors.forEach((distributor) => {
-    if (distributor.code) distributorName.set(normalizeCode(distributor.code), distributor.name || distributor.code);
+    if (distributor.code) distributorName.set(normalizeCode(distributor.code), distributorFileLabel(distributor.code, distributor.name));
   });
 
   const options: CustomerDirectoryFilterOptions = {
@@ -348,10 +350,8 @@ async function loadNameMaps(): Promise<{ maps: NameMaps; options: CustomerDirect
         return { areaCode: String(brick.area_code ?? ""), code: id, label: `${name} (${id})`, regionCode: String(brick.region_code ?? "") };
       })
       .sort((left, right) => left.label.localeCompare(right.label)),
-    distributors: references.distributors
-      .filter((distributor) => distributor.code)
-      .map((distributor) => ({ code: distributor.code, label: `${distributor.name || distributor.code} (${distributor.code})` }))
-      .sort((left, right) => left.label.localeCompare(right.label)),
+    // One choice per company, widened back to its files' codes where the rows are read.
+    distributors: distributorCompanyOptions(references.distributors).map((company) => ({ code: company.code, label: company.name })),
     periods,
   };
 
@@ -381,7 +381,7 @@ async function queryDirectoryRows(
   const { data, error } = await supabase.rpc("phx_customer_directory_json", {
     p_area_codes: nonEmptyArray(filters.areaCodes),
     p_brick_codes: nonEmptyArray(filters.brickCodes),
-    p_distributor_codes: nonEmptyArray(filters.distributorCodes),
+    p_distributor_codes: nonEmptyArray(expandDistributorCompanies(filters.distributorCodes)),
     p_exclude_codes: excludeCodesFor(role),
     p_from_period: filters.fromPeriod || null,
     p_region_codes: nonEmptyArray(filters.regionCodes),

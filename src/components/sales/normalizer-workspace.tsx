@@ -20,6 +20,7 @@ import {
   type MappingBrickReference,
   type MappingReferences,
 } from "@/lib/sales/normalizer/brick-area";
+import { countDistributorCompanies, distributorFileLabel } from "@/lib/sales/distributor-company";
 import { packCustomersByPharmacy } from "@/lib/sales/normalizer/customer-request-packing";
 import { mappingLeft, needsMappingTabLabel, stillNeedMappingSentence } from "@/lib/sales/normalizer/mapping-left";
 import { pickConfidence } from "@/lib/sales/normalizer/pick-confidence";
@@ -297,7 +298,12 @@ function isBrickPick(key: string) {
 /** The heading over the part tabs: distributors of one template, or months of several sheets. */
 function partsHeading(parts: readonly Preview[], fileCount: number): string {
   const distributors = new Set(parts.map((p) => p.distributorCode)).size;
-  if (fileCount < 2) return `${parts.length} distributors in this file`;
+  if (fileCount < 2) {
+    const companies = countDistributorCompanies(parts.map((p) => p.distributorCode));
+    return companies === parts.length
+      ? `${parts.length} distributors in this file`
+      : `${parts.length} parts in this file, from ${companies} ${companies === 1 ? "distributor" : "distributors"}`;
+  }
   if (distributors === 1) return `${parts.length} months in these ${fileCount} sheets`;
   return `${parts.length} batches in these ${fileCount} sheets — one per distributor and month`;
 }
@@ -305,7 +311,8 @@ function partsHeading(parts: readonly Preview[], fileCount: number): string {
 /** A part's tab: its distributor, and its month when the same distributor has more than one part. */
 function partTabLabel(part: Preview, parts: readonly Preview[]): string {
   const same = parts.filter((p) => p.distributorCode === part.distributorCode).length;
-  return same > 1 ? `${part.distributorName} · ${part.period ?? "no month"}` : part.distributorName;
+  const name = distributorFileLabel(part.distributorCode, part.distributorName);
+  return same > 1 ? `${name} · ${part.period ?? "no month"}` : name;
 }
 
 export function NormalizerWorkspace({ aiEnabled, distributors, references }: { aiEnabled: boolean; distributors: DistributorOption[]; references: MappingReferences }) {
@@ -398,7 +405,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
   // What the sheet turned out to BE. Mappings, auto-map and history mining are filed under this, so a
   // template upload teaches the real distributor's dictionary rather than a distributor that isn't.
   const effectiveDistributorCode = preview?.distributorCode || distributorCode;
-  const effectiveDistributorName = preview?.distributorName
+  const effectiveDistributorName = (preview ? distributorFileLabel(preview.distributorCode, preview.distributorName) : "")
     || distributors.find((d) => d.code === distributorCode)?.name
     || distributorCode;
 
@@ -1072,7 +1079,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                 ) : templateSelected || epdaCombinedSelected ? (
                   <div className="flex items-center gap-2">
                     <span className="text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">Detected distributor</span>
-                    <span className="inline-flex items-center gap-1.5 border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-800"><Sparkles className="h-3.5 w-3.5 text-orange-500" />{preview.distributorName}</span>
+                    <span className="inline-flex items-center gap-1.5 border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-800"><Sparkles className="h-3.5 w-3.5 text-orange-500" />{distributorFileLabel(preview.distributorCode, preview.distributorName)}</span>
                   </div>
                 ) : null}
                 <div className="flex items-center gap-2">
@@ -1099,7 +1106,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                     </button>
                   </div>
                   <div className="flex items-center gap-2 text-phx-xs text-slate-400">
-                    <span>Download → upload on Source of Sales (it now passes validation), or import straight here.{parts.length > 1 ? ` Both cover all ${parts.length} ${files.length > 1 ? "batches of these sheets" : "distributors in this file"}.` : ""}</span>
+                    <span>Download → upload on Source of Sales (it now passes validation), or import straight here.{parts.length > 1 ? ` Both cover all ${parts.length} ${files.length > 1 ? "batches of these sheets" : "parts of this file"}.` : ""}</span>
                     <button className="underline transition hover:text-orange-600" onClick={() => setAdvanced((v) => !v)} type="button">{advanced ? "Hide advanced" : "Advanced"}</button>
                   </div>
                   {advanced ? (

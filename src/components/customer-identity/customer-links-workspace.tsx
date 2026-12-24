@@ -11,6 +11,7 @@ import {
   AdminSectionHeader,
   AdminStatCard,
 } from "@/components/admin/admin-design-system";
+import { distributorNumberingName } from "@/lib/sales/distributor-company";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { usePagedList } from "@/components/ui/use-paged-list";
 import { identitySourceLabel } from "@/lib/customer-identity/labels";
@@ -454,7 +455,7 @@ function Side({ pair, which }: { pair: IdentitySuggestion; which: "left" | "righ
     row.regionCode ? String(row.regionCode) : null,
     // Every code the shop is known by, each with whose numbering it is: a bare code cannot be
     // checked, because the same integer at two distributors is two different shops.
-    ...(row.distributorPairs ?? []).map((one) => `Code ${one.code} at ${one.distributorId}`),
+    ...new Set((row.distributorPairs ?? []).map((one) => `Code ${one.code} at ${distributorNumberingName(one.distributorId)}`)),
   ].filter((one): one is string => Boolean(one));
 
   return (
