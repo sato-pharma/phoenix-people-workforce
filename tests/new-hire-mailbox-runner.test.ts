@@ -19,11 +19,11 @@ import assert from "node:assert/strict";
 
 import { createDryRunJoinerDriver, type JoinerConsoleDriver } from "../src/lib/new-hire-mailbox/robot/driver.ts";
 import {
-  rotateForToday,
   runTurbifyJoinerRobot,
   type JoinerCandidate,
   type JoinerRunnerDeps,
 } from "../src/lib/new-hire-mailbox/robot/runner.ts";
+import { rotateForToday } from "../src/lib/turbify/daily-window.ts";
 import { mailboxRobotsRunFailure } from "../src/lib/new-hire-mailbox/robot/robots-run-verdict.ts";
 import { TurbifyJoinerStepError } from "../src/lib/new-hire-mailbox/robot/turbify-joiner.ts";
 import {
