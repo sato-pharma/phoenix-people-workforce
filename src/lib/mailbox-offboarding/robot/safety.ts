@@ -99,6 +99,7 @@ export const ROBOT_DEFAULT_MAX_DELETES_PER_RUN = 2;
 export type RobotRefusal =
   | "robot_disabled"
   | "already_revoked"
+  | "kept_by_a_person"
   | "no_mailbox"
   | "not_a_company_address"
   | "employee_not_found"
@@ -107,6 +108,7 @@ export type RobotRefusal =
   | "too_recent"
   | "address_belongs_to_an_active_employee"
   | "address_held_by_more_than_one_person"
+  | "address_not_on_the_employee_record"
   // The two below are NORMAL skips, not alarms: they mean "not the robot's to finish, or not yet".
   | "reset_not_by_robot"
   | "awaiting_delete_grace";
@@ -141,6 +143,8 @@ export type RobotEmployeeFacts = {
   employmentStatus: string | null;
   workEmail: string | null;
   isActive: boolean;
+  /** The date on the EMPLOYEE record. HR can move it after the task was opened, and the task keeps the old one. */
+  lastWorkingDate: string | null;
 };
 
 export type RobotSafetyInput = {
@@ -199,6 +203,16 @@ export function evaluateRevocationSafety(input: RobotSafetyInput): RobotSafetyVe
     };
   }
 
+  // G2b — a person recorded what happens to this mailbox (left running, forwarded). Somebody may be
+  // using it, so neither the reset nor the delete is the robot's any more.
+  if (task.disposition) {
+    return {
+      allowed: false,
+      refusal: "kept_by_a_person",
+      detail: `${task.employeeName}'s mailbox is recorded as ${task.disposition}, which a person decided, so the robot leaves it alone.`,
+    };
+  }
+
   // G3 — there must be an address, and it must be one Turbify actually hosts for this company.
   // Without this the driver could be pointed at any string the register happens to hold.
   const address = lower(task.workEmail);
@@ -235,19 +249,24 @@ export function evaluateRevocationSafety(input: RobotSafetyInput): RobotSafetyVe
   }
 
   // G6 — the date must have passed, by a margin. See ROBOT_MIN_DAYS_OVERDUE for why not zero.
-  if (!task.lastWorkingDate) {
+  // The LATER of the task's date and the employee record's: an exit is filed in advance, so somebody whose
+  // notice HR extended is already "resigned" here, still at work, and still on the task's first date.
+  if (!task.lastWorkingDate || !employee.lastWorkingDate) {
     return {
       allowed: false,
       refusal: "no_last_working_date",
       detail: `${employee.displayName} has no last working date recorded.`,
     };
   }
-  const daysSince = wholeDaysBetween(task.lastWorkingDate, todayIso);
+  const daysSince = Math.min(
+    wholeDaysBetween(task.lastWorkingDate, todayIso),
+    wholeDaysBetween(employee.lastWorkingDate, todayIso),
+  );
   if (!Number.isFinite(daysSince) || daysSince < ROBOT_MIN_DAYS_OVERDUE) {
     return {
       allowed: false,
       refusal: "too_recent",
-      detail: `${employee.displayName}'s last working date is ${task.lastWorkingDate}; the robot waits ${ROBOT_MIN_DAYS_OVERDUE} full day after it.`,
+      detail: `${employee.displayName}'s last working date is ${employee.lastWorkingDate} on the employee master and ${task.lastWorkingDate} on this task; the robot waits ${ROBOT_MIN_DAYS_OVERDUE} full day after the later one.`,
     };
   }
 
@@ -276,6 +295,16 @@ export function evaluateRevocationSafety(input: RobotSafetyInput): RobotSafetyVe
       allowed: false,
       refusal: "address_held_by_more_than_one_person",
       detail: `${address} appears on ${holders.length} employee records, so a person should decide this one.`,
+    };
+  }
+
+  // G9 — and the leaver's own record must still carry this address. If HR corrected it since the task
+  // opened, the task names a mailbox nobody has checked.
+  if (lower(employee.workEmail) !== address) {
+    return {
+      allowed: false,
+      refusal: "address_not_on_the_employee_record",
+      detail: `This task names ${address}, but ${employee.displayName}'s record now carries ${employee.workEmail || "no address"}, so a person should decide this one.`,
     };
   }
 

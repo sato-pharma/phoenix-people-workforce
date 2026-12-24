@@ -178,6 +178,7 @@ function toRobotFacts(
     displayName: string;
     fullName: string;
     employmentStatus: string | null;
+    lastWorkingDate: string | null;
     workEmail: string | null;
   }>,
 ): RobotEmployeeFacts[] {
@@ -185,6 +186,7 @@ function toRobotFacts(
     hrId: row.hrId,
     displayName: row.displayName || row.fullName,
     employmentStatus: row.employmentStatus,
+    lastWorkingDate: row.lastWorkingDate,
     workEmail: row.workEmail,
     // A NULL status normalises to "active" here, which is the safe direction: an unknown person
     // counts as a live holder of their address and therefore BLOCKS a revocation rather than

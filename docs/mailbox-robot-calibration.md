@@ -1736,18 +1736,27 @@ with a password reset only. The leaver robot ran every morning, on a dry run. Th
    every run would have been refused.
 3. **The same five could have filled every run.** A mailbox the console refuses stays at the front of the queue.
 
+The review before the merge found two more, in who is due:
+
+4. **The last working day was the task's copy only.** An exit is filed in advance, so a person whose notice HR
+   extended is already `resigned`, still at work, and still on the first date in the task. The LATER of the two
+   dates decides now, and a leaver's record that no longer carries the task's address is refused.
+5. **A mailbox a person had recorded as left running or forwarded was still reset.** Any recorded disposition
+   stops both phases now.
+
 **What changed.** Each reset loads the list afresh, waits for the leaver's own row, and then checks and presses in
 ONE in-page call on the button that sits in that row (`pressIfOwnRowInPage`). Nothing can come between the
 check and the press, and no banner can take the press. The reset queue moves on each day (`rotateForToday`, now
 in `src/lib/turbify/daily-window.ts` for both robots). `runOwnRowCases` in
 `tests/mailbox-offboarding-robot.test.ts` drives the reset against a page that behaves as measured. Eight
-breaks were made by hand and each one failed a case. Putting the first-button press back pressed a working
+breaks were made by hand there, and five more in `runLiveRecordCases`, and each one failed a case. Putting the first-button press back pressed a working
 employee's button.
 
 **What a live run still does not do.**
 
-- **It deletes nothing.** The delete step is not written (step 4). From 30 days after the first robot reset, each
-  mailbox due for deletion fails loudly every morning until a person deletes it or step 4 is done.
+- **It deletes nothing.** The delete step is not written (step 4). From 30 days after the first robot reset, up to
+  two mailboxes due for deletion fail loudly every morning, until a person records what happened to them or step
+  4 is done.
 - **It does not end a phone that is already connected.** An app password survives a reset. The register's
   "App passwords live" list keeps every one of them until the app passwords are cleared or the mailbox is deleted.
 - **It leaves alone** a mailbox a person reset, and anyone whose live status is not resigned or terminated.

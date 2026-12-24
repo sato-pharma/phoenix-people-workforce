@@ -100,6 +100,7 @@ function person(overrides: Partial<RobotEmployeeFacts> = {}): RobotEmployeeFacts
     employmentStatus: "resigned",
     workEmail: "gehad.abdelnaser@satopharma.com",
     isActive: false,
+    lastWorkingDate: "2026-08-31",
     ...overrides,
   };
 }
@@ -321,8 +322,44 @@ async function runOwnRowCases() {
   assert.equal(reached.size, due.length, "26 people at 5 a day are all reached within 6 days, even if none of them ever leaves the queue");
 }
 
+/**
+ * WHO IS DUE IS READ FROM THE EMPLOYEE RECORD AND FROM WHAT A PERSON DECIDED (24 Dec 2026), never only
+ * from the task's copy. Both phases, because a mailbox can be kept or re-dated after the robot reset it.
+ */
+function runLiveRecordCases() {
+  const refusalOf = (input: Parameters<typeof decide>[0]) => {
+    const decision = decide(input);
+    return decision.action === null ? decision.refusal : decision.action;
+  };
+  for (const [phase, due, action] of [["reset", task, "reset"], ["delete", resetByRobot, "delete"]] as const) {
+    assert.equal(refusalOf({ task: due() }), action, `the ${phase} is due when nothing has changed`);
+    assert.equal(
+      refusalOf({ directory: [person({ lastWorkingDate: "2026-10-31" })], task: due() }), "too_recent",
+      `no ${phase} for somebody whose notice was extended after the task was opened`,
+    );
+    assert.equal(
+      refusalOf({ directory: [person({ lastWorkingDate: "2026-08-01" })], task: due({ lastWorkingDate: "2026-10-31" }) }), "too_recent",
+      `and no ${phase} on the earlier of two dates that disagree`,
+    );
+    assert.equal(
+      refusalOf({ directory: [person({ lastWorkingDate: null })], task: due() }), "no_last_working_date",
+      `no ${phase} when the employee record holds no last day`,
+    );
+    for (const disposition of ["retained", "forwarding"] as const) {
+      assert.equal(refusalOf({ task: due({ disposition }) }), "kept_by_a_person", `no ${phase} on a mailbox a person recorded as ${disposition}`);
+    }
+    for (const workEmail of ["another.address@satopharma.com", null]) {
+      assert.equal(
+        refusalOf({ directory: [person({ workEmail })], task: due() }), "address_not_on_the_employee_record",
+        `no ${phase} on an address the leaver's own record no longer carries`,
+      );
+    }
+  }
+}
+
 export async function runMailboxOffboardingRobotTests() {
   await runOwnRowCases();
+  runLiveRecordCases();
   // ── The happy path, so every refusal below is known to be caused by the one thing it breaks ──
   {
     const result = verdict({});
