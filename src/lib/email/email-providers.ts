@@ -29,12 +29,14 @@
 //
 // Brevo may still put its own verified sender on a message (BREVO_EMAIL_FROM). ONE message type is
 // exempt: a JOB OFFER, which by the owner's rule of 2026-10-13 fires from `HR@satopharma.com` or
-// `hr@send.satopharma.com` and from nothing else. Brevo declines the offer instead of re-branding
-// it, so the letter waits for Resend (`senderOverrideRefusal`).
+// `hr@send.satopharma.com` and from nothing else. Brevo holds `send.satopharma.com`, so it sends the
+// offer as `hr@send.` (owner, 2026-12-24: "Send from hr@send") — never as phoenix@. An account on any
+// other domain still declines the offer (`senderOverrideRefusal`).
 
 import { RetryableEmailError, parseRetryAfter } from "@/lib/email/email-errors";
+import { ADMIN_STANDING_EMAIL } from "@/lib/email/admin-telegram-mirror";
 import { splitAddressList } from "@/lib/email/receivable-address";
-import { JOB_OFFER_SENDER_ADDRESSES, isJobOfferSender } from "@/lib/email/job-offer-sender";
+import { JOB_OFFER_SENDER_ADDRESSES, isJobOfferSender, jobOfferSenderOnDomainOf, senderAddressOf } from "@/lib/email/job-offer-sender";
 
 export type PreparedEmailAttachment = {
   content: string;
@@ -238,18 +240,25 @@ function readEnv(name: string) {
  * arrived named *Phoenix Workforce*: a CEO letter, a Sato composer letter, an interview invitation.
  * Now the verified address underneath changes and the name the reader sees does not. The override's
  * own name is used only when the message carries none.
+ *
+ * A JOB OFFER borrows only the DOMAIN (owner, 2026-12-24): on `send.satopharma.com` it leaves as
+ * `hr@send.satopharma.com`, the second of the two addresses his rule allows, because an account that
+ * holds the domain may send as any address on it. On a domain where no allowed address exists the
+ * plain override comes back, and `senderOverrideRefusal` declines the message.
  */
 export function applySenderOverride(from: string, override: string | undefined): string {
   const value = override?.trim();
   if (!value) return from;
   const overrideSender = parseSender(value);
   const { name } = parseSender(from);
+  const offerSender = isJobOfferSender(from) ? jobOfferSenderOnDomainOf(overrideSender.email) : null;
+  if (offerSender) return name ? `${name} <${offerSender}>` : offerSender;
   if (!name) return value;
   return `${name} <${overrideSender.email}>`;
 }
 
 /**
- * The one message whose From an account may NOT rewrite: a job offer.
+ * The one message whose From an account may NOT rewrite to an address of its own: a job offer.
  *
  * Owner rule, 2026-10-13 — an offer fires from `HR@satopharma.com` or `hr@send.satopharma.com`,
  * and from nothing else (`job-offer-sender.ts`). The override above exists because a sending
@@ -260,8 +269,11 @@ export function applySenderOverride(from: string, override: string | undefined):
  *
  * So the account declines the message instead of rewriting it: `failover`, which is the chain's
  * "deterministically not sent" signal, so the next account is tried and, if none can send as HR,
- * `sendPreparedEmailWithFailover` raises a RETRYABLE error. The offer is delayed until Resend (the
- * account holding both Sato domains) can take it — never re-branded.
+ * `sendPreparedEmailWithFailover` raises a RETRYABLE error: delayed, never re-branded.
+ *
+ * Since 2026-12-24 Brevo no longer lands here: it holds `send.satopharma.com`, so the override above
+ * gives the offer `hr@send.satopharma.com`. Until then every offer stopped for the rest of the month
+ * once Resend's allowance ran out (23 Dec 2026). This stays as the lock for any other domain.
  */
 export function senderOverrideRefusal(
   email: PreparedEmail,
@@ -370,13 +382,25 @@ function createBrevoProvider(): EmailProvider {
       // Brevo's sender must be a verified sender/domain on the Brevo account: BREVO_EMAIL_FROM's
       // ADDRESS, else the message's own From — and the message's own display name either way.
       const override = readEnv("BREVO_EMAIL_FROM");
-      // A job offer is never re-branded onto a Brevo sender — this override is the one that would
-      // have put *Phoenix Workforce* on an offer of employment.
+      // A job offer goes out as hr@ on Brevo's own domain, and is declined when that domain has no
+      // allowed offer address — it is never re-branded as *Phoenix Workforce*.
       const refusal = senderOverrideRefusal(email, override, label);
       if (refusal) return Promise.resolve(refusal);
       return sendViaBrevo(email, { apiKey: readEnv(keyEnv), keyEnv, label, sender: parseSender(applySenderOverride(email.from, override)) });
     },
   };
+}
+
+/**
+ * The ONE Reply-To Brevo can carry — its transactional API takes a single object, where Resend takes a
+ * list. The first address, except on a job offer: there it is the owner's mailbox whenever the list
+ * names it (owner, 2026-10-13: "make sure if candidate replies the email reaches me"). Taking the first
+ * sent 18 offers' replies to hr@ alone.
+ */
+export function brevoReplyToAddress(email: Pick<PreparedEmail, "from" | "replyTo">): string | undefined {
+  const addresses = splitAddressList(email.replyTo);
+  if (!isJobOfferSender(email.from)) return addresses[0];
+  return addresses.find((address) => senderAddressOf(address) === ADMIN_STANDING_EMAIL.toLowerCase()) ?? addresses[0];
 }
 
 async function sendViaBrevo(
@@ -389,10 +413,7 @@ async function sendViaBrevo(
   // Brevo cannot carry a Content-ID, so an inline image goes back to its public https copy here.
   const { attachments: brevoAttachments, html: brevoHtml } = brevoInlineFallback(email);
 
-  // Brevo's transactional API takes a SINGLE replyTo object. When an offer routes replies to more
-  // than one mailbox the primary (Resend, which sends every offer in practice) carries them all;
-  // the backup can honour only the first, which is the HR inbox.
-  const brevoReplyTo = splitAddressList(email.replyTo)[0];
+  const brevoReplyTo = brevoReplyToAddress(email);
 
   let response: Response;
   try {
