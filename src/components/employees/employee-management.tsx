@@ -82,7 +82,7 @@ import {
 import type { SeatHireCandidate } from "@/lib/recruitment/seat-hire-candidates";
 import { FROM_CANDIDATE_PARAM, workspaceCandidateHref } from "@/lib/recruitment/workspace/links";
 import { formatVacancyOptionLabel } from "@/lib/employees/vacancy-option-label";
-import { deriveSalaryFromNet } from "@/lib/payroll/salary-autofill";
+import { deriveSalaryFromNet, statutoryConfigForSalary } from "@/lib/payroll/salary-autofill";
 import { todayInCairo } from "@/lib/date-only";
 import { DECLINE_OFFER_WINDOW_DAYS, isDeclineOfferEligible } from "@/lib/resignations/decline-offer-eligibility";
 import { COMPANY_MAIL_DOMAIN } from "@/lib/new-hire-mailbox/address";
@@ -752,7 +752,7 @@ function withSalaryAutofill(
     fuelAllowance: overridden.has("fuelAllowance") ? Number(form.fuelAllowance) : null,
     jobTitle: form.jobTitle,
     netSalary: Number(form.netSalary),
-  });
+  }, statutoryConfigForSalary(form.hireDate));
 
   if (!derived) return form;
 
@@ -1527,6 +1527,17 @@ export function EmployeeManagement({
         ? { ...current, [key]: value }
         : withSalaryAutofill({ ...current, [key]: value }, salaryOverridesRef.current),
     );
+  }
+
+  /**
+   * The first day decides which year's insurance figures a NEW person's salary block uses, so it is
+   * filled again when that day changes. An existing record's hire date never touches its salary.
+   */
+  function updateHireDate(value: string) {
+    setForm((current) => {
+      const next = { ...current, hireDate: value };
+      return salaryBlind || editingHrId ? next : withSalaryAutofill(next, salaryOverridesRef.current);
+    });
   }
 
   /**
@@ -3974,7 +3985,7 @@ export function EmployeeManagement({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <TextField
                     label="Official Hire Date"
-                    onChange={(value) => updateForm("hireDate", value)}
+                    onChange={updateHireDate}
                     type="date"
                     value={form.hireDate}
                   />

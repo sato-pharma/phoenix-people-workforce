@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { offerLetterLapsed } from "../src/lib/offers/dates.ts";
 import { buildOfferHireDraft } from "../src/lib/offers/hire-draft.ts";
 import { deriveSalaryFromNet } from "../src/lib/payroll/salary-autofill.ts";
+import { STATUTORY_CONFIG_2026 } from "../src/lib/payroll/statutory/defaults.ts";
 import { formatSeatOfferOut, offerSeatKeyForVacancy } from "../src/lib/offers/seat-offer-label.ts";
 import type { OfferVacancyOption } from "../src/lib/offers/types.ts";
 
@@ -75,7 +76,7 @@ export function runOfferOutOnSeatsTests() {
       fuelAllowance: null,
       jobTitle: "Medical Representative",
       netSalary: hire.net,
-    });
+    }, STATUTORY_CONFIG_2026);
     assert.ok(derived, `${hire.name}: the chain must answer for a real package`);
     assert.equal(derived.baseSalary, hire.base, `${hire.name}: base salary matches the saved record`);
     assert.equal(derived.basicSalary, hire.basic, `${hire.name}: basic salary matches the saved record`);
@@ -86,7 +87,7 @@ export function runOfferOutOnSeatsTests() {
 
   // A package of zero derives nothing, rather than a chart of zeroes that looks filled in.
   assert.equal(
-    deriveSalaryFromNet({ employeeHrId: "", extraCostOfLiving: null, fuelAllowance: null, jobTitle: "Medical Representative", netSalary: 0 }),
+    deriveSalaryFromNet({ employeeHrId: "", extraCostOfLiving: null, fuelAllowance: null, jobTitle: "Medical Representative", netSalary: 0 }, STATUTORY_CONFIG_2026),
     null,
     "no package, no derivation",
   );

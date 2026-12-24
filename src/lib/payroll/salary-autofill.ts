@@ -1,8 +1,9 @@
+import { todayInCairo } from "@/lib/date-only";
 import { resolveStandardSalaryAllowances, STANDARD_FUEL_ALLOWANCE } from "@/lib/payroll/allowance-policy";
 import { roundCurrency } from "@/lib/payroll/money";
 import { calculateBaseSalary, calculateBasicSalary } from "@/lib/payroll/policy";
 import { computeStatutory } from "@/lib/payroll/statutory/calculator";
-import { DEFAULT_STATUTORY_CONFIG } from "@/lib/payroll/statutory/defaults";
+import { builtInStatutoryConfigOn } from "@/lib/payroll/statutory/defaults";
 import type { StatutoryConfig } from "@/lib/payroll/statutory/types";
 
 /**
@@ -25,7 +26,7 @@ import type { StatutoryConfig } from "@/lib/payroll/statutory/types";
  * What the correct statutory treatment does move is the insurance wage. Law
  * 148/2019 abolished the old basic/variable split in 2020: the insured wage is
  * the whole wage clamped to the monthly floor and ceiling, not a fraction of it.
- * Everything downstream of the wage (the 11% employee share, and therefore the
+ * Everything downstream of the wage (the employee's share, and therefore the
  * gross) moves with it.
  *
  * Deliberately NOT done here: cost of living and fuel are left OUTSIDE the
@@ -33,8 +34,22 @@ import type { StatutoryConfig } from "@/lib/payroll/statutory/types";
  * is the owner's standing instruction, not an oversight.
  *
  * Pure and I/O-free, because it runs in the browser as the form is typed: it
- * takes its parameters as an argument rather than reading payroll_statutory_config.
+ * takes its parameters as an argument rather than reading payroll_statutory_config. The caller
+ * always names them: the insurance limits and rates change every 1 January, and a default would go
+ * on answering with last year's.
  */
+
+/**
+ * The parameters for a salary being typed now: today's, or those of the first working day when that
+ * is still ahead. Someone added in December to start in January is insured on January's figures.
+ */
+export function statutoryConfigForSalary(
+  hireDate: string | null | undefined,
+  today: string = todayInCairo(),
+): StatutoryConfig {
+  const startsLater = Boolean(hireDate && /^\d{4}-\d{2}-\d{2}$/.test(hireDate) && hireDate > today);
+  return builtInStatutoryConfigOn(startsLater ? hireDate : today);
+}
 
 /**
  * The fuel allowance every role carries: payroll's own standard, so the form and
@@ -113,9 +128,9 @@ export function resolveTitleAllowances(
 export type StatutoryBreakdown = {
   /** Wage the contributions are levied on: the gross, clamped to floor/ceiling. */
   insuranceWage: number;
-  /** Employee's 11%, a deduction from the gross. */
+  /** Employee's share, a deduction from the gross. */
   socialInsurance: number;
-  /** Employer's 18.75%, a company cost that is never part of net pay. */
+  /** Employer's share, a company cost that is never part of net pay. */
   employerSocialInsurance: number;
   /** Monthly income tax. */
   taxes: number;
@@ -142,7 +157,7 @@ function netFromGross(gross: number, config: StatutoryConfig) {
  */
 export function grossUpFromBase(
   baseSalary: number,
-  config: StatutoryConfig = DEFAULT_STATUTORY_CONFIG,
+  config: StatutoryConfig,
 ): StatutoryBreakdown {
   const base = Number.isFinite(baseSalary) && baseSalary > 0 ? baseSalary : 0;
   if (base <= 0) {
@@ -219,7 +234,7 @@ function typedAllowance(value: number | null | undefined): number | null {
 /** The whole chain, from the one number the owner types. */
 export function deriveSalaryFromNet(
   input: SalaryAutofillInput,
-  config: StatutoryConfig = DEFAULT_STATUTORY_CONFIG,
+  config: StatutoryConfig,
 ): SalaryAutofillResult | null {
   const netSalary = Number(input.netSalary);
   if (!Number.isFinite(netSalary) || netSalary <= 0) return null;

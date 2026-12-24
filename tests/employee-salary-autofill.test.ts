@@ -4,13 +4,19 @@ import { readFileSync } from "node:fs";
 import {
   DEFAULT_EXTRA_COST_OF_LIVING,
   DEFAULT_FUEL_ALLOWANCE,
-  deriveSalaryFromNet,
+  deriveSalaryFromNet as deriveSalaryFromNetOn,
   grossUpFromBase,
   resolveTitleAllowances,
 } from "../src/lib/payroll/salary-autofill.ts";
-import { DEFAULT_STATUTORY_CONFIG } from "../src/lib/payroll/statutory/defaults.ts";
+import { STATUTORY_CONFIG_2026 } from "../src/lib/payroll/statutory/defaults.ts";
 
-const CONFIG = DEFAULT_STATUTORY_CONFIG;
+const CONFIG = STATUTORY_CONFIG_2026;
+
+/** Every worked example here is on the 2026 figures, whatever day the suite runs. */
+const deriveSalaryFromNet = (
+  input: Parameters<typeof deriveSalaryFromNetOn>[0],
+  config: Parameters<typeof deriveSalaryFromNetOn>[1] = CONFIG,
+) => deriveSalaryFromNetOn(input, config);
 
 /**
  * Employee Master salary auto-fill: type the NET, everything else follows.
@@ -232,7 +238,7 @@ export function runEmployeeSalaryAutofillTests() {
   assert.ok(allowancesExceedNet);
   assert.equal(allowancesExceedNet.baseSalary, 0, "allowances larger than the net leave no base");
   assert.equal(allowancesExceedNet.grossSalary, 0, "and therefore no gross to report");
-  for (const value of Object.values(grossUpFromBase(Number.NaN))) {
+  for (const value of Object.values(grossUpFromBase(Number.NaN, CONFIG))) {
     assert.ok(Number.isFinite(value), "a non-finite base must not leak NaN into the form");
   }
 }
