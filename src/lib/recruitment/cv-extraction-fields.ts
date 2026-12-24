@@ -61,7 +61,7 @@ export function isEmptyExtractedField(field: ExtractedField<ExtractedCvValue> | 
 // `FAILED unexpected: [object Object]` — the one shape that tells a reader nothing at all. Recover
 // the real cause with JSON.stringify(err, Object.getOwnPropertyNames(err)), never String(err).
 //
-// Live case, production 2026-09-04: Abd Ulrahim Ahmed Abass (66cdbb28-9003-4e17-858b-953667167ca1),
+// Live case, production 2026-09-04: Abd Ulrahim Ahmed Abdou (66cdbb28-9003-4e17-858b-953667167ca1),
 // a 181 KB PDF that downloads perfectly and reads fine right up to the insert. He was the only
 // failure in a run of 82.
 //

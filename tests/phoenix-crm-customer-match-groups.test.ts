@@ -43,7 +43,7 @@ let counter = 0;
 function subject(overrides: Partial<CustomerSubject> & { name?: string; meters?: number } = {}): CustomerSubject {
   counter += 1;
   const id = `00000000-0000-4000-8000-${String(counter).padStart(12, "0")}`;
-  const { name = "د. احمد صبري مشعل", meters = 0, ...rest } = overrides;
+  const { name = "د. احمد صبري مسفر", meters = 0, ...rest } = overrides;
   const point = at(meters);
   return {
     key: `place:${id}`,
@@ -74,11 +74,11 @@ function subject(overrides: Partial<CustomerSubject> & { name?: string; meters?:
 export function runPhoenixCrmCustomerMatchGroupsTests(): void {
   // ── The name: each compound one word, a leading prefix only from three words up ────────────────
   const words = (text: string) => personNameWords(text).map((word) => word.word);
-  assert.ok(sameName(words("د. احمد صبري مشعل"), words("احمد صبري مشعل")), "a title is not part of the name");
-  assert.ok(sameName(words("احمد صبري مشعل"), words("احمد صبري مشعل حسن")), "a three-word name opening a longer one is that name");
+  assert.ok(sameName(words("د. احمد صبري مسفر"), words("احمد صبري مسفر")), "a title is not part of the name");
+  assert.ok(sameName(words("احمد صبري مسفر"), words("احمد صبري مسفر حسن")), "a three-word name opening a longer one is that name");
   assert.ok(!sameName(words("محمد احمد"), words("محمد احمد علي")), "🔴 a two-word name matches only whole: it opens far too many other names");
   assert.ok(sameName(words("محمد احمد"), words("محمد احمد")), "and whole it does match");
-  assert.ok(!sameName(words("احمد صبري مشعل"), words("صبري احمد مشعل")), "the order of the words is the name");
+  assert.ok(!sameName(words("احمد صبري مسفر"), words("صبري احمد مسفر")), "the order of the words is the name");
   assert.ok(sameName(words("عبد الناصر عبد الرازق محمد"), words("عبدالناصر عبدالرازق محمد")), "a compound is one word whether or not it is written apart");
   assert.ok(!sameName(words("احمد"), words("احمد")), "one word is never a name to compare");
 
@@ -112,11 +112,11 @@ export function runPhoenixCrmCustomerMatchGroupsTests(): void {
   assert.deepEqual(pairReasons(owner, pinNoPhoto), [], "without a photograph there is nothing to say where he stood");
 
   // ── The board: one card a customer, every validation of it, grouped by point ────────────────────
-  const a1 = subject({ name: "د. كريستينا سامى فهمي", meters: 0, repName: "Mohamed Khaled" });
-  const a2 = subject({ name: "كريستينا سامى فهمي", meters: 40, repName: "Another rep" });
-  const a3 = subject({ name: "كريستينا سامى فهمي", meters: 5_000, repName: "Third rep" });
+  const a1 = subject({ name: "د. مارتينا سامى فهمي", meters: 0, repName: "Mohamed Khaled" });
+  const a2 = subject({ name: "مارتينا سامى فهمي", meters: 40, repName: "Another rep" });
+  const a3 = subject({ name: "مارتينا سامى فهمي", meters: 5_000, repName: "Third rep" });
   const stranger = subject({ name: "محمود علي حسن", meters: 9_000 });
-  const namesake = subject({ name: "كريستينا سامى فهمي", meters: 120_000, areaName: "بني سويف" });
+  const namesake = subject({ name: "مارتينا سامى فهمي", meters: 120_000, areaName: "بني سويف" });
   const board = buildCustomerMatchBoard({ subjects: [a1, a2, a3, stranger, namesake, a1] });
   assert.equal(board.conflicts.length, 1, "one customer, one card; a name nobody else validated is never listed");
   const card = board.conflicts[0];

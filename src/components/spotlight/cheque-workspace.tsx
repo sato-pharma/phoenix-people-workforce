@@ -52,7 +52,7 @@ function cairoToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
 }
 
-/** "Muhammad Nasr Al-Sayed Ibrahim" -> "Muhammad Nasr Al-Sayed" - the first three names, the way the sheet is set for the video. */
+/** "Muhammad Fathy Al-Sayed Ibrahim" -> "Muhammad Fathy Al-Sayed" - the first three names, the way the sheet is set for the video. */
 function firstThreeNames(name: string): string {
   return name.trim().split(/\s+/).slice(0, 3).join(" ");
 }

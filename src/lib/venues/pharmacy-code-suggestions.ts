@@ -5,7 +5,7 @@
 // compared that number against the shop in front of the rep at the moment he typed it. Both real
 // incidents were transcription errors on shops standing beside the doctor:
 //
-//   2026-09-29  AI-0014        typed 443359  (احمد عبدالشافى, Haram/Faisal, Giza)
+//   2026-09-29  AI-0014        typed 443359  (احمد عبدالوافى, Haram/Faisal, Giza)
 //                              meant 442359  (اسعد جديدة, ناحية نشوة, الزقازيق)   — ONE DIGIT
 //   2026-09-23  B-94 typed 1510270 (a real pharmacy in Sherbin, Dakahlia)
 //                              while standing at house 75 of his doctor's own street in 6th of

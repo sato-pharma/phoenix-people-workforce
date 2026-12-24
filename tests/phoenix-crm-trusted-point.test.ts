@@ -22,7 +22,7 @@ import {
  * customer from the old crm until we find a trusted point or trusted average location... based on this
  * location we will extract the brick, area and all what we need").
  *
- * 1. The rule (`findTrustedPoint`), behaviourally: a tight cluster like Dr Bahaa Kamal's is trusted and the
+ * 1. The rule (`findTrustedPoint`), behaviourally: a tight cluster like Dr Bahgat Karim's is trusted and the
  *    600 m and 6 km strays are left out; scattered readings, or agreement on too few days, are not trusted
  *    and say why; a Phoenix reading rougher than the visit's line is dropped; the point is a MEDIAN.
  * 2. The merge (`mergeTrustedPointReadings`), behaviourally: a visit copied from iReports360 is never counted
@@ -68,7 +68,7 @@ function runRuleTests(): void {
   assert.equal(TRUSTED_MIN_READINGS, 5, "a trusted point stands on at least 5 readings");
   assert.equal(TRUSTED_MIN_DAYS, 3, "taken on at least 3 different days");
 
-  // A tight cluster like Dr Bahaa Kamal's: four Phoenix visits and three old-CRM check-ins within a few
+  // A tight cluster like Dr Bahgat Karim's: four Phoenix visits and three old-CRM check-ins within a few
   // metres, months apart, plus one Phoenix reading 600 m away and one old check-in 6 km away.
   const bahaa = [
     reading(2, -3, "2026-10-05", "phoenix", { repHrId: "C-2001" }),

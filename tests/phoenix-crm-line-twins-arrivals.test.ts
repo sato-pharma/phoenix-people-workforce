@@ -36,7 +36,7 @@ const seatRow = (seatId: string): Row => ({
   area_code: "CA1", area_name: "Cairo 1", region_code: "CA", region_name: "Cairo", seat_label: seatId, is_other_pseudo_dm: false,
 });
 const customer = (n: number, seat: string, over: Row = {}): Row => ({
-  id: id(n), seat_id: seat, line_code: LINE_OF[seat], list_type: "PM", name: "محب ناجي محروس", speciality: null, customer_type: null, phone: null, status: "pending", validated_at: null,
+  id: id(n), seat_id: seat, line_code: LINE_OF[seat], list_type: "PM", name: "سعد ناجي محروس", speciality: null, customer_type: null, phone: null, status: "pending", validated_at: null,
   validated_by_hr_id: null, full_name_held: null, reference_contact_crm_id: null, is_test: false, ...over,
 });
 const validated = (n: number, seat: string, over: Row = {}): Row => customer(n, seat, { status: "active", validated_at: "2026-11-15T09:00:00+00:00", validated_by_hr_id: `R-${LINE_OF[seat]}`, ...over });
@@ -90,8 +90,8 @@ async function aWaitingArrivalIsOffered(): Promise<void> {
       validated(2, SEATS.cns),
       validated(3, SEATS.aif),
       // The same first two names, waiting and validated: somebody else's family business.
-      customer(4, SEATS.pedia, { name: "محب ناجي عبدالله" }),
-      validated(5, SEATS.cns, { name: "محب ناجي عبدالله" }),
+      customer(4, SEATS.pedia, { name: "سعد ناجي عبدالله" }),
+      validated(5, SEATS.cns, { name: "سعد ناجي عبدالله" }),
     ],
     // 40 m apart: a VALIDATION merges them, an arrival must not.
     phoenix_crm_places: [place(12, 2, SEATS.cns), place(13, 3, SEATS.aif, { lat: 30.05036 }), place(15, 5, SEATS.cns, { lat: 30.06 })],
@@ -114,7 +114,7 @@ async function aWaitingArrivalIsOffered(): Promise<void> {
 
 /** 2. A loaded sheet: every row with a validated twin, in one read of the area. */
 async function aLoadedSheetIsOffered(): Promise<void> {
-  const names = ["محب ناجي محروس", "مريم رؤوف مطر", "سامي كمال درويش"];
+  const names = ["سعد ناجي محروس", "مريم رؤوف مطر", "سامي كمال دربيل"];
   const standIn = world(
     { phoenix_crm_customers: [validated(21, SEATS.cns), validated(22, SEATS.cns, { name: names[1] })], phoenix_crm_places: [place(31, 21, SEATS.cns), place(32, 22, SEATS.cns, { lat: 30.07 })] },
     {
@@ -248,7 +248,7 @@ async function aWithdrawnDropIsOffered(): Promise<void> {
 /** 6b. A clinic one line added after both were validated is copied to the other, and no visit is measured again (owner, 24 Dec 2026: "Fix it"). */
 async function aSecondClinicFollows(): Promise<void> {
   const tables = (over: { review?: boolean } = {}) => ({
-    phoenix_crm_customers: [validated(141, SEATS.cns), validated(142, SEATS.pedia), customer(143, SEATS.aif, { name: "سامي كمال درويش" })],
+    phoenix_crm_customers: [validated(141, SEATS.cns), validated(142, SEATS.pedia), customer(143, SEATS.aif, { name: "سامي كمال دربيل" })],
     phoenix_crm_places: [place(151, 141, SEATS.cns), place(152, 142, SEATS.pedia), place(153, 141, SEATS.cns, { lat: 30.07 })],
     phoenix_crm_validation_reviews: over.review ? [{ id: id(96), customer_id: id(141), place_id: id(153), kind: "validation", status: "pending", decided_at: null, refusal_reason: null, is_test: false, seat_id: SEATS.cns }] : [],
   });

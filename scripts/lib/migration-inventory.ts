@@ -2670,7 +2670,7 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   "20261119143529_outstation_release_claim_to_payroll_atomically.sql",
   "20261119163918_late_expense_reservations_replace_atomically.sql",
   // A duplicate merge never joins two people the owner split (owner, 23 Nov 2026: the 13 November bulk merge
-  // re-joined the two أحمد محمد الصباغ on B-7's list, El Bagour and Sers El Layan, a month after his split).
+  // re-joined the two أحمد محمد الطباخ on B-7's list, El Bagour and Sers El Layan, a month after his split).
   // Applied 2026-11-23 through scripts/apply-sql-file.mjs, staging then production — the standing route, since the
   // merge body contains `delete` — which writes NO ledger row. Read back on ozucdzovmcqvepbozvqf (project name
   // Phoenix HR) and on cifwmndunmlxjhyjugxa straight after, md5(prosrc) equal to the file's bodies as-is LF on

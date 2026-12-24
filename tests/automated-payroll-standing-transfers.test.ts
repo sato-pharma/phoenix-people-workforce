@@ -275,7 +275,7 @@ export async function runAutomatedPayrollStandingTransfersTests() {
   const november: NonEmployeePayrollRow[] = [
     line("salary-1", "first", 100000),
     line("transfer-1", "first", 1500, { standingTransferId: "st-first" }),
-    line("walaa", "first", 5000, { fullNameEn: "Walaa Abdelwahab", bankName: "Instapay", bankAccount: "01000000000" }),
+    line("wafaa", "first", 5000, { fullNameEn: "Wafaa Abdelwahab", bankName: "Instapay", bankAccount: "01000000000" }),
     line("salary-2", "second", 90000),
     line("transfer-2", "second", 1500, { standingTransferId: "st-second", bankAccount: "1000 0000 0042" }),
   ];
@@ -284,7 +284,7 @@ export async function runAutomatedPayrollStandingTransfersTests() {
     merged.map((row) => [row.part, row.fullNameEn, row.totalSalary]),
     [
       ["first", "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", 101500],
-      ["first", "Walaa Abdelwahab", 5000],
+      ["first", "Wafaa Abdelwahab", 5000],
       ["second", "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", 91500],
     ],
     "one line per payee per part: 101,500 in Part 1 and 91,500 in Part 2 (spaces in the account do not matter)",

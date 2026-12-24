@@ -10,7 +10,7 @@
 // scanned CVs in the inbox on 2026-08-19:
 //
 //   confidence 91  Nermeen Adel       name, e-mail, BOTH mobiles, city — complete
-//   confidence 91  Peter Nashaat      name, street address, both mobiles, e-mail, LinkedIn, degree
+//   confidence 91  Peter Nagy      name, street address, both mobiles, e-mail, LinkedIn, degree
 //   confidence 78  Sherif Fathy       readable through heavy decorative noise
 //   confidence 75  Ashraf Zaki        readable, noisy
 //   confidence 41  (Arabic document)  unreadable — the English model cannot read Arabic

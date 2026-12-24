@@ -746,7 +746,7 @@ function oneShopSpelledTwoWaysIsOneShop() {
   assert.equal(pharmacyNamesAgree("السلام خيري", "السلام"), true, "one name's words all inside the other's, as before");
   assert.equal(pharmacyNamesAgree("الشفاء", "الحياة"), false);
   assert.equal(pharmacyNamesAgree("عبد الله زين", "عبد الرحمن زين"), false, "🔴 two عبد names are two names");
-  assert.equal(pharmacyNamesAgree("ماري ابو الفتوح", "مينا فارم"), false);
+  assert.equal(pharmacyNamesAgree("ماري ابو الفضول", "مينا فارم"), false);
 
   const clinics = [{ lat: 30.1505, lon: 31.3225 }];
   const shop = (extra: Partial<PharmacySighting>): PharmacySighting => ({
@@ -765,14 +765,14 @@ function oneShopSpelledTwoWaysIsOneShop() {
     shop({ kind: "linked", id: "l", linkKey: "crm_pharmacy:a" }),
     shop({}),
     shop({ id: "b", name: "السلام الخيري", lat: 30.1520531, lon: 31.3232465 }),
-    shop({ id: "c", name: "ماري ابو الفتوح حلمي", lat: 30.151, lon: 31.3226 }),
+    shop({ id: "c", name: "ماري ابو الفضول حلمي", lat: 30.151, lon: 31.3226 }),
   ];
   const offered = recommendPharmacies(sightings, clinics);
-  assert.deepEqual(offered.map((one) => one.name), ["ماري ابو الفتوح حلمي", "السلام خيري"], "🔴 the two spellings are offered once");
+  assert.deepEqual(offered.map((one) => one.name), ["ماري ابو الفضول حلمي", "السلام خيري"], "🔴 the two spellings are offered once");
   assert.equal(offered.find((one) => one.name === "السلام خيري")!.linkKey, "crm_pharmacy:a", "it keeps the key other doctors hold it under");
   assert.deepEqual(
     recommendPharmacies(sightings, clinics, new Set(["crm_pharmacy:a"])).map((one) => one.name),
-    ["ماري ابو الفتوح حلمي"],
+    ["ماري ابو الفضول حلمي"],
     "🔴 a doctor who holds the shop is never offered its other spelling",
   );
 }

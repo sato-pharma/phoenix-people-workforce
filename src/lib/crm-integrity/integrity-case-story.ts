@@ -245,7 +245,7 @@ function spokenGap(seconds: number): string {
 
 /**
  * Whether the pin and the photograph sit further apart than anybody travels in the time between them,
- * so one of the two is not where the phone was — Dr Tharwat Milad's place, 22 Oct 2026: 10,070 m in
+ * so one of the two is not where the phone was — Dr Raouf Halim's place, 22 Oct 2026: 10,070 m in
  * five seconds, a cold first reading in the photograph and the pin at the door.
  *
  * Each reading is granted the accuracy it claimed and only the distance left over is timed, so two
@@ -305,7 +305,7 @@ function lowerFirst(value: string): string {
  * 🔴 IT NAMES THE ODD READING AND REFUSES TO SAY WHICH OF THE TWO IS WRONG. The first draft of
  * this sentence concluded from the ACCURACY figures — "the least precise of them, so the likelier to
  * be the stale one" — and the owner's very first case proved that backwards within the hour: the
- * photograph of ليندا اسكندر's place carried the TIGHTER figure (25 m against the pin's 100 m) and was
+ * photograph of روندا اسكندر's place carried the TIGHTER figure (25 m against the pin's 100 m) and was
  * the outlier, while the pin and the visit she saved 96 seconds later agreed with each other to 56 m.
  * A phone reports a cached position just as confidently as a live one, so accuracy ranks precision,
  * never truth. What settles it is whether anything else from that day sits near one of the readings,
@@ -336,7 +336,7 @@ export function oddReadingSentence(input: CaseStoryInput): string | null {
   // would be a confident explanation of the wrong mechanism.
   // A place's own case carries the same copy under its own two labels: where the place was captured
   // IS the photograph's reading on such a place, so the two "agreeing" readings are one reading, and
-  // the pin they outvote can be the true one (Dr Tharwat Milad, 22 Oct 2026: the pin was the door).
+  // the pin they outvote can be the true one (Dr Raouf Halim, 22 Oct 2026: the pin was the door).
   const labels = agreeing.labels;
   const oneTap = labels.includes(CASE_READING_LABELS.pin) && labels.includes(CASE_READING_LABELS.photograph);
   const keptFromPhotograph =

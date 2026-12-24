@@ -52,7 +52,7 @@ function candidate(input: {
     candidateKey: `key-${input.id}`,
     employeeHrId: input.employeeHrId ?? "B-207",
     employeeHrIdCompact: input.employeeHrIdCompact ?? "b207",
-    employeeName: input.employeeName ?? "Ali Mohamed",
+    employeeName: input.employeeName ?? "Adly Mohamed",
     monthKey: "2026-07",
     month: 7,
     year: 2026,

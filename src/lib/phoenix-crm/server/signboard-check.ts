@@ -102,7 +102,7 @@ export type SignboardReader = { anthropicModel: string; model: string };
  * moved from the cheapest tier to the middle one on 2026-10-17 — `PHOENIX_CRM_SIGNBOARD_DOOR_READER`).
  * Of the five places the cheap reader held on its first night (read 2026-10-09), four were held
  * wrongly and three of those were a board it could not read properly — "دكتور أحمد الشرباوي" for
- * الشعراوي, "محمد فريد" for فرج, a room sign for عبدالعال. The door cannot afford this model inside
+ * الشعلاوي, "محمد فريد" for فرج, a room sign for عبدالبر. The door cannot afford this model inside
  * a rep's 8-second save; the night can afford it for every place it reads, and the whole point of
  * the night is that it has no rep waiting on it.
  *
@@ -377,7 +377,7 @@ export async function cropStampBand(
  *
  * 🔴 THIS IS THE STEP THAT FIXES THE LETTERS. A signboard is small text inside a wide street
  * photograph; "high" detail stops the whole frame being thrown away but the sign itself is still a
- * few hundred pixels of it, and that is where الشعراوي came back as الشرباوي and فرج as فريد — two
+ * few hundred pixels of it, and that is where الشعلاوي came back as الشرباوي and فرج as فريد — two
  * letters lost to scale, not to the model being weak. Read on its own the same sign is most of the
  * image.
  *
@@ -625,7 +625,7 @@ const CLOSE_QUESTION =
  * you connect the letters you will know"*. The guided read is told the name — and that is exactly why
  * its answer is NEVER trusted on its own (`spotCheck` below): replayed on 40 production photos with a
  * near-miss decoy name, it wrote the decoy it was handed on 8 of 40, among them "مستشفى الأمان" off a
- * clear "مستشفى الإمام علي" board and "سمير ريحان" off سمير الجزار's plate.
+ * clear "مستشفى الإمام علي" board and "سمير فرحان" off سمير النجار's plate.
  */
 const GUIDED_EXTRA =
   "\n\nTHE REPRESENTATIVE HAS TOLD US WHOSE PLACE THIS IS, and the name is in the question. Use it " +
@@ -913,7 +913,7 @@ async function blindRead(input: {
   if (!close || close.signs.length === 0) return remember(judged);
 
   // 🔴 THE CLOSER READING IS JUDGED WITH THE REST OF THE FRAME, NEVER ON ITS OWN. Judging the crop
-  // alone held رضوان محمد a second time: the crop was one clear sign, so every rule that depends on
+  // alone held رشدان محمد a second time: the crop was one clear sign, so every rule that depends on
   // the frame — "something here could not be read", "every clear sign belongs to another trade" —
   // had nothing left to see, and a photograph the wide look had correctly left `unjudged` came back
   // as a flag. The crop REPLACES the sign it was taken from, and the other signs keep their own
@@ -1147,7 +1147,7 @@ async function spotCheck(input: {
  * Never throws: it runs after the place is saved, and nothing it does may turn a successful
  * validation into an error the rep sees. 🔴 BUT IT ANSWERS WHETHER THE ROW TOOK IT, because a caller
  * that reports its own writes cannot report them from a `void`. Measured 2026-10-09: the re-read pass
- * printed "written to the place row" for all five places and اسلام عبدالعال still held its old
+ * printed "written to the place row" for all five places and اسلام عبدالبر still held its old
  * verdict — the swallowed error was the only record of the loss, and nothing could see it. The rep's
  * path ignores the answer, exactly as before.
  *

@@ -359,7 +359,7 @@ export async function runRecruitmentPoolWhatsAppColumnsTests() {
   );
 
   // ── Phone card shows the CV (owner, 2026-10-19) ─────────────────────────────
-  // The card printed its own bare answer, so George Samir Lotfy read "Faculty of Biotechnology" at a
+  // The card printed its own bare answer, so Gerges Nabil Rizk read "Faculty of Biotechnology" at a
   // desk and "—" on a phone. Both now render the built-in columns through ONE function.
   const workspaceSource = workspace;
   assert.ok(card.includes("const sharedCells = poolSharedCells(candidate, { touch: true });"), "the phone card builds the table's own cells");
@@ -390,7 +390,7 @@ export async function runRecruitmentPoolWhatsAppColumnsTests() {
   assert.deepEqual(experienceBandYears("7+"), { max: null, min: 7 });
   assert.equal(experienceBandYears("a long time"), null);
   assert.equal(experienceAnswerGap("a long time", 12), null, "an answer with no band is never flagged");
-  // Hossam Abdelrouf Abdelfattah, production 2026-10-19: "3 - 5 years" against a CV counting ~12.
+  // Hazem Abdelrahim Abdelfattah, production 2026-10-19: "3 - 5 years" against a CV counting ~12.
   const hossam = experienceAnswerGap("3 - 5 years", 12);
   assert.ok(hossam, "3 - 5 years against 12 counted years must be flagged");
   assert.match(hossam?.explanation ?? "", /WhatsApp says "3 - 5 years"; the CV counts about 12 years\./);
@@ -541,7 +541,7 @@ export async function runRecruitmentPoolWhatsAppColumnsTests() {
   );
 
   // ── 13 · A folded card never says "Add answers" over CV answers (owner, 2026-10-19 — "fix the folded
-  // card's Add answers label when it holds CV answers"). George Samir Lotfy has no WhatsApp answer, so his
+  // card's Add answers label when it holds CV answers"). Gerges Nabil Rizk has no WhatsApp answer, so his
   // card read "Add answers" — and opened onto his faculty, region and years, each marked "(from CV)".
   const sharedCellsSource = workspace.slice(
     workspace.indexOf("function poolSharedCells("),

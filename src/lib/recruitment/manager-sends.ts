@@ -393,7 +393,7 @@ export function isAfter(candidate: string | null | undefined, than: string | nul
  * manager — so the moment a CV went to a second person the first was refused the file, while still
  * seeing the name in their list. B-76 is the live case: his send was
  * restored into this table on 2026-08-30, and the candidate row still names PD-0001.
- * Without this, he opens his list, sees Sara Osama AbdAlfattah, clicks, and is told she is outside
+ * Without this, he opens his list, sees Salma Osama AbdAlfattah, clicks, and is told she is outside
  * his scope.
  *
  * Returns null when the table is not there yet — distinct from false — so a caller can keep the old

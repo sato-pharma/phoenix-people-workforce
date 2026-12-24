@@ -60,7 +60,7 @@ export function runPlansHistoryReplacedDraftsAndWeekLabelsTests() {
 
   // The Private Calendar's daily timeline.
   const item = mapPlanRowToPrivateCalendarItem(
-    { employee_hr_id: "A-12", employee_name: "Ali Mohamed", manager_name: null, period_key: "2026-W42", status: "hr_acknowledged" },
+    { employee_hr_id: "A-12", employee_name: "Adly Mohamed", manager_name: null, period_key: "2026-W42", status: "hr_acknowledged" },
     {
       activity_date: "2026-10-19",
       activity_title: "Field",

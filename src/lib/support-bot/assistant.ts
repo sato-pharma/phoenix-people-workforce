@@ -1,7 +1,7 @@
 // Phoenix Support — the assistant: a real conversation, one step at a time. Pure: no I/O.
 //
 // THE OWNER'S WORDS (9 Dec 2026): "he must identify who is talking to him … the bot ask him what the problem you
-// are facing. The rep tell him, for example, I cannot validate Dr. Muhammad Morsi. And then the bot go with him
+// are facing. The rep tell him, for example, I cannot validate Dr. Muhammad Borsi. And then the bot go with him
 // step by step, click by click, with links until he helps him in validation." And, of the closing: "Also for
 // managers" — a district or regional manager (and the owner) asks about the PUBLISHED closing and is answered.
 // His picks, the same day: Claude writes the replies, from the approved validation steps and that customer's own

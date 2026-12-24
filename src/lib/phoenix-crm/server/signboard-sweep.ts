@@ -307,7 +307,7 @@ async function readOne(place: SweepPlace): Promise<PhoenixCrmSignboardCheck> {
  * A false match: مستشفى المنشاوى العام scored a MATCH against a board reading مستشفى طنطا العام,
  * because the two words it kept were the ones every general hospital in Egypt shares. And two flips
  * on re-reading the same frame: that hospital answered `other_name` at 18:12 and `unjudged` at 18:34,
- * and اسلام عبدالعال answered `unjudged` at 18:35 and `other_name` at 18:48. The flag is the only
+ * and اسلام عبدالبر answered `unjudged` at 18:35 and `other_name` at 18:48. The flag is the only
  * output of this pass that a human ever sees, and it carries a person's name — so it is the one
  * verdict worth a second call.
  *

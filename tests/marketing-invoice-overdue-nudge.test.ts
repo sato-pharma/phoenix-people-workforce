@@ -32,7 +32,7 @@ const ROOT = process.cwd();
 function realOverdueInvoice(): OverdueMarketingInvoice {
   return {
     amount: 5500,
-    customerName: "هيثم خضري",
+    customerName: "هيثم قدري",
     daysOverdue: 18,
     deadlineDate: "2026-08-11",
     requestCode: "MR-0001",
@@ -163,7 +163,7 @@ export async function runMarketingInvoiceOverdueNudgeTests() {
   // ── The requester's message ─────────────────────────────────────────────────────────────────
   const single = requesterOverdueInvoiceMessage({ hrId: "B-184", invoices: [realOverdueInvoice()] });
   assert.ok(single.includes("1 of your approved marketing invoice is past the deadline"));
-  assert.ok(single.includes("هيثم خضري"), "the customer is named — a request code is not something anybody recognises");
+  assert.ok(single.includes("هيثم قدري"), "the customer is named — a request code is not something anybody recognises");
   assert.ok(single.includes("EGP 5,500"), "the amount is stated so the message can be judged without opening anything");
   assert.ok(single.includes("18 days late"), "spelled out, unlike the table cell's cramped '18d late'");
   assert.ok(single.includes("2026-08-11"), "the deadline itself, so the reader can check it");
@@ -171,19 +171,19 @@ export async function runMarketingInvoiceOverdueNudgeTests() {
 
   const plural = requesterOverdueInvoiceMessage({
     hrId: "B-184",
-    invoices: [realOverdueInvoice(), invoice({ daysOverdue: 1, customerName: "Hossam bosraty" })],
+    invoices: [realOverdueInvoice(), invoice({ daysOverdue: 1, customerName: "Hossam nosraty" })],
   });
   assert.ok(plural.includes("2 of your approved marketing invoices are past"), "plural agreement follows the count");
   assert.ok(plural.includes("1 day late"), "and so does the day count — '1 days late' reads as a bug");
 
   // ── The finance digest ──────────────────────────────────────────────────────────────────────
   const digest = financeOverdueInvoiceDigest([
-    invoice({ daysOverdue: 2, customerName: "Hossam bosraty", requesterName: "Taha Mohamed" }),
+    invoice({ daysOverdue: 2, customerName: "Hossam nosraty", requesterName: "Talaat Mohamed" }),
     realOverdueInvoice(),
   ]);
   assert.ok(digest.includes("2 approved marketing invoices are past the invoice deadline"));
   assert.ok(
-    digest.indexOf("هيثم خضري") < digest.indexOf("Hossam bosraty"),
+    digest.indexOf("هيثم قدري") < digest.indexOf("Hossam nosraty"),
     "worst first, whatever order the caller passed them in",
   );
   assert.ok(

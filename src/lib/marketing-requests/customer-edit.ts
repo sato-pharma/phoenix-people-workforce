@@ -5,7 +5,7 @@
  * Before this, the ONLY door that wrote a marketing customer was Customer Validation, and every
  * press of Save Validation minted a new `MKT-HCP-…` row. Adding one more pharmacy to a doctor who
  * was already set up therefore meant saving him again — which copied the doctor AND every pharmacy
- * already on him (25 Nov 2026 23:12: Dr Othman El Shewehy and four Damietta pharmacies, all twice),
+ * already on him (25 Nov 2026 23:12: Dr Osman El Sherify and four Damietta pharmacies, all twice),
  * and the copies then had to be merged by hand on another screen.
  *
  * Four acts, Super Admin only, each one press on the Customer Check page:

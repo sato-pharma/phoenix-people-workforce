@@ -10,18 +10,18 @@
 --
 -- Each row was a day/month swap introduced by the importer (fixed in PR #2850).
 --   report          rep                                       corrected  ->  original(restore)
---   CR-2026-000213  Ahmed Helal Eliwa Hussenin                2024-08-10 ->  2024-10-08
---   CR-2026-000217  Ahmed Helal Eliwa Hussenin                2024-12-10 ->  2024-10-12
---   CR-2026-000219  Ahmed Helal Eliwa Hussenin                2025-01-11 ->  2025-11-01
---   CR-2026-000236  Fiby Wagdy Luka                           2025-11-12 ->  2025-12-11
---   CR-2026-000237  Fiby Wagdy Luka                           2025-12-10 ->  2025-10-12
---   CR-2026-000244  Hayam Mohamed Eladl FaragAllah Hefnawy    2024-09-11 ->  2024-11-09
---   CR-2026-000252  Mostafa Galal Marghany Abdelwahed         2025-08-11 ->  2025-11-08
---   CR-2026-000253  Mostafa Galal Marghany Abdelwahed         2025-11-05 ->  2025-05-11
---   CR-2026-000254  Mostafa Galal Marghany Abdelwahed         2025-11-08 ->  2025-08-11
---   CR-2026-000265  Nosiba Salah Hussenin Moussa              2025-07-06 ->  2025-06-07
---   CR-2026-000268  Nosiba Salah Hussenin Moussa              2025-09-06 ->  2025-06-09
---   CR-2026-000272  Omnia Nader Ismael Hamed Elsherbiny       2024-09-03 ->  2024-03-09
+--   CR-2026-000213  B-3                                       2024-08-10 ->  2024-10-08
+--   CR-2026-000217  B-3                                       2024-12-10 ->  2024-10-12
+--   CR-2026-000219  B-3                                       2025-01-11 ->  2025-11-01
+--   CR-2026-000236  B-52                                      2025-11-12 ->  2025-12-11
+--   CR-2026-000237  B-52                                      2025-12-10 ->  2025-10-12
+--   CR-2026-000244  B-25                                      2024-09-11 ->  2024-11-09
+--   CR-2026-000252  B-59                                      2025-08-11 ->  2025-11-08
+--   CR-2026-000253  B-59                                      2025-11-05 ->  2025-05-11
+--   CR-2026-000254  B-59                                      2025-11-08 ->  2025-08-11
+--   CR-2026-000265  B-1                                       2025-07-06 ->  2025-06-07
+--   CR-2026-000268  B-1                                       2025-09-06 ->  2025-06-09
+--   CR-2026-000272  B-14                                      2024-09-03 ->  2024-03-09
 --
 -- To undo ALL twelve, run the block below inside a transaction and check the row count is 12.
 
@@ -62,7 +62,7 @@ commit;
 -- import source F:\coaching\Q1 Coaching Report 2026.xlsx (sheet Jan-Feb-March-April).
 --
 --   report          rep                              corrected  ->  original(restore)
---   CR-2026-000240  Hadeer Abdelnaser Osman Hassan   2025-12-07 ->  2025-07-12
+--   CR-2026-000240  B-95                             2025-12-07 ->  2025-07-12
 --
 -- Why: 2025-07-12 was 112 days BEFORE her hire date of 2025-11-01. The source
 -- workbook records 2025-12-07, which sits 16 days before her next session
@@ -89,18 +89,18 @@ where id = 'f6724577-16b1-4cf2-8f53-a3291001ea98' and coaching_date = '2025-07-1
 commit;
 
 -- =====================================================================
--- SECTION 3 - Eman Ahmed Fathy Mohamed, CR-2026-000199
+-- SECTION 3 - B-104, CR-2026-000199
 -- Applied 2026-09-01 01:36:29.631745+00 (04:36 Cairo), owner-approved.
 -- =====================================================================
 --
 -- The report held 2026-04-05. It was corrected to 2026-05-04 because three
 -- independent sources put that session on 4 May:
 --   1. F:\coaching\Double Visits Full Coaching 2026.xlsx, May sheet -
---      "Eman Fathy | Maadi & Helwan Line Anti-I | 04/05/2026" (TEXT cell,
+--      "B-104 | Maadi & Helwan Line Anti-I | 04/05/2026" (TEXT cell,
 --      day > 12 so Excel never reparsed it - the reliable kind).
---   2. F:\coaching\Q1 Coaching Report 2026.xlsx row 19 - Eman.Ahmed,
+--   2. F:\coaching\Q1 Coaching Report 2026.xlsx row 19 - B-104,
 --      2026-05-04, score 80, matching this report's score of 80 exactly.
---   3. F:\coaching\x\May Cocahing Report 2026.xlsx - an Eman session on
+--   3. F:\coaching\x\May Cocahing Report 2026.xlsx - a B-104 session on
 --      2026-05-04.
 -- Root cause: Excel parsed "04/05/2026" as m/d on the authoring machine and
 -- stored the day and month reversed. Same mechanism as SECTION 1.
@@ -114,7 +114,7 @@ commit;
 -- exactly one row: month 5, quarter 2, year 2026.
 --
 -- Verified after the write: total reports 116 (unchanged), Jan-Jun 2026
--- reports 25 (unchanged), rows with updated_at > 01:30 = 1, and Eman's
+-- reports 25 (unchanged), rows with updated_at > 01:30 = 1, and B-104's
 -- sessions read 2026-02-16, 2026-05-04.
 --
 -- To undo, run this block and check the count is 1.

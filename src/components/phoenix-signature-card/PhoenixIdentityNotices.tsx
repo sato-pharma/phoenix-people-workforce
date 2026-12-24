@@ -190,7 +190,7 @@ const byRecency = (a: NoticeView, b: NoticeView) =>
  *
  * The key is the module and the title together, which is exactly the grain the owner was reading off
  * the screen: `New CV received` is one kind however many times it fired, and a title that names a
- * person ("Awaiting your response — Hend Shaheen") is its own kind and stays its own row. Nothing is
+ * person ("Awaiting your response — Hend Shawky") is its own kind and stays its own row. Nothing is
  * collapsed across modules, so a CRM visit never lands inside a recruitment block.
  */
 function groupByKind(notices: NoticeView[], today: string): NoticeKind[] {

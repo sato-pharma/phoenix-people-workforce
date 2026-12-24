@@ -408,7 +408,7 @@ function theDeskDecisionJobsArePlaceChecksOwnPresses() {
   }
   for (const name of ["add-camera-boards", "confirm-seated", "close-camera-items"]) assert.ok(source.includes(`plan.job === "${name}") outcome = await`), `${name} is dispatched`);
 
-  // An off-plan visit approved as the Administrator (owner, 21 Dec 2026: "approve the 4 Mohamed Hamed visits"):
+  // An off-plan visit approved as the Administrator (owner, 21 Dec 2026: "approve the 4 Mohamed Hamdy visits"):
   // the Team tab's own Approve, one step per run, with the version the visit holds now.
   assert.deepEqual(plan(["approve-offplan-visit", "--visit", PHARMACY.toUpperCase()]), { apply: false, job: "approve-offplan-visit", visitId: PHARMACY }, "one visit, a dry run until --apply");
   refused(["approve-offplan-visit"], "the visit is named");
@@ -422,7 +422,7 @@ function theDeskDecisionJobsArePlaceChecksOwnPresses() {
   assert.ok(source.includes('plan.job === "approve-offplan-visit") outcome = await'), "approve-offplan-visit is dispatched");
 }
 
-// A validated place moved to a map point (owner, 17 Dec 2026: AI-0020's Dr Ismail El-Wakil, pinned in Basyoun
+// A validated place moved to a map point (owner, 17 Dec 2026: AI-0020's Dr Ismail El-Galil, pinned in Basyoun
 // while his clinic is in El-Delgamoun): the place-move screen's own movePlace, on --apply alone.
 function theMovePlaceJobIsTheScreensOwnMove() {
   const base = ["move-crm-place", "--customer", PHARMACY, "--lat", "30.8087711", "--lng", "30.8313789", "--reason", "the rep sent the clinic's real pin"];
@@ -573,10 +573,10 @@ function theFullNameRefusalKeepsTheDoctorsNameAsItStands() {
 // own editCustomerName, the name read through the edit's own rule first, the same-name guard left on, and never on
 // a customer whose full name is still held — the runner writes no row itself.
 function theRenameJobIsTheSuperAdminsOwnNameEdit() {
-  assert.deepEqual(plan(["rename-crm-customer", "--customer", PHARMACY.toUpperCase(), "--name", " برتا إدوارد "]), { apply: false, customerId: PHARMACY, job: "rename-crm-customer", name: "برتا إدوارد" }, "one customer and his whole new name, a dry run until --apply");
-  refused(["rename-crm-customer", "--name", "برتا إدوارد"], "the customer is named");
+  assert.deepEqual(plan(["rename-crm-customer", "--customer", PHARMACY.toUpperCase(), "--name", " ريتا إدوارد "]), { apply: false, customerId: PHARMACY, job: "rename-crm-customer", name: "ريتا إدوارد" }, "one customer and his whole new name, a dry run until --apply");
+  refused(["rename-crm-customer", "--name", "ريتا إدوارد"], "the customer is named");
   refused(["rename-crm-customer", "--customer", PHARMACY], "the new name is given");
-  refused(["rename-crm-customer", "--customer", "682b71cc", "--name", "برتا إدوارد"], "a customer id is a whole uuid");
+  refused(["rename-crm-customer", "--customer", "682b71cc", "--name", "ريتا إدوارد"], "a customer id is a whole uuid");
   refused(["rename-crm-customer", "--customer", PHARMACY, "--name", "ab"], "a name is a whole name");
   const source = stripComments(readFileSync(RUNNER, "utf8"));
   const jobAt = source.indexOf("async function runRenameCrmCustomer(");
@@ -598,9 +598,9 @@ function theMissedVisitsJobIsTheOwnersPanel() {
   assert.deepEqual(plan(["enter-missed-visits", "--seat", "SEAT-PED-REP-AB1", "--body", "v.json"]), { apply: false, bodyPath: "v.json", job: "enter-missed-visits", seatId: "SEAT-PED-REP-AB1" }, "one territory, a dry run until --apply");
   refused(["enter-missed-visits", "--seat", "PD-0035", "--body", "v.json"], "an HR id is not a territory seat id");
   refused(["enter-missed-visits", "--seat", "SEAT-PED-REP-AB1"], "the body names the visits");
-  const ok = parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY.toUpperCase(), planned: true, sheetName: " علي غازي " }] });
+  const ok = parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY.toUpperCase(), planned: true, sheetName: " علي راضي " }] });
   assert.equal(ok.ok, true);
-  assert.deepEqual((ok as Extract<typeof ok, { ok: true }>).visits, [{ comment: null, customerId: PHARMACY, date: "2026-11-14", planned: true, reason: null, sheetName: "علي غازي", time: null }], "the id is read in lower case and the sheet's name is kept beside it");
+  assert.deepEqual((ok as Extract<typeof ok, { ok: true }>).visits, [{ comment: null, customerId: PHARMACY, date: "2026-11-14", planned: true, reason: null, sheetName: "علي راضي", time: null }], "the id is read in lower case and the sheet's name is kept beside it");
   assert.equal(parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY }] }).ok, false, "planned is never guessed");
   assert.equal(parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY, planned: false, reason: "late" }] }).ok, false, "an unplanned visit carries a real reason");
   assert.equal(parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY, planned: false, reason: "the sheet says he went off plan" }] }).ok, true);

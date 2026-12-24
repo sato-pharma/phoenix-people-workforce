@@ -1872,7 +1872,7 @@ export function runRepsListTests() {
     }
 
     // AND THE PREFIX IS WHERE IT GOES WRONG. `محمد حسام` is a prefix of `محمد حسام على`, and
-    // `انجي جاد` of `انجي جاد عبداللة` — both real, both in one area, both DIFFERENT doctors. A
+    // `اوجي جاد` of `اوجي جاد عبداللة` — both real, both in one area, both DIFFERENT doctors. A
     // prefix landing on more than one contact is not a weaker match, it is a question the data
     // cannot answer, so it must attach to NEITHER rather than to both or to an arbitrary one.
     {
@@ -1880,21 +1880,21 @@ export function runRepsListTests() {
       // choose, and choosing anyway would print a marketing request against a doctor who never had
       // one. Both surnames are held by real people in one area.
       const twoSurnames = [
-        { areaCode: "UE5", contactCrmId: 1, name: "انجي جاد عبداللة" },
-        { areaCode: "UE5", contactCrmId: 2, name: "انجي جاد محمود" },
+        { areaCode: "UE5", contactCrmId: 1, name: "اوجي جاد عبداللة" },
+        { areaCode: "UE5", contactCrmId: 2, name: "اوجي جاد محمود" },
       ];
       const found = matchContactTrade(twoSurnames, [
-        party({ areaCode: "UE5", channel: "marketing", count: 3, name: "انجي جاد" }),
+        party({ areaCode: "UE5", channel: "marketing", count: 3, name: "اوجي جاد" }),
       ]);
       assert.equal(found.size, 0, "a prefix landing on two real doctors must attach to NEITHER: it is not a weaker match, it is a question the data cannot answer");
 
-      // AND THIS IS WHAT SAVES THE PAIR IN PRODUCTION. The CRM really does hold `انجى جاد` beside
-      // `انجي جاد عبداللة`, and `محمد حسام` beside `محمد حسام على`. Rule 2 fires on the exact
+      // AND THIS IS WHAT SAVES THE PAIR IN PRODUCTION. The CRM really does hold `اوجى جاد` beside
+      // `اوجي جاد عبداللة`, and `محمد حسام` beside `محمد حسام على`. Rule 2 fires on the exact
       // spelling and the longer namesake is never reached, so the ambiguity above never arises —
       // but only while exact keeps its precedence over prefix.
-      const withExact = [{ areaCode: "UE5", contactCrmId: 3, name: "انجى جاد" }, ...twoSurnames];
+      const withExact = [{ areaCode: "UE5", contactCrmId: 3, name: "اوجى جاد" }, ...twoSurnames];
       const exact = matchContactTrade(withExact, [
-        party({ areaCode: "UE5", channel: "marketing", count: 3, name: "انجي جاد" }),
+        party({ areaCode: "UE5", channel: "marketing", count: 3, name: "اوجي جاد" }),
       ]);
       assert.equal(exact.size, 1, "an exact name must beat the prefix rule outright rather than being dragged into its ambiguity");
       assert.equal(exact.get(3)?.marketingRequests, 3, "and it must land on the exactly-named doctor, not on either longer namesake");

@@ -79,8 +79,8 @@ The RPC re-checks under the row's lock and answers `{skipped: …}` if the row s
 > "If this doctor have more than one validation by more than one rep, then check those more validations.
 > Okay, so I must know that this is one customer, but it has those validations."
 
-On 20 Nov (03:20) and 22 Nov (21:04) this rule validated two doctors — جوزيف محروس تادرس on CNS and
-عبد الله على الاسود on Anti Infective — from another line's capture, hours after the Super Admin had rejected
+On 20 Nov (03:20) and 22 Nov (21:04) this rule validated two doctors — جوزيف محروس ناشد on CNS and
+عبد الله على الاحمد on Anti Infective — from another line's capture, hours after the Super Admin had rejected
 their own captures (a missing timetable; a photo of paper). Nobody told him. Four more such doctors were his own
 "Same customer" clicks on 19 Nov, and those were his decisions.
 

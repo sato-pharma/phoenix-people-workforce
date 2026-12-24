@@ -37,7 +37,7 @@ function seat(overrides: Partial<AuTreeRow> & Pick<AuTreeRow, "seat_id" | "seat_
 }
 
 const NAMES: Record<string, string> = {
-  "A-12": "Ali Mohamed",
+  "A-12": "Adly Mohamed",
   "B-110": "Hanafi Adly Soad Adly",
   "DM-1": "Giza District Manager",
   "DM-3": "Delta District Manager",

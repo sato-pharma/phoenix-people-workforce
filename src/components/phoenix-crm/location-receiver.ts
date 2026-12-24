@@ -7,7 +7,7 @@
  * WHY (22 Oct 2026). A receiver that has just been switched on answers first from nearby networks, and a
  * network answer can land kilometres away while claiming tens of metres. The live camera switched its
  * receiver on only as it opened, so a rep who opened it and pressed at once photographed the clinic with
- * the network's guess: Dr Tharwat Milad's signboard in Dishna was stamped Faw Bahari, 10 km away, and the
+ * the network's guess: Dr Raouf Halim's signboard in Dishna was stamped Faw Bahari, 10 km away, and the
  * pin the same phone took five seconds later read Dishna. Holding the receiver on from the moment the
  * validation screen opens means the satellites have usually locked before the camera or the pin is
  * reached, so both are read from them. Nothing waits on it and nothing is shown: Golden Rule #1.

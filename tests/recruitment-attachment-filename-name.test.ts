@@ -5,7 +5,7 @@ import { nameFromAttachmentFilename } from "@/lib/recruitment/inbound/cv-import-
 /**
  * A CV forwarded out of a mail archive arrives with the whole envelope baked into its filename:
  *
- *   "Dalia S Mansour HR Resume From(Dalia Sameh Mansour (dsmansour@outlook com)) Subject(…) Date(…)"
+ *   "Dina S Mansour HR Resume From(Dina Sherif Mansour (dina@example com)) Subject(…) Date(…)"
  *
  * The 2026-08-18 WhatsApp bulk forward stored 220 production candidates under that raw stem —
  * "From(", "Subject(" and the date all sitting in ats_candidates.full_name — because the only
@@ -15,12 +15,12 @@ import { nameFromAttachmentFilename } from "@/lib/recruitment/inbound/cv-import-
 export function runRecruitmentAttachmentFilenameNameTests() {
   // ── The regression: an archived-email filename never becomes the person's name ─────────────
   const archived =
-    "Dalia S Mansour HR Resume From(Dalia Sameh Mansour (dsmansour@outlook com)) " +
+    "Dina S Mansour HR Resume From(Dina Sherif Mansour (dina@example com)) " +
     "Subject(Personnel & Recruitment Specialist HR Generalist) Date(Fri, 7 Aug 2026 11 00 08 +0000).pdf";
   const parsed = nameFromAttachmentFilename(archived);
   assert.equal(
     parsed,
-    "Dalia Sameh Mansour",
+    "Dina Sherif Mansour",
     "an archived-email filename must yield the sender's display name, not the envelope",
   );
 

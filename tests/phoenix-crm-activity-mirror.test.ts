@@ -61,7 +61,7 @@ const NAMES = new Map([
   ["B-121", "Kareem Adel"],
 ]);
 
-const CUSTOMER = "احمد زهران"; // every Phoenix CRM customer name is Arabic — the mirror bidi-isolates it
+const CUSTOMER = "احمد بدران"; // every Phoenix CRM customer name is Arabic — the mirror bidi-isolates it
 const VISIT_ID = "8f1b2c3d-0000-4000-8000-00000000abcd";
 const REQUEST_ID = "1a1a1a1a-0000-4000-8000-000000000001";
 const PLAN_ID = "2b2b2b2b-0000-4000-8000-000000000002";
@@ -158,7 +158,7 @@ export function runPhoenixCrmActivityMirrorTests() {
     assert.equal(d.tab, "team");
     assert.equal(d.subjectHrId, "B-7", "the line is about the rep, which names him on the row");
     assert.equal(d.idempotencyKey, `phoenix_crm:activity:unplanned:${VISIT_ID}:raised`);
-    assert.match(d.message, /^Amir Ismaiel logged an off-plan visit to ⁨احمد زهران⁩ on Tanta · Pedia \(/, "the rep, the account bidi-isolated, the territory");
+    assert.match(d.message, /^Amir Ismaiel logged an off-plan visit to ⁨احمد بدران⁩ on Tanta · Pedia \(/, "the rep, the account bidi-isolated, the territory");
     assert.equal((d.message.match(/⁨/g) ?? []).length, 1, "exactly one isolate opens around the Arabic customer name");
     assert.doesNotMatch(d.message, /\bB-7\b/, "names, never HR codes (owner rule)");
   }
@@ -177,7 +177,7 @@ export function runPhoenixCrmActivityMirrorTests() {
     // The district manager decided instead: the NSM is not the actor, so he still hears of it.
     const d2 = buildActivityMirrorDelivery(requestDecided(REP1, "B-7", "B-40"), org, NAMES, SFE, new Set(["B-7"]));
     assert.deepEqual(d2?.recipients, ["A-12", "B-150", "B-151"], "a district manager's decision still reaches the NSM and SFE");
-    assert.match(d2!.message, /^Sara Nabil approved Amir Ismaiel's request — grade A for ⁨احمد زهران⁩ on Tanta · Pedia\.$/);
+    assert.match(d2!.message, /^Sara Nabil approved Amir Ismaiel's request — grade A for ⁨احمد بدران⁩ on Tanta · Pedia\.$/);
   }
 
   {
@@ -222,7 +222,7 @@ export function runPhoenixCrmActivityMirrorTests() {
   {
     const d = buildActivityMirrorDelivery(requestCreated(REP1, "B-7"), org, NAMES, ["b-150"], new Set(["B-40"]));
     assert.deepEqual(d?.recipients, ["A-12", "B-150"], "a lower-case SFE id resolves to the one upper-case recipient");
-    assert.match(d!.message, /^Amir Ismaiel proposed grade A for ⁨احمد زهران⁩ \(AM\) on Tanta · Pedia\.$/);
+    assert.match(d!.message, /^Amir Ismaiel proposed grade A for ⁨احمد بدران⁩ \(AM\) on Tanta · Pedia\.$/);
   }
 
   // ── 6 · in-app and Telegram only — email and the phone are both shut ─────────────────────────────

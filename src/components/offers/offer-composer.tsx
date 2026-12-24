@@ -880,7 +880,7 @@ export function OfferComposer({
    * "withdrawn" has been a valid status since the module shipped, the PATCH route has always
    * accepted it, and NOTHING has ever sent it — the same hole Accepted and Declined sat in until
    * the day before. So withdrawing an offer meant writing the row on production by hand, which is
-   * exactly how Abdallah Saad's SP-HR-MR-2026-025 was withdrawn on 2026-09-29, and how the five
+   * exactly how Abdallah Raouf's SP-HR-MR-2026-025 was withdrawn on 2026-09-29, and how the five
    * withdrawn offers before it got there. A status only a database write can reach is not a state
    * the business owns.
    *

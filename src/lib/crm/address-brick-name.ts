@@ -4,7 +4,7 @@
  *
  * A brick has one centre point and no border, so a clinic between two centres used to go to the
  * slightly closer one even when Google's address named the other. Measured that evening on
- * AI-0016's Cairo East 1 list: Dr. محمود ربيع عصمت sat in "Ain Shams Sharkeya" and was filed in المطريه
+ * AI-0016's Cairo East 1 list: Dr. محمود ربيع حكمت sat in "Ain Shams Sharkeya" and was filed in المطريه
  * because its centre was 82 m nearer than عين شمس الشرقيه's; "Arab Al Hoson" went to عين شمس الغربيه
  * and "tomanbay" to حدائق الزيتون the same way.
  *

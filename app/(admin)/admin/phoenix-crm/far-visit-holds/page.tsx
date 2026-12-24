@@ -36,7 +36,7 @@ export const dynamic = "force-dynamic";
  * Far visits held — a rep's visit submitted away from the customer's saved place and KEPT AS A REFUSED ATTEMPT,
  * after five far refusals from one tight spot on one customer (owner, 2026-11-10: "how to avoid these issues so
  * they never happen again?", answer C). Five refusals from one spot can mean the customer's saved PLACE is
- * wrong — PD-0005 was refused 51 times at Dr. Doria Darraz's door because her place was saved 8.3 km away
+ * wrong — PD-0005 was refused 51 times at Dr. Dalia Shaker's door because her place was saved 8.3 km away
  * from an indoor Wi-Fi guess.
  *
  * 🔴 THIS PAGE DECIDES NOTHING (owner, 9 Dec 2026: "it is by default refused because it is not meeting the

@@ -7180,7 +7180,7 @@ export async function createMarketingValidationRecord(
 
   // --- Find before create (owner, 2026-11-25) -------------------------------------------------
   // Until this, every Save minted a new customer AND a new pharmacy for every shop on the form, so
-  // saving the same doctor twice (25 Nov 2026 23:12, Dr Othman El Shewehy) copied him and all four
+  // saving the same doctor twice (25 Nov 2026 23:12, Dr Osman El Sherify) copied him and all four
   // of his pharmacies. Two lookups now run before anything is written:
   //  - a DESK save (the Super Admin, on behalf of an employee) for a CRM doctor that employee
   //    already holds joins that customer instead of minting a second one — only his pharmacies
@@ -7193,7 +7193,7 @@ export async function createMarketingValidationRecord(
     // A desk save that NAMES the customer on file ("existingCustomerId", as scripts/owner-ops.ts
     // link-doctor sends it) and brings no capture of him is the same attach. Until this it took the
     // "complete the customer" branch instead, and on 26 Nov 2026 00:06 linking Salah El Hol re-stamped
-    // Dr Othman El Shewehy's validation and added a third copy of his contact.
+    // Dr Osman El Sherify's validation and added a third copy of his contact.
     for (const entry of normalized.customers) {
       if (isDeskAttachEntry({ evidenceStatus: entry.evidenceStatus, existingCustomerId: entry.existingCustomerId, isOnBehalf })) {
         deskAttachCustomerIds.add(String(entry.existingCustomerId));

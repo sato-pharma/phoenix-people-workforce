@@ -60,7 +60,7 @@ function TableBreakdown({ entry }: { entry: AreaConsolidationTablePreview }) {
           {entry.rows.map((row) => (
             // These names are the entire point of the screen — he reads them, THEN presses. So the
             // one place a name must never be hidden is here. Measured at 375px, the longest employee
-            // on any legacy area ("Mahmoud El Husseinin Elemam Moslam El Husseinin", 47 chars)
+            // on any legacy area ("Mahmoud El Hassanein Elsayed Mostafa El Husseinin", 47 chars)
             // needed 287px in a 243px row and was ellipsis-truncated.
             //
             // It wrapped on a phone and kept an ellipsis from md: up until 2026-09-03, which was the

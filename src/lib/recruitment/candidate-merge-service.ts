@@ -236,7 +236,7 @@ export const dedupedChildTables: readonly DedupedChildTable[] = [
     onlyWhen: null,
     // The workspace tab a person is filed in (Needs placing is having none). Unique on
     // (candidate_id, role_tab) with ON DELETE CASCADE, and it sat in none of these lists until
-    // 19 Dec 2026, so every merge silently DELETED the duplicate's filing — Mohamed Helal Bakry's
+    // 19 Dec 2026, so every merge silently DELETED the duplicate's filing — Mohamed Nabil Bakr's
     // Talent Acquisition filing went that way the day the owner said "Merge the duplicates". A tab
     // both records are filed in keeps the survivor's row; the function then fills only that row's
     // BLANK region and area from the duplicate's (reported as `filled`), so a merge never leaves a

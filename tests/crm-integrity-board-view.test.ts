@@ -914,7 +914,7 @@ function runVisitPhotographCaseTests() {
     flags: ["visit_far_from_photo", "visit_very_far_from_photo"],
     reasons: ["The visit is far from the photograph of the place", "And more than a kilometre from it"],
     repName: "Naguib Farahat Abdelnaser Abdelbaky Mary",
-    customerName: "ليندا اسكندر",
+    customerName: "روندا اسكندر",
     customerList: "PM",
     customerSpeciality: "Pediatrics",
     subjectLabel: null,

@@ -484,7 +484,7 @@ export function runDirectOrderDuplicateCleanupTests() {
   // This is the EXACT example 20260807120000's own header comment documents (B-154's case:
   // "ابوالفتوح" stored as one word, typed as two) — reused rather than invented, and both fold
   // strings below are verified against the real function, not guessed:
-  //   phx_normalize_arabic('ابوالفتوح صيدلية') = phx_normalize_arabic('ابو الفتوح صيدلية')
+  //   phx_normalize_arabic('ابوالفتوح صيدلية') = phx_normalize_arabic('ابو الفضول صيدلية')
   //   = 'ابوالفتوحصيدليه'  (checked on staging, 2026-08-13)
   {
     const spacedOneWord = pharmacy({
@@ -496,7 +496,7 @@ export function runDirectOrderDuplicateCleanupTests() {
     });
     const spacedTwoWords = pharmacy({
       id: "ph-31",
-      pharmacyName: "ابو الفتوح صيدلية", // different raw spelling, same real place
+      pharmacyName: "ابو الفضول صيدلية", // different raw spelling, same real place
       areaCode: "A1",
       normalizedName: "ابوالفتوحصيدليه",
       linkedCodes: [],

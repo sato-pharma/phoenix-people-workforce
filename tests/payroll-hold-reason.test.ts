@@ -68,7 +68,7 @@ export function runPayrollHoldReasonTests() {
     assertHoldReasonsPresent([
       { hrId: "B-144", fullName: "Abdelnaser Farag", onHold: true, reason: null },
       { hrId: "B-23", fullName: "Mona Salah", onHold: true, reason: "" },
-      { hrId: "B-3", fullName: "Sara Samir", onHold: true, reason: "owner ruling 2026-08-28" },
+      { hrId: "B-3", fullName: "Sawsan Samir", onHold: true, reason: "owner ruling 2026-08-28" },
     ]);
   } catch (error) {
     message = error instanceof Error ? error.message : String(error);

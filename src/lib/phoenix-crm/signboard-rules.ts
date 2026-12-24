@@ -298,21 +298,21 @@ export function stampBandFraction(width: number, height: number): number {
 // ── The name ────────────────────────────────────────────────────────────────────────────────────
 
 // 🔴 ONE NAME, TWO SPELLINGS: THE SPACE INSIDE A COMPOUND, AND THE PROFESSOR'S TITLE. Filed on the
-// owner's integrity board at 03:37 Cairo on 11 Oct 2026, after two readings agreed: ابراهيم عبدالشافى
-// on the list, and a plate read CLEARLY as "الأستاذ الدكتور / إبراهيم عبد الشافى". One person, held as
+// owner's integrity board at 03:37 Cairo on 11 Oct 2026, after two readings agreed: ابراهيم عبدالوافى
+// on the list, and a plate read CLEARLY as "الأستاذ الدكتور / إبراهيم عبد الوافى". One person, held as
 // another, because the fold keeps each script's spaces where they are — the list's one word
-// عبدالشافي was missing from a sign that wrote it as two, and a two-word name may miss nothing.
+// عبدالوافي was missing from a sign that wrote it as two, and a two-word name may miss nothing.
 //
 // The same space also made FALSE matches. عبد and ابو fold to three letters, so each counted as a
-// word of the name and spent the allowance a long name gets: د.هشام ابو الدهب was MATCHED on a plate
+// word of the name and spent the allowance a long name gets: د.هشام ابو الورد was MATCHED on a plate
 // reading "د/ هشام أحمد أبو الوفا" because هشام and ابو were both there — a different family. So a
 // compound is ONE word on both sides — its head (عبد, ابو) takes the next word, its tail (الدين,
 // الله) joins the word before it — and the quorum counts it once, whichever way it was written.
 //
 // 🔴 BUT A READER THAT DROPS THE HEAD HAS STILL READ THE NAME, and joining alone threw that away. The
-// same replay held two such plates: "الله عفيفي" for عبد الله عفيفي, and "النعماني نار" for النعماني
+// same replay held two such plates: "الله حنيفي" for عبد الله حنيفي, and "العثماني نار" for العثماني
 // ابو نار — joined strictly, the first turned from a match into a FLAG on the owner's board, filed by
-// the other doctors' plates in the same frame. So a compound's CORE (عبدالشافي → الشافي, ابونار →
+// the other doctors' plates in the same frame. So a compound's CORE (عبدالوافي → الوافي, ابونور →
 // نار, نورالدين → نور) also answers for it when it stands ALONE on the other side, in either
 // direction — and only alone: the الله inside جاد الله is not عبد الله.
 //
@@ -331,7 +331,7 @@ export function stampBandFraction(width: number, height: number): number {
 // stay here: the shared fold also keys `public.phoenix_crm_fold_name`, which the duplicate and
 // customer-name checks read, and joining compounds there would move every one of those keys.
 
-/** The two words that open an Arabic compound name, as the fold writes them — عبد الشافي, ابو الفتوح. */
+/** The two words that open an Arabic compound name, as the fold writes them — عبد الوافي, ابو الفضول. */
 export const COMPOUND_HEADS: ReadonlySet<string> = new Set(["عبد", "ابو"]);
 /** The two words that close one — نور الدين, جاد الله. Neither is a family name on its own. */
 export const COMPOUND_TAILS: ReadonlySet<string> = new Set(["الدين", "الله"]);
@@ -377,8 +377,8 @@ export function personNameWords(text: string): NameWord[] {
 
 /**
  * 🔴 ONE ALEF WHERE A NAME ENDING IN ا MEETS ITS TAIL (B-95, 23 Nov 2026). El Kholafaa's
- * timetable read "د. صبحي عطا الله" twice, close and straight, and both photos were refused because the
- * list holds صبحي عطالله محمد: joined as written, عطا + الله is عطاالله, which never equals عطالله, so his
+ * timetable read "د. فتحي عطا الله" twice, close and straight, and both photos were refused because the
+ * list holds فتحي عطالله محمد: joined as written, عطا + الله is عطاالله, which never equals عطالله, so his
  * family name was "missing" from a board that carried it. Arabic writes the compound with the two
  * alefs merged, so the join keeps one — on either side, and on a list row already written as one word
  * with both (عطاالله). Only before a tail (الله, الدين); a head never ends in ا.
@@ -391,7 +391,7 @@ function joinedCompound(parts: readonly string[]): string {
 // given name too (الحسن on the list, حسن on the plate: one place of the 1,217). Re-reading the
 // places the door left unconfirmed, 18 Oct 2026, the strong reader read three plates clearly that
 // named the customer and were not matched: "أيمن البدوى" for ايمن بدوي, "عبير محمد راوي" for عبير
-// الراوي, "إبراهيم عبد الله العفيفي" for إبراهيم عفيفي. So a plain word answers for the same word
+// الراوي, "إبراهيم عبد الله الحنيفي" for إبراهيم حنيفي. So a plain word answers for the same word
 // with ال in front, either way round. Only ال, and only on a word that keeps three letters without
 // it: a letter the reader got wrong is NOT forgiven — "محمد ابو العنيين" on a plate reading "مجدي أبو
 // العينين" is another doctor, and a guided reader handed a near-miss copied it 8 times in 40.
@@ -405,7 +405,7 @@ function withoutArticle(word: string): string {
 // 🔴 THE OWNER'S SPELLING RULINGS, 18 Oct 2026, asked one by one after measuring each on the stored
 // readings against 20 other customers' names per confirmed place (about 32,000 tries):
 //   · ؤ is و and ئ is ي — فؤاد and فواد, ناشئ and ناشي are one name (2 more confirms, 1 more stranger).
-//   · ذ, ز and د are one letter, and ح and خ are one — "أحمد ذكي" for احمد دكى, "أبو حشبة" for ابوخشبه
+//   · ذ, ز and د are one letter, and ح and خ are one — "أحمد ذكي" for احمد دكى, "أبو حطبة" for ابوخشبه
 //     (6 more confirms, no new stranger).
 // Compared word against word, Arabic on both sides: the cross-script compiler never sees it. 🔴 LONG
 // VOWELS ARE NOT FORGIVEN — dropping them merged محمود with محمد and سعيد with سعد, and stranger matches
@@ -465,9 +465,9 @@ export function nameWordIsThere(given: NameWord, read: readonly NameWord[]): boo
   return read.map(oneWay).some(
     (candidate) =>
       candidate.word === wanted.word ||
-      // The reader dropped the head or the tail: "الله عفيفي" for عبد الله عفيفي.
+      // The reader dropped the head or the tail: "الله حنيفي" for عبد الله حنيفي.
       (wanted.core !== null && candidate.core === null && candidate.word === wanted.core) ||
-      // The list dropped it: اسامه العيلة for a plate reading "اسامة ابراهيم ابو العيلة".
+      // The list dropped it: اسامه العملة for a plate reading "اسامة ابراهيم ابو العملة".
       (wanted.core === null && candidate.core === wanted.word) ||
       // The same inside the compound ابو: ابو الحمايل on the list, أبوحمايل on the plate.
       (wanted.word.startsWith("ابو") && withoutArticle(candidate.word) === withoutArticle(wanted.word)) ||
@@ -530,9 +530,9 @@ export function nameWordsInOrder(
 }
 
 // 🔴 A DIFFERENT NAME IN THE MISSING WORD'S PLACE IS ANOTHER MAN, WHEN NOTHING ELSE SAYS WHO HE IS (16 Dec 2026).
-// A three-word name may lose one word, and a plate reading "أحمد محمد عليوه" was read as احمد حسين محمد with
+// A three-word name may lose one word, and a plate reading "أحمد محمد عطيوه" was read as احمد حسين محمد with
 // حسين left off. But a plate with another name in the gap is usually still his: the list carries a wrong
-// middle name ("احمد محمد الشيشيني" for أحمد حسن الشيشيني), and refusing every one of them would have taken
+// middle name ("احمد محمد الشنشيني" for أحمد حسن الشنشيني), and refusing every one of them would have taken
 // 388 confirms, 38 of the 50 a person had reviewed being approved. What tells them apart is how much the two
 // words that DO agree say. So the allowance is refused only when both are among the four commonest names, or
 // when the word lost is his own given name and the plate opens on his father's.
@@ -573,7 +573,7 @@ function namesAnotherMan(wanted: readonly NameWord[], read: readonly NameWord[])
   return others.length > 0 && !others.some((name) => isWordMisread(wanted[lostAt], name));
 }
 
-/** The list typed the whole name twice ("مصطفي الجدوي مصطفي الجدوي"): once. "محمد محمد" is a real name and stays. */
+/** The list typed the whole name twice ("مصطفي العدوي مصطفي العدوي"): once. "محمد محمد" is a real name and stays. */
 function nameTypedOnce(words: NameWord[]): NameWord[] {
   const half = words.length / 2;
   if (!Number.isInteger(half) || half < 2) return words;
@@ -585,9 +585,9 @@ function nameTypedOnce(words: NameWord[]): NameWord[] {
 // Judging the 341 places the strong reader confirmed on 18 Oct 2026 again, from their own readings,
 // against names that are NOT the customer's — 20 strangers, and his surname under other given names —
 // 106 also matched one, in three shapes the bag of words could not see: his
-// father's and family name behind another given name ("وائل محمد بلحة" passed on a plate reading
-// "احمد محمد بلحة"), his given name standing as somebody else's father ("محمد الشحري" on "أحمد محمد
-// الشحرى"), and his words gathered from two names on one notice ("مجدى عبد العزيز" from "الدكتور
+// father's and family name behind another given name ("وائل محمد بلطة" passed on a plate reading
+// "احمد محمد بلطة"), his given name standing as somebody else's father ("محمد الشهري" on "أحمد محمد
+// الشهرى"), and his words gathered from two names on one notice ("مجدى عبد العزيز" from "الدكتور
 // مجدى" and "الدكتور / محمود عبدالعزيز"). So a person name the reader split out must OPEN on one of
 // his words — it may still have lost the given name to the plate's damage ("د / ... عبد النبي
 // الخولي") — and the sign's whole text must carry his words, in his order, as one run that opens on
@@ -802,7 +802,7 @@ export function signNamesCustomer(input: {
   const longWords = customerWords.filter(nameWordCountsInQuorum);
   if (longWords.length === 0) return { matches: null, score: null };
   // 🔴 A TWO-LETTER NAME IS STILL A NAME WHEN IT MAKES THE THIRD WORD (16 Dec 2026). The floor left طه out of
-  // "طه الحسيني محمد", so the two words left could lose neither and his plate "طه الحسيني" was refused. All
+  // "طه الحفناوي محمد", so the two words left could lose neither and his plate "طه الحفناوي" was refused. All
   // three are counted, and two of them must be there.
   // 🔴 AND WHEN IT MAKES THE SECOND: the floor left one word of "احمد طه", so every plate with an أحمد on it
   // confirmed him (16 Dec 2026). Both are counted, and both must be there.
@@ -864,11 +864,11 @@ export function signNamesCustomer(input: {
 // production on 2026-10-09, the five places this check had held: FOUR of the five holds were wrong,
 // and not one of them was wrong about a letter.
 //
-//   رضوان محمد           "DOKANAT / BANAT EL BALAD / WOMEN'S & KIDS' STYLE" — the clothes shop beside
+//   رشدان محمد           "DOKANAT / BANAT EL BALAD / WOMEN'S & KIDS' STYLE" — the clothes shop beside
 //                        the practice, because it is the biggest and clearest board in the frame.
-//   اسلام عبدالعال        "Clin ic 4" — a room sign — with its own note saying the Arabic above it was
+//   اسلام عبدالبر        "Clin ic 4" — a room sign — with its own note saying the Arabic above it was
 //                        "not clear enough to transcribe confidently". The nameplate was never read.
-//   احمد صباح الشعراوي   "دكتور أحمد الشرباوي", noting the board was unclear beyond that one line.
+//   احمد سماح الشعلاوي   "دكتور أحمد الشرباوي", noting the board was unclear beyond that one line.
 //   محمد فرج             "محمد فريد" off one line, the others "not confidently readable" — and NO board
 //                        text stored at all, so the flag carried no evidence of itself.
 //   مستشفى المنشاوى العام "TANTA GENERAL HOSPITAL". The one true hold of the five.
@@ -961,9 +961,9 @@ function compiledNameWords(name: string, listType: PhoenixCrmListType): Compiled
   const words: PlaceWord[] = [];
   let pinnable = tokens.length > 0;
   for (const token of tokens) {
-    // 🔴 THE عبد COMPOUND IS THE COMPILER'S BLIND SPOT, measured 2026-10-09: عبدالعال compiles to a
+    // 🔴 THE عبد COMPOUND IS THE COMPILER'S BLIND SPOT, measured 2026-10-09: عبدالبر compiles to a
     // pattern demanding the inner article's alif as a literal "a", while English writes that syllable
-    // "abdel" — so "Dr Islam Abdelaal" fails a pattern it should satisfy. Every word with a SECOND ال
+    // "abdel" — so "Dr Islam Abdelbar" fails a pattern it should satisfy. Every word with a SECOND ال
     // inside it has the same shape (عبدالرحمن, نورالدين), so none of them is counted either way.
     // 🔴 Do NOT "fix" this by loosening `compileArabicWord`: that table carries the whole of Egypt's
     // brick geography and is pinned by the geo module's own tests.
@@ -1022,7 +1022,7 @@ function signSharesCustomerScript(
  * words — "عيادات", "Dr", a floor, a telephone number — and usually does.
  *
  * 🔴 A PERSON'S NAME HAS ITS OWN COMPARISON SINCE 16 DEC 2026 (`personNamesAcrossScripts`). The place
- * compiler cannot write the عبد compound (عبدالعال wants a literal "a" where English writes "abdel"), an
+ * compiler cannot write the عبد compound (عبدالبر wants a literal "a" where English writes "abdel"), an
  * opening إي ("Ehab") or a doubled letter, and it counts "Elsayed" as two words: 23 doctors listed in
  * English stood unconfirmed in front of their own Arabic plates. A facility still uses the compiler, and
  * it answers false rather than guessing. Do not loosen `compileArabicWord`; it is pinned by the geo
@@ -1158,7 +1158,7 @@ export function signNamesCustomerOnSign(
  * Which sign the stored record shows, when none of them named the customer.
  *
  * 🔴 NEVER THE LARGEST BOARD ON A PM CAPTURE. The plate carrying a person's name is the practice's
- * own, and it is routinely the smallest thing in the photograph — the clothes shop that held رضوان
+ * own, and it is routinely the smallest thing in the photograph — the clothes shop that held رشدان
  * محمد was both the biggest and the most legible sign in the frame. An AM capture is the other way
  * round: a hospital's own board IS the big one, so there the largest sign naming a PLACE wins.
  */
@@ -1193,9 +1193,9 @@ export function chooseSignboard(
 /**
  * Which sign is worth cropping out of the frame and reading again.
  *
- * 🔴 NOT THE SAME QUESTION AS `chooseSignboard`, AND GETTING THEM CONFUSED HELD رضوان محمد A SECOND
+ * 🔴 NOT THE SAME QUESTION AS `chooseSignboard`, AND GETTING THEM CONFUSED HELD رشدان محمد A SECOND
  * TIME. That photograph holds a clothes shop read CLEARLY and, above it, a practice board read only
- * in part — "مركز الدكتور رضوان القصصي". `chooseSignboard` prefers a sign that was read clearly,
+ * in part — "مركز الدكتور رشدان القصصي". `chooseSignboard` prefers a sign that was read clearly,
  * because that is the sign worth QUOTING; the sign worth READING AGAIN is the opposite one, the one
  * that defeated the reader and that would answer the question if it had not.
  *
@@ -1487,8 +1487,8 @@ export function judgeSignboards(input: {
   // 5 · 🔴 SOMETHING IN THE FRAME DEFEATED THE READER, AND NOTHING IT DID READ ANSWERS THE QUESTION
   //     BEING ASKED — a PERSON for PM, a PLACE for AM. The sign that would have answered is exactly
   //     the one it could not read, so the photograph has not been judged yet. This is the rule that
-  //     un-files رضوان محمد (a clothes shop read clearly beside a faded practice board) and
-  //     اسلام عبدالعال (a room sign read clearly under an Arabic nameplate it could not transcribe):
+  //     un-files رشدان محمد (a clothes shop read clearly beside a faded practice board) and
+  //     اسلام عبدالبر (a room sign read clearly under an Arabic nameplate it could not transcribe):
   //     both carry a PLACE name on a PM capture, which says nothing about whose doorway it is.
   const couldNotRead = signs.some((sign) => sign.legibility !== "clear");
   const answersTheQuestion = clearNamed.filter((sign) =>
@@ -1798,7 +1798,7 @@ export function signboardReadsCustomerName(
 // 🔴 OWNER, 20 DEC 2026, "Reuse board readings": a medical centre's front can carry dozens of doctors'
 // plates, and every doctor validated there was its own photo read whole — one rep photographed five
 // doctors at the El Kot Medical Group in Al-Balyana between 13:04 and 13:10 Cairo, every whole read of
-// that board ran out of room, and Dr عصام القاضي's own photo waited until 13:49 although the 13:06 and
+// that board ran out of room, and Dr عصام الراضي's own photo waited until 13:49 although the 13:06 and
 // 13:07 photos had already read his name on the same front, 5 m away.
 //
 // So before a doctor's photo is read, the readings already stored for photos taken within
@@ -2016,10 +2016,10 @@ export type SignboardDoorAction =
  * the day the reader is down.
  *
  * 🔴 AND NEVER A PHOTO THE READER CALLS LEGIBLE (2026-10-18, the dry run's 20 photos opened by eye). A
- * clear plate reading "د. محمد زكي" for محمد ذكي, a clear board reading "مركز الدكتور رضوان التخصصي" for
- * رضوان محمد: the reader said `none`, the name did not confirm, and a new photograph of the same plate
- * reads the same. Nor decorative lettering (`stylised`): the one-off pass read "دكتور سلامة السيد البيودي"
- * twice off a clear board for سلامة اللبودي — one letter wrong, the same on every photo of that plate.
+ * clear plate reading "د. محمد زكي" for محمد ذكي, a clear board reading "مركز الدكتور رشدان التخصصي" for
+ * رشدان محمد: the reader said `none`, the name did not confirm, and a new photograph of the same plate
+ * reads the same. Nor decorative lettering (`stylised`): the one-off pass read "دكتور سلامة السيد البيوني"
+ * twice off a clear board for سلامة اللبوني — one letter wrong, the same on every photo of that plate.
  * Nor an AM place's building sign — on an AM capture the building's sign IS the photo (the owner's AM
  * rule), so "building sign only" is not a fault there. All three go to the Super Admin.
  * A reading with no word on the problem (an older or fallback read) still asks, as before.

@@ -541,7 +541,7 @@ export function runPhoenixCrmPlaceMatchGroupsTests(): void {
     assert.equal(oneCustomerJoins([{ ...joined, movedByLineRule: false }, kept]).size, 0, "two records on one point that the rule never joined stay two");
     assert.equal(oneCustomerJoins([{ ...joined, line: "CNS" }, kept]).size, 0, "two records of one line are never folded here");
     assert.equal(oneCustomerJoins([{ ...joined, stored: at(2) }, kept]).size, 0, "a record 2 m off is not on the rule's one point");
-    assert.equal(oneCustomerJoins([{ ...joined, nameWords: twinNameWords("عصام علي دفيه") }, kept]).size, 0, "another name is another doctor");
+    assert.equal(oneCustomerJoins([{ ...joined, nameWords: twinNameWords("عصام علي عطيه") }, kept]).size, 0, "another name is another doctor");
     assert.equal(oneCustomerJoins([{ ...joined, listType: "Pharmacy" }, { ...kept, listType: "Pharmacy" }]).size, 0, "a pharmacy is never folded");
     assert.equal(oneCustomerJoins([{ ...joined, customerId: kept.customerId }, kept]).size, 0, "one customer's two places are not two lines");
 
@@ -571,9 +571,9 @@ export function runPhoenixCrmPlaceMatchGroupsTests(): void {
     assert.equal(after.questions.length + after.groups.length, 0, "folded, he is one doctor and nothing is asked");
     assert.equal(foldOneCustomer([cns], [], joins).subjects[0].sameCustomer, undefined, "a join whose other half is not on the board folds nothing");
 
-    // His word joins two spellings the rule never would: عصام المزين (CNS) and عصام احمد مزين (Pedia).
-    const spelledOtherwise = { ...kept, nameWords: twinNameWords("عصام المزين") };
-    const pediaRecord = candidate(pedia, { customerId: "customer-pedia", nameWords: twinNameWords("عصام احمد مزين"), movedByLineRule: true });
+    // His word joins two spellings the rule never would: عصام المزيد (CNS) and عصام احمد مزيد (Pedia).
+    const spelledOtherwise = { ...kept, nameWords: twinNameWords("عصام المزيد") };
+    const pediaRecord = candidate(pedia, { customerId: "customer-pedia", nameWords: twinNameWords("عصام احمد مزيد"), movedByLineRule: true });
     assert.equal(oneCustomerJoins([spelledOtherwise, pediaRecord]).size, 0, "two spellings on one point stay two without his word");
     const confirmedJoin = oneCustomerJoins([spelledOtherwise, pediaRecord], new Set([customerPairKey("customer-pedia", spelledOtherwise.customerId)]));
     assert.equal(confirmedJoin.get(pedia.key), cns.key, "confirmed on Same customer, other line: one reading");

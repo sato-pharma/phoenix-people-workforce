@@ -1368,7 +1368,7 @@ four fires an hour, 127 people take about two working hours.
 ## The assistant (9 Dec 2026)
 
 **His words, about 19:15 Cairo:** "he must identify who is talking to him. Tell him who are you, or your HR ID … the
-bot ask him what the problem you are facing. The rep tell him, for example, I cannot validate Dr. Muhammad Morsi …
+bot ask him what the problem you are facing. The rep tell him, for example, I cannot validate Dr. Muhammad Borsi …
 and then the bot go with him step by step, click by click, with links until he helps him in validation. I want you
 to help me make data analysis for my closing."
 

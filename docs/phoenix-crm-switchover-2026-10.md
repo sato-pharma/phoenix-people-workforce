@@ -474,7 +474,7 @@ corrected in Phoenix kept the vendor's spelling and speciality in `crm_contacts`
 (`crm_visits_unified`, `crm_checkins_unified`, `crm_plan_entries_unified`) printed the vendor's text on every
 iReports360 row. Read on production the same night:
 
-- Dr Tharwat Milad (contact 1000036186, Phoenix-born, validated) was changed to General Surgery in Phoenix and still
+- Dr Raouf Halim (contact 1000036186, Phoenix-born, validated) was changed to General Surgery in Phoenix and still
   read Internal Medicine in `crm_contacts`.
 - 2,269 vendor contacts have a validated Phoenix customer. In `crm_contacts` 18 of their names and 3 specialities
   differed from Phoenix's; 22,857 iReports360 visits are to them, and 15,816 of those carry a different spelling of the
@@ -531,7 +531,7 @@ because the MCP declined it twice (its body holds six `drop table if exists pg_t
 - Pre-image: the 66 `crm_contacts` rows Phoenix was about to change (62 vendor contacts and 4 Phoenix-born), saved with
   their Phoenix values before the apply.
 - First refresh: 64 vendor contacts changed (the 62, plus the two below) and the 4 Phoenix-born; afterwards **0**
-  contacts differ from what Phoenix holds. Dr Tharwat Milad (1000036186) reads General Surgery.
+  contacts differ from what Phoenix holds. Dr Raouf Halim (1000036186) reads General Surgery.
 - Second refresh 15 s later: 2 changed, both a blank-fill loop that predates this change — Peter Alphonse (95487) and
   Mahmoud Khalafa (105208) have a phone only on a PENDING Phoenix copy, so the vendor pass blanks it and the name-row pass
   fills it back, with the same end state each run. Staging's second run changed 0. Fixed the same morning — see

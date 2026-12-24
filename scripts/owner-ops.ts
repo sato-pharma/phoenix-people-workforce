@@ -127,7 +127,7 @@
 //                 5 Dec 2026 for CN-0013's hospital, rejected for its name and renamed on his word.
 //   approve-crm-validation decideValidationReview   (POST /api/phoenix-crm/validation-reviews, "Approve")
 //                 A validation still waiting on Place checks, approved as his press does. First used 14 Dec 2026
-//                 for B-143's Dr Ahmed Saeed El-Tabouly (Alexandria 3), whose door sign is his father's
+//                 for B-143's Dr Ahmed Saeed El-Kabouly (Alexandria 3), whose door sign is his father's
 //                 clinic, on the owner's "Approve it after all" (Phoenix Support PS-1008).
 //   approve-offplan-visit decideUnplannedVisit   (POST /api/phoenix-crm/visits/unplanned, the Team tab's "Approve")
 //                 One off-plan visit approved as the Administrator at the step it waits at, one step per run.
@@ -140,7 +140,7 @@
 //                 owner's "No-timetable exception" (Phoenix Support PS-1007).
 //   move-crm-place movePlace                         (the place-move screen's "coordinates from a map")
 //                 A customer's one active place moved to a map point, with the reason. First used 17 Dec 2026
-//                 for AI-0020's Dr Ismail El-Wakil: pinned in Basyoun, his clinic is in El-Delgamoun.
+//                 for AI-0020's Dr Ismail El-Galil: pinned in Basyoun, his clinic is in El-Delgamoun.
 //   remove-crm-pharmacy administerCustomerPotential (the potential section's Super Admin "Remove" on a linked
 //                 pharmacy, POST /api/phoenix-crm/list/potential/administer). First used 17 Dec 2026 for CN-0016
 //                 (CNS Kafr El-Sheikh): five Desouk pharmacies she typed by hand as "direct order" on 16 Dec,
@@ -156,12 +156,12 @@
 //                 of PD-0038's Pedia doctors in Port Said - Domiat, on the owner's "Approve the 3".
 //   approve-crm-full-name decideHeldFullName   (POST /api/phoenix-crm/full-names)
 //                 "Approve" on a held full name: the doctor takes the three names his rep wrote. First used
-//                 8 Dec 2026 for B-91's Dr Walid Helmy Abdel Ghaffar in Menoufia 2, on the owner's
+//                 8 Dec 2026 for B-91's Dr Hisham Helmy Abdel Ghaffar in Menoufia 2, on the owner's
 //                 "approve the full name".
 //   crm-photo-watch / crm-photo-apply armAdminPhotoValidation / applyAdminPhotoValidation
 //                 (POST /api/phoenix-crm/list/places/admin-photo) "Validate with my photo" on the rep's own refused photo:
 //                 the watch waits for her live reading, then the apply validates in her name. First used
-//                 12 Dec 2026 for PD-0026's Dr Al-Sayed Ali Dawaba in Behira 1 (no readable sign).
+//                 12 Dec 2026 for PD-0026's Dr Al-Sayed Ali Sahaba in Behira 1 (no readable sign).
 //   refuse-crm-full-name decideHeldFullName   (the same route)
 //                 "Refuse" on a held full name: the doctor keeps the name he has and the held one is dropped.
 //                 First used 8 Dec 2026 on the owner's "clean the screen, approve what is to be approved,
@@ -403,7 +403,7 @@ async function runLinkDoctor(plan: Extract<OwnerOpsPlan, { job: "link-doctor" }>
   console.log(`For: ${onBehalfOf} — ${customers.length} doctor(s): ${doctorNames.join(", ") || "(none named)"}`);
 
   // 🔴 A DOCTOR SHE ALREADY HOLDS IS NAMED, NEVER SAVED AGAIN. Before #784 the save minted a new doctor
-  // row for every entry without existingCustomerId — that is how Dr Othman El Shewehy and his four
+  // row for every entry without existingCustomerId — that is how Dr Osman El Sherify and his four
   // pharmacies were saved twice for PD-0028 on 25 Nov 2026 23:12. The app now joins a doctor held
   // under the same CRM customer; a same-name doctor under no or another CRM id is still refused here.
   await refuseDoctorAlreadyHeld(onBehalfOf, customers);

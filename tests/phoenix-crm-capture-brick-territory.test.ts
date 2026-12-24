@@ -201,7 +201,7 @@ export function runPhoenixCrmCaptureBrickTerritoryTests() {
 // 8. THE CLINIC'S ADDRESS PICKS THE BRICK WHEN IT NAMES ONE OF THE REP'S OWN BRICKS (owner,
 // 2026-12-21: "Address picks the brick").
 //
-// Measured on Mohamed Hamed's Cairo East 1 list (SEAT-AIF-REP-CA3) that evening: three clinics whose
+// Measured on Mohamed Hamdy's Cairo East 1 list (SEAT-AIF-REP-CA3) that evening: three clinics whose
 // Google address named one of his bricks were filed in another, because that brick's centre was a
 // little nearer. The coordinates and centres below are production's, to six and five decimals.
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -278,7 +278,7 @@ function runAddressPicksTheBrickTests() {
 
   // ── 8c. The three clinics, filed where their address says ───────────────────────────────────────
   {
-    // Dr. محمود ربيع عصمت: المطريه's centre 514 m, عين شمس الشرقيه's 596 m.
+    // Dr. محمود ربيع حكمت: المطريه's centre 514 m, عين شمس الشرقيه's 596 m.
     const at = { lat: 30.129368, lon: 31.32086 };
     const address = "8 El-Shaheed Ahmed Esmat, Ain Shams Sharkeya, Ain Shams, Cairo Governorate 4540083, Egypt";
     assert.equal(file(at, null).filed?.brickName, "المطريه", "the defect: without the address the nearer centre wins");

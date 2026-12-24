@@ -86,8 +86,8 @@ its own requisition was open. Two families were added:
   representative who trains in the field stays a representative.
 
 **The effect, measured on the live pool before and after:** 220 attach / 373 keep → **223 / 370**, and
-the Product Manager requisition goes from **0** CVs to **5** — Marco Maher, Heba Magdy, Dr. Wedad
-Samir Harb (Group Product Manager), Ireny Wahba Halim and Waleed Ahmed Sedek; four of them named
+the Product Manager requisition goes from **0** CVs to **5** — Marco Maher, Hoda Magdy, Dr. Wedad
+Samir Hosny (Group Product Manager), Irene Wadie Halim and Waleed Ahmed Sabry; four of them named
 Product Manager as the job they applied for. Nothing widened elsewhere.
 
 **The standing lesson: a seat opened with a new job title needs its family in the same change.**

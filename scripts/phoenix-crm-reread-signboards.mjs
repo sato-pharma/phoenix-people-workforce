@@ -385,7 +385,7 @@ async function main() {
     if (APPLY) {
       // 🔴 THE ROW IS READ BACK. `recordPlaceSignboard` swallows its error by design, so "written"
       // used to be a claim about a call, not about a row — and on 2026-10-09 it printed for all five
-      // places while اسلام عبدالعال still held its old verdict. A write this script cannot prove is
+      // places while اسلام عبدالبر still held its old verdict. A write this script cannot prove is
       // reported as a FAILURE, with the stored verdict beside the one it meant to store.
       const accepted = await recordPlaceSignboard(place.id, check);
       const { data: after, error: afterError } = await db

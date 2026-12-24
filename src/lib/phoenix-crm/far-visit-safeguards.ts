@@ -2,7 +2,7 @@
  * Phoenix CRM — the four safeguards around a customer's place and the visits measured against it, with
  * no I/O (owner, 2026-11-10).
  *
- * WHY THEY EXIST. On 10 November 2026 PD-0005 validated Dr. Doria Darraz indoors, on a stairwell. With
+ * WHY THEY EXIST. On 10 November 2026 PD-0005 validated Dr. Dalia Shaker indoors, on a stairwell. With
  * no sky his phone placed him by nearby Wi-Fi in Moharam Bek — 8.3 km from the clinic in El Raml — and
  * claimed 46 m. The photo's reading and the Capture-location pin were the SAME wrong point, to the seventh
  * decimal, so the two-reading check caught nothing, and 46 m is inside the place's 250 m line. Five minutes
@@ -128,7 +128,7 @@ export function judgeImpossibleLocation(input: {
  * all six fixes"). Until now the door judged the PIN's accuracy alone (`placeReadingsPrecise`) and then
  * fixed the place on the PHOTO's reading whenever that one claimed 250 m or better (`pickPlacePoint`); the
  * gap between the two was only filed, silently, after the save. Measured on production that day: 34 active
- * places hold a pin and a photo reading more than 250 m apart — Kristina Samy 65.9 km, Tharwat Milad
+ * places hold a pin and a photo reading more than 250 m apart — Martina Samy 65.9 km, Raouf Halim
  * 10.1 km, Ashmoun Fever Hospital 869 m with all eight visits at the pin and none at the saved point — and
  * 23 of them were captured AFTER the camera's own cold-reading fix of 22 October.
  *

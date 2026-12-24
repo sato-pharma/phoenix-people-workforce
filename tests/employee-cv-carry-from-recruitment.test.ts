@@ -18,7 +18,7 @@ import {
  * It looks like it could. Every employee has a mobile number and most candidates have one, so an
  * automatic match is four lines of SQL — and it is wrong. Measured on production 2026-09-29: of
  * the 8 employees with no CV whose mobile matched a candidate who had one, on the last 9 digits,
- * THREE were a different person entirely. The National Sales Manager matched "Esraa Mabrouk.".
+ * THREE were a different person entirely. The National Sales Manager matched "Esraa Mahrous.".
  * The CEO matched "AI-0013". A Group Product Manager matched "Youssef hesham Tawfik". One HR
  * person's own mobile matched three separate candidates, because a CV that arrives over WhatsApp
  * carries the number of whoever FORWARDED it, not the applicant's.

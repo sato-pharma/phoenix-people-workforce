@@ -12,7 +12,7 @@ filed that way, and each address names one of his own bricks:
 
 | Doctor | Filed in | Address names | Centre distances |
 | --- | --- | --- | --- |
-| محمود ربيع عصمت | المطريه | Ain Shams Sharkeya → عين شمس الشرقيه | 514 m vs 596 m |
+| محمود ربيع حكمت | المطريه | Ain Shams Sharkeya → عين شمس الشرقيه | 514 m vs 596 m |
 | مجدى عبد العزيز | عين شمس الغربيه | Arab Al Hoson → عرب الحصن | 577 m vs 716 m |
 | عاصم وجيه نجيب | حدائق الزيتون | tomanbay → طومان باى | 428 m vs 547 m |
 

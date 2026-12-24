@@ -11,7 +11,7 @@
  * whose accuracy is unknown or within `PLACE_MAX_ACCURACY_METERS`. A rougher photo keeps the pin, as a
  * new validation would. A moved place and a seat in a polyclinic are never touched.
  * 🔴 A place whose photo sits the far-visit line (`visit_far_meters`) or more from its pin is HELD, never
- * settled here: those are the contradicting readings — Dr Tharwat Milad's photo read 10 km from his door
+ * settled here: those are the contradicting readings — Dr Raouf Halim's photo read 10 km from his door
  * on a cold receiver, and on 22 Oct the owner settled visits at three such places as "the photo's
  * location was the phone's error". They are listed in plan.json as `held` for his own decision.
  *

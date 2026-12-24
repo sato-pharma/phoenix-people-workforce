@@ -268,7 +268,7 @@ export async function runAutomatedPayrollHeldTabTests() {
       year: 2026,
       hrId: "B-156",
       compact: "b-156",
-      name: "Sara Samir",
+      name: "Sawsan Samir",
       reason: "Paid by hand",
       firstPartAlreadyPaid: 19600,
       secondPartWithheld: 8000,
@@ -295,7 +295,7 @@ export async function runAutomatedPayrollHeldTabTests() {
       "stops the same amount being worked up and paid a second time",
   );
   assert.ok(
-    !priorText.includes("Sara Samir"),
+    !priorText.includes("Sawsan Samir"),
     "an earlier month's SETTLED person must NOT be listed as outstanding, or the list becomes noise",
   );
   assert.ok(priorText.includes("August 2026"), "the earlier month must be named, not just implied");

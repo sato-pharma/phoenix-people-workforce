@@ -1,6 +1,6 @@
 "use client";
 
-// Step 2 of the request flow, on the calendar: HR sees the requests waiting for a time ("Mina Masoud
+// Step 2 of the request flow, on the calendar: HR sees the requests waiting for a time ("Mina Mounir
 // sent 2 CVs for Tuesday"), phones the candidates, and gives each CV a real time — which turns it
 // into a booking on both the requester's and the interviewer's calendar. A requester sees their own
 // requests here too, so they can follow what HR has booked.

@@ -28,43 +28,43 @@ function matchedNames(text: string, customers: NamedVisitCustomer[]): string[] {
 // PD-0043, 1 Dec 2026 ("Something else"), and the customers of her own territory the lines come near.
 const YARA_1_DEC = [
   "Prospection in Dikirnis ",
-  "عبدالله المنشاوي ent ",
-  "تامر الحديدي chest ",
+  "عبدالله المنياوي ent ",
+  "تامر الحريري chest ",
   "احمد الجواد chest ",
-  "احمد ابو النجا بيديا ",
+  "احمد ابو الرجا بيديا ",
   "محمد السيد حسن بيديا ",
-  "عمر العتباني بيديا ",
-  "رباب الزهيري بيديا ",
+  "عمر العتماني بيديا ",
+  "رباب الزبيري بيديا ",
   "جمال عبد الخالق بيديا ",
   "محمد علي السيد ent ",
   "محمد طلعت فوده بيديا ",
-  "محمود فرعون بيديا",
+  "محمود قرعون بيديا",
 ].join("\n");
 
 const YARA_LIST = [
-  customer("أحمد عبدالجواد الزر", "Pediatrics"),
-  customer("ابراهيم محمد أبو النجا", "Pediatrics"),
-  customer("عبد الله إبراهيم المنشاوي", "ENT"),
+  customer("أحمد عبدالجواد البر", "Pediatrics"),
+  customer("ابراهيم محمد أبو الرجا", "Pediatrics"),
+  customer("عبد الله إبراهيم المنياوي", "ENT"),
   customer("محمد السيد حسن", "Pediatrics"),
   customer("محمد يس النجار", "Internal Medicine"),
-  customer("محمود السيد فرعون", "Pediatrics"),
-  customer("محمود محمد العتباني", "General Practitioner"),
+  customer("محمود السيد قرعون", "Pediatrics"),
+  customer("محمود محمد العتماني", "General Practitioner"),
   customer("محمود محمد عبدالجواد", "Pediatrics"),
-  customer("مي أحمد الحديدي", "Pediatrics"),
+  customer("مي أحمد الحريري", "Pediatrics"),
 ];
 
 function yarasDoctorsAreFoundAndOnlyThem() {
   const result = matchNamedVisits(YARA_1_DEC, YARA_LIST);
   assert.deepEqual(
     result.matched.map((entry) => entry.customer.name).sort(),
-    ["عبد الله إبراهيم المنشاوي", "محمد السيد حسن", "محمود السيد فرعون"].sort(),
+    ["عبد الله إبراهيم المنياوي", "محمد السيد حسن", "محمود السيد قرعون"].sort(),
     "the three doctors of her list her lines name — a middle name left out and a space in عبد الله are spellings",
   );
   assert.equal(result.ambiguous.length, 0);
   assert.ok(result.notOnList.includes("احمد الجواد chest"), "الجواد is not عبدالجواد, and her Pediatrics doctor is not a chest doctor");
-  assert.ok(result.notOnList.includes("تامر الحديدي chest"), "a shared family name with another first name is someone else");
-  assert.ok(result.notOnList.includes("احمد ابو النجا بيديا"), "ابراهيم محمد أبو النجا is not احمد ابو النجا");
-  assert.ok(result.notOnList.includes("عمر العتباني بيديا"), "nor is محمود محمد العتباني عمر العتباني");
+  assert.ok(result.notOnList.includes("تامر الحريري chest"), "a shared family name with another first name is someone else");
+  assert.ok(result.notOnList.includes("احمد ابو الرجا بيديا"), "ابراهيم محمد أبو الرجا is not احمد ابو الرجا");
+  assert.ok(result.notOnList.includes("عمر العتماني بيديا"), "nor is محمود محمد العتماني عمر العتماني");
   assert.ok(result.notOnList.includes("Prospection in Dikirnis"), "a heading that names nobody stays nobody");
 }
 
@@ -75,7 +75,7 @@ const SAMAA_21_NOV = [
   "Am: مستشفى الصدر",
   "",
   "Pm:",
-  "د أسامة الجندي ",
+  "د أسامة الحصري ",
   "د جمال الخولي ",
   "د فاروق دياب",
   "د أحمد عبد الباسط ",
@@ -86,33 +86,33 @@ const SAMAA_21_NOV = [
 
 function aManagersOwnListComesFirstAndAPharmacyLineNamesOnlyPharmacies() {
   const own = [
-    customer("أسامة الجندي", "Urology", { tier: 0 }),
+    customer("أسامة الحصري", "Urology", { tier: 0 }),
     customer("جمال الخولي", "General Practitioner", { tier: 0 }),
-    customer("محمد سعيد الجندي", "ENT", { tier: 0 }),
+    customer("محمد سعيد الحصري", "ENT", { tier: 0 }),
     customer("مستشفى الصدر", null, { tier: 0 }),
     customer("مستشفى خميس", null, { tier: 0 }),
   ];
   const reach = [
     // The same doctor's namesake on a rep's list she reaches: her own list answers first.
-    customer("أسامة الجندي", "Urology", { key: "rep:osama", tier: 1 }),
+    customer("أسامة الحصري", "Urology", { key: "rep:osama", tier: 1 }),
     customer("شكري", "General Practitioner", { key: "rep:doctor-shoukry", tier: 1 }),
     customer("صيدلية شكري", null, { key: "rep:pharmacy-shoukry", isPharmacy: true, tier: 1 }),
   ];
   const result = matchNamedVisits(SAMAA_21_NOV, [...own, ...reach]);
   assert.deepEqual(
     result.matched.map((entry) => entry.customer.key),
-    ["c:مستشفى الصدر", "c:أسامة الجندي", "c:جمال الخولي", "rep:pharmacy-shoukry"],
+    ["c:مستشفى الصدر", "c:أسامة الحصري", "c:جمال الخولي", "rep:pharmacy-shoukry"],
     "the hospital after its Am: label, the two doctors of HER OWN list (never the namesake she reaches), and the one pharmacy the ص line names",
   );
   assert.ok(!result.matched.some((entry) => entry.customer.key === "rep:doctor-shoukry"), "a pharmacy line never answers with a doctor");
-  assert.ok(!result.matched.some((entry) => entry.customer.name === "محمد سعيد الجندي"), "أسامة الجندي is not محمد سعيد الجندي");
+  assert.ok(!result.matched.some((entry) => entry.customer.name === "محمد سعيد الحصري"), "أسامة الحصري is not محمد سعيد الحصري");
 }
 
 // PD-0034, 14 Nov 2026: a speciality typed onto the name and a Latin typo after an Arabic name.
 function aSpecialityTypedOntoTheNameIsNotPartOfIt() {
-  const text = "Double visit with dr Hassan Area Gharbia 2 (Mahalla) \nتم زياره كل من :\nحازم مسعد Ped\nاحمد راغب Pes\nاكرم خميسPed";
-  const list = [customer("حازم مسعد", "Pediatrics"), customer("أحمد راغب", "Pediatrics"), customer("أكرم خميس", "Pediatrics")];
-  assert.deepEqual(matchedNames(text, list).sort(), ["أحمد راغب", "أكرم خميس", "حازم مسعد"].sort());
+  const text = "Double visit with dr Hassan Area Gharbia 2 (Mahalla) \nتم زياره كل من :\nحازم منجد Ped\nاحمد ناهض Pes\nاكرم خميسPed";
+  const list = [customer("حازم منجد", "Pediatrics"), customer("أحمد ناهض", "Pediatrics"), customer("أكرم خميس", "Pediatrics")];
+  assert.deepEqual(matchedNames(text, list).sort(), ["أحمد ناهض", "أكرم خميس", "حازم منجد"].sort());
 }
 
 function aSentenceIsNeverMinedForNames() {
@@ -132,12 +132,12 @@ function aSentenceIsNeverMinedForNames() {
 }
 
 function twoCandidatesIsNobodyUnlessOneIsTheNameWordForWord() {
-  const twins = [customer("محمود السيد فرعون", "Pediatrics"), customer("محمود علي فرعون", "Pediatrics")];
-  const result = matchNamedVisits("محمود فرعون", twins);
+  const twins = [customer("محمود السيد قرعون", "Pediatrics"), customer("محمود علي قرعون", "Pediatrics")];
+  const result = matchNamedVisits("محمود قرعون", twins);
   assert.deepEqual(result.matched, [], "two doctors fit: neither is credited");
-  assert.deepEqual(result.ambiguous, [{ phrase: "محمود فرعون", names: ["محمود السيد فرعون", "محمود علي فرعون"] }], "and the record says which two");
-  const withExact = [...twins, customer("محمود فرعون", "Pediatrics")];
-  assert.deepEqual(matchedNames("محمود فرعون", withExact), ["محمود فرعون"], "the one written word for word wins");
+  assert.deepEqual(result.ambiguous, [{ phrase: "محمود قرعون", names: ["محمود السيد قرعون", "محمود علي قرعون"] }], "and the record says which two");
+  const withExact = [...twins, customer("محمود قرعون", "Pediatrics")];
+  assert.deepEqual(matchedNames("محمود قرعون", withExact), ["محمود قرعون"], "the one written word for word wins");
 }
 
 function theSpecialityIsAHintThatCanSayNo() {
@@ -148,10 +148,10 @@ function theSpecialityIsAHintThatCanSayNo() {
 }
 
 function aSpaceAndAHamzaAreSpellingsAndANameTwiceIsOneVisit() {
-  const list = [customer("عبد الله إبراهيم المنشاوي", "ENT")];
-  assert.deepEqual(matchedNames("عبد الله المنشاوي", list), ["عبد الله إبراهيم المنشاوي"]);
-  assert.deepEqual(matchedNames("د/ عبدالله المنشاوى", list), ["عبد الله إبراهيم المنشاوي"], "د/, ى and a joined عبدالله");
-  const twice = matchNamedVisits("عبدالله المنشاوي\nعبد الله ابراهيم المنشاوي", list);
+  const list = [customer("عبد الله إبراهيم المنياوي", "ENT")];
+  assert.deepEqual(matchedNames("عبد الله المنياوي", list), ["عبد الله إبراهيم المنياوي"]);
+  assert.deepEqual(matchedNames("د/ عبدالله المنياوى", list), ["عبد الله إبراهيم المنياوي"], "د/, ى and a joined عبدالله");
+  const twice = matchNamedVisits("عبدالله المنياوي\nعبد الله ابراهيم المنياوي", list);
   assert.equal(twice.matched.length, 1, "a customer is visited once a day, however often he is named");
 }
 

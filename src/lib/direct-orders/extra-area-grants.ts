@@ -34,7 +34,7 @@
 const EXTRA_DIRECT_ORDER_AREA_CODES: Readonly<Record<string, readonly string[]>> = {
   // B-76 — Anti Infective District Sales Manager, seat SEAT-AIF-DM-D2 (Delta (2):
   // D21-D24, D26). Owner instruction 2026-08-19: he also covers Alex-BHR, and must be able
-  // to register a pharmacy and raise a direct order there. Alex-BHR stays on Sara Samir's
+  // to register a pharmacy and raise a direct order there. Alex-BHR stays on Sawsan Samir's
   // seat SEAT-AIF-DM-AB, so her district is untouched.
   "B-76": ["AB1", "AB2", "AB3", "AB4", "AB5"],
 };

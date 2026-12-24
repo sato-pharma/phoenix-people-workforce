@@ -31,7 +31,7 @@ import { UNNAMED_MANAGER_LABEL } from "../src/lib/recruitment/person-labels.ts";
  *
  * TWO — THE CV LEFT THE PREVIOUS MANAGER. The send lived in single columns on the candidate row, so
  * sending a CV to a second manager OVERWROTE the first, and the thing overwritten was the record of
- * the send. B-76 was sent Sara Osama AbdAlfattah at 01:44:22 Cairo on
+ * the send. B-76 was sent Salma Osama AbdAlfattah at 01:44:22 Cairo on
  * 2026-08-30 and alerted; the same CV went to PD-0001 at 01:44:53 and B-76's list
  * fell to zero while his alert still named her. Owner, asked directly: "yes a CV can go to two
  * managers".

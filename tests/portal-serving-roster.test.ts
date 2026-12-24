@@ -40,7 +40,7 @@ function stripComments(source: string): string {
 
 export function runPortalServingRosterTests() {
   const directory = [
-    row({ hrId: "B-94", displayName: "Taha Mohamed", jobTitle: "Senior District Manager" }),
+    row({ hrId: "B-94", displayName: "Talaat Mohamed", jobTitle: "Senior District Manager" }),
     row({ hrId: "B-59", displayName: "Giza Centers Rep" }),
     row({ hrId: "PD-0008", displayName: "Imbaba Rep" }),
     row({ hrId: "B-110", displayName: "Hanafi Atef" }),
@@ -155,7 +155,7 @@ export function runPortalServingRosterTests() {
     row({ hrId: "B-300", displayName: "Line Head", jobTitle: "National Sales Manager" }),
     row({ hrId: "B-310", displayName: "Region North Manager", jobTitle: "Regional Sales Manager" }),
     row({ hrId: "B-311", displayName: "Region South Manager", jobTitle: "Employee", positionTitle: "Regional Manager" }),
-    row({ hrId: "B-94", displayName: "Taha Mohamed", jobTitle: "Senior District Manager" }),
+    row({ hrId: "B-94", displayName: "Talaat Mohamed", jobTitle: "Senior District Manager" }),
     row({ hrId: "B-12", displayName: "Another District", jobTitle: "District Sales Manager" }),
     row({ hrId: "B-59", displayName: "Giza Centers Rep" }),
     row({ hrId: "HR-009", displayName: "Youhanna Elkawas", jobTitle: "HR Specialist" }),

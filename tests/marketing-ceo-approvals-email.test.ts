@@ -54,7 +54,7 @@ const directory = [
   // Pedia: DSM → RSM → NSM → CEO.
   // A director above the National Sales Manager proves the walk stops AT the NSM, not at the CEO.
   person("SD", "Sales Director", "Commercial Director", "AA"),
-  person("P-NSM", "Ali Mohamed", "Pedia National Sales Manager", "SD"),
+  person("P-NSM", "Adly Mohamed", "Pedia National Sales Manager", "SD"),
   person("P-RSM", "Hafez Shehata", "Pedia Regional Sales Manager", "P-NSM"),
   person("P-DSM", "Akram Khamis", "Pedia District Sales Manager", "P-RSM"),
   // Anti Infective: DSM → NSM → CEO.
@@ -129,7 +129,7 @@ export function runMarketingCeoApprovalsEmailTests() {
   // ── The manager chain stops after the National Sales Manager ────────────────────────────────────
   assert.deepEqual(
     managersUpToNationalSalesManager("P-DSM", people).map((entry) => entry.name),
-    ["Hafez Shehata", "Ali Mohamed"],
+    ["Hafez Shehata", "Adly Mohamed"],
     "a Pedia District Manager copies the Regional AND the National Sales Manager",
   );
   assert.deepEqual(
@@ -154,7 +154,7 @@ export function runMarketingCeoApprovalsEmailTests() {
   assert.deepEqual(recipients.to.map((entry) => entry.name), ["Abdelnaser El Marina", "Abdelazim El Sadiq"]);
   assert.deepEqual(
     recipients.cc.map((entry) => entry.name),
-    ["Akram Khamis", "Hafez Shehata", "Ali Mohamed", "Amir El Khouly", "Maged El Sally", "Nour Abdelazim", "Dr Atta Gehad", "Omayma Atta", "Kareem Bahaa", "Ragab Sheeba", "Abdelnaser Sharaf", "Hamed Rowaida"],
+    ["Akram Khamis", "Hafez Shehata", "Adly Mohamed", "Amir El Khouly", "Maged El Sally", "Nour Abdelazim", "Dr Atta Gehad", "Omayma Atta", "Kareem Bahaa", "Ragab Sheeba", "Abdelnaser Sharaf", "Hamed Rowaida"],
     "requesters with their chains, then Dr Atta, Omayma Atta, Kareem Bahaa, Ragab Sheeba and Abdelnaser Sharaf, then the sender — nobody twice, To wins over Cc",
   );
   assert.ok(!recipients.cc.some((entry) => entry.hrId === "B-185"), "a Finance person who also requested stays on To only");

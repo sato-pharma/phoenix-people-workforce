@@ -67,7 +67,7 @@ function customer(overrides: Partial<TwinCustomer>): TwinCustomer {
     areaCode: "CA1",
     isTest: false,
     listType: "PM",
-    name: "احمد صبري مشعل",
+    name: "احمد صبري مسفر",
     speciality: null,
     status: "pending",
     validatedAt: null,
@@ -106,7 +106,7 @@ function runMatchTests(): void {
   const cns = customer({});
   const pedia = validated({ seatId: "pedia-ca1", lineCode: "pedia" });
   assert.equal(twin(cns, pedia), true, "one name, one area, one list, two lines: one doctor");
-  assert.equal(twin(cns, validated({ seatId: "pedia-ca1", lineCode: "pedia", name: "احمد صبري مشعل حسن" })), true, "a three-word name opening a longer one is the same name");
+  assert.equal(twin(cns, validated({ seatId: "pedia-ca1", lineCode: "pedia", name: "احمد صبري مسفر حسن" })), true, "a three-word name opening a longer one is the same name");
   assert.equal(twin(cns, validated({ seatId: "pedia-ca2", lineCode: "pedia", areaCode: "CA2" })), false, "another area is somebody else");
   assert.equal(twin(cns, validated({ seatId: "cns-ca1b", lineCode: "cns" })), false, "the same line is never a twin, even on another seat");
   assert.equal(twin(cns, validated({ seatId: "pedia-ca1", lineCode: "pedia", listType: "AM" })), false, "an AM hospital is not a PM clinic");
@@ -195,22 +195,22 @@ function runShareTests(): void {
     const source = validated({ seatId: "pedia-ca1", lineCode: "pedia" });
     assert.equal(planLineTwinShares({ customers: [waiting, source], places: [place(source, {})] }).shares.length, 1);
   }
-  assert.equal(skipOf(customer({ name: "مصطفي مصطفي شلش" })), "needs_full_name", "a doubled name is asked for again, never validated");
+  assert.equal(skipOf(customer({ name: "مصطفي مصطفي قلش" })), "needs_full_name", "a doubled name is asked for again, never validated");
   {
-    const second = validated({ seatId: "pedia-ca1b", lineCode: "pedia", name: "احمد صبري مشعل" });
+    const second = validated({ seatId: "pedia-ca1b", lineCode: "pedia", name: "احمد صبري مسفر" });
     assert.equal(skipOf(customer({}), [second], [place(second, { at: north(3000) })]), "two_on_one_line");
   }
   {
     const waiting = customer({});
-    const one = validated({ seatId: "pedia-ca1", lineCode: "pedia", name: "احمد صبري مشعل حسن" });
-    const two = validated({ seatId: "ai-ca1", lineCode: "anti_infective", name: "احمد صبري مشعل علي" });
+    const one = validated({ seatId: "pedia-ca1", lineCode: "pedia", name: "احمد صبري مسفر حسن" });
+    const two = validated({ seatId: "ai-ca1", lineCode: "anti_infective", name: "احمد صبري مسفر علي" });
     const plan = planLineTwinShares({ customers: [waiting, one, two], places: [place(one, {}), place(two, {})] });
     assert.equal(plan.shares.length, 0);
     assert.equal(plan.skipped[0]?.reason, "two_doctors", "a short name opening two different men is left alone");
   }
   {
     const first = customer({});
-    const again = customer({ name: "احمد صبري مشعل" });
+    const again = customer({ name: "احمد صبري مسفر" });
     const source = validated({ seatId: "pedia-ca1", lineCode: "pedia" });
     const plan = planLineTwinShares({ customers: [first, again, source], places: [place(source, {})] });
     assert.equal(plan.shares.length, 0);

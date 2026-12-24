@@ -87,7 +87,7 @@ export function runPayrollHoldConfirmStepReasonTests() {
   assert.doesNotThrow(
     () =>
       assertHoldReasonsPresent(
-        holdCandidatesFromStepRows([{ hrId: "B-156", fullName: "Sara Samir", onHold: true, reason: carried.reason }]),
+        holdCandidatesFromStepRows([{ hrId: "B-156", fullName: "Sawsan Samir", onHold: true, reason: carried.reason }]),
       ),
     "a hold explained by last month confirms without retyping — carry-forward satisfies the rule",
   );

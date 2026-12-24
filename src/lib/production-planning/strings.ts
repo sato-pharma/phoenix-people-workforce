@@ -21,7 +21,7 @@
  *   3. Noun phrases for headings, so nothing has to agree with anybody.
  *   4. Impersonal passive for outcomes. `تم الحفظ` / `تعذّر الحفظ`, never `حفظت` or `لم تحفظ`.
  *
- * The actor is named as a PERSON where one has to appear — `آخر تعديل — سحر خليل` — which carries no
+ * The actor is named as a PERSON where one has to appear — `آخر تعديل — الاسم الأول والأخير` — which carries no
  * grammatical gender at all and is also more useful than a pronoun.
  *
  * ── Latin digits, deliberately ───────────────────────────────────────────────────────────────────

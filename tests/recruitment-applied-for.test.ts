@@ -104,7 +104,7 @@ export async function runRecruitmentAppliedForTests() {
     "Job applications",
     "Bassem cv",
     "Amr cv",
-    "Fawzy Elsaid Fawzy C.V.",
+    "Fathy Elsaid Fathy C.V.",
     "Cv for Thabo Nkosi",
     "Fwd: Job Inquiry - Anil Kumar Bhat",
     "Bahgat CV PDFF.pdf",
@@ -184,7 +184,7 @@ export async function runRecruitmentAppliedForTests() {
   assert.equal(cleanJobTitle("Nader_Bahgat_District_Sales_Manager_CV.pdf"), "District Sales Manager");
   assert.equal(cleanJobTitle("Wagih_Sorour_Senior_Accountant.pdf"), "Senior Accountant");
   assert.equal(
-    cleanJobTitle(":: Nabil Abd El Rasoul - CV :: HR-Recruitment Consultant / Talent Acquisition Consultant ::"),
+    cleanJobTitle(":: Nabil Abd El Raouf - CV :: HR-Recruitment Consultant / Talent Acquisition Consultant ::"),
     "Talent Acquisition Consultant",
   );
   // "Hamdy" is not in the qualifier vocabulary, which is the whole reason the row above reads
@@ -321,7 +321,7 @@ export async function runRecruitmentAppliedForTests() {
   const tightened: Array<[string, string]> = [
     ["Application NSM sales", "NSM sales"],
     ["Application for Accounting Position – Fouad El Kaldas", "Accounting"],
-    ["Application for Office Coordinator Position – Amira Lotfy", "Office Coordinator"],
+    ["Application for Office Coordinator Position – Amira Lamie", "Office Coordinator"],
     ["Application for Office Coordinator – Nada Saad Kamal", "Office Coordinator"],
     ["District Manager for Upper Egypt 2", "District Manager for Upper Egypt"],
     // An underscore is a word character, so there is no \b between "Resume" and "_National" and the
@@ -336,11 +336,11 @@ export async function runRecruitmentAppliedForTests() {
     ["Medical representative vacancy.( Beni suef)", "Medical representative (Beni suef)"],
     ["Michael'Cv National sales manager", "National sales manager"],
     ["My c.v / District manager upperegypt", "District manager upperegypt"],
-    ["National Sales Manager (Tarek Zohny)", "National Sales Manager"],
+    ["National Sales Manager (Tarek Zaky)", "National Sales Manager"],
     ["National sales Manager -  Tamer Farid CV", "National sales Manager"],
     ["National sales Manager- 15 yrs of exp in UAE in all the channels.", "National sales Manager"],
     ["Zaher halawa cv District manager upper Egypt", "District manager upper Egypt"],
-    ["Product manager vacancy ,Nourhan Fathy", "Product manager"],
+    ["Product manager vacancy ,Nourhan Fikry", "Product manager"],
     ["WAFAA-SARHAN-Application for medical representative position-Minya", "medical representative Minya"],
     ["Re: R&D Internship Request (August–October 2026) – Sato Pharma", "R&D Internship"],
     ["Senior medical rep menofia 1", "Senior medical rep menofia"],

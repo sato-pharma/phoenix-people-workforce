@@ -11,7 +11,7 @@ import { stripComments } from "./support/comment-strip.ts";
 /**
  * ONE LIST DECIDES WHO IS LEFT OUT OF A SALES ANNOUNCEMENT, AND BOTH SENDERS READ IT.
  *
- * The owner asked on 2026-08-08 that Sara Samir Jacoub Yohana not be mailed the Monthly Closing
+ * The owner asked on 2026-08-08 that Sawsan Samir Jacoub Yohana not be mailed the Monthly Closing
  * publish while she is on long vacation, and on 2026-09-09 he extended the same decision to the
  * weekly upload notification. Her seat, HR record, employment status and vacancy are untouched and
  * must stay that way — this is a mailing decision about a person, not an HR change.
@@ -49,7 +49,7 @@ export function runSalesNotificationExclusionsTests() {
   // ── The decision itself ──────────────────────────────────────────────────────────────────────
   assert.ok(
     salesNotificationExclusions().includes("B-156"),
-    "Sara Samir stays excluded from sales announcements until the owner says she is back",
+    "Sawsan Samir stays excluded from sales announcements until the owner says she is back",
   );
 
   // ── Matched on the canonical key, never the literal string ───────────────────────────────────

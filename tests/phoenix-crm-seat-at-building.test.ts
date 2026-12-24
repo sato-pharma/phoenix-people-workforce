@@ -15,7 +15,7 @@ import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 // A rep seats a customer in a polyclinic only while standing in that building (owner, 3 Nov 2026, chose
 // "Refuse at seating", amending his own 2026-10-09 "no location").
 //
-// B-95's Dr Farid Shawky was seated in a look-alike building 3.9 km from the door
+// B-95's Dr Fouad Shakir was seated in a look-alike building 3.9 km from the door
 // they stood at, and from then on the far-visit rule refused every visit at the real door.
 //
 // What this pins, each on the real coordinates of that afternoon:
@@ -29,7 +29,7 @@ import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 
 const FAR_METERS = 300;
 
-/** عيادات الحصري, Hossary Station: the building Dr Farid Shawky was seated in. */
+/** عيادات الحصري, Hossary Station: the building Dr Fouad Shakir was seated in. */
 const HOSSARY_STATION: ValidatedPlaceReading = {
   id: "412fb041-0000-4000-8000-000000000000",
   lat: 29.9732,

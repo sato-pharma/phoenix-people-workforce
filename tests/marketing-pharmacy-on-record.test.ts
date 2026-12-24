@@ -35,7 +35,7 @@ const code = (over: Row = {}): Row => ({
   master_match_kind: null, reference_id: null, reference_status: "matched", ...over,
 });
 const customer = (over: Row = {}): Row => ({
-  id: CUSTOMER_ID, customer_code: "MKT-HCP-1", display_name: "عمرو درويش محمد", customer_type: "clinic", active: true, area_id: 5, line_id: 1, owner_hr_id: "REP-1",
+  id: CUSTOMER_ID, customer_code: "MKT-HCP-1", display_name: "عمرو دربيل محمد", customer_type: "clinic", active: true, area_id: 5, line_id: 1, owner_hr_id: "REP-1",
   manager_hr_id: "DM-1", evidence_status: "complete", evidence_photo_name: "phoenix-crm-place-place-1.jpg", validation_status: "pending", validated_by_hr_id: null,
   captured_latitude: 31.2156, captured_longitude: 29.9553, merged_into_customer_id: null, phoenix_crm_customer_id: null, created_at: "2026-12-01T10:00:00+00:00", ...over,
 });
@@ -222,7 +222,7 @@ export async function runMarketingPharmacyOnRecordTests() {
     const world = standIn({ marketing_customer_pharmacies: [], marketing_customers: [customer({ evidence_photo_name: null, evidence_status: "missing" })], ...over });
     let statuses: string[] = [];
     await withPostgrestStandIn(world, async () => {
-      const input = { customers: [{ ...capture, customerType: "clinic", displayName: "عمرو درويش محمد", existingCustomerId: CUSTOMER_ID, pharmacies: [{ existingPharmacyId: "pharmacy-1", ...pharmacy }] }] };
+      const input = { customers: [{ ...capture, customerType: "clinic", displayName: "عمرو دربيل محمد", existingCustomerId: CUSTOMER_ID, pharmacies: [{ existingPharmacyId: "pharmacy-1", ...pharmacy }] }] };
       statuses = (await createMarketingValidationRecord(input as unknown as MarketingValidationInput, REP, { employeeRows })).map((row) => row.validationStatus);
     });
     return { pharmacy: world.tables.marketing_pharmacies[0], statuses };
@@ -247,7 +247,7 @@ export async function runMarketingPharmacyOnRecordTests() {
     marketing_pharmacy_distributor_codes: [code(), code({ id: "code-2", normalized_pharmacy_code: "9902", pharmacy_id: "pharmacy-2" })],
   });
   await withPostgrestStandIn(alreadyLinkedFar, async () => {
-    await createMarketingValidationRecord({ customers: [{ ...capture, customerType: "clinic", displayName: "عمرو درويش محمد", existingCustomerId: CUSTOMER_ID, pharmacies: [{ existingPharmacyId: "pharmacy-1" }] }] } as unknown as MarketingValidationInput, REP, { employeeRows });
+    await createMarketingValidationRecord({ customers: [{ ...capture, customerType: "clinic", displayName: "عمرو دربيل محمد", existingCustomerId: CUSTOMER_ID, pharmacies: [{ existingPharmacyId: "pharmacy-1" }] }] } as unknown as MarketingValidationInput, REP, { employeeRows });
     const far = alreadyLinkedFar.tables.marketing_customer_pharmacies.find((row) => row.id === "link-2");
     assert.equal(far?.validation_status, "pending", "a far pharmacy he was already linked to is not released by his photo");
     assert.equal(far?.validation_notes, MARKETING_PAST_LIMIT_NOTE);
@@ -260,7 +260,7 @@ export async function runMarketingPharmacyOnRecordTests() {
     const world = standIn(over);
     for (const row of world.tables.marketing_customers) row.owner_hr_id = "DM-1";
     await withPostgrestStandIn(world, async () => {
-      const input = { onBehalfOfHrId: "DM-1", customers: [{ capturedAt: capture.capturedAt, capturedLatitude: capture.capturedLatitude, capturedLongitude: capture.capturedLongitude, customerType: "clinic", displayName: "عمرو درويش محمد", existingCustomerId: CUSTOMER_ID, pharmacies: [{ existingPharmacyId: "pharmacy-1", ...pharmacy }] }] };
+      const input = { onBehalfOfHrId: "DM-1", customers: [{ capturedAt: capture.capturedAt, capturedLatitude: capture.capturedLatitude, capturedLongitude: capture.capturedLongitude, customerType: "clinic", displayName: "عمرو دربيل محمد", existingCustomerId: CUSTOMER_ID, pharmacies: [{ existingPharmacyId: "pharmacy-1", ...pharmacy }] }] };
       await createMarketingValidationRecord(input as unknown as MarketingValidationInput, DESK, { employeeRows });
     });
     return (id: string) => world.tables.marketing_customer_pharmacies.find((row) => row.id === id)?.validation_status;

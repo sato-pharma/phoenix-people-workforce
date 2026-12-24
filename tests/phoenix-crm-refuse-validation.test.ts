@@ -107,7 +107,7 @@ function checkService(): void {
 
   // 🔴 A SEND-BACK KEEPS EVERY VISIT'S EARLIER DISTANCE (owner, 19 Nov 2026: "Keep earlier distances").
   // Both reject paths used to measure all of the customer's visits again against the places he had left,
-  // which turned a doctor's visits at the refused clinic "far" from his second one (ماريان مدحت كرم 4,
+  // which turned a doctor's visits at the refused clinic "far" from his second one (مارلين مدحت كرم 4,
   // اسامة سعيد عبدالوهاب 10, put back from a backup by hand). Neither measures anything now.
   assert.doesNotMatch(refuse, /restampVisitLocations/, "a hand refusal measures none of the customer's visits again");
   const decide = functionBody(service, "decideValidationReview");

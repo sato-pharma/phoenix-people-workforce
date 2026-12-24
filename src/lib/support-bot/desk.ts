@@ -491,7 +491,7 @@ async function answerFix(turn: Turn, conversation: SupportConversation, heard: H
 
 // ── The assistant: a real conversation (owner, 9 Dec 2026) ──
 //
-// "The bot ask him what the problem you are facing … I cannot validate Dr. Muhammad Morsi … and then the bot go
+// "The bot ask him what the problem you are facing … I cannot validate Dr. Muhammad Borsi … and then the bot go
 // with him step by step, click by click, with links." Once a message is about validating a customer — or is a
 // manager's question about the published closing — the ticket moves into the assistant's conversation, and every
 // message after it is answered by Claude from what Phoenix reads for it at that moment (assistant.ts). The checks

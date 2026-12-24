@@ -10,7 +10,7 @@ import { stripComments } from "./support/comment-strip.ts";
 // The owner's instruction (2026-08-19) was explicit: let B-76 raise a direct order in
 // Alex-BHR, and change nothing else. The tempting fix — re-pointing AB1-AB5 at his seat in
 // `au.line_area_map` — is exactly what "nothing else" rules out: that unique index allows one
-// district manager per area, so it would have taken Alex-BHR off Sara Samir's seat and moved her
+// district manager per area, so it would have taken Alex-BHR off Sawsan Samir's seat and moved her
 // sales attribution, targets, incentive scope and approval chain with it.
 //
 // So the grant lives outside the seat map, and these assertions are what keep it there. The blast

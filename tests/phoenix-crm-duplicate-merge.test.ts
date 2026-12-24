@@ -60,7 +60,7 @@ function checkKeepRule(): void {
   assert.ok(!crowded.ok && crowded.refused === "too_many_places", "the five-place cap holds");
   const moved = planMerge([row({ activePlaces: 1, validatedAt: "2026-10-03T08:00:00Z" }), row({ hasMoves: true })]);
   assert.ok(!moved.ok && moved.refused === "loser_has_moves", "move history is never rewritten");
-  // 23 Nov 2026: the two أحمد محمد الصباغ on B-7's list (Kafr El Bagour, Sers El Layan) were
+  // 23 Nov 2026: the two أحمد محمد الطباخ on B-7's list (Kafr El Bagour, Sers El Layan) were
   // re-merged by the 13 November bulk run a month after the owner split them. His split is final.
   const split = planMerge([row({ activePlaces: 1, validatedAt: "2026-10-03T08:00:00Z" }), row({ ownerSplit: true })]);
   assert.ok(!split.ok && split.refused === "owner_split_them", "two people the owner split are never merged again");

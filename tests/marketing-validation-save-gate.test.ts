@@ -56,7 +56,7 @@ function customer(overrides: Partial<SaveGateCustomer> = {}): SaveGateCustomer {
   return {
     capture: emptyCapture(),
     customerComplete: false,
-    name: "د. احمد محارب",
+    name: "د. احمد مجاور",
     pharmacies: [pharmacy()],
     ...overrides,
   };
@@ -206,7 +206,7 @@ export async function runMarketingValidationSaveGateTests() {
     },
     {
       customers: [customer()],
-      expect: /Pin "د\. احمد محارب"'s location on the map\./,
+      expect: /Pin "د\. احمد مجاور"'s location on the map\./,
       isDeskMode: true,
       what: "desk mode with no customer pin",
     },

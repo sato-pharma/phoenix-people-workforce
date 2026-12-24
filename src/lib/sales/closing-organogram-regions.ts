@@ -55,8 +55,8 @@ export type DirectSubmitterRow = {
 };
 
 /**
- * Match key for a name typed free-hand into a spreadsheet. Sheets carry a short form ("احمد نشأت")
- * while the employee master holds the full one ("احمد نشأت على أحمد"), so only the first two names
+ * Match key for a name typed free-hand into a spreadsheet. Sheets carry a short form ("احمد بهجت")
+ * while the employee master holds the full one ("احمد بهجت على أحمد"), so only the first two names
  * are compared. Arabic spelling varies by keyboard, so alef/hamza forms, ya/alef-maqsura,
  * ta-marbuta and diacritics are all folded together first.
  *

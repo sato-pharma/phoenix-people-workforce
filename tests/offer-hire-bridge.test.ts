@@ -38,7 +38,7 @@ export function runOfferHireBridgeTests() {
   };
 
   const offer = {
-    candidateName: "Abdallah Saad",
+    candidateName: "Abdallah Raouf",
     // The LETTER's form, which is what the column actually holds — every one of the 28 offers on
     // production reads like this, not like an ISO date.
     startDate: "01 October 2026",
@@ -63,7 +63,7 @@ export function runOfferHireBridgeTests() {
 
   // ── 2 · With a seat, the whole hire is filled in ────────────────────────────────────────────
   const withSeat = buildOfferHireDraft({ offer, vacancy: seat });
-  assert.equal(withSeat.fullName, "Abdallah Saad");
+  assert.equal(withSeat.fullName, "Abdallah Raouf");
   assert.equal(withSeat.hireDate, "2026-10-01");
   // The NET, corrected 2026-09-29 — this pinned `grossSalary` for half a day and that was wrong.
   // The letter's total monthly package is take-home; the Employee Master derives gross ABOVE it.
@@ -84,7 +84,7 @@ export function runOfferHireBridgeTests() {
   // of three lines' Medical Representative seats in the same area, and the hire would close the
   // wrong vacancy with no error anywhere.
   const withoutSeat = buildOfferHireDraft({ offer, vacancy: null });
-  assert.equal(withoutSeat.fullName, "Abdallah Saad", "the person is still carried");
+  assert.equal(withoutSeat.fullName, "Abdallah Raouf", "the person is still carried");
   assert.equal(withoutSeat.hireDate, "2026-10-01", "so are the terms");
   assert.equal(withoutSeat.netSalary, "18000");
   for (const key of ["areaId", "departmentId", "lineId", "managerHrId", "positionId", "regionName"] as const) {
@@ -202,7 +202,7 @@ export function runOfferHireBridgeTests() {
   //
   // Lives in this file rather than one of its own because it is the same row of controls and the
   // same hole: "withdrawn" has been a valid status and an accepted PATCH value since the module
-  // shipped, and NOTHING ever sent it — so Abdallah Saad's SP-HR-MR-2026-025 was withdrawn by a
+  // shipped, and NOTHING ever sent it — so Abdallah Raouf's SP-HR-MR-2026-025 was withdrawn by a
   // hand-written row on production on 2026-09-29, as were the five withdrawn offers before it.
   //
   // Counted on both surfaces, like Add employee above: the desktop table and the phone card are two

@@ -1,7 +1,7 @@
 // Phoenix Support — finding the customer a rep names, in the rep's OWN List. Pure: no I/O (the read is
 // assistant-live.ts).
 //
-// Owner, 9 Dec 2026: "I cannot validate Dr. Muhammad Morsi" → the bot finds that doctor and walks the rep
+// Owner, 9 Dec 2026: "I cannot validate Dr. Muhammad Borsi" → the bot finds that doctor and walks the rep
 // through, "with links". His pick the same day: "Yes, his own list only" — the bot reads only what the rep's own
 // List screen already shows him (`loadTerritoryList`, which is blinded for a rep by `blindTerritoryList`), and
 // from that only the name, AM or PM, where the customer stands in the List's own words, the reason on a Validate

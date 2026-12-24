@@ -1082,7 +1082,7 @@ export async function getRepsListForAgent(
   // the "confirmed by more than one rep" term can never fire on precisely the contacts where a
   // second observer actually exists — the shared ones. The board then said both things at once: a
   // violet row naming the other rep, and a popup underneath it reading "only one rep has ever
-  // checked in here". Measured 2026-09-01: doctor حمادة الشهالي is rows 95283 (14 visits) and 100196
+  // checked in here". Measured 2026-09-01: doctor حمادة الشمالي is rows 95283 (14 visits) and 100196
   // (12 visits) under two different reps, and 374 shared contacts are in that shape.
   //
   // Fetched only for the rows that actually MATCHED, not for every identity candidate — that is a

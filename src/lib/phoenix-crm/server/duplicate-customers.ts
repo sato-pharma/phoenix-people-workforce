@@ -91,12 +91,12 @@ export type DuplicateCustomerView = {
  * DIFFERENCE IS 24 REAL PEOPLE. `identityNameKey` folds through `placeNameKey`, which is built for
  * PLACES — it treats emphatic consonants as interchangeable, which is right for a pharmacy's
  * signboard and catastrophic for a person: measured on production 2026-10-02 it collapses
- * **محمود اسماعيل into محمد اسماعيل**, **محمود هجرس into محمد هجرس** and **محمد سعيد into محمد
+ * **محمود اسماعيل into محمد اسماعيل**, **محمود هدرس into محمد هدرس** and **محمد سعيد into محمد
  * سعد** — different doctors, each of whom this page would have invited the SFE to delete. It
  * returned **52 groups over 106 rows** where only a handful were real.
  *
  * `normalizeContactName` returns **28 groups over 56 rows**, and it still catches the variant that
- * actually matters here — **احمد شلبى / احمد شلبي**, the ى-versus-ي ending that raw text misses
+ * actually matters here — **احمد زغبى / احمد زغبي**, the ى-versus-ي ending that raw text misses
  * (23 groups). That is the bar: the same name spelled two ways, never two names that rhyme.
  *
  * 🔴 A ONE-WORD NAME IS NOT EVIDENCE, and that is the identity engine's rule rather than a new one

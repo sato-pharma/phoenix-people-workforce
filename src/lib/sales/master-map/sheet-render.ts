@@ -94,7 +94,7 @@ const ROW_HEIGHT = { area: 30, base: 21, line: 34, region: 38 } as const;
 /**
  * Width of one district-manager column, wide enough for the longest real name.
  *
- * Measured on production: 47 characters ("Mahmoud El Husseinin Elemam Moslam El Husseinin"), 56
+ * Measured on production: 47 characters ("Mahmoud El Hassanein Elsayed Mostafa El Husseinin"), 56
  * with the " (acting)" suffix. These columns sit next to each other and are all populated, so
  * OVERFLOW_CELL cannot save a narrow one — a neighbour with text in it clips the overflow, and the
  * owner's rule is that a name is never cut off.

@@ -106,7 +106,7 @@ export function specialityFamily(value: string | null | undefined): string | nul
 
 /**
  * Whether two name word lists are one name: the same words, or — when the shorter has three words or
- * more — the shorter opening the longer ("احمد صبري مشعل" and "احمد صبري مشعل حسن"). A two-word name is
+ * more — the shorter opening the longer ("احمد صبري مسفر" and "احمد صبري مسفر حسن"). A two-word name is
  * matched only whole: "محمد احمد" opens far too many other names to be evidence.
  */
 export function sameName(left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean {

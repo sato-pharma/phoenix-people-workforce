@@ -39,7 +39,7 @@ import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The four safeguards around a customer's place (owner, 2026-11-10: "how to avoid these issues so they
-// never happen again?" — he chose all four), after PD-0005 validated Dr. Doria Darraz on a stairwell:
+// never happen again?" — he chose all four), after PD-0005 validated Dr. Dalia Shaker on a stairwell:
 // his phone placed him by Wi-Fi in Moharam Bek, 8.3 km from the clinic in El Raml, five minutes after his
 // own visit had saved in El Raml, and every visit to her was refused at her door — 51 times.
 //
@@ -51,7 +51,7 @@ import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in
 //   D · an account (AM) is refused only past 500 m; a clinic keeps the settings' 300 m.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** PD-0005's own 13:06 reading at Al Hilal Hospital, El Raml — where Dr. Doria Darraz's place now sits. */
+/** PD-0005's own 13:06 reading at Al Hilal Hospital, El Raml — where Dr. Dalia Shaker's place now sits. */
 const EL_RAML = { lat: 31.2317209, lon: 29.9713254 };
 /** A point about 8 km south-west of it: where an indoor Wi-Fi guess put him. */
 const MOHARAM_BEK = { lat: 31.185, lon: 29.905 };

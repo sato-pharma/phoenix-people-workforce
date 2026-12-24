@@ -237,7 +237,7 @@ function isOneShop(left: NearbyPharmacyCandidate, right: NearbyPharmacyCandidate
 }
 
 /**
- * Two lists rarely spell one shop the same way: "علياء شاكر" and "صيدليات د/علياء شاكر" stand at one door.
+ * Two lists rarely spell one shop the same way: "لمياء شاكر" and "صيدليات د/لمياء شاكر" stand at one door.
  * The shorter name's words must all be in the longer one, and there must be two of them: a single word is
  * a family name half a street shares, so that one must match whole.
  */

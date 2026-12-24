@@ -2733,7 +2733,7 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
       throw validationError(parsed.error);
     }
     // 🔴 A READING THE REP COULD NOT HAVE REACHED IS NEVER A CUSTOMER'S PLACE (owner, 2026-11-10,
-    // far-visit-safeguards.ts — PD-0005's Dr. Doria Darraz was saved 8.3 km off from an indoor Wi-Fi
+    // far-visit-safeguards.ts — PD-0005's Dr. Dalia Shaker was saved 8.3 km off from an indoor Wi-Fi
     // guess, five minutes after his own visit in El Raml). The rep's own validation only; a manager
     // validating beside him keeps today's door, as his seating does above.
     const captured = {

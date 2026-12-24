@@ -158,7 +158,7 @@ export function runPhoenixCrmVisitFarRefusalTests() {
   // ── 1b · The PIN, not the point the validation settled on (2026-10-22) ──────────────────────────
   // The owner's 2026-10-21 pick names "the photograph's anchor or the place's own validated PIN". The
   // first cut measured `lat`/`lon`, which hold the PHOTOGRAPH whenever its accuracy figure was the sharper
-  // one — so on those places the pin was never measured at all. Ahmed Sabry Mashaal's place, as stored:
+  // one — so on those places the pin was never measured at all. Ahmed Sabry Mesfer's place, as stored:
   // the photograph (±13.4 m) is the point, the pin (±18.4 m) sits 441 m away, and every later visit
   // stood 7 m from the pin.
   const settledOnPhoto = place({
