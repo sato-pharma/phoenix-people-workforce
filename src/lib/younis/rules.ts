@@ -356,6 +356,23 @@ export function shapeYounisRow(source: YounisDoctorSource, month: { inProgress: 
 }
 
 /**
+ * What a viewer reads of one territory: whose name it carries, and whether it is his OWN month. A manager reads the
+ * people under him. The seat he works himself — an acting District Manager covering a rep's area — is his own month, so
+ * he gets the rep's copy of it, without the notes (the owner's word, 24 Dec 2026). A Medical Rep (`ownOnly`)
+ * is offered the seats he sits on and no other. Null when the territory is not the viewer's to open.
+ */
+export function younisSeatFor(
+  people: readonly string[],
+  viewer: { is: (hrId: string) => boolean; canOpen: (hrId: string) => boolean; ownOnly: boolean },
+): { people: string[]; own: boolean } | null {
+  const others = people.filter((hrId) => !viewer.is(hrId));
+  if (!viewer.ownOnly && others.some(viewer.canOpen)) return { own: false, people: others };
+  // Named with him alone, even while a handover has two people on the seat.
+  const self = people.filter(viewer.is);
+  return self.length > 0 ? { own: true, people: self } : null;
+}
+
+/**
  * A rep's own row: the same visits, planned number, frequency and days between — without the note and the "back inside a
  * week" marks, which judge how he spaced them and are a manager's (Phoenix CRM golden rule #1).
  */
