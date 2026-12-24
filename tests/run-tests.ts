@@ -2012,6 +2012,7 @@ import { runOutstationExpenseApprovalStateMetricsTests } from "./outstation-expe
 import { runIncentiveSemesterWindowTests } from "./incentive-semester-window.test.ts";
 import { runIncentiveSalaryMonthTests } from "./incentive-salary-month.test.ts";
 import { runIncentiveRepOwnMonthsTests } from "./incentive-rep-own-months.test.ts";
+import { runIncentiveBoardTests } from "./incentive-board.test.ts";
 
 import { runPediaSplitIncentiveTests } from "./pedia-split-incentive.test.ts";
 
@@ -7581,6 +7582,7 @@ await runTest(
 
 await runTest("incentive semester window (the CALENDAR semester, the same one for every rep; Semester 1 stays closed rather than restated; a rep with no data still gets a named provisional window)", runIncentiveSemesterWindowTests);
 await runTest("incentive salary month (a finished semester is worked out on the month the Super Admin chose for everyone, read from each person's own payslip; not chosen, no payslip and a failed read each say so; the change is recorded or put back)", runIncentiveSalaryMonthTests);
+await runTest("the Incentives board: a rep's row is the rep's own tab, a line's figure is the published closing and the two are never added, the filters, and the Super Admin alone (owner, 24 Dec 2026)", runIncentiveBoardTests);
 await runTest("a rep's incentive counts the rep's own months against the whole semester's target (the previous rep's sales never count; a line change counts each month on the line worked; a failed read shows no figure)", runIncentiveRepOwnMonthsTests);
 
 await runTest("Pedia split incentive (two halves SUMMED, never a 2x2 gate; it reduces exactly to the single rule when the two achievements agree; outsource is never scored on its own; the locked 2026 curve is called, not copied)", runPediaSplitIncentiveTests);

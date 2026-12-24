@@ -124,7 +124,7 @@ fold splits off is in its parent's group by itself.
 | `payroll-automated` — Payroll — the automated payroll run | `src/lib/automated-payroll/**` and 3 more |
 | `payroll-disputes` — Payroll — disputes and the Dispute Center | `src/lib/dispute-center/**` and 3 more |
 | `payroll-files` — Payroll — the files that leave, and their download record | `src/lib/automated-payroll/{download-log,bank-file-downloads}.ts` and 3 more |
-| `incentives` — Incentives and targets payout | `src/lib/incentives/**` and 2 more |
+| `incentives` — Incentives and targets payout | `src/lib/incentives/**` and 3 more |
 | `expenses` — Expenses and outstation trips | `src/lib/outstation/**` and 5 more |
 | `expenses-approvals` — Expenses — the Expense Approvals desk | `src/lib/outstation/approvals/**` and 5 more |
 | `expenses-capture` — Expenses — a trip's photos, odometer and journey stops | `src/lib/outstation/{journey-stop-location,journey-stop-rules,admin-stop-notice,blank-frame,blank-frame-server,photo-frame,evidence-photo-inspection,evidence-waiver,departure-evidence,departure-location-refusals,departure-photo-location,capture-timeliness,captured-location,captured-coordinates,odometer-refusal-memory,odometer-scan,odometer-scan-rules,car-evidence,car-evidence-storage,dm-confirm-location}.ts` and 7 more |

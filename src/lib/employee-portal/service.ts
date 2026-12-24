@@ -1259,6 +1259,84 @@ async function fetchPortalPayslips(hrId: string, onUnread?: () => void): Promise
   return lists.flat().sort((left, right) => period(right) - period(left));
 }
 
+export type IncentiveSalaryInputs = {
+  fixedSalary: FixedSalaryReference;
+  /** The payslips of the asked month, newest first. Empty when no month was asked for. */
+  payslips: PortalPayrollRecord[];
+};
+
+/**
+ * The salary the Incentive tab works one person's figure out on, for MANY people in two reads: today's fixed
+ * salary through `resolveFixedSalaryReference`, and the payslips of one month through the payslip mapper.
+ * The Incentives board (src/lib/incentives/incentive-board-page.ts) reads it, so its EGP cannot follow a
+ * second rule. Keyed by HR id as given. A failed read THROWS: a salary is never guessed for a whole board.
+ */
+export async function loadIncentiveSalaryInputs(input: {
+  employees: readonly EmployeeDirectoryRow[];
+  payslipMonth: string | null;
+}): Promise<Map<string, IncentiveSalaryInputs>> {
+  const supabase = getSupabaseAdmin();
+  const [year, month] = (input.payslipMonth ?? "").split("-").map(Number);
+  const [structures, payslips] = await Promise.all([
+    supabase
+      .from("employee_salary_structure")
+      .select("employee_hr_id,base_salary,cost_of_living,fuel_allowance,social_insurance,income_taxes")
+      .order("effective_from", { ascending: false }),
+    input.payslipMonth
+      ? supabase
+          .from("salary_records")
+          .select("*, salary_batches!inner(year, month, status)")
+          .in("salary_batches.status", ["approved", "locked"])
+          .eq("salary_batches.year", year)
+          .eq("salary_batches.month", month)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] as Array<Record<string, unknown>>, error: null }),
+  ]);
+  if (structures.error) throw structures.error;
+  if (payslips.error) throw payslips.error;
+
+  const structureByHrId = new Map<string, NonNullable<EmployeeSalaryStructureRead>>();
+  for (const row of toSafeArray(structures.data) as Array<Record<string, unknown>>) {
+    const hrId = String(row.employee_hr_id ?? "");
+    if (!hrId || structureByHrId.has(hrId)) continue;
+    structureByHrId.set(hrId, {
+      baseSalary: Number(row.base_salary),
+      costOfLiving: Number(row.cost_of_living ?? 0),
+      fuelAllowance: Number(row.fuel_allowance ?? 0),
+      incomeTaxes: Number(row.income_taxes ?? 0),
+      socialInsurance: Number(row.social_insurance ?? 0),
+    });
+  }
+  const payslipRows = (toSafeArray(payslips.data) as Array<Record<string, unknown>>).map((row) => ({
+    ...row,
+    month,
+    status: (row.salary_batches as Record<string, unknown> | undefined)?.status,
+    year,
+  })) as unknown as PortalPayrollSourceRow[];
+
+  return new Map(
+    input.employees.map((employee): [string, IncentiveSalaryInputs] => [
+      employee.hrId,
+      {
+        fixedSalary: resolveFixedSalaryReference({
+          employee,
+          fallbackAllowances: resolveStandardSalaryAllowances({
+            departmentName: employee.departmentName,
+            employeeHrId: employee.hrId,
+            jobTitle: employee.jobTitle,
+            lineName: employee.lineName,
+            positionTitle: employee.positionTitle,
+          }),
+          salaryStructure: structureByHrId.get(canonicalHrIdForDisplay(employee.hrId) ?? employee.hrId.toUpperCase()) ?? null,
+        }),
+        payslips: payslipRows
+          .filter((row) => isPayrollRowForCurrentEmployee(row, normalizeHrId(employee.hrId)))
+          .map(mapPayrollRecordFromPayslipView),
+      },
+    ]),
+  );
+}
+
 function resolvePortalBatchLabel(row: {
   month?: number | null;
   period?: string | null;
