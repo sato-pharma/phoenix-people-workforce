@@ -62,7 +62,7 @@ function tables(over: Record<string, Row[]> = {}): Record<string, Row[]> {
     marketing_customer_contacts: [],
     marketing_customer_pharmacies: [],
     marketing_customers: [{
-      id: "customer-1", customer_code: "MKT-HCP-1", display_name: "عمرو درويش محمد", customer_type: "clinic", active: true, area_id: 5, line_id: 1,
+      id: "customer-1", customer_code: "MKT-HCP-1", display_name: "عمرو دربيل محمد", customer_type: "clinic", active: true, area_id: 5, line_id: 1,
       owner_hr_id: "DM-1", manager_hr_id: null, evidence_status: "missing", validation_status: "pending", phoenix_crm_customer_id: "doctor-1",
       merged_into_customer_id: null, created_at: "2026-12-14T10:00:00+00:00",
     }],
@@ -79,7 +79,7 @@ function tables(over: Record<string, Row[]> = {}): Record<string, Row[]> {
       reference_id: null, reference_status: "unmatched",
     }],
     phoenix_crm_customers: [
-      { id: "doctor-1", seat_id: "S-REP-1", name: "عمرو درويش محمد", speciality: "Chest", customer_type: "Clinic", list_type: "PM", status: "active", is_test: false },
+      { id: "doctor-1", seat_id: "S-REP-1", name: "عمرو دربيل محمد", speciality: "Chest", customer_type: "Clinic", list_type: "PM", status: "active", is_test: false },
       { id: "doctor-2", seat_id: "S-REP-2", name: "محمد متولى", speciality: "Chest", customer_type: "Clinic", list_type: "PM", status: "active", is_test: false },
     ],
     phoenix_crm_places: [place(), place({ id: "place-2", customer_id: "doctor-2", created_by_hr_id: "REP-2" })],
@@ -132,7 +132,7 @@ export async function runMarketingCrmDoctorProofTests() {
 
   // ---- the customer already waiting on "Not Usable Yet" ------------------------------------------
   await withPostgrestStandIn(standIn(), async (seen) => {
-    const rows = await save(submission({ displayName: "عمرو درويش محمد", existingCustomerId: "customer-1" }));
+    const rows = await save(submission({ displayName: "عمرو دربيل محمد", existingCustomerId: "customer-1" }));
     const written = writtenRow(writesTo(seen, "marketing_customers")[0]);
     assert.equal(written.evidence_status, "complete", "the waiting customer is completed from the rep's validation, with no capture sent");
     assert.equal(written.validation_status, "system_validated");
@@ -160,7 +160,7 @@ export async function runMarketingCrmDoctorProofTests() {
   // ---- a capture he makes himself wins ----------------------------------------------------------
   await withPostgrestStandIn(standIn(), async (seen) => {
     await save(submission({
-      capturedAt: "2026-12-15T10:00:00.000Z", capturedLatitude: 31.2157, capturedLongitude: 29.9554, displayName: "عمرو درويش محمد", evidenceHasTimestamp: true,
+      capturedAt: "2026-12-15T10:00:00.000Z", capturedLatitude: 31.2157, capturedLongitude: 29.9554, displayName: "عمرو دربيل محمد", evidenceHasTimestamp: true,
       evidencePhotoCapturedAt: "2026-12-15T10:00:00.000Z", evidencePhotoDataUrl: "data:image/jpeg;base64,/9j/4AAQ", evidencePhotoName: "customer-live-1.jpg",
       existingCustomerId: "customer-1",
     }));
@@ -179,7 +179,7 @@ export async function runMarketingCrmDoctorProofTests() {
 
   // ---- refusals write nothing ---------------------------------------------------------------------
   await withPostgrestStandIn(standIn({ photo: false }), async (seen) => {
-    await assert.rejects(save(submission({ displayName: "عمرو درويش محمد", existingCustomerId: "customer-1" })), /Capture here instead/, "an unreadable photo is named, never saved as complete");
+    await assert.rejects(save(submission({ displayName: "عمرو دربيل محمد", existingCustomerId: "customer-1" })), /Capture here instead/, "an unreadable photo is named, never saved as complete");
     assert.equal(seen.filter((entry) => entry.kind === "write").length, 0);
   });
   await withPostgrestStandIn(standIn(), async (seen) => {
@@ -189,7 +189,7 @@ export async function runMarketingCrmDoctorProofTests() {
       vendorCodes: [{ distributorId: 1, distributorPharmacyCode: "0009" }], venueType: "pharmacy",
     };
     await assert.rejects(
-      save(submission({ displayName: "عمرو درويش محمد", existingCustomerId: "customer-1", pharmacies: [farPharmacy] as never })),
+      save(submission({ displayName: "عمرو دربيل محمد", existingCustomerId: "customer-1", pharmacies: [farPharmacy] as never })),
       /away from/,
       "the 4 km rule holds against the clinic's own location",
     );

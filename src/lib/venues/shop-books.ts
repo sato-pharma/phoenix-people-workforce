@@ -70,7 +70,7 @@ export const EVERY_LINES_NAMED_SHOPS: ReadonlyArray<{ book: OtherShopBook; code:
   { book: "epda", code: "164070", shop: "الصيدلى ايه بلس الزيتون (ميديتك), 17/25 ش العزيز بالله، الزيتون" },
   { book: "epda", code: "1504635", shop: "طيبة - عين شمس, 19 ش كامل البحيرى من ش العشرين" },
   { book: "epda", code: "1505752", shop: "عبد النبى عبد المنعم حجازى - عين شمس, ش بكر العطار متفرع من ش العشرين", sales: { distributorCode: "EP-PHS", brickId: "B11-11" } },
-  // Owner, 22 Dec 2026, of PD-0043's Pedia doctors محمد الشريف and منصور المحلاوي in El Manzala: "Offer it to every
+  // Owner, 22 Dec 2026, of PD-0043's Pedia doctors محمد الشريف and منصور المنزلاوي in El Manzala: "Offer it to every
   // line". Their التعاون is 40-60 m from their clinics and has no Ibn Sina or Pharma Overseas code.
   { book: "ramco", code: "8070110", shop: "التعاون - المنزله, المنزله - ش. الانصاري" },
 ];
@@ -84,7 +84,7 @@ export const EVERY_LINES_NAMED_SHOPS: ReadonlyArray<{ book: OtherShopBook; code:
 export const OWNER_ONE_SHOP_CODES: ReadonlyArray<{ book: ShopBook; codes: readonly string[]; shop: string }> = [
   { book: "pharma_overseas", codes: ["1581383", "1572095"], shop: "الشيماء عادل, نزلة البدرمان، ديرمواس" },
   // Owner, 22 Dec 2026, of PD-0016's sheet for Dr منصور حسين احمد: "مكان ميرا ملاك هي نفس الصيدليه" — Ibn Sina
-  // files Dr Mina Gorgy's shop on شارع بورسعيد, العدوة as "مينا جورجى" and as "ميرا ملاك".
+  // files Dr Mina Guirguis's shop on شارع بورسعيد, العدوة as "مينا جورجى" and as "ميرا ملاك".
   { book: "ibn_sina", codes: ["406104", "445691"], shop: "مينا جورجى / ميرا ملاك, ش بورسعيد، العدوة" },
 ];
 

@@ -33,6 +33,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { normalizeChannelCode } from "@/lib/recruitment/outreach/channel-code";
+import { loadAdvertPlaces, placeCodeOf } from "@/lib/recruitment/outreach/advert-places";
 import { listJobPostChannels } from "@/lib/recruitment/outreach/job-post-channels";
 import {
   buildSourceOfHire,
@@ -417,7 +418,7 @@ export async function loadHiringAnalytics(access: AccessContext): Promise<Hiring
   // Both interview doors are read too, because the step counts PEOPLE and one person can sit several
   // rounds. See `interviewedCandidateIds`.
   const now = new Date();
-  const [calendarRows, applicationInterviewRows, governedOffers, letterOffers, hiredAppRows, channels] = await Promise.all([
+  const [calendarRows, applicationInterviewRows, governedOffers, letterOffers, hiredAppRows, channels, advertPlaces] = await Promise.all([
     fetchAllRows<CalendarInterviewRow>(
       () =>
         supabase
@@ -448,6 +449,7 @@ export async function loadHiringAnalytics(access: AccessContext): Promise<Hiring
       "id",
     ),
     listJobPostChannels({ includeInactive: true }),
+    loadAdvertPlaces(),
   ]);
 
   const hired = hiredCandidates(
@@ -478,7 +480,8 @@ export async function loadHiringAnalytics(access: AccessContext): Promise<Hiring
   for (const [candidateId, code] of earliestCodePerCandidate(
     intakeRows.map((r) => ({
       candidateId: r.candidate_id == null ? null : String(r.candidate_id),
-      code: r.source_channel_code == null ? null : String(r.source_channel_code),
+      // A CV from a job post's QR code carries the post's code; the report is by place.
+      code: placeCodeOf(r.source_channel_code == null ? null : String(r.source_channel_code), advertPlaces),
       createdAt: r.created_at == null ? null : String(r.created_at),
     })),
   )) {

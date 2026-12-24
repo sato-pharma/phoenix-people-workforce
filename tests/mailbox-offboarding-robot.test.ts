@@ -37,8 +37,9 @@ import {
   wholeDaysBetween,
   type RobotEmployeeFacts,
 } from "../src/lib/mailbox-offboarding/robot/safety.ts";
-import { performRobotAction } from "../src/lib/mailbox-offboarding/robot/runner.ts";
-import type { TurbifyConsoleDriver } from "../src/lib/mailbox-offboarding/robot/driver.ts";
+import { carryOutPlan, performRobotAction, resetsForToday, type RobotOutcome } from "../src/lib/mailbox-offboarding/robot/runner.ts";
+import { resetMailboxPassword } from "../src/lib/mailbox-offboarding/robot/turbify-console.ts";
+import { NothingToResetError, type TurbifyConsoleDriver } from "../src/lib/mailbox-offboarding/robot/driver.ts";
 import type { MailboxOffboardingTask } from "../src/lib/mailbox-offboarding/types.ts";
 
 const TODAY = "2026-09-24";
@@ -99,6 +100,7 @@ function person(overrides: Partial<RobotEmployeeFacts> = {}): RobotEmployeeFacts
     employmentStatus: "resigned",
     workEmail: "gehad.abdelnaser@satopharma.com",
     isActive: false,
+    lastWorkingDate: "2026-08-31",
     ...overrides,
   };
 }
@@ -155,7 +157,262 @@ function recordingDriver(): TurbifyConsoleDriver & { calls: string[] } {
   };
 }
 
+type ConsoleRow = { address: string; button?: boolean; status?: string };
+type FakeElement = {
+  click: () => void;
+  closest: () => FakeElement | null;
+  querySelectorAll: () => FakeElement[];
+  textContent: string;
+};
+
+/**
+ * Turbify's mailbox list, as measured: every row carries its own "Reset password", one press resets with
+ * no confirm step, the search is a substring match, and only the first search after a load filters.
+ *
+ * `filterAfterReads` and `listAfterReads` are how many times the page is read before the filter lands, and
+ * before the list is drawn at all. `beforePress` changes the list between the last read and the press.
+ */
+function consolePage(options: {
+  beforePress?: () => ConsoleRow[];
+  dialogNames?: (pressed: string) => string;
+  filterAfterReads?: number;
+  listAfterReads?: number;
+  rows: ConsoleRow[];
+}) {
+  const log: string[] = [];
+  const pressed: string[] = [];
+  let answered: string | null = null;
+  let reads = 0;
+  let dialog = "";
+  let changed: ConsoleRow[] | null = null;
+
+  const visible = () => {
+    if (changed) return changed;
+    if (reads < (options.listAfterReads ?? 0)) return [];
+    if (!answered || reads < (options.filterAfterReads ?? 0)) return options.rows;
+    const wanted = answered;
+    return options.rows.filter((row) => row.address.includes(wanted));
+  };
+  const cell = (textContent: string): FakeElement => ({
+    click: () => {}, closest: () => null, querySelectorAll: () => [], textContent,
+  });
+  const rowElement = (row: ConsoleRow): FakeElement => {
+    const cells = [cell("Somebody"), cell(` ${row.address} `), cell(row.status ?? "Active")];
+    return { ...cell(cells.map((one) => one.textContent).join("")), querySelectorAll: () => cells };
+  };
+
+  const page = {
+    $$: async () => {
+      changed = options.beforePress?.() ?? null;
+      return visible().filter((row) => row.button !== false).map((row) => {
+        const button: FakeElement = {
+          ...cell(""),
+          click: () => {
+            pressed.push(row.address);
+            dialog = `One-time passwordEmail account:${options.dialogNames?.(row.address) ?? row.address}One-time password:`;
+          },
+          closest: () => rowElement(row),
+        };
+        return { evaluate: async (fn: (element: unknown, address: string) => unknown, address: string) => fn(button, address) };
+      });
+    },
+    $$eval: async (_query: string, fn: (elements: unknown[]) => unknown) => {
+      const rows = fn(visible().map(rowElement));
+      reads += 1;
+      return rows;
+    },
+    click: async () => {
+      dialog = "";
+    },
+    evaluate: async () => dialog,
+    goto: async (url: string) => {
+      log.push(`load ${url}`);
+      answered = null;
+      dialog = "";
+      reads = 0;
+    },
+    type: async (_selector: string, text: string) => {
+      log.push(`search ${text}`);
+      // A second search on the same page answers from the first one.
+      answered ??= text;
+    },
+    waitForFunction: async () => {
+      if (!dialog) throw new Error("timed out");
+      return true;
+    },
+    waitForSelector: async () => ({}),
+  };
+  const reset = (address: string) =>
+    resetMailboxPassword(page as unknown as Parameters<typeof resetMailboxPassword>[0], address, async () => {});
+  return { log, pressed, reset };
+}
+
+/**
+ * THE PRESS LANDS ON THE LEAVER'S OWN ROW OR NOWHERE (24 Dec 2026, before the first live run).
+ *
+ * The driver used to prove that the leaver was somewhere on the page and then click the first "Reset
+ * password" in the document. Every case below is a page on which that click belonged to somebody else.
+ */
+async function runOwnRowCases() {
+  const leaver = "el.sayed@satopharma.com";
+  const working = "adel.sayed@satopharma.com";
+  const everyone = [{ address: "a.first@satopharma.com" }, { address: working }, { address: leaver }, { address: "z.last@satopharma.com" }];
+
+  {
+    const { pressed, reset } = consolePage({ filterAfterReads: 99, rows: everyone });
+    assert.equal(await reset(leaver), "done");
+    assert.deepEqual(pressed, [leaver], "a filter that never lands leaves every row on screen, and only the leaver's own button is pressed");
+  }
+  {
+    const { pressed, reset } = consolePage({ rows: everyone });
+    await reset(leaver.toUpperCase());
+    assert.deepEqual(pressed, [leaver], "the substring search shows a working employee first, and they are not touched");
+  }
+  {
+    const { pressed, reset } = consolePage({ listAfterReads: 3, rows: everyone });
+    await reset(leaver);
+    assert.deepEqual(pressed, [leaver], "a slow list is read again, not called a missing mailbox");
+  }
+  {
+    const { pressed, reset } = consolePage({ beforePress: () => [{ address: working }], rows: everyone });
+    await assert.rejects(reset(leaver), /Nothing was pressed/);
+    assert.deepEqual(pressed, [], "a list that changes between the read and the press presses nobody");
+  }
+  {
+    const { pressed, reset } = consolePage({ rows: [{ address: working }, { address: leaver, button: false }] });
+    await assert.rejects(reset(leaver), /Nothing was pressed/);
+    assert.deepEqual(pressed, [], "a row with no button of its own never borrows its neighbour's");
+  }
+  {
+    const { pressed, reset } = consolePage({ rows: [{ address: working }] });
+    await assert.rejects(reset(leaver), (error) => error instanceof NothingToResetError && error.why === "not_in_turbify");
+    assert.deepEqual(pressed, [], "a mailbox that is not there is a failure, and the neighbour it matched is not touched");
+  }
+  {
+    const { pressed, reset } = consolePage({ rows: [{ address: leaver, status: "Pending" }] });
+    await assert.rejects(reset(leaver), (error) => error instanceof NothingToResetError && error.why === "never_activated");
+    assert.deepEqual(pressed, [], "a Pending mailbox has no password to reset");
+  }
+  {
+    // A page that never draws its list looks the same as "no such mailbox" unless the list was seen first.
+    const { log, reset } = consolePage({ listAfterReads: 99, rows: everyone });
+    await assert.rejects(reset(leaver), (error) => !(error instanceof NothingToResetError) && /list never appeared/.test(String(error)));
+    assert.equal(log.some((line) => line.startsWith("search")), false, "and nothing is searched on it");
+  }
+  {
+    const { reset } = consolePage({ dialogNames: () => working, rows: everyone });
+    await assert.rejects(reset(leaver), /never appeared/, "a dialog that names somebody else is never recorded as this leaver's reset");
+  }
+  {
+    // Two people in one run. Only the first search after a load filters, so each one needs its own.
+    const { log, pressed, reset } = consolePage({ rows: everyone });
+    await reset(leaver);
+    await reset("z.last@satopharma.com");
+    assert.deepEqual(pressed, [leaver, "z.last@satopharma.com"], "the second person in a run is reached too");
+    assert.deepEqual(
+      log,
+      [leaver, "z.last@satopharma.com"].flatMap((address) => ["load https://ecp.turbify.com/satopharma.com", `search ${address}`]),
+      "the list is loaded afresh before every search",
+    );
+  }
+
+  // Five mailboxes the console always refuses must not hold everybody behind them for ever.
+  const due = Array.from({ length: 26 }, (_, index) => `leaver-${index}`);
+  const reached = new Set<string>();
+  for (let day = 25; day <= 30; day += 1) {
+    const today = resetsForToday(due, 5, `2026-12-${day}`);
+    assert.equal(today.length, 15, "never more look-ups than the ceiling");
+    for (const one of today.slice(0, 5)) reached.add(one);
+  }
+  assert.equal(reached.size, due.length, "26 people at 5 a day are all reached within 6 days, even if none of them ever leaves the queue");
+  assert.deepEqual(resetsForToday(due, 0, "2026-12-25"), [], "a cap of nobody looks nobody up");
+}
+
+/**
+ * A MAILBOX WITH NO PASSWORD TO RESET TAKES NOBODY'S PLACE AND IS NOT A FAILURE (24 Dec 2026). In the first
+ * live run three were never activated and one was not in Turbify at all. They were counted as failures, so
+ * one person was reset instead of five and the job reported trouble.
+ */
+async function runNothingToResetCases() {
+  const none = { a: "never_activated", b: "never_activated", c: "never_activated", d: "not_in_turbify" } as const;
+  const work = async (names: string[], broken: string[] = []) => {
+    const driver = recordingDriver();
+    const recorded: string[] = [];
+    const outcomes: RobotOutcome[] = [];
+    const press = driver.resetPassword;
+    driver.resetPassword = async (address) => {
+      const why = none[address as keyof typeof none];
+      if (why) throw new NothingToResetError(why, `${address} has no password`);
+      if (broken.includes(address)) throw new Error("the console did not answer");
+      return press(address);
+    };
+    const counts = await carryOutPlan({
+      driver,
+      dryRun: false,
+      maxPerRun: 5,
+      outcomes,
+      plan: names.map((name) => ({ action: "reset" as const, task: { employeeName: name, id: name, workEmail: name } })),
+      record: async (id) => {
+        recorded.push(id);
+        return "in_progress";
+      },
+    });
+    return { counts, outcomes, recorded };
+  };
+
+  const first = await work(["r1", "a", "b", "c", "d", "r2", "r3", "r4", "r5", "r6"]);
+  assert.deepEqual(first.recorded, ["r1", "r2", "r3", "r4", "r5"], "five people are reset past the four with nothing to reset");
+  assert.deepEqual(first.counts, { deleted: 0, failed: 0, lookedUp: 9, nothingToReset: 4, reset: 5 }, "and none of the four is a failure");
+  assert.deepEqual(
+    first.outcomes.filter((one) => one.result !== "reset").map((one) => [one.workEmail, one.result]),
+    Object.entries(none),
+    "each of them is named in the report with what Turbify showed",
+  );
+
+  const second = await work(["x1", "x2", "x3", "x4", "x5", "r1"], ["x1", "x2", "x3", "x4", "x5"]);
+  assert.deepEqual(second.recorded, [], "a real failure does take a place, so a broken console is tried five times and not fifteen");
+  assert.equal(second.counts.failed, 5);
+}
+
+/**
+ * WHO IS DUE IS READ FROM THE EMPLOYEE RECORD AND FROM WHAT A PERSON DECIDED (24 Dec 2026), never only
+ * from the task's copy. Both phases, because a mailbox can be kept or re-dated after the robot reset it.
+ */
+function runLiveRecordCases() {
+  const refusalOf = (input: Parameters<typeof decide>[0]) => {
+    const decision = decide(input);
+    return decision.action === null ? decision.refusal : decision.action;
+  };
+  for (const [phase, due, action] of [["reset", task, "reset"], ["delete", resetByRobot, "delete"]] as const) {
+    assert.equal(refusalOf({ task: due() }), action, `the ${phase} is due when nothing has changed`);
+    assert.equal(
+      refusalOf({ directory: [person({ lastWorkingDate: "2026-10-31" })], task: due() }), "too_recent",
+      `no ${phase} for somebody whose notice was extended after the task was opened`,
+    );
+    assert.equal(
+      refusalOf({ directory: [person({ lastWorkingDate: "2026-08-01" })], task: due({ lastWorkingDate: "2026-10-31" }) }), "too_recent",
+      `and no ${phase} on the earlier of two dates that disagree`,
+    );
+    assert.equal(
+      refusalOf({ directory: [person({ lastWorkingDate: null })], task: due() }), "no_last_working_date",
+      `no ${phase} when the employee record holds no last day`,
+    );
+    for (const disposition of ["retained", "forwarding"] as const) {
+      assert.equal(refusalOf({ task: due({ disposition }) }), "kept_by_a_person", `no ${phase} on a mailbox a person recorded as ${disposition}`);
+    }
+    for (const workEmail of ["another.address@satopharma.com", null]) {
+      assert.equal(
+        refusalOf({ directory: [person({ workEmail })], task: due() }), "address_not_on_the_employee_record",
+        `no ${phase} on an address the leaver's own record no longer carries`,
+      );
+    }
+  }
+}
+
 export async function runMailboxOffboardingRobotTests() {
+  await runOwnRowCases();
+  runLiveRecordCases();
+  await runNothingToResetCases();
   // ── The happy path, so every refusal below is known to be caused by the one thing it breaks ──
   {
     const result = verdict({});

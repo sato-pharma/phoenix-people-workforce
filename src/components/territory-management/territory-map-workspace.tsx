@@ -33,6 +33,7 @@ import {
   HEXAGON_OPEN_DATA_SOURCE,
   type HexagonColourBy,
   hexagonCustomerWord,
+  hexagonFrame,
   hexagonLegend,
   hexagonMax,
   hexagonOpenChoices,
@@ -519,6 +520,19 @@ export function TerritoryMapWorkspace({
     }
   }, [canSeeHexagons, hexagonColourBy, hexagonScaleMax, hexagonView, hexagonsCurrent, hexagonsOn, maps]);
 
+  // A colour that draws past the outline opens the map out to hold all of it. This runs when the colour or the
+  // areas change (after the pins' own frame above), never while the reader is zooming or placing a pin.
+  useEffect(() => {
+    const map = mapInstance.current;
+    if (!maps || !map || !data || !canSeeHexagons || !hexagonsOn || !hexagonsCurrent || !hexagonView) return;
+    const frame = hexagonFrame(hexagonView, hexagonColourBy);
+    if (frame.length === 0) return;
+    const bounds = new maps.LatLngBounds();
+    for (const corner of frame) bounds.extend(corner);
+    for (const brick of data.bricks) bounds.extend({ lat: brick.lat, lng: brick.lng });
+    map.fitBounds(bounds, 48);
+  }, [canSeeHexagons, data, hexagonColourBy, hexagonView, hexagonsCurrent, hexagonsOn, maps]);
+
   // Let go of the hexagons when the screen goes.
   useEffect(() => {
     return () => {
@@ -869,7 +883,8 @@ export function TerritoryMapWorkspace({
             ) : null}
           </div>
         ) : null}
-        <div className={fullscreen ? "fixed inset-0 z-50" : "relative"}>
+        {/* `isolate` keeps the search box's layer inside the map: it slid over the top bar when the page scrolled. */}
+        <div className={fullscreen ? "fixed inset-0 z-50" : "relative isolate"}>
           {/* Search sits ON the map, like the search box of a phone map app. */}
           <div className="absolute top-3 left-1/2 z-30 w-[min(92%,30rem)] -translate-x-1/2 space-y-2">
             <input

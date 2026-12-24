@@ -2872,6 +2872,7 @@ import { runSyncWorktreeEnvFastPathTests } from "./sync-worktree-env-fast-path.t
 import { runSessionFolderTests } from "./session-folder.test.ts";
 import { runChannelsByRepPharmacyOverrideTests } from "./channels-by-rep-pharmacy-override.test.ts";
 import { runCustomerChannelSqlRuleTests } from "./customer-channel-sql-rule.test.ts";
+import { runBrickListUnderItsBoxTests } from "./brick-list-under-its-box.test.ts";
 import { runSalesUploadAnalyzeMatchesCommitTests } from "./sales-upload-analyze-matches-commit.test.ts";
 import { runSalesUploadReceiptConfidentialityTests } from "./sales-upload-receipt-confidentiality.test.ts";
 import { runRetentionRiskDetectorTests } from "./retention-risk-detector.test.ts";
@@ -3284,6 +3285,7 @@ import { runPvTrainingEvidenceTests } from "./pv-training-evidence.test.ts";
 import { runProductionPlanningFitsTheScreenTests } from "./production-planning-fits-the-screen.test.ts";
 import { runProductionPlanningWorkbookTests } from "./production-planning-workbook.test.ts";
 import { runProductionPlanningSilentUntilArmedTests } from "./production-planning-silent-until-armed.test.ts";
+import { runProductionAlarmEmailRetryTests } from "./production-alarm-email-retry.test.ts";
 import { runProductionPlanningLeafletSplitTests } from "./production-planning-leaflet-split.test.ts";
 import { runProductionPlanningStockDeliveryTests } from "./production-planning-stock-delivery.test.ts";
 import { runProductionPlanningExecutionTests } from "./production-planning-execution.test.ts";
@@ -3430,6 +3432,7 @@ import { runMarketingPharmacyCodeSyncJobTests } from "./marketing-pharmacy-code-
 import { runMarketingPharmacyCodeRecheckTests } from "./marketing-pharmacy-code-recheck.test.ts";
 import { runExpensePayslipReconciliationTests } from "./expense-payslip-reconciliation.test.ts";
 import { runRecruitmentJobPostWebsiteTests } from "./recruitment-job-post-website.test.ts";
+import { runJobPostAdvertTests } from "./recruitment-job-post-adverts.test.ts";
 import { runCodeBackupVerifyTests } from "./code-backup-verify.test.ts";
 import { runDbBackupTests } from "./db-backup.test.ts";
 import { runSpotlightChequesSeatFenceTests } from "./spotlight-cheques-seat-fence.test.ts";
@@ -8906,7 +8909,7 @@ await runTest(
 );
 
 await runTest(
-  "the four safeguards around a Phoenix CRM customer's place (owner, 2026-11-10: \"how to avoid these issues so they never happen again?\", after PD-0005's Dr. Doria Darraz was saved 8.3 km off from an indoor Wi-Fi guess and every visit to her was refused at her door). Pinned: a place reading the rep could not have reached from his own visit saved in the last hour (3 km and 80 km/h) is refused, and the same point again for six hours, never reaching back before 10 November; five far refusals from one tight spot tell the Super Admin and the SFE Manager once, never by email; the next visit from that spot is SAVED as a refused attempt, written before the visit, counting in no view, list or report, with no door, button or function that approves it (owner, 9 Dec 2026: \"No option to approve … the screen is only showing me their trials\"); an account is refused only past 500 m; and the rep reads only his own way out",
+  "the four safeguards around a Phoenix CRM customer's place (owner, 2026-11-10: \"how to avoid these issues so they never happen again?\", after PD-0005's Dr. Dalia Shaker was saved 8.3 km off from an indoor Wi-Fi guess and every visit to her was refused at her door). Pinned: a place reading the rep could not have reached from his own visit saved in the last hour (3 km and 80 km/h) is refused, and the same point again for six hours, never reaching back before 10 November; five far refusals from one tight spot tell the Super Admin and the SFE Manager once, never by email; the next visit from that spot is SAVED as a refused attempt, written before the visit, counting in no view, list or report, with no door, button or function that approves it (owner, 9 Dec 2026: \"No option to approve … the screen is only showing me their trials\"); an account is refused only past 500 m; and the rep reads only his own way out",
   runPhoenixCrmFarVisitSafeguardsTests,
 );
 
@@ -8921,7 +8924,7 @@ await runTest(
 );
 
 await runTest(
-  "a COLD first reading never becomes the Phoenix CRM photo's own (2026-10-22: Dr Tharwat Milad's signboard in Dishna was stamped Faw Bahari, 10,070 m away, five seconds before the pin read Dishna). Pinned: two readings contradict past both accuracies and never inside the place's 250 m line; a later reading overrules a kept one only when the kept one arrived in the receiver's first 30 s, never on a warm receiver; the camera's watch and its shutter both ask it, the stamp then names the reading kept, and the shutter is never held; the receiver is held warm on every capture screen, only where location is already allowed, and shows nothing; and the integrity board says a pin and photograph further apart than anybody travels in the seconds between them (each granted its own accuracy) mean one of the two is not where the phone was, names the phone's first network reading as the ordinary cause, joins its causes as sentences, and never counts the place's kept point as a second witness against the pin",
+  "a COLD first reading never becomes the Phoenix CRM photo's own (2026-10-22: Dr Raouf Halim's signboard in Dishna was stamped Faw Bahari, 10,070 m away, five seconds before the pin read Dishna). Pinned: two readings contradict past both accuracies and never inside the place's 250 m line; a later reading overrules a kept one only when the kept one arrived in the receiver's first 30 s, never on a warm receiver; the camera's watch and its shutter both ask it, the stamp then names the reading kept, and the shutter is never held; the receiver is held warm on every capture screen, only where location is already allowed, and shows nothing; and the integrity board says a pin and photograph further apart than anybody travels in the seconds between them (each granted its own accuracy) mean one of the two is not where the phone was, names the phone's first network reading as the ordinary cause, joins its causes as sentences, and never counts the place's kept point as a second witness against the pin",
   runPhoenixCrmPhotoReadingTests,
 );
 
@@ -13366,6 +13369,10 @@ await runTest(
   runProductionPlanningSilentUntilArmedTests,
 );
 await runTest(
+  "the two Production Planner alerts survive an email provider that does not answer (owner, 24 Dec 2026: \"Fix the alerts\"): a failed send stays in the outbox and is said to be waiting, never sent; the outbox sends it later, once, and the module's record catches up; the expiry check runs whatever the reorder check came to; an alert switched off since, or for another day, is closed unsent; a switch that cannot be read is never guessed",
+  runProductionAlarmEmailRetryTests,
+);
+await runTest(
   "a DELIVERY adds to the stock balance while every other source replaces it: the owner had 43 kg of ivy extract at EGPI, supplied 100 kg and recorded a Delivery of 100, and the planner then read 100 kg instead of 143 - because a stock report stores the BALANCE after it and the one source whose plain meaning is \"how much I sent\" was being stored as \"what there is now\", which is a silent wrong number that makes the reorder alarm under-read its cover; so delivery is now the single movement source, factory_report, own_count and adjustment still store exactly what was typed, a delivery into an empty location stores what arrived and a delivery of nothing leaves the balance alone, the writer resolves what to store through storedStockQty rather than inserting the typed figure, a delivery dated BEHIND a newer report is refused rather than folded in under it, an unknown source answers a sentence instead of the table's raw CHECK, and the form asks for the delivered amount while leaving the arithmetic to the service rather than re-adding it in floats",
   runProductionPlanningStockDeliveryTests,
 );
@@ -13953,6 +13960,7 @@ await runTest("the nightly pharmacy-code sync (3 Nov 2026): a new vendor starts 
 await runTest("the nightly pharmacy-code re-check (REC-077, 14 Nov 2026): untouched codes are pinned to the sales master, a code a person decided is only listed, and the preview writes nothing", runMarketingPharmacyCodeRecheckTests);
 await runTest("approved expenses against the payslips (3 Nov 2026): four findings, held is not unpaid, carried is an inference, and the check reads three salary columns and writes nothing", runExpensePayslipReconciliationTests);
 await runTest("the Publish press reaches the careers page one card at a time", runRecruitmentJobPostWebsiteTests);
+await runTest("a QR code on each job post (24 Dec 2026): the code on the picture is the one in the message, on the CV and in the list", runJobPostAdvertTests);
 await runTest("the code backup's check reads Drive and the job can never decrypt", runCodeBackupVerifyTests);
 await runTest("the database backup: one snapshot, a login that cannot write, a drill judged by row counts", runDbBackupTests);
 await runTest("Award Cheques refuses the Talent Acquisition seat on the page and every API verb, and her Spotlight read and print stay", runSpotlightChequesSeatFenceTests);
@@ -14209,6 +14217,7 @@ await runTest("the recruitment review's fixes (23 Dec 2026): one booking to a se
 await runTest("weekly sales on an earlier sheet that the distributor's last sheet of the month no longer holds are named on the Weekly Sales Dashboard, in the viewer's own scope and selection, and no figure changes", runWeeklyVanishedDepotSalesTests);
 await runTest("Monthly Closing review fixes (23 Dec 2026): a published or locked month's targets are neither saved nor dropped, not even when the guard cannot be read; a month published again after a withdrawal takes a new time; a National Sales Manager opens his whole line and a rep does not; a manager with no line sees no sales; and a brick drill-down follows its own month", runMonthlyClosingReviewFixesTests);
 await runTest("Monthly Closing review fixes, the other six (23 Dec 2026): the territory re-stamp holds back a published line and not its month; area names follow their own month; a portal screen never prints database text; only an offered line and month can be published; a withdrawal names its person; and a month published again takes new figures", runMonthlyClosingReviewFixes2Tests);
+await runTest("the brick list on Sales Upload, SoS Mapping and Master Database opens against its own box and inside the screen, and a file held by unmapped pharmacies is never called importable", runBrickListUnderItsBoxTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

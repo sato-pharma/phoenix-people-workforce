@@ -3,7 +3,7 @@
  * bricks, under the filing rule that reads the address first.
  *
  * Owner, 2026-12-21 ("Address picks the brick"): a clinic between two brick centres was filed in the
- * slightly nearer one even when its address named the other (Dr. محمود ربيع عصمت, "Ain Shams
+ * slightly nearer one even when its address named the other (Dr. محمود ربيع حكمت, "Ain Shams
  * Sharkeya", filed in المطريه). `fileBrickForPoint` now reads the address's neighbourhood first
  * (`brickNamedByAddress`, src/lib/crm/address-brick-name.ts). This script asks that SAME function, with
  * the address the row already holds — no Google lookup is spent and no point moves, so no visit is

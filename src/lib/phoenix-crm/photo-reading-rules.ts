@@ -2,7 +2,7 @@
  * Phoenix CRM — which reading the live camera keeps as the photo's own when two of its readings cannot
  * both be where the phone stood. No I/O: the camera (live-photo-capture.tsx) asks, the test pins it.
  *
- * WHAT HAPPENED (validated 20 Oct 2026, found 22 Oct). Dr Tharwat Milad's clinic in Dishna. The camera's
+ * WHAT HAPPENED (validated 20 Oct 2026, found 22 Oct). Dr Raouf Halim's clinic in Dishna. The camera's
  * reading put the signboard photo in Faw Bahari, 10,070 m west, claiming ±65 m; the Capture-location pin
  * the same phone took FIVE SECONDS later read Dishna at ±20 m. Nobody covers 10 km in five seconds, so
  * one of the two was not where the phone was, and the photo's was the wrong one: the previous rep's two

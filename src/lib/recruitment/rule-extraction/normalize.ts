@@ -153,7 +153,7 @@ export function repairShreddedText(text: string): string {
  * one of these. A complete address followed by a short word is the other shape, and it never does:
  * "gmail.com" + "Car", "P" or "I" from the next line of the CV made "gmail.comcar", "gmail.comp" and
  * "gmail.comi" — six production candidates, read at HIGH confidence, whose mail would bounce
- * (George Samir Lotfy's among them, 2026-10-19; owner: "Fix broken Gmail endings").
+ * (Gerges Nabil Rizk's among them, 2026-10-19; owner: "Fix broken Gmail endings").
  */
 const WRAPPED_EMAIL_ENDINGS: ReadonlySet<string> = new Set([
   "com", "net", "org", "edu", "gov", "info", "co", "io", "me", "eg", "sa", "ae", "kw", "qa", "uk", "us",

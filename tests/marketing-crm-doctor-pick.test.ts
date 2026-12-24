@@ -126,7 +126,7 @@ export async function runMarketingCrmDoctorPickTests() {
   );
   assert.equal(
     describeMissingSaveRequirement(
-      [customer({ name: "د. احمد محارب", doctorPick: { ...pickPending, areaSeatId: "R-1", crmCustomerId: "crm-1" } })],
+      [customer({ name: "د. احمد مجاور", doctorPick: { ...pickPending, areaSeatId: "R-1", crmCustomerId: "crm-1" } })],
       false,
     ),
     null,

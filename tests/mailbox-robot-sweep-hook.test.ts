@@ -37,6 +37,7 @@ function runResult(overrides: Partial<RobotRunResult> = {}): RobotRunResult {
     deferred: 0,
     awaitingGrace: 0,
     reset: 0,
+    nothingToReset: 0,
     deleted: 0,
     refused: 0,
     failed: 0,

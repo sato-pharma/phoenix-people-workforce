@@ -53,7 +53,7 @@ within 18 minutes of its shutter. It was an instruction-and-feedback problem.
   scored 0 against each other, so a hospital that signs itself in English was held for its SCRIPT.
   The compiler is the house one, `compileArabicWord` in `src/lib/geo/arabic-place-match.ts`. 🔴 A
   cross-script reading may find a MATCH and may never file a FLAG on a name it cannot pin — a word
-  with a second ال inside it (عبدالعال, عبدالرحمن, نورالدين) compiles to a pattern demanding the
+  with a second ال inside it (عبدالبر, عبدالرحمن, نورالدين) compiles to a pattern demanding the
   inner article's alif as a literal "a" while English writes that syllable "abdel", so such a place
   is `unjudged` with reason `not_comparable` rather than flagged.
 - **The stamp crop.** The customer's name is burned into the stored photo by `drawStamp` before the
@@ -77,9 +77,9 @@ and note below is the row the single-sign reader wrote:
 
 | Customer | What it transcribed | Its own note | Verdict |
 | --- | --- | --- | --- |
-| احمد صباح الشعراوي | `عيادات / دكتور أحمد الشرباوي` | the board is not fully clear apart from the name at the top | held — other name |
-| اسلام عبدالعال | `Clin ic 4` | the Arabic above the Clinic sign is not clear enough to transcribe | held — no name |
-| رضوان محمد | `DOKANAT / BANAT EL BALAD / WOMEN'S & KIDS' STYLE` | — | held — no name |
+| احمد سماح الشعلاوي | `عيادات / دكتور أحمد الشرباوي` | the board is not fully clear apart from the name at the top | held — other name |
+| اسلام عبدالبر | `Clin ic 4` | the Arabic above the Clinic sign is not clear enough to transcribe | held — no name |
+| رشدان محمد | `DOKANAT / BANAT EL BALAD / WOMEN'S & KIDS' STYLE` | — | held — no name |
 | محمد فرج | *nothing stored*, person read as `محمد فريد` | other lines are not confidently readable | held — other name |
 | مستشفى المنشاوى العام | `TANTA GENERAL HOSPITAL` | — | held — **correct** |
 
@@ -116,7 +116,7 @@ permanent answer on the strength of one reading.
 
 🔴 **`unreadable` was TERMINAL, and the evening proved that was the wrong resting place.** Legibility
 is not a property of the photograph: مستشفى المنشاوى العام read its Arabic board at 18:12 and
-`TANTA GENE` at 18:34, and اسلام عبدالعال read a blank `unjudged` at 18:35 and a clear
+`TANTA GENE` at 18:34, and اسلام عبدالبر read a blank `unjudged` at 18:35 and a clear
 `د/ اسلام حشيش` at 18:48. The same frame, the same reader, minutes apart. So an unread frame is now
 read again — **bounded at `SIGNBOARD_MAX_READ_ATTEMPTS` (3) by a counter on the row**, after which the
 reason becomes `unreadable_final`, which no backlog query takes. The stopping condition is a value in
@@ -156,9 +156,9 @@ code — with the verdict's own sentence as the fallback, so a reason added late
 | Customer | Stored verdict | What the row holds | Cairo |
 | --- | --- | --- | --- |
 | محمد فرج | **match** | `الدكتور محمد فرج …`, 8 signs kept | 18:34 |
-| احمد صباح الشعراوي | **match** | `معا للصحة — عيادات دكتور احمد الشعراوي` | 18:35 |
-| اسلام عبدالعال | **other_name** | the nameplate `د/ اسلام حشيش`, read `clear` | 18:48 |
-| رضوان محمد | unjudged / unreadable | the clothes shop clear, the practice board partial | 18:35 |
+| احمد سماح الشعلاوي | **match** | `معا للصحة — عيادات دكتور احمد الشعلاوي` | 18:35 |
+| اسلام عبدالبر | **other_name** | the nameplate `د/ اسلام حشيش`, read `clear` | 18:48 |
+| رشدان محمد | unjudged / unreadable | the clothes shop clear, the practice board partial | 18:35 |
 | مستشفى المنشاوى العام | unjudged / unreadable | `TANTA GENE` and two boards nothing could read | 18:34 |
 
 🔴 **Two things in that table are not what the dry run predicted, and both matter.**
@@ -166,7 +166,7 @@ code — with the verdict's own sentence as the fallback, so a reason added late
 **One write was LOST, silently, and the pass reported it as written.** `recordPlaceSignboard` catches
 and drops its error on purpose — a failed record must never turn a rep's successful validation into an
 error at the door — so "written to the place row" was a statement about a function call, not about a
-row. اسلام عبدالعال kept its old `no_name / "Clin ic 4"` while the pass printed success for all five.
+row. اسلام عبدالبر kept its old `no_name / "Clin ic 4"` while the pass printed success for all five.
 `jsonb` had refused the payload: Postgres rejects `\u0000` and an unpaired surrogate outright, and a
 model transcribing a half-lit signboard produces them. Three things changed: the recorder answers
 `boolean`, it sends `jsonbSafe(check)`, and the pass reads the row back and prints `NOT WRITTEN` with a
@@ -174,7 +174,7 @@ non-zero exit when the stored verdict is not the one it meant to store. Without 
 section would have reported five writes and four rows.
 
 **And the same photograph does not read the same twice.** مستشفى المنشاوى العام read the Arabic board
-at 18:12 and `unjudged` at 18:34; اسلام عبدالعال read `unjudged` at 18:35 and `other_name` at 18:48,
+at 18:12 and `unjudged` at 18:34; اسلام عبدالبر read `unjudged` at 18:35 and `other_name` at 18:48,
 once its nameplate came back `clear` instead of `partial`. Legibility is what moves between runs, and
 legibility is exactly what decides whether a sign may hold a place — so a flag one pass calls
 SUPERSEDED can be correct on the next. **A single re-read is evidence, never a verdict on a flag**,
@@ -188,9 +188,9 @@ reader in the working tree. Run against the five, it is the only evidence that m
 | Customer | Old flag | Read again | What the board actually says |
 | --- | --- | --- | --- |
 | محمد فرج | other name (`محمد فريد`, no text stored) | **match** | `الدكتور محمد فرج — مدرس واستشاري طب المخ والأعصاب والطب النفسي، كلية الطب جامعة طنطا`. **Eight** signs in that one photograph. |
-| احمد صباح الشعراوي | other name (`أحمد الشرباوي`) | **match** | `عيادات دكتور احمد الشعراوي — استشاري الجراحة العامة والأورام`. The surname was two letters lost to scale. |
-| اسلام عبدالعال | no name (`Clin ic 4`) | `unjudged` | the nameplate reads `د/ اسلام حشيش`, in part — a different surname, but not read well enough to flag. |
-| رضوان محمد | no name (the clothes shop) | `unjudged` | above the shop, in part: `مركز الدكتور رضوان التخصصى لجراحة المسالك البولية`. |
+| احمد سماح الشعلاوي | other name (`أحمد الشرباوي`) | **match** | `عيادات دكتور احمد الشعلاوي — استشاري الجراحة العامة والأورام`. The surname was two letters lost to scale. |
+| اسلام عبدالبر | no name (`Clin ic 4`) | `unjudged` | the nameplate reads `د/ اسلام حشيش`, in part — a different surname, but not read well enough to flag. |
+| رشدان محمد | no name (the clothes shop) | `unjudged` | above the shop, in part: `مركز الدكتور رشدان التخصصى لجراحة المسالك البولية`. |
 | مستشفى المنشاوى العام | other name | **other name** | `TANTA GENERAL HOSPITAL`, and the same board in Arabic: `مستشفى طنطا العام`. Still held, correctly. |
 
 Two of the four were real customers standing at their own doors. Two cannot be judged from the
@@ -218,14 +218,14 @@ breaks the fifth.
 
 The CRM integrity audit of 3–11 Oct found seven strong "sign names another person" places on the
 board. Replayed through the judge on `main`, one of them was the matcher's own fault:
-`ابراهيم عبدالشافى` on the list, filed at 03:37 Cairo on 11 Oct off a plate the night read CLEARLY
-as `الأستاذ الدكتور / إبراهيم عبد الشافى`, with two readings agreeing. The fold keeps each script's
-spaces where they are, so the list's one word `عبدالشافي` was missing from a plate that wrote it as
+`ابراهيم عبدالوافى` on the list, filed at 03:37 Cairo on 11 Oct off a plate the night read CLEARLY
+as `الأستاذ الدكتور / إبراهيم عبد الوافى`, with two readings agreeing. The fold keeps each script's
+spaces where they are, so the list's one word `عبدالوافي` was missing from a plate that wrote it as
 two — and a two-word name may miss nothing. The other six were not spelling: a misread surname, two
 later reads that already match, and three AM boards for other buildings.
 
 The same space was also making FALSE matches. `عبد` and `ابو` fold to three letters, so each counted
-as a word of the name and spent the one-word allowance of a three-word name: `د.هشام ابو الدهب` was
+as a word of the name and spent the one-word allowance of a three-word name: `د.هشام ابو الورد` was
 MATCHED on a plate reading `د/ هشام أحمد أبو الوفا`. The owner asked for the fix the same day ("fix the
 signboard reader's name matching for titles and spaces"). `personNameWords` in `signboard-rules.ts`
 now counts each compound as ONE word on both sides — a head (`عبد`, `ابو`) takes the next word, a
@@ -235,15 +235,15 @@ carry it today; on a list row it would spend the allowance and match any profess
 first name).
 
 Joining strictly was tried first and replayed badly: a reader that drops the head has still read the
-name. `الله عفيفي` for `عبد الله عفيفي` turned from a match into a FLAG — filed by the other plates
-in the same frame — and `النعماني نار` for `النعماني ابو نار` went to `unjudged`. So a compound's core
-(`الشافي`, `نار`, `نور`) also answers for it when it stands ALONE on the other side, in either
+name. `الله حنيفي` for `عبد الله حنيفي` turned from a match into a FLAG — filed by the other plates
+in the same frame — and `العثماني نور` for `العثماني ابو نور` went to `unjudged`. So a compound's core
+(`الوافي`, `نور`, `نور`) also answers for it when it stands ALONE on the other side, in either
 direction, and never inside another compound: the `الله` of `جاد الله` is not `عبد الله`.
 
-Replayed over all 389 stored readings: **six** move, none onto the board — `ابراهيم عبدالشافى` and
-`عبدالعزيز القاضي` (both stored `other_name`) and three stored `unjudged` become matches, and the
-`ابو الدهب` match becomes `unjudged` (its plate was read only in part). A stored verdict does not
-change until the place is read again; the held `ابراهيم عبدالشافى` row stays on the owner's board for
+Replayed over all 389 stored readings: **six** move, none onto the board — `ابراهيم عبدالوافى` and
+`عبدالعزيز الراضي` (both stored `other_name`) and three stored `unjudged` become matches, and the
+`ابو الورد` match becomes `unjudged` (its plate was read only in part). A stored verdict does not
+change until the place is read again; the held `ابراهيم عبدالوافى` row stays on the owner's board for
 him to settle. The place axis is untouched — its quorum is `distinctiveWords`, no AM reading moved,
 and joining there would take the allowance off `مستشفى ابو كبير المركزي`. Pinned by
 `checkNameSpelling` in `tests/phoenix-crm-signboard-check.test.ts`, each half broken and seen to fail.
@@ -251,11 +251,11 @@ and joining there would take the allowance off `مستشفى ابو كبير ا�
 **The ال of a family name (2026-10-18).** Re-reading the places the door had left unconfirmed, the
 strong reader read three plates CLEARLY in the first 153 that named the customer and were still not
 matched, because one side wrote the article and the other did not: `أيمن البدوى` for `ايمن بدوي`,
-`عبير محمد راوي` for `عبير الراوي`, `إبراهيم عبد الله العفيفي` for `إبراهيم عفيفي`. A plain word now
+`عبير محمد داوي` for `عبير الداوي`, `إبراهيم عبد الله الحنيفي` for `إبراهيم حنيفي`. A plain word now
 answers for the same word with `ال` in front, either way round, on the PERSON axis only, and only
 where the word keeps three letters without it. 🔴 It applies to EVERY word of the name, the given name
 included, not to the family name alone: of the 1,217 places re-read, one matches on that alone,
-`الحسن زهران` against a plate reading `حسن زهران`, and in Arabic those are one name. A one-letter skeleton rule (the dots the reader most
+`الحسن بدران` against a plate reading `حسن بدران`, and in Arabic those are one name. A one-letter skeleton rule (the dots the reader most
 often misplaces) was scored on the same reads and REFUSED: of its three extra matches one was plainly
 another doctor — `محمد ابو العنيين` on a plate reading `مجدي أبو العينين`, the first name lost to a
 three-word name's allowance — and one, `النجار` against `البحار`, is two real surnames. Those near
@@ -268,8 +268,8 @@ confirmations were judged again from their own stored readings — no model call
 are NOT the customer's: 20 other customers of the same list, and near misses built from his own name
 (another given name before his father's and family name; his given name before another surname). Of
 341 confirmations, 106 also matched one. The bag of words had three blind spots. A three-word name may
-lose one word, and it could lose the GIVEN name: `وائل محمد بلحة` passed on a plate reading `احمد محمد
-بلحة`. His given name could stand as another man's father: `محمد الشحري` on `أحمد محمد الشحرى`. And
+lose one word, and it could lose the GIVEN name: `وائل محمد بلطة` passed on a plate reading `احمد محمد
+بلطة`. His given name could stand as another man's father: `محمد الشهري` on `أحمد محمد الشهرى`. And
 the sign's whole text could lend his words from two different names: `مجدى عبد العزيز` was written as a
 match off a pharmacy notice naming `الدكتور مجدى` and, further down, `الدكتور / محمود عبدالعزيز`.
 
@@ -286,8 +286,8 @@ is mostly a plate whose given name is unreadable — the allowance the quorum ex
 names). A confirmation the night wrote that no longer matches is put back exactly as it stood before
 the night, once this rule is live, for the Super Admin's Approve on Not confirmed. The six of the
 341: four plates read in part whose name opens on another given name
-(`مجاهد علي ضاهر` for `محمد على ضاهر`, `سينا ناجح زاخر` for `مينا ناجح زاخر`, `مرسى زاهر متري` for
-`برسيس زاهر متري`, `رجاب يحيى عبد الكريم` for `رباب يحيي عبد الكريم` — misread letters or a
+(`مجاهد علي ضامر` for `محمد على ضامر`, `سينا ناجح زاخر` for `مينا ناجح زاخر`, `مرسى زاهر بشري` for
+`برسيس زاهر بشري`, `رجاب يحيى عبد الكريم` for `رباب يحيي عبد الكريم` — misread letters or a
 brother, which a look settles), the notice, and a hospital filed on the PM list. A slower "careful"
 read (high reasoning effort, every unclear sign enlarged and read again) was tried on 11 unresolved
 places the same night and confirmed none, at about three minutes each: the photographs are the limit,
@@ -428,7 +428,7 @@ one-letter near miss:
 OpenAI could not be replayed: the account answered every call "no credits remaining".
 
 - **His photos were readable; the other 45 mostly are not.** Door and held re-read together confirm 15
-  of his 21. Of the 6 left, one is another doctor's plate (ريمون رفعت عبدالنور for جوزيف رفعت
+  of his 21. Of the 6 left, one is another doctor's plate (رومان رفعت عبدالنور for جوزيف رفعت
   عبدالنور), four show no plate a person can read either (a shopfront, a street, a faded board, a
   steep angle), and one is a calligraphy board read "أشرف صبحي فارس" for أشرف سميح فارس. The 45 other
   places opened by eye are hospital fronts, a blank door plate and blurred night shots: there the
@@ -506,13 +506,13 @@ photos again ("a total wasting of money").
   photo is kept in the place's `place_signboard_retaken` event.
 - **Only a photo at fault is sent back** (`signboardAsksForAPhoto`). The dry run of 20, opened by eye,
   caught the first version sending back clear plates: "د. محمد زكي" filed for محمد ذكي, a clear board
-  for رضوان محمد, and five AM hospitals photographed at their own building's sign (the AM rule: a
+  for رشدان محمد, and five AM hospitals photographed at their own building's sign (the AM rule: a
   hospital signs itself). A new photo of the same plate reads the same, so a sign the reader calls
   legible that did not confirm — and an AM building's sign — is kept final for the Super Admin (held
   at the door, `keep` in the one-off pass), never sent back and never re-read. Too far, blurred, dark,
   cut off, no plate, or a building's sign at a PM door is the photo's fault and is sent back.
 - **A decorative plate is kept too** (`stylised`). The first 157 places of the full run showed it: the
-  reader read "دكتور سلامة السيد البيودي" off a clear board for سلامة اللبودي, the same letter wrong on
+  reader read "دكتور سلامة السيد البيوني" off a clear board for سلامة اللبوني, the same letter wrong on
   both reads, and a new photo of the same plate reads the same. The Super Admin's board says "check it
   yourself" for it, and the scorecard does not count it against the rep.
 - **A sideways photo is turned upright and read once more** — a fifth cause the audit had not seen.
@@ -553,7 +553,7 @@ quarters; then the owner's spelling and paper rulings applied to the stored read
 AI-0026, whose 19 started it: 13 confirmed, 1 another name, 2 kept, 3 sent back. Opened
 by eye, 5 confirmed and 5 sent back at random: 4 of each were right; one confirm was a prescription sheet
 held in the hand (the reader said "no plate", the letterhead named him — 4 such places system-wide), and
-one sent back, وحيد محمد شومان, is readable by eye with its first letter clipped at the edge.
+one sent back, وحيد محمد نعمان, is readable by eye with its first letter clipped at the edge.
 
 **Spelling, measured, then ruled by the owner (18 Oct, asked one by one).** The comparer refused some
 plates the reader read right ("طلعت فواد" for طلعت فؤاد, "أحمد ذكي" for احمد دكى). Each candidate rule
@@ -644,7 +644,7 @@ held places, places in use, and polyclinics whose sign or timetable the reader c
 **What the photos showed.** I read them at full zoom in the app's own viewer.
 
 - The ones sent back to their reps (289 of the 320 single places counted) are genuinely dark, blurred, cut off or too far. A person cannot read more on them than the reader did.
-- One example: فاخر فريد. Its sign gives "بشاي … طب الأطفال … الولادة", and the given name is lost in glare.
+- One example: ماهر فريد. Its sign gives "بشاي … طب الأطفال … الولادة", and the given name is lost in glare.
 - He chose "only what needs you". Those places now sit in their own tab, **New photo asked** (`placeAwaitsNewPhoto`, `signboard.retake`).
 - Their advice now says to wait for the new photo (`adviseOnSign`, `retake`). Before, every one of them said Reject.
 - The board's "pick the ones the system recommends rejecting" takes none of them any more.
@@ -1019,10 +1019,10 @@ written and read back; 4 were left out because of the fault below. 35 open sign 
 
 ### One word answered twice
 
-That run showed "محمد محمد محرز" confirmed by a plate reading محمد مجدي. The quorum asked for each word of his name on its
+That run showed "محمد محمد محرم" confirmed by a plate reading محمد مجدي. The quorum asked for each word of his name on its
 own, so one محمد on the plate answered for both, and the family name was the one word of three he may lose. The fault
 is older than this work. `nameWordsAnsweredOnce` now pairs the words off, and a whole name typed twice on the list
-("مصطفي الجدوي مصطفي الجدوي") is read once. Replayed over the 8,810 readings: 15 confirms go, none is gained, and the doctors
+("مصطفي العدوي مصطفي العدوي") is read once. Replayed over the 8,810 readings: 15 confirms go, none is gained, and the doctors
 whose names were typed twice keep theirs. Nine of the 15 are places in use that the reader had confirmed and nobody
 reviewed; a re-judge never takes a confirm back, so they wait for the owner's eye.
 
@@ -1034,7 +1034,7 @@ doctors and 69 hospitals or companies. Three faults in the doctors', each fixed 
 - **Order.** A name the reader split out was asked only whether his words were in it, so "أحمد محمد مصطفى" confirmed محمد
   احمد مصطفى. `nameWordsInOrder` asks for them in his order, as the sign's whole text already did.
 - **A two-letter second name.** "احمد طه" was asked for one word, and any أحمد's plate has it. Both are now asked for.
-- **Another name where his is missing.** A name of three words may lose one, and "أحمد محمد عليوه" passed as احمد حسين محمد.
+- **Another name where his is missing.** A name of three words may lose one, and "أحمد محمد عطيوه" passed as احمد حسين محمد.
   `namesAnotherMan` refuses it when the two words that agree are both among the four commonest names (محمد, احمد, محمود,
   سيد), or when the word lost is his given name. His own word misread (one letter, two on a long word) is still his.
 
@@ -1049,7 +1049,7 @@ listed twice, two-word names shared by two people, and hospitals with a general 
 
 On 20 December one rep photographed five doctors at the El Kot Medical Group in Al-Balyana between 13:04 and 13:10
 Cairo, all within about 20 m of each other on one front. The front carries every doctor's plate, so each whole reading
-ran out of room. Dr عصام القاضي's own photo at 13:09 waited until 13:49, although the 13:06 and 13:07 photos had already
+ran out of room. Dr عصام الراضي's own photo at 13:09 waited until 13:49, although the 13:06 and 13:07 photos had already
 read his name on that same front. The owner asked for it to stop ("Reuse board readings").
 
 Before a doctor's photo is read, `boardReadingThatNamesHim` (`signboard-rules.ts`) now asks the stored readings of

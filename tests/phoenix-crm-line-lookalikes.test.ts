@@ -48,7 +48,7 @@ function customer(overrides: Partial<LookalikeCustomer>): LookalikeCustomer {
     areaCode: "CA1",
     isTest: false,
     listType: "PM",
-    name: "احمد صبري مشعل",
+    name: "احمد صبري مسفر",
     speciality: null,
     status: "pending",
     validatedAt: null,
@@ -90,9 +90,9 @@ function listFor(waiting: LookalikeCustomer, source: LookalikeCustomer, extra: P
 
 function runNameTests(): void {
   const none = new Set<string>();
-  assert.equal(compareLookalikeNames(["احمد", "صبري", "مشعل"], ["احمد", "صبري", "معشل"], none), "typo", "two letters swapped is one slip");
-  assert.equal(compareLookalikeNames(["احمد", "صبري", "مشعل"], ["صبري", "احمد", "مشعل"], none), "reordered");
-  assert.equal(compareLookalikeNames(["احمد", "مشعل"], ["احمد", "صبري", "مشعل"], none), "middle_dropped");
+  assert.equal(compareLookalikeNames(["احمد", "صبري", "مسفر"], ["احمد", "صبري", "مفسر"], none), "typo", "two letters swapped is one slip");
+  assert.equal(compareLookalikeNames(["احمد", "صبري", "مسفر"], ["صبري", "احمد", "مسفر"], none), "reordered");
+  assert.equal(compareLookalikeNames(["احمد", "مسفر"], ["احمد", "صبري", "مسفر"], none), "middle_dropped");
   assert.equal(compareLookalikeNames(["محمود", "علي", "حسن"], ["محمد", "علي", "حسن"], none), null, "محمد and محمود are two men");
   assert.equal(nearWord("سعيد", "سعد"), false, "a long vowel is never a slip");
   assert.equal(compareLookalikeNames(["محمد", "علي", "حسن"], ["احمد", "علي", "حسن"], none), null, "a short given name one letter apart is never a slip");
@@ -107,7 +107,7 @@ function runNameTests(): void {
 function runListTests(): void {
   {
     const waiting = customer({});
-    const source = validated({ name: "احمد صبري معشل" });
+    const source = validated({ name: "احمد صبري مفسر" });
     const list = listFor(waiting, source);
     assert.equal(list.length, 1, "one word mistyped on another line");
     assert.equal(list[0].confidence, "very_likely");
@@ -134,14 +134,14 @@ function runListTests(): void {
     assert.equal(list[0].confidence, "certain", "the rule itself would have paired them");
     assert.equal(list[0].nameKind, "same");
   }
-  assert.deepEqual(listFor(customer({ name: "احمد" }), validated({ name: "احمد صبري مشعل" })), [], "a clinic doctor with one name cannot be validated");
+  assert.deepEqual(listFor(customer({ name: "احمد" }), validated({ name: "احمد صبري مسفر" })), [], "a clinic doctor with one name cannot be validated");
   assert.deepEqual(
-    listFor(customer({ speciality: "Pediatrics" }), validated({ name: "احمد صبري معشل", speciality: "Chest" })),
+    listFor(customer({ speciality: "Pediatrics" }), validated({ name: "احمد صبري مفسر", speciality: "Chest" })),
     [],
     "a known speciality against it drops it below Very likely",
   );
-  assert.deepEqual(listFor(customer({ seatId: "pedia-ca2", lineCode: "pedia" }), validated({ name: "احمد صبري معشل" })), [], "the same line is never compared");
-  assert.deepEqual(listFor(customer({ areaCode: "CA2" }), validated({ name: "احمد صبري معشل" })), [], "another area is somebody else");
+  assert.deepEqual(listFor(customer({ seatId: "pedia-ca2", lineCode: "pedia" }), validated({ name: "احمد صبري مفسر" })), [], "the same line is never compared");
+  assert.deepEqual(listFor(customer({ areaCode: "CA2" }), validated({ name: "احمد صبري مفسر" })), [], "another area is somebody else");
   assert.deepEqual(
     listFor(customer({ listType: "Pharmacy", name: "صيدلية الشفاء" }), validated({ listType: "Pharmacy", name: "صيدليه الشفا" })),
     [],
@@ -149,7 +149,7 @@ function runListTests(): void {
   );
   {
     const waiting = customer({});
-    const source = validated({ name: "احمد صبري معشل" });
+    const source = validated({ name: "احمد صبري مفسر" });
     assert.deepEqual(listFor(waiting, source, { notSame: new Set([pairKey(waiting.id, source.id)]) }), [], "an answered pair is never asked again");
     assert.deepEqual(
       listFor(waiting, source, { notSame: new Set([pairKey(source.id, waiting.id)]) }),
@@ -159,7 +159,7 @@ function runListTests(): void {
   }
   {
     const waiting = customer({});
-    const source = validated({ name: "احمد صبري معشل" });
+    const source = validated({ name: "احمد صبري مفسر" });
     assert.deepEqual(
       planLineLookalikes({ customers: [waiting, source], places: [place(source, { pointSource: "line_twin" })], notSame: new Set() }),
       [],
@@ -179,8 +179,8 @@ function runListTests(): void {
   {
     // One rep holds the customer twice: both rows are listed, each flagged.
     const first = customer({});
-    const second = customer({ name: "احمد صبرى مشعل" });
-    const source = validated({ name: "احمد صبري معشل" });
+    const second = customer({ name: "احمد صبرى مسفر" });
+    const source = validated({ name: "احمد صبري مفسر" });
     const list = planLineLookalikes({ customers: [first, second, source], places: [place(source)], notSame: new Set() });
     assert.equal(list.length, 2);
     assert.ok(list.every((pair) => pair.twiceOnWaitingList), "the waiting rep's list holds him twice");
@@ -191,7 +191,7 @@ function runListTests(): void {
 
 function runConfirmTests(): void {
   const waiting = customer({});
-  const source = validated({ name: "احمد صبري معشل", validatedByHrId: "R-9" });
+  const source = validated({ name: "احمد صبري مفسر", validatedByHrId: "R-9" });
   const own = place(source);
   const input: LookalikeInput = { customers: [waiting, source], places: [own], notSame: new Set() };
   const plan = planLookalikeConfirm(input, waiting.id, source.id);
@@ -300,8 +300,8 @@ function north(meters: number): { lat: number; lon: number } {
 }
 
 function runJoinTests(): void {
-  const cns = validated({ seatId: "cns-ca1", lineCode: "cns", name: "احمد صبري مشعل" });
-  const pedia = validated({ name: "احمد صبري معشل" });
+  const cns = validated({ seatId: "cns-ca1", lineCode: "cns", name: "احمد صبري مسفر" });
+  const pedia = validated({ name: "احمد صبري مفسر" });
   const cnsPlace = place(cns, { accuracyMeters: 5 });
   const pediaPlace = place(pedia, { ...north(40), accuracyMeters: 12 });
   const input: LookalikeInput = { customers: [cns, pedia], places: [cnsPlace, pediaPlace], notSame: new Set() };

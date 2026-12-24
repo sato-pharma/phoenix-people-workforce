@@ -14,7 +14,7 @@ import {
  *   1. A Training day's month tile drew a region band "PHYSICAL": a Training item stores its FORMAT
  *      ("Zoom", "Physical", "Other") in location_text, and both loaders read that column as the region.
  *      A training format is never a region — the item groups under the region the calendar falls back to.
- *   2. One region on one tile printed "Taha Mohamed" twice — his AM and PM were two different half-days.
+ *   2. One region on one tile printed "Talaat Mohamed" twice — his AM and PM were two different half-days.
  *      The tile now draws each person once, reading "AM · PM".
  */
 export async function runPlanningCalendarTrainingAndTilePeopleTests() {
@@ -43,7 +43,7 @@ export async function runPlanningCalendarTrainingAndTilePeopleTests() {
     half("2", "B-12", "Full day"),
     half("3", "b-94", "PM"),
   ]);
-  assert.equal(people.length, 2, "Taha Mohamed's AM and PM are ONE chip");
+  assert.equal(people.length, 2, "Talaat Mohamed's AM and PM are ONE chip");
   assert.deepEqual(people[0].items.map((item) => item.id), ["1", "3"]);
   assert.equal(people[0].slots, "AM · PM", "the chip says which halves");
   assert.equal(people[1].slots, null, "a person with one item reads as before");

@@ -63,7 +63,7 @@ function request(overrides: Partial<FullReportRequest> = {}): FullReportRequest 
     customerExtractedAreaName: "Faqous",
     customerExtractedGovernorateName: "Al-Sharqia Governorate",
     customerManagerName: null,
-    customerName: "هيثم خضري",
+    customerName: "هيثم قدري",
     customerOtherTypeDescription: null,
     customerOwnerName: "Sahar Sobeih Sara Mounir Sara",
     customerRegionName: "Faqous, Al-Sharqia Governorate",
@@ -208,7 +208,7 @@ export async function runMarketingRequestReportColumnsTests() {
   // ── 4. Values the owner reads ──
   const cells = requestRowCells(request(), 7);
   assert.equal(cells[0], 7, "Serial is the report's own row counter");
-  assert.equal(cells[7], "هيثم خضري", "an Arabic account name must survive untouched");
+  assert.equal(cells[7], "هيثم قدري", "an Arabic account name must survive untouched");
   assert.equal(cells[12], 5500, "Amount must stay a NUMBER so Excel can total it");
   assert.equal(cells[13], 45531.81, "Estimated ROI must stay a number");
   assert.equal(
@@ -227,7 +227,7 @@ export async function runMarketingRequestReportColumnsTests() {
 
   // With a contact present, column H carries both halves of "Account/Dr.Name".
   const withDoctor = requestRowCells(request({ contactName: "Dr. Heitham Khedary" }), 1);
-  assert.equal(withDoctor[7], "هيثم خضري / Dr. Heitham Khedary");
+  assert.equal(withDoctor[7], "هيثم قدري / Dr. Heitham Khedary");
 
   // ── 5. Rendering rules ──
   assert.equal(humanize("pending_validation"), "Pending validation");

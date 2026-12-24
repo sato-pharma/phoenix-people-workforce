@@ -518,8 +518,8 @@ export function planLineTwinShares(input: LineTwinInput): LineTwinSharePlan {
       skipped.push({ ...base, reason: "two_on_one_line" });
       continue;
     }
-    // Two lines' validations taken together must be one doctor too: "احمد صبري مشعل" opens both
-    // "احمد صبري مشعل حسن" and "احمد صبري مشعل علي", who are two men.
+    // Two lines' validations taken together must be one doctor too: "احمد صبري مسفر" opens both
+    // "احمد صبري مسفر حسن" and "احمد صبري مسفر علي", who are two men.
     const oneDoctor = sources.every((left, at) =>
       sources.slice(at + 1).every((right) => areLineTwins(left, right, index.words.get(left.id) ?? [], index.words.get(right.id) ?? [])),
     );

@@ -8,7 +8,7 @@ line he chose *"500 m"*. Rules: `src/lib/phoenix-crm/far-visit-safeguards.ts` (p
 
 ## What happened
 
-On 10 November 2026 PD-0005 validated Dr. Doria Darraz indoors, on a stairwell. With no sky his phone
+On 10 November 2026 PD-0005 validated Dr. Dalia Shaker indoors, on a stairwell. With no sky his phone
 placed him from nearby Wi-Fi in Moharam Bek, 8.3 km from the clinic in El Raml, and claimed 46 m accuracy.
 The photo's reading and the Capture-location pin were the same wrong point to the seventh decimal, so the
 two-reading check caught nothing, and 46 m sits inside the place's 250 m line. Five minutes earlier his
@@ -16,7 +16,7 @@ visit to Al Hilal Hospital had saved in El Raml: 8.3 km in 5.3 minutes is 93 km/
 
 From then on every visit he logged to her was measured against the wrong place and refused as away from the
 place: 51 refusals while he stood at her door. Nothing told anybody. The place was moved by hand that
-afternoon (Dr. Doria Darraz and Dr. Suzan Hamed, to his 13:06 El Raml reading).
+afternoon (Dr. Dalia Shaker and Dr. Suzy Halim, to his 13:06 El Raml reading).
 
 ## The four safeguards
 

@@ -44,7 +44,7 @@ export function runCrmCampaignNoteTests() {
 
   // ── Doctor + speciality + hospital, all on one line, twice over ──
   {
-    const reading = readCampaignNote("د/محمد ابوالعنين IM مستشفى التيسير\nد/احمد علي مرسي neouro مستشفى التيسير");
+    const reading = readCampaignNote("د/محمد ابوالعنين IM مستشفى التيسير\nد/احمد علي برسي neouro مستشفى التيسير");
     assert.equal(reading.people.length, 2, "two doctors, two lines");
     assert.equal(reading.people[0].name, "محمد ابوالعنين", "the د/ marker is not part of the name");
     assert.equal(reading.people[0].speciality?.canonical, "internal medicine", "IM resolves to the taxonomy value");

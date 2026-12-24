@@ -54,7 +54,7 @@
  *    location appended — the order `ريهام عادل بلقاس ن` is the CRM's `صيدلية ريهام عادل` in Belkas,
  *    and exact matching finds neither it nor `الجناينى - ميت غمر` against `صيدليه الجنايني`. But a
  *    prefix is a guess, and the guess goes wrong in a specific way: `محمد حسام` is a prefix of
- *    `محمد حسام على`, and `انجي جاد` of `انجي جاد عبداللة` — different doctors, same town, on real
+ *    `محمد حسام على`, and `اوجي جاد` of `اوجي جاد عبداللة` — different doctors, same town, on real
  *    production rows. So a prefix that lands on more than one contact attaches to NONE of them.
  *
  * Everything not matched by those three rules shows nothing, which is the safe direction: a missing
@@ -109,7 +109,7 @@
  *
  * DO NOT loosen the rules to raise the number. The candidates immediately below the current bar are
  * wrong in the expensive direction: `المنصورية الجديدة` against `المصرية الجديدة`,
- * `اسماء عبد العزيز` against `هند عبد العزيز`, `السيد ابو الفتوح` against `احمد ابو الفتوح`
+ * `اسماء عبد العزيز` against `هند عبد العزيز`, `السيد ابو الفضول` against `احمد ابو الفضول`
  * — different businesses, similarity 0.40-0.44, indistinguishable by threshold from the real ones.
  *
  * The matching core is pure and fixture-tested; the Supabase reads sit below it.

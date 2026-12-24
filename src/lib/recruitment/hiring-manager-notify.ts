@@ -662,7 +662,7 @@ export async function pushCandidatesToManager(input: {
   //
   // The columns stamped above hold ONE manager. Sending the same CV to a second person overwrote
   // the first, and what was overwritten was the record of the first send, so it vanished with
-  // nothing left behind to notice. Confirmed in production on 2026-08-30: B-76 was sent Sara Osama AbdAlfattah at 01:44:22 Cairo and got the alert for her; the same CV
+  // nothing left behind to notice. Confirmed in production on 2026-08-30: B-76 was sent Salma Osama AbdAlfattah at 01:44:22 Cairo and got the alert for her; the same CV
   // went to PD-0001 at 01:44:53 and B-76's list dropped to zero while his alert
   // still named her. Owner, asked directly: "yes a CV can go to two managers".
   //

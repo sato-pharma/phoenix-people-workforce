@@ -56,7 +56,7 @@ export const MATCH_REASON_LABEL: Record<CandidateMatchReason, string> = {
  * before anything has been written to their record. The careers form knows the role when the CV
  * arrives, but writes `declared_role_family` and the placement only AFTER intake has returned — and
  * intake raises this alert on its way out. Asking the database alone at that moment found an
- * unfiled person and named an HR applicant to her (15 Nov 2026: Mahmoud G Kazamel, HR Section Head;
+ * unfiled person and named an HR applicant to her (15 Nov 2026: one applicant, HR Section Head;
  * 13 careers-form HR applicants before him). Her link then opened nothing, because every screen
  * fences him.
  */

@@ -7,6 +7,8 @@
 
 import type { AccessContext } from "@/lib/auth/permissions";
 import { recruitmentDb, textOrNull } from "@/lib/recruitment/db";
+import { isJobPostAdvertCode } from "@/lib/recruitment/job-posts/advert-code";
+import { loadAdvertPlaces, placeCodeOf } from "@/lib/recruitment/outreach/advert-places";
 import { deriveChannelCode, isValidChannelCode, normalizeChannelCode } from "@/lib/recruitment/outreach/channel-code";
 import { phoneDigitsTail, resolveForwarderChannelFromList } from "@/lib/recruitment/outreach/forwarder-match";
 import { normalizeWhatsAppNumber } from "@/lib/recruitment/outreach/job-advert";
@@ -169,6 +171,10 @@ export async function createJobPostChannels(
       skipped.push({ name, reason: "that code is not a valid PX- code" });
       continue;
     }
+    if (requested && isJobPostAdvertCode(requested)) {
+      skipped.push({ name, reason: "that code belongs to a job post's QR code" });
+      continue;
+    }
     if (requested && takenCodes.includes(requested)) {
       skipped.push({ name, reason: "that code is already used" });
       continue;
@@ -315,6 +321,8 @@ export type ChannelAttribution = {
 /**
  * Candidates per advertising channel.
  *
+ * A CV from a job post's QR code carries the POST's code; it counts for the place that post is in.
+ *
  * Counts DISTINCT candidates, not intake events: one applicant who sends a CV three times is one
  * candidate, and counting events would flatter whichever group attracts the most re-senders.
  *
@@ -326,7 +334,7 @@ export type ChannelAttribution = {
 export async function getChannelAttribution(sinceDays = 90): Promise<ChannelAttribution> {
   const supabase = recruitmentDb();
   const since = new Date(Date.now() - Math.max(1, sinceDays) * 24 * 60 * 60 * 1000).toISOString();
-  const channels = await listJobPostChannels({ includeInactive: true });
+  const [channels, advertPlaces] = await Promise.all([listJobPostChannels({ includeInactive: true }), loadAdvertPlaces()]);
 
   const data = await fetchAllRowsKeyset<Record<string, unknown>>(
     () =>
@@ -344,7 +352,7 @@ export async function getChannelAttribution(sinceDays = 90): Promise<ChannelAttr
 
   for (const raw of data) {
     const row = raw as Record<string, unknown>;
-    const code = normalizeChannelCode(textOrNull(row.source_channel_code));
+    const code = placeCodeOf(textOrNull(row.source_channel_code), advertPlaces);
     const candidateId = textOrNull(row.candidate_id);
     if (!candidateId) continue;
     if (!code) {

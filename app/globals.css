@@ -2430,6 +2430,8 @@ html:has(.admin-shell):not(:has(.employee-portal-shell)) {
      position: fixed   COMPENSATED. `fixed inset-0` painted 1425x900 zoomed and unzoomed — the
                        containing block stays the real viewport. The 123 files using fixed
                        positioning need nothing. This was the biggest risk and it is a non-issue.
+                       EXCEPT a box placed with MEASURED `top`/`left` pixels: inside <main> those
+                       are multiplied by the zoom too. Portal it to document.body (2026-12-24).
      media queries     UNAFFECTED. min-width:1024px and 1280px both still fire at zoom 0.8 —
                        element zoom does not feed back into the viewport. So the desktop gate
                        below is stable, and "desktop shows full tables, mobile gets cards" holds.

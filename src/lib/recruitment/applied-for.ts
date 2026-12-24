@@ -98,9 +98,11 @@ const NAME_OR_JOB_PREFIX: RegExp[] = [
 /**
  * Trailing boilerplate. Same rule: each one earned its place.
  * "Sales manager position", "Office Coordinator job", "National Sales Manager post",
- * "Accounts Payable Accountant – Sato Pharma", "Office Coordinator at Sato Pharma".
+ * "Accounts Payable Accountant – Sato Pharma", "Office Coordinator at Sato Pharma". And our own words: every
+ * message a job post's link or QR code types ends in its code, "Medical Representative. Ref PX-Q89FQ3RQ".
  */
 const TRAILING_BOILERPLATE: RegExp[] = [
+  /[\s.,;–—-]*\bref\b[\s.:]*px-[a-z0-9]{2,10}\s*$/i,
   /[\s"'“”«»:;,.\-–—|/\\]+$/,
   /\s*(?:at|for|from|with|[-–—|])\s*sato\s*pharma\s*$/i,
   /\s+(?:position|post|vacancy|job|role)\s*$/i,
@@ -162,7 +164,7 @@ const LONGEST_PLAUSIBLE_TITLE = 70;
  * it was too long, or one whose trailing "cv" left a single bare word. The ordinary path never
  * consults it, so a real title absent from this list is not rejected; it is only the salvage
  * attempts that have to prove they found a job and not somebody's name. Without it,
- * "Amr cv" becomes "Amr" and ":: Nabil Abd El Rasoul - CV :: …" becomes "Nabil Abd El Rasoul" —
+ * "Amr cv" becomes "Amr" and ":: Nabil Abd El Raouf - CV :: …" becomes "Nabil Abd El Raouf" —
  * a person's name sitting in a column headed "Applying for", which is worse than an empty cell.
  *
  * English and Arabic, because 25 production rows state the role in Arabic.
@@ -223,7 +225,7 @@ const SALVAGEABLE_TITLE = new RegExp(`\\b(?:${TITLE_QUALIFIER}[\\s]+){0,3}${JOB_
  * `Nader_Bahgat_District_Sales_Manager_CV.pdf` is a filename, so the ordinary path rejects the whole
  * value — and yet the answer is written across the middle of it. Same for
  * `Wagih_Sorour_Senior_Accountant.pdf`, and for
- * `:: Nabil Abd El Rasoul - CV :: HR-Recruitment Consultant / …`, where the role is buried between
+ * `:: Nabil Abd El Raouf - CV :: HR-Recruitment Consultant / …`, where the role is buried between
  * separators. This pass runs ONLY after the normal read has already returned null, so it can never
  * override a cleanly-read title; and it fires only on the closed vocabulary above, so on the rest of
  * the rejected rows — "Bassem cv", "Bahgat CV PDFF.pdf", "Re: Job offer from Sato Pharma" — it finds
@@ -247,7 +249,7 @@ function salvageTitlePhrase(value: string): string | null {
  * Noise that survives the leading/trailing strips because it sits in the MIDDLE of the subject.
  *
  * Measured on production 2026-08-21: 396 rows answered, and 24 distinct answers still read as a
- * sentence rather than a job — "Office Coordinator Position – Amira Lotfy", "National sales
+ * sentence rather than a job — "Office Coordinator Position – Amira Lamie", "National sales
  * Manager- 15 yrs of exp in UAE in all the channels", "Zaher halawa cv District manager upper
  * Egypt". The role is in every one of them; it is wearing the sender's name, their CV filename and
  * their years of experience.
@@ -279,7 +281,7 @@ const NAME_BEFORE_MARKER =
   /^.*?\b(?:cv|c\.?v\.?|resume|application\s+for|apply\s+for)(?![A-Za-z])\s*(?:for\s+the\s+(?:post|position|role)\s+of|as|[_\-:/])?\s*/i;
 
 /**
- * A person's name at the end — "… – Amira Lotfy", "… ,Nourhan Fathy", "… (Tarek Zohny)".
+ * A person's name at the end — "… – Amira Lamie", "… ,Nourhan Fikry", "… (Tarek Zaky)".
  *
  * Two or three words, each capitalised and purely alphabetic, and reachable ONLY across an explicit
  * separator that has whitespace in front of it. That separator is the whole safety margin, and it
@@ -294,7 +296,7 @@ const NAME_BEFORE_MARKER =
  */
 const TRAILING_PERSON_NAME = /(?:\s+[-–—|]|\s*,)\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2}\s*$/;
 
-/** The same, bracketed — "National Sales Manager (Tarek Zohny)". "(Nigeria)" is one word, so it stays. */
+/** The same, bracketed — "National Sales Manager (Tarek Zaky)". "(Nigeria)" is one word, so it stays. */
 const BRACKETED_PERSON_NAME = /\s*\([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2}\)\s*$/;
 
 /** Boasts and biography: what the applicant is like, never what the job is. */
@@ -343,7 +345,7 @@ function tightenJobTitle(title: string): string {
   // A marker only proves a name is in front of it when a job is left standing behind it.
   current = keepIfStillAJob(current.replace(NAME_BEFORE_MARKER, "")) ?? current;
   for (const pattern of APPLICANT_BIOGRAPHY) current = keepIfStillAJob(current.replace(pattern, " ")) ?? current;
-  // Names before filler: "Office Coordinator Position – Amira Lotfy" needs its separator intact
+  // Names before filler: "Office Coordinator Position – Amira Lamie" needs its separator intact
   // to find the name, and only then is "Position" noise with nothing after it.
   dropIfNotAJob(BRACKETED_PERSON_NAME);
   dropIfNotAJob(TRAILING_PERSON_NAME);
@@ -391,7 +393,7 @@ function readJobTitle(start: string): string | null {
   title = stripRepeatedly(title, TRAILING_BOILERPLATE);
 
   // A trailing "cv" is only boilerplate when a job is still standing after it goes. "Sales cv"
-  // shortens to "Sales"; "Amr cv" and "Fawzy Elsaid Fawzy C.V." shorten to a person, and the "cv"
+  // shortens to "Sales"; "Amr cv" and "Fathy Elsaid Fathy C.V." shorten to a person, and the "cv"
   // is the proof that is all they ever were — so those are rejected outright, not left whole.
   const withoutCv = stripRepeatedly(title, [/\s+(?:cv|c\.?v\.?|resume)\s*$/i, /[\s\-–—|.,]+$/]);
   if (withoutCv !== title) {

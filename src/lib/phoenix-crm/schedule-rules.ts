@@ -340,7 +340,7 @@ export function scheduleDoorAction(check: PhoenixCrmScheduleCheck, earlierTries:
  * The door's answer for the building's board ON FILE — the timetable the venue already holds, reused
  * because this phone sent no photograph of its own.
  *
- * 🔴 A BOARD ON FILE IS NEVER THE THIRD PHOTOGRAPH (B-95, Sobhy Atallah at El Kholafaa,
+ * 🔴 A BOARD ON FILE IS NEVER THE THIRD PHOTOGRAPH (B-95, Fathy Atallah at El Kholafaa,
  * 23 Nov 2026). Her two photos of the board were refused, and the save after them sent none, so it fell
  * back to the board she had photographed on 1 Nov — a different sheet that never carried his name.
  * `scheduleDoorAction` counted her two refusals, called that old picture the third try that "still

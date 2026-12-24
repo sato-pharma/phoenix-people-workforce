@@ -114,6 +114,7 @@ import { cairoDate } from "@/lib/format/cairo-datetime";
 
 /** What each part is called when it could not be read — in the reader's words, never a code. */
 const PART_WORDS: Record<CandidateRecordPart, string> = {
+  advert: "the job post they came from",
   extraction: "the CV reader's last read",
   folders: "the folders this CV is in",
   offer: "the job offer letter",
@@ -432,7 +433,7 @@ export function CandidateRecordPage({ record }: { record: CandidateRecord }) {
   // The browser's own path decides which shell the links stay in: /hr/recruitment is rewritten onto
   // the admin page before the server sees it, so only the client can tell the HR shell apart.
   const root = recruitmentRootFromPathname(usePathname());
-  const { cvFolders, extraction, linkedOffer, people, profile, screeningQuestions, unavailable, viewers } = record;
+  const { advert, cvFolders, extraction, linkedOffer, people, profile, screeningQuestions, unavailable, viewers } = record;
   const { candidate } = profile;
   const failed = (part: CandidateRecordPart) => unavailable.includes(part);
 
@@ -683,6 +684,11 @@ export function CandidateRecordPage({ record }: { record: CandidateRecord }) {
               {channel.label}
             </KeyValue>
             {candidate.createdAt ? <KeyValue label="Arrived">{cairoStamp(candidate.createdAt)}</KeyValue> : null}
+            {advert ? (
+              <KeyValue hint={advert.post ? `Posted in ${advert.place}` : undefined} label={advert.post ? "Job post" : "Posted in"}>
+                <span dir="auto">{advert.post ?? advert.place}</span>
+              </KeyValue>
+            ) : null}
             {addedBy ? <KeyValue label="Added by">{addedBy}</KeyValue> : null}
             <KeyValue
               hint={

@@ -11,7 +11,7 @@ import { ilikeContainsValue } from "@/lib/supabase/search-filter";
  *
  * 🔴 MATCHING ON PHONE IS WRONG, MEASURED, NOT SUSPECTED. On production 2026-09-29, 8 of the 189
  * employees with no CV matched a candidate who had one, on the last 9 digits of the mobile. THREE
- * of those 8 were different people: the National Sales Manager matched "Esraa Mabrouk.", the CEO
+ * of those 8 were different people: the National Sales Manager matched "Esraa Mahrous.", the CEO
  * matched "AI-0013", a Group Product Manager matched "Youssef hesham Tawfik". The cause is
  * ordinary and permanent — a CV arrives over WhatsApp from whoever forwarded it, so the candidate
  * row carries the FORWARDER's number. One HR person's own number carried three different

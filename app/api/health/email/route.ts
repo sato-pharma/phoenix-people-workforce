@@ -64,9 +64,10 @@ export async function GET(request: Request) {
   return NextResponse.json(
     {
       checks,
-      // The failover chain as production will walk it (names only, never a key): "resend", then
-      // "brevo" when the fallback is switched on — the only two accounts since 2026-11-06.
+      // The two orders as production will walk them (names only, never a key): job offers and letters
+      // start at Resend, routine mail starts at Brevo (owner, 2026-12-24).
       providerChain: resolveEmailProviders().map((provider) => provider.name),
+      routineProviderChain: resolveEmailProviders({ from: process.env.BREVO_EMAIL_FROM ?? "" }).map((provider) => provider.name),
       deliveryMode,
       forceTesting,
       status,

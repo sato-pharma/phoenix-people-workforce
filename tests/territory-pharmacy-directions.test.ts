@@ -180,9 +180,9 @@ export function runTerritoryPharmacyDirectionsTests() {
   assert.equal(listingNamesPharmacy("اسلام على", "صيدلية د اسلام محمد"), false, "the listing adds a name: another pharmacist");
   assert.equal(listingNamesPharmacy("بيتر مدحت العبور", "صيدليات شكشك - فرع العبور"), false);
   assert.equal(listingNamesPharmacy("رامى مصر الجديدة", "صيدلية مصر الجديدة"), false, "the pharmacy's own first name must be in the listing");
-  //     One letter off is a different person on a short name: أحمد / محمد, البدرى / البكرى.
+  //     One letter off is a different person on a short name: أحمد / محمد, البحرى / البكرى.
   assert.equal(listingNamesPharmacy("محمد السيد", "صيدلية د. أحمد محمد السيد"), false);
-  assert.equal(listingNamesPharmacy("محمد الباجورى منشية البكرى", "صيدلية د. محمد البدرى"), false);
+  assert.equal(listingNamesPharmacy("محمد الباجورى منشية البكرى", "صيدلية د. محمد البحرى"), false);
   //     A listing named only with the commonest given names tells no shop apart.
   assert.equal(listingNamesPharmacy("محمد ميجا", "صيدلية دكتور محمد"), false);
   assert.equal(listingNamesPharmacy("احمد السيد شنو الجديدة", "صيدليه الدكتور أحمد السيد"), false);

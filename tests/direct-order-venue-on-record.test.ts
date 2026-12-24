@@ -41,7 +41,7 @@ const venue = (over: Row = {}): Row => ({
   verified_by_hr_id: null, verified_at: null, hold_release_ground: null, entry_source: "manual", trust_state: "provisional", contested_code_claims: [],
   record_latitude: null, record_longitude: null, record_address: null, record_location_source: null, record_located_at: null, created_at: "2026-12-01T10:00:00+00:00", ...over,
 });
-const nursery = (over: Row = {}): Row => venue({ pharmacy_name: "حضانة الخولي", venue_type: "nursery", crm_contact_id: CONTACT, doctor_name: "امير الخولي", ...over });
+const nursery = (over: Row = {}): Row => venue({ pharmacy_name: "حضانة الخطلي", venue_type: "nursery", crm_contact_id: CONTACT, doctor_name: "امير الخطلي", ...over });
 const venueCode = (over: Row = {}): Row => ({ pharmacy_id: "venue-1", distributor_code: "IS", customer_code: "4471", mapped_brick_id: "BR-1", ...over });
 const claim = (over: Row = {}): Row => ({
   id: "claim-1", pharmacy_id: "venue-1", status: "pending", validation_route: "field", decided_by_hr_id: null, decision_notes: null, storage_path: "venue-1/claim-1.jpg",
@@ -436,7 +436,7 @@ async function acrossFromMarketing() {
     areas: [{ id: 5, code: "AL1" }],
     direct_order_pharmacies: [],
     marketing_customer_pharmacies: [{ id: "link-1", active: true, customer_id: "cust-1", distributor_code_id: "mc-1", pharmacy_id: "mp-1", validation_status: "system_validated" }],
-    marketing_customers: [{ id: "cust-1", active: true, area_id: 5, display_name: "عمرو درويش محمد", owner_hr_id: "REP-3", validation_status: "system_validated" }],
+    marketing_customers: [{ id: "cust-1", active: true, area_id: 5, display_name: "عمرو دربيل محمد", owner_hr_id: "REP-3", validation_status: "system_validated" }],
     marketing_pharmacies: [marketingPharmacy()],
     marketing_pharmacy_distributor_codes: [marketingCode()],
     ...over,

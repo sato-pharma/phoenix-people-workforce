@@ -1,6 +1,6 @@
 // Recruitment — the notices the interview-request flow sends (owner, 2026-09-23).
 //
-//   · A NEW REQUEST reaches HR + the system admin — "Mina Masoud sent 2 CVs for Tuesday" — so they
+//   · A NEW REQUEST reaches HR + the system admin — "Mina Mounir sent 2 CVs for Tuesday" — so they
 //     phone the candidates and give each CV a time. In-app + Telegram.
 //   · HR BOOKING the times tells the REQUESTER their interviews now have times, and tells the
 //     INTERVIEWER a new interview is on their calendar. In-app + Telegram.

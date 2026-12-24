@@ -198,7 +198,7 @@ export function runOfferOutOnSeatsTests() {
 
   // ── 9 · A SENT letter past its valid-until day is over (production, 2026-10-26) ──────────────
   //
-  // Two duplicate letters to Bassant Samir Mousa, valid until 21 October and never answered, kept a
+  // Two duplicate letters to Basma Adel Mousa, valid until 21 October and never answered, kept a
   // Pedia Giza chair reading "Offer out … starts 25 October 2026" after her candidate record had
   // been rejected — the chair looked spoken for when it was free.
   assert.equal(offerLetterLapsed("21 October 2026", "2026-10-26"), true, "a letter valid until 21 October is over on the 26th");

@@ -193,7 +193,7 @@ export function runPhoenixCrmFirstVisitTests() {
     // 🔴 THE ARABIC CUSTOMER NAME IS BIDI-ISOLATED (owner, 2026-10-03). Every Phoenix CRM customer name
     // is Arabic — all twelve sampled on one real production seat — so this one sentence always mixes an
     // RTL run into LTR text, and the neutral punctuation beside it can display on the wrong side.
-    const arabic = "احمد زهران";
+    const arabic = "احمد بدران";
     const [delivery] = firstVisitDeliveries(notice(REP1, "B-7", arabic), NAMES, SFE);
     assert.match(delivery.message, new RegExp(`: ⁨${arabic}⁩, Tanta`), "the name is wrapped in FSI … PDI, and nothing else on the line is");
     assert.equal((delivery.message.match(/⁨/g) ?? []).length, 1, "exactly one isolate opens");

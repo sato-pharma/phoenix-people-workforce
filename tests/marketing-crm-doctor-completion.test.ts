@@ -16,7 +16,7 @@ import { registryModuleRow, withPostgrestStandIn, writesTo, writtenRow, type Row
  */
 
 const customer = (over: Row = {}): Row => ({
-  id: "customer-1", customer_code: "MKT-HCP-20261215-00000001", display_name: "عمرو درويش محمد", customer_type: "clinic", active: true, area_id: 5, line_id: 1,
+  id: "customer-1", customer_code: "MKT-HCP-20261215-00000001", display_name: "عمرو دربيل محمد", customer_type: "clinic", active: true, area_id: 5, line_id: 1,
   owner_hr_id: "DM-1", manager_hr_id: null, evidence_status: "missing", validation_status: "pending", validated_by_hr_id: null,
   phoenix_crm_customer_id: "doctor-1", merged_into_customer_id: null, created_at: "2026-12-14T10:00:00+00:00", ...over,
 });
@@ -57,7 +57,7 @@ function standIn(over: Record<string, Row[]> = {}, photo = true): StandIn {
       marketing_pharmacy_distributor_codes: [{
         id: "code-1", pharmacy_id: "pharmacy-1", distributor_id: 1, distributor_pharmacy_code: "0001", normalized_pharmacy_code: "0001", active: true, reference_id: null, reference_status: "unmatched",
       }],
-      phoenix_crm_customers: [{ id: "doctor-1", seat_id: "S-REP-1", name: "عمرو درويش محمد", customer_type: "Clinic", list_type: "PM", status: "active", is_test: false }],
+      phoenix_crm_customers: [{ id: "doctor-1", seat_id: "S-REP-1", name: "عمرو دربيل محمد", customer_type: "Clinic", list_type: "PM", status: "active", is_test: false }],
       phoenix_crm_places: [{
         id: "place-1", customer_id: "doctor-1", lat: 31.2156, lon: 29.9553, accuracy_meters: 12, address: "12 شارع بورسعيد، الإسكندرية", area_name: "Sporting",
         captured_at: "2026-11-11T18:00:00+00:00", created_by_hr_id: "REP-1", photo_path: "places/doctor-1.jpg", photo_lat: 31.21561, photo_lon: 29.95531,
@@ -172,7 +172,7 @@ export async function runMarketingCrmDoctorCompletionTests() {
   // over a customer would wipe the location already on file.
   await withPostgrestStandIn(standIn({ phoenix_crm_customers: [{ ...base.phoenix_crm_customers[0], status: "pending" }] }), async (seen) => {
     const owner = createAccessContext({ hrId: "DM-1", loginId: "DM-1", role: "District Manager", source: "system" });
-    const input = { customers: [{ customerType: "clinic", displayName: "عمرو درويش محمد", existingCustomerId: "customer-1", pharmacies: [] }] } as unknown as MarketingValidationInput;
+    const input = { customers: [{ customerType: "clinic", displayName: "عمرو دربيل محمد", existingCustomerId: "customer-1", pharmacies: [] }] } as unknown as MarketingValidationInput;
     await assert.rejects(createMarketingValidationRecord(input, owner, { customerProofOnly: { nearPharmacies: [] } }), /no Phoenix CRM validation/);
     assert.equal(dataWrites(seen).length, 0, "and nothing is written");
     await assert.rejects(createMarketingValidationRecord(input, owner), /At least one pharmacy is required/, "the form itself still needs a pharmacy");
@@ -203,5 +203,5 @@ export async function runMarketingCrmDoctorCompletionTests() {
   assert.match(cron, /completeCustomersFromCrmProof\(\{ timeBudgetMs: COMPLETION_BUDGET_MS \}\)[\s\S]*catch \(error\)[\s\S]*return null;/, "a fault in the completions never fails the list check");
   const parsed = parseOwnerOpsArgs(["finish-crm-proof", "--customers", "mkt-hcp-20261215-6030be51"]);
   assert.deepEqual(parsed, { ok: true, plan: { apply: false, customerCodes: ["MKT-HCP-20261215-6030BE51"], job: "finish-crm-proof" } }, "the owner's job is a dry run unless --apply");
-  assert.equal(parseOwnerOpsArgs(["finish-crm-proof", "--customers", "عمرو درويش"]).ok, false, "a name is never enough");
+  assert.equal(parseOwnerOpsArgs(["finish-crm-proof", "--customers", "عمرو دربيل"]).ok, false, "a name is never enough");
 }

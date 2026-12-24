@@ -165,7 +165,7 @@ export function runCvHireAutofillTests() {
   // ── 5 · The CV goes UNDER the letter, never over it ──────────────────────────────────────────
   const offerDraft = buildOfferHireDraft({
     offer: {
-      candidateName: "Abdallah Saad",
+      candidateName: "Abdallah Raouf",
       startDate: "01 October 2026",
       title: "Medical Representative",
       totalMonthly: 18000,
@@ -184,7 +184,7 @@ export function runCvHireAutofillTests() {
   );
 
   const merged = withCvHireFacts(offerDraft, facts);
-  assert.equal(merged.fullName, "Abdallah Saad", "the letter's own facts survive the merge untouched");
+  assert.equal(merged.fullName, "Abdallah Raouf", "the letter's own facts survive the merge untouched");
   assert.equal(merged.hireDate, "2026-10-01");
   assert.equal(merged.netSalary, "18000");
   assert.equal(merged.nationalId, "29504121201234", "and the CV fills what the letter never knew");

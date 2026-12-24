@@ -321,7 +321,7 @@ export function validatedPlaceAnchor(place: ValidatedPlaceReading): { lat: numbe
  * reading counted once, and the pin the owner named was never measured at all. Measured on production
  * 2026-10-22: 9 active places carry a photograph 300 m or more from their pin with the point settled on
  * the photograph, and on three of them every later visit stood at the PIN — Linda Iskandar 56 m from it
- * and 2,822 m from the photograph, Ashmoun Fever Hospital 12-38 m and 831-859 m, Ahmed Sabry Mashaal 7 m
+ * and 2,822 m from the photograph, Ashmoun Fever Hospital 12-38 m and 831-859 m, Ahmed Sabry Mesfer 7 m
  * and 446 m. Each is a rep this door would refuse at the clinic, as it refused one at Sehet Behteem.
  *
  * A MOVED place answers with its moved point and never its old pin: the Super Admin's move is where the

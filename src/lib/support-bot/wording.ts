@@ -197,8 +197,8 @@ const ENTRIES = [
     key: "welcome",
     group: "start",
     when: "A known person starts a chat",
-    en: text("Hello {firstName}. This is Phoenix Support.", "What problem are you facing? Write it — for example “I cannot validate Dr. Mohamed Morsi” — or send a voice note, or choose below."),
-    ar: text("أهلاً يا {firstName}. هذا دعم فينيكس.", "ما المشكلة التي تواجهك؟ اكتبها — مثلاً «مش قادر أوثق د. محمد مرسي» — أو أرسل رسالة صوتية، أو اختر من الأسفل."),
+    en: text("Hello {firstName}. This is Phoenix Support.", "What problem are you facing? Write it — for example “I cannot validate Dr. Mohamed Borsi” — or send a voice note, or choose below."),
+    ar: text("أهلاً يا {firstName}. هذا دعم فينيكس.", "ما المشكلة التي تواجهك؟ اكتبها — مثلاً «مش قادر أوثق د. محمد برسي» — أو أرسل رسالة صوتية، أو اختر من الأسفل."),
   },
   {
     key: "hello_customer",

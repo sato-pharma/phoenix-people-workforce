@@ -3375,7 +3375,7 @@ type PoolSharedCell = {
 /**
  * The five built-in columns' cells, for the desktop row AND the phone card (owner, 2026-10-19 — "Phone
  * card shows the CV"). The card used to print its own bare answer, so where the bot never asked a
- * question it showed "—" while the row beside it showed the CV standing in — George Samir Lotfy read
+ * question it showed "—" while the row beside it showed the CV standing in — Gerges Nabil Rizk read
  * "Faculty of Biotechnology" on a desk and nothing on a phone. One function, so the two cannot drift.
  *
  * `touch` spells out what a desk reader gets from a tooltip: a phone has no hover.
@@ -3615,7 +3615,7 @@ function poolSharedCells(
               {facts.years.confirmed ? "" : "~"}
               {formatYearsOfExperience(facts.years.value)}
               {/* Standing in for a missing answer it says "(from CV)", like the cells beside it and
-                  the folded card's "Show 3 from CV" (George Samir Lotfy's read "<1 mo (CV)" under
+                  the folded card's "Show 3 from CV" (Gerges Nabil Rizk's read "<1 mo (CV)" under
                   that button, 2026-10-19). Under their own answer it stays "(CV)": the CV's figure
                   set against what they said, not a stand-in. */}
               {touch ? (
@@ -3851,7 +3851,7 @@ function CandidatePoolCard({
   const answersBodyId = `pool-card-answers-${candidate.id}`;
   const answerCount = whatsappAnswers.length;
   // "Add answers" promised an empty list, yet a card with no WhatsApp answers opens onto every CV
-  // answer standing in for one — George Samir Lotfy's opened onto his faculty, region and years, each
+  // answer standing in for one — Gerges Nabil Rizk's opened onto his faculty, region and years, each
   // marked "(from CV)" (production, 375px, 2026-10-19; owner: "fix the folded card's Add answers label
   // when it holds CV answers"). The reader's columns that carry that marker are counted, so the button
   // says what it is hiding.
@@ -4435,7 +4435,7 @@ function CandidatesTab({
       //
       // Both read `candidateScreeningFacts` — the SAME resolution the row renders — rather than the
       // raw column, and that is the point rather than a tidy-up. While the filter read
-      // `c.currentJobTitle` alone it disagreed with the screen: Mahmoud Refaat Selim sat in the pool
+      // `c.currentJobTitle` alone it disagreed with the screen: Mahmoud Raafat Salem sat in the pool
       // on 2026-08-24 showing "District Sales Manager, Alexandria" in his role cell with his title
       // column NULL, so the one filter built to find him could not. Filtering on a different fact
       // from the one displayed is not a narrower filter, it is a wrong one.

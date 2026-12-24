@@ -13,15 +13,15 @@
 // one from `interview_calendar`, and three of the four calendar records were created that same
 // evening while the owner booked interviews:
 //   AI-0025          26/09 whatsapp  ×  27/09 19:00 calendar  (resolved by hand)
-//   ABDALLAH SAAD SHARQAWY      13/09 whatsapp  ×  26/09 14:43 calendar
+//   ABDALLAH RAOUF SHARNOUBY      13/09 whatsapp  ×  26/09 14:43 calendar
 //   PD-0022        14/09 whatsapp  ×  27/09 18:55 calendar
 //   CN-0011               17/09 whatsapp  ×  27/09 19:39 calendar
 // Not one of them shares an e-mail, and only the first shares a phone number, so nothing the
 // calendar asked could have caught any of them. The bytes caught all four.
 //
 // PHONE IS ADVISORY HERE AND NOWHERE NEAR A MERGE — the owner's instruction of 2026-08-30, and the
-// same production read says why. `normalizePhone` already folds 01017210988, +201017210988 and
-// 201017210988 onto one key, and it is doing that correctly: of 1,220 candidates carrying a phone,
+// same production read says why. `normalizePhone` already folds 01000000001, +201000000001 and
+// 201000000001 onto one key, and it is doing that correctly: of 1,220 candidates carrying a phone,
 // ZERO have a `phone_norm` that disagrees with the normalizer. Twelve candidate PAIRS share a
 // canonical number — and at least five of those pairs are DIFFERENT PEOPLE, because a hiring
 // manager forwarding CVs from her own handset stamps her number onto each one (one number alone

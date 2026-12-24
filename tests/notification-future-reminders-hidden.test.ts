@@ -8,7 +8,7 @@ import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
  * A reminder written ahead of time stays off the bell until its day.
  *
  * The probation sweep writes all of a probation's reminders at once, so on 2026-10-24 Rasha's bell
- * read "Nora Kamle srour's probation feedback is due" for a rep hired 1 Nov, with the reminder dated
+ * read "Nora Kamle sorour's probation feedback is due" for a rep hired 1 Nov, with the reminder dated
  * 1 Dec. Production then held 110 such future rows. The reads below are fenced in SQL (so the future
  * rows cannot use up the read limit) and the bell checks again after its query.
  *

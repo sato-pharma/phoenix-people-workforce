@@ -24,7 +24,7 @@ import { parseScreeningFilters } from "../src/lib/recruitment/screening-link.ts"
  *
  * WHAT MUST NOT CHANGE, and is pinned here too: `candidateScreeningRoleFamily` still answers with
  * ONE family, still the candidate's own title first. It is what the role CELL prints and what files
- * a CV, a cell has room for one answer, and flipping its order would re-break Mahmoud Refaat Selim
+ * a CV, a cell has room for one answer, and flipping its order would re-break Mahmoud Raafat Salem
  * (2026-08-24) in the other direction.
  */
 

@@ -8,7 +8,7 @@ import type { MarketingCustomer, MarketingRequest } from "../src/lib/marketing-r
  * The finance table must never label a request with a raw customer UUID.
  *
  * Found by opening the page as a Finance Manager on 2026-08-30: one of his four approved rows
- * read `b254483b-1bba-4c4e-818c-b44d58b23001` instead of "Hossam bosraty". The customer existed
+ * read `b254483b-1bba-4c4e-818c-b44d58b23001` instead of "Hossam nosraty". The customer existed
  * and had a display name — it had simply been DEACTIVATED after its request was approved, so it
  * fell out of the workspace's customer list, which is filtered `active.is.null,active.eq.true`.
  *
@@ -51,14 +51,14 @@ export function runMarketingApprovedCustomerNameTests() {
   // ── A DEACTIVATED customer still gets its name: the builder does not filter on `active`, which
   //    is why resolving it in the loader is enough to fix the screen. ─────────────────────────────
   const retired = buildMarketingApprovedRequestRows({
-    customers: [{ active: false, displayName: "Hossam bosraty", id: customerId } as unknown as MarketingCustomer],
+    customers: [{ active: false, displayName: "Hossam nosraty", id: customerId } as unknown as MarketingCustomer],
     employeeRows: [],
     financeRequirements: [],
     requests: [request],
   });
   assert.equal(
     retired[0].customerName,
-    "Hossam bosraty",
+    "Hossam nosraty",
     "a customer deactivated after approval keeps its name on the finance table",
   );
 
