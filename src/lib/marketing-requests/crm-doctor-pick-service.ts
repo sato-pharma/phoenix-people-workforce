@@ -65,6 +65,11 @@ export async function crmPharmacyReach(
   };
 }
 
+/** The same for one chosen area: every line's territories in it, whose pharmacy lists he may look through. */
+export async function pharmacySeatIdsOfArea(seats: ReadonlyArray<OrgSeat>): Promise<string[]> {
+  return crmSeatsSharingAreas(seats, territoriesInScope(await loadPhoenixCrmOrg(), null, "all")).map((seat) => seat.seatId);
+}
+
 /** GET: the areas he may choose — a rep's own, fixed. */
 export async function loadCrmDoctorAreas(access: AccessContext): Promise<CrmDoctorAreasPayload> {
   const reach = await crmDoctorReach(access);
@@ -266,13 +271,22 @@ export async function loadPickedDoctorPlaces(
   };
 }
 
+/**
+ * The area he chose, for a pharmacy looked for by name or code when no doctor of a list is picked: the seats are
+ * inside his own reach, or it is refused.
+ */
+export async function loadChosenAreaSeats(access: AccessContext, areaSeatId: unknown): Promise<OrgSeat[]> {
+  const seats = crmSeatsOfArea(await crmDoctorReach(access), textOrNull(areaSeatId));
+  if (!seats || seats.length === 0) throw forbiddenError("Choose one of your own areas.");
+  return seats;
+}
+
 /** The same places for every validated doctor of an area at once, for the count beside each name in the list. */
 export async function loadAreaDoctorPlaces(
   access: AccessContext,
   areaSeatId: unknown,
 ): Promise<Map<string, Array<{ latitude: number; longitude: number }>>> {
-  const seats = crmSeatsOfArea(await crmDoctorReach(access), textOrNull(areaSeatId));
-  if (!seats || seats.length === 0) throw forbiddenError("Choose one of your own areas.");
+  const seats = await loadChosenAreaSeats(access, areaSeatId);
   const rows = await loadListRows(seats.map((seat) => seat.seatId));
   const live = await loadLivePlaces(rows.filter((row) => row.status === "active").map((row) => String(row.id)));
   return new Map([...live].map(([id, places]) => [id, usablePoints(places)] as const).filter(([, points]) => points.length > 0));

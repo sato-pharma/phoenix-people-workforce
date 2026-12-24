@@ -24,9 +24,13 @@
  * Overture (20 placed, 11 of them right). A shop nothing settles is simply not offered, and none is ever given
  * the middle of its street or its district.
  *
- * 🔴 THIS IS NOT THE POINT DIRECT ORDERS AND MARKETING VALIDATE ON. That one is `distributor-address-pin.ts`,
- * whose rule is stricter (two separate answers must agree), and whose table is another. A point here only puts
- * a pharmacy on a list a rep chooses from; it validates no venue and it is copied onto no record.
+ * 🔴 DIRECT ORDERS NEVER ASKS FOR THIS POINT, AND MARKETING ASKS FOR IT LAST. The point both validate on is
+ * `distributor-address-pin.ts`, whose rule is stricter (two separate answers must agree), and whose table is
+ * another. Until 24 Dec 2026 a point here validated no venue; that day the owner said of the pharmacies Customer
+ * potential recommends: "if the location of the ph is here and the code then its validated no need to validate it
+ * again". So a Marketing pharmacy nobody placed takes it (`pharmacy-location-on-file.ts`), marked as a copy, and the
+ * copy is moved or removed with it before Google's 30 days are up (`refreshDistributorShopLocations`). It stops there:
+ * a pharmacy placed by it is not carried into Direct Orders until somebody stands at it (`direct-order-venue-sync.ts`).
  *
  * Google lets an app keep a place id for good and its point for 30 days, so a point is read again by its
  * place id (`SHOP_POINT_REFRESH_DAYS`), and Google's name for a shop is compared and never kept. Pure: the
@@ -39,7 +43,7 @@ import { PHARMACY_CODE_LINK_FAMILY, pharmacyCodeKey, type PharmacyCodeDistributo
 import { listingNamesPharmacy, MAX_MATCH_FROM_BRICK_KM, placeKind } from "@/lib/sales/territory/pharmacy-place-match";
 import { SHEET_NAME_MARKS } from "@/lib/sales/territory/pharmacy-directions";
 import { sheetRowCanBePinned, type SheetPharmacy } from "@/lib/venues/distributor-address-pin";
-import { SHOP_BOOK_CODES, type ShopBook } from "@/lib/venues/shop-books";
+import { ownerSaidOneShop, SHOP_BOOK_CODES, type ShopBook } from "@/lib/venues/shop-books";
 
 export { EVERY_LINES_NAMED_SHOPS, OTHER_SHOP_BOOKS, OWNER_ONE_SHOP_CODES, ownerSaidOneShop, SHOP_BOOK_CODES, SHOP_BOOK_NAME, isEveryLinesBook, isOfferedToEveryLine, isShopBook, linksAnyDistributor, shopBookOf, type OtherShopBook, type ShopBook } from "@/lib/venues/shop-books";
 
@@ -256,4 +260,15 @@ export function sheetAddressesAgree(addresses: readonly string[]): boolean {
   const shortest = shortestOf(lists);
   if (shortest.length === 0) return false;
   return lists.every((words) => shortest.every((word) => words.includes(word)));
+}
+
+/**
+ * Each book's codes at one place are one shop: one code, one name at one address (`sheetNamesAgree`, `sheetAddressesAgree`),
+ * or codes the owner said are one shop (`ownerSaidOneShop`).
+ */
+export function eachBookIsOneShop(rows: ReadonlyArray<{ address: string; book: ShopBook; code: string; name: string }>): boolean {
+  return [...new Set(rows.map((row) => row.book))].every((book) => {
+    const codes = rows.filter((row) => row.book === book);
+    return codes.length < 2 || ownerSaidOneShop(book, codes.map((row) => row.code)) || (sheetNamesAgree(codes.map((row) => row.name)) && sheetAddressesAgree(codes.map((row) => row.address)));
+  });
 }

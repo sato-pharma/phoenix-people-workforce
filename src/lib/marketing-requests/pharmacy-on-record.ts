@@ -101,6 +101,19 @@ export function pharmacyRecordGapSentence(check: PharmacyRecordCheck): string | 
   return `The pharmacy is not validated yet: ${[location, code].filter(Boolean).join(", and ")}.`;
 }
 
+/** Locations found BY the code, in the distributor's own sheet (`marketing_pharmacies.location_source`). */
+const FOUND_BY_ITS_CODE: ReadonlySet<unknown> = new Set(["distributor_address", "shop_point"]);
+
+/**
+ * The address the governorate check reads: where the pharmacy was captured. 🔴 Null for a location its own code led to:
+ * the address beside it is the distributor's, and set against the distributor's own region it says nothing of the code.
+ * It holds good pharmacies instead: 208 of the 5,830 shops placed on 24 Dec 2026, most of them for a street called
+ * after another governorate.
+ */
+export function capturedAddressOf(address: string | null | undefined, locationSource: unknown): string | null {
+  return FOUND_BY_ITS_CODE.has(locationSource) ? null : address ?? null;
+}
+
 /** Beside it on a pharmacy whose location was read from the sheet, so nobody takes it for a capture. */
 export const MARKETING_PHARMACY_SHEET_LOCATION_NOTE =
   "Its location was found from its address in the distributor sheet.";

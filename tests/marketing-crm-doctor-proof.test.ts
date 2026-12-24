@@ -157,6 +157,25 @@ export async function runMarketingCrmDoctorProofTests() {
     assert.equal(written.created_by_hr_id, "DM-1", "the manager who saved it is still its author");
   });
 
+  // ---- a pharmacy added with its location on file says which clinic it serves (owner, 24 Dec 2026) ---
+  const shopOnFile = {
+    marketing_distributors: [{ id: 17, active: true, code: "IBS", display_name: "Ibn Sina" }],
+    marketing_pharmacies: [],
+    marketing_pharmacy_code_references: [{ compact_pharmacy_code: "4471", distributor_id: 17, id: 7, normalized_pharmacy_code: "4471", raw_pharmacy_address: null, raw_region: null }],
+    marketing_pharmacy_distributor_codes: [],
+    phoenix_crm_customer_pharmacy_links: [{ captured_at: "2026-12-10T10:00:00+00:00", customer_id: "doctor-1", ibn_sina_code: "4471", id: "l-1", is_test: false, lat: 31.2158, lon: 29.9555, pharma_overseas_code: null, removed_at: null, source_kind: "manual" }],
+    phoenix_crm_places: [place(), place({ id: "place-new", lat: 31.3, lon: 30.05, captured_at: "2026-12-01T10:00:00+00:00" })],
+  };
+  const fromTheList = { displayName: "صيدلية شوكت", vendorCodes: [{ distributorId: 17, distributorPharmacyCode: "4471" }], venueType: "pharmacy" };
+  await withPostgrestStandIn(standIn({ tables: shopOnFile }), async (seen) => {
+    await save(submission({ crmAreaSeatId: "S-REP-1", crmCustomerId: "doctor-1", displayName: "x", pharmacies: [fromTheList] as never }));
+    assert.equal(writtenRow(writesTo(seen, "marketing_customers")[0]).evidence_photo_name, "phoenix-crm-place-place-1.jpg", "🔴 the clinic beside the pharmacy, not the newest one 13 km away");
+  });
+  await withPostgrestStandIn(standIn({ tables: { ...shopOnFile, phoenix_crm_customer_pharmacy_links: [] } }), async (seen) => {
+    await save(submission({ crmAreaSeatId: "S-REP-1", crmCustomerId: "doctor-1", displayName: "x", pharmacies: [fromTheList] as never }));
+    assert.equal(writtenRow(writesTo(seen, "marketing_customers")[0]).evidence_photo_name, "phoenix-crm-place-place-new.jpg", "control: with no location on file the newest stands, as before");
+  });
+
   // ---- a capture he makes himself wins ----------------------------------------------------------
   await withPostgrestStandIn(standIn(), async (seen) => {
     await save(submission({

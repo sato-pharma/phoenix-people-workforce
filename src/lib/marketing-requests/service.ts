@@ -208,13 +208,16 @@ import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { resolveMarketingPharmacyCodes } from "@/lib/marketing-requests/master-resolution";
 import {
+  capturedAddressOf,
   checkPharmacyOnRecord,
   hasUsableLocation,
   MARKETING_PHARMACY_ON_RECORD_NOTE,
+  pharmacyRecordDistributor,
   pharmacyRecordGapSentence,
   pharmacyStands,
   type PharmacyRecordCheck,
 } from "@/lib/marketing-requests/pharmacy-on-record";
+import { pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { resolveCanonicalActorHrId } from "@/lib/auth/canonical-actor";
 import { viewerMayReopenMarketingRequests } from "@/lib/marketing-requests/reopen-rule";
 import { canCancelMarketingRequest } from "@/lib/marketing-requests/cancel";
@@ -538,6 +541,8 @@ type MarketingPharmacyDbRow = {
   /** Absent on every row written before 2026-08-26 — those venues were never asked the question. */
   license_name_matches_sign?: boolean | null;
   line_id: number | string | null;
+  /** Where a location nobody captured for this pharmacy was copied from; null for one captured or pinned for it. */
+  location_source?: string | null;
   manager_hr_id: string | null;
   /** Absent on every row written before 2026-08-23; a venue that is not a duplicate leaves it null. */
   merged_at?: string | null;
@@ -5813,7 +5818,7 @@ async function refreshLinksAfterCustomerCompletion(input: {
     const distributorCode = codeRow ? mapDistributorCode(codeRow) : null;
     const reference = referencesById.get(Number(codeRow?.reference_id ?? 0));
     const governorateCheck = checkCapturedGovernorate({
-      capturedAddress: pharmacyRow.captured_address,
+      capturedAddress: capturedAddressOf(pharmacyRow.captured_address, pharmacyRow.location_source),
       registeredAddress: reference?.raw_pharmacy_address,
       registeredRegion: reference?.raw_region,
     });
@@ -5976,7 +5981,7 @@ async function refreshLinksAfterPharmacyCompletion(input: {
     const distributorCode = codeRow ? mapDistributorCode(codeRow) : null;
     const reference = referencesById.get(Number(codeRow?.reference_id ?? 0));
     const governorateCheck = checkCapturedGovernorate({
-      capturedAddress: pharmacyRow.captured_address,
+      capturedAddress: capturedAddressOf(pharmacyRow.captured_address, pharmacyRow.location_source),
       registeredAddress: reference?.raw_pharmacy_address,
       registeredRegion: reference?.raw_region,
     });
@@ -6542,33 +6547,30 @@ async function buildReusableMarketingPharmacies(params: {
 }
 
 /**
- * The pharmacies inside a square on the map that this viewer may attach, for the suggestions near a doctor
- * (`nearby-pharmacies-service.ts`). Exactly the My Venues rule above, narrowed by place: somebody validated
- * it, it is his, his team's or his area's, it holds a distributor code, and it is never a wholesaler.
+ * Every pharmacy this viewer may attach, for the suggestions near a doctor and the search beside them
+ * (`nearby-pharmacies-service.ts`). Exactly the My Venues rule above: somebody validated it, it is his, his
+ * team's or his area's, it holds a distributor code, and it is never a wholesaler. All of them, wherever they
+ * stand: a shop offered by its code is the record that holds the code, and a record far away or with no
+ * location is what the save would attach.
  */
-export async function loadAttachableMarketingPharmaciesNear(
-  access: AccessContext,
-  box: { maxLatitude: number; maxLongitude: number; minLatitude: number; minLongitude: number },
-) {
+export async function loadAttachableMarketingPharmacies(access: AccessContext) {
   assertMarketingAccess(access);
   const supabase = getSupabaseAdmin();
-  const [near, employeeRows] = await Promise.all([
-    supabase
-      .from("marketing_pharmacies")
-      .select("*")
-      .not("owner_hr_id", "is", null)
-      .or("active.is.null,active.eq.true")
-      .gte("captured_latitude", box.minLatitude)
-      .lte("captured_latitude", box.maxLatitude)
-      .gte("captured_longitude", box.minLongitude)
-      .lte("captured_longitude", box.maxLongitude),
+  const [filed, employeeRows] = await Promise.all([
+    fetchAllRows<MarketingPharmacyDbRow>(
+      () =>
+        supabase
+          .from("marketing_pharmacies")
+          .select("*")
+          .not("owner_hr_id", "is", null)
+          .or("active.is.null,active.eq.true"),
+      "id",
+    ),
     loadEmployeeDirectoryRows(),
   ]);
-  if (near.error) throw near.error;
   // Thrown, not shortened: the box says it could not load, and a doctor's number is never a short count.
-  const inBox = (near.data ?? []) as MarketingPharmacyDbRow[];
-  const areaIds = await reusablePharmacyAreaIds(access, employeeRows, inBox);
-  const rows = inBox.filter((row) =>
+  const areaIds = await reusablePharmacyAreaIds(access, employeeRows, filed);
+  const rows = filed.filter((row) =>
     canReuseMarketingPharmacy(access, row, employeeRows, areaIds)
     && !isCertainWholesalerVenue(row.display_name)
     && venueRequiresDistributorCode(normalizeVenueType(row.venue_type)));
@@ -6579,12 +6581,14 @@ export async function loadAttachableMarketingPharmaciesNear(
     if (codes.length === 0) return [];
     return [{
       address: row.captured_address ?? null,
+      capturedAddress: capturedAddressOf(row.captured_address, row.location_source),
       codes: codes.map((code) => ({ code: code.distributor_pharmacy_code ?? "", distributorId: Number(code.distributor_id ?? 0) })),
       evidenceStatus: row.evidence_status ?? "missing",
       id: row.id,
-      latitude: Number(row.captured_latitude),
-      longitude: Number(row.captured_longitude),
       name: row.display_name || row.pharmacy_code || "",
+      point: hasUsableLocation(row.captured_latitude, row.captured_longitude)
+        ? { latitude: Number(row.captured_latitude), longitude: Number(row.captured_longitude) }
+        : null,
       record: marketingPharmacyRecord(row, codes),
     }];
   });
@@ -7104,6 +7108,34 @@ export async function updateMarketingControlWorkflowStep(
   return mapWorkflowStep(result.data as MarketingWorkflowStepDbRow);
 }
 
+/**
+ * Where each NEW pharmacy with no capture stands, by its Ibn Sina or POS code, as the end of the save will place it
+ * (`pharmacy-on-record-service.ts`). Only to choose the doctor's clinic: nothing is written from it, Google is asked
+ * nothing, and a failed read answers nothing.
+ */
+async function locateUncapturedPharmacies(
+  pharmacies: ReadonlyArray<NormalizedMarketingValidationPharmacy>,
+): Promise<Map<NormalizedMarketingValidationPharmacy, { latitude: number; longitude: number }>> {
+  const asked = pharmacies.flatMap((pharmacy, index) => {
+    const codes = pharmacy.existingPharmacyId || pharmacy.capturedLatitude !== null
+      ? []
+      : pharmacy.vendorCodes.flatMap((line) => {
+        const distributor = pharmacyRecordDistributor(line.distributorId);
+        return distributor ? [{ distributor, key: pharmacyCodeKey(line.normalizedPharmacyCode) }] : [];
+      });
+    return codes.length > 0 ? [{ codes, id: String(index) }] : [];
+  });
+  if (asked.length === 0) return new Map();
+  try {
+    const { findPharmacyLocations } = await import("@/lib/venues/pharmacy-location-on-file");
+    const { found } = await findPharmacyLocations(asked, { except: "marketing", maxPinLookups: 0 });
+    return new Map([...found].map(([index, point]) => [pharmacies[Number(index)], { latitude: point.latitude, longitude: point.longitude }]));
+  } catch (error) {
+    console.error("[marketing-validation] the locations on file could not be read; the doctor's newest clinic is taken", error);
+    return new Map();
+  }
+}
+
 export async function createMarketingValidationRecord(
   input: MarketingValidationInput,
   access: AccessContext,
@@ -7522,14 +7554,19 @@ export async function createMarketingValidationRecord(
     if (waiting.length > 0) {
       const { buildCrmProofEvidence, loadCrmDoctorProofs } = await import("@/lib/marketing-requests/crm-doctor-proof-service");
       const proofs = await loadCrmDoctorProofs(access, waiting.map((entry) => linkedDoctor(entry) as string), doctorPickReach);
+      // A pharmacy added with its location on file brings no capture (owner, 24 Dec 2026). Where a doctor has several
+      // clinics the location says which one it serves; unread, the newest clinic stands as before.
+      const severalClinics = waiting.filter((entry) => (proofs.get(linkedDoctor(entry) as string) ?? []).length > 1);
+      const placedByCode = await locateUncapturedPharmacies(severalClinics.flatMap((entry) => entry.pharmacies));
       for (const entry of waiting) {
         const evidence = await buildCrmProofEvidence({
           customerName: entry.displayName,
           pharmacies: proofOnly?.nearPharmacies ?? entry.pharmacies.map((pharmacy) => {
             const onFile = pharmacy.existingPharmacyId ? reusedPharmacyRows.get(pharmacy.existingPharmacyId) : null;
+            const known = placedByCode.get(pharmacy);
             return {
-              latitude: pharmacy.capturedLatitude ?? onFile?.captured_latitude ?? null,
-              longitude: pharmacy.capturedLongitude ?? onFile?.captured_longitude ?? null,
+              latitude: pharmacy.capturedLatitude ?? onFile?.captured_latitude ?? known?.latitude ?? null,
+              longitude: pharmacy.capturedLongitude ?? onFile?.captured_longitude ?? known?.longitude ?? null,
             };
           }),
           proofs: proofs.get(linkedDoctor(entry) as string) ?? [],
@@ -7789,6 +7826,8 @@ export async function createMarketingValidationRecord(
                 captured_longitude: normalizedPharmacy.capturedLongitude,
                 // A location without a photo: never "complete".
                 evidence_status: "pending",
+                // Given for this pharmacy, not copied from another record.
+                location_source: null,
                 updated_at: new Date().toISOString(),
                 updated_by_hr_id: hrIdForStorage(actorHrId),
                 ...definedColumns({
@@ -7823,6 +7862,7 @@ export async function createMarketingValidationRecord(
               evidence_photo_captured_at: normalizedPharmacy.evidencePhotoCapturedAt,
               evidence_photo_name: normalizedPharmacy.evidencePhotoName,
               evidence_status: normalizedPharmacy.evidenceStatus,
+              location_source: null,
               updated_at: new Date().toISOString(),
               updated_by_hr_id: hrIdForStorage(actorHrId),
               // NOT guaranteed: accuracy and the reverse-geocoded descriptors can all come back
@@ -7911,7 +7951,7 @@ export async function createMarketingValidationRecord(
           // held here too, or attaching it to a second customer would launder it clean.
           const reusedReference = reusedReferencesById.get(Number(codeRow?.reference_id ?? 0));
           const governorateCheck = checkCapturedGovernorate({
-            capturedAddress: reusedRow.captured_address,
+            capturedAddress: capturedAddressOf(reusedRow.captured_address, reusedRow.location_source),
             registeredAddress: reusedReference?.raw_pharmacy_address,
             registeredRegion: reusedReference?.raw_region,
           });
@@ -8483,6 +8523,7 @@ export async function createMarketingValidationRecord(
           // update skipped them and a real repair when it did not.
           extracted_area_name: undo.before.extracted_area_name ?? null,
           extracted_governorate_name: undo.before.extracted_governorate_name ?? null,
+          location_source: undo.before.location_source ?? null,
           region_name: undo.before.region_name ?? null,
         })
         .eq("id", undo.id);

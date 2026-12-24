@@ -17,9 +17,10 @@ import { googlePharmacyIdSearch, googlePharmacySuggestions, googlePlaceListing, 
 import { logError } from "@/lib/observability/log";
 import { pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { todayInCairo } from "@/lib/date-only";
+import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { SheetPharmacy } from "@/lib/venues/distributor-address-pin";
-import { codesPlacedByAPerson } from "@/lib/venues/pharmacy-location-on-file";
+import { codesPlacedByAPerson, type PharmacyLocationFound } from "@/lib/venues/pharmacy-location-on-file";
 import {
   FREE_LOOKUPS_A_MONTH,
   isEveryLinesBook,
@@ -271,9 +272,51 @@ export async function checkSearchedPlaces(step: "suggestions" | "listing", optio
   return { ...result, ...run };
 }
 
+type Point = { latitude: number; longitude: number };
+/** Where the copies of a shop's point go: its fresh reading, or the place a person stood at, which says whose it is. */
+type NextPoint = Point & { capturedAt?: string | null; source?: PharmacyLocationFound["source"] };
+
+/**
+ * The Marketing pharmacies placed at a shop's point take its fresh reading, or the person's own place, or lose it with
+ * the listing. Only the copies (`location_source`): a pin a person put on the same spot is his. One that lost its point
+ * keeps the mark, and the hourly job looks for its place again. Direct Orders is never given this point.
+ */
+async function moveShopPointCopies(old: Point, next: NextPoint | null): Promise<void> {
+  const { error } = await getSupabaseAdmin()
+    .from("marketing_pharmacies")
+    .update({
+      captured_latitude: next?.latitude ?? null,
+      captured_longitude: next?.longitude ?? null,
+      ...(next?.source ? { captured_at: next.capturedAt ?? null, location_source: next.source } : {}),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("location_source", "shop_point")
+    .eq("captured_latitude", old.latitude)
+    .eq("captured_longitude", old.longitude);
+  if (error) throw error;
+}
+
+/**
+ * A located shop asked about again, because its sheet row changed, is about to take another point or none. The copies of
+ * the old one go first, unless another book still holds the very same point and renews it for them.
+ */
+async function releaseReplacedPoint(shop: Shop, next: Point | null): Promise<void> {
+  const supabase = getSupabaseAdmin();
+  const held = await supabase.from(TABLE).select("latitude, longitude").eq("book", shop.book).eq("code_key", shop.codeKey).eq("verdict", "located").maybeSingle();
+  if (held.error) throw held.error;
+  if (!held.data) return;
+  const old = { latitude: Number((held.data as Row).latitude), longitude: Number((held.data as Row).longitude) };
+  if (next && next.latitude === old.latitude && next.longitude === old.longitude) return;
+  const others = await supabase.from(TABLE).select("book, code_key").eq("verdict", "located").eq("latitude", old.latitude).eq("longitude", old.longitude);
+  if (others.error) throw others.error;
+  if (((others.data ?? []) as Row[]).some((row) => row.book !== shop.book || row.code_key !== shop.codeKey)) return;
+  await moveShopPointCopies(old, next);
+}
+
 async function keep(shop: Shop, decision: ShopLocationDecision): Promise<void> {
   const now = new Date().toISOString();
   const point = decision.verdict === "located" ? decision : null;
+  await releaseReplacedPoint(shop, point);
   const { error } = await getSupabaseAdmin().from(TABLE).upsert(
     {
       book: shop.book,
@@ -298,10 +341,11 @@ async function keep(shop: Shop, decision: ShopLocationDecision): Promise<void> {
 /**
  * The places whose EVERY shop a person already stood at, by its code: a verified Direct Orders venue, a validated
  * Marketing pharmacy or a rep's Phoenix CRM pharmacy (`codesPlacedByAPerson`, which asks Google nothing). A place
- * that also holds a shop nobody stood at is still Google's to place. A read that fails hands nothing over.
+ * that also holds a shop nobody stood at is still Google's to place. A read that fails hands nothing over. Each
+ * comes with the place that person gave, or null where the people who stood there disagree.
  */
-async function placesAPersonPlaced(placeIds: readonly string[]): Promise<Set<string>> {
-  const handedOver = new Set<string>();
+async function placesAPersonPlaced(placeIds: readonly string[]): Promise<Map<string, PharmacyLocationFound | null>> {
+  const handedOver = new Map<string, PharmacyLocationFound | null>();
   if (placeIds.length === 0) return handedOver;
   try {
     const { data, error } = await getSupabaseAdmin().from(TABLE).select("book, customer_code, google_place_id").eq("verdict", "located").in("google_place_id", [...placeIds]);
@@ -313,7 +357,9 @@ async function placesAPersonPlaced(placeIds: readonly string[]): Promise<Set<str
     for (const placeId of placeIds) {
       const shops = rows.filter((row) => row.placeId === placeId);
       const byAPerson = (row: (typeof rows)[number]) => isShopBook(row.book) && isEveryLinesBook(row.book) && placed.has({ distributor: row.book, key: row.key });
-      if (shops.length > 0 && shops.every(byAPerson)) handedOver.add(placeId);
+      if (shops.length > 0 && shops.every(byAPerson)) {
+        handedOver.set(placeId, placed.placeOf(shops.flatMap((row) => (isShopBook(row.book) && isEveryLinesBook(row.book) ? [{ distributor: row.book, key: row.key }] : []))));
+      }
     }
   } catch (error) {
     logError("Which distributor shops a person placed could not be read", { error, labels: { event: "distributor_shop_location_placed_read_failed" } });
@@ -328,6 +374,11 @@ async function placesAPersonPlaced(placeIds: readonly string[]): Promise<Set<str
  * 🔴 A SHOP A PERSON STOOD AT IS NEVER READ AGAIN (owner, 17 Dec 2026: "save the pin the pharmacy will not change
  * its location", then "Rep's GPS becomes the pin"). Google lets an app keep its point 30 days only, so the pin that
  * is kept for good is the person's own, and Google's point is deleted, its row marked `placed_by_a_person`.
+ *
+ * 🔴 ITS COPIES GO WITH IT (owner, 24 Dec 2026). Customer Validation validates a pharmacy at this point, so the copy
+ * on the Marketing pharmacy takes the fresh reading, or the person's own place, or is emptied with the listing
+ * (`moveShopPointCopies`), for every point the place's rows hold: two books read on two days may hold two. The copies
+ * are moved FIRST: a point whose copies could not be moved is left as it is and read again next hour.
  */
 export async function refreshDistributorShopLocations(options: { limit: number; lookups?: ShopLookups; now?: Date }): Promise<{ gone: number; handedOver: number; refreshed: number }> {
   const lookups = options.lookups ?? googleShopLookups;
@@ -339,11 +390,24 @@ export async function refreshDistributorShopLocations(options: { limit: number; 
   const result = { gone: 0, handedOver: 0, refreshed: 0 };
   const placeIds = [...new Set(((due.data ?? []) as Row[]).map((row) => String(row.google_place_id)))];
   const handedOver = await placesAPersonPlaced(placeIds);
+  const moveCopies = async (placeId: string, next: NextPoint | null): Promise<boolean> => {
+    try {
+      const held = await supabase.from(TABLE).select("latitude, longitude").eq("verdict", "located").eq("google_place_id", placeId);
+      if (held.error) throw held.error;
+      const points = ((held.data ?? []) as Row[]).map((row) => ({ latitude: Number(row.latitude), longitude: Number(row.longitude) }));
+      for (const old of new Map(points.map((point) => [`${point.latitude}|${point.longitude}`, point])).values()) await moveShopPointCopies(old, next);
+      return true;
+    } catch (error) {
+      logError("The copies of a distributor shop's point could not be moved", { context: { placeId }, error, labels: { event: "distributor_shop_location_copies_failed" } });
+      return false;
+    }
+  };
   // One read serves every row of a place: the same shop often stands in both books.
   for (const placeId of placeIds) {
     if (handedOver.has(placeId)) {
       // 🔴 A rep stood at this pharmacy: his pin is Phoenix's own and is kept for good, so Google is never asked
       // about it again and its point is deleted, as Google's 30 days require (owner, 17 Dec 2026).
+      if (!(await moveCopies(placeId, handedOver.get(placeId) ?? null))) continue;
       const write = await supabase
         .from(TABLE)
         .update({ google_place_id: null, latitude: null, located_at: null, longitude: null, verdict: "placed_by_a_person" })
@@ -359,6 +423,7 @@ export async function refreshDistributorShopLocations(options: { limit: number; 
     if (!(await takeFree("point", now))) break;
     const answer = await lookups.point(placeId);
     if (answer.status === "failed") continue;
+    if (!(await moveCopies(placeId, answer.status === "found" ? { latitude: answer.lat, longitude: answer.lng } : null))) continue;
     const write = answer.status === "found"
       ? await supabase.from(TABLE).update({ latitude: answer.lat, located_at: now.toISOString(), longitude: answer.lng }).eq("google_place_id", placeId)
       : await supabase.from(TABLE).delete().eq("google_place_id", placeId);
@@ -385,9 +450,10 @@ export type LocatedShop = {
   placeId: string;
 };
 
-/** The located shops inside a box about 3 km across, so the read is not paged. A point past Google's 30 days is left out. */
+/** The located shops inside a box, paged: Customer Validation asks for a whole area's. A point past Google's 30 days is left out. */
 export async function readDistributorShopsInBox(box: { minLat: number; maxLat: number; minLon: number; maxLon: number }, now: Date = new Date()): Promise<LocatedShop[]> {
-  const { data, error } = await getSupabaseAdmin()
+  // A shop is one book and one code: ordered by both, no page can skip or repeat one.
+  const rows = await fetchAllRows<Row>(() => getSupabaseAdmin()
     .from(TABLE)
     .select("book, customer_code, sheet_name, sheet_address, google_place_id, latitude, longitude")
     .eq("verdict", "located")
@@ -396,10 +462,8 @@ export async function readDistributorShopsInBox(box: { minLat: number; maxLat: n
     .lte("latitude", box.maxLat)
     .gte("longitude", box.minLon)
     .lte("longitude", box.maxLon)
-    .order("book")
-    .order("code_key");
-  if (error) throw error;
-  return ((data ?? []) as Row[]).map((row) => ({
+    .order("book"), "code_key");
+  return rows.map((row) => ({
     address: String(row.sheet_address),
     book: String(row.book) as ShopBook,
     code: pharmacyCodeKey(String(row.customer_code)).toUpperCase(),
