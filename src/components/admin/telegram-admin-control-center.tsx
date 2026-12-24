@@ -12,7 +12,9 @@ import type {
 } from "@/lib/notifications/telegram-admin";
 import { datesInWords } from "@/lib/format/cairo-datetime";
 import type { TelegramModulePolicy } from "@/lib/notifications/telegram-governance";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { humanizeCode } from "@/lib/format/code-label";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
@@ -101,6 +103,10 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
     if (statusFilter === "all") return data.connections;
     return data.connections.filter((connection) => connection.status === statusFilter);
   }, [data.connections, statusFilter]);
+  // Each list keeps its page when an action reloads the rows.
+  const [connections, markConnections] = usePagedList(filteredConnections, 25, statusFilter);
+  const [deliveries, markDeliveries] = usePagedList(data.deliveries, 25, "deliveries");
+  const [auditLogs, markAuditLogs] = usePagedList(data.auditLogs, 25, "audit");
 
   async function request(method: "PATCH" | "POST", body: Record<string, unknown>, successMessage: string) {
     setBusy(String(body.action ?? body.type ?? "save"));
@@ -518,7 +524,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
         </div>
       </section>
 
-      <section className="rounded border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="scroll-mt-28 rounded border border-slate-200 bg-white p-5 shadow-sm" ref={markConnections}>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-black text-slate-950">Connections</h2>
@@ -553,7 +559,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredConnections.map((connection) => (
+              {connections.rows.map((connection) => (
                 <tr className="align-top" key={connection.userId}>
                   <td className="min-w-0 break-words px-3 py-3">
                     <p className="font-bold text-slate-900">{connection.employeeName ?? "Unnamed employee"}</p>
@@ -582,7 +588,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
           </table>
         </div>
         <div className="space-y-3 md:hidden">
-          {filteredConnections.map((connection) => (
+          {connections.rows.map((connection) => (
             <div className="space-y-2 break-words border border-slate-200 p-3" key={connection.userId}>
               <div className="flex items-start justify-between gap-2">
                 <p className="font-bold text-slate-900">{connection.employeeName ?? "Unnamed employee"}</p>
@@ -604,9 +610,10 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
             <p className="py-4 text-center text-sm font-semibold text-slate-500">No Telegram connections match this filter.</p>
           ) : null}
         </div>
+        <PaginationControls {...connections.controls} />
       </section>
 
-      <section className="rounded border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="scroll-mt-28 rounded border border-slate-200 bg-white p-5 shadow-sm" ref={markDeliveries}>
         <h2 className="text-lg font-black text-slate-950">Delivery Monitor</h2>
         <p className="mt-1 text-sm text-slate-600">Recent Telegram deliveries. Payload bodies are intentionally hidden.</p>
         <div className="mt-4 hidden md:block">
@@ -628,7 +635,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {data.deliveries.map((delivery) => (
+              {deliveries.rows.map((delivery) => (
                 <tr className="align-top" key={delivery.id}>
                   <td className="min-w-0 break-words px-3 py-3">
                     <p className="font-bold text-slate-900">{delivery.module ? humanizeCode(delivery.module) : "Unknown"}</p>
@@ -663,7 +670,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
           </table>
         </div>
         <div className="mt-4 space-y-3 md:hidden">
-          {data.deliveries.map((delivery) => (
+          {deliveries.rows.map((delivery) => (
             <div className="space-y-2 break-words border border-slate-200 p-3" key={delivery.id}>
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -690,9 +697,10 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
             <p className="py-4 text-center text-sm font-semibold text-slate-500">No Telegram deliveries recorded yet.</p>
           ) : null}
         </div>
+        <PaginationControls {...deliveries.controls} />
       </section>
 
-      <section className="rounded border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="scroll-mt-28 rounded border border-slate-200 bg-white p-5 shadow-sm" ref={markAuditLogs}>
         <h2 className="text-lg font-black text-slate-950">Recent Telegram Audit Logs</h2>
         <p className="mt-1 text-sm text-slate-600">Recent governance actions for Telegram settings, connection, and test activity.</p>
         <div className="mt-4 hidden md:block">
@@ -710,7 +718,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {data.auditLogs.map((log) => (
+              {auditLogs.rows.map((log) => (
                 <tr className="align-top" key={log.id}>
                   <td className="min-w-0 break-words px-3 py-3 text-xs text-slate-600">{formatDate(log.createdAt)}</td>
                   <td className="min-w-0 break-words px-3 py-3 text-xs font-semibold text-slate-700">{log.actorLoginId ?? "system"}</td>
@@ -724,7 +732,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
           </table>
         </div>
         <div className="mt-4 space-y-3 md:hidden">
-          {data.auditLogs.map((log) => (
+          {auditLogs.rows.map((log) => (
             <div className="break-words border border-slate-200 p-3" key={log.id}>
               <p className="text-sm font-bold text-slate-900">{log.summary}</p>
               <p className="text-xs text-slate-600">{formatDate(log.createdAt)} · {log.actorLoginId ?? "system"}</p>
@@ -734,6 +742,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
             <p className="py-4 text-center text-sm font-semibold text-slate-500">No Telegram audit logs recorded yet.</p>
           ) : null}
         </div>
+        <PaginationControls {...auditLogs.controls} />
       </section>
     </div>
   );

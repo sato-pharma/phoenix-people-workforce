@@ -11,7 +11,9 @@ import {
 } from "@/components/employee-portal/portal-primitives";
 import { PlanApproveButton } from "@/components/crm/plan-verify-button";
 import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SortableTh, TableSearchInput } from "@/components/ui/sortable-table";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { useSortableTable } from "@/components/ui/use-sortable-table";
 import {
   PLAN_DOCTORS_ANCHOR_ID,
@@ -179,6 +181,7 @@ export function PlanListTable({
     initialSort: { dir: "asc", key: "status" },
     searchAccessors: [(r) => r.repName, (r) => planPeriodText(r), (r) => planStatusLabel(r.status)],
   });
+  const [paged, markTop] = usePagedList(table.rows, 25);
 
   function open(plan: PlanSummary) {
     const params = new URLSearchParams({
@@ -223,6 +226,7 @@ export function PlanListTable({
           title="Plan Verification"
         />
       </div>
+      <div className="scroll-mt-28" ref={markTop} />
       <PortalResponsiveDataList
         empty={
           <p className="px-3 py-6 text-center text-xs text-slate-400">
@@ -230,7 +234,7 @@ export function PlanListTable({
           </p>
         }
         getKey={(plan) => String(plan.crmPlanId)}
-        items={table.rows}
+        items={paged.rows}
         renderCard={(plan) => (
           <PortalRecordCard
             accent={plan.status === PLAN_STATUS_NEW ? "amber" : "slate"}
@@ -286,7 +290,7 @@ export function PlanListTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {table.rows.map((plan) => {
+              {paged.rows.map((plan) => {
                 const showing = selectedPlanId === plan.crmPlanId;
                 return (
                   <tr
@@ -341,6 +345,7 @@ export function PlanListTable({
           </PortalDesktopTable>
         )}
       />
+      <PaginationControls {...paged.controls} />
     </div>
   );
 }
@@ -379,6 +384,7 @@ export function PlanMissingRepsTable({
     initialSort: { dir: "asc", key: "name" },
     searchAccessors: [(r) => r.name],
   });
+  const [paged, markTop] = usePagedList(table.rows, 25);
 
   if (!rosterKnown) {
     return (
@@ -420,6 +426,7 @@ export function PlanMissingRepsTable({
           title="Reps with no plan"
         />
       </div>
+      <div className="scroll-mt-28" ref={markTop} />
       <PortalResponsiveDataList
         empty={
           <p className="px-3 py-6 text-center text-xs text-emerald-700">
@@ -427,7 +434,7 @@ export function PlanMissingRepsTable({
           </p>
         }
         getKey={(rep) => String(rep.agentCrmId)}
-        items={table.rows}
+        items={paged.rows}
         renderCard={(rep) => (
           <PortalRecordCard
             accent="rose"
@@ -464,7 +471,7 @@ export function PlanMissingRepsTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {table.rows.map((rep) => (
+              {paged.rows.map((rep) => (
                 <tr className="bg-white hover:bg-slate-50" key={rep.agentCrmId}>
                   <td className="border-l-4 border-rose-400 px-3 py-2 font-semibold text-slate-900">{rep.name}</td>
                   {/* The list size is here as evidence the account is a working one. A rep carrying 0
@@ -478,6 +485,7 @@ export function PlanMissingRepsTable({
           </PortalDesktopTable>
         )}
       />
+      <PaginationControls {...paged.controls} />
       {/* Said out loud because the alternative is a manager reading this as a complete census. It is
           built from the reps whose doctor list the CRM has mirrored, and the CRM plans for more reps
           than that — so this is a floor. Nobody here is falsely accused; some may be absent. */}
@@ -591,6 +599,7 @@ export function PlanDoctorsTable({
       (r) => addressText(r),
     ],
   });
+  const [paged, markTop] = usePagedList(table.rows, 50);
 
   const exportRows = table.rows.map((row) => ({
     address: addressText(row),
@@ -639,10 +648,11 @@ export function PlanDoctorsTable({
           title="Plan doctors"
         />
       </div>
+      <div className="scroll-mt-28" ref={markTop} />
       <PortalResponsiveDataList
         empty={<p className="px-3 py-6 text-center text-xs text-slate-400">No doctors match this filter.</p>}
         getKey={(row, index) => `${row.contactCrmId ?? "none"}:${row.planDate ?? "nodate"}:${index}`}
-        items={table.rows}
+        items={paged.rows}
         renderCard={(row) => (
           <PortalRecordCard
             accent="slate"
@@ -716,7 +726,7 @@ export function PlanDoctorsTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {table.rows.map((row, index) => (
+              {paged.rows.map((row, index) => (
                 <tr
                   className="bg-white hover:bg-slate-50"
                   key={`${row.contactCrmId ?? "none"}:${row.planDate ?? "nodate"}:${index}`}
@@ -748,6 +758,7 @@ export function PlanDoctorsTable({
           </PortalDesktopTable>
         )}
       />
+      <PaginationControls {...paged.controls} />
     </div>
   );
 }

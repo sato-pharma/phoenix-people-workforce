@@ -17,6 +17,8 @@ import {
   portalStackingTableClassName,
 } from "@/components/employee-portal/portal-primitives";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
@@ -24,12 +26,12 @@ const PRODUCT_LINES = ["Pedia", "CNS", "Anti Infective"] as const;
 
 const SALES_SCOPE_OPTIONS = [
   { label: "— (role default)", value: "" },
-  { label: "COMPANY", value: "COMPANY" },
-  { label: "LINE", value: "LINE" },
-  { label: "HIERARCHY", value: "HIERARCHY" },
-  { label: "TEAM", value: "TEAM" },
-  { label: "SELF", value: "SELF" },
-  { label: "NONE", value: "NONE" },
+  { label: "Company", value: "COMPANY" },
+  { label: "Line", value: "LINE" },
+  { label: "Hierarchy", value: "HIERARCHY" },
+  { label: "Team", value: "TEAM" },
+  { label: "Self", value: "SELF" },
+  { label: "None", value: "NONE" },
 ] as const;
 
 type Props = {
@@ -194,6 +196,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
     if (filterRole && row.role !== filterRole) return false;
     return true;
   });
+  const [paged, markTop] = usePagedList(filtered, 25, `${filterLine}|${filterRole}|${search}`);
 
   function startEdit(row: UserScopeOverride) {
     setEditingLoginId(row.loginId);
@@ -347,7 +350,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
           </Button>
         </div>
 
-        <div>
+        <div className="scroll-mt-28" ref={markTop}>
           <table className={cn(portalStackingTableClassName, "text-sm md:w-full md:table-fixed md:border-collapse")}>
             <colgroup>
               <col className="md:w-[20%]" />
@@ -368,7 +371,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
               </tr>
             </thead>
             <tbody className={cn(portalStackingBodyClassName, "divide-y divide-slate-50")}>
-              {filtered.map((row) => {
+              {paged.rows.map((row) => {
                 const isEditing = editingLoginId === row.loginId;
                 return (
                   <tr key={row.loginId} className={cn(portalStackingRowClassName, "align-top")}>
@@ -497,7 +500,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
                         <PortalStackingCell className="py-3 pr-4" label="Sales scope">
                           {row.salesScopeOverride ? (
                             <Badge className="text-phx-sm" variant="warning">
-                              {row.salesScopeOverride}
+                              {SALES_SCOPE_OPTIONS.find((option) => option.value === row.salesScopeOverride)?.label ?? row.salesScopeOverride}
                             </Badge>
                           ) : (
                             <span className="text-phx-xs text-slate-500">role default</span>
@@ -530,6 +533,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
               ) : null}
             </tbody>
           </table>
+          <PaginationControls {...paged.controls} />
         </div>
       </Card>
     </div>
