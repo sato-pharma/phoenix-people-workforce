@@ -71,4 +71,4 @@ Office / El Qema / city splits, the per-period prices) govern what an import is 
 - 🔴 **THE BRICK AND PRODUCT BOX ACCEPTS ONLY A REAL OPTION** (owner, 24 Dec 2026: "Only real bricks"). `MappingCombobox` (`src/components/sales/mapping-combobox.tsx`, on Sales Upload, SoS Mapping and Master Database) hands over a full code, or a full name only one option has; part of a name or a shared name is nothing, and an abandoned search keeps the earlier choice (`src/lib/sales/typed-option.ts`). Never pass the raw text on. Pinned by `tests/only-real-bricks.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (80):** `.claude/module-notes/sales-imports.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (81):** `.claude/module-notes/sales-imports.md` — open it before acting on anything this module's notes may cover.
