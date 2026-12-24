@@ -393,6 +393,7 @@ export function runUnknownFlagGatesSourceTests() {
   // an unknown one, or be listed here with the reason it must not.
   const EXEMPT: Record<string, string> = {
     "scripts/dev-server.mjs": "forwards every flag it does not own to `next dev`, so refusing one would break the passthrough",
+    "scripts/dev-server-door-child.mjs": "never run by hand: loaded into Next's own process, whose command line it reads only to tell the server from every other child",
     "scripts/remote-check-plan.mjs": "a pure library: its parseArgs only SORTS argv into dispatch, retired and unknown, and its one caller, remote-check.mjs, refuses every retired and unknown flag by name from that result (tests/remote-check.test.ts)",
     "scripts/office-rule-unlock.ts": "its own mode switch prints usage and exits 1 on anything but --set-password or --unlock",
     "scripts/weekly-export-design-unlock.ts": "its own mode switch prints usage and exits 1 on anything but --set-password or --unlock",
