@@ -477,10 +477,11 @@ const HAND_MODULES = [
   {
     id: "incentives",
     title: "Incentives and targets payout",
-    scope: "The 2026 incentive scheme, achievement-to-payout, semester targets, the portal Incentive tab.",
+    scope: "The 2026 incentive scheme, achievement-to-payout, semester targets, the portal Incentive tab, the Super Admin's Incentives board.",
     globs: [
       "src/lib/incentives/**",
-      "app/**/incentive/**",
+      "app/**/{incentive,incentives}/**",
+      "src/components/sales/incentives/**",
       "tests/*incentive*",
     ],
     keywords: ["incentive", "incentives", "payout curve", "semester target"],

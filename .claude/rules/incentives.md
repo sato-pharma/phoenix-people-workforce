@@ -1,13 +1,14 @@
 ---
 paths:
   - "src/lib/incentives/**"
-  - "app/**/incentive/**"
+  - "app/**/{incentive,incentives}/**"
+  - "src/components/sales/incentives/**"
   - "tests/*incentive*"
 ---
 
 # Module memory — Incentives and targets payout
 
-**Scope:** The 2026 incentive scheme, achievement-to-payout, semester targets, the portal Incentive tab.
+**Scope:** The 2026 incentive scheme, achievement-to-payout, semester targets, the portal Incentive tab, the Super Admin's Incentives board.
 
 Loaded because this session opened a file of this module (or the module-memory hook matched the work). **It binds exactly like AGENTS.md.** A rule or fact learned here goes into **Rules** below, in the same PR as the work; if a rule changed, EDIT its line — never add a second one that contradicts it. How it all works — the 1,200-byte bullet limit, the first-bold-span rule, the notes and the fold: `docs/module-memory.md`.
 
@@ -26,6 +27,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 - **A MANAGER SCORED ON A LINE OR REGION (NSM, RM, DM) IS GRADED ON THE PUBLISHED CLOSING, NOT THE PORTAL PER-PERSON ROWS** (2026-10-26). The Incentive tab reads `loadPublishedClosingRowsForViewer` through `measureClosingSemesterAchievement`, so direct orders and vacant seats are in the total and it equals Monthly Closing. The NSM tab read 60.5% / Sato 49.4% against a closing of 55.8% / 41.1% for Pedia, Jul-Sep 2026. A rep (self bound) keeps the portal rows. Pinned by `tests/nsm-incentive-closing.test.ts`.
 - **THE PEDIA TAB'S WRITTEN POLICY AND WORKED EXAMPLES ARE COMPUTED BY `calculatePediaSplitIncentive`, NEVER TYPED** (owner, 2026-11-12: "write the Pedia incentive policy with examples"). `src/lib/incentives/pedia-policy-examples.ts` holds the clauses and eight examples on a fixed EGP 10,000 basic (never the viewer's own salary); the card is `pedia-incentive-policy-examples.tsx`. A rule change moves the examples by itself, and `tests/pedia-policy-examples.test.ts` goes red so they are re-read.
 - 🔴 **THE INCENTIVE FIGURE A PERSON'S OWN TAB SHOWS IS STORED THE FIRST TIME, AND AGAIN ONLY WHEN IT CHANGES** (owner, 14 Nov 2026, audit REC-066: "when first shown"). `recordShownIncentive` (`shown-figures-store.ts`) runs on `/employee-portals/incentive` and `/workspace/incentive` only, never on Employee 360 (a manager looking is not the person being shown), and never for a test account, a seat view or a preview session. One row per person and figure fingerprint in `incentive_shown_figures`; the figure columns are never rewritten, only `last_shown_at`. It reads the tab's own payload (`shownIncentiveFigure`) and never recalculates; nothing pays from it. The Super Admin alone reads it back, under the Incentive card on Employee 360. A rep's own figure reads the closing engine's rows, published months only (F-PAY-008, checked the same day). Account: `docs/incentive-shown-figures.md`. Pinned by `tests/incentive-shown-figures.test.ts`.
+- 🔴 **THE INCENTIVES BOARD (`/sales/incentives`) HAS NO ARITHMETIC OF ITS OWN: A REP'S ROW IS THE REP'S OWN TAB, A LINE'S FIGURE IS THE PUBLISHED CLOSING, AND THE TWO ARE NEVER ADDED** (owner, 24 Dec 2026: "god mode page consolidating the incentive, all the reps … perfectly accurate … and incentive value EGP"). `scoreBoardRep` calls the tab's functions in the tab's order; a change to `getMedicalRepPortalData`'s incentive steps is made there too. Adding reps up counts a target twice wherever a rep joined mid-semester. Super Admin only (the EGP comes from the salary), refused on the page AND in `buildIncentiveBoard`; it stores nothing in `incentive_shown_figures`. A brick filter finds the area that holds it: targets are set by area, so there is no brick achievement. Opens from Semester 2 2026. On the day it was built all 85 reps equalled their own tab. Pinned by `tests/incentive-board.test.ts`.
 <!-- module-memory:rules:end -->
 
 **Memory notes (6):** `.claude/module-notes/incentives.md` — open it before acting on anything this module's notes may cover.
