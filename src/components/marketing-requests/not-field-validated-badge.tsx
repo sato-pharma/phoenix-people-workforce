@@ -22,7 +22,7 @@ const TITLES: Record<FieldEvidenceGap, string> = {
   inferred: "Inferred from historical marketing requests — no complete field capture on this customer or on its shop",
   mixed: "Part inferred from history, part desk-entered — no complete field capture on this customer or on its shop",
   second_code:
-    "A second distributor code added on 8 Sep 2026, its status copied from this customer's other link to the same shop — no complete field capture on this customer or on its shop",
+    "A second distributor code added on 8 Sept 2026, its status copied from this customer's other link to the same shop — no complete field capture on this customer or on its shop",
 };
 
 /**

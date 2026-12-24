@@ -109,6 +109,7 @@ async function CeoCommandContent({ access }: { access: AccessContext }) {
 
   return (
     <>
+      <h1 className="sr-only">CEO Command Center</h1>
       <CeoCommandCenter data={result.data} welcome={welcome} access={access} />
       <Suspense fallback={<CeoPhaseBSkeleton />}>
         <CeoPhaseBWidgets

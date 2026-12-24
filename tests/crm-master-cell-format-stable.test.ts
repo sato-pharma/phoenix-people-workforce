@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { formatDateOnly, formatDateTimeCairo, formatVendorLocal, formatVendorTimeOnly } from "../src/lib/crm/master-cell-format.ts";
+import { datesInWords } from "../src/lib/format/cairo-datetime.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
@@ -100,4 +101,11 @@ export async function runCrmMasterCellFormatStableTests() {
   const table = stripComments(fs.readFileSync(path.join(REPO_ROOT, "src/components/crm/crm-master-table.tsx"), "utf8"));
   const bare = table.match(/\.toLocale(?:String|DateString|TimeString)\(\s*\)/g) ?? [];
   assert.equal(bare.length, 0, `the CRM table writes its counts en-US — ${bare.length} locale-less call(s) write the reader's style (an Arabic phone: "١٬٢٣٤")`);
+
+  // (d) A note kept in a registry prints its dates as dates; a reference number and a timestamp stay whole.
+  assert.equal(
+    datesInWords("Chosen on 2026-09-18 (then 2026-10-02), order MKT-2026-09-18-1, at 2026-09-18T08:00."),
+    "Chosen on 18 Sept 2026 (then 02 Oct 2026), order MKT-2026-09-18-1, at 2026-09-18T08:00.",
+    "datesInWords rewrites a date in a sentence and nothing inside a longer code",
+  );
 }

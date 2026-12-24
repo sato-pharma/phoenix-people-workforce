@@ -81,7 +81,7 @@ export function MarketingFinanceHoldControl({
         id="finance-hold-reason"
         onChange={(event) => setReason(event.target.value)}
         placeholder={held
-          ? "Why is this payable again? e.g. invoice received 2 Sep 2026."
+          ? "Why is this payable again? e.g. invoice received 2 Sept 2026."
           : "Why is this being frozen? e.g. invoice 18 days late and still not delivered."}
         rows={3}
         value={reason}

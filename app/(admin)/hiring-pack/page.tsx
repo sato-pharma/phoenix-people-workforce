@@ -108,19 +108,22 @@ async function HiringPackContent({
   const formsLayout = await loadFormsLayoutOrDefault();
 
   return (
-    <HiringPackManager
-      // "Edit any form" — every step, every person, every paper (owner, 2026-11-27). Super Admin only.
-      canEditAnyForm={access.role === "Super Admin"}
-      bankLetterHref={forms.paperScope === null ? BANK_LETTER_PAGE.href : null}
-      canManage={forms.canManage}
-      candidates={candidates}
-      formsLayout={formsLayout}
-      initialError={initialError}
-      initialPack={initialPack}
-      lines={lines}
-      paperScope={forms.paperScope}
-      salaryReadOnly={forms.salaryReadOnly}
-      contractTermsReadOnly={forms.contractTermsReadOnly}
-    />
+    <>
+      <h1 className="sr-only">HR Forms</h1>
+      <HiringPackManager
+        // "Edit any form" — every step, every person, every paper (owner, 2026-11-27). Super Admin only.
+        canEditAnyForm={access.role === "Super Admin"}
+        bankLetterHref={forms.paperScope === null ? BANK_LETTER_PAGE.href : null}
+        canManage={forms.canManage}
+        candidates={candidates}
+        formsLayout={formsLayout}
+        initialError={initialError}
+        initialPack={initialPack}
+        lines={lines}
+        paperScope={forms.paperScope}
+        salaryReadOnly={forms.salaryReadOnly}
+        contractTermsReadOnly={forms.contractTermsReadOnly}
+      />
+    </>
   );
 }
