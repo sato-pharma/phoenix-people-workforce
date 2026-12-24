@@ -52,6 +52,7 @@ const AEGIS_MESSAGES = "src/lib/aegis/messages.ts";
 const ATTENDANCE_DIGEST = "src/lib/attendance/digest-notify.ts";
 const AUTOMATED_PAYROLL = "src/lib/automated-payroll/notify.ts";
 const CLINICAL_TRIALS = "src/lib/clinical-trials/notify.ts";
+const MARKET_WATCH = "src/lib/market-watch/notify.ts";
 const DIRECT_ORDERS = "src/lib/direct-orders/service.ts";
 const DISPUTE_CENTER = "src/lib/dispute-center/notify.ts";
 const DISPUTE_EXPLANATIONS = "src/lib/dispute-center/explanations.ts";
@@ -239,6 +240,9 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   // ── Marketing ───────────────────────────────────────────────────────────────────────────────
   { module: "clinical_trials", eventType: "trial_news", label: "A trial of our own ingredient is new or has begun in Egypt, has stopped, or has published results", sentFrom: [CLINICAL_TRIALS] },
   { module: "clinical_trials", eventType: "confirm_names", label: "Check the names Phoenix looks up on ClinicalTrials.gov for our products", sentFrom: [CLINICAL_TRIALS] },
+  { module: "market_watch", eventType: "our_product", label: "A Drug Authority notice recalls our product, or warns of fake packs of it", sentFrom: [MARKET_WATCH] },
+  { module: "market_watch", eventType: "competitor_product", label: "A Drug Authority notice names a competitor of one of our products", sentFrom: [MARKET_WATCH] },
+  { module: "market_watch", eventType: "weekly_news", label: "Last week's news on medicine prices, shortages, recalls and other companies in Egypt", sentFrom: [MARKET_WATCH] },
   { module: "marketing_functions", eventType: "marketing_functions.month_submitted", label: "A monthly Marketing Functions sheet is waiting for your review", sentFrom: [MARKETING_FUNCTIONS] },
   { module: "marketing_functions", eventType: "marketing_functions.month_reviewed", label: "Your monthly Marketing Functions sheet was reviewed", sentFrom: [MARKETING_FUNCTIONS] },
   { module: "marketing_functions", eventType: "marketing_functions.month_reopened", label: "Your monthly Marketing Functions sheet was reopened", sentFrom: [MARKETING_FUNCTIONS] },
@@ -531,6 +535,7 @@ const NOTIFICATION_MODULE_LABELS: Readonly<Record<string, string>> = {
   birthday: "Birthdays",
   business_card_requests: "Business cards",
   clinical_trials: "Clinical trials",
+  market_watch: "Market Watch",
   coaching: "Coaching",
   contract_renewal: "Contract renewals",
   deductions: "Deductions",

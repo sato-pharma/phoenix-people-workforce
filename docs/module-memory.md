@@ -279,12 +279,13 @@ fold splits off is in its parent's group by itself.
 | `marketing-pharmacy-codes` — Marketing pharmacy codes — the resolver, not-found codes and the nightly sync | `src/lib/marketing-requests/sales-code-sync*` and 7 more |
 | `marketing-roi` — Marketing ROI — the fact rebuild, the verdict, the Tracker, the Coverage Report and the Scorecard | `src/lib/marketing-requests/{roi,coverage-report,manager-scorecard}*` and 4 more |
 
-### 16. Medical, quality and production (7)
+### 16. Medical, quality and production (8)
 
 | Module | Loads when a session touches |
 | --- | --- |
 | `report-it` — Report It (pharmacovigilance — patient data) | `src/lib/report-it/**` and 3 more |
 | `clinical-trials` — Clinical Trials — competitor trials from ClinicalTrials.gov | `src/lib/clinical-trials/**` and 4 more |
+| `market-watch` — Market Watch — Drug Authority notices and medicine news | `src/lib/market-watch/**` and 4 more |
 | `aegis-in-phoenix` — AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password | `src/lib/aegis/**` and 7 more |
 | `production-planning` — Production Planner (toll manufacturing — Ivyronc and Guamusin) | `src/lib/production-planning/**` and 5 more |
 | `production-planning-products` — Production Planner — Guamusin and Royanoxicam | `src/lib/production-planning/**` and 5 more |

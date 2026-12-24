@@ -16,7 +16,7 @@ import { listStoredTrials, listWatches } from "./service";
 import type { StoredTrial, TrialWatch } from "./types";
 
 const PAGE_PATH = "/employee-portals/clinical-trials";
-const TOLD_ROLES: PhoenixRole[] = ["Product Manager", "Group Product Manager", "Marketing Manager"];
+export const TOLD_ROLES: PhoenixRole[] = ["Product Manager", "Group Product Manager", "Marketing Manager"];
 const KEY_CHUNK = 100;
 const NAMED_SITES = 2;
 
@@ -97,11 +97,12 @@ export function trialNoticesFor(input: {
   return notices;
 }
 
-async function readListeners(watches: readonly TrialWatch[]): Promise<TrialListener[]> {
+/** The people in these roles who still work here, each with the products they answer for. Market Watch asks it too. */
+export async function readListeners(watches: readonly TrialWatch[], roles: readonly PhoenixRole[] = TOLD_ROLES): Promise<(TrialListener & { role: string })[]> {
   const { data, error } = await getSupabaseAdmin()
     .from("app_auth_users")
     .select("login_id, hr_id, role")
-    .in("role", TOLD_ROLES)
+    .in("role", [...roles])
     .eq("is_active", true)
     .eq("is_test_persona", false);
   if (error) throw error;
@@ -117,15 +118,15 @@ async function readListeners(watches: readonly TrialWatch[]): Promise<TrialListe
   return Promise.all(
     present.map(async (hrId) => {
       const { login_id: loginId, role } = logins.get(hrId)!;
-      if (role !== "Product Manager") return { hrId, watchIds: null };
+      if (role !== "Product Manager") return { hrId, role, watchIds: null };
       const scope = await resolveSalesAccessScope(createAccessContext({ hrId, loginId, role, source: "system" }));
-      return { hrId, watchIds: ownedWatchIds(active, scope) };
+      return { hrId, role, watchIds: ownedWatchIds(active, scope) };
     }),
   );
 }
 
 /** The bell lists the stored notice itself, so one that is stored has been told. */
-async function alreadyTold(keys: readonly string[]): Promise<Set<string>> {
+export async function alreadyTold(keys: readonly string[]): Promise<Set<string>> {
   const told = new Set<string>();
   for (let at = 0; at < keys.length; at += KEY_CHUNK) {
     const { data, error } = await getSupabaseAdmin().from("notification_events").select("event_key").in("event_key", keys.slice(at, at + KEY_CHUNK));

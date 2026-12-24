@@ -280,6 +280,10 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // screen. A red means a product could not be read, so its trials are a week old. Matches
   // scripts/cronjob-sync.mjs exactly.
   { slug: "phoenix-clinical-trials-refresh", kind: "cron", schedule: "53 8 * * 0", graceSeconds: 2 * HOUR },
+  // 08:10 and 16:10 Cairo (owner, 24 Dec 2026): the Drug Authority's notices and the medicine news, for Market Watch.
+  // A red means one of the two could not be read; the next run goes on from where this one stopped. Matches
+  // scripts/cronjob-sync.mjs exactly.
+  { slug: "phoenix-market-watch", kind: "cron", schedule: "10 8,16 * * *", graceSeconds: 2 * HOUR },
   // 09:13 Cairo daily (owner, 23 Dec 2026): what petrol costs, for the per-km rate on Outstation Policy. A red
   // means no price both pages agree on for three days, or a new price nobody was told of. Matches
   // scripts/cronjob-sync.mjs exactly.
