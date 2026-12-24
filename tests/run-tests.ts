@@ -466,6 +466,7 @@ import { runFtpVideoHandoffTests } from "./ftp-video-handoff.test.ts";
 import { runCnsLineMembersFeedTests } from "./cns-line-members-feed.test.ts";
 import { runAegisStaffFeedTests } from "./aegis-staff-feed.test.ts";
 import { runAegisInPhoenixTests } from "./aegis-in-phoenix.test.ts";
+import { runAegisForHrTests } from "./aegis-for-hr.test.ts";
 import { runWhatsAppUsernameSenderTests } from "./whatsapp-username-sender.test.ts";
 import { runWhatsAppInboxTests } from "./whatsapp-inbox.test.ts";
 import { runWhatsAppInboxFilterAndCvTests } from "./whatsapp-inbox-filter-and-cv.test.ts";
@@ -4792,6 +4793,7 @@ await runTest("ftp video handoff (a claim is exact, and the door is on its own t
 await runTest("cns line members feed (own token, hashes only, active CNS members by the directory rule)", runCnsLineMembersFeedTests);
 await runTest("aegis staff feed (own token, nine fields, active staff and leavers of the last 12 months)", runAegisStaffFeedTests);
 await runTest("aegis in phoenix (its messages told once, and the way to an AEGIS password)", runAegisInPhoenixTests);
+await runTest("aegis for HR (what a leaver still holds, and its days on the calendar and on a leave request)", runAegisForHrTests);
 await runTest("whatsapp username sender (a BSUID with no phone is kept, never dropped)", runWhatsAppUsernameSenderTests);
 await runTest("whatsapp inbox (both numbers, both directions, Super Admin only)", runWhatsAppInboxTests);
 await runTest("whatsapp inbox filters and Open CV (Position → Region → Area, newest CV)", runWhatsAppInboxFilterAndCvTests);
