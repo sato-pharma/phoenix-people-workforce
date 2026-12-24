@@ -2455,6 +2455,7 @@ const HAND_MODULES = [
       "src/components/admin/system-admin-overview.tsx",
       "src/components/admin/command-center/**",
       "src/lib/admin/command-center-board.ts",
+      "src/lib/admin/seat-wings.ts",
       "src/lib/outstation/destination-geocode.ts",
       "tests/admin-landing-slim-reads*",
     ],

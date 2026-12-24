@@ -1,5 +1,5 @@
 import css from "@/components/admin/command-center/command-center.module.css";
-import { GoLink, Ledger, PaneHead, VisitSquares, egpShort, type LedgerRow } from "@/components/admin/command-center/command-center-page";
+import { GoLink, Ledger, PaneHead, VisitFeathers, egpShort, type LedgerRow } from "@/components/admin/command-center/command-center-page";
 import { visitedByManager } from "@/lib/admin/command-center-board";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { getCeoLandingDeferred, type CeoCommandCenterData } from "@/lib/ceo/command-center";
@@ -86,7 +86,7 @@ export async function CommandCenterLater({ access, data }: { access: AccessConte
         <section className={css.pane}>
           <PaneHead
             action={<GoLink href="/admin/double-visit-analytics">Double visits</GoLink>}
-            sub="This month so far. Outlined reps have not been visited yet."
+            sub="One feather is one rep, this month so far. An outline has not been visited yet."
             title="Reps visited by their managers"
           />
           {visited.length > 0 ? (
@@ -97,7 +97,7 @@ export async function CommandCenterLater({ access, data }: { access: AccessConte
                     <b>{row.name}</b>
                     <span>{row.note}</span>
                   </div>
-                  <VisitSquares notYet={row.notYet} visited={row.visited} />
+                  <VisitFeathers notYet={row.notYet} visited={row.visited} />
                   <p>
                     {n(row.visited)} of {n(row.visited + row.notYet)}
                   </p>

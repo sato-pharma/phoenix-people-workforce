@@ -1,12 +1,12 @@
 // The admin Command Center's seat board and the names in its "waiting for you" band.
 //
-// ONE SQUARE IS ONE SEAT. The board draws the company's whole structure, the same two populations the
+// ONE FEATHER IS ONE SEAT. The board draws the company's whole structure, the same two populations the
 // "Total structure" figure adds: every active employee (`getEmployeeDirectory`, active and on leave) and
 // every open seat (`listUnoccupiedWorkforceSeats`, the deduped rule behind the "Vacancies" figure). It is
-// read from those two functions and never from a second count, so the squares always add to the tiles.
+// read from those two functions and never from a second count, so the feathers always add to the tiles.
 //
 // A seat is "due" when the person on it is in the probation queue the Needs You board counts
-// (`probationDecisionsDue`), so the coloured squares and the "probation decisions" number agree.
+// (`probationDecisionsDue`), so the black feathers and the "probation decisions" number agree.
 import type { AccessContext } from "@/lib/auth/permissions";
 import type { CeoAdminSignals, CeoDvManagerRow } from "@/lib/ceo/command-center";
 import type { PublishedClosingSales } from "@/lib/ceo/published-closing-sales";
@@ -15,7 +15,6 @@ import { getEmployeeDirectory } from "@/lib/employees/employee-directory";
 import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { adminTeamReportLinks } from "@/lib/employee-portal/regional-team-reports";
 import { isDisposableFixtureText } from "@/lib/fixture-hygiene";
-import { kpi, type TalentKpi } from "@/lib/hr/talent-acquisition-logic";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { probationDecisionsDue } from "@/lib/needs-you/sources";
 import { logError } from "@/lib/observability/log";
@@ -25,6 +24,19 @@ import { getProbationRows } from "@/lib/probation/service";
 
 export type SeatGroup = { filled: number; due: number; open: number };
 
+export type SeatState = keyof SeatGroup;
+
+/** One seat of the company: who sits on it, or the job that is open. */
+export type Seat = {
+  state: SeatState;
+  /** The person's name, or the open job's title. */
+  who: string;
+  /** The job and place of a person, or the line and area of an open seat. */
+  what: string;
+  /** Where a press goes: the person's own page, the probation decision, or the vacancies. */
+  href: string;
+};
+
 export type SeatLine = {
   line: string;
   /** Null for a line with no reps (Head Office), whose seats are one group. */
@@ -33,6 +45,8 @@ export type SeatLine = {
   others: SeatGroup;
   /** The closed month's published sales and target. Null for a line outside the closing. */
   sales: { value: number; target: number } | null;
+  /** Every seat of the line: filled (managers first), then a decision due, then open. */
+  seats: Seat[];
 };
 
 export type SeatBoard = {
@@ -42,10 +56,12 @@ export type SeatBoard = {
   reps: { filled: number; total: number };
 };
 
-type SeatedEmployee = { hrId: string; jobTitle: string | null; lineName: string | null };
-type OpenSeat = { jobTitle?: string | null; positionTitle?: string | null; lineName?: string | null };
+type SeatedEmployee = { hrId: string; fullName: string; jobTitle: string | null; lineName: string | null; areaName?: string | null };
+type OpenSeat = { jobTitle?: string | null; positionTitle?: string | null; lineName?: string | null; areaName?: string | null };
 
 const NO_LINE = "No line";
+
+const words = (...parts: Array<string | null | undefined>) => parts.map((part) => String(part ?? "").trim()).filter(Boolean).join(", ");
 
 const emptyGroup = (): SeatGroup => ({ filled: 0, due: 0, open: 0 });
 
@@ -64,20 +80,40 @@ export function buildSeatBoard(input: {
   byLine: PublishedClosingSales["byLine"];
 }): SeatBoard {
   const due = new Set([...input.probationDueHrIds].map((hrId) => canonicalHrIdKey(hrId)));
-  const lines = new Map<string, { reps: SeatGroup; others: SeatGroup }>();
-  const groupOf = (lineName: string | null | undefined, jobTitle: string | null | undefined) => {
+  type Placed = Seat & { rep: boolean };
+  const lines = new Map<string, { reps: SeatGroup; others: SeatGroup; seats: Placed[] }>();
+  const place = (lineName: string | null | undefined, jobTitle: string | null | undefined, seat: Seat) => {
     const line = String(lineName ?? "").trim() || NO_LINE;
-    const entry = lines.get(line) ?? { reps: emptyGroup(), others: emptyGroup() };
+    const entry = lines.get(line) ?? { reps: emptyGroup(), others: emptyGroup(), seats: [] };
     lines.set(line, entry);
-    return isMedicalRepJobTitle(jobTitle) ? entry.reps : entry.others;
+    const rep = isMedicalRepJobTitle(jobTitle);
+    (rep ? entry.reps : entry.others)[seat.state] += 1;
+    entry.seats.push({ ...seat, rep });
   };
 
   for (const employee of input.employees) {
-    const group = groupOf(employee.lineName, employee.jobTitle);
-    if (due.has(canonicalHrIdKey(employee.hrId))) group.due += 1;
-    else group.filled += 1;
+    const isDue = due.has(canonicalHrIdKey(employee.hrId));
+    place(employee.lineName, employee.jobTitle, {
+      state: isDue ? "due" : "filled",
+      who: employee.fullName,
+      what: words(employee.jobTitle, employee.lineName, employee.areaName),
+      href: isDue ? "/probation" : `/employee-360/${encodeURIComponent(employee.hrId)}`,
+    });
   }
-  for (const seat of input.openSeats) groupOf(seat.lineName, seat.jobTitle ?? seat.positionTitle).open += 1;
+  for (const seat of input.openSeats) {
+    const jobTitle = seat.jobTitle ?? seat.positionTitle;
+    place(seat.lineName, jobTitle, {
+      state: "open",
+      who: String(jobTitle ?? "").trim() || "Open seat",
+      what: words("Open seat", seat.lineName, seat.areaName),
+      href: "/reports/vacancies",
+    });
+  }
+  const order: Record<SeatState, number> = { filled: 0, due: 1, open: 2 };
+  const seatsInOrder = (placed: readonly Placed[]): Seat[] =>
+    [...placed]
+      .sort((left, right) => order[left.state] - order[right.state] || Number(left.rep) - Number(right.rep) || left.who.localeCompare(right.who))
+      .map(({ state, who, what, href }) => ({ state, who, what, href }));
 
   const salesOf = new Map(input.byLine.map((row) => [row.name, { value: row.value, target: row.target }]));
   const rows: SeatLine[] = [...lines.entries()].map(([line, groups]) => ({
@@ -85,6 +121,7 @@ export function buildSeatBoard(input: {
     reps: seatGroupTotal(groups.reps) > 0 ? groups.reps : null,
     others: groups.others,
     sales: salesOf.get(line) ?? null,
+    seats: seatsInOrder(groups.seats),
   }));
   const size = (row: SeatLine) => seatGroupTotal(row.others) + (row.reps ? seatGroupTotal(row.reps) : 0);
   rows.sort((left, right) => {
@@ -121,62 +158,6 @@ export function summarizeProbationDue(endDates: ReadonlyArray<string | null | un
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 /** "2026-11" as "November". The stored key when it is not a month. */
 export const monthName = (period: string) => MONTHS[Number(period.slice(5, 7)) - 1] ?? period;
-
-/** Millions to one decimal, so the scoreboard reads "15.4 million", never eight digits. */
-const millions = (value: number) => Math.round(value / 100_000) / 10;
-
-/** The three figures beside the name. A source that was not read leaves its card out, never at 0%. Pure. */
-export function adminScoreboardKpis(seats: SeatBoard | null, published: PublishedClosingSales | null): TalentKpi[] {
-  const cards: TalentKpi[] = [];
-  if (seats) {
-    cards.push(
-      kpi({
-        caption: "People in place, of every seat in the structure.",
-        denominator: seats.total,
-        denominatorLabel: "seats",
-        emptyLabel: "No seat is in the structure yet",
-        href: "/organogram",
-        hrefLabel: "Open the organogram",
-        key: "seats",
-        label: "Seats filled",
-        numerator: seats.filled,
-        numeratorLabel: "filled",
-      }),
-      kpi({
-        caption: "Medical representatives in place, of every rep seat on the three lines.",
-        denominator: seats.reps.total,
-        denominatorLabel: "rep seats",
-        emptyLabel: "No rep seat is in the structure yet",
-        href: "/reports/vacancies",
-        hrefLabel: "Open the vacancies",
-        key: "reps",
-        label: "Reps in place",
-        numerator: seats.reps.filled,
-        numeratorLabel: "reps",
-      }),
-    );
-  }
-  if (published) {
-    const target = published.byLine.reduce((sum, row) => sum + row.target, 0);
-    // The rate comes from the exact figures. From the rounded millions it read 68% here and 69% on the page below.
-    cards.push({
-      ...kpi({
-        caption: "The last published monthly closing against the same month's target.",
-        denominator: millions(target),
-        denominatorLabel: "million EGP target",
-        emptyLabel: "No target is set for the closed month",
-        href: "/sales/monthly-closing",
-        hrefLabel: "Open the monthly closing",
-        key: "closing",
-        label: `${monthName(published.period)} sales`,
-        numerator: millions(published.totalValue),
-        numeratorLabel: "million sold",
-      }),
-      rate: target > 0 ? published.totalValue / target : null,
-    });
-  }
-  return cards;
-}
 
 export type VisitedRow = { key: string; name: string; note: string; visited: number; notYet: number };
 
@@ -313,7 +294,7 @@ export async function loadAdminCommandCenterBoard(
 
   let seats: SeatBoard | null = null;
   if (directoryR.status === "fulfilled") {
-    // The two filters `buildCompanyWorkforceAggregateMetrics` applies, so the squares add to its totals.
+    // The two filters `buildCompanyWorkforceAggregateMetrics` applies, so the feathers add to its totals.
     const employees = directoryR.value.employees.filter(
       (employee) =>
         !isDisposableFixtureText(employee.hrId) &&

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import css from "@/components/admin/command-center/command-center.module.css";
+import { PhoenixOfSeats, type WingLine } from "@/components/admin/command-center/phoenix-of-seats";
 import { financeActionTotal } from "@/components/admin/finance-command-center";
 import {
   monthName,
@@ -9,9 +10,9 @@ import {
   seatGroupTotal,
   type AdminCommandCenterBoard,
   type SeatBoard,
-  type SeatGroup,
   type SeatLine,
 } from "@/lib/admin/command-center-board";
+import { featherRowOf, layoutSeatWings } from "@/lib/admin/seat-wings";
 import type { CeoCommandCenterData } from "@/lib/ceo/command-center";
 import type { PublishedClosingSales } from "@/lib/ceo/published-closing-sales";
 import { marketingSpendToPay, netPayrollTile, type FinanceCommandCenterView } from "@/lib/finance/command-center";
@@ -218,32 +219,17 @@ export function WaitingBand({ board, data }: { board: AdminCommandCenterBoard; d
   );
 }
 
-// ── The seats ────────────────────────────────────────────────────────────────
+// ── The company, one feather a seat ──────────────────────────────────────────
 
-function Squares({ filled, due = 0, label, open, small = false }: { filled: number; due?: number; label: string; open: number; small?: boolean }) {
-  const states = [...Array<string>(filled).fill("filled"), ...Array<string>(due).fill("due"), ...Array<string>(open).fill("open")];
+/** A row of small feathers, one for each rep: solid is visited, an outline is not yet. */
+export function VisitFeathers({ notYet, visited }: { notYet: number; visited: number }) {
   return (
-    <div aria-label={label} className={`${css.squares} ${small ? css.small : ""}`} role="img">
-      {states.map((state, index) => (
-        <i className={css.seat} data-state={state} key={index} />
+    <div aria-label={`${visited} visited, ${notYet} not yet`} className={css.flock} role="img">
+      {[...Array(visited + notYet).keys()].map((index) => (
+        <svg aria-hidden="true" data-state={index < visited ? "filled" : "open"} key={index} viewBox="0 0 8 26">
+          <path d="M3.6 25.4C2 19 .9 13 1.2 8 1.5 4 2.9 1.5 5 .6 6.7 2 7.4 5 7.1 9.2 6.7 14.8 5.5 20.2 3.6 25.4Z" />
+        </svg>
       ))}
-    </div>
-  );
-}
-
-export function VisitSquares({ notYet, visited }: { notYet: number; visited: number }) {
-  return <Squares filled={visited} label={`${visited} visited, ${notYet} not yet`} open={notYet} small />;
-}
-
-function Group({ className, group, many, one }: { className: string; group: SeatGroup; many: string; one: string }) {
-  const total = seatGroupTotal(group);
-  const words = [`${group.filled + group.due} filled`, group.due > 0 ? `${group.due} with a probation decision due` : null, `${group.open} open`];
-  return (
-    <div className={`${css.group} ${className}`}>
-      <p>
-        {n(total)} {plural(total, one, many)}
-      </p>
-      <Squares due={group.due} filled={group.filled} label={words.filter(Boolean).join(", ")} open={group.open} />
     </div>
   );
 }
@@ -252,54 +238,30 @@ function TargetBar({ max, target, value }: { max: number; target: number; value:
   const width = (part: number) => `${max > 0 ? Math.max(0, Math.min(100, (100 * part) / max)) : 0}%`;
   return (
     <div aria-hidden="true" className={css.bar}>
-      <i className={css.sold} style={{ width: width(value) }} />
       {target > 0 ? <i className={css.target} style={{ width: width(target) }} /> : null}
+      <i className={css.sold} style={{ width: width(value) }} />
+      {target > 0 ? <i className={css.goal} style={{ left: width(target) }} /> : null}
     </div>
   );
 }
 
-function LineRow({ max, month, row }: { max: number; month: string | null; row: SeatLine }) {
+function wingLine(row: SeatLine, lines: readonly SeatLine[], month: string | null): WingLine {
   const open = row.others.open + (row.reps?.open ?? 0);
   const total = seatGroupTotal(row.others) + (row.reps ? seatGroupTotal(row.reps) : 0);
-  const rate = row.sales ? percent(row.sales.value, row.sales.target) : null;
-  return (
-    <article className={css.lineRow}>
-      <div className={css.name}>
-        <h3>{row.line}</h3>
-        <p>
-          {n(total - open)} of {n(total)} filled
-        </p>
-        <p className={css.open}>{open > 0 ? `${n(open)} open` : "Full"}</p>
-      </div>
-      <div className={css.seats}>
-        {row.reps ? (
-          <>
-            <Group className={css.managers} group={row.others} many="managers" one="manager" />
-            <Group className={css.reps} group={row.reps} many="reps" one="rep" />
-          </>
-        ) : (
-          <Group className="" group={row.others} many="seats" one="seat" />
-        )}
-      </div>
-      {row.sales ? (
-        <div>
-          <p className={css.figure}>
-            {rate ? <b>{rate}</b> : null}
-            <span>
-              EGP {egpShort(row.sales.value)}
-              {row.sales.target > 0 ? ` of ${egpShort(row.sales.target)}` : `, no ${month ?? "monthly"} target`}
-            </span>
-          </p>
-          <TargetBar max={max} target={row.sales.target} value={row.sales.value} />
-        </div>
-      ) : (
-        <p className={css.outside}>{month ? "Outside the monthly closing, so no target." : "No published closing yet."}</p>
-      )}
-    </article>
-  );
+  const { sales } = row;
+  const target = sales?.target ?? 0;
+  return {
+    line: row.line,
+    row: featherRowOf(lines, row.line),
+    filled: total - open,
+    total,
+    rate: sales && target > 0 ? Math.round((100 * sales.value) / target) : null,
+    target: !month ? "No published closing yet" : !sales ? "Outside the monthly closing" : target > 0 ? `of the ${month} target` : `No ${month} target`,
+    sales: sales ? `EGP ${egpShort(sales.value)}${target > 0 ? ` of ${egpShort(target)}` : ""}` : null,
+  };
 }
 
-export function SeatBoardSection({
+export function CompanyAsPhoenix({
   data,
   published,
   seats,
@@ -308,56 +270,27 @@ export function SeatBoardSection({
   published: PublishedClosingSales | null;
   seats: SeatBoard | null;
 }) {
-  const movement = data.trends.hireExit[data.trends.hireExit.length - 1];
-  const month = published ? monthName(published.period) : null;
   if (!seats) {
     return (
-      <section className={css.board}>
+      <section className={css.pane}>
         <PaneHead title="The company, seat by seat" />
         <p className={css.unread}>The staff list could not be read just now. It fills in on the next refresh.</p>
       </section>
     );
   }
-  const max = Math.max(...seats.lines.map((row) => Math.max(row.sales?.target ?? 0, row.sales?.value ?? 0)), 1);
+  const movement = data.trends.hireExit[data.trends.hireExit.length - 1];
+  const month = published ? monthName(published.period) : null;
+  const feathers = layoutSeatWings(seats.lines);
   return (
-    <section aria-labelledby="cc-seats" className={css.board}>
-      <div className={css.head}>
-        <div>
-          <h2 id="cc-seats">
-            {n(seats.total)} seats, {n(seats.filled)} filled
-          </h2>
-          {movement ? (
-            <p>
-              {n(movement.hires)} joined and {n(movement.exits)} left in the last 30 days.
-            </p>
-          ) : null}
-        </div>
-        <ul className={css.key}>
-          <li>
-            <i className={css.seat} data-state="filled" />
-            Filled
-          </li>
-          <li>
-            <i className={css.seat} data-state="due" />
-            Probation decision due
-          </li>
-          <li>
-            <i className={css.seat} data-state="open" />
-            Open
-          </li>
-        </ul>
-      </div>
-      <div aria-hidden="true" className={css.columns}>
-        <span>Line</span>
-        <span>One square is one seat</span>
-        <span>{month ? `${month} sales against target` : "Sales against target"}</span>
-      </div>
-      <div className={css.lines}>
-        {seats.lines.map((row) => (
-          <LineRow key={row.line} max={max} month={month} row={row} />
-        ))}
-      </div>
-    </section>
+    <PhoenixOfSeats
+      due={feathers.filter((feather) => feather.state === "due").length}
+      feathers={feathers}
+      filled={seats.filled}
+      lines={seats.lines.map((row) => wingLine(row, seats.lines, month))}
+      movement={movement ? `${n(movement.hires)} joined and ${n(movement.exits)} left in the last 30 days` : null}
+      open={seats.total - seats.filled}
+      total={seats.total}
+    />
   );
 }
 
@@ -385,7 +318,7 @@ function ClosingPane({ published }: { published: PublishedClosingSales | null })
     <section className={css.pane}>
       <PaneHead
         action={action}
-        sub={`${rate ? `${rate} of target. ` : ""}Solid is sold, the outline is the target.`}
+        sub={`${rate ? `${rate} of target. ` : ""}The orange mark is the target.`}
         title={`${monthName(published.period)} closed at EGP ${egpShort(published.totalValue)}`}
       />
       <div className={css.closing}>
@@ -413,8 +346,9 @@ function ClosingPane({ published }: { published: PublishedClosingSales | null })
                 <li data-now={index === months.length - 1} key={row.period}>
                   <b>{percent(row.value, row.target) ?? egpShort(row.value)}</b>
                   <span aria-hidden="true">
-                    <i className={css.sold} style={{ height: height(row.value) }} />
                     {row.target > 0 ? <i className={css.target} style={{ height: height(row.target) }} /> : null}
+                    <i className={css.sold} style={{ height: height(row.value) }} />
+                    {row.target > 0 ? <i className={css.goal} style={{ bottom: height(row.target) }} /> : null}
                   </span>
                   <em>{monthName(row.period).slice(0, 3)}</em>
                 </li>

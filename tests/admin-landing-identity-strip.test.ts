@@ -113,23 +113,17 @@ export function runAdminLandingIdentityStripTests() {
       "his instruction belongs here beside the entry.",
   );
 
-  // ── 2. /admin carries ONE identity, with Talent Acquisition's scoreboard in it ─
+  // ── 2. /admin carries ONE identity ──────────────────────────────────────────
   //
   // Until 24 Dec 2026 /admin mounted `CeoCommandCenter` under its own strip and had to pass
   // `welcome={null}` to keep the band out. It is a page of its own now, so the rule is simpler: it
-  // mounts no board that can draw a second identity. The scoreboard beside the name is the owner's
-  // word that day: "make the admin identity banner like the TA current identity banner".
+  // mounts no board that can draw a second identity.
   const adminOverview = codeOnly(readFileSync("src/components/admin/system-admin-overview.tsx", "utf8"));
   assert.doesNotMatch(
     adminOverview,
     /<CeoCommandCenter\b/,
     "/admin must not mount the CEO's board: it draws the band whenever it is given a profile, which would be a " +
       "second identity under the strip.",
-  );
-  assert.match(
-    adminOverview,
-    /reserve=\{<AdminScoreboard\b/,
-    "/admin's strip carries the scoreboard in its reserve, the way the Talent Acquisition strip does.",
   );
 
   // ── 3. every band call site actually supplies a subject ─────────────────────
