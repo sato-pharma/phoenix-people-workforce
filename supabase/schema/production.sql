@@ -14897,9 +14897,9 @@ begin
    where customer_id = new.customer_id
      and removed_at is null
      and id <> new.id;
-  if v_active >= 4 then
+  if v_active >= 5 then
     raise exception 'phoenix_crm_pharmacy_links_full' using errcode = 'P0001',
-      detail = 'A customer holds at most four linked pharmacies.';
+      detail = 'A customer holds at most five linked pharmacies.';
   end if;
   return new;
 end;
@@ -72808,7 +72808,7 @@ ALTER TABLE public.phoenix_crm_customer_pharmacy_links OWNER TO postgres;
 -- Name: TABLE phoenix_crm_customer_pharmacy_links; Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON TABLE public.phoenix_crm_customer_pharmacy_links IS 'Up to four pharmacies within 1,500 m of a PM customer''s clinic (owner, 13 Dec 2026). Linked by the rep; removed (soft) only by the System Administrator. A direct-order pharmacy carries its Sato code once found or written by the rep''s manager.';
+COMMENT ON TABLE public.phoenix_crm_customer_pharmacy_links IS 'Up to five pharmacies within 1,500 m of a PM customer''s clinic (owner, 13 Dec 2026; five since 24 Dec 2026). Linked by the rep; removed (soft) only by the System Administrator. A direct-order pharmacy carries its Sato code once found or written by the rep''s manager.';
 
 --
 -- Name: COLUMN phoenix_crm_customer_pharmacy_links.lat; Type: COMMENT; Schema: public; Owner: postgres
