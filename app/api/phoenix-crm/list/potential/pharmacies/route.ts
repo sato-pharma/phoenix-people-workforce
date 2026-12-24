@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // POST = the territory's rep links pharmacies to a PM customer (owner, 13 Dec 2026): recommended ones by the
-// key the server gave them, and at most one added by hand with the phone's own reading. Up to four on one
+// key the server gave them, and at most one added by hand with the phone's own reading. Up to five on one
 // customer, each within 1,500 m of one of his active clinics. A linked pharmacy is never his to remove.
 export async function POST(request: Request) {
   try {
