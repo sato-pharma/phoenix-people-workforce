@@ -67,11 +67,22 @@ function appPasswordShape(password: string, address: string): string {
     + `${APP_PASSWORD_LENGTH} small letters, so this is not the one Generate showed.`;
 }
 
-/** Did the server refuse the password itself, rather than the connection failing? */
+/** RFC 5530's codes for "the server cannot do it now", none of which is about the password. */
+const TEMPORARY_SERVER_CODES = new Set(["INUSE", "SERVERBUG", "UNAVAILABLE"]);
+
+/**
+ * Did the server refuse the password itself, rather than the connection failing?
+ *
+ * imapflow sets `authenticationFailed` on EVERY login the server turns down. On 24 Dec 2026 Yahoo turned
+ * down both company mailboxes with "AUTHENTICATE Server error - Please try again later": its own trouble,
+ * and no reason to tell anybody that their app password was deleted.
+ */
 export function isPasswordRefusal(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const e = error as ImapErrorLike;
-  return e.authenticationFailed === true || e.serverResponseCode === "AUTHENTICATIONFAILED";
+  if (e.serverResponseCode === "AUTHENTICATIONFAILED") return true;
+  if (TEMPORARY_SERVER_CODES.has(e.serverResponseCode ?? "")) return false;
+  return e.authenticationFailed === true && !/\bserver error\b/i.test(e.responseText ?? "");
 }
 
 /**

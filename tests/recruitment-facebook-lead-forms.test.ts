@@ -398,7 +398,7 @@ async function survivesAnOutage() {
     assert.equal(first.status.coveredUntil, "2026-12-21T22:00:00.000Z", "and the mark still waits for it");
 
     const [row] = standIn.tables.ats_inbound_intake_queue;
-    assert.equal(row.max_attempts, 12, "a lead outlasts an outage a CV would not");
+    assert.equal(row.max_attempts, 12, "a lead outlasts an outage at Meta");
     Object.assign(row, { attempts: 12, last_error: "down", status: "done" });
     assert.equal((await checkFacebookLeads(config, null, now, meta(answers).fetcher)).queued, 0, "a lead already brought in stays as it is");
     assert.equal(row.status, "done");

@@ -24,6 +24,7 @@
 import { ImapFlow, type ListResponse } from "imapflow";
 import { simpleParser } from "mailparser";
 
+import { describeImapError } from "@/lib/mailbox-monitor/imap-error";
 import { logError } from "@/lib/observability/log";
 import { recruitmentDb } from "@/lib/recruitment/db";
 import type { InboundCvIntakeInput } from "@/lib/recruitment/inbound/cv-intake-service";
@@ -191,7 +192,7 @@ async function pollFolder(
 
     await saveCursor(target.cursorLabel, mailbox.uidValidity, maxUidProcessed);
   } catch (error) {
-    summary.error = error instanceof Error ? error.message : `Poll of ${target.folderPath} failed.`;
+    summary.error = describeImapError(error);
   } finally {
     lock?.release();
   }
@@ -222,7 +223,7 @@ async function pollMailbox(config: RecruitmentMailboxConfig): Promise<MailboxPol
 
     await client.logout();
   } catch (error) {
-    summary.connectionError = error instanceof Error ? error.message : "IMAP poll failed.";
+    summary.connectionError = describeImapError(error);
     try {
       client.close();
     } catch {
@@ -281,6 +282,9 @@ export async function fetchAndParseEmailMessagesByUid(
     } finally {
       lock.release();
     }
+  } catch (error) {
+    // The queue row and its alert carry this message, and imapflow's own is "Command failed" whatever happened.
+    throw new Error(`${mailboxLabel} mailbox: ${describeImapError(error)}`, { cause: error });
   } finally {
     try {
       await client.logout();
