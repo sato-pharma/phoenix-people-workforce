@@ -80960,19 +80960,19 @@ ALTER TABLE public.whatsapp_number_health OWNER TO postgres;
 -- Name: TABLE whatsapp_number_health; Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON TABLE public.whatsapp_number_health IS 'One row per company WhatsApp number: what the Super Admin was last told about its quality, sending and daily limit, so the ten-minute check tells each change once. Holds no token and no message.';
+COMMENT ON TABLE public.whatsapp_number_health IS 'What the Super Admin was last told about the company''s WhatsApp numbers, so the ten-minute check tells each change once. One row per number (quality, sending) and one per company account (the daily limit its numbers share). Holds no token and no message.';
 
 --
 -- Name: COLUMN whatsapp_number_health.phone_number_id; Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON COLUMN public.whatsapp_number_health.phone_number_id IS 'Meta''s id of the number (src/lib/whatsapp-inbox/lines.ts), not the phone number itself.';
+COMMENT ON COLUMN public.whatsapp_number_health.phone_number_id IS 'Meta''s id of the number (src/lib/whatsapp-inbox/lines.ts), not the phone number itself; or account:<id> for a company account.';
 
 --
 -- Name: COLUMN whatsapp_number_health.told; Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON COLUMN public.whatsapp_number_health.told IS '{quality, sending, reason, limit, accountId, near}. Moves only after Telegram took the news, so a failed send is told again.';
+COMMENT ON COLUMN public.whatsapp_number_health.told IS 'A number: {quality, sending, reason, accountId}. An account: {limit, near}. Moves only after Telegram took the news, so a failed send is told again.';
 
 --
 -- Name: workflow_registry_modules; Type: TABLE; Schema: public; Owner: postgres

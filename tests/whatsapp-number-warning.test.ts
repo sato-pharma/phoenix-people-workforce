@@ -3,15 +3,19 @@ import { readFileSync } from "node:fs";
 
 import { ADMIN_STANDING_EMAIL, clearAdminTelegramChatCache } from "../src/lib/email/admin-telegram-mirror.ts";
 import {
+  accountToldOf,
   limitOf,
   nearLimitLevel,
-  newsAbout,
+  newsAboutAccount,
+  newsAboutNumber,
+  numberToldOf,
   readingOf,
-  toldOf,
+  type AccountTold,
   type NumberReading,
   type NumberTold,
 } from "../src/lib/whatsapp-inbox/number-warning-rules.ts";
 import {
+  forgetTakenWhatsAppWarnings,
   peopleMessagedSince,
   readWhatsAppNumber,
   runWhatsAppNumberWarning,
@@ -26,15 +30,17 @@ import { outboundCalls, withPostgrestStandIn, writesTo, type Row, type Seen, typ
  *
  * WhatsApp brings most applicants and carries every Satoslim order confirmation, and nothing in Phoenix read what Meta
  * thinks of the numbers. Read live that day: all three were green, the HR handset was already being held back for a
- * display name nobody had approved, and on 19 Dec the Recruitment line had messaged 186 people in 24 hours against a
+ * display name nobody had approved, and on 20 Dec the Recruitment line had reached 178 people in 24 hours against a
  * limit of 250, past which Meta refuses the confirmations.
  *
  *  1. Meta's answer is read as it stands: calls over WhatsApp, which the company does not use, are never a reason, and a
  *     word this code does not know is unread, never a fall and never a zero;
  *  2. each change is told once, worse and back to normal, and a healthy first reading says nothing;
- *  3. the limit is the company account's, so numbers sharing one are counted together and it is told once;
- *  4. one busy day near the limit is one warning, and the limit itself is another;
- *  5. what he was told moves only after Telegram took it; production only; the key never in an address.
+ *  3. the limit is the company account's: numbers sharing one are counted together, it is told once, and it goes on being
+ *     watched while one of them, or all of them, are not answered for. Only what Meta delivered counts;
+ *  4. one busy spell near the limit is one warning; reaching the limit is another, and again on another day;
+ *  5. what he was told moves only after Telegram took it, and a message Telegram took is never sent twice because a save
+ *     failed; one row's failure never stops the others; production only; the key never in an address.
  *
  * The run goes through the real reads and writes against the in-memory database. Nothing leaves the machine.
  */
@@ -95,70 +101,82 @@ function checkTheReading() {
   assert.equal(readingOf(metaAnswer({ quality: "UNKNOWN" })).quality, null, "Meta's own UNKNOWN is no rating, not a low one");
   assert.ok(readingOf(metaAnswer({ info: ["very long reason ".repeat(60)], number: "LIMITED" })).reason!.length < 380, "a very long reason is cut at a word");
 
-  const saved: NumberTold = { accountId: SATO, limit: "unlimited", near: 1, quality: "medium", reason: "x", sending: "limited" };
-  assert.deepEqual(toldOf(JSON.parse(JSON.stringify(saved))), saved, "what is saved comes back as it was");
-  assert.deepEqual(toldOf({ limit: -3, near: 9, quality: "toString", sending: 4 }), { accountId: null, limit: null, near: 0, quality: null, reason: null, sending: null });
-  assert.equal(toldOf(null), null);
+  const number: NumberTold = { accountId: SATO, quality: "medium", reason: "x", sending: "limited" };
+  assert.deepEqual(numberToldOf(JSON.parse(JSON.stringify(number))), number, "what is saved comes back as it was");
+  const account: AccountTold = { limit: "unlimited", near: 1 };
+  assert.deepEqual(accountToldOf(JSON.parse(JSON.stringify(account))), account);
+  assert.deepEqual(numberToldOf({ quality: "toString", sending: 4 }), { accountId: null, quality: null, reason: null, sending: null });
+  assert.deepEqual([accountToldOf({ limit: -3, near: 9 }), accountToldOf(null)], [{ limit: null, near: 0 }, { limit: null, near: 0 }]);
 }
 
-const LINE = { carries: "Satoslim order confirmations", displayNumber: "+20 10 98500699", label: "Recruitment line", phoneNumberId: RECRUITMENT };
 const healthy: NumberReading = { accountId: SATO, limit: 250, quality: "high", reason: null, sending: "normal" };
 const unread: NumberReading = { accountId: null, limit: null, quality: null, reason: null, sending: null };
-const alone = (people: number | null) => ({ carries: [LINE.carries], labels: [LINE.label], people });
 
-function checkTheNews() {
-  const first = newsAbout({ account: alone(10), before: null, number: LINE, reading: healthy });
-  assert.deepEqual(first.sentences, [], "a healthy number says nothing the first time");
-  assert.deepEqual(first.told, { ...healthy, near: 0 });
+function checkANumber() {
+  const say = (reading: NumberReading, before: NumberTold | null) => newsAboutNumber(reading, before).sentences;
+  const first = newsAboutNumber(healthy, null);
+  assert.deepEqual(first, { sentences: [], told: { accountId: SATO, quality: "high", reason: null, sending: "normal" } }, "a healthy number says nothing the first time");
 
-  const low = newsAbout({ account: alone(10), before: first.told, number: LINE, reading: { ...healthy, quality: "medium" } });
-  assert.equal(low.sentences.length, 1);
-  assert.match(low.sentences[0], /from High to Medium/);
-  assert.deepEqual(newsAbout({ account: alone(10), before: low.told, number: LINE, reading: { ...healthy, quality: "medium" } }).sentences, [], "the same news is never told twice");
-  assert.match(newsAbout({ account: alone(10), before: low.told, number: LINE, reading: { ...healthy, quality: "low" } }).sentences[0], /from Medium to Low/);
-  assert.match(newsAbout({ account: alone(10), before: low.told, number: LINE, reading: healthy }).sentences[0], /back up from Medium to High/);
+  const medium = newsAboutNumber({ ...healthy, quality: "medium" }, first.told);
+  assert.equal(medium.sentences.length, 1);
+  assert.match(medium.sentences[0], /lowered its message quality from High to Medium/);
+  assert.deepEqual(say({ ...healthy, quality: "medium" }, medium.told), [], "the same news is never told twice");
+  assert.match(say({ ...healthy, quality: "low" }, medium.told)[0], /from Medium to Low/);
+  assert.match(say(healthy, medium.told)[0], /back up from Medium to High/);
+  assert.match(say({ ...healthy, quality: "medium" }, null)[0], /^Meta rates its message quality Medium/, "a first rating is not called a fall");
 
   const held: NumberReading = { ...healthy, reason: NAME_NOT_APPROVED, sending: "limited" };
-  const heldNews = newsAbout({ account: null, before: null, number: LINE, reading: held });
-  assert.match(heldNews.sentences[0], /holding back .* display name has not been approved/, "a fault already there is told at the first reading");
-  assert.equal(newsAbout({ account: null, before: null, number: LINE, reading: { ...healthy, sending: "stopped" } }).sentences.length, 1, "and so is one Meta gives no reason for");
-  assert.deepEqual(newsAbout({ account: null, before: heldNews.told, number: LINE, reading: held }).sentences, []);
-  assert.match(newsAbout({ account: null, before: heldNews.told, number: LINE, reading: { ...held, reason: "Payment is due" } }).sentences[0], /Meta's reason: Payment is due\.$/, "a second reason on a number already held back is news");
-  assert.match(newsAbout({ account: null, before: heldNews.told, number: LINE, reading: { ...held, reason: null, sending: "stopped" } }).sentences[0], /stopped it from sending messages\. Meta gave no reason\./);
-  assert.deepEqual(newsAbout({ account: null, before: heldNews.told, number: LINE, reading: healthy }).sentences, ["Meta lets it send normally again."]);
+  const told = newsAboutNumber(held, null);
+  assert.match(told.sentences[0], /holding back .* display name has not been approved/, "a fault already there is told at the first reading");
+  assert.equal(say({ ...healthy, sending: "stopped" }, null).length, 1, "and so is one Meta gives no reason for");
+  assert.deepEqual(say(held, told.told), []);
+  const bare = newsAboutNumber({ ...held, reason: null }, told.told);
+  assert.deepEqual([bare.sentences, bare.told.reason], [[], NAME_NOT_APPROVED], "one answer without the reason is no news, and does not make the next one news");
+  assert.match(say({ ...held, reason: "Payment is due" }, told.told)[0], /Meta's reason: Payment is due\.$/, "a second reason on a number already held back is news");
+  const dated = newsAboutNumber({ ...held, reason: "Held until 12:40 on 24/12" }, null).told;
+  assert.deepEqual(say({ ...held, reason: "Held until 12:50 on 25/12" }, dated), [], "the same reason with another hour in it is the same reason");
+  assert.match(say({ ...held, reason: null, sending: "stopped" }, told.told)[0], /stopped it from sending messages\. Meta gave no reason\./);
+  assert.deepEqual(say(healthy, told.told), ["Meta lets it send normally again."]);
+  assert.equal(newsAboutNumber(healthy, told.told).told.reason, null);
 
-  const cut = newsAbout({ account: alone(10), before: { ...first.told, limit: 2000 }, number: LINE, reading: healthy });
-  assert.match(cut.sentences[0], /^Meta cut .* from 2,000 people to 250 people\.$/);
-  assert.match(newsAbout({ account: alone(10), before: { ...first.told, limit: "unlimited" }, number: LINE, reading: healthy }).sentences[0], /^Meta cut .* from any number of people to 250 people/);
-  assert.match(newsAbout({ account: alone(10), before: first.told, number: LINE, reading: { ...healthy, limit: 2000 } }).sentences[0], /^Meta raised/);
-  assert.deepEqual(newsAbout({ account: null, before: { ...first.told, limit: 2000 }, number: LINE, reading: healthy }).sentences, [], "a number that does not speak for its account never repeats the account's limit");
-
-  // Meta not answering is never news, in either direction.
-  const bad: NumberTold = { accountId: SATO, limit: 250, near: 1, quality: "low", reason: "Why", sending: "stopped" };
-  const silent = newsAbout({ account: alone(null), before: bad, number: LINE, reading: unread });
-  assert.deepEqual([silent.sentences, silent.told], [[], bad], "what Meta did not answer stays as it was told");
+  assert.match(say({ ...healthy, accountId: "biz-9", limit: 2000 }, first.told)[0], /under another company account\. The limit there is 2,000 people/);
+  const bad: NumberTold = { accountId: SATO, quality: "low", reason: "Why", sending: "stopped" };
+  assert.deepEqual(newsAboutNumber(unread, bad), { sentences: [], told: bad }, "what Meta did not answer stays as it was told");
 }
 
-function checkNearTheLimit() {
+function checkAnAccount() {
+  const about = (limit: NumberReading["limit"], people: number | null, before: AccountTold | null) =>
+    newsAboutAccount({ before, carries: ["Satoslim order confirmations"], limit, people });
+  assert.deepEqual(about(250, 10, null), { sentences: [], told: { limit: 250, near: 0 } });
+  assert.match(about(250, 10, { limit: 2000, near: 0 }).sentences[0], /^Meta cut .* from 2,000 people to 250 people\.$/);
+  assert.match(about(250, 10, { limit: "unlimited", near: 0 }).sentences[0], /^Meta cut .* from any number of people to 250 people/);
+  assert.match(about(2000, 10, { limit: 250, near: 0 }).sentences[0], /^Meta raised/);
+  assert.deepEqual(about(null, null, { limit: 250, near: 1 }), { sentences: [], told: { limit: 250, near: 1 } }, "nothing read is nothing told, and a failed count is not a quiet day");
+
   const level = (people: number, before: 0 | 1 | 2) => nearLimitLevel({ before, limit: 250, people });
   assert.deepEqual([level(174, 0), level(175, 0), level(249, 0), level(250, 0), level(400, 1)], [0, 1, 1, 2, 2], "70 percent is near, the limit is the limit");
-  assert.deepEqual([level(160, 1), level(125, 1), level(124, 1), level(180, 2), level(124, 2)], [1, 1, 0, 2, 0], "it is quiet again only once the count has clearly fallen");
+  assert.deepEqual([level(160, 1), level(125, 1), level(124, 1), level(160, 0)], [1, 1, 0, 0], "it is quiet again only once the count has clearly fallen");
+  assert.deepEqual([level(230, 2), level(224, 2), level(124, 2)], [2, 1, 0], "the limit is left behind at 90 percent, so another day at it is told");
 
-  const near = newsAbout({ account: alone(186), before: { ...healthy, near: 0 }, number: LINE, reading: healthy });
-  assert.match(near.sentences[0], /messaged 186 different people in the last 24 hours, close to Meta's limit of 250\. .*Satoslim order confirmations would not go out/, "19 Dec 2026 would have been told");
-  assert.deepEqual(newsAbout({ account: alone(190), before: near.told, number: LINE, reading: healthy }).sentences, [], "a busy day is one warning");
-  assert.match(newsAbout({ account: alone(251), before: near.told, number: LINE, reading: healthy }).sentences[0], /messaged 251 .* Meta's limit is 250/);
-  assert.deepEqual(newsAbout({ account: alone(5000), before: near.told, number: LINE, reading: { ...healthy, limit: "unlimited" } }).told.near, 0);
-  assert.deepEqual(newsAbout({ account: alone(null), before: near.told, number: LINE, reading: healthy }).told.near, 1, "a count that failed is not a quiet day");
+  const near = about(250, 178, { limit: 250, near: 0 });
+  assert.match(near.sentences[0], /started chats with 178 different people in the last 24 hours, close to Meta's limit of 250\. .*Satoslim order confirmations would not go out/, "20 Dec 2026 would have been told");
+  assert.deepEqual(about(250, 190, near.told).sentences, [], "a busy spell is one warning");
+  const at = about(250, 251, near.told);
+  assert.match(at.sentences[0], /251 different people .* and Meta's limit is 250/);
+  assert.equal(about(250, 250, about(250, 200, at.told).told).sentences.length, 1, "reached again on another day");
+  assert.match(about(null, 200, { limit: 250, near: 0 }).sentences[0], /200 different people/, "Phoenix's own count goes on while Meta is silent");
+  assert.equal(about("unlimited", 5000, near.told).told.near, 0);
 }
 
-const template = (id: number, person: string, hoursAgo: number, over: Row = {}): Row => ({
-  created_at: new Date(NOW.getTime() - hoursAgo * HOUR).toISOString(),
+const sent = (id: number, person: string, hoursAgo: number, over: Row = {}): Row => ({
+  contact_user_id: null,
+  contact_wa_id: person,
+  direction: "outbound",
   id: `00000000-0000-4000-9000-${String(id).padStart(12, "0")}`,
-  message_type: "template",
-  ok: true,
   phone_number_id: RECRUITMENT,
-  to_wa_id: person,
+  sent_at: new Date(NOW.getTime() - hoursAgo * HOUR).toISOString(),
+  status: "delivered",
+  template_name: "order_confirmation",
   ...over,
 });
 
@@ -172,14 +190,14 @@ const ENV = {
   WHATSAPP_INBOX_RECRUITMENT_PHONE_NUMBER_ID: "",
 };
 
-function world(templates: Row[] = [], telegram: () => number = () => 200): StandIn {
+function world(messages: Row[] = [], telegram: () => number = () => 200): StandIn {
   return {
     outbound: (seen) => (seen.target === "api.telegram.org" ? { body: { ok: telegram() === 200, result: { message_id: 1 } }, status: telegram() } : null),
     tables: {
       approvals_whatsapp_messages: [],
-      ats_whatsapp_outbound_messages: templates,
       employees: [{ hr_id: "HR-1", work_email: ADMIN_STANDING_EMAIL }],
       telegram_connections: [{ hr_id: "HR-1", status: "connected", telegram_chat_id: "77" }],
+      whatsapp_inbox_messages: messages,
       whatsapp_number_health: [],
     },
   };
@@ -187,7 +205,7 @@ function world(templates: Row[] = [], telegram: () => number = () => 200): Stand
 
 const told = (seen: Seen[]) => outboundCalls(seen).filter((call) => call.target === "api.telegram.org").map((call) => String((call.body as { text?: string }).text ?? ""));
 const inMemory = (standIn: StandIn, body: (seen: Seen[]) => Promise<void>, env: Record<string, string> = ENV) =>
-  withPostgrestStandIn(standIn, body, { env, resets: [clearAdminTelegramChatCache] });
+  withPostgrestStandIn(standIn, body, { env, resets: [clearAdminTelegramChatCache, forgetTakenWhatsAppWarnings] });
 
 type Answers = Record<string, unknown>;
 const reads = (answers: Answers): Partial<WhatsAppNumberWarningDeps> => ({
@@ -229,41 +247,66 @@ async function checkTheRun() {
   });
 
   // The limit is the account's: two numbers of one account are counted together, and it is told once.
-  const busy = Array.from({ length: 170 }, (_, index) => template(index, `2010${index}`, 1 + (index % 20)));
+  const busy = Array.from({ length: 170 }, (_, index) => sent(index, `2010${index}`, 1 + (index % 20)));
   standIn = world([
     ...busy,
-    template(900, "20100", 2), // the same person again
-    template(901, "old", 25), // more than 24 hours ago
-    template(902, "refused", 1, { ok: false }),
-    template(903, "reply", 1, { message_type: "text" }),
-    template(904, "other-account", 1, { phone_number_id: HANDSET }),
+    sent(900, "20100", 2), // the same person again
+    sent(901, "old", 25), // more than 24 hours ago
+    sent(902, "refused", 1, { status: "failed" }), // Meta never delivered it, so Meta does not count it
+    sent(903, "reply", 1, { template_name: null }), // inside an open chat
+    sent(904, "wrote-to-us", 1, { direction: "inbound" }),
+    sent(905, "other-account", 1, { phone_number_id: HANDSET }),
   ]);
-  const reminder = (id: number, over: Row = {}): Row => ({
-    contact_wa_id: `approver-${id}`, direction: "outbound", id: `00000000-0000-4000-9100-${String(id).padStart(12, "0")}`, phone_number_id: APPROVALS,
-    sent_at: new Date(NOW.getTime() - HOUR).toISOString(), status: "read", template_name: "waiting", ...over,
-  });
-  standIn.tables.approvals_whatsapp_messages = [1, 2, 3, 4, 5].map((id) => reminder(id));
-  standIn.tables.approvals_whatsapp_messages.push(reminder(6, { status: "failed" }), reminder(7, { direction: "inbound", template_name: null }));
+  const reminder = (id: number, over: Row = {}) => sent(id, `approver-${id}`, 1, { phone_number_id: APPROVALS, template_name: "waiting", ...over });
+  standIn.tables.approvals_whatsapp_messages = [1, 2, 3, 4].map((id) => reminder(id));
+  standIn.tables.approvals_whatsapp_messages.push(reminder(5, { contact_user_id: "user-5", contact_wa_id: null }), reminder(6, { status: "failed" }));
   await inMemory(standIn, async (seen) => {
-    assert.equal(await peopleMessagedSince([RECRUITMENT, APPROVALS], new Date(NOW.getTime() - 24 * HOUR)), 175, "different people, templates Meta took, this account, 24 hours");
+    assert.equal(await peopleMessagedSince([RECRUITMENT, APPROVALS], new Date(NOW.getTime() - 24 * HOUR)), 175, "different people, templates Meta delivered, this account, 24 hours");
     await runWhatsAppNumberWarning(reads(ALL_WELL));
     assert.equal(told(seen).length, 1, "the account's limit is told once, not once per number");
-    assert.match(told(seen)[0], /Recruitment line .*messaged 175 different people .* Satoslim order confirmations and approval reminders would not go out .* shared by Recruitment line and Approvals line\./s);
+    assert.match(told(seen)[0], /Recruitment line and Approvals line \(they share one limit\)[\s\S]*with 175 different people[\s\S]*Satoslim order confirmations and approval reminders would not go out/);
+    // The limit is cut while the first number is not answered for: the other one's answer is enough, and it is told once.
     const cut = { ...ALL_WELL, [APPROVALS]: metaAnswer({ limit: "TIER_200" }), [RECRUITMENT]: metaAnswer({ limit: "TIER_200" }) };
     await runWhatsAppNumberWarning(reads({ ...cut, [RECRUITMENT]: undefined }));
-    assert.equal(told(seen).length, 1, "when the first number is not answered for, the second does not speak in its place");
-    await runWhatsAppNumberWarning(reads(cut));
-    assert.equal(told(seen).length, 2, "the cut is told once the first number is answered for");
+    assert.equal(told(seen).length, 2);
     assert.match(told(seen)[1], /from 250 people to 200 people/);
+    await runWhatsAppNumberWarning(reads(cut));
+    assert.equal(told(seen).length, 2, "and not again when the first number is back");
+    // Meta answers for nothing at all: Phoenix's own count goes on.
+    standIn.tables.whatsapp_inbox_messages.push(...Array.from({ length: 30 }, (_, index) => sent(1000 + index, `2011${index}`, 1)));
+    await runWhatsAppNumberWarning(reads({}));
+    assert.equal(told(seen).length, 3);
+    assert.match(told(seen)[2], /with 205 different people .* and Meta's limit is 200/);
   });
 
   // A count that cannot be read is no count, and the rest is still told.
   standIn = world();
-  standIn.failReads = { ats_whatsapp_outbound_messages: { body: { code: "57014", message: "timeout" }, status: 500 } };
+  standIn.failReads = { whatsapp_inbox_messages: { body: { code: "57014", message: "timeout" }, status: 500 } };
   await inMemory(standIn, async (seen) => {
     await assert.doesNotReject(() => runWhatsAppNumberWarning(reads({ ...ALL_WELL, [RECRUITMENT]: metaAnswer({ quality: "RED" }) })));
     assert.equal(told(seen).length, 1);
-    assert.match(told(seen)[0], /from High to Low/);
+    assert.match(told(seen)[0], /from High to Low|rates its message quality Low/);
+  });
+
+  // One row that cannot be saved stops no other, the job hears of it, and a message Telegram took is not sent again.
+  standIn = world(Array.from({ length: 180 }, (_, index) => sent(index, `2012${index}`, 1)));
+  let broken = true;
+  standIn.failWrites = {
+    whatsapp_number_health: (seen) => (broken && (seen.body as Row).phone_number_id !== HANDSET ? { body: { code: "57014", message: "timeout" }, status: 500 } : null),
+  };
+  const two = { ...held, [RECRUITMENT]: metaAnswer({ quality: "RED" }) };
+  await inMemory(standIn, async (seen) => {
+    await assert.rejects(() => runWhatsAppNumberWarning(reads(two)));
+    assert.equal(told(seen).length, 3, "the handset and the account are still told after the Recruitment line's row failed");
+    assert.ok(standIn.tables.whatsapp_number_health.some((row) => row.phone_number_id === HANDSET));
+    standIn.tables.whatsapp_inbox_messages.push(sent(1100, "one-more-buyer", 1));
+    await assert.rejects(() => runWhatsAppNumberWarning(reads(two)));
+    assert.equal(told(seen).length, 3, "ten minutes later nothing is sent again, not even with a new count in it");
+    broken = false;
+    await runWhatsAppNumberWarning(reads(two));
+    await runWhatsAppNumberWarning(reads(two));
+    assert.equal(told(seen).length, 3, "nor once the save works");
+    assert.ok(standIn.tables.whatsapp_number_health.find((row) => row.phone_number_id === RECRUITMENT)!.told_at, "and he is recorded as told");
   });
 
   // What he was told cannot be read: the run stops and says nothing rather than tell everything again.
@@ -309,8 +352,8 @@ async function checkTheKey() {
 
 export async function runWhatsAppNumberWarningTests() {
   checkTheReading();
-  checkTheNews();
-  checkNearTheLimit();
+  checkANumber();
+  checkAnAccount();
   await checkTheRun();
   await checkTheKey();
 }

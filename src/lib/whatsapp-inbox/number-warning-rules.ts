@@ -1,12 +1,12 @@
 // The WhatsApp number warning (owner, 24 Dec 2026: "Build the warning"): what counts as news about one of the company's
 // numbers, and the words it is told in. Pure. The reads, the saved row and the send are in ./number-warning.ts.
 //
-// Four things are watched, all of them Meta's own answer except the count, which is Phoenix's own sends:
-//   quality   how people receive the number's messages: High, Medium or Low;
-//   sending   whether Meta lets the number send: normally, limited, or not at all, with Meta's reason;
-//   limit     how many different people the company may start a chat with in 24 hours. 🔴 The limit belongs to the
-//             company ACCOUNT, so numbers under one account share it, and it is told once, on the first of them;
-//   nearness  how many people were messaged in the last 24 hours against that limit.
+// About each NUMBER, Meta's own answer:
+//   quality   how people receive its messages: High, Medium or Low;
+//   sending   whether Meta lets it send: normally, limited, or not at all, with Meta's reason.
+// About each company ACCOUNT, because numbers under one account share its limit:
+//   limit     how many different people may be sent a message outside an open chat in 24 hours;
+//   nearness  how many were, against that limit. The count is Phoenix's own, so it goes on when Meta is silent.
 //
 // 🔴 NOTHING UNREAD IS EVER NEWS. A part Meta did not answer keeps what was told last; it is never a fall, never a
 // return to normal, and never a zero.
@@ -18,8 +18,10 @@ export const NUMBER_WARNING_TITLE = "WhatsApp number warning";
 
 /** Told once the last 24 hours reach this share of the limit, again at the limit itself. */
 export const NEAR_LIMIT_SHARE = 0.7;
-/** The nearness is told afresh only after the count has fallen under this share, so one busy day is one warning. */
+/** Nearness is told afresh only after the count has fallen under this share, so one busy spell is one warning. */
 export const NEAR_LIMIT_RESET_SHARE = 0.5;
+/** Under this share the limit itself is no longer reached, so reaching it on another day is told again. */
+export const AT_LIMIT_RESET_SHARE = 0.9;
 
 export type NumberQuality = "high" | "medium" | "low";
 export type NumberSending = "normal" | "limited" | "stopped";
@@ -39,8 +41,9 @@ export type NumberReading = {
 /** 0 = far from the limit, 1 = near it, 2 = at it. */
 export type NearLimitLevel = 0 | 1 | 2;
 
-/** What the Super Admin was last TOLD about one number, which is what the next reading is compared with. */
-export type NumberTold = NumberReading & { near: NearLimitLevel };
+/** What the Super Admin was last TOLD, which is what the next reading is compared with. */
+export type NumberTold = Omit<NumberReading, "limit">;
+export type AccountTold = Pick<NumberReading, "limit"> & { near: NearLimitLevel };
 
 export type WatchedNumber = {
   phoneNumberId: string;
@@ -59,7 +62,7 @@ const SENDING_RANK: Record<NumberSending, number> = { limited: 1, normal: 0, sto
 const REASON_MAX = 320;
 
 /** The entry under a word somebody else wrote, or null. Never a property every object has, such as "toString". */
-function known<T>(entries: Record<string, T>, word: unknown): T | null {
+function known<T>(entries: Readonly<Record<string, T>>, word: unknown): T | null {
   return typeof word === "string" && Object.hasOwn(entries, word) ? entries[word] : null;
 }
 
@@ -130,27 +133,32 @@ export function readingOf(answer: unknown): NumberReading {
   };
 }
 
-/** The saved row read back. A value this file does not know reads as "never told", so it can only be told again. */
-export function toldOf(value: unknown): NumberTold | null {
-  if (!value || typeof value !== "object") return null;
+/** A saved row about a number, read back. A value this file does not know reads as "never told". */
+export function numberToldOf(value: unknown): NumberTold {
   const row = record(value);
-  const limit = row.limit === "unlimited" ? "unlimited" : typeof row.limit === "number" && row.limit > 0 ? row.limit : null;
   return {
     accountId: words(row.accountId),
-    limit,
-    near: row.near === 1 || row.near === 2 ? row.near : 0,
     quality: known(QUALITY_RANK, row.quality) === null ? null : (row.quality as NumberQuality),
     reason: words(row.reason),
     sending: known(SENDING_RANK, row.sending) === null ? null : (row.sending as NumberSending),
   };
 }
 
+/** A saved row about an account, read back, on the same terms. */
+export function accountToldOf(value: unknown): AccountTold {
+  const row = record(value);
+  return {
+    limit: row.limit === "unlimited" ? "unlimited" : typeof row.limit === "number" && row.limit > 0 ? row.limit : null,
+    near: row.near === 1 || row.near === 2 ? row.near : 0,
+  };
+}
+
 /** How near the limit the last 24 hours came, holding the last level until the count has clearly fallen. */
 export function nearLimitLevel(input: { people: number; limit: number; before: NearLimitLevel }): NearLimitLevel {
   const share = input.people / input.limit;
-  if (share >= 1) return 2;
-  if (share >= NEAR_LIMIT_SHARE) return input.before === 2 ? 2 : 1;
-  return share < NEAR_LIMIT_RESET_SHARE ? 0 : input.before;
+  if (share >= 1 || (input.before === 2 && share >= AT_LIMIT_RESET_SHARE)) return 2;
+  if (share >= NEAR_LIMIT_SHARE) return 1;
+  return share >= NEAR_LIMIT_RESET_SHARE && input.before > 0 ? 1 : 0;
 }
 
 const count = (value: number) => value.toLocaleString("en-US");
@@ -163,77 +171,91 @@ function because(reason: string | null): string {
   return `Meta's reason: ${/[.!?)]$/.test(reason) ? reason : `${reason}.`}`;
 }
 
-export type NumberNews = { sentences: string[]; told: NumberTold };
+/** Two reasons that differ only in a date or a number are one reason. */
+const sameReason = (left: string | null, right: string | null) => (left ?? "").replace(/\d+/g, "#") === (right ?? "").replace(/\d+/g, "#");
 
 /**
  * What changed about one number since the Super Admin was last told, in sentences, and what to remember once he has been.
- *
  * A number never told before is compared with a healthy one, so a fault already there is told at the first reading and a
- * healthy number says nothing. `account` is passed only to the number that speaks for its company account: the names of
- * the numbers sharing the limit, and how many people they messaged (null when Phoenix could not count them).
+ * healthy number says nothing.
  */
-export function newsAbout(input: {
-  number: WatchedNumber;
-  reading: NumberReading;
-  before: NumberTold | null;
-  account: { labels: string[]; carries: string[]; people: number | null } | null;
-}): NumberNews {
-  const { reading, account } = input;
-  const before = input.before;
+export function newsAboutNumber(reading: NumberReading, before: NumberTold | null): { sentences: string[]; told: NumberTold } {
   const sentences: string[] = [];
 
-  const quality = reading.quality ?? before?.quality ?? null;
+  if (reading.accountId && before?.accountId && reading.accountId !== before.accountId) {
+    sentences.push(`Meta now has it under another company account.${reading.limit ? ` The limit there is ${people(reading.limit)} in 24 hours.` : ""}`);
+  }
+
   if (reading.quality) {
     const last = before?.quality ?? "high";
+    const now = QUALITY_WORDS[reading.quality];
     if (QUALITY_RANK[reading.quality] > QUALITY_RANK[last]) {
       sentences.push(
-        `Meta lowered its message quality from ${QUALITY_WORDS[last]} to ${QUALITY_WORDS[reading.quality]}: more people are blocking or reporting its messages. While it stays there Meta will not raise its limit and can pause its message templates.`,
+        `${before?.quality ? `Meta lowered its message quality from ${QUALITY_WORDS[last]} to ${now}` : `Meta rates its message quality ${now}`}: too many people are blocking or reporting its messages. Poor quality can keep its daily limit from rising and get its message templates paused.`,
       );
     } else if (QUALITY_RANK[reading.quality] < QUALITY_RANK[last]) {
-      sentences.push(`Its message quality is back up from ${QUALITY_WORDS[last]} to ${QUALITY_WORDS[reading.quality]}.`);
+      sentences.push(`Its message quality is back up from ${QUALITY_WORDS[last]} to ${now}.`);
     }
   }
 
-  const sending = reading.sending ?? before?.sending ?? null;
-  const reason = reading.sending ? reading.reason : (before?.reason ?? null);
+  let reason = before?.reason ?? null;
   if (reading.sending) {
     const last = before?.sending ?? "normal";
     if (reading.sending === "normal") {
       if (last !== "normal") sentences.push("Meta lets it send normally again.");
-    } else if (reading.sending !== last || reading.reason !== (before?.reason ?? null)) {
+      reason = null;
+    } else if (reading.sending !== last || (reading.reason !== null && !sameReason(reading.reason, reason))) {
       sentences.push(
         `${reading.sending === "stopped" ? "Meta has stopped it from sending messages." : "Meta is holding back how many messages it can send."} ${because(reading.reason)}`,
       );
+      reason = reading.reason;
     }
+    // Held back as before, with the reason missing from this one answer: the reason he was told still stands.
   }
 
-  const limit = reading.limit ?? before?.limit ?? null;
-  let near: NearLimitLevel = before?.near ?? 0;
-  if (account) {
-    const shared = account.labels.length > 1 ? ` The limit is shared by ${account.labels.join(" and ")}.` : "";
-    if (reading.limit && before?.limit && size(reading.limit) !== size(before.limit)) {
-      const verb = size(reading.limit) < size(before.limit) ? "cut" : "raised";
-      sentences.push(`Meta ${verb} how many people it can start a chat with in 24 hours, from ${people(before.limit)} to ${people(reading.limit)}.${shared}`);
-    }
-    if (limit === "unlimited") near = 0;
-    else if (limit && account.people !== null) {
-      const level = nearLimitLevel({ before: near, limit, people: account.people });
-      if (level > near) {
-        const stops = `Past it Meta refuses new chats, so ${account.carries.join(" and ")} would not go out until the count falls.`;
-        sentences.push(
-          level === 2
-            ? `Phoenix messaged ${count(account.people)} different people in the last 24 hours, and Meta's limit is ${count(limit)}. ${stops}${shared}`
-            : `Phoenix messaged ${count(account.people)} different people in the last 24 hours, close to Meta's limit of ${count(limit)}. ${stops}${shared}`,
-        );
-      }
-      near = level;
-    }
-  }
-
-  return { sentences, told: { accountId: reading.accountId ?? before?.accountId ?? null, limit, near, quality, reason, sending } };
+  return {
+    sentences,
+    told: {
+      accountId: reading.accountId ?? before?.accountId ?? null,
+      quality: reading.quality ?? before?.quality ?? null,
+      reason,
+      sending: reading.sending ?? before?.sending ?? null,
+    },
+  };
 }
 
-/** The message about one number: its name first, then what changed. */
-export function numberWarningMessage(number: WatchedNumber, sentences: string[]): string {
-  return [`${number.label} (${number.displayNumber})`, ...sentences].join("\n\n");
+/**
+ * What changed about one company account: its limit, and how near the last 24 hours came to it. `people` is null when
+ * Phoenix could not count them, and `limit` when Meta did not answer for any of its numbers.
+ */
+export function newsAboutAccount(input: {
+  carries: string[];
+  limit: NumberReading["limit"];
+  people: number | null;
+  before: AccountTold | null;
+}): { sentences: string[]; told: AccountTold } {
+  const sentences: string[] = [];
+  const last = input.before?.limit ?? null;
+  const limit = input.limit ?? last;
+  if (input.limit && last && size(input.limit) !== size(last)) {
+    sentences.push(`Meta ${size(input.limit) < size(last) ? "cut" : "raised"} how many people it lets you start a chat with in 24 hours, from ${people(last)} to ${people(input.limit)}.`);
+  }
+
+  let near: NearLimitLevel = input.before?.near ?? 0;
+  if (limit === "unlimited") near = 0;
+  else if (limit && input.people !== null) {
+    const level = nearLimitLevel({ before: near, limit, people: input.people });
+    if (level > near) {
+      sentences.push(
+        `Phoenix started chats with ${count(input.people)} different people in the last 24 hours${level === 2 ? `, and Meta's limit is ${count(limit)}` : `, close to Meta's limit of ${count(limit)}`}. Past it Meta refuses new chats, so ${input.carries.join(" and ")} would not go out until the count falls.`,
+      );
+    }
+    near = level;
+  }
+  return { sentences, told: { limit, near } };
+}
+
+/** One message: what it is about, then each thing that changed. */
+export function numberWarningMessage(about: string, sentences: string[]): string {
+  return [about, ...sentences].join("\n\n");
 }
