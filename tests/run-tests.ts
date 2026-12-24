@@ -2898,6 +2898,7 @@ import { runCrmAccountSetupTests } from "./crm-account-setup.test.ts";
 import { runCsrfBlockIsLoggedTests } from "./csrf-block-is-logged.test.ts";
 import { runProxyUploadBodyLimitTests } from "./proxy-upload-body-limit.test.ts";
 import { runPortalSosSourceMaskTests } from "./portal-sos-source-mask.test.ts";
+import { runAdminSosSourceMaskTests } from "./admin-sos-source-mask.test.ts";
 import { runPortalTotalValueDeltaTests } from "./portal-total-value-delta.test.ts";
 import {
   runEmployeeManagementCanEditReachTests,
@@ -11422,6 +11423,10 @@ await runTest(
 await runTest(
   "El Qema leaves no trace on the SoS dashboard either (13 of 19 roles can open it; the filter, the ranked bars, the customer rows and the code-keyed comparison all mask, and totals never move)",
   runPortalSosSourceMaskTests,
+);
+await runTest(
+  "the admin Source of Sales, its BI workbook and the monthly report name the masked distributor to the Super Admin alone, and no figure moves for anyone",
+  runAdminSosSourceMaskTests,
 );
 await runTest(
   "the portal SoS Total Value arrow compares the picked month with the month before it (never the trend's newest two months, and no arrow when that month has no sales)",

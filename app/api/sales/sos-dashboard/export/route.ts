@@ -3,6 +3,7 @@ import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 import { canExportSosDashboard } from "@/lib/sales/access-scope";
+import { distributorFilterForPrint, MASKED_SOURCE_LABEL, maskAdminSosDashboard } from "@/lib/sales/closing-source-mask";
 import { buildSosBiWorkbook } from "@/lib/sales/sos-bi-workbook";
 import { getSosDashboard, type SosDashboardFilters } from "@/lib/sales/sos-dashboard";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
@@ -34,7 +35,8 @@ function firstValue(value: string | null): string | undefined {
 /** Filename segment for one multi-filter: single code, "N-noun", or empty. */
 function seg(codes: string[], noun: string): string | null {
   if (codes.length === 0) return null;
-  if (codes.length === 1) return codes[0].toLowerCase().replace(/\s+/g, "-");
+  // A header takes no "—", and there is no name to put there.
+  if (codes.length === 1 && codes[0] !== MASKED_SOURCE_LABEL) return codes[0].toLowerCase().replace(/\s+/g, "-");
   return `${codes.length}-${noun}`;
 }
 
@@ -55,7 +57,7 @@ export async function GET(request: Request) {
     });
 
     const { searchParams } = new URL(request.url);
-    const filters: SosDashboardFilters = {
+    const requested: SosDashboardFilters = {
       period: firstValue(searchParams.get("period")),
       periods: splitList(searchParams.get("periods")),
       line: firstValue(searchParams.get("line")),
@@ -68,12 +70,17 @@ export async function GET(request: Request) {
 
     // Same confidential-by-default contract as the data route: the export mirrors exactly what
     // the caller currently sees on screen (their reveal toggle state), never widens it.
-    const data = await getSosDashboard(filters, access, {
-      includeMomComparison: true,
-      includeYoY: true,
-      includeDetailRows: true,
-      revealRestrictedProducts: searchParams.get("includeRestricted") === "1",
-    });
+    const data = maskAdminSosDashboard(
+      await getSosDashboard(requested, access, {
+        includeMomComparison: true,
+        includeYoY: true,
+        includeDetailRows: true,
+        revealRestrictedProducts: searchParams.get("includeRestricted") === "1",
+      }),
+      access,
+    );
+    // What the file prints about itself, on every sheet and in its name.
+    const filters = { ...requested, distributors: distributorFilterForPrint(requested.distributors, access) };
 
     const filterParts = [
       filters.lines?.length ? `lines: ${filters.lines.join(", ")}` : null,

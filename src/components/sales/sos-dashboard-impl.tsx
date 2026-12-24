@@ -43,6 +43,7 @@ import { SortableTh, TableNoResults, TableSearchInput, useSortableTable, visible
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber, formatPercent } from "@/lib/sales/format";
+import { MASKED_SOURCE_LABEL } from "@/lib/sales/masked-source-label";
 import { periodProseLabel } from "@/lib/sales/periods";
 import type {
   SosCustomerRow,
@@ -291,6 +292,10 @@ export function SosDashboard({
     const periods = effectiveList(periodOptions, filters.periods, periodMode);
     const lines = effectiveList(lineOptions, filters.lines, lineMode);
     const dist = effectiveList(options.distributors, filters.distributors, distMode);
+    // An exclusion is sent as every option left over, and one distributor may be missing from this reader's options
+    // because its name is masked. Its money was never excluded, so it is asked for by the label it shows under; the
+    // server drops the label for a reader whose options are complete.
+    if (distMode === "exclude" && filters.distributors.length > 0) dist.push(MASKED_SOURCE_LABEL);
     const region = effectiveList(options.regions, filters.regions, regionMode);
     const area = effectiveList(options.areas, filters.areas, areaMode);
     const product = effectiveList(options.products, filters.products, productMode);
@@ -1014,12 +1019,14 @@ export function SosDashboard({
                       const momPct = distributorMomByCode.get(row.code.toUpperCase());
                       const yoyPct = distributorYoyByCode.get(row.code.toUpperCase());
                       const selected = filters.distributors.includes(row.code);
+                      // A distributor whose name is masked keeps its row and its figures; there is nothing to open.
+                      const masked = row.code === MASKED_SOURCE_LABEL;
                       return (
                         <tr
                           key={row.code}
-                          onClick={() => handleRowClick("distributors", row.code)}
-                          className={`cursor-pointer transition hover:bg-orange-50/40 ${selected ? "bg-orange-100" : ""}`}
-                          title={`Click to filter to ${row.label}`}
+                          onClick={masked ? undefined : () => handleRowClick("distributors", row.code)}
+                          className={`transition hover:bg-orange-50/40 ${masked ? "" : "cursor-pointer"} ${selected ? "bg-orange-100" : ""}`}
+                          title={masked ? undefined : `Click to filter to ${row.label}`}
                         >
                           <td className="break-words px-3 py-2.5 align-top font-bold text-slate-900">
                             {row.label}
