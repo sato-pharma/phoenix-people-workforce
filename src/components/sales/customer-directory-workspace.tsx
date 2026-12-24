@@ -15,12 +15,13 @@ import {
   emptyCustomerDirectoryFilterState,
   type CustomerDirectoryFilterState,
 } from "@/components/sales/customer-directory-filters";
+import { WholeCurrency } from "@/components/sales/whole-currency";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
 import { usePagedList } from "@/components/ui/use-paged-list";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
-import { formatCurrency, formatNumber } from "@/lib/sales/format";
+import { formatNumber } from "@/lib/sales/format";
 import type {
   CustomerDirectoryFilterOptions,
   CustomerDirectoryListResult,
@@ -236,16 +237,18 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
             <div className="scroll-mt-28 overflow-hidden border border-phx-line" ref={markTop}>
               {/* Ten columns cannot divide a screen, so two pairs are MERGED rather than shrunk:
                   Brick ID rides under Brick, Region under Territory. table-fixed + a percentage
-                  colgroup then makes a sideways scroll impossible whatever the data. */}
+                  colgroup then makes a sideways scroll impossible whatever the data.
+                  Units and Value hold ten characters ("12,345,678") at every width, sidebar open
+                  included: a figure that splits across two lines reads as two figures. */}
               <table className="w-full table-fixed text-sm">
                 <colgroup>
-                  <col className="w-[46%] md:w-[20%] lg:w-[18%]" />
-                  <col className="hidden md:table-column md:w-[14%] lg:w-[16%]" />
+                  <col className="w-[43%] md:w-[17%] lg:w-[17%]" />
+                  <col className="hidden md:table-column md:w-[13%] lg:w-[15%]" />
                   <col className="hidden md:table-column md:w-[12%] lg:w-[13%]" />
+                  <col className="hidden md:table-column md:w-[12%] lg:w-[11%]" />
                   <col className="hidden md:table-column md:w-[12%] lg:w-[13%]" />
-                  <col className="hidden md:table-column md:w-[12%] lg:w-[13%]" />
-                  <col className="hidden md:table-column md:w-[9%] lg:w-[9%]" />
-                  <col className="w-[26%] md:w-[10%] lg:w-[10%]" />
+                  <col className="hidden md:table-column md:w-[10%] lg:w-[10%]" />
+                  <col className="w-[29%] md:w-[13%] lg:w-[13%]" />
                   {/* The View link cannot shrink below about 75px, so the action column keeps a
                       wider share as the screen narrows — a fixed column narrower than its own
                       button CLIPS it, measured at 768px before this floor went in. */}
@@ -258,8 +261,8 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
                     <SortableTh label="Distributor" sortKey="distributorName" sort={table.sort} onSort={table.toggleSort} variant="dark" className="hidden break-words text-xs tracking-[0.12em] md:table-cell" />
                     <SortableTh label="Brick" sortKey="brickName" sort={table.sort} onSort={table.toggleSort} variant="dark" className="hidden break-words text-xs tracking-[0.12em] md:table-cell" />
                     <SortableTh label="Territory" sortKey="areaName" sort={table.sort} onSort={table.toggleSort} variant="dark" className="hidden break-words text-xs tracking-[0.12em] md:table-cell" />
-                    <SortableTh label="Units" sortKey="totalUnits" sort={table.sort} onSort={table.toggleSort} align="right" variant="dark" className="hidden break-words text-xs tracking-[0.12em] md:table-cell" />
-                    <SortableTh label="Value" sortKey="totalValue" sort={table.sort} onSort={table.toggleSort} align="right" variant="dark" className="break-words text-xs tracking-[0.12em]" />
+                    <SortableTh label="Units" sortKey="totalUnits" sort={table.sort} onSort={table.toggleSort} align="right" variant="dark" className="hidden break-words px-2 text-xs tracking-[0.12em] md:table-cell" />
+                    <SortableTh label="Value" sortKey="totalValue" sort={table.sort} onSort={table.toggleSort} align="right" variant="dark" className="break-words px-2 text-xs tracking-[0.12em]" />
                     <th className={headerCell}></th>
                   </tr>
                 </thead>
@@ -307,8 +310,8 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
                           <span className="block">{row.areaName}</span>
                           <span className="block text-xs text-slate-400">{row.regionName}</span>
                         </td>
-                        <td className="hidden break-words px-3 py-2.5 text-right align-top tabular-nums font-semibold text-slate-900 md:table-cell">{formatNumber(row.totalUnits)}</td>
-                        <td className="break-words px-3 py-2.5 text-right align-top tabular-nums font-semibold text-slate-900">{formatCurrency(row.totalValue)}</td>
+                        <td className="hidden whitespace-nowrap px-2 py-2.5 text-right align-top tabular-nums font-semibold text-slate-900 md:table-cell">{formatNumber(row.totalUnits)}</td>
+                        <td className="px-2 py-2.5 text-right align-top tabular-nums font-semibold text-slate-900"><WholeCurrency value={row.totalValue} /></td>
                         <td className="px-3 py-2.5 align-top">
                           <Link className="inline-flex items-center gap-1 border border-slate-200 bg-white px-2.5 py-1.5 text-phx-xs font-bold text-slate-700 transition hover:border-phx-accent-line hover:text-phx-accent" href={customerHref(row)}>
                             View <ArrowUpRight className="h-3 w-3" />
