@@ -2472,6 +2472,7 @@ import { runPhoenixCrmVisitReportTests } from "./phoenix-crm-visit-report.test.t
 import { runPhoenixCrmFarVisitWeekTests } from "./phoenix-crm-far-visit-week.test.ts";
 import { runPhoenixCrmCustomerPotentialTests } from "./phoenix-crm-customer-potential.test.ts";
 import { runPhoenixCrmPotentialSalesTests } from "./phoenix-crm-potential-sales.test.ts";
+import { runPhoenixCrmSameShopTests } from "./phoenix-crm-same-shop.test.ts";
 import { runPhoenixCrmApprovalPotentialTests } from "./phoenix-crm-approval-potential.test.ts";
 import { runDistributorShopLocationTests } from "./distributor-shop-location.test.ts";
 import { runPhoenixCrmVisitDetailEditTests } from "./phoenix-crm-visit-detail-edit.test.ts";
@@ -9037,6 +9038,10 @@ await runTest(
 await runTest(
   "PHOENIX CRM: Potential vs sales (owner, 17 Dec 2026) — a customer's prescriptions a month of a product are its target in boxes, against what his linked pharmacies bought in the published closing; a shared pharmacy is split by prescriptions and a shared code is one shop; EP-PHS counts only with its brick and El Qema never; a pharmacy with no code is never 'did not buy' and an unpublished month has no figure; the contribution is the share of the rep's seat sales in its own areas, none when the seat sold nothing; in CNS a switch (off by default: the pharmacy's own invoiced rows) adds its share of its area's Office of that product, by its own sales of it, on this page only, and the Office is not read while it is off; reps read their own customers, the board's readers their scope, a test persona nothing",
   runPhoenixCrmPotentialSalesTests,
+);
+await runTest(
+  "PHOENIX CRM: Potential vs sales counts everything a linked pharmacy bought (owner, 24 Dec 2026) — every distributor and its direct orders, and only the codes that are certainly the same pharmacy",
+  runPhoenixCrmSameShopTests,
 );
 
 await runTest(
