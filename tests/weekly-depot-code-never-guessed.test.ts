@@ -7,6 +7,7 @@ import { loadBranchRegionIndex, type WeeklyBranchRegionIndex } from "../src/lib/
 import { isShortDepotCode, normalizeCode, normalizeKey, normalizeSoft } from "../src/lib/sales/weekly/mapping-normalize.ts";
 import { parseWeeklyWorkbookBuffer } from "../src/lib/sales/weekly/parser.ts";
 import type { WeeklyProductAliasIndex } from "../src/lib/sales/weekly/product-aliases.ts";
+import type { WeeklyParsedRow } from "../src/lib/sales/weekly/types.ts";
 import { withPostgrestStandIn, type Row } from "./support/postgrest-stand-in.ts";
 
 // A depot the branch map has never seen BLOCKS the weekly upload, so somebody says where it belongs.
@@ -182,7 +183,7 @@ async function aDriftedOverseasNameStillResolves() {
   assert.equal(parsed.ok, true, "PS: the workbook parses");
   if (!parsed.ok) return;
   for (const [header, region] of outlets) {
-    const row = parsed.rows.find((candidate) => candidate.branchCode === header);
+    const row: WeeklyParsedRow | undefined = parsed.rows.find((candidate) => candidate.branchCode === header);
     assert.equal(row?.regionCode, region, `PS: "${header}" is the branch already mapped under its plain name`);
   }
   assert.equal(parsed.result.status, "validated", "PS: a drifted name does not block the week");
