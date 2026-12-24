@@ -436,6 +436,38 @@ async function aShopAPersonStoodAtIsNeverAskedAgain() {
   assert.deepEqual([rows.get("70")!.verdict, rows.get("71")!.latitude], ["located", north(150)]);
 }
 
+/** Owner, 24 Dec 2026: Customer Validation validates a pharmacy at this point, so its copies keep Google's 30 days too. */
+async function theCopiesOfAPointMoveWithIt() {
+  const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
+  const copy = (id: string, metres: number, extra: Row = {}): Row => ({ captured_latitude: north(metres), captured_longitude: BRICK.longitude, evidence_status: "pending", id, ...extra });
+  const venue = (id: string, metres: number): Row => ({ id, record_address: "x", record_latitude: north(metres), record_located_at: daysAgo(29), record_location_source: "distributor_address", record_longitude: BRICK.longitude });
+  const world = database([], {
+    direct_order_pharmacies: [venue("v-10", 100), venue("v-50", 500)],
+    marketing_pharmacies: [copy("m-10", 100), copy("m-20", 200), copy("m-50", 500), copy("photographed", 100, { evidence_status: "complete" })],
+    phoenix_crm_customers: [{ id: "c-ph", is_test: false, pharmacy_pin_address: "x", pharmacy_pin_lat: north(520), pharmacy_pin_lon: BRICK.longitude, status: "active" }],
+    phoenix_crm_pharmacy_codes: [{ code_key: "50", crm_customer_id: "c-ph", distributor: "ibn_sina" }],
+    [TABLE]: [located("10", 100, { located_at: daysAgo(29) }), located("20", 200, { located_at: daysAgo(29) }), located("50", 500, { located_at: daysAgo(29) })],
+  });
+  const { lookups } = google({ point: async (placeId) => (placeId === "g-20" ? { status: "none" } : { lat: north(150), lng: BRICK.longitude, status: "found" }) });
+  await withPostgrestStandIn(world, async () => {
+    await refreshDistributorShopLocations({ limit: 15, lookups, now: NOW });
+  });
+  const at = (id: string) => world.tables.marketing_pharmacies.find((row) => row.id === id)!.captured_latitude;
+  assert.equal(at("m-10"), north(150), "🔴 a pharmacy validated at the shop's point takes the fresh reading with it");
+  assert.equal(at("m-20"), null, "🔴 and loses it with a listing Google dropped");
+  assert.equal(at("m-50"), north(520), "where a rep stood there since, his own place is kept");
+  assert.equal(at("photographed"), north(100), "a pharmacy with its own photo is never moved");
+  const venues = new Map(world.tables.direct_order_pharmacies.map((row) => [row.id, row]));
+  assert.deepEqual([venues.get("v-10")!.record_latitude, venues.get("v-50")!.record_location_source], [north(150), "phoenix_crm"], "the Direct Orders venue it became moves too, and says whose place it is");
+
+  // A copy that could not be moved holds its point back: the two never part.
+  const stuck = database([], { direct_order_pharmacies: [venue("v-10", 100)], marketing_pharmacies: [], [TABLE]: [located("10", 100, { located_at: daysAgo(29) })] });
+  await withPostgrestStandIn({ ...stuck, failWrites: { direct_order_pharmacies: { body: { code: "XX000", message: "down" }, status: 500 } } }, async () => {
+    assert.equal((await refreshDistributorShopLocations({ limit: 15, lookups, now: NOW })).refreshed, 0);
+  });
+  assert.equal(stuck.tables[TABLE][0].latitude, north(100), "🔴 the point waits for the next hour with its copy");
+}
+
 const CLINICS = [{ lat: BRICK.latitude, lon: BRICK.longitude }];
 const shop = (book: LocatedShop["book"], code: string, metres: number, extra: Partial<LocatedShop> = {}): LocatedShop => ({ address: "12 ش النصر", book, code, latitude: north(metres), longitude: BRICK.longitude, name: "ص يوسف سمير", placeId: `g-${code}`, ...extra });
 
@@ -531,6 +563,19 @@ async function aPlaceAPersonRecordedWins() {
     assert.equal(recommendPharmacies([recorded(20), sighting], CLINICS).length, 2, "380 m apart is a doubt no more");
     assert.equal(recommendPharmacies([recorded(200, { name: "صيدلية الشفاء" }), sighting], CLINICS).length, 2, "another name is another pharmacy");
     assert.deepEqual(recommendPharmacies([recorded(200, { validated: false }), sighting], CLINICS).map((candidate) => candidate.kind), ["distributor_address"], "a record nobody validated hides nothing");
+  });
+
+  // 🔴 A Marketing pharmacy validated at the shop's own point is that shop, not somebody who stood there (24 Dec 2026).
+  const copied: Row = { active: true, captured_latitude: north(400), captured_longitude: BRICK.longitude, display_name: "ص يوسف سمير", evidence_status: "pending", id: "m-1", merged_into_pharmacy_id: null, validation_status: "system_validated", venue_type: "pharmacy" };
+  const codeOnIt = { active: true, distributor_id: 17, id: "mc-1", normalized_pharmacy_code: "12345", pharmacy_id: "m-1", reference_status: "matched" };
+  const here = { located_at: new Date().toISOString() };
+  await withPostgrestStandIn({ tables: { [LINKS]: [], [TABLE]: [located("12345", 400, here)], marketing_pharmacies: [copied], marketing_pharmacy_distributor_codes: [codeOnIt] } }, async () => {
+    const offered = recommendPharmacies(await loadPharmacySightings(CLINICS), CLINICS);
+    assert.deepEqual(offered.map((candidate) => candidate.kind), ["distributor_address"], "🔴 the sheet's shop stays the one offered, so no link ever keeps Google's point");
+  });
+  await withPostgrestStandIn({ tables: { [LINKS]: [], [TABLE]: [located("12345", 400, here)], marketing_pharmacies: [{ ...copied, captured_latitude: north(420) }], marketing_pharmacy_distributor_codes: [codeOnIt] } }, async () => {
+    const offered = recommendPharmacies(await loadPharmacySightings(CLINICS), CLINICS);
+    assert.deepEqual(offered.map((candidate) => candidate.kind), ["marketing_pharmacy"], "one somebody stood at is Marketing's, as before");
   });
 
   // Chosen from the sheet for another customer, then recorded by a rep: it stays one pharmacy, under the first key.
@@ -734,6 +779,7 @@ export async function runDistributorShopLocationTests(): Promise<void> {
   await aFailedLookupIsKeptNowhere();
   await aPointIsReadAgainBeforeGooglesThirtyDays();
   await aShopAPersonStoodAtIsNeverAskedAgain();
+  await theCopiesOfAPointMoveWithIt();
   await aCustomerOfBothDistributorsIsOneShop();
   oneShopIsOneName();
   await aPlaceAPersonRecordedWins();

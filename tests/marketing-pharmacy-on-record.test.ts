@@ -179,6 +179,29 @@ export async function runMarketingPharmacyOnRecordTests() {
   await pass({ ...sheet, ...directOrders(31.2159), marketing_pharmacies: [unplaced()] }, ({ outcomes }) =>
     assert.equal(outcomes[0]?.locationFrom, "direct_orders", "a location somebody took always comes first"));
 
+  // What Customer potential knows counts too (owner, 24 Dec 2026: "if the location of the ph is here and the code then
+  // its validated no need to validate it again"): the point it offers the distributor's shop at.
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const point = (over: Row = {}): Row => ({ book: "ibn_sina", code_key: "4471", customer_code: "0000004471", google_place_id: "g-1", latitude: SHOP.lat, located_at: daysAgo(3), longitude: SHOP.lon, sheet_address: "12 شارع بورسعيد", sheet_name: "شوكت", verdict: "located", ...over });
+  await pass({ distributor_shop_locations: [point()], marketing_pharmacies: [unplaced()] }, ({ outcomes, tables }) => {
+    assert.deepEqual([outcomes[0]?.locationFrom, outcomes[0]?.markedValidated], ["distributor_address", true], "🔴 the shop Customer potential offers is validated as it stands");
+    const [row] = tables.marketing_pharmacies;
+    assert.deepEqual([row.captured_latitude, row.captured_at, row.evidence_status], [SHOP.lat, null, "pending"], "nobody stood there, and the record never says one did");
+    assert.ok(String(row.validation_notes).includes(MARKETING_PHARMACY_SHEET_LOCATION_NOTE));
+  });
+  await pass({ distributor_shop_locations: [point({ latitude: 31.3 })], ...directOrders(SHOP.lat), marketing_pharmacies: [unplaced()] }, ({ outcomes, tables }) => {
+    assert.equal(outcomes[0]?.locationFrom, "direct_orders", "🔴 a place a person stood at always comes first");
+    assert.equal(tables.marketing_pharmacies[0].captured_latitude, SHOP.lat);
+  });
+  const byHand = (over: Row = {}): Row => ({ captured_at: daysAgo(5), customer_id: "doctor-1", ibn_sina_code: "4471", id: "link-crm", is_test: false, lat: SHOP.lat, lon: SHOP.lon, pharma_overseas_code: null, removed_at: null, source_kind: "manual", ...over });
+  await pass({ marketing_pharmacies: [unplaced()], phoenix_crm_customer_pharmacy_links: [byHand()] }, ({ outcomes }) =>
+    assert.equal(outcomes[0]?.locationFrom, "phoenix_crm", "the place a rep captured when he added the pharmacy to a customer by hand"));
+  await pass({
+    marketing_pharmacies: [unplaced()],
+    phoenix_crm_customers: [{ id: "crm-1", is_test: false, pharmacy_pin_address: "الإسكندرية", pharmacy_pin_lat: SHOP.lat, pharmacy_pin_lon: SHOP.lon, status: "active" }],
+    phoenix_crm_pharmacy_distributor_links: [{ active: true, crm_customer_id: "crm-1", customer_code: "0000004471", distributor_code: "IS" }],
+  }, ({ outcomes }) => assert.equal(outcomes[0]?.locationFrom, "phoenix_crm", "and a pharmacy whose code Phoenix matched, nobody having typed one"));
+
   // ---- what keeps waiting, with nothing written --------------------------------------------------------
   const waits = async (label: string, over: Tables) =>
     pass(over, ({ outcomes, seen }) => {
@@ -186,6 +209,9 @@ export async function runMarketingPharmacyOnRecordTests() {
       assert.equal(dataWrites(seen).length, 0, `${label}: nothing is written`);
     });
   await waits("no location anywhere", { marketing_pharmacies: [unplaced()] });
+  await waits("a shop's point past Google's 30 days", { distributor_shop_locations: [point({ located_at: daysAgo(31) })], marketing_pharmacies: [unplaced()] });
+  await waits("a spot Google gave to two branches", { distributor_shop_locations: [point(), point({ code_key: "9902", customer_code: "9902", sheet_address: "ش الجيش", sheet_name: "النور" })], marketing_pharmacies: [unplaced()] });
+  await waits("a link a rep removed", { marketing_pharmacies: [unplaced()], phoenix_crm_customer_pharmacy_links: [byHand({ removed_at: daysAgo(1) })] });
   await waits("no code", { marketing_pharmacy_distributor_codes: [] });
   await waits("a code Phoenix does not recognise", { marketing_pharmacy_distributor_codes: [code({ reference_status: "not_found" })] });
   await waits("a pharmacy a person rejected", { marketing_pharmacies: [shop({ validation_status: "rejected" })] });

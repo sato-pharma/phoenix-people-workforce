@@ -12,6 +12,7 @@ import {
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { loadDistributorAddressPins } from "@/lib/venues/distributor-address-pin-service";
+import { readSheetShopPoints } from "@/lib/venues/distributor-shop-points";
 import { pharmacyCodeFamily } from "@/lib/venues/pharmacy-location-on-file";
 import { normalizeVenueType, venueRequiresDistributorCode, type VenueType } from "@/lib/venues/venue-type";
 import { isCertainWholesalerVenue } from "@/lib/venues/wholesaler-venue-guard";
@@ -481,7 +482,12 @@ async function fileByPhoto(input: { codeRow: Row | null; latitude: number | null
 async function recordLocationColumns(pharmacy: Row, pair: { customerCode: string; distributorCode: string }, now: string): Promise<Row> {
   const latitude = num(pharmacy, "captured_latitude");
   const longitude = num(pharmacy, "captured_longitude");
-  const pin = [...(await loadDistributorAddressPins([pair], { maxLookups: 0 })).pins.values()]
+  const book = pharmacyCodeFamily(pair.distributorCode);
+  const [pins, shops] = await Promise.all([
+    loadDistributorAddressPins([pair], { maxLookups: 0 }),
+    readSheetShopPoints(book ? [{ distributor: book, key: pair.customerCode }] : []),
+  ]);
+  const pin = [...pins.pins.values(), ...shops.values()]
     .find((point) => point.latitude === latitude && point.longitude === longitude);
   return {
     record_address: text(pharmacy, "captured_address"),

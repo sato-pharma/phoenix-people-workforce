@@ -46097,6 +46097,66 @@ $$;
 ALTER FUNCTION public.phx_save_attendance_policy(p_id bigint, p_policy_name text, p_target_type text, p_target_value text, p_sched_start text, p_sched_end text, p_grace_minutes integer, p_effective_from date, p_effective_to date, p_is_active boolean, p_weekdays smallint[], p_rules jsonb, p_now timestamp with time zone) OWNER TO postgres;
 
 --
+-- Name: phx_search_area_pharmacies(text, text, text, text[], integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_search_area_pharmacies(p_query text, p_area_code text, p_region_code text, p_distributor_codes text[], p_limit integer DEFAULT 60) RETURNS TABLE(distributor_code text, customer_code text, customer_name text, address text, brick_id text, area_code text)
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $_$
+  with probe as materialized (
+    select
+      btrim(coalesce(p_query, '')) as raw,
+      regexp_replace(btrim(coalesce(p_query, '')), '^0+(?=.)', '') as bare,
+      (
+        select array_agg('%' || t.word || '%' order by char_length(t.word) desc, t.word)
+        from (
+          select case when n.w like U&'\0627\0644%' and char_length(n.w) >= 4 then substr(n.w, 3) else n.w end as word
+          from regexp_split_to_table(btrim(coalesce(p_query, '')), U&'[[:space:][:punct:]\060C\061B]+') as piece
+          cross join lateral (select public.phx_normalize_arabic(piece) as w) n
+        ) t
+        where t.word is not null
+          and t.word <> all (array['صيدليه', 'الصيدليه', 'صيدليات', 'ص', 'د', 'دكتور', 'دكتوره', 'pharmacy', 'dr'])
+      ) as patterns
+  ),
+  hits as (
+    select m.id, m.distributor_code, m.customer_code, m.customer_name, m.address, m.brick_id, m.area_code,
+           ltrim(m.customer_code, '0') = p.bare as exact_code
+    from public.source_of_sales_customer_map m, probe p
+    where m.active
+      and p.bare ~ '^[0-9A-Za-z-]{3,30}$'
+      and p.bare ~ '[0-9]'
+      and m.customer_code ilike '%' || p.bare || '%'
+      and m.distributor_code = any (p_distributor_codes)
+
+    union all
+
+    select m.id, m.distributor_code, m.customer_code, m.customer_name, m.address, m.brick_id, m.area_code,
+           false as exact_code
+    from public.source_of_sales_customer_map m, probe p
+    where m.active
+      and char_length(p.raw) >= 2
+      and p.patterns is not null
+      and public.phx_normalize_arabic(m.customer_name) ilike p.patterns[1]
+      and (cardinality(p.patterns) = 1 or public.phx_normalize_arabic(m.customer_name) ilike all (p.patterns))
+      and m.distributor_code = any (p_distributor_codes)
+      and (p_region_code is null or m.region_code = p_region_code)
+  )
+  select h.distributor_code, h.customer_code, h.customer_name, h.address, h.brick_id, h.area_code
+  from (select distinct on (id) * from hits order by id, exact_code desc) h
+  order by
+    h.exact_code desc,
+    (h.area_code = p_area_code) desc nulls last,
+    (h.customer_name is not null) desc,
+    char_length(h.customer_name) asc nulls last,
+    h.customer_name asc nulls last,
+    h.customer_code asc
+  limit least(greatest(coalesce(p_limit, 60), 1), 200);
+$_$;
+
+ALTER FUNCTION public.phx_search_area_pharmacies(p_query text, p_area_code text, p_region_code text, p_distributor_codes text[], p_limit integer) OWNER TO postgres;
+
+--
 -- Name: phx_search_direct_order_customers(text, text, integer); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -114123,6 +114183,13 @@ GRANT ALL ON FUNCTION public.phx_satoslim_tiktok_spend_save(p_from date, p_to da
 
 REVOKE ALL ON FUNCTION public.phx_save_attendance_policy(p_id bigint, p_policy_name text, p_target_type text, p_target_value text, p_sched_start text, p_sched_end text, p_grace_minutes integer, p_effective_from date, p_effective_to date, p_is_active boolean, p_weekdays smallint[], p_rules jsonb, p_now timestamp with time zone) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_save_attendance_policy(p_id bigint, p_policy_name text, p_target_type text, p_target_value text, p_sched_start text, p_sched_end text, p_grace_minutes integer, p_effective_from date, p_effective_to date, p_is_active boolean, p_weekdays smallint[], p_rules jsonb, p_now timestamp with time zone) TO service_role;
+
+--
+-- Name: FUNCTION phx_search_area_pharmacies(p_query text, p_area_code text, p_region_code text, p_distributor_codes text[], p_limit integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_search_area_pharmacies(p_query text, p_area_code text, p_region_code text, p_distributor_codes text[], p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_search_area_pharmacies(p_query text, p_area_code text, p_region_code text, p_distributor_codes text[], p_limit integer) TO service_role;
 
 --
 -- Name: FUNCTION phx_search_direct_order_customers(p_query text, p_distributor_code text, p_limit integer); Type: ACL; Schema: public; Owner: postgres

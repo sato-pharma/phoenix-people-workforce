@@ -12,6 +12,7 @@ import { logError } from "@/lib/observability/log";
 import { googleLocateEgyptianAddress, googlePlaceLocation, googlePlacesSearchAround, type GooglePointAnswer } from "@/lib/google-maps/server";
 import { pharmacySearchText } from "@/lib/sales/territory/pharmacy-directions";
 import { MATCH_MAX_LISTINGS, MATCH_SEARCH_RADIUS_METERS, type PlaceListing } from "@/lib/sales/territory/pharmacy-place-match";
+import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import {
   decideAddressPin,
@@ -59,13 +60,13 @@ const text = (value: unknown): string | null => (typeof value === "string" && va
 
 async function readIn(table: string, columns: string, column: string, values: readonly string[]): Promise<Row[]> {
   const wanted = [...new Set(values.filter(Boolean))];
-  const rows: Row[] = [];
-  for (let index = 0; index < wanted.length; index += 100) {
-    const read = await getSupabaseAdmin().from(table).select(columns).in(column, wanted.slice(index, index + 100));
+  const parts = Array.from({ length: Math.ceil(wanted.length / 100) }, (_, index) => wanted.slice(index * 100, index * 100 + 100));
+  const reads = await mapWithConcurrency(parts, 4, async (part) => {
+    const read = await getSupabaseAdmin().from(table).select(columns).in(column, part);
     if (read.error) throw read.error;
-    rows.push(...((read.data ?? []) as unknown as Row[]));
-  }
-  return rows;
+    return (read.data ?? []) as unknown as Row[];
+  });
+  return reads.flat();
 }
 
 /**
@@ -177,14 +178,21 @@ export async function loadDistributorAddressPins(
   return { asked, pins };
 }
 
-/** The two places a pin is copied to: a Direct Orders venue's record, and a Marketing pharmacy with no photo. */
-async function moveCopies(old: { latitude: number; longitude: number }, next: { latitude: number; locatedAt: string; longitude: number } | null): Promise<void> {
+/** Where the copies of a sheet's point go: its fresh reading, or the place a person stood at, which says whose it is. */
+export type NextSheetPoint = { latitude: number; locatedAt: string; longitude: number; source?: "direct_orders" | "distributor_address" | "marketing" | "phoenix_crm" };
+
+/**
+ * The two places a sheet's point is copied to: a Direct Orders venue's record, and a Marketing pharmacy with no
+ * photo. A pin's copies and a Customer potential shop's (`refreshDistributorShopLocations`) alike. A place the desk
+ * itself holds stands on its own claim, so a venue's record of it is emptied, never labelled somebody else's.
+ */
+export async function moveSheetPointCopies(old: { latitude: number; longitude: number }, next: NextSheetPoint | null): Promise<void> {
   const supabase = getSupabaseAdmin();
   const now = new Date().toISOString();
   const venues = await supabase
     .from("direct_order_pharmacies")
-    .update(next
-      ? { record_latitude: next.latitude, record_located_at: next.locatedAt, record_longitude: next.longitude }
+    .update(next && next.source !== "direct_orders"
+      ? { record_latitude: next.latitude, record_located_at: next.locatedAt, record_longitude: next.longitude, ...(next.source ? { record_location_source: next.source } : {}) }
       : { record_address: null, record_latitude: null, record_located_at: null, record_location_source: null, record_longitude: null })
     .eq("record_location_source", "distributor_address")
     .eq("record_latitude", old.latitude)
@@ -221,7 +229,7 @@ export async function refreshDistributorAddressPins(options: { limit: number; lo
       if (answer.status === "found") {
         const locatedAt = new Date().toISOString();
         // The copies first: a pin still holding the old point is found again next hour, its copies with it.
-        await moveCopies(old, { latitude: answer.lat, locatedAt, longitude: answer.lng });
+        await moveSheetPointCopies(old, { latitude: answer.lat, locatedAt, longitude: answer.lng });
         const write = await supabase.from("distributor_address_pins").update({ latitude: answer.lat, located_at: locatedAt, longitude: answer.lng })
           .eq("distributor_code", customer.distributorCode).eq("customer_code", customer.customerCode);
         if (write.error) throw write.error;
@@ -234,7 +242,7 @@ export async function refreshDistributorAddressPins(options: { limit: number; lo
       const next = fresh?.verdict === "pinned"
         ? { latitude: Number(fresh.latitude), locatedAt: String(fresh.located_at), longitude: Number(fresh.longitude) }
         : null;
-      await moveCopies(old, next);
+      await moveSheetPointCopies(old, next);
       if (!sheet) {
         const removed = await supabase.from("distributor_address_pins").delete()
           .eq("distributor_code", customer.distributorCode).eq("customer_code", customer.customerCode);

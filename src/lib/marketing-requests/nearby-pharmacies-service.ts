@@ -2,12 +2,17 @@
  * The server half of "Pharmacies within 2 km" on Customer Validation (`nearby-pharmacies.ts` holds the
  * owner's words and the rules).
  *
- * Both lists are read through their own boundary, so the suggestions show a person nothing he
+ * Every list is read through its own boundary, so the suggestions show a person nothing he
  * could not already open:
  *  - the doctor must be on a list of the chosen area inside the viewer's reach;
  *  - a Marketing pharmacy only where My Venues would offer it to him;
  *  - a Phoenix CRM pharmacy only from a list of an area he reaches, whatever the line: a pharmacy belongs to
- *    its area (owner, 2026-08-19). Read from his own lines' lists alone, 97 of 97 doctors showed a manager none.
+ *    its area (owner, 2026-08-19). Read from his own lines' lists alone, 97 of 97 doctors showed a manager none;
+ *  - what Customer potential holds only for a doctor who passed the first check (`potential-pharmacies-service.ts`,
+ *    owner, 24 Dec 2026).
+ *
+ * 🔴 "Validated" is the save's own answer, asked before he taps (`withSaveStandings`): the code is one Phoenix knows and
+ * the location is on file by the same lookup the save makes, Google asked nothing.
  *
  * 🔴 It only READS. A Phoenix CRM list that cannot be read costs its own rows and never the rest: what is on
  * file is still suggested, the failure is logged, and the box says the list may be short (never "no pharmacy").
@@ -16,23 +21,31 @@
 import type { AccessContext } from "@/lib/auth/permissions";
 import { crmCopiedPlace } from "@/lib/marketing-requests/crm-doctor-pick";
 import { crmPharmacyReach, loadAreaDoctorPlaces, loadPickedDoctorPlaces } from "@/lib/marketing-requests/crm-doctor-pick-service";
+import { distributorCodeMatchKey } from "@/lib/marketing-requests/pharmacy-code-first";
+import { recognisedPharmacyCodes } from "@/lib/marketing-requests/pharmacy-code-recognition";
 import {
   countNearbyPharmacies,
   estimatePharmacyPoint,
   type NearbyBox,
   nearbyBoxesOf,
   type NearbyPharmaciesPayload,
+  type NearbyPharmacy,
   type NearbyPharmacyCandidate,
   type NearbyPharmacyCode,
   type NearbyPoint,
+  orderNearbyPharmacies,
   type PharmacyCall,
   rankNearbyPharmacies,
+  settleStanding,
 } from "@/lib/marketing-requests/nearby-pharmacies";
-import { PHARMACY_RECORD_DISTRIBUTORS, pharmacyRecordGapLabel, pharmacyStands } from "@/lib/marketing-requests/pharmacy-on-record";
+import { PHARMACY_RECORD_DISTRIBUTORS, pharmacyRecordDistributor, pharmacyRecordGapLabel, pharmacyStands } from "@/lib/marketing-requests/pharmacy-on-record";
+import { loadPotentialPharmacies } from "@/lib/marketing-requests/potential-pharmacies-service";
 import { loadAttachableMarketingPharmaciesNear } from "@/lib/marketing-requests/service";
+import { pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { chunk, dedupeIds, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { findPharmacyLocations } from "@/lib/venues/pharmacy-location-on-file";
 import { isCertainWholesalerVenue } from "@/lib/venues/wholesaler-venue-guard";
 
 type Row = Record<string, unknown>;
@@ -204,6 +217,48 @@ async function phoenixCrmOrUnread(seatIds: readonly string[], box: NearbyBox): P
   }
 }
 
+/**
+ * What Customer potential holds for these doctors, or null when it could not be read: like the reps' lists, it then
+ * costs its own rows, and the box says the list may be short.
+ */
+async function potentialOrUnread(
+  doctors: Parameters<typeof loadPotentialPharmacies>[0],
+): Promise<Awaited<ReturnType<typeof loadPotentialPharmacies>> | null> {
+  try {
+    return await loadPotentialPharmacies(doctors);
+  } catch (error) {
+    console.error("[marketing-nearby-pharmacies] the pharmacies of Customer potential could not be read; the others are still suggested", error);
+    return null;
+  }
+}
+
+/**
+ * Each pharmacy not on file, in the words the save would use: its codes asked of the distributor's list and the sales
+ * master, its location of everything Phoenix holds. Unanswered, they keep their own words and none is called validated.
+ */
+export async function withSaveStandings(
+  pharmacies: readonly NearbyPharmacy[],
+  doctorPlaces: readonly NearbyPoint[],
+): Promise<NearbyPharmacy[]> {
+  try {
+    const known = await recognisedPharmacyCodes(pharmacies.flatMap((pharmacy) => (pharmacy.source === "on_file" ? [] : pharmacy.codes)));
+    const recognised = pharmacies.map((pharmacy, index) => ({
+      codes: pharmacy.source === "on_file" ? [] : pharmacy.codes.flatMap((line) => {
+        const distributor = pharmacyRecordDistributor(line.distributorId);
+        return distributor && known.has(distributorCodeMatchKey(line.distributorId, line.code)) ? [{ distributor, key: pharmacyCodeKey(line.code) }] : [];
+      }),
+      id: String(index),
+    }));
+    // Nothing is asked of Google here: opening a list costs no lookup.
+    const { found } = await findPharmacyLocations(recognised.filter((pharmacy) => pharmacy.codes.length > 0), { except: "marketing", maxPinLookups: 0 });
+    return orderNearbyPharmacies(pharmacies.map((pharmacy, index) =>
+      settleStanding(pharmacy, { isRecognised: recognised[index].codes.length > 0, location: found.get(String(index)) ?? null }, doctorPlaces)));
+  } catch (error) {
+    console.error("[marketing-nearby-pharmacies] the codes and locations could not be checked; nothing is called validated", error);
+    return [...pharmacies];
+  }
+}
+
 /** Every pharmacy he may be shown around these points, each one once however many squares hold it. */
 async function pharmaciesAround(
   access: AccessContext,
@@ -226,8 +281,17 @@ export async function loadPharmaciesNearDoctor(
 ): Promise<NearbyPharmaciesPayload> {
   const doctor = await loadPickedDoctorPlaces(access, input);
   if (doctor.places.length === 0) return { doctorValidated: doctor.validated, pharmacies: [], phoenixCrmUnread: false };
-  const { candidates, phoenixCrmUnread } = await pharmaciesAround(access, doctor.places);
-  return { doctorValidated: doctor.validated, pharmacies: rankNearbyPharmacies(doctor.places, candidates), phoenixCrmUnread };
+  const doctorId = String(input.crmCustomerId);
+  const [{ candidates, phoenixCrmUnread }, potential] = await Promise.all([
+    pharmaciesAround(access, doctor.places),
+    potentialOrUnread(new Map([[doctorId, doctor.places]])),
+  ]);
+  const ranked = rankNearbyPharmacies(doctor.places, [...candidates, ...(potential?.get(doctorId) ?? [])]);
+  return {
+    doctorValidated: doctor.validated,
+    pharmacies: await withSaveStandings(ranked, doctor.places),
+    phoenixCrmUnread: phoenixCrmUnread || potential === null,
+  };
 }
 
 /**
@@ -240,7 +304,10 @@ export async function countPharmaciesNearDoctors(
 ): Promise<{ counts: Record<string, number> }> {
   const doctors = await loadAreaDoctorPlaces(access, input.areaSeatId);
   if (doctors.size === 0) return { counts: {} };
-  const { candidates, phoenixCrmUnread } = await pharmaciesAround(access, [...doctors.values()].flat());
-  if (phoenixCrmUnread) throw new Error("The Phoenix CRM pharmacy lists could not be read, so nothing is counted.");
-  return { counts: countNearbyPharmacies(doctors, candidates) };
+  const [{ candidates, phoenixCrmUnread }, potential] = await Promise.all([
+    pharmaciesAround(access, [...doctors.values()].flat()),
+    potentialOrUnread(doctors),
+  ]);
+  if (phoenixCrmUnread || !potential) throw new Error("The Phoenix CRM pharmacy lists could not be read, so nothing is counted.");
+  return { counts: countNearbyPharmacies(doctors, candidates, potential) };
 }

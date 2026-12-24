@@ -135,6 +135,7 @@ import {
   type NearbyPharmacy,
 } from "@/lib/marketing-requests/nearby-pharmacies";
 import { NearbyPharmaciesPanel } from "@/components/marketing-requests/nearby-pharmacies-panel";
+import { PharmacyOnRecordCard, PharmacyOnRecordNote } from "@/components/marketing-requests/pharmacy-on-record-card";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
@@ -438,6 +439,13 @@ type PharmacyLine = {
    * nobody visited could reach `system_validated` on a forwarded file.
    */
   license: PharmacyLicenseAttachment | null;
+  /**
+   * Added from the doctor's pharmacies, or found by its name or code, with its location AND its code on file: the save
+   * validates it as it stands (owner, 24 Dec 2026: "if the location of the ph is here and the code then its validated
+   * no need to validate it again"), so the form asks nothing more of it. Off again once he opens its details to change
+   * them. Only what the FORM asks: the server decides from its own records and is never sent this.
+   */
+  onRecord?: boolean;
   /**
    * What kind of venue this is. A nursery has no distributor account, so it carries no vendor codes
    * at all — which is why the codes block below disappears when this is set. Before this existed
@@ -2995,6 +3003,7 @@ export function MarketingValidationWorkspace() {
    * A pharmacy near the picked doctor goes onto the form: into the venue line he has not used yet, or a
    * new one. One on file is attached by its id. Any other fills its name and codes as if he had typed
    * them, and at the desk its place; a code already on file attaches that record instead of a second copy.
+   * One the save will validate as it stands asks for nothing else (`onRecord`).
    */
   function addNearbyPharmacy(customer: CustomerLine, nearby: NearbyPharmacy) {
     const onFileId = nearbyOnFileId(nearby);
@@ -3004,9 +3013,10 @@ export function MarketingValidationWorkspace() {
       ...newVendorCodeLine(String(code.distributorId)),
       distributorCode: code.code,
     }));
+    const onRecord = nearby.validated;
     const filled: PharmacyLine = onFileId
-      ? { ...line, existingPharmacyId: onFileId, source: "existing" }
-      : { ...line, name: nearby.name, source: "new", vendorCodes: codeLines.length > 0 ? codeLines : line.vendorCodes };
+      ? { ...line, existingPharmacyId: onFileId, onRecord, source: "existing" }
+      : { ...line, name: nearby.name, onRecord, source: "new", vendorCodes: codeLines.length > 0 ? codeLines : line.vendorCodes };
     updateCustomer(customer.key, {
       pharmacies: free
         ? customer.pharmacies.map((entry) => (entry.key === free.key ? filled : entry))
@@ -3878,17 +3888,19 @@ export function MarketingValidationWorkspace() {
                           Add Venue
                         </Button>
                       </div>
-                      {customer.crmCustomerId && !customer.notOnCrmList && !customer.existingCustomerId ? (
+                      {customer.crmAreaSeatId && !customer.existingCustomerId && (customer.crmCustomerId || customer.notOnCrmList) ? (
                         <div className="mt-3">
                           <NearbyPharmaciesPanel
                             areaSeatId={customer.crmAreaSeatId}
-                            crmCustomerId={customer.crmCustomerId}
+                            crmCustomerId={customer.notOnCrmList ? null : customer.crmCustomerId}
                             distributorName={(id) => workspace.distributors.find((entry) => Number(entry.id) === id)?.displayName ?? null}
                             isOnForm={(nearby) => nearbyPharmacyIsOnForm(nearby, customer.pharmacies, nearbyOnFileId(nearby))}
-                            key={customer.crmCustomerId}
+                            key={customer.notOnCrmList ? `typed:${customer.crmAreaSeatId}` : customer.crmCustomerId}
                             mayAttach={(nearby) =>
                               nearby.source !== "on_file" || workspace.reusablePharmacies.some((option) => option.id === nearby.id)}
                             onAdd={(nearby) => addNearbyPharmacy(customer, nearby)}
+                            onFileIdOf={nearbyOnFileId}
+                            venuesOnFile={workspace.reusablePharmacies}
                           />
                         </div>
                       ) : null}
@@ -3933,17 +3945,26 @@ export function MarketingValidationWorkspace() {
                               the original capture flow, unchanged. "My Pharmacies" attaches a shop
                               already validated — by this rep or by a colleague in his area — so one
                               physical pharmacy stays one record however many customers it serves. */}
+                          {pharmacy.onRecord && pharmacy.source === "new" ? (
+                            <PharmacyOnRecordCard
+                              codes={pharmacy.vendorCodes.map((line) =>
+                                `${workspace.distributors.find((entry) => String(entry.id) === line.distributorId)?.displayName ?? "Code"} ${line.distributorCode}`)}
+                              name={pharmacy.name}
+                              onEdit={() => updatePharmacy(customer.key, pharmacy.key, { onRecord: false })}
+                            />
+                          ) : (
+                          <>
                           <div className="mb-3 grid grid-cols-2 gap-2">
                             <PharmacySourceTab
                               active={pharmacy.source === "new"}
-                              onClick={() => updatePharmacy(customer.key, pharmacy.key, { source: "new" })}
+                              onClick={() => updatePharmacy(customer.key, pharmacy.key, { onRecord: false, source: "new" })}
                             >
                               Validate New Venue
                             </PharmacySourceTab>
                             <PharmacySourceTab
                               active={pharmacy.source === "existing"}
                               disabled={workspace.reusablePharmacies.length === 0}
-                              onClick={() => updatePharmacy(customer.key, pharmacy.key, { source: "existing" })}
+                              onClick={() => updatePharmacy(customer.key, pharmacy.key, { onRecord: false, source: "existing" })}
                             >
                               My Venues ({workspace.reusablePharmacies.length})
                             </PharmacySourceTab>
@@ -3953,7 +3974,7 @@ export function MarketingValidationWorkspace() {
                           <div className="space-y-3">
                             <ReusablePharmacyPicker
                               onSelect={(pharmacyId) =>
-                                updatePharmacy(customer.key, pharmacy.key, { existingPharmacyId: pharmacyId })
+                                updatePharmacy(customer.key, pharmacy.key, { existingPharmacyId: pharmacyId, onRecord: false })
                               }
                               options={workspace.reusablePharmacies}
                               selectedId={pharmacy.existingPharmacyId}
@@ -3963,7 +3984,7 @@ export function MarketingValidationWorkspace() {
                                 not refuse (owner's standing rule). Taking it is what finally lets a
                                 venue that has been short of proof since the day it was recorded
                                 become complete, and with it every customer waiting on it. */}
-                            {reusableNeedingEvidence(
+                            {pharmacy.onRecord ? <PharmacyOnRecordNote /> : reusableNeedingEvidence(
                               workspace.reusablePharmacies,
                               pharmacy.existingPharmacyId,
                               isDeskMode,
@@ -3989,7 +4010,7 @@ export function MarketingValidationWorkspace() {
                                 />
                               </div>
                             ) : null}
-                            {isDeskMode && reusableNeedingLocation(workspace.reusablePharmacies, pharmacy.existingPharmacyId) ? (
+                            {isDeskMode && !pharmacy.onRecord && reusableNeedingLocation(workspace.reusablePharmacies, pharmacy.existingPharmacyId) ? (
                               <PlaceSearchPanel
                                 capture={pharmacy.capture}
                                 label={`Pharmacy ${index + 1} location`}
@@ -4331,6 +4352,8 @@ export function MarketingValidationWorkspace() {
                               </div>
                             </div>
                           </div>
+                          )}
+                          </>
                           )}
                         </div>
                       </div>

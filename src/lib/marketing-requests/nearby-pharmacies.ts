@@ -9,12 +9,21 @@
  * what the list says beside his name, and it is the place the 2,000 m are measured from. With several
  * clinics the nearest one counts.
  *
- * The pharmacies come from two lists, the first one winning when both hold one shop:
- *  1. `on_file`      already in Marketing, attached in one tap;
- *  2. `phoenix_crm`  on a pharmacy list of any line in his areas, filled in as a new venue. Its place is its
- *                    saved pin; with none, it is ESTIMATED from where it was called on (`estimatePharmacyPoint`).
- * Direct Orders is not a third: on 2026-12-15 all 116 of its located pharmacies with an Ibn Sina or POS
- * code already stood in Marketing at the same place, and reading it gave nobody a pharmacy more.
+ * The pharmacies come from three lists, and one shop on several shows once:
+ *  1. `on_file`             already in Marketing, attached in one tap;
+ *  2. `phoenix_crm`         on a pharmacy list of any line in his areas, filled in as a new venue. Its place is its
+ *                           saved pin; with none, it is ESTIMATED from where it was called on (`estimatePharmacyPoint`);
+ *  3. `customer_potential`  what Customer potential holds for this doctor (owner, 24 Dec 2026: "the system should do
+ *                           all the pharmacies that the system recommended in the customer potential and the dm choose
+ *                           what he wants to link", then "not only what the reps linked but show all phs within
+ *                           1500 m of the dr"): the ones already linked to him, always shown and first, then every
+ *                           one within 1,500 m of him, the distributors' own shops included.
+ * And he may look for any other by its name or its code (same message): `searchVenuesOnFile` here for the ones on
+ * file, `pharmacy-search-service.ts` for the distributors' sheets and the reps' lists.
+ *
+ * 🔴 ONE WITH ITS LOCATION AND ITS CODE ON FILE IS VALIDATED AS IT STANDS (same message: "if the location of the ph is
+ * here and the code then its validated no need to validate it again"). That word is said only where the save would
+ * say it: `settleStanding` is given the save's own answer, never the look of a row.
  *
  * 🔴 IT SUGGESTS AND NEVER DECIDES. Nothing is attached until he taps, nothing here says how far away is
  * too far (that is the 4 km link rule, `customer-pharmacy-distance.ts`, which 2,000 m never touches), and
@@ -27,7 +36,15 @@ import { foldCustomerName, removeCustomerStopWords } from "@/lib/customer-master
 import { distanceBetweenFixesMeters } from "@/lib/evidence/capture-trust";
 import type { CrmCopiedPlace, CrmDoctorOption } from "@/lib/marketing-requests/crm-doctor-pick";
 import { distributorCodeMatchKey } from "@/lib/marketing-requests/pharmacy-code-first";
+import {
+  type PharmacyRecordCheck,
+  pharmacyRecordDistributor,
+  pharmacyRecordGapLabel,
+  pharmacyStands,
+} from "@/lib/marketing-requests/pharmacy-on-record";
 import { pharmacyNameKey } from "@/lib/phoenix-crm/pharmacy-call-rules";
+import { foldArabic } from "@/lib/text/arabic-fold";
+import { VENUE_LINK_MAX_METRES } from "@/lib/venues/customer-pharmacy-distance";
 
 /** The owner's number, 2026-12-15. How far a suggestion reaches; never a limit on what he may link. */
 export const NEARBY_PHARMACY_METRES = 2_000;
@@ -41,12 +58,10 @@ const ONE_SHOP_ESTIMATED_METRES = 500;
 /** Calls on one pharmacy this close together were made at one door. */
 const ONE_DOOR_METRES = 300;
 
-/** How many show before "Show all": the nearest few, so the venue below stays in sight on a phone. */
-export const NEARBY_PHARMACIES_SHOWN = 5;
-
 export type NearbyPoint = { latitude: number; longitude: number };
 
-export type NearbyPharmacySource = "on_file" | "phoenix_crm";
+/** `distributor_sheet`: found by the search alone, on a distributor's own list of customers. */
+export type NearbyPharmacySource = "on_file" | "phoenix_crm" | "customer_potential" | "distributor_sheet";
 
 export type NearbyPharmacyCode = { code: string; distributorId: number };
 
@@ -55,6 +70,8 @@ export type NearbyPharmacy = {
   codes: NearbyPharmacyCode[];
   /** Its id in the list it comes from. Only an `on_file` id may be attached. */
   id: string;
+  /** Already linked to this doctor in Customer potential: shown first. */
+  isLinked?: boolean;
   /**
    * Null when no location is saved for it: it is within reach by an estimate, and 🔴 the estimate is never told,
    * because the box is on a rep's screen and a distance to a shop nobody located says his visits are (Golden Rule #1).
@@ -66,6 +83,8 @@ export type NearbyPharmacy = {
   /** What it stands on, or what it still needs, in a few words. */
   standing: string;
   source: NearbyPharmacySource;
+  /** Past the 4 km rule (`customer-pharmacy-distance.ts`): the save would hold the link, so it is not offered to add. */
+  isTooFar?: boolean;
   /** Validated already: a location and a recognised code, or its own live photo. */
   validated: boolean;
 };
@@ -101,8 +120,8 @@ export function nearbyPharmaciesNotice(
   return {
     mayRetry: false,
     text: answer.doctorValidated
-      ? "No pharmacy on file within 2 km of this doctor. Add one below."
-      : "This doctor is not validated in Phoenix CRM yet, so there is no location to look around. Add the pharmacy below.",
+      ? "No pharmacy on file within 2 km of this doctor. Search for one by name or code, or add it below."
+      : "This doctor is not validated in Phoenix CRM yet, so there is no location to look around. Search for the pharmacy by name or code, or add it below.",
   };
 }
 
@@ -166,13 +185,26 @@ export function estimatePharmacyPoint(calls: readonly PharmacyCall[]): NearbyPoi
   return null;
 }
 
-const SOURCE_ORDER: Readonly<Record<NearbyPharmacySource, number>> = { on_file: 0, phoenix_crm: 1 };
+/** The one on file can do most: it is attached as it stands. The others are filled in alike, so what they carry decides. */
+const SOURCE_ORDER: Readonly<Record<NearbyPharmacySource, number>> = { on_file: 0, phoenix_crm: 1, customer_potential: 1, distributor_sheet: 1 };
 
 /**
- * The pharmacies within reach of any of the doctor's places: validated ones first, the nearest first in
- * each half. One shop on two lists shows once, as the list that can do most with it. Two copies ON FILE
- * show once only when they hold one code AND stand together; one code on two places far apart is a
- * question for a person, so both are shown.
+ * The order they are read in: linked to the doctor already, then validated, then the nearest; one too far to add last.
+ * Two alike keep the order they came in: a search answers with the area's own shops first.
+ */
+export function orderNearbyPharmacies(pharmacies: readonly NearbyPharmacy[]): NearbyPharmacy[] {
+  return [...pharmacies].sort((left, right) =>
+    Number(left.isTooFar === true) - Number(right.isTooFar === true)
+    || Number(right.isLinked === true) - Number(left.isLinked === true)
+    || Number(right.validated) - Number(left.validated)
+    || (left.metres === right.metres ? 0 : (left.metres ?? Infinity) - (right.metres ?? Infinity)));
+}
+
+/**
+ * The pharmacies within reach of any of the doctor's places: the ones linked to him in Customer potential first,
+ * wherever they stand, then validated ones, the nearest first. One shop on two lists shows once, as the list that can
+ * do most with it, and it stays linked whichever row shows it. Two copies ON FILE show once only when they hold one
+ * code AND stand together; one code on two places far apart is a question for a person, so both are shown.
  */
 export function rankNearbyPharmacies(
   doctorPlaces: readonly NearbyPoint[],
@@ -184,7 +216,7 @@ export function rankNearbyPharmacies(
         .map((place) => distanceBetweenFixesMeters(place, candidate.point))
         .filter((metres): metres is number => metres !== null);
       const metres = distances.length > 0 ? Math.min(...distances) : null;
-      return metres !== null && metres <= NEARBY_PHARMACY_METRES ? [{ candidate, metres }] : [];
+      return metres !== null && (candidate.isLinked || metres <= NEARBY_PHARMACY_METRES) ? [{ candidate, metres }] : [];
     })
     .sort((left, right) =>
       SOURCE_ORDER[left.candidate.source] - SOURCE_ORDER[right.candidate.source]
@@ -195,18 +227,47 @@ export function rankNearbyPharmacies(
 
   const kept: typeof inReach = [];
   for (const entry of inReach) {
-    if (kept.some((other) => isOneShop(other.candidate, entry.candidate))) continue;
-    kept.push(entry);
+    const at = kept.findIndex((other) => isOneShop(other.candidate, entry.candidate));
+    if (at < 0) kept.push(entry);
+    else if (entry.candidate.isLinked) kept[at] = { ...kept[at], candidate: { ...kept[at].candidate, isLinked: true } };
   }
-  return kept
-    .sort((left, right) =>
-      Number(right.candidate.validated) - Number(left.candidate.validated)
-      || left.metres - right.metres
-      || left.candidate.name.localeCompare(right.candidate.name))
+  return orderNearbyPharmacies(kept
+    .sort((left, right) => left.candidate.name.localeCompare(right.candidate.name))
     .map(({ candidate: { approximate, point: _point, ...pharmacy }, metres }) => ({
       ...pharmacy,
       metres: approximate ? null : Math.round(metres),
-    }));
+    })));
+}
+
+/** What the save would find for a pharmacy not on file: whether Phoenix knows one of its codes, and where it stands. */
+export type StandingFacts = { isRecognised: boolean; location: NearbyPoint | null };
+
+/**
+ * A pharmacy not on file, in the words of the save: "Validated" is said only when its code is one Phoenix knows AND
+ * its location is on file, which is exactly what validates it without a photo (`pharmacy-on-record.ts`). Its distance
+ * is then that location's, and one past the 4 km rule says so instead, because the save would hold the link.
+ */
+export function settleStanding(pharmacy: NearbyPharmacy, facts: StandingFacts, doctorPlaces: readonly NearbyPoint[]): NearbyPharmacy {
+  if (pharmacy.source === "on_file") return pharmacy;
+  if (pharmacy.codes.length === 0) {
+    // A distance is told only from a location on file, so one with neither place nor distance has none.
+    const isPlaced = pharmacy.place !== null || pharmacy.metres !== null;
+    return { ...pharmacy, standing: isPlaced ? "Needs its distributor code" : "Needs its location and code", validated: false };
+  }
+  // Only an Ibn Sina or POS code stands in for the photo (owner, 2026-12-15); a shop of another book is photographed.
+  if (!pharmacy.codes.some((line) => pharmacyRecordDistributor(line.distributorId) !== null)) {
+    return { ...pharmacy, standing: "Needs its live photo", validated: false };
+  }
+  if (!facts.isRecognised) return { ...pharmacy, standing: "Pharmacy code not recognised", validated: false };
+  if (!facts.location) return { ...pharmacy, standing: "Needs its location", validated: false };
+  const { location } = facts;
+  const distances = doctorPlaces
+    .map((place) => distanceBetweenFixesMeters(place, location))
+    .filter((metres): metres is number => metres !== null);
+  const metres = distances.length > 0 ? Math.round(Math.min(...distances)) : null;
+  return metres !== null && metres > VENUE_LINK_MAX_METRES
+    ? { ...pharmacy, isTooFar: true, metres, standing: "More than 4 km from this doctor", validated: false }
+    : { ...pharmacy, metres, standing: "Validated", validated: true };
 }
 
 /**
@@ -216,8 +277,11 @@ export function rankNearbyPharmacies(
 export function countNearbyPharmacies(
   doctorPlaces: ReadonlyMap<string, readonly NearbyPoint[]>,
   candidates: readonly NearbyPharmacyCandidate[],
+  /** What Customer potential holds for each doctor himself. */
+  own: ReadonlyMap<string, readonly NearbyPharmacyCandidate[]> = new Map(),
 ): Record<string, number> {
-  return Object.fromEntries([...doctorPlaces].map(([id, places]) => [id, rankNearbyPharmacies(places, candidates).length]));
+  return Object.fromEntries([...doctorPlaces].map(([id, places]) =>
+    [id, rankNearbyPharmacies(places, [...candidates, ...(own.get(id) ?? [])]).length]));
 }
 
 /** The count in words, or null while it is not known: an unread count never shows as 0. */
@@ -233,7 +297,9 @@ function isOneShop(left: NearbyPharmacyCandidate, right: NearbyPharmacyCandidate
   const bothOnFile = left.source === "on_file" && right.source === "on_file";
   const codes = new Set(left.codes.map((line) => distributorCodeMatchKey(line.distributorId, line.code)));
   if (right.codes.some((line) => codes.has(distributorCodeMatchKey(line.distributorId, line.code)))) return together || !bothOnFile;
-  return together && !bothOnFile && readsAsOneName(left.name, right.name);
+  // Customer potential already joined its own rows, by a closer rule: two of them are two shops.
+  const bothFromPotential = left.source === "customer_potential" && right.source === "customer_potential";
+  return together && !bothOnFile && !bothFromPotential && readsAsOneName(left.name, right.name);
 }
 
 /**
@@ -249,6 +315,88 @@ function readsAsOneName(left: string, right: string): boolean {
     .sort((one, other) => one.size - other.size);
   return shorter.size >= 2 && [...shorter].every((word) => longer.has(word));
 }
+
+/** The fewest letters or digits a search is asked for: one letter names half the country. */
+export const PHARMACY_SEARCH_MIN = 2;
+
+/** Words that say what a shop is, never which one: left out of a typed name, as the sheet search leaves them out. */
+const SHOP_WORDS: ReadonlySet<string> = new Set(["صيدليه", "الصيدليه", "صيدليات", "ص", "د", "دكتور", "دكتوره", "pharmacy", "dr"]);
+
+function searchWords(text: string): string[] {
+  return foldArabic(text)
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((word) => word && !SHOP_WORDS.has(word))
+    .map((word) => (word.length >= 4 && word.startsWith("ال") ? word.slice(2) : word));
+}
+
+/**
+ * Whether a typed name or code finds this pharmacy: every typed word somewhere in its name, in any order, or the code
+ * inside one of its codes, leading zeros left out. The same reading as the sheet search (`phx_search_area_pharmacies`).
+ */
+export function pharmacyAnswersSearch(pharmacy: { codes: readonly string[]; name: string }, query: string): boolean {
+  const typed = query.trim().toLowerCase();
+  if (typed.length < PHARMACY_SEARCH_MIN) return false;
+  const code = typed.replace(/^0+(?=.)/, "");
+  if (/^[0-9a-z-]{3,30}$/.test(code) && /[0-9]/.test(code) && pharmacy.codes.some((held) => held.toLowerCase().includes(code))) return true;
+  const words = searchWords(query);
+  const name = foldArabic(pharmacy.name);
+  return words.length > 0 && words.every((word) => name.includes(word));
+}
+
+/** A pharmacy he may attach, as My Venues holds it. */
+export type VenueOnFile = {
+  capturedAddress: string | null;
+  displayName: string;
+  evidenceStatus: string;
+  id: string;
+  pharmacyRecord: PharmacyRecordCheck;
+  vendorCodes: ReadonlyArray<{ distributorId: number; distributorPharmacyCode: string }>;
+};
+
+/** The pharmacies already on file that a typed name or code finds, validated first. No distance: My Venues sends none. */
+export function searchVenuesOnFile(venues: readonly VenueOnFile[], query: string): NearbyPharmacy[] {
+  return orderNearbyPharmacies(venues
+    .filter((venue) => pharmacyAnswersSearch({ codes: venue.vendorCodes.map((line) => line.distributorPharmacyCode), name: venue.displayName }, query))
+    .map((venue): NearbyPharmacy => {
+      const validated = pharmacyStands(venue.evidenceStatus, venue.pharmacyRecord);
+      return {
+        address: venue.capturedAddress,
+        codes: venue.vendorCodes.map((line) => ({ code: line.distributorPharmacyCode, distributorId: line.distributorId })),
+        id: venue.id,
+        metres: null,
+        name: venue.displayName,
+        place: null,
+        source: "on_file",
+        standing: validated ? "Validated" : pharmacyRecordGapLabel(venue.pharmacyRecord) ?? "Not validated yet",
+        validated,
+      };
+    })
+    .sort((left, right) => left.name.localeCompare(right.name)));
+}
+
+/** Rows that hold one code are one shop: the first keeps its row and takes the codes of the others. */
+export function oneRowACode<T extends Pick<NearbyPharmacy, "codes">>(rows: readonly T[]): T[] {
+  const keyOf = (line: NearbyPharmacyCode) => distributorCodeMatchKey(line.distributorId, line.code);
+  const kept: T[] = [];
+  for (const row of rows) {
+    const keys = new Set(row.codes.map(keyOf));
+    const at = kept.findIndex((other) => other.codes.some((line) => keys.has(keyOf(line))));
+    if (at < 0) {
+      kept.push(row);
+      continue;
+    }
+    const held = new Set(kept[at].codes.map(keyOf));
+    kept[at] = { ...kept[at], codes: [...kept[at].codes, ...row.codes.filter((line) => !held.has(keyOf(line)))] };
+  }
+  return kept;
+}
+
+export type PharmacySearchPayload = {
+  /** More shops answer than are shown: he writes more of the name. */
+  hasMore: boolean;
+  pharmacies: NearbyPharmacy[];
+};
 
 /** The form's venue line, as far as a suggestion needs to read it. */
 export type NearbyVenueLine = {

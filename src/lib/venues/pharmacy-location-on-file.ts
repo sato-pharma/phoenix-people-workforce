@@ -11,6 +11,12 @@
  * address is used only when none of them knows the code. Records that disagree by more than a kilometre
  * are not one shop: then nobody knows, and the pin does not settle it either.
  *
+ * MARKETING ALONE reads what Customer potential counts as known too (owner, 24 Dec 2026, of the pharmacies it
+ * recommends: "if the location of the ph is here and the code then its validated no need to validate it again"):
+ * after the people above, the place a rep captured when he added the pharmacy to a customer by hand and the pin of a
+ * pharmacy whose code Phoenix matched; last of all, the point it offers the distributor's shop at. Direct Orders
+ * asks for none of them.
+ *
  * It only READS, apart from the pins it may ask Google for. Throws on a failed read.
  */
 
@@ -25,6 +31,7 @@ import {
 } from "@/lib/marketing-requests/pharmacy-on-record";
 import { PHARMACY_CODE_LINK_FAMILY, pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { chunk, dedupeIds, textOrNull } from "@/lib/phoenix-crm/server/db";
+import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import {
   customerKey,
@@ -33,6 +40,7 @@ import {
   type DistributorCustomer,
   type PinLookups,
 } from "@/lib/venues/distributor-address-pin-service";
+import { isLiveShopPoint, placesOfTwoShops, readSheetShopPoints, sheetShopKey, type SheetShopPoint } from "@/lib/venues/distributor-shop-points";
 
 type Row = Record<string, unknown>;
 
@@ -77,13 +85,13 @@ const codeId = (code: PharmacyCodeOnFile): string => `${code.distributor}::${cod
 const spellingsOf = (codes: readonly PharmacyCodeOnFile[]): string[] => codes.flatMap((code) => [code.key, code.key.padStart(10, "0")]);
 
 async function readIn(table: string, columns: string, column: string, ids: readonly string[]): Promise<Row[]> {
-  const rows: Row[] = [];
-  for (const part of chunk(dedupeIds(ids), 100)) {
+  // Four parts at a time: a whole area's shops are asked about at once, and one part after another took seconds.
+  const parts = await mapWithConcurrency(chunk(dedupeIds(ids), 100), 4, async (part) => {
     const read = await getSupabaseAdmin().from(table).select(columns).in(column, part);
     if (read.error) throw read.error;
-    rows.push(...((read.data ?? []) as unknown as Row[]));
-  }
-  return rows;
+    return (read.data ?? []) as unknown as Row[];
+  });
+  return parts.flat();
 }
 
 type Located = { code: PharmacyCodeOnFile; point: PharmacyLocationFound };
@@ -140,9 +148,26 @@ async function locatedInMarketing(codes: readonly PharmacyCodeOnFile[]): Promise
   });
 }
 
+/** The pharmacies on the reps' lists whose code a person wrote down. */
 async function locatedInPhoenixCrm(codes: readonly PharmacyCodeOnFile[]): Promise<Located[]> {
-  const crmCodes = await readIn("phoenix_crm_pharmacy_codes", "crm_customer_id, distributor, code_key", "code_key", codes.map((code) => code.key));
-  const crmIds = dedupeIds(crmCodes.map((row) => textOrNull(row.crm_customer_id)));
+  const written = await readIn("phoenix_crm_pharmacy_codes", "crm_customer_id, distributor, code_key", "code_key", codes.map((code) => code.key));
+  return placesOfCrmPharmacies(written.map((row) => ({
+    code: { distributor: String(row.distributor) as PharmacyRecordDistributor, key: String(row.code_key) },
+    crmCustomerId: String(row.crm_customer_id),
+  })));
+}
+
+/** The pharmacies on the reps' lists whose code Phoenix matched and saved (owner, 13 Nov 2026), nobody having typed one. */
+async function locatedThroughSavedLinks(codes: readonly PharmacyCodeOnFile[]): Promise<Located[]> {
+  const saved = await readIn("phoenix_crm_pharmacy_distributor_links", "crm_customer_id, distributor_code, customer_code, active", "customer_code", spellingsOf(codes));
+  return placesOfCrmPharmacies(saved.flatMap((row) => {
+    const distributor = row.active === false ? null : pharmacyCodeFamily(String(row.distributor_code ?? ""));
+    return distributor ? [{ code: { distributor, key: pharmacyCodeKey(String(row.customer_code ?? "")) }, crmCustomerId: String(row.crm_customer_id) }] : [];
+  }));
+}
+
+async function placesOfCrmPharmacies(crmCodes: ReadonlyArray<{ code: PharmacyCodeOnFile; crmCustomerId: string }>): Promise<Located[]> {
+  const crmIds = dedupeIds(crmCodes.map((row) => row.crmCustomerId));
   if (crmIds.length === 0) return [];
   const customers: Row[] = [];
   const places: Row[] = [];
@@ -177,15 +202,42 @@ async function locatedInPhoenixCrm(codes: readonly PharmacyCodeOnFile[]): Promis
     });
     if (!place) return [];
     const capturedAt = own.map((row) => String(row.captured_at ?? "")).sort().at(-1) || null;
-    return crmCodes.filter((row) => row.crm_customer_id === customer.id).map((row) => ({
-      code: { distributor: String(row.distributor) as PharmacyRecordDistributor, key: String(row.code_key) },
+    return crmCodes.filter((row) => row.crmCustomerId === customer.id).map((row) => ({
+      code: row.code,
       point: { address: place.address, capturedAt, latitude: place.lat, longitude: place.lng, source: "phoenix_crm" as const },
     }));
   });
 }
 
-/** The places a person gave, without those that stand on a sheet-address pin: those are the sheet speaking again. */
-function withoutPins(located: readonly Located[], pins: Iterable<AddressPin>): Located[] {
+/**
+ * The pharmacies reps added to a customer by hand on Customer potential, each with the reading the phone took there.
+ * Only those: a link chosen from the list carries another record's place, which is read from that record.
+ */
+async function locatedInCustomerPotential(codes: readonly PharmacyCodeOnFile[]): Promise<Located[]> {
+  const spellings = spellingsOf(codes);
+  if (spellings.length === 0) return [];
+  // One code to a box here: a link that carries two ("1581383/0001572095") was chosen from the list, never typed.
+  const columns: Record<PharmacyRecordDistributor, string> = { ibn_sina: "ibn_sina_code", pharma_overseas: "pharma_overseas_code" };
+  const reads = await Promise.all((Object.keys(columns) as PharmacyRecordDistributor[]).flatMap((distributor) =>
+    chunk(dedupeIds(spellings), 100).map(async (part) => {
+      const read = await getSupabaseAdmin()
+        .from("phoenix_crm_customer_pharmacy_links")
+        .select(`${columns[distributor]}, lat, lon, captured_at`)
+        .eq("source_kind", "manual")
+        .eq("is_test", false)
+        .is("removed_at", null)
+        .in(columns[distributor], part);
+      if (read.error) throw read.error;
+      return ((read.data ?? []) as unknown as Row[]).filter((row) => hasUsableLocation(row.lat, row.lon)).map((row) => ({
+        code: { distributor, key: pharmacyCodeKey(String(row[columns[distributor]] ?? "")) },
+        point: { address: null, capturedAt: textOrNull(row.captured_at), latitude: Number(row.lat), longitude: Number(row.lon), source: "phoenix_crm" as const },
+      }));
+    })));
+  return reads.flat();
+}
+
+/** The places a person gave, without those that stand on a point the sheet gave: those are the sheet speaking again. */
+function withoutPins(located: readonly Located[], pins: Iterable<{ latitude: number; longitude: number }>): Located[] {
   const pinned = [...pins];
   return located.filter(({ point }) => !pinned.some((pin) => pin.latitude === point.latitude && pin.longitude === point.longitude));
 }
@@ -193,21 +245,33 @@ function withoutPins(located: readonly Located[], pins: Iterable<AddressPin>): L
 /**
  * Which of these codes a PERSON already placed: on a Direct Orders venue, a validated Marketing pharmacy or a
  * rep's Phoenix CRM pharmacy. Asks Google nothing. A list that holds Google's point for a shop drops it for
- * these, because the place somebody stood at is already known and may be another one.
+ * these, because the place somebody stood at is already known and may be another one. `placeOf` is that place, or
+ * null where the people who stood there disagree.
+ *
+ * 🔴 A Marketing pharmacy standing on the shop's own Google point is not a person: read as one, it would keep that
+ * point for good and take the shop off Customer potential's list.
  */
-export async function codesPlacedByAPerson(codes: readonly PharmacyCodeOnFile[]): Promise<{ has(code: PharmacyCodeOnFile): boolean }> {
+export async function codesPlacedByAPerson(
+  codes: readonly PharmacyCodeOnFile[],
+): Promise<{ has(code: PharmacyCodeOnFile): boolean; placeOf(codes: readonly PharmacyCodeOnFile[]): PharmacyLocationFound | null }> {
   const asked = codes.filter((code) => code.key);
-  const placed = new Set<string>();
+  const placed = new Map<string, PharmacyLocationFound[]>();
   if (asked.length > 0) {
-    const [directOrders, marketing, crm, stored] = await Promise.all([
+    const [directOrders, marketing, crm, stored, shopPoints] = await Promise.all([
       locatedInDirectOrders(asked),
       locatedInMarketing(asked),
       locatedInPhoenixCrm(asked),
       loadDistributorAddressPins(customersOf(asked), { maxLookups: 0 }),
+      readSheetShopPoints(asked),
     ]);
-    for (const row of withoutPins([...directOrders, ...marketing, ...crm], stored.pins.values())) placed.add(codeId(row.code));
+    for (const row of withoutPins([...directOrders, ...marketing, ...crm], [...stored.pins.values(), ...shopPoints.values()])) {
+      placed.set(codeId(row.code), [...(placed.get(codeId(row.code)) ?? []), row.point]);
+    }
   }
-  return { has: (code) => placed.has(codeId(code)) };
+  return {
+    has: (code) => placed.has(codeId(code)),
+    placeOf: (wanted) => agreedLocation(wanted.flatMap((code) => placed.get(codeId(code)) ?? [])),
+  };
 }
 
 /** A code as every book of its company may hold it: the sheet says which of them really has it. */
@@ -223,11 +287,20 @@ const fromPin = (pin: AddressPin): PharmacyLocationFound => ({
   source: "distributor_address",
 });
 
+const fromShopPoint = (point: SheetShopPoint): PharmacyLocationFound => ({
+  address: point.address || null,
+  capturedAt: point.locatedAt,
+  latitude: point.latitude,
+  longitude: point.longitude,
+  source: "distributor_address",
+});
+
 /**
  * The location of each of these pharmacies, keyed by its own id; one nobody can place is left out.
  *
  * `except` names the records the asker reads itself, so its own row never answers it. A pharmacy nobody
- * knows may cost one Google lookup while `maxPinLookups` lasts; `asked` says how many were spent.
+ * knows may cost one Google lookup while `maxPinLookups` lasts; `asked` says how many were spent. Marketing
+ * (`except: "marketing"`) also reads what Customer potential knows, each only where nothing before it answered.
  */
 export async function findPharmacyLocations(
   pharmacies: ReadonlyArray<{ codes: readonly PharmacyCodeOnFile[]; id: string }>,
@@ -237,34 +310,52 @@ export async function findPharmacyLocations(
   const codes = [...new Map(pharmacies.flatMap((pharmacy) => pharmacy.codes).filter((code) => code.key).map((code) => [codeId(code), code])).values()];
   if (codes.length === 0) return { asked: 0, found };
 
-  const [elsewhere, inCrm, stored] = await Promise.all([
-    options.except === "marketing" ? locatedInDirectOrders(codes) : locatedInMarketing(codes),
+  const forMarketing = options.except === "marketing";
+  const [elsewhere, inCrm, stored, shopPoints, inPotential] = await Promise.all([
+    forMarketing ? locatedInDirectOrders(codes) : locatedInMarketing(codes),
     locatedInPhoenixCrm(codes),
     loadDistributorAddressPins(customersOf(codes), { maxLookups: 0 }),
+    readSheetShopPoints(codes),
+    forMarketing
+      ? Promise.all([locatedInCustomerPotential(codes), locatedThroughSavedLinks(codes)]).then((found) => found.flat())
+      : Promise.resolve([] as Located[]),
   ]);
-  // A Marketing pharmacy may itself stand on a pin. It is then the sheet's address speaking, not somebody
-  // who stood there, and it must not outrank a real visit or be reported as one.
-  const visited = withoutPins([...elsewhere, ...inCrm], stored.pins.values());
+  // A Marketing pharmacy may itself stand on a pin or on a shop's point. It is then the sheet's address speaking,
+  // not somebody who stood there, and it must not outrank a real visit or be reported as one.
+  const sheetPoints = [...stored.pins.values(), ...shopPoints.values()];
+  const visited = withoutPins([...elsewhere, ...inCrm], sheetPoints);
+  const knownToPotential = withoutPins(inPotential, sheetPoints);
 
   const unplaced: Array<{ codes: readonly PharmacyCodeOnFile[]; id: string }> = [];
   for (const pharmacy of pharmacies) {
     const ids = new Set(pharmacy.codes.map(codeId));
-    const points = visited.filter((row) => ids.has(codeId(row.code))).map((row) => row.point);
-    if (points.length === 0) {
+    const pointsIn = (located: readonly Located[]) => located.filter((row) => ids.has(codeId(row.code))).map((row) => row.point);
+    const points = pointsIn(visited);
+    const known = points.length > 0 ? points : pointsIn(knownToPotential);
+    if (known.length === 0) {
       unplaced.push(pharmacy);
       continue;
     }
-    const agreed = agreedLocation(points);
+    const agreed = agreedLocation(known);
     if (agreed) found.set(pharmacy.id, agreed);
   }
 
-  const wanted = unplaced.flatMap((pharmacy) => customersOf(pharmacy.codes.filter((code) => code.key)));
+  const livePointsOf = (pharmacy: { codes: readonly PharmacyCodeOnFile[] }) =>
+    pharmacy.codes.flatMap((code) => shopPoints.get(sheetShopKey(code.distributor, code.key)) ?? []).filter((point) => isLiveShopPoint(point));
+  // Two branches Google gave one spot: which of them stands there is unknown, so the spot places neither.
+  const shared = forMarketing ? await placesOfTwoShops(unplaced.flatMap(livePointsOf).map((point) => point.placeId)) : new Set<string>();
+  const shopPointsOf = (pharmacy: { codes: readonly PharmacyCodeOnFile[] }) =>
+    forMarketing ? livePointsOf(pharmacy).filter((point) => !shared.has(point.placeId)) : [];
+  // A shop Customer potential already placed costs no lookup.
+  const wanted = unplaced
+    .filter((pharmacy) => shopPointsOf(pharmacy).length === 0)
+    .flatMap((pharmacy) => customersOf(pharmacy.codes.filter((code) => code.key)));
   const { asked, pins } = options.maxPinLookups > 0 && wanted.length > 0
     ? await loadDistributorAddressPins(wanted, { lookups: options.lookups, maxLookups: options.maxPinLookups })
     : { asked: 0, pins: stored.pins };
   for (const pharmacy of unplaced) {
-    const points = customersOf(pharmacy.codes).flatMap((customer) => pins.get(customerKey(customer)) ?? []).map(fromPin);
-    const agreed = agreedLocation(points);
+    const points = customersOf(pharmacy.codes).flatMap((customer) => pins.get(customerKey(customer)) ?? stored.pins.get(customerKey(customer)) ?? []).map(fromPin);
+    const agreed = agreedLocation(points.length > 0 ? points : shopPointsOf(pharmacy).map(fromShopPoint));
     if (agreed) found.set(pharmacy.id, agreed);
   }
   return { asked, found };

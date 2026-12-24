@@ -211,10 +211,12 @@ import {
   checkPharmacyOnRecord,
   hasUsableLocation,
   MARKETING_PHARMACY_ON_RECORD_NOTE,
+  pharmacyRecordDistributor,
   pharmacyRecordGapSentence,
   pharmacyStands,
   type PharmacyRecordCheck,
 } from "@/lib/marketing-requests/pharmacy-on-record";
+import { pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { resolveCanonicalActorHrId } from "@/lib/auth/canonical-actor";
 import { viewerMayReopenMarketingRequests } from "@/lib/marketing-requests/reopen-rule";
 import { canCancelMarketingRequest } from "@/lib/marketing-requests/cancel";
@@ -7104,6 +7106,34 @@ export async function updateMarketingControlWorkflowStep(
   return mapWorkflowStep(result.data as MarketingWorkflowStepDbRow);
 }
 
+/**
+ * Where each NEW pharmacy with no capture stands, by its Ibn Sina or POS code, as the end of the save will place it
+ * (`pharmacy-on-record-service.ts`). Only to choose the doctor's clinic: nothing is written from it, Google is asked
+ * nothing, and a failed read answers nothing.
+ */
+async function locateUncapturedPharmacies(
+  pharmacies: ReadonlyArray<NormalizedMarketingValidationPharmacy>,
+): Promise<Map<NormalizedMarketingValidationPharmacy, { latitude: number; longitude: number }>> {
+  const asked = pharmacies.flatMap((pharmacy, index) => {
+    const codes = pharmacy.existingPharmacyId || pharmacy.capturedLatitude !== null
+      ? []
+      : pharmacy.vendorCodes.flatMap((line) => {
+        const distributor = pharmacyRecordDistributor(line.distributorId);
+        return distributor ? [{ distributor, key: pharmacyCodeKey(line.normalizedPharmacyCode) }] : [];
+      });
+    return codes.length > 0 ? [{ codes, id: String(index) }] : [];
+  });
+  if (asked.length === 0) return new Map();
+  try {
+    const { findPharmacyLocations } = await import("@/lib/venues/pharmacy-location-on-file");
+    const { found } = await findPharmacyLocations(asked, { except: "marketing", maxPinLookups: 0 });
+    return new Map([...found].map(([index, point]) => [pharmacies[Number(index)], { latitude: point.latitude, longitude: point.longitude }]));
+  } catch (error) {
+    console.error("[marketing-validation] the locations on file could not be read; the doctor's newest clinic is taken", error);
+    return new Map();
+  }
+}
+
 export async function createMarketingValidationRecord(
   input: MarketingValidationInput,
   access: AccessContext,
@@ -7522,14 +7552,19 @@ export async function createMarketingValidationRecord(
     if (waiting.length > 0) {
       const { buildCrmProofEvidence, loadCrmDoctorProofs } = await import("@/lib/marketing-requests/crm-doctor-proof-service");
       const proofs = await loadCrmDoctorProofs(access, waiting.map((entry) => linkedDoctor(entry) as string), doctorPickReach);
+      // A pharmacy added with its location on file brings no capture (owner, 24 Dec 2026). Where a doctor has several
+      // clinics the location says which one it serves; unread, the newest clinic stands as before.
+      const severalClinics = waiting.filter((entry) => (proofs.get(linkedDoctor(entry) as string) ?? []).length > 1);
+      const placedByCode = await locateUncapturedPharmacies(severalClinics.flatMap((entry) => entry.pharmacies));
       for (const entry of waiting) {
         const evidence = await buildCrmProofEvidence({
           customerName: entry.displayName,
           pharmacies: proofOnly?.nearPharmacies ?? entry.pharmacies.map((pharmacy) => {
             const onFile = pharmacy.existingPharmacyId ? reusedPharmacyRows.get(pharmacy.existingPharmacyId) : null;
+            const known = placedByCode.get(pharmacy);
             return {
-              latitude: pharmacy.capturedLatitude ?? onFile?.captured_latitude ?? null,
-              longitude: pharmacy.capturedLongitude ?? onFile?.captured_longitude ?? null,
+              latitude: pharmacy.capturedLatitude ?? onFile?.captured_latitude ?? known?.latitude ?? null,
+              longitude: pharmacy.capturedLongitude ?? onFile?.captured_longitude ?? known?.longitude ?? null,
             };
           }),
           proofs: proofs.get(linkedDoctor(entry) as string) ?? [],
