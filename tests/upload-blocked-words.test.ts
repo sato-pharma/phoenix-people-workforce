@@ -33,6 +33,8 @@ export function runUploadBlockedWordsTests() {
   assert.doesNotMatch(screen, /Mapping tab/, "no other line on the screen sends him there");
   assert.match(screen, /customers\.length > 0 \? \(\s*<ExportXlsxButton/, "the template button is still shown for customers alone; if that changes, so must the words");
 
+  assert.match(screen, /exclCount > 0 \? `Exclude \$\{exclCount\}` : "Save mappings"/, "with nothing picked yet the button never offers to exclude nothing");
+
   // Where the words send the filled template: that tab, that button, and the import that reads the sheet.
   const mapping = readFileSync("src/components/sales/mapping-database-workspace.tsx", "utf8");
   const [page, tab, button] = CUSTOMER_FIX_IMPORT.split(" → ");
