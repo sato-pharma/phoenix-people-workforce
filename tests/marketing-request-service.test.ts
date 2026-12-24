@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { countNotReadLabel, countOrDash } from "@/components/employee-portal/read-count";
 import { createAccessContext } from "@/lib/auth/permissions";
 import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import {
@@ -1644,6 +1645,24 @@ export async function runMarketingRequestServiceTests() {
     /Not submitted yet/,
     "a request with no approval chain must say so rather than render an empty tracking cell",
   );
+
+  // A zero nobody read says "there are none". Three marketing lists drew 0 in every box while they
+  // loaded, and again after a failed read, over an "empty list" sentence (found 24 Dec 2026).
+  assert.equal(countOrDash(false, 0), "—", "a count that was not read is a dash, never a zero");
+  assert.equal(countOrDash(true, 0), 0, "a zero that WAS read is a real zero and stays one");
+  assert.equal(countNotReadLabel(true), "Loading…");
+  assert.equal(countNotReadLabel(false), "Could not be counted", "a failed read never looks like it is still loading");
+  for (const [name, path] of [
+    ["All Marketing Requests", "src/components/employee-portal/marketing-all-requests.tsx"],
+    ["Marketing Customer Database", "src/components/employee-portal/marketing-customer-database.tsx"],
+    ["Validated Customers", "src/components/marketing-requests/validated-customer-register.tsx"],
+  ]) {
+    const page = source(path);
+    assert.doesNotMatch(page, /value=\{(?:workspace\.summary\.|duplicateCount)/, `${name}: a number box shows a count only through countOrDash`);
+    assert.doesNotMatch(page, /\(\{workspace\.summary\./, `${name}: a tab's count goes through countOrDash too`);
+    assert.equal(page.match(/setLoaded\(null\)/g)?.length, 2, `${name}: both ways a read can fail leave the list unread, not empty`);
+    assert.match(page, /title="Could not be loaded"/, `${name}: a failed read never says the list is empty`);
+  }
 
   /* ---------------------------------------------------------------------- */
   /* Archived / imported must stay OFF the live register (owner, 2026-08-03). */
