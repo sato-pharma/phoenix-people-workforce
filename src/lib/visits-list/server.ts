@@ -4,7 +4,8 @@
  * WHO MAY RUN IT ON WHOM IS BORROWED, NEVER REWRITTEN. The audience and the scope are Field Activity's
  * (`src/lib/field-activity/access.ts`): the National Sales, Regional, District, Product and Group
  * Product Managers, the SFE Manager, the CEO and the Super Admin, each over the people their org tree
- * gives them — and never the Medical Rep (Phoenix CRM golden rule #1: the rep's app is blind). A second
+ * gives them — and the Medical Rep over himself alone (owner, 24 Dec 2026), on rows that hold no distance, flag or
+ * capture timing for anyone (Phoenix CRM golden rule #1: the rep's app is blind). A second
  * answer to "whom may this viewer see" would drift from that one quietly; this file asks the same one.
  *
  * WHOSE VISITS. A visit belongs to the person when he logged it (`rep_hr_id`), when he was the manager
@@ -28,12 +29,16 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { leaversInScope, visitsReportPeople, type VisitsReportPerson } from "@/lib/visits-list/people";
 import {
   brickOptions,
+  chosenBrickLabel,
   countByList,
   filterVisitsReportRows,
+  listFigures,
   shapeVisitsReportRow,
   sortVisitsReportRows,
   type BrickOption,
   type ListCounts,
+  type ListFigure,
+  type VisitsReportList,
   type VisitsReportQuery,
   type VisitsReportRow,
   type VisitsReportSource,
@@ -49,8 +54,8 @@ export async function loadVisitsReportPeople(access: FieldActivityAccess): Promi
 export type VisitsReport = {
   person: VisitsReportPerson;
   query: VisitsReportQuery;
-  /** Every visit in the range before the brick and list filters — the brick options come from these. */
-  allCounts: ListCounts;
+  /** Each list over the range and the brick, whichever list is on screen — the three figures the reader switches by. */
+  lists: Record<VisitsReportList, ListFigure>;
   bricks: BrickOption[];
   /** The rows after the filters, in the order the days happened. */
   rows: VisitsReportRow[];
@@ -233,6 +238,7 @@ export async function loadVisitsReport(access: FieldActivityAccess, query: Visit
       comment: visit.comment,
       companions: others,
       copiedFromOldCrm: Boolean(visit.imported_from_ireports360_at),
+      customerId: visit.customer_id,
       customerName: customer?.name ?? null,
       detailComment: visit.detail_comment,
       grade: customer?.grade ?? null,
@@ -257,10 +263,10 @@ export async function loadVisitsReport(access: FieldActivityAccess, query: Visit
   const rows = filterVisitsReportRows(all, query);
   const bricks = brickOptions(all);
   return {
-    allCounts: countByList(all),
-    brickLabel: query.brick ? bricks.find((option) => option.key === query.brick)?.label ?? null : null,
+    brickLabel: chosenBrickLabel(query.brick, bricks),
     bricks,
     counts: countByList(rows),
+    lists: listFigures(filterVisitsReportRows(all, { brick: query.brick, list: null })),
     person,
     query,
     rows,

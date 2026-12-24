@@ -719,6 +719,7 @@ export function runEmployeePortalNavigationTests() {
       showFingerprintReportTab: groupProductManagerDefault.showFingerprintReportTab,
       showDoubleVisitReportTab: groupProductManagerDefault.showDoubleVisitReportTab,
       showFieldActivityTab: groupProductManagerDefault.showFieldActivityTab,
+      showVisitsReportTab: groupProductManagerDefault.showVisitsReportTab,
       showDirectOrdersTab: groupProductManagerDefault.showDirectOrdersTab,
       showMarketingAllRequestsTab: groupProductManagerDefault.showMarketingAllRequestsTab,
       showMarketingCeoApprovalsTab: groupProductManagerDefault.showMarketingCeoApprovalsTab,
@@ -726,7 +727,7 @@ export function runEmployeePortalNavigationTests() {
       showSatoslimTab: groupProductManagerDefault.showSatoslimTab,
     },
     groupProductManagerDefault,
-    "Marketing Manager sidebar visibility must mimic Group Product Manager (apart from the hidden Incentive tab, the Attendance Analytics tab, the Double Visit Report and Field Activity tabs, Direct Orders submit/report, the company-wide All Marketing Requests register, the line-scoped Phoenix CRM grid, and the confidential Satoslim Online Sales)",
+    "Marketing Manager sidebar visibility must mimic Group Product Manager (apart from the hidden Incentive tab, the Attendance Analytics tab, the Double Visit Report, Field Activity and Visits Report tabs, Direct Orders submit/report, the company-wide All Marketing Requests register, the line-scoped Phoenix CRM grid, and the confidential Satoslim Online Sales)",
   );
   // Satoslim Online Sales (owner, 6 and 7 Dec 2026): a confidential product — the Marketing Manager is one of its
   // seats, a Group Product Manager is not (src/lib/satoslim-orders/access.ts).

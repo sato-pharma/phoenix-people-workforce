@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Download, Search } from "lucide-react";
+import { useState, useTransition } from "react";
+import { ChevronDown, Download, Loader2, Search } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -12,6 +12,8 @@ import {
   phxFieldMessageClassName,
   phxLabelClassName,
 } from "@/components/ui/form-tokens";
+import { cn } from "@/lib/utils";
+import { visitsReportHref } from "@/lib/visits-list/href";
 
 export type VisitsReportFilterPerson = { hrId: string; label: string };
 export type VisitsReportFilterBrick = { key: string; label: string };
@@ -27,6 +29,8 @@ export function VisitsReportFilters({
   initial,
   maxDays,
   people,
+  personLabel,
+  startOpen,
 }: {
   basePath: string;
   bricks: VisitsReportFilterBrick[];
@@ -34,7 +38,11 @@ export function VisitsReportFilters({
   exportHref: string | null;
   initial: { person: string; from: string; to: string; brick: string; list: string };
   maxDays: number;
+  /** Whom the box offers. Empty when there is nobody left to choose: a rep on his own visits, a team that is all one-tap names. */
   people: VisitsReportFilterPerson[];
+  personLabel: string;
+  /** On a phone the boxes stay folded under one button once a report is on screen, so the visits come first. */
+  startOpen: boolean;
 }) {
   const router = useRouter();
   const [person, setPerson] = useState(initial.person);
@@ -42,12 +50,15 @@ export function VisitsReportFilters({
   const [to, setTo] = useState(initial.to);
   // The brick list belongs to the person on screen, so a new person starts on every brick.
   const [brick, setBrick] = useState(initial.brick);
-  const [list, setList] = useState(initial.list);
   const [message, setMessage] = useState<string | null>(null);
+  const [open, setOpen] = useState(startOpen);
+  const pickPerson = people.length > 0;
+  const listed = people.some((entry) => entry.hrId === person);
+  const [loading, startLoading] = useTransition();
 
   const personChanged = person !== initial.person;
   // The Excel link is the report ON SCREEN; once a filter moves, it would download something else.
-  const dirty = personChanged || from !== initial.from || to !== initial.to || brick !== initial.brick || list !== initial.list;
+  const dirty = personChanged || from !== initial.from || to !== initial.to || brick !== initial.brick;
 
   function show() {
     if (!person) {
@@ -68,46 +79,54 @@ export function VisitsReportFilters({
       return;
     }
     setMessage(null);
-    const params = new URLSearchParams({ from, person, to });
-    if (brick && !personChanged) params.set("brick", brick);
-    if (list) params.set("list", list);
-    router.push(`${basePath}?${params.toString()}`);
+    // The list on screen (AM, PM or Pharmacy) is chosen on the figures below, so it is carried, not asked for here.
+    const href = visitsReportHref(basePath, { brick: personChanged ? "" : brick, from, list: initial.list, person, to });
+    startLoading(() => router.push(href, { scroll: false }));
   }
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <label className="block">
-          <span className={phxLabelClassName}>Person</span>
-          <SearchableSelect
-            noResultsText="Nobody by that name in your team"
-            onValueChange={(value) => {
-              setPerson(value);
-              setBrick("");
-            }}
-            placeholder="Type a name"
-            value={person}
-          >
-            <option value="">Choose a person</option>
-            {people.map((entry) => (
-              <option key={entry.hrId} value={entry.hrId}>
-                {entry.label}
-              </option>
-            ))}
-          </SearchableSelect>
-        </label>
-        <label className="block">
+    <div className="flex flex-col gap-3">
+      <button
+        aria-expanded={open}
+        className={cn(phxButtonGhostClassName, "h-11 w-full justify-between sm:hidden")}
+        onClick={() => setOpen((value) => !value)}
+        type="button"
+      >
+        Other dates, a brick or Excel
+        <ChevronDown aria-hidden className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+      </button>
+      <div className={cn("grid-cols-2 gap-x-3 gap-y-4 sm:grid sm:gap-x-4 lg:grid-cols-12", open ? "grid" : "hidden")}>
+        {pickPerson ? (
+          <label className="col-span-2 block min-w-0 lg:col-span-6">
+            <span className={phxLabelClassName}>{personLabel}</span>
+            <SearchableSelect
+              noResultsText="Nobody by that name in your team"
+              onValueChange={(value) => {
+                // Clearing the box goes back to whoever is on screen, never to nobody.
+                setPerson(value || initial.person);
+                setBrick(value ? "" : initial.brick);
+              }}
+              placeholder="Type a name"
+              value={listed ? person : ""}
+            >
+              <option value="">Choose a person</option>
+              {people.map((entry) => (
+                <option key={entry.hrId} value={entry.hrId}>
+                  {entry.label}
+                </option>
+              ))}
+            </SearchableSelect>
+          </label>
+        ) : null}
+        <label className={`block min-w-0 ${pickPerson ? "lg:col-span-3" : "lg:col-span-2"}`}>
           <span className={phxLabelClassName}>From</span>
           <Input onChange={(event) => setFrom(event.target.value)} type="date" value={from} />
         </label>
-        <label className="block">
+        <label className={`block min-w-0 ${pickPerson ? "lg:col-span-3" : "lg:col-span-2"}`}>
           <span className={phxLabelClassName}>To</span>
           <Input onChange={(event) => setTo(event.target.value)} type="date" value={to} />
         </label>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <label className="block">
+        <label className={`col-span-2 block min-w-0 ${pickPerson ? "lg:col-span-6" : "lg:col-span-4"}`}>
           <span className={phxLabelClassName}>Brick</span>
           <SearchableSelect
             disabled={personChanged || bricks.length === 0}
@@ -124,22 +143,13 @@ export function VisitsReportFilters({
             ))}
           </SearchableSelect>
         </label>
-        <label className="block">
-          <span className={phxLabelClassName}>List</span>
-          <SearchableSelect onValueChange={setList} placeholder="AM, PM and Pharmacy" value={list}>
-            <option value="">AM, PM and Pharmacy</option>
-            <option value="AM">AM only</option>
-            <option value="PM">PM only</option>
-            <option value="Pharmacy">Pharmacy only</option>
-          </SearchableSelect>
-        </label>
-        <div className="flex flex-wrap items-end gap-3">
-          <button className={phxButtonPrimaryClassName} onClick={show} type="button">
-            <Search className="h-4 w-4" />
-            Show visits
+        <div className={`col-span-2 flex flex-wrap items-end gap-2.5 ${pickPerson ? "lg:col-span-6" : "lg:col-span-4"}`}>
+          <button className={cn(phxButtonPrimaryClassName, "h-10 flex-1 justify-center sm:flex-none")} disabled={loading} onClick={show} type="button">
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+            {loading ? "Reading the visits" : "Show visits"}
           </button>
           {exportHref && !dirty ? (
-            <a className={phxButtonGhostClassName} download href={exportHref}>
+            <a className={cn(phxButtonGhostClassName, "h-10 flex-1 justify-center sm:flex-none")} download href={exportHref}>
               <Download className="h-4 w-4" />
               Excel
             </a>
@@ -147,7 +157,7 @@ export function VisitsReportFilters({
         </div>
       </div>
 
-      {personChanged ? <p className="text-xs text-slate-500">Press Show visits to load this person; their bricks appear after.</p> : null}
+      {personChanged && person ? <p className="text-xs text-slate-500">Press Show visits to load this person. Their bricks appear after.</p> : null}
       {message ? (
         <p className={phxFieldMessageClassName} role="alert">
           {message}

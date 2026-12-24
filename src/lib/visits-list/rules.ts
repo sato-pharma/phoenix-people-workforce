@@ -9,7 +9,7 @@
  *
  * WHAT IT PRINTS IS THE WORK, NEVER AN INTEGRITY SIGNAL. Customer, place, who went, products, the
  * comment, the objection and the next step — the rep's own work, which every manager above him reads
- * whole. No distance, flag, accuracy, dwell or capture timing: those keep their tiers in
+ * whole and he reads himself (owner, 24 Dec 2026). No distance, flag, accuracy, dwell or capture timing: those keep their tiers in
  * `src/lib/crm/phoenix-visit-detail.ts` and this report has no reason to touch them.
  *
  * AM · PM · PHARMACIES ARE THREE COUNTS APART (golden rule, `.claude/rules/crm.md`). The summary never
@@ -19,8 +19,10 @@
  */
 
 import type { ExportColumn, ExportRow } from "@/lib/export/table-workbook";
+import { polishAddress, polishAddressText } from "@/lib/crm/address-polish";
+import { addDaysIso } from "@/lib/crm/dates";
 import { cairoWallClock } from "@/lib/format/cairo-zone";
-import { VISIT_DAY_CUTOFF_HOURS } from "@/lib/phoenix-crm/calendar";
+import { monthEndOf, monthStartOf, VISIT_DAY_CUTOFF_HOURS } from "@/lib/phoenix-crm/calendar";
 import { phoenixVisitKindLabel } from "@/lib/phoenix-crm/visit-kind-labels";
 import { isVisitNextStep, isVisitObjection, visitNextStepLabel, visitObjectionLabel } from "@/lib/phoenix-crm/visit-outcome";
 
@@ -78,9 +80,26 @@ export function resolveVisitsReportQuery(raw: {
   return { days, ok: true, query: { brick, fromIso, list, personHrId, toIso } };
 }
 
+export type VisitsReportPreset = { key: string; label: string; fromIso: string; toIso: string };
+
+/** The date ranges people ask for, one tap each. Every one ends on or before today and fits the cap. */
+export function visitsReportPresets(todayIso: string): VisitsReportPreset[] {
+  const month = monthStartOf(todayIso);
+  const lastMonthEnd = addDaysIso(month, -1);
+  const lastMonth = monthStartOf(lastMonthEnd);
+  return [
+    { fromIso: todayIso, key: "today", label: "Today", toIso: todayIso },
+    { fromIso: addDaysIso(todayIso, -6), key: "last-7", label: "Last 7 days", toIso: todayIso },
+    { fromIso: month, key: "month", label: "This month", toIso: todayIso },
+    { fromIso: lastMonth, key: "last-month", label: "Last month", toIso: monthEndOf(lastMonth) },
+    { fromIso: monthStartOf(addDaysIso(lastMonth, -1)), key: "three-months", label: "Last 3 months", toIso: todayIso },
+  ];
+}
+
 /** One visit as the database gave it, already joined to its customer, place and people. */
 export type VisitsReportSource = {
   id: string;
+  customerId: string | null;
   visitDate: string;
   capturedAt: string | null;
   listType: string | null;
@@ -114,13 +133,21 @@ export type VisitsReportRow = {
   time: string;
   list: VisitsReportList | null;
   listLabel: string;
+  /** Tells two customers of one name apart when customers are counted; never printed. */
+  customerKey: string;
   customer: string;
   speciality: string;
   grade: string;
   brickKey: string;
   brick: string;
+  /** The address as a person reads it, with its area — the sheet's one cell. */
   place: string;
+  /** The same address in its parts, for the screen: an Arabic part and an English one each keep their own direction. */
+  addressParts: string[];
+  area: string;
   visit: string;
+  /** The visit's kind as stored, for the mark beside it; null when the visit names none. */
+  kind: string | null;
   withWhom: string;
   products: string;
   comment: string;
@@ -163,6 +190,9 @@ function joinParts(parts: Array<string | null | undefined>, separator = " — ")
   return parts.map((part) => clean(part)).filter(Boolean).join(separator);
 }
 
+/** The rep's own answer when the doctor raised nothing: it stands alone, never as "Objection: No objection". */
+export const NO_OBJECTION_LABEL = visitObjectionLabel("none");
+
 function objectionText(objection: string | null, note: string | null): string {
   const key = clean(objection);
   // "none" is the rep tapping "No objection" — an answer, printed as the app words it.
@@ -183,21 +213,27 @@ export function shapeVisitsReportRow(source: VisitsReportSource): VisitsReportRo
   const brick = clean(source.brickName);
   const kind = phoenixVisitKindLabel(source.kind) ?? (source.copiedFromOldCrm ? "Old CRM visit" : "Visit");
   return {
+    addressParts: polishAddress(source.address),
+    area: clean(source.areaName),
     brick: brick || NO_BRICK_LABEL,
     brickKey: brick || NO_BRICK_KEY,
     comment: joinParts([source.comment, source.detailComment]),
     customer: clean(source.customerName) || clean(source.pharmacyName) || "Customer not recorded",
+    customerKey: clean(source.customerId) || clean(source.customerName) || clean(source.pharmacyName) || source.id,
     date: source.visitDate,
     grade: clean(source.grade),
     id: source.id,
+    kind: clean(source.kind) || null,
     list,
     listLabel: list ?? clean(source.listType),
     nextStep: nextStepText(source.nextStep, source.nextStepOn),
     objection: objectionText(source.objection, source.objectionNote),
-    place: joinParts([source.address, source.areaName], " · "),
+    // Google's own string opens with a code ("P747+RHG") and ends in a postal code and "Egypt": none of it is a place.
+    place: joinParts([polishAddressText(source.address), source.areaName], " · "),
     products: (source.products ?? []).filter((entry) => typeof entry === "string" && entry.trim()).join(", "),
     speciality: clean(source.speciality),
-    time: cairoClock(source.capturedAt),
+    // A visit copied from the old CRM carries that day's midnight as its instant, not a clock anybody read: no time.
+    time: source.copiedFromOldCrm ? "" : cairoClock(source.capturedAt),
     visit: joinParts([kind, source.isUnplanned ? "off plan" : null], " · "),
     weekday: weekdayOf(source.visitDate),
     withWhom: joinParts([source.repName, ...source.companions], ", "),
@@ -206,17 +242,18 @@ export function shapeVisitsReportRow(source: VisitsReportSource): VisitsReportRo
 
 /**
  * Where a row sits inside its visit day. The day turns over at 02:00 Cairo (calendar.ts), so a clock
- * before that is the END of the day, after 23:59; a row with no time (a copied visit) comes last.
+ * before that is the END of the day, after 23:59; a row with no time (a copied visit) comes last, AM before PM
+ * before Pharmacy.
  */
-function orderInDay(time: string): string {
-  if (!time) return "2";
+function orderInDay({ list, time }: Pick<VisitsReportRow, "list" | "time">): string {
+  if (!time) return `2${list ? VISITS_REPORT_LISTS.indexOf(list) : VISITS_REPORT_LISTS.length}`;
   return Number(time.slice(0, 2)) < VISIT_DAY_CUTOFF_HOURS ? `1${time}` : `0${time}`;
 }
 
 /** Newest first would hide the start of the period; a report reads in the order the days happened. */
 export function sortVisitsReportRows(rows: VisitsReportRow[]): VisitsReportRow[] {
   return [...rows].sort((left, right) =>
-    left.date === right.date ? orderInDay(left.time).localeCompare(orderInDay(right.time)) : left.date.localeCompare(right.date),
+    left.date === right.date ? orderInDay(left).localeCompare(orderInDay(right)) : left.date.localeCompare(right.date),
   );
 }
 
@@ -237,6 +274,50 @@ export function countByList(rows: readonly VisitsReportRow[]): ListCounts {
   const counts = emptyCounts();
   for (const row of rows) if (row.list) counts[row.list] += 1;
   return counts;
+}
+
+export type ListFigure = { visits: number; customers: number };
+
+/** Each list's visits and the different customers behind them, apart. A customer seen twice is one customer. */
+export function listFigures(rows: readonly VisitsReportRow[]): Record<VisitsReportList, ListFigure> {
+  const customers: Record<VisitsReportList, Set<string>> = { AM: new Set(), PM: new Set(), Pharmacy: new Set() };
+  const counts = countByList(rows);
+  for (const row of rows) if (row.list) customers[row.list].add(row.customerKey);
+  return {
+    AM: { customers: customers.AM.size, visits: counts.AM },
+    PM: { customers: customers.PM.size, visits: counts.PM },
+    Pharmacy: { customers: customers.Pharmacy.size, visits: counts.Pharmacy },
+  };
+}
+
+export type VisitsReportDay = { date: string; weekday: string; counts: ListCounts; rows: VisitsReportRow[] };
+
+/** The rows under their days, in the order they came: a day is said once, with its own three figures. */
+export function groupVisitsReportDays(rows: readonly VisitsReportRow[]): VisitsReportDay[] {
+  const days: VisitsReportDay[] = [];
+  for (const row of rows) {
+    const open = days.at(-1);
+    if (open?.date === row.date) open.rows.push(row);
+    else days.push({ counts: emptyCounts(), date: row.date, rows: [row], weekday: row.weekday });
+  }
+  for (const day of days) day.counts = countByList(day.rows);
+  return days;
+}
+
+/** "AM 2 · PM 9": a day's figures without its zeros. */
+export function dayCountsSentence(counts: ListCounts): string {
+  return VISITS_REPORT_LISTS.filter((list) => counts[list] > 0)
+    .map((list) => `${list} ${counts[list]}`)
+    .join(" · ");
+}
+
+/**
+ * The chosen brick's name. A brick with no visit in these dates is still the filter in force, so it is named as
+ * chosen: "Every brick" above an empty list would be untrue.
+ */
+export function chosenBrickLabel(brick: string | null, options: readonly BrickOption[]): string | null {
+  if (!brick) return null;
+  return options.find((option) => option.key === brick)?.label ?? (brick === NO_BRICK_KEY ? NO_BRICK_LABEL : brick);
 }
 
 /** Every brick the person visited in the range, busiest first — the brick filter's own options. */
