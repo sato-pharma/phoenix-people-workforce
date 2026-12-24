@@ -37,6 +37,7 @@
 
 import { AGREE_METERS, specialityFamily } from "@/lib/phoenix-crm/customer-match-groups";
 import { distanceMeters } from "@/lib/phoenix-crm/geo";
+import type { LookalikeVisitNote } from "@/lib/phoenix-crm/line-lookalike-visits";
 import {
   areLineTwins,
   compareAnchors,
@@ -190,6 +191,8 @@ export type LineLookalikeRow = {
   region: string | null;
   areaName: string | null;
   waiting: LineLookalikeSide;
+  /** The first row's own visits against the other line's places, one note per person (owner, 2026-12-24). */
+  visitNotes: LookalikeVisitNote[];
   source: LineLookalikeSource;
 };
 

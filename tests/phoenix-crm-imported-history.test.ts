@@ -201,6 +201,9 @@ export function runPhoenixCrmImportedHistoryTests() {
     "src/lib/phoenix-crm/server/double-visit-plans.ts": 1,
     "src/lib/phoenix-crm/server/insight-reports.ts": 1,
     "src/lib/phoenix-crm/server/integrity-board.ts": 2,
+    // The "Same customer, other line" card (owner, 2026-12-24) shows the Super Admin how near a customer's visits were to
+    // another line's place. It informs and judges nobody, so a copied visit is shown on purpose, marked "(old CRM)".
+    "src/lib/phoenix-crm/server/line-lookalikes.ts": 1,
     "src/lib/phoenix-crm/server/list.ts": 2,
     "src/lib/phoenix-crm/server/manager-customer-marks.ts": 1,
     "src/lib/phoenix-crm/server/manager-plan-report.ts": 1,

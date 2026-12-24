@@ -28,6 +28,7 @@ import { countText } from "@/components/phoenix-crm/format";
 import { CrmPhotoThumb } from "@/components/phoenix-crm/photo";
 import { CrmButton, CrmFacts, CrmLoadError, CrmLoading, CrmNote, CrmPill, CrmShowMore, CrmStat, CrmStatGrid } from "@/components/phoenix-crm/ui";
 import { PLACE_CHECK_PHOTO_CLASS, PlaceInUseEvidence } from "@/components/phoenix-crm/validated-place-list";
+import type { LookalikeVisitNote } from "@/lib/phoenix-crm/line-lookalike-visits";
 import type { LineLookalikeBoard, LineLookalikePlace, LineLookalikeRow, LineLookalikeSide, LineLookalikeSource } from "@/lib/phoenix-crm/line-lookalikes";
 import { TRUSTED_POINT_NO_PHOTO } from "@/lib/phoenix-crm/trusted-point-rules";
 import { matchesValidationReviewFilters, type ValidationReviewFilters } from "@/lib/phoenix-crm/validation-review-filters";
@@ -71,6 +72,32 @@ function SideCard({ heading, side, children }: { heading: string; side: LineLook
       </p>
       {side.speciality ? <p className="break-words text-xs text-slate-500">{side.speciality}</p> : null}
       {children}
+    </div>
+  );
+}
+
+/**
+ * How near this row's own visits were to the place the other line validated (owner, 2026-12-24: "Add the
+ * visits"). A visit by somebody who does not hold the list now stands under its own heading.
+ */
+function VisitNotes({ notes }: { notes: LookalikeVisitNote[] }) {
+  const groups = [
+    { heading: "This rep's own visits", notes: notes.filter((note) => note.whose === "own") },
+    { heading: "Not by this list's rep", notes: notes.filter((note) => note.whose === "other") },
+    { heading: "Visits", notes: notes.filter((note) => note.whose === "nobody") },
+  ].filter((group) => group.notes.length > 0);
+  return (
+    <div className="min-w-0 space-y-2 border-t border-slate-100 pt-2">
+      {groups.map((group) => (
+        <div className="min-w-0" key={group.heading}>
+          <p className="break-words text-xs font-black text-slate-500">{group.heading}</p>
+          {group.notes.map((note) => (
+            <p className="break-words text-xs font-semibold text-slate-700" key={note.text}>
+              {note.text}
+            </p>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -140,6 +167,7 @@ function PairCard({ row, onAnswered }: { row: LineLookalikeRow; onAnswered: (row
           heading={row.mode === "join" ? `Validated on ${row.waiting.line ?? "another line"} — moves onto the other point` : `Waiting on ${row.waiting.line ?? "another line"}`}
           side={row.waiting}
         >
+          <VisitNotes notes={row.visitNotes} />
           {row.joiningPlaces.map((place) => (
             <SourcePlace key={place.placeId} name={row.waiting.name} place={place} />
           ))}
