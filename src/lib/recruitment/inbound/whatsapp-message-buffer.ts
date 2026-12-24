@@ -7,10 +7,28 @@
 // can't grow unbounded. All server-only via the service-role client.
 
 import { recruitmentDb } from "@/lib/recruitment/db";
+import { extractChannelCode } from "@/lib/recruitment/outreach/channel-code";
 
 // Only look back this far when attaching preceding messages to a CV — a text from days ago is not
 // context for today's CV. Also the retention horizon for the sweep.
 const WHATSAPP_BUFFER_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** The most texts read back for one sender. Nobody in the 90 days to 24 Dec 2026 sent more than 6 before a CV. */
+const WHATSAPP_BUFFER_READ = 40;
+
+/**
+ * The newest few texts, and always the one that says which job post the person came from.
+ *
+ * Someone who scans a post's QR code sends its code in their FIRST message, then often a greeting, a name
+ * and a "one second" before the file. Keeping only the newest three dropped that first one, and with it the
+ * post they came from (6 of the 306 who wrote before their CV in the 90 days to 24 Dec 2026).
+ */
+export function keepRecentWithCode(newestFirst: readonly string[], limit: number): string[] {
+  const recent = newestFirst.slice(0, Math.max(1, limit));
+  if (extractChannelCode(recent)) return recent;
+  const withCode = newestFirst.slice(recent.length).find((body) => extractChannelCode([body]));
+  return withCode ? [...recent.slice(0, Math.max(0, limit - 1)), withCode] : recent;
+}
 
 export async function bufferWhatsAppMessage(waId: string, body: string): Promise<void> {
   const trimmed = body.trim();
@@ -21,7 +39,8 @@ export async function bufferWhatsAppMessage(waId: string, body: string): Promise
 }
 
 // Returns this sender's recent buffered messages, NEWEST first (the assembler re-orders to sent
-// order and caps the count). Bounded to the look-back window so stale chatter isn't attached.
+// order and caps the count). Bounded to the look-back window so stale chatter isn't attached. A text that
+// carries a post's code is never the one left out: see keepRecentWithCode.
 export async function takeRecentWhatsAppMessages(waId: string, limit: number = 3): Promise<string[]> {
   const supabase = recruitmentDb();
   const sinceIso = new Date(Date.now() - WHATSAPP_BUFFER_WINDOW_MS).toISOString();
@@ -31,11 +50,12 @@ export async function takeRecentWhatsAppMessages(waId: string, limit: number = 3
     .eq("wa_id", waId)
     .gte("received_at", sinceIso)
     .order("received_at", { ascending: false })
-    .limit(Math.max(1, limit));
+    .limit(WHATSAPP_BUFFER_READ);
   if (error) throw error;
-  return ((data ?? []) as Array<{ body: string | null }>)
-    .map((row) => String(row.body ?? "").trim())
-    .filter((body) => body.length > 0);
+  return keepRecentWithCode(
+    ((data ?? []) as Array<{ body: string | null }>).map((row) => String(row.body ?? "").trim()).filter((body) => body.length > 0),
+    limit,
+  );
 }
 
 // Consume this sender's buffered messages once they've been attached to a CV, so a later CV from

@@ -3431,6 +3431,7 @@ import { runMarketingPharmacyCodeSyncJobTests } from "./marketing-pharmacy-code-
 import { runMarketingPharmacyCodeRecheckTests } from "./marketing-pharmacy-code-recheck.test.ts";
 import { runExpensePayslipReconciliationTests } from "./expense-payslip-reconciliation.test.ts";
 import { runRecruitmentJobPostWebsiteTests } from "./recruitment-job-post-website.test.ts";
+import { runJobPostAdvertTests } from "./recruitment-job-post-adverts.test.ts";
 import { runCodeBackupVerifyTests } from "./code-backup-verify.test.ts";
 import { runDbBackupTests } from "./db-backup.test.ts";
 import { runSpotlightChequesSeatFenceTests } from "./spotlight-cheques-seat-fence.test.ts";
@@ -13955,6 +13956,7 @@ await runTest("the nightly pharmacy-code sync (3 Nov 2026): a new vendor starts 
 await runTest("the nightly pharmacy-code re-check (REC-077, 14 Nov 2026): untouched codes are pinned to the sales master, a code a person decided is only listed, and the preview writes nothing", runMarketingPharmacyCodeRecheckTests);
 await runTest("approved expenses against the payslips (3 Nov 2026): four findings, held is not unpaid, carried is an inference, and the check reads three salary columns and writes nothing", runExpensePayslipReconciliationTests);
 await runTest("the Publish press reaches the careers page one card at a time", runRecruitmentJobPostWebsiteTests);
+await runTest("a QR code on each job post (24 Dec 2026): the code on the picture is the one in the message, on the CV and in the list", runJobPostAdvertTests);
 await runTest("the code backup's check reads Drive and the job can never decrypt", runCodeBackupVerifyTests);
 await runTest("the database backup: one snapshot, a login that cannot write, a drill judged by row counts", runDbBackupTests);
 await runTest("Award Cheques refuses the Talent Acquisition seat on the page and every API verb, and her Spotlight read and print stay", runSpotlightChequesSeatFenceTests);

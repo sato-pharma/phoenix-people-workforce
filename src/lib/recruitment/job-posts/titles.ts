@@ -41,7 +41,7 @@ export type JobPostTitleDraft = Omit<JobPostTitle, "descriptionAr" | "id" | "tit
 
 /** Eight lines a list is what one 1080×1350 picture holds at a readable size (the table says the same). */
 export const JOB_POST_MAX_LINES = 8;
-const JOB_POST_TITLE_MAX = 80;
+export const JOB_POST_TITLE_MAX = 80;
 const LEAD_MAX = 120;
 const REST_MAX = 200;
 const FACT_MAX = 60;
@@ -156,12 +156,19 @@ export function coerceAreas(value: unknown): string[] {
   return out;
 }
 
+/** What is wrong with a post's areas, wherever they are sent. */
+export function postAreaViolations(areas: string[]): string[] {
+  const out: string[] = [];
+  if (areas.length > JOB_POST_MAX_AREAS) out.push(`A post can list at most ${JOB_POST_MAX_AREAS} areas.`);
+  if (areas.some((area) => area.length > AREA_MAX)) out.push(`An area name is longer than ${AREA_MAX} characters.`);
+  return out;
+}
+
 /** Everything wrong with a post about to be drawn — the title's rules plus the post's own. */
 export function postRequestViolations(input: { draft: JobPostTitleDraft; areas: string[]; line: string | null; template: unknown }): string[] {
   const out = titleDraftViolations(input.draft);
   if (!isJobPostTemplateKey(input.template)) out.push("Choose one of the ten templates.");
-  if (input.areas.length > JOB_POST_MAX_AREAS) out.push(`A post can list at most ${JOB_POST_MAX_AREAS} areas.`);
-  if (input.areas.some((area) => area.length > AREA_MAX)) out.push(`An area name is longer than ${AREA_MAX} characters.`);
+  out.push(...postAreaViolations(input.areas));
   if (input.line && input.line.length > FACT_MAX) out.push(`The line name is longer than ${FACT_MAX} characters.`);
   return out;
 }
@@ -192,7 +199,7 @@ export function coerceTextEdits(value: unknown): Record<string, string> {
 
 export function contentFromDraft(
   draft: JobPostTitleDraft,
-  post: { areas: string[]; line: string | null; areaNoun?: "area" | "region"; edits?: Record<string, string>; places?: JobPostPlaces },
+  post: { areas: string[]; line: string | null; areaNoun?: "area" | "region"; edits?: Record<string, string>; places?: JobPostPlaces; postedIn?: string | null },
   apply: { whatsapp: string; careers: string },
 ): JobPostContent {
   return {
@@ -212,5 +219,6 @@ export function contentFromDraft(
     careers: apply.careers,
     ...(post.edits && Object.keys(post.edits).length ? { edits: post.edits } : {}),
     ...(post.places ? { places: post.places } : {}),
+    ...(post.postedIn ? { postedIn: post.postedIn } : {}),
   };
 }

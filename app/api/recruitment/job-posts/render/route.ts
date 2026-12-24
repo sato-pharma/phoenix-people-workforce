@@ -9,9 +9,10 @@ import { writeAuditLog } from "@/lib/admin/audit";
 import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { ChromiumUnavailableError } from "@/lib/pdf/chromium";
 import { canBuildJobPosts } from "@/lib/recruitment/access";
+import { JobPostAdvertError, recordJobPostAdverts, requireAdvertPlace } from "@/lib/recruitment/job-posts/adverts";
 import { jobPostPlaces } from "@/lib/recruitment/job-posts/places";
 import { JobPostTooLongError, renderJobPostBundle, renderJobPostPdf, renderJobPostPng } from "@/lib/recruitment/job-posts/render";
-import { JOB_POST_CAREERS, JOB_POST_TEMPLATES, jobPostFileStem, jobPostForArea } from "@/lib/recruitment/job-posts/templates";
+import { JOB_POST_CAREERS, JOB_POST_TEMPLATES, jobPostAdvertFields, jobPostBundleContents, jobPostFileStem, jobPostForArea, type JobPostContent } from "@/lib/recruitment/job-posts/templates";
 import { coerceAreaNoun, coerceAreas, coerceTextEdits, coerceTitleDraft, contentFromDraft, postRequestViolations } from "@/lib/recruitment/job-posts/titles";
 import { NEW_CHANNEL_APPLY_WHATSAPP_NUMBER } from "@/lib/recruitment/outreach/job-post-channels";
 
@@ -29,6 +30,10 @@ export const dynamic = "force-dynamic";
  *
  * `area` narrows a PNG or PDF to one area — the per-area picture, which names that area and no other.
  * `zip` returns the full set: the all-areas picture, one per area, and one PDF of every page.
+ *
+ * `postedIn` is the place the post is going to: the picture then carries a QR code of its own, and each
+ * advert that leaves is written down BEFORE the file is handed over. A write that fails refuses the
+ * download, because a printed code nobody recorded brings people Phoenix cannot place.
  *
  * A POST THE LAYOUT PASS COULD NOT FIT IS REFUSED (422), never drawn clipped — see JobPostTooLongError.
  * EVERY DOWNLOAD LEAVES AN AUDIT ROW (entity type `job_post_download`), written once the file exists:
@@ -57,14 +62,18 @@ export async function POST(request: Request) {
 
     await assertExportRateLimit({ actor: access.loginId ?? access.hrId, request, scope: `export:job-post:${format}` });
 
-    const content = contentFromDraft(draft, { areaNoun, areas, edits, line, places: jobPostPlaces(areas, areaNoun) }, { careers: JOB_POST_CAREERS, whatsapp: NEW_CHANNEL_APPLY_WHATSAPP_NUMBER });
+    const place = typeof body.postedIn === "string" && body.postedIn.trim() ? await requireAdvertPlace(body.postedIn) : null;
+    const content = contentFromDraft(draft, { areaNoun, areas, edits, line, places: jobPostPlaces(areas, areaNoun), postedIn: place?.code }, { careers: JOB_POST_CAREERS, whatsapp: NEW_CHANNEL_APPLY_WHATSAPP_NUMBER });
+
+    const recordAdverts = (drawn: JobPostContent[]) =>
+      recordJobPostAdverts(drawn.flatMap((one) => jobPostAdvertFields(one) ?? []), { design: template, hrId: access.hrId ?? null });
 
     const record = (area: string | null) =>
       writeAuditLog({
         actorLoginId: access.loginId ?? null,
         entityId: null,
         entityType: "job_post_download",
-        newValues: { areaNoun, areas, area, department: content.department, design: template, edits: Object.keys(edits).length, format, line, title: content.title },
+        newValues: { areaNoun, areas, area, department: content.department, design: template, edits: Object.keys(edits).length, format, line, postedIn: place?.name ?? null, title: content.title },
         summary: `Downloaded the “${content.title}” job post (${JOB_POST_TEMPLATES.find((t) => t.key === template)?.name ?? template} design, ${
           format === "zip" ? "the full set" : format.toUpperCase()
         }${area ? `, ${area}` : areas.length ? `, ${areas.join(", ")}` : ""})`,
@@ -72,6 +81,7 @@ export async function POST(request: Request) {
 
     if (format === "zip") {
       const zip = await renderJobPostBundle(content, template);
+      await recordAdverts(jobPostBundleContents(content));
       await record(null);
       return file(zip, `${jobPostFileStem(content)}.zip`, "application/zip");
     }
@@ -83,10 +93,12 @@ export async function POST(request: Request) {
     const one = area ? jobPostForArea(content, areas.find((name) => name.toLowerCase() === area.toLowerCase())!) : content;
     const stem = jobPostFileStem(one, area || null);
     const drawn = format === "pdf" ? await renderJobPostPdf(one, template) : await renderJobPostPng(one, template);
+    await recordAdverts([one]);
     await record(area ? areas.find((name) => name.toLowerCase() === area.toLowerCase())! : null);
     return file(drawn, `${stem}.${format}`, format === "pdf" ? "application/pdf" : "image/png");
   } catch (error) {
     if (error instanceof JobPostTooLongError) return recruitmentProblem(error.message, 422);
+    if (error instanceof JobPostAdvertError) return recruitmentProblem(error.message, 409);
     if (error instanceof ChromiumUnavailableError) {
       return recruitmentProblem("This server cannot draw the post right now. Try again in a minute.", 503);
     }
