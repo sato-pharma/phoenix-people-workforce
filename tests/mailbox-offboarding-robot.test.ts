@@ -37,9 +37,9 @@ import {
   wholeDaysBetween,
   type RobotEmployeeFacts,
 } from "../src/lib/mailbox-offboarding/robot/safety.ts";
-import { performRobotAction, resetsForToday } from "../src/lib/mailbox-offboarding/robot/runner.ts";
+import { carryOutPlan, performRobotAction, resetsForToday, type RobotOutcome } from "../src/lib/mailbox-offboarding/robot/runner.ts";
 import { resetMailboxPassword } from "../src/lib/mailbox-offboarding/robot/turbify-console.ts";
-import type { TurbifyConsoleDriver } from "../src/lib/mailbox-offboarding/robot/driver.ts";
+import { NothingToResetError, type TurbifyConsoleDriver } from "../src/lib/mailbox-offboarding/robot/driver.ts";
 import type { MailboxOffboardingTask } from "../src/lib/mailbox-offboarding/types.ts";
 
 const TODAY = "2026-09-24";
@@ -285,13 +285,19 @@ async function runOwnRowCases() {
   }
   {
     const { pressed, reset } = consolePage({ rows: [{ address: working }] });
-    await assert.rejects(reset(leaver), /no row CARRIES that address/);
+    await assert.rejects(reset(leaver), (error) => error instanceof NothingToResetError && error.why === "not_in_turbify");
     assert.deepEqual(pressed, [], "a mailbox that is not there is a failure, and the neighbour it matched is not touched");
   }
   {
     const { pressed, reset } = consolePage({ rows: [{ address: leaver, status: "Pending" }] });
-    await assert.rejects(reset(leaver), /PENDING/);
+    await assert.rejects(reset(leaver), (error) => error instanceof NothingToResetError && error.why === "never_activated");
     assert.deepEqual(pressed, [], "a Pending mailbox has no password to reset");
+  }
+  {
+    // A page that never draws its list looks the same as "no such mailbox" unless the list was seen first.
+    const { log, reset } = consolePage({ listAfterReads: 99, rows: everyone });
+    await assert.rejects(reset(leaver), (error) => !(error instanceof NothingToResetError) && /list never appeared/.test(String(error)));
+    assert.equal(log.some((line) => line.startsWith("search")), false, "and nothing is searched on it");
   }
   {
     const { reset } = consolePage({ dialogNames: () => working, rows: everyone });
@@ -315,11 +321,57 @@ async function runOwnRowCases() {
   const reached = new Set<string>();
   for (let day = 25; day <= 30; day += 1) {
     const today = resetsForToday(due, 5, `2026-12-${day}`);
-    assert.equal(today.run.length, 5, "never more than the cap");
-    assert.equal(today.deferred.length, 21, "and the rest are counted as waiting");
-    for (const one of today.run) reached.add(one);
+    assert.equal(today.length, 15, "never more look-ups than the ceiling");
+    for (const one of today.slice(0, 5)) reached.add(one);
   }
   assert.equal(reached.size, due.length, "26 people at 5 a day are all reached within 6 days, even if none of them ever leaves the queue");
+  assert.deepEqual(resetsForToday(due, 0, "2026-12-25"), [], "a cap of nobody looks nobody up");
+}
+
+/**
+ * A MAILBOX WITH NO PASSWORD TO RESET TAKES NOBODY'S PLACE AND IS NOT A FAILURE (24 Dec 2026). In the first
+ * live run three were never activated and one was not in Turbify at all. They were counted as failures, so
+ * one person was reset instead of five and the job reported trouble.
+ */
+async function runNothingToResetCases() {
+  const none = { a: "never_activated", b: "never_activated", c: "never_activated", d: "not_in_turbify" } as const;
+  const work = async (names: string[], broken: string[] = []) => {
+    const driver = recordingDriver();
+    const recorded: string[] = [];
+    const outcomes: RobotOutcome[] = [];
+    const press = driver.resetPassword;
+    driver.resetPassword = async (address) => {
+      const why = none[address as keyof typeof none];
+      if (why) throw new NothingToResetError(why, `${address} has no password`);
+      if (broken.includes(address)) throw new Error("the console did not answer");
+      return press(address);
+    };
+    const counts = await carryOutPlan({
+      driver,
+      dryRun: false,
+      maxPerRun: 5,
+      outcomes,
+      plan: names.map((name) => ({ action: "reset" as const, task: { employeeName: name, id: name, workEmail: name } })),
+      record: async (id) => {
+        recorded.push(id);
+        return "in_progress";
+      },
+    });
+    return { counts, outcomes, recorded };
+  };
+
+  const first = await work(["r1", "a", "b", "c", "d", "r2", "r3", "r4", "r5", "r6"]);
+  assert.deepEqual(first.recorded, ["r1", "r2", "r3", "r4", "r5"], "five people are reset past the four with nothing to reset");
+  assert.deepEqual(first.counts, { deleted: 0, failed: 0, lookedUp: 9, nothingToReset: 4, reset: 5 }, "and none of the four is a failure");
+  assert.deepEqual(
+    first.outcomes.filter((one) => one.result !== "reset").map((one) => [one.workEmail, one.result]),
+    Object.entries(none),
+    "each of them is named in the report with what Turbify showed",
+  );
+
+  const second = await work(["x1", "x2", "x3", "x4", "x5", "r1"], ["x1", "x2", "x3", "x4", "x5"]);
+  assert.deepEqual(second.recorded, [], "a real failure does take a place, so a broken console is tried five times and not fifteen");
+  assert.equal(second.counts.failed, 5);
 }
 
 /**
@@ -360,6 +412,7 @@ function runLiveRecordCases() {
 export async function runMailboxOffboardingRobotTests() {
   await runOwnRowCases();
   runLiveRecordCases();
+  await runNothingToResetCases();
   // ── The happy path, so every refusal below is known to be caused by the one thing it breaks ──
   {
     const result = verdict({});

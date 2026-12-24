@@ -119,12 +119,13 @@ export async function runRobotSweepPass(
     // A run that reset or deleted anything, or refused for a real reason, is worth a line in the log
     // even on success — this is automation acting on live mailboxes and the record should be legible
     // outside the sweep response too.
-    if (result.reset > 0 || result.deleted > 0 || result.refused > 0 || result.failed > 0) {
+    if (result.reset > 0 || result.nothingToReset > 0 || result.deleted > 0 || result.refused > 0 || result.failed > 0) {
       logInfo("Turbify revocation robot ran during the sweep", {
         labels: {
           event: "turbify_robot_run",
           dryRun: result.dryRun,
           reset: result.reset,
+          nothingToReset: result.nothingToReset,
           deleted: result.deleted,
           refused: result.refused,
           failed: result.failed,

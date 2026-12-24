@@ -40,12 +40,13 @@ import { CONSOLE_VIEWPORT } from "@/lib/turbify/click-delivery";
 import {
   dialogNamesAddress,
   MAILBOX_ROW_QUERY,
+  readExistenceFromRows,
   readMailboxRowCells,
   rowIdentityRefusal,
   type ConsoleMailboxRow,
 } from "@/lib/turbify/resolve";
 
-import type { RobotStepResult, TurbifyConsoleDriver } from "./driver";
+import { NothingToResetError, type RobotStepResult, type TurbifyConsoleDriver } from "./driver";
 
 /** The console's own sign-in page. Confirmed to redirect here from ecp.turbify.com. */
 const LOGIN_URL = "https://login.turbify.com/login?.done=https%3A%2F%2Fecp.turbify.com%2F";
@@ -259,20 +260,31 @@ export async function resetMailboxPassword(
   //    on the same page answers from the one before it. It also closes any dialog the last mailbox left.
   await page.goto(MAILBOX_LIST_URL, { timeout: 60_000, waitUntil: "networkidle2" });
   await page.waitForSelector(MAILBOX_SELECTORS.searchBox.selector, { timeout: 30_000 });
+  const readRows = () => page.$$eval<ConsoleMailboxRow[]>(MAILBOX_ROW_QUERY, readMailboxRowCells).catch(() => null);
+  // The list must be seen drawn BEFORE the search, or an empty page afterwards would read as "no such mailbox".
+  let drawn = false;
+  for (let read = 0; read < ROW_WAIT.reads && !drawn; read += 1) {
+    if (read > 0) await pause(ROW_WAIT.everyMs);
+    drawn = ((await readRows())?.length ?? 0) > 0;
+  }
+  if (!drawn) throw new Error(`Reset ${email}: Turbify's mailbox list never appeared, so nothing was searched or pressed.`);
   await page.type(MAILBOX_SELECTORS.searchBox.selector, email, { delay: 15 });
 
   // 2. This mailbox must be on screen, once, by its own address cell and not Pending. An identity
   //    check, never a count: the search is a substring match, so `el.sayed@` also shows `adel.sayed@`.
   let refusal: string | null = null;
+  let nothingToReset: NothingToResetError["why"] | null = null;
   for (let read = 0; read < ROW_WAIT.reads; read += 1) {
     await pause(ROW_WAIT.everyMs);
-    const rows = await page
-      .$$eval<ConsoleMailboxRow[]>(MAILBOX_ROW_QUERY, readMailboxRowCells)
-      .catch(() => null);
+    const rows = await readRows();
     refusal = rowIdentityRefusal(rows, email);
-    if (!refusal) break;
+    const reading = readExistenceFromRows(rows, email);
+    if ("refusal" in reading) nothingToReset = null;
+    else if (!reading.exists) nothingToReset = "not_in_turbify";
+    else nothingToReset = reading.status === "pending" ? "never_activated" : null;
+    if (!refusal || nothingToReset === "never_activated") break;
   }
-  if (refusal) throw new Error(refusal);
+  if (refusal) throw nothingToReset ? new NothingToResetError(nothingToReset, refusal) : new Error(refusal);
 
   // 3. Press the button that sits in that row, and stop at the first press.
   let pressed = false;
