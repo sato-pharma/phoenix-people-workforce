@@ -5,6 +5,7 @@ import { PHOENIX_RAIL_MARK_PNG_BASE64 } from "@/lib/export/phoenix-pdf-assets";
 import { activityDisplayLabel, planSlotLabel } from "@/lib/weekly-planning/calendar";
 import type { EmployeePlan } from "@/lib/weekly-planning/service";
 import { plural } from "@/lib/format/plural";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 
 // Premium Phoenix-identity exporters for weekly / monthly plans.
 //
@@ -81,7 +82,7 @@ function formatDayName(value: string) {
 function formatDayDate(value: string) {
   const parsed = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return value;
-  return new Intl.DateTimeFormat("en", { day: "2-digit", month: "short", timeZone: "UTC" }).format(parsed);
+  return formatStableEnGb(parsed, { day: "2-digit", month: "short", timeZone: "UTC" });
 }
 
 type StatusToneKey = "red" | "amber" | "emerald" | "sky" | "slate";

@@ -8,6 +8,7 @@ import { sendTemplatedEmail } from "@/lib/email-templates/service";
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
 import { TELEGRAM_CONNECT_TOKEN_TTL_MINUTES, buildTelegramDeepLinkFromToken, hashTelegramToken, resolveTelegramBotUsername } from "@/lib/notifications/telegram";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 
 // Both ways of issuing a connect link now share ONE window, declared beside the hash helper in
 // telegram.ts with the measurement that set it. This file used to own its own 48 hours while the
@@ -54,7 +55,7 @@ function expiresLabelFor(iso: string) {
   const date = new Date(iso);
   return Number.isNaN(date.getTime())
     ? null
-    : date.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
+    : formatStableEnGb(date, { day: "numeric", month: "short", timeZone: "Africa/Cairo", year: "numeric" });
 }
 
 type CreateLinkResult =
