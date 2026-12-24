@@ -322,6 +322,15 @@ const JOBS = {
     // One function call over about 100,000 candidate rows, plus two read-only counts.
     requestTimeout: 300,
   },
+  "pharmacy-register": {
+    base: WORKER,
+    title: "Phoenix — pharmacy register",
+    path: "/api/cron/pharmacy-register",
+    // 03:17 Cairo nightly (owner, 24 Dec 2026), on the worker: it compares about 95,000 distributor customers for some 15
+    // seconds. After the 02:47 pharmacy-code sync. Matches JOB_SCHEDULES exactly.
+    schedule: { hours: [3], minutes: [17], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "code-backup-verify": {
     title: "Phoenix — code backup on Drive check",
     path: "/api/cron/code-backup-verify",

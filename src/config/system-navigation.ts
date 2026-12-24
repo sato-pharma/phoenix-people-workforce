@@ -3671,7 +3671,7 @@ export const customersDatabasePageItems: readonly AdminToolsPageItem[] = [
     href: "/admin/pharmacy-master",
     icon: Building2,
     label: "Pharmacy Master",
-    description: "Review pharmacies possibly duplicated across distributors under different names.",
+    description: "Every pharmacy once, with its Sato code and every distributor's code of it.",
     roles: ["Super Admin", "CEO"],
   },
   {

@@ -7,23 +7,25 @@
  * code, and the Sato code its direct orders are booked under. Only the SALES are widened. What a rep may link, the
  * links themselves and the saved potential are not touched.
  *
- * `phx_same_shop_codes` gathers groups of codes held together by one record; the rules here decide, in this order:
+ * `phx_pharmacy_record_codes` gathers groups of codes held together by one record; the rules here decide, in this order:
  *   venue      a verified direct-order pharmacy: its distributor codes, its Sato code, those of venues merged into it
  *   marketing  a marketing pharmacy's distributor codes
+ *   register   a pharmacy of the pharmacy register (src/lib/pharmacy-register), which judges the name, the address and how
+ *              common the name is, over every distributor's list
  *   crm        a Phoenix CRM pharmacy's distributor links ("ONE SHOP, OR NO DISTRIBUTOR LINK", 13 Nov 2026)
  *   place      sheet shops at one Google place, under names that agree
- *   name       one name in one brick, held by ONE shop at every distributor — his own rule for a pharmacy named on a
- *              visit (18 Oct 2026, customer-360/pharmacy-matcher.ts, which may not be imported outside Customer 360)
+ *
+ * 🔴 A NAME FOUND ONCE IN A BRICK NO LONGER TIES A CODE BY ITSELF. It did for the first hours of 24 Dec 2026, and the map
+ * could not judge it: a sheet shop is placed on the map by searching its name, so two namesakes land on one point. For a
+ * name that 16 to 40 other bricks hold, about 1 such pair in 4 is two pharmacies. The register asks for the address too.
  *
  * 🔴 CERTAIN, OR NOT COUNTED. A pharmacy is never given another pharmacy's boxes on a guess:
- *   - Two codes of one distributor under one name in one brick are two shops, and the name says nothing.
- *   - A pharmacy keeps the code it already has at a distributor; only a distributor it has no code at is added.
- *   - A name says where the shop is, or it is not sure: the place one row writes after the name must be the other row's
- *     too, or the brick's own ("الشفاء - حجازة" is not the "الشفاء" of the next village). Measured on production on 24 Dec
- *     2026 against the shops placed on the map: 391 pairs tied by name and 130 by a CRM link, every one the same place;
- *     without this line six were another village's shop.
- *   - A warehouse is never a pharmacy's other code (`classifyCustomerChannel`).
- *   - Two linked pharmacies that hold different codes at one distributor are two shops, and no tie may join them.
+ *   - A pharmacy keeps the code it already has at a distributor; only a distributor it has no code at is added. The
+ *     register alone may add a second code there: it knows a distributor that wrote one pharmacy down twice.
+ *   - A rep's link says where the shop is, or it is not sure: the place one row writes after the name must be the other
+ *     row's too, or the brick's own ("الشفاء - حجازة" is not the "الشفاء" of the next village).
+ *   - Two linked pharmacies that hold different codes at one distributor are two shops, and no tie may join them, unless
+ *     the register holds both codes as one pharmacy.
  *
  * Pure — no read and no server, React or Next import.
  */
@@ -31,16 +33,15 @@
 import { pharmacyNamesAgree } from "@/lib/phoenix-crm/customer-potential-rules";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { DIRECT_ORDER_DISTRIBUTOR, groupShops, NEVER_COUNTED, pairKey, salesPair, type SalesLink, type SalesPair } from "@/lib/phoenix-crm/potential-sales-rules";
-import { classifyCustomerChannel } from "@/lib/sales/customer-channel";
 import { SHOP_BOOK_CODES, shopBookOf } from "@/lib/venues/shop-books";
 
 // ── The name ───────────────────────────────────────────────────────────────────────────────────
 
-/** The words every pharmacy's name carries. `phx_shop_name_key` holds the same list. */
+/** The words every pharmacy's name carries. */
 const PHARMACY_WORDS: ReadonlySet<string> = new Set(["صيدليه", "صيدليات", "اجزخانه", "ص", "ل", "ه", "pharmacy", "pharmacies", "pharma", "ph", "phcy"]);
 
-/** A shorter key names no shop. */
-export const SHOP_NAME_MIN_KEY = 3;
+/** Fewer letters name no shop. */
+const SHOP_NAME_MIN_LETTERS = 3;
 
 /** A text's words, folded as `phoenix_crm_fold_name` folds a name, without "ال" and with "عبد" joined to its name. */
 function shopWords(text: string): string[] {
@@ -58,15 +59,9 @@ function shopWords(text: string): string[] {
 function namingWords(name: string): string[] {
   for (const part of name.split(/[-–—_/\\(ـ]/)) {
     const words = shopWords(part);
-    if (words.join("").length >= SHOP_NAME_MIN_KEY) return words;
+    if (words.join("").length >= SHOP_NAME_MIN_LETTERS) return words;
   }
   return shopWords(name);
-}
-
-/** The database's `phx_shop_name_key`, step for step; "" is no name and never a key. */
-export function shopNameKey(name: string): string {
-  const key = namingWords(name).join("");
-  return key.length >= SHOP_NAME_MIN_KEY ? key : "";
 }
 
 /** Words a sheet writes after a name that say nothing about where the shop is. */
@@ -91,8 +86,8 @@ function placeAgrees(row: SameShopCode, other: SameShopCode): boolean {
 
 // ── The groups ─────────────────────────────────────────────────────────────────────────────────
 
-/** Strongest first: a tie a person made comes before one a name made. */
-export const SAME_SHOP_KINDS = ["venue", "marketing", "crm", "place", "name"] as const;
+/** Strongest first: a tie a person made comes before one the sheets made. */
+export const SAME_SHOP_KINDS = ["venue", "marketing", "register", "crm", "place"] as const;
 export type SameShopKind = (typeof SAME_SHOP_KINDS)[number];
 
 /** One code in a group, as its own sheet or record writes the shop. */
@@ -119,13 +114,16 @@ function pairsOf(code: SameShopCode): SalesPair[] {
   return channels.flatMap((channel) => salesPair(channel, code.customerCode, code.brickId) ?? []);
 }
 
-/** Each company's codes in a set of pairs. A direct order is not a company's list: a shop may hold several Sato codes. */
-function codesByCompany(pairs: ReadonlyArray<SalesPair>): Map<string, Set<string>> {
+/**
+ * Each company's codes in a set of pairs, as `identity` names them. A direct order is not a company's list: a shop may
+ * hold several Sato codes.
+ */
+function codesByCompany(pairs: ReadonlyArray<SalesPair>, identity: (pair: SalesPair) => string = (pair) => pair.codeKey): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
   for (const pair of pairs) {
     const company = companyOf(pair.distributorCode);
     if (!company || company === DIRECT_ORDER_DISTRIBUTOR) continue;
-    out.set(company, (out.get(company) ?? new Set<string>()).add(pair.codeKey));
+    out.set(company, (out.get(company) ?? new Set<string>()).add(identity(pair)));
   }
   return out;
 }
@@ -147,6 +145,8 @@ function offeredBy(group: SameShopGroup, held: ReadonlySet<string>): Map<string,
   }
   const codeKeys = (codes: ReadonlyArray<SameShopCode>) => new Set(codes.flatMap((code) => pairsOf(code).map((pair) => pair.codeKey)));
   const oneShopAt = (company: string, codes: ReadonlyArray<SameShopCode>) => company === DIRECT_ORDER_DISTRIBUTOR || codeKeys(codes).size === 1;
+  // The register's own decision, two codes of one distributor included.
+  if (group.kind === "register") return byCompany;
   if (group.kind === "venue" || group.kind === "marketing") {
     return new Map([...byCompany].filter(([company, codes]) => oneShopAt(company, codes)));
   }
@@ -155,15 +155,8 @@ function offeredBy(group: SameShopGroup, held: ReadonlySet<string>): Map<string,
   if (group.kind === "crm") {
     return new Map([...byCompany].filter(([company, codes]) => oneShopAt(company, codes) && codes.every(samePlace)));
   }
-  if (group.kind === "place") {
-    const agreeing = [...byCompany].map(([company, codes]) => [company, codes.filter((code) => anchors.some((anchor) => pharmacyNamesAgree(anchor.name, code.name)))] as const);
-    return new Map(agreeing.filter(([company, codes]) => codes.length > 0 && oneShopAt(company, codes)));
-  }
-  // A name: one shop at EVERY company and one direct-order pharmacy, or it is two shops' name and says nothing.
-  const twoShops = [...byCompany.values()].some((codes) => codeKeys(codes).size !== 1);
-  const warehouse = group.codes.some((code) => classifyCustomerChannel(code.name, code.customerCode, code.distributorCode) === "store");
-  if (twoShops || warehouse) return new Map();
-  return new Map([...byCompany].filter(([, codes]) => codes.every(samePlace)));
+  const agreeing = [...byCompany].map(([company, codes]) => [company, codes.filter((code) => anchors.some((anchor) => pharmacyNamesAgree(anchor.name, code.name)))] as const);
+  return new Map(agreeing.filter(([company, codes]) => codes.length > 0 && oneShopAt(company, codes)));
 }
 
 /**
@@ -186,9 +179,13 @@ export function withSameShopCodes(links: ReadonlyArray<SalesLink>, groups: Reado
     const extra: SalesPair[] = [];
     for (const group of own) {
       for (const [company, codes] of offeredBy(group, held)) {
-        if (companies.has(company)) continue;
+        const isHeld = (code: SameShopCode) => pairsOf(code).some((pair) => held.has(pairKey(pair)));
+        // At a distributor it has a code at, only the register may add, and only beside that very code.
+        const isItsOwn = companies.has(company);
+        if (isItsOwn && !(group.kind === "register" && codes.some(isHeld))) continue;
         if (company !== DIRECT_ORDER_DISTRIBUTOR) companies.add(company);
-        extra.push(...codes.flatMap(pairsOf).filter((pair) => !held.has(pairKey(pair))));
+        const fresh = isItsOwn ? codes.filter((code) => !isHeld(code)) : codes;
+        extra.push(...fresh.flatMap(pairsOf).filter((pair) => !held.has(pairKey(pair))));
       }
     }
     if (extra.length > 0) added.set(shop.shopId, [...new Map(extra.map((pair) => [pairKey(pair), pair])).values()]);
@@ -198,7 +195,9 @@ export function withSameShopCodes(links: ReadonlyArray<SalesLink>, groups: Reado
   // neither when they hold different codes at one distributor.
   const claims = new Map<string, Set<string>>();
   for (const shop of shops.values()) for (const pair of [...shop.pairs, ...(added.get(shop.shopId) ?? [])]) claims.set(pairKey(pair), (claims.get(pairKey(pair)) ?? new Set<string>()).add(shop.shopId));
-  const companiesOf = new Map([...shops.values()].map((shop) => [shop.shopId, codesByCompany(shop.pairs)]));
+  const registered = new Map(groups.filter((group) => group.kind === "register").flatMap((group) => group.codes.flatMap((code) => pairsOf(code).map((pair) => [pairKey(pair), `register|${group.id}`] as const))));
+  const onePharmacy = (pair: SalesPair) => registered.get(pairKey(pair)) ?? pair.codeKey;
+  const companiesOf = new Map([...shops.values()].map((shop) => [shop.shopId, codesByCompany(shop.pairs, onePharmacy)]));
   const joinsTwo = (key: string): boolean => {
     const ids = [...(claims.get(key) ?? [])];
     return ids.some((left, at) => ids.slice(at + 1).some((right) => areTwoShops(companiesOf.get(left) ?? new Map(), companiesOf.get(right) ?? new Map())));

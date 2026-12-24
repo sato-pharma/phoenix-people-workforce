@@ -166,7 +166,7 @@ fold splits off is in its parent's group by itself.
 | --- | --- |
 | `phoenix-crm-visits` — Phoenix CRM — the visit a rep records: the form, the day, the pharmacy call | `src/lib/phoenix-crm/{best-order-rules,call-prep,day-activities,day-detail,day-start-rules,double-visit-request-rules,last-visit-products,pharmacy-call-rules,pharmacy-details-rules,today-rules,visit-ask-rules,visit-company,visit-detail-edit-rules,visit-edit-rules,visit-kind-labels,visit-location-words,visit-outbox,visit-outcome,visit-resend-rules,visit-rollup-rules}.ts` and 14 more |
 | `phoenix-crm-visit-company` — Phoenix CRM — who goes on a visit: the companions, the managers offered, the double-visit request | `src/lib/phoenix-crm/{visit-company,visit-ask-rules,double-visit-request-rules}.ts` and 8 more |
-| `phoenix-crm-visit-pharmacy` — Phoenix CRM — the pharmacy on a visit: its visit, adding one, its details | `src/lib/phoenix-crm/{pharmacy-call-rules,pharmacy-details-rules}.ts` and 34 more |
+| `phoenix-crm-visit-pharmacy` — Phoenix CRM — the pharmacy on a visit: its visit, adding one, its details | `src/lib/phoenix-crm/{pharmacy-call-rules,pharmacy-details-rules}.ts` and 35 more |
 | `phoenix-crm-visit-report` — Phoenix CRM — the Visit Report generator | `src/lib/phoenix-crm/{visit-report-*,server/visit-report*}.ts` and 4 more |
 | `phoenix-crm-call-prep` — Phoenix CRM — the call prep, the next steps that come back, Best order | `src/lib/phoenix-crm/{call-prep,commitments,best-order-rules}.ts` and 7 more |
 | `phoenix-crm-first-visit-notice` — Phoenix CRM — the rep's first-visit notice | `src/lib/phoenix-crm/server/{notifications,visits}.ts` and 2 more |
@@ -266,7 +266,7 @@ fold splits off is in its parent's group by itself.
 | `direct-orders-venue-proof` — Direct orders — the venue validated from what Phoenix already holds | `src/lib/direct-orders/{venue-record-validation,pharmacy-validation,venue-validation-photos,field-evidence-gap}*` and 4 more |
 | `satoslim-orders` — Satoslim online orders | `src/lib/satoslim-orders/**` and 4 more |
 
-### 15. Marketing (8)
+### 15. Marketing (9)
 
 | Module | Loads when a session touches |
 | --- | --- |
@@ -278,6 +278,7 @@ fold splits off is in its parent's group by itself.
 | `marketing-list-check` — Marketing doctor-list check and Finance Ageing | `src/lib/marketing-requests/{crm-list-check,crm-doctor,finance-ageing,pharmacy-on-record,customer-photo,nearby-pharmacies,potential-pharmacies,pharmacy-search,pharmacy-code-recognition}*` and 5 more |
 | `marketing-pharmacy-codes` — Marketing pharmacy codes — the resolver, not-found codes and the nightly sync | `src/lib/marketing-requests/sales-code-sync*` and 7 more |
 | `marketing-roi` — Marketing ROI — the fact rebuild, the verdict, the Tracker, the Coverage Report and the Scorecard | `src/lib/marketing-requests/{roi,coverage-report,manager-scorecard}*` and 4 more |
+| `pharmacy-register` — Pharmacy register — one pharmacy across every distributor, and its Sato code | `src/lib/pharmacy-register/**` and 6 more |
 
 ### 16. Medical, quality and production (8)
 
