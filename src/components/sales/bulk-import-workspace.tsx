@@ -9,6 +9,7 @@ import type { DistributorProfileSummary, SalesDistributorEntry } from "@/lib/sal
 import { cn } from "@/lib/utils";
 import {
   BreakdownTable,
+  TotalsGrid,
   MONTHS,
   MonthlyUpload,
   UPLOAD_YEARS,
@@ -269,13 +270,13 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
           {consolidated.length > 0 ? <BreakdownTable headLabel="Product" rows={consolidated} title="Consolidated — all distributors, by product" /> : null}
 
           {readyForTables.length > 0 ? (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <TotalsGrid>
               {readyForTables.map((code) => {
                 const distributor = monthly.find((d) => d.code === code);
                 const rows = statuses[code]?.breakdowns?.byProduct ?? [];
                 return <BreakdownTable headLabel="Product" key={code} rows={rows} title={`${distributor?.name ?? code} — by product`} />;
               })}
-            </div>
+            </TotalsGrid>
           ) : null}
 
           <div className="flex flex-wrap items-center gap-3 border-t border-phx-line pt-4">
