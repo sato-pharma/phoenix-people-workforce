@@ -121,7 +121,7 @@ function workflowLabel(status: string | null | undefined) {
 }
 
 function formatDate(value: string) {
-  return formatDateOnly(value, "en", {
+  return formatDateOnly(value, "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",

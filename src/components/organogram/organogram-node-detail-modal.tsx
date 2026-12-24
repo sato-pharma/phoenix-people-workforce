@@ -60,7 +60,7 @@ function initials(name: string | null | undefined) {
 }
 
 function formatHireDate(value: string | null | undefined) {
-  return formatDateOnly(value, "en", { day: "2-digit", month: "short", year: "numeric" });
+  return formatDateOnly(value, "en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 function SectionGrid({ section }: { section: OrganogramDetailSection }) {

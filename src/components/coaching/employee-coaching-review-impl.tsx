@@ -39,6 +39,7 @@ import type {
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn, formatEmployeeDisplayName } from "@/lib/utils";
 import { humanizeCode } from "@/lib/format/code-label";
+import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 
 /* ━━━━━━━━━━━━━━━━━━ Types ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
@@ -117,7 +118,7 @@ const printStyles = `
 function formatDate(value: string | null | undefined) {
   // Parse + format both in local time via the shared helper so the literal
   // date-only value never shifts a day on non-UTC clients (e.g. Cairo browsers).
-  return formatDateOnly(value, "en-US", { day: "2-digit", month: "short", year: "numeric" }, "Not set");
+  return formatDateOnly(value, "en-GB", { day: "2-digit", month: "short", year: "numeric" }, "Not set");
 }
 
 function formatDateTime(value: string | null | undefined) {
@@ -125,14 +126,7 @@ function formatDateTime(value: string | null | undefined) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   // Cairo time, whatever the phone's own zone is set to (the owner reads every time in Cairo).
-  return new Intl.DateTimeFormat("en-US", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-    timeZone: "Africa/Cairo",
-    year: "numeric",
-  }).format(date);
+  return cairoDateTime12h(value);
 }
 
 function statusLabel(status: string) {

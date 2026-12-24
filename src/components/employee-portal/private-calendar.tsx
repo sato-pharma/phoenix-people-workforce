@@ -77,6 +77,7 @@ import {
   adminSoftDepthClassName,
 } from "@/components/admin/admin-design-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { utcDate } from "@/lib/format/cairo-datetime";
 
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -112,7 +113,7 @@ function monthLabel(year: number, month: number) {
 }
 
 function dayLabel(value: string) {
-  return new Intl.DateTimeFormat("en", {
+  return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "long",
     timeZone: "UTC",
@@ -125,12 +126,7 @@ function shortMonthLabel(value: string) {
 }
 
 function reportDateLabel(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    timeZone: "UTC",
-    year: "numeric",
-  }).format(new Date(`${value}T00:00:00Z`));
+  return utcDate(value);
 }
 
 function monthDateIso(year: number, month: number, preferredDay = 1) {

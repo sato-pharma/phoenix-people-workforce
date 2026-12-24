@@ -405,7 +405,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
     });
   }, [backgroundFilter, experienceBand, experienceFilter, governorate, gradeFilter, graduationFilter, query, regionFilter, roleFilter, rows]);
 
-  const paged = usePagedList(filteredRows, PAGE_SIZE);
+  const [paged, markTop] = usePagedList(filteredRows, PAGE_SIZE);
 
   const hasActiveFilters = Boolean(
     query ||
@@ -687,7 +687,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
         description="The same candidates as the Recruitment pool. Open one to read the CV and its extracted fields."
         title="Candidate records"
       >
-        <div className="scroll-mt-28" ref={paged.topRef} />
+        <div className="scroll-mt-28" ref={markTop} />
         <PortalResponsiveDataList
           empty={
             <RecruitmentEmptyState

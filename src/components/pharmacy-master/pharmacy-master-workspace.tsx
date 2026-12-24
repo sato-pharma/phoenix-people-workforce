@@ -154,7 +154,7 @@ export function PharmacyMasterWorkspace() {
     });
   }, [data, search, confidenceFilter, distributorFilter, highConfidenceOnly, showAmbiguous]);
 
-  const paged = usePagedList<PharmacyMatchCandidateGroup, HTMLElement>(filteredGroups, PAGE_SIZE);
+  const [paged, markTop] = usePagedList(filteredGroups, PAGE_SIZE);
 
   const counts = React.useMemo(() => {
     const all = data?.candidates ?? [];
@@ -237,7 +237,7 @@ export function PharmacyMasterWorkspace() {
             </section>
 
             {/* Candidate list */}
-            <section className="scroll-mt-28 space-y-2" ref={paged.topRef}>
+            <section className="scroll-mt-28 space-y-2" ref={markTop}>
               {filteredGroups.length === 0 ? (
                 <div className="rounded-[6px] border border-phx-line bg-white px-4 py-8 text-center text-phx-md font-medium text-phx-ink-soft shadow-sm">
                   No candidates match these filters.

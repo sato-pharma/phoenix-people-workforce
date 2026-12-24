@@ -113,7 +113,7 @@ function ManagerRecommendations({ row }: { row: ContractRow }) {
 }
 
 function formatStoredDate(value: string | null) {
-  return formatDateOnly(value, "en", {
+  return formatDateOnly(value, "en-GB", {
     year: "numeric",
     month: "short",
     day: "2-digit",

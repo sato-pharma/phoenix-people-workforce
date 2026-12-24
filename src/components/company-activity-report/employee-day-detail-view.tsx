@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowUpRight, Clock, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CompanyActivityDayOutcome, CompanyActivityDayRow, CompanyActivityEmployeeSummary } from "@/lib/company-activity-report/types";
 import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
-import { cairoDate } from "@/lib/format/cairo-datetime";
+import { cairoDate, utcDate } from "@/lib/format/cairo-datetime";
 import { humanizeCode } from "@/lib/format/code-label";
 import { vacationTypeLabel } from "@/lib/vacation/calculations";
 
@@ -53,12 +53,7 @@ function minutesToClock(minutes: number | null): string {
 // CORRECT and must stay: it is what stops the calendar day being shifted by a zone offset. Not an
 // instant — do not "fix" this one to Cairo.
 function formatFullDate(dateIso: string, weekday: string) {
-  const formatted = new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    timeZone: "UTC",
-    year: "numeric",
-  }).format(new Date(`${dateIso}T00:00:00Z`));
+  const formatted = utcDate(dateIso);
   return `${weekday}, ${formatted}`;
 }
 

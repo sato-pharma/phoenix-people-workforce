@@ -241,7 +241,7 @@ export function DirectOrderReportWorkspace({
 
   // A hundred orders a page: every order since January on one screen was 40,000 pixels tall. The
   // cards above and the export still count the whole filtered list.
-  const paged = usePagedList(filtered, PAGE_SIZE);
+  const [paged, markTop] = usePagedList(filtered, PAGE_SIZE);
 
   const kpis = useMemo(() => {
     const totalValue = filtered.reduce((s, r) => s + (r.salesValue || 0), 0);
@@ -390,7 +390,7 @@ export function DirectOrderReportWorkspace({
 
       {error ? <div className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div> : null}
 
-      <div className="scroll-mt-28" ref={paged.topRef} />
+      <div className="scroll-mt-28" ref={markTop} />
       <PortalResponsiveDataList
         empty={<p className="border border-slate-200 px-3 py-8 text-center text-slate-400">No direct orders match your filters.</p>}
         getKey={(row) => row.id}

@@ -66,7 +66,7 @@ const cardShadow = adminPanelDepthClassName;
 /* ------------------------------------------------------------------ */
 
 function formatDate(value: string) {
-  return formatDateOnly(value, "en", {
+  return formatDateOnly(value, "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",

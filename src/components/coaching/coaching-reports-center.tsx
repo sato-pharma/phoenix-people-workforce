@@ -128,7 +128,7 @@ const monthOptions = Array.from({ length: 12 }, (_, index) => ({
 function formatDate(value: string | null | undefined) {
   // Parse + format both in local time via the shared helper so the literal
   // date-only value never shifts a day on non-UTC clients (e.g. Cairo browsers).
-  return formatDateOnly(value, "en-US", { day: "2-digit", month: "short", year: "numeric" }, "Not set");
+  return formatDateOnly(value, "en-GB", { day: "2-digit", month: "short", year: "numeric" }, "Not set");
 }
 
 function formatPercent(value: number | string | null | undefined) {

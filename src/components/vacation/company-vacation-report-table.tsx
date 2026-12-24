@@ -50,7 +50,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { askConfirm } from "@/components/ui/ask";
-import { cairoDate } from "@/lib/format/cairo-datetime";
+import { cairoDate, utcDate } from "@/lib/format/cairo-datetime";
 import { plural } from "@/lib/format/plural";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 
@@ -142,12 +142,7 @@ function formatDays(days: number) {
 // zone offset. Not an instant — do not "fix" this one to Cairo.
 function formatDate(value: string | null | undefined) {
   if (!value) return "—";
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    timeZone: "UTC",
-    year: "numeric",
-  }).format(new Date(`${value}T00:00:00Z`));
+  return utcDate(value);
 }
 
 function isCrmSignalSource(source: CompanyVacationReportSource) {

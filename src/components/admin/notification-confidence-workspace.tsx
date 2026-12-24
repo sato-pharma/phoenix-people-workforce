@@ -16,6 +16,7 @@ import {
   phxFieldClassName,
 } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 
 type AdminConfidenceCheck = {
   detail: string;
@@ -54,7 +55,7 @@ const CHECK_LABELS: Record<string, string> = {
 function formatWhen(iso: string) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Cairo" }).format(date);
+  return cairoDayMonthTime12h(iso);
 }
 
 function statusTone(status: AdminNotificationSendReview["status"]) {

@@ -147,7 +147,7 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
     initialSort: null,
   });
   // The sorted list is rebuilt on every render, so the page belongs to the search, the sort and the filters.
-  const paged = usePagedList(table.rows, PAGE_SIZE, JSON.stringify([table.query, table.sort, filter]));
+  const [paged, markTop] = usePagedList(table.rows, PAGE_SIZE, JSON.stringify([table.query, table.sort, filter]));
 
   if (initialError && !result) {
     return (
@@ -233,7 +233,7 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
                 </div>
               </div>
             </div>
-            <div className="scroll-mt-28 overflow-hidden border border-phx-line" ref={paged.topRef}>
+            <div className="scroll-mt-28 overflow-hidden border border-phx-line" ref={markTop}>
               {/* Ten columns cannot divide a screen, so two pairs are MERGED rather than shrunk:
                   Brick ID rides under Brick, Region under Territory. table-fixed + a percentage
                   colgroup then makes a sideways scroll impossible whatever the data. */}

@@ -34,6 +34,7 @@ import { sosPeriodDisplayLabel } from "@/lib/ceo/command-center";
 import type { UncomputedRate } from "@/lib/platform/metrics";
 import { cn } from "@/lib/utils";
 import { periodProseLabel } from "@/lib/sales/periods";
+import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 
 /**
  * The identity band's data. Back, and it is the ORIGINAL band, not the thin strip.
@@ -493,11 +494,7 @@ export function CeoCommandCenter({
     ? attention.filter((item) => SFE_ATTENTION_KEYS.has(item.key))
     : attention;
   const visibleDataUnavailable = dataUnavailable.filter((source) => !isSfe || isSfeDataSource(source));
-  const generatedLabel = new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Africa/Cairo",
-  }).format(new Date(data.generatedAt));
+  const generatedLabel = cairoDateTime12h(data.generatedAt);
 
   const dataAvailable = visibleDataUnavailable.length === 0;
   /**

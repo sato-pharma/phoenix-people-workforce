@@ -60,7 +60,7 @@ import { complianceLabel } from "@/lib/field-workforce-compliance/compliance-lab
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
-import { cairoDate } from "@/lib/format/cairo-datetime";
+import { cairoDate, cairoDateTime12h, formatStableEnGb } from "@/lib/format/cairo-datetime";
 import { periodProseLabel } from "@/lib/sales/periods";
 
 
@@ -197,24 +197,14 @@ function formatRawValue(value: unknown) {
 function displayDate(value: string | null) {
   if (!value) return "-";
   const date = new Date(`${value}T00:00:00Z`);
-  return new Intl.DateTimeFormat("en-US", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(date);
+  return formatStableEnGb(date, { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
 function displayDateTime(value: string | null) {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("en-US", {
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(date);
+  return cairoDateTime12h(value);
 }
 
 /** Human "N ago" for a mirror-sync age in hours (e.g. 0.5 -> "just now", 3 -> "3h ago"). */

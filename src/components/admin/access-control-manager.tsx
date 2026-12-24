@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
-import { cairoMonthDayTime12h } from "@/lib/format/cairo-datetime";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 import {
   AdminCallout,
   AdminTableShell,
@@ -200,7 +200,7 @@ const roleFamilies: Record<PhoenixRole, "executive" | "finance" | "hr" | "manage
 // hour defaults to the 12-hour clock, whose AM/PM space Safari draws as U+202F: React #418 on any
 // iPhone or Mac (31 Oct 2026, the vacation approval page's bug).
 function formatDate(value: string) {
-  return cairoMonthDayTime12h(value);
+  return cairoDayMonthTime12h(value);
 }
 
 function getScopeSemanticClasses(scope: BusinessScope) {

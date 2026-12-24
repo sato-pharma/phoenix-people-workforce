@@ -8,6 +8,7 @@ import { phxFieldClassName, phxTextareaClassName } from "@/components/ui/form-to
 import { systemUiText } from "@/config/system-settings";
 import { askForDesktopMailAlerts } from "@/hooks/use-personal-mailbox-alerts";
 import { cn } from "@/lib/utils";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 
 /**
  * The messages panel's BODY: the "Phoenix messages" and "My email" tabs, the inbox list and the
@@ -70,13 +71,7 @@ export type InternalMessagesTab = "internal" | "email";
 function formatMessageTime(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Now";
-  return new Intl.DateTimeFormat("en-US", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-    timeZone: "Africa/Cairo",
-  }).format(date);
+  return cairoDayMonthTime12h(value);
 }
 
 function emailStatusText(status: InternalEmailStatus, error: string | null) {

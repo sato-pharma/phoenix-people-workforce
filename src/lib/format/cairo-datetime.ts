@@ -245,7 +245,7 @@ export function formatStableEnGb(value: Date, options: Intl.DateTimeFormatOption
 
 
 /**
- * "Oct 20, 2026, 02:04 PM" — the 12-hour Cairo form, built from digits so every engine prints the same bytes.
+ * "20 Oct 2026, 02:04 PM" — the 12-hour Cairo form, built from digits so every engine prints the same bytes.
  *
  * `new Intl.DateTimeFormat("en", { hour12: true, timeZone: "Africa/Cairo", … })` printed this on the
  * server, and an iPhone printed something else in two ways (System Audit APP-C3275308, the Vacation
@@ -258,36 +258,33 @@ export function formatStableEnGb(value: Date, options: Intl.DateTimeFormatOption
  *     daylight saving — an hour early for half the year.
  *
  * So no Intl call is made at all: `cairoWallClock` moves the instant with the shipped offset table
- * and the parts are read off with getUTC*. The output is byte-for-byte what Node 24 printed before,
- * so nothing on screen changes for anyone whose phone already agreed.
+ * and the parts are read off with getUTC*. The day comes first, as on every other screen (24 Dec 2026).
  */
 export function cairoDateTime12h(iso: string | null | undefined): string {
   const parts = cairo12hParts(iso);
-  return parts ? `${parts.monthDay}, ${parts.year}, ${parts.time}` : "-";
+  return parts ? `${parts.dayMonth} ${parts.year}, ${parts.time}` : "-";
 }
 
 /**
- * "Oct 28, 11:16 AM" — the same 12-hour Cairo form without the year, for a list that only ever shows
+ * "28 Oct, 11:16 AM" — the same 12-hour Cairo form without the year, for a list that only ever shows
  * recent changes. Access Control drew it with `Intl.DateTimeFormat("en-US", { hour: "2-digit", … })`
  * on every account row, whose default is the 12-hour clock: the same AM/PM space, so the same #418
- * on any Apple device (31 Oct 2026). Byte-for-byte what Node 24 printed before.
+ * on any Apple device (31 Oct 2026).
  */
-export function cairoMonthDayTime12h(iso: string | null | undefined): string {
+export function cairoDayMonthTime12h(iso: string | null | undefined): string {
   const parts = cairo12hParts(iso);
-  return parts ? `${parts.monthDay}, ${parts.time}` : "-";
+  return parts ? `${parts.dayMonth}, ${parts.time}` : "-";
 }
 
-function cairo12hParts(iso: string | null | undefined): { monthDay: string; time: string; year: number } | null {
+function cairo12hParts(iso: string | null | undefined): { dayMonth: string; time: string; year: number } | null {
   const value = parseIsoInstant(iso);
   if (!value) return null;
   const wall = cairoWallClock(value);
   const hour24 = wall.getUTCHours();
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
   const pad = (n: number) => String(n).padStart(2, "0");
-  // en-US says "Sep" where CAIRO_MONTHS says "Sept"; every other name is already three letters, and
-  // one month table is the rule (tests/react-418-hydration-safe-text.test.ts).
   return {
-    monthDay: `${CAIRO_MONTHS[wall.getUTCMonth()].slice(0, 3)} ${pad(wall.getUTCDate())}`,
+    dayMonth: `${pad(wall.getUTCDate())} ${CAIRO_MONTHS[wall.getUTCMonth()]}`,
     time: `${pad(hour12)}:${pad(wall.getUTCMinutes())} ${hour24 < 12 ? "AM" : "PM"}`,
     year: wall.getUTCFullYear(),
   };

@@ -60,6 +60,7 @@ import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 import { askConfirm } from "@/components/ui/ask";
+import { utcDate } from "@/lib/format/cairo-datetime";
 
 
 type Props = {
@@ -113,11 +114,7 @@ function formatDate(value: string | null | undefined) {
   if (!value) return "-";
   const date = new Date(`${value}T00:00:00`);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(date);
+  return utcDate(value);
 }
 
 function uniqueOptions(values: Array<string | null | undefined>) {

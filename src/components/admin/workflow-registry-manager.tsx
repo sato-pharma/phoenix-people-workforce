@@ -38,6 +38,7 @@ import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import { askConfirm } from "@/components/ui/ask";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 
 
 type WorkflowRegistryManagerProps = {
@@ -166,12 +167,7 @@ function textToList(value: string) {
 }
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-  }).format(new Date(value));
+  return cairoDayMonthTime12h(value);
 }
 
 function displayStatusLabel(statuses: WorkflowRegistryStatus[], key: string) {

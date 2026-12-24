@@ -23,6 +23,7 @@ import type {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { humanizeCode } from "@/lib/format/code-label";
 import { adminPanelDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 
 
 function emptyWorkspace(): MarketingControlWorkspace {
@@ -114,13 +115,7 @@ function settingUpdatedLabel(setting: MarketingControlSetting | undefined) {
   if (!setting) return "Not configured";
   const updated = new Date(setting.updatedAt);
   if (Number.isNaN(updated.getTime())) return "Not configured";
-  return updated.toLocaleString("en-US", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  return cairoDateTime12h(setting.updatedAt);
 }
 
 function SectionHeader({

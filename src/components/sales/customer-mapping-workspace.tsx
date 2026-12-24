@@ -55,8 +55,8 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
   const rows = result?.rows ?? [];
   const consolidated = result?.consolidated ?? [];
   // Each view keeps its own page, and a fresh answer opens both at page 1.
-  const pagedRows = usePagedList(rows, PAGE_SIZE, result);
-  const pagedMasters = usePagedList(consolidated, PAGE_SIZE, result);
+  const [pagedRows, markPagedRowsTop] = usePagedList(rows, PAGE_SIZE, result);
+  const [pagedMasters, markPagedMastersTop] = usePagedList(consolidated, PAGE_SIZE, result);
 
   async function handleExport() {
     setIsExporting(true);
@@ -215,7 +215,7 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
                 Showing the first {formatNumber(shownCount)} of {formatNumber(totalCount)} — refine the filters to narrow the list. The XLSX export always contains the full filtered set.
               </p>
             ) : null}
-            <div className="scroll-mt-28" ref={view === "byDistributor" ? pagedRows.topRef : pagedMasters.topRef} />
+            <div className="scroll-mt-28" ref={view === "byDistributor" ? markPagedRowsTop : markPagedMastersTop} />
             <div className="overflow-hidden border border-phx-line">
               {view === "byDistributor" ? (
                 /* Eleven columns cannot divide a screen, so each ID rides UNDER the name it

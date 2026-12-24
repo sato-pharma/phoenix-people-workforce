@@ -28,7 +28,7 @@ import type {
   HiringJoiner,
   HiringJoinersData,
 } from "@/lib/hiring-documents/types";
-import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { stableEnGbFormatter, utcDate } from "@/lib/format/cairo-datetime";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { daysUntilLabel } from "@/lib/hr/talent-acquisition-logic";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
@@ -87,7 +87,7 @@ function isDirty(joiner: HiringJoiner, draft: Draft): boolean {
 function formatDay(key: string): string {
   const date = new Date(`${key}T00:00:00`);
   if (Number.isNaN(date.getTime())) return key;
-  return new Intl.DateTimeFormat("en", { day: "2-digit", month: "short", year: "numeric" }).format(date);
+  return utcDate(key);
 }
 
 function formatSavedAt(iso: string): string {

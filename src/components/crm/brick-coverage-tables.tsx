@@ -1,6 +1,5 @@
 "use client";
 
-
 import {
   PortalDesktopTable,
   PortalRecordCard,
@@ -8,7 +7,9 @@ import {
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
 import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SortableTh, TableSearchInput } from "@/components/ui/sortable-table";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { useSortableTable } from "@/components/ui/use-sortable-table";
 import type {
   BrickCoverageBlindSpot,
@@ -117,8 +118,10 @@ export function BrickCoverageRepTable({
     unitsInTerritory: row.unitsInTerritory,
   }));
 
+  const [paged, markTop] = usePagedList(table.rows, 50);
+
   return (
-    <div className="space-y-3 p-5">
+    <div className="scroll-mt-24 space-y-3 p-5" ref={markTop}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <TableSearchInput onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search rep, line or area" value={table.query} />
         <ExportXlsxButton
@@ -148,7 +151,7 @@ export function BrickCoverageRepTable({
           </p>
         }
         getKey={(row) => row.repKey}
-        items={table.rows}
+        items={paged.rows}
         renderCard={(row) => (
           <PortalRecordCard
             accent={toneOf(row.salesCoveragePct).accent}
@@ -208,7 +211,7 @@ export function BrickCoverageRepTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {table.rows.map((row) => (
+              {paged.rows.map((row) => (
                 <tr className="bg-white hover:bg-slate-50" key={row.repKey}>
                   <td className="break-words px-3 py-2 font-semibold text-slate-900">
                     {row.repName}
@@ -233,6 +236,7 @@ export function BrickCoverageRepTable({
           </PortalDesktopTable>
         )}
       />
+      <PaginationControls {...paged.controls} />
     </div>
   );
 }
@@ -252,8 +256,10 @@ export function BrickCoverageBlindSpotTable({ monthLabel, rows }: { monthLabel: 
     searchAccessors: [(r) => r.repName, (r) => r.brickName, (r) => r.areaName, (r) => r.line],
   });
 
+  const [paged, markTop] = usePagedList(table.rows, 50);
+
   return (
-    <div className="space-y-3 p-5">
+    <div className="scroll-mt-24 space-y-3 p-5" ref={markTop}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <TableSearchInput onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search rep, brick or area" value={table.query} />
         <ExportXlsxButton
@@ -278,7 +284,7 @@ export function BrickCoverageBlindSpotTable({ monthLabel, rows }: { monthLabel: 
           </p>
         }
         getKey={(row, index) => `${row.repKey}-${row.brickName}-${index}`}
-        items={table.rows}
+        items={paged.rows}
         renderCard={(row) => (
           <PortalRecordCard
             accent={row.pctOfRepSales >= 25 ? "rose" : "slate"}
@@ -324,7 +330,7 @@ export function BrickCoverageBlindSpotTable({ monthLabel, rows }: { monthLabel: 
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {table.rows.map((row, index) => (
+              {paged.rows.map((row, index) => (
                 <tr className="bg-white hover:bg-slate-50" key={`${row.repKey}-${row.brickName}-${index}`}>
                   <td className="break-words px-3 py-2 font-semibold text-slate-900">
                     {row.repName}
@@ -342,6 +348,7 @@ export function BrickCoverageBlindSpotTable({ monthLabel, rows }: { monthLabel: 
           </PortalDesktopTable>
         )}
       />
+      <PaginationControls {...paged.controls} />
     </div>
   );
 }

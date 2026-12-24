@@ -48,7 +48,7 @@ import {
   planningAreasForRegion,
   type PlanningOwner,
 } from "@/lib/weekly-planning/regions";
-import { cairoDate } from "@/lib/format/cairo-datetime";
+import { cairoDate, formatStableEnGb } from "@/lib/format/cairo-datetime";
 import {
   decisionActorLabel,
   planHeadingLabel,
@@ -708,11 +708,7 @@ function dateRange(startDate: string, endDate: string) {
 // CORRECT and must stay: it is what stops the calendar day being shifted by a zone offset. None of
 // these is an instant — do not "fix" them to Cairo.
 export function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(`${value}T00:00:00Z`));
+  return formatStableEnGb(new Date(`${value}T00:00:00Z`), { day: "2-digit", month: "short", timeZone: "UTC" });
 }
 
 function formatDayNumber(value: string) {

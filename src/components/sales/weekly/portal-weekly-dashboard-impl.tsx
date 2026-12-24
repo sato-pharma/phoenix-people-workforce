@@ -62,6 +62,7 @@ import {
   type WeeklyBreakdownCut,
 } from "@/lib/sales/weekly/unit-totals";
 import { chartLegendLabel } from "@/components/ui/chart-legend-label";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 
 type Props = {
   initialData: WeeklyDashboard;
@@ -106,7 +107,7 @@ function formatWeekLabel(weekStart: string, weekNumber: number | null, cycleMont
   }
   // Fallback to short date
   const d = new Date(weekStart);
-  return isNaN(d.getTime()) ? weekStart : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return isNaN(d.getTime()) ? weekStart : formatStableEnGb(d, { day: "numeric", month: "short", timeZone: "UTC" });
 }
 function formatCycleMonth(code: string): string {
   const match = /^(\d{4})-(\d{2})-01$/.exec(code);

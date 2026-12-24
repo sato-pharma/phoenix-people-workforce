@@ -42,6 +42,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { plural } from "@/lib/format/plural";
+import { utcDate } from "@/lib/format/cairo-datetime";
 
 /* ═══════════════════════════════════════════════════════════════════ */
 /* ─── Constants ────────────────────────────────────────────────────── */
@@ -111,12 +112,7 @@ function computeDatePreset(preset: DatePreset): { from: string; to: string } {
 // here is CORRECT and must stay: it is what stops the calendar day being shifted by a zone offset. Not
 // an instant — do not "fix" this one to Cairo.
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    timeZone: "UTC",
-    year: "numeric",
-  }).format(new Date(`${value}T00:00:00Z`));
+  return utcDate(value);
 }
 
 function toOptionList(values: string[]): MultiSelectFilterOption[] {

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { systemUiText } from "@/config/system-settings";
 import { cn } from "@/lib/utils";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 
 /**
  * The notifications panel's BODY: the header with its three actions, the module filter and the
@@ -42,13 +43,7 @@ function formatNotificationTime(value: string | null) {
   if (!value) return "Now";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Now";
-  return new Intl.DateTimeFormat("en-US", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-    timeZone: "Africa/Cairo",
-  }).format(date);
+  return cairoDayMonthTime12h(value);
 }
 
 const NOTIFICATION_CODE_ACRONYMS = new Set(["crm", "hr", "kpi", "roi", "sos"]);

@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 
 // Hand-kept copy of `emailNotificationTypes` in src/lib/notifications/email.ts — this is a client
 // component and that module is server-side. The copy is NOT free: adding `probation_milestone`
@@ -136,10 +137,7 @@ const recipientModeOptions: Array<{
 
 function formatDateTime(value: string | null) {
   if (!value) return "No successful send yet";
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+  return cairoDateTime12h(value);
 }
 
 export function EmailNotificationCenter({

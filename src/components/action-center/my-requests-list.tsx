@@ -5,6 +5,7 @@ import { ClipboardList } from "lucide-react";
 import { adminPanelClassName } from "@/components/admin/admin-design-system";
 import type { MyRequestItem, MyRequestStatusTone } from "@/components/action-center/types";
 import { MY_REQUEST_MODULE_LABELS } from "@/components/action-center/types";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 const TONE_CLASSES: Record<MyRequestStatusTone, string> = {
   pending: "border-amber-200/80 bg-amber-50 text-amber-800",
@@ -111,7 +112,7 @@ export function MyRequestsList({ initialId, initialModule, items }: Props) {
             )}
           </div>
           <div className="shrink-0 text-phx-xs font-medium text-slate-500">
-            {new Date(item.submittedAt).toLocaleDateString("en", { day: "2-digit", month: "short", year: "numeric" })}
+            {cairoDate(item.submittedAt)}
           </div>
         </div>
       ))}

@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button";
 import { CheckTile } from "@/components/ui/form-kit";
 import { Input } from "@/components/ui/input";
 import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { TableRowDetail, rowDetailToggleProps } from "@/components/ui/table-row-detail";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
 import { PharmacyLicenseEvidence } from "@/components/venues/pharmacy-license-evidence";
 import type {
@@ -193,6 +195,9 @@ export function CustomerPharmacyMappingWorkspace() {
     });
   }, [readiness.rows, search, bucketFilter, typeFilter, linkFlagFilter]);
 
+  // A decision reloads the list; it stays on the page it was made on.
+  const [paged, markTop] = usePagedList(filteredRows, 50, [search, bucketFilter, typeFilter, linkFlagFilter].join("|"));
+
   function toggleExpanded(customerId: string) {
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -312,7 +317,7 @@ export function CustomerPharmacyMappingWorkspace() {
         </div>
       </div>
 
-      <p className="text-xs font-medium text-slate-500">
+      <p className="scroll-mt-24 text-xs font-medium text-slate-500" ref={markTop}>
         Showing {filteredRows.length} of {summary.total} customers
         {summary.inferredCustomers > 0 ? ` · ${summary.inferredCustomers} with inferred historical links` : ""}
       </p>
@@ -336,7 +341,7 @@ export function CustomerPharmacyMappingWorkspace() {
               </tr>
             </thead>
             <tbody>
-              {filteredRows.map((row) => (
+              {paged.rows.map((row) => (
                 <CustomerRow
                   key={row.customerId}
                   row={row}
@@ -348,7 +353,7 @@ export function CustomerPharmacyMappingWorkspace() {
             </tbody>
           </CrmTable>
           <CrmCardsOnPhone>
-            {filteredRows.map((row) => (
+            {paged.rows.map((row) => (
               <CustomerCard
                 key={row.customerId}
                 row={row}
@@ -358,6 +363,7 @@ export function CustomerPharmacyMappingWorkspace() {
               />
             ))}
           </CrmCardsOnPhone>
+          <PaginationControls {...paged.controls} />
         </>
       )}
 

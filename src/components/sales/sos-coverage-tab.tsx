@@ -13,6 +13,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type DriftAlert = CoverageSummary["driftAlerts"][number];
 
@@ -157,7 +158,7 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
                       {formatNumber(row.latestBrickDrift)} brick drift · {formatNumber(row.importCount)} imports
                     </span>
                     <span className="block">
-                      last {new Date(row.latestCommittedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
+                      last {cairoDate(row.latestCommittedAt)}
                     </span>
                     <span className="mt-1 flex items-center gap-1.5">
                       trend <TrendDots values={row.trend} />
@@ -177,7 +178,7 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
                 </td>
                 <td className="hidden px-4 py-2.5 text-right align-top tabular-nums text-phx-ink-soft md:table-cell">{formatNumber(row.importCount)}</td>
                 <td className="hidden px-4 py-2.5 text-right align-top text-phx-ink-soft md:table-cell">
-                  {new Date(row.latestCommittedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
+                  {cairoDate(row.latestCommittedAt)}
                 </td>
               </tr>
             ))}
@@ -207,7 +208,7 @@ function DriftAlertsTable({ alerts }: { alerts: DriftAlert[] }) {
             <CrmFacts
               facts={[
                 { label: "Drift count", value: formatNumber(alert.brickDriftCount) },
-                { label: "Import date", value: new Date(alert.committedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }) },
+                { label: "Import date", value: cairoDate(alert.committedAt) },
               ]}
             />
           </CrmCard>
@@ -228,7 +229,7 @@ function DriftAlertsTable({ alerts }: { alerts: DriftAlert[] }) {
               <td className="break-words px-4 py-2.5 font-semibold text-phx-ink">{alert.distributorCode}</td>
               <td className="px-4 py-2.5 text-right font-bold text-orange-600">{formatNumber(alert.brickDriftCount)}</td>
               <td className="break-words px-4 py-2.5 text-right text-phx-ink-soft">
-                {new Date(alert.committedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
+                {cairoDate(alert.committedAt)}
               </td>
             </tr>
           ))}

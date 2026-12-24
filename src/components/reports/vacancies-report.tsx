@@ -94,7 +94,7 @@ function uniqueOptions(values: Array<string | null>) {
 }
 
 function formatDate(value: string | null | undefined) {
-  return formatDateOnly(value, "en", {
+  return formatDateOnly(value, "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",

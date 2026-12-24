@@ -165,6 +165,7 @@ import { useBottomNavPreference } from "@/components/employee-portal/use-bottom-
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminChipDepthClassName, adminControlDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 
 /** The default fold set: EMPTY — every section opens expanded (owner, 2026-10-03). Module-level so
  *  its identity is stable across renders, exactly as the useMemo it replaced was. */
@@ -816,12 +817,7 @@ function EmployeePortalHeaderDate() {
     const tick = () => {
       const now = new Date();
       setLabel(
-        now.toLocaleDateString("en-US", {
-          day: "numeric",
-          month: "short",
-          timeZone: "Africa/Cairo",
-          weekday: "short",
-        }),
+        formatStableEnGb(now, { day: "numeric", month: "short", timeZone: "Africa/Cairo", weekday: "short" }),
       );
       setTime(
         now.toLocaleTimeString("en-US", {

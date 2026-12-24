@@ -347,7 +347,7 @@ export function CompanyCalendar({
         <div className="mb-3 flex items-center gap-2">
           <CalendarDays className="h-4 w-4 text-orange-500" />
           <h3 className="text-sm font-black text-slate-900">
-            {new Intl.DateTimeFormat("en", {
+            {new Intl.DateTimeFormat("en-GB", {
               weekday: "long",
               day: "numeric",
               month: "long",

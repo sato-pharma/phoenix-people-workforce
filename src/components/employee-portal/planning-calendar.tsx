@@ -31,6 +31,7 @@ import {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -65,7 +66,7 @@ function monthDateIso(year: number, month: number, preferredDay = 1) {
 }
 
 function dayLabel(value: string) {
-  return new Intl.DateTimeFormat("en", {
+  return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "long",
     timeZone: "UTC",
@@ -309,9 +310,7 @@ export function PlanningCalendar({
     // DATE-ONLY (the week's day keys, "YYYY-MM-DD"), parsed as UTC midnight — same reason as
     // monthLabel/dayLabel above: UTC is what stops the calendar day being shifted by a zone offset.
     const fmt = (value: string) =>
-      new Intl.DateTimeFormat("en", { day: "numeric", month: "short", timeZone: "UTC" }).format(
-        new Date(`${value}T00:00:00Z`),
-      );
+      formatStableEnGb(new Date(`${value}T00:00:00Z`), { day: "numeric", month: "short", timeZone: "UTC" });
     return `${fmt(weekDays[0].date)} – ${fmt(weekDays[weekDays.length - 1].date)}`;
   }, [weekDays]);
 

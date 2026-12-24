@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
 import { LoadingSpinner } from "@/components/ui/loading-state";
-import { cairoDate } from "@/lib/format/cairo-datetime";
+import { cairoDate, formatStableEnGb } from "@/lib/format/cairo-datetime";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 
 
@@ -208,7 +208,7 @@ function ApprovalTimeline({ steps }: { steps: LeaveDetail["approvalSteps"] }) {
               </span>
               {step.decidedAt && (
                 <span className="text-phx-2xs text-slate-500">
-                  {new Date(step.decidedAt).toLocaleDateString("en", { day: "2-digit", month: "short" })}
+                  {formatStableEnGb(new Date(step.decidedAt), { day: "2-digit", month: "short", timeZone: "Africa/Cairo" })}
                 </span>
               )}
             </div>
@@ -1223,7 +1223,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                   <p className="text-sm text-slate-300">{selected.title}</p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-300">
                     <span>Status: <span className="font-semibold text-slate-300">{selected.statusLabel}</span></span>
-                    <span>Submitted {new Date(selected.submittedAt).toLocaleDateString("en", { day: "2-digit", month: "short", year: "numeric" })}</span>
+                    <span>Submitted {cairoDate(selected.submittedAt)}</span>
                     {priorLeaveHint && priorLeaveHint.length > 0 && (
                       <span>
                         Prior:{" "}
