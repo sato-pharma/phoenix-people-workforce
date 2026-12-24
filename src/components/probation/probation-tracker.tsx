@@ -72,7 +72,7 @@ type SortKey =
   | "name-desc";
 
 const allValue = "__all__";
-const LIST_PAGE_SIZE = 25;
+const LIST_PAGE_SIZE = 10;
 
 const selectClassName  = phxSelectClassName;
 
