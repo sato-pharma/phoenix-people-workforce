@@ -112,7 +112,7 @@ export function seatHeldBy(seat: OrgSeat, hrId: string | null | undefined): OrgS
 export function buildOrgIndex(seats: ReadonlyArray<OrgSeat>): OrgIndex {
   // au_v_org_tree has ONE ROW PER OCCUPANT: a handover seat arrives as two rows with the same seat id.
   // Collapsing them on the seat id kept only the last, and the other person vanished from every
-  // territory read (2026-10-26: Hana Abdelaziz, serving notice, behind Aya Mamdouh on one Pedia seat).
+  // territory read (2026-10-26: B-110, serving notice, behind PD-0029 on one Pedia seat).
   const occupantsOf = new Map<string, string[]>();
   for (const seat of seats) {
     const person = personKey(seat.occupantHrId);

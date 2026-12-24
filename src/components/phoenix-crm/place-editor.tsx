@@ -268,7 +268,7 @@ export function PlaceEditor({
   // photo's own reading whenever it is within the place's line, else the pin (`pickPlacePoint`, the same
   // function the save uses; owner, 2026-10-26) — never the
   // camera's running reading, which on iPhone Safari can be the approximate one and name the wrong
-  // street (a rep read "23 Ibrahim Al Lakani" for a clinic 650 m away, 2026-10-11). An edit shows the
+  // street (a rep read "23 B-185 Lakani" for a clinic 650 m away, 2026-10-11). An edit shows the
   // saved row's.
   const photo = value.photo;
   const photoReading =

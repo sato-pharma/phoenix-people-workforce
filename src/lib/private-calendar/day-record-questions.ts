@@ -1,13 +1,13 @@
 /**
  * THE QUESTIONS PHOENIX PUTS TO THE SUPER ADMIN — owner, 2026-11-28: *"not every week, all the training
  * manager is responsible. Here comes the role of the AI. He in this situation, he asks the super admin.
- * For example, Line Pedia was training on … Did Dr. Rasha Sabry was in all days … and he gave me the days
+ * For example, Line Pedia was training on … Did A-8 was in all days … and he gave me the days
  * as MCQ multiple choice … never automatic."*
  *
  * Two kinds of question, both answered day by day with ticks, and NOTHING covers a day until he ticks it:
  *
  *   1. **Line training** — a product manager has no record on days her line was in Training (2+ of its
- *      people logged it in Phoenix CRM). "Pedia was in training on 8–12 Nov — was Dr. Rasha with them?"
+ *      people logged it in Phoenix CRM). "Pedia was in training on 8–12 Nov — was A-8 with them?"
  *      A ticked day becomes a `confirmed` day record (`origin = line_training`), an unticked one
  *      `declined`, so a day once answered is never asked again.
  *   2. **A rep named him on a Conference** — a `pending` record; ticked → `confirmed`, unticked → `declined`.

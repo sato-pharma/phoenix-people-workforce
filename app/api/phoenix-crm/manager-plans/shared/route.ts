@@ -9,7 +9,7 @@ import { loadSharedManagerPlans } from "@/lib/phoenix-crm/server/manager-plan-sh
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Managers' plans (owner, 2026-12-13, Hossam Reda's "Plan alignment"): one week of the senior managers' approved
+// Managers' plans (owner, 2026-12-13, A-9's "Plan alignment"): one week of the senior managers' approved
 // weeks side by side. `read`, narrowed in the service to the circle (`sharedPlansViewer`) — the regional and national
 // sales managers, the product managers, the Training Manager, the Marketing Manager, the CEO and the Super Admin.
 export async function GET(request: Request) {

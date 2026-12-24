@@ -8,7 +8,7 @@ import { formatHistoryMoney, historyDate } from "@/lib/action-center/approval-hi
 // REQUEST'S FINAL STATE, never the viewer's own step. Ahmed Abdallah's leaves of 16, 19 and 24 Aug
 // read APPROVED because the viewer approved them, but HR rejected all three further down the chain;
 // the request-level `manager_decision` column stays "approved" for ever, so a list that reads it
-// cannot tell. Where the request has not ended yet (Mostafa Galal's leave is still with HR) the row
+// cannot tell. Where the request has not ended yet (B-59's leave is still with HR) the row
 // says what the viewer did and what it is waiting for: "Approved by you · waiting for HR".
 //
 // Pure on purpose: `getMyApprovalHistory` reads the rows, this decides what they mean.
@@ -171,7 +171,7 @@ function leaveItem(
  * Two feeds, because the request row only records the direct manager and HR: `requests` are the
  * rows whose manager/HR decision columns name the viewer, `steps` are the viewer's own decided rows
  * in the approval-steps table — the ONLY place a manager-of-manager, a level-3 manager, or a direct
- * manager whose id was stored under an alias (Hany Saad's leave carries "AA" in the request column,
+ * manager whose id was stored under an alias (PD-0001's leave carries "AA" in the request column,
  * while the step is A-12's) is recorded. A request in both feeds appears once, from `requests`.
  */
 export function buildLeaveHistory(

@@ -25,7 +25,7 @@
 //
 //     That qualifier is load-bearing and was learned the expensive way. The
 //     original note here claimed "every working DSM" without it, and the one
-//     manager it was wrong about — Momen Abdelhady, whose team is only partly
+//     manager it was wrong about — AI-0001, whose team is only partly
 //     onboarded onto CRM — was accordingly charged 12 days / 8,709.68 EGP for
 //     July, 38.7% of his base salary, when the next-worst DSM in the whole role
 //     had 5 days. He also shows 1 own-agent day against a peer range of 8-20, so
@@ -257,8 +257,8 @@ export async function collectDsmNoRecordCandidates(input: {
   //
   // The date bound is not optional here. Candidates for a month are re-collected repeatedly (July
   // 2026 already has ten superseded generations), so an unbounded "has CRM ever seen this rep"
-  // would let a LATER onboarding rewrite an EARLIER month: the day Mahmoud Abdelreheem is finally
-  // coded onto CRM, a re-run of July would find Momen's team fully mapped and charge him the 12
+  // would let a LATER onboarding rewrite an EARLIER month: the day AI-0005 is finally
+  // coded onto CRM, a re-run of July would find AI-0001's team fully mapped and charge him the 12
   // days that this guard exists to prevent. What matters is whether the mechanism could have
   // recorded him AT THE TIME, and that answer can never change afterwards.
   // The last CALENDAR day, not the last working day: reps do log the occasional Friday/holiday
@@ -309,8 +309,8 @@ export async function collectDsmNoRecordCandidates(input: {
   // these rows publish themselves unless somebody marks them "Do Not Take Action".
   //
   // Measured on production 2026-10-09: of 52 flagged DSM no-record days, THREE are days the manager
-  // is now provably credited on as a double partner — Sameh Shabaan El Hoseiny 2026-07-06 (7 rows on
-  // Ahmed Essam's visits), Taha Mohamed AboElftouh 2026-07-13 (8 rows), Yehya Mohamed Kamal
+  // is now provably credited on as a double partner — B-117 2026-07-06 (7 rows on
+  // Ahmed Essam's visits), B-94 2026-07-13 (8 rows), B-23
   // 2026-07-21 (10 rows). Every one of those rows re-synced on 2026-09-20 17:17 UTC, five weeks
   // AFTER the candidates were created on 2026-08-11, which is the backfill arriving too late.
   //
@@ -369,9 +369,7 @@ export async function collectDsmNoRecordCandidates(input: {
   // days they cover, and reconcile then retired them for being absent from the scan — so a re-run
   // emitted nothing and withdrew the previous run's work, decision and all. Measured on production
   // for 2026-09: rows created 2026-10-03 20:01 and 2026-10-06 03:40, 04:55, 23:35 and 23:40 UTC
-  // alternate, with Dina Hamdy Fadel Mohamed Bdair, Mohamed Alaa Eleiwa Abozaid and Nermeen Salah
-  // Abdelaty Abohussien re-created and superseded on alternate runs while Sameh Shabaan El Hoseiny
-  // El Hoseiny flips the opposite way.
+  // alternate, with B-12, PD-0012 and B-154 re-created and superseded on alternate runs while B-117 flips the opposite way.
   //
   // Keyed on SOURCE SYSTEM, never on category: `crm` is shared with `crm_visits_mirror`, whose rows
   // survive this run and so must keep claiming their days. A LOCKED own row keeps claiming too —
@@ -437,8 +435,8 @@ export async function collectDsmNoRecordCandidates(input: {
     // through it would bill the manager for their own team's incomplete setup.
     //
     // Measured on July 2026, exactly one DSM fails this and every other manager's team is fully
-    // mapped, so no legitimate charge is suppressed: Momen Abdelhady had 1 of 3 active reps
-    // (Mahmoud Abdelreheem) with no CRM identity at all, and was being charged 12 days /
+    // mapped, so no legitimate charge is suppressed: AI-0001 had 1 of 3 active reps
+    // (AI-0005) with no CRM identity at all, and was being charged 12 days /
     // 8,709.68 EGP — 38.7% of base salary, against a next-worst of 5 days across the whole role.
     // He is also the only DSM who has never logged own-agent days (1 in July vs 8-20 for every
     // working peer), i.e. the one manager for whom only one of the two recording channels has

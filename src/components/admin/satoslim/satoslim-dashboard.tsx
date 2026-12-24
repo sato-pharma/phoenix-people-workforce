@@ -606,7 +606,7 @@ export async function SatoslimDashboard({
       {showHero ? <AdminPageHero
         eyebrow="Sales"
         title="Satoslim online sales"
-        description="Orders placed on the agency's Easy Orders store, copied into Phoenix every two minutes, with the returns from the agency's daily sheet. Value is the products' value, without the shipping the buyer pays. Satoslim is confidential: this page is open to the CEO, the Finance Manager, the Marketing Manager, Ahmed Amin and the Super Admin only."
+        description="Orders placed on the agency's Easy Orders store, copied into Phoenix every two minutes, with the returns from the agency's daily sheet. Value is the products' value, without the shipping the buyer pays. Satoslim is confidential: this page is open to the CEO, the Finance Manager, the Marketing Manager, the Admin Assistant and the Super Admin only."
         icon={<ShoppingBag className="h-3.5 w-3.5" />}
         actions={
           canManageSatoslimWhatsApp(role) ? (

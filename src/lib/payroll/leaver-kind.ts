@@ -9,8 +9,7 @@
  * WHY IT LIVES HERE. The Ready sheet has always applied that gate, deriving it from
  * `employees.employment_status`. The Automated Payroll engine never did — it identifies a leaver
  * from the `employee_resignations` workflow, and `proration.ts` carried a comment asserting that
- * this meant it "never sees" a dismissal. That is not true, and production shows why: Kareem Gamal
- * Ahmed Mohamed is `terminated` on the employee master and carries an `employee_resignations` row
+ * this meant it "never sees" a dismissal. That is not true, and production shows why: B-101 is `terminated` on the employee master and carries an `employee_resignations` row
  * at `exit_status = completed`. The exit workflow is how EVERY departure is recorded, however it
  * came about; it is a process, not a reason.
  *

@@ -23,7 +23,7 @@ export function foldSearchText(text: string | null | undefined): string {
 /**
  * Every word typed appears somewhere in the parts, in any order, Arabic spelling folded on both sides.
  *
- * 🔴 A SPACE IS A SPELLING TOO (26 Nov 2026): Hagar Abu zeid's list held محمد علي عبدالسلام and she typed
+ * 🔴 A SPACE IS A SPELLING TOO (26 Nov 2026): PD-0036 zeid's list held محمد علي عبدالسلام and she typed
  * عبد السلام-style names both ways — عبدالسلام / عبد السلام, عبدالله / عبد الله are one name. So when
  * the words do not match one by one, the whole query with its spaces taken out is tried against the parts
  * with theirs taken out. It only ever ADDS a match; nothing that matched before stops matching.

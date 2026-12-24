@@ -14,7 +14,7 @@
  *  - When the reader itself cannot be reached the photo is KEPT, marked `not_read` — an employee is never
  *    refused for the system's own outage. The desk then says it could not check.
  *  - 🔴 A PHOTO IS REFUSED FOR ITS ODOMETER ONCE, NEVER TWICE (owner, 2026-11-25: "Fix the odometer reader",
- *    after Dina Hamdy retook a sharp, lit night photo of 481,456 km for about half an hour). The phone counts
+ *    after B-12 retook a sharp, lit night photo of 481,456 km for about half an hour). The phone counts
  *    the refusals it was given and sends the count; from the second photo on, the photo is KEPT, marked
  *    `unreadable` with `refusedTries`, and Expense Approvals fails its Odometer check so the approver reads
  *    the photo. A forged count only files the claim in Your call: it never passes the check.
@@ -91,7 +91,7 @@ export const ODOMETER_SCAN_MAX_OUTPUT_TOKENS = 2_000;
 
 /**
  * 🔴 AN ODOMETER WHOSE DIGITS STAND ON THEIR SIDE IS TURNED UPRIGHT AND READ AGAIN (owner, 2026-11-25: "make the
- * odometer reader read sideways digits"). Dina Hamdy's car shows its kilometres on a narrow strip whose digits run
+ * odometer reader read sideways digits"). B-12's car shows its kilometres on a narrow strip whose digits run
  * top to bottom in the photo; the fast reader refused her sharp, lit arrival photo of 481,442 km four times out of
  * four, and read her departure photo as 148,456 instead of 481,456 two times out of four.
  *

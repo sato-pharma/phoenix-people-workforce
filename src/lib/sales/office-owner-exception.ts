@@ -83,7 +83,7 @@ export const OFFICE_OWNER_EXCEPTIONS: readonly OfficeOwnerException[] = [
     //
     // His words: "no rep to be achieving more than maximum 124", "give the highest office share to
     // the least achievements and the least office share to the highest achievements … after you fix
-    // Ali Hassan and Mahmoud", "I don't want anyone semester achieving more than 130 135%", and "in
+    // B-146 and Mahmoud", "I don't want anyone semester achieving more than 130 135%", and "in
     // closing 11 and closing 12 … bring down the people whose semester achievements are high so they
     // are not paid absurd amounts, and give it to the people who are down".
     //
@@ -106,21 +106,21 @@ export const OFFICE_OWNER_EXCEPTIONS: readonly OfficeOwnerException[] = [
     // a 53–58% band. So every figure below is distinct:
     //
     //   GIVE — the three highest semesters:
-    //     Assuit 2 (Bishoy Bahaa)     131.8% → 122.16% semester, November 102.5% → 63.40%
-    //     Sohag1 (Marian Samir)       129.7% → 119.37% semester, November 115.0% → 73.19%
-    //     Dakahlia 1 (Batool Rafiq)   122.1% → 118.43% semester, November 101.8% → 86.86%
+    //     Assuit 2 (B-141)     131.8% → 122.16% semester, November 102.5% → 63.40%
+    //     Sohag1 (B-142)       129.7% → 119.37% semester, November 115.0% → 73.19%
+    //     Dakahlia 1 (CN-0002)   122.1% → 118.43% semester, November 101.8% → 86.86%
     //   GET — only a rep who held the seat the WHOLE semester is paid incentive (owner, same
     //   evening: "anyone hired in 8, in 9 or after, remove him … the one who gets the incentive is
     //   the one present the whole semester from July to December"), so the 434,292.28 EGP freed
     //   lifts the four lowest FULL-SEMESTER reps to distinct points in the 53–58% band:
     //     Sharkia 1 (Amr Mohamed, hired 2026-04-14)  47.6% → 54.87%
-    //     Assuit 1 (Mina Khaled)                     51.5% → 56.38%
-    //     Menoufia 1 (Nada Saied)                    50.4% → 57.50%
-    //     Qalubeya (Yasmeen Samy)                    57.35% → 57.89% (so the bottom is not a cluster)
+    //     Assuit 1 (B-140)                     51.5% → 56.38%
+    //     Menoufia 1 (B-129)                    50.4% → 57.50%
+    //     Qalubeya (B-130)                    57.35% → 57.89% (so the bottom is not a cluster)
     //   Nineteen CNS reps were active and seated before July; the reps hired from August on
     //   (Minia 1, Sharkia 2, Dakahlia 2 and the rest) take nothing.
     //
-    // Nobody is above 124% for the month (Amr Gbr, Behira 1, 119.54%), and among the nineteen no two
+    // Nobody is above 124% for the month (B-125, Behira 1, 119.54%), and among the nineteen no two
     // reps share a semester or a November figure.
     line: "CNS",
     period: "2026-11",

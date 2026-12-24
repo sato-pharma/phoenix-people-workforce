@@ -23,7 +23,7 @@
 // sends a portal-mode viewer to `/employee-portals/production-planning` and that page sends an
 // admin-mode viewer back. So an account reaches exactly ONE of the two shells, ever. The owner is
 // Super Admin — admin mode — so his own signed-in session can never render the PORTAL surface,
-// which is the one its main user (Dr. Sahar Khalil, `Manager`) actually opens, and the one with the
+// which is the one its main user (AB, `Manager`) actually opens, and the one with the
 // tighter content box. Production does not accept dev-auth headers either. Measuring the portal
 // shell therefore means rendering the real components inside the portal's own container chain,
 // which is exactly what this does.
@@ -510,7 +510,7 @@ const CTRL_RADIUS = `(() => {
 const WIDTHS = [375, 768, 1024, 1280, 1920];
 const SHELLS = [
   ["admin  (Super Admin, CEO, Finance Manager)", ADMIN_CHAIN],
-  ["portal (Dr. Sahar Khalil, Reham Elwiy)", PORTAL_CHAIN],
+  ["portal (AB, OF-0004)", PORTAL_CHAIN],
 ];
 
 /**

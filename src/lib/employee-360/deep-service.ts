@@ -316,7 +316,7 @@ export function describeSalesMonths(periods: readonly string[]): string {
  * at all is left out of the achievement — out of the numerator as well as the denominator. Every
  * month's sales still show, in the total and in the monthly list. March to June 2026 hold sales and
  * no target anywhere, so before this a long-serving rep's March–June sales were divided by
- * January's, February's, July's and August's targets: Nosiba Salah read 103% while no month that
+ * January's, February's, July's and August's targets: B-1 read 103% while no month that
  * carried a target passed 79%.
  *
  * "No target" is judged on the SUBJECT's own rows (the rep, the manager's roll-up, the PM's
@@ -981,7 +981,7 @@ export function expenseRecordedUntilNote(monthly: readonly { month: string }[], 
 /**
  * PURE. Cost / visit and Expenses vs sales over the months the claims reach. The payroll import lags, so the
  * claims can stop in August while the visits and the sales run on to October — dividing one by the other then
- * reads far too low (Dina Hamdy, 2026-10-27). Both ratios stop at the last claim month, the same boundary
+ * reads far too low (B-12, 2026-10-27). Both ratios stop at the last claim month, the same boundary
  * `expenseRecordedUntilNote` names. `visitMonthly` is the visit summary's own, so the visits are the ones
  * "Productive visits" counts.
  */
@@ -1517,7 +1517,7 @@ async function computeLeaderImpact(
  * The AM · PM · Pharmacies bucket a conducted double visit counts in, or null for a row that is not field work. Through
  * `visitCountBucket`, the golden rule's one helper; a pharmacy is a pharmacy whatever its period. A CAMPAIGN double visit
  * counts in its half, as the rep's own page counts it (`summarizeVisits`): until 2026-10-27 it was in none while the
- * headline counted it, and Dina Hamdy's tile read 712 over a split of 496 — 209 campaign doubles and 7 ride-alongs
+ * headline counted it, and B-12's tile read 712 over a split of 496 — 209 campaign doubles and 7 ride-alongs
  * awaiting validation short.
  */
 export function conductedVisitBucket(row: Pick<ConductedDvRow, "ampm" | "comment" | "source" | "speciality" | "visit_type" | "visit_type_description">) {
@@ -1627,7 +1627,7 @@ export function conductedDoubleVisitFigures(
 /**
  * PURE. The conducted double visits the reps list cannot name: an iReports360 row whose account maps to no employee on
  * that date (no `agent_hr_id`). They are in the headline, so the list prints them as a line of their own and adds up to
- * it — on 2026-10-27 Dina Hamdy's list summed to 705 under a headline of 712, the 7 being visits of 2 to 5 August on a
+ * it — on 2026-10-27 B-12's list summed to 705 under a headline of 712, the 7 being visits of 2 to 5 August on a
  * Tanta account before its holder's hire date. A Phoenix row is counted through its ride-along, never here.
  */
 export function unmatchedConductedDoubleVisits(

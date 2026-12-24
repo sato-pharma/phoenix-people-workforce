@@ -17,7 +17,7 @@ type PageProps = {
 };
 
 /**
- * District Managers' Plans (owner, 2026-11-08 — Dr. Hany Saad's fifth need, the Regional Sales Manager account
+ * District Managers' Plans (owner, 2026-11-08 — PD-0001's fifth need, the Regional Sales Manager account
  * only): each district manager's sent week, half by half, with the rep's own day and a neutral Chain visit line
  * where another manager is with the same rep that day. `readsRegionOrDistrictReports` gates the page and the loader.
  *

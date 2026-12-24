@@ -62,13 +62,13 @@ function uniqueCount(values: Array<string | null>) {
  * safe for the same reason — it admits exactly the people written in it and can never widen on
  * its own.
  *
- * A-3 — Samaa Mosaad Khalil, QPPV, Head Office. Owner instruction 2026-09-02: "show the full
+ * A-3 — A-3, QPPV, Head Office. Owner instruction 2026-09-02: "show the full
  * organogram to sama mosaad account". Her app role is the legacy Head-Office `Manager` rung,
  * which two other people also hold (A-14 Regulatory Affairs, AB Toll Manufacturing Manager). The owner was asked
  * directly whether they should get it too and chose her account alone, so naming the ROLE here —
  * the shape used for the Finance Manager and both HR seats — is precisely what must NOT happen.
  *
- * AB — Dr. Sahar Khalil, Toll Manufacturing Manager (R&D Manager until 2026-11-10), the person the QPPV reports to, pinned the same way (owner,
+ * AB — AB, Toll Manufacturing Manager (R&D Manager until 2026-11-10), the person the QPPV reports to, pinned the same way (owner,
  * 2026-10-20: the then R&D Manager gets the same company chart the QPPV has, Head Office included).
  * Still by HR_ID, never the rung: A-14 Regulatory Affairs stays outside.
  *
@@ -155,7 +155,7 @@ export function canAccessHeadOffice(access: AccessContext) {
     // see full company organogram"). He is the THIRD person to hit the exact defect written up for
     // the Finance Manager above and for A-3 in the pin block above it: he IS Head Office staff, so
     // the company chart he already held showed him the four sales lines and hid the one branch he
-    // sits in. Measured on production the same day — A-7 Ahmed Elkawas, line_id 4, manager A-9 —
+    // sits in. Measured on production the same day — A-7, line_id 4, manager A-9 —
     // so the chart omitted
     // himself, his own manager (A-9 Marketing Manager) and both of his peers under that manager
     // (A-8, A-10). "Full company organogram" therefore means Head Office, because Head Office was
@@ -178,7 +178,7 @@ export function canAccessHeadOffice(access: AccessContext) {
     access.role === "Training Manager" ||
     // SFE Manager added 2026-09-03 (owner: "same thing for sfe manager", immediately after the
     // Training Manager above). The FOURTH holder of one defect: he is Head Office staff — A-2
-    // Khaled Bedair, line_id 4, reporting to the CEO (AA) — so the company chart he has held since
+    // A-2, line_id 4, reporting to the CEO (AA) — so the company chart he has held since
     // 2026-08-02 showed him the four sales lines and hid the branch containing himself and his own
     // manager. Same shape as the Finance Manager, A-3 and the Training Manager.
     //
@@ -199,8 +199,7 @@ export function canAccessHeadOffice(access: AccessContext) {
     // getScopedVacancyReport's Head Office mirror below is ever reached.
     access.role === "SFE Manager" ||
     // Marketing Manager added 2026-09-03 (owner: "marketing manager also", completing the sweep he
-    // began with the Training Manager). The FIFTH and last holder of one defect: A-9 Hossam
-    // AboElftouh, line_id 4, reporting to the CEO — Head Office staff, so the company chart he has
+    // began with the Training Manager). The FIFTH and last holder of one defect: A-9, line_id 4, reporting to the CEO — Head Office staff, so the company chart he has
     // always held hid the branch containing himself, his own manager, and the three people who
     // report to him (A-7 Training Manager, A-8 GPM, A-10 PM).
     //

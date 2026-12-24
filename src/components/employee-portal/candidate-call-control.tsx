@@ -35,7 +35,7 @@ export type CandidateCallChange = {
  * "I will call" — and, where the card owns it, "Skip".
  *
  * The owner, 2026-09-09: *"have 2 buttons on every cv, I will call and skip ... if pressed I will
- * call then every other manager receiving this CV when open the same CV shows that Ahmed will call
+ * call then every other manager receiving this CV when open the same CV shows that the owner will call
  * this CV, or reserved."*
  *
  * ONE CONTROL, THREE PLACES, THREE SHAPES — and the differences are all rules, not taste:
@@ -99,7 +99,7 @@ export function CandidateCallControl({
         const message =
           typeof data.message === "string" ? data.message : "That could not be recorded just now.";
         setError(message);
-        // A 409 carries the claim that WON, so a losing press turns straight into "Ahmed will call
+        // A 409 carries the claim that WON, so a losing press turns straight into "the owner will call
         // this candidate" rather than an error the manager has to dismiss and then wonder about.
         // That IS a recorded answer, so it must not also open the unavailable fallback below.
         if (data.claim) {
@@ -167,7 +167,7 @@ export function CandidateCallControl({
 }
 
 /**
- * "Ahmed Gawish will call this candidate."
+ * "the owner will call this candidate."
  *
  * ITS OWN COMPONENT, AND IT GOES AT THE TOP OF THE CARD. A manager opening a CV somebody else has
  * taken has to be told before he reads a word of it — under the buttons, at the foot of a long card,

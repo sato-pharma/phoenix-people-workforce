@@ -175,7 +175,7 @@ export function sharedPlacePassesOutcome(
 /**
  * Whether a row was decided by the chosen decider. Nobody chosen passes every row; once somebody is
  * chosen, a row NOBODY decided — a place still waiting, a building still held, a place in use nobody
- * ever reviewed — passes no one, because "approved by Khaled Bedair" cannot hold a row he never touched.
+ * ever reviewed — passes no one, because "approved by A-2" cannot hold a row he never touched.
  */
 export function decidedByMatches(decidedByName: string | null | undefined, decider: string): boolean {
   if (decider === "") return true;

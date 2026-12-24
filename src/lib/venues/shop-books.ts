@@ -70,20 +70,20 @@ export const EVERY_LINES_NAMED_SHOPS: ReadonlyArray<{ book: OtherShopBook; code:
   { book: "epda", code: "164070", shop: "الصيدلى ايه بلس الزيتون (ميديتك), 17/25 ش العزيز بالله، الزيتون" },
   { book: "epda", code: "1504635", shop: "طيبة - عين شمس, 19 ش كامل البحيرى من ش العشرين" },
   { book: "epda", code: "1505752", shop: "عبد النبى عبد المنعم حجازى - عين شمس, ش بكر العطار متفرع من ش العشرين", sales: { distributorCode: "EP-PHS", brickId: "B11-11" } },
-  // Owner, 22 Dec 2026, of Yara Youssef's Pedia doctors محمد الشريف and منصور المحلاوي in El Manzala: "Offer it to every
+  // Owner, 22 Dec 2026, of PD-0043's Pedia doctors محمد الشريف and منصور المحلاوي in El Manzala: "Offer it to every
   // line". Their التعاون is 40-60 m from their clinics and has no Ibn Sina or Pharma Overseas code.
   { book: "ramco", code: "8070110", shop: "التعاون - المنزله, المنزله - ش. الانصاري" },
 ];
 
 /**
  * 🔴 CODES OF ONE BOOK THE OWNER SAID ARE ONE SHOP (owner, 22 Dec 2026, of الشيماء عادل in نزلة البدرمان, chosen by
- * Ahmed Abd-Elnaim for Dr منصور سعودي امين: "Yes, one shop"). Two codes of one book at one place under two names are
+ * AI-0026 for Dr منصور سعودي امين: "Yes, one shop"). Two codes of one book at one place under two names are
  * held back as unknown (`eachBookIsOneShop`): Pharma Overseas files this shop as "ن.م الشيماء عادل البدرمان" and as
  * "الشيماء عادل الجديدة ـ البدرم". An entry is his word about THOSE codes alone, never a book, a name or a looser match.
  */
 export const OWNER_ONE_SHOP_CODES: ReadonlyArray<{ book: ShopBook; codes: readonly string[]; shop: string }> = [
   { book: "pharma_overseas", codes: ["1581383", "1572095"], shop: "الشيماء عادل, نزلة البدرمان، ديرمواس" },
-  // Owner, 22 Dec 2026, of Jonia Wageh's sheet for Dr منصور حسين احمد: "مكان ميرا ملاك هي نفس الصيدليه" — Ibn Sina
+  // Owner, 22 Dec 2026, of PD-0016's sheet for Dr منصور حسين احمد: "مكان ميرا ملاك هي نفس الصيدليه" — Ibn Sina
   // files Dr Mina Gorgy's shop on شارع بورسعيد, العدوة as "مينا جورجى" and as "ميرا ملاك".
   { book: "ibn_sina", codes: ["406104", "445691"], shop: "مينا جورجى / ميرا ملاك, ش بورسعيد، العدوة" },
 ];

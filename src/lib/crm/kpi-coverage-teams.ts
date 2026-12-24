@@ -119,7 +119,7 @@ export function groupKpiRepsByTeam<Row extends TeamIdentity>(rows: readonly Row[
   return [...teams.values()].sort(compareTeams);
 }
 
-/** The heading a team is printed under: "Alex-BHR · Mohamed Eleiwa". */
+/** The heading a team is printed under: "Alex-BHR · PD-0012". */
 export function kpiTeamHeading(team: Pick<KpiCoverageTeam<unknown>, "regionName" | "managerName">): string {
   return `${team.regionName} · ${team.managerName}`;
 }

@@ -118,7 +118,7 @@ export const phoenixCompanyJobTitles = [
   "HR Manager",
   "R&D Manager",
   "Research and Development Manager",
-  // Dr. Sahar Khalil's title since 2026-11-10 (owner), replacing "R&D Manager" on her record. Like
+  // AB's title since 2026-11-10 (owner), replacing "R&D Manager" on her record. Like
   // every title here it is a label and carries no access: hers comes from her `Manager` role and the
   // named lists (Production Planner, the pinned organogram accounts). "R&D Manager" stays listed
   // because contracts and older records name it.
@@ -222,7 +222,7 @@ export type PermissionResource =
   // coaching matrix skills; the Training Manager owns the settings and the skills list. NEVER the
   // person rated — capped in `hardBoundaryAllowedActions`, and the service refuses a self-read.
   | "coaching_skills_survey"
-  // Rep Development (owner, 9 Dec 2026, Salma Labib's three forms): the Field Coaching Report, the
+  // Rep Development (owner, 9 Dec 2026, OF-0006's three forms): the Field Coaching Report, the
   // MR Competency Survey and the MR Performance Appraisal. The District Manager fills, the Medical Rep
   // fills his own side and acknowledges, the chain reads. Fine rules: src/lib/coaching/rep-development/access.ts.
   | "rep_development"
@@ -252,7 +252,7 @@ export type PermissionResource =
   | "internal_messages"
   | "recruitment"
   | "candidates"
-  // CV Lookup (owner, 2026-09-30, asked for Yasmeena Elsafory / HR Operations): SEARCH the CV
+  // CV Lookup (owner, 2026-09-30, asked for HR-009 / HR Operations): SEARCH the CV
   // database and open only what the search returned. SEPARATE from `candidates` on purpose, and
   // the separation IS the feature — `candidates` is the POOL, a list of every applicant the
   // company holds, and his instruction was "she can search the cvs ... i dont want her to have
@@ -1249,8 +1249,7 @@ const defaultPermissionMatrix: PermissionMap = {
     field_absence: ["read"],
     // Spotlight: read and export. The owner named him and the Super Admin as the only two holders.
     spotlight: ["read", "export"],
-    // Production Planner (owner, 2026-10-05): "the main controller is the R&D manager Dr. Sahar
-    // Khalil and the CEO Dr. Anwar" — so full control here, not the observational read the CEO
+    // Production Planner (owner, 2026-10-05): "the main controller is the R&D manager AB and the CEO Dr. Anwar" — so full control here, not the observational read the CEO
     // account carries on the irreversible HR and finance workflows below.
     production_planning: ["read", "create", "update", "export"],
     // 🔴 NO `milestones` HERE, AND NOT BY OVERSIGHT. The owner took it off the CEO on 2026-09-23
@@ -1378,7 +1377,7 @@ const defaultPermissionMatrix: PermissionMap = {
   //   HR Administration  attendance_review · people_master · team_reminders
   //                      (shown as HR Operations Specialist; built from the owner's 2026-10-20 answers)
   "HR Administration": hrBundleGrants("HR Administration"),
-  // Finance Manager (Ahmed El Maraghy, B-185 — the only holder): the company's finance execution
+  // Finance Manager (B-185, B-185 — the only holder): the company's finance execution
   // point. He EXECUTES money movements that others have already approved; he does not approve the
   // spend itself. Retuned 2026-08-10 on owner instruction, when the account was activated for the
   // first time since it was created on 2026-05-02.

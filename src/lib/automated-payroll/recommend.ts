@@ -1112,7 +1112,7 @@ export function buildExpenseStepRows(
 
     // THE DUPLICATE-CLAIM HOLD. The same shape as the undecided money above, for the same
     // reason: an extra copy of a trip already in this run is held OUT of the proposed figure and
-    // SHOWN, never dropped and never refused. Ahmed Mohamed Ahmed Mohamed Heikal was reimbursed
+    // SHOWN, never dropped and never refused. B-5 was reimbursed
     // 351.00 twice for one trip to As Satamuni because nothing compared a row against the rows
     // beside it; duplicate-expense-hold.ts carries the account and the measurement.
     const duplicateHolds = findDuplicateExpenseHolds(trips);
@@ -1298,7 +1298,7 @@ function expenseRowOutsideRun(trips: PayoutExpenseTrip[]): StepRow {
  * automated run id has ever satisfied it, so every insert was refused `23503`, logged, and skipped.
  * The supersede that ran FIRST was scoped to `employee_hr_id_compact` + `start_date` alone and its
  * error was discarded, so each confirm retired whatever live row held that slot and replaced it
- * with nothing. On 2026-08-04 07:49:03 Cairo the July run retired Khaled Mohamed Ali Bedair's
+ * with nothing. On 2026-08-04 07:49:03 Cairo the July run retired A-2's
  * 1.00-day balance settlement of 2026-07-12, written by `system:crm-correction-2026-07-21`. All 8
  * `p2_vacation` confirms on production recorded `crmLeaveBalanceSettled` null; the ledger holds no
  * row any automated run wrote.
@@ -1855,7 +1855,7 @@ function part1ManualDeductionBaseRow(
     // Labelled "Last Working Date" because that is exactly what it is. Six Part 1
     // steps used to head this same value "Resignation Date", which is a DIFFERENT
     // column in employee_resignations: 4 of 54 live exit records have the two
-    // dates apart (Mohamed Yasser resigned 2 Aug, last worked 6 Aug; Ahmed
+    // dates apart (AI-0006 resigned 2 Aug, last worked 6 Aug; B-5
     // Abdallah 28 vs 31 Aug). The exit form copies one date into all four of its
     // date columns in the other 92.6%, which is why the wrong heading survived —
     // and why the Resignations step (correctly headed "Last Working Date") and

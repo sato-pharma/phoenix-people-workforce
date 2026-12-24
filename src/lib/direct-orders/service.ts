@@ -5309,7 +5309,7 @@ export async function decideDirectOrder(
     });
   });
 
-  // On FINAL approval of a normal order, the polished "approved" email (To Ahmed, CC
+  // On FINAL approval of a normal order, the polished "approved" email (To B-185, CC
   // CEO + system admin) is dispatched by the decision route via Next.js after() — AFTER
   // the response is sent — so a synchronous email send never adds latency to, or blocks,
   // the approver's action. See dispatchDirectOrderApprovedEmail below.
@@ -7924,14 +7924,14 @@ export async function resolvePharmacyGeoVariance(
 
 /**
  * The one person the owner named to book a direct order into a month (2026-08-03):
- * Ahmed El Maraghy, Finance Manager. Deliberately an HR_ID and not the "Finance Manager" ROLE —
+ * B-185, Finance Manager. Deliberately an HR_ID and not the "Finance Manager" ROLE —
  * this moves money between months, and a second Finance Manager joining later must not inherit
  * that silently. If the duty moves, this constant is the single line to change.
  */
 export const DIRECT_ORDER_SALES_MONTH_SETTER_HR_ID = DIRECT_ORDER_FINANCE_HR_ID;
 
 /**
- * Ahmed, or a Super Admin. The CEO and SFE Manager can SEE the month but never set it.
+ * B-185, or a Super Admin. The CEO and SFE Manager can SEE the month but never set it.
  *
  * Delegates to `finance-authority.ts` rather than re-deriving the rule — that module is the single
  * place Finance's direct-order authority is defined, so reassigning the duty is a one-file change.
@@ -8018,7 +8018,7 @@ export async function setDirectOrderSalesMonth(
 ): Promise<DirectOrderRequest> {
   await assertPermission(access, "direct_orders", "read");
   if (!canSetDirectOrderSalesMonth(access)) {
-    throw new Error("Forbidden: only Finance (Ahmed El Maraghy) or a System Admin can set the sales month.");
+    throw new Error("Forbidden: only the Finance and Admin Manager or a System Admin can set the sales month.");
   }
 
   const supabase = getSupabaseAdmin();
@@ -8204,7 +8204,7 @@ export async function recordDirectOrderCollection(
 ): Promise<DirectOrderRequest> {
   await assertPermission(access, "direct_orders", "read");
   if (!canRecordDirectOrderCollection(access)) {
-    throw new Error("Forbidden: only Finance (Ahmed El Maraghy) or a System Admin can record a collection.");
+    throw new Error("Forbidden: only the Finance and Admin Manager or a System Admin can record a collection.");
   }
 
   const supabase = getSupabaseAdmin();

@@ -273,7 +273,7 @@ export function countUnvisited(activities: readonly (RepsListActivity | null)[])
  *
  * WHY. The plan reading compares visits with the days the rep's own plan booked a doctor, so a grade
  * B doctor booked five times and seen three times read "Below 3 of 5" although the KPI asks for two
- * and he was already past it (Ragaa Mosaad, December 2026). The rep reads her frequency as the grade's
+ * and he was already past it (B-107, December 2026). The rep reads her frequency as the grade's
  * norm (A 3 · B 2 · C 1 on PM, A 1 on AM), so the List now says what the KPIs' Frequency report says:
  * at least the norm is "At norm", fewer is "Below".
  *

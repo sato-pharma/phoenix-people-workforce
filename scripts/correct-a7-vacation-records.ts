@@ -1,5 +1,5 @@
 /**
- * ONE-OFF OPS SCRIPT — corrects A-7 (Ahmed Elkawas) annual-vacation records.
+ * ONE-OFF OPS SCRIPT — corrects A-7 annual-vacation records.
  *
  * Owner-approved 2026-08-03, under two rules he stated:
  *   1. "if less than 8 hrs by 2 hr then it was an excuse not vacation" — a day where the employee

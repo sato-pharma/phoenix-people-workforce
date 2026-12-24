@@ -209,7 +209,7 @@ export function cleanDate(value: unknown, now = new Date()): string {
 
 /**
  * A national ID only when it can be a real one: a real birth date and a real governorate code, by the app's own parser.
- * A paper read can swap two digits (Hassan Mohamed's criminal record came back with governorate "61" for "16"), and a
+ * A paper read can swap two digits (B-158's criminal record came back with governorate "61" for "16"), and a
  * read that no Egyptian ID could carry is a misread to drop, never a disagreement to flag.
  */
 export function cleanNationalId(value: unknown): string {

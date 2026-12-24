@@ -205,7 +205,7 @@ export const YES_NO_PENDING = "yes,no,pending";
 /**
  * The columns, in sheet order — HR's own order, verbatim.
  *
- * WHOSE ORDER THIS IS. Yasmeena Elsafory (HR-009) rebuilt this sheet by hand in September 2026 and
+ * WHOSE ORDER THIS IS. HR-009 rebuilt this sheet by hand in September 2026 and
  * the owner asked for her layout exactly: her column order, her headers, her section bands. It
  * reads as an HR file rather than a database dump — who the person is, how to reach them, what they
  * studied, what they signed, where they sit, what they are paid, then each insurance in its own

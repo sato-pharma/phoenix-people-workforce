@@ -498,13 +498,13 @@ const defaultRules: Record<EmailTemplateKey, EmailTemplateRecipientRules> = {
   // Addressed by the sender (src/lib/satoslim-orders/daily-report.ts): the CEO, copied to the Finance and Admin
   // Manager and the Marketing Manager, read live by HR ID (owner, 6 Dec 2026). These rules are not read.
   satoslim_daily_report: emptyRules(["ceo"], []),
-  // Addressed by the sender (src/lib/satoslim-orders/returns-reminder.ts): Ahmed Amin, copied to the Finance and Admin
+  // Addressed by the sender (src/lib/satoslim-orders/returns-reminder.ts): OF-0001, copied to the Finance and Admin
   // Manager, read live by HR ID (owner, 22 Dec 2026). The template adds nobody.
   satoslim_returns_reminder: emptyRules([], []),
   // The ONLY routing in this file written as explicit ADDRESSES rather than roles (owner,
-  // 2026-10-05, naming each person): the Ivyronc reorder alarm goes to Dr. Sahar Khalil, who runs
+  // 2026-10-05, naming each person): the Ivyronc reorder alarm goes to AB, who runs
   // the module, with the CEO and the Finance and Admin Manager copied and the owner blind-copied.
-  // Roles cannot express this — Dr. Sahar's app role is `Manager`, which the QPPV also holds, so
+  // Roles cannot express this — AB's app role is `Manager`, which the QPPV also holds, so
   // `toRoles: ["manager"]` would mail someone this is none of. All four addresses were read from
   // the live employees table on 2026-10-06, not transcribed from the brief.
   production_planning_reorder: {
@@ -573,7 +573,7 @@ const defaultRules: Record<EmailTemplateKey, EmailTemplateRecipientRules> = {
   probation_dv_snapshot: emptyRules(["ceo", "direct_manager", "national_sales_manager"], ["hr"]),
   probation_weekly_digest: emptyRules(["direct_manager", "national_sales_manager"], ["ceo", "hr"]),
   // The three milestone templates carry NO role routing on purpose. Their recipients are fixed in
-  // code (owner, 2026-10-20: To Omar Gawish alone) by
+  // code (owner, 2026-10-20: To the owner alone) by
   // src/lib/probation/intelligence/milestone-emails.ts, which is the single source of that routing.
   // Leaving the old CEO/DM/NSM/HR defaults here made the Email Control Center claim managers still
   // receive them. Do not put roles back.
@@ -863,7 +863,7 @@ const templateDefaults: Record<EmailTemplateKey, EmailTemplateDefinition> = {
     bodyHtml: "<p>تذكير: إذا كانت هناك أي مرتجعات لـ Satoslim، يرجى عدم نسيان رفعها على فينيكس اليوم.</p><p>من صفحة Satoslim، في خانة <strong>Load the agency's returns sheet</strong>، يرجى اختيار ملف Excel أو CSV ثم الضغط على <strong>Load returns</strong>. يحتوي الملف على سطر لكل طلب مرتجع، ومعه رقم الطلب.</p>",
     bodyText: "تذكير: إذا كانت هناك أي مرتجعات لـ Satoslim، يرجى عدم نسيان رفعها على فينيكس اليوم.\n\nمن صفحة Satoslim، في خانة Load the agency's returns sheet، يرجى اختيار ملف Excel أو CSV ثم الضغط على Load returns. يحتوي الملف على سطر لكل طلب مرتجع، ومعه رقم الطلب.",
     closingText: "إذا لم توجد مرتجعات، فلا يلزم أي إجراء.",
-    description: "The 11:00 daily reminder to Ahmed Amin, copied to the Finance and Admin Manager, to upload the Satoslim returns to Phoenix. In Arabic; it carries no figures.",
+    description: "The 11:00 daily reminder to the Satoslim admin assistant, copied to the Finance and Admin Manager, to upload the Satoslim returns to Phoenix. In Arabic; it carries no figures.",
     greeting: "الأستاذ أحمد، تحية طيبة،",
     isActive: true,
     previewText: "إذا كانت هناك أي مرتجعات، يرجى رفعها على فينيكس اليوم.",

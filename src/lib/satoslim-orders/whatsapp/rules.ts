@@ -85,7 +85,7 @@ export const SATOSLIM_TEMPLATE_EXAMPLE = ["أحمد", "2", "1,250"] as const;
 
 /**
  * The Satoslim team's line. The owner (7 Dec 2026): a buyer who needs a person is told to call or WhatsApp this
- * number, and the bot alerts it; Ahmed Amin is the one responsible for those buyers.
+ * number, and the bot alerts it; OF-0001 is the one responsible for those buyers.
  */
 export const SATOSLIM_TEAM_PHONE = "01050277042";
 export const SATOSLIM_TEAM_WA_ID = "201050277042";
@@ -398,7 +398,7 @@ export function stillWaiting(answers: SatoslimAnswers | null | undefined, key: (
 }
 
 /**
- * The questions the bot passed to the team and nobody marked answered, newest chat first, each once — what Ahmed Amin
+ * The questions the bot passed to the team and nobody marked answered, newest chat first, each once — what OF-0001
  * answers, and what the owner reads to decide which facts to type into "What the bot knows". Pure.
  */
 export function collectUnanswered(

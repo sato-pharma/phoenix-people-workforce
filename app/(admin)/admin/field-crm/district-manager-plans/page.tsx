@@ -20,7 +20,7 @@ type PageProps = {
 /**
  * District Managers' Plans, the Super Admin's twin over the whole company (owner, 2026-11-11: "add for the admin the
  * reports u added to hany saad in his overview dashboard"): every district manager's sent week, half by half, with
- * the rep's own day and a neutral Chain visit line — the screen Dr. Hany Saad reads over his region.
+ * the rep's own day and a neutral Chain visit line — the screen PD-0001 reads over his region.
  *
  * 🔴 `readsCompanyTeamReports` — the Super Admin alone — on this page, and `readsAnyTeamReport` again in the loader.
  */

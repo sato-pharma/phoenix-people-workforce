@@ -19,7 +19,7 @@ function idKeyOf(value: string) {
 
 /**
  * Matches a typed NAME — every word must appear, in any order, case-insensitive, so "farag ahmed"
- * finds "Ahmed Farag Soliman" — or a typed HR ID, case- and dash-insensitive, so "b97", "B-97" and
+ * finds "AI-0020" — or a typed HR ID, case- and dash-insensitive, so "b97", "B-97" and
  * "b-97" all find B-97. An exact HR ID is listed first, so typing a full id always puts that person on
  * top; an id PREFIX only counts once it holds a digit, so typing "b" does not list every B- employee.
  */

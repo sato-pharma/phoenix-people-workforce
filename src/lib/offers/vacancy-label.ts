@@ -2,7 +2,7 @@ import type { OfferVacancyOption } from "@/lib/offers/types";
 
 /**
  * How an open seat reads on the offers screen:
- * `Pedia · Medical Representative · Alex East (Alex-BHR) · Manager: Mohamed Alaa`.
+ * `Pedia · Medical Representative · Alex East (Alex-BHR) · Manager: PD-0012`.
  *
  * ── Why this is its own file ──
  * The composer is a client component, and `src/lib/offers/vacancies.ts` — where the seats are

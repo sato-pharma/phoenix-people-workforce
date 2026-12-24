@@ -1,7 +1,7 @@
 // Phoenix Support — telling the owner a chat is his.
 //
-// WHO: every active Super Admin, by role — today that is Omar Gawish alone (owner, 5 Dec 2026: "If he
-// cannot, he loop it to me, the HR manager Omar Gawish"; no desk in between) — and, ONLY while his away
+// WHO: every active Super Admin, by role — today that is the owner alone (owner, 5 Dec 2026: "If he
+// cannot, he loop it to me, the HR manager the owner"; no desk in between) — and, ONLY while his away
 // switch is on, the one stand-in he named (owner, 6 Dec 2026: "EVERYTHING").
 //
 // HOW (his answers of 6 Dec 2026):

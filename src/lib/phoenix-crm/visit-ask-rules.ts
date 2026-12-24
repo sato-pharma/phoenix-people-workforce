@@ -81,7 +81,7 @@ export const VISIT_ASK_MARKETING_MANAGER_ROLE = "Marketing Manager";
 
 /**
  * 🔒 THE CNS RULE — THE MARKETING MANAGER IS OFFERED ON CNS ONLY (owner, 2026-10-02, asked and answered):
- * "Hossam, for CNS only — CNS reps can pick Hossam Mohamed Reda for a product-manager visit. Pedia and
+ * "A-9, for CNS only — CNS reps can pick A-9 for a product-manager visit. Pedia and
  * Anti Infective reps keep their own product managers only."
  *
  * CNS has no Product Manager or Group Product Manager, so until this the choice sat greyed for every CNS
@@ -343,7 +343,7 @@ export function visitAskPartOf(ask: { askedHrId: string | null; toldHrId: string
 // ── How it reads ────────────────────────────────────────────────────────────────────────────────
 
 /**
- * How the rep reads his own ask — the owner's words: "Waiting for Dina Hamdy", "Accepted, Tue 6 Oct",
+ * How the rep reads his own ask — the owner's words: "Waiting for B-12", "Accepted, Tue 6 Oct",
  * "Declined". `visitOnText` is the screen's own day label for the day picked.
  */
 export function visitAskStatusText(input: { status: VisitAskStatus; askedName: string; visitOnText: string | null }): string {
@@ -354,8 +354,8 @@ export function visitAskStatusText(input: { status: VisitAskStatus; askedName: s
 }
 
 /**
- * Who the visit is with, said to the rep: "Double visit with Dina Hamdy", "Visit with Rasha Sabry",
- * "Chain visit with Dina Hamdy and Ali Mohamed Ali".
+ * Who the visit is with, said to the rep: "Double visit with B-12", "Visit with A-8",
+ * "Chain visit with B-12 and A-12".
  */
 export function visitAskWithText(input: { kind: VisitAskKind; askedName: string; toldName: string | null }): string {
   if (input.kind === "double") return `Double visit with ${input.askedName}`;
@@ -365,7 +365,7 @@ export function visitAskWithText(input: { kind: VisitAskKind; askedName: string;
 
 /**
  * The same ask, said to a manager or a product manager reading it: to the person asked ("Double visit
- * with you"), to the person told ("Chain visit with Dina Hamdy and you — Dina Hamdy picks the day"), and
+ * with you"), to the person told ("Chain visit with B-12 and you — B-12 picks the day"), and
  * to a reader (as the rep reads it). A product manager's visit names the VISIT, never the person's title:
  * on CNS the person asked is the Marketing Manager (the owner's CNS ruling).
  */

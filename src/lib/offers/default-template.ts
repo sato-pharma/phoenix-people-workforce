@@ -73,7 +73,7 @@ export const OFFER_SEED_JOB_TITLES: OfferJobTitleInput[] = [
     title: "District Sales Manager",
   },
   {
-    // Corroborated: Omar Tamer (17,000 → 10,150 / 4,350) and Adel Srour (19,000 → 11,550 / 4,950).
+    // Corroborated: AI-0010 (17,000 → 10,150 / 4,350) and CN-0006 (19,000 → 11,550 / 4,950).
     contractTerm: "One year, renewable",
     costOfLiving: 2500,
     reportsTo: "District Sales Manager",

@@ -17,8 +17,7 @@ import { offerHireDate } from "@/lib/offers/hire-draft";
  * hired, the employee insert flips that vacancy to `filled` (and seats them in `au.occupancy_history`).
  * So "the vacancy is still open" is an exact, machine-checkable statement that the hire has not
  * happened — with no name or email matching, which is the part that cannot be trusted here: people
- * are entered under fuller legal names than the offer carries ("Taha Sheeba" → "Taha Sheeba
- * Alhammed"), so a name match reports real hires as missing. An offer written without a vacancy
+ * are entered under fuller legal names than the offer carries ("PD-0018" → "PD-0018"), so a name match reports real hires as missing. An offer written without a vacancy
  * pointer (the pre-2026-09-29 letter era) carries no seat to check and is deliberately skipped
  * rather than guessed at.
  *

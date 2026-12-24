@@ -310,11 +310,11 @@ export async function listSendsForCandidate(candidateId: string): Promise<Manage
  * has a window where it is wrong; the screening side never got that treatment, and production shows
  * both halves of the gap it leaves:
  *
- *   • MOAAZ MOUSTAFA AHMED ELSAYED ABDELHAFEZ — a send row to Saad Salama dated 31 Aug 2026 with
+ *   • MOAAZ MOUSTAFA AHMED ELSAYED ABDELHAFEZ — a send row to B-119 dated 31 Aug 2026 with
  *     both candidate columns NULL. He is not in the Manager-feedback pile at all, is not counted as
  *     overdue, is missed by `?sent=1` and is wrongly returned by `?unsent=1` — five days after the
  *     send, on a screen whose job is to chase exactly that.
- *   • Mohamed Ramadan Khalaf — sent to Ali Moh Ali on 30 Aug, re-sent to Dr Anwar Gaweesh on
+ *   • PD-0015 — sent to Ali Moh Ali on 30 Aug, re-sent to the CEO on
  *     1 Sep. The candidate row still names the FIRST, so the queue ages him from the wrong send and
  *     shows the wrong manager.
  *
@@ -391,8 +391,8 @@ export function isAfter(candidate: string | null | undefined, than: string | nul
  * listSendsForManager because opening a CV goes through its own scope check on a different route.
  * That check read ats_candidates.manager_notified_hr_id — the column that holds only the LAST
  * manager — so the moment a CV went to a second person the first was refused the file, while still
- * seeing the name in their list. Salim Salim Abdo Ibrahim Gomaa is the live case: his send was
- * restored into this table on 2026-08-30, and the candidate row still names Hany Saad Mohamed Omar.
+ * seeing the name in their list. B-76 is the live case: his send was
+ * restored into this table on 2026-08-30, and the candidate row still names PD-0001.
  * Without this, he opens his list, sees Sara Osama AbdAlfattah, clicks, and is told she is outside
  * his scope.
  *

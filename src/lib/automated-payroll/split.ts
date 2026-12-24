@@ -178,7 +178,7 @@ export type FreezeFirstPartInput = {
   /**
    * Full master Base — the Basic anchor for the min(Basic, effNet) two_parts
    * split, for every lifecycle. A leaver already used the full base (owner
-   * Rule 2); a joiner must too (bug fixed 2026-07-26, Ahmed Nagy PD-0006
+   * Rule 2); a joiner must too (bug fixed 2026-07-26, PD-0006
    * case): anchoring on the PRORATED mid-month base instead scaled 70% down
    * twice — once from the anchor, once from effNet already being prorated —
    * so a joiner whose prorated net fell below 70% of their real monthly base

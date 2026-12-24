@@ -144,8 +144,7 @@ export function part2MedicalInsurance(
  * The Part-1 LOAN repayment, which the sheet shows in its own Loans column (owner, 2026-10-09).
  *
  * It used to be `const loans = 0` with the money folded into Other Deductions, so the September
- * 2026 full sheet showed a Loans column of zeros for all 102 rows while Mahmoud Ibrahim Ahmed
- * Mohamed (A-1) 1,250.00 and Muhammad AlMinshawy (B-148) 725.01 sat under *Other Deductions*. The
+ * 2026 full sheet showed a Loans column of zeros for all 102 rows while A-1 1,250.00 and B-148 725.01 sat under *Other Deductions*. The
  * money was right and the column was not, which is the worse half: a reader checking a loan
  * balance against the sheet finds nothing and the figure beside it unexplained.
  *
@@ -319,8 +318,7 @@ function part1WithheldFor(draft: DraftRow | undefined): boolean {
 
 /**
  * Held when Part 1 was confirmed and released since: the Part 1 bank files paid this person nothing
- * and the hold is off, so this month's Part 2 pays the whole month (owner, 2026-12-09, of Salim
- * Gomaa's November 19,600: the held Part 1 "should be added in the Part 2").
+ * and the hold is off, so this month's Part 2 pays the whole month (owner, 2026-12-09, of B-76's November 19,600: the held Part 1 "should be added in the Part 2").
  *
  * Only the recorded stamp counts, never the fallback to the live hold: a run confirmed before the
  * stamp existed cannot say whose Part 1 the bank left out. A row still on hold keeps its frozen First

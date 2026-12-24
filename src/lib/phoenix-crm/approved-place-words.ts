@@ -35,7 +35,7 @@ export function buildingApproveVariant(decidedAtText: string | null): "primary" 
 export const BUILDING_REJECT_AFTER_APPROVAL_LABEL = PLACE_CHECK_VERBS.rejectAfterAll;
 
 /**
- * Which controls a building's decision draws (owner, 30 Nov 2026, on Ghada Mohamed's Naqada General Hospital,
+ * Which controls a building's decision draws (owner, 30 Nov 2026, on B-189's Naqada General Hospital,
  * approved 29 Nov 16:24 Cairo: "I approve the place but later on I found the approve and reject button appear
  * again"). The database held the approval; the row still drew the whole Approve + Reject pair under its
  * Approved pill, so a decided building looked undecided.

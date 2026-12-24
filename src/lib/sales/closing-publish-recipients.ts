@@ -22,7 +22,7 @@
 // login on the line whose employee JOB TITLE says "product manager". Anti Infective's Senior Product
 // Manager signs in with the role "Employee", so the role alone left her off the notice. The title
 // match is the whole phrase, so "Production Manager" never matches.
-// BCC  — Omar Anwar (Super Admin), named explicitly by the owner.
+// BCC  — the owner (Super Admin), named explicitly by the owner.
 
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -51,10 +51,10 @@ export type ClosingPublishRecipients = {
  */
 const NAMED_CC_HR_IDS = [
   "B-155", // Ahmed Sharaf
-  "B-185", // Ahmed El Maraghy, Finance Manager (owner, 2026-12-04)
+  "B-185", // B-185, Finance Manager (owner, 2026-12-04)
 ] as const;
 /** Named by the owner — BCC'd on every line's publish. */
-const NAMED_BCC_HR_IDS = ["B-10"] as const; // Omar Anwar (Super Admin)
+const NAMED_BCC_HR_IDS = ["B-10"] as const; // The owner (Super Admin)
 
 /**
  * The company-wide singleton roles Cc'd on every line's publish. Deliberately not a distribution

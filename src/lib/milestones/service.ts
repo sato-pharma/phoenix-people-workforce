@@ -438,8 +438,8 @@ export type BuildMilestoneCardOptions = {
    * Override the name printed on the card.
    *
    * 🔴 AN HR RECORD HOLDS A LEGAL NAME, WHICH IS OFTEN NOT WHAT SOMEBODY IS CALLED. HR-009's
-   * record reads "Yasmeena Khaled Ahmed Hussein Elsafory"; the card the owner approved says
-   * "Yasmeen Khaled Elsafory". A keepsake somebody takes home should carry the name they answer
+   * record reads "HR-009"; the card the owner approved says
+   * "Yasmeen HR-009". A keepsake somebody takes home should carry the name they answer
    * to, and only a person can say what that is — so it is an override here, never a guess.
    *
    * The citation's first name follows this, so the card cannot name her one thing in script and
@@ -807,7 +807,7 @@ function readStaticProfilePhoto(hrId: string): Buffer | null {
   const url = employeeProfileImageForHrId(hrId);
   if (!url) return null;
   try {
-    // "/images/hr/Adel%20El%20Sayed.jpg" → public/images/hr/Adel El Sayed.jpg
+    // "/images/hr/OF-0002%20El%20Sayed.jpg" → public/images/hr/OF-0002.jpg
     const relative = decodeURIComponent(url.replace(/^\/+/, ""));
     return readFileSync(join(process.cwd(), "public", relative));
   } catch {

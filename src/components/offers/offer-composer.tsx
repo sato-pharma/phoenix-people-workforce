@@ -989,7 +989,7 @@ export function OfferComposer({
   /**
    * Send a sent offer's letter again — the same letter, to the same address (owner, 2026-09-28).
    *
-   * For the candidate who says it never arrived: on 2026-09-28 Resend accepted Norhan Gamal's offer
+   * For the candidate who says it never arrived: on 2026-09-28 Resend accepted AI-0025's offer
    * and then failed it, the row read "sent", and the only way to reach her again was to withdraw the
    * letter and compose a new one under a new reference. The server renders from the snapshot frozen
    * at the first send and changes nothing on the row.

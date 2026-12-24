@@ -3,7 +3,7 @@
 /**
  * Phoenix CRM — whether the reader of the COMPANY Place checks board decides on it.
  *
- * Owner, 19 November 2026: "in place checks make Khaled Bedair only able to recommend validation or not
+ * Owner, 19 November 2026: "in place checks make A-2 only able to recommend validation or not
  * recommend, never able to take a decision, and the recommended by him goes separately in a separate page
  * for admin decision." The Super Admin decides (`true`); the SFE Manager reads the same board and
  * recommends (`false`), so every decision control on it — Approve, Reject, the bulk bar, the

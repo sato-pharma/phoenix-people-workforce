@@ -604,7 +604,7 @@ function pairKeyOf(repKey: string, contactCrmId: number): string {
 
 /**
  * The territory the CRM appends to an agent's name, in trailing brackets:
- * `"Aisha.Ehab ( Minia 2 / E )"` -> `"Minia 2 / E"`. Anchored at the END and refusing nested
+ * `"B-79 ( Minia 2 / E )"` -> `"Minia 2 / E"`. Anchored at the END and refusing nested
  * brackets, so a name that legitimately contains parentheses cannot be mistaken for one.
  *
  * The interior is trimmed at its edges only, never rewritten — production carries
@@ -616,7 +616,7 @@ function pairKeyOf(repKey: string, contactCrmId: number): string {
  *
  * THE DIRECTORY NAMES THE PERSON; THE CRM NAMES THE TERRITORY (owner's instruction 2026-08-27,
  * "show the real name and keep the territory"). The CRM's `agent_name` is a LOGIN HANDLE with a
- * territory bolted on — `"Aisha.Ehab ( Minia 2 / E )"` — so using it whole broke the standing rule
+ * territory bolted on — `"B-79 ( Minia 2 / E )"` — so using it whole broke the standing rule
  * that a human-readable name is always shown, while dropping it whole would have thrown away the
  * territory, which is the part a manager reads to tell two reps apart. So the two halves come from
  * different places: the real name from the employee directory, the bracketed territory from the
@@ -1166,7 +1166,7 @@ export function buildDoctorCoverageBoard(
     // THIS MUST GO THROUGH `repNameFor` LIKE EVERY OTHER ROW. It used to build the name itself —
     // `latestRepName.get(repKey)?.name?.trim() || entry.name` — and that second rule is precisely
     // how three campaign-only reps kept their login handle on 2026-08-27 after every other row had
-    // been switched to the real one: Adel.Srour, Ahmed.Sharaf and Omayma.Wael, each with a
+    // been switched to the real one: CN-0006, PD-0006.Sharaf and PD-0039, each with a
     // perfectly good directory row nobody was reading. The suite could not see it, because the
     // fixture reps all had graded visits; the served page could.
     repRows.set(repKey, {
@@ -1263,8 +1263,8 @@ export function buildDoctorCoverageBoard(
 
     // A manager whose only directory-recorded report(s) produced no row at all this month never
     // enters the walk above, so he falls through and reads as an ordinary rep with "no list" — even
-    // though "does anyone report to me" is still true in the directory. Ahmed Nagy (PD-0006),
-    // 2026-08: 56 campaign calls of his own, one direct report (Bahaa Gamal, PD-0007) who resigned
+    // though "does anyone report to me" is still true in the directory. PD-0006,
+    // 2026-08: 56 campaign calls of his own, one direct report (PD-0007, PD-0007) who resigned
     // and therefore never appears in `repRows`. Owner's ruling 2026-08-27: keep him as a district —
     // of an empty roster right now — rather than flagging him personally as a rep with no list.
     //

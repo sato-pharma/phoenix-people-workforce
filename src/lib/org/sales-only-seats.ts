@@ -5,7 +5,7 @@
 // hany saad totales".
 //
 // A district a Regional Manager holds himself. Who an area counts to is its map row's district seat, so
-// Sharkia counts to Hany Saad through a district seat he occupies. That seat is `sales_only` and
+// Sharkia counts to PD-0001 through a district seat he occupies. That seat is `sales_only` and
 // is_active = false, so `au_v_org_tree` never shows it: every reader of the tree still sees him as one
 // regional seat. The sales reads that must follow the money read `au_v_org_tree_sales` instead. The rows
 // a seat like this carries are money he really holds, so they stay in his totals and in the closing's
@@ -25,7 +25,7 @@ export function isRegionalManagerHeldDistrict(seatId: string | null | undefined)
 /**
  * Areas a district still answers for in the months before they left it. A manager's area bound is read
  * from the CURRENT map, so without this the Delta (2) seat's July to September would lose Sharkia against
- * his ruling that those months stay as published. They were not its holder's months: Sahar El Gallad was
+ * his ruling that those months stay as published. They were not its holder's months: PD-0028 was
  * hired on 2026-10-24, and the engine names a seat's current holder on past months. Named by seat rather
  * than read from every closed map row because earlier moves have always read this way, and changing that
  * would restate other managers' figures, which nobody asked for.

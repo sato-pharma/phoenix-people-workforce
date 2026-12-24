@@ -65,8 +65,7 @@ export type PhoenixCrmDayDetail = VisitDayView &
     adminDeletes: boolean;
     /**
      * Every visit of the day as the record a manager's day carries — customer, type, half, clock, brick, area,
-     * address, single or double, who came along (owner, 2026-10-21: "everyone's visits in details … exactly as Mina
-     * Farouk"). Drawn as the same plan-against-actual table his day page draws. Read from the countable view, like
+     * address, single or double, who came along (owner, 2026-10-21: "everyone's visits in details … exactly as B-116"). Drawn as the same plan-against-actual table his day page draws. Read from the countable view, like
      * the calendar cell; empty when `visitsInFullUnread`.
      */
     visitsInFull: ManagerDayVisit[];

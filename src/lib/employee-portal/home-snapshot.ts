@@ -173,8 +173,7 @@ const CV_FOLDER_ROLES = new Set(["District Manager", "Regional Manager", "Nation
  * The rosters handed to getNsmCrmCompliance come from the sales-performance services
  * (getDsmTeamPerformance / national / regional), which are membership-by-sales-history and
  * legitimately keep a leaver who booked sales in the period. A compliance board is a different
- * question — "who started work today" — and a leaver can only ever answer it in red. B-97 Nada
- * Elsharkawy sat on her manager's red list for six weeks after resigning on 2026-06-28.
+ * question — "who started work today" — and a leaver can only ever answer it in red. B-97 sat on her manager's red list for six weeks after resigning on 2026-06-28.
  *
  * Guarded on a NON-EMPTY directory on purpose: getEmployeeDirectoryRows is called with
  * `.catch(() => [])` at every one of these call sites, and filtering against an empty active-set

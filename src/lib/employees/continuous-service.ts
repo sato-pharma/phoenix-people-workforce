@@ -3,7 +3,7 @@ import { canonicalHrIdKey } from "@/lib/hr-id";
 /**
  * One person, two HR records: the EARLIER record's history belongs to the person's current account.
  *
- * WHY (owner, 2026-11-05, Omayma Wael El Habashy): she resigned from the Anti Infective line as
+ * WHY (owner, 2026-11-05, PD-0039): she resigned from the Anti Infective line as
  * AI-0009 on 31 Oct 2026 and was re-hired onto Pedia through a new offer, which opened a new record,
  * PD-0039, starting 7 Nov 2026. "This is the same person": her August and September payslips and her
  * vacation history must show in her new account, and her vacation balance counts from her first day,

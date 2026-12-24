@@ -35,8 +35,8 @@
  * managers and the regional manager. The only difference is that he first choose the region or the
  * district manager, then the areas of this district manager appear." Four kinds of planner now
  * (`ManagerPlannerKind`): the district manager as above; the regional and the national sales managers,
- * who first pick one of the district managers below their seat; and the product managers (Rasha Sabry and
- * Ahmed SharafEldeen), who first pick Pedia or Anti Infective, then a district manager of that line or
+ * who first pick one of the district managers below their seat; and the product managers (A-8 and
+ * B-155), who first pick Pedia or Anti Infective, then a district manager of that line or
  * "any rep in the line". The district manager is picked once a day by default, a half on request. Their
  * approvers are "as today, HR auto acknowledge" — their own manager, then the CEO (`legacyStyleApprovers`)
  * — and only their weeks gain Office, the day their attendance is judged by.
@@ -438,7 +438,7 @@ export const MANAGER_OWN_VISIT_ON_VACANT_SAVED = "Filed under My single visits �
 /**
  * 🔴 WHEN A DISTRICT MANAGER PLANS IN PHOENIX CRM INSTEAD OF THE LEGACY FORM (owner, 2026-10-16): he
  * holds a DM or acting DM seat AND that seat's team is live. Each district manager switches by himself
- * the day his team starts — Mohamed Alaa Eleiwa keeps the legacy form until his does. `liveSeat` is the
+ * the day his team starts — PD-0012 keeps the legacy form until his does. `liveSeat` is the
  * server's live-team test (`seatIsInLiveTeam`), passed in so this file stays free of I/O.
  */
 export function dmPlansInPhoenixCrmFor(seats: ReadonlyArray<OrgSeat>, liveSeat: (seat: OrgSeat) => boolean): boolean {
@@ -462,10 +462,10 @@ export function isSeatlessPlannerKind(kind: ManagerPlannerKind | null | undefine
   return kind === "pm" || kind === "tm";
 }
 
-/** The app roles that plan as a product manager — Rasha Sabry (Group Product Manager) and Ahmed SharafEldeen. */
+/** The app roles that plan as a product manager — A-8 (Group Product Manager) and B-155. */
 export const PRODUCT_MANAGER_PLAN_ROLES: ReadonlySet<string> = new Set(["Product Manager", "Group Product Manager"]);
 
-/** The one of those two roles whose customers are optional — Rasha Sabry (owner, 2026-11-01). */
+/** The one of those two roles whose customers are optional — A-8 (owner, 2026-11-01). */
 export const GROUP_PRODUCT_MANAGER_PLAN_ROLE = "Group Product Manager";
 
 /**
@@ -491,13 +491,13 @@ export function visitsAnsweringAnArea<Visit extends { managerHrId: string; visit
   return visits.filter((visit) => visit.managerHrId === managerHrId && visit.visitDate === date && visit.isUnplanned);
 }
 
-/** The app role that plans as the Training Manager — Salma Labib (owner, 2026-10-24). */
+/** The app role that plans as the Training Manager — OF-0006 (owner, 2026-10-24). */
 export const TRAINING_MANAGER_PLAN_ROLES: ReadonlySet<string> = new Set(["Training Manager"]);
 
 /**
  * 🔴 THE TWO LINES A PRODUCT MANAGER PLANS IN — his own ruling, 2026-10-17: "make him choose between the
  * 2 lines pedia and anti infective … whever he chooses from both appear its district managers", and
- * "Both of them" when asked whether it held for Rasha and Ahmed alike. CNS is not one of them.
+ * "Both of them" when asked whether it held for A-8 and B-155 alike. CNS is not one of them.
  */
 export const PRODUCT_MANAGER_PLAN_LINES: readonly string[] = ["pedia", "anti_infective"];
 
@@ -546,7 +546,7 @@ export function managerPlanWriterOf(
 
 /**
  * What the screens call him: "District manager", "Regional sales manager", "National sales manager", "Training
- * manager". 🔴 A product manager is called what his HR record says (owner, 2026-11-01: Rasha Sabry read "Product
+ * manager". 🔴 A product manager is called what his HR record says (owner, 2026-11-01: A-8 read "Product
  * manager" and is the Group Product Manager); the plain word is only for a planner no longer on the roster.
  */
 export function managerPlannerTitle(kind: ManagerPlannerKind, jobTitle?: string | null): string {
@@ -777,8 +777,8 @@ export function managerWeekPassed(weekStart: string, cairoToday: string): boolea
 /**
  * 🔴 A SENT WEEK NOBODY FINISHED DECIDING BEFORE ITS THURSDAY PASSED HAS ENDED, UNDECIDED (owner, 2026-11-08).
  * The database refuses every step on it (`phoenix_crm:week_passed`), so it is in nobody's queue, badge or
- * Needs You, and it never reads "Waiting for …": its page says it ended before it was approved. Hany Saad
- * opened Mohamed Eleiwa's re-sent week of 31 October five times on 8 November, after it had ended, and
+ * Needs You, and it never reads "Waiting for …": its page says it ended before it was approved. PD-0001
+ * opened PD-0012's re-sent week of 31 October five times on 8 November, after it had ended, and
  * found it listed as waiting on him with no Approve button and no reason.
  */
 export function isManagerWeekEndedUndecided(status: string | null | undefined, weekStart: string | null | undefined, cairoToday: string): boolean {
@@ -800,7 +800,7 @@ export function managerPlanWeeks(cairoToday: string): string[] {
 
 /**
  * The week his board opens on when he names none: the coming week — unless the week he is in is sent and the
- * coming one is not started (owner, 2026-10-31: Saad Salama opened Plan on Saturday, met an empty coming
+ * coming one is not started (owner, 2026-10-31: B-119 opened Plan on Saturday, met an empty coming
  * week and could not find the approved week he was working in). Once he starts the coming week it opens there.
  *
  * 🔴 A week he is in that was RETURNED opens first, even with the coming week started (owner, 2026-11-01: "open
@@ -828,7 +828,7 @@ export function managerPlanWeekName(weekStart: string, cairoToday: string): stri
 }
 
 /**
- * What stops Next on a half-day (production, 1 Nov 2026: Rasha Sabry's Wednesday never reached the server —
+ * What stops Next on a half-day (production, 1 Nov 2026: A-8's Wednesday never reached the server —
  * Next walked on, and she met the day empty on Send). A half-day still missing something stops it every time,
  * since it cannot be saved or sent. A day with only its district manager chosen stops it once: nothing of
  * it is saved, but a half-day may go empty, so the second press walks on.
@@ -914,8 +914,8 @@ export type ManagerSlotDraft = {
   /** With my manager or product manager: the person the district manager goes with — the first of `seniorHrIds`. Null otherwise. */
   seniorHrId: string | null;
   /**
-   * With my manager or product manager: EVERYONE he goes with, one or more (owner, 2026-11-17: Mohamed Eleiwa
-   * goes with both Hany Saad and Ali Mohamed). Empty for every other kind.
+   * With my manager or product manager: EVERYONE he goes with, one or more (owner, 2026-11-17: PD-0012
+   * goes with both PD-0001 and Ali PD-0012). Empty for every other kind.
    */
   seniorHrIds: string[];
   /**
@@ -1102,7 +1102,7 @@ export type ManagerPlanApprovers = {
  * 🔴 AFTER A REGIONAL MANAGER APPROVES, THE NATIONAL SALES MANAGER ABOVE HIM APPROVES TOO — NEVER SKIPPED
  * (owner, 2026-10-17: "if regional manager applicable then after the rm approve the nsm also must
  * approve never skip"). It is read from the organogram, so it holds for every RSM seat and not only for
- * Hany Saad → Ali Mohamed Ali, the one named pair it replaces. An EMPTY NSM seat passes the step upward
+ * PD-0001 → A-12, the one named pair it replaces. An EMPTY NSM seat passes the step upward
  * to the CEO, the way every vacant seat passes upward, so the week never closes on the regional
  * manager's approval alone. A district manager whose first approver IS the NSM (no regional manager
  * above him, or that seat empty) has one stage, as before.
@@ -1137,9 +1137,8 @@ export function ceoHrIdOf(org: OrgIndex): string | null {
  * his ask to edit it and his ask to take a customer off his own list go where his legacy weekly plan goes:
  * his own manager (`employees.manager_hr_id`) approves, then the CEO; when that manager IS the CEO, or he
  * has none, the CEO approves alone, in one step. HR's acknowledgement then follows by itself (the
- * transition stamps it). Measured on production that day: Hany Saad → Ali Mohamed Ali → the CEO; each
- * national sales manager → the CEO; Ahmed SharafEldeen → Rasha Sabry → the CEO; Rasha Sabry → Hossam
- * Reda → the CEO. A district manager's week never comes here — `managerPlanApprovers` keeps his seat chain.
+ * transition stamps it). Measured on production that day: PD-0001 → A-12 → the CEO; each
+ * national sales manager → the CEO; B-155 → A-8 → the CEO; A-8 → A-9 → the CEO. A district manager's week never comes here — `managerPlanApprovers` keeps his seat chain.
  */
 export function legacyStyleApprovers(input: { plannerHrId: string; managerHrId: string | null | undefined; ceoHrId: string | null | undefined }): ManagerApproverPair {
   const planner = personKey(input.plannerHrId);
@@ -1248,7 +1247,7 @@ function nameOrNull(value: string | null | undefined): string | null {
 
 /**
  * The status, naming the person it waits on (the rep plan's `planStatusLine`, owner 2026-10-08):
- * "Drafted by …", "Waiting for Hany Saad to approve", "Waiting for Ali Mohamed Ali to approve",
+ * "Drafted by …", "Waiting for PD-0001 to approve", "Waiting for A-12 to approve",
  * "Approved by …", "Waiting for … to edit and resend". Every name arrives resolved.
  */
 export function managerPlanStatusLine(input: {
@@ -1263,7 +1262,7 @@ export function managerPlanStatusLine(input: {
   hrAcknowledged?: boolean;
   /**
    * The reader is the manager himself: his own screen says "you", never his own name in the third person
-   * (owner walk, 2026-10-28: "Drafted by Rasha Sabry" on Rasha Sabry's own board).
+   * (owner walk, 2026-10-28: "Drafted by A-8" on A-8's own board).
    */
   self?: boolean;
   /**
@@ -1582,7 +1581,7 @@ export function areaRepNames(seats: ReadonlyArray<{ occupantHrId?: string | null
   return reps.length > 0 ? joinPeopleNames(reps.map(nameFor)) : null;
 }
 
-/** "Hany Saad", "Hany Saad and Ali Mohamed", "A, B and C" — names said as a sentence says them. */
+/** "PD-0001", "PD-0001 and Ali PD-0012", "A, B and C" — names said as a sentence says them. */
 export function joinPeopleNames(names: ReadonlyArray<string>): string {
   const list = names.filter((name) => name.trim().length > 0);
   if (list.length <= 1) return list[0] ?? "";
@@ -1647,7 +1646,7 @@ export function managerSeniorVisitTitle(seniorName: string | null, title: string
 }
 
 /**
- * "With Hany Saad (Regional sales manager) and Ali Mohamed (National sales manager) · Alex West" — a half-day with
+ * "With PD-0001 (Regional sales manager) and Ali PD-0012 (National sales manager) · Alex West" — a half-day with
  * one or more people in a line (owner, 2026-11-17). One person reads exactly as `managerSeniorVisitTitle`.
  */
 export function managerSeniorPeopleTitle(people: ReadonlyArray<{ name: string | null; title: string | null }>, areaNames: string | null): string {
@@ -1856,7 +1855,7 @@ export type NameCandidate = { id: string; name: string; source: "rep" | "own" };
 
 /**
  * The customers already on file under the name he typed — his reps' lists and his own list — folded the
- * way `phoenix_crm_fold_name` folds them (`normalizeContactName`), so "د/أحمد" and "Dr Ahmed" meet the
+ * way `phoenix_crm_fold_name` folds them (`normalizeContactName`), so "د/أحمد" and "B-155" meet the
  * way the duplicate board meets them. Namesakes are real, so this OFFERS the match and he may still say
  * it is a different person; it never decides for him. An empty fold matches nothing.
  */
@@ -1870,7 +1869,7 @@ export function matchCustomerName<T extends NameCandidate>(typed: string, candid
     if (!folded) continue;
     if (folded === key) exact.push(candidate);
     // A customer stored under one or two letters is inside almost any typed name, so a stored name under four letters
-    // is offered only as a whole word of it: "Ali" for "Ali Hassan", never for "Khalil Hassan".
+    // is offered only as a whole word of it: "Ali" for "B-146", never for "Khalil Hassan".
     else if (key.length >= 4 && (folded.includes(key) || (folded.length >= 4 ? key.includes(folded) : ` ${key} `.includes(` ${folded} `)))) partial.push(candidate);
   }
   return [...exact, ...partial].slice(0, limit);
@@ -1878,8 +1877,7 @@ export function matchCustomerName<T extends NameCandidate>(typed: string, candid
 
 /**
  * One customer's name, however it was spelt — folded as `matchCustomerName` folds it; an empty fold is
- * nobody. Owner walk, 2026-10-28: مستشفى أشمون العام was added to Manager's own list while it stood on Aya
- * Ibrahim's, because the save went before the offer came back. The add now asks first; namesakes are real,
+ * nobody. Owner walk, 2026-10-28: مستشفى أشمون العام was added to Manager's own list while it stood on B-7's, because the save went before the offer came back. The add now asks first; namesakes are real,
  * so "It is a different customer" still adds it.
  */
 export function sameCustomerName(left: string | null | undefined, right: string | null | undefined): boolean {

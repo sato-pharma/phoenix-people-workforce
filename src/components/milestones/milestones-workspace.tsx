@@ -319,8 +319,8 @@ export function MilestonesWorkspace({
   // correction — the selected person's — and `resetFields` clears it the moment he clicks the next
   // name, which is exactly what he must do to correct five of them. So a group picture built from
   // `nameEdit` would carry at most the last name he touched and print the other four off the record:
-  // HR-009's record reads "Yasmeena Khaled Ahmed Hussein Elsafory" where the card he approved says
-  // "Yasmeen Khaled Elsafory" (owner, 2026-09-30 — "carry the edited name … into the group picture").
+  // HR-009's record reads "HR-009" where the card he approved says
+  // "Yasmeen HR-009" (owner, 2026-09-30 — "carry the edited name … into the group picture").
   //
   // Keyed by HR id, so it survives moving between people; a correction he clears goes back to the
   // record rather than printing an empty name. It lives in the page and dies with it — nothing here
@@ -494,7 +494,7 @@ export function MilestonesWorkspace({
 
   // ── And the sentence follows both ─────────────────────────────────────────────────────────
   // The citation names the person and the day, so correcting either has to reach it. HR-009's
-  // record reads "Yasmeena"; the card the owner approved says "Yasmeen". Without this the script
+  // record reads "HR-009"; the card the owner approved says "Yasmeen". Without this the script
   // name would be corrected and the sentence underneath would still say the other one.
   const citationValue = useMemo(() => {
     if (citationEdit !== null) return citationEdit;

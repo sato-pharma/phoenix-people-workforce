@@ -34,7 +34,7 @@ export type DayPlanActualRow = {
   key: string;
   /** `match` ✓, `miss` ✗, `unplanned` — recorded, but no plan entry asked for it (neutral, never a ✗). */
   match: "match" | "miss" | "unplanned";
-  /** Why a ✗ is a ✗: "Nothing recorded", "No office punch", "Not with Hassan Mohamed". Null otherwise. */
+  /** Why a ✗ is a ✗: "Nothing recorded", "No office punch", "Not with B-158". Null otherwise. */
   note: string | null;
   plan: PrivateCalendarPlanActivity | null;
 };
@@ -49,14 +49,14 @@ export function planActivityOf(item: PrivateCalendarItem): PrivateCalendarPlanAc
   return item.planActivity ?? { half: "Full day", label: item.title, place: null, signedOffBy: null, type: "other", withName: null };
 }
 
-/** Name tokens, lower-case — "Hana  Abdelaziz" and "hana abdelaziz" are one. */
+/** Name tokens, lower-case — "B-110  Abdelaziz" and "hana abdelaziz" are one. */
 function nameTokens(name: string): string[] {
   return name.toLowerCase().split(/\s+/).filter(Boolean);
 }
 
 /**
  * The same person under two spellings: one name is the start of the other. The plan names a rep the way Phoenix does
- * ("Hana Abdelaziz") and an iReports360 day by their full name ("Hana Abdelaziz Samir Abdelaziz").
+ * ("B-110") and an iReports360 day by their full name ("B-110").
  */
 export function samePersonName(left: string, right: string): boolean {
   const a = nameTokens(left);
@@ -77,7 +77,7 @@ function halfCountsText(split: VisitCountSplit, half: DayPlanActualHalf): string
   return keys.map((key) => `${PRIVATE_CALENDAR_TILE_FIGURE_LABELS[key]} ${split[key]}`).join(" · ");
 }
 
-/** "Double visit with Hassan Mohamed · AM 1" — the visit entry's share of one half. */
+/** "Double visit with B-158 · AM 1" — the visit entry's share of one half. */
 function visitText(tile: PrivateCalendarDayTile, half: DayPlanActualHalf): string {
   return `${privateCalendarTileHeadline(tile)} · ${halfCountsText(tile.split, half)}`;
 }
@@ -164,7 +164,7 @@ export function buildDayPlanActual(planItems: readonly PrivateCalendarItem[], ac
   }
 
   // An outstation trip on a field day is that field day's travel: it sits in the visit row it served, never as a "Not on
-  // the plan" row of its own (28 Oct on production: "With Hassan Mohamed" in Mahalla, and the Mahalla trip claim).
+  // the plan" row of its own (28 Oct on production: "With B-158" in Mahalla, and the Mahalla trip claim).
   const fieldRow = rows.find((row) => row.plan?.type === "visit" && row.match === "match")
     ?? rows.find((row) => row.plan?.type === "visit" && row.actual.length > 0);
   if (fieldRow) {

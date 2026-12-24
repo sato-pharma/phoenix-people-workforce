@@ -40,8 +40,8 @@ function fieldSpec(stepKey: StepKey, field: string) {
  * an employee with no CRM deduction proposes 30 working days, charges nothing, and blocks the month.
  *
  * Measured on the live September 2026 run, 2026-10-09: all 11 rows blocking the Part 2 confirm were
- * working-days fields — Magdy El Senosey (AI-0008), Reham Elwiy (OF-0004), Ahmed Abdallah (B-58),
- * Ayman El Salhy (B-96), Mohamed Elawadi (B-115) and six more, every one of them "set to 0.00 and
+ * working-days fields — AI-0008, OF-0004, Ahmed Abdallah (B-58),
+ * B-96, B-115 and six more, every one of them "set to 0.00 and
  * the Deductions module now says 30.00", with 0.00 of money among them. Each was absent from the
  * step's snapshot (`p1_crm` was confirmed on 24 September carrying 15 people, and the one-part
  * population grew afterwards), so the working-days complement compared 0 against 30 — and no
@@ -73,9 +73,9 @@ const MONEY_ADDING_STEP_KEYS: readonly StepKey[] = ["p2_additions"];
  * (`recommendAdditions` in recommend.ts), so EVERY overtime HR enters tripped it.
  *
  * Measured on the live September 2026 run, 2026-10-09: all 5 unbacked rows were Additions — 65,947.00
- * of money being PAID, reported as charges with no deduction behind them. Ali Elsayed (A-12)
- * 60,000.00 Incentive; Hanan Hassan (AI-0012) 2,133.00 Overtime; Khaled elkamry (B-170) 1,548.00
- * Other additions; Adel Srour (CN-0006) 1,266.00 Overtime; Aya Salam (B-7) 1,000.00 Overtime.
+ * of money being PAID, reported as charges with no deduction behind them. A-12
+ * 60,000.00 Incentive; AI-0012 2,133.00 Overtime; Khaled elkamry (B-170) 1,548.00
+ * Other additions; CN-0006 1,266.00 Overtime; B-7 1,000.00 Overtime.
  *
  * Additions stay in `MODULE_SOURCED_STEP_KEYS` regardless: a dispute refund the Dispute Center gives
  * back can still go stale, and that drift must still block (owner, 2026-10-09).
@@ -96,8 +96,8 @@ export function canBeUnbackedCharge(stepKey: StepKey, field: string): boolean {
  * when somebody EDITS it (`autoCalcMoneyKey`), which a confirm does not do.
  *
  * Measured on the live September 2026 run, 2026-10-09, immediately after the display-field fix
- * shipped: the two rows still blocking were both `resignationCrmDays` — Aisha Ehab Mamdouh Hussein
- * (B-79) 2.50 days and Ahmed Elsayed Ahmed Ibrahim (PD-0010) 1.00 day, each with a NULL day column
+ * shipped: the two rows still blocking were both `resignationCrmDays` — B-79
+ * (B-79) 2.50 days and PD-0010 1.00 day, each with a NULL day column
  * — and the money beside each was a deliberate override the same panel declared "still stands"
  * (1,250.00 against a module 1,458.33; 1,050.00 against 1,166.67). So the month was held up over a
  * day count attached to a figure the owner had already decided, and the only way out was a
@@ -216,7 +216,7 @@ export function stepsWhereModuleMoved(report: {
  * - a CONFIRMED Part 1 deduction step whose module figure has moved since its confirm
  *   (`movedSteps`, from `stepsWhereModuleMoved`). The drift block names that step and says "confirm it
  *   again", yet the step stayed locked, so the block could not be cleared from the screen. Measured
- *   on the live October 2026 run, 14 Nov 2026: Esraa Awad Hemida Maatouq's 241.94 of unpaid vacation,
+ *   on the live October 2026 run, 14 Nov 2026: PD-0017's 241.94 of unpaid vacation,
  *   approved after Unpaid Vacation was confirmed, blocked Part 2 with "Re-confirm & continue" greyed
  *   out. Re-confirming stores the module's current figures as the new snapshot, so the step locks again.
  *

@@ -60,7 +60,7 @@
 //   end-insurance-cover updateMedicalInsuranceMember (owner, 27 Nov 2026: "End the three resigned
 //                 employees' insurance cover"). Ends each named employee's cover on the day and with the
 //                 reason the Add/Remove screen gives; refuses anyone the screen does not list to remove.
-//   reinstate-insurance-cover updateMedicalInsuranceMember action "reinstate" (owner, 27 Nov 2026: Salim Gomaa
+//   reinstate-insurance-cover updateMedicalInsuranceMember action "reinstate" (owner, 27 Nov 2026: B-76
 //                 was not on To remove because his cover was ended before Libano-Suisse was sent the deletion;
 //                 his MCQ answer "Only bring back these three"). The register's own "Put back", for the employee's
 //                 one ended row on the policy in force; refused when there is none or more than one.
@@ -96,7 +96,7 @@
 //                 against the panel's own form (loadMissedRecordForm): the customer on the list, not visited
 //                 that day. The visit id is derived from seat, day and customer, so a re-run enters nothing twice.
 //   replace-venue-codes replaceDirectOrderPharmacyCodes   (PUT /api/direct-orders/pharmacies/registry, the
-//                 registry's code edit; owner, 6 Dec 2026: "exchange the EGD code with 1559824" on Dina Fadel's
+//                 registry's code edit; owner, 6 Dec 2026: "exchange the EGD code with 1559824" on B-12's
 //                 حمزة السيد اللبودي). The list given becomes the venue's whole code set; a venue merged away
 //                 is refused (its codes live on the survivor). The proof reads the code rows back.
 //   change-manager bulkUpdateEmployees([hrId], { managerHrId }, owner as actor)   (owner, 14 Dec 2026: the
@@ -109,8 +109,8 @@
 //                 Resign; owner, 17 Dec 2026: "I marked Ebtissam as resignation and she is showing in the
 //                 organogram" — the save had been refused by her own cancelled resignation's vacancy code).
 //                 It stays submitted: review, approve and complete are his own presses. No notice is sent.
-//   part-time     setEmployeeWorkHalf({ hrId, workHalf }, owner as actor)   (owner, 17 Dec 2026: "MOHAMED GAMAL
-//                 GIZA CNS REP IS PART TIMER LIKE AHMED FARAG PART TIME PM ONLY", then "save the part-time change
+//   part-time     setEmployeeWorkHalf({ hrId, workHalf }, owner as actor)   (owner, 17 Dec 2026: "CN-0017
+//                 GIZA CNS REP IS PART TIMER LIKE AI-0020 PART TIME PM ONLY", then "save the part-time change
 //                 as an owner job"). No screen edits work_half. A PATCH of contract_type and work_half together,
 //                 named to employee_change_log like change-manager. Half-day deductions already raised for the
 //                 half the contract leaves out are listed, never decided.
@@ -127,22 +127,22 @@
 //                 5 Dec 2026 for Ahmed Helal's hospital, rejected for its name and renamed on his word.
 //   approve-crm-validation decideValidationReview   (POST /api/phoenix-crm/validation-reviews, "Approve")
 //                 A validation still waiting on Place checks, approved as his press does. First used 14 Dec 2026
-//                 for Ahmed Ashraf's Dr Ahmed Saeed El-Tabouly (Alexandria 3), whose door sign is his father's
+//                 for B-143's Dr Ahmed Saeed El-Tabouly (Alexandria 3), whose door sign is his father's
 //                 clinic, on the owner's "Approve it after all" (Phoenix Support PS-1008).
 //   approve-offplan-visit decideUnplannedVisit   (POST /api/phoenix-crm/visits/unplanned, the Team tab's "Approve")
 //                 One off-plan visit approved as the Administrator at the step it waits at, one step per run.
-//                 First used 21 Dec 2026 for Mohamed Hamed Goda's four visits (Anti Infective, 20–21 Dec), whose
+//                 First used 21 Dec 2026 for AI-0016's four visits (Anti Infective, 20–21 Dec), whose
 //                 manager step he had approved, on the owner's "approve the 4 Mohamed Hamed visits after it ships".
 //   approve-crm-building decideSharedPlace   (POST /api/phoenix-crm/validation-reviews/shared-place, "Approve")
 //   crm-building-no-timetable setSharedPlaceNoTimetable   (POST …/shared-place/no-timetable)
 //                 A building approved, and a building declared to have no timetable (a screen marker that
-//                 validates nobody). First used 14 Dec 2026 for Mohamed Salah's مستشفى مكه التخصصي, on the
+//                 validates nobody). First used 14 Dec 2026 for CN-0011's مستشفى مكه التخصصي, on the
 //                 owner's "No-timetable exception" (Phoenix Support PS-1007).
 //   move-crm-place movePlace                         (the place-move screen's "coordinates from a map")
 //                 A customer's one active place moved to a map point, with the reason. First used 17 Dec 2026
-//                 for Ahmed Farag's Dr Ismail El-Wakil: pinned in Basyoun, his clinic is in El-Delgamoun.
+//                 for AI-0020's Dr Ismail El-Wakil: pinned in Basyoun, his clinic is in El-Delgamoun.
 //   remove-crm-pharmacy administerCustomerPotential (the potential section's Super Admin "Remove" on a linked
-//                 pharmacy, POST /api/phoenix-crm/list/potential/administer). First used 17 Dec 2026 for Rania Alaa
+//                 pharmacy, POST /api/phoenix-crm/list/potential/administer). First used 17 Dec 2026 for CN-0016
 //                 (CNS Kafr El-Sheikh): five Desouk pharmacies she typed by hand as "direct order" on 16 Dec,
 //                 before the picker offered the Ibn Sina and Pharma Overseas shops. The proof is her own picker.
 //   support-reply replyToSupportTicket   (POST /api/admin/support-bot/reply, the desk's Send)
@@ -153,22 +153,22 @@
 //   crm-same-customer answerLineLookalike   (POST /api/phoenix-crm/validation-reviews/line-lookalikes)
 //                 The "Same customer, other line" card's "Same customer": a waiting row validated from the
 //                 place another line's rep photographed for the same doctor. First used 5 Dec 2026 for three
-//                 of Ibrahim Hawas's Pedia doctors in Port Said - Domiat, on the owner's "Approve the 3".
+//                 of PD-0038's Pedia doctors in Port Said - Domiat, on the owner's "Approve the 3".
 //   approve-crm-full-name decideHeldFullName   (POST /api/phoenix-crm/full-names)
 //                 "Approve" on a held full name: the doctor takes the three names his rep wrote. First used
-//                 8 Dec 2026 for Nada Abdullah's Dr Walid Helmy Abdel Ghaffar in Menoufia 2, on the owner's
+//                 8 Dec 2026 for B-91's Dr Walid Helmy Abdel Ghaffar in Menoufia 2, on the owner's
 //                 "approve the full name".
 //   crm-photo-watch / crm-photo-apply armAdminPhotoValidation / applyAdminPhotoValidation
 //                 (POST /api/phoenix-crm/list/places/admin-photo) "Validate with my photo" on the rep's own refused photo:
 //                 the watch waits for her live reading, then the apply validates in her name. First used
-//                 12 Dec 2026 for Shahd Mohamed's Dr Al-Sayed Ali Dawaba in Behira 1 (no readable sign).
+//                 12 Dec 2026 for PD-0026's Dr Al-Sayed Ali Dawaba in Behira 1 (no readable sign).
 //   refuse-crm-full-name decideHeldFullName   (the same route)
 //                 "Refuse" on a held full name: the doctor keeps the name he has and the held one is dropped.
 //                 First used 8 Dec 2026 on the owner's "clean the screen, approve what is to be approved,
 //                 reject what is to be rejected", for the held names that were not a doctor's name.
 //   rename-crm-customer editCustomerName   (POST /api/phoenix-crm/customer-name)
 //                 The Super Admin's own name edit on Place checks, with no decision attached. First used
-//                 8 Dec 2026 for two of Mahmoud Abdelreheem's doctors whose names ended in their speciality,
+//                 8 Dec 2026 for two of AI-0005's doctors whose names ended in their speciality,
 //                 on the owner's "remove the speciality word from …".
 //   enter-request-visits previewNamedVisits / enterTickedNamedVisits   (the Dispute Center's "Visits named in
 //                 this request" box; owner, 5 Dec 2026: "find them in their list, add them, count them as
@@ -404,7 +404,7 @@ async function runLinkDoctor(plan: Extract<OwnerOpsPlan, { job: "link-doctor" }>
 
   // 🔴 A DOCTOR SHE ALREADY HOLDS IS NAMED, NEVER SAVED AGAIN. Before #784 the save minted a new doctor
   // row for every entry without existingCustomerId — that is how Dr Othman El Shewehy and his four
-  // pharmacies were saved twice for Sahar ElGallad on 25 Nov 2026 23:12. The app now joins a doctor held
+  // pharmacies were saved twice for PD-0028 on 25 Nov 2026 23:12. The app now joins a doctor held
   // under the same CRM customer; a same-name doctor under no or another CRM id is still refused here.
   await refuseDoctorAlreadyHeld(onBehalfOf, customers);
 

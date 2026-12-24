@@ -479,7 +479,7 @@ export function periodEndDate(period: string | null | undefined): string | null 
  * 2026-09-01 and reopening the same day — August was credited to the manager whose seat begins on
  * 1 September:
  *
- *     D24 Sharkia 1  seat SEAT-AIF-DM-D2  -> Salim Gomaa      was shown as Samaa Shalaby
+ *     D24 Sharkia 1  seat SEAT-AIF-DM-D2  -> B-76      was shown as Samaa Shalaby
  *     D11 Qalubeya   seat SEAT-AIF-OTHERS -> vacant           was shown as Samaa Shalaby
  *     D25 Sharkia 2  seat SEAT-AIF-OTHERS -> vacant           was shown as Samaa Shalaby
  *     OT2 Suez       seat SEAT-AIF-OTHERS -> vacant           was shown as Samaa Shalaby

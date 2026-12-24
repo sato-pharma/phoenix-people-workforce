@@ -96,11 +96,11 @@ const CELL_PAD_PX = 16.6; // 2.2mm of padding either side
  *
  * Measured in Chromium against real district-manager names in a 199.6px column:
  *
- *   "Weaam Mahmoud Mohamed Mahmoud"             29 chars  215.8px  0.649 em   WRAPS
- *   "Yehya Mohamed Kamal eldeen Saad Mohamed"   39 chars  253.1px  0.566 em   wraps
- *   "Nosiba Salah Hassanin Moussa"              28 chars  167.0px  0.520 em   one line
+ *   "AI-0013"             29 chars  215.8px  0.649 em   WRAPS
+ *   "B-23 eldeen Saad Mohamed"   39 chars  253.1px  0.566 em   wraps
+ *   "B-1"              28 chars  167.0px  0.520 em   one line
  *
- * A name full of M and W runs a quarter wider per character than one without, so "Weaam…" at
+ * A name full of M and W runs a quarter wider per character than one without, so "AI-0013…" at
  * exactly 29 characters overflowed a 29-character column and took the Upper Egypt pack's fourth
  * page 52px past its footer — while a LONGER name on that same page fitted. 0.5 em missed it by a
  * page, 0.6 em by a row; 0.66 covers the widest observed.
@@ -434,8 +434,7 @@ function chartSvg(chart: PackChart, targetPx = 0): string {
    *
    * A label is anchored at the column's right edge and runs leftward, so one too long for the
    * column does not wrap or ellipsise — it runs off the left of the viewBox and is CLIPPED, silently.
-   * That is how "Hassan Mohamed Raffat Mohamed Elsherbiny" first printed as "hamed Raffat Mohamed
-   * Elsherbiny" on the rep chart, breaking the owner's no-truncation rule with no sign on the page.
+   * That is how "B-158" first printed as "hamed B-158" on the rep chart, breaking the owner's no-truncation rule with no sign on the page.
    * So: take the room the longest name needs, up to 42% of the chart, and below that shrink the type
    * until it fits rather than cut a single character off anybody's name.
    */

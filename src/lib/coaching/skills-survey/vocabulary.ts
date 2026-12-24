@@ -1,8 +1,7 @@
 // THE TEAM COACHING SKILLS SURVEY'S WORDS (owner, 2026-10-31): "built in English, in easy words, and
 // use the vocab and expressions in the attached Excel sheet 100%". Every label below is copied from
 // "Team Skills Survey 2026 (1).xlsx" — its Instructions, Survey, Ranking, Analysis and Skills sheets
-// — and this file is the only place a screen takes them from. Two deliberate changes, both Salma
-// Labib's (Training Manager) on the call: the last column is "Development priorities", never
+// — and this file is the only place a screen takes them from. Two deliberate changes, both OF-0006's (Training Manager) on the call: the last column is "Development priorities", never
 // "Comments", and the steps that told a manager to send his file to the Training Manager are gone,
 // because the survey no longer travels as a file. Pinned by tests/coaching-skills-survey-vocabulary.test.ts.
 

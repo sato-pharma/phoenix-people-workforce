@@ -7343,7 +7343,7 @@ export async function captureOutstationJourneyStop(
  * National Sales Manager's claim the system accepted, while no payroll run holds it and no person typed
  * a figure on its payroll row. On a car trip the drive is paid in fuel; without a car HR adds the leg's
  * ticket with the stop (adminMissedStopRule), even on that system-accepted claim, because HR is the one
- * typing the figure (owner, 2026-11-19: Amr Naguib's train trip, Cairo to Sohag, then Sohag to Assiut,
+ * typing the figure (owner, 2026-11-19: B-122's train trip, Cairo to Sohag, then Sohag to Assiut,
  * then home). An accepted claim's payroll row follows the new total through writeJourneyStopToClaim.
  *
  * It is the employee's stop with three differences, each stated on the claim:

@@ -5031,7 +5031,7 @@ export type EmployeePortalVacancyRow = {
   positionTitle: string | null;
   /**
    * WHY the seat is open, in plain English, built from the predecessor's own `employees` row —
-   * "Replacing Bahaa Gamal, who resigned. Last working day 9 Aug 2026."
+   * "Replacing PD-0007, who resigned. Last working day 9 Aug 2026."
    *
    * This is what a manager reads. `note` beside it is the ENGINE JOURNAL and is rendered only to
    * the Super Admin / HR seats that hold `vacancies:create` (owner, 2026-10-26). Null when the

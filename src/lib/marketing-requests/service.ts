@@ -3652,7 +3652,7 @@ async function loadMarketingStepOpenings(
  *
  * It exists because a decision recorded OUTSIDE the app never runs the notify path at all.
  * `MKT-REQ-20260818-8C628BF4`'s CEO approval was written straight into the database on 2026-08-19
- * ("Recorded on his behalf"), so the request landed on Finance Execution and Ahmed El Maraghy was
+ * ("Recorded on his behalf"), so the request landed on Finance Execution and B-185 was
  * never told it existed — no email, no in-app, no push — while its sibling `8E4E42C4`, approved
  * through the UI 22 minutes earlier, reached him on all three channels.
  *

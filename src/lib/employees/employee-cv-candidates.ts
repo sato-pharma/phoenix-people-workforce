@@ -12,11 +12,10 @@ import { ilikeContainsValue } from "@/lib/supabase/search-filter";
  * 🔴 MATCHING ON PHONE IS WRONG, MEASURED, NOT SUSPECTED. On production 2026-09-29, 8 of the 189
  * employees with no CV matched a candidate who had one, on the last 9 digits of the mobile. THREE
  * of those 8 were different people: the National Sales Manager matched "Esraa Mabrouk.", the CEO
- * matched "Weaam Gweed", a Group Product Manager matched "Youssef hesham Tawfik". The cause is
+ * matched "AI-0013", a Group Product Manager matched "Youssef hesham Tawfik". The cause is
  * ordinary and permanent — a CV arrives over WhatsApp from whoever forwarded it, so the candidate
  * row carries the FORWARDER's number. One HR person's own number carried three different
- * candidates' CVs. A name match is no better: "Samaa Shalaby" and "Samaa AbdelRahman AbdelRaouf
- * Shalabi" are one person, and two real reps here share a full name.
+ * candidates' CVs. A name match is no better: "Samaa Shalaby" and "AI-0014" are one person, and two real reps here share a full name.
  *
  * So this module never decides. It offers the candidates who could be the person, with the
  * evidence a human needs to tell — their name as recruitment holds it, the tail of the phone on
@@ -100,8 +99,7 @@ export function newestCvPerCandidate(
  * version wrapped the whole typed string in one ilike, and probing production found it useless for
  * exactly the case the search exists for:
  *
- *   - THE NAME. Seeding the box with the employee's own name — "Samaa AbdelRahman AbdelRaouf
- *     Shalabi" — returned NOTHING, because recruitment holds her as "Samaa Shalaby". An employee
+ *   - THE NAME. Seeding the box with the employee's own name — "AI-0014" — returned NOTHING, because recruitment holds her as "Samaa Shalaby". An employee
  *     record carries the full legal name and a CV carries whatever the person calls themselves, so
  *     a whole-string match is the one thing guaranteed to fail. Each WORD is searched instead, and
  *     the rows that match more of them rank first.
@@ -170,7 +168,7 @@ export function planCandidateQuery(query: string | null | undefined): {
  * How much of the typed name this candidate carries — the ranking, so the likeliest leads.
  *
  * THE FIRST WORD COUNTS DOUBLE, and that is not arbitrary. Measured against production: searching
- * "Samaa AbdelRahman AbdelRaouf Shalabi" matches "Samaa Shalaby" on one word and four unrelated
+ * "AI-0014" matches "Samaa Shalaby" on one word and four unrelated
  * Abdelrahmans on one word each, so a flat count left the right person third behind strangers. A
  * given name is what a candidate is filed under and what a person recognises; the middle names in
  * an employee's full legal record are the part recruitment most often drops.

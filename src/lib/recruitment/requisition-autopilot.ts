@@ -10,7 +10,7 @@
 //     already OPEN, not a draft waiting for somebody to open it.
 //   • APPROVAL — "Nothing needs approval." So this calls the same service the New Requisition form
 //     calls, as the system, and the workflow registry's own rules still decide what is allowed.
-//   • OWNER — Yomna Gamal, the holder of the Talent Acquisition seat (HR Resourcing). Read from the
+//   • OWNER — HR-011, the holder of the Talent Acquisition seat (HR Resourcing). Read from the
 //     role, never from her id, so the seat's next holder inherits the work without a code change.
 //   • NOTICE — "No notice." Opening sends nothing; the requisition simply appears on her overview
 //     and in the requisition list, which is what `createRequisition` already does.

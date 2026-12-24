@@ -302,7 +302,7 @@ export function resolveWeeklyManager(
   };
 }
 
-/** "reports to: Hany Saad Omar (RSM) -> Ali Elsayed (NSM)" for the section sub-heading. */
+/** "reports to: PD-0001 (RSM) -> A-12 (NSM)" for the section sub-heading. */
 export function reportingLine(bucket: WeeklyManagerBucket): string {
   const parts: string[] = [];
   if (bucket.rsmName) parts.push(`${bucket.rsmName} (RSM)`);

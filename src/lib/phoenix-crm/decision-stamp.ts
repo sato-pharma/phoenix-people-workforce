@@ -1,8 +1,8 @@
 /**
  * Phoenix CRM — the one line that says who approved or refused a place check, and when.
  *
- * Owner, 2026-10-20: *"in check places I want every approval or refusal by Khaled Bedair to appear to
- * me — by Khaled Bedair and timestamp."* The SFE Manager decides on the company Place checks board
+ * Owner, 2026-10-20: *"in check places I want every approval or refusal by A-2 to appear to
+ * me — by A-2 and timestamp."* The SFE Manager decides on the company Place checks board
  * (2026-10-19), and the database has always recorded who and when (`decided_by_hr_id`, `decided_at`),
  * but only the Decided list drew it: a place that stays in use after an approval, and a customer sent
  * back by a refusal, showed the outcome and nobody's name.
@@ -20,7 +20,7 @@
 export type DecisionVerb = "Approved" | "Rejected";
 
 /**
- * "Approved by Khaled Bedair · 19 Oct 2026, 14:43". The system's own approvals arrive as the name
+ * "Approved by A-2 · 19 Oct 2026, 14:43". The system's own approvals arrive as the name
  * "The system" and read "Approved by the system". Null when the row records neither a person nor a
  * time, so a decision predating the record draws nothing rather than an invented line.
  */

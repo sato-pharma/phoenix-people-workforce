@@ -7,7 +7,7 @@
 //
 //   2026-09-29  Samaa Shalaby  typed 443359  (احمد عبدالشافى, Haram/Faisal, Giza)
 //                              meant 442359  (اسعد جديدة, ناحية نشوة, الزقازيق)   — ONE DIGIT
-//   2026-09-23  Taha AboElftouh typed 1510270 (a real pharmacy in Sherbin, Dakahlia)
+//   2026-09-23  B-94 typed 1510270 (a real pharmacy in Sherbin, Dakahlia)
 //                              while standing at house 75 of his doctor's own street in 6th of
 //                              October City — 59 m from the doctor
 //

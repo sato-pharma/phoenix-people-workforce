@@ -54,7 +54,7 @@ type ProbationReminderEventDbRow = {
 };
 
 // Governance: probation pass/terminate/evaluation authority is reserved for Super Admin
-// (Admin-HR) and the HR Manager B-10 (Omar Anwar Gawish), who holds the Super Admin role.
+// (Admin-HR) and the HR Manager B-10 (the owner), who holds the Super Admin role.
 // The retired broad HR access role and Talent Acquisition must NOT administer or approve probation.
 const hrProbationRoles = new Set(["Super Admin"]);
 async function resolveActiveHrApproverHrIds(): Promise<string[]> {

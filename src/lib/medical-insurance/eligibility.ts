@@ -174,7 +174,7 @@ export type MedicalInsuranceActions = {
 /**
  * Covered on that day or after it. Cover ended on its own first day was never in force (`wasNeverInForce`), so it is
  * not open even when that first day is still to come: a joiner who declined before 1 December, ended on 1 December,
- * stayed on the remove list however often End cover was pressed (owner, 27 Nov 2026: Abdelrahman El-Shemy).
+ * stayed on the remove list however often End cover was pressed (owner, 27 Nov 2026: PD-0042).
  */
 function isOpenOn(member: MemberFacts, day: string): boolean {
   if (wasNeverInForce(member)) return false;

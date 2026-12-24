@@ -77,17 +77,17 @@ const REPO_NODE_MODULES_OWNER = path.resolve(ROOT, "app");
 // ── The fixture ─────────────────────────────────────────────────────────────────────────────────
 
 /**
- * REAL names from production, longest first — the same six `measure-needs-you-fit.mjs` uses, for the
- * same reason: invented names prove nothing, and the longest name on the system is 55 characters.
+ * Made-up names as long as the longest six on production — the same six `measure-needs-you-fit.mjs` uses, for
+ * the same reason: a short name proves nothing, and the longest name on the system is 55 characters.
  * A board of "Ahmed Samir" would fit anything.
  */
-const LONGEST_REAL_NAMES = [
-  "Muhammad Muhammad AlMinshawy AbualMaati Muhammad Ismail",
-  "Mustafa Abdelhamid Mohamed Mohamed El Kabbani",
-  "Ahmed Nabil Basim Abdelaziz Youssef Mohamed",
-  "Hossam Mohamed Reda AboElftouh Abdelghafar",
-  "Ahmed BahaElDin Suliman Ibrahim Al Maraghi",
-  "Nada Mohamed Abdelmoaty Mohamed Elsharkawy",
+const LONGEST_NAMES = [
+  "Muhammad Muhammad AlShennawy AbualMagdi Muhammad Ismael",
+  "Mostafa Abdelmajid Mohamed Mohamed El Kattany",
+  "Akram Nagib Basil Abdelghany Younes Mohamed",
+  "Hatem Mohamed Refat AboElmagd Abdelghafour",
+  "Adham GamalEldin Shaaban Ismail Al Manyawi",
+  "Nour Mohamed Abdelmoneim Mohamed Elshimawy",
 ];
 
 const LINES = [
@@ -101,7 +101,7 @@ function entry(index) {
   return {
     key: `B${100 + index}`,
     hrId: `B-${100 + index}`,
-    name: LONGEST_REAL_NAMES[index % LONGEST_REAL_NAMES.length],
+    name: LONGEST_NAMES[index % LONGEST_NAMES.length],
     // The longest real job title on the system, and the widest the subtitle can legitimately be.
     title: index % 3 === 0 ? "Senior Medical Representative" : "Medical Representative",
     lineCode: line.code,
@@ -180,7 +180,7 @@ const DATA = {
     value: region,
   })),
   // Present, so the manager select is drawn — the widest the filter bar gets.
-  managerOptions: LONGEST_REAL_NAMES.map((name) => ({ label: name, value: name })),
+  managerOptions: LONGEST_NAMES.map((name) => ({ label: name, value: name })),
   nothingPublished: false,
 };
 

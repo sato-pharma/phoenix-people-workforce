@@ -98,7 +98,7 @@ function emailSupportsName(name: string, emails: readonly string[]): boolean {
     const matched = parts.filter((part) => local.includes(part)).length;
     // Two name parts inside the local part is conclusive. One is enough only when it is a long,
     // distinctive word — "bishoy" in "bishoysamirfouad" proves the line above was the name,
-    // whereas "ali" inside "khalid.ali.mansour" would prove nothing about a line reading "Ali Hassan".
+    // whereas "ali" inside "khalid.ali.mansour" would prove nothing about a line reading "B-146".
     if (matched >= 2) return true;
     return parts.some((part) => part.length >= 6 && local.includes(part));
   });

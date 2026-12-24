@@ -9,8 +9,7 @@
 // the plan, the three figures apart, and where. Every customer, address and per-visit card stays in the Daily Timeline
 // table under the grid.
 //
-// Owner, 2026-10-29, in PHOENIX words (never iReports360's "Regular" / "Campaign"): "write double visit with Hana
-// Abdelaziz", and the three figures "AM 1 · PM 7 · PH 0" — one plain line, the same look for each, no figure shouting
+// Owner, 2026-10-29, in PHOENIX words (never iReports360's "Regular" / "Campaign"): "write double visit with B-110", and the three figures "AM 1 · PM 7 · PH 0" — one plain line, the same look for each, no figure shouting
 // (the pharmacy count used to wear a violet fill, the loudest thing on the tile for the number no KPI reads).
 //
 // Pure and client-safe — the grid imports it. It reads only structured fields of the item (`activityKind`,
@@ -47,7 +46,7 @@ export const PRIVATE_CALENDAR_COMPANION_LABELS: Record<PrivateCalendarVisitCompa
   single: PHOENIX_VISIT_KIND_LABELS.single,
 };
 
-/** The tile's bold line: "Double visit with Hana Abdelaziz", "Chain visit with Mina Farouk, Nour Samy", "Single visit". */
+/** The tile's bold line: "Double visit with B-110", "Chain visit with B-116, Nour Samy", "Single visit". */
 export function privateCalendarTileHeadline(tile: Pick<PrivateCalendarDayTile, "companion" | "withNames">): string {
   const kind = PRIVATE_CALENDAR_COMPANION_LABELS[tile.companion];
   return tile.withNames.length > 0 ? `${kind} with ${tile.withNames.join(", ")}` : kind;
@@ -81,7 +80,7 @@ function personKey(hrId: string | null | undefined): string {
 
 /**
  * Each person once. The loader's list (the visit mirror's spelling) and the Phoenix visits' own people (Phoenix's
- * nickname-aware name) name the SAME person differently — "Hana Abdelaziz Samir Abdelaziz" and "Hana Abdelaziz" —
+ * nickname-aware name) name the SAME person differently — "B-110" and "B-110" —
  * so a text-only dedupe printed her twice (audit, 2026-10-26). People are matched on their HR id first; one name is
  * kept per person, and the Phoenix visit's name wins because it is the one every other screen prints. A name that
  * arrives with no HR id is still dropped when it is the same text as one already kept. Order is first met.

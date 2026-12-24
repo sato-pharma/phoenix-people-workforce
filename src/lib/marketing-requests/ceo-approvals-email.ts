@@ -10,10 +10,10 @@ import type { CeoApprovalsRange, MarketingCeoApprovalRow } from "@/lib/marketing
 // red (Finance already executed it) or "Finance hold" (its requester must see Finance), and presses
 // Send. It replaces the email he wrote by hand every week, so it reads the way that one did:
 //
-//   To   — Finance: Ahmed El Maraghy and Adel El Sayed.
+//   To   — Finance: B-185 and OF-0002.
 //   Cc   — every requester in the email, each one's managers up to and including the National
 //          Sales Manager (a Pedia District Manager: the Regional AND the National Sales Manager),
-//          Dr Anwar, Omar Anwar, Khaled Bedair, Rasha Sabry, Ahmed Sharaf, and the sender himself.
+//          the CEO, the owner, A-2, A-8, Ahmed Sharaf, and the sender himself.
 //   Body — "Dear all", the table (Customer · Requester · Line · Type · Requested value · Notes) as a
 //          zebra table in the weekly-plan email's palette, red rows, the thank-you to Finance for
 //          the red items, the Finance Hold line, and the sender's signature.
@@ -30,11 +30,11 @@ export function canSendMarketingCeoApprovalsEmail(role: string | null | undefine
   return Boolean(role) && senderRoles.has(role as PhoenixRole);
 }
 
-/** The owner's own words, by person: Finance on the To line. Ahmed El Maraghy, Adel El Sayed. */
+/** The owner's own words, by person: Finance on the To line. B-185, OF-0002. */
 export const APPROVED_REQUESTS_TO_HR_IDS = ["B-185", "OF-0002"] as const;
 /**
- * Always copied: Dr Anwar (CEO) and Omar Anwar, by the owner's words; and Khaled Bedair (SFE Manager),
- * Rasha Sabry (Group Product Manager) and Ahmed Sharaf (Product Manager), who were on the hand-written
+ * Always copied: the CEO (CEO) and the owner, by the owner's words; and A-2 (SFE Manager),
+ * A-8 (Group Product Manager) and Ahmed Sharaf (Product Manager), who were on the hand-written
  * email of 8 Nov — the owner chose to keep all three (2026-11-08).
  */
 export const APPROVED_REQUESTS_FIXED_CC_HR_IDS = ["AA", "B-10", "A-2", "A-8", "B-155"] as const;
@@ -189,7 +189,7 @@ export type ApprovedRequestsRecipients = {
 
 /**
  * To and Cc, each person once (To wins over Cc), in the order a reader expects: Finance, then the
- * requesters and their managers, then Dr Anwar and Omar Anwar, then the sender. A person who has
+ * requesters and their managers, then the CEO and the owner, then the sender. A person who has
  * left or has no work email is named in `warnings` rather than silently dropped.
  */
 export function resolveApprovedRequestsRecipients(input: {

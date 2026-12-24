@@ -4,8 +4,8 @@
 // head-office staff with no way to leave a record the detection engines can read, so every
 // absence the engines find for them is the engines' blind spot, not an absence.
 //
-//   - A-3     Samaa Mosaad Said Khalil          (QPPV)
-//   - OF-0004 Reham Mahmoud Abdelaal Elwiy      (Regulatory Affairs Supervisor)
+//   - A-3     A-3          (QPPV)
+//   - OF-0004      (Regulatory Affairs Supervisor)
 //
 // Applied where drafts are produced, never where a figure is read, so no connector needs to know:
 //   - collect.ts drops them before the connector's output reaches the ledger (and, for the
@@ -20,9 +20,9 @@
 import { compactDeductionsHrId } from "./candidate-key.ts";
 import type { DeductionsCandidateDraft } from "./types.ts";
 
-export const DEDUCTION_EXEMPT_EMPLOYEES: ReadonlyArray<{ hrId: string; name: string }> = [
-  { hrId: "A-3", name: "Samaa Mosaad Said Khalil" },
-  { hrId: "OF-0004", name: "Reham Mahmoud Abdelaal Elwiy" },
+export const DEDUCTION_EXEMPT_EMPLOYEES: ReadonlyArray<{ hrId: string; who: string }> = [
+  { hrId: "A-3", who: "the QPPV" },
+  { hrId: "OF-0004", who: "the Regulatory Affairs Supervisor" },
 ];
 
 const EXEMPT_COMPACT_KEYS: ReadonlySet<string> = new Set(

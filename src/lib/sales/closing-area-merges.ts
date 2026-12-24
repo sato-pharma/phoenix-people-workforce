@@ -27,7 +27,7 @@ import type {
 // Qena 1 (UE7) + Qena 2 (UE8) are the same shape on CNS and nowhere else — owner, 2026-10-13: "in
 // cns consider qena 1 and qena 2 as 1 area called qena". One CNS rep holds both (his 2026-10-12
 // ruling points `cns / UE8` at `SEAT-CNS-REP-UE7`) and only Qena 1 ever carries a target, so the two
-// rows graded Snagik Ayman's own September at 24% and "no target" where the one row reads
+// rows graded CN-0008's own September at 24% and "no target" where the one row reads
 // 257,633 / 337,470 = 76%. Anti Infective and Pedia keep two Qenas: two real seats, two targets.
 //
 // Following the owner's rule, the Pedia merge is applied EVERYWHERE the areas surface — the Closing
