@@ -5,6 +5,7 @@ import { COMPANY_MAIL_DOMAIN } from "@/lib/new-hire-mailbox/address";
 import { logError } from "@/lib/observability/log";
 import { resolveProcessRole } from "@/lib/platform/process-role";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
+import { tellMailboxesDueForDeletion } from "@/lib/turbify/mailboxes-due-for-deletion";
 import { checkMailboxList } from "@/lib/turbify/missing-mailboxes";
 
 export const runtime = "nodejs";
@@ -14,7 +15,8 @@ const JOB = "internal/mailbox-watch";
 
 /**
  * The website's half of the mailbox watch. Its only caller is the robot service, once a morning, with the
- * address of every mailbox in the Turbify console (mailbox-watch-pass.ts).
+ * address of every mailbox in the Turbify console (mailbox-watch-pass.ts). Two things are read from it: the
+ * current employees who have none, then the leavers' mailboxes that are due for deletion. It deletes nothing.
  *
  * The CRON_SECRET bearer first. Then 503 on the robot service itself, which holds no Telegram token, so a
  * notice raised there would be recorded as skipped and never arrive. Then the list: a body that is not a
@@ -35,7 +37,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    return NextResponse.json({ success: true, ...(await checkMailboxList(addresses)) });
+    // The missing mailbox first: it is the urgent one, and a failure in the second must not hold it back.
+    const { missing, watched } = await checkMailboxList(addresses);
+    const dueForDeletion = await tellMailboxesDueForDeletion(addresses);
+    return NextResponse.json({ dueForDeletion, missing, success: true, watched });
   } catch (error) {
     logError("The mailbox list could not be compared with the employees", { error, labels: { event: "mailbox_watch_check_failed" } });
     return NextResponse.json(

@@ -8,19 +8,18 @@
  * (`system:turbify-robot`) and never blended with a person's. A reader can always tell which kind
  * of evidence a row holds.
  *
- * TWO PHASES, ONE PER TASK PER RUN. The owner's rule is "reset now, delete after N days":
+ * IT RESETS, AND THAT IS ALL IT DOES. The owner's rule is "reset now, delete after N days":
  *
- *   RESET  — done as soon as a leaver is overdue. Blocks web login and any new device immediately.
- *            Reversible, so it is the safe thing to do the moment someone leaves. The row goes to
- *            `in_progress`; the daily sweep keeps alerting, because a reset alone is NOT the closed
- *            door (Yahoo app passwords on already-configured phones survive it).
- *   DELETE — done only after the grace period, and ONLY on a mailbox the robot itself reset. This
- *            is the one that finally reaches `revoked`, because the console cannot clear app
- *            passwords — deletion is the only admin action that truly ends the mailbox. Permanent.
+ *   RESET  — done here as soon as a leaver is overdue. Blocks web login and any new device
+ *            immediately. Reversible, so it is the safe thing to do the moment someone leaves. The row
+ *            goes to `in_progress`; the daily sweep keeps alerting, because a reset alone is NOT the
+ *            closed door (Yahoo app passwords on already-configured phones survive it).
+ *   DELETE — never done here. 30 days after the reset the mailbox is counted as due, and the website
+ *            names it to the owner, who deletes it (src/lib/turbify/mailboxes-due-for-deletion.ts).
  *
- * WHICH PHASE A TASK IS IN is decided entirely by safety.ts (`decideRobotAction`), re-reading the
- * live employee master every run. This file drives a browser and writes what it saw; it decides
- * nothing about who is a leaver or when the grace is up.
+ * WHAT IS DUE is decided entirely by safety.ts (`decideRobotAction`), re-reading the live employee
+ * master every run. This file drives a browser and writes what it saw; it decides nothing about who
+ * is a leaver or when the grace is up.
  */
 
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
@@ -38,30 +37,23 @@ import { rotateForToday } from "@/lib/turbify/daily-window";
 
 import { createDryRunDriver, NothingToResetError, type TurbifyConsoleDriver } from "./driver";
 import {
-  capForRun,
   decideRobotAction,
   ROBOT_ACTOR,
-  ROBOT_DEFAULT_MAX_DELETES_PER_RUN,
   ROBOT_DEFAULT_MAX_PER_RUN,
   ROBOT_MAX_LOOKUPS_PER_RUN,
-  ROBOT_MIN_DAYS_BEFORE_DELETE,
-  type RobotAction,
   type RobotEmployeeFacts,
   type RobotRefusal,
 } from "./safety";
 
 // Re-exported for the cron route and older imports; the constant now lives in the pure safety
-// module because two gates there depend on it.
+// module because the deletion list there depends on it.
 export { ROBOT_ACTOR } from "./safety";
-
-/** The note stamped on the disposition row so a reader knows the delete was automated. */
-const ROBOT_DELETE_NOTE = "Deleted by the Turbify revocation robot after the grace period." as const;
 
 export type RobotOutcome = {
   employeeName: string;
   workEmail: string;
   taskId: string;
-  result: "reset" | "deleted" | "refused" | "failed" | "never_activated" | "not_in_turbify";
+  result: "reset" | "refused" | "failed" | "never_activated" | "not_in_turbify";
   /** Present on a refusal — which gate said no. */
   refusal: RobotRefusal | null;
   detail: string;
@@ -73,9 +65,9 @@ export type RobotRunResult = {
   considered: number;
   /** Tasks eligible for a reset this run, before the per-run cap. */
   resetDue: number;
-  /** Tasks eligible for a delete this run, before the (stricter) per-run cap. */
-  deleteDue: number;
-  /** Eligible tasks the per-run caps held back — picked up next run. */
+  /** Reset by the robot and the grace is up. The website names them to the owner; nothing is done here. */
+  dueForDeletion: number;
+  /** Eligible tasks the per-run cap held back — picked up next run. */
   deferred: number;
   /** Reset by the robot, grace not yet elapsed. A quiet, expected state; counted for visibility. */
   awaitingGrace: number;
@@ -83,8 +75,6 @@ export type RobotRunResult = {
   reset: number;
   /** Looked up in the console and found with no password to reset. Listed in `outcomes`, never a failure. */
   nothingToReset: number;
-  /** Deletes actually performed. */
-  deleted: number;
   /** Real blocks a person should read (excludes the quiet skips). */
   refused: number;
   failed: number;
@@ -98,51 +88,32 @@ export type RobotRunOptions = {
   enabled?: boolean;
   /** Cap on resets per run. */
   maxPerRun?: number;
-  /** Cap on deletes per run — stricter, because a delete is permanent. */
-  maxDeletesPerRun?: number;
-  /** Days after the robot's reset before it deletes. */
-  minDaysBeforeDelete?: number;
   /** Injected in tests so a run is reproducible without a clock. */
   todayIso?: string;
 };
 
 /**
- * How a step is recorded, given the action. Injected so the run's decisions can be proven in a test
- * without a database — see tests/mailbox-offboarding-robot.test.ts.
+ * How a reset is recorded. Injected so the run's decisions can be proven in a test without a
+ * database — see tests/mailbox-offboarding-robot.test.ts.
  */
-export type RobotStepRecorder = (taskId: string, action: RobotAction) => Promise<MailboxTaskStatus>;
+export type RobotResetRecorder = (taskId: string) => Promise<MailboxTaskStatus>;
 
 /**
- * Perform ONE action on ONE mailbox — console first, register second — and return the register's
- * resulting status.
- *
- * Extracted from the run loop so it is testable against a recording driver: the thing that matters
- * is which console method was actually called for which action, not the order two lines appear in.
+ * Reset ONE mailbox — console first, register second — and return the register's resulting status.
  *
  * Throws on any failure. The caller counts it and carries on; the task stays where it is and the
- * daily sweep keeps alerting on it. On a dry run it returns the status the action WOULD produce
- * without recording anything.
+ * daily sweep keeps alerting on it. On a dry run it returns the status a reset WOULD produce without
+ * recording anything.
  */
-export async function performRobotAction(input: {
+export async function resetAndRecord(input: {
   driver: TurbifyConsoleDriver;
-  action: RobotAction;
   dryRun: boolean;
-  record: RobotStepRecorder;
+  record: RobotResetRecorder;
   task: Pick<MailboxOffboardingTask, "id" | "workEmail">;
 }): Promise<MailboxTaskStatus> {
-  const { driver, action, dryRun, record, task } = input;
-
-  if (action === "reset") {
-    await driver.resetPassword(task.workEmail);
-    if (dryRun) return "in_progress";
-    return record(task.id, "reset");
-  }
-
-  // action === "delete" — the permanent one. The console confirms inside the driver before it
-  // resolves; if it did not, the driver throws and we never reach the record call.
-  await driver.deleteMailbox(task.workEmail);
-  if (dryRun) return "revoked";
-  return record(task.id, "delete");
+  const { driver, dryRun, record, task } = input;
+  await driver.resetPassword(task.workEmail);
+  return dryRun ? "in_progress" : record(task.id);
 }
 
 /**
@@ -169,103 +140,48 @@ export async function carryOutPlan(input: {
   maxPerRun: number;
   /** Each mailbox's line is added here. */
   outcomes: RobotOutcome[];
-  plan: ReadonlyArray<{ action: RobotAction; task: Pick<MailboxOffboardingTask, "employeeName" | "id" | "workEmail"> }>;
-  record: RobotStepRecorder;
+  /** Whose password to reset, in order. */
+  plan: ReadonlyArray<Pick<MailboxOffboardingTask, "employeeName" | "id" | "workEmail">>;
+  record: RobotResetRecorder;
 }) {
   const { driver, dryRun, maxPerRun, outcomes, plan, record } = input;
-  let deleted = 0;
   let failed = 0;
   let lookedUp = 0;
   let nothingToReset = 0;
-  let places = 0;
   let reset = 0;
 
-  for (const { action, task } of plan) {
-    if (action === "reset") {
-      if (places >= maxPerRun) continue;
-      lookedUp += 1;
-    }
+  for (const task of plan) {
+    if (reset + failed >= maxPerRun) break;
+    lookedUp += 1;
+    const line = { employeeName: task.employeeName, refusal: null, taskId: task.id, workEmail: task.workEmail };
     try {
-      const status = await performRobotAction({
-        driver,
-        action,
-        dryRun,
-        record,
-        task,
+      const status = await resetAndRecord({ driver, dryRun, record, task });
+      reset += 1;
+      outcomes.push({
+        ...line,
+        result: "reset",
+        detail: dryRun
+          ? "Would reset the password."
+          : `Password reset; web login and new devices blocked. Register reads ${status}.`,
       });
-
-      if (action === "reset") {
-        reset += 1;
-        places += 1;
-        outcomes.push({
-          employeeName: task.employeeName,
-          workEmail: task.workEmail,
-          taskId: task.id,
-          result: "reset",
-          refusal: null,
-          detail: dryRun
-            ? "Would reset the password."
-            : `Password reset; web login and new devices blocked. Register reads ${status}.`,
-        });
-        continue;
-      }
-
-      // A delete must reach `revoked`; anything else means the console did not confirm what we
-      // asked, and that is a failure to look at, never a quiet success.
-      if (status === "revoked") {
-        deleted += 1;
-        outcomes.push({
-          employeeName: task.employeeName,
-          workEmail: task.workEmail,
-          taskId: task.id,
-          result: "deleted",
-          refusal: null,
-          detail: dryRun ? "Would delete the mailbox." : "Mailbox deleted.",
-        });
-      } else {
-        failed += 1;
-        outcomes.push({
-          employeeName: task.employeeName,
-          workEmail: task.workEmail,
-          taskId: task.id,
-          result: "failed",
-          refusal: null,
-          detail: `Delete ran but the register still reads ${status}.`,
-        });
-      }
     } catch (error) {
       if (error instanceof NothingToResetError) {
         // Read, and there is no password there to reset. It takes no place, and it is not an error.
         nothingToReset += 1;
-        outcomes.push({
-          employeeName: task.employeeName,
-          workEmail: task.workEmail,
-          taskId: task.id,
-          result: error.why,
-          refusal: null,
-          detail: error.message,
-        });
+        outcomes.push({ ...line, result: error.why, detail: error.message });
         continue;
       }
-      if (action === "reset") places += 1;
       failed += 1;
       const detail = error instanceof Error ? error.message : String(error);
-      outcomes.push({
-        employeeName: task.employeeName,
-        workEmail: task.workEmail,
-        taskId: task.id,
-        result: "failed",
-        refusal: null,
-        detail,
-      });
+      outcomes.push({ ...line, result: "failed", detail });
       logError("Turbify revocation robot failed on one mailbox", {
         error: error instanceof Error ? error : new Error(detail),
-        labels: { event: "turbify_robot_step_failed", action, workEmail: task.workEmail },
+        labels: { event: "turbify_robot_step_failed", workEmail: task.workEmail },
       });
     }
   }
 
-  return { deleted, failed, lookedUp, nothingToReset, reset };
+  return { failed, lookedUp, nothingToReset, reset };
 }
 
 function emptyResult(overrides: Partial<RobotRunResult>): RobotRunResult {
@@ -274,12 +190,11 @@ function emptyResult(overrides: Partial<RobotRunResult>): RobotRunResult {
     enabled: false,
     considered: 0,
     resetDue: 0,
-    deleteDue: 0,
+    dueForDeletion: 0,
     deferred: 0,
     awaitingGrace: 0,
     reset: 0,
     nothingToReset: 0,
-    deleted: 0,
     refused: 0,
     failed: 0,
     outcomes: [],
@@ -287,8 +202,8 @@ function emptyResult(overrides: Partial<RobotRunResult>): RobotRunResult {
   };
 }
 
-/** The live facts the gates need, shaped from the directory. */
-function toRobotFacts(
+/** The live facts the gates need, shaped from the directory. The deletion list reads them the same way. */
+export function toRobotFacts(
   rows: Array<{
     hrId: string;
     displayName: string;
@@ -311,15 +226,9 @@ function toRobotFacts(
   }));
 }
 
-/** Record a step for the given action under the robot actor. */
-function recordForAction(taskId: string, action: RobotAction): Promise<MailboxTaskStatus> {
-  if (action === "reset") {
-    return recordMailboxOffboardingStep({ taskId, step: "password_reset" }, ROBOT_ACTOR);
-  }
-  return recordMailboxOffboardingStep(
-    { taskId, step: "disposition", disposition: "deleted", note: ROBOT_DELETE_NOTE },
-    ROBOT_ACTOR,
-  );
+/** Record a reset under the robot actor. */
+function recordReset(taskId: string): Promise<MailboxTaskStatus> {
+  return recordMailboxOffboardingStep({ taskId, step: "password_reset" }, ROBOT_ACTOR);
 }
 
 /**
@@ -332,8 +241,6 @@ export async function runTurbifyRevocationRobot(options: RobotRunOptions = {}): 
   const enabled = options.enabled ?? false;
   const dryRun = options.dryRun ?? false;
   const maxPerRun = options.maxPerRun ?? ROBOT_DEFAULT_MAX_PER_RUN;
-  const maxDeletesPerRun = options.maxDeletesPerRun ?? ROBOT_DEFAULT_MAX_DELETES_PER_RUN;
-  const minDaysBeforeDelete = options.minDaysBeforeDelete ?? ROBOT_MIN_DAYS_BEFORE_DELETE;
   const todayIso = options.todayIso ?? currentCairoDateOnlyIso();
 
   if (!enabled) return emptyResult({ enabled: false, dryRun });
@@ -346,23 +253,26 @@ export async function runTurbifyRevocationRobot(options: RobotRunOptions = {}): 
 
   const outcomes: RobotOutcome[] = [];
   const resetQueue: MailboxOffboardingTask[] = [];
-  const deleteQueue: MailboxOffboardingTask[] = [];
   let awaitingGrace = 0;
+  let dueForDeletion = 0;
 
   for (const task of dashboard.tasks) {
-    const decision = decideRobotAction({ directory, enabled, task, todayIso }, { minDaysBeforeDelete });
-    if (decision.action !== null) {
-      if (decision.action === "reset") resetQueue.push(task);
-      else deleteQueue.push(task);
+    const decision = decideRobotAction({ directory, enabled, task, todayIso });
+    if (decision.action === "reset") {
+      resetQueue.push(task);
       continue;
     }
 
-    // A null action carries a reason. Three of them are expected, quiet states — the register is
-    // mostly `already_revoked`, and `reset_not_by_robot` / `awaiting_delete_grace` are the normal
-    // waiting states of the two-phase model. Listing them would bury the refusals worth reading.
+    // A null action carries a reason. Four of them are expected, quiet states — the register is
+    // mostly `already_revoked`, and the other three are what a mailbox passes through once its
+    // password is reset. Listing them would bury the refusals worth reading.
     const { refusal, detail } = decision;
     if (refusal === "awaiting_delete_grace") {
       awaitingGrace += 1;
+      continue;
+    }
+    if (refusal === "due_for_deletion") {
+      dueForDeletion += 1;
       continue;
     }
     if (refusal === "already_revoked" || refusal === "reset_not_by_robot") {
@@ -378,14 +288,7 @@ export async function runTurbifyRevocationRobot(options: RobotRunOptions = {}): 
     });
   }
 
-  const resetRun = resetsForToday(resetQueue, maxPerRun, todayIso);
-  const { run: deleteRun, deferred: deleteDeferred } = capForRun(deleteQueue, maxDeletesPerRun);
-  const plan: Array<{ action: RobotAction; task: MailboxOffboardingTask }> = [
-    // Resets first: cheap and reversible, so a sign-in that survives long enough to do them buys the
-    // most safety per action before the run reaches anything permanent.
-    ...resetRun.map((task) => ({ action: "reset" as const, task })),
-    ...deleteRun.map((task) => ({ action: "delete" as const, task })),
-  ];
+  const plan = resetsForToday(resetQueue, maxPerRun, todayIso);
 
   const driver = options.driver ?? (dryRun ? createDryRunDriver() : null);
   if (!driver) {
@@ -395,7 +298,6 @@ export async function runTurbifyRevocationRobot(options: RobotRunOptions = {}): 
   let reset = 0;
   let nothingToReset = 0;
   let lookedUp = 0;
-  let deleted = 0;
   let failed = 0;
 
   if (plan.length > 0) {
@@ -413,8 +315,8 @@ export async function runTurbifyRevocationRobot(options: RobotRunOptions = {}): 
       throw new Error(`The revocation robot could not sign in to the Turbify console: ${detail}`);
     }
 
-    ({ deleted, failed, lookedUp, nothingToReset, reset } = await carryOutPlan({
-      driver, dryRun, maxPerRun, outcomes, plan, record: recordForAction,
+    ({ failed, lookedUp, nothingToReset, reset } = await carryOutPlan({
+      driver, dryRun, maxPerRun, outcomes, plan, record: recordReset,
     }));
 
     await driver.close().catch(() => {});
@@ -425,12 +327,11 @@ export async function runTurbifyRevocationRobot(options: RobotRunOptions = {}): 
     enabled,
     considered: dashboard.tasks.length,
     resetDue: resetQueue.length,
-    deleteDue: deleteQueue.length,
-    deferred: resetQueue.length - lookedUp + deleteDeferred.length,
+    dueForDeletion,
+    deferred: resetQueue.length - lookedUp,
     awaitingGrace,
     reset,
     nothingToReset,
-    deleted,
     refused: outcomes.filter((outcome) => outcome.result === "refused").length,
     failed,
     outcomes,

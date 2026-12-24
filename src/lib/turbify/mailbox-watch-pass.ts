@@ -1,7 +1,8 @@
 /**
  * The robot service's half of the mailbox watch: read the whole list, post it to the website.
  *
- * It compares nothing and tells nobody itself; missing-mailboxes.ts does both, on the website, and says why.
+ * It compares nothing and tells nobody itself; missing-mailboxes.ts and mailboxes-due-for-deletion.ts do
+ * both, on the website, and the first says why.
  */
 
 import type { TurbifyListingDriver } from "@/lib/mailbox-offboarding/robot/driver";
@@ -53,7 +54,7 @@ export async function sendMailboxListToWebsite(
     method: "POST",
     signal: AbortSignal.timeout(60_000),
   });
-  if (!response.ok) throw new Error(`The website answered ${response.status} to the mailbox list, so nobody was compared.`);
+  if (!response.ok) throw new Error(`The website answered ${response.status} to the mailbox list, so its check did not finish.`);
   const { missing } = (await response.json()) as { missing: number };
   return { missing };
 }

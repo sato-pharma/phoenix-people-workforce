@@ -6,7 +6,7 @@
  * its own `aria-label="Reset password"` and `aria-label="More actions"` button. So "click the Reset
  * password button" is not an instruction — it is 288 instructions, and the robot taking the first
  * one it finds would reset whichever mailbox happens to sit at the top of the list. On a leaver run
- * that resets a working employee out of their mail; after the grace period it is a DELETE.
+ * that resets a working employee out of their mail.
  *
  * The protection is not a cleverer selector. It is this: the robot types the exact address into the
  * search box first, which filters the table to that one row, and then every row action demands

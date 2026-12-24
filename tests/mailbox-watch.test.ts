@@ -6,6 +6,7 @@ import { NextRequest } from "next/server";
 import { POST as mailboxWatchRoute } from "../app/api/internal/mailbox-watch/route.ts";
 import { proxy } from "../proxy.ts";
 import type { TurbifyListingDriver } from "../src/lib/mailbox-offboarding/robot/driver.ts";
+import { ROBOT_ACTOR } from "../src/lib/mailbox-offboarding/robot/safety.ts";
 import { mailboxRobotsRunFailure } from "../src/lib/new-hire-mailbox/robot/robots-run-verdict.ts";
 import { telegramNotificationText } from "../src/lib/notifications/telegram.ts";
 import { findAccessRegistryEntry } from "../src/lib/security/access-registry.ts";
@@ -194,6 +195,7 @@ const database = (employees: Row[], admin = true): StandIn => ({
   tables: {
     app_auth_users: admin ? [{ auth_email: "admin@example.com", hr_id: "B-10", is_active: true, role: "Super Admin" }] : [],
     employees,
+    mailbox_offboarding_tasks: [],
     notification_deliveries: [],
     notification_events: [],
   },
@@ -253,7 +255,6 @@ export async function runMailboxWatchPassTests() {
     const log: string[] = [];
     const driver: TurbifyListingDriver = {
       close: async () => void log.push("close"),
-      deleteMailbox: async () => assert.fail("the watch deletes nothing"),
       listMailboxes: async () => (log.push("list"), [box(1), box(2)]),
       resetPassword: async () => assert.fail("the watch resets nothing"),
       signIn: async () => void log.push("sign in"),
@@ -311,7 +312,7 @@ export async function runMailboxWatchPassTests() {
     assert.equal(calls[0]!.url, "https://phoenix.test/api/internal/mailbox-watch");
     assert.equal(new Headers(calls[0]!.init.headers).get("authorization"), `Bearer ${SECRET}`);
     assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { addresses: [box(1)] });
-    await assert.rejects(sendMailboxListToWebsite([box(1)], answer(500)), /answered 500.*nobody was compared/);
+    await assert.rejects(sendMailboxListToWebsite([box(1)], answer(500)), /answered 500.*did not finish/);
   });
 
   // The route runs them in this order, on the shared console, and closes it before the next robot's browser.
@@ -339,12 +340,34 @@ export async function runMailboxWatchRouteTests() {
     for (const body of [null, {}, { addresses: [] }, { addresses: "x@satopharma.com" }, { addresses: [box(1), 7] }, { addresses: [box(1), "x@example.com"] }]) {
       assert.equal((await post(body)).status, 400, JSON.stringify(body));
     }
-    const standIn = database([employee("T-1"), employee("T-2")]);
+    const people = [employee("T-1"), employee("T-2"), employee("T-3", { employment_status: "resigned", last_working_date: "2025-12-01" })];
+    const standIn = database(people);
+    standIn.tables.mailbox_offboarding_tasks = [
+      {
+        employee_hr_id: "T-3",
+        employee_name: "Colleague T-3",
+        id: "task-T-3",
+        last_working_date: "2025-12-01",
+        opened_at: "2025-12-02T06:00:00Z",
+        password_reset_at: "2025-12-02T08:00:00Z",
+        password_reset_by: ROBOT_ACTOR,
+        status: "in_progress",
+        work_email: "t-3@satopharma.com",
+      },
+    ];
+    const events = (from: StandIn) => from.tables.notification_events!.map((row) => row.event_type);
+    const addresses = ["t-1@satopharma.com", "t-3@satopharma.com"];
     await withPostgrestStandIn(standIn, async () => {
-      const answer = await post({ addresses: ["t-1@satopharma.com"] });
-      assert.deepEqual([answer.status, await answer.json()], [200, { missing: 1, success: true, watched: 2 }]);
+      const answer = await post({ addresses });
+      assert.deepEqual([answer.status, await answer.json()], [200, { dueForDeletion: 1, missing: 1, success: true, watched: 2 }]);
     });
-    assert.equal(standIn.tables.notification_events!.length, 1);
+    assert.deepEqual(events(standIn), ["employee_mailbox_missing", "mailboxes_due_for_deletion"], "one list, two readings of it");
+
+    const unreadable = { ...database(people), failReads: { mailbox_offboarding_tasks: { body: { message: "unreadable" }, status: 400 } } };
+    await withPostgrestStandIn(unreadable, async () => {
+      assert.equal((await post({ addresses })).status, 500, "a register that cannot be read is never a quiet answer");
+    });
+    assert.deepEqual(events(unreadable), ["employee_mailbox_missing"], "and it does not hold back the missing mailbox");
   });
   await withEnv({ CRON_SECRET: SECRET, PHOENIX_PROCESS_ROLE: "robot" }, async () => {
     assert.equal((await post({ addresses: [box(1)] })).status, 503, "the robot service holds no Telegram token");

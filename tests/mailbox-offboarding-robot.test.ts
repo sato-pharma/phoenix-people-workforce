@@ -1,11 +1,10 @@
 /**
  * The Turbify revocation robot — what this file protects.
  *
- * A robot with a Turbify admin session can reset the password of any of the company's mailboxes and,
- * after a grace period, DELETE it. A delete is permanent — Turbify offers no restore and this
- * company keeps no mail backup — and the victim of a mistake is an employee who arrives at work to
- * find their mailbox gone. There is no API to undo it and no observation to catch it: the register
- * would simply record a successful revocation.
+ * A robot with a Turbify admin session can reset the password of any of the company's mailboxes, and the
+ * victim of a mistake is an employee who arrives at work locked out of their mail. No observation
+ * catches it: the register would simply record a successful reset. 30 days later the same gates decide
+ * whose mailbox the owner is told to delete, and there the victim loses every email.
  *
  * So the gates in safety.ts are not defensive polish — they are the feature. Each one below
  * corresponds to a way this system is already known to produce a wrong answer:
@@ -14,13 +13,12 @@
  *     queue with a date in the past. Pinned by the too-recent and reversed-resignation cases.
  *   - A resigned person's address is legitimately REUSED for a new hire, so a leaver's task can
  *     name an address a working employee reads today. Pinned by the recycled-address case, which
- *     is the single most important assertion in this file — and which is RE-RUN for the delete
- *     phase, because the recycle can happen in the 30 days between the reset and the delete.
+ *     is the single most important assertion in this file — and which is RE-RUN for the deletion
+ *     list, because the recycle can happen in the 30 days after the reset.
  *
- * THE TWO PHASES are pinned here too: reset now, delete only after the grace AND only on a mailbox
- * the robot itself reset. `decideRobotAction` chooses; `performRobotAction` carries it out against a
- * recording driver, so which console method runs for which action is proven by driving it, not read
- * from the source.
+ * WHAT FOLLOWS THE RESET is pinned here too: due for deletion only after the grace AND only when the
+ * robot itself did the reset. The robot deletes nothing; `resetAndRecord` is proven against a recording
+ * driver. Telling the owner who is due is tests/mailboxes-due-for-deletion.test.ts.
  */
 
 import assert from "node:assert/strict";
@@ -28,7 +26,6 @@ import { readFileSync } from "node:fs";
 
 import { stripComments } from "./support/comment-strip.ts";
 import {
-  capForRun,
   decideRobotAction,
   evaluateRevocationSafety,
   ROBOT_ACTOR,
@@ -37,7 +34,7 @@ import {
   wholeDaysBetween,
   type RobotEmployeeFacts,
 } from "../src/lib/mailbox-offboarding/robot/safety.ts";
-import { carryOutPlan, performRobotAction, resetsForToday, type RobotOutcome } from "../src/lib/mailbox-offboarding/robot/runner.ts";
+import { carryOutPlan, resetAndRecord, resetsForToday, type RobotOutcome } from "../src/lib/mailbox-offboarding/robot/runner.ts";
 import { resetMailboxPassword } from "../src/lib/mailbox-offboarding/robot/turbify-console.ts";
 import { NothingToResetError, type TurbifyConsoleDriver } from "../src/lib/mailbox-offboarding/robot/driver.ts";
 import type { MailboxOffboardingTask } from "../src/lib/mailbox-offboarding/types.ts";
@@ -82,7 +79,7 @@ function task(overrides: Partial<MailboxOffboardingTask> = {}): MailboxOffboardi
   };
 }
 
-/** A task the robot has already reset, waiting on the delete grace. The delete-phase starting point. */
+/** A task the robot reset more than 30 days ago, so its mailbox is due for deletion. */
 function resetByRobot(overrides: Partial<MailboxOffboardingTask> = {}): MailboxOffboardingTask {
   return task({
     status: "in_progress",
@@ -122,17 +119,13 @@ function decide(input: {
   directory?: RobotEmployeeFacts[];
   enabled?: boolean;
   task?: MailboxOffboardingTask;
-  minDaysBeforeDelete?: number;
 }) {
-  return decideRobotAction(
-    {
-      directory: input.directory ?? [person()],
-      enabled: input.enabled ?? true,
-      task: input.task ?? task(),
-      todayIso: TODAY,
-    },
-    { minDaysBeforeDelete: input.minDaysBeforeDelete },
-  );
+  return decideRobotAction({
+    directory: input.directory ?? [person()],
+    enabled: input.enabled ?? true,
+    task: input.task ?? task(),
+    todayIso: TODAY,
+  });
 }
 
 /** Records the calls it received, in order, and touches nothing. */
@@ -145,10 +138,6 @@ function recordingDriver(): TurbifyConsoleDriver & { calls: string[] } {
     },
     async resetPassword(address: string) {
       calls.push(`resetPassword:${address}`);
-      return "done";
-    },
-    async deleteMailbox(address: string) {
-      calls.push(`deleteMailbox:${address}`);
       return "done";
     },
     async close() {
@@ -351,7 +340,7 @@ async function runNothingToResetCases() {
       dryRun: false,
       maxPerRun: 5,
       outcomes,
-      plan: names.map((name) => ({ action: "reset" as const, task: { employeeName: name, id: name, workEmail: name } })),
+      plan: names.map((name) => ({ employeeName: name, id: name, workEmail: name })),
       record: async (id) => {
         recorded.push(id);
         return "in_progress";
@@ -362,7 +351,7 @@ async function runNothingToResetCases() {
 
   const first = await work(["r1", "a", "b", "c", "d", "r2", "r3", "r4", "r5", "r6"]);
   assert.deepEqual(first.recorded, ["r1", "r2", "r3", "r4", "r5"], "five people are reset past the four with nothing to reset");
-  assert.deepEqual(first.counts, { deleted: 0, failed: 0, lookedUp: 9, nothingToReset: 4, reset: 5 }, "and none of the four is a failure");
+  assert.deepEqual(first.counts, { failed: 0, lookedUp: 9, nothingToReset: 4, reset: 5 }, "and none of the four is a failure");
   assert.deepEqual(
     first.outcomes.filter((one) => one.result !== "reset").map((one) => [one.workEmail, one.result]),
     Object.entries(none),
@@ -376,15 +365,16 @@ async function runNothingToResetCases() {
 
 /**
  * WHO IS DUE IS READ FROM THE EMPLOYEE RECORD AND FROM WHAT A PERSON DECIDED (24 Dec 2026), never only
- * from the task's copy. Both phases, because a mailbox can be kept or re-dated after the robot reset it.
+ * from the task's copy. For the reset and for the deletion list, because a mailbox can be kept or re-dated
+ * after the robot reset it.
  */
 function runLiveRecordCases() {
   const refusalOf = (input: Parameters<typeof decide>[0]) => {
     const decision = decide(input);
     return decision.action === null ? decision.refusal : decision.action;
   };
-  for (const [phase, due, action] of [["reset", task, "reset"], ["delete", resetByRobot, "delete"]] as const) {
-    assert.equal(refusalOf({ task: due() }), action, `the ${phase} is due when nothing has changed`);
+  for (const [phase, due, answer] of [["reset", task, "reset"], ["deletion", resetByRobot, "due_for_deletion"]] as const) {
+    assert.equal(refusalOf({ task: due() }), answer, `the ${phase} is due when nothing has changed`);
     assert.equal(
       refusalOf({ directory: [person({ lastWorkingDate: "2026-10-31" })], task: due() }), "too_recent",
       `no ${phase} for somebody whose notice was extended after the task was opened`,
@@ -547,40 +537,28 @@ export async function runMailboxOffboardingRobotTests() {
   assert.ok(ROBOT_MIN_DAYS_OVERDUE >= 1, "the margin is never zero — that is what a typo looks like");
   assert.ok(ROBOT_MIN_DAYS_BEFORE_DELETE >= 1, "there is always a grace window before a delete");
 
-  // ── The per-run cap ────────────────────────────────────────────────────────────────────────
-  {
-    const { run, deferred } = capForRun([1, 2, 3, 4, 5, 6, 7], 5);
-    assert.equal(run.length, 5, "a run touches at most the cap");
-    assert.equal(deferred.length, 2, "the rest are deferred, never dropped");
-  }
-  {
-    const { run, deferred } = capForRun([1, 2, 3], 0);
-    assert.equal(run.length, 0, "a cap of zero touches nothing");
-    assert.equal(deferred.length, 3);
-  }
+  // ══ WHAT IS DUE ════════════════════════════════════════════════════════════════════════════
 
-  // ══ THE TWO-PHASE DECISION ═════════════════════════════════════════════════════════════════
-
-  // Phase 1 — a fresh, safe leaver whose password has never been reset: RESET is due.
+  // A fresh, safe leaver whose password has never been reset: RESET is due.
   {
     const decision = decide({});
     assert.equal(decision.action, "reset", "an un-reset, overdue leaver is reset first");
   }
 
-  // Phase 2 — the robot reset it 40 days ago, past the grace, still a leaver: DELETE is due.
+  // The robot reset it 40 days ago and they are still a leaver: due for deletion, and the robot does nothing.
   {
     const decision = decide({ task: resetByRobot() });
-    assert.equal(decision.action, "delete", "a robot-reset mailbox past the grace is deleted");
+    assert.equal(decision.action, null, "past the grace the robot itself still does nothing");
+    assert.equal(decision.action === null && decision.refusal, "due_for_deletion");
   }
 
-  // Within the grace window, a robot-reset mailbox waits — quietly, not as an alarm.
-  {
-    const decision = decide({ task: resetByRobot({ passwordResetAt: "2026-09-20T09:00:00Z" }) });
-    assert.equal(decision.action, null, "5 days after the reset is still inside the 30-day grace");
-    assert.equal(decision.action === null && decision.refusal, "awaiting_delete_grace");
+  // Within the grace window, a robot-reset mailbox waits — quietly, not as an alarm. The 30th day is due.
+  for (const [passwordResetAt, refusal] of [["2026-08-26T09:00:00Z", "awaiting_delete_grace"], ["2026-08-25T09:00:00Z", "due_for_deletion"]] as const) {
+    const decision = decide({ task: resetByRobot({ passwordResetAt }) });
+    assert.equal(decision.action === null && decision.refusal, refusal, `reset on ${passwordResetAt}, read on ${TODAY}`);
   }
 
-  // A mailbox a PERSON reset is never auto-deleted by the robot — the human owns its disposition.
+  // A mailbox a PERSON reset is never put forward for deletion — the human owns its disposition.
   {
     const decision = decide({
       task: resetByRobot({ passwordResetBy: "B-10", passwordResetByName: "Omayma Gaweesh" }),
@@ -589,9 +567,9 @@ export async function runMailboxOffboardingRobotTests() {
     assert.equal(decision.action === null && decision.refusal, "reset_not_by_robot");
   }
 
-  // 🔴 THE DELETE PHASE RE-RUNS EVERY BASE GATE. In the 40 days since the reset, the address was
-  // recycled to a new hire. The robot must NOT delete the mailbox out from under them — G7 fires
-  // exactly as it does for a reset, and this is the assertion that proves the delete is gated.
+  // 🔴 THE DELETION LIST RE-RUNS EVERY BASE GATE. In the 40 days since the reset, the address was
+  // recycled to a new hire. The owner must NOT be asked to delete the mailbox out from under them — G7
+  // fires exactly as it does for a reset, and this is the assertion that proves the list is gated.
   {
     const decision = decide({
       task: resetByRobot(),
@@ -606,108 +584,45 @@ export async function runMailboxOffboardingRobotTests() {
         }),
       ],
     });
-    assert.equal(decision.action, null, "a recycled address is never DELETED, just as it is never reset");
+    assert.equal(decision.action, null, "a recycled address is never put forward for deletion, just as it is never reset");
     assert.equal(decision.action === null && decision.refusal, "address_belongs_to_an_active_employee");
   }
 
-  // A reversed resignation stops the delete phase too — the base gate runs first.
+  // A reversed resignation keeps a mailbox off the list too — the base gate runs first.
   {
     const decision = decide({
       task: resetByRobot(),
       directory: [person({ employmentStatus: "active", isActive: true })],
     });
-    assert.equal(decision.action, null, "a returned employee's mailbox is never deleted");
+    assert.equal(decision.action, null, "a returned employee's mailbox is never put forward for deletion");
     assert.equal(decision.action === null && decision.refusal, "employee_not_a_leaver");
   }
 
-  // The grace is configurable per run — a longer window pushes a due delete back to waiting.
+  // ══ RESETTING ONE MAILBOX — proven by driving a recording driver ═══════════════════════════
   {
-    const decision = decide({ task: resetByRobot(), minDaysBeforeDelete: 90 });
-    assert.equal(decision.action, null, "raising the grace to 90 days defers a 40-day-old reset");
-    assert.equal(decision.action === null && decision.refusal, "awaiting_delete_grace");
-  }
-
-  // ══ PERFORMING ONE ACTION — proven by driving a recording driver ═══════════════════════════
-
-  // A reset drives resetPassword and records password_reset. The mailbox is NOT yet revoked.
-  {
-    const driver = recordingDriver();
-    const recorded: Array<[string, string]> = [];
-    const status = await performRobotAction({
-      driver,
-      action: "reset",
-      dryRun: false,
-      record: async (taskId, action) => {
-        recorded.push([taskId, action]);
-        return "in_progress";
-      },
-      task: { id: "task-1", workEmail: "gehad.abdelnaser@satopharma.com" },
-    });
-    assert.deepEqual(driver.calls, ["resetPassword:gehad.abdelnaser@satopharma.com"], "a reset resets only");
-    assert.deepEqual(recorded, [["task-1", "reset"]], "the reset is recorded as itself");
-    assert.equal(status, "in_progress", "a reset alone never reads as revoked");
-  }
-
-  // A delete drives deleteMailbox and records the delete; the register returns revoked.
-  {
-    const driver = recordingDriver();
-    const recorded: Array<[string, string]> = [];
-    const status = await performRobotAction({
-      driver,
-      action: "delete",
-      dryRun: false,
-      record: async (taskId, action) => {
-        recorded.push([taskId, action]);
-        return "revoked";
-      },
-      task: { id: "task-1", workEmail: "gehad.abdelnaser@satopharma.com" },
-    });
-    assert.deepEqual(driver.calls, ["deleteMailbox:gehad.abdelnaser@satopharma.com"], "a delete deletes only");
-    assert.deepEqual(recorded, [["task-1", "delete"]], "the delete is recorded as itself");
-    assert.equal(status, "revoked", "the status returned is the database's, never the robot's own");
-  }
-
-  // A dry run drives the console path but records NOTHING and reports what it would have produced.
-  {
-    for (const action of ["reset", "delete"] as const) {
-      const driver = recordingDriver();
-      const recorded: string[] = [];
-      const status = await performRobotAction({
-        driver,
-        action,
-        dryRun: true,
-        record: async (_taskId, step) => {
-          recorded.push(step);
-          return "revoked";
-        },
-        task: { id: "task-1", workEmail: "gehad.abdelnaser@satopharma.com" },
-      });
-      assert.deepEqual(recorded, [], `a dry-run ${action} records nothing at all`);
-      assert.equal(status, action === "reset" ? "in_progress" : "revoked");
-    }
-  }
-
-  // A console failure records NOTHING — a recorded step that never happened is exactly the false
-  // evidence this register exists to prevent.
-  {
-    const driver = recordingDriver();
-    driver.deleteMailbox = async () => {
-      throw new Error("Turbify did not confirm the deletion.");
-    };
+    const mailbox = { id: "task-1", workEmail: "gehad.abdelnaser@satopharma.com" };
     const recorded: string[] = [];
-    await assert.rejects(
-      performRobotAction({
-        driver,
-        action: "delete",
-        dryRun: false,
-        record: async (_taskId, step) => {
-          recorded.push(step);
-          return "revoked";
-        },
-        task: { id: "task-1", workEmail: "gehad.abdelnaser@satopharma.com" },
-      }),
-      /did not confirm/,
-    );
+    const record = async (taskId: string) => {
+      recorded.push(taskId);
+      return "in_progress" as const;
+    };
+
+    const live = recordingDriver();
+    assert.equal(await resetAndRecord({ driver: live, dryRun: false, record, task: mailbox }), "in_progress", "a reset alone never reads as revoked");
+    assert.deepEqual(live.calls, ["resetPassword:gehad.abdelnaser@satopharma.com"]);
+    assert.deepEqual(recorded.splice(0), ["task-1"]);
+
+    // A dry run drives the console path but records NOTHING and reports what it would have produced.
+    assert.equal(await resetAndRecord({ driver: recordingDriver(), dryRun: true, record, task: mailbox }), "in_progress");
+    assert.deepEqual(recorded, [], "a dry run records nothing at all");
+
+    // A console failure records NOTHING — a recorded step that never happened is exactly the false
+    // evidence this register exists to prevent.
+    const broken = recordingDriver();
+    broken.resetPassword = async () => {
+      throw new Error("Turbify did not confirm the reset.");
+    };
+    await assert.rejects(resetAndRecord({ driver: broken, dryRun: false, record, task: mailbox }), /did not confirm/);
     assert.deepEqual(recorded, [], "a failed console action records no attestation");
   }
 

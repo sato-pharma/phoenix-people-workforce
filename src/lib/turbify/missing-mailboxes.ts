@@ -30,7 +30,16 @@ export const NEW_HIRE_GRACE_DAYS = 14;
 /** Named in the message; the rest are counted, so Telegram never cuts the end off (TELEGRAM_MESSAGE_MAX). */
 const NAMED_AT_MOST = 20;
 
-const MAILBOXES_PAGE = "/mailbox-offboarding";
+export const MAILBOXES_PAGE = "/mailbox-offboarding";
+
+export type NamedMailbox = { displayName: string; workEmail: string | null };
+
+/** "A (a@…), B (b@…) and 4 more". */
+export function mailboxesInWords(mailboxes: readonly NamedMailbox[]): string {
+  const named = mailboxes.slice(0, NAMED_AT_MOST).map((one) => `${one.displayName} (${one.workEmail})`);
+  const rest = mailboxes.length - named.length;
+  return `${named.join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
+}
 
 export type MailboxHolder = Pick<
   EmployeeDirectoryRow,
@@ -65,14 +74,12 @@ export function peopleWithoutMailbox(input: {
 
 /** Written as sentences: Telegram sends a system notice as one block, so a line per person would run together. */
 export function mailboxMissingNotice(missing: readonly MailboxHolder[]): { message: string; title: string } {
-  const named = missing.slice(0, NAMED_AT_MOST).map((person) => `${person.displayName} (${person.workEmail})`);
-  const rest = missing.length - named.length;
   const one = missing.length === 1;
   return {
     message: [
       one
-        ? `Turbify has no mailbox for ${named[0]}, who works here, so every email to them is lost.`
-        : `Turbify has no mailbox for these current employees, so every email to them is lost: ${named.join(", ")}${rest > 0 ? ` and ${rest} more` : ""}.`,
+        ? `Turbify has no mailbox for ${mailboxesInWords(missing)}, who works here, so every email to them is lost.`
+        : `Turbify has no mailbox for these current employees, so every email to them is lost: ${mailboxesInWords(missing)}.`,
       `A mailbox deleted in the last 45 days can be restored at ${MAILBOX_LIST_URL} by pressing Email user, typing the address, pressing Save, then restore.`,
       `This message comes once a week until ${one ? "it is" : "they are"} back.`,
     ].join("\n\n"),

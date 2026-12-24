@@ -23,6 +23,7 @@ const ALARMS: Alarm[] = [
   { event: "search_console_not_indexed", file: "src/lib/observability/search-console-index-watch-alert.ts" },
   { event: "fuel_price_changed", file: "src/lib/outstation/fuel-price-watch.ts" },
   { event: "employee_mailbox_missing", file: "src/lib/turbify/missing-mailboxes.ts" },
+  { event: "mailboxes_due_for_deletion", file: "src/lib/turbify/mailboxes-due-for-deletion.ts" },
   { event: "database_host_low_memory", file: "src/lib/observability/db-host-alert.ts", spelledAs: "`database_host_${kind}`" },
   { event: "database_host_low_root_disk", file: "src/lib/observability/db-host-alert.ts", spelledAs: "`database_host_${kind}`" },
   { event: "cv_lifecycle_link_expiring", file: "src/lib/recruitment/cv-lifecycle-link-expiry-alert.ts" },
