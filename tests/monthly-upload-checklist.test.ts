@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import {
+  buildMonthlyUploadChecklist,
+  missingUploads,
+  monthBeingCollected,
+  type ChecklistBatch,
+} from "../src/lib/sales/monthly-upload-checklist.ts";
+
+// The green checks at the head of Sales Upload (owner, 24 Dec 2026): always visible, one per distributor
+// and month, green only for a sheet that is uploaded AND validated.
+
+function sheet(period: string, distributorCode: string, distributorName: string, more: Partial<ChecklistBatch> = {}): ChecklistBatch {
+  return { createdAt: "2026-12-05T09:00:00Z", distributorCode, distributorName, period, status: "validated", totalValue: 1_000, ...more };
+}
+
+const TODAY = "2026-12-24";
+const DISTRIBUTORS = [
+  { code: "IS", name: "Ibn Sina" },
+  { code: "EP", name: "epda" },
+  { code: "EP-BK", name: "EPDA-BULK" },
+  { code: "EP-PHS", name: "EPDA-Pharmacies" },
+  { code: "CP", name: "chimipharm" },
+  { code: "DIRECT", name: "Direct old sheet" },
+];
+// Production's own shape: epda stopped after August by his word, EPDA-BULK travelled inside
+// EPDA-Pharmacies in August, and Direct changed from a sheet to the module, which files December already.
+const HISTORY: ChecklistBatch[] = [
+  ...["2026-07", "2026-08", "2026-09", "2026-10"].flatMap((period) => [sheet(period, "IS", "Ibn sina"), sheet(period, "EP-PHS", "EPDA-Pharmacies")]),
+  sheet("2026-07", "EP", "epda"),
+  sheet("2026-08", "EP", "epda"),
+  sheet("2026-09", "EP-BK", "EPDA-BULK"),
+  sheet("2026-10", "EP-BK", "EPDA-BULK"),
+  sheet("2026-07", "DIRECT", "Direct (Company)"),
+  ...["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((period) => sheet(period, "DirectReq", "Direct Order Requests")),
+];
+
+const build = (batches: ChecklistBatch[], today = TODAY) => buildMonthlyUploadChecklist({ batches, distributors: DISTRIBUTORS, today });
+const marks = (batches: ChecklistBatch[], name: string, today = TODAY) => {
+  const row = build(batches, today).rows.find((one) => one.name === name);
+  assert.ok(row, `${name} has a row`);
+  return row.cells.map((cell) => cell.mark).join(" ");
+};
+
+function theMonthBeingCollectedTests() {
+  assert.equal(monthBeingCollected(HISTORY, TODAY), "2026-11", "Direct Orders filing December by itself does not open December");
+  assert.equal(monthBeingCollected([...HISTORY, sheet("2026-12", "IS", "Ibn sina")], TODAY), "2026-12", "the first real December sheet does");
+  assert.equal(monthBeingCollected([...HISTORY, sheet("2026-12", "IS", "Ibn sina", { status: "blocked" })], TODAY), "2026-11", "a refused one does not");
+  assert.equal(monthBeingCollected(HISTORY, "2027-01-02"), "2026-12", "across the new year");
+  assert.deepEqual(build(HISTORY).periods, ["2026-08", "2026-09", "2026-10", "2026-11"], "four months, oldest first");
+}
+
+function theChecksTests() {
+  assert.equal(marks(HISTORY, "Ibn Sina"), "in in in waiting", "expected in November and not in yet; the distributor list's own name wins");
+  const uploaded = [...HISTORY, sheet("2026-11", "IS", "Ibn sina", { createdAt: "2026-12-06T09:00:00Z" })];
+  assert.equal(marks(uploaded, "Ibn Sina"), "in in in in", "the green check comes once its sheet is in");
+  assert.match(build(uploaded).rows.find((row) => row.key === "IS")!.cells[3].title, /^Nov 2026: uploaded and validated, 0?6 Dec 2026$/);
+
+  const refused = [...HISTORY, sheet("2026-11", "IS", "Ibn sina", { status: "blocked" })];
+  assert.equal(marks(refused, "Ibn Sina"), "in in in waiting", "a sheet that did not pass validation never goes green");
+  assert.match(build(refused).rows.find((row) => row.key === "IS")!.cells[3].title, /did not pass validation/);
+
+  assert.equal(marks(HISTORY, "epda"), "in none none none", "a source he declared quiet, then stopped, is not expected");
+  assert.equal(marks(HISTORY, "EPDA-BULK"), "none in in waiting", "carried inside EPDA-Pharmacies in August, on its own since");
+  assert.equal(marks(HISTORY, "Direct (Company)"), "in in in in", "the old Direct sheet and Direct Orders are one row");
+  assert.ok(!build(HISTORY).rows.some((row) => row.name === "chimipharm"), "a distributor with nothing in these months has no row");
+}
+
+function theCountTests() {
+  const before = build(HISTORY);
+  assert.deepEqual([before.done, before.expected], [1, 4], "Direct is in; Ibn Sina and EPDA's two books are awaited");
+  const surprise = build([...HISTORY, sheet("2026-11", "CP", "chimipharm")]);
+  assert.deepEqual([surprise.done, surprise.expected], [2, 5], "a sheet nobody expected counts on both sides, never 5 of 4");
+}
+
+function thePendingLineTests() {
+  assert.deepEqual(
+    missingUploads(HISTORY, "2026-11", TODAY)?.map((one) => one.name),
+    ["EPDA-BULK", "EPDA-Pharmacies", "Ibn sina"],
+    "the list under the checklist names the same files, never the whole distributor list",
+  );
+  assert.equal(missingUploads(HISTORY, "2026-07", TODAY), null, "the first month on record has nothing to expect from, and never reads as all in");
+}
+
+// The page: always open whichever way is picked, and every way of uploading reads the list again.
+function thePageTests() {
+  const read = (file: string) => readFileSync(new URL(`../src/components/sales/${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const page = read("sales-upload-workspace.tsx");
+  const drawn = page.indexOf("<MonthlyUploadChecklist ");
+  assert.ok(drawn > page.indexOf("</header>") && drawn < page.indexOf('{mode === "single" ? (\n        <DistributorWorkspaceShell'), "drawn above the three ways, inside none of them");
+  assert.match(page, /onUploaded=\{\(\) => \{ setUploadNonce\(\(n\) => n \+ 1\); onImported\(\); \}\}/, "a single upload reads the list again");
+  assert.match(page, /<DistributorUpload [^\n]*onImported=\{refreshUploaded\}/);
+  assert.match(page, /<BulkImportWorkspace [^\n]*onImported=\{refreshUploaded\}/, "and so does a bulk import");
+  assert.match(read("bulk-import-workspace.tsx"), /onUploaded=\{onImported\}/);
+  assert.match(page, /<UploadedSheetsPanel [^\n]*onChanged=\{refreshUploaded\}/, "and a delete");
+}
+
+export function runMonthlyUploadChecklistTests() {
+  theMonthBeingCollectedTests();
+  theChecksTests();
+  theCountTests();
+  thePendingLineTests();
+  thePageTests();
+}

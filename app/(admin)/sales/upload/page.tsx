@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { SalesUploadWorkspace } from "@/components/sales/sales-upload-workspace";
 import { assertPermission, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
+import { todayInCairo } from "@/lib/date-only";
 import {
   getDistributorProfileSummary,
   listSalesDistributors,
@@ -48,5 +49,5 @@ export default async function SalesUploadPage() {
     // Render the shell with whatever loaded; the workspace surfaces per-action errors + gating.
   }
 
-  return <SalesUploadWorkspace aiEnabled={hasAiKey()} batches={batches} bricks={bricks} distributors={distributors} products={products} summaries={summaries} />;
+  return <SalesUploadWorkspace aiEnabled={hasAiKey()} batches={batches} bricks={bricks} distributors={distributors} products={products} summaries={summaries} today={todayInCairo()} />;
 }
