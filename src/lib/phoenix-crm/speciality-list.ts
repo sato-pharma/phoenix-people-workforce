@@ -401,6 +401,17 @@ export function customerKindText(customerType: string | null | undefined, specia
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+/**
+ * What two rows are COMPARED on when asking whether one doctor was entered twice, never what a screen
+ * prints. A clinic and a polyclinic both name a doctor by his speciality, so the type is left out there:
+ * "ENT" in a Clinic and "ENT" in a Polyclinic agree, where `customerKindText` prints "ENT" and
+ * "Polyclinic · ENT" and the comparison read a disagreement (25 Dec 2026). Every other type still counts.
+ */
+export function customerKindForMatching(customerType: string | null | undefined, speciality: string | null | undefined): string | null {
+  if (!customerType || TYPES_WITH_SPECIALITY.includes(customerType)) return speciality || null;
+  return customerKindText(customerType, speciality);
+}
+
 /** The type a new customer's form opens on: a PM customer is a doctor in his own clinic. */
 export function defaultCustomerType(listType: string | null | undefined): string {
   return listType === "PM" ? "Clinic" : "";

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { customerIdSlices, groupSameRepDuplicates, oneRowPerDoctor } from "../src/lib/phoenix-crm/server/duplicate-customers.ts";
+import { customerKindForMatching } from "../src/lib/phoenix-crm/speciality-list.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
@@ -83,6 +84,13 @@ export function runPhoenixCrmDuplicateCustomerTests() {
     "a conflict anywhere in the group drops the whole group, never just the row that clashes",
   );
 
+  // 🔴 A CLINIC AND A POLYCLINIC ARE NOT TWO SPECIALITIES (owner, 25 Dec 2026). A doctor added once as each
+  //    was missed, because the rows were compared on the printed kind: "ENT" against "Polyclinic · ENT".
+  const typed = (type: string | null, speciality: string | null, id: string) => row("احمد علي زغبي", id, customerKindForMatching(type, speciality));
+  assert.equal(groupSameRepDuplicates([typed("Clinic", "ENT", "1"), typed("Polyclinic", "ENT", "2")]).size, 1, "a clinic row and a polyclinic row of one speciality are one doctor");
+  assert.equal(groupSameRepDuplicates([typed("Clinic", "ENT", "1"), typed("Polyclinic", "Urology", "2")]).size, 0, "two specialities are still two people, whatever the type");
+  assert.equal(groupSameRepDuplicates([typed("Clinic", "ENT", "1"), typed("Hospital", null, "2")]).size, 0, "a hospital still never joins a doctor's own clinic");
+
   // A lone row is not a duplicate, however it is spelled.
   assert.equal(groupSameRepDuplicates([row("احمد زغبي", "1")]).size, 0, "one row is not a duplicate");
 
@@ -98,6 +106,14 @@ export function runPhoenixCrmDuplicateCustomerTests() {
   );
   assert.match(service, /if \(!canReadDuplicateCustomers\(viewer\)\)/, "and the service gates on it");
   assert.doesNotMatch(service, /canReadIntegrityBoard|integrity-board/, "it no longer borrows the integrity board's gate");
+  // Both readers of the rule, and the merge script, compare on the same key; the page still PRINTS the type.
+  assert.equal(service.match(/speciality: customerKindForMatching\(/g)?.length, 2, "the page and the manager's picker compare on customerKindForMatching");
+  assert.match(service, /speciality: customerKindText\(text\(row\?\.customer_type\), text\(row\?\.speciality\)\)/, "and the page prints the type beside the speciality");
+  assert.match(
+    stripComments(readFileSync("scripts/phoenix-crm-merge-same-seat-duplicates.ts", "utf8")),
+    /speciality: customerKindForMatching\(text\(row\.customer_type\), text\(row\.speciality\)\)/,
+    "the merge script reads the set the page shows",
+  );
   assert.doesNotMatch(
     service,
     /identityNameKey/,
@@ -193,6 +209,11 @@ export function runPhoenixCrmDuplicateCustomerTests() {
     ids(oneRowPerDoctor([listed("1", "احمد زغبي", { speciality: "Pediatrics" }), listed("2", "احمد زغبي", { speciality: "Dermatology" })])),
     ["1", "2"],
     "two specialities are two doctors — both stay",
+  );
+  assert.deepEqual(
+    ids(oneRowPerDoctor([listed("1", "احمد زغبي", { customer_type: "Clinic", speciality: "ENT" }), listed("2", "احمد زغبي", { customer_type: "Polyclinic", speciality: "ENT", status: "active" })])),
+    ["2"],
+    "a clinic row beside a polyclinic row of one speciality is one doctor, shown once",
   );
   assert.deepEqual(
     ids(oneRowPerDoctor([listed("1", "احمد زغبي", { list_type: "AM" }), listed("2", "احمد زغبي", { list_type: "PM" })])),

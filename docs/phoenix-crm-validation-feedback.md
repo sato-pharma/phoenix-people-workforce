@@ -736,6 +736,8 @@ A one-off script and a guarded database function, never a feature.
   `dropped` / `duplicate` (never deleted — a deleted reference row is re-minted) and writes a
   `customer_merged_out` / `customer_merged_in` event pair. Only the service role may run it.
 - The keeper is chosen by: holds an active place → validated → most visits → oldest → lowest id.
+- Rows are compared on `customerKindForMatching` since 25 Dec 2026: a Clinic row and a Polyclinic row of one
+  speciality are one doctor. Until then the page compared the printed kind and missed three such pairs on one list.
 
 **The dry run on production, 2026-10-08:** 163 groups, 163 merging, 0 refused, 166 rows leaving,
 1 place and 0 visits moving, 32 territories. The plan had estimated 172 groups and 175 rows from an

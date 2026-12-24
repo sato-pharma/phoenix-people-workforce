@@ -7,7 +7,7 @@ import { territoryName } from "@/lib/phoenix-crm/scope";
 import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm } from "@/lib/phoenix-crm/server/db";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
-import { customerKindText } from "@/lib/phoenix-crm/speciality-list";
+import { customerKindForMatching, customerKindText } from "@/lib/phoenix-crm/speciality-list";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -109,6 +109,10 @@ export type DuplicateCustomerView = {
  * paediatrician and a dermatologist can share a name in one town. A missing speciality on either
  * side is not a conflict, because unknown is not disagreement.
  *
+ * 🔴 A CLINIC AND A POLYCLINIC ARE NOT TWO SPECIALITIES. Every caller hands over
+ * `customerKindForMatching`, never the printed `customerKindText`: "Polyclinic · ENT" beside "ENT" read
+ * as a conflict, and a doctor a rep added once as each was missed here (owner, 25 Dec 2026, "Fix the page").
+ *
  * 🔴 ALL OF A GROUP MUST AGREE, not just one pair. Three rows where the third conflicts with the
  * other two is not one duplicate of three; it is a pair plus a stranger. Admitting the group whole
  * would name an innocent third row on a list that invites someone to remove it.
@@ -172,7 +176,7 @@ export function oneRowPerDoctor<T extends Row>(rows: readonly T[]): T[] {
     if (!seatId || !id || !name) continue;
     byId.set(id, row);
     const held = bySeat.get(seatId) ?? [];
-    held.push({ kind: identityKindOf(row.list_type), name, source: "phoenix_crm", sourceId: id, speciality: customerKindText(text(row.customer_type), text(row.speciality)) });
+    held.push({ kind: identityKindOf(row.list_type), name, source: "phoenix_crm", sourceId: id, speciality: customerKindForMatching(text(row.customer_type), text(row.speciality)) });
     bySeat.set(seatId, held);
   }
   const hidden = new Set<string>();
@@ -235,7 +239,7 @@ export async function loadDuplicateCustomers(viewer: PhoenixCrmViewer): Promise<
       name,
       source: "phoenix_crm",
       sourceId: text(row.id),
-      speciality: customerKindText(text(row.customer_type), text(row.speciality)),
+      speciality: customerKindForMatching(text(row.customer_type), text(row.speciality)),
     });
     bySeat.set(seatId, held);
   }
@@ -262,7 +266,8 @@ export async function loadDuplicateCustomers(viewer: PhoenixCrmViewer): Promise<
           grade: text(row?.grade) || null,
           listType: text(row?.list_type) || null,
           name: one.name,
-          speciality: one.speciality ?? null,
+          // Printed with its type, so a Clinic row beside a Polyclinic one shows what differs.
+          speciality: customerKindText(text(row?.customer_type), text(row?.speciality)),
         };
       }),
       nameKey,
