@@ -2,7 +2,8 @@
 
 import { AlertTriangle, CheckCircle2, ChevronDown, Copy, Download, Info, Loader2, Plus, Search, Sparkles, UploadCloud, XCircle } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { ImportPreviewModal, type PreviewResult } from "@/components/sales/import-preview-modal";
 
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { placeOptionList, type OptionListPlacement } from "@/lib/ui/option-list-placement";
 
 
 type Props = {
@@ -786,9 +788,34 @@ function MappingCombobox({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [pos, setPos] = useState<OptionListPlacement | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+
+  // The list follows its box while the page scrolls, and is not drawn while the box is out of sight or
+  // under the top bar. The hit-test at the box's centre answers both.
+  const place = useCallback(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    const box = input.getBoundingClientRect();
+    const seen = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === input;
+    setPos(seen ? placeOptionList(box, { height: window.innerHeight, width: document.documentElement.clientWidth }, 360) : null);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const follow = (event: Event) => {
+      if (event.target instanceof Node && listRef.current?.contains(event.target)) return;
+      place();
+    };
+    window.addEventListener("scroll", follow, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", follow, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [open, place]);
 
   // When closed: show the selected ID up front (with its name), so the operator always sees the
   // brick/product CODE they mapped — not just the name. When open: show the live search query.
@@ -801,10 +828,7 @@ function MappingCombobox({
 
   function openDropdown() {
     if (disabled) return;
-    if (inputRef.current) {
-      const r = inputRef.current.getBoundingClientRect();
-      setPos({ top: r.bottom + 2, left: r.left, width: r.width });
-    }
+    place();
     setOpen(true);
   }
 
@@ -825,11 +849,17 @@ function MappingCombobox({
         placeholder={placeholder}
         value={displayValue}
       />
-      {open && filtered.length > 0 && pos && (
+      {/* In a portal, never beside the input: option-list-placement.ts says why. */}
+      {open && pos ? createPortal(
         <div
-          className="z-9999 max-h-60 overflow-auto rounded-lg border border-phx-line bg-white shadow-lg"
-          style={{ position: "fixed", top: pos.top, left: pos.left, width: Math.max(pos.width, 360) }}
+          className="fixed z-9999 overflow-y-auto border border-phx-line bg-white shadow-lg"
+          data-floating-layer=""
+          // A press on the list's own scrollbar keeps the box focused, so the list stays open.
+          onMouseDown={(e) => { if (e.target === e.currentTarget) e.preventDefault(); }}
+          ref={listRef}
+          style={pos}
         >
+          {filtered.length === 0 ? <p className="p-2 text-xs text-phx-ink-soft">No results</p> : null}
           {filtered.map((o) => (
             <button
               className="flex w-full min-w-0 items-start gap-3 px-3 py-1.5 text-left hover:bg-phx-accent-soft"
@@ -845,16 +875,9 @@ function MappingCombobox({
               <span className="min-w-0 break-words text-xs text-phx-ink-2">{o.name}</span>
             </button>
           ))}
-        </div>
-      )}
-      {open && filtered.length === 0 && pos && (
-        <div
-          className="z-9999 rounded-lg border border-phx-line bg-white p-2 text-xs text-phx-ink-soft shadow-lg"
-          style={{ position: "fixed", top: pos.top, left: pos.left, width: Math.max(pos.width, 240) }}
-        >
-          No results
-        </div>
-      )}
+        </div>,
+        document.body,
+      ) : null}
     </div>
   );
 }
