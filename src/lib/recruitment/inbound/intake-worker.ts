@@ -28,6 +28,7 @@ import {
 import { isWhatsAppAutoReplyEnabled, sendWhatsAppCvAcknowledgement } from "@/lib/recruitment/inbound/whatsapp-reply";
 import { handleUnreadableWhatsAppCv } from "@/lib/recruitment/inbound/whatsapp-unreadable-cv";
 import { fetchAndParseEmailMessagesByUid } from "@/lib/recruitment/inbound/email-poller";
+import { isLinkedInPaymentFailure, raiseLinkedInPaymentAlert } from "@/lib/recruitment/inbound/linkedin-payment-alert";
 import { fetchCvFromUrl } from "@/lib/recruitment/inbound/cv-link";
 import { metaFetchWithin } from "@/lib/recruitment/inbound/facebook-lead-graph";
 import { ingestFacebookLead } from "@/lib/recruitment/inbound/facebook-lead-intake";
@@ -296,11 +297,25 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload, row: InboundQue
   return result;
 }
 
-async function processEmailRow(payload: EmailQueuePayload): Promise<InboundCvIntakeResult> {
+/** Exported, with the mailbox read as a parameter, for its test. */
+export async function processEmailRow(
+  payload: EmailQueuePayload,
+  readMail: typeof fetchAndParseEmailMessagesByUid = fetchAndParseEmailMessagesByUid,
+): Promise<InboundCvIntakeResult> {
   // One email can carry several CVs (agency/referral) — each usable attachment becomes its own
   // candidate. Empty => the message no longer exists (deleted / UIDVALIDITY changed): terminal.
-  const inputs = await fetchAndParseEmailMessagesByUid(payload.mailboxLabel, payload.folderPath, payload.uid);
+  const inputs = await readMail(payload.mailboxLabel, payload.folderPath, payload.uid);
   if (inputs.length === 0) return { outcome: "ignored_no_attachment" };
+
+  // The poll queues a failed LinkedIn payment only when it could not tell the Super Admin. Thrown, so the
+  // queue tries again until he is told.
+  const [{ senderIdentifier: from, subject }] = inputs;
+  if (
+    isLinkedInPaymentFailure({ folderPath: payload.folderPath, from, subject }) &&
+    !(await raiseLinkedInPaymentAlert({ mailboxLabel: payload.mailboxLabel, subject }))
+  ) {
+    throw new Error("The Super Admin could not be told about a failed LinkedIn payment.");
+  }
 
   // Each attachment has its own provider_message_id, so ingestInboundCv dedupes them independently;
   // a mid-batch failure re-queues the whole row and the already-done attachments no-op on retry.
