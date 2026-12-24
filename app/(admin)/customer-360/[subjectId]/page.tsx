@@ -100,7 +100,7 @@ export default async function Customer360DetailPage({
       </Link>
 
       <header className="border border-slate-200 bg-white p-5 shadow-sm">
-        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">
+        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">
           {customerRegisterLabel(profile.register)}
         </p>
         {/* A customer name is free text and is frequently Arabic — "(مصر)حازم" is a real one.

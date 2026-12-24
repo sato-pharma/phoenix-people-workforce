@@ -32,8 +32,7 @@ import { CandidateRow, RowFlag } from "@/components/recruitment/workspace/candid
 import { managerWorkspaceRow } from "@/components/recruitment/workspace/manager-row";
 import { OpenedCv } from "@/components/recruitment/workspace/opened-cv";
 import { cairoDayLabel } from "@/components/recruitment/workspace/workspace-format";
-import { cairoDateTime } from "@/lib/format/cairo-datetime";
-import { dateOnly } from "@/lib/format/date-only";
+import { cairoDate, cairoDateTime } from "@/lib/format/cairo-datetime";
 import { APPLIED_FOR_SOURCE_LABEL, candidateRowAppliedFor } from "@/lib/recruitment/applied-for";
 import type { ApplicationWithContext } from "@/lib/recruitment/applications";
 import type { CandidateCallClaim, CandidateCallClaims } from "@/lib/recruitment/candidate-call-claims";
@@ -508,8 +507,9 @@ function CandidateCard({
 
   const tenureLine = [
     candidate.medicalRepEmployer,
-    [dateOnly(candidate.medicalRepExperienceFrom), dateOnly(candidate.medicalRepExperienceTo)]
+    [candidate.medicalRepExperienceFrom, candidate.medicalRepExperienceTo]
       .filter(Boolean)
+      .map((day) => cairoDate(day))
       .join(" – "),
   ]
     .filter(Boolean)

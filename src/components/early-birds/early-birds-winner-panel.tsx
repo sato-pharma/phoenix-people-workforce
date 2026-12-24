@@ -166,7 +166,7 @@ export function EarlyBirdsWinnerPanel({
             // Say so plainly. A rep should never be told his manager chose him when nobody did.
             // A whole sentence, so it wraps — it carried `whitespace-nowrap` and ran ~60px past a
             // 375px screen inside this panel's own overflow-hidden, i.e. clipped, not scrolled.
-            <p className="mt-3 text-phx-xs font-semibold text-slate-400">
+            <p className="mt-3 text-phx-xs font-semibold text-slate-500">
               Confirmed automatically — no decision was recorded in time.
             </p>
           )}

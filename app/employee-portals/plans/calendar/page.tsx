@@ -53,7 +53,7 @@ export default async function EmployeePlanningCalendarPage() {
 
   return (
     <EmployeePortalPageShell
-      badge="Planning Calendar"
+      badge="Planning"
       description="Submitted plan activity, national vacations, and same-line Medical Rep warnings in one shared calendar."
       title="Planning Calendar"
     >

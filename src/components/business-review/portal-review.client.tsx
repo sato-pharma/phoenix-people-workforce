@@ -33,6 +33,7 @@ import { CoverageBanner, HardEmptyWindow } from "./coverage.client";
 import { ReviewPeriodFilter } from "./review-filter.client";
 import type { HiddenFields } from "./hidden-fields";
 import { CustomersByAreaTable } from "./rollups.client";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
 import {
   districtCardsRemainder,
@@ -1265,7 +1266,7 @@ export function BusinessReviewPortal({
       ) : null}
 
       <p className="px-1 text-phx-xs font-semibold leading-5 text-slate-400">
-        Territory resolved from the live organogram seat map, read {mapGeneratedAt.slice(0, 10)}. Figures are the
+        Territory read from the live organogram on {cairoDate(mapGeneratedAt)}. Figures are the
         actuals for {figureWindowLabel(coverage)} and are not restated when a seat changes hands, so an area shown as
         vacant for this window may have an occupant today.
       </p>

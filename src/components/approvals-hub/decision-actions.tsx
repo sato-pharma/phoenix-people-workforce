@@ -269,7 +269,7 @@ export function DecisionActions({
                 onChange={(e) => setReason(e.target.value)}
                 rows={3}
                 autoFocus
-                placeholder="Type the reason the employee will see…"
+                placeholder="Type the reason the employee will see"
                 // The shared textarea token plus the ONE override this screen keeps: 16px on
                 // mobile, because iOS Safari zooms the whole viewport when it focuses a field
                 // under 16px, and this is the screen where money moves. The token's own

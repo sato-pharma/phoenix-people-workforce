@@ -58,7 +58,7 @@ export function MarketingRequestedProductHistory({ requestId }: { requestId: str
   if (!data) {
     return (
       <p className="text-phx-xs font-bold text-slate-400" ref={nearRef}>
-        Loading requested-product history...
+        Loading requested-product history…
       </p>
     );
   }

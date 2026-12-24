@@ -443,7 +443,7 @@ export function HrTodayPanel({
             style={{ background: `linear-gradient(to right, ${RULE}, rgba(230,224,214,0))` }}
           />
           <span
-            className="whitespace-nowrap text-[9px] font-black uppercase tracking-[0.18em]"
+            className="whitespace-nowrap text-[10px] font-black uppercase tracking-[0.18em]"
             style={{ color: FAINT }}
           >
             {/* The caption teaches the interaction, so it must describe the state the panel is

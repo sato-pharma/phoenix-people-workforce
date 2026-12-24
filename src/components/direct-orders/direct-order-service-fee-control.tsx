@@ -163,7 +163,7 @@ export function DirectOrderServiceFeeControl({
                   onClick={() => void record()}
                   type="button"
                 >
-                  {busy ? "Recording..." : "Confirm and record"}
+                  {busy ? "Recording…" : "Confirm and record"}
                 </button>
                 <button
                   className={phxButtonGhostClassName}

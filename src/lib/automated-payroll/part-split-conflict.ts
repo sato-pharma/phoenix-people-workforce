@@ -1,4 +1,5 @@
 import type { DraftRow } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 /**
  * ONE DEDUCTION, IN ONE INSTALMENT.
@@ -80,7 +81,7 @@ export function describePartSplitConflicts(conflicts: PartSplitConflict[]): stri
     .join("; ");
   const rest = conflicts.length > 6 ? `, and ${conflicts.length - 6} more` : "";
   return (
-    `${conflicts.length} employee deduction(s) are charged in BOTH instalments: ${listed}${rest}. ` +
+    `${conflicts.length} employee ${plural(conflicts.length, "deduction")} ${conflicts.length === 1 ? "is" : "are"} charged in BOTH instalments: ${listed}${rest}. ` +
     "Each of these is the same deduction taken twice on one payslip. Clear whichever instalment " +
     "should not carry it, then confirm again."
   );

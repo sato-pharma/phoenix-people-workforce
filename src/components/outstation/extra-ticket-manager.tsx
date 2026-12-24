@@ -6,6 +6,7 @@ import { markLiveTicketCaptures, ticketSourceOf } from "@/components/outstation/
 import { useState } from "react";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { plural } from "@/lib/format/plural";
 
 type TicketRow = { file: File | null; amount: string };
 
@@ -95,7 +96,7 @@ export function ExtraTicketRowEditor({
       setRows([{ ...emptyRow }]);
       setDestination("");
       setReason("");
-      setMessage({ text: `${tickets.length} ticket(s) added and the total was updated.`, ok: true });
+      setMessage({ text: `${tickets.length} ${plural(tickets.length, "ticket")} added and the total was updated.`, ok: true });
       onAdded();
     } catch {
       setMessage({ text: "Unable to add the tickets.", ok: false });

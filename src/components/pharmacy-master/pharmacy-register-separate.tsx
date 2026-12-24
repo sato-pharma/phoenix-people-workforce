@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 
 import { FormError } from "@/components/ui/form-kit";
 import { phxButtonDangerClassName, phxButtonGhostClassName } from "@/components/ui/form-tokens";
+import { replyMessage } from "@/lib/http/reply-words";
 
 /** Takes one distributor's code off a pharmacy. It is asked twice, because no later run puts the code back. */
 export function PharmacyRegisterSeparate({ company, codeKey, shopName }: { company: string; codeKey: string; shopName: string }) {
@@ -16,7 +17,7 @@ export function PharmacyRegisterSeparate({ company, codeKey, shopName }: { compa
       const response = await fetch("/api/pharmacy-register/separate", { body: JSON.stringify({ company, codeKey }), headers: { "Content-Type": "application/json" }, method: "POST" }).catch(() => null);
       const payload = (await response?.json().catch(() => null)) as { error?: string } | null;
       if (response?.ok) setStep("done");
-      else setError(payload?.error ?? "The code could not be taken off.");
+      else setError(replyMessage(payload, "The code could not be taken off. Try again."));
     });
   };
   if (step === "done") return <p className="shrink-0 text-xs font-black text-emerald-700" role="status">Taken off this pharmacy.</p>;

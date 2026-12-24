@@ -10,6 +10,7 @@ import {
   phxFormPanelClassName,
 } from "@/components/ui/form-tokens";
 import { cairoDate, cairoDateTime12h } from "@/lib/format/cairo-datetime";
+import { replyMessage } from "@/lib/http/reply-words";
 import type { OpenReportItem } from "@/lib/report-it/service";
 import { REPORT_IT_STATUS_LABELS, type ReportItStatus } from "@/lib/report-it/types";
 
@@ -79,7 +80,7 @@ export function ReportItDueDesk({ initial }: { initial: OpenReportItem[] }) {
       });
       const payload = (await response.json().catch(() => ({}))) as { error?: string; status?: ReportItStatus };
       if (!response.ok) {
-        setError(payload.error ?? "The status was not changed.");
+        setError(replyMessage(payload, "The status was not changed."));
         return;
       }
       const now = new Date().toISOString();

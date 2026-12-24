@@ -49,6 +49,9 @@ import {
   phxLabelTextClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
+import { cairoDate, utcDate } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /* ═══════════════════════════════════════════════════════════════════ */
@@ -139,12 +142,7 @@ function formatDays(days: number) {
 // zone offset. Not an instant — do not "fix" this one to Cairo.
 function formatDate(value: string | null | undefined) {
   if (!value) return "—";
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    timeZone: "UTC",
-    year: "numeric",
-  }).format(new Date(`${value}T00:00:00Z`));
+  return utcDate(value);
 }
 
 function isCrmSignalSource(source: CompanyVacationReportSource) {
@@ -220,7 +218,7 @@ function MetricCard({
   value: number | string;
 }) {
   const toneMap = {
-    blue: { bg: "bg-sky-50", border: "border-sky-100", label: "text-sky-600", value: "text-sky-900" },
+    blue: { bg: "bg-sky-50", border: "border-sky-100", label: "text-sky-700", value: "text-sky-900" },
     emerald: { bg: "bg-emerald-50", border: "border-emerald-100", label: "text-emerald-600", value: "text-emerald-900" },
     orange: { bg: "bg-orange-50", border: "border-orange-100", label: "text-orange-600", value: "text-orange-900" },
     slate: { bg: "bg-slate-50", border: "border-slate-200", label: "text-slate-500", value: "text-slate-900" },
@@ -303,11 +301,12 @@ function ApproveControl({
 
   const halfDayLabel = row.dayPart === "am_only" ? " (AM)" : row.dayPart === "pm_only" ? " (PM)" : "";
   const handleClick = async () => {
-    const confirmed = window.confirm(
+    const confirmed = await askConfirm(
       `Approve this as a REAL vacation request for ${row.employeeName}?\n\n` +
-      `${row.startDate}${row.endDate !== row.startDate ? ` – ${row.endDate}` : ""} · ${row.workingDays} day(s)${halfDayLabel}\n\n` +
+      `${cairoDate(row.startDate)}${row.endDate !== row.startDate ? ` – ${cairoDate(row.endDate)}` : ""} · ${row.workingDays} ${plural(row.workingDays, "day")}${halfDayLabel}\n\n` +
       "This will create an approved vacation_requests record and deduct it from their actual leave entitlement. " +
       "This is not reversible from this page. Continue?",
+      { title: "Approve as real leave", confirmLabel: "Approve", tone: "danger" },
     );
     if (!confirmed) return;
     setState("pending");
@@ -383,25 +382,25 @@ function VacationRowCard({
 
       <div className="mt-2.5 grid grid-cols-3 gap-2">
         <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">From</p>
+          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">From</p>
           <p className="mt-0.5 break-words text-phx-sm font-semibold text-slate-700">{formatDate(row.startDate)}</p>
         </div>
         <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">To</p>
+          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">To</p>
           <p className="mt-0.5 break-words text-phx-sm font-semibold text-slate-700">{formatDate(row.endDate)}</p>
         </div>
         <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Days</p>
+          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">Days</p>
           <p className="mt-0.5 text-phx-sm font-extrabold text-slate-900">{formatDays(row.workingDays)}</p>
         </div>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Balance</p>
+        <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">Balance</p>
         <HasBalanceBadge hasBalance={row.hasBalance} />
         {row.balanceAfterDays != null ? (
           <span className="whitespace-nowrap text-phx-sm font-semibold text-slate-700">
-            <span className="text-slate-400">&rarr;</span> {formatDays(row.balanceAfterDays)} left
+            <span className="text-slate-500">&rarr;</span> {formatDays(row.balanceAfterDays)} left
           </span>
         ) : null}
       </div>
@@ -586,7 +585,7 @@ export function CompanyVacationReportTable({
             type="button"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-orange-500" />
-            <span className="whitespace-nowrap text-phx-md font-bold text-slate-800">Advanced Filters</span>
+            <span className="whitespace-nowrap text-phx-md font-bold text-slate-800">More filters</span>
             {activeFilterCount > 0 ? (
               <span className="inline-flex items-center whitespace-nowrap rounded-full border border-phx-warn-line bg-phx-warn-bg px-2 py-0.5 text-phx-2xs font-bold text-phx-warn">
                 {activeFilterCount} active
@@ -772,7 +771,7 @@ export function CompanyVacationReportTable({
                 type="button"
               >
                 {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Filter className="h-3 w-3" />}
-                {pending ? "Running…" : "Apply Filters"}
+                {pending ? "Running…" : "Apply filters"}
               </button>
             </div>
           </div>
@@ -835,7 +834,7 @@ export function CompanyVacationReportTable({
                 {formatDate(startDate)} &rarr; {formatDate(endDate)}
               </span>
               {appliedChips.length === 0 ? (
-                <span className="whitespace-nowrap text-phx-xs font-semibold text-slate-400">Everyone in this period</span>
+                <span className="whitespace-nowrap text-phx-xs font-semibold text-slate-500">Everyone in this period</span>
               ) : (
                 appliedChips.map((chip) => (
                   <button
@@ -962,7 +961,7 @@ export function CompanyVacationReportTable({
                             <HasBalanceBadge hasBalance={row.hasBalance} />
                             {row.balanceAfterDays != null ? (
                               <p className="mt-0.5 text-phx-xs font-semibold text-slate-600">
-                                <span className="text-slate-400">&rarr;</span> {formatDays(row.balanceAfterDays)} left
+                                <span className="text-slate-500">&rarr;</span> {formatDays(row.balanceAfterDays)} left
                               </p>
                             ) : null}
                           </td>

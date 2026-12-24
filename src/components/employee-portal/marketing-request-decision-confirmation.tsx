@@ -31,8 +31,8 @@ import { saveFailureMessage } from "@/lib/http/connection-words";
 function DetailField({ label, value }: { label: string; value: string | null | undefined }) {
   return (
     <div className="bg-slate-50 px-3 py-2.5">
-      <p className="text-phx-sm uppercase tracking-wide text-slate-400">{label}</p>
-      <p className={`text-phx-md font-medium ${value ? "text-slate-950" : "text-slate-400"}`}>
+      <p className="text-phx-sm uppercase tracking-wide text-slate-500">{label}</p>
+      <p className={`text-phx-md font-medium ${value ? "text-slate-950" : "text-slate-500"}`}>
         {value || "Not captured"}
       </p>
     </div>
@@ -199,7 +199,7 @@ export function MarketingRequestDecisionConfirmation({
             <MarketingSalesEvidencePanel requestId={summary.requestId} />
           </div>
 
-          <p className="mt-4 text-phx-xs font-semibold uppercase tracking-wider text-slate-400">What&apos;s being requested</p>
+          <p className="mt-4 text-phx-xs font-semibold uppercase tracking-wider text-slate-500">What&apos;s being requested</p>
           {summary.products.length > 0 ? (
             <>
               {/* Mobile: card list (tables are desktop-only) */}
@@ -247,7 +247,7 @@ export function MarketingRequestDecisionConfirmation({
 
           <div className="mt-4 grid grid-cols-2 gap-2">
             <div className="bg-slate-50 px-3 py-2.5">
-              <p className="text-phx-sm uppercase tracking-wide text-slate-400">Estimated cost</p>
+              <p className="text-phx-sm uppercase tracking-wide text-slate-500">Estimated cost</p>
               <p className="text-base font-medium text-slate-950">{egp(summary.estimatedCost)}</p>
             </div>
             <div className="bg-orange-50 px-3 py-2.5">
@@ -257,12 +257,12 @@ export function MarketingRequestDecisionConfirmation({
               <p className="text-base font-medium text-orange-800">{egp(summary.requiredRoiValue)}</p>
             </div>
             <div className="bg-slate-50 px-3 py-2.5">
-              <p className="text-phx-sm uppercase tracking-wide text-slate-400">Customer{summary.pharmacyCount ? ` · ${summary.pharmacyCount} pharmacy` : ""}</p>
-              <p className="whitespace-nowrap text-phx-md font-medium text-slate-950">{summary.customerName ?? "—"}</p>
+              <p className="text-phx-sm uppercase tracking-wide text-slate-500">Customer{summary.pharmacyCount ? ` · ${summary.pharmacyCount} pharmacy` : ""}</p>
+              <p className="break-words text-phx-md font-medium text-slate-950">{summary.customerName ?? "—"}</p>
               <NotOnCrmListFlag compact flag={summary.customerCrmListFlag} />
             </div>
             <div className="bg-slate-50 px-3 py-2.5">
-              <p className="text-phx-sm uppercase tracking-wide text-slate-400">Pay date{summary.roiWindow ? ` · ROI ${summary.roiWindow}` : ""}</p>
+              <p className="text-phx-sm uppercase tracking-wide text-slate-500">Pay date{summary.roiWindow ? ` · ROI ${summary.roiWindow}` : ""}</p>
               <p className="text-phx-md font-medium text-slate-950">{summary.payDate}</p>
             </div>
           </div>
@@ -277,7 +277,7 @@ export function MarketingRequestDecisionConfirmation({
               <NotOnCrmListFlag flag={summary.customerCrmListFlag} />
             </div>
           ) : null}
-          <p className="mt-5 text-phx-xs font-semibold uppercase tracking-wider text-slate-400">Customer detail</p>
+          <p className="mt-5 text-phx-xs font-semibold uppercase tracking-wider text-slate-500">Customer detail</p>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <DetailField label="Customer code" value={summary.customerCode} />
             <DetailField label="Customer name" value={summary.customerName} />
@@ -312,18 +312,18 @@ export function MarketingRequestDecisionConfirmation({
                 src={summary.evidencePhotoUrl}
               />
               <figcaption className="border-t border-emerald-200 px-3 py-1.5 text-phx-xs font-semibold text-emerald-700">
-                Live capture photo on file{summary.evidencePhotoName ? ` · ${summary.evidencePhotoName}` : ""}
+                Live capture photo on file
               </figcaption>
             </figure>
           ) : summary.evidencePhotoName ? (
             <p className="mt-2 text-phx-xs font-semibold text-amber-700">
-              Live capture photo recorded as {summary.evidencePhotoName}, but no image was retained for this customer. Treat the premises as unverified.
+              A live capture was recorded, but no picture was kept for this customer. Treat the premises as unverified.
             </p>
           ) : (
             <p className="mt-2 text-phx-xs font-semibold text-amber-700">No live capture photo on file for this customer.</p>
           )}
 
-          <p className="mt-5 text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+          <p className="mt-5 text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
             Target pharmacies{summary.targetPharmacies.length ? ` · ${summary.targetPharmacies.length}` : ""}
           </p>
           {summary.targetPharmacies.length > 0 ? (
@@ -405,7 +405,7 @@ export function MarketingRequestDecisionConfirmation({
             </p>
           )}
 
-          <p className="mt-5 text-phx-xs font-semibold uppercase tracking-wider text-slate-400">Request detail</p>
+          <p className="mt-5 text-phx-xs font-semibold uppercase tracking-wider text-slate-500">Request detail</p>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <DetailField label="Request code" value={summary.requestCode} />
             <DetailField label="Request type" value={summary.requestType} />
@@ -426,7 +426,7 @@ export function MarketingRequestDecisionConfirmation({
           </div>
           {summary.notes ? (
             <>
-              <p className="mt-4 text-phx-xs font-semibold uppercase tracking-wider text-slate-400">Requester notes</p>
+              <p className="mt-4 text-phx-xs font-semibold uppercase tracking-wider text-slate-500">Requester notes</p>
               <p className={`mt-1 border border-slate-200 bg-white px-3 py-2 text-phx-sm font-medium leading-5 text-slate-700 ${adminSoftDepthClassName}`}>
                 {summary.notes}
               </p>
@@ -435,7 +435,7 @@ export function MarketingRequestDecisionConfirmation({
 
           {summary.chain.length > 0 ? (
             <>
-              <p className="mt-5 text-phx-xs font-semibold uppercase tracking-wider text-slate-400">Approval progress</p>
+              <p className="mt-5 text-phx-xs font-semibold uppercase tracking-wider text-slate-500">Approval progress</p>
               <div className="mt-2 flex flex-wrap items-center gap-1">
                 {summary.chain.map((step, index) => (
                   <span key={`${step.stepName}-${index}`} className="flex items-center gap-1">
@@ -517,7 +517,7 @@ export function MarketingRequestDecisionConfirmation({
               className={cn(phxTextareaClassName, "mt-3 min-h-24")}
               disabled={isPending || decided}
               onChange={(event) => setComment(event.target.value)}
-              placeholder="Add a note — required to return or reject (saved to audit history)…"
+              placeholder="Add a note — required to return or reject (saved to audit history)"
               value={comment}
             />
 

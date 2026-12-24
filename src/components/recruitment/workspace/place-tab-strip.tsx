@@ -20,6 +20,7 @@ import { adminChipDepthClassName, adminRecessedDepthClassName } from "@/componen
 import { tabsWithAreas, type WorkspaceRoleTab } from "@/lib/recruitment/workspace/role-tabs";
 import type { WorkspaceCounts, WorkspacePlaces } from "@/lib/recruitment/workspace/types";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 const UNSPECIFIED_REGION = "unspecified";
 
@@ -111,7 +112,7 @@ export function PlaceTabStrip({
   tabCount: number | null;
 }) {
   if (!places && loading) {
-    return <p className="text-xs font-semibold text-slate-500">Loading the regions…</p>;
+    return <LoadingLine className="text-xs font-semibold text-slate-500">Loading the regions…</LoadingLine>;
   }
   if (!places) {
     return <p className="text-xs font-semibold text-slate-500">The regions could not be loaded; the list shows every region.</p>;

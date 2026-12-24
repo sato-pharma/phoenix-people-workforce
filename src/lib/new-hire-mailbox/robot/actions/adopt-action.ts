@@ -7,6 +7,7 @@ import { defaultAdoptionDeps } from "../adopt-deps";
 import { runMailboxAdoption } from "../adopt-runner";
 import { createJoinerDriverFromEnv } from "../sweep-deps";
 import type { RobotActor } from "./actor";
+import { plural } from "@/lib/format/plural";
 
 /**
  * The body of `POST /api/new-hire-mailboxes/adopt` after its access checks — ONE implementation, run
@@ -59,8 +60,8 @@ export async function runAdoptAction(input: {
         refused: result.refused,
       },
       summary: input.dryRun
-        ? `Planned adoption of ${input.named.length} mailbox(es)`
-        : `Adopted ${result.adopted} of ${input.named.length} mailbox(es)`
+        ? `Planned adoption of ${input.named.length} ${plural(input.named.length, "mailbox", "mailboxes")}`
+        : `Adopted ${result.adopted} of ${input.named.length} ${plural(input.named.length, "mailbox", "mailboxes")}`
           + (result.lockedOut > 0 ? ` — ${result.lockedOut} left locked out` : ""),
     });
 

@@ -2409,7 +2409,7 @@ export function HiringPackManager({
         {canEditAnyForm && screenTab === "control" ? (
           <section className={cn(adminPanelClassName, "flex flex-col gap-4 p-4 sm:p-6")}>
             <div className="flex flex-col gap-1">
-              <p className="text-phx-xs font-black uppercase tracking-wide text-phx-accent">Employee documents</p>
+              <p className="text-phx-xs font-black uppercase tracking-wide text-phx-accent-press">Employee documents</p>
               <h2 className="text-lg font-black text-phx-ink">Arrange HR Forms</h2>
             </div>
             <HrFormsControl
@@ -2945,7 +2945,7 @@ function FieldGroup({
               )}
               {showSuggestion ? (
                 <button
-                  className="mt-1 text-phx-xs font-semibold text-phx-accent underline decoration-dotted underline-offset-2 hover:text-phx-accent-press"
+                  className="mt-1 text-phx-xs font-semibold text-phx-accent-press underline decoration-dotted underline-offset-2 hover:text-phx-accent-press"
                   onClick={() =>
                     onChange((current) => ({ ...current, [field.key]: suggestion ?? "" }))
                   }

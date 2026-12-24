@@ -49,6 +49,7 @@ import {
 import { VanishedDepotSalesNotice } from "@/components/sales/weekly/vanished-depot-sales-notice";
 import { WeeklyUnitProductPicker } from "@/components/sales/weekly/weekly-unit-product-picker";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   weeklyCutUnits,
   weeklyRowsWithCutUnits,
@@ -56,6 +57,7 @@ import {
   weeklyWeekRowsWithUnits,
   weeklyWeekUnits,
 } from "@/lib/sales/weekly/unit-totals";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 // THE FITS-THE-SCREEN AND SQUARE-EDGE GOLDEN RULES (AGENTS.md §4). Every table here is `w-full
 // table-fixed` with its column widths declared in weekly-table-widths.ts, so none can grow past the
@@ -167,7 +169,7 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
           setData(payload.data);
           setError(null);
         } else {
-          setError(payload?.error ?? "Failed to load the weekly dashboard.");
+          setError(replyMessage(payload, "Failed to load the weekly dashboard."));
         }
       } catch (caught) {
         if (!cancelled) setError(readFailureMessage(caught, "Failed to load the weekly dashboard."));
@@ -353,7 +355,7 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
               type="button"
               onClick={handleExport}
               disabled={downloading || loading}
-              className="flex items-center gap-1.5 border border-phx-accent bg-phx-accent px-3 py-2 text-sm font-black text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
+              className="flex items-center gap-1.5 border border-orange-600 bg-orange-600 px-3 py-2 text-sm font-black text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
               title="Download Excel report with current filters applied"
             >
               {downloading ? (
@@ -369,7 +371,7 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
               type="button"
               onClick={handleSummaryExport}
               disabled={downloadingSummary || loading}
-              className="flex items-center gap-1.5 border border-phx-accent bg-white px-3 py-2 text-sm font-black text-phx-accent-hover shadow-sm transition-colors hover:bg-phx-accent-soft disabled:opacity-60"
+              className="flex items-center gap-1.5 border border-phx-accent bg-white px-3 py-2 text-sm font-black text-phx-accent-press shadow-sm transition-colors hover:bg-phx-accent-soft disabled:opacity-60"
               title="Download the 5-tab management summary: weekly by branch and manager, month-to-date, year-to-date, and low-sales branches holding stock"
             >
               {downloadingSummary ? (
@@ -377,7 +379,7 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
               ) : (
                 <FileSpreadsheet className="h-4 w-4" />
               )}
-              {downloadingSummary ? "Preparing…" : "Summarized Report"}
+              {downloadingSummary ? "Preparing…" : "Summarized report"}
             </button>
             {/* Third export, outlined like the second so the BI workbook stays the primary action.
                 This one is the field manager's book: the same seven tabs the owner reviewed, in
@@ -386,7 +388,7 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
               type="button"
               onClick={handleNsmDsmExport}
               disabled={downloadingNsmDsm || loading}
-              className="flex items-center gap-1.5 border border-phx-accent bg-white px-3 py-2 text-sm font-black text-phx-accent-hover shadow-sm transition-colors hover:bg-phx-accent-soft disabled:opacity-60"
+              className="flex items-center gap-1.5 border border-phx-accent bg-white px-3 py-2 text-sm font-black text-phx-accent-press shadow-sm transition-colors hover:bg-phx-accent-soft disabled:opacity-60"
               title="Download the field-manager workbook: sales by area, branch and distributor week by week in units, branches ranked, stock with no sales, and full details — with the current filters applied"
             >
               {downloadingNsmDsm ? (
@@ -410,7 +412,7 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
               screen. A faint "Updating" was too easy to miss, so a stale unfiltered total read as
               "the period filter did nothing" — make the pending state unmissable instead. */}
           {loading ? (
-            <span className="flex items-center gap-1.5 bg-phx-accent px-2 py-0.5 text-white">
+            <span className="flex items-center gap-1.5 bg-orange-600 px-2 py-0.5 text-white">
               <Loader2 className="h-3 w-3 animate-spin" />
               Updating…
             </span>
@@ -431,7 +433,7 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
             onSelectedChange={(next) => setFilters((f) => ({ ...f, uploadIds: next }))}
             onModeChange={() => undefined}
             allLabel="All uploads"
-            searchPlaceholder="Search distributor or date…"
+            searchPlaceholder="Search distributor or date"
           />
           <MultiSelectFilter
             label="Month"
@@ -678,7 +680,7 @@ function WeekComparisonTable({
                 <td className="px-2 py-2">
                   <WeekMarks row={row} />
                 </td>
-                <td className="break-words px-2 py-2 text-phx-ink-soft tabular-nums">{row.weekStart ?? "—"}</td>
+                <td className="break-words px-2 py-2 text-phx-ink-soft tabular-nums">{cairoDate(row.weekStart)}</td>
                 <td className="break-words px-2 py-2 text-right font-bold tabular-nums text-phx-ink">
                   {row.salesValue == null ? <span className="text-phx-ink-faint">—</span> : money(row.salesValue)}
                 </td>
@@ -707,7 +709,7 @@ function WeekComparisonTable({
               <WeekMarks row={row} />
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <CardStat label="Period date" value={row.weekStart ?? "—"} />
+              <CardStat label="Period date" value={cairoDate(row.weekStart)} />
               <CardStat label="Sales value" value={row.salesValue == null ? "—" : money(row.salesValue)} />
               {showUnits ? <CardStat label="Sales units" value={row.salesUnits == null ? "—" : num(row.salesUnits)} /> : null}
               {showUnits ? <CardStat label="Stock units" value={num(row.stockUnits)} /> : null}
@@ -733,7 +735,7 @@ function WeekMarks({ row }: { row: WeeklyDashboard["weekComparison"][number] }) 
       {row.spansGap ? (
         <span
           className="inline-flex items-center bg-[#FEF3C7] px-1.5 py-0.5 text-phx-sm font-bold uppercase tracking-wide text-[#92400E]"
-          title="An earlier week of this month was never uploaded, so this week's figure spans the missing week(s) — it is not a true single-week value."
+          title="An earlier week of this month was never uploaded, so this week's figure spans the missing weeks — it is not a true single-week value."
         >
           Spans gap
         </span>
@@ -938,7 +940,7 @@ function HorizontalValueChart({ rows, title }: { rows: WeeklyRanked[]; title: st
           <ResponsiveContainer height="100%" width="100%">
             <BarChart data={chartRows} layout="vertical" margin={{ bottom: 4, left: 8, right: 18, top: 6 }}>
               <CartesianGrid horizontal={false} stroke="#E2E8F0" strokeDasharray="4 8" />
-              <XAxis axisLine={false} tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: 700 }} tickFormatter={(value) => compactNumber(Number(value))} tickLine={false} type="number" />
+              <XAxis axisLine={false} tick={{ fill: "#64748B", fontSize: 10, fontWeight: 700 }} tickFormatter={(value) => compactNumber(Number(value))} tickLine={false} type="number" />
               <YAxis axisLine={false} dataKey="label" tick={{ fill: "#334155", fontSize: 10, fontWeight: 700 }} tickLine={false} type="category" width={112} />
               <Tooltip formatter={(value) => money(Number(value))} labelFormatter={(_, payload) => payload?.[0]?.payload?.name ?? ""} />
               <Bar dataKey="salesValue" fill="#F97316" radius={[0, 0, 0, 0]} />
@@ -1006,7 +1008,7 @@ function BranchSalesStockChart({ rows, unitsFor }: { rows: readonly WeeklyBranch
             <BarChart data={chartRows} margin={{ bottom: 4, left: -8, right: 14, top: 8 }}>
               <CartesianGrid stroke="#E2E8F0" strokeDasharray="4 8" vertical={false} />
               <XAxis axisLine={false} dataKey="label" height={48} interval={0} tick={<SlotWrappedTick />} tickLine={false} />
-              <YAxis axisLine={false} tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: 700 }} tickFormatter={(value) => compactNumber(Number(value))} tickLine={false} width={46} />
+              <YAxis axisLine={false} tick={{ fill: "#64748B", fontSize: 10, fontWeight: 700 }} tickFormatter={(value) => compactNumber(Number(value))} tickLine={false} width={46} />
               <Tooltip formatter={(value, name) => [num(Number(value)), name === "salesUnits" ? "Sales units" : "Stock units"]} labelFormatter={(_, payload) => payload?.[0]?.payload?.name ?? ""} />
               <Bar dataKey="salesUnits" fill="#F97316" radius={[0, 0, 0, 0]} />
               <Bar dataKey="stockUnits" fill="#2563EB" radius={[0, 0, 0, 0]} />
@@ -1067,7 +1069,7 @@ function ZeroSalesStockChart({ rows, unitsFor }: { rows: readonly WeeklyBranchRo
           <ResponsiveContainer height="100%" width="100%">
             <BarChart data={chartRows} layout="vertical" margin={{ bottom: 4, left: 8, right: 18, top: 6 }}>
               <CartesianGrid horizontal={false} stroke="#E2E8F0" strokeDasharray="4 8" />
-              <XAxis axisLine={false} tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: 700 }} tickFormatter={(value) => compactNumber(Number(value))} tickLine={false} type="number" />
+              <XAxis axisLine={false} tick={{ fill: "#64748B", fontSize: 10, fontWeight: 700 }} tickFormatter={(value) => compactNumber(Number(value))} tickLine={false} type="number" />
               <YAxis axisLine={false} dataKey="label" tick={{ fill: "#334155", fontSize: 10, fontWeight: 700 }} tickLine={false} type="category" width={112} />
               <Tooltip formatter={(value) => [num(Number(value)), "Stock units"]} labelFormatter={(_, payload) => payload?.[0]?.payload?.branchName ?? ""} />
               <Bar dataKey="stockUnits" fill="#0F766E" radius={[0, 0, 0, 0]} />
@@ -1119,7 +1121,7 @@ function RankTable({
         filtered={table.isFiltered}
         title={title}
         actions={
-          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter…" />
+          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter" />
         }
       />
       <PhoneSortRow
@@ -1242,7 +1244,7 @@ function BranchComparisonTable({
         filtered={table.isFiltered}
         title={`Branches comparison${unitsFor}`}
         actions={
-          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter branches…" />
+          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter branches" />
         }
       />
       <PhoneSortRow
@@ -1370,7 +1372,7 @@ function ZeroStockTable({
         </div>
         <div className="flex items-center gap-2">
           <div className="w-40 sm:w-48">
-            <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter branches…" />
+            <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter branches" />
           </div>
           <div className="text-right">
             {shownStock !== null ? <div className="text-sm font-black tabular-nums text-phx-ink">{num(shownStock)}</div> : null}
@@ -1579,7 +1581,7 @@ function TrendTooltip({
           {datum.label}
         </span>
         {datum.selected && (
-          <span className="bg-phx-accent-soft px-1.5 py-0.5 text-phx-xs font-black uppercase tracking-wide text-phx-accent-hover">
+          <span className="bg-phx-accent-soft px-1.5 py-0.5 text-phx-xs font-black uppercase tracking-wide text-phx-accent-press">
             Selected
           </span>
         )}
@@ -1736,7 +1738,7 @@ function TrendStrip({ trend, selected }: { trend: WeeklyDashboard["trend"]; sele
             <div className="text-sm font-black tabular-nums text-phx-ink-2">{money(meta.average)}</div>
           </div>
           <div className="border-l border-phx-line pl-3">
-            <div className="text-phx-sm font-black uppercase tracking-wide text-phx-accent-hover">
+            <div className="text-phx-sm font-black uppercase tracking-wide text-phx-accent-press">
               {meta.selectedCount > 1 ? `${meta.selectedCount} selected weeks` : "Highlighted week"}
             </div>
             <div className="text-lg font-black tabular-nums text-phx-ink">{money(meta.highlightTotal)}</div>
@@ -1775,7 +1777,7 @@ function TrendStrip({ trend, selected }: { trend: WeeklyDashboard["trend"]; sele
             />
             <YAxis
               axisLine={false}
-              tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: 600 }}
+              tick={{ fill: "#64748B", fontSize: 10, fontWeight: 600 }}
               tickFormatter={compactEgp}
               tickLine={false}
               width={48}
@@ -1796,7 +1798,7 @@ function TrendStrip({ trend, selected }: { trend: WeeklyDashboard["trend"]; sele
                 <ReferenceLine
                   ifOverflow="extendDomain"
                   key={boundary}
-                  label={{ fill: "#94A3B8", fontSize: 9, fontWeight: 700, position: "insideTopRight", value: boundary.slice(0, 4) }}
+                  label={{ fill: "#94A3B8", fontSize: 10, fontWeight: 700, position: "insideTopRight", value: boundary.slice(0, 4) }}
                   stroke="#CBD5E1"
                   strokeDasharray="2 4"
                   x={boundary}

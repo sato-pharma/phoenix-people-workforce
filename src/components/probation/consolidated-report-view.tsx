@@ -1,6 +1,7 @@
 import type { ConsolidatedReport } from "@/lib/probation/intelligence/consolidated-report";
 import { humanizeCode } from "@/lib/format/code-label";
 import { ProbationSalesEvidencePanel } from "@/components/probation/probation-sales-evidence-panel";
+import { cairoDate, cairoDateTime } from "@/lib/format/cairo-datetime";
 
 // Presentational (server) view of the live consolidated probation report. No interactivity —
 // it renders whatever the report data service composed. Human names, not codes.
@@ -62,7 +63,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
               {c.jobTitle ?? "—"} · {c.lineName ?? "—"} · {c.areaName ?? "—"}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Hired {c.hireDate ?? "—"} · Probation ends {c.probationEndDate ?? "—"} · Day{" "}
+              Hired {cairoDate(c.hireDate)} · Probation ends {cairoDate(c.probationEndDate)} · Day{" "}
               {c.currentProbationDay != null ? Math.min(c.currentProbationDay, 90) : "—"} of 90
             </p>
           </div>
@@ -76,7 +77,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
         </div>
         {report.dataFreshness.stale && (
           <p className="mt-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-700">
-            ⚠ Data may be stale — last CRM sync {report.dataFreshness.lastCrmSyncAt ?? "never"}.
+            Some figures may be old: last CRM sync {report.dataFreshness.lastCrmSyncAt ? cairoDateTime(report.dataFreshness.lastCrmSyncAt) : "never"}.
           </p>
         )}
       </div>
@@ -88,7 +89,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
             <div key={m.day} className="flex items-center gap-2 rounded border border-slate-200 px-3 py-2">
               <Badge tone={m.reached ? "green" : "grey"}>{m.reached ? "Reached" : "Upcoming"}</Badge>
               <span className="text-sm text-slate-700">{m.label}</span>
-              <span className="text-xs text-slate-400">{m.date ?? ""}</span>
+              <span className="text-xs text-slate-400">{m.date ? cairoDate(m.date) : ""}</span>
             </div>
           ))}
         </div>
@@ -157,12 +158,12 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
 
       {/* Contradictions */}
       {report.contradictions.length > 0 && (
-        <Section title="⚠ Conflicting evaluations detected">
+        <Section title="Conflicting evaluations">
           <ul className="flex flex-col gap-2">
             {report.contradictions.map((ct, i) => (
               <li key={i} className="rounded border border-slate-200 p-2">
                 <div className="flex items-center gap-2">
-                  <Badge tone={ct.severity === "high" ? "red" : ct.severity === "warning" ? "amber" : "grey"}>{ct.severity}</Badge>
+                  <Badge tone={ct.severity === "high" ? "red" : ct.severity === "warning" ? "amber" : "grey"}>{humanizeCode(ct.severity)}</Badge>
                   <span className="text-sm font-medium text-slate-800">{ct.title}</span>
                 </div>
                 <p className="mt-1 text-xs text-slate-600">{ct.detail}</p>
@@ -179,7 +180,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
             {report.slaBreaches.map((b) => (
               <li key={b.dvDayId} className="flex items-center gap-2">
                 <Badge tone={b.state === "overdue" ? "red" : "amber"}>{humanizeCode(b.state)}</Badge>
-                <span className="text-slate-700">DV day {b.dvDate}</span>
+                <span className="text-slate-700">DV day {cairoDate(b.dvDate)}</span>
                 {b.hoursOverdue > 0 && <span className="text-xs text-slate-400">{b.hoursOverdue}h overdue</span>}
               </li>
             ))}
@@ -195,7 +196,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
             <div key={d.id} className="rounded border border-slate-200 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm text-slate-800">
-                  <strong>{d.dvDate}</strong> · {d.evaluatorRole ? ROLE_LABEL[d.evaluatorRole] : "—"} ·{" "}
+                  <strong>{cairoDate(d.dvDate)}</strong> · {d.evaluatorRole ? ROLE_LABEL[d.evaluatorRole] : "—"} ·{" "}
                   {d.evaluatorName ?? "—"} · {d.visitCount} visit{d.visitCount === 1 ? "" : "s"}
                 </div>
                 <div className="flex items-center gap-2">
@@ -264,7 +265,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
                 </div>
                 {a.description && <p className="mt-0.5 text-xs text-slate-600">{a.description}</p>}
                 <p className="mt-1 text-phx-xs text-slate-400">
-                  {a.scoreCategory ? `${a.scoreCategory} · ` : ""}{a.ownerHrId ? `owner ${a.ownerName ?? a.ownerHrId} · ` : ""}{a.dueDate ? `due ${a.dueDate}` : "no due date"}
+                  {a.scoreCategory ? `${a.scoreCategory} · ` : ""}{a.ownerHrId ? `owner ${a.ownerName ?? a.ownerHrId} · ` : ""}{a.dueDate ? `due ${cairoDate(a.dueDate)}` : "no due date"}
                   {a.followUpOutcome ? ` · outcome: ${a.followUpOutcome}` : ""}
                 </p>
               </li>
@@ -278,14 +279,14 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
         <ol className="flex flex-col gap-1 text-xs text-slate-600">
           {report.auditTimeline.map((e, i) => (
             <li key={i} className="flex gap-2">
-              <span className="text-slate-400">{e.at.slice(0, 16).replace("T", " ")}</span>
+              <span className="text-slate-400">{e.at.length > 10 ? cairoDateTime(e.at) : cairoDate(e.at)}</span>
               <span className="text-slate-700">{e.detail}</span>
               {e.actor && <span className="text-slate-400">· {e.actor}</span>}
             </li>
           ))}
         </ol>
         <p className="mt-2 text-phx-xs text-slate-400">
-          Generated {report.generatedAt.slice(0, 16).replace("T", " ")} · Last CRM sync {report.dataFreshness.lastCrmSyncAt?.slice(0, 16).replace("T", " ") ?? "never"}
+          Updated {cairoDateTime(report.generatedAt)} · Last CRM sync {report.dataFreshness.lastCrmSyncAt ? cairoDateTime(report.dataFreshness.lastCrmSyncAt) : "never"}
         </p>
       </Section>
     </div>

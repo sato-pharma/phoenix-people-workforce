@@ -5,6 +5,7 @@ import {
   PortalRecordFields,
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import type { OutcomesAnalytics, OutcomeGroup } from "@/lib/probation/intelligence/outcomes-analytics";
 
 // Historical outcomes analytics view (Enhancement E4). Read-only. Shows pass/terminate rates + average
@@ -130,7 +131,7 @@ export function ProbationAnalyticsView({ data }: { data: OutcomesAnalytics }) {
       <section className="rounded-lg border border-slate-200 bg-white">
         <h2 className="border-b border-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700">
           Evaluator predictiveness
-          <span className="ml-2 font-normal text-slate-400">
+          <span className="ml-2 font-normal text-slate-500">
             how often a feedback recommendation matched the eventual decision
           </span>
         </h2>
@@ -188,8 +189,8 @@ export function ProbationAnalyticsView({ data }: { data: OutcomesAnalytics }) {
       </section>
 
       <p className="text-phx-xs text-slate-400">
-        {data.totalDecided} decided case{data.totalDecided === 1 ? "" : "s"} · scores frozen at decision time · generated{" "}
-        {data.generatedAt.slice(0, 16).replace("T", " ")}
+        {data.totalDecided} decided case{data.totalDecided === 1 ? "" : "s"} · scores frozen at decision time · updated{" "}
+        {cairoDateTime(data.generatedAt)}
       </p>
     </div>
   );

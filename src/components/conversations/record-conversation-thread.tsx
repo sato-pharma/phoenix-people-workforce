@@ -9,6 +9,7 @@ import type { RecordConversationComment } from "@/lib/conversations/comments";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 /**
  * The record-level conversation thread — mounted on direct-order and marketing-request detail
@@ -126,9 +127,9 @@ export function RecordConversationThread({
       <p className="border-b border-slate-100 px-3 py-2 text-phx-2xs font-semibold text-slate-500">{note}</p>
       <div className="max-h-72 space-y-2 overflow-y-auto p-3">
         {!loaded ? (
-          <p className="text-xs font-semibold text-slate-400">Loading conversation…</p>
+          <LoadingLine className="text-xs font-semibold text-slate-400">Loading conversation…</LoadingLine>
         ) : comments.length === 0 ? (
-          <p className="text-xs font-semibold text-slate-400">No messages yet. Start the conversation below.</p>
+          <p className="text-xs font-semibold text-slate-500">No messages yet. Start the conversation below.</p>
         ) : (
           comments.map((comment) => (
             <div className="border border-slate-100 bg-slate-50 p-2.5" key={comment.id}>
@@ -139,7 +140,7 @@ export function RecordConversationThread({
                     <span className="ml-1 font-semibold text-slate-500">({comment.authorRole})</span>
                   ) : null}
                 </p>
-                <p className="shrink-0 whitespace-nowrap text-phx-2xs text-slate-400">
+                <p className="shrink-0 whitespace-nowrap text-phx-2xs text-slate-500">
                   {cairoDateTime(comment.createdAt)}
                 </p>
               </div>
@@ -158,7 +159,7 @@ export function RecordConversationThread({
           dir="auto"
           disabled={sending}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="Reply in this conversation…"
+          placeholder="Reply in this conversation"
           value={draft}
         />
         {error ? <p className="text-xs font-bold text-red-600">{error}</p> : null}

@@ -48,7 +48,7 @@ import {
   planningAreasForRegion,
   type PlanningOwner,
 } from "@/lib/weekly-planning/regions";
-import { cairoDate } from "@/lib/format/cairo-datetime";
+import { cairoDate, formatStableEnGb } from "@/lib/format/cairo-datetime";
 import {
   decisionActorLabel,
   planHeadingLabel,
@@ -106,6 +106,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminChipDepthClassName, adminControlDepthClassName, adminPanelDepthClassName, adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { askConfirm } from "@/components/ui/ask";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type PlansWorkspaceProps = {
@@ -419,7 +420,7 @@ const LEGEND_ACTIVITIES: EmployeePlanItemInput["activityType"][] = [
 function PlanActivityLegend({ showMarketingDoubleVisit = false }: { showMarketingDoubleVisit?: boolean }) {
   return (
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 border border-slate-200 bg-white px-3 py-2 ${adminSoftDepthClassName}`}>
-      <span className="whitespace-nowrap text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">Legend</span>
+      <span className="whitespace-nowrap text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">Legend</span>
       {LEGEND_ACTIVITIES.map((type) => (
         <span className="inline-flex items-center gap-1 whitespace-nowrap text-phx-xs font-bold text-slate-600" key={type}>
           <span className={`inline-block h-2 w-2 rounded-full ${activityAccent(type).dot}`} aria-hidden="true" />
@@ -707,11 +708,7 @@ function dateRange(startDate: string, endDate: string) {
 // CORRECT and must stay: it is what stops the calendar day being shifted by a zone offset. None of
 // these is an instant — do not "fix" them to Cairo.
 export function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(`${value}T00:00:00Z`));
+  return formatStableEnGb(new Date(`${value}T00:00:00Z`), { day: "2-digit", month: "short", timeZone: "UTC" });
 }
 
 function formatDayNumber(value: string) {
@@ -1167,7 +1164,7 @@ function PlanPeriodControl({
           disabled={disabled}
           id={`${idPrefix}-plan-week`}
           onChange={(event) => onAnchorChange(event.target.value)}
-          placeholder="Select a week…"
+          placeholder="Select a week"
           value={chosen ? period.periodStartDate : ""}
         >
           {weeklyPlanWeekOptions(anchorDate, workweek).map((weekStart) => {
@@ -1175,7 +1172,7 @@ function PlanPeriodControl({
             const planned = plannedWeekStarts.has(weekStart);
             return (
               <option data-tone={planned ? "planned" : undefined} key={weekStart} value={weekStart}>
-                {formatDate(optionPeriod.periodStartDate)} to {formatDate(optionPeriod.periodEndDate)} - {optionPeriod.periodKey}
+                {formatDate(optionPeriod.periodStartDate)} to {formatDate(optionPeriod.periodEndDate)}
                 {planned ? " · already planned" : ""}
               </option>
             );
@@ -1878,7 +1875,7 @@ export function PlansWorkspace({
   // untouched blank Office placeholder (no activity, area, objective, or notes),
   // confirm before sending it to the manager. Deliberately a soft nudge, not a
   // block — a genuine all-office week is valid, the user just clicks through.
-  function requestSubmit() {
+  async function requestSubmit() {
     // Defensive only: Save/Submit are disabled and an orange hint is shown until a week is picked
     // (needsWeekPick). No banner here — a disabled button is never clicked, and the error banner is
     // reserved for a failed action (tests/weekly-plan-error-banner-tone.test.ts).
@@ -1886,9 +1883,10 @@ export function PlansWorkspace({
     const allBlank = rows.length > 0 && rows.every(isUntouchedRow);
     if (
       allBlank &&
-      !window.confirm(
+      !(await askConfirm(
         "Every day in this plan is still a blank 'Office' placeholder: no activity, area, or notes have been added.\n\nSubmit it to your manager anyway?",
-      )
+        { title: "Empty plan", confirmLabel: "Submit anyway", cancelLabel: "Go back" },
+      ))
     ) {
       return;
     }
@@ -2032,7 +2030,7 @@ export function PlansWorkspace({
     resetRows(kind, nextAnchorDate);
   }
 
-  function onAnchorChange(value: string) {
+  async function onAnchorChange(value: string) {
     const nextAnchorDate = normalizeAnchorForKind(activeKind, value, workweek);
     if (activeKind === "weekly") {
       const picked = buildEmployeePlanPeriod("weekly", nextAnchorDate, workweek);
@@ -2045,9 +2043,10 @@ export function PlansWorkspace({
       // the plan is FLAGGED for review — never blocked. Cancelling keeps the previous choice.
       if (
         past &&
-        !window.confirm(
+        !(await askConfirm(
           `The week ${formatDate(picked.periodStartDate)} to ${formatDate(picked.periodEndDate)} has already started or passed.\n\nFile the plan for that earlier week anyway? It will be flagged as an off-window plan for your manager and HR to see.`,
-        )
+          { title: "Earlier week", confirmLabel: "File it anyway", cancelLabel: "Pick another week" },
+        ))
       ) {
         return;
       }
@@ -2077,7 +2076,7 @@ export function PlansWorkspace({
 
   const schemaBanner = !workspace.schemaReady ? (
     <div className="border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-800">
-      Planning database migration is not applied yet.
+      Planning is not available yet.
     </div>
   ) : null;
 
@@ -2165,7 +2164,7 @@ export function PlansWorkspace({
             </button>
           ) : null}
           {untouchedCount > 0 ? (
-            <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-slate-200 bg-slate-50 px-2 py-1 text-phx-xs font-bold text-slate-500 ${adminChipDepthClassName}`}>
+            <span className={`inline-flex items-center gap-1 rounded-sm border border-slate-200 bg-slate-50 px-2 py-1 text-phx-xs font-bold text-slate-500 ${adminChipDepthClassName}`}>
               {untouchedCount} day{untouchedCount === 1 ? "" : "s"} still empty
             </span>
           ) : null}
@@ -2186,7 +2185,7 @@ export function PlansWorkspace({
       {nationalVacationWarnings.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 border border-amber-200 bg-amber-50 px-3 py-2">
           <TriangleAlert className="h-4 w-4 shrink-0 text-amber-600" />
-          <span className="whitespace-nowrap text-xs font-bold text-amber-800">
+          <span className="text-xs font-bold text-amber-800">
             Not on the official holiday calendar — double-check:
           </span>
           {nationalVacationWarnings.map((label) => (
@@ -2244,7 +2243,7 @@ export function PlansWorkspace({
             <div className="min-w-0">
               <h2 className="whitespace-nowrap text-lg font-black text-slate-900">{compactHeaderTitle}</h2>
               <p className="mt-0.5 text-xs font-semibold text-slate-500">
-                {formatDate(period.periodStartDate)} – {formatDate(period.periodEndDate)} · {period.periodKey}
+                {formatDate(period.periodStartDate)} to {formatDate(period.periodEndDate)}
               </p>
             </div>
             <span
@@ -2481,7 +2480,7 @@ export function PlansWorkspace({
                   variant="secondary"
                 >
                   <Pencil className="mr-2 h-4 w-4" />
-                  Request to Edit
+                  Request to edit
                 </Button>
               ) : (
                 <>
@@ -2585,7 +2584,7 @@ export function PlansWorkspace({
                     : "Monthly plan table"}
               </h2>
               <p className="mt-1 text-sm font-semibold text-slate-500">
-                {formatDate(period.periodStartDate)} to {formatDate(period.periodEndDate)} - {period.periodKey}
+                {formatDate(period.periodStartDate)} to {formatDate(period.periodEndDate)}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -2630,7 +2629,7 @@ export function PlansWorkspace({
               />
               {!needsWeekPick ? (
                 <span className="inline-flex h-10 items-center rounded-sm border border-slate-200 bg-white px-3 text-sm font-black text-slate-700 shadow-sm">
-                  {period.periodKey}
+                  {formatDate(period.periodStartDate)} to {formatDate(period.periodEndDate)}
                 </span>
               ) : null}
               {periodLocked && workspace.canSubmitPlans ? (
@@ -2846,7 +2845,7 @@ export function PlansWorkspace({
                                       </span>
                                     </span>
                                     <div className="min-w-0">
-                                      <p className="text-phx-xs font-black uppercase tracking-[0.12em] text-slate-400">
+                                      <p className="text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">
                                         Plan day
                                       </p>
                                       <p className="mt-1 text-sm font-black text-slate-900">Day {groupIndex + 1}</p>
@@ -2881,7 +2880,7 @@ export function PlansWorkspace({
                                         className={`${tableInputClass} mt-1 normal-case tracking-normal`}
                                         disabled={!canEdit}
                                         onChange={(e) => updateDayNotes(group.activityDate, e.target.value)}
-                                        placeholder="Notes for this day..."
+                                        placeholder="Notes for this day"
                                         value={group.dayNote}
                                       />
                                     </label>
@@ -3128,7 +3127,7 @@ export function PlansWorkspace({
                     variant="secondary"
                   >
                     <Pencil className="mr-2 h-4 w-4" />
-                    Request to Edit
+                    Request to edit
                   </Button>
                 ) : null}
                 {plan && workspace.canMovePlanPeriod ? (
@@ -3257,7 +3256,7 @@ function WorkflowTimeline({ status }: { status: EmployeePlanStatus }) {
 
   return (
     <div className="border border-slate-200 bg-white p-3 shadow-sm">
-      <div className="flex items-center gap-1 overflow-x-auto">
+      <div className="flex flex-wrap items-center gap-1">
         {TIMELINE_STEPS.map((step, index) => {
           const done = index <= reached && !alt;
           const current = index === reached && !alt;
@@ -3293,8 +3292,8 @@ function WorkflowTimeline({ status }: { status: EmployeePlanStatus }) {
 function InfoChip({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-sm border border-slate-200 bg-white px-3 py-2 shadow-[0_12px_28px_rgba(15,23,42,0.07)]">
-      <span className="block text-phx-sm font-bold uppercase tracking-[0.1em] text-slate-400">{label}</span>
-      <span className="mt-0.5 block whitespace-nowrap text-xs font-black text-slate-700">{value}</span>
+      <span className="block text-phx-sm font-bold uppercase tracking-[0.1em] text-slate-500">{label}</span>
+      <span className="mt-0.5 block break-words text-xs font-black text-slate-700">{value}</span>
     </div>
   );
 }
@@ -3681,7 +3680,7 @@ function RowEditSheet({
               className={cn(phxTextareaClassName, "min-h-20")}
               disabled={!canEdit}
               onChange={(e) => onDayNote(e.target.value)}
-              placeholder="Notes for this day..."
+              placeholder="Notes for this day"
               value={dayNote}
             />
           </Field>
@@ -3942,7 +3941,7 @@ function VisitDetailsModal({
         {/* Header */}
         <div className="flex items-center justify-between bg-slate-900 px-4 py-3">
           <div>
-            <h2 className="text-sm font-black uppercase tracking-wide text-white">Fill Visit Details</h2>
+            <h2 className="text-sm font-black uppercase tracking-wide text-white">Fill visit details</h2>
             <p className="text-phx-xs text-slate-400">
               {planHeadingLabel(plan.planKind, plan.periodStartDate, plan.periodEndDate)} — required by your manager
             </p>
@@ -4025,7 +4024,7 @@ function VisitDetailsModal({
                         <input
                           className={cin}
                           onChange={(e) => updateEntry(item.id, entry.key, "objective", e.target.value)}
-                          placeholder="Product introduction, follow-up…"
+                          placeholder="Product introduction, follow-up"
                           value={entry.objective}
                         />
                       </div>
@@ -4056,7 +4055,7 @@ function VisitDetailsModal({
           </button>
           <Button disabled={!allFilled || isSubmitting} onClick={handleSubmit}>
             <Send className="mr-2 h-4 w-4" />
-            {isSubmitting ? "Submitting…" : "Submit Visit Details"}
+            {isSubmitting ? "Submitting…" : "Submit visit details"}
           </Button>
         </div>
       </div>
@@ -4129,7 +4128,7 @@ function QueueCard({
                 type="button"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Fill Visit Details
+                Fill visit details
               </button>
             )}
           </div>
@@ -4285,7 +4284,7 @@ function ReviewCard({
                   <>
                     <Button disabled={isPending} onClick={() => onDecision(p.id, "approve")}>
                       <CheckCircle2 className="mr-2 h-4 w-4" />
-                      Approve Edit
+                      Approve edit
                     </Button>
                     <Button
                       disabled={isPending}
@@ -4310,7 +4309,7 @@ function ReviewCard({
                         variant="secondary"
                       >
                         <FileText className="mr-2 h-4 w-4" />
-                        Request Visit Details
+                        Request visit details
                       </Button>
                     )}
                     <Button

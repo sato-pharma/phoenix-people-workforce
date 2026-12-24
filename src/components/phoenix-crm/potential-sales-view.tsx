@@ -879,7 +879,7 @@ export function PotentialSalesView({ page }: { page: PotentialSalesPage }) {
           ) : null}
           <form className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end lg:col-span-2" onSubmit={search}>
             <div className="min-w-0 flex-1">
-              <CrmSearchField id="potential-sales-find" label="Find" onChange={setTyped} placeholder="A customer, a rep, an area or a pharmacy" value={typed} />
+              <CrmSearchField id="potential-sales-find" label="Find" onChange={setTyped} placeholder={reps.length > 1 ? "Customer, rep, area or pharmacy" : "Customer or pharmacy"} value={typed} />
             </div>
             <div className="flex gap-2">
               <CrmButton className="min-w-28 flex-1 sm:flex-none" type="submit" variant="primary">

@@ -46,6 +46,7 @@ import {
   mergeVisitCountSplits,
   pharmacyTileFigure,
 } from "@/lib/crm/visit-count-buckets";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
 import { cn } from "@/lib/utils";
 
@@ -456,7 +457,7 @@ export function RepBusinessReview({
       ) : null}
 
       <p className="px-1 text-phx-xs font-semibold leading-5 text-slate-400">
-        My territory is resolved from the live organogram, read {mapGeneratedAt.slice(0, 10)}. Figures are the actuals
+        My territory is read from the live organogram on {cairoDate(mapGeneratedAt)}. Figures are the actuals
         for {windowLabel} and are not restated when a seat changes hands.
       </p>
     </div>

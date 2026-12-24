@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { History, Loader2, RefreshCw } from "lucide-react";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 // Collapsible "who changed what, when" panel for the distributor column editors. Reads the dedicated
 // source_of_sales_mapping_audit trail via /api/sales/mapping-audit (best-effort; empty state if absent).
@@ -21,7 +22,7 @@ const ACTION_LABEL: Record<string, string> = { add: "created", edit: "saved", de
 function when(iso: string): string {
   if (!iso) return "";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("en-US");
 }
 
 export function MappingAuditHistory({ entityType, distributorCode }: { entityType: string; distributorCode?: string | null }) {
@@ -70,7 +71,7 @@ export function MappingAuditHistory({ entityType, distributorCode }: { entityTyp
       {open ? (
         <div className="border-t border-phx-line">
           {loading ? (
-            <p className="px-3 py-3 text-xs text-phx-ink-faint">Loading…</p>
+            <LoadingLine className="px-3 py-3 text-xs text-phx-ink-faint">Loading…</LoadingLine>
           ) : entries.length === 0 ? (
             <p className="px-3 py-3 text-xs text-phx-ink-faint">No changes recorded yet.</p>
           ) : (

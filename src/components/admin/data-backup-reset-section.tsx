@@ -13,6 +13,7 @@ import {
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { AlertTriangle } from "lucide-react";
 
 const REQUIRED_CONFIRMATION = "CONFIRM DELETE";
 
@@ -100,7 +101,7 @@ export function DataBackupResetSection() {
         </div>
       )}
       <div className="flex items-start gap-3 border border-amber-300 bg-amber-50 p-4">
-        <span className="mt-0.5 text-lg leading-none text-amber-600">⚠</span>
+        <AlertTriangle aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
         <div className="space-y-1 text-sm text-amber-800">
           <p className="font-semibold">Irreversible operation — download the backup FIRST</p>
           <p>
@@ -169,7 +170,7 @@ export function DataBackupResetSection() {
                         onClick={() => executeReset(mod)}
                         type="button"
                       >
-                        {state.status === "loading" ? "Deleting…" : "Delete Now"}
+                        {state.status === "loading" ? "Deleting…" : "Delete now"}
                       </button>
                       <button
                         className="flex-1 border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-500"
@@ -206,7 +207,7 @@ export function DataBackupResetSection() {
             onClick={() => startConfirm("all")}
             type="button"
           >
-            Reset All Modules
+            Reset all modules
           </button>
         ) : (
           <div className="max-w-sm space-y-2">
@@ -228,7 +229,7 @@ export function DataBackupResetSection() {
                 onClick={() => executeReset("all")}
                 type="button"
               >
-                {state.status === "loading" ? "Deleting…" : "Delete All — Confirm"}
+                {state.status === "loading" ? "Deleting…" : "Delete all, I am sure"}
               </button>
               <button
                 className="border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-500"
@@ -247,13 +248,13 @@ export function DataBackupResetSection() {
         <div className="border border-green-300 bg-green-50 p-4">
           <p className="mb-2 text-sm font-semibold text-green-800">
             {state.completed
-              ? `Reset complete — ${state.totalDeleted.toLocaleString()} rows deleted across ${state.tables.length} tables`
-              : `Reset stopped early — ${state.totalDeleted.toLocaleString()} rows deleted across ${state.tables.length} tables, ${state.remaining.toLocaleString()} batches still to go. Run it again to finish.`}
+              ? `Reset complete — ${state.totalDeleted.toLocaleString("en-US")} rows deleted across ${state.tables.length} tables`
+              : `Reset stopped early — ${state.totalDeleted.toLocaleString("en-US")} rows deleted across ${state.tables.length} tables, ${state.remaining.toLocaleString("en-US")} batches still to go. Run it again to finish.`}
           </p>
           <div className="space-y-0.5">
             {state.tables.map((t) => (
               <p key={t.table} className="font-mono text-xs text-green-700">
-                {t.table}: {t.deleted.toLocaleString()} rows deleted
+                {t.table}: {t.deleted.toLocaleString("en-US")} rows deleted
               </p>
             ))}
           </div>
@@ -263,8 +264,8 @@ export function DataBackupResetSection() {
               {state.kept.map((note) => (
                 <p key={note.table} className="text-xs text-slate-600">
                   <span className="font-mono">{note.table}</span>
-                  {typeof note.batches === "number" ? ` — ${note.batches.toLocaleString()} batches` : ""}
-                  {typeof note.rows === "number" ? ` (${note.rows.toLocaleString()} rows)` : ""}
+                  {typeof note.batches === "number" ? ` — ${note.batches.toLocaleString("en-US")} batches` : ""}
+                  {typeof note.rows === "number" ? ` (${note.rows.toLocaleString("en-US")} rows)` : ""}
                   {" — "}
                   {note.reason}
                 </p>

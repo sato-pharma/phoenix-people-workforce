@@ -8,6 +8,7 @@ import { phxFieldClassName, phxTextareaClassName } from "@/components/ui/form-to
 import { systemUiText } from "@/config/system-settings";
 import { askForDesktopMailAlerts } from "@/hooks/use-personal-mailbox-alerts";
 import { cn } from "@/lib/utils";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 
 /**
  * The messages panel's BODY: the "Phoenix messages" and "My email" tabs, the inbox list and the
@@ -70,13 +71,7 @@ export type InternalMessagesTab = "internal" | "email";
 function formatMessageTime(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Now";
-  return new Intl.DateTimeFormat("en-US", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-    timeZone: "Africa/Cairo",
-  }).format(date);
+  return cairoDayMonthTime12h(value);
 }
 
 function emailStatusText(status: InternalEmailStatus, error: string | null) {
@@ -147,7 +142,7 @@ export function InternalMessagesPanel({
               "flex-1 border-b-2 px-4 py-2.5 text-xs font-black uppercase tracking-[0.12em]",
               tab === key
                 ? "border-phx-accent text-phx-accent-press"
-                : cn("border-transparent", isAdminMode ? "text-phx-ink-faint hover:bg-[#111111]" : "text-phx-ink-soft hover:bg-phx-paper"),
+                : cn("border-transparent", isAdminMode ? "text-[color:var(--phx-pale-on-dark)] hover:bg-[#111111]" : "text-phx-ink-soft hover:bg-phx-paper"),
             )}
             key={key}
             onClick={() => {
@@ -160,7 +155,7 @@ export function InternalMessagesPanel({
           >
             {label}
             {key === "email" && emailUnread ? (
-              <span className="ml-2 inline-flex items-center bg-phx-accent px-1.5 py-0.5 align-middle text-phx-3xs font-black tracking-normal text-white">
+              <span className="ml-2 inline-flex items-center bg-orange-600 px-1.5 py-0.5 align-middle text-phx-3xs font-black tracking-normal text-white">
                 {emailUnread.toLocaleString("en-US")}
               </span>
             ) : null}
@@ -175,13 +170,13 @@ export function InternalMessagesPanel({
           <div className={cn("flex items-start justify-between gap-3 border-b px-4 py-3", isAdminMode ? "border-[#333333]" : "border-phx-line")}>
             <div>
               <p className={cn("text-sm font-black", isAdminMode ? "text-white" : "text-phx-ink")}>Internal Messages</p>
-              <p className={cn("mt-1 text-xs", isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft")}>
+              <p className={cn("mt-1 text-xs", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft")}>
                 Inbox and sent messages for this account.
               </p>
             </div>
             <button
               aria-label="Refresh messages"
-              className={cn("flex h-8 w-8 items-center justify-center rounded", isAdminMode ? "text-phx-ink-faint hover:bg-[#111111]" : "text-phx-ink-soft hover:bg-phx-paper")}
+              className={cn("flex h-8 w-8 items-center justify-center rounded", isAdminMode ? "text-[color:var(--phx-pale-on-dark)] hover:bg-[#111111]" : "text-phx-ink-soft hover:bg-phx-paper")}
               onClick={() => void onRefresh()}
               type="button"
             >
@@ -205,14 +200,14 @@ export function InternalMessagesPanel({
               <span className="rounded bg-phx-accent-soft px-2.5 py-1 text-phx-2xs font-black uppercase tracking-[0.12em] text-phx-accent-press">
                 Inbox {inboxMessages.length}
               </span>
-              <span className={cn("rounded px-2.5 py-1 text-phx-2xs font-black uppercase tracking-[0.12em]", isAdminMode ? "bg-[#111111] text-phx-ink-faint" : "bg-phx-paper text-phx-ink-soft")}>
+              <span className={cn("rounded px-2.5 py-1 text-phx-2xs font-black uppercase tracking-[0.12em]", isAdminMode ? "bg-[#111111] text-[color:var(--phx-pale-on-dark)]" : "bg-phx-paper text-phx-ink-soft")}>
                 Sent {sentMessages.length}
               </span>
             </div>
 
             {messages.length === 0 ? (
-              <div className={cn("rounded px-4 py-8 text-center text-sm", isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft")}>
-                {loading ? "Loading messages..." : "No internal messages yet."}
+              <div className={cn("rounded px-4 py-8 text-center text-sm", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft")}>
+                {loading ? "Loading messages…" : "No internal messages yet."}
               </div>
             ) : (
               <div className="space-y-2">
@@ -230,7 +225,7 @@ export function InternalMessagesPanel({
                             long subject slid the whole list sideways — on a phone's narrow
                             column, most subjects. */}
                         <p className={cn("break-words text-sm font-black", isAdminMode ? "text-white" : "text-phx-ink")}>{message.subject}</p>
-                        <p className={cn("mt-1 text-xs", isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft")}>
+                        <p className={cn("mt-1 text-xs", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft")}>
                           {message.direction === "inbox" ? `From ${message.sender.name}` : `To ${message.recipient.name}`}
                         </p>
                       </div>
@@ -241,7 +236,7 @@ export function InternalMessagesPanel({
                     {/* The whole body, wrapped — never clamped to two lines behind an ellipsis. */}
                     <p className={cn("mt-2 break-words text-xs leading-5", isAdminMode ? "text-phx-line-strong" : "text-phx-ink-2")}>{message.body}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-phx-xs">
-                      <span className={isAdminMode ? "text-phx-ink-soft" : "text-phx-ink-faint"}>{formatMessageTime(message.createdAt)}</span>
+                      <span className={isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-faint"}>{formatMessageTime(message.createdAt)}</span>
                       <span className={cn("inline-flex items-center gap-1 rounded px-2 py-0.5 font-bold", message.emailStatus === "sent" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600")}>
                         {message.emailStatus === "sent" ? <CheckCircle2 className="h-3 w-3" /> : message.emailStatus === "failed" ? <XCircle className="h-3 w-3" /> : null}
                         {emailStatusText(message.emailStatus, message.emailError)}
@@ -256,13 +251,13 @@ export function InternalMessagesPanel({
 
         <section className="p-4">
           <p className={cn("text-sm font-black", isAdminMode ? "text-white" : "text-phx-ink")}>Send Message</p>
-          <p className={cn("mt-1 text-xs", isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft")}>
+          <p className={cn("mt-1 text-xs", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft")}>
             {systemUiText.internalMessageComposerDescription}
           </p>
 
           <div className="mt-4 space-y-3">
             <label className="block">
-              <span className={cn("mb-1 block text-phx-2xs font-black uppercase tracking-[0.12em]", isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft")}>Recipient</span>
+              <span className={cn("mb-1 block text-phx-2xs font-black uppercase tracking-[0.12em]", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft")}>Recipient</span>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-phx-ink-faint" />
                 <input
@@ -297,7 +292,7 @@ export function InternalMessagesPanel({
             </label>
 
             <label className="block">
-              <span className={cn("mb-1 block text-phx-2xs font-black uppercase tracking-[0.12em]", isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft")}>Subject</span>
+              <span className={cn("mb-1 block text-phx-2xs font-black uppercase tracking-[0.12em]", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft")}>Subject</span>
               <input
                 className={cn(phxFieldClassName, "w-full", isAdminMode ? "border-[#333333] bg-[#0B0B0B] text-white focus:border-phx-accent" : "border-phx-line bg-white text-phx-ink focus:border-phx-accent-line")}
                 onChange={(event) => onFormChange((current) => ({ ...current, subject: event.target.value }))}
@@ -307,11 +302,11 @@ export function InternalMessagesPanel({
             </label>
 
             <label className="block">
-              <span className={cn("mb-1 block text-phx-2xs font-black uppercase tracking-[0.12em]", isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft")}>Message</span>
+              <span className={cn("mb-1 block text-phx-2xs font-black uppercase tracking-[0.12em]", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft")}>Message</span>
               <textarea
                 className={cn(phxTextareaClassName, "min-h-28 w-full leading-6", isAdminMode ? "border-[#333333] bg-[#0B0B0B] text-white focus:border-phx-accent" : "border-phx-line bg-white text-phx-ink focus:border-phx-accent-line")}
                 onChange={(event) => onFormChange((current) => ({ ...current, body: event.target.value }))}
-                placeholder="Write the internal message..."
+                placeholder="Write the internal message"
                 value={form.body}
               />
             </label>
@@ -327,13 +322,13 @@ export function InternalMessagesPanel({
             </label>
 
             <button
-              className="inline-flex h-10 w-full items-center justify-center rounded bg-phx-accent px-4 text-sm font-black text-white transition hover:bg-phx-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-10 w-full items-center justify-center rounded bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
               disabled={sending}
               onClick={() => void onSend()}
               type="button"
             >
               {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-              Send Message
+              Send message
             </button>
           </div>
         </section>

@@ -1,3 +1,5 @@
+import { plural } from "@/lib/format/plural";
+
 // Org structure — a sales manager is recorded against his REGION, never against one of his
 // own rep areas.
 //
@@ -308,9 +310,9 @@ export function describeManagerAreaDrift(findings: readonly ManagerAreaFinding[]
   const missingArea = count("region_has_no_area_row");
   const missingTeam = count("region_has_no_team_row");
   const parts: string[] = [];
-  if (areaDrift > 0) parts.push(`${areaDrift} manager(s) recorded against a rep area instead of their region`);
-  if (teamDrift > 0) parts.push(`${teamDrift} manager(s) on a team that hangs off a rep area`);
-  if (missingArea > 0) parts.push(`${missingArea} region(s) with no area row to point at`);
-  if (missingTeam > 0) parts.push(`${missingTeam} region(s) with no team on their own area`);
+  if (areaDrift > 0) parts.push(`${areaDrift} ${plural(areaDrift, "manager")} recorded against a rep area instead of their region`);
+  if (teamDrift > 0) parts.push(`${teamDrift} ${plural(teamDrift, "manager")} on a team that hangs off a rep area`);
+  if (missingArea > 0) parts.push(`${missingArea} ${plural(missingArea, "region")} with no area row to point at`);
+  if (missingTeam > 0) parts.push(`${missingTeam} ${plural(missingTeam, "region")} with no team on their own area`);
   return `Manager geography: ${parts.join("; ")}.`;
 }

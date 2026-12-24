@@ -189,7 +189,7 @@ export function DirectOrderCapsManager({
       <section className={`border border-slate-200 bg-white p-4 ${adminSoftDepthClassName}`}>
         <h3 className="mb-3 text-phx-xs font-black uppercase tracking-wider text-slate-500">Per-product cap overrides</h3>
         <PortalResponsiveDataList
-          empty={<p className="px-2 py-3 text-sm text-slate-400">No per-product overrides — every product uses the global caps.</p>}
+          empty={<p className="px-2 py-3 text-sm text-slate-500">No per-product overrides — every product uses the global caps.</p>}
           getKey={(r) => r.productCode}
           items={overrides}
           renderCard={(r) => (
@@ -283,13 +283,13 @@ export function DirectOrderCapsManager({
               className={cn(phxFieldClassName, "w-56")}
               value={productFilter}
               onChange={(e) => setProductFilter(e.target.value)}
-              placeholder="Product name…"
+              placeholder="Product name"
             />
           </label>
         </div>
 
         <PortalResponsiveDataList
-          empty={<p className="px-2 py-3 text-sm text-slate-400">No product matches “{productFilter}”.</p>}
+          empty={<p className="px-2 py-3 text-sm text-slate-500">No product matches “{productFilter}”.</p>}
           getKey={(p) => p.productCode}
           items={visibleProducts}
           renderCard={(p) => (

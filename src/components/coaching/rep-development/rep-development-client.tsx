@@ -23,6 +23,7 @@ import type { PlanRow } from "@/lib/coaching/rep-development/calculations";
 import type { RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
 import type { CompetencyLevel } from "@/lib/coaching/rep-development/vocabulary";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 export type RepDevelopmentSave = (
@@ -50,7 +51,7 @@ export function useRepDevelopmentSave(repHrId: string, year: number) {
           method: "POST",
         });
         const body = (await response.json().catch(() => ({}))) as { data?: RepDevelopmentRecord; error?: string };
-        if (!response.ok || !body.data) throw new Error(body.error ?? "The form could not be saved.");
+        if (!response.ok || !body.data) throw new Error(replyMessage(body, "The form could not be saved."));
         router.refresh();
         return body.data;
       } catch (cause) {

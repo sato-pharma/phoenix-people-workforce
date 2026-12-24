@@ -82,7 +82,7 @@ export default async function BrickCoveragePage({ searchParams }: PageProps) {
   if (!board || !tree) {
     return (
       <div className="border border-rose-200 bg-rose-50 px-5 py-4">
-        <p className="text-sm font-bold text-rose-800">Brick coverage could not load.</p>
+        <h1 className="text-sm font-bold text-rose-800">Brick coverage could not load.</h1>
         <p className="mt-1 text-xs text-rose-700">{loadError}</p>
       </div>
     );
@@ -90,6 +90,7 @@ export default async function BrickCoveragePage({ searchParams }: PageProps) {
 
   return (
     <>
+      <h1 className="sr-only">Brick coverage</h1>
       {board.salesWithheld ? (
         <div className="mb-4 border border-amber-200 bg-amber-50 px-5 py-3">
           <p className="text-xs font-semibold text-amber-900">

@@ -26,6 +26,7 @@
 
 import { isCompanyAddress } from "@/lib/new-hire-mailbox/address";
 import type { MailboxOffboardingTask } from "@/lib/mailbox-offboarding/types";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 /**
  * The actor every robot write is recorded under.
@@ -63,7 +64,7 @@ export const ROBOT_MIN_DAYS_OVERDUE = 1;
  * deletion. The grace window the owner asked for: reset now, delete after N days.
  *
  * 🔴 "DUE" MEANS A PERSON IS TOLD. PHOENIX DELETES NO MAILBOX (owner, 23 Dec 2026: no automated deletion;
- * 24 Dec 2026: "Make it a list"). The Super Admin gets the names once a week and deletes them himself:
+ * 24 Dec 2026: "Make it a list"). The Super Admin gets the names and deletes them himself:
  * src/lib/turbify/mailboxes-due-for-deletion.ts.
  *
  * 🔴 THE CLOCK STARTS AT THE RESET, NOT AT THE LAST WORKING DATE. A task can sit un-reset for
@@ -71,11 +72,12 @@ export const ROBOT_MIN_DAYS_OVERDUE = 1;
  * date would put a long-idle mailbox on the list the same week it was reset — no real window for
  * anybody to object. Measuring from the reset guarantees the full N days, whatever the backlog.
  *
- * Turbify's own delete screen says it permanently deletes every message, and this company keeps no mail
- * backup. Thirty days is long enough that a wrongly-reset working employee, or a leaver who comes back,
- * is noticed and the reset undone before anything is lost.
+ * SEVEN DAYS, HIS CHOICE (24 Dec 2026; it was thirty). A reset does not disconnect a phone that is already
+ * set up, and nothing but deleting the mailbox does (clear-app-passwords.ts), so every day here is a day a
+ * leaver can still read company email. A week is what is left to notice a wrong reset or save an email:
+ * Turbify's delete screen says it permanently deletes every message, and this company keeps no mail backup.
  */
-export const ROBOT_MIN_DAYS_BEFORE_DELETE = 30;
+export const ROBOT_MIN_DAYS_BEFORE_DELETE = 7;
 
 /**
  * The most mailboxes one run may RESET.
@@ -262,7 +264,7 @@ export function evaluateRevocationSafety(input: RobotSafetyInput): RobotSafetyVe
     return {
       allowed: false,
       refusal: "too_recent",
-      detail: `${employee.displayName}'s last working date is ${employee.lastWorkingDate} on the employee master and ${task.lastWorkingDate} on this task; the robot waits ${ROBOT_MIN_DAYS_OVERDUE} full day after the later one.`,
+      detail: `${employee.displayName}'s last working date is ${cairoDate(employee.lastWorkingDate)} on the employee master and ${cairoDate(task.lastWorkingDate)} on this task; the robot waits ${ROBOT_MIN_DAYS_OVERDUE} full day after the later one.`,
     };
   }
 
@@ -319,7 +321,7 @@ function dateOnly(iso: string | null): string {
  *
  * Layered on top of `evaluateRevocationSafety` so the base gates run FIRST, for the deletion list as
  * well as for a reset — the address, the live leaver status and the recycled-address check all run
- * again 30 days later, because by then the address could have been handed to a new hire. A list that
+ * again after the wait, because by then the address could have been handed to a new hire. A list that
  * skipped them would ask the owner to delete a working employee's mailbox.
  *
  * Once the base gates pass:

@@ -24,6 +24,8 @@ import {
 } from "@/components/recruitment/recruitment-premium";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { formatDurationMonths, type CvExperienceStatus } from "@/lib/cv/cv-database";
 import {
   CV_LIBRARY_BLANK,
@@ -42,6 +44,7 @@ import {
   type GradeFilter,
   type GraduationBucket,
 } from "@/lib/cv/cv-library";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 import type { BackgroundOutcome } from "@/lib/recruitment/candidate-background";
 import {
   candidateRegionCodes,
@@ -153,8 +156,9 @@ function ScreeningAnswersCell({ row }: { row: CvLibraryRow }) {
   if (row.screeningAnswers.length === 0) return <td className={cellClassName} />;
   return (
     <td className={cellClassName}>
-      {row.screeningAnswers.map((entry) => (
-        <div className="mb-1.5 last:mb-0" key={entry.label}>
+      {/* Two questions can carry the same wording (a retired one and its replacement), so the wording is no key. */}
+      {row.screeningAnswers.map((entry, index) => (
+        <div className="mb-1.5 last:mb-0" key={index}>
           <div className="break-words text-phx-2xs font-bold uppercase tracking-wider text-slate-400">
             {entry.label}
           </div>
@@ -298,6 +302,9 @@ function filterButtonClassName(active: boolean) {
 const selectClassName =
   phxSelectClassName;
 
+/** One page of the list. The whole pool on one screen was a page 185,000 pixels tall. */
+const PAGE_SIZE = 50;
+
 export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
   const [query, setQuery] = React.useState("");
   const [experienceFilter, setExperienceFilter] = React.useState<ExperienceFilter>("all");
@@ -398,6 +405,8 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
     });
   }, [backgroundFilter, experienceBand, experienceFilter, governorate, gradeFilter, graduationFilter, query, regionFilter, roleFilter, rows]);
 
+  const [paged, markTop] = usePagedList(filteredRows, PAGE_SIZE);
+
   const hasActiveFilters = Boolean(
     query ||
       experienceFilter !== "all" ||
@@ -433,7 +442,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
             variant="secondary"
           >
             <Download className="mr-2 h-3.5 w-3.5" />
-            Download what is on screen
+            {hasActiveFilters ? "Download the filtered list" : "Download the full list"}
           </Button>
         }
         badges={
@@ -494,18 +503,20 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
         title="Find someone"
       >
         <div className="p-4">
-        <div className={cn(recruitmentToolbarClassName, "grid lg:grid-cols-[1.4fr_auto] lg:items-center")}>
-          <label className="relative block">
-            <span className="sr-only">Search the CV database</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-phx-ink-soft" />
-            <Input
-              className="pl-9"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search name, role, employer, university, area..."
-              value={query}
-            />
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
+        {/* The search and the experience tray share a line; the seven choices are a grid under them. They used to sit in
+            an `auto` column beside the search: seven full-width selects took all of it and left the search box 40px. */}
+        <div className={cn(recruitmentToolbarClassName, "grid gap-3")}>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="relative block min-w-0 flex-1 basis-72">
+              <span className="sr-only">Search the CV database</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-phx-ink-soft" />
+              <Input
+                className="pl-9"
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search name, role, employer, university, area"
+                value={query}
+              />
+            </label>
             <div
               aria-label="Medical sales experience"
               className={cn("flex flex-wrap gap-1 border border-slate-200 bg-slate-100/80 p-1", adminRecessedDepthClassName)}
@@ -530,6 +541,8 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
                 </button>
               ))}
             </div>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             <label className="sr-only" htmlFor="cv-database-role">
               Role
             </label>
@@ -672,12 +685,13 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
               adminChipDepthClassName,
             )}
           >
-            {filteredRows.length} of {rows.length} shown
+            {filteredRows.length === rows.length ? `${rows.length} in all` : `${filteredRows.length} of ${rows.length} match`}
           </span>
         }
         description="The same candidates as the Recruitment pool. Open one to read the CV and its extracted fields."
         title="Candidate records"
       >
+        <div className="scroll-mt-28" ref={markTop} />
         <PortalResponsiveDataList
           empty={
             <RecruitmentEmptyState
@@ -691,16 +705,17 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
             />
           }
           getKey={(row) => row.id}
-          items={filteredRows}
+          items={paged.rows}
           renderCard={(row) => (
             <PortalRecordCard
               accent={experienceCardAccent(row.medicalSales)}
-              meta={`CV received ${emptyText(row.receivedOn)}`}
+              meta={`CV received ${cairoDate(row.receivedOn)}`}
               status={
                 <RecruitmentPill tone={experiencePillTone(row.medicalSales)}>{experienceLabel(row.medicalSales)}</RecruitmentPill>
               }
               title={emptyText(row.name)}
             >
+              {/* A phone card names only what the CV holds: a box for every fact it lacks doubled its height. */}
               <PortalRecordFields
                 fields={[
                   { label: "Current role", value: emptyText(row.currentJobTitle) },
@@ -714,7 +729,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
                   { label: "Governorate", value: emptyText(row.governorate) },
                   { label: "CV file", value: emptyText(row.cvFileName) },
                   ...row.screeningAnswers.map((entry) => ({ label: entry.label, value: entry.answer })),
-                ]}
+                ].filter((field) => field.value !== CV_LIBRARY_BLANK)}
               />
             </PortalRecordCard>
           )}
@@ -755,7 +770,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-phx-line">
-                {filteredRows.map((row) => (
+                {paged.rows.map((row) => (
                   <tr className="transition-colors hover:bg-phx-paper" key={row.id}>
                     <td className={cellClassName}>
                       <Link
@@ -765,7 +780,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
                         {emptyText(row.name)}
                       </Link>
                       <div className="mt-0.5 break-words text-phx-xs text-slate-500">
-                        {`CV received ${emptyText(row.receivedOn)}`}
+                        {`CV received ${cairoDate(row.receivedOn)}`}
                       </div>
                       {row.cvFileName ? (
                         <div className="mt-0.5 break-words text-phx-xs text-slate-500">
@@ -820,6 +835,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
             </PortalDesktopTable>
           )}
         />
+        <PaginationControls {...paged.controls} />
       </AdminTableShell>
     </div>
   );

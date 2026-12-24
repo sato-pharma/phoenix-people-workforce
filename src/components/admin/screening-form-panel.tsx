@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { CheckTile, FormField } from "@/components/ui/form-kit";
 import { phxFieldClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   SCREENING_FORM_WORDS,
   screeningFormWordProblem,
@@ -49,7 +50,7 @@ export function ScreeningFormPanel({ initialSettings }: Props) {
         error?: string;
         message?: string;
       };
-      if (!response.ok || !json.settings) throw new Error(json.message ?? json.error ?? `HTTP ${response.status}`);
+      if (!response.ok || !json.settings) throw new Error(replyMessage(json, `Phoenix could not do this just now (${response.status}). Try again.`));
       setEnabled(json.settings.whatsAppFormEnabled);
       if (which === "words") {
         setSaved(json.settings.whatsAppFormWords);

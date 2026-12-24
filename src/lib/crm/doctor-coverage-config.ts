@@ -22,6 +22,7 @@ import { writeAuditLog } from "@/lib/admin/audit";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { normalizeHrIdForAccess } from "@/lib/hr-id";
 import type { CrmContactKind } from "@/lib/crm/contact-taxonomy";
+import { plural } from "@/lib/format/plural";
 
 export type DoctorCoverageGradeTier = "A" | "B" | "C";
 /** Scored kinds only — `unclassified` is never scored, by construction. */
@@ -309,7 +310,7 @@ export async function updateDoctorCoverageNorms(input: {
     oldValues: { lineOverrides: previous.lineOverrides, norms: previous.norms },
     summary:
       `Doctor Coverage settings updated (SP A/B/C = ${norms.sp.A}/${norms.sp.B}/${norms.sp.C}, ` +
-      `HCP A/B/C = ${norms.hcp.A}/${norms.hcp.B}/${norms.hcp.C}, ${overrideCount} line override(s))`,
+      `HCP A/B/C = ${norms.hcp.A}/${norms.hcp.B}/${norms.hcp.C}, ${overrideCount} line ${plural(overrideCount, "override")})`,
   });
 
   return { lineOverrides, norms, updatedAt, updatedBy: input.actorLoginId ?? null };

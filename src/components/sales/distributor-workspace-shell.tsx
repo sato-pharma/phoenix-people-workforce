@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { useDetailUnderList } from "@/components/ui/use-detail-under-list";
 
 // ── D1: shared distributor-first shell ─────────────────────────────────────────────────────────
 // Reusable left-rail distributor navigator (searchable) + a content area for the selected
@@ -36,6 +37,7 @@ export function DistributorWorkspaceShell({ distributors, children, weeklyOnly =
     return list.filter((d) => d.code.toLowerCase().includes(q) || d.name.toLowerCase().includes(q));
   }, [list, query]);
 
+  const [distributorRef, showDistributor] = useDetailUnderList();
   const selected = list.find((d) => d.code === selectedCode) ?? filtered[0] ?? list[0] ?? null;
 
   return (
@@ -65,11 +67,14 @@ export function DistributorWorkspaceShell({ distributors, children, weeklyOnly =
                     "mb-1 flex w-full items-center justify-between gap-2 rounded-[6px] px-3 py-2 text-left text-sm transition",
                     active ? "bg-[#0B0B0B] text-white" : "text-phx-ink hover:bg-phx-accent-soft",
                   )}
-                  onClick={() => setSelectedCode(d.code)}
+                  onClick={() => {
+                    setSelectedCode(d.code);
+                    showDistributor();
+                  }}
                   type="button"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate font-bold">{d.name}</span>
+                    <span className="block min-w-0 break-words font-bold">{d.name}</span>
                     <span className={cn("block font-mono text-phx-xs", active ? "text-slate-300" : "text-phx-ink-faint")}>{d.code}</span>
                   </span>
                   {d.weeklySupported ? (
@@ -85,7 +90,7 @@ export function DistributorWorkspaceShell({ distributors, children, weeklyOnly =
         </div>
       </Card>
 
-      <div className="min-w-0">
+      <div className="min-w-0 scroll-mt-24" ref={distributorRef}>
         {selected ? (
           children(selected)
         ) : (

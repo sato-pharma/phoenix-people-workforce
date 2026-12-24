@@ -7,6 +7,7 @@ import { useState } from "react";
 import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
 import { SortableTh, TableSearchInput } from "@/components/ui/sortable-table";
 import { useSortableTable, visibleMax } from "@/components/ui/use-sortable-table";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 // Value only: a region's units would add different products together (owner rule).
 type RegionRow  = { key: string; label: string; totalValue: number };
@@ -35,13 +36,13 @@ function RegionTable({ rows, period }: { rows: RegionRow[]; period: string | nul
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <TableSearchInput
-          placeholder="Search region…"
+          placeholder="Search region"
           value={table.query}
           onChange={table.setQuery}
           onClear={table.clearQuery}
         />
         <ExportXlsxButton
-          title={`Monthly SoS by Region${period ? ` — ${period}` : ""}`}
+          title={`Monthly SoS by Region${period ? ` — ${periodProseLabel(period)}` : ""}`}
           sheetName="Region"
           columns={[
             { key: "label",      label: "Region" },
@@ -70,7 +71,7 @@ function RegionTable({ rows, period }: { rows: RegionRow[]; period: string | nul
         </thead>
         <tbody className="divide-y divide-slate-100">
           {table.rows.length === 0 ? (
-            <tr><td colSpan={3} className="px-3 py-4 text-center text-slate-400">No data.</td></tr>
+            <tr><td colSpan={3} className="px-3 py-4 text-center text-slate-400">No sales in this period yet.</td></tr>
           ) : table.rows.map((row) => (
             <tr key={row.key} className="bg-white hover:bg-slate-50">
               <td className="px-3 py-2">
@@ -111,13 +112,13 @@ function ProductTable({ rows, period }: { rows: ProductRow[]; period: string | n
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <TableSearchInput
-          placeholder="Search product or line…"
+          placeholder="Search product or line"
           value={table.query}
           onChange={table.setQuery}
           onClear={table.clearQuery}
         />
         <ExportXlsxButton
-          title={`Monthly SoS by Product${period ? ` — ${period}` : ""}`}
+          title={`Monthly SoS by Product${period ? ` — ${periodProseLabel(period)}` : ""}`}
           sheetName="Product"
           columns={[
             { key: "label",      label: "Product" },
@@ -154,7 +155,7 @@ function ProductTable({ rows, period }: { rows: ProductRow[]; period: string | n
         </thead>
         <tbody className="divide-y divide-slate-100">
           {table.rows.length === 0 ? (
-            <tr><td colSpan={5} className="px-3 py-4 text-center text-slate-400">No data.</td></tr>
+            <tr><td colSpan={5} className="px-3 py-4 text-center text-slate-400">No sales in this period yet.</td></tr>
           ) : table.rows.map((row) => (
             <tr key={row.key} className="bg-white hover:bg-slate-50">
               <td className="px-3 py-2">
@@ -211,7 +212,7 @@ export function CeoSosTables({
             </button>
           ))}
         </div>
-        {period ? <span className="text-phx-sm text-slate-400">Period: {period}</span> : null}
+        {period ? <span className="text-phx-sm text-slate-400">Month: {periodProseLabel(period)}</span> : null}
         <Link
           href="/sales/monthly-closing"
           className="inline-flex items-center gap-1.5 border border-slate-200 bg-white px-3 py-1.5 text-phx-xs font-bold text-slate-700 hover:border-orange-300 hover:text-orange-700"

@@ -20,6 +20,7 @@ import { PharmacyTrendSparkline } from "./pharmacy-trend-sparkline";
 import { TerritoryClosingTotal } from "./territory-closing-total";
 import { MonthChipLegend, MonthChipRow } from "./territory-month-chips";
 import type { UseTerritoryTreeResult } from "./use-territory-tree";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 // The same flat, square look as the desktop tree: no round corners, no gradients, no shadows,
 // and nothing below 11px (`text-phx-xs`).
@@ -81,7 +82,7 @@ function BrickDetails({ brick, pharmacies }: { brick: TerritoryBrickNode; pharma
       </summary>
       <div className="border-t border-slate-100 px-3 pt-2">
         {pharmacies === null ? (
-          <p className="py-1 text-phx-xs font-semibold text-slate-600">Loading the pharmacies…</p>
+          <LoadingLine className="py-1 text-phx-xs font-semibold text-slate-600">Loading the pharmacies…</LoadingLine>
         ) : pharmacies.length === 0 ? (
           <p className="py-1 text-phx-xs font-semibold text-slate-600">No pharmacy in this brick has a sale in your line yet.</p>
         ) : (
@@ -209,7 +210,7 @@ function AreaSection({
         <p className={cn("text-orange-300", TIER_LABEL)}>Your area</p>
         <p className="mt-0.5 break-words text-base font-bold">{area.areaName}</p>
         <div aria-live="polite" className="mt-1 space-y-0.5 text-phx-xs font-semibold text-slate-200">
-          {state.status === "loading" && <p>Loading your territory…</p>}
+          {state.status === "loading" && <LoadingLine>Loading your territory…</LoadingLine>}
           {state.status === "error" && <p className="text-rose-200">{state.message}</p>}
           {state.status === "loaded" && (
             <>
@@ -288,7 +289,7 @@ function AreaDetails({
       </summary>
       <div className="space-y-2 border-t border-slate-100 px-2.5 pt-2.5">
         {state.status === "idle" || state.status === "loading" ? (
-          <p className="text-phx-xs font-semibold text-slate-600">Loading this area…</p>
+          <LoadingLine className="text-phx-xs font-semibold text-slate-600">Loading this area…</LoadingLine>
         ) : state.status === "error" ? (
           <p className="text-phx-xs font-semibold text-rose-700" role="alert">{state.message}</p>
         ) : (

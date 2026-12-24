@@ -106,7 +106,7 @@ export default async function PhoenixCrmPortalPage({
       <CrmPanel>
         {load.kind === "failed" ? (
           <CrmEmpty
-            message="This is a load failure, not an empty module. Reload the page in a minute."
+            message="The page could not be read just now. Nothing is lost; reload it in a minute."
             title="Phoenix CRM could not load"
           />
         ) : (

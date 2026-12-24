@@ -28,6 +28,7 @@ import {
 } from "@/components/resignations/resignations-ui";
 import { CrmWorkAfterWarning } from "@/components/resignations/crm-work-after-warning";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   ALL_RESIGNATION_FILTER,
   buildPayrollCandidateExportRows,
@@ -59,6 +60,7 @@ import type {
   ResignationRecord,
   ResignationWorkflowAction,
 } from "@/lib/resignations/types";
+import { humanizeCode } from "@/lib/format/code-label";
 
 type Props = {
   /**
@@ -231,7 +233,7 @@ export function ResignationsWorkspace({
       const response = await fetch("/api/resignations", { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to load resignations.");
+        setError(replyMessage(payload, "Unable to load resignations."));
         return;
       }
       setData(payload);
@@ -259,11 +261,11 @@ export function ResignationsWorkspace({
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.error ?? "Workflow action failed.");
+        setError(replyMessage(payload, "Workflow action failed."));
         return;
       }
       setData(payload.dashboard);
-      setNotice(`${record.employeeName} — ${payload.data.status.replace(/_/g, " ")}.`);
+      setNotice(`${record.employeeName}: ${humanizeCode(payload.data.status).toLowerCase()}.`);
     } catch {
       setError("Unable to update the resignation.");
     } finally {
@@ -286,7 +288,7 @@ export function ResignationsWorkspace({
     }
     // A seat with neither control (the HR Operations Specialist follows the record; the HR Manager
     // re-dates and decides it) gets the same quiet dash an empty cell carries elsewhere on this page.
-    if (!canEditDates && !canDecide) return <span className="text-slate-300">—</span>;
+    if (!canEditDates && !canDecide) return <span className="text-slate-400">—</span>;
     return (
       <span className="inline-flex flex-wrap justify-end gap-1">
         {canEditDates ? (
@@ -350,7 +352,7 @@ export function ResignationsWorkspace({
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to create the resignation.");
+        setError(replyMessage(payload, "Unable to create the resignation."));
         return;
       }
       setData(payload);
@@ -376,7 +378,7 @@ export function ResignationsWorkspace({
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to update the dates.");
+        setError(replyMessage(payload, "Unable to update the dates."));
         return;
       }
       setData(payload.dashboard);
@@ -437,7 +439,7 @@ export function ResignationsWorkspace({
       const response = await fetch("/api/resignations/export", { cache: "no-store" });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-        setError(payload?.message ?? payload?.error ?? "Unable to export the resignation history.");
+        setError(replyMessage(payload, "Unable to export the resignation history."));
         return;
       }
       const blob = await response.blob();
@@ -540,7 +542,7 @@ export function ResignationsWorkspace({
 
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2">
           <div className="min-w-[200px] flex-1">
-            <RgInput onChange={setQuery} placeholder="Filter by name, reason…" value={query} />
+            <RgInput onChange={setQuery} placeholder="Filter by name, reason" value={query} />
           </div>
           <div className="w-48">
             <RgSelect onChange={setLine} value={line}>
@@ -804,7 +806,7 @@ export function ResignationsWorkspace({
                             secondPart={formatEgp(record.settlement.secondPart)}
                           />
                         ) : (
-                          <span className="text-slate-300">—</span>
+                          <span className="text-slate-400">—</span>
                         )}
                       </RgTd>
                     </>
@@ -872,7 +874,7 @@ export function ResignationsWorkspace({
               <RgField label="Reason">
                 <RgInput
                   onChange={(value) => setForm((f) => ({ ...f, reason: value }))}
-                  placeholder="Personal, career move, redundancy…"
+                  placeholder="Personal, career move, redundancy"
                   value={form.reason ?? ""}
                 />
               </RgField>
@@ -900,7 +902,7 @@ export function ResignationsWorkspace({
             </>
           }
           onClose={() => setRejecting(null)}
-          subtitle={`${rejecting.employeeName} · ${rejecting.employeeHrId}`}
+          subtitle={rejecting.employeeName}
           title="Reject resignation"
         >
           <RgField label="Reason (required — stored on the record)">
@@ -924,7 +926,7 @@ export function ResignationsWorkspace({
             </>
           }
           onClose={() => setEditing(null)}
-          subtitle={`${editing.employeeName} · ${editing.employeeHrId}`}
+          subtitle={editing.employeeName}
           title="Edit dates"
         >
           <div className="grid gap-3 sm:grid-cols-2">

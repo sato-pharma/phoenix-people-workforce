@@ -432,9 +432,9 @@ async function collectionRecordsLandWithIt(): Promise<void> {
       const [event] = tables.direct_order_events;
       const expectedMessage =
         shape === "outstanding"
-          ? "Collected 500 EGP on 2026-11-02; 400 EGP still outstanding."
+          ? "Collected 500 EGP on 02 Nov 2026; 400 EGP still outstanding."
           : shape === "paid_in_full"
-            ? "Collected 900 EGP on 2026-11-02 — paid in full."
+            ? "Collected 900 EGP on 02 Nov 2026 — paid in full."
             : "Collection cleared — nothing is recorded as paid against this order.";
       assert.deepEqual(
         [event.event_type, event.message, event.actor_hr_id],

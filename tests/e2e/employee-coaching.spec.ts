@@ -218,7 +218,7 @@ test.describe("Employee Coaching Reports", () => {
   // ─── Search Input ──────────────────────────────────────────────
 
   test("search input is visible in team mode", async ({ page }) => {
-    const searchInput = page.getByPlaceholder("Search rep, coach, team...");
+    const searchInput = page.getByPlaceholder("Search rep, coach, team");
     if (await searchInput.isVisible().catch(() => false)) {
       await expect(searchInput).toBeVisible();
     }

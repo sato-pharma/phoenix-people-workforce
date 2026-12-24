@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { plural } from "@/lib/format/plural";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,10 +48,10 @@ function scopeLabel(filters: CustomerDirectoryFilters) {
   } else {
     parts.push("All time");
   }
-  if (filters.distributorCodes?.length) parts.push(`${filters.distributorCodes.length} distributor(s)`);
-  if (filters.regionCodes?.length) parts.push(`${filters.regionCodes.length} region(s)`);
-  if (filters.areaCodes?.length) parts.push(`${filters.areaCodes.length} area(s)`);
-  if (filters.brickCodes?.length) parts.push(`${filters.brickCodes.length} brick(s)`);
+  if (filters.distributorCodes?.length) parts.push(`${filters.distributorCodes.length} ${plural(filters.distributorCodes.length, "distributor")}`);
+  if (filters.regionCodes?.length) parts.push(`${filters.regionCodes.length} ${plural(filters.regionCodes.length, "region")}`);
+  if (filters.areaCodes?.length) parts.push(`${filters.areaCodes.length} ${plural(filters.areaCodes.length, "area")}`);
+  if (filters.brickCodes?.length) parts.push(`${filters.brickCodes.length} ${plural(filters.brickCodes.length, "brick")}`);
   if (filters.search?.trim()) parts.push(`search "${filters.search.trim()}"`);
   if (filters.channel) parts.push(CHANNEL_SCOPE_LABEL[filters.channel]);
   return parts.join("  ·  ");

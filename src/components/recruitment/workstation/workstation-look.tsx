@@ -78,7 +78,7 @@ const actionToneClass: Record<ActionTone, string> = {
     "border border-transparent text-phx-ink-soft hover:border-phx-line hover:bg-white hover:text-phx-ink-2",
   onDark:
     "border border-white/15 bg-white/10 text-slate-100 hover:border-white/30 hover:bg-white/20 hover:text-white",
-  primary: `border border-phx-accent-press bg-phx-accent text-phx-accent-ink hover:bg-phx-accent-hover ${adminControlDepthClassName} disabled:shadow-none`,
+  primary: `border border-phx-accent-press bg-orange-600 text-phx-accent-ink hover:bg-orange-700 ${adminControlDepthClassName} disabled:shadow-none`,
   quiet: `border border-phx-line bg-white text-phx-ink-2 hover:border-phx-line-strong hover:bg-phx-paper ${adminControlDepthClassName} disabled:shadow-none`,
 };
 
@@ -365,7 +365,7 @@ export function Medallion({
       title={title}
     >
       <span className="text-[15px] font-black leading-none tabular-nums">{value === null ? "—" : value}</span>
-      <span className="text-[9px] font-bold uppercase leading-none tracking-[0.06em]">{caption}</span>
+      <span className="text-[10px] font-bold uppercase leading-none tracking-[0.04em]">{caption}</span>
     </span>
   );
 }

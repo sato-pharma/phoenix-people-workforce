@@ -4,6 +4,9 @@ import { AlertTriangle, ArrowUpRight, Clock, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CompanyActivityDayOutcome, CompanyActivityDayRow, CompanyActivityEmployeeSummary } from "@/lib/company-activity-report/types";
 import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
+import { cairoDate, utcDate } from "@/lib/format/cairo-datetime";
+import { humanizeCode } from "@/lib/format/code-label";
+import { vacationTypeLabel } from "@/lib/vacation/calculations";
 
 /* ═══════════════════════════════════════════════════════════════════ */
 /* ─── Helpers ──────────────────────────────────────────────────────── */
@@ -50,12 +53,7 @@ function minutesToClock(minutes: number | null): string {
 // CORRECT and must stay: it is what stops the calendar day being shifted by a zone offset. Not an
 // instant — do not "fix" this one to Cairo.
 function formatFullDate(dateIso: string, weekday: string) {
-  const formatted = new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    timeZone: "UTC",
-    year: "numeric",
-  }).format(new Date(`${dateIso}T00:00:00Z`));
+  const formatted = utcDate(dateIso);
   return `${weekday}, ${formatted}`;
 }
 
@@ -101,8 +99,8 @@ function Stat({ tone, label, sub, value }: { label: string; sub?: string; tone: 
   return (
     <div className="rounded-sm border border-slate-200 bg-white px-3 py-2.5 text-center">
       <p className={cn("text-xl font-extrabold leading-none tracking-[-0.03em]", toneClass)}>{value}</p>
-      <p className="mt-1.5 whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">{label}</p>
-      {sub ? <p className="mt-0.5 whitespace-nowrap text-phx-2xs font-medium text-slate-400">{sub}</p> : null}
+      <p className="mt-1.5 whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">{label}</p>
+      {sub ? <p className="mt-0.5 whitespace-nowrap text-phx-2xs font-medium text-slate-500">{sub}</p> : null}
     </div>
   );
 }
@@ -171,7 +169,7 @@ function DayRow({ day, hrId }: { day: CompanyActivityDayRow; hrId: string }) {
             {style.label}
           </span>
           {DAY_TYPE_BADGE_LABEL[day.dayType] ? (
-            <span className="inline-flex items-center whitespace-nowrap rounded-full border border-slate-200 bg-white px-2 py-0.5 text-phx-2xs font-bold uppercase tracking-[0.06em] text-slate-400">
+            <span className="inline-flex items-center whitespace-nowrap rounded-full border border-slate-200 bg-white px-2 py-0.5 text-phx-2xs font-bold uppercase tracking-[0.06em] text-slate-500">
               {DAY_TYPE_BADGE_LABEL[day.dayType]}
             </span>
           ) : null}
@@ -182,7 +180,7 @@ function DayRow({ day, hrId }: { day: CompanyActivityDayRow; hrId: string }) {
             </span>
           ) : null}
           {day.hasNoSignal ? (
-            <span className="whitespace-nowrap text-phx-xs font-semibold text-amber-600">⚠ no device / no Phoenix CRM seat</span>
+            <span className="text-phx-xs font-semibold text-amber-700">Cannot be seen: no device, no Phoenix CRM seat</span>
           ) : null}
         </div>
         {day.crmVisitCount > 0 ? (
@@ -209,9 +207,9 @@ function DayRow({ day, hrId }: { day: CompanyActivityDayRow; hrId: string }) {
           {day.crmVisits.map((visit, index) => (
             <li key={index} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-phx-sm">
               <span className={cn("font-bold", visit.isCampaign ? "text-orange-700" : "text-slate-800")}>{visit.label}</span>
-              {visit.session ? <span className="whitespace-nowrap text-phx-xs font-medium text-slate-400">{visit.session}</span> : null}
+              {visit.session ? <span className="whitespace-nowrap text-phx-xs font-medium text-slate-500">{visit.session}</span> : null}
               {visit.customerName ? <span className="font-medium text-slate-600">{visit.customerName}</span> : null}
-              {visit.contactName ? <span className="text-phx-xs font-medium text-slate-400">({visit.contactName})</span> : null}
+              {visit.contactName ? <span className="text-phx-xs font-medium text-slate-500">({visit.contactName})</span> : null}
               {visit.attributionUncertain ? (
                 <span className="whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.06em] text-amber-600">unmapped identity</span>
               ) : null}
@@ -236,11 +234,11 @@ function DayRow({ day, hrId }: { day: CompanyActivityDayRow; hrId: string }) {
                 <UserRound className="h-3 w-3" />
                 Interview
               </span>
-              {interview.timeLabel ? <span className="whitespace-nowrap text-phx-xs font-medium text-slate-400">{interview.timeLabel}</span> : null}
+              {interview.timeLabel ? <span className="whitespace-nowrap text-phx-xs font-medium text-slate-500">{interview.timeLabel}</span> : null}
               <span className="font-medium text-slate-700">{interview.candidateName}</span>
               {interview.jobTitle ? <span className="text-phx-xs font-medium text-slate-500">{interview.jobTitle}</span> : null}
               {interview.outcome ? (
-                <span className="whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.06em] text-emerald-700">{interview.outcome}</span>
+                <span className="whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.06em] text-emerald-700">{humanizeCode(interview.outcome)}</span>
               ) : null}
               <span className="basis-full text-phx-xs font-medium leading-4 text-slate-500">
                 {[interview.part, interview.platform, interview.where].filter(Boolean).join(" · ")}
@@ -253,11 +251,11 @@ function DayRow({ day, hrId }: { day: CompanyActivityDayRow; hrId: string }) {
       {day.leave ? (
         <div className="mt-2.5 rounded-sm border border-violet-100 bg-violet-50/60 px-3 py-2 text-phx-sm">
           <p className="font-bold text-violet-800">
-            {day.leave.vacationType ?? "Leave"} — <span className="font-semibold">{day.leave.status}</span>
-            {day.leave.dayPart ? <span className="font-medium text-violet-600"> · {day.leave.dayPart}</span> : null}
+            {day.leave.vacationType ? vacationTypeLabel(day.leave.vacationType) : "Leave"} — <span className="font-semibold">{humanizeCode(day.leave.status)}</span>
+            {day.leave.dayPart ? <span className="font-medium text-violet-600"> · {humanizeCode(day.leave.dayPart)}</span> : null}
           </p>
           {day.leave.managerDecision ? (
-            <p className="mt-0.5 text-phx-xs font-medium text-violet-600">Manager decision: {day.leave.managerDecision}</p>
+            <p className="mt-0.5 text-phx-xs font-medium text-violet-600">Manager decision: {humanizeCode(day.leave.managerDecision)}</p>
           ) : null}
           {day.leave.notes ? <p className="mt-0.5 text-phx-xs font-medium leading-4 text-violet-600">{day.leave.notes}</p> : null}
         </div>
@@ -301,7 +299,7 @@ export function EmployeeDayDetailView({
         <div className="rounded-sm border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
           <p className="text-base font-extrabold tracking-tight text-slate-900">No days in this range</p>
           <p className="mx-auto mt-2 max-w-md text-phx-md font-medium leading-6 text-slate-500">
-            {startDate} &rarr; {endDate} produced nothing to show for {employee.displayName}.
+            {cairoDate(startDate)} &rarr; {cairoDate(endDate)} produced nothing to show for {employee.displayName}.
           </p>
         </div>
       ) : (

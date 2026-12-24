@@ -165,7 +165,7 @@ function runPeriodPickTests() {
     "picking the week already shown only confirms the choice and returns without touching the rows",
   );
   assert.ok(
-    pick.indexOf("window.confirm(") >= 0 && pick.indexOf("window.confirm(") < sameWeekAt,
+    pick.indexOf("await askConfirm(") >= 0 && pick.indexOf("await askConfirm(") < sameWeekAt,
     "the past-week confirmation still comes first",
   );
 

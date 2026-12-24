@@ -8,6 +8,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { CrmCard, CrmCardsOnPhone, CrmFacts } from "@/components/phoenix-crm/ui";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 
@@ -54,7 +55,7 @@ export function WeeklyProductMappingManager({
         const payload = (await response.json()) as { success?: boolean; data?: WeeklyProductAliasAdmin; error?: string };
         if (cancelled) return;
         if (payload?.success && payload.data) setData(payload.data);
-        else setError(payload?.error ?? "Failed to load product mapping.");
+        else setError(replyMessage(payload, "Failed to load product mapping."));
       } catch (caught) {
         if (!cancelled) setError(readFailureMessage(caught, "Failed to load product mapping."));
       } finally {
@@ -81,7 +82,7 @@ export function WeeklyProductMappingManager({
         setData(payload.data);
         return true;
       }
-      setError(payload?.error ?? "Save failed.");
+      setError(replyMessage(payload, "Save failed."));
       return false;
     } catch (caught) {
       setError(saveFailureMessage(caught, "Save failed."));
@@ -126,7 +127,7 @@ export function WeeklyProductMappingManager({
         error?: string;
       };
       if (!payload?.success || !payload.data) {
-        setError(payload?.error ?? "AI suggestion failed.");
+        setError(replyMessage(payload, "AI suggestion failed."));
         return;
       }
       const suggestion = payload.data.suggestions[0];
@@ -170,7 +171,7 @@ export function WeeklyProductMappingManager({
         setError(
           blocked.length
             ? `${payload?.error ?? "Import blocked."} First issue — row ${blocked[0].rowNumber}: ${blocked[0].reason}`
-            : payload?.error ?? "Import failed.",
+            : replyMessage(payload, "Import failed."),
         );
       }
     } catch (caught) {
@@ -200,9 +201,9 @@ export function WeeklyProductMappingManager({
       <header>
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-phx-accent" aria-hidden />
-          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent">Weekly Sales</span>
+          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Weekly Sales</span>
         </div>
-        <h1 className="mt-1 text-xl font-black text-phx-ink">Product Mapping</h1>
+        <h2 className="mt-1 text-xl font-black text-phx-ink">Product Mapping</h2>
         <p className="mt-1 text-sm font-medium text-phx-ink-soft">
           Tell the system which master product each distributor code or name means. The weekly upload converts the
           distributor&apos;s own codes to your products using these aliases. Price and line come from the Source-of-Sales
@@ -294,7 +295,7 @@ export function WeeklyProductMappingManager({
             <option value="">Select…</option>
             {products.map((product) => (
               <option key={product.code} value={product.code}>
-                {product.name}{product.priced && product.lined ? "" : " ⚠"}
+                {product.name}{product.priced && product.lined ? "" : " (no price or line)"}
               </option>
             ))}
           </SearchableSelect>
@@ -318,7 +319,7 @@ export function WeeklyProductMappingManager({
           </span>
         )}
         <button
-          className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-phx-accent px-4 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:opacity-60"
+          className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-orange-700 disabled:opacity-60"
           disabled={busy}
           onClick={addDraft}
           type="button"

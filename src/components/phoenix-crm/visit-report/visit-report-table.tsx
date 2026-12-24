@@ -64,7 +64,7 @@ function Detail({ fields, row }: { fields: ReadonlyArray<VisitReportField>; row:
                 const text = formatVisitReportValue(field, row.values[field.key]);
                 return (
                   <div className="min-w-0 border border-slate-100 bg-slate-50 px-2.5 py-2" key={field.key}>
-                    <dt className="break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">{field.label}</dt>
+                    <dt className="break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">{field.label}</dt>
                     <dd className="mt-0.5 min-w-0 whitespace-pre-line break-words text-xs font-bold text-slate-800">{text}</dd>
                   </div>
                 );

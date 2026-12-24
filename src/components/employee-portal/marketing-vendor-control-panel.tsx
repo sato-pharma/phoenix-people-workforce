@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-kit";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import type { MarketingVendorControlRow } from "@/lib/marketing-requests/vendor-control";
+import { askConfirm } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Allow or hide a marketing vendor (owner, 2026-11-03). The counts sit in the row and in the confirmation,
@@ -26,11 +28,11 @@ function confirmationFor(vendor: MarketingVendorControlRow, active: boolean): st
   if (active) {
     return (
       `Allow ${vendor.name}?\n\nIt appears in the Vendor picker straight away. `
-      + `${vendor.codesWaiting.toLocaleString("en-US")} waiting code(s) load at the next nightly sync, 02:47 Cairo.`
+      + `${vendor.codesWaiting.toLocaleString("en-US")} waiting ${plural(vendor.codesWaiting, "code")} load at the next nightly sync, 02:47 Cairo.`
     );
   }
   return (
-    `Hide ${vendor.name}?\n\nIt leaves the Vendor picker. Its ${vendor.codesLoaded.toLocaleString("en-US")} code(s) are kept.`
+    `Hide ${vendor.name}?\n\nIt leaves the Vendor picker. Its ${vendor.codesLoaded.toLocaleString("en-US")} ${plural(vendor.codesLoaded, "code is", "codes are")} kept.`
   );
 }
 
@@ -66,7 +68,7 @@ export function MarketingVendorControlPanel() {
   }, []);
 
   async function setActive(vendor: MarketingVendorControlRow, active: boolean) {
-    if (!window.confirm(confirmationFor(vendor, active))) return;
+    if (!(await askConfirm(confirmationFor(vendor, active), { title: active ? "Allow vendor" : "Hide vendor", confirmLabel: active ? "Allow" : "Hide" }))) return;
     setBusyId(vendor.id);
     setError(null);
     try {
@@ -109,7 +111,7 @@ export function MarketingVendorControlPanel() {
         <FormError>{error}</FormError>
         {vendors === null && !error ? (
           <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-500">
-            <LoadingSpinner /> Loading vendors...
+            <LoadingSpinner /> Loading vendors…
           </span>
         ) : null}
         {vendors ? (

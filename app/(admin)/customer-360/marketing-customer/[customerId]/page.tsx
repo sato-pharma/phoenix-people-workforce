@@ -35,6 +35,7 @@ export default async function Customer360MarketingCustomerPage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
+      <h1 className="sr-only">Customer 360</h1>
       <Link href="/customer-360" className="inline-flex items-center gap-1.5 text-sm font-bold text-orange-700 hover:underline">
         <ArrowLeft aria-hidden className="h-4 w-4" />
         Back to Customer 360

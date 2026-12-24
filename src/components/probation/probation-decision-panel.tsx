@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { replyMessage } from "@/lib/http/reply-words";
 import { useState } from "react";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 
@@ -55,7 +56,7 @@ export function ProbationDecisionPanel({ caseId, employeeName, decisionReady, al
         router.refresh();
       } else {
         const data = await res.json().catch(() => ({}));
-        setError(data.error ?? "Failed to record the decision.");
+        setError(replyMessage(data, "Failed to record the decision."));
       }
     } finally {
       setBusy(false);
@@ -89,7 +90,7 @@ export function ProbationDecisionPanel({ caseId, employeeName, decisionReady, al
       <textarea
         value={comment}
         onChange={(e) => setComment(e.target.value)}
-        placeholder="Decision comment (required)…"
+        placeholder="Decision comment (required)"
         rows={3}
         className={`${phxTextareaClassName} mt-3`}
       />
@@ -98,7 +99,7 @@ export function ProbationDecisionPanel({ caseId, employeeName, decisionReady, al
         <textarea
           value={overrideReason}
           onChange={(e) => setOverrideReason(e.target.value)}
-          placeholder="Override reason — required because the case is not decision-ready…"
+          placeholder="Override reason — required because the case is not decision-ready"
           rows={2}
           className={`${phxTextareaClassName} mt-2`}
         />

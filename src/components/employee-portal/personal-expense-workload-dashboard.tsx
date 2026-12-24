@@ -1527,7 +1527,7 @@ export function PersonalExpenseWorkloadDashboard({
               <p className="mt-0.5 text-phx-xs text-slate-500">
                 {insights.top
                   ? `${insights.top.trips} trips · ${formatMoney(insights.top.total)}`
-                  : "No data"}
+                  : "No trips yet"}
               </p>
             </div>
             <div className="px-4 py-3">
@@ -1805,7 +1805,7 @@ export function PersonalExpenseWorkloadDashboard({
         <ChartCard
           action={
             <button
-              className={`border border-slate-300 bg-white px-2.5 py-1 text-phx-xs font-semibold text-slate-600 transition hover:border-orange-200 hover:text-orange-600 ${adminControlDepthClassName}`}
+              className={`min-h-9 border border-slate-300 bg-white px-2.5 py-1 text-phx-xs font-semibold text-slate-600 transition hover:border-orange-200 hover:text-orange-600 ${adminControlDepthClassName}`}
               onClick={() => setShowCostByTransportation((prev) => !prev)}
               type="button"
             >
@@ -2140,7 +2140,7 @@ export function PersonalExpenseWorkloadDashboard({
                 aria-label="Search trips"
                 className={`${inputClass} pl-9`}
                 onChange={(event) => setSearchTerm(event.target.value)}
-                placeholder="Search trips..."
+                placeholder="Search trips"
                 value={searchTerm}
               />
             </label>
@@ -2198,7 +2198,7 @@ export function PersonalExpenseWorkloadDashboard({
               <tbody className="divide-y divide-slate-200 bg-white">
                 {pagedTrips.length === 0 ? (
                   <tr>
-                    <td className="px-3 py-8 text-center text-sm text-slate-400" colSpan={7}>
+                    <td className="px-3 py-8 text-center text-sm text-slate-500" colSpan={7}>
                       No trips match your filters.
                     </td>
                   </tr>
@@ -2231,7 +2231,7 @@ export function PersonalExpenseWorkloadDashboard({
                           <td className={`align-top text-phx-sm font-semibold text-slate-800 ${cellPaddingClass}`}>
                             <span className="block break-words">{trip.fromCity || "—"}</span>
                             <span className="block break-words">
-                              <span className="font-normal text-slate-400">→ </span>
+                              <span className="font-normal text-slate-500">→ </span>
                               {trip.toCity || "—"}
                             </span>
                           </td>
@@ -2271,7 +2271,7 @@ export function PersonalExpenseWorkloadDashboard({
                                     {trip.from ? <p className="mt-1 break-words font-semibold leading-snug text-slate-800">{trip.from}</p> : null}
                                     {trip.to ? <p className="break-words leading-snug text-slate-500">→ {trip.to}</p> : null}
                                     {trip.toDate && trip.date !== trip.toDate && (
-                                      <p className="mt-1 text-slate-400">
+                                      <p className="mt-1 text-slate-500">
                                         Until {formatDate(trip.toDate)}
                                       </p>
                                     )}
@@ -2536,7 +2536,7 @@ export function PersonalExpenseWorkloadDashboard({
           {/* Pagination footer */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/60 px-3 py-2">
             <p className="text-phx-xs font-semibold text-slate-500">
-              {sortedTrips.length === 0 ? "No records" : `Showing ${pageSummary}`}
+              {sortedTrips.length === 0 ? "No trips" : `Showing ${pageSummary}`}
             </p>
             <div className="flex items-center gap-3">
               {/* Page size selector — useful past ~200 records */}

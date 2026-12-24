@@ -27,6 +27,7 @@ import {
   type CommentSettings,
 } from "@/lib/satoslim-orders/comments/rules";
 
+import { askConfirm } from "@/components/ui/ask";
 
 type Patch = { enabled?: boolean; facebookOn?: boolean; instagramOn?: boolean; replyBody?: string };
 
@@ -154,7 +155,7 @@ export function SatoslimCommentRepliesPanel({
     }
   }
 
-  function toggle(next: boolean) {
+  async function toggle(next: boolean) {
     if (busy) return;
     if (next && !connected) {
       setNotice(null);
@@ -166,7 +167,7 @@ export function SatoslimCommentRepliesPanel({
       setError("Save the message or put it back first, so the wording on this page is the one people get.");
       return;
     }
-    if (next && !window.confirm("Turn the comment replies ON? From now on, everyone who asks the price under a Satoslim post or ad gets one private message with the wording on this page.")) return;
+    if (next && !(await askConfirm("Turn the comment replies ON? From now on, everyone who asks the price under a Satoslim post or ad gets one private message with the wording on this page.", { title: "Comment replies", confirmLabel: "Turn on" }))) return;
     void save({ enabled: next }, next ? "The replies are ON, for comments written from now on." : "The replies are OFF. Nothing is read and nobody is messaged.");
   }
 

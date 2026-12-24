@@ -71,6 +71,7 @@ import {
   type CandidateSourceKey,
 } from "@/lib/recruitment/workspace/vocabulary";
 import { cn } from "@/lib/utils";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 const NUMBER = new Intl.NumberFormat("en-US");
 const SEARCH_DELAY_MS = 350;
@@ -104,7 +105,7 @@ function FilterGroup({ children, hint, legend }: { children: ReactNode; hint?: s
       <legend className="sr-only">{legend}</legend>
       <div aria-hidden className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
         <span className={phxLabelTextClassName}>{legend}</span>
-        {hint ? <span className="text-phx-xs font-semibold text-slate-400">{hint}</span> : null}
+        {hint ? <span className="text-phx-xs font-semibold text-slate-500">{hint}</span> : null}
       </div>
       <div className="flex flex-wrap gap-1.5">{children}</div>
     </fieldset>
@@ -174,7 +175,7 @@ function KeepHideTile({
           {label}
         </span>
         {count !== undefined && count !== null ? (
-          <span className={cn("shrink-0 tabular-nums font-semibold", state === "hide" ? "text-rose-500" : "text-slate-400")}>{NUMBER.format(count)}</span>
+          <span className={cn("shrink-0 tabular-nums font-semibold", state === "hide" ? "text-rose-500" : "text-slate-500")}>{NUMBER.format(count)}</span>
         ) : null}
       </button>
       <button
@@ -406,8 +407,8 @@ export function FilterBar({
   }
   if (filters.datePick) applied.push({ key: "date", label: `Received: ${quickDatePickLabels[filters.datePick]}`, remove: () => set({ datePick: null }) });
   if (!filters.datePick && (filters.fromDate || filters.toDate)) {
-    const from = filters.fromDate ? `${filters.fromDate}${filters.fromTime ? ` ${filters.fromTime}` : ""}` : "the start";
-    const to = filters.toDate ? `${filters.toDate}${filters.toTime ? ` ${filters.toTime}` : ""}` : "now";
+    const from = filters.fromDate ? `${cairoDate(filters.fromDate)}${filters.fromTime ? ` ${filters.fromTime}` : ""}` : "the start";
+    const to = filters.toDate ? `${cairoDate(filters.toDate)}${filters.toTime ? ` ${filters.toTime}` : ""}` : "now";
     applied.push({
       key: "range",
       label: `Received: ${from} to ${to}`,

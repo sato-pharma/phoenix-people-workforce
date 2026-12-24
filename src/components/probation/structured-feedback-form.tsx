@@ -20,6 +20,9 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { replyMessage } from "@/lib/http/reply-words";
+import { cairoDate } from "@/lib/format/cairo-datetime";
+import { humanizeCode } from "@/lib/format/code-label";
 
 // Structured DV-Day feedback capture form (module completion C1). This is the WRITE surface for the
 // new intelligence model — the config-driven 1..N scorecard, narrative, recommendation, and optional
@@ -45,7 +48,7 @@ const RECOMMENDATIONS: Array<{ value: Recommendation; label: string; hint: strin
 type DevActionRow = { title: string; description: string; ownerHrId: string; dueDate: string };
 
 function humanize(key: string): string {
-  return key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return humanizeCode(key);
 }
 
 export function StructuredFeedbackForm({
@@ -169,7 +172,7 @@ export function StructuredFeedbackForm({
         router.refresh();
       } else {
         const data = await res.json().catch(() => ({}));
-        setError(data.error ?? "Failed to submit feedback.");
+        setError(replyMessage(data, "Failed to submit feedback."));
       }
     } finally {
       setBusy(false);
@@ -181,7 +184,7 @@ export function StructuredFeedbackForm({
       <section className="border border-emerald-200 bg-emerald-50 p-4">
         <h2 className="text-sm font-black text-emerald-800">Feedback submitted</h2>
         <p className="mt-1 text-sm text-emerald-700">
-          Your Double-Visit feedback for {employeeName} ({dvDate}) has been recorded and added to the case score.
+          Your Double-Visit feedback for {employeeName} ({cairoDate(dvDate)}) has been recorded and added to the case score.
         </p>
         {actionsWarning && (
           <p className="mt-3 border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{actionsWarning}</p>
@@ -201,7 +204,7 @@ export function StructuredFeedbackForm({
 
   return (
     <FormWizard
-      description={`${dvDate} · ${
+      description={`${cairoDate(dvDate)} · ${
         isManualScorecard ? "opened manually — no field visits captured" : `${visitCount} visit${visitCount === 1 ? "" : "s"}`
       }${evaluatorRoleLabel ? ` · as ${evaluatorRoleLabel}` : ""}`}
       error={stepError ?? error}

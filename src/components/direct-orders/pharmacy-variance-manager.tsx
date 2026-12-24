@@ -12,6 +12,8 @@ import {
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 
 export function PharmacyVarianceManager({ rows, canResolve }: { rows: PharmacyGeoVariance[]; canResolve: boolean }) {
   const router = useRouter();
@@ -51,12 +53,15 @@ export function PharmacyVarianceManager({ rows, canResolve }: { rows: PharmacyGe
     </div>
   );
 
+  // One press reloads the list; it stays on the page it was made on.
+  const [paged, markTop] = usePagedList(rows, 50, "all");
+
   if (rows.length === 0) {
     return <p className="border border-emerald-200 bg-emerald-50 px-4 py-6 text-sm text-emerald-800">No geography variances — every pharmacy brick matches its distributor customer-code mapping.</p>;
   }
 
   return (
-    <div className="space-y-3">
+    <div className="scroll-mt-28 space-y-3" ref={markTop}>
       {!canResolve ? (
         <p className="border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800">View-only. Only a System Admin can resolve variances.</p>
       ) : null}
@@ -64,7 +69,7 @@ export function PharmacyVarianceManager({ rows, canResolve }: { rows: PharmacyGe
       <PortalResponsiveDataList
         empty={null}
         getKey={(r) => r.pharmacyId}
-        items={rows}
+        items={paged.rows}
         renderCard={(r) => (
           <PortalRecordCard
             accent="amber"
@@ -111,7 +116,7 @@ export function PharmacyVarianceManager({ rows, canResolve }: { rows: PharmacyGe
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {paged.rows.map((r) => (
                 <tr key={r.pharmacyId} className="border-b border-slate-100 align-top">
                   <td className="break-words px-3 py-2 font-semibold text-slate-800">{r.pharmacyName}</td>
                   <td className="break-words px-3 py-2">{r.submittedBrickName ?? "—"}</td>
@@ -124,6 +129,7 @@ export function PharmacyVarianceManager({ rows, canResolve }: { rows: PharmacyGe
           </PortalDesktopTable>
         )}
       />
+      <PaginationControls {...paged.controls} />
     </div>
   );
 }

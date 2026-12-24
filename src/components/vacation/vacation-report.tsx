@@ -102,6 +102,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
@@ -558,7 +559,7 @@ function FilterPanel({
               type="button"
             >
               <Filter className="h-3 w-3" />
-              Apply Filters
+              Apply filters
             </Button>
           </div>
         </div>
@@ -637,7 +638,7 @@ function EntitlementCard({ row }: { row: VacationEmployeeEligibilityRow }) {
 function SelfLeaveFact({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="min-w-0 bg-white px-3 py-2.5">
-      <dt className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">{label}</dt>
+      <dt className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">{label}</dt>
       <dd className={cn("mt-0.5 break-words text-phx-md font-bold text-slate-900", tone)}>{value}</dd>
     </div>
   );
@@ -1434,7 +1435,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <Input
                   className="pl-9"
-                  placeholder="Name, HR ID, department..."
+                  placeholder="Name, HR ID, department"
                   value={filters.search}
                   onChange={(event) => updateFilter("search", event.target.value)}
                 />
@@ -1930,7 +1931,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                       type="button"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      Add Vacation
+                      Add vacation
                     </Button>
                   ) : null}
                   <button
@@ -2009,7 +2010,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                       onClick={submitAdminForm}
                       type="button"
                     >
-                      Create Vacation
+                      Create vacation
                     </Button>
                     <Button
                       className="h-9 border border-slate-200 bg-white text-phx-sm font-bold text-slate-700 hover:bg-slate-50"
@@ -2259,7 +2260,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
 
               <ReportDrawerSection title="Approval timeline">
                 {timelineLoading ? (
-                  <p className="mt-3 text-sm font-semibold text-slate-500">Loading timeline...</p>
+                  <LoadingLine className="mt-3 text-sm font-semibold text-slate-500">Loading timeline…</LoadingLine>
                 ) : (
                   <div className="mt-3 space-y-3">
                     {timeline.map((event) => (

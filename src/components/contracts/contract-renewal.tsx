@@ -113,7 +113,7 @@ function ManagerRecommendations({ row }: { row: ContractRow }) {
 }
 
 function formatStoredDate(value: string | null) {
-  return formatDateOnly(value, "en", {
+  return formatDateOnly(value, "en-GB", {
     year: "numeric",
     month: "short",
     day: "2-digit",
@@ -255,12 +255,6 @@ export function ContractRenewal({ initialData, initialError }: Props) {
       <AdminPageHero
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button className="h-8 rounded-lg px-3 py-0 text-phx-xs" variant="secondary">
-              {summary.upcoming30} due in 30 days
-            </Button>
-            <Button className="h-8 rounded-lg px-3 py-0 text-phx-xs" variant="secondary">
-              {summary.upcoming70} due in 70 days
-            </Button>
             <Button
               className="h-9 gap-2 rounded-xl"
               disabled={!hasActiveFilters}

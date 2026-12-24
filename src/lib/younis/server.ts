@@ -20,7 +20,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { loadCallRateHolidays } from "@/lib/crm/call-rate-holidays";
 import { cairoTodayIso } from "@/lib/crm/dates";
 import { getKpisBoard } from "@/lib/crm/kpis-board";
-import { cairoMonthDayTime12h } from "@/lib/format/cairo-datetime";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 import { canOpenSubject, type FieldActivityAccess } from "@/lib/field-activity/access";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { gradeTarget } from "@/lib/phoenix-crm/coverage";
@@ -372,7 +372,7 @@ async function describeVisits(byCustomer: Map<string, ReportVisitDetail[]> | und
         objection: isVisitObjection(visit.objection) && visit.objection !== "none" ? visitObjectionLabel(visit.objection) : null,
         objectionNote: visit.objectionNote,
         products: visit.products,
-        time: visit.capturedAt ? (cairoMonthDayTime12h(visit.capturedAt).split(", ").pop() ?? null) : null,
+        time: visit.capturedAt ? (cairoDayMonthTime12h(visit.capturedAt).split(", ").pop() ?? null) : null,
         voiceSeconds: visit.voiceSeconds,
         withNames: names ? people(visit).map((hrId) => nameOf(names, hrId)) : [],
       })),

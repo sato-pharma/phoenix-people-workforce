@@ -164,6 +164,7 @@ import {
   type PlanWorkweek,
 } from "@/lib/weekly-planning/plan-v1";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 
 export type PlanHeaderRow = {
   ceo_decision_at: string | null;
@@ -3658,12 +3659,7 @@ async function assertSubmissionComplete(input: {
 
 function formatPlanDayLabel(date: string): string {
   try {
-    return new Intl.DateTimeFormat("en", {
-      day: "2-digit",
-      month: "short",
-      timeZone: "UTC",
-      weekday: "short",
-    }).format(new Date(`${date}T00:00:00Z`));
+    return formatStableEnGb(new Date(`${date}T00:00:00Z`), { day: "2-digit", month: "short", timeZone: "UTC", weekday: "short" });
   } catch {
     return date;
   }
@@ -4205,7 +4201,7 @@ export async function reassignWeeklyPlanManager(
 
   const newManagerHrId = cleanText(input.newManagerHrId);
   if (!newManagerHrId) {
-    throw new Error("A new manager HR_ID is required.");
+    throw new Error("A new manager HR ID is required.");
   }
 
   const plan = await loadPlanRow(input.planId);

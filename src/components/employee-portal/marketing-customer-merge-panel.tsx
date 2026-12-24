@@ -18,6 +18,8 @@ import {
   sameNameGroups,
   type MarketingCustomerMergeOption,
 } from "@/lib/marketing-requests/customer-merge-rules";
+import { askConfirm } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Fold a duplicate marketing customer into the one that stays (owner, 2026-11-03). A person's press only:
@@ -124,10 +126,11 @@ export function MarketingCustomerMergePanel({ onMerged }: { onMerged: () => void
 
   async function submit() {
     if (!canMerge || !survivor || !retired) return;
-    const confirmed = window.confirm(
+    const confirmed = await askConfirm(
       `Merge "${retired.name}" (${retired.code}) into "${survivor.name}" (${survivor.code})?\n\n`
-      + `${retired.requests} request(s), ${retired.contacts} contact(s) and ${retired.links} pharmacy link(s) move to the customer that stays, `
+      + `${retired.requests} ${plural(retired.requests, "request")}, ${retired.contacts} ${plural(retired.contacts, "contact")} and ${retired.links} pharmacy ${plural(retired.links, "link")} move to the customer that stays, `
       + "and the retired row is deactivated. This is written to the audit log and is not undone from this screen.",
+      { title: "Merge customers", confirmLabel: "Merge", tone: "danger" },
     );
     if (!confirmed) return;
     setIsMerging(true);
@@ -253,10 +256,10 @@ export function MarketingCustomerMergePanel({ onMerged }: { onMerged: () => void
 
         {outcome ? (
           <div className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold leading-6 text-emerald-900">
-            {`Merged. Moved ${outcome.requestsMoved} request(s), ${outcome.contactsMoved} contact(s), ${outcome.linksMoved} pharmacy link(s) and ${outcome.transfersMoved} transfer(s). `}
-            {outcome.linksLeftOnRetired > 0 ? `${outcome.linksLeftOnRetired} link(s) were already on the customer that stays, so the retired copies were switched off. ` : ""}
+            {`Merged. Moved ${outcome.requestsMoved} ${plural(outcome.requestsMoved, "request")}, ${outcome.contactsMoved} ${plural(outcome.contactsMoved, "contact")}, ${outcome.linksMoved} pharmacy ${plural(outcome.linksMoved, "link")} and ${outcome.transfersMoved} ${plural(outcome.transfersMoved, "transfer")}. `}
+            {outcome.linksLeftOnRetired > 0 ? `${outcome.linksLeftOnRetired} ${plural(outcome.linksLeftOnRetired, "link was", "links were")} already on the customer that stays, so the retired copies were switched off. ` : ""}
             {(outcome.linksFoldedByCode ?? 0) > 0 ? `${outcome.linksFoldedByCode} of them were the same pharmacy captured twice under one distributor code, so the customer that stays lists it once. ` : ""}
-            {outcome.linksStatusCarried > 0 ? `${outcome.linksStatusCarried} link(s) took the retired row's higher validation. ` : ""}
+            {outcome.linksStatusCarried > 0 ? `${outcome.linksStatusCarried} ${plural(outcome.linksStatusCarried, "link")} took the retired row's higher validation. ` : ""}
             {outcome.validationCarried ? `Validation carried: ${humanizeCode(outcome.validationCarried)}. ` : ""}
             {outcome.evidenceCarried ? "Field evidence carried. " : ""}
           </div>
@@ -269,7 +272,7 @@ export function MarketingCustomerMergePanel({ onMerged }: { onMerged: () => void
           </Button>
           {customers === null && !error ? (
             <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-500">
-              <LoadingSpinner /> Loading customers...
+              <LoadingSpinner /> Loading customers…
             </span>
           ) : null}
         </div>

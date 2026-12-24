@@ -32,11 +32,11 @@ export const dynamic = "force-dynamic";
 
 function organogramPageError(error: unknown) {
   if (isSupabaseTimeout(error))
-    return "Supabase request timed out. Check your connection and try again.";
+    return "This took too long to load. Refresh the page; if it stays like this, try again in a few minutes.";
   if (isSupabaseEnvMissing(error))
-    return "Supabase environment variables are missing.";
+    return "Phoenix could not reach its data. Try again in a few minutes; if it stays like this, tell the system administrator.";
   if (isDatabaseSchemaMissing(error))
-    return "Supabase schema is not ready. Run supabase/phoenix-schema.sql in Supabase SQL editor.";
+    return "This page is not set up yet. Tell the system administrator.";
   return errorMessage(error);
 }
 

@@ -90,11 +90,11 @@ export function RgTile({ label, sub, tone = "slate", value }: {
 }) {
   return (
     <div className="border border-slate-200 bg-white px-4 py-3">
-      <p className="whitespace-nowrap text-phx-3xs font-black uppercase tracking-[0.16em] text-slate-400">
+      <p className="whitespace-nowrap text-phx-3xs font-black uppercase tracking-[0.16em] text-slate-500">
         {label}
       </p>
       <p className={`mt-2 text-2xl font-black leading-none ${toneText[tone]}`}>{value}</p>
-      <p className="mt-1.5 whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.1em] text-slate-400">
+      <p className="mt-1.5 whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.1em] text-slate-500">
         {sub}
       </p>
     </div>
@@ -407,7 +407,7 @@ export function RgPager({ onPage, page, pageSize, total }: {
       </span>
       <div className="flex items-center gap-1">
         <RgButton disabled={page === 0} onClick={() => onPage(page - 1)}>
-          Prev
+          Previous
         </RgButton>
         <span className="px-2 text-phx-2xs font-bold text-slate-500">
           {page + 1} / {pages}

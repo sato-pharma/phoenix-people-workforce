@@ -169,7 +169,7 @@ export function WorkstationCandidateList({
             aria-label="Search candidates"
             className="min-w-0 flex-1 border-0 bg-transparent py-1.5 text-[13px] text-phx-ink outline-none placeholder:text-phx-ink-faint"
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Name, job, area, phone, email…"
+            placeholder="Name, job, area, phone, email"
             value={search}
           />
           {search ? (

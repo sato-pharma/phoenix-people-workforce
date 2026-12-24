@@ -134,11 +134,11 @@ function AreaBlock({
           <div className="min-w-0">
             <span className="text-phx-sm font-bold uppercase tracking-[0.24em] text-[#F97316]">Your area</span>
             <p className="mt-1 break-words text-xl font-black leading-tight text-white">{area.areaName}</p>
-            {/* slate-400, not 500: 10px slate-500 on the #0B0B0B hero is about 4:1, under AA for small text. */}
-            <span className="text-phx-sm font-semibold uppercase tracking-[0.16em] text-slate-400">{context}</span>
+            {/* slate-300: the darker greys are for white paper and fall under 4:1 on this black banner. */}
+            <span className="text-phx-sm font-semibold uppercase tracking-[0.16em] text-slate-300">{context}</span>
           </div>
           <div className="text-right">
-            <span className="text-phx-sm font-bold uppercase tracking-[0.18em] text-slate-400">Achievement</span>
+            <span className="text-phx-sm font-bold uppercase tracking-[0.18em] text-slate-300">Achievement</span>
             <p className={cn("text-3xl font-black leading-none tabular-nums", overTarget ? "text-emerald-400" : "text-white")}>
               {achText(total.achievement)}
             </p>
@@ -146,7 +146,7 @@ function AreaBlock({
         </div>
         <div className="mt-4">
           <AchievementBar achievement={total.achievement} dark tall />
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 text-xs font-semibold tabular-nums text-slate-400">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 text-xs font-semibold tabular-nums text-slate-300">
             <span>
               Value <span className="ml-1 text-sm font-bold text-white">{valueText(total.salesValue)}</span>
             </span>

@@ -12,6 +12,7 @@ import { loadDigestCase } from "./digest.ts";
 import { viewerHrIdOf } from "./participants.ts";
 import { cairoTimeLabel, tidyDisputeText } from "./text.ts";
 import type { DisputeCase, DisputeCaseFact, DisputeCaseKind } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 // THE CASE BRIEFING — "he tell me what happened in details so he can make me able to detect any
 // fraud … and be able to reply on any question first without re-getting back to any data but he must
@@ -108,7 +109,7 @@ function conversationFacts(dispute: DisputeCase): DisputeCaseFact[] {
     facts.push({
       label: `Reply from ${message.authorName ?? (message.side === "reviewer" ? "the reviewer" : dispute.employeeName)}`,
       value: `${message.body} (${cairoTimeLabel(message.createdAt)})${
-        message.attachments.length > 0 ? ` — with ${message.attachments.length} picture(s), not read here` : ""
+        message.attachments.length > 0 ? ` — with ${message.attachments.length} ${plural(message.attachments.length, "picture")}, not read here` : ""
       }`,
     });
   }

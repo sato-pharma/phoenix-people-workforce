@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { KeyRound, Loader2, TriangleAlert } from "lucide-react";
+import { plural } from "@/lib/format/plural";
 
 /**
  * The app-password rehearsal — the System Administrator's card, and the only trigger.
@@ -184,7 +185,7 @@ export function AppPasswordRehearsalCard({ inviteInbox }: { inviteInbox: string 
                   ))}
                 </ul>
                 <p className="mt-1 break-words text-xs leading-5 text-slate-600">
-                  {stage.observed} control(s) were read and {stage.redacted} were dropped as
+                  {stage.observed} {plural(stage.observed, "control was", "controls were")} read and {stage.redacted} were dropped as
                   credential-shaped.
                 </p>
               </div>

@@ -37,7 +37,11 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
+import { toast } from "sonner";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 // THE FITS-THE-SCREEN AND SQUARE-EDGE GOLDEN RULES (AGENTS.md §4), for the whole page: every table is
 // `w-full table-fixed` with its column widths from weekly-table-widths.ts, it fits by merging columns and
@@ -255,7 +259,7 @@ export function WeeklyUploadWorkspace({
       if (!res.ok) throw new Error("Export failed.");
       triggerDownload(await res.blob(), `phoenix-weekly_${batch.weekStart ?? "no-date"}_${batch.distributorCode}.xlsx`);
     } catch {
-      alert("Download failed. Please try again.");
+      toast.error("Download failed. Please try again.");
     } finally {
       setDownloadingId(null);
     }
@@ -272,7 +276,7 @@ export function WeeklyUploadWorkspace({
       if (!res.ok) throw new Error("Export failed.");
       triggerDownload(await res.blob(), `phoenix-weekly-combined_${selectedIds.size}-batches.xlsx`);
     } catch {
-      alert("Download failed. Please try again.");
+      toast.error("Download failed. Please try again.");
     } finally {
       setDownloadingMulti(false);
     }
@@ -331,7 +335,7 @@ export function WeeklyUploadWorkspace({
       const response = await postWeekly("/api/sales/weekly/verify", { distributorCode, file, isPS, salesFile, stockFile });
       const payload = (await response.json()) as { success?: boolean; data?: WeeklyVerifyResult; error?: string };
       if (payload?.data) setVerifyResult(payload.data);
-      if (!payload?.success) setVerifyError(payload?.error ?? "Verification failed.");
+      if (!payload?.success) setVerifyError(replyMessage(payload, "Verification failed."));
     } catch (caught) {
       setVerifyError(readFailureMessage(caught, "Verification failed."));
     } finally {
@@ -361,7 +365,7 @@ export function WeeklyUploadWorkspace({
         // Auto-suggest the week from the sheet date when the user hasn't picked one yet.
         if (weekNumber == null && payload.data.suggestedWeekNumber) setWeekNumber(payload.data.suggestedWeekNumber);
       }
-      if (!payload?.success) setValidateError(payload?.error ?? "Validation failed.");
+      if (!payload?.success) setValidateError(replyMessage(payload, "Validation failed."));
     } catch (caught) {
       setValidateError(readFailureMessage(caught, "Validation failed — check your network connection."));
     } finally {
@@ -380,7 +384,7 @@ export function WeeklyUploadWorkspace({
         setUploadDone(true);
         await refreshBatches();
       } else {
-        setUploadError(payload?.error ?? "Upload failed.");
+        setUploadError(replyMessage(payload, "Upload failed."));
       }
     } catch (caught) {
       setUploadError(saveFailureMessage(caught, "Upload failed — check your network connection."));
@@ -390,14 +394,14 @@ export function WeeklyUploadWorkspace({
   }
 
   async function handleDelete(batchId: string) {
-    if (!window.confirm("Delete this weekly upload? Its stored rows will be removed.")) return;
+    if (!(await askConfirm("Delete this weekly upload? Its stored rows will be removed.", { title: "Delete weekly upload", confirmLabel: "Delete", tone: "danger" }))) return;
     try {
       const response = await fetch(`/api/sales/weekly/batches?batchId=${encodeURIComponent(batchId)}`, { method: "DELETE" });
       const payload = (await response.json()) as { success?: boolean; error?: string };
-      if (!payload?.success) alert(payload?.error ?? "Delete failed.");
+      if (!payload?.success) toast.error(replyMessage(payload, "Delete failed."));
       else await refreshBatches();
     } catch {
-      alert("Delete failed.");
+      toast.error("Delete failed.");
     }
   }
 
@@ -409,7 +413,7 @@ export function WeeklyUploadWorkspace({
 
   async function handleRetag() {
     if (!retagId || !/^\d{4}-\d{2}$/.test(retagMonth)) {
-      alert("Pick a valid month for this sheet.");
+      toast.error("Pick a valid month for this sheet.");
       return;
     }
     setRetagBusy(true);
@@ -421,13 +425,13 @@ export function WeeklyUploadWorkspace({
       });
       const payload = (await response.json()) as { success?: boolean; error?: string };
       if (!payload?.success) {
-        alert(payload?.error ?? "Re-tag failed.");
+        toast.error(replyMessage(payload, "Re-tag failed."));
         return;
       }
       setRetagId(null);
       await refreshBatches();
     } catch {
-      alert("Re-tag failed.");
+      toast.error("Re-tag failed.");
     } finally {
       setRetagBusy(false);
     }
@@ -450,7 +454,7 @@ export function WeeklyUploadWorkspace({
         value={retagMonth}
       />
     ) : (
-      batch.weekStart ?? "—"
+      batch.weekStart ? cairoDate(batch.weekStart) : "—"
     );
 
   const renderBatchWeek = (batch: WeeklyBatch) =>
@@ -482,7 +486,7 @@ export function WeeklyUploadWorkspace({
       {retagId === batch.id ? (
         <>
           <button
-            className="inline-flex h-8 items-center gap-1 bg-phx-accent px-2.5 text-xs font-black text-white transition hover:bg-[#EA6A0C] disabled:opacity-60"
+            className="inline-flex h-8 items-center gap-1 bg-orange-600 px-2.5 text-xs font-black text-white transition hover:bg-orange-700 disabled:opacity-60"
             disabled={retagBusy}
             onClick={handleRetag}
             type="button"
@@ -540,7 +544,7 @@ export function WeeklyUploadWorkspace({
       <header>
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 bg-phx-accent" aria-hidden />
-          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent">Weekly Sales</span>
+          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Weekly Sales</span>
         </div>
         <h1 className="mt-1 text-xl font-black text-phx-ink">Upload &amp; Validate</h1>
         <p className="mt-1 text-sm font-medium text-phx-ink-soft">
@@ -587,7 +591,7 @@ export function WeeklyUploadWorkspace({
               <button
                 className={`h-10 w-[88px] border px-4 text-sm font-black transition disabled:opacity-60 ${
                   weekNumber === w
-                    ? "border-phx-accent bg-phx-accent text-white"
+                    ? "border-orange-600 bg-orange-600 text-white"
                     : "border-phx-line bg-white text-phx-ink hover:border-phx-accent-line"
                 }`}
                 disabled={busy}
@@ -693,7 +697,7 @@ export function WeeklyUploadWorkspace({
               {verifying ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-phx-accent" />}
               {verifying ? "Analyzing…" : verifyResult ? "Re-run verification" : "Run AI verification"}
             </button>
-            {!filesReady && <span className="text-xs font-medium text-phx-ink-faint">Pick the file(s) above first.</span>}
+            {!filesReady && <span className="text-xs font-medium text-phx-ink-faint">Pick the files above first.</span>}
           </div>
 
           {verifyError && (
@@ -785,7 +789,7 @@ export function WeeklyUploadWorkspace({
             >
               <option value="">All periods</option>
               {uploadPeriods.map((p) => (
-                <option key={p} value={p}>{p}</option>
+                <option key={p} value={p}>{cairoDate(p)}</option>
               ))}
             </SearchableSelect>
             {filtersActive && (
@@ -861,7 +865,7 @@ export function WeeklyUploadWorkspace({
                   <tr className="border-t border-[#FFE8D6]" key={batch.id}>
                     <td className="px-3 py-2">
                       <input
-                        aria-label={`Select ${batch.distributorName} ${batch.weekStart ?? ""}`}
+                        aria-label={`Select ${batch.distributorName} ${batch.weekStart ? cairoDate(batch.weekStart) : ""}`}
                         checked={selectedIds.has(batch.id)}
                         className="accent-phx-accent"
                         onChange={() => toggleOne(batch.id)}
@@ -915,7 +919,7 @@ export function WeeklyUploadWorkspace({
               <PhoneCard key={`card-${batch.id}`}>
                 <div className="flex items-start gap-2">
                   <input
-                    aria-label={`Select ${batch.distributorName} ${batch.weekStart ?? ""}`}
+                    aria-label={`Select ${batch.distributorName} ${batch.weekStart ? cairoDate(batch.weekStart) : ""}`}
                     checked={selectedIds.has(batch.id)}
                     className="mt-1 shrink-0 accent-phx-accent"
                     onChange={() => toggleOne(batch.id)}
@@ -1050,6 +1054,8 @@ function MapNowModal({ children, onClose, title }: { children: React.ReactNode; 
         <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-phx-line bg-white px-5 py-3">
           <h2 className="text-sm font-black text-phx-ink">{title}</h2>
           <button
+            aria-label="Close"
+            title="Close"
             className="inline-flex h-8 w-8 items-center justify-center border border-phx-line text-phx-ink-soft transition hover:border-phx-accent-line"
             onClick={onClose}
             type="button"
@@ -1077,7 +1083,7 @@ function InlineSosProductsModal({ onClose, search }: { onClose: () => void; sear
         const payload = (await response.json()) as { success?: boolean; data?: SourceOfSalesProduct[]; error?: string };
         if (cancelled) return;
         if (payload?.success && payload.data) setProducts(payload.data);
-        else setError(payload?.error ?? "Failed to load Source of Sales products.");
+        else setError(replyMessage(payload, "Failed to load Source of Sales products."));
       } catch (caught) {
         if (!cancelled) setError(readFailureMessage(caught, "Failed to load Source of Sales products."));
       }
@@ -1129,7 +1135,7 @@ function ValidRegionCodesInline({ distributorCode }: { distributorCode: string }
         error?: string;
       };
       if (payload?.success && payload.data?.masterRegions) setRegions(payload.data.masterRegions);
-      else setError(payload?.error ?? "Failed to load region codes.");
+      else setError(replyMessage(payload, "Failed to load region codes."));
     } catch (caught) {
       setError(readFailureMessage(caught, "Failed to load region codes."));
     }
@@ -1573,7 +1579,7 @@ function ValidationResultPanel({
       <div className={`flex flex-wrap items-center gap-2 border-b border-phx-line px-4 py-3 text-sm font-black ${validated ? "text-emerald-700" : "text-amber-700"}`}>
         {validated ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
         {validated ? `Validation passed — ${result.rowCount} rows ready for upload` : "Validation blocked — fix the issues below"}
-        <span className="ml-auto text-xs font-bold text-phx-ink-soft">{result.distributor.name} · {result.weekStart ?? "no date"}</span>
+        <span className="ml-auto text-xs font-bold text-phx-ink-soft">{result.distributor.name} · {result.weekStart ? cairoDate(result.weekStart) : "no date"}</span>
         {hasFailures && (
           <button
             className="inline-flex h-8 items-center gap-1 border border-phx-line px-3 text-xs font-bold text-phx-ink-2 transition hover:border-phx-accent-line"
@@ -1590,7 +1596,7 @@ function ValidationResultPanel({
         <div className="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>
-            You picked <b>Week {selectedWeek}</b>, but this sheet&apos;s date ({result.weekStart ?? "—"}) looks like{" "}
+            You picked <b>Week {selectedWeek}</b>, but this sheet&apos;s date ({cairoDate(result.weekStart)}) looks like{" "}
             <b>Week {result.suggestedWeekNumber}</b>.
           </span>
           <button
@@ -1610,12 +1616,12 @@ function ValidationResultPanel({
             This week only{selectedWeek ? ` — Week ${selectedWeek}` : ""} (de-cumulated)
           </div>
           <div className="mt-1 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm font-bold text-phx-ink">
-            <span>Net units{ofProduct}: <span className="text-phx-accent">{thisWeekUnits == null ? "—" : num(thisWeekUnits)}</span></span>
+            <span>Net units{ofProduct}: <span className="text-phx-accent-press">{thisWeekUnits == null ? "—" : num(thisWeekUnits)}</span></span>
             <span className="text-xs font-medium text-phx-ink-soft">
               {tw.priorWeekStart
                 ? thisWeekUnits == null
-                  ? `the previous sheet of the month (${tw.priorWeekStart}) could not be read by product, so no figure is shown`
-                  : `= this sheet (cumulative ${scopeUnits(unitScope?.totals.netQty)} units) − previous sheet of the month (${tw.priorWeekStart})`
+                  ? `the previous sheet of the month (${cairoDate(tw.priorWeekStart)}) could not be read by product, so no figure is shown`
+                  : `= this sheet (cumulative ${scopeUnits(unitScope?.totals.netQty)} units) − previous sheet of the month (${cairoDate(tw.priorWeekStart)})`
                 : "first sheet of the month — equals the full cumulative figure"}
             </span>
           </div>
@@ -1782,14 +1788,14 @@ function ValidationResultPanel({
       <div className="border-t border-phx-line px-4 py-4">
         <div className="flex items-center gap-2 mb-3">
           <span className="inline-flex h-5 w-5 items-center justify-center bg-[#020617] text-phx-sm font-black text-white">5</span>
-          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-ink">Confirm &amp; Upload</span>
+          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-ink">Confirm and upload</span>
         </div>
 
         {uploadDone ? (
           <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 px-4 py-3">
             <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
             <div>
-              <p className="text-sm font-black text-emerald-700">Stored successfully — period {result.weekStart ?? "—"}</p>
+              <p className="text-sm font-black text-emerald-700">Saved — period {cairoDate(result.weekStart)}</p>
               <p className="text-xs font-medium text-emerald-600 mt-0.5">{result.rowCount} rows saved. The Recent uploads table has been refreshed.</p>
             </div>
           </div>
@@ -1808,13 +1814,13 @@ function ValidationResultPanel({
               </div>
             )}
             <button
-              className="inline-flex h-10 items-center gap-2 bg-phx-accent px-5 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:cursor-not-allowed disabled:bg-phx-line-strong disabled:hover:bg-phx-line-strong"
+              className="inline-flex h-10 items-center gap-2 bg-orange-600 px-5 text-sm font-black text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:bg-phx-line-strong disabled:hover:bg-phx-line-strong"
               disabled={uploadBusy}
               onClick={onUpload}
               type="button"
             >
               {uploadBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              {uploadBusy ? "Uploading…" : "Confirm & Upload"}
+              {uploadBusy ? "Uploading…" : "Confirm and upload"}
             </button>
             <span className="text-xs font-medium text-phx-ink-soft">
               Validation passed. Review the tables above, then confirm to store the data.
@@ -1985,7 +1991,7 @@ function VerifyPanel({ result, verified, onConfirm }: { result: WeeklyVerifyResu
         ) : (
           <>
             <button
-              className="inline-flex h-10 items-center gap-2 bg-phx-accent px-4 text-sm font-black text-white transition hover:bg-[#EA6A0C]"
+              className="inline-flex h-10 items-center gap-2 bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-orange-700"
               onClick={onConfirm}
               type="button"
             >
@@ -2079,7 +2085,7 @@ function MonthCompletenessTracker({ batches }: { batches: WeeklyBatch[] }) {
   const allIn = done >= expected;
 
   const cellTitle = (cell: (typeof rows)[number]["cells"][number]) =>
-    cell.date ? `Uploaded — ${cell.date}` : cell.state === "overdue" ? "Expected but not uploaded yet" : cell.state === "na" ? "Not expected for this distributor" : "Upcoming";
+    cell.date ? `Uploaded — ${cairoDate(cell.date)}` : cell.state === "overdue" ? "Expected but not uploaded yet" : cell.state === "na" ? "Not expected for this distributor" : "Upcoming";
   const cellMark = (cell: (typeof rows)[number]["cells"][number]) =>
     cell.state === "done" ? "✓" : cell.state === "overdue" ? "!" : cell.state === "na" ? "·" : "–";
 
@@ -2193,7 +2199,7 @@ function Metric({ label, value, accent }: { label: string; value: string; accent
   return (
     <div className="bg-white px-3 py-2.5">
       <div className="text-phx-sm font-black uppercase tracking-wide text-phx-ink-faint">{label}</div>
-      <div className={`mt-0.5 text-sm font-black tabular-nums ${accent ? "text-phx-accent" : "text-phx-ink"}`}>{value}</div>
+      <div className={`mt-0.5 text-sm font-black tabular-nums ${accent ? "text-phx-accent-press" : "text-phx-ink"}`}>{value}</div>
     </div>
   );
 }

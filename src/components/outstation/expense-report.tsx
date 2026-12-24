@@ -53,6 +53,7 @@ import {
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
 import { humanizeCode } from "@/lib/format/code-label";
+import { plural } from "@/lib/format/plural";
 import { readFailureMessage } from "@/lib/http/connection-words";
 
 
@@ -754,7 +755,7 @@ export function ExpenseReport({
     if (!record.hrId) {
       return (
         <p className="text-xs font-medium text-rose-600">
-          This trip has no HR ID, so its actual visits can&apos;t be verified against iReports360.
+          This trip names no employee, so its visits cannot be checked.
         </p>
       );
     }
@@ -1043,7 +1044,7 @@ export function ExpenseReport({
       workbook.created = new Date();
       sheet.properties.defaultRowHeight = 22;
       sheet.views = [{ state: "frozen", ySplit: 2 }];
-      const title = `Outstation expenses - ${records.length} trip(s)`;
+      const title = `Outstation expenses - ${records.length} ${records.length === 1 ? "trip" : "trips"}`;
 
       sheet.mergeCells(1, 1, 1, expenseTemplateHeaders.length);
       sheet.getCell("A1").value = title;
@@ -1178,7 +1179,7 @@ export function ExpenseReport({
         />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="relative z-10">
-            <p className="inline-flex rounded-full border border-phx-accent/35 bg-phx-accent/12 px-3 py-1 text-phx-xs font-black uppercase tracking-[0.22em] text-phx-accent">
+            <p className="inline-flex rounded-full border border-phx-accent/35 bg-phx-accent/12 px-3 py-1 text-phx-xs font-black uppercase tracking-[0.22em] text-phx-accent-press">
               Outstation Expense Operations
             </p>
             <h2 className="mt-3 text-2xl font-black tracking-tight text-white">Outstation Expenses Report</h2>
@@ -1214,7 +1215,7 @@ export function ExpenseReport({
             ) : (
               <Upload className="mr-2 h-4 w-4" />
             )}
-            Upload Historical Expenses
+            Upload historical expenses
           </Button>
           <Button
             className="rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-white shadow-[0_14px_30px_rgba(0,0,0,0.18)] hover:bg-white/16"
@@ -1223,10 +1224,10 @@ export function ExpenseReport({
             variant="secondary"
           >
             <Download className="mr-2 h-4 w-4" />
-            Download Outstation Expenses
+            Download outstation expenses
           </Button>
           <Button
-            className="rounded-2xl border border-phx-accent-line/40 bg-phx-accent px-3 py-2 text-xs text-white shadow-[0_14px_30px_rgba(249,115,22,0.22)] hover:bg-phx-accent-hover"
+            className="rounded-2xl border border-phx-accent-line/40 bg-orange-600 px-3 py-2 text-xs text-white shadow-[0_14px_30px_rgba(249,115,22,0.22)] hover:bg-orange-700"
             disabled={!analysis || savingApprovals || analysisRefused}
             onClick={saveApprovals}
             variant="secondary"
@@ -1236,7 +1237,7 @@ export function ExpenseReport({
             ) : (
               <FileCheck2 className="mr-2 h-4 w-4" />
             )}
-            Save HR/Admin Approvals
+            Save HR and admin approvals
           </Button>
           </div>
         </div>
@@ -1276,7 +1277,7 @@ export function ExpenseReport({
                 key={report.id}
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-text">{report.fileName}</p>
+                  <p className="min-w-0 break-words text-sm font-medium text-text">{report.fileName}</p>
                   <p className="text-xs text-text-secondary">
                     {formatNumber(report.rowCount)} rows - {formatPayrollDate(report.tripDateFrom)} to {formatPayrollDate(report.tripDateTo)} - uploaded {formatPayrollDate(report.createdAt)}
                   </p>
@@ -1339,7 +1340,7 @@ export function ExpenseReport({
             ].map((metric) => (
               <div className={cn("rounded-2xl border border-phx-line p-4", metric.tone)} key={metric.label}>
                 <p className="text-phx-sm font-bold uppercase tracking-[0.16em] opacity-70">{metric.label}</p>
-                <p className="mt-2 truncate font-mono text-lg font-bold">{metric.value}</p>
+                <p className="mt-2 min-w-0 break-words font-mono text-lg font-bold">{metric.value}</p>
               </div>
             ))}
           </div>
@@ -1422,7 +1423,7 @@ export function ExpenseReport({
               ) : (
                 <FileCheck2 className="mr-2 h-4 w-4" />
               )}
-              Import to Payroll
+              Import to payroll
             </Button>
             <p className="text-xs text-text-secondary">
               Import requires all rows to pass validation and uses only approvals already saved by HR/admin.
@@ -1432,7 +1433,7 @@ export function ExpenseReport({
           <div className="grid gap-3 rounded-[28px] border border-phx-line bg-phx-paper/80 p-3 md:grid-cols-[1fr_180px_180px_auto]">
             <Input
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search specialist, HR ID, route, trip, status..."
+              placeholder="Search specialist, HR ID, route, trip, status"
               value={search}
             />
             <input
@@ -1492,7 +1493,7 @@ export function ExpenseReport({
                           </span>
                           <div className="flex items-center gap-2">
                             <button
-                              className="text-phx-xs font-semibold text-phx-accent-hover hover:underline"
+                              className="text-phx-xs font-semibold text-phx-accent-press hover:underline"
                               onClick={() => setHiddenColumns(new Set())}
                               type="button"
                             >
@@ -1531,7 +1532,7 @@ export function ExpenseReport({
             {unjustifiedAmountRows > 0 ? (
               <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
-                {formatNumber(unjustifiedAmountRows)} row(s) have an adjusted amount without a reason — add a reason so the change is auditable.
+                {formatNumber(unjustifiedAmountRows)} {plural(unjustifiedAmountRows, "row has", "rows have")} an adjusted amount without a reason — add a reason so the change is auditable.
               </div>
             ) : null}
 
@@ -1645,7 +1646,7 @@ export function ExpenseReport({
                       ))}
                       <th className="border-b border-phx-line bg-phx-paper px-3 py-3 text-left align-top font-semibold">
                         HR Decision
-                        <span className="mt-1 block text-phx-sm font-medium normal-case tracking-normal text-text-secondary">
+                        <span className="mt-1 block text-phx-sm font-medium normal-case tracking-normal text-slate-300">
                           Approve · adjust amount · add reason
                         </span>
                       </th>

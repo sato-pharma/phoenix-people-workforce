@@ -165,7 +165,7 @@ function MetricCard({
             {trend === "up" && <span className="text-emerald-500 text-xs font-semibold">↑</span>}
             {trend === "down" && <span className="text-rose-500 text-xs font-semibold">↓</span>}
           </div>
-          <p className="mt-2 truncate text-2xl font-semibold text-slate-900">{value}</p>
+          <p className="mt-2 min-w-0 break-words text-2xl font-semibold text-slate-900">{value}</p>
           {sub && <p className="mt-1.5 text-xs text-slate-500">{sub}</p>}
         </div>
         <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 shadow-sm transition-all duration-160 ease-out hover:scale-105 ${toneClasses[tone]}`}>
@@ -209,7 +209,7 @@ function ChartCard({ children, subtitle, title }: { children: React.ReactNode; s
       <div className="flex items-start justify-between gap-3">
         <SectionHeader title={title} subtitle={subtitle} />
         <div className="flex items-center gap-2">
-          <span className="rounded-full border border-[#FED7AA] bg-phx-accent-soft px-2.5 py-1 text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent-hover">
+          <span className="rounded-full border border-[#FED7AA] bg-phx-accent-soft px-2.5 py-1 text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent-press">
             Live
           </span>
         </div>
@@ -358,10 +358,10 @@ function TopList({ labelKey, rows, title }: { labelKey: string; rows: AnyRow[]; 
               <span className="flex h-5 w-5 items-center justify-center rounded-md bg-phx-paper text-phx-sm font-black text-phx-ink-soft">{index + 1}</span>
               <div className="min-w-0">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <p className="truncate font-bold text-phx-ink">{valueAsText(row[labelKey])}</p>
+                  <p className="min-w-0 break-words font-bold text-phx-ink">{valueAsText(row[labelKey])}</p>
                   <p className="shrink-0 text-phx-sm font-bold text-phx-ink-soft">{shortCurrency(sales).replace("EGP ", "")}</p>
                 </div>
-                {valueAsText(row.area) && <p className="mt-0.5 truncate text-phx-sm font-semibold text-phx-ink-soft">{valueAsText(row.area)}</p>}
+                {valueAsText(row.area) && <p className="mt-0.5 min-w-0 break-words text-phx-sm font-semibold text-phx-ink-soft">{valueAsText(row.area)}</p>}
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-phx-paper-2">
                   <div className="h-full rounded-full bg-[linear-gradient(90deg,#F59E0B_0%,#F97316_100%)]" style={{ width: `${Math.min((sales / max) * 100, 100)}%` }} />
                 </div>
@@ -500,7 +500,7 @@ function LeadershipTable({ rows, title }: { rows: AnyRow[]; title: string }) {
       <div className="flex items-center justify-between gap-3">
         <SectionHeader title={title} />
         <div className="flex items-center gap-2">
-          <span className="rounded-full border border-[#FED7AA] bg-phx-accent-soft px-2 py-0.5 text-phx-xs font-black uppercase tracking-[0.14em] text-phx-accent-hover">
+          <span className="rounded-full border border-[#FED7AA] bg-phx-accent-soft px-2 py-0.5 text-phx-xs font-black uppercase tracking-[0.14em] text-phx-accent-press">
             Live
           </span>
         </div>
@@ -520,7 +520,7 @@ function LeadershipTable({ rows, title }: { rows: AnyRow[]; title: string }) {
         </div>
         <div className="flex items-center justify-end">
           <div className="w-44">
-            <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search name…" />
+            <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search name" />
           </div>
         </div>
         <div className="max-h-48 overflow-y-auto rounded-xl border border-phx-line bg-white">
@@ -543,7 +543,7 @@ function LeadershipTable({ rows, title }: { rows: AnyRow[]; title: string }) {
               ) : table.rows.map((row, index) => (
                 <tr className="transition-all duration-160 ease-out hover:bg-phx-paper/80" key={`${valueAsText(row.name)}-${index}`}>
                   <td className="break-words px-2 py-1.5 align-top text-xs font-semibold text-phx-ink">{valueAsText(row.name)}</td>
-                  <td className="break-words px-2 py-1.5 align-top text-xs font-black text-phx-accent">{shortCurrency(row.sales)}</td>
+                  <td className="break-words px-2 py-1.5 align-top text-xs font-black text-phx-accent-press">{shortCurrency(row.sales)}</td>
                   <td className="break-words px-2 py-1.5 align-top text-xs text-phx-ink-soft">{shortCurrency(row.target)}</td>
                   <td className="break-words px-2 py-1.5 align-top text-xs font-black">{formatPercent(valueAsNumber(row.achievementRate))}</td>
                 </tr>
@@ -639,7 +639,7 @@ function ComparativeLineSales({ rows }: { rows: AnyRow[] }) {
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <p className={cn("truncate text-xs font-black", isTopPerformer ? "text-orange-700" : "text-slate-900")}>{valueAsText(row.line)}</p>
+                      <p className={cn("min-w-0 break-words text-xs font-black", isTopPerformer ? "text-orange-700" : "text-slate-900")}>{valueAsText(row.line)}</p>
                       {isTopPerformer && <span className="h-1 w-1 rounded-full bg-orange-500 animate-pulse" style={{ animationDuration: '1.5s' }} />}
                     </div>
                     <p className="text-phx-sm font-semibold text-slate-500">{formatNumber(valueAsNumber(row.rows))} rows</p>
@@ -697,7 +697,7 @@ function AchievementBars({ rows }: { rows: AnyRow[] }) {
               />
             </div>
             <p className={cn("text-xs font-black text-slate-900 transition-all duration-160 ease-out", isActive ? "scale-110" : "")}>{achievement.toFixed(0)}%</p>
-            <p className="truncate text-phx-xs font-semibold text-slate-500">{compactPeriod(period).replace(" 2026", "")}</p>
+            <p className="min-w-0 break-words text-phx-xs font-semibold text-slate-500">{compactPeriod(period).replace(" 2026", "")}</p>
             {isActive && (
               <div className="absolute bottom-24 z-10 w-44 rounded-2xl border border-phx-line bg-white/95 p-3 text-center text-xs shadow-[0_18px_40px_rgba(15,23,42,0.18)] backdrop-blur">
                 <p className="font-bold text-phx-ink">{compactPeriod(period)}</p>
@@ -808,7 +808,7 @@ function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }
       type="button"
     >
       {label}
-      <span className="text-slate-400">×</span>
+      <span className="text-slate-500">×</span>
     </button>
   );
 }
@@ -914,12 +914,16 @@ export function SalesDashboard(props: Props) {
           actions={
             !portalMode ? (
               <>
-                <Link href="/sales/upload">
-                  <Button variant="secondary">Sales Upload</Button>
-                </Link>
-                <Link href="/sales/monthly-closing">
-                  <Button variant="secondary">Monthly Closing</Button>
-                </Link>
+                <Button asChild variant="secondary">
+                  <Link href="/sales/upload">
+Sales Upload
+                  </Link>
+                </Button>
+                <Button asChild variant="secondary">
+                  <Link href="/sales/monthly-closing">
+Monthly Closing
+                  </Link>
+                </Button>
               </>
             ) : null
           }
@@ -1096,18 +1100,18 @@ function SalesDashboardContent({
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               {!portalMode && (
                 <>
-                  <Link href="/sales/upload">
-                    <Button className="gap-2 rounded-xl bg-[#0B0B0B] font-black text-white shadow-[0_12px_26px_rgba(15,23,42,0.18)] transition-all duration-160 ease-out hover:bg-phx-accent hover:shadow-md hover:-translate-y-px active:scale-95">
+                  <Button asChild className="gap-2 rounded-xl bg-[#0B0B0B] font-black text-white shadow-[0_12px_26px_rgba(15,23,42,0.18)] transition-all duration-160 ease-out hover:bg-phx-accent hover:shadow-md hover:-translate-y-px active:scale-95">
+                    <Link href="/sales/upload">
                       <FileSpreadsheet className="h-4 w-4" />
                       Sales Upload
-                    </Button>
-                  </Link>
-                  <Link href="/sales/monthly-closing">
-                    <Button className="gap-2 rounded-xl" variant="secondary">
+                    </Link>
+                  </Button>
+                  <Button asChild className="gap-2 rounded-xl" variant="secondary">
+                    <Link href="/sales/monthly-closing">
                       <UploadCloud className="h-4 w-4" />
                       Monthly Closing
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
                 </>
               )}
             </div>
@@ -1203,7 +1207,7 @@ function SalesDashboardContent({
                 <Users className="h-4.5 w-4.5" />
               </div>
               <div className="flex-1">
-                <p className="text-phx-sm font-bold uppercase tracking-[0.1em] text-sky-600">Top Performer</p>
+                <p className="text-phx-sm font-bold uppercase tracking-[0.1em] text-sky-700">Top Performer</p>
                 <p className="mt-1 text-lg font-black text-slate-900">{topRep ? valueAsText(topRep.name) : "—"}</p>
                 <p className="mt-0.5 text-xs font-semibold text-slate-500">{topRep ? formatPercent(valueAsNumber(topRep.achievementRate)) : "—"} achievement</p>
               </div>
@@ -1295,16 +1299,16 @@ function SalesDashboardContent({
             </p>
             {!portalMode ? (
               <div className="mt-3 flex flex-wrap gap-2">
-                <Link className="inline-flex" href="/sales/upload">
-                  <Button variant="secondary">
+                <Button asChild variant="secondary">
+                  <Link className="inline-flex" href="/sales/upload">
                     Sales Upload
-                  </Button>
-                </Link>
-                <Link className="inline-flex" href="/sales/monthly-closing">
-                  <Button variant="secondary">
+                  </Link>
+                </Button>
+                <Button asChild variant="secondary">
+                  <Link className="inline-flex" href="/sales/monthly-closing">
                     Monthly Closing
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </div>
             ) : null}
           </div>

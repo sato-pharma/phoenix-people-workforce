@@ -198,7 +198,7 @@ const ROLE_NOTES: Record<string, string> = {
     "Group Product Manager's recorded footprint is the double visits they rode on, beside their line's sales.",
   "Training Manager":
     "Measured through the double visits they rode on rather than owned territory. Coaching reports " +
-    "are not part of this module (owner ruling, 2026-09-26) — they are counted in their own.",
+    "are not part of this module — they are counted in their own.",
 };
 
 /** Role display order: field first, then the roles that ride along, then everyone else. */

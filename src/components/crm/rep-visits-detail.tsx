@@ -231,7 +231,7 @@ function SummaryStrip({ summary }: { summary: RepVisitsSummary }) {
     <div className="flex flex-wrap border-l border-t border-slate-200">
       {cells.map((cell) => (
         <div className="min-w-0 basis-32 flex-1 border-b border-r border-slate-200 bg-white px-3 py-2.5" key={cell.label}>
-          <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-400">{cell.label}</p>
+          <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-500">{cell.label}</p>
           <p className={`text-lg font-black ${cell.tone}`}>{cell.value.toLocaleString("en-US")}</p>
         </div>
       ))}
@@ -359,7 +359,7 @@ export function RepVisitsDetail({
               className="w-full sm:w-80"
               onChange={table.setQuery}
               onClear={table.clearQuery}
-              placeholder="Search doctor, clinic, speciality, place…"
+              placeholder="Search doctor, clinic, speciality, place"
               value={table.query}
             />
             <ExportXlsxButton
@@ -393,7 +393,7 @@ export function RepVisitsDetail({
           </div>
 
           <PortalResponsiveDataList
-            empty={<p className="px-3 py-6 text-center text-xs text-slate-400">No visits recorded in this period.</p>}
+            empty={<p className="px-3 py-6 text-center text-xs text-slate-500">No visits recorded in this period.</p>}
             getKey={(row, index) => `${row.visitCrmId ?? "row"}-${index}`}
             items={table.rows}
             renderCard={(row) => {
@@ -589,7 +589,7 @@ export function RepVisitsDetail({
           </div>
           <div className="p-5">
             <PortalResponsiveDataList
-              empty={<p className="px-3 py-6 text-center text-xs text-slate-400">None in this period.</p>}
+              empty={<p className="px-3 py-6 text-center text-xs text-slate-500">None in this period.</p>}
               getKey={(row, index) => `${row.visitCrmId ?? "off"}-${index}`}
               items={offDutyRows}
               renderCard={(row) => (
@@ -636,7 +636,7 @@ export function RepVisitsDetail({
                           <td className="break-words px-3 py-2 font-semibold text-slate-900">{dayText(row.dateIso)}</td>
                           <td className="break-words px-3 py-2 font-semibold text-slate-600">{row.visitTypeLabel}</td>
                           <td className="break-words px-3 py-2 text-slate-600">
-                            {offDutyReason(row) ?? <span className="text-slate-300">—</span>}
+                            {offDutyReason(row) ?? <span className="text-slate-400">—</span>}
                           </td>
                         </tr>
                       ))}

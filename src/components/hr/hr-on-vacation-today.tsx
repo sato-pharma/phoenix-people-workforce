@@ -76,7 +76,7 @@ export function HrOnVacationToday({
           <h2 className="whitespace-nowrap text-[11px] font-black uppercase tracking-[0.16em] text-slate-950">
             On a vacation today
           </h2>
-          <span className="whitespace-nowrap text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+          <span className="whitespace-nowrap text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
             Approved leave only
           </span>
         </div>
@@ -118,7 +118,7 @@ export function HrOnVacationToday({
                     {row.dayPartLabel}
                   </span>
                 )}
-                <span className="ml-auto whitespace-nowrap text-[10px] font-black uppercase tracking-[0.1em] text-slate-400">
+                <span className="ml-auto whitespace-nowrap text-[10px] font-black uppercase tracking-[0.1em] text-slate-500">
                   {row.untilLabel}
                 </span>
                 {linked ? (

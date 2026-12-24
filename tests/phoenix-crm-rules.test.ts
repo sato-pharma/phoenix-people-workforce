@@ -346,8 +346,8 @@ function runPlanRuleTests() {
     { ...item("2026-10-08", ACCOUNT, ACCOUNT_PLACE), listType: "AM", receives: true, sharedPlaceId: null, startMinute: 540 },
   ], "a customer placed on a day they receive carries no exception, whatever the planner sent");
 
-  assert.equal(refusalOf(resolvePlan([item("2026-10-09", DOCTOR, DOCTOR_PLACE)])), "2026-10-09 is not a working day of this plan's week.", "Friday is never a plan day");
-  assert.equal(refusalOf(resolvePlan([item("2026-10-10", DOCTOR, DOCTOR_PLACE)])), "2026-10-10 is not a working day of this plan's week.");
+  assert.equal(refusalOf(resolvePlan([item("2026-10-09", DOCTOR, DOCTOR_PLACE)])), "09 Oct 2026 is not a working day of this plan's week.", "Friday is never a plan day");
+  assert.equal(refusalOf(resolvePlan([item("2026-10-10", DOCTOR, DOCTOR_PLACE)])), "10 Oct 2026 is not a working day of this plan's week.");
   // Owner, 2026-09-22: validation is no longer the price of planning. What is refused here is a
   // customer who is not on the rep's list AT ALL — one carried over from iReports360 and not yet
   // validated plans exactly like any other, and is covered by the pending suite.

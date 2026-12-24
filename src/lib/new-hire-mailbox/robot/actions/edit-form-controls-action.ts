@@ -7,6 +7,7 @@ import { findLeaverOnRegister } from "@/lib/mailbox-offboarding/service";
 import type { MailboxEditFormReading } from "../driver";
 import { createJoinerDriverFromEnv } from "../sweep-deps";
 import type { RobotActor } from "./actor";
+import { plural } from "@/lib/format/plural";
 
 /**
  * The LIVE body of `POST /api/mailbox-offboarding/edit-form-controls`, after its access checks, its
@@ -73,7 +74,7 @@ export async function runEditFormControlsAction(input: { actor: RobotActor; addr
         failed: false,
       },
       summary: reading.reached
-        ? `Read ${reading.fields.length} control(s) on the Edit form of ${leaver.employeeName || leaver.workEmail}, left with ${reading.leftWith ?? "nothing"}`
+        ? `Read ${reading.fields.length} ${plural(reading.fields.length, "control")} on the Edit form of ${leaver.employeeName || leaver.workEmail}, left with ${reading.leftWith ?? "nothing"}`
         : `Could not read the Edit form of ${leaver.employeeName || leaver.workEmail}`,
     });
 

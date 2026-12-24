@@ -110,6 +110,7 @@ import { screeningHref } from "@/lib/recruitment/screening-link";
 import { candidateDecisionTabOf, type CandidateDecisionTab } from "@/lib/recruitment/candidate-decision-tabs";
 import type { ManagerSend } from "@/lib/recruitment/manager-sends";
 import type { Candidate, RecruitmentFile } from "@/lib/recruitment/types";
+import { offerDayInWords } from "@/lib/offers/dates";
 
 /** What each part is called when it could not be read — in the reader's words, never a code. */
 const PART_WORDS: Record<CandidateRecordPart, string> = {
@@ -164,7 +165,7 @@ const fileLinkClassName = `inline-flex items-center gap-1 border border-slate-30
 function offerStandingLine(offer: { startDate: string; status: string }): string {
   const standing = humanizeRecruitmentTerm(offer.status);
   if (!offer.startDate || !offerCanGiveAStartDate(offer.status)) return standing;
-  return `${standing} · starts ${offer.startDate}`;
+  return `${standing} · starts ${offerDayInWords(offer.startDate)}`;
 }
 
 /** Session fold memory is keyed per section, so every candidate page opens the way you last left it. */
@@ -584,7 +585,7 @@ export function CandidateRecordPage({ record }: { record: CandidateRecord }) {
             >
               {candidate.rating ? (
                 <>
-                  <span aria-hidden className="text-phx-accent">
+                  <span aria-hidden className="text-phx-accent-press">
                     {"★".repeat(candidate.rating)}
                   </span>{" "}
                   {candidateRatingLabels[candidate.rating]}

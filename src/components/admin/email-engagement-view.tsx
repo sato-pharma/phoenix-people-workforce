@@ -39,7 +39,7 @@ export function EmailEngagementView({ data, filters }: { data: EmailActivityData
       <form method="get" className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
         <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
           Search person, email or subject
-          <input className={cn(phxFieldClassName, "w-72")} defaultValue={filters.search} name="search" placeholder="e.g. Anwar, payslip…" type="text" />
+          <input className={cn(phxFieldClassName, "w-72")} defaultValue={filters.search} name="search" placeholder="e.g. Anwar, payslip" type="text" />
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
           Provider
@@ -163,7 +163,7 @@ export function EmailEngagementView({ data, filters }: { data: EmailActivityData
       </div>
 
       <p className="text-xs text-slate-400">
-        &quot;Delivered&quot; comes from the provider webhook — enable the Delivered event in Brevo for it to fill in on Brevo sends. Opens rely on a tracking pixel and are approximate; clicks are reliable. Times shown in Cairo.
+        &quot;Delivered&quot; is reported by the email provider, so the Delivered event has to be switched on in Brevo. Opens are approximate; clicks are reliable. Times are Cairo time.
       </p>
     </section>
   );

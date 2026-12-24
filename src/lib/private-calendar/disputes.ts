@@ -45,6 +45,7 @@ import {
   type PreparedVisitClaim,
 } from "@/lib/private-calendar/visit-claims-store";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 // Private Calendar review requests. Since 2026-11-16 an employee no longer
 // flags the calendar as "wrong" in free text: he EXPLAINS a day with no record
@@ -572,7 +573,7 @@ export async function decidePrivateCalendarDataDispute(
       priority: "normal",
       recipientHrId: dispute.employeeHrId,
       subjectHrId: dispute.employeeHrId,
-      title: `Explanation ${nextStatus} — ${dispute.disputeDate}`,
+      title: `Explanation ${nextStatus} — ${cairoDate(dispute.disputeDate)}`,
     });
   });
 

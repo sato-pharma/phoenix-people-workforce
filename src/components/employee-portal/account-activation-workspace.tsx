@@ -55,14 +55,14 @@ export function AccountActivationWorkspace({ initialUsers }: AccountActivationWo
   return (
     <div className="space-y-4">
       <Card className="rounded-lg border border-gray-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.08)]">
-        <label className="mb-2 block text-phx-xs font-semibold uppercase tracking-wider text-slate-400" htmlFor="account-activation-search">
+        <label className="mb-2 block text-phx-xs font-semibold uppercase tracking-wider text-slate-500" htmlFor="account-activation-search">
           Search
         </label>
         <input
           className={phxFieldClassName}
           id="account-activation-search"
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by login, name, or role..."
+          placeholder="Search by login, name, or role"
           type="text"
           value={search}
         />
@@ -76,9 +76,9 @@ export function AccountActivationWorkspace({ initialUsers }: AccountActivationWo
 
       <Card className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.08)]">
         <div className="border-b border-gray-100 px-4 py-4 sm:px-6">
-          <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">Accounts</p>
+          <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">Accounts</p>
           <h2 className="mt-1 text-base font-semibold text-slate-900">{filtered.length} matching</h2>
-          <p className="mt-0.5 text-phx-xs font-medium text-slate-400">
+          <p className="mt-0.5 text-phx-xs font-medium text-slate-500">
             Super Admin, CEO, Finance Manager and HR seat accounts are never listed here.
           </p>
         </div>
@@ -104,7 +104,7 @@ export function AccountActivationWorkspace({ initialUsers }: AccountActivationWo
                   onClick={() => toggle(user)}
                   type="button"
                 >
-                  {isPending && pendingLoginId === user.loginId ? "Working..." : user.isActive ? "Deactivate" : "Activate"}
+                  {isPending && pendingLoginId === user.loginId ? "Working…" : user.isActive ? "Deactivate" : "Activate"}
                 </button>
               </div>
             ))

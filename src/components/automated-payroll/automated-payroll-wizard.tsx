@@ -41,6 +41,7 @@ import {
 } from "@/lib/automated-payroll/module-sourced-steps";
 import { cairoTimeLabel, describeChargeSource } from "@/lib/automated-payroll/cell-history-labels";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { downloadFromApiRoute } from "@/lib/navigation/browser-navigation";
 import { cn } from "@/lib/utils";
 
@@ -430,7 +431,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
       const res = await fetch(`/api/automated-payroll/runs?month=${m}&year=${y}`);
       const data = await readJson(res);
       if (seq !== loadSeq.current) return;
-      if (!res.ok) throw new Error(data.error ?? "Failed to load run.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load run."));
       loadedPeriod.current = periodKey;
       setLoadState("loaded");
       setRun(data.run ?? null);
@@ -583,7 +584,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
         ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),
       });
       const data = await readJson(res);
-      if (!res.ok) throw new Error(data.error ?? "Action failed.");
+      if (!res.ok) throw new Error(replyMessage(data, "Action failed."));
       if (okMessage) setNotice(okMessage);
       await loadRun(month, year);
       return data;
@@ -686,7 +687,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
         // A refusal can name a Part 1 step a deduction decision re-opened after this page loaded
         // (module-sourced-steps.ts). Reload first, so that step is unlocked here when HR goes to it.
         await loadRun(month, year);
-        throw new Error(data.error ?? "Action failed.");
+        throw new Error(replyMessage(data, "Action failed."));
       }
       setPart2AckTokens({});
       setOverpaidPrompt(null);
@@ -735,7 +736,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
           });
           return;
         }
-        throw new Error(data.error ?? "Action failed.");
+        throw new Error(replyMessage(data, "Action failed."));
       }
       setDataIssuePrompt(null);
       setNotice("Part 1 confirmed. Finance roles notified.");
@@ -788,7 +789,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
         body: JSON.stringify({ month, year }),
       });
       const data = await readJson(res);
-      if (!res.ok) throw new Error(data.error ?? "Failed to start run.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to start run."));
       await loadRun(month, year);
     } catch (startError) {
       setError(saveFailureMessage(startError, "Failed to start run."));
@@ -831,7 +832,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
     try {
       const res = await fetch(`/api/automated-payroll/runs/${run.id}/reconcile`);
       const data = await readJson(res);
-      if (!res.ok) throw new Error(data.error ?? "Failed to reconcile.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to reconcile."));
       setRecon(data.totals as ReconciliationTotals);
     } catch (reconError) {
       setError(readFailureMessage(reconError, "Failed to reconcile."));
@@ -1665,7 +1666,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
             <div className="flex flex-col gap-2.5">
               {renderStepGroups(PART1_STEP_GROUPS, PART1_STEP_KEYS)}
               <div className="flex flex-wrap items-center gap-2">
-                <span className="w-full text-phx-2xs font-bold uppercase tracking-wide text-slate-400 sm:w-auto sm:min-w-[132px]">
+                <span className="w-full text-phx-2xs font-bold uppercase tracking-wide text-slate-500 sm:w-auto sm:min-w-[132px]">
                   No HR record
                 </span>
                 {renderNonEmployeesPill("first")}
@@ -1674,7 +1675,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
 
             <div className="border-t border-slate-200 pt-3">
               {run.phase === "part1" ? (
-                <div className="text-xs text-slate-400">Confirm Part 1 to unlock Part 2.</div>
+                <div className="text-xs text-slate-500">Confirm Part 1 to unlock Part 2.</div>
               ) : (
                 <div className="flex flex-col gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1744,7 +1745,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
                   <div className="flex flex-col gap-2.5">
                     {renderStepGroups(PART2_STEP_GROUPS, PART2_STEP_KEYS)}
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="w-full text-phx-2xs font-bold uppercase tracking-wide text-slate-400 sm:w-auto sm:min-w-[132px]">
+                      <span className="w-full text-phx-2xs font-bold uppercase tracking-wide text-slate-500 sm:w-auto sm:min-w-[132px]">
                         No HR record
                       </span>
                       {renderNonEmployeesPill("second")}
@@ -2037,7 +2038,7 @@ function Stat({ label, value, tone = "slate" }: { label: string; value: string; 
     tone === "rose" ? "text-rose-700" : tone === "emerald" ? "text-emerald-700" : "text-slate-900";
   return (
     <div className="border border-slate-200 bg-white px-3 py-2">
-      <div className="text-phx-xs font-semibold uppercase tracking-wide text-slate-400">{label}</div>
+      <div className="text-phx-xs font-semibold uppercase tracking-wide text-slate-500">{label}</div>
       <div className={cn("text-lg font-black", toneClass)}>{value}</div>
     </div>
   );

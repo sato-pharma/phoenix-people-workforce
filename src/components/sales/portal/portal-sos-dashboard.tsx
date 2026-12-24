@@ -6,7 +6,9 @@
 // component actually mounts.
 import dynamic from "next/dynamic";
 
+import { DashboardLoading } from "@/components/ui/dashboard-loading";
+
 export const PortalSosDashboard = dynamic(
   () => import("./portal-sos-dashboard-impl").then((mod) => mod.PortalSosDashboard),
-  { ssr: false },
+  { loading: () => <DashboardLoading />, ssr: false },
 );

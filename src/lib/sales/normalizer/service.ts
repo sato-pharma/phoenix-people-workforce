@@ -27,6 +27,7 @@ import { finalizeSosBatchAndAuditSupersede } from "@/lib/sales/source-of-sales-b
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { writeStoreSplitNetForBatch } from "@/lib/sales/attribution-store-split-refresh";
 import { holdImportTailRepair, releaseImportTailRepair } from "@/lib/sales/import-tail-repair";
+import { plural } from "@/lib/format/plural";
 
 // Recognition lives in `@/lib/sales/recognize` (the single Sales recognition spine). Re-exported
 // here so existing import sites (`@/lib/sales/normalizer/service`) keep working unchanged.
@@ -632,7 +633,7 @@ export async function persistNormalizedBatch(input: {
       .update({
         status: "blocked",
         blocking_reasons: [
-          `Row reconciliation failed — ${inserts.length} row(s) sent, ${persistedRows ?? 0} stored. The import was NOT applied.`,
+          `Row reconciliation failed — ${inserts.length} ${plural(inserts.length, "row")} sent, ${persistedRows ?? 0} stored. The import was NOT applied.`,
         ],
       })
       .eq("id", batchId);
@@ -646,7 +647,7 @@ export async function persistNormalizedBatch(input: {
       },
     });
     throw new Error(
-      `Import blocked: ${inserts.length} row(s) were sent but ${persistedRows ?? 0} were stored. Nothing was applied — re-run the upload.`,
+      `Import blocked: ${inserts.length} ${plural(inserts.length, "row")} ${inserts.length === 1 ? "was" : "were"} sent but ${persistedRows ?? 0} were stored. Nothing was applied — re-run the upload.`,
     );
   }
 

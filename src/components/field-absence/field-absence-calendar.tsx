@@ -108,8 +108,8 @@ function NameButton({ entry, onOpen }: { entry: FieldAbsenceEntry; onOpen: () =>
     <button
       className={
         entry.wholePeriod
-          ? "flex w-full min-w-0 flex-wrap items-start gap-x-1.5 rounded-none border border-transparent px-1 py-0.5 text-left text-xs font-bold leading-5 text-rose-800 hover:border-slate-200 hover:bg-white"
-          : "flex w-full min-w-0 flex-wrap items-start gap-x-1.5 rounded-none border border-transparent px-1 py-0.5 text-left text-xs font-bold leading-5 text-slate-800 hover:border-slate-200 hover:bg-white"
+          ? "flex min-h-8 w-full min-w-0 flex-wrap items-center gap-x-1.5 rounded-none border border-transparent px-1 py-0.5 text-left text-xs font-bold leading-5 text-rose-800 hover:border-slate-200 hover:bg-white"
+          : "flex min-h-8 w-full min-w-0 flex-wrap items-center gap-x-1.5 rounded-none border border-transparent px-1 py-0.5 text-left text-xs font-bold leading-5 text-slate-800 hover:border-slate-200 hover:bg-white"
       }
       onClick={onOpen}
       type="button"
@@ -142,12 +142,12 @@ function MonthBox({
     <div
       className={cn(
         "flex min-h-28 min-w-0 flex-col gap-1.5 border border-slate-200 p-2",
-        quiet ? "bg-slate-50 text-slate-400" : "bg-white",
+        quiet ? "bg-slate-50 text-slate-500" : "bg-white",
         day.provisional && "border-sky-300",
       )}
     >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
-        <span className={cn("text-sm font-black", quiet ? "text-slate-400" : "text-slate-950")}>{Number(day.date.slice(8, 10))}</span>
+        <span className={cn("text-sm font-black", quiet ? "text-slate-500" : "text-slate-950")}>{Number(day.date.slice(8, 10))}</span>
         <DayTags day={day} />
       </div>
       <p className={cn("break-words text-xs font-bold leading-4", day.kind === "working" && judged && day.notSeen.length > 0 ? "text-rose-700" : "text-slate-500")}>

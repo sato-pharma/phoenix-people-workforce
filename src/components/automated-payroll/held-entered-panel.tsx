@@ -15,9 +15,12 @@ import type {
   HeldMonthWithoutRoster,
 } from "@/lib/automated-payroll/held-settlements";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 import { formatPayrollMoney } from "./format";
+import { LoadingLine } from "@/components/ui/loading-line";
+import { humanizeCode } from "@/lib/format/code-label";
 
 type Props = {
   runId: string;
@@ -62,7 +65,7 @@ export function HeldEnteredPanel({ runId, locked, stepDirty, onChanged }: Props)
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to load the held amounts entered.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load the held amounts entered."));
       const loadedMonths = (data.months ?? []) as HeldMonthWithoutRoster[];
       setMonths(loadedMonths);
       setEntries((data.entries ?? []) as EnteredHeldListed[]);
@@ -100,7 +103,7 @@ export function HeldEnteredPanel({ runId, locked, stepDirty, onChanged }: Props)
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to record the held amount.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to record the held amount."));
       setHrId("");
       setAmount("");
       setNote("");
@@ -125,7 +128,7 @@ export function HeldEnteredPanel({ runId, locked, stepDirty, onChanged }: Props)
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to remove the held amount.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to remove the held amount."));
       await load();
       onChanged();
     } catch (removeError) {
@@ -160,7 +163,7 @@ export function HeldEnteredPanel({ runId, locked, stepDirty, onChanged }: Props)
       ) : null}
 
       {loading ? (
-        <div className="text-sm text-slate-500">Loading held amounts…</div>
+        <LoadingLine className="text-sm text-slate-500">Loading held amounts…</LoadingLine>
       ) : (
         <>
           {!locked && months.length > 0 ? (
@@ -178,7 +181,7 @@ export function HeldEnteredPanel({ runId, locked, stepDirty, onChanged }: Props)
                   {employees.map((employee) => (
                     <option key={employee.compact} value={employee.hrId}>
                       {employee.status && !/^active$/i.test(employee.status)
-                        ? `${employee.name} (${employee.status.replace(/_/g, " ")})`
+                        ? `${employee.name} (${humanizeCode(employee.status)})`
                         : employee.name}
                     </option>
                   ))}
@@ -344,7 +347,7 @@ export function HeldEnteredPanel({ runId, locked, stepDirty, onChanged }: Props)
               </div>
             </>
           ) : (
-            <div className="text-sm text-slate-400">No held amounts entered yet.</div>
+            <div className="text-sm text-slate-500">No held amounts entered yet.</div>
           )}
         </>
       )}

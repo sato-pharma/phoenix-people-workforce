@@ -24,6 +24,8 @@ import type { MarketingRoiExplain } from "@/lib/marketing-requests/roi-explain";
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
+import { cairoDate } from "@/lib/format/cairo-datetime";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 const moneyFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 function money(value: number) {
@@ -86,7 +88,7 @@ function RoiReportTable({
     <button
       type="button"
       onClick={() => onSelectRow(row)}
-      className="inline-flex items-center gap-1 rounded-[5px] border border-phx-line bg-white px-2 py-1 text-phx-xs font-black text-phx-accent transition hover:border-phx-accent-line hover:bg-phx-accent-soft shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:shadow-[0_2px_6px_rgba(15,23,42,0.10)]"
+      className="inline-flex items-center gap-1 rounded-[5px] border border-phx-line bg-white px-2 py-1 text-phx-xs font-black text-phx-accent-press transition hover:border-phx-accent-line hover:bg-phx-accent-soft shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:shadow-[0_2px_6px_rgba(15,23,42,0.10)]"
     >
       View details
     </button>
@@ -107,7 +109,7 @@ function RoiReportTable({
         >
           <PortalRecordFields
             fields={[
-              { label: "Pay date", value: row.payDate ?? "—" },
+              { label: "Pay date", value: cairoDate(row.payDate) },
               { label: "Cost", value: money(row.estimatedCost) },
               { label: "Required ROI", value: money(row.requiredRoiValue) },
               { label: "Forecast ROI", value: money(row.expectedRoiValue) },
@@ -158,7 +160,7 @@ function RoiReportTable({
                   <span className="block font-mono font-bold text-phx-ink">{row.requestCode}</span>
                   <span className="block font-semibold text-phx-ink-2">{secondaryColumnValue(row)}</span>
                 </td>
-                <td className="break-words px-3 py-2.5 font-medium text-phx-ink-soft">{row.payDate ?? "—"}</td>
+                <td className="break-words px-3 py-2.5 font-medium text-phx-ink-soft">{cairoDate(row.payDate)}</td>
                 <td className="px-3 py-2.5 text-right font-medium text-phx-ink-soft">{money(row.estimatedCost)}</td>
                 <td className="px-3 py-2.5 text-right font-semibold text-phx-ink-2">{money(row.requiredRoiValue)}</td>
                 <td className="px-3 py-2.5 text-right font-medium text-phx-ink-soft">{money(row.expectedRoiValue)}</td>
@@ -207,14 +209,14 @@ function RequestDetailPanel({ row }: { row: RoiBusinessRow }) {
     <section className={`${adminPanelClassName} overflow-hidden rounded-[6px]`}>
       <div className="flex items-center justify-between border-b border-phx-line px-4 py-3">
         <div>
-          <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent">Request details</p>
+          <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent-press">Request details</p>
           <h3 className="text-phx-base font-black tracking-tight text-phx-ink">{row.requestCode} · {row.customerName}</h3>
         </div>
         <a
           href={`/admin/marketing-requests/${row.requestId}/view-sales`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 rounded-[5px] border border-phx-line bg-white px-2 py-1 text-phx-xs font-black text-phx-accent transition hover:border-phx-accent-line hover:bg-phx-accent-soft shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:shadow-[0_2px_6px_rgba(15,23,42,0.10)]"
+          className="inline-flex items-center gap-1 rounded-[5px] border border-phx-line bg-white px-2 py-1 text-phx-xs font-black text-phx-accent-press transition hover:border-phx-accent-line hover:bg-phx-accent-soft shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:shadow-[0_2px_6px_rgba(15,23,42,0.10)]"
         >
           <ExternalLink className="h-3 w-3" /> View Sales
         </a>
@@ -223,7 +225,7 @@ function RequestDetailPanel({ row }: { row: RoiBusinessRow }) {
       <div className="space-y-4 p-4">
         {/* 1) Request summary — business wording, forecast vs actual side by side. */}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-          <SummaryStat label="Pay date" value={row.payDate ?? "—"} hint={row.roiWindow ?? "no window"} />
+          <SummaryStat label="Pay date" value={cairoDate(row.payDate)} hint={row.roiWindow ?? "no window"} />
           <SummaryStat label="Required ROI" value={money(row.requiredRoiValue)} />
           <SummaryStat label="Forecast ROI" value={money(row.expectedRoiValue)} />
           <SummaryStat label="Actual sales" value={money(row.actualSalesValue)} />
@@ -299,7 +301,7 @@ function RequestDetailPanel({ row }: { row: RoiBusinessRow }) {
                     <PortalRecordCard
                       accent="emerald"
                       title={ledgerRow.productName}
-                      meta={`${ledgerRow.invoicePeriod} · ${ledgerRow.clientCode}`}
+                      meta={`${periodShortLabel(ledgerRow.invoicePeriod)} · ${ledgerRow.clientCode}`}
                       status={<span className="text-phx-xs font-bold uppercase text-emerald-700">{ledgerRow.confidence}</span>}
                     >
                       <PortalRecordFields
@@ -341,7 +343,7 @@ function RequestDetailPanel({ row }: { row: RoiBusinessRow }) {
                         {explain.ledger.map((ledgerRow) => (
                           <tr key={ledgerRow.ledgerKey} className="border-t border-[#FEE7D2]">
                             <td className="break-words px-3 py-1.5 font-mono text-phx-ink-faint">{ledgerRow.sosRowId ?? "—"}</td>
-                            <td className="break-words px-3 py-1.5 font-mono font-bold text-phx-ink">{ledgerRow.invoicePeriod}</td>
+                            <td className="break-words px-3 py-1.5 font-bold text-phx-ink">{periodShortLabel(ledgerRow.invoicePeriod)}</td>
                             <td className="break-words px-3 py-1.5 font-mono text-phx-ink-soft">{ledgerRow.clientCode}</td>
                             <td className="break-words px-3 py-1.5 font-semibold text-phx-ink-2">{ledgerRow.productName}</td>
                             <td className="px-3 py-1.5 text-right font-semibold text-phx-ink-2">{units(ledgerRow.qty)}</td>
@@ -367,7 +369,7 @@ function SummaryStat({ label, value, hint }: { label: string; value: string; hin
     <div className={`${adminSoftPanelClassName} rounded-[6px] px-3 py-2.5`}>
       <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-phx-ink-faint">{label}</p>
       <p className="mt-1 text-phx-base font-black leading-none text-phx-ink">{value}</p>
-      {hint ? <p className="mt-1 truncate text-phx-xs font-semibold text-phx-ink-faint" title={hint}>{hint}</p> : null}
+      {hint ? <p className="mt-1 min-w-0 break-words text-phx-xs font-semibold text-phx-ink-faint" title={hint}>{hint}</p> : null}
     </div>
   );
 }
@@ -382,7 +384,7 @@ function CohortTable({ entityLabel, title, hint, rows, showForecast }: { entityL
         <p className="text-phx-xs font-medium text-phx-ink-soft">{hint}</p>
       </div>
       {rows.length === 0 ? (
-        <div className="px-4 py-6 text-center text-phx-sm font-medium text-phx-ink-faint">No data.</div>
+        <div className="px-4 py-6 text-center text-phx-sm font-medium text-phx-ink-faint">No requests in this view.</div>
       ) : (
         <PortalResponsiveDataList
           items={rows}
@@ -554,7 +556,7 @@ export function MarketingRoiReportWorkspace() {
               tab === "requester" ? "bg-phx-ink text-white" : "text-phx-ink-soft hover:bg-phx-paper",
             )}
           >
-            <Users className="h-3.5 w-3.5" /> By Requester
+            <Users className="h-3.5 w-3.5" /> By requester
           </button>
           <button
             type="button"
@@ -564,7 +566,7 @@ export function MarketingRoiReportWorkspace() {
               tab === "customer" ? "bg-phx-ink text-white" : "text-phx-ink-soft hover:bg-phx-paper",
             )}
           >
-            <ClipboardList className="h-3.5 w-3.5" /> By Customer
+            <ClipboardList className="h-3.5 w-3.5" /> By customer
           </button>
           <button
             type="button"

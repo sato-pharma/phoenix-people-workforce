@@ -41,6 +41,7 @@ import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoen
 import { MultiSelectFilter, type MultiSelectFilterMode } from "@/components/ui/multi-select-filter";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable, visibleMax } from "@/components/ui/sortable-table";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber, formatPercent } from "@/lib/sales/format";
 import { periodProseLabel } from "@/lib/sales/periods";
 import type {
@@ -52,6 +53,8 @@ import type {
   SosMoverRow,
   SosOption,
 } from "@/lib/sales/sos-dashboard";
+import { plural } from "@/lib/format/plural";
+import { chartLegendLabel } from "@/components/ui/chart-legend-label";
 
 const CHANNEL_COLORS = ["#F97316", "#0EA5E9", "#8B5CF6", "#10B981", "#F43F5E", "#FACC15", "#14B8A6", "#64748B", "#EC4899", "#22D3EE"];
 
@@ -116,7 +119,7 @@ function ValueTooltip({ active, payload, label }: { active?: boolean; payload?: 
   if (!active || !payload || payload.length === 0) return null;
   return (
     <div className="rounded-[6px] border border-slate-200 bg-white p-3 shadow-xl">
-      <p className="mb-1 text-phx-sm font-black uppercase tracking-wider text-slate-400">{String(label ?? "")}</p>
+      <p className="mb-1 text-phx-sm font-black uppercase tracking-wider text-slate-500">{String(label ?? "")}</p>
       <div className="space-y-1.5">
         {payload.map((entry, index) => {
           const name = String(entry.name ?? "");
@@ -206,7 +209,7 @@ function KpiTile({
         <span className="text-2xl font-black tabular-nums leading-none text-slate-900">{value}</span>
         <DeltaChip delta={delta} invert={invertDelta} />
       </div>
-      <p className="mt-1.5 text-phx-xs font-semibold text-slate-400 whitespace-nowrap">{sub}</p>
+      <p className="mt-1.5 text-phx-xs font-semibold text-slate-500 whitespace-nowrap">{sub}</p>
     </div>
   );
 }
@@ -220,7 +223,7 @@ function MoverList({ rows, direction }: { rows: SosMoverRow[]; direction: "up" |
     <div className="space-y-2.5">
       {rows.map((row) => (
         <div key={row.code} className="flex items-center gap-3">
-          <span className="w-32 shrink-0 text-xs font-bold text-slate-700 whitespace-nowrap" title={row.label}>{row.label}</span>
+          <span className="w-32 shrink-0 text-xs font-bold text-slate-700 break-words" title={row.label}>{row.label}</span>
           <div className="flex-1"><Bar2 value={Math.abs(row.delta)} max={max} color={direction === "up" ? "#10B981" : "#F43F5E"} /></div>
           <span className="w-20 shrink-0 text-right text-xs font-black text-slate-900 whitespace-nowrap">{compactEGP(row.value)}</span>
           <span className={`w-16 shrink-0 text-right text-phx-xs font-black tabular-nums whitespace-nowrap ${direction === "up" ? "text-emerald-600" : "text-rose-600"}`}>
@@ -315,7 +318,7 @@ export function SosDashboard({
     fetch(`/api/sales/sos-dashboard?${queryKey}`, { signal: controller.signal })
       .then(async (response) => {
         const payload = (await response.json()) as { success: boolean; data?: SosDashboardData; error?: string };
-        if (!response.ok || !payload.success || !payload.data) throw new Error(payload.error ?? "Failed to load source-of-sales dashboard.");
+        if (!response.ok || !payload.success || !payload.data) throw new Error(replyMessage(payload, "Failed to load source-of-sales dashboard."));
         setData(payload.data);
         // Resync the filter-option universe (e.g. toggling reveal adds LA003/LA004/SS001 to the
         // Products dropdown so a CEO can filter down to them, not just see them in aggregates).
@@ -336,7 +339,7 @@ export function SosDashboard({
       const response = await fetch(`/api/sales/sos-dashboard/export?${queryKey}`, { cache: "no-store" });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-        throw new Error(payload?.message ?? payload?.error ?? "Export failed.");
+        throw new Error(replyMessage(payload, "Export failed."));
       }
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
@@ -508,11 +511,11 @@ export function SosDashboard({
               type="button"
               onClick={() => void handleExport()}
               disabled={downloading || loading || !hasData}
-              className="inline-flex items-center gap-1.5 rounded-[6px] border border-phx-accent bg-phx-accent px-3.5 py-2 text-sm font-black text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-[6px] border border-orange-600 bg-orange-600 px-3.5 py-2 text-sm font-black text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
               title="Download the full BI workbook with the current filters applied (CEO / Super Admin)"
             >
               {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-              {downloading ? "Preparing…" : "Export BI Workbook"}
+              {downloading ? "Preparing…" : "Export BI workbook"}
             </button>
           ) : undefined
         }
@@ -536,7 +539,7 @@ export function SosDashboard({
             </div>
             <div className="rounded-[6px] border border-phx-line bg-white px-4 py-3">
               <p className="text-phx-sm font-black uppercase tracking-[0.15em] text-slate-500">Top Distributor</p>
-              <p className="mt-1 text-sm font-black text-phx-ink whitespace-nowrap">{topDistributor?.label ?? "—"}</p>
+              <p className="mt-1 text-sm font-black text-phx-ink break-words">{topDistributor?.label ?? "—"}</p>
               {topDistributor ? (
                 <p className="mt-0.5 text-phx-xs font-bold text-slate-600">{formatPercent(topDistributor.share, { digits: 1 })} of value</p>
               ) : null}
@@ -706,11 +709,11 @@ export function SosDashboard({
             <SafeResponsiveContainer minHeight={300}>
               <ComposedChart data={trendChartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
-                <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#94A3B8" }} minTickGap={8} />
-                <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
-                <YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={40} tickFormatter={(v: number) => formatNumber(v)} />
+                <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} minTickGap={8} />
+                <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
+                <YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={40} tickFormatter={(v: number) => formatNumber(v)} />
                 <Tooltip content={<ValueTooltip />} />
-                <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                 <Bar yAxisId="left" dataKey="Value" fill="#F97316" radius={[0, 0, 0, 0]} barSize={22} />
                 <Line yAxisId="right" type="monotone" dataKey="Units" stroke="#0EA5E9" strokeWidth={3} dot={{ r: 3, fill: "#0EA5E9" }} />
               </ComposedChart>
@@ -831,17 +834,17 @@ export function SosDashboard({
           {pareto.length > 0 ? (
             <ChartCard
               title="Product Pareto — ABC"
-              subtitle={`Class A: ${abcCounts.A} product(s) = 80% of value · B: ${abcCounts.B} · C: ${abcCounts.C}${pareto.length > 30 ? ` — chart shows top 30 of ${pareto.length}` : ""}`}
+              subtitle={`Class A: ${abcCounts.A} ${plural(abcCounts.A, "product")} = 80% of value · B: ${abcCounts.B} · C: ${abcCounts.C}${pareto.length > 30 ? ` — chart shows top 30 of ${pareto.length}` : ""}`}
               icon={<Activity className="h-4 w-4" />}
             >
               <SafeResponsiveContainer minHeight={300}>
                 <ComposedChart data={paretoChartData} margin={{ top: 8, right: 8, bottom: 40, left: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} interval={0} angle={-35} textAnchor="end" height={70} />
-                  <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
-                  <YAxis yAxisId="right" orientation="right" domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={36} tickFormatter={(v: number) => `${v}%`} />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} interval={0} angle={-35} textAnchor="end" height={70} />
+                  <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
+                  <YAxis yAxisId="right" orientation="right" domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={36} tickFormatter={(v: number) => `${v}%`} />
                   <Tooltip content={<ValueTooltip />} />
-                  <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                  <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                   <Bar yAxisId="left" dataKey="Value" radius={[0, 0, 0, 0]} barSize={16}>
                     {paretoChartData.map((entry) => (
                       <Cell key={entry.name} fill={entry.abc === "A" ? "#F97316" : entry.abc === "B" ? "#FDBA74" : "#E2E8F0"} />
@@ -867,7 +870,7 @@ export function SosDashboard({
                       ))}
                     </Pie>
                     <Tooltip content={<ValueTooltip />} />
-                    <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                    <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                   </PieChart>
                 </SafeResponsiveContainer>
               )}
@@ -885,7 +888,7 @@ export function SosDashboard({
                       ))}
                     </Pie>
                     <Tooltip content={<ValueTooltip />} />
-                    <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                    <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                   </PieChart>
                 </SafeResponsiveContainer>
               )}
@@ -906,7 +909,7 @@ export function SosDashboard({
                       className={`flex cursor-pointer items-center gap-3 rounded-[4px] px-1 py-0.5 transition hover:bg-orange-50 ${filters.regions.includes(row.code) ? "bg-orange-100" : ""}`}
                       title={`Click to filter to ${row.label}`}
                     >
-                      <span className="w-28 shrink-0 text-xs font-bold text-slate-700 whitespace-nowrap" title={row.label}>{row.label}</span>
+                      <span className="w-28 shrink-0 text-xs font-bold text-slate-700 break-words" title={row.label}>{row.label}</span>
                       <div className="flex-1"><Bar2 value={row.value} max={regionMax} color="#0EA5E9" /></div>
                       <span className="w-24 shrink-0 text-right text-xs font-black text-slate-900">{compactEGP(row.value)}</span>
                       <span className="w-12 shrink-0 text-right text-phx-xs font-bold text-slate-500">{formatPercent(row.share, { digits: 0 })}</span>
@@ -928,7 +931,7 @@ export function SosDashboard({
                       className={`flex cursor-pointer items-center gap-3 rounded-[4px] px-1 py-0.5 transition hover:bg-orange-50 ${filters.areas.includes(row.code) ? "bg-orange-100" : ""}`}
                       title={`Click to filter to ${row.label}`}
                     >
-                      <span className="w-28 shrink-0 text-xs font-bold text-slate-700 whitespace-nowrap" title={row.label}>{row.label}</span>
+                      <span className="w-28 shrink-0 text-xs font-bold text-slate-700 break-words" title={row.label}>{row.label}</span>
                       <div className="flex-1"><Bar2 value={row.value} max={areaMax} color="#8B5CF6" /></div>
                       <span className="w-24 shrink-0 text-right text-xs font-black text-slate-900">{compactEGP(row.value)}</span>
                       <span className="w-12 shrink-0 text-right text-phx-xs font-bold text-slate-500">{formatPercent(row.share, { digits: 0 })}</span>
@@ -957,7 +960,7 @@ export function SosDashboard({
               </ChartCard>
               <ChartCard title="White-space Areas" subtitle="Master areas with zero distributor sales this month" icon={<Activity className="h-4 w-4" />}>
                 {whiteSpaceAreas.length === 0 ? (
-                  <p className="py-10 text-center text-sm text-emerald-600">Every area had sales this month. 🎉</p>
+                  <p className="py-10 text-center text-sm text-emerald-600">Every area had sales this month.</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {whiteSpaceAreas.map((row) => (
@@ -975,7 +978,7 @@ export function SosDashboard({
           <AdminTableShell
             title="Distributor Performance"
             description="Channels ranked by value, with month-over-month delta and reach across regions / areas / products"
-            action={<TableSearchInput value={distributorTable.query} onChange={distributorTable.setQuery} onClear={distributorTable.clearQuery} placeholder="Search distributors…" className="w-full sm:w-64" />}
+            action={<TableSearchInput value={distributorTable.query} onChange={distributorTable.setQuery} onClear={distributorTable.clearQuery} placeholder="Search distributors" className="w-full sm:w-64" />}
           >
             {/* table-fixed + a percentage colgroup: the columns divide the container, so no
                 distributor name or figure can push the table sideways. Below `md` the four
@@ -1029,10 +1032,10 @@ export function SosDashboard({
                             <div className="font-black text-slate-900">{compactEGP(row.value)}</div>
                             <Bar2 value={row.value} max={distMax} color="#F97316" />
                           </td>
-                          <td className={`break-words px-3 py-2.5 text-right align-top text-xs font-black tabular-nums ${momPct == null ? "text-slate-300" : momPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                          <td className={`break-words px-3 py-2.5 text-right align-top text-xs font-black tabular-nums ${momPct == null ? "text-slate-400" : momPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
                             {momPct == null ? "—" : `${momPct > 0 ? "+" : ""}${(momPct * 100).toFixed(1)}%`}
                           </td>
-                          <td className={`hidden break-words px-3 py-2.5 text-right align-top text-xs font-black tabular-nums md:table-cell ${yoyPct == null ? "text-slate-300" : yoyPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                          <td className={`hidden break-words px-3 py-2.5 text-right align-top text-xs font-black tabular-nums md:table-cell ${yoyPct == null ? "text-slate-400" : yoyPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
                             {yoyPct == null ? "—" : `${yoyPct > 0 ? "+" : ""}${(yoyPct * 100).toFixed(1)}%`}
                           </td>
                           <td className="break-words px-3 py-2.5 text-right align-top text-slate-600">{formatNumber(row.units)}</td>
@@ -1052,7 +1055,7 @@ export function SosDashboard({
             <AdminTableShell
               title="Product Performance"
               description="Products ranked by distributor value, with ABC class and month-over-month delta"
-              action={<TableSearchInput value={productTable.query} onChange={productTable.setQuery} onClear={productTable.clearQuery} placeholder="Search products…" className="w-full sm:w-56" />}
+              action={<TableSearchInput value={productTable.query} onChange={productTable.setQuery} onClear={productTable.clearQuery} placeholder="Search products" className="w-full sm:w-56" />}
             >
               <div className="max-h-[460px] overflow-y-auto">
                 <CrmTable columns={["22%", "12%", "7%", "18%", "14%", "14%", "13%"]}>
@@ -1091,17 +1094,17 @@ export function SosDashboard({
                                   {abc}
                                 </span>
                               ) : (
-                                <span className="text-slate-300">—</span>
+                                <span className="text-slate-400">—</span>
                               )}
                             </td>
                             <td className="break-words px-2 py-2.5 text-right align-top">
                               <div className="font-black text-slate-900">{compactEGP(row.value)}</div>
                               <Bar2 value={row.value} max={productMax} color="#8B5CF6" />
                             </td>
-                            <td className={`break-words px-2 py-2.5 text-right align-top text-xs font-black tabular-nums ${momPct == null ? "text-slate-300" : momPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                            <td className={`break-words px-2 py-2.5 text-right align-top text-xs font-black tabular-nums ${momPct == null ? "text-slate-400" : momPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
                               {momPct == null ? "—" : `${momPct > 0 ? "+" : ""}${(momPct * 100).toFixed(1)}%`}
                             </td>
-                            <td className={`break-words px-2 py-2.5 text-right align-top text-xs font-black tabular-nums ${yoyPct == null ? "text-slate-300" : yoyPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                            <td className={`break-words px-2 py-2.5 text-right align-top text-xs font-black tabular-nums ${yoyPct == null ? "text-slate-400" : yoyPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
                               {yoyPct == null ? "—" : `${yoyPct > 0 ? "+" : ""}${(yoyPct * 100).toFixed(1)}%`}
                             </td>
                             <td className="break-words px-2 py-2.5 text-right align-top text-slate-600">{formatNumber(row.units)}</td>
@@ -1141,7 +1144,7 @@ export function SosDashboard({
             <AdminTableShell
               title="Top Customers"
               description={`Top customers by value${data ? ` — top 10 = ${formatPercent(data.customerTop10Share, { digits: 1 })} of customer value` : ""}`}
-              action={<TableSearchInput value={customerTable.query} onChange={customerTable.setQuery} onClear={customerTable.clearQuery} placeholder="Search customers…" className="w-full sm:w-56" />}
+              action={<TableSearchInput value={customerTable.query} onChange={customerTable.setQuery} onClear={customerTable.clearQuery} placeholder="Search customers" className="w-full sm:w-56" />}
             >
               <div className="max-h-[460px] overflow-y-auto">
                 <CrmTable columns={["30%", "26%", "22%", "22%"]}>
@@ -1189,7 +1192,7 @@ export function SosDashboard({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {topBricks.map((row) => (
                   <div key={row.code} className="flex items-center gap-3">
-                    <span className="w-32 shrink-0 text-xs font-bold text-slate-700 whitespace-nowrap" title={row.label}>{row.label}</span>
+                    <span className="w-32 shrink-0 text-xs font-bold text-slate-700 break-words" title={row.label}>{row.label}</span>
                     <div className="flex-1"><Bar2 value={row.value} max={brickMax} color="#10B981" /></div>
                     <span className="w-24 shrink-0 text-right text-xs font-black text-slate-900">{compactEGP(row.value)}</span>
                   </div>
@@ -1204,7 +1207,7 @@ export function SosDashboard({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {bottomBricks.map((row) => (
                   <div key={row.code} className="flex items-center gap-3">
-                    <span className="w-32 shrink-0 text-xs font-bold text-slate-700 whitespace-nowrap" title={row.label}>{row.label}</span>
+                    <span className="w-32 shrink-0 text-xs font-bold text-slate-700 break-words" title={row.label}>{row.label}</span>
                     <div className="flex-1"><Bar2 value={row.value} max={brickBottomMax} color="#F97316" /></div>
                     <span className="w-24 shrink-0 text-right text-xs font-black text-slate-900">{compactEGP(row.value)}</span>
                   </div>

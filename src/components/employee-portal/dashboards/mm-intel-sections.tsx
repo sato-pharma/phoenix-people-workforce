@@ -277,7 +277,7 @@ export async function LineSalesPacingSection({ access, title = "Line Sales Pacin
           ) : (
             <p className="mt-2 break-words text-phx-sm text-slate-500">{pacing.changeNote}</p>
           )}
-          <p className="mt-3 break-words text-phx-xs font-medium text-slate-400">
+          <p className="mt-3 break-words text-phx-xs font-medium text-slate-500">
             {monthly.line} · published closings only
           </p>
         </div>
@@ -298,7 +298,7 @@ export async function LineSalesPacingSection({ access, title = "Line Sales Pacin
                   {month.label}
                 </p>
                 <p className="break-words text-phx-xs font-semibold tabular-nums text-slate-700">{month.salesText}</p>
-                <p className={`break-words text-phx-xs font-semibold ${month.band ? PACING_INK[month.band] : "text-slate-400"}`}>
+                <p className={`break-words text-phx-xs font-semibold ${month.band ? PACING_INK[month.band] : "text-slate-500"}`}>
                   {month.achievementText}
                 </p>
               </div>

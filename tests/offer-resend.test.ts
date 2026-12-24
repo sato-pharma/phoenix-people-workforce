@@ -72,7 +72,7 @@ export async function runOfferResendTests() {
   // ── 5. The button: beside Accepted / Declined, on BOTH surfaces, confirmed, one id per press ─
   const composer = readFileSync("src/components/offers/offer-composer.tsx", "utf8");
   assert.ok(composer.includes("call(`/api/offers/${offer.id}/resend`, \"POST\", { requestId: crypto.randomUUID() })"));
-  assert.ok(/async function resendOffer[\s\S]{0,1200}window\.confirm\(/.test(composer), "confirmed before a letter goes to a stranger");
+  assert.ok(/async function resendOffer[\s\S]{0,1200}await askConfirm\(/.test(composer), "confirmed before a letter goes to a stranger");
   const buttons = composer.split("onClick={() => void resendOffer(offer)}").length - 1;
   assert.equal(buttons, 2, "the desktop row AND the phone card — a phone is how these are read");
   // Each Resend sits inside the same `canManage && offer.status === "sent"` block as Declined.

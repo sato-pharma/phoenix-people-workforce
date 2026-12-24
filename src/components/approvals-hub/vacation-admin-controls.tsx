@@ -186,7 +186,7 @@ export function VacationAdminControls({ backHref, row }: { backHref: string; row
                   onClick={() => void save()}
                   type="button"
                 >
-                  {busy ? "Saving..." : "Save changes"}
+                  {busy ? "Saving…" : "Save changes"}
                 </Button>
               }
             />
@@ -205,7 +205,7 @@ export function VacationAdminControls({ backHref, row }: { backHref: string; row
                 onClick={() => void remove()}
                 type="button"
               >
-                {busy ? "Deleting..." : "Yes, delete this request"}
+                {busy ? "Deleting…" : "Yes, delete this request"}
               </Button>
               <Button
                 className="rounded-sm border border-slate-300 bg-white text-phx-sm font-bold text-slate-700 hover:bg-slate-50"

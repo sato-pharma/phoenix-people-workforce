@@ -189,7 +189,7 @@ function ActionsPanel({ deviceNumber, tabletName }: { deviceNumber: string; tabl
                     placeholder="This tablet belongs to Sato Pharma. Please call 0100 000 0000 to return it."
                     value={own.words[action.id] ?? ""}
                   />
-                  <span className="mt-0.5 block text-[10px] font-semibold text-slate-400">
+                  <span className="mt-0.5 block text-[10px] font-semibold text-slate-500">
                     {(own.words[action.id] ?? "").length} of {MESSAGE_LIMIT} characters. Longer than that and it
                     runs off a small tablet&rsquo;s screen.
                   </span>
@@ -270,7 +270,7 @@ function fixWhen(fix: LocationFix): string {
   return cairoDateTime(fix.recordedAt);
 }
 
-const SOURCE_CHIP = "border border-slate-300 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-slate-500";
+const SOURCE_CHIP = "border border-slate-300 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500";
 
 /**
  * What each row's source is called on screen. 🔴 EVERY ROW SAYS WHERE IT CAME FROM, because the four
@@ -761,7 +761,7 @@ function RecordingsPanel({ deviceNumber }: { deviceNumber: string }) {
                 <li className="space-y-1 border-t border-slate-100 pt-2" key={recording.id}>
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span className="text-[11px] font-bold text-slate-900">{cairoDateTime(recording.requestedAt)}</span>
-                    <span className="text-[9px] font-bold uppercase tracking-wide text-slate-600">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600">
                       {recordingStatusLabel(recording.status)}
                     </span>
                     <span className="break-words text-[10px] font-semibold text-slate-500">
@@ -961,13 +961,13 @@ function AppsPanel({ deviceNumber }: { deviceNumber: string }) {
                   <span className="break-words text-[11px] font-semibold text-slate-500">{app.version}</span>
                 ) : null}
                 {app.isRemoteScreenApp ? (
-                  <span className="border border-emerald-600 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-emerald-800">
+                  <span className="border border-emerald-600 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-emerald-800">
                     Screen sharing
                   </span>
                 ) : null}
                 {app.isManagementApp ? (
                   <span
-                    className="border border-slate-300 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-slate-500"
+                    className="border border-slate-300 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500"
                     title="This is the app that manages the tablet. Removing it would cut the tablet off from the company server for good."
                   >
                     Manages this tablet

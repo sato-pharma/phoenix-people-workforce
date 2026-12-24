@@ -12,6 +12,7 @@ import {
 } from "@/lib/observability/ai-metrics";
 import { logError, logWarning } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Tells a human, in-app + Telegram, the moment the AI provider says the account is OUT OF CREDIT — or, since
@@ -319,7 +320,7 @@ export async function notifyAiQuotaExhausted(record: AiCallRecord): Promise<void
       entityId,
       entityType: "notification",
       newValues: { delivered: recipients.length, provider: record.provider, purpose: record.purpose, warnings },
-      summary: `AI ${what} alert delivered to ${recipients.length} recipient(s).`,
+      summary: `AI ${what} alert delivered to ${recipients.length} ${plural(recipients.length, "recipient")}.`,
     });
   } catch (error) {
     logError("AI account alert failed to dispatch", { error, labels: { event: "ai_quota_alert_failed" } });
@@ -412,7 +413,7 @@ export async function notifyAiAccountAnswering(record: AiCallRecord, now: Date =
         purpose: record.purpose,
         warnings,
       },
-      summary: `AI account answering-again notice delivered to ${recipients.length} recipient(s).`,
+      summary: `AI account answering-again notice delivered to ${recipients.length} ${plural(recipients.length, "recipient")}.`,
     });
     return true;
   } catch (error) {

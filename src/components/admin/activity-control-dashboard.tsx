@@ -186,7 +186,7 @@ function SectionCard({
     <section className="overflow-hidden rounded-[14px] border border-phx-line bg-white shadow-[0_8px_22px_rgba(15,23,42,0.04)]">
       <div className="flex flex-col gap-3 border-b border-[#EEF2F7] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#FFF4EA] text-phx-accent-hover">
+          <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#FFF4EA] text-phx-accent-press">
             {icon}
           </span>
           <div>
@@ -990,7 +990,7 @@ export function ActivityControlDashboard({
             type="button"
             onClick={() => changeRange(option.days)}
             className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-              option.days === days ? "bg-phx-accent text-white" : "text-phx-ink-2 hover:text-phx-ink"
+              option.days === days ? "bg-orange-600 text-white" : "text-phx-ink-2 hover:text-phx-ink"
             }`}
           >
             {option.label}
@@ -999,7 +999,7 @@ export function ActivityControlDashboard({
       </div>
       <a
         href={`/api/admin/activity/export?days=${days}`}
-        className="inline-flex items-center gap-2 rounded-full bg-phx-accent px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(249,115,22,0.32)] transition hover:bg-phx-accent-hover"
+        className="inline-flex items-center gap-2 rounded-full bg-orange-600 px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(249,115,22,0.32)] transition hover:bg-orange-700"
       >
         <Download className="h-4 w-4" />
         Export
@@ -1112,7 +1112,7 @@ export function ActivityControlDashboard({
               {overview.excludedAccounts
                 .map(
                   (account) =>
-                    `${account.name} — ${account.sessions.toLocaleString()} ${account.sessions === 1 ? "session" : "sessions"}, ${account.pageViews.toLocaleString()} page ${account.pageViews === 1 ? "view" : "views"}`,
+                    `${account.name} — ${account.sessions.toLocaleString("en-US")} ${account.sessions === 1 ? "session" : "sessions"}, ${account.pageViews.toLocaleString("en-US")} page ${account.pageViews === 1 ? "view" : "views"}`,
                 )
                 .join(" · ")}
               . These are left out of every figure on this page.
@@ -1312,7 +1312,7 @@ export function ActivityControlDashboard({
                   </p>
                 </>
               ) : (
-                <p className="px-5 py-8 text-center text-sm text-phx-ink-faint">Every account has been active recently. 🎉</p>
+                <p className="px-5 py-8 text-center text-sm text-phx-ink-faint">Every account has been active recently.</p>
               )}
             </SectionCard>
 
@@ -1373,6 +1373,8 @@ export function ActivityControlDashboard({
                   </button>
                 ) : null}
                 <button
+                  aria-label="Close"
+                  title="Close"
                   type="button"
                   onClick={() => setSelectedUser(null)}
                   className="rounded-full p-2 text-slate-300 transition hover:bg-white/10 hover:text-white"

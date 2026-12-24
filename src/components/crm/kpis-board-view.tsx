@@ -155,6 +155,7 @@ import {
 import type { DoctorFrequencyStatus } from "@/lib/crm/phoenix-kpi-rules";
 import type { KpiTrend } from "@/lib/crm/kpis-trend";
 import { KPI_TREND_METRICS, KPI_TREND_SCALES, type KpiTrendMetric, type KpiTrendScale } from "@/lib/crm/kpis-trend-options";
+import { plural } from "@/lib/format/plural";
 
 /**
  * The KPIs board — Summary, Call Rate, Coverage and Frequency over one rep list.
@@ -606,7 +607,7 @@ function KpiHero({ board, showTitle, solo }: { board: KpisBoard; showTitle: bool
             here as well printed the word KPIs twice on one screen under two different type scales.
             The VERDICT stays in both shells: it changes with the month and the period, so it
             belongs beside the numbers rather than in a shell header that is written once. */}
-        <div className={`relative min-w-0 flex-1 space-y-1.5 ${showTitle ? "pl-3.5" : ""}`}>
+        <div className={`relative min-w-0 basis-full space-y-1.5 sm:flex-1 ${showTitle ? "pl-3.5" : ""}`}>
           {showTitle ? (
             <>
               <span aria-hidden="true" className={pageHeaderRailClassName} />
@@ -616,7 +617,7 @@ function KpiHero({ board, showTitle, solo }: { board: KpisBoard; showTitle: bool
           ) : null}
           <p className={pageHeaderDescriptionClassName}>{verdict.headline}</p>
           {/* On the scale (was an off-scale 11px), and one step larger on a phone only. */}
-          <p className="text-phx-lg font-semibold uppercase tracking-[0.12em] text-slate-500 sm:text-phx-md">
+          <p className="text-phx-md font-semibold uppercase tracking-[0.08em] text-slate-500 sm:tracking-[0.12em]">
             {board.scopeLabel} · {board.monthLabel} · {board.range.periodLabel}
           </p>
         </div>
@@ -677,7 +678,7 @@ function KpiOverallPanel({ board, partial }: { board: KpisBoard; partial: boolea
         <span aria-hidden className={`pointer-events-none absolute inset-y-0 left-0 w-1 ${tone.bar}`} />
         <div className="flex flex-wrap items-start gap-x-6 gap-y-3 pl-2">
           <div className="min-w-0">
-            <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-400">Overall KPI</p>
+            <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-500">Overall KPI</p>
             <p className={`mt-1 text-[2.6rem] font-black leading-none tabular-nums ${tone.text}`}>{overallValue(index)}</p>
             <div className="mt-1.5 w-44 max-w-full">
               <KpiMeter band={band} value={index.overallPct} />
@@ -839,7 +840,7 @@ function KpiTabStrip({ context }: { context: ViewContext }) {
               className={
                 current
                   ? "block text-phx-md font-black uppercase tracking-[0.14em] text-slate-900"
-                  : "block text-phx-md font-black uppercase tracking-[0.14em] text-slate-400"
+                  : "block text-phx-md font-black uppercase tracking-[0.14em] text-slate-500"
               }
             >
               {KPI_TAB_LABEL[tab]}
@@ -848,7 +849,7 @@ function KpiTabStrip({ context }: { context: ViewContext }) {
               className={
                 current
                   ? "mt-0.5 block text-sm font-black tabular-nums text-orange-700"
-                  : "mt-0.5 block text-sm font-black tabular-nums text-slate-400"
+                  : "mt-0.5 block text-sm font-black tabular-nums text-slate-500"
               }
             >
               {tabHeadline(board, tab)}
@@ -1159,7 +1160,7 @@ function SummaryTable({ context, rows }: { context: ViewContext; rows: KpiRepRow
               still a ranking on something real. */}
           <th className={TH} scope="col">
             Overall
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
               Average of 4
             </span>
           </th>
@@ -1351,7 +1352,7 @@ function CallRateTable({ context, rows }: { context: ViewContext; rows: KpiRepRo
               {Math.round(row.campaignShare * 100)}%
               <span className="mt-0.5 block text-phx-xs font-semibold leading-4 text-slate-500">
                 {row.campaignCalls} calls
-                {!phoenix && row.campaignOnlyDays > 0 ? ` · ${row.campaignOnlyDays} day(s) campaign only` : ""}
+                {!phoenix && row.campaignOnlyDays > 0 ? ` · ${row.campaignOnlyDays} ${plural(row.campaignOnlyDays, "day")} campaign only` : ""}
               </span>
               {/* Its own line with its own label, never concatenated onto the Campaign caption above —
                   rule 10 (owner, 2026-09-20) requires this identified on its own, never read as part
@@ -1607,7 +1608,7 @@ function CoverageListCard({
         <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
           {title} · <span className="tabular-nums">{count}</span>
         </p>
-        <p className="mt-0.5 text-phx-xs leading-4 text-slate-400">{hint}</p>
+        <p className="mt-0.5 text-phx-xs leading-4 text-slate-500">{hint}</p>
       </div>
       {count === 0 ? <p className="px-3 py-3 text-phx-sm text-slate-500">{empty}</p> : children}
     </div>
@@ -1932,7 +1933,7 @@ function CoverageTable({
               board ranks anybody on. A sort control on it would imply otherwise. */}
           <th className={TH} scope="col">
             Off plan
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
               Not on the list
             </span>
           </th>
@@ -2070,7 +2071,7 @@ function FrequencyTable({
           {phoenix ? (
             <th className={TH} scope="col">
               Ungraded
-              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
                 Left out
               </span>
             </th>
@@ -2869,7 +2870,7 @@ function FrequencyDoctors({
             <span className="tabular-nums">{visible.length}</span>
             {narrowing ? <span className="tabular-nums"> of {rows.length}</span> : null}
           </p>
-          <p className="mt-0.5 text-phx-xs leading-4 text-slate-400">{sortNote ?? "Furthest from target first"}</p>
+          <p className="mt-0.5 text-phx-xs leading-4 text-slate-500">{sortNote ?? "Furthest from target first"}</p>
         </div>
         {visible.length === 0 ? (
           <p className={`px-3 py-4 leading-4 ${CAPTION}`}>No doctor matches these filters. Clear a filter above to see more.</p>
@@ -2921,7 +2922,7 @@ function CallRateViewSwitch({ context }: { context: ViewContext }) {
                 className={
                   current
                     ? "block text-phx-md font-black uppercase tracking-[0.14em] text-slate-900"
-                    : "block text-phx-md font-black uppercase tracking-[0.14em] text-slate-400"
+                    : "block text-phx-md font-black uppercase tracking-[0.14em] text-slate-500"
                 }
               >
                 {KPI_CALL_RATE_VIEW_LABEL[view]}
@@ -2930,7 +2931,7 @@ function CallRateViewSwitch({ context }: { context: ViewContext }) {
                 className={
                   current
                     ? "mt-0.5 block text-sm font-black tabular-nums text-orange-700"
-                    : "mt-0.5 block text-sm font-black tabular-nums text-slate-400"
+                    : "mt-0.5 block text-sm font-black tabular-nums text-slate-500"
                 }
               >
                 {callRateViewHeadline(board, view)}
@@ -3076,7 +3077,7 @@ function CallRateSessionTable({
           />
           <th className={TH} scope="col">
             Calls
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
               {phoenix ? "Visits made" : "Verified"}
             </span>
           </th>
@@ -3089,13 +3090,13 @@ function CallRateSessionTable({
           />
           <th className={TH} scope="col">
             Score
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
               Of target
             </span>
           </th>
           <th className={TH} scope="col">
             Short
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
               Calls owed
             </span>
           </th>
@@ -3782,7 +3783,7 @@ export function KpisBoardView({
               <KpiTile
                 caption={
                   board.holidayDays > 0
-                    ? `Sat–Wed · ${board.holidayDays} national holiday(s) removed`
+                    ? `Sat–Wed · ${board.holidayDays} national ${plural(board.holidayDays, "holiday")} removed`
                     : "Sat–Wed"
                 }
                 label="Working days"
@@ -3794,7 +3795,7 @@ export function KpisBoardView({
                   // "2 working days" alone reads as a footnote; "2 of 22" is the fact that makes the
                   // two percentages below it legible. Same numbers, and the holiday note is kept.
                   board.holidayDays > 0
-                    ? `${board.workingDays} of ${board.workingDaysInWindow} working days · ${board.holidayDays} national holiday(s) removed`
+                    ? `${board.workingDays} of ${board.workingDaysInWindow} working days · ${board.holidayDays} national ${plural(board.holidayDays, "holiday")} removed`
                     : `${board.workingDays} of ${board.workingDaysInWindow} working days · Sat–Wed`
                 }
                 label={filtered ? "Medical reps shown" : "Medical reps in reach"}
@@ -3908,7 +3909,7 @@ export function KpisBoardView({
                       Clear the filters
                     </Link>
                   }
-                  message={`No rep in your reach matches every filter you have applied. Your scope holds ${board.scopedReps} rep(s) in this period.`}
+                  message={`No rep in your reach matches every filter you have applied. Your scope holds ${board.scopedReps} ${plural(board.scopedReps, "rep")} in this period.`}
                   title="No reps match these filters."
                 />
               ) : (

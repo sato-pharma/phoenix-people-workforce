@@ -36,7 +36,9 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 /**
  * The Disputes inbox — every employee comment on a deduction that is still on a payslip, and
@@ -79,7 +81,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error || payload?.message || `Request failed (${response.status})`);
+    throw new Error(replyMessage(payload, `Request failed (${response.status})`));
   }
   return payload as T;
 }
@@ -255,7 +257,7 @@ function CaseFile({ basis, thread }: { basis: DeductionDisputeBasis | null | und
                 <li
                   className={cn(
                     "border px-2 py-1 text-xs font-bold",
-                    charged ? "border-slate-300 bg-white text-slate-800" : "border-slate-200 bg-slate-50 text-slate-400 line-through",
+                    charged ? "border-slate-300 bg-white text-slate-800" : "border-slate-200 bg-slate-50 text-slate-500 line-through",
                   )}
                   key={day}
                 >
@@ -275,25 +277,25 @@ function CaseFile({ basis, thread }: { basis: DeductionDisputeBasis | null | und
       <Section title="How the amount is worked out">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @min-[460px]:grid-cols-4">
           <div className="min-w-0">
-            <dt className="text-phx-xs font-bold text-slate-400">Found</dt>
+            <dt className="text-phx-xs font-bold text-slate-500">Found</dt>
             <dd className="text-sm font-black text-slate-900">
               {basis.unit === "days" ? formatDays(basis.detectedValue) : formatMoney(basis.detectedValue)}
             </dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-phx-xs font-bold text-slate-400">{basis.ratePerUnit !== null ? "Rate per day" : "Rate"}</dt>
+            <dt className="text-phx-xs font-bold text-slate-500">{basis.ratePerUnit !== null ? "Rate per day" : "Rate"}</dt>
             <dd className="text-sm font-black text-slate-900">
               {basis.ratePerUnit !== null ? formatMoney(basis.ratePerUnit) : "Not per day"}
             </dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-phx-xs font-bold text-slate-400">Calculated</dt>
+            <dt className="text-phx-xs font-bold text-slate-500">Calculated</dt>
             <dd className="text-sm font-black text-slate-900">
               {basis.estimatedAmount !== null ? formatMoney(basis.estimatedAmount) : "Not calculated"}
             </dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-phx-xs font-bold text-slate-400">On the payslip</dt>
+            <dt className="text-phx-xs font-bold text-slate-500">On the payslip</dt>
             <dd className="text-sm font-black text-orange-600">{formatMoney(basis.chargedAmount)}</dd>
           </div>
         </dl>
@@ -450,7 +452,7 @@ function CaseDecision({ candidateId, onDecided }: { candidateId: string; onDecid
     );
   }
   if (!dispute) {
-    return <p className="mt-4 border-t border-slate-200 pt-3 text-xs font-semibold text-slate-500">Loading the decision</p>;
+    return <LoadingLine className="mt-4 border-t border-slate-200 pt-3 text-xs font-semibold text-slate-500">Loading the decision…</LoadingLine>;
   }
   if (!dispute.viewer.isReviewer) return null;
   return (
@@ -860,7 +862,7 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
   }
 
   if (!threads) {
-    return <p className="px-1 py-6 text-sm font-semibold text-slate-500">Loading disputes</p>;
+    return <LoadingLine className="px-1 py-6 text-sm font-semibold text-slate-500">Loading disputes…</LoadingLine>;
   }
 
   // An empty inbox still leaves the Accepted view to read, so the filters stay on screen whenever
@@ -1071,7 +1073,7 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
                             {author.name}
                             {author.isEmployee ? "" : " · HR"}
                           </span>
-                          <span className="font-semibold normal-case tracking-normal text-slate-400">
+                          <span className="font-semibold normal-case tracking-normal text-slate-500">
                             {cairoDateTime(comment.createdAt)}
                           </span>
                         </p>
@@ -1106,8 +1108,8 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
                       value={draft}
                     />
                     <div className="mt-1 flex items-center justify-between gap-3">
-                      <span className="text-xs font-semibold text-slate-400">Ctrl + Enter sends</span>
-                      <span className="text-xs font-semibold text-slate-400">
+                      <span className="text-xs font-semibold text-slate-500">Ctrl + Enter sends</span>
+                      <span className="text-xs font-semibold text-slate-500">
                         {draft.length} / {REPLY_LIMIT}
                       </span>
                     </div>

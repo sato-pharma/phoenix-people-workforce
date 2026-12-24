@@ -12,6 +12,8 @@ import { formatNumber } from "@/lib/sales/format";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type DriftAlert = CoverageSummary["driftAlerts"][number];
 
@@ -110,7 +112,7 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
     <div>
       <div className="flex justify-end border-b border-[#EEF2F7] px-4 py-2">
         <div className="w-48">
-          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter distributors…" />
+          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter distributors" />
         </div>
       </div>
       {/* Eight columns cannot be read at 375px and must not scroll sideways, so the five
@@ -156,7 +158,7 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
                       {formatNumber(row.latestBrickDrift)} brick drift · {formatNumber(row.importCount)} imports
                     </span>
                     <span className="block">
-                      last {new Date(row.latestCommittedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
+                      last {cairoDate(row.latestCommittedAt)}
                     </span>
                     <span className="mt-1 flex items-center gap-1.5">
                       trend <TrendDots values={row.trend} />
@@ -176,7 +178,7 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
                 </td>
                 <td className="hidden px-4 py-2.5 text-right align-top tabular-nums text-phx-ink-soft md:table-cell">{formatNumber(row.importCount)}</td>
                 <td className="hidden px-4 py-2.5 text-right align-top text-phx-ink-soft md:table-cell">
-                  {new Date(row.latestCommittedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
+                  {cairoDate(row.latestCommittedAt)}
                 </td>
               </tr>
             ))}
@@ -206,7 +208,7 @@ function DriftAlertsTable({ alerts }: { alerts: DriftAlert[] }) {
             <CrmFacts
               facts={[
                 { label: "Drift count", value: formatNumber(alert.brickDriftCount) },
-                { label: "Import date", value: new Date(alert.committedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }) },
+                { label: "Import date", value: cairoDate(alert.committedAt) },
               ]}
             />
           </CrmCard>
@@ -227,7 +229,7 @@ function DriftAlertsTable({ alerts }: { alerts: DriftAlert[] }) {
               <td className="break-words px-4 py-2.5 font-semibold text-phx-ink">{alert.distributorCode}</td>
               <td className="px-4 py-2.5 text-right font-bold text-orange-600">{formatNumber(alert.brickDriftCount)}</td>
               <td className="break-words px-4 py-2.5 text-right text-phx-ink-soft">
-                {new Date(alert.committedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
+                {cairoDate(alert.committedAt)}
               </td>
             </tr>
           ))}
@@ -276,7 +278,7 @@ function BulkMapTable({ bricks, onSaved, rows }: { bricks: BrickOption[]; onSave
           return next;
         });
       }
-      setMessage(payload.message ?? payload.error ?? "Done.");
+      setMessage(replyMessage(payload, "Done."));
       if (okKeys.length > 0) onSaved();
     } catch (error) {
       setMessage(saveFailureMessage(error, "Failed to save mappings."));
@@ -344,7 +346,7 @@ function BulkMapTable({ bricks, onSaved, rows }: { bricks: BrickOption[]; onSave
           <thead>
             <tr className="bg-[#020617] text-left">
               {["Customer", "Distributor", "Imports", "Assign brick"].map((h) => (
-                <th key={h} className="px-4 py-3 text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft first:text-white">{h}</th>
+                <th key={h} className="px-4 py-3 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-300 first:text-white">{h}</th>
               ))}
             </tr>
           </thead>
@@ -390,7 +392,7 @@ export function SosCoverageTab({ bricks }: Props) {
         if (payload.success && payload.data) {
           setSummary(payload.data);
         } else {
-          setError(payload.error ?? "Failed to load coverage data.");
+          setError(replyMessage(payload, "Failed to load coverage data."));
         }
       } catch (caught) {
         if (!alive) return;

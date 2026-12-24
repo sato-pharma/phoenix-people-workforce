@@ -6,6 +6,7 @@ import { pingDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError } from "@/lib/observability/log";
 import { refreshExpenseClaims } from "@/lib/outstation/claims-refresh";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
+import { plural } from "@/lib/format/plural";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -81,13 +82,13 @@ export async function GET(request: Request) {
       logError("Expense claims mirror still disagrees with legacy after a rebuild", {
         labels: { event: "cron_failed", job: "expense-claims-refresh" },
         error: new Error(
-          `${result.parity.drifted} of ${result.parity.total} claim(s) drifted after rebuild: ${result.parity.driftedRefs.join(", ")}`,
+          `${result.parity.drifted} of ${result.parity.total} ${plural(result.parity.total, "claim")} drifted after rebuild: ${result.parity.driftedRefs.join(", ")}`,
         ),
       });
       await pingDeadMansSwitch(
         JOB_SLUG,
         "fail",
-        `parity still dirty after rebuild: ${result.parity.drifted} of ${result.parity.total} claim(s)`,
+        `parity still dirty after rebuild: ${result.parity.drifted} of ${result.parity.total} ${plural(result.parity.total, "claim")}`,
       );
       return NextResponse.json(
         { ...body, success: false, error: "expense_claims_refresh_parity_dirty" },
@@ -104,7 +105,7 @@ export async function GET(request: Request) {
     await pingDeadMansSwitch(
       JOB_SLUG,
       "success",
-      `${result.claims} claim(s) rebuilt, parity clean, ${result.flagged} flagged for data quality`,
+      `${result.claims} ${plural(result.claims, "claim")} rebuilt, parity clean, ${result.flagged} flagged for data quality`,
     );
     return NextResponse.json(body);
   } catch (error) {

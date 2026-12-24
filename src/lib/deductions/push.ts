@@ -43,6 +43,7 @@ import {
 import { assertDeductionsPublishActor } from "./permissions.ts";
 import { countCandidatesForMonth, listCandidatesForMonth } from "./service.ts";
 import type { DeductionsCandidateWithDecision, DeductionsCategory } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 type PushActor = Pick<AccessContext, "role" | "hrId" | "loginId">;
 
@@ -278,7 +279,7 @@ export async function pushForEmployee(input: {
   });
   if (candidates.length !== liveCount) {
     throw new Error(
-      `Aborting to avoid silent data loss: read ${candidates.length} candidate(s) for this employee in ${monthKey} but the ledger holds ${liveCount}. Nothing was pushed.`,
+      `Aborting to avoid silent data loss: read ${candidates.length} ${plural(candidates.length, "candidate")} for this employee in ${monthKey} but the ledger holds ${liveCount}. Nothing was pushed.`,
     );
   }
 

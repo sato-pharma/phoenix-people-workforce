@@ -13,7 +13,10 @@ import {
 } from "@/components/employee-portal/portal-primitives";
 import { Card } from "@/components/ui/card";
 import { resolveVisitTypeLabel } from "@/lib/crm/visit-types";
+import { cairoDate } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 /**
  * The visit's type, as a human reads it.
@@ -115,7 +118,7 @@ export function FieldWorkforceVisitsView({
         const payload = (await response.json()) as VisitsResponse;
         if (!active) return;
         if (payload.success && payload.data) setData(payload.data);
-        else setError(payload.message ?? payload.error ?? "Could not load the day's visits.");
+        else setError(replyMessage(payload, "Could not load the day's visits."));
       } catch (caught) {
         if (active) setError(readFailureMessage(caught, "Could not load the day's visits."));
       } finally {
@@ -144,7 +147,7 @@ export function FieldWorkforceVisitsView({
           <ChevronLeft className="h-4 w-4" /> {backLabel}
         </Link>
         <h1 className="mt-2 text-2xl font-black text-slate-950">Visits — {repName}</h1>
-        <p className="mt-1 text-sm font-semibold text-slate-500">{hrId} &middot; {date}</p>
+        <p className="mt-1 text-sm font-semibold text-slate-500">{hrId} &middot; {cairoDate(date)}</p>
       </div>
 
       {!loading && !error && punches ? (
@@ -219,7 +222,7 @@ export function FieldWorkforceVisitsView({
                       <td className="px-4 py-3 font-semibold text-slate-900">{visit.contactName || "—"}</td>
                       <td className="px-4 py-3">
                         <VisitKindBadge kind={visit.kind} />
-                        <div className="mt-0.5 text-phx-2xs text-slate-400">
+                        <div className="mt-0.5 text-phx-2xs text-slate-500">
                           {visitTypeLabel(visit)}
                           {visit.callType != null ? ` · ct:${visit.callType}` : ""}
                         </div>
@@ -239,7 +242,7 @@ export function FieldWorkforceVisitsView({
       {!loading && !error ? <FieldWorkforceRouteMap checkins={checkins} route={route} /> : null}
 
       <p className="text-xs font-semibold text-slate-400">
-        {visits.length} visit(s) &middot; {checkins.length} GPS check-in(s) &middot; read live from Phoenix CRM (the iReports360 archive before the team&apos;s start) &middot; read-only.
+        {visits.length} {plural(visits.length, "visit")} &middot; {checkins.length} {plural(checkins.length, "GPS check-in")} &middot; read live from Phoenix CRM (the iReports360 archive before the team&apos;s start) &middot; read-only.
       </p>
     </div>
   );
