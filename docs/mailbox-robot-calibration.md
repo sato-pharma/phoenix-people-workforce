@@ -75,11 +75,15 @@ The variable is set on the ROBOT SERVICE, where the robots run.
 This step was going to teach the robot to delete. The owner ruled out automated deletion on 23 Dec 2026,
 and on 24 Dec chose a list instead ("Make it a list").
 
-- **Due** means the robot reset the password at least 30 days ago, every gate in `safety.ts` passes again on
+- **Due** means the robot reset the password at least 7 days ago, every gate in `safety.ts` passes again on
   the live employee record, nobody recorded a decision about the mailbox, and Turbify still has it.
-- **Once a week** the website names the due mailboxes to the Super Admin, in the app, on Telegram and by push,
-  never by email (`src/lib/turbify/mailboxes-due-for-deletion.ts`). Somebody who falls due mid-week is on
-  the next week's list.
+- **The morning somebody falls due, and once a week while any is left,** the website names them all to the Super
+  Admin, in the app, on Telegram and by push, never by email (`src/lib/turbify/mailboxes-due-for-deletion.ts`).
+- **Seven days, not thirty** (his choice, the same evening). A phone already set up keeps getting company email
+  until the mailbox is deleted, and nothing else a robot may do stops it. He had asked for the phones to be cut
+  off with the reset ("Cut their phones off"), and that cannot be automated: it needs a sign-in as the leaver,
+  which after a reset stops on Yahoo's terms. Turbify's help pages offer no way to suspend a mailbox, and say a
+  password change "does not invalidate previously created app passwords" (read 24 Dec 2026).
 - **He deletes them** in Turbify (More actions, then Delete; its screen says every message is permanently
   deleted) and records it on Mailbox Revocation. "Left running deliberately" takes a mailbox off the list.
 - **A mailbox a person reset is never on it.** They may be managing it by hand.
@@ -1514,9 +1518,9 @@ rehearsal row exists, so this one run is the observation the four controls were 
   clear step must still loop until the empty state shows, never press Remove a counted number of times.
 
 `APP_PASSWORD_CLEAR_CALIBRATED` is now `true`. 🔴 **That lifts the refusal and nothing else.**
-`runAppPasswordClear` still has no live console driver and no caller, so nothing clears a
-leaver's app passwords automatically yet. The register's "App passwords live" list is what tracks
-them until the driver exists.
+`runAppPasswordClear` has no live console driver and no caller, and may not be given one: the sign-in it
+needs stops on Yahoo's terms after a reset ("The setup page is Yahoo's Terms of Service", above). The
+register's "App passwords live" list is what tracks them.
 
 ## The mailbox Edit form: a one-time, read-only look (2026-11-13)
 
@@ -1753,7 +1757,7 @@ employee's button.
 
 **What a live run still does not do.**
 
-- **It deletes nothing**, and never will. 30 days after its reset a mailbox is named to the Super Admin (step 4).
+- **It deletes nothing**, and never will. 7 days after its reset a mailbox is named to the Super Admin (step 4).
 - **It does not end a phone that is already connected.** An app password survives a reset. The register's
   "App passwords live" list keeps every one of them until the app passwords are cleared or the mailbox is deleted.
 - **It leaves alone** a mailbox a person reset, and anyone whose live status is not resigned or terminated.

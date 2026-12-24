@@ -1,6 +1,7 @@
 /**
- * The leavers' mailboxes that are due for deletion, named to the Super Admin once a week (owner, 24 Dec
- * 2026, "Make it a list").
+ * The leavers' mailboxes that are due for deletion, named to the Super Admin the morning somebody falls due
+ * and once a week while any is left (owner, 24 Dec 2026: "Make it a list", then 7 days after the reset
+ * rather than 30, because only deleting the mailbox stops a phone that is already set up).
  *
  * 🔴 PHOENIX DELETES NONE OF THEM (owner, 23 Dec 2026: no automated deletion). The leavers' robot used to
  * plan a delete it could not carry out, so from 23 Jan 2027 it would have failed every morning and hidden a
@@ -24,13 +25,15 @@ import { resolveSuperAdminRecipients } from "@/lib/private-calendar/notify-admin
 import { MAILBOX_LIST_URL } from "./mailbox-list";
 import { MAILBOXES_PAGE, mailboxesInWords, type NamedMailbox } from "./missing-mailboxes";
 
+type DueMailbox = NamedMailbox & { taskId: string };
+
 /** Due by the robot's rule and still in Turbify, the longest-waiting first. */
 export function mailboxesDueForDeletion(input: {
   addresses: readonly string[];
   directory: RobotEmployeeFacts[];
   tasks: readonly MailboxOffboardingTask[];
   todayIso: string;
-}): NamedMailbox[] {
+}): DueMailbox[] {
   const inTurbify = new Set(input.addresses.map((address) => address.trim().toLowerCase()));
   const names = new Map(input.directory.map((person) => [person.hrId.toLowerCase(), person.displayName]));
   return input.tasks
@@ -43,6 +46,7 @@ export function mailboxesDueForDeletion(input: {
     .sort((left, right) => String(left.passwordResetAt).localeCompare(String(right.passwordResetAt)))
     .map((task) => ({
       displayName: names.get(task.employeeHrId.toLowerCase()) ?? task.employeeName,
+      taskId: task.id,
       workEmail: task.workEmail,
     }));
 }
@@ -55,17 +59,20 @@ export function dueForDeletionNotice(due: readonly NamedMailbox[]): { message: s
       one
         ? `${mailboxesInWords(due)} has left, and the password was reset at least ${ROBOT_MIN_DAYS_BEFORE_DELETE} days ago.`
         : `These people have left, and their passwords were reset at least ${ROBOT_MIN_DAYS_BEFORE_DELETE} days ago: ${mailboxesInWords(due)}.`,
+      `A phone or Outlook that was already set up can still get company email until the mailbox is deleted.`,
       `Phoenix deletes no mailbox. To delete ${one ? "it" : "one"}, open ${MAILBOX_LIST_URL}, search for the address, press More actions, then Delete. All its emails are deleted for good.`,
       `Then record it on Mailbox Revocation as "Mailbox deleted". To keep ${one ? "it" : "one"}, record "Left running deliberately".`,
-      `This message comes once a week while ${one ? "it is" : "any are"} due.`,
+      `This message comes when somebody new is due, and once a week while ${one ? "this one is" : "any are"} left.`,
     ].join("\n\n"),
     title: one ? `${due[0].displayName}'s mailbox is due for deletion` : `${due.length} leavers' mailboxes are due for deletion`,
   };
 }
 
 /**
- * Tell the Super Admin which leavers' mailboxes are due, once per Cairo week. Somebody who falls due
- * mid-week is on the next week's list: nothing here is urgent.
+ * Tell the Super Admin which leavers' mailboxes are due: the whole list, the morning somebody new falls due
+ * and once per Cairo week while any is left.
+ *
+ * The key is the week and the last one to fall due, so deleting the others never brings the message again.
  */
 export async function tellMailboxesDueForDeletion(addresses: readonly string[], now: Date = new Date()): Promise<number> {
   const [register, people] = await Promise.all([
@@ -84,6 +91,7 @@ export async function tellMailboxesDueForDeletion(addresses: readonly string[], 
   if (recipients.length === 0) {
     throw new Error(`${due.length} leaver mailbox(es) are due for deletion and there is nobody to tell: no active Super Admin was found.`);
   }
+  const newest = due[due.length - 1].taskId;
   const { message, title } = dueForDeletionNotice(due);
   await Promise.all(
     recipients.map(({ hrId }) =>
@@ -94,7 +102,7 @@ export async function tellMailboxesDueForDeletion(addresses: readonly string[], 
         channels: ["in_app", "telegram", "push"],
         eventType: "mailboxes_due_for_deletion",
         message,
-        metadata: { idempotencyKey: `mailboxes-due-for-deletion:${cairoIsoWeekKey(now.getTime())}:${hrId}` },
+        metadata: { idempotencyKey: `mailboxes-due-for-deletion:${cairoIsoWeekKey(now.getTime())}:${newest}:${hrId}` },
         module: "system",
         priority: "normal",
         recipientHrId: hrId,

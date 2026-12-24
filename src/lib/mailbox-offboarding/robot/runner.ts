@@ -14,7 +14,7 @@
  *            immediately. Reversible, so it is the safe thing to do the moment someone leaves. The row
  *            goes to `in_progress`; the daily sweep keeps alerting, because a reset alone is NOT the
  *            closed door (Yahoo app passwords on already-configured phones survive it).
- *   DELETE — never done here. 30 days after the reset the mailbox is counted as due, and the website
+ *   DELETE — never done here. 7 days after the reset the mailbox is counted as due, and the website
  *            names it to the owner, who deletes it (src/lib/turbify/mailboxes-due-for-deletion.ts).
  *
  * WHAT IS DUE is decided entirely by safety.ts (`decideRobotAction`), re-reading the live employee
