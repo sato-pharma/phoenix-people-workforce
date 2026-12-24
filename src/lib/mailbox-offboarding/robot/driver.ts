@@ -20,6 +20,24 @@
 export type RobotStepResult = "done" | "already";
 
 /**
+ * The console was read, and there is no password on this mailbox to reset. Not a failure of the robot.
+ *
+ * `never_activated`: Turbify shows the mailbox as Pending, so nobody ever set a password on it.
+ * `not_in_turbify`: the list was drawn, and the search for this address found no mailbox that carries it.
+ * It was deleted by hand, or the address on the employee record is not the real one, so a person looks.
+ *
+ * The first live run (24 Dec 2026) met three of the first and one of the second in its first five.
+ */
+export class NothingToResetError extends Error {
+  readonly why: "never_activated" | "not_in_turbify";
+  constructor(why: "never_activated" | "not_in_turbify", message: string) {
+    super(message);
+    this.name = "NothingToResetError";
+    this.why = why;
+  }
+}
+
+/**
  * The two actions the Turbify console actually offers per mailbox, and nothing else.
  *
  * 🔴 WHY `clearAppPasswords` IS NOT HERE — AND WHY IT IS NO LONGER IMPOSSIBLE. Yahoo app passwords

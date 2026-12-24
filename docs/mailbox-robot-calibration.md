@@ -1760,3 +1760,27 @@ employee's button.
 - **It does not end a phone that is already connected.** An app password survives a reset. The register's
   "App passwords live" list keeps every one of them until the app passwords are cleared or the mailbox is deleted.
 - **It leaves alone** a mailbox a person reset, and anyone whose live status is not resigned or terminated.
+
+## 2026-12-24, 10:44 Cairo: the leaver robot's first live run
+
+**It works.** `PHOENIX_TURBIFY_ROBOT_DRY_RUN=false` was set on the robot service at 10:43 and one run was started
+by hand. It signed in, looked up five leavers and reset one, PD-0013. The dialog named that mailbox, and the register
+moved to `in_progress` under `system:turbify-robot` at 10:45. The run took 106 seconds.
+
+**The other four had no password to reset.** Three (AI-0038, AI-0036, PD-0037) were Pending: created, never
+activated. One (B-117) was not in the console at all. All four were counted as failures, so they used four of the
+five places, wrote four error rows and turned `phoenix-mailbox-robots` red.
+
+**What changed.**
+
+- Those two answers are `NothingToResetError` now, `never_activated` or `not_in_turbify`. The report names each one.
+  They are not failures and they take no place, so a run goes on to the next leaver, up to 15 look-ups
+  (`ROBOT_MAX_LOOKUPS_PER_RUN`). A real console failure still takes a place.
+- The list must be seen drawn before the search. A page that never draws its list would otherwise read as "no such
+  mailbox".
+
+**The register keeps them open.** `not_in_turbify` can mean the mailbox was deleted by hand, or that the address on
+the employee record is misspelled and the real mailbox is still live. Only a person can tell which.
+
+The new-hire robot refused its whole pass in the same run, because `hr.mailbox@` could not be read. The recruitment
+inboxes had been answering "Command failed" since 10:14, before this change was live.
