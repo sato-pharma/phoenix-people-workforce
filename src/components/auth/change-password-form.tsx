@@ -197,7 +197,7 @@ function PasswordField(props: {
         />
         <button
           aria-label={props.show ? "Hide password" : "Show password"}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+          className="absolute right-0 top-0 inline-flex h-full w-10 items-center justify-center text-slate-500 hover:text-slate-700"
           onClick={props.onToggleShow}
           tabIndex={-1}
           type="button"

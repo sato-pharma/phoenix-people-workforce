@@ -373,14 +373,14 @@ function RosterRow({
 
         <div>
           {entry.visited ? (
-            <span className="inline-flex items-center gap-1 whitespace-nowrap border border-emerald-200 bg-emerald-50 px-2 py-1 text-phx-sm font-bold text-emerald-700">
+            <span className="inline-flex items-center gap-1 border border-emerald-200 bg-emerald-50 px-2 py-1 text-phx-sm font-bold text-emerald-700">
               <CheckCircle2 className="h-3 w-3" />
               {entry.visitCount} DV{entry.visitCount === 1 ? "" : "s"} / {dayCount} day{dayCount === 1 ? "" : "s"} · last {formatDate(entry.lastVisitDate)}
             </span>
           ) : entry.lastVisitDateEver ? (
             // Not visited in the selected window, but HAS an older DV — the "getting stale" signal.
             <span
-              className={`inline-flex items-center gap-1 whitespace-nowrap border px-2 py-1 text-phx-sm font-bold ${
+              className={`inline-flex items-center gap-1 border px-2 py-1 text-phx-sm font-bold ${
                 entry.cadenceBand === "critical"
                   ? "border-rose-200 bg-rose-50 text-rose-700"
                   : "border-amber-200 bg-amber-50 text-amber-700"

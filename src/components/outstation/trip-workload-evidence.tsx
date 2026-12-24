@@ -577,7 +577,7 @@ function TripDayOpen({
         {idle ? (
           <span className="whitespace-nowrap text-xs font-black text-rose-600">No field activity</span>
         ) : meetingOnly ? (
-          <span className="whitespace-nowrap text-xs font-bold text-slate-700">Meeting recorded · no field visits</span>
+          <span className="text-xs font-bold text-slate-700">Meeting recorded · no field visits</span>
         ) : (
           <span className="whitespace-nowrap text-xs font-bold text-emerald-700">{fmt(day.total)} field visits</span>
         )}

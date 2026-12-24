@@ -3285,7 +3285,7 @@ function ByEmployeeTab({ monthKey }: { monthKey: string }) {
                       </span>
                     </div>
                     {pending ? (
-                      <p className="mt-1 whitespace-nowrap text-xs font-bold text-amber-700">
+                      <p className="mt-1 text-xs font-bold text-amber-700">
                         + {pending.candidateCount} pending ({money(pending.amount)} EGP) — not publishing
                       </p>
                     ) : null}

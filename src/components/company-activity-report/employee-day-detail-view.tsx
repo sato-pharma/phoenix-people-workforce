@@ -183,7 +183,7 @@ function DayRow({ day, hrId }: { day: CompanyActivityDayRow; hrId: string }) {
             </span>
           ) : null}
           {day.hasNoSignal ? (
-            <span className="whitespace-nowrap text-phx-xs font-semibold text-amber-700">Cannot be seen: no device, no Phoenix CRM seat</span>
+            <span className="text-phx-xs font-semibold text-amber-700">Cannot be seen: no device, no Phoenix CRM seat</span>
           ) : null}
         </div>
         {day.crmVisitCount > 0 ? (

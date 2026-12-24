@@ -164,7 +164,7 @@ export function CustomersChannelTab() {
                   <p className="text-xs font-black uppercase tracking-[0.12em] text-slate-500">{entry.label}</p>
                 </div>
                 <p className="mt-2 text-2xl font-black tabular-nums text-phx-ink">{formatCurrency(side.totalValue)}</p>
-                <p className="mt-1 whitespace-nowrap text-xs font-semibold text-slate-500">
+                <p className="mt-1 text-xs font-semibold text-slate-500">
                   {formatNumber(side.totalCustomers)} customers · {formatNumber(side.totalUnits)} units
                 </p>
               </div>
@@ -290,7 +290,7 @@ function ChannelPanel({ channel, group }: { channel: CustomerChannel; group: Cus
             {formatNumber(group.totalCustomers)} {plural} · {formatCurrency(group.totalValue)}
           </AdminInsightChip>
           {group.truncated ? (
-            <span className="whitespace-nowrap text-xs font-semibold text-[#92400E]">
+            <span className="text-xs font-semibold text-[#92400E]">
               Showing the first {formatNumber(group.customers.length)} — the totals above cover all{" "}
               {formatNumber(group.totalCustomers)}.
             </span>

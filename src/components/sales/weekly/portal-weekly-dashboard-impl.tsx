@@ -555,7 +555,7 @@ export function PortalWeeklyDashboard({ initialData, scope, initialComparison, i
           </button>
           {totalDistributors > 0 ? (
             <span
-              className={`hidden items-center gap-1.5 whitespace-nowrap border px-2.5 py-1 text-phx-sm font-black uppercase tracking-wide sm:inline-flex ${
+              className={`hidden items-center gap-1.5 border px-2.5 py-1 text-phx-sm font-black uppercase tracking-wide sm:inline-flex ${
                 allUploaded
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                   : "border-amber-200 bg-amber-50 text-amber-700"

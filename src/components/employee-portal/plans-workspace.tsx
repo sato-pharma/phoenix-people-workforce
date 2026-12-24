@@ -2168,7 +2168,7 @@ export function PlansWorkspace({
             </button>
           ) : null}
           {untouchedCount > 0 ? (
-            <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-slate-200 bg-slate-50 px-2 py-1 text-phx-xs font-bold text-slate-500 ${adminChipDepthClassName}`}>
+            <span className={`inline-flex items-center gap-1 rounded-sm border border-slate-200 bg-slate-50 px-2 py-1 text-phx-xs font-bold text-slate-500 ${adminChipDepthClassName}`}>
               {untouchedCount} day{untouchedCount === 1 ? "" : "s"} still empty
             </span>
           ) : null}
@@ -2189,7 +2189,7 @@ export function PlansWorkspace({
       {nationalVacationWarnings.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 border border-amber-200 bg-amber-50 px-3 py-2">
           <TriangleAlert className="h-4 w-4 shrink-0 text-amber-600" />
-          <span className="whitespace-nowrap text-xs font-bold text-amber-800">
+          <span className="text-xs font-bold text-amber-800">
             Not on the official holiday calendar — double-check:
           </span>
           {nationalVacationWarnings.map((label) => (

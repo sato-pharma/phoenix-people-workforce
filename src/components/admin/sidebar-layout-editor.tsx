@@ -418,7 +418,7 @@ function DropColumn({
           ))}
         </SortableContext>
         {items.length === 0 ? (
-          <p className="whitespace-nowrap px-1 py-3 text-phx-xs text-slate-400">
+          <p className="px-1 py-3 text-phx-xs text-slate-400">
             Empty. Use Move to on any page, or drag one here.
           </p>
         ) : null}
@@ -792,14 +792,14 @@ export function SidebarLayoutEditor({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 border border-slate-200 bg-white px-4 py-3">
-        <span className="whitespace-nowrap text-phx-md text-slate-600">
+        <span className="text-phx-md text-slate-600">
           {pageCount} pages you can reach, across {catalogue.length} modules.
         </span>
         {/* Say whose arrangement is on screen. Without this, someone who has never touched this page
             sees a layout they did not make and reads it as their own — and then "Reset" appears to
             do nothing, because it resets to the very thing already showing. */}
         {layoutSource === "company" ? (
-          <span className="whitespace-nowrap bg-slate-100 px-2 py-0.5 text-phx-xs font-semibold text-slate-600">
+          <span className="bg-slate-100 px-2 py-0.5 text-phx-xs font-semibold text-slate-600">
             Showing the company default. Save to make it yours.
           </span>
         ) : null}
@@ -875,14 +875,14 @@ export function SidebarLayoutEditor({
       {storedConflicts.length > 0 ? (
         <div className="border border-[#F8B56B] bg-[#FFF7ED] px-4 py-3">
           <div className="overflow-x-auto">
-            <p className="whitespace-nowrap text-phx-md font-bold text-[#92400E]">
+            <p className="text-phx-md font-bold text-[#92400E]">
               {storedConflicts.map((href) => labelOf.get(href) ?? href).join(", ")}
               {storedConflicts.length === 1 ? " was" : " were"} in the Top strip and in a nav row at the same time.
             </p>
-            <p className="mt-1 whitespace-nowrap text-phx-sm text-[#92400E]">
+            <p className="mt-1 text-phx-sm text-[#92400E]">
               A page shows in one place only, and the Top strip outranks both rows, so the row could never show it. The row entry has been cleared.
             </p>
-            <p className="mt-1 whitespace-nowrap text-phx-sm text-[#92400E]">
+            <p className="mt-1 text-phx-sm text-[#92400E]">
               To show it above the page title instead, find it in the Top strip column below, use Move to, pick Upper nav row, and save.
             </p>
           </div>

@@ -171,7 +171,7 @@ export function CandidateFoldersTab({
           </p>
         </div>
         <span
-          className={`whitespace-nowrap border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-black tabular-nums text-orange-800 ${adminChipDepthClassName}`}
+          className={`border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-black tabular-nums text-orange-800 ${adminChipDepthClassName}`}
         >
           {filedCount} filed · {pool.length} in the pool
         </span>
