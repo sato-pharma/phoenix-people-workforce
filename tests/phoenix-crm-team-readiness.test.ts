@@ -27,7 +27,7 @@ import { stripComments } from "./support/comment-strip.ts";
  *     least ready team on the line ready. So the headline is REPS WITH A LIST, and the new hires
  *     are named, because reading the same zero without the hire dates is what cost the round trip.
  *
- *  2. 🔴 **ONE PERSON CAN HOLD TWO SEATS AND INFLATE EVERY COUNT.** Nosiba Salah Hassanin Moussa
+ *  2. 🔴 **ONE PERSON CAN HOLD TWO SEATS AND INFLATE EVERY COUNT.** B-1
  *     (B-1) holds BOTH the Anti-Infective Upper Egypt 1 ACTING_DM seat and the AIF UE1 rep seat
  *     under it. Every person-shaped figure counts distinct PEOPLE, a person's visits are taken ONCE
  *     rather than summed per seat, and the district manager sitting in his own team's rep seat is
@@ -184,12 +184,12 @@ function runOnePersonTwoSeatsTests(): void {
   const acting = judgeTeamReadiness(
     team({
       teamSeatId: "SEAT-AIF-ADM-UE-1",
-      team: "Nosiba Salah Hassanin Moussa · Anti Infective · Upper Egypt 1",
+      team: "Nofal Shaaban Helmy Mary · Anti Infective · Upper Egypt 1",
       lineName: "Anti Infective",
       managerHrId: "B-1",
-      managerName: "Nosiba Salah Hassanin Moussa",
+      managerName: "Nofal Shaaban Helmy Mary",
       repSeats: [
-        seat({ seatId: "SEAT-AIF-REP-UE1", occupantHrId: "B-1", occupantName: "Nosiba Salah Hassanin Moussa", customers: 90, visits: 120 }),
+        seat({ seatId: "SEAT-AIF-REP-UE1", occupantHrId: "B-1", occupantName: "Nofal Shaaban Helmy Mary", customers: 90, visits: 120 }),
         seat({ seatId: "SEAT-AIF-REP-UE2", occupantHrId: "AI-0026", occupantName: "Hesham Saad", customers: 96, visits: 95 }),
         seat({ seatId: "SEAT-AIF-REP-UE9", occupantHrId: "AI-0012", occupantName: "Mostafa Lotfy", customers: 96, visits: 96 }),
       ],
@@ -198,7 +198,7 @@ function runOnePersonTwoSeatsTests(): void {
   );
   assert.equal(
     acting.managerAlsoRepName,
-    "Nosiba Salah Hassanin Moussa",
+    "Nofal Shaaban Helmy Mary",
     "🔴 the district manager sitting in one of his own team's rep seats is NAMED, not silently folded away — that is the shape that inflates a count",
   );
   assert.equal(acting.people, 3, "three seats, three people");
@@ -210,9 +210,9 @@ function runOnePersonTwoSeatsTests(): void {
       managerHrId: "PD-0014",
       managerName: "Mahmoud Fathy",
       repSeats: [
-        seat({ seatId: "A", occupantHrId: "B-1", occupantName: "Nosiba Salah Hassanin Moussa", customers: 40, validated: 1, visits: 120 }),
+        seat({ seatId: "A", occupantHrId: "B-1", occupantName: "Nofal Shaaban Helmy Mary", customers: 40, validated: 1, visits: 120 }),
         // The same person, as the organogram's other row spells him — a casing drift must not make two people.
-        seat({ seatId: "B", occupantHrId: "b-1", occupantName: "Nosiba Salah Hassanin Moussa", customers: 20, visits: 120 }),
+        seat({ seatId: "B", occupantHrId: "b-1", occupantName: "Nofal Shaaban Helmy Mary", customers: 20, visits: 120 }),
         seat({ seatId: "C", occupantHrId: "AI-2", occupantName: "Soha Ramadan", customers: 0, visits: 10 }),
       ],
     }),
@@ -265,7 +265,7 @@ function runOrderAndExclusionTests(): void {
     teams: [
       team({
         teamSeatId: "SEAT-STARTED",
-        team: "Nermeen Salah · Pedia · Delta (1)",
+        team: "Nabil Shaaban · Pedia · Delta (1)",
         startedOn: "2026-10-03",
         repSeats: [seat({ seatId: "S1", occupantHrId: "A-1", customers: 803 }), seat({ seatId: "S2", occupantHrId: "A-2", customers: 200 })],
       }),

@@ -62,7 +62,7 @@ const QUESTIONS: Question[] = [
   {
     section: "Module and access",
     question: "Who can CREATE an activity request?",
-    why: "You said the Group Product Manager and the Product Managers. Today that is exactly three people: Rasha Sabry (GPM), Nahed Tarek (PM) and Ahmed SharafEldeen (PM).",
+    why: "You said the Group Product Manager and the Product Managers. Today that is exactly three people: A-8 (GPM), A-10 (PM) and B-155 (PM).",
     recommendation: "GPM and Product Managers only",
     options: ["GPM and Product Managers only", "Also the Marketing Manager", "Also Super Admin", OTHER],
   },
@@ -297,7 +297,7 @@ const QUESTIONS: Question[] = [
   {
     section: "Workflow",
     question: "If the GROUP PRODUCT MANAGER raises an activity herself, who is the manager step?",
-    why: "Rasha reports to Hossam, so her own request would go to the Marketing Manager. Your direct-manager rule already answers this — worth confirming it is what you meant.",
+    why: "A-8 reports to A-9, so her own request would go to the Marketing Manager. Your direct-manager rule already answers this — worth confirming it is what you meant.",
     recommendation: "Her own manager — the Marketing Manager",
     options: ["Her manager the Marketing Manager", "Skip straight to the CEO", OTHER],
   },

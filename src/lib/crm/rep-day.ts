@@ -427,8 +427,8 @@ async function fetchRepDayFromMirror(
   // THE SHARED BUILDER, never a hand-rolled expression. This read spelled its own equality pair
   // out, naming the agent column and ONE partner column — so once the visits door grew a second
   // slot (2026-10-07), a person who rode along as the chain's OTHER partner opened his own day and
-  // found it empty. That is the owner's reported defect seen from the other side: Hany Saad Omar's
-  // and Rasha Sabry Khalifa's October rows are all in slot 2.
+  // found it empty. That is the owner's reported defect seen from the other side: PD-0001's
+  // and A-8's October rows are all in slot 2.
   const crmId = self.crmId != null ? Number(self.crmId) : Number.NaN;
   const participantOr = Number.isFinite(crmId)
     ? buildParticipantCrmIdOrFilter([crmId])

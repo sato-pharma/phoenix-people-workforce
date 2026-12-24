@@ -40,7 +40,7 @@ import {
 } from "@/lib/marketing-functions/vocabulary";
 import { cn } from "@/lib/utils";
 
-// Dr. Rasha's Monthly Marketing Functions sheet, as a screen. Her eight bands, her fills and her column
+// A-8's Monthly Marketing Functions sheet, as a screen. Her eight bands, her fills and her column
 // heads are drawn exactly as her workbook draws them (vocabulary.ts — final, never restyled); what the
 // screen adds is the one-tap status, the Planned / Actual tag, the counts, carry-forward and the review.
 

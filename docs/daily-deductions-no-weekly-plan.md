@@ -20,8 +20,7 @@ owner chose the end of the day that morning: anything sent before midnight Cairo
 
 `WEEKLY_PLAN_REQUIRED_TITLES` is an **allow-list of two titles**: Product Manager and Group Product
 Manager. Measured on production the day it was built: of **17 active head-office employees, only 3
-have ever submitted a weekly plan** — Nahed Hattab (A-10), Ahmed SharafEldeen (B-155) and Rasha
-Sabry (A-8), who hold exactly those two titles.
+have ever submitted a weekly plan** — A-10, B-155 and A-8, who hold exactly those two titles.
 
 Read literally, "head office employees" would have charged the other 14 — the CEO, the owner
 himself, the Buffet staff and the Admin Assistants — one day **every week**, for a document their
@@ -41,9 +40,9 @@ Proven on live W41 data, with today set to 2026-10-12:
 
 | Person | W41 plan | Why the Monday is clear |
 | --- | --- | --- |
-| Rasha Sabry | submitted 11 Oct 09:27 Cairo, `hr_acknowledged` | submitted in time |
-| Ahmed SharafEldeen | submitted 10 Oct 16:01 Cairo, `submitted` | submitted in time — status is not the test |
-| Nahed Hattab | **no W41 plan at all** | on approved leave on 12 Oct, so the leave guard clears it |
+| A-8 | submitted 11 Oct 09:27 Cairo, `hr_acknowledged` | submitted in time |
+| B-155 | submitted 10 Oct 16:01 Cairo, `submitted` | submitted in time — status is not the test |
+| A-10 | **no W41 plan at all** | on approved leave on 12 Oct, so the leave guard clears it |
 
 ## The guards, and the floor
 
@@ -51,8 +50,8 @@ A Monday is skipped when the employee was not yet hired, has left, was on approv
 salary record, or the Monday falls before the **2026-10-12 policy floor** — the floor is what keeps
 the rule non-retroactive. Through `runConnectorForRange` on production October data the connector
 charges **0 employees / 0 EGP**: the last Monday is below the floor and today is never counted. The
-raw connector proposes 6 drafts, all on future Mondays (19 and 26 Oct) — Ahmed SharafEldeen
-838.71/week, Rasha Sabry 1,387.10, Nahed Hattab 1,032.26.
+raw connector proposes 6 drafts, all on future Mondays (19 and 26 Oct) — B-155
+838.71/week, A-8 1,387.10, A-10 1,032.26.
 
 ## 🔴 The week-key trap
 

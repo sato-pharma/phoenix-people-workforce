@@ -182,7 +182,7 @@ const CHANGED_PAPERS = [
   "salary letter (English)",
   "salary letter (Arabic)",
   "exit-interview-v1",
-  // The hospital authorisation letter, born in this dress (owner, 2026-11-24, on Rania Alaa's letter).
+  // The hospital authorisation letter, born in this dress (owner, 2026-11-24, on CN-0016's letter).
   "hospital-authorization-v1",
 ];
 

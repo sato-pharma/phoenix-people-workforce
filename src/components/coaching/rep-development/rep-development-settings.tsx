@@ -1,7 +1,7 @@
 "use client";
 
 // REP DEVELOPMENT — THE SETTINGS TAB (owner, 9 Dec 2026: "make a settings tab to control such rules";
-// "setting page for administrator and Salma"). The Training Manager and the Super Admin change four
+// "setting page for administrator and [the Training Manager]"). The Training Manager and the Super Admin change four
 // rules here, and nobody else is sent the tab:
 //
 //   the days that make a field coaching visit overdue

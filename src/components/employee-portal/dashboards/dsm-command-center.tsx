@@ -65,7 +65,7 @@ const DASHBOARDS: readonly DashboardLink[] = [
   { href: "/employee-portals/med-reps-performance", icon: Target, label: "Med Rep Performance" },
   { href: "/employee-portals/expense-dashboard", icon: ReceiptText, label: "My Expenses" },
   // The two sales dashboards on the Regional Sales Manager's overview, each over the district (owner, 2026-11-09:
-  // "all shortcuts we built for Hany, build it for all district managers"). Both pages already scope a District
+  // "all shortcuts we built for PD-0001, build it for all district managers"). Both pages already scope a District
   // Manager to their own district (PORTAL_SOS_ROLES, TERRITORY_DRILLDOWN_ROLES).
   { href: "/employee-portals/source-of-sales", icon: TrendingUp, label: "Source of Sales" },
   { href: "/employee-portals/territory-drilldown", icon: MapIcon, label: "Sales Drilldown" },
@@ -85,7 +85,7 @@ const TEAM_REPORT_ICONS: Record<RegionalTeamReportKey, DashboardLink["icon"]> = 
 };
 
 /**
- * My Team's Reports — Dr. Hany Saad's shortcuts, built for every District Manager over their own district (owner,
+ * My Team's Reports — PD-0001's shortcuts, built for every District Manager over their own district (owner,
  * 2026-11-09). Each page decides the scope from the viewer's own seat, so the links are the Regional Sales
  * Manager's own; only District Managers' Plans reads "My Plans" here (`districtTeamReportLinks`).
  */

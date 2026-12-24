@@ -1043,8 +1043,7 @@ function runScopeTests(): void {
   // `offer(...)` builds each option's label and note from the report guide (2026-10-03) — before
   // that, every section was spelled out inline here.
   assert.match(tab, /productsAudience\s*\?\s*\[\s*\{ \.\.\.offer\("heard"\)/, "a product or marketing manager is offered What the field heard");
-  // 🔴 AND, SINCE 2026-10-07, THE VISITS HE WAS ON (owner: the visits Nada Abdullah filed with Ahmed
-  // SharafEldeen "are not appearing in his data"). It is the SAME section a manager reads, scoped on
+  // 🔴 AND, SINCE 2026-10-07, THE VISITS HE WAS ON (owner: the visits B-91 filed with B-155 "are not appearing in his data"). It is the SAME section a manager reads, scoped on
   // the server to his own row — so the chip must be offered to him or the report has no door.
   assert.match(tab, /\{ \.\.\.offer\("managers"\), note: "The visits you were on" \}/, "the double visitor is offered the visits he was on");
   assert.match(
@@ -1174,7 +1173,7 @@ const PERIOD = { from: "2026-10-01", to: "2026-10-07" };
 
 function insightPack(patch: Partial<ReportsPackInput>): ReportsPackInput {
   return {
-    viewerName: "Omar Gawish",
+    viewerName: "Omayma Gaweesh",
     periodText: "2026-10-01 to 2026-10-07",
     scopeText: "4 territories in scope",
     includeTest: false,

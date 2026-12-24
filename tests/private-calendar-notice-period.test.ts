@@ -196,7 +196,7 @@ export function runPrivateCalendarNoticePeriodTests() {
     "inside his notice window he is on the roster already, and appears once",
   );
 
-  // ── 4c. The admin picker LISTS leavers (owner, 2026-11-24: "I CANNOT FIND ESRAA AWAD PRIVATE
+  // ── 4c. The admin picker LISTS leavers (owner, 2026-11-24: "I CANNOT FIND PD-0017 PRIVATE
   // CALENDAR") ─────────────────────────────────────────────────────────────────────────────────
   // The page read the active-only `getEmployeeDirectory()`, so "Left the company" showed "0 employees
   // found of 0" and "Everyone, leavers included" showed the 130 active people and no leaver.

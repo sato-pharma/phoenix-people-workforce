@@ -397,8 +397,7 @@ export const DAILY_JOB_RUNNERS: Readonly<Record<DailyJobKey, DailyJobRunner>> = 
         })),
       ),
   },
-  // Probation Day 30 / 60 / 75 milestone emails (owner, 2026-09-29; since 2026-10-20 To Omar
-  // Gawish alone). Daily rather than every five minutes — a milestone is a calendar event, and one
+  // Probation Day 30 / 60 / 75 milestone emails (owner, 2026-09-29; since 2026-10-20 To the owner alone). Daily rather than every five minutes — a milestone is a calendar event, and one
   // idempotent pass a day is all it needs. `app/api/cron/probation-milestones` stays as the manual
   // trigger for the same sweep.
   "probation-milestone-emails": {

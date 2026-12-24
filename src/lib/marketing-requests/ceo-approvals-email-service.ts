@@ -94,7 +94,7 @@ async function loadPeople(seedHrIds: readonly string[]): Promise<Map<string, App
 }
 
 /**
- * Where the email leaves from (owner, 2026-11-15: "if sent from Dr Hossam's account then to be sent
+ * Where the email leaves from (owner, 2026-11-15: "if sent from A-9's account then to be sent
  * from hossam.reda@satopharma.com"). `own_mailbox` is the sender's real company mailbox, through
  * their connected My email; `phoenix` is "<name> via Phoenix" with replies to them — used only while
  * their My email is not connected, and the preview says so before "Send now".
@@ -185,7 +185,7 @@ export async function sendMarketingCeoApprovalsEmail(
     requesterName: row.requesterName,
   }));
   const content: ApprovedRequestsEmailContent = {
-    financeContactName: finance?.name ?? "Ahmed El Maraghy",
+    financeContactName: finance?.name ?? "Finance and Admin Manager",
     holdNames: financeHoldNames(emailRows),
     range,
     rows: emailRows,

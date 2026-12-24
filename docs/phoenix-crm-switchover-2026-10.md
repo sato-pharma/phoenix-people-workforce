@@ -38,7 +38,7 @@ Migration `20261004120000`, pinned by `tests/doctor-lists-follow-team-starts.tes
 ### The fifth pass — `20261007200000`
 
 Skipping the vendor was only half the job: a started rep's rows stayed frozen exactly as iReports360
-last left them, and **Esraa Ibrahim Saad showed 0 doctors against 163 in Phoenix CRM.**
+last left them, and **CN-0009 showed 0 doctors against 163 in Phoenix CRM.**
 
 The fifth pass writes each started rep's Phoenix list into **the same table**,
 `crm_contact_assignments`, as a dated period:
@@ -53,7 +53,7 @@ a month already computed still reads the list exactly as it stood. There is stil
 
 **The guard that matters: a rep with NO Phoenix list KEEPS his vendor list.** The hand-over is driven
 by the LIST, never by the started set. Three of the eighteen started people are district managers who
-hold no list, and **Nermeen Salah's 25 doctors and Mahmoud ElHassanin's 1** would otherwise have gone
+hold no list, and **B-154's 25 doctors and B-120's 1** would otherwise have gone
 to zero. The refresh's own counters say it: 1,997 rows frozen, 1,971 handed over, and the 26
 difference is those three people.
 
@@ -73,8 +73,7 @@ Pinned by `tests/doctor-lists-everywhere.test.ts`.
 ### What was wrong
 
 Slot 1 was filled from `manager_hr_id` **alone**, which is NULL on a `product_manager` visit — so the
-visit carried nobody and the day read as a day the rep did not work. That is **18 of Ahmed
-SharafEldeen's 18 visits of 6–7 October**, and Rasha Sabry Khalifa and Hany Saad Omar with no October
+visit carried nobody and the day read as a day the rep did not work. That is **18 of B-155's 18 visits of 6–7 October**, and A-8 and PD-0001 with no October
 rows at all. A `chain` visit lost its second person entirely.
 
 ### The shape
@@ -157,14 +156,14 @@ people, 6–7 October 2026.
 
 | | Before | After |
 | --- | --- | --- |
-| Ahmed SharafEldeen (B-155), October | 6 rows, all 4 Oct | 24 rows across 3 working days |
-| Rasha Sabry Khalifa (A-8), her own day | 0 | 6 |
-| Hany Saad Omar (PD-0001), his own day | 0 | 4 |
-| Rasha / Hany, days the attendance map calls worked | 71 / 44 | 72 / 45 |
-| Ahmed, same | 77 | 77 (unchanged — he is the agent) |
+| B-155, October | 6 rows, all 4 Oct | 24 rows across 3 working days |
+| A-8, her own day | 0 | 6 |
+| PD-0001, his own day | 0 | 4 |
+| A-8 / PD-0001, days the attendance map calls worked | 71 / 44 | 72 / 45 |
+| B-155, same | 77 | 77 (unchanged — he is the agent) |
 
 `deductions_candidates` held 2,081 rows over three months with **2026-09** as its latest month when
-this shipped, and neither Rasha nor Hany had a candidate row in any CRM category from September on —
+this shipped, and neither A-8 nor PD-0001 had a candidate row in any CRM category from September on —
 so this landed before the first month that could have charged either of them.
 
 ---
@@ -360,7 +359,7 @@ unmoved `last_fail_at` means no failure since the apply at all — not a failure
 
 ## A rep with no vendor list
 
-Shahd Mohamed Elsayed Ghoneim (`PD-0026`, seat `SEAT-PED-REP-AB4`, Pedia Behira 1) had an **empty doctor droplist**,
+PD-0026 (seat `SEAT-PED-REP-AB4`, Pedia Behira 1) had an **empty doctor droplist**,
 reported by the owner on 15 October 2026. Read on production `ozucdzovmcqvepbozvqf` the same evening:
 
 | Fact | Reading |
@@ -370,7 +369,7 @@ reported by the owner on 15 October 2026. Read on production `ozucdzovmcqvepbozv
 | `employees` | `crm_id` NULL, `crm_username` NULL — **no iReports360 account at all** |
 | `phoenix_crm_team_starts` | no row for `SEAT-PED-DM-AB` — **her team has not started** |
 | Her two peers on that same unstarted team | `B-177` 183 open rows, `PD-0005` 180 — both from `ireports360` |
-| Her seat's predecessor (Mahmoud Eltanany, resigned 10 Aug) | 0 assignments — **no vendor list to inherit** |
+| Her seat's predecessor (B-167, resigned 10 Aug) | 0 assignments — **no vendor list to inherit** |
 
 So **both** sources wrote her nothing. The four vendor passes can only key on an iReports360 account, which she does
 not have; the fifth pass covers a rep whose own team has started, which hers has not. Her peers see a list only
@@ -412,13 +411,13 @@ All four function bodies read back md5-equal to the file: `phoenix_crm_list_only
 `crm_contact_list_change_apply` `40d256cff9fb976d6ba1799f02bedade` (pre-image `b5a5a2ab9ec3a9ef14f6bff322c0f445`). The
 door then returned exactly the nine reps, and one `select public.crm_contact_master_refresh()` answered
 **`phoenixAssignmentsOpened` 1223**, with `assignmentsClosed` 0, `assignmentsDiscarded` 0 and
-`phoenixVendorHandedOver` 0 — nine lists opened, nobody else's row touched. Shahd's own list is **104 PM + 8 AM**,
+`phoenixVendorHandedOver` 0 — nine lists opened, nobody else's row touched. PD-0026's own list is **104 PM + 8 AM**,
 `source = 'phoenix_crm'`, open from **11 October 2026**. It writes no ledger row, so the file is carried in
 `ACKNOWLEDGED_EXCEPTIONS` with those digests as its evidence.
 
 ## Phoenix wins the day — for a medical rep
 
-**Owner, 2026-10-16.** All 21 teams are started (the 11 not yet running from Saturday 10 October; Mohamed Eleiwa's team
+**Owner, 2026-10-16.** All 21 teams are started (the 11 not yet running from Saturday 10 October; PD-0012's team
 from 17 October, because it was started first). The 2 October rule — a started team's iReports360 visits are ignored from
 its start — is narrowed: *"once you see an entry for a medical rep in Phoenix, drop the iReports; district managers keep
 both."* Scope: everything that reads visits.
@@ -482,7 +481,7 @@ iReports360 row. Read on production the same night:
   doctor (22 a different speciality).
 - 12,649 iReports360 visits were made before the account's current holder was hired. 6,040 of them carry the EARLIER
   holder's hr id beside the vendor's re-stamped name of the current holder (iReports360 relabels an account's old rows
-  when it changes hands); 6,609 carry no hr id at all. Osama Mohamed Ali's account, re-assigned to him on 1 October
+  when it changes hands); 6,609 carry no hr id at all. AI-0024's account, re-assigned to him on 1 October
   2026, printed his name on 825 visits from May to August.
 
 ### What changed

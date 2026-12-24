@@ -310,7 +310,7 @@ red anywhere**. Two ways to walk into that:
 - **A run that never STARTS.** A workflow file GitHub cannot compile, or a repo-wide `startup_failure`
   like the 2026-09-27 entitlement lapse, produces no verdict for the gate to wait on — so nothing
   deploys, silently. `tests/github-workflow-validity.test.ts` exists to catch the first cause on the PR.
-- **`CI_RUNNER` pointed at a runner that is not there.** Since the `OMAR-GAWISH` runner was
+- **`CI_RUNNER` pointed at a runner that is not there.** Since the `the owner` runner was
   deregistered on 2026-09-27 there are **zero** self-hosted runners, and jobs do **not** fall back to
   GitHub's: setting `CI_RUNNER=self-hosted` makes every `main` run **queue for ever** rather than
   fail. Under the gate that is a production deploy that never happens, with no red check to notice.
@@ -1618,7 +1618,7 @@ table. Times are Cairo, as the account is set to `Africa/Cairo` throughout.
 | `phoenix-marketing-requests-rotate-sheet-token` | Fridays 3:43 AM | `/api/cron/marketing-requests-rotate-sheet-token` | Rotates the Marketing Requests live-sheet feed token (**new 2026-08-23**, same story) |
 | `phoenix-brevo-keepalive` | 4:09 AM on the 1st | `/api/cron/brevo-keepalive` | Resets Brevo's 90-day inactivity expiry on the email **failover** key, and health-checks it (**new 2026-08-23** — nothing called this route before either) |
 | `phoenix-satoslim-orders-sync` | every 2 minutes | `/api/cron/satoslim-orders-sync` | Satoslim online orders from Easy Orders (**new 2026-12-06**) |
-| `phoenix-satoslim-returns-reminder` | 11:00 AM daily | `/api/cron/satoslim-returns-reminder` | Reminds Ahmed Amin, copied to the Finance and Admin Manager, to upload the Satoslim returns (**new 2026-12-22**) |
+| `phoenix-satoslim-returns-reminder` | 11:00 AM daily | `/api/cron/satoslim-returns-reminder` | Reminds OF-0001, copied to the Finance and Admin Manager, to upload the Satoslim returns (**new 2026-12-22**) |
 | `phoenix-satoslim-daily-report` | 8:30 AM daily | `/api/cron/satoslim-daily-report` | Satoslim daily email of yesterday's orders and returns (**new 2026-12-06**) |
 | `phoenix-satoslim-meta-health` | every hour at :57, except 09:57 | `/api/cron/satoslim-meta-health` | Satoslim on Meta: each ad account's status, the ads Meta rejected and the follower counts, read-only; Telegram to the Super Admin only on a change (**new 2026-12-07**) |
 | `phoenix-satoslim-ad-spend` | every hour at :25 | `/api/cron/satoslim-ad-spend` | Satoslim on Meta: what each campaign spent per Cairo day, read-only, for the cost of each confirmed order; Telegram to the Super Admin only when a campaign spent three times the usual cost of a confirmed order, or Meta has not answered for an account for a day (**new 2026-12-22**); and the same for each TikTok campaign once `TIKTOK_MARKETING_ACCESS_TOKEN` and `TIKTOK_ADVERTISER_IDS` are set |

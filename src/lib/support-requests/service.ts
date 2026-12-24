@@ -103,7 +103,7 @@ async function resolveHrSupportRecipients(): Promise<HrRecipient[]> {
 /**
  * Tighter, more-reliable fallback used when the primary HR lookup throws or
  * resolves to zero deliverable recipients. Targets only active Super Admin
- * accounts so HR-Manager B-10 (Omar Anwar Gawish, per the hr-approval-authority
+ * accounts so HR-Manager B-10 (the owner, per the hr-approval-authority
  * memory) is always reached. Re-throws so the caller can record the failure.
  */
 async function resolveSuperAdminFallbackRecipients(): Promise<HrRecipient[]> {

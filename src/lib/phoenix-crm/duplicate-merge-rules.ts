@@ -17,7 +17,7 @@
  *   4. The older row, then the lower id — the same group always resolves the same way.
  *
  * 🔴 TWO PEOPLE THE OWNER SPLIT ARE NEVER MERGED AGAIN (23 Nov 2026). The 13 November bulk run joined the
- * two أحمد محمد الصباغ on Aya Ibrahim's list — Kafr El Bagour and Sers El Layan — a month after he had
+ * two أحمد محمد الصباغ on B-7's list — Kafr El Bagour and Sers El Layan — a month after he had
  * split them, and both doctors' visits read as one. His split is the `customer_restored` event with
  * why = merge_reversed; `ownerSplit` carries it, and the RPC refuses it again as phoenix_crm:owner_split_them.
  *

@@ -331,7 +331,7 @@ function InboxRowCard({
 
           Live consequence, measured on production 2026-08-19: EVERY Finance Execution step ever
           created carries `allow_reject: false` — 6 of 6 — and one of them
-          (MKT-REQ-20260814-6CD456E4, B-185 Ahmed El Maraghy) is the CURRENT rung as this is
+          (MKT-REQ-20260814-6CD456E4, B-185) is the CURRENT rung as this is
           written. So this card was painting him a Reject button he cannot use.
 
           What that click actually did, traced rather than assumed: `?decision=reject` only

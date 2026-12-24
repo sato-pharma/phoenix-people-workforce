@@ -205,7 +205,7 @@ function memoryDb(tables: Record<string, TableSpec>, steps: Step[], failures: Fa
   } as unknown as LateExpenseReserveDb;
 }
 
-const NAMES = new Map([["b12", "Dina Hamdy Fadel"]]);
+const NAMES = new Map([["b12", "Diaa Hayam Fikry"]]);
 const SEPTEMBER_TRIP: LateExpenseCarriedEntry = { amount: 400, compact: "b12", expenseDate: "2026-09-10", id: "sep-trip-1", payoutMonth: 9, payoutYear: 2026 };
 const superAdmin = { hrId: "b10", role: "Super Admin", scope: "all", source: "session" } as unknown as AccessContext;
 
@@ -254,7 +254,7 @@ async function twoRunsReserveTheSameTripAtOnce(): Promise<void> {
   assert.ok(refusal instanceof LateExpenseRefusal, "RACE: the loser is told with a LateExpenseRefusal, so its Expenses figure is cleared");
   assert.match(
     refusal.message,
-    new RegExp(`^Conflict: Dina Hamdy Fadel's trip of 2026-09-10 \\(carried from September 2026\\) is already being paid by the ${winner === "run-nov" ? "November" : "December"} 2026 payroll run\\. Nothing was confirmed`),
+    new RegExp(`^Conflict: Diaa Hayam Fikry's trip of 2026-09-10 \\(carried from September 2026\\) is already being paid by the ${winner === "run-nov" ? "November" : "December"} 2026 payroll run\\. Nothing was confirmed`),
     "RACE: the refusal names the trip and the run that holds it",
   );
   assert.deepEqual(refusal.compacts, ["b12"], "RACE: and the person whose figure must be cleared");

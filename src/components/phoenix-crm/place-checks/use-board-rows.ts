@@ -73,7 +73,7 @@ export function usePlaceCheckRows({
 
   const pending = useMemo(() => pendingRows.filter(isReal), [pendingRows]);
   // 🔴 THE BOARD SHOWS THE OLDER DECISIONS ONLY WHILE A DECIDER IS CHOSEN, OR THE PERIOD REACHES PAST THE
-  // RECENT WINDOW (`needsOlderDecisions`) — so "Decided by Khaled Bedair" answers for all of his and Last
+  // RECENT WINDOW (`needsOlderDecisions`) — so "Decided by A-2" answers for all of his and Last
   // 30 days for all thirty, and otherwise the board is the recent window it always was. Both pages hand the
   // recent ones; the Super Admin's older ones arrive with the click, and a manager's never do.
   const everyDecided = useMemo(() => {

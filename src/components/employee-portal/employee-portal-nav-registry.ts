@@ -220,12 +220,12 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // not a single assertPermission — same as the requester Direct Order entry above.
   { label: "Area Orders", fullLabel: "Area Direct Orders", href: "/employee-portals/direct-orders-in-my-area", icon: PackageSearch, flags: ["showAreaDirectOrdersTab"] },
   // Satoslim Online Sales — confidential (owner, 6 and 7 Dec 2026). No `permission`: the door is
-  // canViewSatoslimDashboard (four seats by role, Ahmed Amin by HR id), carried in by the flag.
+  // canViewSatoslimDashboard (four seats by role, OF-0001 by HR id), carried in by the flag.
   { label: "Satoslim", fullLabel: "Satoslim Online Sales", href: "/employee-portals/satoslim", icon: ShoppingBag, flags: ["showSatoslimTab"] },
-  // Satoslim WhatsApp chats — Ahmed Amin by HR id (owner, 8 Dec 2026). No `permission`: the door is
+  // Satoslim WhatsApp chats — OF-0001 by HR id (owner, 8 Dec 2026). No `permission`: the door is
   // canViewSatoslimChats, carried in by the flag.
   { label: "Satoslim chats", fullLabel: "Satoslim WhatsApp Chats", href: "/employee-portals/satoslim/chats", icon: MessageCircle, flags: ["showSatoslimChatsTab"] },
-  // Satoslim comments — Hossam Reda by HR id (owner, 23 Dec 2026). No `permission`: the door is
+  // Satoslim comments — A-9 by HR id (owner, 23 Dec 2026). No `permission`: the door is
   // canAnswerSatoslimComments, carried in by the flag.
   { label: "Comments", fullLabel: "Satoslim Comments", href: "/employee-portals/satoslim/comments", icon: MessageSquareReply, flags: ["showSatoslimCommentsTab"] },
   { label: "Visits", fullLabel: "My Visits", href: "/employee-portals/visits", icon: MapPinned, flags: ["showMyVisitsTab"], permission: { resource: "crm_visits", action: "read" } },
@@ -264,6 +264,7 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   { label: "Functions", fullLabel: "Marketing Functions", href: "/employee-portals/marketing-functions", icon: ClipboardList, flags: ["showMarketingFunctionsTab"], permission: { resource: "marketing_functions", action: "read" } },
   { label: "Feedback", fullLabel: "Field Visit Feedback", href: "/employee-portals/marketing-feedback", icon: ClipboardCheck, flags: ["showMarketingFeedbackTab"], permission: { resource: "marketing_field_feedback", action: "read" } },
   { label: "Trials", fullLabel: "Clinical Trials", href: "/employee-portals/clinical-trials", icon: FlaskConical, flags: ["showMarketingFunctionsTab"], permission: { resource: "marketing_functions", action: "read" } },
+  { label: "Market", fullLabel: "Market Watch", href: "/employee-portals/market-watch", icon: Radar, flags: ["showMarketingFunctionsTab"], permission: { resource: "marketing_functions", action: "read" } },
   // Marketing Requests
   { label: "Validation", fullLabel: "Customer Validation", href: "/employee-portals/marketing-requests/validation", icon: ShieldCheck, flags: ["showMarketingValidationTab"] },
   { label: "Marketing", fullLabel: "Marketing Requests", href: "/employee-portals/marketing-requests", icon: Send, flags: ["showMarketingRequestsTab"] },

@@ -1715,8 +1715,8 @@ export const adminNavigationSectionSeeds = [
   // ── Tier 7b2: Production planning ────────────────────────────────────────────
   // Ivyronc is toll-manufactured by EGPI and Sato supplies most of its raw materials, so this is
   // where a production order turns into a buy list. 🔴 THE SIDEBAR IS NOT THE GATE here in an
-  // unusual way: the module's MAIN USER cannot be listed. Dr. Sahar Khalil, the Toll Manufacturing Manager, holds
-  // `Manager` — a portal-shell role whose other holder is the QPPV — and Reham Elwiy holds
+  // unusual way: the module's MAIN USER cannot be listed. AB, the Toll Manufacturing Manager, holds
+  // `Manager` — a portal-shell role whose other holder is the QPPV — and OF-0004 holds
   // `Employee`, which is the whole company. Both reach the module through its PORTAL twin, whose
   // link is drawn by `showProductionPlanningTab` from the named HR-ID list
   // (src/lib/production-planning/access.ts), not from these seeds. The CEO is listed because the
@@ -2101,7 +2101,7 @@ const employeePortalNavigationSectionSeeds = [
     label: "Market Awareness",
   },
   {
-    // Dr. Rasha's two sheets (owner, 2026-11-10). Mirrors MARKETING_FUNCTIONS_PORTAL_ROLES and
+    // A-8's two sheets (owner, 2026-11-10). Mirrors MARKETING_FUNCTIONS_PORTAL_ROLES and
     // FIELD_FEEDBACK_PORTAL_ROLES, which draw the portal links; UX only, the routes gate.
     id: "employee-marketing-functions",
     items: [
@@ -2126,6 +2126,14 @@ const employeePortalNavigationSectionSeeds = [
         href: "/employee-portals/clinical-trials",
         icon: FlaskConical,
         label: "Clinical Trials",
+        permissions: [{ resource: "marketing_functions", action: "read" }],
+        roles: ["Product Manager", "Group Product Manager", "Marketing Manager", "CEO", "Super Admin"],
+      },
+      {
+        // Recall notices and the week's medicine news (owner, 2026-12-24), for the same seats as Clinical Trials.
+        href: "/employee-portals/market-watch",
+        icon: Radar,
+        label: "Market Watch",
         permissions: [{ resource: "marketing_functions", action: "read" }],
         roles: ["Product Manager", "Group Product Manager", "Marketing Manager", "CEO", "Super Admin"],
       },
@@ -4092,6 +4100,14 @@ export const marketingRoiPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "CEO"],
   },
   {
+    href: "/admin/market-watch",
+    icon: Radar,
+    label: "Market Watch",
+    description: "Drug Authority recalls and fake-pack warnings, and weekly news on medicine prices, shortages and other companies in Egypt.",
+    permissions: [{ resource: "marketing_functions", action: "read" }],
+    roles: ["Super Admin", "CEO"],
+  },
+  {
     href: "/admin/marketing-feedback",
     icon: ClipboardCheck,
     label: "Field Visit Feedback",
@@ -4657,7 +4673,7 @@ export const fieldCoachingPageItems: readonly AdminToolsPageItem[] = [
     description: "Each District Manager rates their team's coaching skills once a quarter. Ranking and analysis are automatic.",
     permissions: [{ resource: "coaching_skills_survey", action: "read" }],
   },
-  // Rep Development (owner, 9 Dec 2026, Salma Labib's three forms). Read only in this shell; the
+  // Rep Development (owner, 9 Dec 2026, OF-0006's three forms). Read only in this shell; the
   // District Managers fill the forms in the employee portal.
   {
     href: "/coaching/rep-development",
@@ -5116,7 +5132,7 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
   },
   {
     // A rep's visit submitted away from the customer's saved place and KEPT AS A REFUSED ATTEMPT: after five far
-    // refusals from one tight spot (owner, 2026-11-10, after Momen Fathy was refused 51 times at Dr. Doria
+    // refusals from one tight spot (owner, 2026-11-10, after PD-0005 was refused 51 times at Dr. Doria
     // Darraz's door), or logged before the customer had a place. 🔴 REFUSED BY DEFAULT, NOBODY APPROVES ONE
     // (owner, 9 Dec 2026: "No option to approve … the screen is only showing me their trials"): the page shows who
     // tried and the map, and it left his queue shortcuts that day because nothing on it waits. The enforcing gate
@@ -5979,10 +5995,11 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           // than under ROI, which is where a reporting-shaped name would have put it. Naming it
           // here is what stops it being appended silently to the FIRST band.
           "/admin/market-awareness",
-          // Dr. Rasha's two sheets: a Product Manager's month and his field visit forms (2026-11-10).
+          // A-8's two sheets: a Product Manager's month and his field visit forms (2026-11-10).
           "/admin/marketing-functions",
           "/admin/marketing-feedback",
           "/admin/clinical-trials",
+          "/admin/market-watch",
           // Visual Aids is marketing MATERIAL the field uses, managed like a request's artwork, so it
           // sits beside Market Awareness rather than being appended silently to the first band.
           "/admin/visual-aids",

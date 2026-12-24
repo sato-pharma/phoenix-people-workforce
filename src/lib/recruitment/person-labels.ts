@@ -3,7 +3,7 @@
  *
  * THE RULE THIS EXISTS TO KEEP. The owner's standing instruction is that the UI shows human-readable
  * names and never raw codes or ids. An HR id is a raw code: "filed 03 Sept 2026, 10:33 by B-10" asks
- * a tired reader at 4am to remember that B-10 is Omar Gawish, which is exactly the decoding the rule
+ * a tired reader at 4am to remember that B-10 is the owner, which is exactly the decoding the rule
  * forbids. The folder shelf shipped that line, and eight more screens fell back to the id whenever a
  * name lookup came back empty — the same leak, one step further along.
  *

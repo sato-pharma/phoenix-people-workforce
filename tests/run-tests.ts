@@ -466,6 +466,7 @@ import { runFtpVideoHandoffTests } from "./ftp-video-handoff.test.ts";
 import { runCnsLineMembersFeedTests } from "./cns-line-members-feed.test.ts";
 import { runAegisStaffFeedTests } from "./aegis-staff-feed.test.ts";
 import { runAegisInPhoenixTests } from "./aegis-in-phoenix.test.ts";
+import { runAegisForHrTests } from "./aegis-for-hr.test.ts";
 import { runWhatsAppUsernameSenderTests } from "./whatsapp-username-sender.test.ts";
 import { runWhatsAppInboxTests } from "./whatsapp-inbox.test.ts";
 import { runWhatsAppInboxFilterAndCvTests } from "./whatsapp-inbox-filter-and-cv.test.ts";
@@ -2480,6 +2481,7 @@ import { runPhoenixCrmDoubleVisitRequestsTests } from "./phoenix-crm-double-visi
 import { runPhoenixCrmMyMapTests } from "./phoenix-crm-my-map.test.ts";
 import { runOpenMapEngineTests } from "./open-map-engine.test.ts";
 import { runH3HexagonsTests } from "./h3-hexagons.test.ts";
+import { runTerritoryBuildingGrowthTests } from "./territory-building-growth.test.ts";
 import { runTerritoryHiringMapTests } from "./territory-hiring-map.test.ts";
 import { runEgyptLiveTests } from "./egypt-live.test.ts";
 import { runPhoenixCrmVisitProductManagerTests } from "./phoenix-crm-visit-product-manager.test.ts";
@@ -3404,7 +3406,7 @@ import { runMyCandidatesFindTests } from "./my-candidates-find.test.ts";
 import { runSamePharmacyCrossUseFlagTests } from "./same-pharmacy-cross-use-flag.test.ts";
 import { runSickLeaveReachesHrApprovalsTests } from "./sick-leave-reaches-hr-approvals.test.ts";
 import { runRollupExecBufferTests } from "./rollup-exec-buffer.test.ts";
-import { runPediaSharkiaHanySaadHoldTests } from "./pedia-sharkia-hany-saad-hold.test.ts";
+import { runPediaSharkiaRegionalHoldTests } from "./pedia-sharkia-regional-hold.test.ts";
 import { runPhoenixCrmBoardReadsTests } from "./phoenix-crm-board-reads.test.ts";
 import { runPhoenixCrmTerritoryBundleTests } from "./phoenix-crm-territory-bundle.test.ts";
 import { runPhoenixCrmPlanReviewItemsTests } from "./phoenix-crm-plan-review-items.test.ts";
@@ -3474,6 +3476,7 @@ import { runWorkflowRegistryCoverageTests } from "./workflow-registry-coverage.t
 import { runNotificationTypeRegistryTests } from "./notification-type-registry.test.ts";
 import { runNotificationRegistryLooseEndsTests } from "./notification-registry-loose-ends.test.ts";
 import { runWhatsAppLineSubscriptionTests } from "./whatsapp-line-subscription.test.ts";
+import { runWhatsAppNumberWarningTests } from "./whatsapp-number-warning.test.ts";
 import { runResignationReminderPolicyTests } from "./resignation-reminder-policy.test.ts";
 import { runSyntheticJourneyAdviceTests } from "./synthetic-journey-advice.test.ts";
 import { runSyntheticJourneyRunStatusTests } from "./synthetic-journey-run-status.test.ts";
@@ -3596,6 +3599,16 @@ import {
   runClinicalTrialsSaveWordsTests,
   runClinicalTrialsWiringTests,
 } from "./clinical-trials-watch.test.ts";
+import {
+  runMarketWatchBellTests,
+  runMarketWatchBoardTests,
+  runMarketWatchLetterTests,
+  runMarketWatchNamesTests,
+  runMarketWatchNewsTests,
+  runMarketWatchNoticePageTests,
+  runMarketWatchRefreshTests,
+  runMarketWatchWiringTests,
+} from "./market-watch.test.ts";
 import { runFiveFreeIntegrationsTests } from "./five-free-integrations.test.ts";
 import { runPhotonGeocoderTests } from "./photon-geocoder.test.ts";
 import { runMapArabicTextTests } from "./map-arabic-text.test.ts";
@@ -4319,7 +4332,7 @@ await runTest("probation scoring + contradictions (P6 DM-avg, weights, provision
 await runTest("probation consolidated report (P7 milestones + progress + composition)", runProbationReportTests);
 await runTest("probation CEO dashboard (P8 risk classification + exception flags + rollup)", runProbationDashboardTests);
 await runTest("probation emails (P9 template registration + confirmed recipients + dedup)", runProbationEmailsTests);
-await runTest("probation milestone emails (owner 2026-09-29: Day 30/60/75 to Yasmeena Elsafory alone, CC Omar Gawish, on its own notification type)", runProbationMilestoneEmailsTests);
+await runTest("probation milestone emails (owner 2026-09-29: Day 30/60/75 to HR-009 alone, CC the owner, on its own notification type)", runProbationMilestoneEmailsTests);
 await runTest(
   "probation reminder outbox guard — a missing COLUMN on notification_events throws instead of silently creating no reminder; only the table being absent is tolerated",
   runProbationReminderOutboxGuardTests,
@@ -4793,6 +4806,7 @@ await runTest("ftp video handoff (a claim is exact, and the door is on its own t
 await runTest("cns line members feed (own token, hashes only, active CNS members by the directory rule)", runCnsLineMembersFeedTests);
 await runTest("aegis staff feed (own token, nine fields, active staff and leavers of the last 12 months)", runAegisStaffFeedTests);
 await runTest("aegis in phoenix (its messages told once, and the way to an AEGIS password)", runAegisInPhoenixTests);
+await runTest("aegis for HR (what a leaver still holds, and its days on the calendar and on a leave request)", runAegisForHrTests);
 await runTest("whatsapp username sender (a BSUID with no phone is kept, never dropped)", runWhatsAppUsernameSenderTests);
 await runTest("whatsapp inbox (both numbers, both directions, Super Admin only)", runWhatsAppInboxTests);
 await runTest("whatsapp inbox filters and Open CV (Position → Region → Area, newest CV)", runWhatsAppInboxFilterAndCvTests);
@@ -4954,7 +4968,7 @@ await runTest(
   runWeeklyPlansOneStoreTests,
 );
 await runTest(
-  "deductions exempt employees (Samaa Mosaad and Reham Mahmoud are dropped from every automated deduction writer; manual HR entries are spared)",
+  "deductions exempt employees (A-3 and OF-0004 are dropped from every automated deduction writer; manual HR entries are spared)",
   runDeductionsExemptEmployeesTests,
 );
 await runTest(
@@ -7365,7 +7379,7 @@ await runTest(
   runDeductionsSameDayGuardTests,
 );
 await runTest(
-  "a manual HR entry claims no day in the database guard either (its date is a 1st-of-month placeholder; the trigger refused 6 of Ahmed Nabil's 7 approved September manual entries as double deductions of the 1st)",
+  "a manual HR entry claims no day in the database guard either (its date is a 1st-of-month placeholder; the trigger refused 6 of AI-0002's 7 approved September manual entries as double deductions of the 1st)",
   runDeductionsManualDayGuardTests,
 );
 await runTest("login form locator contract (the Playwright setups drive #login-id and #login-password, never label copy — a rename breaks a smoke no PR runs)", runLoginFormLocatorContractTests);
@@ -7436,7 +7450,7 @@ await runTest("automated payroll reads the Deductions module (only what HR confi
 await runTest("automated payroll manual expenses + Part 2 non-employees (a hand-added employee survives reload; a Part 2 non-employee reaches the bank file)", runAutomatedPayrollManualExpensesAndPart2NonEmployeesTests);
 await runTest("automated payroll recurring non-employees (a new run seeds itself from the standing roster; the full finance sheet carries bank details)", runAutomatedPayrollRecurringNonEmployeesTests);
 await runTest("automated payroll standing additions (a quarterly incentive pre-fills Part 2 Additions when due; August's missed one lands in September only; HR's saved value wins)", runAutomatedPayrollStandingAdditionsTests);
-await runTest("automated payroll standing transfers (1,500 from each part of Omar Gawish to Anwar Gaweesh, Nov 2026 to Oct 2027: Part 1 pre-fills Special Situations as a first-part deduction, Part 2 pre-fills Any more deductions, HR's saved figure wins, the payee lines seed once and never onto a confirmed part, and his own salary is never skipped as a duplicate)", runAutomatedPayrollStandingTransfersTests);
+await runTest("automated payroll standing transfers (1,500 from each part of the owner to the CEO, Nov 2026 to Oct 2027: Part 1 pre-fills Special Situations as a first-part deduction, Part 2 pre-fills Any more deductions, HR's saved figure wins, the payee lines seed once and never onto a confirmed part, and his own salary is never skipped as a duplicate)", runAutomatedPayrollStandingTransfersTests);
 await runTest("field workforce Thursday half day (Thu costs 0.5; Sat title-dependent; holiday-outage guard)", runFieldWorkforceThursdayHalfDayTests);
 await runTest("deductions no-records scope (crm owns the field workforce; Head Office keeps its only coverage; SFE Manager never deducted)", runDeductionsModuleNoRecordsScopeTests);
 await runTest("outstation approved amount (payroll pays HR's approved figure, not the claim; null still pays the claim)", runOutstationApprovedAmountTests);
@@ -7563,7 +7577,7 @@ await runTest("outstation departure photo with no GPS fix (the web card posts nu
 await runTest("outstation departure photo with no location is refused (owner ruling 2026-09-18, \"Refuse the photo\": nulls, missing keys, blanks, 0,0 and half-pairs are refused with a message carrying \"required\" so the route answers 400; the service refuses before the upload so nothing is stored; the web card and the Android app stop before stamping or sending; a real position, a single 0 and a far position are still accepted)", runOutstationDeparturePhotoRequiresLocationTests);
 await runTest("outstation arrival with no GPS fix (Number(null) is 0, so a null-coordinate body passed capture-location's 'Captured coordinates are required.' 400 and was saved at 0,0, and calculate/submit/sync-offline priced it with no check at all; every arrival route now reads through the shared reader and refuses a missing, blank, half or 0,0 position with that same 400 before the service runs, and an arrival photo with no fix is refused as incomplete, never stamped at 0,0)", runOutstationArrivalNullCoordsTests);
 await runTest("outstation approver sees BOTH photos (the Super Admin approves every outstation expense and could see no departure photo: no admin read path signed it, so its far-from-the-trip flag reached the employee alone; both read paths now sign it, Expense Approvals and the Expense Center panel show arrival and departure full width with time, place and the stored review, a flag reads as a look that never blocks pay, and a photo a role or a pre-rule trip never owed is not called missing)", runOutstationApproverTripPhotosTests);
-await runTest("no GPS on a departure photo is told to the approver with its cause (owner, 2026-09-18: \"the system must record the reason\", then \"Record refused tries\" — since #4007 a departure photo with no location is refused, and each refused try is now saved with its time and cause, reported by the web card, the Android app and the service before the refusal, and shown on both approver screens as \"Tried <time>: No GPS location because location was turned off on the phone.\"; Saad Salama's 1 September photo on file reads \"No GPS location. The phone did not report why.\"; short, never a code or a guessed cause; the app's codes are pinned to the server's list; the stored list is capped)", runOutstationDepartureGpsReasonTests);
+await runTest("no GPS on a departure photo is told to the approver with its cause (owner, 2026-09-18: \"the system must record the reason\", then \"Record refused tries\" — since #4007 a departure photo with no location is refused, and each refused try is now saved with its time and cause, reported by the web card, the Android app and the service before the refusal, and shown on both approver screens as \"Tried <time>: No GPS location because location was turned off on the phone.\"; B-119's 1 September photo on file reads \"No GPS location. The phone did not report why.\"; short, never a code or a guessed cause; the app's codes are pinned to the server's list; the stored list is capped)", runOutstationDepartureGpsReasonTests);
 await runTest("blank or missing coordinates on the two paths #3993 left out (Number(null), Number(\"\") and Number(\" \") are 0, so the admin outstation edit saved a destination with no coordinates at 0,0 and the direct-order pharmacy validation route filed a blank pin at 0,0 past its missing-pin refusal; both now read through the shared one-value reader, the admin edit is refused with its existing message, and a blank pin reaches the direct-orders refusal as null)", runCoordinateParseFollowupsTests);
 await runTest("blank GPS accuracy on a direct-order pharmacy claim (the route's Number(\"\") and Number(\" \") stored a blank accuracy as a perfect 0 m fix; the route now passes it through and the service reads it with the shared one-value reader, so a blank accuracy is stored as null and nothing is refused)", runPharmacyValidationAccuracyInputTests);
 await runTest("blank GPS accuracy on an outstation claim and an evidence stamp (Number(null), Number(\"\") and Number(\" \") are 0, so a claim with no accuracy passed the policy's GPS limit as a perfect 0 m fix; all four outstation routes read it with the shared one-value reader, the claim is saved with no accuracy and held for Super Admin review (owner, 2026-09-18) — never refused, and never held for a National Sales Manager — while 0 stays the manual-entry marker; the evidence stamp reads a blank accuracy as none)", runOutstationAccuracyInputTests);
@@ -7774,7 +7788,7 @@ await runTest(
   runPediaKafrElSheikhDelta1Tests,
 );
 await runTest(
-  "Anti Infective Kafr El-Sheikh 2 counts to Dina Fadel the manager, never to Ragaa the rep (September still files it in Others while October files it under her Delta (1) with no rep seat and no target; and the Kafr El-Sheikh split stays 145/145 in BOTH months, so re-answering the ruling with a split exclusion — the #5926 shape — pays Ragaa the whole city and fails here)",
+  "Anti Infective Kafr El-Sheikh 2 counts to B-12 the manager, never to B-107 the rep (September still files it in Others while October files it under her Delta (1) with no rep seat and no target; and the Kafr El-Sheikh split stays 145/145 in BOTH months, so re-answering the ruling with a split exclusion — the #5926 shape — pays B-107 the whole city and fails here)",
   runAntiInfectiveKafrElSheikh2Delta1Tests,
 );
 await runTest(
@@ -8731,7 +8745,7 @@ await runTest(
 );
 
 await runTest(
-  "A Phoenix CRM capture is filed in the territory it was taken in (owner, 2026-10-10: \"they capture the location in a place and is saved in another. Example Hana Abdelaziz captured Tabark in Faisal but it is saved in Imbaba\"): the GPS and the photo were never wrong — 68 of production's 699 live brick centroids sit on 25 SHARED coordinates, because a brick named after a street Google cannot place falls back to the town's own point, and 34 of them straddle an AREA boundary, so the nearest-centroid winner among them was whichever row the array held first; the capturing seat's own area now breaks a near tie inside the SAME trust radius the match is judged by, so Tabarak on King Faisal Street takes the Haram-Faisal brick 1.45 km away rather than Imbaba's junk centroid 1.26 km away and six Qena 1 captures stop reading Qena 2, the distance stored is the chosen brick's and never the runner-up's, the answer no longer depends on the order the centroids arrive in, and nothing is dragged home from outside the radius — a Kafr El-Sheikh 1 rep standing 60 m from a Kafr El-Sheikh 2 brick keeps it, an empty or absent territory behaves exactly as before, and no brick is invented where there is none",
+  "A Phoenix CRM capture is filed in the territory it was taken in (owner, 2026-10-10: \"they capture the location in a place and is saved in another. Example B-110 captured Tabark in Faisal but it is saved in Imbaba\"): the GPS and the photo were never wrong — 68 of production's 699 live brick centroids sit on 25 SHARED coordinates, because a brick named after a street Google cannot place falls back to the town's own point, and 34 of them straddle an AREA boundary, so the nearest-centroid winner among them was whichever row the array held first; the capturing seat's own area now breaks a near tie inside the SAME trust radius the match is judged by, so Tabarak on King Faisal Street takes the Haram-Faisal brick 1.45 km away rather than Imbaba's junk centroid 1.26 km away and six Qena 1 captures stop reading Qena 2, the distance stored is the chosen brick's and never the runner-up's, the answer no longer depends on the order the centroids arrive in, and nothing is dragged home from outside the radius — a Kafr El-Sheikh 1 rep standing 60 m from a Kafr El-Sheikh 2 brick keeps it, an empty or absent territory behaves exactly as before, and no brick is invented where there is none",
   runPhoenixCrmCaptureBrickTerritoryTests,
 );
 
@@ -8892,7 +8906,7 @@ await runTest(
 );
 
 await runTest(
-  "the four safeguards around a Phoenix CRM customer's place (owner, 2026-11-10: \"how to avoid these issues so they never happen again?\", after Momen Fathy's Dr. Doria Darraz was saved 8.3 km off from an indoor Wi-Fi guess and every visit to her was refused at her door). Pinned: a place reading the rep could not have reached from his own visit saved in the last hour (3 km and 80 km/h) is refused, and the same point again for six hours, never reaching back before 10 November; five far refusals from one tight spot tell the Super Admin and the SFE Manager once, never by email; the next visit from that spot is SAVED as a refused attempt, written before the visit, counting in no view, list or report, with no door, button or function that approves it (owner, 9 Dec 2026: \"No option to approve … the screen is only showing me their trials\"); an account is refused only past 500 m; and the rep reads only his own way out",
+  "the four safeguards around a Phoenix CRM customer's place (owner, 2026-11-10: \"how to avoid these issues so they never happen again?\", after PD-0005's Dr. Doria Darraz was saved 8.3 km off from an indoor Wi-Fi guess and every visit to her was refused at her door). Pinned: a place reading the rep could not have reached from his own visit saved in the last hour (3 km and 80 km/h) is refused, and the same point again for six hours, never reaching back before 10 November; five far refusals from one tight spot tell the Super Admin and the SFE Manager once, never by email; the next visit from that spot is SAVED as a refused attempt, written before the visit, counting in no view, list or report, with no door, button or function that approves it (owner, 9 Dec 2026: \"No option to approve … the screen is only showing me their trials\"); an account is refused only past 500 m; and the rep reads only his own way out",
   runPhoenixCrmFarVisitSafeguardsTests,
 );
 
@@ -9055,6 +9069,10 @@ await runTest(
   "H3 HEXAGONS (owner, 15 Dec 2026: \"H3 hexagons\", on both screens). The Expense heatmap sums spend and trips per hexagon and keeps approved and pending apart; Territory Management's hexagons carry AM, PM and Pharmacies as three counts with no total in the shape, the popup or the colour scale, count a customer once per hexagon and list, keep the empty hexagons and drop no customer; the route asserts territory:read and refuses a portal-shell caller; the reader counts the real world only through My map's own rules; the engine draws every hexagon from one source; the Kontur population and the pharmacies on the Overture open map ride beside the three lists, each its own colour and popup line, never added to them, credited, and read in one call from a table no browser role can read; hexagons start off and the heatmap on Dots; h3-js is never imported statically and is pinned exactly",
   runH3HexagonsTests,
 );
+await runTest(
+  "NEW BUILDINGS BY BRICK (owner, 24 Dec 2026: which bricks gained the most buildings each year from 2016 to 2023): the nearest pin within 10 km, places with no brick near them, and nothing unmeasured shown as zero",
+  runTerritoryBuildingGrowthTests,
+);
 
 await runTest(
   "TERRITORY MANAGEMENT FOR TALENT ACQUISITION (owner, 17 Dec 2026: \"make the territory management use google maps and add it to the talent acquisition\", answered \"Both\"). The hiring map places the Vacancies Report's own empty seats by their seat-model area at the median of its pinned bricks, counts a seat once, keeps an offer-out seat empty, counts a seat with no area in words and never draws an unpinned area at a guess; the Talent Acquisition seat reads the territory map company-wide from her sidebar and cannot move a pin or publish a link; Egypt Live is fenced off her, data routes included; the route asks both keys and is declared, and her page draws the panel only for a seat holding both",
@@ -9097,7 +9115,7 @@ await runTest(
 );
 
 await runTest(
-  "Phoenix CRM a seat with two occupants keeps both in the org index and Phoenix Ranks gives each their OWN visits (owner, 2026-10-26 — Hana Abdelaziz and Aya Mamdouh share Haram - Faisal; the org view returns one row per occupant and the index kept only the last)",
+  "Phoenix CRM a seat with two occupants keeps both in the org index and Phoenix Ranks gives each their OWN visits (owner, 2026-10-26 — B-110 and PD-0029 share Haram - Faisal; the org view returns one row per occupant and the index kept only the last)",
   runPhoenixCrmSeatHandoverOccupantsTests,
 );
 
@@ -9222,7 +9240,7 @@ await runTest(
 );
 
 await runTest(
-  "Phoenix CRM off-plan exception (owner, 2026-10-17): Mostafa Mahmoud Mohamed Ali has no daily or weekly out-of-plan limit at the Air Force Specialised Hospital — a named seat-and-customer row, never a raised cap, stamped by the door and counted nowhere, every other customer keeping the limit",
+  "Phoenix CRM off-plan exception (owner, 2026-10-17): CN-0001 has no daily or weekly out-of-plan limit at the Air Force Specialised Hospital — a named seat-and-customer row, never a raised cap, stamped by the door and counted nowhere, every other customer keeping the limit",
   runPhoenixCrmOffplanExemptionTests,
 );
 
@@ -9540,7 +9558,7 @@ await runTest(
 );
 
 await runTest(
-  "Phoenix CRM changes a sent week only through a request (owner, 2026-10-01): the district manager approves, then SFE, then HR — Omar Gawish alone, on a real request — acknowledges, and only that reopens the week, inside the same transaction and under the plan's own lock; a vacant chain starts at SFE, a refusal needs a note, no step is skipped or taken twice, a passed week's request is closed as expired rather than raised, the step is read from the row and never the body, and every step tells the next person, the rep, the district manager and SFE",
+  "Phoenix CRM changes a sent week only through a request (owner, 2026-10-01): the district manager approves, then SFE, then HR — the owner alone, on a real request — acknowledges, and only that reopens the week, inside the same transaction and under the plan's own lock; a vacant chain starts at SFE, a refusal needs a note, no step is skipped or taken twice, a passed week's request is closed as expired rather than raised, the step is read from the row and never the body, and every step tells the next person, the rep, the district manager and SFE",
   runPhoenixCrmPlanEditRequestTests,
 );
 
@@ -9560,7 +9578,7 @@ await runTest(
 );
 
 await runTest(
-  "Phoenix CRM's district manager plans his own week (owner, 2026-10-16): each half-day is with a rep, admin or a single visit, read strictly; the coming Saturday's week only, Thursday a morning, never a Friday or a holiday; his RSM or NSM approves, Hany Saad's district managers then Ali Mohamed Ali, and the Administrator may act in place; a rep's draft customer reads not sent and a dropped one stays flagged; the rep is refused everywhere, the acting district manager files both weeks and her own rep seat is never one of her reps; every table is RLS-locked to the service role, nothing outside the module reads them and his visits reach no KPI; no notice emails, the Hub counts each week once; a switched district manager loses the legacy form and the Plans tab and keeps the calendar; and his old My own visit is closed",
+  "Phoenix CRM's district manager plans his own week (owner, 2026-10-16): each half-day is with a rep, admin or a single visit, read strictly; the coming Saturday's week only, Thursday a morning, never a Friday or a holiday; his RSM or NSM approves, PD-0001's district managers then A-12, and the Administrator may act in place; a rep's draft customer reads not sent and a dropped one stays flagged; the rep is refused everywhere, the acting district manager files both weeks and her own rep seat is never one of her reps; every table is RLS-locked to the service role, nothing outside the module reads them and his visits reach no KPI; no notice emails, the Hub counts each week once; a switched district manager loses the legacy form and the Plans tab and keeps the calendar; and his old My own visit is closed",
   runPhoenixCrmManagerPlanTests,
 );
 
@@ -9590,7 +9608,7 @@ await runTest(
 );
 
 await runTest(
-  "Phoenix CRM Managers' plans (owner, 2026-12-13, Hossam Reda's \"Plan alignment\"): the regional and national sales managers, the product managers and the Training Manager see one another's APPROVED weeks (their own in any state), the CEO, the Marketing Manager and the Super Admin read them, a district manager and a rep never do; the same person on the same date is a plain sky line, never a warning; a Conflict Request is sent about another manager's approved half-day with a person, answered or withdrawn, and the sales manager's plan comes first — the other side cannot answer \"My plan stays\" to him; never an email",
+  "Phoenix CRM Managers' plans (owner, 2026-12-13, A-9's \"Plan alignment\"): the regional and national sales managers, the product managers and the Training Manager see one another's APPROVED weeks (their own in any state), the CEO, the Marketing Manager and the Super Admin read them, a district manager and a rep never do; the same person on the same date is a plain sky line, never a warning; a Conflict Request is sent about another manager's approved half-day with a person, answered or withdrawn, and the sales manager's plan comes first — the other side cannot answer \"My plan stays\" to him; never an email",
   runPhoenixCrmManagerPlanSharingTests,
 );
 
@@ -9660,7 +9678,7 @@ await runTest(
 );
 
 await runTest(
-  "Phoenix CRM lets a rep ask for a visit with somebody (owner, 2026-10-02): his manager — the territory's reviewer, the next manager up where the district is vacant — a product manager of his own line by name (Pedia: Rasha Sabry and Ahmed SharafEldeen; Anti Infective: Nahed Tarek; CNS: Hossam Mohamed Reda, the Marketing Manager, by the owner's CNS-only rule — by app role, and never the Marketing Manager outside CNS), or a chain visit with his district manager and the manager above, both told; the person asked accepts with a day — today to four weeks on, never a Friday or a public holiday — or declines, and the rep reads \"Waiting for Dina Hamdy\", \"Accepted, Tue 6 Oct\" or \"Declined\"; only the person recorded on the row answers, a test ask only in the test world; the next step \"Arrange a double visit\" asks his manager by itself, once per visit, never costing the visit; every step is told in-app, by Telegram and to the phone, never by email, the product manager visit's district manager in the bell alone; the table is RLS-locked with one ask in play per customer and kind, and nothing of it reads or writes the district manager's own double-visit plan",
+  "Phoenix CRM lets a rep ask for a visit with somebody (owner, 2026-10-02): his manager — the territory's reviewer, the next manager up where the district is vacant — a product manager of his own line by name (Pedia: A-8 and B-155; Anti Infective: A-10; CNS: A-9, the Marketing Manager, by the owner's CNS-only rule — by app role, and never the Marketing Manager outside CNS), or a chain visit with his district manager and the manager above, both told; the person asked accepts with a day — today to four weeks on, never a Friday or a public holiday — or declines, and the rep reads \"Waiting for B-12\", \"Accepted, Tue 6 Oct\" or \"Declined\"; only the person recorded on the row answers, a test ask only in the test world; the next step \"Arrange a double visit\" asks his manager by itself, once per visit, never costing the visit; every step is told in-app, by Telegram and to the phone, never by email, the product manager visit's district manager in the bell alone; the table is RLS-locked with one ask in play per customer and kind, and nothing of it reads or writes the district manager's own double-visit plan",
   runPhoenixCrmVisitAsksTests,
 );
 
@@ -9770,7 +9788,7 @@ await runTest(
 );
 
 await runTest(
-  "a started rep's doctor list IS his Phoenix CRM list, in the SAME table as a new dated period (the vendor period closed the day before his team started, the Phoenix period opened on it, nothing deleted, so a month already computed still reads the list as it stood): the fifth pass runs outside the global v_lists_live gate, a rep with NO Phoenix list KEEPS his vendor list (Nermeen Salah's 25, Mahmoud ElHassanin's 1, and every district manager's none), a drop closes the period at the manager's own day and a regrade opens a new one, a Phoenix-born doctor gets a crm_contacts row before the foreign key needs it, and an approved list change now reaches phoenix_crm_customers so the next hourly run cannot undo it",
+  "a started rep's doctor list IS his Phoenix CRM list, in the SAME table as a new dated period (the vendor period closed the day before his team started, the Phoenix period opened on it, nothing deleted, so a month already computed still reads the list as it stood): the fifth pass runs outside the global v_lists_live gate, a rep with NO Phoenix list KEEPS his vendor list (B-154's 25, B-120's 1, and every district manager's none), a drop closes the period at the manager's own day and a regrade opens a new one, a Phoenix-born doctor gets a crm_contacts row before the foreign key needs it, and an approved list change now reaches phoenix_crm_customers so the next hourly run cannot undo it",
   runDoctorListsEverywhereTests,
 );
 
@@ -10217,7 +10235,7 @@ await runTest(
   runMarketingCeoApprovalsTests,
 );
 await runTest(
-  "marketing approved-requests email (Marketing Manager sends, subject names the period, To Finance, Cc requesters up to the National Sales Manager plus Dr Anwar and Omar Anwar, red and hold rows, escaped cells, in-app and Telegram with no second email)",
+  "marketing approved-requests email (Marketing Manager sends, subject names the period, To Finance, Cc requesters up to the National Sales Manager plus the CEO and the owner, red and hold rows, escaped cells, in-app and Telegram with no second email)",
   runMarketingCeoApprovalsEmailTests,
 );
 await runTest(
@@ -11175,7 +11193,7 @@ await runTest(
   runDmPlanHasNoCeoStageTests,
 );
 await runTest(
-  "a Hany Saad DM plan takes a second stage decided by Ali Mohamed Ali — the CEO has no turn, every other DM plan is unchanged",
+  "a PD-0001 DM plan takes a second stage decided by A-12 — the CEO has no turn, every other DM plan is unchanged",
   runDmPlanSecondApproverTests,
 );
 await runTest(
@@ -11647,7 +11665,7 @@ await runTest(
 );
 
 await runTest(
-  "Satoslim online orders: every Egyptian phone form is read, units of another product are never added, the Arabic returns sheet is read and a bad row reported, the backfill stops at order 1, four seats and Ahmed Amin only, the returns template and export load back through the reader, the orders export carries the buyer, phone, address and items with a filter and SUBTOTAL totals, and the 08:30 email goes to the five named people once with no bare zero",
+  "Satoslim online orders: every Egyptian phone form is read, units of another product are never added, the Arabic returns sheet is read and a bad row reported, the backfill stops at order 1, four seats and OF-0001 only, the returns template and export load back through the reader, the orders export carries the buyer, phone, address and items with a filter and SUBTOTAL totals, and the 08:30 email goes to the five named people once with no bare zero",
   runSatoslimOrdersTests,
 );
 
@@ -11657,7 +11675,7 @@ await runTest(
 );
 
 await runTest(
-  "every day at 11:00 Cairo one email reminds Ahmed Amin, copied to the Finance and Admin Manager and nobody else, to upload the Satoslim returns to Phoenix",
+  "every day at 11:00 Cairo one email reminds OF-0001, copied to the Finance and Admin Manager and nobody else, to upload the Satoslim returns to Phoenix",
   runSatoslimReturnsReminderTests,
 );
 
@@ -11667,7 +11685,7 @@ await runTest(
 );
 
 await runTest(
-  "the Satoslim WhatsApp chats page shows one order's window of the chat (never a job message to the same number), rebuilds the first message, shows a tap as its words and a voice note as what the bot heard, reads its filters back from its address, and is let in only for the Super Admin and Ahmed Amin, with no reply box and no phone number",
+  "the Satoslim WhatsApp chats page shows one order's window of the chat (never a job message to the same number), rebuilds the first message, shows a tap as its words and a voice note as what the bot heard, reads its filters back from its address, and is let in only for the Super Admin and OF-0001, with no reply box and no phone number",
   runSatoslimWhatsAppChatsTests,
 );
 
@@ -13187,7 +13205,7 @@ await runTest(
   runPrivateCalendarDoubleVisitDaysTests,
 );
 await runTest(
-  "a saved CRM identity mapping credits double visits only inside the mapped person's employment and under the label it was saved against, so an account reseated on a new hire gives her every double visit from her hire date (account 1437, mapped to a leaver, hid Mariam Younan from her District Manager's coverage card while the probation watchlist read DV DONE)",
+  "a saved CRM identity mapping credits double visits only inside the mapped person's employment and under the label it was saved against, so an account reseated on a new hire gives her every double visit from her hire date (account 1437, mapped to a leaver, hid AI-0023 from her District Manager's coverage card while the probation watchlist read DV DONE)",
   runDoubleVisitReseatedAccountOverrideTests,
 );
 await runTest(
@@ -13255,7 +13273,7 @@ await runTest(
   runPrivateCalendarReadsStartTogetherTests,
 );
 await runTest(
-  "The private calendar's day tile is a summary (owner, 2026-10-23, in Phoenix words 2026-10-29): a visit entry reads \"Double visit with Hana Abdelaziz\" (one kind per companion, never Regular or Campaign), planned or unplanned where a Phoenix visit says it, the figures as one plain line \"AM 1 · PM 7 · PH 0\" with no violet, and the brick and area, each read from a structured field and never parsed out of the text lines; no customer or per-visit row is in the tile, the details read in the Daily Timeline table, and the page is square-edged and flat",
+  "The private calendar's day tile is a summary (owner, 2026-10-23, in Phoenix words 2026-10-29): a visit entry reads \"Double visit with B-110\" (one kind per companion, never Regular or Campaign), planned or unplanned where a Phoenix visit says it, the figures as one plain line \"AM 1 · PM 7 · PH 0\" with no violet, and the brick and area, each read from a structured field and never parsed out of the text lines; no customer or per-visit row is in the tile, the details read in the Daily Timeline table, and the page is square-edged and flat",
   runPrivateCalendarDayTileTests,
 );
 await runTest(
@@ -13320,15 +13338,15 @@ await runTest(
   runProductionPlanningEngineTests,
 );
 await runTest(
-  "the Production Planner's access gate, which is the one edit in the module that can leak: `production_planning` is in BOTH the union and the RUNTIME resource array (a name in one but not the other is treated as permitted for every role); exactly three admin-shell roles hold it and `Manager`/`Employee` hold NOTHING, because `Manager` has THREE holders including Samaa Mosaad the QPPV and `Employee` is the whole company; each of the five people the owner named resolves to his level and every other role and HR id resolves to none; ids match in any case and through the login id, since === on a mixed-case id matches nobody with no error; a stored grant can ADD a sixth person and can never demote one he named; a write by a read-only viewer THROWS rather than rendering a 200 page saying Forbidden; and `Manager` really is a portal-shell role, which is why the module has to be dual-surface",
+  "the Production Planner's access gate, which is the one edit in the module that can leak: `production_planning` is in BOTH the union and the RUNTIME resource array (a name in one but not the other is treated as permitted for every role); exactly three admin-shell roles hold it and `Manager`/`Employee` hold NOTHING, because `Manager` has THREE holders including A-3 the QPPV and `Employee` is the whole company; each of the five people the owner named resolves to his level and every other role and HR id resolves to none; ids match in any case and through the login id, since === on a mixed-case id matches nobody with no error; a stored grant can ADD a sixth person and can never demote one he named; a write by a read-only viewer THROWS rather than rendering a 200 page saying Forbidden; and `Manager` really is a portal-shell role, which is why the module has to be dual-surface",
   runProductionPlanningAccessTests,
 );
 await runTest(
-  "the Production Planner's Arabic stays GENDERLESS and its digits stay Latin: both primary users are women (Dr. Sahar Khalil and Reham Elwiy), and Arabic marks gender on the imperative and the second person, so every one of the module's 140-odd strings is scanned against a curated deny-list - verbal nouns not imperatives, impersonal passive outcomes, the actor named as a person - with the near misses pinned so a tidy-up cannot break them (the NOUN سجل is allowed where the imperative سجّل is not, and لكل is not caught by a rule aimed at لك); the ar-EG locale appears nowhere outside a comment because it emits ٠١٢٣ and ج.م.; nothing is truncated with an ellipsis; and the sentence under the tiles SAYS the surplus over the ask rather than hiding it",
+  "the Production Planner's Arabic stays GENDERLESS and its digits stay Latin: both primary users are women (AB and OF-0004), and Arabic marks gender on the imperative and the second person, so every one of the module's 140-odd strings is scanned against a curated deny-list - verbal nouns not imperatives, impersonal passive outcomes, the actor named as a person - with the near misses pinned so a tidy-up cannot break them (the NOUN سجل is allowed where the imperative سجّل is not, and لكل is not caught by a rule aimed at لك); the ar-EG locale appears nowhere outside a comment because it emits ٠١٢٣ and ج.م.; nothing is truncated with an ellipsis; and the sentence under the tiles SAYS the surplus over the ask rather than hiding it",
   runProductionPlanningStringsTests,
 );
 await runTest(
-  "PV Training Evidence opens for the QPPV's own account alone: the door is ONE HR id (A-3) matched in any case, and the Toll Manufacturing Manager who shares her Manager role, the Super Admin and a plain employee are refused; every one of the 30 scanned pages has exactly one scan, kept in assets/ and never public/ because each carries real signatures, and next.config.ts traces them into the build; the owner's own example, Nahed Hatab, brings up serial 01/2026 and also 03/2026; the crossed-out row is not offered; and the portal sidebar reads the gate from the data-free access file so no attendee name ships to the whole company",
+  "PV Training Evidence opens for the QPPV's own account alone: the door is ONE HR id (A-3) matched in any case, and the Toll Manufacturing Manager who shares her Manager role, the Super Admin and a plain employee are refused; every one of the 30 scanned pages has exactly one scan, kept in assets/ and never public/ because each carries real signatures, and next.config.ts traces them into the build; the owner's own example, Nagwa Hatab, brings up serial 01/2026 and also 03/2026; the crossed-out row is not offered; and the portal sidebar reads the gate from the data-free access file so no attendee name ships to the whole company",
   runPvTrainingEvidenceTests,
 );
 await runTest(
@@ -13519,7 +13537,7 @@ await runTest(
   runEmployeeNamesByHrIdTests,
 );
 await runTest(
-  "a manager's board prints every person by their proper name whatever their status — the NSM Top Reps board read names from the ACTIVE-only directory and printed a departed district manager in the sales file's capitals, and the Business Review took full_name raw (\"SAHAR EL GALLAD\"); the lookup now asks employees by HR id for the ids the directory missed, the review is nickname-first, and only an all-capitals Latin name is re-cased",
+  "a manager's board prints every person by their proper name whatever their status — the NSM Top Reps board read names from the ACTIVE-only directory and printed a departed district manager in the sales file's capitals, and the Business Review took full_name raw (\"PD-0028\"); the lookup now asks employees by HR id for the ids the directory missed, the review is nickname-first, and only an all-capitals Latin name is re-cased",
   runBusinessReviewPersonNamesTests,
 );
 await runTest(
@@ -13896,7 +13914,7 @@ await runTest(
   runHiringPackIdCardCropTests,
 );
 
-await runTest("Pedia Sharkia 1 and 2: off the organogram, counted to Hany Saad from October, published months unmoved", runPediaSharkiaHanySaadHoldTests);
+await runTest("Pedia Sharkia 1 and 2: off the organogram, counted to PD-0001 from October, published months unmoved", runPediaSharkiaRegionalHoldTests);
 await runTest(
   "Phoenix CRM board reads in one statement (1 Nov 2026, the speed root cause — each request ~450 ms at Supabase's edge for 2-7 ms of SQL): the KPI panel's open assignments, the Reps List's brick names and its contacts' check-ins each come from one function, with the page walk kept only for a database without it; the region -> brick map and the trade counterparties are shared copies the writes drop; the List and Add Visit mint through the planners' throttle; the unvalidated counts read four chunks at a time; the three routes answer with Server-Timing",
   runPhoenixCrmBoardReadsTests,
@@ -13944,7 +13962,7 @@ await runTest("job offers through the hr@ Turbify mailbox and no standing admin 
 await runTest("no read stops silently at 1,000 rows (7 Nov 2026): a read cut at the ceiling is reported from its headers, and a new hard 1,000 in src or app is refused", runRowCapRatchetTests);
 await runTest("a recruitment offer letter reuses this candidate's older draft even beyond the newest 200 offers (7 Nov 2026): the route asks the database by email and pages to the last row, the exact title-and-email match is kept, and a blank email never matches", runOfferDraftLookupTests);
 await runTest("the Phoenix CRM visits archive screen (owner, 7 Nov 2026): only the Super Admin and the SFE Manager read it, reasons read as words, the page cursor survives the address bar, a plain date is never shifted, and the screen reads only the archive by keyset", runPhoenixCrmVisitArchiveScreenTests);
-await runTest("Dr. Hany Saad's team reports (owner, 8 Nov 2026): only the Regional Sales Manager opens them, visits counted AM · PM · Pharmacies apart with each Saved-at time and no location read, a chain visit in neutral words, the doctors read from the AM comments, 50 PM and 10 AM a week less leave, the ROI region route needs his area AND his line, and one landing shortcut per report", runRegionalTeamReportsTests);
+await runTest("PD-0001's team reports (owner, 8 Nov 2026): only the Regional Sales Manager opens them, visits counted AM · PM · Pharmacies apart with each Saved-at time and no location read, a chain visit in neutral words, the doctors read from the AM comments, 50 PM and 10 AM a week less leave, the ROI region route needs his area AND his line, and one landing shortcut per report", runRegionalTeamReportsTests);
 await runTest("every District Manager's own team reports (owner, 9 Nov 2026): a District Manager or an acting one opens Visits, My Plans and the Weekly Sheet over their own district, never the Others seat; the plan board's regional extras stay regional; their ROI route is their reps' areas on their own line; their overview carries every one of the Regional Sales Manager's shortcuts and the two sales dashboards", runDistrictTeamReportsTests);
 await runTest("the Super Admin's team reports (owner, 11 Nov 2026): Dr. Hany's reports over the whole company in the admin shell — the Super Admin alone, every rep and district manager, the Team Reports band on /admin, and every link stays in the admin shell", runAdminTeamReportsTests);
 await runTest("Visits — Yesterday and Today premium pass (every saved time in exactly one Cairo two-hour block, a copied visit never midnight; first and last saved times; a vacant seat is never a rep; the teams add up to the tiles with AM · PM · Pharmacies apart; the filter narrows rows, never a figure; the Excel file holds every visit once, no location; the export is the Regional Sales Manager's alone, rate-limited and audited)", runTeamVisitsPremiumTests);
@@ -13985,6 +14003,7 @@ await runTest("every transition table in code has a registry row and a Workflow 
 await runTest("notification type registry (every sent type registered, every entry sent, every policy row named)", runNotificationTypeRegistryTests);
 await runTest("the notification registry's loose ends (REC-084 phase 2, 19 Nov 2026): the bell's categories are derived from the registry and unchanged, every category a notice is written under is registered and every registered one is written or kept for history, every registered type has a policy row or an acknowledged default, and the default fallback logs a warning instead of staying silent", runNotificationRegistryLooseEndsTests);
 await runTest("a WhatsApp line whose business account dropped the Phoenix app is named and put back (owner, 19 Nov 2026: \"automate this\"): the routing check asks each line's business account and fails on a readable list without the app, never on an unreadable one; the intake job re-subscribes it in production only, once an hour, before the alert, which says what was done; a quiet line whose account is confirmed points at the adverts", runWhatsAppLineSubscriptionTests);
+await runTest("the WhatsApp number warning (owner, 24 Dec 2026: \"Build the warning\"): Meta lowering a number's quality, holding it back or cutting its limit, and the last 24 hours nearing that limit, each reach the Super Admin's Telegram once, and so does the return to normal; what Meta did not answer is never news; numbers of one company account are counted together; a message Telegram did not take is told again; production only, never an email, the key never in an address", runWhatsAppNumberWarningTests);
 await runTest("the resignation reminder takes the resignations policy (owner, 19 Nov 2026): the real daily reminder, run against the in-memory database, stores its notice under resignations and opens in-app, email, Telegram and push like every other resignation notice; its email names the leaver so the identity guard lets it through; and only the reminder's own recipient list is told", runResignationReminderPolicyTests);
 await runTest("smoke-test advice on the Synthetic Journeys page (a failed assertion is never 'the page did not respond'; a cancelled prefetch and another host's refusal are not the app's failure; the app's own 401, 403, 404 and 500 are named)", runSyntheticJourneyAdviceTests);
 await runTest("smoke-test run status on the Synthetic Journeys page (every check passed and the one skip said why is healthy; a skip with no reason is still a warning; a skip never hides a failure or stands in for a pass)", runSyntheticJourneyRunStatusTests);
@@ -14042,7 +14061,7 @@ await runTest("src/lib/support-requests attachments (7 Dec 2026): a Request Supp
 await runTest("src/lib/visits-report, run (REC-079): the report table and its download read one row mapper, a visit's type is the resolved word never the vendor's raw Unknown, and its time is the save time until a check-in is matched", runVisitsReportRowBehaviourTests);
 await runTest("every folder under src/lib/ is imported by at least one test (REC-079, F-ENG-011): type-only imports and paths in comments or file reads do not count, and a new untested folder fails by name", runSrcLibFolderTestCoverageTests);
 await runTest("Phoenix CRM visits: the agent-day index carries both doors' exact agent expression and predicate, nothing drops it, the landing's double-visit summary has a date floor and the typed-pharmacy report pages by keyset", runPhoenixCrmVisitsAgentIndexTests);
-await runTest("marketing product watchers (owner, 2026-11-19): Ahmed SharafEldeen alone watches Guamusin and Ivyronc and not the other two codes in his scope, a watcher reads the whole Case File (conversation mounted) from any role and only on a request that promotes a watched product, his notice never says approve or reject and the due-date and overdue reminders never reach him, and the list is refused to a non-watcher before any read", runMarketingProductWatchersTests);
+await runTest("marketing product watchers (owner, 2026-11-19): B-155 alone watches Guamusin and Ivyronc and not the other two codes in his scope, a watcher reads the whole Case File (conversation mounted) from any role and only on a request that promotes a watched product, his notice never says approve or reject and the due-date and overdue reminders never reach him, and the list is refused to a non-watcher before any read", runMarketingProductWatchersTests);
 await runTest("Expense Approvals rebuilt (owner, 2026-11-23): where a trip stands is one answer of five (waiting, approved and held, approved for the next payroll, in payroll, rejected) read by every tile and row, a July or August 2026 trip with no paid stamp is in a payroll, an unlisted status stays visible, and a rejected trip is counted and never summed", runExpenseDeskStandingTests);
 await runTest("Expense Approvals rebuilt (owner, 2026-11-23): each check answers pass, fail or could not check in one sentence, a claim is Ready only when every check passed, an unread Phoenix CRM or a day not yet over is never an idle day, a recorded meeting is field work, a departure photo taken with the arrival photo passes while one over 40 km or outside the trip fails, the one reason is picked duplicate first, a meeting cost is never Ready, and the idle-day cut is the allowance share only", runExpenseDeskChecksTests);
 await runTest("A District Manager trip is priced from his home to the FIRST double visit he made on it (owner, 2026-11-23): the earliest double or chain visit as the first manager on a trip day, fuel or the no-ticket fare moved to it with the claim moving by exactly that delta, no double visit stays on the capture and is his call, stops and typed amounts held, never over a hand edit, a visit under the minimum flagged, both distances on Expense Approvals, priced at submit and every morning on waiting claims only", runDmDoubleVisitDistanceTests);
@@ -14140,6 +14159,14 @@ await runTest("clinical trials: new words replace the old trials only once the r
 await runTest("clinical trials: the bell is for news of our own ingredient, to whoever answers for that product", runClinicalTrialsNewsTests);
 await runTest("clinical trials: the bell rings once each, in Phoenix only, for the three marketing roles", runClinicalTrialsBellTests);
 await runTest("clinical trials: the pages, the save and the weekly job are gated and declared", runClinicalTrialsWiringTests);
+await runTest("market watch: the Drug Authority's page is read row by row, and a row it cannot read is counted", runMarketWatchNoticePageTests);
+await runTest("market watch: a letter gives its batch, expiry, maker, month and reason, and never a guess", runMarketWatchLetterTests);
+await runTest("market watch: a notice or a headline is ours, a competitor's, or nobody's we follow", runMarketWatchNamesTests);
+await runTest("market watch: medicine business in Egypt is kept, advice and crime are not, and no hour of news is lost", runMarketWatchNewsTests);
+await runTest("market watch: every figure lists what it counts, one event is one row, and a week runs Sunday to Saturday", runMarketWatchBoardTests);
+await runTest("market watch: a new notice is dated, an empty page is a fault, and one source down never costs the other", runMarketWatchRefreshTests);
+await runTest("market watch: the bell rings once each, in Phoenix only, and a week is told when it is whole", runMarketWatchBellTests);
+await runTest("market watch: the pages, the save and the job are gated and declared", runMarketWatchWiringTests);
 await runTest("five free integrations (vCard, team-leave feed without the leave type, Maps Embed CSP, Cloudflare standby tick)", runFiveFreeIntegrationsTests);
 await runTest("Photon, the free OpenStreetMap geocoder (15 Dec 2026): the outstation destination map's last backup after Google and its only caller — only a place-level answer inside Egypt is taken, a shop, an answer abroad or outside Egypt's box is refused, the search is held to Egypt's box, an empty name asks nothing, and an error or a network failure is null, never a throw", runPhotonGeocoderTests);
 await runTest("Arabic on the maps reads the right way round (15 Dec 2026): the map engine loads the same-origin right-to-left shaper once and lazily, and every brick name inside an English sentence on Territory Management and in the residence reasons is isolated, so its brackets and kilometres stay put", runMapArabicTextTests);

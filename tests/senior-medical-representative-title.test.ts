@@ -21,7 +21,7 @@ import { resolveStandardSalaryAllowances } from "../src/lib/payroll/allowance-po
 import { resolveTitleAllowances } from "../src/lib/payroll/salary-autofill.ts";
 
 /**
- * "Senior Medical Representative" — the appreciation grade the owner gave B-7 (Aya Ibrahim) on
+ * "Senior Medical Representative" — the appreciation grade the owner gave B-7 on
  * 2026-09-29. His instruction was explicit: it changes NOTHING about what she does day to day, it is
  * only recognition of good effort — "just add a senior before the rep, no other behaviour change".
  *

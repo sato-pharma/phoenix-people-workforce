@@ -12,7 +12,7 @@ function sample(overrides: Partial<FeedInterview> = {}): FeedInterview {
     candidateName: "Mona Adel",
     durationMinutes: 30,
     id: "11111111-1111-1111-1111-111111111111",
-    interviewerName: "Omar Gawish",
+    interviewerName: "Omayma Gaweesh",
     notes: null,
     platform: "zoom",
     sessionTitle: null,

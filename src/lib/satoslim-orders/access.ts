@@ -16,9 +16,9 @@ import { canonicalHrIdKey } from "@/lib/hr-id";
 export const SATOSLIM_DASHBOARD_ROLES: readonly PhoenixRole[] = ["Super Admin", "CEO", "Finance Manager", "Marketing Manager"];
 
 /**
- * Named people beside the four seats (owner, 7 Dec 2026: "show the module for hossam reda, ahmed amin, ahmed el
- * maraghy, anwar gaweesh"). Three of the four already hold a seat above (the Marketing Manager, the Finance and
- * Admin Manager, the CEO); Ahmed Amin, the Admin Assistant, holds the plain Employee role, so he is added BY HR ID —
+ * Named people beside the four seats (owner, 7 Dec 2026: "show the module for [A-9], [OF-0001], [B-185]
+ * , [AA]"). Three of the four already hold a seat above (the Marketing Manager, the Finance and
+ * Admin Manager, the CEO); OF-0001, the Admin Assistant, holds the plain Employee role, so he is added BY HR ID —
  * never by widening the Employee role, which every employee holds.
  */
 export const SATOSLIM_DASHBOARD_HR_IDS: readonly string[] = ["OF-0001"];
@@ -35,7 +35,7 @@ export function canManageSatoslimWhatsApp(role: PhoenixRole | null | undefined):
 }
 
 /**
- * META ACCOUNT HEALTH — the Super Admin's alone (owner, 8 Dec 2026: Ahmed Amin and Ahmed El Maraghy "don't need it;
+ * META ACCOUNT HEALTH — the Super Admin's alone (owner, 8 Dec 2026: OF-0001 and B-185 "don't need it;
  * Super Admin only"). The section is not drawn for anyone else on the dashboard, and its read never runs for them.
  */
 export function canSeeSatoslimMetaHealth(role: PhoenixRole | null | undefined): boolean {
@@ -43,7 +43,7 @@ export function canSeeSatoslimMetaHealth(role: PhoenixRole | null | undefined): 
 }
 
 /**
- * WHO ANSWERS THE COMMENTS PHOENIX LEAVES FOR A PERSON (owner, 23 Dec 2026: "hossam reda") — Hossam Reda, the Marketing
+ * WHO ANSWERS THE COMMENTS PHOENIX LEAVES FOR A PERSON (owner, 23 Dec 2026: "[A-9]") — A-9, the Marketing
  * Manager, by HR ID, and the Super Admin. He reads the team's list and presses "Answered"; the switch, the message and
  * the price questions stay with canManageSatoslimWhatsApp. The bell goes to these people and nobody else.
  */
@@ -64,8 +64,8 @@ export function canSeeSatoslimAdSpend(role: PhoenixRole | null | undefined): boo
 }
 
 /**
- * THE WHATSAPP CHATS PAGE (owner, 8 Dec 2026: "a page for Ahmed Amin in Phoenix with all the WhatsApp conversations so
- * he can review") — the Super Admin and Ahmed Amin, the Admin Assistant, by HR ID; never the Employee role, which every
+ * THE WHATSAPP CHATS PAGE (owner, 8 Dec 2026: "a page for OF-0001 in Phoenix with all the WhatsApp conversations so
+ * he can review") — the Super Admin and OF-0001, the Admin Assistant, by HR ID; never the Employee role, which every
  * employee holds, and not the dashboard's other seats (the CEO, the Finance Manager, the Marketing Manager).
  */
 export const SATOSLIM_CHATS_HR_IDS: readonly string[] = ["OF-0001"];

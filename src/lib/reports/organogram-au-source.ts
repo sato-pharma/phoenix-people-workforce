@@ -70,7 +70,7 @@ export type JoinerAwaitingStart = {
  *
  * A new hire's seat starts on the job offer's start date (owner, 2026-11-03), and `au_v_org_tree`
  * reads only spans that have begun, so from the day that rule landed the seat read as a plain vacancy
- * until the start: on 3 Nov Hagar Abu Zeid, Mariam Wagdy and Salma Sabry were on no chart, and their
+ * until the start: on 3 Nov PD-0036, PD-0037 and AI-0032 were on no chart, and their
  * vacancies were already `filled`, so not even the "Offer accepted" label could speak for them (owner,
  * 2026-11-03: "people accepted the job offer are not appearing in organogram").
  *
@@ -248,9 +248,9 @@ export function buildSeatTreeRows(
     // THE ROW'S OWN OCCUPANT, NEVER THE SEAT'S LAST ONE (2026-10-26). A seat in handover is listed
     // twice by the tree — the leaver still on it until her last day, and her successor — and
     // `nodeKeyBySeat` holds ONE key per seat, the last occupant read. Reading it here gave the
-    // leaver her successor's HR id: Hana Abdelaziz was drawn as PD-0029, Aya Mamdouh's, so both
+    // leaver her successor's HR id: B-110 was drawn as PD-0029, PD-0029's, so both
     // cards shared one key (one of them deduplicated away) and the leaver's Edit, Resign and
-    // WhatsApp pointed at Aya. Only the MANAGER pointer below reads the seat map — that is the
+    // WhatsApp pointed at PD-0029. Only the MANAGER pointer below reads the seat map — that is the
     // skeleton, and a report hangs off whoever holds the chair.
     const nodeKey = nodeKeyOf(s);
     const managerSeat = nearestEmittedParentSeat(s);

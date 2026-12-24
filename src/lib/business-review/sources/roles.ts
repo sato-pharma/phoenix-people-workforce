@@ -216,7 +216,7 @@ const ROLE_ORDER = [
  * The name every pack in the review prints for a person: the nickname the company uses, then the
  * full name, tidied when it was stored in capitals — the same rule as every other screen
  * (`resolvePersonDisplayName`), for leavers too. Until 2026-10-26 this read full name FIRST and
- * printed it raw, so a district manager stored as "SAHAR EL GALLAD" read that way on her district
+ * printed it raw, so a district manager stored as "PD-0028" read that way on her district
  * card and in the district filter. Exported for `tests/business-review-person-names.test.ts`.
  */
 export function reviewDisplayName(row: Pick<ReferenceEmployee, "full_name" | "nickname">, hrId: string): string {

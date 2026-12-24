@@ -69,7 +69,7 @@ const SFE = ["B-150", "B-151"];
 const NAMES = new Map([
   ["A-12", "Hossam Fouad"],
   ["A-20", "Khaled Samir"],
-  ["B-7", "Aya Ibrahim"],
+  ["B-7", "Amir Ismaiel"],
   ["B-8", "Mona Adel"],
   ["B-121", "Kareem Adel"],
   ["B-150", "Nour Hassan"],
@@ -77,7 +77,7 @@ const NAMES = new Map([
 ]);
 const names = (hrId: string | null | undefined) => NAMES.get(String(hrId)) ?? "Unknown person";
 
-/** Three visits by Aya and one by Mona under the Pedia NSM; two by Kareem under the CNS NSM. */
+/** Three visits by B-7 and one by Mona under the Pedia NSM; two by Kareem under the CNS NSM. */
 const VISITS: RollupVisitRow[] = [
   { seatId: "SEAT-PED-REP1", repHrId: "B-7" },
   { seatId: "SEAT-PED-REP1", repHrId: "B-7" },
@@ -133,11 +133,11 @@ export function runPhoenixCrmVisitRollupTests(): void {
     assert.ok(nsm, "the Pedia NSM gets a rollup");
     assert.equal(nsm.title, "4 routine visits · 1:00 PM–2:00 PM");
     assert.equal(nsm.idempotencyKey, "phoenix_crm:visit_rollup:A-12:2026-10-05T11", "stable per manager per hour");
-    assert.match(nsm.message, /Aya Ibrahim · Tanta · Pedia — 3 visits/, "Aya's three, named and counted");
+    assert.match(nsm.message, /Amir Ismaiel · Tanta · Pedia — 3 visits/, "Amir's three, named and counted");
     assert.match(nsm.message, /Mona Adel · Mansoura · Pedia — 1 visit/, "Mona's single visit reads 'visit', not 'visits'");
-    // Aya (3) sorts above Mona (1).
+    // B-7 (3) sorts above Mona (1).
     assert.ok(
-      nsm.message.indexOf("Aya Ibrahim") < nsm.message.indexOf("Mona Adel"),
+      nsm.message.indexOf("Amir Ismaiel") < nsm.message.indexOf("Mona Adel"),
       "the busiest rep is named first",
     );
     assert.doesNotMatch(nsm.message, /\bB-7\b|\bA-12\b/, "names, never HR codes (owner rule)");
@@ -221,8 +221,8 @@ export function runPhoenixCrmVisitRollupTests(): void {
   // (owner, 2026-10-20: "EVERYSINGLE ROLE THATS APLLICABLE TOAPPEAR IN A MODULE FIND ANAD SHOW"). A visit he logged
   // on a seat with no rep carries no rep id, and the rollup used to print it as "Unknown person".
   {
-    const onVacant = buildVisitRollupRecipients([{ seatId: "SEAT-PED-REP2", repHrId: "B-40" }], org, (hrId) => (hrId === "B-40" ? "Mina Farouk" : names(hrId)), SFE);
-    assert.equal(onVacant.find((entry) => entry.hrId === "A-12")?.visits[0]?.repName, "Mina Farouk", "the person handed in is the one named");
+    const onVacant = buildVisitRollupRecipients([{ seatId: "SEAT-PED-REP2", repHrId: "B-40" }], org, (hrId) => (hrId === "B-40" ? "Mubark Farhat" : names(hrId)), SFE);
+    assert.equal(onVacant.find((entry) => entry.hrId === "A-12")?.visits[0]?.repName, "Mubark Farhat", "the person handed in is the one named");
 
     const runner = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/visit-rollup.ts", import.meta.url), "utf8"));
     assert.match(runner, /const VISIT_COLUMNS = "id, seat_id, rep_hr_id, manager_hr_id, captured_at, capture_source";/, "the hour's read carries the manager on the visit");

@@ -26,7 +26,7 @@
 //   1. THE ZERO-CRM-SIGNAL GUARD. `crm.ts`'s loadZeroCrmSignalHrIdKeys excludes a
 //      field employee whose crm_id logged nothing all month — a data-mapping gap,
 //      not 20+ real findings. This connector then re-flagged the same people:
-//      Sara Samir (District Sales Manager) 24 days and Hossam AboElftouh
+//      Sara Samir (District Sales Manager) 24 days and A-9
 //      (Marketing Manager) 1 day in July 2026, both excluded by `crm` on purpose.
 //   2. THE SFE MANAGER EXCLUSION. `isSfeManagerTitle` exists because an SFE
 //      Manager "must never generate a payroll-deduction recommendation", but it

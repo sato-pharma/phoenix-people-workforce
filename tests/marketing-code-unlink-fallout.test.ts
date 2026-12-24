@@ -11,7 +11,7 @@ function link(overrides: Partial<StrandedLink> = {}): StrandedLink {
     customer: "احمد السقا",
     emptied: false,
     venue: "سيدى رافع",
-    venue_owner: "Saad Mohamed Saad Salama",
+    venue_owner: "Shehata Merna Shehata Samaa",
     ...overrides,
   };
 }
@@ -38,7 +38,7 @@ export function runMarketingCodeUnlinkFalloutTests() {
   );
   assert.match(
     refusal,
-    /Saad Mohamed Saad Salama/,
+    /Shehata Merna Shehata Samaa/,
     "and names who captured the venue — that is the person sitting in front of the dead Save button",
   );
   assert.match(

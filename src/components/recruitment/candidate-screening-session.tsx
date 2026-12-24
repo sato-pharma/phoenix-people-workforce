@@ -837,7 +837,7 @@ export function CandidateScreeningSession({
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       // SELECT counts as typing. It is not a text field, but its own keys ARE letters — typing "n"
-      // in an open manager list jumps to Nosiba — so leaving it out would mean the shortcut for
+      // in an open manager list jumps to B-1 — so leaving it out would mean the shortcut for
       // the note field silently hijacked the picker the moment somebody used it.
       const typing =
         target?.tagName === "INPUT" ||

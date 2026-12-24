@@ -47,7 +47,7 @@ export async function runCandidateOpenerTests() {
 
   const directory = new Map<string, OpenerDirectoryEntry>([
     ["A-12", { name: "Sayed Ahmed", title: "District Sales Manager" }],
-    ["B-10", { name: "Omar Gawish", title: "HR Section Head" }],
+    ["B-10", { name: "Omayma Gaweesh", title: "HR Section Head" }],
     ["C-7", { name: "Mona Adel", title: null }],
   ]);
 
@@ -93,7 +93,7 @@ export async function runCandidateOpenerTests() {
   );
   assert.deepEqual(
     ordered["cand-1"]?.map((opener) => opener.name),
-    ["Mona Adel", "Omar Gawish", "Sayed Ahmed"],
+    ["Mona Adel", "Omayma Gaweesh", "Sayed Ahmed"],
   );
 
   // ── 4 · A person with no employee row is "A colleague", never an HR code ──────────────────────

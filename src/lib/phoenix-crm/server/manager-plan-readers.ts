@@ -450,8 +450,7 @@ export type ManagerOwnVisitDay = {
  * not how he performed, but whether anything at all is recorded for him that day. Since 2026-10-16 his
  * own visit no longer lands in `phoenix_crm_visits`, so a district manager who spent a whole day on his
  * own single visits reached the Field Absence Calendar and the no-activity engine as a man with NO
- * record — measured on production the day this was written: Mina Farouk Nawar Rizkallah and Mohamed Alaa
- * Eleiwa Abozaid, 19 Oct 2026, nothing in the visits door, no punch, no vacation, no trip.
+ * record — measured on production the day this was written: B-116 and PD-0012, 19 Oct 2026, nothing in the visits door, no punch, no vacation, no trip.
  *
  * It ADDS days and never removes one, and it is read through this adapter like every other outside
  * read of his week, so the table's shape stays inside the module.
@@ -719,7 +718,7 @@ export {
   loadManagerOwnVisitDetails,
   loadManagerRideAlongDetails,
   loadManagerVisitDetails,
-  // Every rep's visits in full, the same record (owner, 2026-10-21: "everyone, exactly as Mina Farouk").
+  // Every rep's visits in full, the same record (owner, 2026-10-21: "everyone, exactly as B-116").
   loadRepVisitDetails,
   type ManagerVisitDetailInput,
   type RepVisitDetailInput,

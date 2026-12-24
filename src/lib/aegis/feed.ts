@@ -43,7 +43,7 @@ const hrIdOf = (value: unknown): string | null =>
  * A phone makes a link of any two words with a dot between them (aegis-login.shop, bit.ly, an Arabic domain), so any such
  * pair is refused, whatever comes after the dot. "e.g." and "version 2.0" are not pairs of words.
  */
-function wordsOf(value: unknown, longest: number): string | null {
+export function wordsOf(value: unknown, longest: number): string | null {
   if (typeof value !== "string") return null;
   const text = value.replace(/\s+/g, " ").trim();
   if (!text || text.length > longest) return null;
@@ -115,15 +115,17 @@ async function readBounded(response: Response): Promise<string> {
   }
 }
 
-export async function readAegisFeed(
+/** One question to AEGIS with its own token: no redirect, a time and a size limit, and its answer as it came, unread. */
+export async function askAegis(
+  path: "/api/phoenix/hr" | "/api/phoenix/messages",
   input: { origin: string; token: string },
-  fetcher: typeof fetch = fetch,
-  timeoutMs = AEGIS_FEED_TIMEOUT_MS,
-): Promise<AegisFeed> {
+  fetcher: typeof fetch,
+  timeoutMs: number,
+): Promise<unknown> {
   let status: number;
   let text: string;
   try {
-    const response = await fetcher(`${input.origin}/api/phoenix/messages`, {
+    const response = await fetcher(`${input.origin}${path}`, {
       cache: "no-store",
       headers: { accept: "application/json", authorization: `Bearer ${input.token}` },
       // The token goes to AEGIS and nowhere AEGIS might point.
@@ -140,11 +142,17 @@ export async function readAegisFeed(
   }
   if (status === 401 || status === 403) throw new AegisFeedError("has refused Phoenix's token", String(status));
   if (status !== 200) throw new AegisFeedError("has not answered", `status ${status}`);
-  let body: unknown;
   try {
-    body = JSON.parse(text);
+    return JSON.parse(text);
   } catch {
     throw new AegisFeedError("has answered something Phoenix cannot read", "not JSON");
   }
-  return parseAegisFeed(body);
+}
+
+export async function readAegisFeed(
+  input: { origin: string; token: string },
+  fetcher: typeof fetch = fetch,
+  timeoutMs = AEGIS_FEED_TIMEOUT_MS,
+): Promise<AegisFeed> {
+  return parseAegisFeed(await askAegis("/api/phoenix/messages", input, fetcher, timeoutMs));
 }

@@ -3,7 +3,7 @@
 // The owner, 2026-09-09: *"on every cv i want the phone number to be hidden and the download to be
 // blocked of the cv and have 2 buttons on every cv — I will call and Skip. If the manager choose
 // skip then he is skipped normally, and if pressed I will call then every other manager receiving
-// this CV when open the same CV shows that Ahmed will call this CV, or reserved."*
+// this CV when open the same CV shows that the owner will call this CV, or reserved."*
 //
 // ── WHY A CLAIM EXISTS AT ALL ───────────────────────────────────────────────────────────────────
 //
@@ -67,7 +67,7 @@ export type CandidateCallClaim = {
    * The manager's name, snapshotted when he claimed.
    *
    * Frozen on purpose, the same as `ats_candidate_district_returns.manager_name`: the notice on
-   * another manager's screen must read "Ahmed Gawish will call this candidate" without a join to a
+   * another manager's screen must read "the owner will call this candidate" without a join to a
    * directory a leaver drops out of. Null only when the employee row could not be resolved at all,
    * and the hr id is shown then — a claim with no name is still a claim.
    */
@@ -159,7 +159,7 @@ export function redactDistrictBoardsContact<
 /**
  * How the holder of a claim is named on somebody else's screen.
  *
- * Goes into a sentence another manager reads — "Ahmed will call this candidate." This returned the
+ * Goes into a sentence another manager reads — "the owner will call this candidate." This returned the
  * HR id when no name was resolved, which made that sentence read "B-10 will call this candidate": a
  * raw code where the owner's rule is a human-readable name, in the one place on the screen whose
  * whole job is to say WHO. Words instead, so the sentence still scans and still says what it knows.
@@ -171,7 +171,7 @@ function callClaimHolderLabel(claim: CandidateCallClaim): string {
 /**
  * The sentence another manager reads on a CV somebody has taken.
  *
- * The owner's own example — *"Ahmed will call this CV"* — with the candidate as the object rather
+ * The owner's own example — *"the owner will call this CV"* — with the candidate as the object rather
  * than the document, because the manager is calling a person.
  */
 export function callClaimNotice(

@@ -121,7 +121,7 @@ export function roleMeets(role: InterviewCalendarRole | null, need: InterviewCal
  * The calendar's owners: the Super Admin — the owner himself, the only account holding that role —
  * HR Operations, Talent Acquisition, and a system context (a job, not a person).
  *
- * HR OPERATIONS IS AN OWNER BY THE OWNER'S OWN RULING, 2026-09-21: "make Yasmeena HR Operations
+ * HR OPERATIONS IS AN OWNER BY THE OWNER'S OWN RULING, 2026-09-21: "make [HR-009] HR Operations
  * full access and control to it as admin". She is the only account holding that role. It is the
  * ROLE, not her HR id, for the same reason the Super Admin's is (interview-calendar.ts, "WHY THE
  * OWNER IS"); whoever holds the HR Operations seat runs the calendar with him. An owner outranks any

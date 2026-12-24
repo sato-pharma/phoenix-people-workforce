@@ -4,7 +4,7 @@ import type { DistrictManagerDay, ManagerBoardDay, ManagerBoardScope, ManagerBoa
 /**
  * Phoenix CRM — A MANAGER'S OWN WEEK AT A GLANCE, on the plan board (owner, 2026-11-09: "eyeball every report in My
  * Team's Reports, premium polish big work, every single component"; Plan your week in Phoenix CRM is the sixth item of
- * Dr. Hany Saad's menu, and his fifth need is "know who he goes with and whom he will visit").
+ * PD-0001's menu, and his fifth need is "know who he goes with and whom he will visit").
  *
  * Pure: it reads the board the server answered and nothing else, so the panel, the Excel file and the tests read one
  * arithmetic.

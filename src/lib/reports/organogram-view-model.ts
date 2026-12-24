@@ -722,7 +722,7 @@ export function buildOrganogramLanes(rows: OrganogramRow[]) {
         // A vacancy stub with no manager ID and no seat-continuity marker has an
         // unverified free-text managerName — it could be an honest placeholder
         // ("Vacant Cairo District Manager") or a broken/typo'd reference to a
-        // real person (e.g. "Sally Saeed" vs. the real "Sally Saied") or import
+        // real person (e.g. "Sally Saeed" vs. the real "B-184") or import
         // test debris. Only trust it as a real fallback lane when it explicitly
         // self-declares as a vacant placeholder; otherwise route to Unassigned
         // rather than fabricating a one-off manager identity from unverified

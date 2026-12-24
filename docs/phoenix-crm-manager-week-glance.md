@@ -196,7 +196,7 @@ file can no longer count or word a day two ways.
 
 ## The test
 
-`tests/phoenix-crm-manager-week-glance.test.ts` builds one week by hand: Hany Saad's week of Saturday 7
+`tests/phoenix-crm-manager-week-glance.test.ts` builds one week by hand: PD-0001's week of Saturday 7
 November 2026, viewed on Monday 9. It has three districts offered (one with a vacant seat), a passed
 Saturday, a Sunday holiday, a Monday planned in full, two half-planned days and a Thursday with a morning
 only.

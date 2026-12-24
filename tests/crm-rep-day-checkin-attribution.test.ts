@@ -12,7 +12,7 @@ const REP = 1483;
 function dayVisit(contactID: number, saveDate: string, doubleID: number | null): IReports360Visit & { agentHrId?: string | null; doubleHrId?: string | null } {
   return {
     agentID: REP,
-    agentName: "Mostafa.Saied ( Behira 2 / A )",
+    agentName: "Mutawali.Sobeih ( Behira 2 / A )",
     ampm: "AM",
     attendance: null,
     callType: null,
@@ -53,8 +53,8 @@ export function runCrmRepDayCheckinAttributionTests() {
   // --- the bug: a manager submits nothing, so their own id alone yields an empty route ---
 
   const managerDay = resolveRepDayCheckinOwners(MANAGER, [
-    { agentID: REP, agentName: "Mostafa.Saied ( Behira 2 / A ) " },
-    { agentID: REP, agentName: "Mostafa.Saied ( Behira 2 / A ) " },
+    { agentID: REP, agentName: "Mutawali.Sobeih ( Behira 2 / A ) " },
+    { agentID: REP, agentName: "Mutawali.Sobeih ( Behira 2 / A ) " },
   ]);
   assert.equal(
     managerDay.has(REP),
@@ -63,7 +63,7 @@ export function runCrmRepDayCheckinAttributionTests() {
   );
   assert.equal(
     managerDay.get(REP),
-    "Mostafa Saied",
+    "Mutawali Sobeih",
     "a borrowed check-in is labelled with the rep it came from, so the map never implies the manager checked in personally",
   );
   assert.equal(
@@ -75,8 +75,8 @@ export function runCrmRepDayCheckinAttributionTests() {
   // --- a rep who submits their own visits keeps exactly the old behaviour ---
 
   const repDay = resolveRepDayCheckinOwners(REP, [
-    { agentID: REP, agentName: "Mostafa.Saied" },
-    { agentID: REP, agentName: "Mostafa.Saied" },
+    { agentID: REP, agentName: "Mutawali.Sobeih" },
+    { agentID: REP, agentName: "Mutawali.Sobeih" },
   ]);
   assert.deepEqual(
     [...repDay.keys()],
@@ -106,12 +106,12 @@ export function runCrmRepDayCheckinAttributionTests() {
 
   const REP_B = 1500;
   const busyDay = resolveRepDayCheckinOwners(MANAGER, [
-    { agentID: REP, agentName: "Mostafa.Saied" },
+    { agentID: REP, agentName: "Mutawali.Sobeih" },
     { agentID: REP_B, agentName: "Sara.Ali" },
     { agentID: MANAGER, agentName: "Ahmed.Elkawass" },
   ]);
   assert.equal(busyDay.size, 3, "a manager who double-visited two reps borrows from both, plus their own id");
-  assert.equal(busyDay.get(REP), "Mostafa Saied");
+  assert.equal(busyDay.get(REP), "Mutawali Sobeih");
   assert.equal(busyDay.get(REP_B), "Sara Ali");
   assert.equal(busyDay.get(MANAGER), null, "their own submitted visit does not make their own check-ins 'borrowed'");
 
@@ -148,7 +148,7 @@ export function runCrmRepDayCheckinAttributionTests() {
       "a manager's route is the calls he was ON — the rep's later solo stops are NOT his, and attributing them is what made this screen report a late finish for a morning in the field",
     );
     assert.equal(
-      managerStops.every((stop) => stop.via === "Mostafa Saied"),
+      managerStops.every((stop) => stop.via === "Mutawali Sobeih"),
       true,
       "and every borrowed stop still names the rep it came from, so the map never implies he checked in himself",
     );

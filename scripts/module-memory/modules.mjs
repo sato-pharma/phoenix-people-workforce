@@ -1001,7 +1001,7 @@ const HAND_MODULES = [
     tables: [],
   },
   // 🔴 SPLIT AT BIRTH, 2026-12-13: Managers' plans — the sales, product and training managers' approved weeks side by side and the Conflict
-  // Request (Hossam Reda's "Plan alignment") — kept out of `phoenix-crm-manager-plan`, whose pointer sits at its margin.
+  // Request (A-9's "Plan alignment") — kept out of `phoenix-crm-manager-plan`, whose pointer sits at its margin.
   // Its server file and screen still match that module's globs, so a file here loads the pair.
   {
     id: "phoenix-crm-manager-plan-sharing",
@@ -1714,7 +1714,7 @@ const HAND_MODULES = [
     keywords: ["edit customer", "edit the customer", "add pharmacy to customer", "remove pharmacy from customer", "find before create", "duplicate customer on save", "saved twice"],
     tables: [],
   },
-  // Dr. Rasha's two sheets (owner, 2026-11-10), their own module rather than more globs on `marketing`,
+  // A-8's two sheets (owner, 2026-11-10), their own module rather than more globs on `marketing`,
   // whose pointer sits near its 4,000-byte margin. The migration and tests also match `marketing`'s
   // own globs, so those files load the pair.
   {
@@ -1744,6 +1744,20 @@ const HAND_MODULES = [
     ],
     keywords: ["clinical trials", "clinicaltrials.gov", "competitor trials", "trial registry"],
     tables: ["clinical_trial_watches", "clinical_trials", "clinical_trial_matches"],
+  },
+  {
+    id: "market-watch",
+    title: "Market Watch — Drug Authority notices and medicine news",
+    scope: "The twice-daily read of the Egyptian Drug Authority's recall and fake-pack notices and of GDELT's open news files, the names looked for around each product, the bell, and the Market Watch screen in both shells.",
+    globs: [
+      "src/lib/market-watch/**",
+      "src/components/market-watch/**",
+      "app/**/market-watch/**",
+      "tests/market-watch*",
+      "supabase/migrations/*market_watch*",
+    ],
+    keywords: ["market watch", "drug authority", "recall notice", "gdelt", "medicine news", "fake packs"],
+    tables: ["drug_authority_notices", "market_news", "market_watch_names", "market_watch_reads"],
   },
   // 🔴 SPLIT 2026-10-16, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `marketing` had 85 bytes
   // of pointer left under the 4,000-byte margin `tests/module-memory.test.ts` holds (3,915), and the
@@ -2151,13 +2165,16 @@ const HAND_MODULES = [
   {
     id: "aegis-in-phoenix",
     title: "AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password",
-    scope: "What Phoenix does for AEGIS, the separate quality system: its messages in the bell and on the phone, telling its administrators when it is down, the page /aegis, the signed ticket a person chooses an AEGIS password with, and the nightly staff list AEGIS reads.",
+    scope: "What Phoenix does for AEGIS, the separate quality system: its messages in the bell and on the phone, telling its administrators when it is down, the page /aegis, the signed ticket a person chooses an AEGIS password with, the nightly staff list AEGIS reads, what a leaver still holds in AEGIS, and its audit and training days on the HR Calendar and on a leave request.",
     globs: [
       "src/lib/aegis/**",
       "app/aegis/**",
       "app/api/aegis/**",
       "app/api/integrations/aegis/**",
       "src/lib/employees/aegis-staff-feed.ts",
+      "src/lib/vacation/aegis-days.ts",
+      "src/lib/hr-calendar/quality-days.ts",
+      "src/components/approvals-hub/aegis-days-notice.tsx",
       "tests/aegis-*",
       "docs/aegis-*",
       "supabase/migrations/*aegis*",

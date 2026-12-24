@@ -115,7 +115,7 @@ function district(regionName: string, managerName: string, reps: TeamVisitRep[])
 }
 
 function sampleReport(): TeamVisitsReport {
-  const momen = rep("R1", "Momen Fathy", {
+  const mustafa = rep("R1", "Mustafa Farag", {
     today: day({ pm: 1, times: [time("PM", at(10, 5, "2026-11-09"))] }),
     yesterday: day({
       am: 2,
@@ -133,11 +133,11 @@ function sampleReport(): TeamVisitsReport {
       waiting: 2,
     }),
   });
-  const ghoneim = rep("R2", "Ghoneim Mohamed");
-  const shahd = rep("R3", "Shahd Mohamed", {
+  const ghada = rep("R2", "Ghada Merna");
+  const sabry = rep("R3", "Sabry Merna", {
     yesterday: day({ times: [time("PM", at(18, 20), { waiting: true })], waiting: 1 }),
   });
-  const hassan = rep("R4", "Hassan Mohamed", {
+  const hoseiny = rep("R4", "Hoseiny Merna", {
     yesterday: day({
       am: 2,
       pharmacies: 2,
@@ -153,8 +153,8 @@ function sampleReport(): TeamVisitsReport {
       ],
     }),
   });
-  const first = district("Alex-BHR", "Mohamed Eleiwa", [momen, ghoneim, vacantSeat("V1", "Alex West"), shahd]);
-  const second = district("Delta (1)", "Nermeen Salah", [hassan, vacantSeat("V2", "Sharkia 1"), vacantSeat("V3", "Sharkia 2")]);
+  const first = district("Alex-BHR", "Merna Elall", [mustafa, ghada, vacantSeat("V1", "Alex West"), sabry]);
+  const second = district("Delta (1)", "Nabil Shaaban", [hoseiny, vacantSeat("V2", "Sharkia 1"), vacantSeat("V3", "Sharkia 2")]);
   const totals = {
     today: day({ pm: 1 }),
     yesterday: day({ am: 4, pharmacies: 2, pm: 7, waiting: 3 }),
@@ -192,8 +192,8 @@ function hoursAndClock() {
 
 function timelineOfADay() {
   const report = sampleReport();
-  const hassan = report.districts[1].reps[0];
-  const timeline = teamVisitTimeline(hassan.yesterday);
+  const hoseiny = report.districts[1].reps[0];
+  const timeline = teamVisitTimeline(hoseiny.yesterday);
   assert.equal(timeline.first, "10:26 AM");
   assert.equal(timeline.last, "08:39 PM");
   assert.equal(timeline.spanMinutes, 10 * 60 + 13);
@@ -213,8 +213,8 @@ function timelineOfADay() {
   assert.equal(lateDay.first, "11:00 PM");
   assert.equal(lateDay.last, "01:00 AM");
   // The waiting visits were saved — real work — so their times count in the stretch of the day.
-  const momen = report.districts[0].reps[0];
-  assert.equal(teamVisitTimeline(momen.yesterday).last, "05:10 PM");
+  const mustafa = report.districts[0].reps[0];
+  assert.equal(teamVisitTimeline(mustafa.yesterday).last, "05:10 PM");
 }
 
 function hourSpread() {
@@ -243,8 +243,8 @@ function teamsAddUpAndVacantSeatsAreNotReps() {
   const [alex, delta] = rollups;
   assert.equal(alex.yesterday.reps, 3, "the vacant seat is not a rep");
   assert.equal(alex.vacantSeats, 1);
-  assert.equal(alex.yesterday.repsWithVisits, 2, "Momen and Shahd saved visits");
-  assert.equal(alex.yesterday.repsWithNone, 1, "Ghoneim saved none — the empty chair is never counted here");
+  assert.equal(alex.yesterday.repsWithVisits, 2, "Mustafa and Sabry saved visits");
+  assert.equal(alex.yesterday.repsWithNone, 1, "Ghada saved none — the empty chair is never counted here");
   assert.equal(delta.yesterday.reps, 1);
   assert.equal(delta.vacantSeats, 2);
   assert.equal(delta.yesterday.repsWithNone, 0);
@@ -266,37 +266,37 @@ function teamsAddUpAndVacantSeatsAreNotReps() {
   assert.equal(teamVisitTeamRollup(report, "today").repsWithVisits, 1);
   assert.equal(teamVisitTeamRollup({ districts: [] }, "today").doctorVisitsPerActiveRep, null, "no rep saved a visit is no average, never 0");
   // Each team has a stable anchor the roll-up links to.
-  assert.equal(teamVisitDistrictAnchor(report.districts[1]), "team-delta-1-nermeen-salah-district-nermeen-salah");
+  assert.equal(teamVisitDistrictAnchor(report.districts[1]), "team-delta-1-nabil-shaaban-district-nabil-shaaban");
   assert.match(teamVisitDistrictAnchor({ districtName: "", managerName: "", regionName: "" }), /^team-group$/);
 }
 
 function repsToLookAt() {
   const report = sampleReport();
   const attention = teamVisitAttention(report, "yesterday");
-  assert.deepEqual(attention.none.map((entry) => entry.person), ["Ghoneim Mohamed"], "only a rep in a seat who saved nothing");
-  assert.deepEqual(attention.waitingOnly.map((entry) => entry.person), ["Shahd Mohamed"], "every visit still waiting");
-  assert.deepEqual(attention.waiting.map((entry) => `${entry.person}:${entry.waiting}`), ["Momen Fathy:2", "Shahd Mohamed:1"]);
+  assert.deepEqual(attention.none.map((entry) => entry.person), ["Ghada Merna"], "only a rep in a seat who saved nothing");
+  assert.deepEqual(attention.waitingOnly.map((entry) => entry.person), ["Sabry Merna"], "every visit still waiting");
+  assert.deepEqual(attention.waiting.map((entry) => `${entry.person}:${entry.waiting}`), ["Mustafa Farag:2", "Sabry Merna:1"]);
   assert.ok(![...attention.none, ...attention.waitingOnly].some((entry) => entry.person === "Seat is vacant"), "a vacant seat is never a rep to look at");
   // A rep on approved leave, or on recorded admin work, with nothing saved is accounted for — never "saved nothing".
-  const onLeave = { ...report, districts: [district("Alex-BHR", "Mohamed Eleiwa", [rep("R7", "Sara Leave", { yesterday: day({ away: ["On leave · Annual Vacation"] }) }), rep("R8", "Omar Idle")])] };
+  const onLeave = { ...report, districts: [district("Alex-BHR", "Merna Elall", [rep("R7", "Sara Leave", { yesterday: day({ away: ["On leave · Annual Vacation"] }) }), rep("R8", "Omar Idle")])] };
   assert.deepEqual(teamVisitAttention(onLeave, "yesterday").none.map((entry) => entry.person), ["Omar Idle"], "leave is not an empty day");
-  assert.equal(attention.none[0].managerName, "Mohamed Eleiwa", "each rep carries the team it sits in");
+  assert.equal(attention.none[0].managerName, "Merna Elall", "each rep carries the team it sits in");
   assert.equal(teamVisitRepState(report.districts[0].reps[2], day()), "vacant");
   assert.equal(teamVisitRepState(report.districts[0].reps[1], day()), "none");
   assert.equal(teamVisitRepState(report.districts[0].reps[3], report.districts[0].reps[3].yesterday), "waiting-only");
   assert.equal(teamVisitRepState(report.districts[0].reps[0], report.districts[0].reps[0].yesterday), "saved");
   // An older report with no `vacant` flag still reads the seat's own words.
   assert.equal(isVacantTeamVisitRep({ person: "Seat is vacant" }), true);
-  assert.equal(isVacantTeamVisitRep({ person: "Momen Fathy", vacant: false }), false);
+  assert.equal(isVacantTeamVisitRep({ person: "Mustafa Farag", vacant: false }), false);
 }
 
 function theFilterNarrowsRowsOnly() {
   const report = sampleReport();
   const alex = report.districts[0].reps;
-  assert.deepEqual(filterTeamVisitReps(alex, "all", "yesterday").map((entry) => entry.person), ["Momen Fathy", "Ghoneim Mohamed", "Shahd Mohamed"], "a vacant seat is never a row of zeros");
-  assert.deepEqual(filterTeamVisitReps(alex, "saved", "yesterday").map((entry) => entry.person), ["Momen Fathy", "Shahd Mohamed"], "waiting-only visits are saved visits");
-  assert.deepEqual(filterTeamVisitReps(alex, "none", "yesterday").map((entry) => entry.person), ["Ghoneim Mohamed"]);
-  assert.deepEqual(filterTeamVisitReps(alex, "saved", "today").map((entry) => entry.person), ["Momen Fathy"], "the filter judges by the chosen day");
+  assert.deepEqual(filterTeamVisitReps(alex, "all", "yesterday").map((entry) => entry.person), ["Mustafa Farag", "Ghada Merna", "Sabry Merna"], "a vacant seat is never a row of zeros");
+  assert.deepEqual(filterTeamVisitReps(alex, "saved", "yesterday").map((entry) => entry.person), ["Mustafa Farag", "Sabry Merna"], "waiting-only visits are saved visits");
+  assert.deepEqual(filterTeamVisitReps(alex, "none", "yesterday").map((entry) => entry.person), ["Ghada Merna"]);
+  assert.deepEqual(filterTeamVisitReps(alex, "saved", "today").map((entry) => entry.person), ["Mustafa Farag"], "the filter judges by the chosen day");
   assert.deepEqual(teamVisitShowCounts(report, "yesterday"), { all: 4, none: 1, saved: 3 });
   assert.deepEqual(teamVisitShowCounts(report, "today"), { all: 4, none: 3, saved: 1 });
   // Strict parsing: anything unknown is every rep, judged by yesterday.
@@ -368,7 +368,7 @@ async function theWorkbook() {
   const visits = text("Visits");
   assert.ok(visits.includes("Waiting for validation"), "a waiting visit is a row that says so");
   assert.ok(visits.includes("No time recorded"), "a copied visit says it has no time");
-  assert.ok(visits.includes("Mohamed Eleiwa (own visit)"), "the district manager's own visits are in the file, apart");
+  assert.ok(visits.includes("Merna Elall (own visit)"), "the district manager's own visits are in the file, apart");
   assert.ok(visits.includes("Own visit — in no rep's figure"));
   const reps = text("Reps");
   assert.ok(reps.includes("Seat is vacant"), "a vacant seat says so");
@@ -508,12 +508,12 @@ function theScreen() {
 
 function paceAgainstYesterday() {
   const report = sampleReport();
-  // 1 PM Cairo on 9 Nov: today has Momen's 10:05 visit; yesterday is cut at 1 PM of its own visit day.
+  // 1 PM Cairo on 9 Nov: today has PD-0005's 10:05 visit; yesterday is cut at 1 PM of its own visit day.
   const pace = teamVisitPace(report, at(13, 0, "2026-11-09"));
   assert.ok(pace, "the pace reads while today's visit day is running");
   assert.equal(pace.cutoffLabel, "01:00 PM");
   assert.deepEqual(pace.today, { doctorVisits: 1, reps: 1, saved: 1 });
-  assert.equal(pace.yesterdayBy.saved, 7, "Momen 12:44 and 12:58, Hassan 10:26, 10:35, 10:35, 12:39 and 12:39");
+  assert.equal(pace.yesterdayBy.saved, 7, "Mustafa 12:44 and 12:58, Hoseiny 10:26, 10:35, 10:35, 12:39 and 12:39");
   assert.equal(pace.yesterdayBy.doctorVisits, 5, "the two pharmacy visits are never doctor visits");
   assert.equal(pace.yesterdayBy.reps, 2);
   assert.equal(pace.difference, -6);
@@ -530,12 +530,12 @@ function paceAgainstYesterday() {
   assert.equal(teamVisitPace(report, "not a time"), null);
   // A small-hours save of yesterday counts at the END of yesterday, never at its start.
   const owl = rep("R9", "Night Owl", { yesterday: day({ pm: 1, times: [time("PM", at(1, 15, "2026-11-09"))] }) });
-  const owlReport = { ...report, districts: [district("Alex-BHR", "Mohamed Eleiwa", [owl])] };
+  const owlReport = { ...report, districts: [district("Alex-BHR", "Merna Elall", [owl])] };
   assert.equal(teamVisitPace(owlReport, at(13, 0, "2026-11-09"))?.yesterdayBy.saved, 0, "01:15 is after 1 PM on the visit day");
   assert.deepEqual(teamVisitRepPace(owl, owlReport, at(13, 0, "2026-11-09")), { today: 0, yesterdayBy: 0 });
   // A visit filed under yesterday but saved during today's visit day was not saved "by this time yesterday".
   const lateEntry = rep("R8", "Late Entry", { yesterday: day({ pm: 1, times: [time("PM", at(10, 0, "2026-11-09"))] }) });
-  const lateReport = { ...report, districts: [district("Alex-BHR", "Mohamed Eleiwa", [lateEntry])] };
+  const lateReport = { ...report, districts: [district("Alex-BHR", "Merna Elall", [lateEntry])] };
   assert.equal(teamVisitPace(lateReport, at(13, 0, "2026-11-09"))?.yesterdayBy.saved, 0, "only what yesterday's own visit day had saved");
   assert.deepEqual(teamVisitRepPace(report.districts[0].reps[0], report, at(13, 0, "2026-11-09")), { today: 1, yesterdayBy: 2 });
   assert.equal(teamVisitRepPace(report.districts[0].reps[2], report, at(13, 0, "2026-11-09")), null, "a vacant seat has no pace");
@@ -543,8 +543,8 @@ function paceAgainstYesterday() {
 
 function dayStripAndManagers() {
   const report = sampleReport();
-  const hassan = report.districts[1].reps[0];
-  const strip = teamVisitDayStrip(hassan.yesterday);
+  const hoseiny = report.districts[1].reps[0];
+  const strip = teamVisitDayStrip(hoseiny.yesterday);
   assert.equal(strip.marks.length, 6, "one mark per timed visit");
   assert.equal(strip.untimed, 1, "the copied visit has no mark");
   assert.ok(strip.marks.every((mark) => mark.left >= 0 && mark.left <= 100), "every mark sits on the strip");
@@ -552,8 +552,8 @@ function dayStripAndManagers() {
   assert.equal(teamVisitDayStrip(day({ times: [time("AM", at(6, 0))] })).marks[0].left, 0, "before 7 AM sits on the left edge");
   assert.equal(teamVisitDayStrip(day({ times: [time("PM", at(1, 0, "2026-11-09"))] })).marks[0].left, 100, "after midnight sits on the right edge");
   assert.deepEqual(TEAM_VISIT_STRIP_TICKS.map((tick) => tick.label), ["08 AM", "12 PM", "04 PM", "08 PM"]);
-  const momen = teamVisitDayStrip(report.districts[0].reps[0].yesterday);
-  assert.equal(momen.marks.filter((mark) => mark.waiting).length, 2, "the waiting visits are marked as waiting");
+  const mustafa = teamVisitDayStrip(report.districts[0].reps[0].yesterday);
+  assert.equal(mustafa.marks.filter((mark) => mark.waiting).length, 2, "the waiting visits are marked as waiting");
 
   const managers = teamVisitManagersInField(report);
   assert.equal(managers.length, 2);
@@ -599,18 +599,18 @@ function orderNoticeAndFold() {
   assert.equal(parseTeamVisitSort("DROP TABLE"), "territory");
   assert.equal(parseTeamVisitSort(undefined), "territory");
   assert.deepEqual(Object.keys(TEAM_VISIT_SORT_LABEL).sort(), ["first", "territory", "visits"]);
-  // Most doctor visits: Momen's six first; the three with none fall back to territory then name.
+  // Most doctor visits: PD-0005's six first; the three with none fall back to territory then name.
   const byVisits = sortTeamVisitReps(team, "visits", "yesterday");
-  assert.equal(byVisits[0].person, "Momen Fathy");
+  assert.equal(byVisits[0].person, "Mustafa Farag");
   assert.equal(byVisits.length, team.length, "a sort never drops or adds a seat");
-  // Shahd saved one visit (waiting) and Ghoneim none: the saved count breaks the tie at zero doctor visits.
-  assert.ok(names(byVisits).indexOf("Shahd Mohamed") < names(byVisits).indexOf("Ghoneim Mohamed"), "a saved visit outranks none at equal doctor visits");
-  // Earliest first visit: Momen 12:44, Shahd 18:20; the reps with no timed visit come last, never first.
+  // PD-0026 saved one visit (waiting) and PD-0035 none: the saved count breaks the tie at zero doctor visits.
+  assert.ok(names(byVisits).indexOf("Sabry Merna") < names(byVisits).indexOf("Ghada Merna"), "a saved visit outranks none at equal doctor visits");
+  // Earliest first visit: PD-0005 12:44, PD-0026 18:20; the reps with no timed visit come last, never first.
   const byFirst = sortTeamVisitReps(team, "first", "yesterday");
-  assert.deepEqual(names(byFirst).slice(0, 2), ["Momen Fathy", "Shahd Mohamed"]);
+  assert.deepEqual(names(byFirst).slice(0, 2), ["Mustafa Farag", "Sabry Merna"]);
   assert.ok(byFirst.slice(2).every((entry) => entry.yesterday.times.every((item) => !item.at)), "no time is never 'earliest'");
-  // Judged on the chosen day: today only Momen has a visit.
-  assert.equal(sortTeamVisitReps(team, "first", "today")[0].person, "Momen Fathy");
+  // Judged on the chosen day: today only PD-0005 has a visit.
+  assert.equal(sortTeamVisitReps(team, "first", "today")[0].person, "Mustafa Farag");
   // The territory order is stable and does not move the input.
   const before = names(team);
   assert.deepEqual(names(sortTeamVisitReps(team, "territory", "yesterday")), names(sortTeamVisitReps([...team].reverse(), "territory", "yesterday")));
@@ -662,8 +662,8 @@ function paceTeamByTeam() {
   assert.deepEqual(
     byTeam.teams.map((row) => [row.managerName, row.repsInSeats, row.yesterdayBy.saved, row.today.saved]),
     [
-      ["Mohamed Eleiwa", 3, 2, 1],
-      ["Nermeen Salah", 1, 5, 0],
+      ["Merna Elall", 3, 2, 1],
+      ["Nabil Shaaban", 1, 5, 0],
     ],
   );
   assert.equal(byTeam.teams[0].anchor, teamVisitDistrictAnchor(report.districts[0]), "a team's name jumps to its section");
@@ -697,12 +697,12 @@ async function theWorkbookLooksAndPaces() {
   };
   const look = await sheetText(at(13, 0, "2026-11-09"), "To look at");
   const flat = look.flat();
-  // Ghoneim saved nothing either day; Shahd's one visit yesterday is still waiting.
-  assert.ok(flat.includes("Saved no visit · 4"), "the title counts its rows: Ghoneim yesterday; Ghoneim, Shahd and Hassan today");
+  // PD-0035 saved nothing either day; PD-0026's one visit yesterday is still waiting.
+  assert.ok(flat.includes("Saved no visit · 4"), "the title counts its rows: Ghada yesterday; Ghada, Sabry and Hoseiny today");
   assert.ok(flat.includes("Every visit still waiting for validation · 1"));
   assert.ok(flat.includes("A visit waiting for validation · 2"));
-  const shahdWaiting = look.find((row) => row.includes("Shahd Mohamed") && row.includes("Yesterday"));
-  assert.ok(shahdWaiting, "Shahd is listed for yesterday");
+  const sabryWaiting = look.find((row) => row.includes("Sabry Merna") && row.includes("Yesterday"));
+  assert.ok(sabryWaiting, "Sabry is listed for yesterday");
   assert.ok(!flat.includes("Seat is vacant"), "a vacant seat is never on a list to look at");
   assert.ok(!flat.includes("Alex West") && !flat.includes("Sharkia 1"), "nor its territory");
 
@@ -712,7 +712,7 @@ async function theWorkbookLooksAndPaces() {
   const wholeRow = during.find((row) => row[0] === "The whole team");
   assert.ok(wholeRow, "the team table closes on the whole team");
   assert.deepEqual(wholeRow!.slice(2, 6), ["4", "7", "1", "\u22126"], "4 reps · 7 yesterday by 1 PM · 1 today · six fewer");
-  const repRows = during.filter((row) => ["Momen Fathy", "Ghoneim Mohamed", "Shahd Mohamed", "Hassan Mohamed"].includes(row[2]));
+  const repRows = during.filter((row) => ["Mustafa Farag", "Ghada Merna", "Sabry Merna", "Hoseiny Merna"].includes(row[2]));
   assert.equal(repRows.length, 4, "one row per rep in a seat, none for a vacant seat");
   assert.ok(!duringFlat.includes("Seat is vacant"));
   const after = await sheetText(at(3, 0, "2026-11-10"), "Pace");
@@ -726,7 +726,7 @@ function namesJumpToTheirRep() {
   assert.equal(teamVisitRepAnchor("R1", "card"), "rep-r1-card", "the card has its own anchor: the row is hidden on a phone");
   assert.equal(teamVisitRepAnchor("Seat #7 / Alex", "row"), "rep-seat-7-alex", "letters, digits and dashes only");
   assert.equal(teamVisitRepAnchor("///", "row"), "rep-seat");
-  // Under "No visits saved, judged by yesterday" only Ghoneim's row is on the page — Momen's name must not link.
+  // Under "No visits saved, judged by yesterday" only PD-0035's row is on the page — PD-0005's name must not link.
   const listed = teamVisitListedSeatIds(report, "none", "yesterday");
   assert.deepEqual([...listed], ["R2"]);
   assert.deepEqual([...teamVisitListedSeatIds(report, "all", "yesterday")].sort(), ["R1", "R2", "R3", "R4"], "unfiltered, every rep in a seat has a row; a vacant seat is a line, never a row to jump to");

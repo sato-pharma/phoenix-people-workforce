@@ -9,21 +9,21 @@ import { totalRows } from "../src/lib/sales/vs-target.ts";
 
 /**
  * Owner, 26 Oct 2026 (multiple-choice answer, "Person who made them"): a seat's past sales rank the
- * PERSON WHO MADE THEM. The National Sales Manager's Top Reps board ranked Jonia Wageh, Ganat Ragab
- * and Aya Mamdouh — all hired in October 2026 — on July–September sales, because the engine credits
+ * PERSON WHO MADE THEM. The National Sales Manager's Top Reps board ranked PD-0016, PD-0024
+ * and PD-0029 — all hired in October 2026 — on July–September sales, because the engine credits
  * every past month of an occupied seat to today's holder. The fixture is the live Pedia seat history.
  */
 export function runSeatTenureCreditTests() {
   const tenure: SeatTenure = {
     stretches: [
-      // Pedia UE1: Sherouk Wael to 29 Aug, vacant, then Jonia Wageh SEATED 20 Sep — eleven days
+      // Pedia UE1: B-34 to 29 Aug, vacant, then PD-0016 SEATED 20 Sep — eleven days
       // before her hire date. Occupancy alone would still give her September.
       { seatId: "SEAT-PED-REP-UE1", occupantHrId: "B-34", effectiveFrom: "2026-01-01", effectiveTo: "2026-08-29" },
       { seatId: "SEAT-PED-REP-UE1", occupantHrId: "PD-0016", effectiveFrom: "2026-09-20", effectiveTo: null },
-      // Pedia UE5: Gerges Sameh to 6 Aug, vacant, then Ganat Ragab from 5 Oct.
+      // Pedia UE5: B-112 to 6 Aug, vacant, then PD-0024 from 5 Oct.
       { seatId: "SEAT-PED-REP-UE5", occupantHrId: "B-112", effectiveFrom: "2026-01-01", effectiveTo: "2026-08-06" },
       { seatId: "SEAT-PED-REP-UE5", occupantHrId: "PD-0024", effectiveFrom: "2026-10-05", effectiveTo: null },
-      // Pedia GZ4: Hana Abdelaziz through 31 Oct, Aya Mamdouh seated alongside her from 19 Oct.
+      // Pedia GZ4: B-110 through 31 Oct, PD-0029 seated alongside her from 19 Oct.
       { seatId: "SEAT-PED-REP-GZ4", occupantHrId: "B-110", effectiveFrom: "2026-01-17", effectiveTo: "2026-11-01" },
       { seatId: "SEAT-PED-REP-GZ4", occupantHrId: "PD-0029", effectiveFrom: "2026-10-19", effectiveTo: null },
       // A rep with no hire date on file is never blocked by it.
@@ -41,15 +41,15 @@ export function runSeatTenureCreditTests() {
   };
 
   // ── Who held the seat on the month's last day, and was employed that day ──
-  assert.equal(seatHolderOn(tenure, "SEAT-PED-REP-UE1", "2026-07-31"), "B-34", "July is Sherouk's");
+  assert.equal(seatHolderOn(tenure, "SEAT-PED-REP-UE1", "2026-07-31"), "B-34", "July is Safwat's");
   assert.equal(seatHolderOn(tenure, "SEAT-PED-REP-UE1", "2026-08-31"), null, "the seat was vacant at August's end");
   assert.equal(
     seatHolderOn(tenure, "SEAT-PED-REP-UE1", "2026-09-30"),
     null,
-    "Jonia was seated on 20 September but hired on 1 October — September is nobody's",
+    "Jana was seated on 20 September but hired on 1 October — September is nobody's",
   );
-  assert.equal(seatHolderOn(tenure, "SEAT-PED-REP-UE1", "2026-10-31"), "PD-0016", "October is Jonia's");
-  assert.equal(seatHolderOn(tenure, "SEAT-PED-REP-GZ4", "2026-09-30"), "B-110", "Hana keeps her September");
+  assert.equal(seatHolderOn(tenure, "SEAT-PED-REP-UE1", "2026-10-31"), "PD-0016", "October is Jana's");
+  assert.equal(seatHolderOn(tenure, "SEAT-PED-REP-GZ4", "2026-09-30"), "B-110", "Hanafi keeps her September");
   assert.equal(seatHolderOn(tenure, "SEAT-PED-REP-AB1", "2026-09-30"), "B-50", "a missing hire date blocks nothing");
   const notYetHired: SeatTenure = {
     stretches: tenure.stretches,
@@ -105,13 +105,13 @@ export function runSeatTenureCreditTests() {
     { seat_id: "DM-UE", parent_seat_id: null, seat_tier: "DM", line_code: "pedia", region_name: "Upper Egypt", occupant_hr_id: "D-1", is_other_pseudo_dm: false },
   ]);
   const names = new Map([
-    ["B-34", "Sherouk Wael"],
-    ["B-112", "Gerges Sameh"],
-    ["B-110", "Hana Abdelaziz"],
+    ["B-34", "Safwat Wasiem"],
+    ["B-112", "Gallad Sedhom"],
+    ["B-110", "Hanafi Atef"],
     ["B-50", "Basma Rep"],
-    ["PD-0016", "Jonia Wageh"],
-    ["PD-0024", "Ganat Ragab"],
-    ["PD-0029", "Aya Mamdouh"],
+    ["PD-0016", "Jana Wanis"],
+    ["PD-0024", "Galal Rizk"],
+    ["PD-0029", "Amir Magdy"],
     ["D-1", "Dina District"],
   ]);
   const board = repMembersFromRows(repBoardRows(rows, tenure), names, new Map(), seats);
@@ -119,9 +119,9 @@ export function runSeatTenureCreditTests() {
   for (const hire of ["PD-0016", "PD-0024", "PD-0029"]) {
     assert.equal(ranked.has(hire), false, `${names.get(hire)} was hired in October and must not rank for July–September`);
   }
-  assert.equal(ranked.get("B-34")?.totalSales, 1000, "Sherouk keeps the July she made on UE1");
-  assert.equal(ranked.get("B-112")?.totalSales, 800, "Gerges keeps the July he made on UE5");
-  assert.equal(ranked.get("B-110")?.totalSales, 1800, "Hana keeps July to September on GZ4");
+  assert.equal(ranked.get("B-34")?.totalSales, 1000, "Safwat keeps the July she made on UE1");
+  assert.equal(ranked.get("B-112")?.totalSales, 800, "Gallad keeps the July he made on UE5");
+  assert.equal(ranked.get("B-110")?.totalSales, 1800, "Hanafi keeps July to September on GZ4");
   assert.equal(ranked.get("B-50")?.totalSales, 1200, "an unchanged seat keeps every month");
 
   // ── Every total stays the published one; the months nobody held are "not attributed to a rep" ──

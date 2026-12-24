@@ -22,7 +22,7 @@ function getGreeting(hour: number, name: string) {
 }
 
 /**
- * First name for the greeting. Arabic names here run long ("Khaled Mohamed Ali Bedair"), and the
+ * First name for the greeting. Arabic names here run long ("A-2"), and the
  * greeting line must not wrap — the owner's standing rule is no wrapping and no ellipsis — so it
  * is addressed to the first given name only.
  */

@@ -1,5 +1,5 @@
-// A REP CONTRACTED FOR AFTERNOONS ONLY OWES NO MORNING VISIT (owner, 2026-12-17: "leave Ahmed Farag and
-// Mohamed Gamal out of the morning visit KPI").
+// A REP CONTRACTED FOR AFTERNOONS ONLY OWES NO MORNING VISIT (owner, 2026-12-17: "leave AI-0020 and
+// CN-0017 out of the morning visit KPI").
 //
 // The contract lives on the employee record — `employees.work_half` = `pm_only` — and is read from there,
 // never from a list of names here, so the next part-timer is covered the day HR sets the field. Both men

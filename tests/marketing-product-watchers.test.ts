@@ -17,20 +17,20 @@ import {
   summarizeMarketingWatchedRequests,
 } from "../src/lib/marketing-requests/service.ts";
 
-// Marketing PRODUCT WATCHERS (owner, 2026-11-19): "make Ahmed Sharaf have access and notification
+// Marketing PRODUCT WATCHERS (owner, 2026-11-19): "make B-155 have access and notification
 // for Guamusin and Ivyronc marketing requests — he can not approve or reject but he can comment —
 // also show the historical requests for these products."
 //
 // Every assertion calls the real exported function. What each group protects:
-//   1. The named list — Ahmed SharafEldeen (B-155) watches exactly Guamusin and Ivyronc, NOT the
+//   1. The named list — B-155 watches exactly Guamusin and Ivyronc, NOT the
 //      other two codes in his product scope, and nobody else watches anything.
 //   2. Admission — a watcher reads the Case File in full (so the conversation he comments in is
 //      mounted), from any role, and only on a request that promotes a watched product.
 //   3. The notice — never the approver's "needs your approval" wording, and never the SLA reminders.
 //   4. The list — refused to a non-watcher before any read; its tiles are counted from its rows.
 
-const AHMED_SHARAF = "B-155";
-const AHMED_ASHRAF_MEDICAL_REP = "B-143";
+const ABDELNASER_SHARAF = "B-155";
+const ABDELNASER_ABDELAZIZ_MEDICAL_REP = "B-143";
 
 function ctx(role: PhoenixRole, hrId: string, overrides: Partial<AccessContext> = {}): AccessContext {
   return { hrId, loginId: hrId.toLowerCase(), role, scope: "line", source: "session", ...overrides };
@@ -50,53 +50,53 @@ function admission(access: AccessContext, requestProductCodes: string[]) {
 
 function testTheNamedList() {
   assert.deepEqual(
-    [...watchedMarketingProductCodes(AHMED_SHARAF)].sort(),
+    [...watchedMarketingProductCodes(ABDELNASER_SHARAF)].sort(),
     ["GU001", "IV001"],
     "the owner named Guamusin and Ivyronc — not Tigogrow or Osteosat, though both are in his product scope",
   );
-  assert.equal(isMarketingProductWatcher(AHMED_SHARAF), true);
+  assert.equal(isMarketingProductWatcher(ABDELNASER_SHARAF), true);
   assert.equal(isMarketingProductWatcher("b155"), true, "an HR id in another spelling is still the same person");
   assert.equal(
-    isMarketingProductWatcher(AHMED_ASHRAF_MEDICAL_REP),
+    isMarketingProductWatcher(ABDELNASER_ABDELAZIZ_MEDICAL_REP),
     false,
-    "Ahmed Ashraf the Medical Rep is NOT the person the owner meant ('ahmed sharaf i mean')",
+    "Abdelnaser Abdelaziz the Medical Rep is NOT the person the owner meant ('abdelnaser sharaf i mean')",
   );
   assert.equal(isMarketingProductWatcher(null), false, "no HR id watches nothing");
   assert.equal(isMarketingProductWatcher(""), false);
 
-  assert.equal(watchesMarketingRequestProducts(AHMED_SHARAF, ["gu001"]), true, "codes compare case-blind");
-  assert.equal(watchesMarketingRequestProducts(AHMED_SHARAF, ["TG001", "OS001"]), false);
-  assert.equal(watchesMarketingRequestProducts(AHMED_SHARAF, []), false, "a request with no products is nobody's");
+  assert.equal(watchesMarketingRequestProducts(ABDELNASER_SHARAF, ["gu001"]), true, "codes compare case-blind");
+  assert.equal(watchesMarketingRequestProducts(ABDELNASER_SHARAF, ["TG001", "OS001"]), false);
+  assert.equal(watchesMarketingRequestProducts(ABDELNASER_SHARAF, []), false, "a request with no products is nobody's");
 
-  assert.deepEqual(marketingProductWatcherHrIds(["IV001", "XX999"]), [AHMED_SHARAF]);
+  assert.deepEqual(marketingProductWatcherHrIds(["IV001", "XX999"]), [ABDELNASER_SHARAF]);
   assert.deepEqual(marketingProductWatcherHrIds(["TG001"]), [], "a request for an unwatched product tells no watcher");
   assert.deepEqual(marketingProductWatcherHrIds([]), []);
 }
 
 function testAdmission() {
-  const asPm = admission(ctx("Product Manager", AHMED_SHARAF), ["GU001"]);
+  const asPm = admission(ctx("Product Manager", ABDELNASER_SHARAF), ["GU001"]);
   assert.deepEqual(asPm, ["product_watcher"], "a watcher with no rung is admitted on the watcher arm alone");
   assert.ok(
     asPm.some((arm) => arm !== "product_owner"),
     "the watcher arm is NOT the narrowed product-owner read — the Case File mounts the conversation for him",
   );
 
-  const asEmployee = admission(ctx("Employee", AHMED_SHARAF), ["IV001"]);
+  const asEmployee = admission(ctx("Employee", ABDELNASER_SHARAF), ["IV001"]);
   assert.deepEqual(asEmployee, ["product_watcher"], "the list is by person, so any role he holds is admitted");
 
   assert.deepEqual(
-    admission(ctx("Product Manager", AHMED_SHARAF), ["TG001"]),
+    admission(ctx("Product Manager", ABDELNASER_SHARAF), ["TG001"]),
     [],
     "a request that promotes none of his watched products stays closed to him",
   );
   assert.deepEqual(
-    admission(ctx("Product Manager", AHMED_ASHRAF_MEDICAL_REP), ["GU001"]),
+    admission(ctx("Product Manager", ABDELNASER_ABDELAZIZ_MEDICAL_REP), ["GU001"]),
     [],
     "someone not on the list is not admitted by the product alone",
   );
   assert.deepEqual(
     resolveCaseFileAdmission({
-      access: ctx("Product Manager", AHMED_SHARAF),
+      access: ctx("Product Manager", ABDELNASER_SHARAF),
       assignedSteps: [],
       hierarchyAllows: false,
       requestProductCodes: ["GU001"],
@@ -148,7 +148,7 @@ function testTheNotice() {
 
 async function testTheList() {
   await assert.rejects(
-    () => getMarketingWatchedProductRequests(ctx("Product Manager", AHMED_ASHRAF_MEDICAL_REP)),
+    () => getMarketingWatchedProductRequests(ctx("Product Manager", ABDELNASER_ABDELAZIZ_MEDICAL_REP)),
     /do not follow any marketing products/,
     "the list is refused to anyone who watches nothing, before any read — the page gate is UX only",
   );

@@ -165,7 +165,7 @@ export function buildPlanVsActual(
 
   for (const visit of visits) {
     if (used.has(visit.id)) continue;
-    // 🔴 A REP'S OWN VISIT CARRIES ITS OWN ANSWER (owner, 2026-10-21: every visit in full, "exactly as Mina Farouk").
+    // 🔴 A REP'S OWN VISIT CARRIES ITS OWN ANSWER (owner, 2026-10-21: every visit in full, "exactly as B-116").
     //    His week is not the manager's plan, so nothing above can match it; the row says what the visit itself
     //    recorded — on his plan or not (`is_unplanned`) — and never "No plan sent" about a rep who sent one.
     if (visit.source === "rep") {

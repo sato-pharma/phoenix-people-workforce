@@ -1,4 +1,4 @@
-// WHO MAY RATE, READ AND CHANGE THE TEAM COACHING SKILLS SURVEY (owner and Salma Labib, Training
+// WHO MAY RATE, READ AND CHANGE THE TEAM COACHING SKILLS SURVEY (owner and OF-0006, Training
 // Manager, 2026-10-31). The permission matrix (`coaching_skills_survey`) is the coarse gate; these are
 // the fine ones, and every route and page calls them after `assertPermission`.
 //
@@ -7,7 +7,7 @@
 //   read      the District Manager, the Regional Manager and the National Sales Manager for the people
 //             in their own chain; the Training Manager, the SFE Manager, the CEO and the Super Admin for
 //             the whole company; the person who saved a survey keeps reading it after a team move
-//   never     THE PERSON RATED. Salma: the rep must not see it, so the managers rate honestly. Asked
+//   never     THE PERSON RATED. OF-0006: the rep must not see it, so the managers rate honestly. Asked
 //             first, ahead of every role, so a later "Line Managers rate District Managers" step can
 //             never show a District Manager his own survey through his role.
 //   settings  the Training Manager and the Super Admin — the target, the weights, the bands, the skills

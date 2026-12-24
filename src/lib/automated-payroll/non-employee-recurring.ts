@@ -354,7 +354,7 @@ export async function seedRunFromRecurring(input: {
   // was therefore invisible to the old guard, which is exactly how the same person could be seeded
   // on top of themselves and paid twice.
   // standing_transfer_id is read so a transfer line (part of an EMPLOYEE's salary paid to the same
-  // person) is not mistaken for that person's own roster entry: Anwar Gaweesh is paid both on one
+  // person) is not mistaken for that person's own roster entry: the CEO is paid both on one
   // account, and the identity check below would otherwise skip his salary as a duplicate. Where the
   // column has not landed yet the narrower read is the old one exactly.
   const wide = await admin
@@ -555,7 +555,7 @@ export function planPreviousRunCopy(input: {
   phase: MonthlySalaryRun["phase"];
 }): PreviousNonEmployeeCandidate[] {
   // A standing-transfer line (standing-transfers.ts) is part of an EMPLOYEE's salary, not the payee's
-  // own entry. It never counts as the payee being on this month's list (Anwar Gaweesh's 1,500 line and
+  // own entry. It never counts as the payee being on this month's list (the CEO's 1,500 line and
   // his own salary go to one account), and it is never offered for copying: the transfer seeds its own
   // line every month it is due, so a copy would pay it twice and make it a permanent standing entry.
   const onThisRun = new Set(

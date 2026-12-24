@@ -1,6 +1,5 @@
 /**
- * The rep effectiveness review — one rep's area, read the way the managers asked for it on Ebtissam
- * Alaa's case (owner, 25 Nov 2026: "audit the conversation of the managers and their requirements and
+ * The rep effectiveness review — one rep's area, read the way the managers asked for it on PD-0013's case (owner, 25 Nov 2026: "audit the conversation of the managers and their requirements and
  * tailor the export to show exactly the data needed", then "the customer count is very important",
  * then "i want to be able to export from system xlsx and pdf").
  *

@@ -47,7 +47,7 @@ const adminRow = directoryRow({
 const productManagerRow = directoryRow({
   areaId: 30,
   areaName: "Alexandria",
-  fullName: "Nahed Hattab",
+  fullName: "Nermeen Hawas",
   hrId: "A-10",
   jobTitle: "Product Manager",
   lineId: 7,
@@ -136,7 +136,7 @@ function runMarketingOnBehalfValidationTests() {
   // The real Super Admin (PHX-1) is NOT in the active field directory: isActiveDirectoryEmployee
   // drops organogram_visible=false rows and system-admin accounts on purpose. Looking the actor up
   // in that slice found nothing, so a live desk validation recorded created_by_hr_id as the EMPLOYEE
-  // and left validated_by_hr_id null — the row read as if Nahed had validated her own customer.
+  // and left validated_by_hr_id null — the row read as if A-10 had validated her own customer.
   // The actor must resolve from the unfiltered directory while the target stays restricted.
   const systemAdminRow = directoryRow({
     fullName: "Phoenix System Administrator",

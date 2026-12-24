@@ -56,7 +56,7 @@ function row(offsetMs: number, overrides: Partial<AppErrorEventRow> = {}): AppEr
 }
 
 const PEOPLE = createStaticPersonDirectory({
-  "B-10": { hrIdDisplay: "B-10", name: "Omar Gawish", role: "Super Admin" },
+  "B-10": { hrIdDisplay: "B-10", name: "Omayma Gaweesh", role: "Super Admin" },
   "A-1": { hrIdDisplay: "A-1", name: "Mona Adel", role: "Medical Rep" },
   "login-only": { hrIdDisplay: "C-3", name: "Karim Salah", role: "Medical Rep" },
 });
@@ -210,7 +210,7 @@ export async function runSystemAuditAppErrorFoldTests() {
   // aside against must be the last event's — never the first one's.
   assert.equal(hydration.occurrence.release, "def456", "an occurrence carries its LAST event's build");
   assert.equal(hydration.occurrence.hrIdDisplay, "B-10");
-  assert.equal(hydration.occurrence.employeeName, "Omar Gawish");
+  assert.equal(hydration.occurrence.employeeName, "Omayma Gaweesh");
   assert.equal(hydration.occurrence.moduleLabel, "Phoenix CRM");
   assert.equal(hydration.occurrence.moduleLabelSource, "nav_exact");
   assert.equal(hydration.occurrence.shell, "portal");
@@ -232,7 +232,7 @@ export async function runSystemAuditAppErrorFoldTests() {
   const test = byRef(sink, testAccount.id).occurrence;
   assert.equal(test.isTest, true);
   assert.equal(test.hrKey, "test-b-10", "a test row must never be attributed to the real person it mirrors");
-  assert.equal(test.employeeName, "Test account — mirrors Omar Gawish");
+  assert.equal(test.employeeName, "Test account — mirrors Omayma Gaweesh");
   assert.equal(byRef(sink, healthCheck.id).occurrence.employeeName, "Health-check service account");
 
   // 11 minutes apart: two operations. Two people: two occurrences, SHARED.

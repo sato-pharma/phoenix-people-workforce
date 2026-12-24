@@ -209,15 +209,15 @@ async function run() {
 
   // 5. 🔴 THE EMAIL: ONE ACCEPT BUTTON, A REPLY TO DECLINE — and the frozen design keeps its rules.
   const SAMPLE = {
-    candidateEmail: "samaa@example.com",
-    candidateName: "SAMAA SHALABY",
+    candidateEmail: "sanaa@example.com",
+    candidateName: "SANAA SHOKEIR",
     contractTerm: "One year, renewable",
     costOfLiving: 3500,
     dateOfIssue: "27-Aug-26",
     reference: "SP-HR-DSM-2026-019",
     reportsTo: "National Sales Manager",
     roleSummary: "",
-    salutationName: "Dr SAMAA SHALABY",
+    salutationName: "Dr SANAA SHOKEIR",
     startDate: "1 September 2026",
     territory: "Delta (3)",
     title: "District Sales Manager",

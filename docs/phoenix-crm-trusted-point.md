@@ -53,7 +53,7 @@ When the point is not trusted, the reason is written in plain English for the Su
 The old CRM saved some check-ins with the latitude and the longitude rounded to two decimals, a grid of about 1 km
 (9,218 of 138,917 located old-CRM check-ins on production, 8 Dec 2026). Many of them carry the identical
 coordinate, so the rule read them as perfect agreement: a point such as `30.56, 31.01` with widest spread 0 m, on a
-grid corner. On Salma Sabry's list (Anti Infective, Menoufia 1) that point lay about 500 m from one doctor's real
+grid corner. On AI-0032's list (Anti Infective, Menoufia 1) that point lay about 500 m from one doctor's real
 door and 623 m from another's place validated on the CNS line. Nothing had been validated on such a point, so no
 data was repaired. Since 8 Dec 2026 the rule drops an old-CRM check-in when both its latitude and its longitude have
 at most two decimals; rounded on one axis only, it is still a reading. A Phoenix visit or a captured place reading

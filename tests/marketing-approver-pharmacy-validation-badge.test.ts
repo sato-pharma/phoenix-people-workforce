@@ -106,11 +106,11 @@ export function runMarketingApproverPharmacyValidationBadgeTests() {
   );
   const human = resolveMarketingCustomerValidationBadge({
     status: "sfe_validated",
-    validatedByName: "Rasha Sabry",
+    validatedByName: "Ragab Sheeba",
     validatedAt: "2026-09-21T14:03:00Z",
     capturedAt: null,
   });
-  assert.ok(human && human.isHuman && human.byName === "Rasha Sabry", "a desk-validated pharmacy names its human validator");
+  assert.ok(human && human.isHuman && human.byName === "Ragab Sheeba", "a desk-validated pharmacy names its human validator");
   const system = resolveMarketingCustomerValidationBadge({
     status: "system_validated",
     validatedByName: "Someone",

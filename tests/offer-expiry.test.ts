@@ -37,9 +37,9 @@ export async function runOfferExpiryTests() {
 
   // ── 3. The notice: says expired, speaks as Sato not Phoenix, has a text part, square-edge ─────
   const notice = renderOfferExpiryNotice({
-    candidateName: "Samaa Shalaby",
+    candidateName: "Sanaa Shokeir",
     reference: "SP-HR-DSM-2026-019",
-    salutationName: "Dr Samaa",
+    salutationName: "Dr Sanaa",
     territory: "Delta 3",
     title: "District Sales Manager",
   });

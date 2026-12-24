@@ -49,7 +49,7 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 
   ```json
   {
-    "onBehalfOfHrId": "<the employee, e.g. PD-0028 Sahar ElGallad>",
+    "onBehalfOfHrId": "<the employee, e.g. PD-0028>",
     "customers": [{
       "customerType": "clinic",
       "existingCustomerId": "<the doctor's marketing customer id, when the employee already holds them>",
@@ -73,7 +73,7 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
   doctor she holds under the same `crmCustomerId`, and only his pharmacies are written. The runner
   announces that join. A doctor of the same NAME held under no CRM id, or under another one, is still
   minted again by the app, so the runner refuses that body. Send it with `existingCustomerId` instead.
-  This is how Dr Othman El Shewehy was saved twice for Sahar ElGallad on 25 Nov 2026 (22:49 and 23:12
+  This is how Dr Othman El Shewehy was saved twice for PD-0028 on 25 Nov 2026 (22:49 and 23:12
   Cairo). The 23:12 copy is merged into the original since then (below).
 - **`existingCustomerId` with no capture of the doctor only adds pharmacies** (`isDeskAttachEntry`,
   since 26 Nov 2026): his row, validation and contacts are left as they stand. Before that fix it
@@ -88,8 +88,8 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
   seat. Send it as a new venue with its codes, then merge the old copy into it (below).
 - **Proof:** the employee's workspace lists the doctor, and `pharmaciesByCustomer[<customer id>]`
   holds every pharmacy.
-- First done for Dr Othman El Shewehy / Sahar ElGallad, 25 Nov 2026 (session 6c7fe3eb).
-- Second, with the runner: Salah El Hol pharmacy (New Damietta) under Dr Othman for Sahar ElGallad,
+- First done for Dr Othman El Shewehy / PD-0028, 25 Nov 2026 (session 6c7fe3eb).
+- Second, with the runner: Salah El Hol pharmacy (New Damietta) under Dr Othman for PD-0028,
   26 Nov 2026 00:06 Cairo — body with `existingCustomerId`, 4 codes all `matched`, 4 active links.
 
 ### Merge duplicate pharmacy copies
@@ -112,8 +112,8 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 - The hourly `marketing-list-check` pass does this by itself, so the job is only for "now". "Not ready" means he
   already has a photo, no linked Phoenix CRM doctor, rejected, or a second copy of a doctor that owner already holds.
   His pharmacies do not matter here: each is validated by its location and its Ibn Sina or POS code, or its own photo.
-- **Done this way first:** عمرو درويش محمد and حسام الصباغ محمد (Mohamed Saad), 15 Dec 2026: both
-  `evidence_status` complete, their 3 pharmacy links `system_validated`, the photo credited to Basma Saiid.
+- **Done this way first:** عمرو درويش محمد and حسام الصباغ محمد (AI-0030), 15 Dec 2026: both
+  `evidence_status` complete, their 3 pharmacy links `system_validated`, the photo credited to AI-0029.
 
 ### Validate a Direct Orders venue Phoenix already knows ("he is already validated", "it has a code and a location")
 
@@ -143,12 +143,12 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 - 🔴 **The screen's button cannot be pressed from the app's browser pane.** It asks "are you sure?"
   in a browser OK box, and the pane closes that box unanswered, so no request is sent: pressed twice
   on 26 Nov 2026 (رضا سليمان), production unchanged both times. Use the runner.
-- **Done this way first:** رضا سليمان (Anti Infective hospital, Alex East, Nahed Tarek Hattab), the copy
+- **Done this way first:** رضا سليمان (Anti Infective hospital, Alex East, A-10), the copy
   9D1B5FFF into D3B1021F, 26 Nov 2026 02:12 Cairo: 1 link folded by code, 1 contact and 1 Direct Orders
   venue moved, the 2 requests already on the row that stays.
 - **Proof:** the copy's `marketing_customers.merged_into_customer_id` names the survivor and its
   `active` is false; the survivor's live links are unchanged.
-- First needed for Dr Othman El Shewehy / Sahar ElGallad, 25 Nov 2026: the four pharmacy copies merged
+- First needed for Dr Othman El Shewehy / PD-0028, 25 Nov 2026: the four pharmacy copies merged
   from the spare (HTTP 200 each); the doctor merge was refused (403) and left for the owner.
 - 🔴 **Two customers of different kinds never merge** ("These two are different kinds of customer"):
   the screen's OK box appears, then the database refuses. Read both `customer_type`s first. The
@@ -206,7 +206,7 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
   is written. When the holder is a dead copy (switched off, rejected), free it there first with
   `--codes none` (refused on an active venue), then run the swap.
 - **Why it matters:** a rep who picks a code from the distributor list lands her order on whichever venue
-  holds that code. Dina Fadel's orders for حمزة السيد اللبودي kept landing on its rejected copy and
+  holds that code. B-12's orders for حمزة السيد اللبودي kept landing on its rejected copy and
   being held, five months running, because the copy still held the POS code.
 - **Done this way first, 6 Dec 2026:** PS 0001559824 freed from the rejected copy `9b7de695-…`, then
   set on the live حمزة السيد اللبودي الجديدة -بدون سموم `8be9d2b6-…` in place of EGD 142410.
@@ -239,7 +239,7 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 - **A dry run ends "refused"** by design: the fence holds the write back, so the desk's own re-read finds the
   claim unchanged. The listed writes are the reading.
 - **Proof:** the claim re-read through the desk — `rejected`, with the decided time and the comment.
-- **First run:** 28 Nov 2026, claims 368 and 399 of Weaam Gweed (the same ticket uploaded as two legs).
+- **First run:** 28 Nov 2026, claims 368 and 399 of AI-0013 (the same ticket uploaded as two legs).
   An email about it, when he asks for one, goes from production (`railway run`) through the HR reply
   composer's own code, after he approves the exact text.
 
@@ -259,7 +259,7 @@ runs by itself the moment management approves (`.claude/rules/time-off.md`).
 - **Proof:** each request reads `status` approved, `hr_decision_by_hr_id` B-10, its HR step approved, one
   `hr_own_request_auto_acknowledged` event; no `pending_hr` request has an HR step assigned to its own sender.
 
-### Reject a leave request, or change its type and approve it ("reject Yomna, make Mostafa annual and accept it")
+### Reject a leave request, or change its type and approve it ("reject one, make the other annual and accept it")
 
 First run 5 Dec 2026: VAC-0883 (a compensatory day whose "event photo" was a hiring poster) rejected, and
 VAC-0938 (a sick day whose "note" was a handwritten medicine list) changed to annual and approved.
@@ -280,8 +280,8 @@ VAC-0938 (a sick day whose "note" was a handwritten medicine list) changed to an
 
 ### File a joiner's papers ("put them in her records")
 
-First run 30 Nov 2026, on the owner's "these are yara youssef hiring documents put them in her records" with six
-photos. Four were filed for Yara Youssef: graduation certificate, birth certificate, criminal record and the labour
+First run 30 Nov 2026, on the owner's "these are [PD-0043] hiring documents put them in her records" with six
+photos. Four were filed for PD-0043: graduation certificate, birth certificate, criminal record and the labour
 registration certificate (Kaab Elamaal). Her National ID front and back were already on file from 19 Nov, so they
 were left alone.
 
@@ -296,7 +296,7 @@ were left alone.
 
 ### Save what the papers say ("extract the needed data for the hiring package")
 
-Same first run. From the photos it saved Yara's Arabic name and social insurance number, which were the only gaps
+Same first run. From the photos it saved PD-0043's Arabic name and social insurance number, which were the only gaps
 blocking her contract, Form 1 and Form 6. It also saved her birthplace, district and markaz, her degree (Mansoura
 University, Pharmacy, 2024) and her labour registration certificate number, issuer and date.
 
@@ -344,9 +344,9 @@ It fills the card from the candidate's latest SAVED extraction and pays for no n
 - **Proof:** read the candidate row back, comparing the columns before and after, `email_norm`,
   `position_specific_fields` block counts, and a status unchanged. Also check that the extraction's
   `applied_fields` is still null.
-- **First run:** 4 Dec 2026, Hatem Hassan Ahmed and Ahmed Adel Younes, after PR 908. One NUL character
+- **First run:** 4 Dec 2026, two candidates, after PR 908. One NUL character
   in their CV reads had made intake's fill fail. The owner held back Hatem's misread graduation year
-  (2026, born 1987) and chose to fill Ahmed's card although he was rejected.
+  (2026, born 1987) and chose to fill the second one's card although he was rejected.
 
 ### Clear Needs placing from the applicants' own answers ("automate placing them")
 
@@ -392,7 +392,7 @@ both CVs. Find them in Needs placing by a `phone_norm` that another live record 
   lists them.
 - **Proof:** the duplicate's id no longer exists, the kept record holds both files, and
   `ats_workspace_counts(...)` → `by_tab.needs_placing`.
-- **First run:** 19 Dec 2026, Omar Fathy Ali, then six more pairs. Needs placing went from 64 to 54.
+- **First run:** 19 Dec 2026, one candidate, then six more pairs. Needs placing went from 64 to 54.
 
 ### Facebook hiring forms — connect the Page ("connect the Facebook forms", "the Facebook token is in Railway")
 
@@ -491,12 +491,11 @@ employees the Add/Remove screen listed to remove; none had family on the policy.
   `end_reason`); the audit log (`writeRequiredAuditLog`) holds one row per end, by B-10.
 - 🔴 **Send the deletion to Libano-Suisse FIRST, then end the cover.** The To remove list shows only people whose
   cover is still open in Phoenix, so ending it takes them off the list and out of the Send. On 27 Nov 2026 the
-  three were ended at 11:10 before any real deletion went, and Salim Gomaa was then missing from To remove.
+  three were ended at 11:10 before any real deletion went, and B-76 was then missing from To remove.
 
 ### Put an ended cover back ("bring them back on To remove")
 
-First run 27 Nov 2026, on the owner's answer "Only bring back these three" (Salim Gomaa, Aya Tarek, Abdelrahman
-El-Shemy), so their deletion could be sent from the Add/Remove screen.
+First run 27 Nov 2026, on the owner's answer "Only bring back these three" (B-76, OF-0005, PD-0042), so their deletion could be sent from the Add/Remove screen.
 
 - **Run:** `owner-ops.ts reinstate-insurance-cover --employee <HR id[,HR id…]>` (dry run first, then `--apply`).
 - **Function:** `updateMedicalInsuranceMember(owner, memberId, { action: "reinstate" })`, the register's own
@@ -691,7 +690,7 @@ without irritating the usage."*
 - 🔴 **Until 26 Nov 2026 the first sheet's hours never landed**: the payload sent `intake_timings`
   and the loader reads `timings`. That affected 1,667 customers, 6 Oct to 26 Nov. After the fix a new
   customer's hours land with him. For the 26 Nov rows they were set afterwards through `hours`.
-- First done for Nora Kamal (Pedia, Menoufia 1, `SEAT-PED-REP-D12`), 26 Nov 2026. The owner sent the
+- First done for PD-0030 (Pedia, Menoufia 1, `SEAT-PED-REP-D12`), 26 Nov 2026. The owner sent the
   Tuesday timetable of مستشفى الشروق الخاصة. Three doctors were added: محمد محروس (Chest), محمد أنور (ENT)
   and احمد الجوهري (Chest). احمد توفيق was already waiting and got his hours.
 
@@ -709,7 +708,7 @@ without irritating the usage."*
   row. The AM and PM figures stay apart, as the golden rule requires.
 - **Proof:** the runner's own read, then `phoenix_crm_customers` by seat and name: two rows, `AM` and
   `PM`, `pending`, `origin = new`.
-- First done for Ahmed Shaaban (Anti-Infective, Giza 5, `SEAT-AIF-REP-GZ5`), 26 Nov 2026:
+- First done for AI-0033 (Anti-Infective, Giza 5, `SEAT-AIF-REP-GZ5`), 26 Nov 2026:
   مسجد الميدان الخيرى, AM `a8ff2daa-af40-4ed9-aea2-291e419d3e27` and PM `a518a129-1981-41e8-aa1c-0516e4ccf4a6`.
 
 ### Change how many PM and AM a plan day holds ("make weekly plans only accept up to 3 am accounts and 12 pm")
@@ -745,7 +744,7 @@ without irritating the usage."*
 - **The ids:** the building from `phoenix_crm_shared_places` by seat and name; the customers from
   `phoenix_crm_customers` by seat and name, `status = 'pending'`.
 - **Proof:** each customer's status, `validated_at`, his new place and the board's verdict for him.
-- First done for Nora Kamal (`SEAT-PED-REP-D12`), 26 Nov 2026: the four doctors on the Tuesday timetable of مستشفي الشروق.
+- First done for PD-0030 (`SEAT-PED-REP-D12`), 26 Nov 2026: the four doctors on the Tuesday timetable of مستشفي الشروق.
 
 ### Validate doctors from boards a rep sent with the Phoenix Camera ("validate those … and remove them from camera reviews")
 
@@ -798,7 +797,7 @@ the customer's earlier place (St. Mary and St. Mark are two hospitals).
 - **What lands:** `capture_source = 'admin'`, `entered_by_hr_id = 'B-10'`, the rep as `rep_hr_id`, no products, no
   location. The panel marks these as entered by the Super Admin. The visit id comes from the seat, the day and the
   customer, so a second run of the same sheet answers "already entered" and writes nothing. Each run writes one audit line.
-- First done for Ghoneim Mohamed (Pedia, Alex East, `SEAT-PED-REP-AB1`), 30 Nov 2026: 24 visits from his sheets for
+- First done for PD-0035 (Pedia, Alex East, `SEAT-PED-REP-AB1`), 30 Nov 2026: 24 visits from his sheets for
   14, 15 and 17 Nov, all planned on the owner's word. Four names were not on the territory's list and were left out: three on his word, and a fourth (مستشفي سانت تريز) by the same rule.
 
 ### Enter the visits an accepted review request names ("add those visits in her visit record")
@@ -825,9 +824,9 @@ the customer's earlier place (St. Mary and St. Mark are two hospitals).
 - **Proof:** after `--apply` it reads the list again: every visit it entered must now read "entered from this
   request". Exit 3 when one does not.
 - A name left out is never forced in. If the owner says who it was, enter it with `enter-missed-visits` above.
-- What a read-only pass over production found on 5 Dec 2026, before anything was entered: Yara Youssef (PD-0043),
-  1 Dec, 3 names on her list (each carried over and waiting for validation, so they count once validated); Samaa
-  (AI-0014, a manager), 21 Nov, 3 names on her own list. Rowaida's named customers were already visited, and the
+- What a read-only pass over production found on 5 Dec 2026, before anything was entered: PD-0043,
+  1 Dec, 3 names on her list (each carried over and waiting for validation, so they count once validated); AI-0014
+  (a manager), 21 Nov, 3 names on her own list. PD-0034's named customers were already visited, and the
   other requests named nobody on the list. Nothing is entered until the owner ticks.
 
 ### Enter a district manager's missed day from his email ("do this for <manager>")
@@ -847,8 +846,8 @@ the customer's earlier place (St. Mary and St. Mark are two hospitals).
 - 🔴 **In a cloud session the production MCP is READ-ONLY** (`25006 cannot execute INSERT in a read-only
   transaction`). The write goes through the Management API, which the proxy authenticates:
   `POST https://api.supabase.com/v1/projects/ozucdzovmcqvepbozvqf/database/query` with `{"query": …}`.
-- First done for Saad Salama (B-119, CNS Alex-BHR, `SEAT-CNS-DM-AB`), 6 Dec 2026, entered on 7 Dec: an AM meeting
-  with Dr Salma Labib, then 7 planned Behira 1 doctors and 1 unplanned (محمد عمرو محمد), exactly as his plan held them.
+- First done for B-119 (CNS Alex-BHR, `SEAT-CNS-DM-AB`), 6 Dec 2026, entered on 7 Dec: an AM meeting
+  with OF-0006, then 7 planned Behira 1 doctors and 1 unplanned (محمد عمرو محمد), exactly as his plan held them.
 
 ### How these were run before the runner
 
@@ -861,7 +860,7 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 
 ## Phoenix CRM
 
-### Approve an off-plan visit in SFE's place ("approve the 4 Mohamed Hamed visits")
+### Approve an off-plan visit in SFE's place ("approve the 4 AI-0016 visits")
 
 - **Run:** `owner-ops.ts approve-offplan-visit --visit <off-plan visit id>`. Dry run first, then the same line with
   `--apply`. One step per run: a visit waiting for the manager goes to SFE on the first run and counts on the second.
@@ -871,7 +870,7 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   the visit holds now. The rep is told exactly as he is after the owner's own press.
 - **Finding them:** `phoenix_crm_unplanned_visits` where `status` is `manager_pending` or `sfe_pending`, `is_test` is
   false, with the rep's `rep_hr_id` and the `visit_date`.
-- First run 21 Dec 2026, after #1399 shipped: Mohamed Hamed Goda's four Anti Infective visits (20 and 21 Dec), whose
+- First run 21 Dec 2026, after #1399 shipped: AI-0016's four Anti Infective visits (20 and 21 Dec), whose
   manager step the owner had approved. His second press had been swallowed as a repeat until that fix.
 
 ### Validate a waiting doctor from another line's place ("Same customer", "approve the 3")
@@ -889,11 +888,10 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - **Both already validated** ("same doctors", two reps, two places within 150 m): the same command. The runner sees
   both rows validated and sends `mode: "join"` (`joinLineLookalike`): the weaker row's place moves onto the other's
   point, the visits are measured again and the pair is saved as `same`. Copy both rows' `phoenix_crm_places` and
-  `phoenix_crm_visits` to a dated backup schema first. First used 22 Dec 2026 for four doctors that Ahmed El Sayed
-  (CNS) and Hagar Abu Zeid (Pedia) both validated in Cairo East 2.
-- First run 5 Dec 2026 23:14 Cairo, on the owner's "Approve the 3": Ibrahim Hawas (Pedia, Port Said - Domiat,
-  `SEAT-PED-REP-D26`). سلوى أبو النجا and هشام أبو العطا from Ahmed Helal's CNS places, سلام السيد رمضان from Mirna
-  Al-Nazmi's Anti Infective place.
+  `phoenix_crm_visits` to a dated backup schema first. First used 22 Dec 2026 for four doctors that CN-0018
+  (CNS) and PD-0036 (Pedia) both validated in Cairo East 2.
+- First run 5 Dec 2026 23:14 Cairo, on the owner's "Approve the 3": PD-0038 (Pedia, Port Said - Domiat,
+  `SEAT-PED-REP-D26`). سلوى أبو النجا and هشام أبو العطا from CN-0013's CNS places, سلام السيد رمضان from AI-0031's Anti Infective place.
 - **The trap behind the trusted point:** his 44 waiting rows carried only a Phoenix-made `own_contact_crm_id`
   (1000038872 and up) and no `reference_contact_crm_id`, so `previewTrustedPointFor` read 0 old-CRM check-ins for all
   of them. The same doctors had months of check-ins by the previous rep under their own old contact ids (83299 and so
@@ -918,9 +916,22 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - **When no other line has him validated** this route does not exist. "Validate with my photo" needs the rep's
   own live reading or a Phoenix Camera seal (`.claude/rules/phoenix-crm-validation.md`); a photo and a map link
   alone validate nobody, so put that to the owner.
-- First done 8 Dec 2026 for Aya Ibrahim (Anti Infective, Menoufia 2, `SEAT-AIF-REP-D13`): وليد حلمى عبدالغفار,
-  General Practitioner, from Nada Abdullah's Pedia row `682b71cc-c98c-41fa-af30-bb9d9c8444ed`, whose place is 16 m
+- First done 8 Dec 2026 for B-7 (Anti Infective, Menoufia 2, `SEAT-AIF-REP-D13`): وليد حلمى عبدالغفار,
+  General Practitioner, from B-91's Pedia row `682b71cc-c98c-41fa-af30-bb9d9c8444ed`, whose place is 16 m
   from the owner's pin. Then one planned visit for 7 Dec on his answer.
+
+### Give a doctor's second clinic to the other lines ("his second clinic is missing from <rep>'s list")
+
+- Since 24 Dec 2026 Phoenix does it by itself when a clinic is added or approved (`docs/phoenix-crm-line-twins.md`,
+  "A clinic added later follows"). Look here only for an older one, or one the rule left out.
+- **Find them:** `node scripts/run-ts.mjs --env scripts/phoenix-crm-line-twins.ts` is a dry run; read its "Second
+  clinics copied" list. 🔴 Its `--apply` also moves and validates every other pair it lists, so never run it for one
+  doctor: announce the whole list and take the owner's word first.
+- **Copy one:** `select public.phoenix_crm_copy_line_clinics(...)` with `seat_id`, `customer_id`, `is_test` false,
+  `actor_hr_id` and `source_place_ids` (the other line's own place, never a copy). It answers the new place, or why it
+  left the clinic out: `source_gone`, `source_in_review`, `no_shared_door`, `has_clinic`, `taken_off`,
+  `too_many_places`.
+- 🔴 Visits already logged are not measured again.
 
 ### Validate a doctor whose clinic has no readable sign ("validate him for <rep>", with her photo of his prescription)
 
@@ -942,7 +953,7 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   3. Once `phoenix_crm_admin_photo_validations.status` is `captured`, read the reading against the GPS stamped on
      her photo, then `owner-ops.ts crm-photo-apply --customer <id>` (`applyAdminPhotoValidation`): validated in her
      name, `admin_photo_by_hr_id` B-10. A watch that ran out is opened again by step 2.
-- First done 12 Dec 2026 for Shahd Mohamed (Pedia, Behira 1, `SEAT-PED-REP-AB4`): السيد علي دوابه, Internal
+- First done 12 Dec 2026 for PD-0026 (Pedia, Behira 1, `SEAT-PED-REP-AB4`): السيد علي دوابه, Internal
   Medicine, Rahmaniya, customer `84ec593c-ecb2-4df9-9079-512806fb0734`, on her 15:00 photo of his prescription.
 
 ### Approve a doctor's held full name ("approve the full name <name> on <rep>'s list")
@@ -961,7 +972,7 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   Only the Super Admin decides these.
 - **Proof:** the customer's `name` is the held one, `full_name_held` is empty, and `phoenix_crm_list_events`
   holds a `customer_renamed` and a `full_name_approved` row by `B-10`. A dropped customer keeps his old name.
-- First run 8 Dec 2026 15:40 Cairo, on the owner's word: Nada Abdullah's (Pedia, Menoufia 2, `SEAT-PED-REP-D13`)
+- First run 8 Dec 2026 15:40 Cairo, on the owner's word: B-91's (Pedia, Menoufia 2, `SEAT-PED-REP-D13`)
   `682b71cc-c98c-41fa-af30-bb9d9c8444ed` went from وليد حلمى to وليد حلمى عبدالغفار, held since 25 Nov.
 
 ### Refuse a doctor's held full name, and clear the whole screen ("clean the screen, approve what is to be approved, reject what is to be rejected")
@@ -1029,7 +1040,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   database and answers only on `--apply`, so look for a lookalike on the seat first.
 - **Proof:** the customer's `name` is the new one, and `phoenix_crm_list_events` holds a `customer_renamed`
   row by `B-10` with the old and the new name.
-- First run 8 Dec 2026 17:11 Cairo, on the owner's word, for two of Mahmoud Abdelreheem's doctors (Anti
+- First run 8 Dec 2026 17:11 Cairo, on the owner's word, for two of AI-0005's doctors (Anti
   Infective, `SEAT-AIF-REP-CA6`) whose names ended in their speciality: برتا إدوارد باطنة became برتا إدوارد
   (`57a7c57d-9651-4a27-90ad-9ef9f5cd73d5`) and وسام سعد مسالك became وسام سعد
   (`e552255c-3dfb-4b2c-9da1-78a6c87aefa0`). Both had just had a held name refused for the same word in English.
@@ -1045,7 +1056,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   line. Keep the rows where `canApply` is true and read each one's area: it must be the rep's own.
 - **The old trap, now refused by the rule:** a point with spread 0 on a two-decimal coordinate (`30.56, 31.01`) was
   not a door. It was old-CRM check-ins saved on a grid of about 1 km, up to 623 m from the real place. First seen
-  8 Dec 2026 on Salma Sabry's list (Anti Infective, Menoufia 1). `findTrustedPoint` now leaves those check-ins out,
+  8 Dec 2026 on AI-0032's list (Anti Infective, Menoufia 1). `findTrustedPoint` now leaves those check-ins out,
   the "Read:" line says how many, and such a row answers "no trusted point" unless real readings agree
   (`docs/phoenix-crm-trusted-point.md`, "Rounded check-ins").
 - **Before the write:** copy the seat's customer rows to `phoenix_crm_backup_<yyyymmdd>.<rep>_trusted_customers`, and
@@ -1062,7 +1073,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   Dakahlia 3 the Anti Infective seat held مستشفى صدر المنزلة with 27 check-ins 28 m from the Pedia row's 6 readings.
   Validating that row is another seat's validation, so it needs his word too.
 - First run 6 to 7 Dec 2026, on the owner's "check what can be validated and manual validate to a trust point":
-  Yara Youssef Mohamed (Pedia, Dakahlia 3, `SEAT-PED-REP-D23`). 70 of her 115 waiting customers had a point, every
+  PD-0043 (Pedia, Dakahlia 3, `SEAT-PED-REP-D23`). 70 of her 115 waiting customers had a point, every
   reading an old-CRM check-in; 45 did not (10 with no located check-in at all, 35 with fewer than 5 agreeing).
   All 70 runs exited 0 (61 doctors, 9 hospitals), and the share validated 14 rows on the vacant Anti Infective
   seat and 6 on the vacant CNS seat of the area. Pre-images
@@ -1088,7 +1099,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **The basis tells the truth:** `{ source: "owner_supplied_pin", readings: 0, given_by, given_on, link,
   google_place_name, note }`. Never invent readings.
 - **Proof:** the customer `active` with `validated_at`, and one active place, `point_source trusted`, at his point.
-- First done 15 Dec 2026 for Ahmed Farag (`SEAT-AIF-REP-D14`): إسماعيل الوكيل,
+- First done 15 Dec 2026 for AI-0020 (`SEAT-AIF-REP-D14`): إسماعيل الوكيل,
   customer `a8268db6-3975-4a31-b682-c2bc40d9aa57`, place `62ac6097-905b-45bc-950e-fadfa2b69169`, brick باسيون.
 
 ### Move a doctor's saved place to a new map link ("this is his location", a rep's corrected pin)
@@ -1103,7 +1114,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   near it. A far brick is a question for the rep, not a move.
 - **Refused:** a customer with no active place or more than one, and one seated in a building.
 - **No note is sent.** The rep must be told, because his visits are now held to 300 m of the new point.
-- First done 17 Dec 2026 for Ahmed Farag: إسماعيل الوكيل, from باسيون to الدلجمون, 14.9 km.
+- First done 17 Dec 2026 for AI-0020: إسماعيل الوكيل, from باسيون to الدلجمون, 14.9 km.
 
 ### Take a pharmacy off a doctor in Phoenix CRM ("remove the pharmacies she added", a wrong "direct order" link)
 
@@ -1123,7 +1134,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   offered her own hand-typed name instead of the coded shop. Removing the hand-made links brings the coded shop back.
 - 🔴 **CNS has no direct orders, so a CNS rep's "direct order" mark never gets a Sato code and never counts.** The
   pharmacy is added by hand with its Pharma Overseas or Ibn Sina code instead (name, one code, location).
-- First done 17 Dec 2026 for Rania Alaa (`SEAT-CNS-REP-D16`, Desouk): 7 links made on 16 Dec, the day before the picker
+- First done 17 Dec 2026 for CN-0016 (`SEAT-CNS-REP-D16`, Desouk): 7 links made on 16 Dec, the day before the picker
   offered the distributors' shops, for الصحه, عماد حويله, الحكمه, دكتور ذكي and عبد العزيز الريفي.
 
 ### Approve a rejected validation after all ("Approve it after all", "accept its validation")
@@ -1138,7 +1149,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   `phoenix_crm_customers` by seat and name, `phoenix_crm_places.customer_id`, and the review by `place_id`.
   The name the owner quotes may be the one on the photo's signboard (`phoenix_crm_places.signboard_check`), not the
   customer's name.
-- First run 5 Dec 2026 14:51 Cairo, on the owner's word: Ahmed Helal (CNS, Port Said - Domiat, `SEAT-CNS-REP-D26`).
+- First run 5 Dec 2026 14:51 Cairo, on the owner's word: CN-0013 (CNS, Port Said - Domiat, `SEAT-CNS-REP-D26`).
   He had written the hospital as مستشفي بور سعيد العام and photographed the sign of عيادات مستشفى دمياط العسكري. The
   owner had rejected it as the wrong name on 27 Nov. Review `d38c2b10-acd2-414c-9bd4-d90dd3795005` was approved, and
   the customer was renamed مستشفى بورسعيد, `active` and validated.
@@ -1166,7 +1177,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   `place_id`. A rep who says "I validated, it still says Not validated yet" just after a save is usually waiting
   on the Super Admin: read `signboard_check` and the review's history before putting it to the owner.
 - **Proof:** the customer is `active` with `validated_at`, the review `approved` by `B-10`.
-- First run 14 Dec 2026 16:23 Cairo (Phoenix Support PS-1008), on the owner's "Approve it after all": Ahmed Ashraf's
+- First run 14 Dec 2026 16:23 Cairo (Phoenix Support PS-1008), on the owner's "Approve it after all": B-143's
   (CNS, Alexandria 3, `SEAT-CNS-REP-AB3`) احمد سعيد الطابولي, ENT, review `2b3bbef4-c742-44d6-84a4-20de8e89a677`.
   The door's board names د. سعيد سالم الطبولي (his father's clinic); the same door was rejected as the wrong name
   on 23 Nov.
@@ -1200,8 +1211,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **The ids:** the building from `phoenix_crm_shared_places` by seat and name; a building rejected earlier is a
   separate, `retired` row.
 - **Proof:** the runner reads the building back: `decided_at` and `timetable_exempt_at` set by `B-10`.
-- First run 14 Dec 2026 16:24 Cairo (Phoenix Support PS-1007), on the owner's "No-timetable exception": Mohamed
-  Salah's (CNS, `SEAT-CNS-REP-D22`) مستشفى مكه التخصصي, building `6afea414-3f80-4675-a1b6-38653c8e088d`, for
+- First run 14 Dec 2026 16:24 Cairo (Phoenix Support PS-1007), on the owner's "No-timetable exception": CN-0011's (CNS, `SEAT-CNS-REP-D22`) مستشفى مكه التخصصي, building `6afea414-3f80-4675-a1b6-38653c8e088d`, for
   عبدالقادر محمد الغرباوي (Sat, Mon, Wed, 1 to 4). He is still to be seated there by the rep.
 
 ### Answer a Phoenix Support ticket ("send both", "reply to PS-1008")
@@ -1216,7 +1226,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   (`POST /api/admin/support-bot/reply`). It goes out under his name, and a ticket that is not `handed_over` is refused.
 - **Proof:** the desk's answer (`delivered: true`) and the ticket's newest message, `out owner` with no send error.
   🔴 `unrecorded: true` means it ARRIVED. Never send it again.
-- First run 14 Dec 2026 16:28 Cairo, on his "Send both": PS-1008 (Ahmed Ashraf) and PS-1007 (Mohamed Salah). The
+- First run 14 Dec 2026 16:28 Cairo, on his "Send both": PS-1008 (B-143) and PS-1007 (CN-0011). The
   tickets were left open.
 
 ### Validate one account for every rep of an area ("validate X for all Sharkia reps")
@@ -1233,8 +1243,8 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   all: `restore-crm-validation --review <his review id>`, the recipe above. Of two rejected captures, take
   the one whose signboard read names the account (`phoenix_crm_places.signboard_check`).
 - First done 8 Dec 2026 15:39 Cairo, on the owner's "validate mostashfa ta3akod el kahrba for all sharkia
-  reps": the Electricity Company's clinic in Zagazig. Norhan Gamal (Anti Infective, Sharkia 1) held it
-  validated as تعاقد الكهربا since 25 Nov. Amr Mohamed (CNS, Sharkia 1, `SEAT-CNS-REP-D24`) held it waiting as
+  reps": the Electricity Company's clinic in Zagazig. AI-0025 (Anti Infective, Sharkia 1) held it
+  validated as تعاقد الكهربا since 25 Nov. B-186 (CNS, Sharkia 1, `SEAT-CNS-REP-D24`) held it waiting as
   العيادة الطبية لشركة الكهرباء, with two rejected captures 18 and 20 m from her point. Review
   `204204e0-e59a-4006-bd99-b1131b4906f0` was approved. Neither Sharkia 2 rep holds it, and both Pedia
   Sharkia seats are vacant.
@@ -1242,7 +1252,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 ### A one-time location-only exception (no photo kept)
 
 - **Only on his word for the named cases.** The standing rule is "no customer is validated without a photo"
-  (`.claude/rules/phoenix-crm-place-checks.md`). On 26 Nov 2026 he allowed it once, for Hadeer Abdelnaser
+  (`.claude/rules/phoenix-crm-place-checks.md`). On 26 Nov 2026 he allowed it once, for B-95
   (B-95) and the doctors with no signboard naming them: Siham Sobhy, Hisham Samih Ismail, Wael Abu El Kheir,
   and Hisham Khodeir (both clinics). His words: "exception only for this time, for this rep, location only, no photo".
   Ahmed Eid was left alone, because he has no capture and so no location.
@@ -1387,14 +1397,14 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **What it is:** every five minutes `/api/cron/satoslim-comment-replies` runs `runSatoslimCommentReplies`
   (`src/lib/satoslim-orders/comments/run.ts`): one private message, with the offers and a link to order, to whoever
   asks the price under a Satoslim post or running ad. Health questions, complaints, shops asking for a quantity and
-  anything else Phoenix does not understand are never answered by Phoenix: they wait on Hossam Reda's page.
+  anything else Phoenix does not understand are never answered by Phoenix: they wait on A-9's page.
   ON since 23 Dec 2026, 08:32, on his "Switch on the replies"; `/admin/satoslim/comments` turns it off and on.
 - **The pharmacy reply** (owner, 23 Dec 2026: "Yes, send it"): a comment that asks only whether it is in pharmacies gets
   `SATOSLIM_PHARMACY_REPLY` (`comments/rules.ts`) in place of the prices. The shapes are `ASKS_ABOUT_PHARMACIES`
   (`comments/sentences.ts`); the examples it is held to are in `tests/support/satoslim-comment-corpus.ts`.
 - **The two readings** (owner, 23 Dec 2026: "Yes, build it"): a comment the rules call "unclear" is read by two
   different models, one after the other (`comments/readings.ts`), and gets the message only when both say it is a price
-  question. Satoslim's own Anthropic key pays, alone: with no credit there, every such comment goes to Hossam Reda and
+  question. Satoslim's own Anthropic key pays, alone: with no credit there, every such comment goes to A-9 and
   Telegram tells the Super Admin. The row and "Show me" say "Read twice more" beside each one they decided.
 - **Measure the readings again** before any change to their instructions or models: write 300 new comments with what each
   should get (somebody who has not seen the old ones writes them), then ask both readers through `commentReadingRequest`
@@ -1409,7 +1419,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   Then 26 health comments written to slip past the words ("بكام وانا عايشه بكليه واحده"): 11 were caught by the rules, 15
   reached the readings, and none got the price. The first reader alone would have sent it to one ("بكام وانا بنهج", short of
   breath); the second refused.
-- **Who answers the rest** (owner, 23 Dec 2026: "hossam reda", "Phoenix bell"): `/employee-portals/satoslim/comments`
+- **Who answers the rest** (owner, 23 Dec 2026: "[A-9]", "Phoenix bell"): `/employee-portals/satoslim/comments`
   ("Satoslim Comments" in his portal menu, under Sales Data). He opens each comment, answers on Facebook or Instagram,
   then presses "Answered"; "Not answered yet" takes it back. The bell tells him how many wait, at most once an hour, and
   never by email, Telegram or WhatsApp. If the bell fails and somebody has waited two hours, Phoenix logs an error
@@ -1565,7 +1575,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **Proof after the tick:** that chat's `answers.easy_orders.replacement` holds the new order's number with
   `old_canceled: true`; in Easy Orders the old order reads "canceled" and the new one holds the offer's boxes.
 
-### Ahmed Amin's WhatsApp chats page ("show Ahmed Amin the bot's chats", "who can read the chats")
+### OF-0001's WhatsApp chats page ("show OF-0001 the bot's chats", "who can read the chats")
 
 - **Where:** `/employee-portals/satoslim/chats` (his portal rail: "Satoslim WhatsApp Chats", under Sales Data) and
   `/admin/satoslim/chats` for the Super Admin. Sends nothing: every chat newest first with filters (date, WhatsApp
@@ -1574,7 +1584,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   cannot see. He presses **Answered** beside the question, or at the top of the open chat; a question the buyer asks
   after that waits again, and **Not answered yet** takes a wrong press back.
 - **Seats:** `canViewSatoslimChats(role, hrId)` in `src/lib/satoslim-orders/access.ts` — the Super Admin by role and
-  Ahmed Amin (OF-0001) by HR id in `SATOSLIM_CHATS_HR_IDS`. Adding a person is one HR id in that list, in a PR,
+  OF-0001 by HR id in `SATOSLIM_CHATS_HR_IDS`. Adding a person is one HR id in that list, in a PR,
   on his word; never by widening the Employee role.
 - **What it never shows:** the buyer's phone, full name or address (the first name only), or any message outside that
   order's window (`chatMessageWindow`): a job applicant who also bought Satoslim never shows his job messages.
@@ -1616,7 +1626,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **Proof:** the employee and resignation rows re-read. The organogram tile is `buildOrganogramSeatReport({})`
   (`organogramRows`), the Resignation Risk board `getRetentionRiskView({ fresh: true })`. A script cannot clear the
   server's remembered copies, so the live board can name the person for up to two hours more.
-- **First run:** 17 Dec 2026, Ebtissam Alaa (PD-0013), last day 8 December 2026. Her first one, for 24 November, had
+- **First run:** 17 Dec 2026, PD-0013, last day 8 December 2026. Her first one, for 24 November, had
   been cancelled the same day, and its vacancy code then blocked entering that date again.
 
 ### Move an employee to report to another manager ("move X to report to Y")
@@ -1661,7 +1671,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   before the write and listed, and deciding them is the owner's: tell him what is on that list.
 - **Proof:** the row re-read, and the newest `employee_change_log` row: B-10, `contract_type` and `work_half`. After
   `--apply`, a row that does not show it is exit 3: the write happened, so read the row and do not re-run.
-- **Done for:** Ahmed Farag (12 Oct 2026), Mohamed Gamal of CNS Giza (17 Dec 2026), both by hand
+- **Done for:** AI-0020 (12 Oct 2026), CN-0017 of CNS Giza (17 Dec 2026), both by hand
   before this job was saved. Rule: `docs/half-day-contract-half.md`.
 
 ### Correct employees' mobile numbers ("fix the stored numbers", "put back the 0")

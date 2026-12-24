@@ -7,7 +7,7 @@ import { withPostgrestStandIn, type Row } from "./support/postgrest-stand-in.ts"
 
 // Cancelling a resignation used to stamp only the resignation row. One filed from the Employees
 // page ends the person on the spot (resigned, off payroll, out of the seat, replacement vacancy
-// open, login off, CRM id cleared), so "cancel" left all of that in force: Omaima Wael (AI-0009)
+// open, login off, CRM id cleared), so "cancel" left all of that in force: AI-0009
 // was never leaving — she was moving from Anti Infective to Pedia — and cancelling would not have
 // put her back. phx_restore_employee_after_cancelled_resignation undoes it in one transaction.
 
@@ -137,7 +137,7 @@ export async function runResignationCancelRestoreTests() {
     assert.ok(sql.replace(/\r\n/g, "\n").includes(guard), `migration keeps: ${why} (${guard.trim()})`);
   }
   // A person already re-hired under a new HR ID (same national ID) is never given the old record
-  // back too: that pays one person twice (Omaima Wael, AI-0009 re-hired as PD-0039).
+  // back too: that pays one person twice (AI-0009, AI-0009 re-hired as PD-0039).
   const guard = readFileSync("supabase/migrations/20261104184517_restore_refuses_a_rehired_person.sql", "utf8").replace(
     /\r\n/g,
     "\n",

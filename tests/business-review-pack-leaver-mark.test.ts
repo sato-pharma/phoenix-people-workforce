@@ -57,11 +57,11 @@ function pack(): SalesReviewPack {
             // three packs still printed in plain ink after the label was fixed.
             {
               label: "Cairo 3",
-              note: "Gehad Khalifa (left 31 Aug 2026)",
+              note: "Gabr Khalaf (left 31 Aug 2026)",
               value: 720,
             },
-            { label: "Gehad Khalifa (left 31 Aug 2026)", value: 720 },
-            { label: "Yomna Salah Abdelrazik Algafar Mahmoud (left 15 Sept 2026)", value: 673 },
+            { label: "Gabr Khalaf (left 31 Aug 2026)", value: 720 },
+            { label: "Yathreb Shaaban Asser Aboelftouh Mosheer (left 15 Sept 2026)", value: 673 },
             { label: "A Serving Rep", value: 640 },
           ],
           unit: "count",
@@ -71,12 +71,12 @@ function pack(): SalesReviewPack {
         metric: "rep-rows",
         note: "Visits counted from the CRM feed.",
         rows: [
-          ["Gehad Khalifa (left 31 Aug 2026)", 720],
-          ["Yomna Salah Abdelrazik Algafar Mahmoud (left 15 Sept 2026)", 673],
+          ["Gabr Khalaf (left 31 Aug 2026)", 720],
+          ["Yathreb Shaaban Asser Aboelftouh Mosheer (left 15 Sept 2026)", 673],
           ["A Serving Rep", 640],
         ],
         // A TITLE that names a person — the cover's contents list prints it a second time.
-        title: "What the list is made of — Engy Said Mohamed Elsayed (left 26 Aug 2026)",
+        title: "What the list is made of — Emam Said Merna Elhaddad (left 26 Aug 2026)",
       },
     ],
     subject: { level: "line", line: "cns", title: "CNS line", windowLabel: "Jul - Aug 2026" },
@@ -159,11 +159,11 @@ export async function runBusinessReviewPackLeaverMarkTests() {
     // The red is the MARK only. If a renderer ever wraps the whole label, the name goes red too —
     // which is the loud version the owner did not ask for.
     assert.ok(
-      !/<span class="left">[^<]*Gehad Khalifa/.test(html),
+      !/<span class="left">[^<]*Gabr Khalaf/.test(html),
       "the red span swallowed the name; only the (left …) mark is coloured",
     );
     assert.ok(
-      !new RegExp(`<tspan fill="${DANGER_HEX}"[^>]*>[^<]*Gehad Khalifa`).test(html),
+      !new RegExp(`<tspan fill="${DANGER_HEX}"[^>]*>[^<]*Gabr Khalaf`).test(html),
       "the chart's red tspan swallowed the name; only the (left …) mark is coloured",
     );
   }

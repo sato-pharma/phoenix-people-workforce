@@ -81,7 +81,7 @@ type ManagerHubAsk = {
 export type ManagerHubPlanDetail = {
   kind: "plan";
   /**
-   * A regional sales manager reading a district manager's week only (owner, 2026-11-08, Dr. Hany Saad): the neutral
+   * A regional sales manager reading a district manager's week only (owner, 2026-11-08, PD-0001): the neutral
    * Chain visit and leave lines under each with-a-rep half, keyed "<date>|<half>". Absent for every other reader.
    */
   halfNotes?: Record<string, string[]>;

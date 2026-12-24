@@ -6,10 +6,10 @@ import type { RepCallRate } from "../src/lib/crm/call-rate.ts";
 import type { DoctorCoverageScope } from "../src/lib/crm/doctor-coverage-roles.ts";
 import { buildKpiManagerRows } from "../src/lib/crm/kpis-manager-rows.ts";
 
-// OWNER, 2026-11-09 — "y are not pulling data of these reports from phoenix crm". Hany Saad's Coverage read
+// OWNER, 2026-11-09 — "y are not pulling data of these reports from phoenix crm". PD-0001's Coverage read
 // "Showing 9 of 9 medical reps in your reach" while his Phoenix CRM seats held 13: the board was built only
 // from the reps whose visit or plan rows came back, so three November hires with no row yet — and with them
-// Sahar El Gallad's whole district — were absent from the rep rows AND the manager rows. Every rep in reach
+// PD-0028's whole district — were absent from the rep rows AND the manager rows. Every rep in reach
 // is now on the board, with nothing to measure until he works. Names below are invented.
 
 const SCOPE: DoctorCoverageScope = { kind: "agents", basis: "team", agentHrIds: ["PD-0001", "PD-0028", "PD-0012", "B-100", "PD-0032", "PD-0034"], label: "test" };

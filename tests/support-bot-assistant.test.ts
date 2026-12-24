@@ -117,7 +117,7 @@ function testTheCustomerIsFoundOnHisOwnList() {
   assert.equal(supportCustomerMatchScore("محمد", "د. محمد مرسي عبد الله"), 0, "one common word names half of every list, so it names nobody");
   assert.equal(supportCustomerMatchScore("hello", "د. محمد مرسي عبد الله"), 0);
 
-  const list = [customer({ customerId: "a", name: "Dr. Mohamed Morsi", status: "active" }), customer({ customerId: "b", name: "Dr. Mohamed Morsy" }), customer({ customerId: "c", name: "Dr. Ahmed Fathy" })];
+  const list = [customer({ customerId: "a", name: "Dr. Mohamed Morsi", status: "active" }), customer({ customerId: "b", name: "Dr. Mohamed Morsy" }), customer({ customerId: "c", name: "Dr. Abdelnaser Farag" })];
   assert.deepEqual(supportMatchCustomers("help with mohamed morsi", list).map((entry) => entry.customerId), ["b", "a"], "on a tie the customer still to validate comes first");
 }
 
@@ -181,7 +181,7 @@ function testAClosingQuestionIsFoundByItsWords() {
   for (const question of ["How do I approve my team's leave?", "I cannot validate Dr. Mohamed Morsi", "مش عارف افتح فينيكس"]) assert.equal(supportAsksAboutClosing(question), false, question);
 }
 
-// "Either you answer him, or you help him, or you guide him, and the last thing, you make him talk to Omar Gawish."
+// "Either you answer him, or you help him, or you guide him, and the last thing, you make him talk to the owner."
 function testTheGuideModeUsesOnlyApprovedRepPages() {
   const approved = (keys: readonly string[], edit: Partial<Record<string, string>> = {}) =>
     new Map<string, SupportGuideApproval>(keys.map((key) => [key, { bodyAr: null, bodyEn: edit[key] ?? null, fingerprint: supportGuideFingerprint(findSupportGuide(key)!) }]));

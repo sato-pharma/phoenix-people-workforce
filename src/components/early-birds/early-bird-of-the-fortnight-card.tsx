@@ -22,7 +22,7 @@ import { formatHireDate } from "./early-birds-format";
 //   • the header held "STARS OF THE FORTNIGHT · AUGUST 1-15, 2026" and "VIEW BOARD" on one
 //     unbreakable line. The link's right edge measured 399px against a 363px `main`, and the bar
 //     read "STARS OF THE FORTNIGHT · AUGUST 1-15, 2026VIEW BOA".
-//   • a winner's own name clipped mid-word — "Hana Abdelaziz Samir Abdelaziz Ghoniem".
+//   • a winner's own name clipped mid-word — "B-110 Ghoniem".
 // The owner's fits-the-screen golden rule (AGENTS.md §4) permits exactly one remedy here, and it
 // is the one applied below: WRAPPING. Not a smaller type scale, not an ellipsis or `truncate`, not
 // `overflow-x-auto` over a min-width floor. Pinned by tests/early-birds-fortnight-card-wraps.test.ts.
@@ -32,7 +32,7 @@ import { formatHireDate } from "./early-birds-format";
 // working and nothing was clipped or truncated — and the card still read as mangled, because the
 // old `sm:` prefixes are VIEWPORT queries. On the rep landing page this card sits in a 402px right
 // rail, so on a wide screen `sm:` fired on the window and split those 402px three ways: a 75px name
-// column, with "Hana Abdelaziz Samir Abdelaziz Ghoniem" stacked one word per line over 4 lines.
+// column, with "B-110 Ghoniem" stacked one word per line over 4 lines.
 // Every reading was clean — `main` 1440/1440, nothing past the card, `text-overflow: clip` — which
 // is exactly why a viewport prefix is the wrong tool in a component dropped into rails of
 // different widths.

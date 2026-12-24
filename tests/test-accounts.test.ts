@@ -35,9 +35,9 @@ import { buildOrgIndex, heldManagerSeats, ownTerritories, territoriesInScope, ty
 /**
  * TEST ACCOUNTS — a production login that lives inside a real employee's portal and never saves as her.
  *
- * Owner, 2026-09-27: a test employee who "really works as if he is Aya Ibrahim, with her data, with her
+ * Owner, 2026-09-27: a test employee who "really works as if he is B-7, with her data, with her
  * account, with her everything", with a test manager beside him, where "if I submit a visit in Phoenix
- * CRM by the test employee it goes into his test data, not Aya Ibrahim's data", "always in the employee
+ * CRM by the test employee it goes into his test data, not B-7's data", "always in the employee
  * portal, not the admin shell". What this file pins, in the order a failure would cost most:
  *
  *   1. NOTHING A TEST ACCOUNT SENDS OUTSIDE PHOENIX CRM IS SAVED. It reads as the real person, so a
@@ -130,10 +130,10 @@ function source(path: string): string {
 export function runTestAccountTests(): void {
   const testAccess = createAccessContext({
     hrId: "B-7",
-    loginId: "TEST-AYA",
+    loginId: "TEST-AMIR",
     role: "Medical Rep",
     source: "session",
-    testPersona: { loginId: "TEST-AYA", mirrorsHrId: "B-7" },
+    testPersona: { loginId: "TEST-AMIR", mirrorsHrId: "B-7" },
   });
   const realAccess = createAccessContext({ hrId: "B-7", loginId: "B-7", role: "Medical Rep", source: "session" });
 
@@ -171,7 +171,7 @@ export function runTestAccountTests(): void {
     assert.ok(TEST_ACCOUNT_SAVE_REFUSAL.includes("Nothing was changed"), "the refusal says nothing was changed");
 
     // The context: the field exists only on a test account's session, so no other context changes shape.
-    assert.deepEqual(testAccess.testPersona, { loginId: "TEST-AYA", mirrorsHrId: "B-7" });
+    assert.deepEqual(testAccess.testPersona, { loginId: "TEST-AMIR", mirrorsHrId: "B-7" });
     assert.equal("testPersona" in realAccess, false, "an ordinary session carries no testPersona key at all");
 
     // It is wired where every API route resolves its caller, and where a server action does.
@@ -220,7 +220,7 @@ export function runTestAccountTests(): void {
     assert.equal(canWriteAsRep(testRep, REP, true), true);
     assert.equal(canWriteAsRep(testRep, REP, false), false, "a test account never writes a real entry");
 
-    // The real Aya, on the same seat, is untouched: real entries, and test mode refused.
+    // The real B-7, on the same seat, is untouched: real entries, and test mode refused.
     const realRep = viewerFor("B-7", "Medical Rep", { testPersona: false });
     assert.equal(territoryForRepWrite(realRep, REP.seatId, false).isTest, false, "the real rep still writes real entries");
     // Retired 2026-10-03: the test world is a TEST- login's alone, so a `test` flag from the REAL
@@ -287,9 +287,9 @@ export function runTestAccountTests(): void {
     for (const role of ["Super Admin", "CEO", "SFE Manager", "HR Operations", "HR Advisory", "Finance Manager"]) {
       assert.equal(canBeMirrored(role), false, `${role} is an admin-shell role and can never be mirrored`);
     }
-    assert.equal(normalizeTestAccountLoginId("test-aya"), "TEST-AYA");
+    assert.equal(normalizeTestAccountLoginId("test-amir"), "TEST-AMIR");
     assert.equal(normalizeTestAccountLoginId("TEST-DINA-2"), "TEST-DINA-2");
-    for (const bad of ["AYA", "B-7", "TEST-", "TEST--X", "TEST-AYA IBRAHIM", "TEST-" + "X".repeat(31), null]) {
+    for (const bad of ["AMIR", "B-7", "TEST-", "TEST--X", "TEST-AMIR ISMAIEL", "TEST-" + "X".repeat(31), null]) {
       assert.equal(normalizeTestAccountLoginId(bad), null, `${String(bad)} is not a test login`);
     }
   }
@@ -320,7 +320,7 @@ export function runTestAccountTests(): void {
     const outstation = source("src/lib/outstation/service.ts");
     assert.equal((outstation.match(/getResidenceLocationForEmployee\(identity\.employeeHrId, \{ persist: !isReadOnlyViewer\(access\) \}\)/g) ?? []).length, 3, "her residence is never geocoded into her row by a test login");
     // isReadOnlyViewer must keep counting a test login — the three sites above lean on it for that.
-    assert.equal(isReadOnlyViewer({ testPersona: { loginId: "TEST-AYA", mirrorsHrId: "B-7" } }), true, "a test login is a read-only viewer");
+    assert.equal(isReadOnlyViewer({ testPersona: { loginId: "TEST-AMIR", mirrorsHrId: "B-7" } }), true, "a test login is a read-only viewer");
     assert.ok(/if \(geocoded && options\.persist === false\) \{/.test(outstation), "persist: false answers without writing");
 
     // Every password path skips the Supabase bridge for a test login.
@@ -365,7 +365,7 @@ export function runTestAccountTests(): void {
     assert.equal(testLoginMarkerOf(viaMetadata), "TEST-DF", "the metadata copy marks it too, upper-cased");
     assert.equal(testLoginMarkerOf(real), null, "an ordinary notification carries no marker");
 
-    // 🔴 THE HEADLINE. Dina Hamdy signs in as herself; a plan her TEST manager was sent must not be
+    // 🔴 THE HEADLINE. B-12 signs in as herself; a plan her TEST manager was sent must not be
     // on her bell. Everything else in this feature is a convenience; this is the promise.
     assert.equal(testNoticeVisibleToViewer(null, marked), false, "the REAL person never sees a test-world notice");
     assert.equal(testNoticeVisibleToViewer(null, viaMetadata), false, "not even when only the metadata copy survived");
@@ -373,10 +373,10 @@ export function runTestAccountTests(): void {
 
     assert.equal(testNoticeVisibleToViewer("TEST-DF", marked), true, "the test account it belongs to does see it");
     assert.equal(testNoticeVisibleToViewer("test-df", marked), true, "case never decides who is told");
-    assert.equal(testNoticeVisibleToViewer("TEST-AYA", marked), false, "one test login never reads another's");
+    assert.equal(testNoticeVisibleToViewer("TEST-AMIR", marked), false, "one test login never reads another's");
 
     assert.equal(testNoticeVisibleToViewer(null, real), true, "a real notification is unchanged for a real viewer");
-    assert.equal(testNoticeVisibleToViewer("TEST-AYA", real), true, "and still reaches a test account reading her bell");
+    assert.equal(testNoticeVisibleToViewer("TEST-AMIR", real), true, "and still reaches a test account reading her bell");
 
     // The bell applies it, and asks the database for the column it reads.
     const inApp = source("src/lib/notifications/in-app.ts");

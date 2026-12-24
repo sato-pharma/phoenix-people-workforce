@@ -17,7 +17,7 @@
  *
  * ── Why the generator refuses rather than guesses ──
  * The old generator (`mailboxAddressCandidates` / `proposeMailboxAddress`, removed 2026-10-03)
- * turned "El Sayed Rady" into `el.sayed@satopharma.com`, splitting a first name that is one word, and
+ * turned "PD-0023" into `el.sayed@satopharma.com`, splitting a first name that is one word, and
  * the mailbox robot created it on the LIVE domain before anybody read the register — undoing it takes
  * a deletion in the Turbify console. So `joiningFormMailboxAddress` builds only the unambiguous case:
  * two or more plain Latin words, neither of the first two a name particle (El, Al, Abd, Abdel,

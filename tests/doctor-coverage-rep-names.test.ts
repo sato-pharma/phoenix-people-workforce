@@ -14,7 +14,7 @@ import { CAMPAIGN_TYPE } from "../src/lib/crm/visit-types.ts";
 // territory".
 //
 // The CRM's `agent_name` is a LOGIN HANDLE with a territory bolted on the end:
-// "Aisha.Ehab ( Minia 2 / E )". Rendering it whole put a handle in front of a manager, breaking the
+// "B-79 ( Minia 2 / E )". Rendering it whole put a handle in front of a manager, breaking the
 // standing rule that a human-readable name is always shown. Dropping it whole would have thrown
 // away the territory, which is the half a manager reads to tell two reps apart. So the name now
 // comes from the employee DIRECTORY and the bracket comes from the CRM.
@@ -31,7 +31,7 @@ function visit(overrides: Partial<DoctorCoverageVisitInput> = {}): DoctorCoverag
   return {
     agent_crm_id: 100,
     agent_hr_id: "M-1",
-    agent_name: "Aisha.Ehab ( Minia 2 / E )",
+    agent_name: "Aml.Eladl ( Minia 2 / E )",
     contact_crm_id: 500,
     contact_name: "Dr. Test",
     crm_contact_grade: "B",
@@ -77,8 +77,8 @@ function nameOf(agentName: string | null, directory: Array<[string, string]>, hr
 export function runDoctorCoverageRepNameTests() {
   // ── THE HEADLINE: the directory names the person, the CRM names the territory ─────────────────
   assert.equal(
-    nameOf("Aisha.Ehab ( Minia 2 / E )", [["m-1", "Aisha Ehab Mostafa Kamel"]]),
-    "Aisha Ehab Mostafa Kamel ( Minia 2 / E )",
+    nameOf("Aml.Eladl ( Minia 2 / E )", [["m-1", "Aml Eladl Mostafa Kamel"]]),
+    "Aml Eladl Mostafa Kamel ( Minia 2 / E )",
     "THE HEADLINE RULE: the real name comes from the employee directory and the territory is kept from the CRM — never the login handle the CRM leads with",
   );
 
@@ -88,8 +88,8 @@ export function runDoctorCoverageRepNameTests() {
   // rendered a coverage row belonging to no visible person at all — worse than a handle, because
   // there was nothing to look up. The same rule fixes it for free.
   assert.equal(
-    nameOf("( Behira 2 / C )", [["m-1", "Samia Raafat Khaled Mohamed Elgendy"]]),
-    "Samia Raafat Khaled Mohamed Elgendy ( Behira 2 / C )",
+    nameOf("( Behira 2 / C )", [["m-1", "Salhy Reham Kareem Merna Esraa"]]),
+    "Salhy Reham Kareem Merna Esraa ( Behira 2 / C )",
     "a CRM name that is territory and nothing else must still produce a named person, not a bare bracket",
   );
 
@@ -102,8 +102,8 @@ export function runDoctorCoverageRepNameTests() {
 
   // ── No directory row: keep the CRM name rather than throwing away the only name there is ──────
   assert.equal(
-    nameOf("Aisha.Ehab ( Minia 2 / E )", []),
-    "Aisha.Ehab ( Minia 2 / E )",
+    nameOf("Aml.Eladl ( Minia 2 / E )", []),
+    "Aml.Eladl ( Minia 2 / E )",
     "with no directory row the CRM name survives unchanged — a handle beats no name, and a name is not the place to start throwing",
   );
 
@@ -112,20 +112,20 @@ export function runDoctorCoverageRepNameTests() {
   // Production carries "( Mahalla  / A )" with a double space inside and "( Helwan-Maadi / C  )"
   // with one before the bracket. The interior is the vendor's text; only the outer padding goes.
   assert.equal(
-    nameOf("Ashraf.Maged ( Mahalla  / A )", [["m-1", "Ashraf Maged Radwan"]]),
-    "Ashraf Maged Radwan ( Mahalla  / A )",
+    nameOf("Abdelaziz.Morcos ( Mahalla  / A )", [["m-1", "Abdelaziz Morcos Rizkallah"]]),
+    "Abdelaziz Morcos Rizkallah ( Mahalla  / A )",
     "spacing INSIDE the territory is the vendor's own text and must survive untouched",
   );
   assert.equal(
-    nameOf("Fatma.Gharib ( Helwan-Maadi / C  )", [["m-1", "Fatma Gharib Ibrahim"]]),
-    "Fatma Gharib Ibrahim ( Helwan-Maadi / C )",
+    nameOf("Fayk.Gomaa ( Helwan-Maadi / C  )", [["m-1", "Fayk Gomaa Ismaiel"]]),
+    "Fayk Gomaa Ismaiel ( Helwan-Maadi / C )",
     "padding at the EDGES of the bracket is ours to normalise",
   );
 
   // ── A bracket that is not a trailing territory is not one ─────────────────────────────────────
   assert.equal(
-    nameOf("Ahmed (Acting) Fathy", [["m-1", "Ahmed Fathy Selim"]]),
-    "Ahmed Fathy Selim",
+    nameOf("Abdelnaser (Acting) Farag", [["m-1", "Abdelnaser Farag Selim"]]),
+    "Abdelnaser Farag Selim",
     "only a bracket at the END is a territory — one in the middle of a name must not be lifted out and re-stamped on the end",
   );
 
@@ -150,7 +150,7 @@ export function runDoctorCoverageRepNameTests() {
   // so `latestRepName` was populated and the naming waterfall's first rung caught it. A rep whose
   // ENTIRE month is campaign work never reaches that map at all — the campaign fold-in used to
   // build its own name straight from the CRM string, bypassing `repNameFor` entirely, and that
-  // second rule is exactly how three real reps (Adel.Srour, Ahmed.Sharaf, Omayma.Wael) kept their
+  // second rule is exactly how three real reps (CN-0006, B-104.Sharaf, PD-0039) kept their
   // login handle after every other row on the board had already switched to a real name. Caught by
   // browser verification against the served page, not by this suite, until this scenario existed.
   const campaignOnly = buildDoctorCoverageBoard([], MONTH, {
@@ -158,7 +158,7 @@ export function runDoctorCoverageRepNameTests() {
       visit({
         agent_crm_id: 300,
         agent_hr_id: "M-3",
-        agent_name: "Adel.Srour ( Down-town / C )",
+        agent_name: "Abdelazim.Saiid ( Down-town / C )",
         contact_crm_id: 0,
         contact_name: null,
         speciality: null,
@@ -166,24 +166,24 @@ export function runDoctorCoverageRepNameTests() {
       }),
     ],
     planRows: [],
-    repNameByHrId: new Map([["m-3", "Adel Srour Fahmy"]]),
+    repNameByHrId: new Map([["m-3", "Abdelazim Saiid Fahmy"]]),
   });
   assert.equal(
     campaignOnly.reps[0]?.repName,
-    "Adel Srour Fahmy ( Down-town / C )",
+    "Abdelazim Saiid Fahmy ( Down-town / C )",
     "a rep with NO graded visit at all — the whole board's worth of evidence for him is a campaign call — must be named through the SAME waterfall as everyone else, not a second rule that only the campaign fold-in runs",
   );
 
   // ── A DISTRICT is named WITHOUT a territory, even though its manager's CRM name carries one ───
   //
-  // Nosiba's CRM name says "( Minia 1 / E )", but the district beneath her spans Minia 1, Minia 2
+  // B-1's CRM name says "( Minia 1 / E )", but the district beneath her spans Minia 1, Minia 2
   // and Bani Sweif. Stamping one of the three beside a combined panel would state something untrue
   // about the other two, so a district is named for the person and its territories are the rows
   // inside it.
   const withDistrict = buildDoctorCoverageBoard(
     [
-      visit({ agent_crm_id: 100, agent_hr_id: "M-1", agent_name: "Aisha.Ehab ( Minia 2 / E )", contact_crm_id: 501 }),
-      visit({ agent_crm_id: 900, agent_hr_id: "D-1", agent_name: "Nosiba.Salah ( Minia 1 / E )", contact_crm_id: 901 }),
+      visit({ agent_crm_id: 100, agent_hr_id: "M-1", agent_name: "Aml.Eladl ( Minia 2 / E )", contact_crm_id: 501 }),
+      visit({ agent_crm_id: 900, agent_hr_id: "D-1", agent_name: "Nofal.Shaaban ( Minia 1 / E )", contact_crm_id: 901 }),
     ],
     MONTH,
     {
@@ -193,19 +193,19 @@ export function runDoctorCoverageRepNameTests() {
       }),
       planRows: [plan({ agent_crm_id: 100, agent_hr_id: "M-1", contact_crm_id: 501 })],
       repNameByHrId: new Map([
-        ["d-1", "Nosiba Salah Hussenin Moussa"],
-        ["m-1", "Aisha Ehab Mostafa Kamel"],
+        ["d-1", "Nofal Shaaban Hussenin Moussa"],
+        ["m-1", "Aml Eladl Mostafa Kamel"],
       ]),
     },
   );
   assert.equal(
     withDistrict.managers[0]?.managerName,
-    "Nosiba Salah Hussenin Moussa",
+    "Nofal Shaaban Hussenin Moussa",
     "a DISTRICT carries no territory — its manager's own patch would misdescribe the combined panel beneath him",
   );
   assert.equal(
     withDistrict.reps[0]?.repName,
-    "Aisha Ehab Mostafa Kamel ( Minia 2 / E )",
+    "Aml Eladl Mostafa Kamel ( Minia 2 / E )",
     "while a REP inside that district keeps his, because it is what tells him apart from the rep next door",
   );
 
@@ -245,13 +245,13 @@ export function runDoctorCoverageRepNameTests() {
   // scroll, and the owner rejects an ellipsis everywhere. So the fix for a wrapping name is a
   // SHORTER STRING, not a nowrap — the person in the title, the territory one line below.
   assert.deepEqual(
-    splitCrmRepName("Adel.Srour ( Down-town / C )"),
-    { name: "Adel.Srour", territory: "Down-town / C" },
+    splitCrmRepName("Abdelazim.Saiid ( Down-town / C )"),
+    { name: "Abdelazim.Saiid", territory: "Down-town / C" },
     "a handle splits into the person half and the territory half",
   );
   assert.deepEqual(
-    splitCrmRepName("Nermeen.Salah"),
-    { name: "Nermeen.Salah", territory: null },
+    splitCrmRepName("Nabil.Shaaban"),
+    { name: "Nabil.Shaaban", territory: null },
     "a handle with no bracket keeps its whole name and reports no territory",
   );
   assert.deepEqual(
@@ -260,12 +260,12 @@ export function runDoctorCoverageRepNameTests() {
     "the pathological handle that is territory and NOTHING else leaves an empty person half, so the caller can decide rather than being handed an invented label",
   );
   assert.deepEqual(
-    splitCrmRepName("Ahmed (Ali) Hassan ( Tanta / P )"),
-    { name: "Ahmed (Ali) Hassan", territory: "Tanta / P" },
+    splitCrmRepName("Abdelnaser (Ali) Hassan ( Tanta / P )"),
+    { name: "Abdelnaser (Ali) Hassan", territory: "Tanta / P" },
     "a bracket in the MIDDLE of a name is part of the name — only the trailing group is a territory",
   );
   assert.deepEqual(splitCrmRepName(null), { name: "", territory: null }, "a missing name never throws");
-  assert.equal(crmTerritoryFrom("Aisha.Ehab ( Minia 2 / E )"), "Minia 2 / E");
+  assert.equal(crmTerritoryFrom("Aml.Eladl ( Minia 2 / E )"), "Minia 2 / E");
   assert.equal(crmTerritoryFrom(""), null);
 
   // The Reps Plans card that split the handle inline (reps-plans-tables.tsx) was DELETED on

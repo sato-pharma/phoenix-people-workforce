@@ -97,7 +97,7 @@ export function executiveOfferBlocks(): OfferBlock[] {
       id: id("text"),
       props: {
         // `{{initials}}` is derived from the candidate's name — the disc in the uploaded letter
-        // reads "SS" for Samaa Shalaby. Clear this field and the disc disappears.
+        // reads "FL" for First Last. Clear this field and the disc disappears.
         avatar: "{{initials}}",
         html:
           "<p class='lead'>Dear <strong>{{salutationName}}</strong>,</p>" +

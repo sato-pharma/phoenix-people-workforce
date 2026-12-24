@@ -1,3 +1,5 @@
+import type { AegisQualityDay } from "@/lib/aegis/hr";
+
 export type HrCalendarEmployee = {
   areaName: string;
   birthDate: string;
@@ -24,6 +26,23 @@ export type HrCalendarEvent = {
    */
   spec: string | null;
 };
+
+/** An audit, an inspection or a training day of AEGIS, with the people it needs (owner, 24 Dec 2026). */
+export type HrCalendarQualityEvent = {
+  about: string;
+  /** The days of the month on screen it covers, 1 to 31. */
+  daysInMonth: number[];
+  eventType: "audit" | "training";
+  from: string;
+  key: string;
+  /** Those of the people it needs who are on this calendar. */
+  people: HrCalendarEmployee[];
+  to: string;
+  what: string;
+};
+
+/** `off`: Phoenix is not linked to AEGIS, so the calendar says nothing of it. */
+export type HrCalendarQuality = { state: "off" | "unavailable" } | { days: AegisQualityDay[]; state: "ready" };
 
 export type HrWeeklyOffMode = "working" | "am_only" | "pm_only" | "full_day";
 

@@ -135,18 +135,18 @@ export function runClosingOrganogramRegionsTests() {
   );
 
   // ── The sheet names who booked each Direct sale; that beats any estimate ──
-  // Production, Anti Infective 2026-07: نسيبة صلاح books 27,354 and احمد نشأت 5,980 of the 33,334
+  // Production, Anti Infective 2026-07: نسمة صابر books 27,354 and احمد رأفت 5,980 of the 33,334
   // tagged "UE". Pro-rata guessed 8,566 / 24,768 — nearly the reverse.
-  const SALAH = "نسيبة صلاح";
-  const NASHAAT = "احمد نشأت";
+  const SALAH = "نسمة صابر";
+  const NASHAAT = "احمد رأفت";
   const regionBySubmitter = new Map([
-    [submitterKey("نسيبة صلاح حسانين موسى"), "UE-1"],
-    [submitterKey("احمد نشأت على أحمد"), "UE-2"],
+    [submitterKey("نسمة صابر حمدان منير"), "UE-1"],
+    [submitterKey("احمد رأفت على أحمد"), "UE-2"],
   ]);
 
   // The sheet writes a short name, the employee master a full one — the key must bridge that.
-  assert.equal(submitterKey(SALAH), submitterKey("نسيبة صلاح حسانين موسى"), "short and full Arabic names match");
-  assert.equal(submitterKey(NASHAAT), submitterKey("احمد نشأت على أحمد"), "hamza spelling does not break the match");
+  assert.equal(submitterKey(SALAH), submitterKey("نسمة صابر حمدان منير"), "short and full Arabic names match");
+  assert.equal(submitterKey(NASHAAT), submitterKey("احمد رأفت على أحمد"), "hamza spelling does not break the match");
   assert.notEqual(submitterKey(SALAH), submitterKey(NASHAAT), "two different managers never collide");
 
   const bySubmitter = allocateDirectToOperationalRegions(

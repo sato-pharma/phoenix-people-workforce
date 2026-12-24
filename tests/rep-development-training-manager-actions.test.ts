@@ -19,7 +19,7 @@ import {
 import { stripComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, writesTo, writtenRow, type Row } from "./support/postgrest-stand-in.ts";
 
-// THE TRAINING MANAGER'S ACTION UNDER EACH SKILL (Salma Labib, 15 Dec 2026: "I don't only want to
+// THE TRAINING MANAGER'S ACTION UNDER EACH SKILL (OF-0006, 15 Dec 2026: "I don't only want to
 // acknowledge, I want to tell him what to do with it at the next visit"). The Training Manager had only
 // an Acknowledge button, after the rep's. The last part runs the real save over an in-memory database.
 

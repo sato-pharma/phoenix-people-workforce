@@ -654,7 +654,7 @@ function TextField({
  *
  * 🔴 WHY THE DOMAIN IS NOT TYPEABLE (owner, 2026-10-03): the address stored here is the one the
  * mailbox robot creates in Turbify, verbatim. It must never be derived from the name — a derivation
- * turned "El Sayed Rady" into `el.sayed@satopharma.com`, splitting a first name that is one word,
+ * turned "PD-0023" into `el.sayed@satopharma.com`, splitting a first name that is one word,
  * and created a real mailbox at the wrong address. So the owner types `elsayed.ramdan` and the
  * domain is fixed: one less thing to mistype, and no path to a mailbox on another domain.
  *

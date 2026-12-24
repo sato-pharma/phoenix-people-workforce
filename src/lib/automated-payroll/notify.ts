@@ -57,14 +57,14 @@ const FINANCE_URL = "/admin/automated-payroll/finance";
 
 /**
  * Fixed To/Cc list for the Part-1-submitted-for-review email (owner request,
- * 2026-07-26): To Adel El Sayed (Financial Advisor) + Ahmed El Maraghy (Admin
- * Manager), Cc Anwar Gaweesh (CEO). Distinct from notifyPart1Ready's role-based
+ * 2026-07-26): To OF-0002 (Financial Advisor) + B-185 (Admin
+ * Manager), Cc the CEO (CEO). Distinct from notifyPart1Ready's role-based
  * fan-out below — this is one consolidated email with a specific To/Cc shape,
  * not a per-recipient milestone notice. HR_ID is the stable key; work_email is
  * resolved live so an address change never requires a code edit.
  */
-const PART1_REVIEW_TO_HR_IDS = ["OF-0002", "B-185"] as const; // Adel El Sayed, Ahmed El Maraghy
-const PART1_REVIEW_CC_HR_ID = "AA"; // Anwar Gaweesh
+const PART1_REVIEW_TO_HR_IDS = ["OF-0002", "B-185"] as const; // OF-0002, B-185
+const PART1_REVIEW_CC_HR_ID = "AA"; // The CEO
 
 async function resolveWorkEmail(hrId: string): Promise<string | null> {
   try {
@@ -150,7 +150,7 @@ export async function notifyPart1Ready(run: MonthlySalaryRun): Promise<void> {
 
 /**
  * Part 1 confirmed — a distinct, always-fired email to the two people who
- * execute the bank transfer, To Adel + Ahmed, Cc Anwar, saying HR has
+ * execute the bank transfer, To OF-0002 + B-185, Cc the CEO, saying HR has
  * submitted Part 1 for review. Additive to notifyPart1Ready above (the
  * broader CEO/Financial Advisor/Finance Manager milestone notice) — this one
  * has a fixed, named To/Cc shape the owner asked for explicitly, so it does

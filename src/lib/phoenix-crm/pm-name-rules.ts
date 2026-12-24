@@ -41,7 +41,7 @@ import {
  * accept 2 names"). This replaces the three-name rule of 2026-11-07 described above: a clinic doctor now
  * needs at least his first and last name. Everything that counted three — Add visit, the plan, the
  * validation door, Place checks, the line twins — asks this one number, so it can never disagree.
- * Measured the day he said it: the four Shorouk doctors on Nora Kamal's list were validated with two names
+ * Measured the day he said it: the four Shorouk doctors on PD-0030's list were validated with two names
  * each, and Add visit still asked her for a third.
  */
 export const DOCTOR_NAME_MIN_WORDS = 2;

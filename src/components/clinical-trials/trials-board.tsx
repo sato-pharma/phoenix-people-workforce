@@ -16,7 +16,7 @@ type Props = { data: ClinicalTrialsPage; basePath: string };
 const MAX_COUNTRIES = 4;
 const MAX_SITES = 4;
 
-function Mark({ children, tone }: { children: ReactNode; tone: "orange" | "slate" | "dark" }) {
+export function Mark({ children, tone }: { children: ReactNode; tone: "orange" | "slate" | "dark" }) {
   return (
     <span
       className={cn(

@@ -762,7 +762,7 @@ assumption, never the $95 alone.
 
 ### Four constraints, each one evidenced
 
-1. 🔴 **LINUX x86_64, NEVER WINDOWS — the day's most expensive lesson.** The `OMAR-GAWISH` runner was
+1. 🔴 **LINUX x86_64, NEVER WINDOWS — the day's most expensive lesson.** The `the owner` runner was
    Windows/X64 and failed **all three jobs in 18–30 seconds**, because every `run:` step here is bash
    and GitHub's default shell on Windows is PowerShell: `set -euo pipefail` becomes
    `Set-Variable : A parameter cannot be found that matches parameter name 'euo'`. A Railway container
@@ -795,7 +795,7 @@ Creating the Railway project and service is a **money move on a production surfa
 dashboard click**, per the standard `docs/devices/headwind-rustdesk.md` §4 sets: *a session prepares;
 it does not press.* What is ours is the last step only: flipping `CI_RUNNER` once the runner reads
 **Idle**, and reverting it the moment anything queues. 🔴 **Do not flip it while zero runners are
-registered** — since the `OMAR-GAWISH` deregistration there are none, and jobs do **not** fall back
+registered** — since the `the owner` deregistration there are none, and jobs do **not** fall back
 to GitHub's: `main` runs would queue for ever rather than fail, which under the production deploy
 gate means no deploy at all, silently, until Railway abandons it at the two-hour timeout.
 
@@ -1123,7 +1123,7 @@ pull request starts building, that test fails instead of answering NO VERDICT fo
    the runner first.**
 2. **Never on the owner's laptop.** `AGENTS.md` §5 records that the 16 GB machine already
    hard-freezes under a build plus a dev server. A CI runner there guarantees it.
-   🔴 **This happened.** On 2026-09-27 a runner named `OMAR-GAWISH` (`self-hosted, Windows, X64`)
+   🔴 **This happened.** On 2026-09-27 a runner named `the owner` (`self-hosted, Windows, X64`)
    was registered and online, and with `CI_RUNNER=self-hosted` it took the jobs — see rule 2b for
    what that did. Deregister it: `gh api -X DELETE repos/sato-pharma/phoenix-people-workforce/actions/runners/<id>`,
    and on the machine `cd C:\actions-runner && .\config.cmd remove`. A registered runner is not

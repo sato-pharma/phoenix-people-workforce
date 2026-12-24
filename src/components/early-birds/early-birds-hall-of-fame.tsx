@@ -10,7 +10,7 @@ import type { EarlyBirdsWinnerRecord } from "@/lib/early-birds/service";
 //
 // ─── THE 2026-09-18 REBUILD: NAMES COLLIDED, ON A DESKTOP SCREEN. ─────────────────────────────
 // The owner sent a screenshot of this band with four winners' names printed ON TOP OF each other —
-// "Hassan Mohamed Raffat Mohamed Elsherbiny" overlapping its neighbours twice over, unreadable. The
+// "B-158" overlapping its neighbours twice over, unreadable. The
 // mechanism was two classes one line apart: each winner sat in a FIXED `w-36`/`sm:w-40` column and
 // the name carried `whitespace-nowrap`, so a five-part Egyptian name (the normal case here, not the
 // long tail) rendered ~330px wide inside a 144px box and bled symmetrically into the columns either

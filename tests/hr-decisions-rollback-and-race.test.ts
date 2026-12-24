@@ -495,7 +495,7 @@ function vacationTables(atHr: boolean): Tables {
     employees: [
       { employment_status: "active", full_name: "Mona Adel Hassan", hr_id: "B-200", is_active: true, job_title: "Medical Representative", manager_hr_id: "B-118" },
       { employment_status: "active", full_name: "Karim Fathy", hr_id: "B-118", is_active: true, job_title: "District Manager" },
-      { employment_status: "active", full_name: "Omar Gawish", hr_id: "B-10", is_active: true, job_title: "HR Manager" },
+      { employment_status: "active", full_name: "Omayma Gaweesh", hr_id: "B-10", is_active: true, job_title: "HR Manager" },
       { employment_status: "active", full_name: "Second Admin", hr_id: "B-11", is_active: true, job_title: "System Administrator" },
     ],
     v2_vacation_approval_steps: [

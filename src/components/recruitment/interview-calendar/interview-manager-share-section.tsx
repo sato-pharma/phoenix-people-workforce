@@ -1,7 +1,6 @@
 "use client";
 
-// Share one interviewer's interviews with one manager — the owner, 2026-10-26: "choose Ali Muhammad
-// Ali and choose Zahra, the PDA Cairo district manager, and share. Only the interviews related to
+// Share one interviewer's interviews with one manager — the owner, 2026-10-26: "choose Ali CN-0015 and choose Zahra, the PDA Cairo district manager, and share. Only the interviews related to
 // them appear." Not the whole calendar: the manager sees only the interviews ticked here, view only,
 // with the CV. Phoenix pre-ticks the ones in the manager's line and region and says why for each;
 // the owner ticks or unticks the rest. The manager is told in Phoenix and on their phone.

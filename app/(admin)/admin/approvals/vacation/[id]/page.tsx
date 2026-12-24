@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 
+import { AegisDaysNotice } from "@/components/approvals-hub/aegis-days-notice";
 import { VacationRequestDetail } from "@/components/approvals-hub/vacation-request-detail";
 import {
+  getAegisDaysNoteForApprovalDetail,
   getEarlierWaitingMessageForApprovalDetail,
   getVacationApprovalDetail,
   getWhoElseIsOffForApprovalDetail,
@@ -25,7 +27,13 @@ export default async function AdminVacationApprovalDetailPage({ params }: { para
   return (
     <div className="space-y-5">
       <h1 className="sr-only">Leave request</h1>
-      <VacationRequestDetail detail={detail} backHref="/admin/approvals/vacation" whoElseIsOff={whoElseIsOff} earlierWaitingMessage={earlierWaitingMessage} />
+      <VacationRequestDetail
+        detail={detail}
+        backHref="/admin/approvals/vacation"
+        whoElseIsOff={whoElseIsOff}
+        earlierWaitingMessage={earlierWaitingMessage}
+        aegisDaysNotice={<AegisDaysNotice note={getAegisDaysNoteForApprovalDetail(access, detail)} />}
+      />
     </div>
   );
 }

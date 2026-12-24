@@ -43,7 +43,7 @@ export function isTypedEmailAddress(value: string): boolean {
  * Splits whatever was typed or pasted into addresses.
  *
  * Commas, semicolons, new lines and spaces all separate, and an Outlook paste
- * (`Omar Gawish <omar@satopharma.com>; …`) keeps only the part inside the angle brackets. Anything
+ * (`the owner <omar@satopharma.com>; …`) keeps only the part inside the angle brackets. Anything
  * that is not an address comes back in `invalid`, exactly as typed, so the screen can leave it in
  * the box for the sender to correct instead of dropping it without a word.
  */

@@ -16,7 +16,7 @@ import { CV_LOOKUP_MIN_LENGTH } from "../src/lib/recruitment/cv-lookup.ts";
 /**
  * CV LOOKUP — search-only CV access.
  *
- * The owner, 2026-09-30, about Yasmeena Elsafory (`HR-009`, HR Operations): "i want to make
+ * The owner, 2026-09-30, about HR-009 (`HR-009`, HR Operations): "i want to make
  * something that she can search the cvs in admin account and finds only what it search for i dont
  * want her to have access to all cvs."
  *

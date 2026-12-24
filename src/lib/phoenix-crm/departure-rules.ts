@@ -2,11 +2,11 @@
  * Phoenix CRM — has a person left by a given day. One rule, no I/O, for the places the sweep of 11 Nov 2026
  * found asking nobody:
  *
- *   - a manager's double or chain visit credited a seat's REP who had already left (14 visits: Omaima Wael 8,
- *     on Mahmoud Badawy's double visits of 3-4 Nov; Youssef Hesham 6 on 3 Oct). 🔴 The owner's ruling, 11 Nov
+ *   - a manager's double or chain visit credited a seat's REP who had already left (14 visits: AI-0009 8,
+ *     on AI-0007's double visits of 3-4 Nov; B-113 6 on 3 Oct). 🔴 The owner's ruling, 11 Nov
  *     2026: the visit is SHOWN and credited as it was entered, and the Visit Report marks the leaver
  *     "Resigned on <date>" (`leftLabel`) — never refused, never moved to the manager alone;
- *   - Phoenix CRM's notices went to people who had left (Emad Awad, Hana Abdelaziz, Omaima Wael, Youssef Hesham);
+ *   - Phoenix CRM's notices went to people who had left (CN-0010, B-110, AI-0009, B-113);
  *   - "Validate this customer again" went to whoever validated it, not to whoever holds the seat now.
  *
  * The last working date decides when there is one: the person worked THROUGH it, so has left only on a later

@@ -11,7 +11,7 @@
 //
 // 🔴 IT GOES OUT AS PHOENIX, ON THE OWNER'S BEHALF, AND SAYS SO. The mail server is cleared only for
 // send.satopharma.com: a From of omar.anwar@satopharma.com would be refused or filed as spam (owner chose
-// "Phoenix, replies to me" and "put omar.anwar@satopharma.com in the CC"). The From reads "Omar Gawish via
+// "Phoenix, replies to me" and "put omar.anwar@satopharma.com in the CC"). The From reads "the owner via
 // Phoenix Workforce", the Reply-To is his mailbox, and the letter says it is an automated email from the
 // system. The recipients are fixed here and never typed on the page.
 //
@@ -63,7 +63,7 @@ export function libanoMovementSubject(kind: LibanoMovementEmailKind, atIso: stri
   return `${SUBJECT_WORD[kind]} ${libanoEmailDay(atIso)}`;
 }
 
-/** "Omar Gawish via Phoenix Workforce <phoenix@send.satopharma.com>": the system's own cleared address, named for him. */
+/** "the owner via Phoenix Workforce <phoenix@send.satopharma.com>": the system's own cleared address, named for him. */
 export function libanoMovementFrom(systemAddress: string): string {
   const match = systemAddress.match(/<([^>]+)>/);
   const address = (match ? match[1] : systemAddress).trim();
@@ -116,7 +116,7 @@ export function buildLibanoMovementEmail(input: {
   const photoWords = additions && (input.photoCount ?? 0) > 0
     ? `${input.photoCount === 1 ? "Their personal photo is attached, named by the staff ID." : "Their personal photos are attached, each named by the staff ID."}`
     : "";
-  // One line when the file goes again (owner, 27 Nov 2026: "put one line: the photos are attached, and Nourhan's data").
+  // One line when the file goes again (owner, 27 Nov 2026: "put one line: the photos are attached, and AI-0037's data").
   const resendWords = additions ? libanoResendLine(input.resent, (input.photoCount ?? 0) > 0) : "";
   const closingWords = [resendWords || photoWords, "Please reply to confirm once it is done."].filter(Boolean).join(" ");
   // Exactly these words and no more (owner, 27 Nov 2026: "this is an automated email from Phoenix Workforce, Sato
@@ -184,7 +184,7 @@ export function buildLibanoMovementEmail(input: {
 
 /**
  * The one line a file sent again carries: "We are sending this again with the personal photos attached, each named by
- * the staff ID, and with Nourhan Abdelmoniem's father name, which was missing, now filled in from the national ID
+ * the staff ID, and with AI-0037's father name, which was missing, now filled in from the national ID
  * card." Empty when nobody on the file was sent before.
  */
 export function libanoResendLine(resent: { names: readonly string[]; fatherNameFilled: readonly string[] } | undefined, withPhotos: boolean): string {

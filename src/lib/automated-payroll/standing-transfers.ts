@@ -9,7 +9,7 @@ import { isNonEmployeePart } from "./types.ts";
 /**
  * STANDING TRANSFERS — part of an employee's salary paid to a non-employee, every month for a window.
  *
- * Owner request 2026-11-24: 1,500 EGP from each part of Omar Gawish's salary to Anwar Ibrahim Ahmed
+ * Owner request 2026-11-24: 1,500 EGP from each part of the owner's salary to the owner
  * Ibrahim Gaweesh on the Non-Employees list, "starting from november 2026 and 11 months ahead".
  *
  * One register row is one instalment of one transfer, and it does two things while the month is due:

@@ -7,24 +7,24 @@ import { pickReplyRecipient } from "../src/lib/deductions/reply-recipient.ts";
  * An HR reply on a deduction dispute reaches the employee even when the deduction was never
  * published (2026-11-24). Since 2026-11-13 an unpublished, uncleared deduction can be disputed, but
  * the reply's notice read the employee only off the active publication line, so two Super Admin
- * replies that day (Yassin Khalifa's and Ahmed Ashraf's, both unpublished November deductions) were
+ * replies that day (B-132's and B-143's, both unpublished November deductions) were
  * saved and logged "Deductions reply has no published line to address", and nobody was told.
  */
 export function runDeductionsReplyRecipientTests() {
   // The real shape of the 2026-11-24 case: no active line, the candidate names the employee.
   assert.deepEqual(
-    pickReplyRecipient(null, { employee_hr_id: "B-132", employee_name: "Yassin Samir Mohamed Ahmed Khalifa" }),
-    { employeeHrId: "B-132", source: "candidate", storedEmployeeName: "Yassin Samir Mohamed Ahmed Khalifa" },
+    pickReplyRecipient(null, { employee_hr_id: "B-132", employee_name: "Yehya Soad Merna Abdelnaser Khalaf" }),
+    { employeeHrId: "B-132", source: "candidate", storedEmployeeName: "Yehya Soad Merna Abdelnaser Khalaf" },
     "an unpublished deduction's reply is addressed to the employee on the deduction itself",
   );
 
   // A published line still wins — it is the row the portal shows the employee.
   assert.deepEqual(
     pickReplyRecipient(
-      { employee_hr_id: "B-143", employee_name: "Ahmed Ashraf" },
+      { employee_hr_id: "B-143", employee_name: "Abdelnaser Abdelaziz" },
       { employee_hr_id: "B-999", employee_name: "Someone Else" },
     ),
-    { employeeHrId: "B-143", source: "published_line", storedEmployeeName: "Ahmed Ashraf" },
+    { employeeHrId: "B-143", source: "published_line", storedEmployeeName: "Abdelnaser Abdelaziz" },
     "the active published line is preferred over the candidate",
   );
 

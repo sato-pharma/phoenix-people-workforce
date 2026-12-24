@@ -86,7 +86,7 @@ function candidate(input: {
 const META = {
   generatedAtIso: "2026-08-01T00:00:00Z",
   generatedByHrId: "AA-1",
-  generatedByName: "Omar Gawish",
+  generatedByName: "Omayma Gaweesh",
   monthKey: "2026-07",
 };
 

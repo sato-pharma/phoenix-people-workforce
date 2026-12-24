@@ -141,7 +141,7 @@ export function applyCardEdits(
  * before it"). A name that already carries the title is left as it is, so it never prints "Dr. Dr.".
  *
  * The title counts in every way people type it: "Dr.", "Dr", "Dr/", "Dr-" or "Dr:", with or without
- * a space after it, and "Doctor". A real employee asked for "Dr/ Mohamed Hamed Salem", which the
+ * a space after it, and "Doctor". A real employee asked for "Dr/ AI-0016", which the
  * first version read as untitled and printed "Dr. Dr/ …". "Drew" is a name, not a title.
  */
 export function withDoctorTitle(name: string): string {

@@ -1380,7 +1380,7 @@ export function PlansWorkspace({
   // straight to final_approved (service.ts decideEmployeePlan), so they must never populate
   // this decide queue even during the brief/legacy window a plan sits at manager_approved.
   //
-  // The one exception is the DMs reporting to Hany Saad: their second stage is decided by the
+  // The one exception is the DMs reporting to PD-0001: their second stage is decided by the
   // named second approver (second-approver.ts), so a plan resting at manager_approved under that
   // manager IS in that viewer's — and only that viewer's — review queue. The server enforces the
   // same identity in decideEmployeePlan (assertSecondApprover); this only decides what is listed.

@@ -1,16 +1,15 @@
 # A half the contract does not cover was never owed
 
-**Owner, 2026-10-12, 21:3x Cairo:** *"ahmed farag is part time he works pm only"*.
+**Owner, 2026-10-12, 21:3x Cairo:** *"[AI-0020] is part time he works pm only"*.
 
 He said it while reading the first run of the October half-day trace report, which had just listed
-five of Ahmed Farag's afternoons among its findings — each one as a morning he had failed to record.
+five of AI-0020's afternoons among its findings — each one as a morning he had failed to record.
 
 ## What the platform could not know
 
 `employees.contract_type` already existed, and the employee import already accepted
 **Full time · Semi-full time · Part time**. But across all 214 employee rows it held only
-`full time` (178) or null (36): **not one person in the company was recorded as part time**, Ahmed
-Farag included. His row said `full time`.
+`full time` (178) or null (36): **not one person in the company was recorded as part time**, AI-0020 included. His row said `full time`.
 
 So neither the deductions engine nor the report had any way to tell a contract from an absence, and
 `judgeHalfDay` read his missing morning as an unrecorded half on every working day he had. Its own
@@ -30,7 +29,7 @@ apart deliberately.
 
 `employees.work_half` — `full_day` (default) · `am_only` · `pm_only`, with a CHECK constraint.
 Applied to production and staging on 2026-10-12; all 214 existing rows took the default, so nothing
-changed behaviour on arrival. Ahmed Farag's row was then set to `contract_type = 'part time'` and
+changed behaviour on arrival. AI-0020's row was then set to `contract_type = 'part time'` and
 `work_half = 'pm_only'` on the owner's word above.
 
 `halfDayContractOf` normalizes what it reads (`"PM only"`, `"pm-ONLY"` → `pm_only`), and **anything
@@ -52,7 +51,7 @@ missing half computed
 whose own save time happens to fall in the missing half then comes back `cleared / morning_trace`:
 the day is not charged, so nothing looks wrong, but his afternoon has been credited with morning
 evidence that does not exist and he stays inside the witnessed group where nobody looks again.
-**Those were exactly five of Ahmed Farag's October afternoons.** Both halves of the gate are broken
+**Those were exactly five of AI-0020's October afternoons.** Both halves of the gate are broken
 on purpose in `tests/deductions-half-day.test.ts` and watched to fire — removing it raises
 *"a PM-only contract never owed the morning"*, moving it below the proofs raises *"a PM-only contract
 is read BEFORE any morning trace"*.
@@ -92,15 +91,15 @@ what the engine would raise — not a bill. The deductions screen is where a hal
 ## Still open
 
 The owner said there are **other** part-time people and that he will name them. The second was named
-on 17 December 2026: *"MOHAMED GAMAL GIZA CNS REP IS PART TIMER LIKE AHMED FARAG PART TIME PM ONLY"*.
-Mohamed Gamal (CN-0017, hired 1 December 2026) was set to `part time` and `pm_only` the same day; no
+on 17 December 2026: *"CN-0017 GIZA CNS REP IS PART TIMER LIKE AI-0020 PART TIME PM ONLY"*.
+CN-0017 (hired 1 December 2026) was set to `part time` and `pm_only` the same day; no
 deduction had been raised against him. `work_half` reads `full_day` for everyone else. How it is run:
 `docs/owner-operations-recipes.md`, "Make an employee part time, one half of the day". There is no edit screen for `work_half`: `contract_type` arrives through the employee
 import, and on his word the owner job `part-time` (`scripts/owner-ops.ts`, 17 December 2026) writes the two together.
 
 ## The morning visit KPI reads it too (owner, 17 December 2026)
 
-*"leave Ahmed Farag and Mohamed Gamal out of the morning visit KPI"*. Neither had ever logged a morning
+*"leave AI-0020 and CN-0017 out of the morning visit KPI"*. Neither had ever logged a morning
 visit, and both read 0% against 2 a day. Every board that holds a rep to that target now reads the same
 column and prints "Not asked" for a `pm_only` contract. The rule: `.claude/rules/crm-kpis.md`; the read:
 `src/lib/crm/pm-only-reps.ts`.

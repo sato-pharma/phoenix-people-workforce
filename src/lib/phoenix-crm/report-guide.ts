@@ -202,7 +202,7 @@ export const REPORT_GUIDE: Record<ReportSection, ReportEntry> = {
 
 /**
  * `managers` read by a PRODUCT or MARKETING manager, about HIMSELF (owner, 2026-10-07: the visits
- * Nada Abdullah filed with Ahmed SharafEldeen "are not appearing in his data"). That report's own
+ * B-91 filed with B-155 "are not appearing in his data"). That report's own
  * sentence says "each manager", because its rows are the managers above a team; his row is his own
  * and there is no team on it, so the sentence would be false of what he is looking at. One section,
  * two readers, two questions — and still ONE place either of them is written.

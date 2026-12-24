@@ -53,7 +53,7 @@ export function managerOwnVisitUuid(screenId: string): string {
  *    read from `phoenix_crm_countable_visits` like every calendar row, so an unapproved off-plan visit waits
  *    exactly as it waits on the rep's own row.
  *
- * 🔴 A REP'S OWN VISIT (owner, 2026-10-21: "make everyone's visits appear in details … exactly as Mina Farouk") is
+ * 🔴 A REP'S OWN VISIT (owner, 2026-10-21: "make everyone's visits appear in details … exactly as B-116") is
  *    the same countable row read from his side — every visit he logged, single or with a manager — and comes out
  *    as the same record (`source: "rep"`), so his day and a manager's are drawn by one table and one card.
  *

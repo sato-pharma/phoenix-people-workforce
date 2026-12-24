@@ -18,6 +18,7 @@ import { logError } from "@/lib/observability/log";
 import { forecastIsOffered } from "@/lib/phoenix-crm/daily-forecast";
 import { PLAN_EDIT_WAITING_STATUSES, type PlanEditStatus } from "@/lib/phoenix-crm/plan-edit-rules";
 import { managerChain, type OrgSeat } from "@/lib/phoenix-crm/scope";
+import type { TeamTelegram } from "@/lib/phoenix-crm/team-telegram";
 import { telegramCardOffered } from "@/lib/phoenix-crm/telegram-card";
 import {
   decidesTestWorld,
@@ -37,6 +38,7 @@ import { isDirectoryCompanyRole } from "@/lib/phoenix-crm/server/doctors";
 import { managerPlanReach } from "@/lib/phoenix-crm/server/manager-plan-reach";
 import { plansManagerWeekHere } from "@/lib/phoenix-crm/server/manager-plan-switch";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
+import { loadTeamTelegramOrNull } from "@/lib/phoenix-crm/server/team-telegram";
 import { describeTerritory, territoryPeople, type TerritorySummary } from "@/lib/phoenix-crm/server/territory";
 import { countVisitAsksWaitingForYou } from "@/lib/phoenix-crm/server/visit-asks";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
@@ -133,6 +135,11 @@ export type PhoenixCrmOverview = {
    */
   telegram: { connected: boolean } | null;
   /**
+   * A manager's own reps Telegram does not reach (owner, 24 Dec 2026; ../team-telegram.ts). Null for
+   * everybody else, a rep above all, and when it could not be read.
+   */
+  teamTelegram: TeamTelegram | null;
+  /**
    * The district manager's weekly plan (owner, 2026-10-16). `planner`: he plans his own week here — a DM
    * or acting DM seat whose team is live, a regional or national sales manager with a live team below
    * him, or a product manager (`plansManagerWeekHere`), which opens the Plan tab on his board.
@@ -143,7 +150,7 @@ export type PhoenixCrmOverview = {
   managerPlans: { planner: boolean; reads: "own" | "pick" } | null;
 };
 
-export type PhoenixCrmOverviewDetails = Pick<PhoenixCrmOverview, "waitingForYou" | "telegram">;
+export type PhoenixCrmOverviewDetails = Pick<PhoenixCrmOverview, "waitingForYou" | "telegram" | "teamTelegram">;
 export type PhoenixCrmOpeningOverview = Omit<PhoenixCrmOverview, keyof PhoenixCrmOverviewDetails> &
   Partial<PhoenixCrmOverviewDetails>;
 
@@ -260,7 +267,7 @@ async function loadOverviewDetails(viewer: PhoenixCrmViewer): Promise<PhoenixCrm
     isSfeManager: viewer.isSfeManager,
   });
 
-  const [requests, plans, managerEdits, sfeEdits, telegramConnected, visitAsks, offPlanVisits] =
+  const [requests, plans, managerEdits, sfeEdits, telegramConnected, visitAsks, offPlanVisits, teamTelegram] =
     await Promise.all([
       // The list requests at his own step — the reviewer's and the SFE's, summed by the one producer
       // (server/decision-queues.ts). An out-of-list visit's approval is one of these: the visit files
@@ -289,6 +296,8 @@ async function loadOverviewDetails(viewer: PhoenixCrmViewer): Promise<PhoenixCrm
       // The off-plan visits at his own step — the manager's on the territories he reviews, SFE's across
       // his scope, and both steps in the Super Admin's test world.
       countPhoenixCrmOffPlanVisitsWaitingForYou(decisionSeats),
+      // His reps without Telegram: a manager's alone, and never able to fail the page.
+      loadTeamTelegramOrNull(viewer),
     ]);
 
   return {
@@ -301,6 +310,7 @@ async function loadOverviewDetails(viewer: PhoenixCrmViewer): Promise<PhoenixCrm
       offPlanVisits,
     },
     telegram: telegramConnected === null ? null : { connected: telegramConnected },
+    teamTelegram,
   };
 }
 

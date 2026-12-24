@@ -19,7 +19,7 @@ import { composeResidenceFromHiringAddress } from "@/lib/hiring-pack/residence-a
 export function runHiringPackResidenceAddressTests() {
   // --- it composes the shape the import already writes -------------------------------------
 
-  // Hanan Safwat's real stored address is "ش التحرير - مركز ببا - بني سويف", with area
+  // AI-0012's real stored address is "ش التحرير - مركز ببا - بني سويف", with area
   // "مركز ببا" and city "بني سويف". A composed address must be indistinguishable from that, or
   // the two paths geocode differently and one of them reads as the odd one out.
   assert.deepEqual(

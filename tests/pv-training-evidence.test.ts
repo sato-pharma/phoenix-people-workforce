@@ -27,7 +27,7 @@ import {
  */
 export function runPvTrainingEvidenceTests() {
   // ── The door ──────────────────────────────────────────────────────────────────────────────────
-  assert.deepEqual([...PV_TRAINING_EVIDENCE_HR_IDS], ["A-3"], "only the QPPV, Dr. Samaa Mosaad (A-3), is named");
+  assert.deepEqual([...PV_TRAINING_EVIDENCE_HR_IDS], ["A-3"], "only the QPPV, Dr. Snagik Mai (A-3), is named");
   assert.equal(canOpenPvTrainingEvidence("A-3"), true);
   assert.equal(canOpenPvTrainingEvidence("a-3"), true, "production stores HR ids in mixed case");
   for (const refused of ["AB", "B-10", "AA", "A-14", "B-130", "", null, undefined]) {

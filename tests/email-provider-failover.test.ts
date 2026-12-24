@@ -203,7 +203,7 @@ export async function runEmailProviderFailoverTests() {
     const bodies: Record<string, Record<string, unknown>> = {};
     const twoMailboxes: PreparedEmail = {
       ...sampleEmail,
-      replyTo: "hr@satopharma.com, omar.anwar@satopharma.com",
+      replyTo: "hr@satopharma.com, omar.atta@satopharma.com",
     };
     try {
       process.env.RESEND_API_KEY = "re_test";
@@ -232,7 +232,7 @@ export async function runEmailProviderFailoverTests() {
 
     assert.deepEqual(
       bodies.resend?.reply_to,
-      ["hr@satopharma.com", "omar.anwar@satopharma.com"],
+      ["hr@satopharma.com", "omar.atta@satopharma.com"],
       "Resend must receive both reply-to mailboxes as an array",
     );
     assert.deepEqual(
@@ -243,7 +243,7 @@ export async function runEmailProviderFailoverTests() {
   }
 
   // 10) ACCEPTED, THEN FAILED. On 2026-09-28 Resend answered 200 with an id for every send from
-  //     13:00 Cairo and marked 52 of the next 56 `failed` — Norhan Gamal's job offer among them —
+  //     13:00 Cairo and marked 52 of the next 56 `failed` — AI-0025's job offer among them —
   //     while Phoenix recorded each as sent and never reached Brevo. A `failed` verdict after the
   //     200 must hand the SAME message to the backup, and the backup's id is what gets recorded.
   function checkingProvider(name: string, id: string, check: AcceptedSendCheck, calls: string[]): EmailProvider {
@@ -446,7 +446,7 @@ export async function runEmailProviderFailoverTests() {
       // THE NAME A READER SEES IS THE MESSAGE'S OWN (owner, 20 Nov 2026: "fix the naming of the pumped
       // emails"). A CEO letter and a Sato composer letter that overflow to Brevo borrow ONLY Brevo's
       // verified address; until then the full `Phoenix Workforce <…>` override replaced their name too.
-      for (const own of ["Anwar Gaweesh, Chief Executive Officer <ceo@send.satopharma.com>", "Sato Pharma HR <hrbp@send.satopharma.com>"]) {
+      for (const own of ["Atta Gehad, Chief Executive Officer <ceo@send.satopharma.com>", "Sato Pharma HR <hrbp@send.satopharma.com>"]) {
         requests.length = 0;
         await sendPreparedEmailWithFailover({ ...sampleEmail, from: own, module: null });
         assert.deepEqual(

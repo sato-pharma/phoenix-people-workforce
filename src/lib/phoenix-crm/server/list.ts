@@ -2733,7 +2733,7 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
       throw validationError(parsed.error);
     }
     // 🔴 A READING THE REP COULD NOT HAVE REACHED IS NEVER A CUSTOMER'S PLACE (owner, 2026-11-10,
-    // far-visit-safeguards.ts — Momen Fathy's Dr. Doria Darraz was saved 8.3 km off from an indoor Wi-Fi
+    // far-visit-safeguards.ts — PD-0005's Dr. Doria Darraz was saved 8.3 km off from an indoor Wi-Fi
     // guess, five minutes after his own visit in El Raml). The rep's own validation only; a manager
     // validating beside him keeps today's door, as his seating does above.
     const captured = {
@@ -3557,6 +3557,8 @@ export async function addPlace(
         await notifyValidationReviewWaiting({ customerName: added.customerName, seat, repHrId: viewer.hrId, reviewId: heldReviewId });
       }
     }
+    // The clinic is his on the other two lines as well (owner, 2026-12-24). A held one follows when it is approved.
+    if (!added.held) await shareAcrossLinesQuietly(added.customerId);
   });
   return added;
 }
@@ -4209,7 +4211,7 @@ export async function decideListRequest(
   // the SFE Manager since 2026-10-19. The check itself is long FINISHED by now — it runs at the
   // save — so the refusal says what it is waiting on and, to someone who can decide it, where: the
   // old "still being checked … once the check is finished" read as a lookup still running and sent
-  // Khaled Bedair back to wait on a decision that was his own (production, 2026-10-24).
+  // A-2 back to wait on a decision that was his own (production, 2026-10-24).
   const customerId = text(request.customer_id);
   // One rule with the card's `withPlaceCheckHolds`, so a card never offers the Approve this refuses. The
   // Administrator, who decides Place checks himself, approves through the hold (owner, 2026-11-27).

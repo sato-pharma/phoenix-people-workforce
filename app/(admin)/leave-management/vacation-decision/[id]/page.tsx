@@ -13,7 +13,9 @@ import {
   vacationDecisionFormProblem,
   vacationDecisionRetryPath,
 } from "@/lib/vacation/decision-form";
+import { loadAegisDaysNote } from "@/lib/vacation/aegis-days";
 import { loadWhoElseIsOff } from "@/lib/vacation/who-else-is-off";
+import { AegisDaysNotice } from "@/components/approvals-hub/aegis-days-notice";
 import { WhoElseIsOffPanel } from "@/components/approvals-hub/who-else-is-off-panel";
 import { EarlierWaitingNotice } from "@/components/approvals-hub/earlier-waiting-notice";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
@@ -123,6 +125,10 @@ export default async function VacationDecisionPage({
               <EarlierWaitingNotice message={data.earlierWaitingMessage} />
             </div>
           ) : null}
+
+          <div className="mt-5 empty:hidden">
+            <AegisDaysNotice note={loadAegisDaysNote(data.request)} />
+          </div>
 
           {whoElseIsOff ? (
             <div className="mt-5">

@@ -1630,7 +1630,7 @@ export function MobileOutstationWizard({
       // src/lib/outstation/service.ts) — so posting 0 makes the server's own fresh total the one
       // that is ever paid, rather than this wizard's `calculation`, which the guard above narrows
       // but can never fully guarantee is current (a response can still land between the check and
-      // the fetch below). That gap is exactly how request 99 (Dina Fadel, 2026-08-25) was paid 200
+      // the fetch below). That gap is exactly how request 99 (B-12, 2026-08-25) was paid 200
       // EGP short of its own expected total.
       const response = await fetch(endpoint, {
         body: JSON.stringify({

@@ -72,7 +72,7 @@ function formatDate(value: string | null) {
   }).format(new Date(`${value}T12:00:00Z`));
 }
 
-// The directory stores some names in capitals ("SAHAR EL GALLAD"). A name written wholly in capitals
+// The directory stores some names in capitals ("PD-0028"). A name written wholly in capitals
 // is shown in normal case; a name that already carries lower-case letters is left exactly as typed.
 function displayPersonName(value: string) {
   if (!/[A-Z]/.test(value) || /[a-z]/.test(value)) return value;

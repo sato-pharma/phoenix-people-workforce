@@ -425,7 +425,7 @@ export function resolveDoubleVisitAccessScope(
   // the line. Without this a GPM saw only their direct chain (≈30 of ≈1,900 line visits).
   //
   // A line OVERRIDE wins when one exists, read exactly as doctor coverage reads it (its `line`
-  // basis): some managers cover more than one line — Ahmed Sharaf (B-155) is recorded on Pedia and
+  // basis): some managers cover more than one line — B-155 is recorded on Pedia and
   // owns brands on Anti Infective too (owner, 2026-08-09) — and the employee record alone lost every
   // rep on his second line from this board (owner, 2026-10-20). The ladder above already runs over
   // the whole directory, so a second line's DSMs and RSMs are cut exactly like the first's.
@@ -727,8 +727,8 @@ export async function readListedDaysSharingSettledWeeks<Row extends { id: string
 // 🔴 BUT ONLY THROUGH THE SHARED WATERFALL, NEVER AS A BARE crm_id → hr_id LOOKUP (2026-10-26). A
 // mapping names who a CRM account belonged to, not who holds it today, and an account passes from a
 // leaver to the next hire on the same territory. Applied bare, the 2026-08-28 mapping of account
-// 1437 ("( Sohag 2 / A )") to Mostafa Khaled, who left on 30 Apr, kept crediting every double visit
-// with Mariam Younan, who has held that account since her 1 Oct hire, to him. So her District
+// 1437 ("( Sohag 2 / A )") to B-150, who left on 30 Apr, kept crediting every double visit
+// with AI-0023, who has held that account since her 1 Oct hire, to him. So her District
 // Manager's coverage card listed her as never double-visited while the probation watchlist beside it
 // read DV DONE from the same three visits. The waterfall (resolveEmployeeAttribution) scopes the
 // mapping to the label it was saved against and to the mapped person's own employment, so a reseated
@@ -1702,7 +1702,7 @@ export function buildExecutiveSummary(
 }
 
 // Per (double-visitor × MR) pair: visits + DISTINCT DAYS + span. Answers
-// "Saad Salama × Ahmed Ashraf = 29 visits in how many days?". Server analogue of the
+// "B-119 × B-143 = 29 visits in how many days?". Server analogue of the
 // client buildManagerProfile pair computation, used by the Excel export.
 export function buildManagerMrPairs(visitLog: DoubleVisitLogEntry[]): DoubleVisitManagerMrPair[] {
   type Acc = {

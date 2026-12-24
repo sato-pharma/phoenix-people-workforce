@@ -13,7 +13,7 @@ import {
 // Employee 360, Campaign vs Regular — owner rule 2026-09-21: "100% regular is the best case
 // scenario. If the campaign is declining and the regular is inclining, this is the best case."
 // The section used to hold every rep to a 71:29 "healthy band" and called anything under 15%
-// campaign "campaign-starved": Marian Samir, 91% regular with campaign falling from 100% to 1%
+// campaign "campaign-starved": B-142, 91% regular with campaign falling from 100% to 1%
 // over six months, read "Campaign-starved" in amber. And both campaign-share change indicators
 // coloured a RISE in campaign green.
 
@@ -55,7 +55,7 @@ export async function runEmployee360CampaignMixTests() {
   assert.ok(!("regularShare" in EMPLOYEE_360_BENCHMARKS), "there is no 'healthy band' to be held to");
 
   // ── the trend: campaign falling while regular rises is the best direction ──
-  const marian = campaignMixTrendOf([
+  const manar = campaignMixTrendOf([
     point("2026-02", 0, 33),
     point("2026-03", 60, 70),
     point("2026-04", 145, 39),
@@ -63,10 +63,10 @@ export async function runEmployee360CampaignMixTests() {
     point("2026-06", 331, 7),
     point("2026-07", 389, 4),
   ]);
-  assert.equal(marian?.direction, "improving", "Marian Samir: campaign 100% → 1%, the best direction");
-  assert.equal(marian?.fromMonth, "2026-02");
-  assert.equal(marian?.toMonth, "2026-07");
-  assert.equal(marian?.fromCampaignShare, 1);
+  assert.equal(manar?.direction, "improving", "Manar Soad: campaign 100% → 1%, the best direction");
+  assert.equal(manar?.fromMonth, "2026-02");
+  assert.equal(manar?.toMonth, "2026-07");
+  assert.equal(manar?.fromCampaignShare, 1);
 
   assert.equal(campaignMixTrendOf([point("2026-07", 90, 10), point("2026-08", 60, 40)])?.direction, "worsening", "campaign rising, regular falling");
   assert.equal(campaignMixTrendOf([point("2026-07", 90, 10), point("2026-08", 88, 12)])?.direction, "steady", "a two-point move is steady");
@@ -79,7 +79,7 @@ export async function runEmployee360CampaignMixTests() {
     "improving",
     "months with no productive visit are skipped at both ends",
   );
-  // A fragment of a month is not an end of the trend: Ragaa Mosaad's one-visit October read "Campaign rising" (55% → 100%).
+  // A fragment of a month is not an end of the trend: B-107's one-visit October read "Campaign rising" (55% → 100%).
   const ragaa = campaignMixTrendOf([point("2026-01", 45, 55), point("2026-09", 94, 6), point("2026-10", 0, 1)]);
   assert.equal(ragaa?.direction, "improving", "the trend ends at September, never at a one-visit October");
   assert.equal(ragaa?.toMonth, "2026-09");
@@ -120,7 +120,7 @@ export async function runEmployee360CampaignMixTests() {
   assert.equal(phoenixUnplanned.regularVisits, 1, "and a planned one stays regular");
 
   // The activity mix carries ONE row for the lane: an archive-day campaign visit (−8) joins Phoenix's unplanned
-  // visits under "Unplanned visit" — Samah Ashraf's page read "Campaign 138" beside "Unplanned visit 98" on 7 Nov.
+  // visits under "Unplanned visit" — AI-0018's page read "Campaign 138" beside "Unplanned visit 98" on 7 Nov.
   const mixed = summarizeVisits(
     [
       visit({ visit_date: "2026-09-01", visit_type: -8, visit_type_description: "Campaign" }),

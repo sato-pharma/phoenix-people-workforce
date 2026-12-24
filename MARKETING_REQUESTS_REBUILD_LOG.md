@@ -19,7 +19,7 @@ At **1440×900** the Rejected card's attribution line rendered as one line, no w
 ellipsis, no horizontal scroll — clean.
 
 At **375×812** the same line —
-`Rejected by Dr Anwar Gaweesh at CEO Approval · 11 Aug 2026, 14:23` — measured **2 visual lines**
+`Rejected by the CEO at CEO Approval · 11 Aug 2026, 14:23` — measured **2 visual lines**
 in a 253px content box at 11px font. That is a direct violation of the standing no-wrap/no-truncate
 rule, and since ellipsis is also banned, the fix had to be structural.
 

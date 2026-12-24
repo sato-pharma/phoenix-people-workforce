@@ -11,9 +11,9 @@
 //
 // PRODUCTION EVIDENCE (Supabase ozucdzovmcqvepbozvqf, `deductions_candidates` where
 // `source_system = 'dsm_no_record'` and `month_key = '2026-09'`): the rows created 2026-10-03 20:01
-// and 2026-10-06 03:40, 04:55, 23:35 and 23:40 UTC alternate. Dina Hamdy Fadel Mohamed Bdair,
-// Mohamed Alaa Eleiwa Abozaid and Nermeen Salah Abdelaty Abohussien were re-created and superseded
-// on alternate runs — their latest rows are superseded — while Sameh Shabaan El Hoseiny El Hoseiny
+// and 2026-10-06 03:40, 04:55, 23:35 and 23:40 UTC alternate. B-12,
+// PD-0012 and B-154 were re-created and superseded
+// on alternate runs — their latest rows are superseded — while B-117
 // flips the opposite way.
 //
 // THE EXCLUSION IS KEYED ON SOURCE SYSTEM, NEVER ON CATEGORY, because neither collector owns its

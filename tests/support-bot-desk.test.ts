@@ -35,7 +35,7 @@ import { SUPPORT_TEST_EXPECTED, SUPPORT_TEST_QUESTIONS, runSupportQuestionTest, 
 //      that their account is still active — and the desk never learns who from anything typed;
 //   3. a chat that goes to the owner is SAVED as his before the person is told so, and he is told once;
 //   4. details the bot asked for are his to read: no model sees them;
-//   5. when the desk itself fails, the person is told "Omar has it" only when that is true.
+//   5. when the desk itself fails, the person is told "the owner has it" only when that is true.
 //
 // Phase 2 (owner, 6 Dec 2026), pinned here in the same way:
 //   6. somebody who cannot open Phoenix is named ONLY by the six digits this desk emailed to their own
@@ -593,7 +593,7 @@ async function testWhatTheBotAnswersByItself() {
   assert.equal(linksSent(), linksSentBefore, "🔴 the link was not sent a second time: the answer that did not work is never repeated");
 
   // After "Something else", a question the bot can answer is answered by the bot — never handed over unread
-  // (owner, 6 Dec 2026: "when I was testing every question, it was looping it to Omar Gawish").
+  // (owner, 6 Dec 2026: "when I was testing every question, it was looping it to the owner").
   const elseWorld = makeWorld();
   assert.equal(await handleSupportBotUpdate(tapped("m:other"), elseWorld.ports), "answered");
   assert.equal(await handleSupportBotUpdate(tapped("h:else"), elseWorld.ports), "answered");
@@ -1378,7 +1378,7 @@ async function testAPersonCorrectsTheirOwnRecord() {
  * The owner's own 40 questions (7 Dec 2026: "try sending the support bot questions and see what happens"),
  * run whole through the desk by the same harness that sends them to the real model
  * (scripts/support-bot-question-test.ts). Here the label step is a stand-in that names each question's page,
- * so what is pinned is the DESK's half of his complaint ("every question was looping to Omar Gawish"): a
+ * so what is pinned is the DESK's half of his complaint ("every question was looping to the owner"): a
  * message the label step places is answered, never handed over, and nothing any of the 38 pages or the
  * everyday answers says breaks a rule. Whether the real model places them is the report's question
  * (docs/support-bot-question-test-2026-12.md), never this test's.
@@ -1713,7 +1713,7 @@ async function testTheAssistantStaysInItsLane() {
   assert.ok(!unread.log.includes("assistant:write"));
 }
 
-// "Either you answer him, or you help him, or you guide him, and the last thing, you make him talk to Omar Gawish."
+// "Either you answer him, or you help him, or you guide him, and the last thing, you make him talk to the owner."
 async function testTheAssistantGuidesARepThroughAnyPage() {
   const plan = findSupportGuide("crm_plan")!;
   const approve = (world: World, key: string) => {
@@ -1740,7 +1740,7 @@ Which week do you see at the top?` }], { rep: true });
   assert.equal(world.conversations[0]!.coach.stage, "assistant", "the next message is answered by the guide too");
   assert.ok(lastSent(world).text.includes(planLink));
 
-  // A page that cannot answer it: Omar Gawish, saved first, then the fixed text.
+  // A page that cannot answer it: the owner, saved first, then the fixed text.
   const stuck = makeWorld();
   approve(stuck, "crm_plan");
   withAssistant(stuck, [{ customerId: null, kind: "handover", reason: "unsolved" }], { rep: true });

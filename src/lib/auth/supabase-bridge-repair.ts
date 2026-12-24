@@ -47,7 +47,7 @@ export function shouldRepairSupabaseAuthBridge(input: {
  * by then; they sign in and work normally, with no Supabase session.
  *
  * Measured on production 23 Oct 2026: three `Failed to repair Supabase auth bridge.` rows at
- * 15:50:35, 15:50:45 and 15:51:03 Cairo, all one person (Aya Mohamed Abdelhamid Abdullah, PD-0004,
+ * 15:50:35, 15:50:45 and 15:51:03 Cairo, all one person (PD-0004, PD-0004,
  * Medical Representative), all three logins recorded `success: true`. Reported as redacted API
  * errors, they read as an outage in the one table used to judge whether production is healthy, and
  * they recur for as long as that password stands.

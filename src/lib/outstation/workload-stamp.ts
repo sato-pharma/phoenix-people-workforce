@@ -3,7 +3,7 @@
  *
  * Why it exists (owner, 2026-10-22: "fix the stale no-activity stamp"). A trip's AM · PM ·
  * Pharmacies figures are read from the CRM at the moment the departure photo lands — and a
- * manager usually takes that photo BEFORE he has typed the day's visits. Osama Mohamed El-said's
+ * manager usually takes that photo BEFORE he has typed the day's visits. PD-0014-said's
  * 7 Oct Assiut trip was stamped "no activity, 0 / 0" at 19:22 Cairo; his nine visits were saved
  * between 22:26 and 22:33 the same night. Nothing ever looked again: the workload gate already
  * read "complete", and the only repair (retryOutstationWorkloadCapture) accepts `pending_workload`
@@ -110,7 +110,7 @@ export function shouldRestampWorkload(
   live: { amWorkload: number; meetingDates?: readonly string[]; pharmacyWorkload: number; pmWorkload: number },
 ): boolean {
   if (storedWorkloadTotal(live) > storedWorkloadTotal(stored)) return true;
-  // A stamp of "no activity" taken before the day's meeting was saved (Weaam Gweed, 5 Oct 2026:
+  // A stamp of "no activity" taken before the day's meeting was saved (AI-0013, 5 Oct 2026:
   // stamped 13:09, the meeting saved 13:54). The figures stay as they are; only the verdict moves,
   // and only upward — from "no activity" to the meeting the CRM now holds.
   return String(stored.workloadMatchStatus ?? "") === "no_activity" && capturedWorkloadMatchStatus(live) === "matched";

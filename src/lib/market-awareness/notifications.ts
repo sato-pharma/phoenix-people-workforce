@@ -265,7 +265,7 @@ export function resolvePendingDecisionRecipients(input: {
  *
  * THIS IS THE ONE THAT WAS MISSING. The module shipped with an approvals inbox and no way for
  * anyone to learn there was something in it — two real requests sat untouched on 2026-09-07,
- * submitted at 09:52 and 09:56 Cairo, because nothing told Rasha or the CEO they existed. A queue
+ * submitted at 09:52 and 09:56 Cairo, because nothing told A-8 or the CEO they existed. A queue
  * nobody is sent to is a queue nobody reads.
  *
  * Addressed by SLOT at the group step and by ROLE at the CEO step, matching `canDecideStep`

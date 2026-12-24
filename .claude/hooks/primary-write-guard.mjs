@@ -401,7 +401,7 @@ function selftest() {
   check('claim: no file', claimOwner(null), null);
 
   const NOW = Date.parse('2026-09-18T12:00:00.000Z');
-  const lock = (fields) => JSON.stringify({ pid: 4242, host: 'Omar-Gawish', ...fields });
+  const lock = (fields) => JSON.stringify({ pid: 4242, host: 'laptop-one', ...fields });
   check('lock: refreshed ten minutes ago is live', liveLockHolder(lock({ sessionId: THEM, refreshedAt: '2026-09-18T11:50:00.000Z' }), NOW), THEM);
   check('lock: exactly two hours old is still live', liveLockHolder(lock({ sessionId: THEM, refreshedAt: '2026-09-18T10:00:00.000Z' }), NOW), THEM);
   check('lock: refreshed three hours ago belongs to nobody', liveLockHolder(lock({ sessionId: THEM, refreshedAt: '2026-09-18T09:00:00.000Z' }), NOW), null);

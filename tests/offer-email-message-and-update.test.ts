@@ -37,15 +37,15 @@ import type { OfferFields } from "../src/lib/offers/types.ts";
  */
 
 const FIELDS: OfferFields = {
-  candidateEmail: "samaa@example.com",
-  candidateName: "SAMAA SHALABY",
+  candidateEmail: "sanaa@example.com",
+  candidateName: "SANAA SHOKEIR",
   contractTerm: "One year, renewable",
   costOfLiving: 3500,
   dateOfIssue: "10 November 2026",
   reference: "SP-HR-MR-2026-090",
   reportsTo: "District Manager",
   roleSummary: "",
-  salutationName: "Dr SAMAA SHALABY",
+  salutationName: "Dr SANAA SHOKEIR",
   startDate: "1 December 2026",
   territory: "Delta 3",
   title: "Medical Representative",
@@ -55,8 +55,8 @@ const FIELDS: OfferFields = {
 
 export async function runOfferEmailMessageAndUpdateTests() {
   // ── 1. The message is plain text, tidied, capped ───────────────────────────────────────────────
-  assert.deepEqual(normalizeOfferEmailMessage("  \r\n Hello Samaa,\r\n\r\n\r\n\r\nWelcome aboard.  \r\n "), {
-    message: "Hello Samaa,\n\nWelcome aboard.",
+  assert.deepEqual(normalizeOfferEmailMessage("  \r\n Hello Sanaa,\r\n\r\n\r\n\r\nWelcome aboard.  \r\n "), {
+    message: "Hello Sanaa,\n\nWelcome aboard.",
     problem: null,
   });
   assert.deepEqual(normalizeOfferEmailMessage("   "), { message: null, problem: null }, "blank is no message");
@@ -66,17 +66,17 @@ export async function runOfferEmailMessageAndUpdateTests() {
 
   // ── 2. It prints at the TOP of the email body, escaped, and in the text part ──────────────────
   const blocks = defaultOfferBlocks();
-  const message = "Dear Samaa,\n\nWe are delighted. <script>alert(1)</script>\nSee you soon & welcome.";
+  const message = "Dear Sanaa,\n\nWe are delighted. <script>alert(1)</script>\nSee you soon & welcome.";
   const email = renderOfferEmail({ blocks, theme: {} }, FIELDS, { message });
   assert.ok(email.html.includes("We are delighted. &lt;script&gt;alert(1)&lt;/script&gt;<br>See you soon &amp; welcome."), "typed text prints as typed, never as markup");
   assert.ok(!email.html.includes("<script>"), "nothing HR types becomes a tag in a stranger's inbox");
   // Measured inside <body>: the document's own <title> also reads "Offer of Employment".
   const body = email.html.slice(email.html.indexOf("<body"));
-  const at = body.indexOf("Dear Samaa,");
+  const at = body.indexOf("Dear Sanaa,");
   const titleWords = String((blocks.find((block) => block.type === "title")?.props as { h1?: string } | undefined)?.h1 ?? "");
   assert.ok(at > -1 && titleWords && body.indexOf(titleWords) > at, "the message sits above the letter's first words");
-  assert.ok(email.text.includes("Dear Samaa,\n\nWe are delighted."), "the plain-text part carries the same words");
-  assert.ok(email.text.indexOf("Dear Samaa,") < email.text.indexOf(titleWords.toUpperCase()), "and in the same place");
+  assert.ok(email.text.includes("Dear Sanaa,\n\nWe are delighted."), "the plain-text part carries the same words");
+  assert.ok(email.text.indexOf("Dear Sanaa,") < email.text.indexOf(titleWords.toUpperCase()), "and in the same place");
   const plain = renderOfferEmail({ blocks, theme: {} }, FIELDS);
   assert.ok(!plain.html.includes("border-bottom:1px solid") || plain.html.length < email.html.length, "no message, no cover note");
 

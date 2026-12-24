@@ -99,7 +99,7 @@ These are the owner's own decisions, stated across many sessions. They are not s
   accounts he could have dismissed at a glance. The grammar is fixed: whatever sits between the
   brackets is the **area**, the single letter after the final `/` or `-` is the **line**, and a
   person's name — when present — sits **before** the bracket, styled `First.Last`
-  (`Mayar.Elmorsy ( Mahalla / E )`). Lines were renamed: **`E` was the antibacterial/anti-infective
+  (`<First>.<Last> ( Mahalla / E )`). Lines were renamed: **`E` was the antibacterial/anti-infective
   line and is now `A`; `F` was Pedia and is now `P`.** `A`, `C` and `P` are the live codes. **An
   account still ending in `/ E` or `/ F` is therefore an old-naming placeholder and must never be
   treated as an open question** — nobody will ever be hired into a retired line code. Keep and
@@ -111,7 +111,7 @@ These are the owner's own decisions, stated across many sessions. They are not s
   **unrecoverable from the CRM**: the admin erased it. Verified in production 2026-08-28 — all **8**
   old→new pairs succeed cleanly with **zero** overlap, the successor's first call landing 34 to 155
   days after the predecessor's last while the seat sits vacant (e.g. `( Mahalla / E )` last call
-  2026-03-11 → `Ashraf.Maged ( Mahalla / A )` first call 2026-04-14). Name-stripping is measurably
+  2026-03-11 → `<First>.<Last> ( Mahalla / A )` first call 2026-04-14). Name-stripping is measurably
   concentrated on the dead codes: **39%** of `E` and **38%** of `F` accounts have no name, against
   21–24% of `A`/`C`/`P`.
   **Cloning is safe; RENAMING is what corrupts numbers.** A clone gives each holder their own
@@ -284,7 +284,7 @@ the full account, under
   roles, and every other role still waits for a human. `nsm-outstation-expense-is-never-held`
 - 🔴 **An NSM's SAME-DAY RETURN outstation allowance is 300.** Owner rule 2026-09-03, given as
   the settlement of `OUTSTATION-31` — a data-quality hold that had sat unresolved because nothing in
-  the repository could derive the figure. The trip was Ali Mohamed Ali Elsayed (`A-12`, National
+  the repository could derive the figure. The trip was A-12 (National
   Sales Manager), Cairo to مركز طنطا by train on 2026-03-31, out and back the same day
   (`expense_date` = `to_date`). The legacy row carried `allowance = 300` with `travel_cost`,
   `meeting_amount` and `other_amount` all zero, yet `total = 240` — the components did not add up, so
@@ -296,7 +296,7 @@ the full account, under
   set this to `___` — three underscores — so that an employee generating an app password on their
   own mailbox could not tell what it was for; the monitor UI must never print the word Phoenix
   anywhere in that instruction. **Amended 2026-09-07: the name is now `imap`.** The owner hit it
-  himself while connecting his own mailbox (`omar.anwar@satopharma.com`) for a vacation-request
+  himself while connecting his own mailbox (`<the owner's address>`) for a vacation-request
   audit — **Yahoo/Turbify rejects an app-password name made only of underscores**, so the entry
   will not save. That made the rule unfollowable for every mailbox, not just his, and the UI stated
   it as *"three underscores — nothing else, no other label"*, so an employee obeying it literally
@@ -315,7 +315,7 @@ the full account, under
   `turbify-cannot-issue-app-passwords-centrally-owner-stays`
 
 - 🔒 **Scope runs downward only — an employee never sees his own manager, nor anyone at or above his
-  own rank.** Owner 2026-09-04, dictated: *"Rasha is the product... is the direct manager for Ahmed.
+  own rank.** Owner 2026-09-04, dictated: *"A-8 is the product... is the direct manager for B-155.
   Never an employee sees his direct manager. You see yourself and your scope down — downgrading, not
   upgrading."* Asked how far the cut should reach, he answered: *"remove dsms rsm and peer pms too."*
 
@@ -1109,13 +1109,13 @@ running month "just to see".
   - **HARD-BLOCK — `isCertainWholesalerVenue(name, code?, distributorCode?)`.** The unmistakable
     warehouses: a name containing مخزن (makhzan) or جملة (wholesale), the medicines trade phrase
     (لتجارة وتوزيع الأدوية…, via `matchesTradePhrase`), El Qema / QM (a wholesale-only distributor,
-    `isWholesaleOnlyDistributor`), the EPDA «م - » warehouse prefix (`matchedStorePrefixes`), the
+    `isWholesaleOnlyDistributor`), the EPDA م -  warehouse prefix (`matchedStorePrefixes`), the
     owner's named-wholesaler roster (`STORE_OVERRIDE_NAMES`), or a code-keyed store ruling
     (`isStoreOverride`). These are dropped from **every candidate picker** and **refused at every
     validation write path** with one shared message. Pharmacy protectors win first, so a real pharmacy
     named like a warehouse (مخزن الطرشوبى) is never blocked.
   - **FLAG — `suspectedWholesalerFlag(name)` / `suspectedWholesalerNote(name)`.** The ambiguous store
-    words on their own — a bare «X فارما / Pharma», الشركة, الجمعيه, تريد. A field venue branded
+    words on their own — a bare X فارما / Pharma, الشركة, الجمعيه, تريد. A field venue branded
     "Pharma" is often a **real retail pharmacy**, and the owner's standing rule is that a false
     positive must never *silently refuse* one. So these are **never** hard-blocked; the desk shows a
     visible "suspected wholesaler" warning and the human decides. The system flags, it never
@@ -1123,9 +1123,9 @@ running month "just to see".
 
   **Why مخزن and جملة live in the venue guard and not in `customer-channel.ts`.** The closing's rule is
   calibrated on distributor customer files and is deliberately conservative: it excludes bare جملة
-  («ايه ام جروب الجمله» was ruled a pharmacy there) and treats the **plural** مخازن as a government
+  (ايه ام جروب الجمله was ruled a pharmacy there) and treats the **plural** مخازن as a government
   depot — a "never a store" word, a protector. This guard is about field-visited **venues**, a
-  different population, where a venue literally named «مخزن X» or «X جملة» is a warehouse. The singular
+  different population, where a venue literally named مخزن X or X جملة is a warehouse. The singular
   مخزن and جملة are added **above** the shared primitives, never inside them; the government plural
   مخازن stays a protector, matched separately.
 
@@ -1138,7 +1138,7 @@ running month "just to see".
   **Blast radius on production (measured read-only, `ozucdzovmcqvepbozvqf`, 2026-09-22).** Direct
   orders: exactly **one** human-validated certain wholesaler — `مخزن نيو سيتي` (trusted + verified);
   the owner unwinds it on its own screen (nothing auto-un-validates). Marketing: **zero**
-  human-validated wholesalers — four certain trade-phrase names and three suspected «X فارما»/الجمعيه
+  human-validated wholesalers — four certain trade-phrase names and three suspected X فارما/الجمعيه
   names all carry only `system_validated` links (no human looked), so the guard simply blocks the
   certain ones going forward and flags the suspected ones. Pinned by
   `tests/wholesaler-venue-guard.test.ts`, wired as its own `runTest` line in `tests/run-tests.ts`.
@@ -1348,10 +1348,10 @@ doctors.
 
 **Both incidents were the right shop and the wrong number.**
 
-- **Samaa Shalaby, 2026-09-29** — typed Ibn Sina `443359` (احمد عبدالشافى, Haram/Faisal, Giza) and
+- **AI-0014, 2026-09-29** — typed Ibn Sina `443359` (احمد عبدالشافى, Haram/Faisal, Giza) and
   meant `442359` (اسعد جديدة, ناحية نشوة, الزقازيق). **One digit.** Her clinic and her pharmacy
   were **18 m** apart, both in Sharqia.
-- **Taha AboElftouh, 2026-09-23** — typed POS `1510270`, a real pharmacy in شربين، الدقهلية, while
+- **B-94, 2026-09-23** — typed POS `1510270`, a real pharmacy in شربين، الدقهلية, while
   standing at house 75 of his doctor's own street in 6th of October City, the doctor at 74.
   **59 m.** The right code was `0001575484`.
 
@@ -1363,7 +1363,7 @@ being caught at the one moment the rep could still fix it. Two things shipped th
    tier first then governorate, **nothing filtered out**. The right code now ranks first instead of
    being remembered. Ranking the governorate tier goes through the canonical `resolveGovernorate`,
    because Google answers in English and the reference import is in Arabic — a first attempt scored
-   Samaa's own correct capture as "elsewhere".
+   AI-0014's own correct capture as "elsewhere".
 2. **The 4 km hard block** — his own figure. A tighter proposal was put to him and he refused it in
    three words, *"no it block many"*, then chose 4 km from the options.
 
@@ -1397,15 +1397,15 @@ resolving a code by hand.
 `phx_resolve_marketing_pharmacy_codes` resolves a distributor code against the sales master **at the
 moment the rep saves**, and there is no path that revisits it. The verdict is frozen there.
 
-**Measured 2026-09-29.** Ibn Sina `421993` («صيدليات لايف - د/ احمد علي حسين», Kafr El-Dawwar):
+**Measured 2026-09-29.** Ibn Sina `421993` (صيدليات لايف - د/ احمد علي حسين, Kafr El-Dawwar):
 
 ```
 code row resolved   2026-08-24 12:34:50  ->  "unresolved"
 master learned it   2026-09-18 22:28:25      25 days LATER
 ```
 
-The rep's code was correct the whole time — the master holds `IS 421993` = «احمد على حسين»,
-«ش صلاح الدين مركزكفرالدوار», the same street he captured on. It simply read untrackable for a
+The rep's code was correct the whole time — the master holds `IS 421993` = احمد على حسين,
+ش صلاح الدين مركزكفرالدوار, the same street he captured on. It simply read untrackable for a
 month. Seven code rows were in that state, four of them inert import rows. **So any count of "codes
 whose sales cannot be traced" is inflated by rows that became traceable after their one resolution**
 — an earlier report of 16 was really 12, and reporting the raw number as a problem acts on an
@@ -1414,10 +1414,10 @@ artefact.
 **Three things a repair must not do.**
 
 1. 🔴 **Never mass re-resolve.** A code the master knows may belong to a *different* shop: `1536256`
-   («صيدلية زمزم») resolves to «ايمن فايز / المهندسين», so a blanket sweep would attach that capture
+   (صيدلية زمزم) resolves to ايمن فايز / المهندسين, so a blanket sweep would attach that capture
    to someone else's sales.
 2. 🔴 **Read `validation_notes` before touching a row — `unresolved` can be a signed human verdict.**
-   `0001570071` («خالد السيد موسى») carries Khaled Bedair's (SFE Manager, A-2) investigation of
+   `0001570071` (خالد السيد موسى) carries A-2's (SFE Manager, A-2) investigation of
    2026-08-26, proven with Pharma Overseas invoices `9114638229` and `9118278169`: the pharmacy has
    no 2026 trading, so the row is `manual_approved` / `unresolved` **deliberately**, and its area
    `D12` is retained on purpose because it describes the venue's GPS. Re-resolving it overwrites a
@@ -1458,7 +1458,7 @@ different blue entirely"* — which reads as a known deviation waiting to be tid
 ### Why the answer was no, and why that is right
 
 **The classic template reproduces a letter he SIGNED.** Its description in
-`builtin-templates.ts` is "the signed Dr Samaa letter". Its look is not an artefact of how the
+`builtin-templates.ts` is "the signed A-3 letter". Its look is not an artefact of how the
 code grew; it is a document that went out under his name and was accepted.
 
 **The executive template's navy bands ARE its design.** It is described as "the Ultra Premium
@@ -2227,7 +2227,7 @@ the trim — so the trim removes bytes from the auto-loaded file and removes no 
 ### AGENTS.md §4, line 386 as it stood on 2026-09-07
 
 - 🔴 **THE SYSTEM NEVER AUTO-APPROVES A PLAN — a DM's weekly plan is submit → NSM (or RSM if applicable) → HR acknowledge, with NO CEO stage.** Owner 2026-09-05, asked and answered twice: *"the system never auto approve a plan"*, then *"in district managers plan remove the step of ceo approval make it nsm or rsm if applicable then the hr ack"*. He was offered a SYSTEM ACTOR for the step and **rejected the premise** — the objection is the approval EXISTING, not its label. So `SYSTEM-AUTO-HR-ACK` on the ACKNOWLEDGEMENT stays, while a system-signed APPROVAL is forbidden; a session reading only "drop the CEO" will re-add a cascade and believe it complies. **Never implement "skip a stage" by writing a decision row FOR the skipped stage — let the transition carry it.** The cascade wrote a second `ceo_approve` ~0.1s later under the approving MANAGER's own identity, so three NSMs appeared to have approved as the CEO. **A DM plan now carries NO `ceo_approve` row AT ALL — all 50 deleted from PRODUCTION, in TWO passes: 42 machine rows 09-05, then the 8 GENUINE human ones 09-06 on his "remove the 8 too". Pre-images `plan_audit_backup_20260905.dm_fabricated_ceo_approve` (42) and `.dm_human_ceo_approve` (8). After: `ceo_approve` on DM plans 0, DM plans with NO approval left 0, `manager_approve` unchanged 50, non-DM `ceo_approve` untouched 55 — the CEO stage still works for every other role. Do NOT undo, and do NOT read a DM plan's missing CEO row as data loss.** ⚠ The 50 were NEVER one population: 42 machine (sub-second, same actor as the manager approval), **7 genuine Super Admin decisions made 7–18 HOURS later**, and 1 genuine CEO — so classify by GAP and ACTOR before any sweep. They were removed in TWO passes for that reason — the machine rows on evidence, the human rows only on his explicit say-so: **never delete a human decision on the same predicate that catches a fabricated one.** `the-system-never-auto-approves-a-plan`
-- 🔴 **THE ONE DM CHAIN WITH A REAL SECOND STAGE — the DMs reporting to Hany Saad (`PD-0001`): submit → Hany → Ali Mohamed Ali Elsayed (`A-12`, NSM) → HR auto-acknowledge.** Owner 2026-09-20, with Ali able to read those DMs' plans at every status and period, history included. It is policy data in `src/lib/workforce/plan-second-approver.ts` (re-exported by `src/lib/weekly-planning/second-approver.ts`; the district manager's Phoenix CRM week reads the same entry), keyed by the MANAGER (add another manager there, never compare ids inline). No migration: the stage rides `manager_approved → final_approved` (the `ceo_approve/return/reject` actions), and the decide RPC never checks the actor, so the application gates it on Ali's IDENTITY (`assertSecondApprover`), not on `weekly_plans:approve`. The manager stage no longer passes `p_bypass_ceo` for these plans, so a Hany-DM plan cannot skip Ali; the CEO has NO turn on them (his pending count and export exclude them). The header's `ceo_decision_*` columns then hold ALI's real decision (`resolvePlanCeoDecision` shows it only when he wrote it). Every OTHER DM plan is unchanged — the rule above stands. Pinned by `tests/dm-plan-second-approver.test.ts`.
+- 🔴 **THE ONE DM CHAIN WITH A REAL SECOND STAGE — the DMs reporting to PD-0001: submit → PD-0001 → A-12 (NSM) → HR auto-acknowledge.** Owner 2026-09-20, with A-12 able to read those DMs' plans at every status and period, history included. It is policy data in `src/lib/workforce/plan-second-approver.ts` (re-exported by `src/lib/weekly-planning/second-approver.ts`; the district manager's Phoenix CRM week reads the same entry), keyed by the MANAGER (add another manager there, never compare ids inline). No migration: the stage rides `manager_approved → final_approved` (the `ceo_approve/return/reject` actions), and the decide RPC never checks the actor, so the application gates it on A-12's IDENTITY (`assertSecondApprover`), not on `weekly_plans:approve`. The manager stage no longer passes `p_bypass_ceo` for these plans, so a PD-0001-DM plan cannot skip A-12; the CEO has NO turn on them (his pending count and export exclude them). The header's `ceo_decision_*` columns then hold A-12's real decision (`resolvePlanCeoDecision` shows it only when he wrote it). Every OTHER DM plan is unchanged — the rule above stands. Pinned by `tests/dm-plan-second-approver.test.ts`.
 
 ### AGENTS.md §4, line 397 as it stood on 2026-09-07
 
@@ -2676,8 +2676,7 @@ as already decided or not yet built can never fill a capped read and hide newer 
 
 ### 5. Live weeks, calendar months and releases in rounds — owner, 2026-09-17
 
-He reported the review as "not calculating deduction correct and not up to date", and asked for Nahed
-Hattab's fingerprint deduction from 1 September. The per-day figures were right; the weeks were not.
+He reported the review as "not calculating deduction correct and not up to date", and asked for A-10's fingerprint deduction from 1 September. The per-day figures were right; the weeks were not.
 There were four causes:
 
 - A week was built once, at 06:23 Cairo on the morning after it closed. That is hours before that
@@ -3342,7 +3341,7 @@ An audit of Reps List, Reps Plans, KPIs and their related screens for Medical Re
 His words: "100% regular is the best case scenario. If the campaign is declining and the regular is inclining, this is the best case scenario."
 
 ### The defect it corrected
-Employee 360's Campaign vs Regular section held every rep to a 71:29 "healthy band" and flagged anything under 15% campaign as "Campaign-starved" (and over 45% as "Regular-neglect"). Marian Samir, 91% regular with campaign falling from 100% in February to 1% by July, read "Campaign-starved" in amber. The period-over-period chip and the before/after row both coloured a RISE in campaign share green.
+Employee 360's Campaign vs Regular section held every rep to a 71:29 "healthy band" and flagged anything under 15% campaign as "Campaign-starved" (and over 45% as "Regular-neglect"). B-142, 91% regular with campaign falling from 100% in February to 1% by July, read "Campaign-starved" in amber. The period-over-period chip and the before/after row both coloured a RISE in campaign share green.
 
 ### The rule, as built (PR after #4177)
 - **Verdict** (`campaignMixVerdictOf`): 0% campaign is "All regular · the best case"; under 50% is "Mostly regular"; 50% or more is "Campaign-heavy", the same line the KPIs board's `campaign-heavy` flag uses (`kpis-filters.ts`). No floor.
@@ -3911,7 +3910,7 @@ of day buttons, the same square buttons as the Week and the Day pickers — beli
   and Grade became native dropdowns beside Brick and Speciality; Week and Day stay buttons.
 - **No more take-back — a request instead.** *"REQUEST TO EDIT FROM DISTRICT MANAGER APPROVAL THEN SFE
   THE HR ACKNOWLEDGEMENT WITH EMAILS IN APP AND TELEGRAM FOR EVERY STEP."* Asked who HR is, he answered
-  **himself** (Omar Gawish, B-10); asked when the week opens, **only after HR acknowledges**; asked who
+  **himself** (the owner); asked when the week opens, **only after HR acknowledges**; asked who
   is told, **the next approver, the rep, the district manager and SFE**; asked whether the rep writes a
   reason, **"No, just the button."** One refusal ends it (a note is required, the rep reads it); a vacant
   manager chain starts at SFE; a request whose week passes is closed as expired.
@@ -4080,7 +4079,7 @@ payout record" — so the live reading is the one that answers the question bein
 
 ## An offer letter with no candidate behind it is not a gap — owner ruling, 2026-09-28
 
-His words: *"leave Esraa Awad and Taha Sheeba without ATS records"*.
+His words: *"leave PD-0017 and PD-0018 without ATS records"*.
 
 ### What was measured, and put to him
 
@@ -4088,10 +4087,9 @@ His words: *"leave Esraa Awad and Taha Sheeba without ATS records"*.
 question was the remainder. Measured across all 27 production letters rather than the two that had
 been spotted:
 
-- **11 letters point at nobody**, because **nine people never entered the ATS at all** — Alaa Mohsen
-  (three copies of one letter), Esraa Fotouh Mosaad, Mery Shenouda, Noha Farraj, Rehab Samir, El Sayed
-  Rady, the owner's own Sheraton test letter, and the two below.
-- **Two of those nine are active employees**: **Esraa Awad Hemida** and **Taha Sheeba Alhammed**, both
+- **11 letters point at nobody**, because **nine people never entered the ATS at all** — five
+  people never hired (one of them holding three copies of one letter), PD-0023, the owner's own Sheraton test letter, and the two below.
+- **Two of those nine are active employees**: **PD-0017** and **PD-0018**, both
   Medical Representatives hired **01/10** on **accepted** letters. They were seated without passing
   through recruitment.
 
@@ -4263,12 +4261,12 @@ offline **WORK** — the CRM outbox — is untouched.
 
 ## The probation Day 30 / 60 / 75 emails — owner rulings, 2026-09-29
 
-**The rule.** They go to **Yasmeena Elsafory (`HR-009`, HR Generalist)** alone, with **Omar Gawish
+**The rule.** They go to **HR-009 (HR Generalist)** alone, with **The owner
 (`B-10`) on BCC** — his words: *"make probation module send the probation emails to yasmeena el
 safory only cc omar.anwar after 30 and 60 and 75 days"*, then *"to her only bccc omar.anwar"*. BCC,
 not CC, so hers is the only address the delivered mail shows.
 
-**Changed 2026-10-20: to Omar Gawish (`B-10`) alone, no BCC and no CC.** That day Yasmeena moved
+**Changed 2026-10-20: to the owner alone, no BCC and no CC.** That day HR-009 moved
 to a seat of her own (the role key `HR Administration`, shown as HR Operations Specialist), the HR
 Generalist seat was left open for a future hire, and asked who receives the milestones now he
 picked *"To you only"*. Two things kept the change from re-sending anything:
@@ -4288,7 +4286,7 @@ The rest of this section is the account as it stood on 2026-09-29.
 
 **What was there before.** Nothing. The sweep was unwired on 2026-08-02 (#1624) and its module
 deleted (#1626); the version that existed fanned out to ~8 stakeholders per milestone (CEO + HR + DM
-+ NSM + SFE + the evaluator), which is what he cut. And Yasmeena had received **none** of the 334
++ NSM + SFE + the evaluator), which is what he cut. And HR-009 had received **none** of the 334
 historical milestone deliveries — every one went to the CEO, the owner and the manager chain, and
 `HR-009` is absent from that table entirely.
 
@@ -4301,11 +4299,11 @@ do not re-enable" is about that policy, not these three.**
 
 **The catch-up: asked for, held, released — all on 2026-09-29.** *"backfill any missings to her
 now"*, then *"backfill to her only the current probations"*, then *"skip sending"* while he corrected
-her own address (`yasmeen.elsafory@` → `yasmeena.elsafory@satopharma.com`, 12:18 Cairo), then
+her own address (`yasmeen.elsafory@` → `<HR-009's address>`, 12:18 Cairo), then
 *"release the held probation milestones"*. A start-date constant held it in between and was REMOVED
 on release rather than moved back — a dormant second cutoff beside the 2026-07-17 fresh start would
-read as a live gate to whoever found it next. Released: **8 milestones, 6 people** — Mohamed Khaled,
-Omayma Wael, Hanan Safwat and Adel Srour (Day 30); Mahmoud Abdelreheem and Gannatallah Amer (Day 30
+read as a live gate to whoever found it next. Released: **8 milestones, 6 people** — AI-0011,
+PD-0039, AI-0012 and CN-0006 (Day 30); AI-0005 and B-165 (Day 30
 and Day 60).
 
 **Due = crossed AND still on probation**, not a grace window. The retired fan-out fired only within
@@ -4329,7 +4327,7 @@ email.
 
 **The address is resolved live** from `employees.work_email` at send time, so a mailbox correction
 needs no deploy. **Nobody else can reach the envelope:** both manager-CC enrichment paths fire only
-when the SUBJECT is the primary To, and the To here is always Yasmeena.
+when the SUBJECT is the primary To, and the To here is always HR-009.
 
 **Left open, twice reported and not acted on:** 10 probation cases sit at day 102–152 still marked
 `active` with no decision recorded, and 4 people in the 30–90 day band have already left (three
@@ -4339,12 +4337,12 @@ resigned, one terminated) yet still hold active cases.
 `tests/probation-milestone-emails.test.ts`.
 
 
-## Yasmeena is informed of every AV, and her landing page names who is off — owner, 2026-09-29
+## HR-009 is informed of every AV, and her landing page names who is off — owner, 2026-09-29
 
 ### What he said
 
 *"in any av request on phx make yasmeena informed and make on her landing page appear on a vacation
-today."* Two instructions in one sentence, about the same seat: Yasmeena Elsafory, `HR-009`, HR
+today."* Two instructions in one sentence, about the same seat: HR-009, HR
 Operations — the seat that administers attendance and leave.
 
 ### Changed 2026-10-20: the notice follows the SEAT, and the Super Admin stands in while it is empty
@@ -4387,7 +4385,7 @@ dispatch function and nothing else:
   was a judgement call waiting on him. He answered the next day, so the email is now his instruction;
   removing a channel from the set needs his word exactly as adding one did. **Pass no `email` block:**
   `recipientHrId` alone makes the notification layer resolve her own work address
-  (`yasmeena.elsafory@satopharma.com`) and set `recipientMode: "candidate"`, and record
+  (`<HR-009's address>`) and set `recipientMode: "candidate"`, and record
   `recipientAddressUnresolved` when it cannot. An empty `recipients` is the trap — the `general`
   policy's own recipient mode is the shared `hr_notifications` inbox, so a mailbox stands in for the
   person and the send is still logged a success. Module `vacation` maps to the `general` email type,
@@ -4542,7 +4540,7 @@ signing it.
   watermark and foot) and adds a two-weight title, the holder's details, the period in figures, and
   three signing boxes.
 - **The Arabic words are the template's, unchanged** - every sentence, heading and label is still read
-  from `experience-certificate-v1` in `hr-paper-text.ts`, including «السيد / السيدة المبيّنة بياناته».
+  from `experience-certificate-v1` in `hr-paper-text.ts`, including السيد / السيدة المبيّنة بياناته.
 - **The three signing boxes print BLANK** - name and title, signature, company stamp. No name, no
   signature and no seal is drawn into them. His signature file never enters the repository.
 - `PREMIUM_DRESS.hrPapers` is unchanged: the Arabic certificate wears the design through its own
@@ -4717,8 +4715,8 @@ with a `pay_date` on the same area id: **82 rep × request pairs admitted, 46 of
 line's campaign, reaching 28 of the 72 active reps.**
 
 His own case is the narrowest possible demonstration. `D15` is held by exactly one active rep,
-**B-158 Hassan Elsherbiny, Pedia**; its only request with a pay date is
-`MKT-REQ-20260831-393D40C7`, raised by **B-120 Mahmoud ElHassanin, the CNS District Sales Manager**,
+**B-158, Pedia**; its only request with a pay date is
+`MKT-REQ-20260831-393D40C7`, raised by **B-120, the CNS District Sales Manager**,
 promoting a CNS product. His own Pedia DM (**B-154**) had raised nothing there — so the single row on
 his tracker was another line's money. `D14` is the same shape with three reps on three lines
 (`AI-0020` Anti Infective, `B-145` CNS, `B-170` Pedia): both the CNS and the Pedia campaign there were
@@ -5099,7 +5097,7 @@ The hook is in `.claude/rules/phoenix-crm.md`. This is the account.
 
 ### What happened
 
-Hassan Elsherbiny (Pedia, El Mahalla) reported that he "visited pharmacies and submitted them but
+B-158 (Pedia, El Mahalla) reported that he "visited pharmacies and submitted them but
 they appear as not visited at all". Measured on production the same afternoon: **no rep had EVER
 saved a `list_type = 'Pharmacy'` visit.** The 2026-10-02 rules above lived in
 `pharmacy-call-rules.ts` and were wired to no screen, and 568 of the 570 imported pharmacies were
@@ -5117,7 +5115,7 @@ visits, and the pharmacy's own page went on reading "Not visited this month".
    fixing."*
 
 The data half was done first: 11 pharmacy visits filed through `phoenix_crm_admin_enter_visit` for
-Hassan, Khaled Saeid, Radwa and Sara (four of the pharmacies were new and joined their lists), and
+B-158, B-170, B-145 and B-126 (four of the pharmacies were new and joined their lists), and
 `20261003174346` made `phoenix_crm_countable_visits.customer_validated` true for every pharmacy.
 
 ### The fix
@@ -5152,7 +5150,7 @@ It keeps the doctor's products because `phoenix_crm_visits_products` requires on
 ### One box, two pharmacies — the same evening
 
 He asked: *"fix a doctor visit that names two pharmacies in one box"*. Measured on production that
-evening: three of the doctor visits that named a pharmacy named TWO, all Mohamed Salem's (Pedia), all
+evening: three of the doctor visits that named a pharmacy named TWO, all B-100's (Pedia), all
 with the Arabic comma — "صيدليه التهامي، صيدليه الرحمه", "صيدليه الوكيل ،صيدليه الكوانيني" and
 "كوانيني ،الوكيل". The whole box was matched as ONE name: the first found only التهامي, the second
 half-matched two pharmacies and filed nothing, the third filed الوكيل under both names; and the day's
@@ -5720,8 +5718,8 @@ cannot be reverted quietly) and `tests/phoenix-crm-daily-digest.test.ts`.
 
 Found on **Delta (1)'s go-live morning**, and found by him, not by a test. Walking the board for the
 region that went live that Saturday turned up one rep with no plan for the live week —
-**Ragaa Mosaad Mahmoud Ahmed Shabaan**, Anti Infective D16 — and the board listed her for it. His
-answer was one line: *"RAGAA IS SICK LEAVE"*.
+**B-107**, Anti Infective D16 — and the board listed her for it. His
+answer was one line: *"B-107 IS SICK LEAVE"*.
 
 **Two separate things were wrong, and only one of them was code.**
 
@@ -6126,7 +6124,7 @@ thread. Memory: `never-put-his-physical-actions-in-the-next-step-box`.
 
 *"Very important task to be prioritized now. Every rep submit visit on Phoenix CRM … only the first
 visit for each medical rep … his district manager, his national sales manager and the SFE goes to them
-an email and Omar in the BCC. Example: Aya Ibrahim submitted her first visit at the account and its
+an email and the owner in the BCC. Example: B-7 submitted her first visit at the account and its
 name, and the time the visit was submitted in."*
 
 **Why he asked for it on this day.** Measured the same morning: `phoenix_crm_visits` held **7 rows, all
@@ -6144,7 +6142,7 @@ read failed, is a message about a real person that cannot be recalled.
 | the Pedia RSM (added the same day) | every other occupied manager seat in the chain | See the correction below — the rule is the TIER, so the whole chain is addressed and no tier is enumerated. |
 | his national sales manager | the chain's `NSM` seat, which the chain already includes | Each line has exactly one, and all three are occupied — Anti Infective `AI-0008`, CNS `B-122`, Pedia `A-12`. |
 | the SFE | `sfeManagerHrIds()` | The SFE Manager is a ROLE with no seat in the organogram, read from the accounts — the same list the plan edit's SFE step and the daily approval nudge already use. |
-| Omar in the BCC | **nothing in the module** | `sendPhoenixEmail` already puts `ADMIN_STANDING_EMAIL` on the BCC of EVERY email the system sends. Wiring a copy here would send him two. |
+| The owner in the BCC | **nothing in the module** | `sendPhoenixEmail` already puts `ADMIN_STANDING_EMAIL` on the BCC of EVERY email the system sends. Wiring a copy here would send him two. |
 
 **🔴 THE REGIONAL MANAGER WAS LEFT OFF FIRST, AND THE OWNER CORRECTED IT THE SAME DAY.** He had named
 three people, so the first shipped version addressed exactly those three and said so; he answered *"add
@@ -6152,7 +6150,7 @@ the Pedia RSM to the first-visit email"*, and `firstVisitDeliveries` now address
 entire**.
 
 **🔴 AND THE SEAT IS NOT WHERE THIS DOC FIRST SAID IT WAS.** The company's one regional seat
-(`SEAT-PED-RSM`, `PD-0001` Hany Saad) is labelled *"PEDIA RSM (Alex-BHR, Delta (1), Delta (2))"* and
+(`SEAT-PED-RSM`, PD-0001) is labelled *"PEDIA RSM (Alex-BHR, Delta (1), Delta (2))"* and
 covers exactly those three regions — **17 rep seats, 13 occupied**, measured 2026-10-03. **Pedia Upper
 Egypt 1 sits straight under the NSM** and has no regional manager at all, so the first write-up of this
 rule — and #5198's own PR body — named the wrong chain. It matters in his favour: **Delta (1) is the
@@ -6468,12 +6466,12 @@ milestone card's `polishPortraitDataUri` grades it — at 640px, since the card 
 the pixels. No readable photo is the monogram plate, never a failed card.
 
 **The name is the banner's signature** (`signatureNameFor`, `src/lib/employee-portal/signature-name.ts`):
-three parts or more cut the middle to its initial, "Hager N. Abdelmaged". The banner's copy lives inside
+three parts or more cut the middle to its initial, "First N. Lastname". The banner's copy lives inside
 the locked component, so the test pins BOTH copies — a change to one without the other fails it.
 
 **Built for the longest real values, measured off production that day** (76 reps): area "Dokki -
 Mohandseen - Bolak", line "Anti Infective", title "Senior Medical Representative", signature names from
-"Amr M. Gbr" to "Esraa F. Al-Shandalati". Three defects the stress renders caught before he saw anything:
+"the shortest name" to "the longest name". Three defects the stress renders caught before he saw anything:
 - **Equal thirds broke "MONTHS CLOSED" onto two lines** and dropped its value below the others; with a
   long area the facts then ran under the footer, and the 8px achievement bar — a flex item — was squeezed
   to nothing, leaving only its 100% tick. Facts are label/value rows now, nothing in the column shrinks,
@@ -6668,7 +6666,7 @@ other rep that morning read between 3.6 and 19.8 m.
 The evening's widening answered the opposite failure, and it was measured, not argued.
 `phoenix_crm_refused_readings` (shipped the same evening, PR #5262) was live for **half an hour**
 when it recorded **nine refusals in 67 seconds** — 21:30:29 to 21:31:36 Cairo — from one rep,
-Hassan Elsherbiny, all `place`, all `rough`:
+B-158, all `place`, all `rough`:
 
 | Time (Cairo) | Pin | Photo | Line then |
 | --- | --- | --- | --- |
@@ -6763,7 +6761,7 @@ that gap cost a whole day twice over:
 | Rep | What happened | What it left behind |
 | --- | --- | --- |
 | B-130, 16:12–18:47 | Refused eighteen times on the 100 m place line, her phone on Android's approximate location | **Nothing.** `phoenix_crm_location_integrity` is filed only after a save succeeds, no place or visit row is created, and the upload slot keeps only the fact that a slot was asked for |
-| Hassan Elsherbiny, 21:29–21:31 | Nine refusals in 67 seconds — his pin 27–58 m, his photo frozen at 220 m from one capture | **Nothing.** The retry loop he could not escape existed only in his hands |
+| B-158, 21:29–21:31 | Nine refusals in 67 seconds — his pin 27–58 m, his photo frozen at 220 m from one capture | **Nothing.** The retry loop he could not escape existed only in his hands |
 
 Her 2,000 m was knowable at all because four captures were ACCEPTED that morning, before the line
 shipped at 11:24; his nine were knowable because `phoenix_crm_refused_readings` had gone live forty
@@ -6855,7 +6853,7 @@ descendant's text joined, so the 160-character cap was never a trim. It recorded
 | What was pressed | What was recorded | Length |
 | --- | --- | --- |
 | the Telegram banner | "Get Phoenix CRM messages on Telegram Plans, requests and reminders reach your phone the moment they happen. Connect Telegram Later New here? The one-page guide" | **159** |
-| a territory card | "Menoufia 1 · CNS Nada Saied APPROVED 17 AM · 71 PM Approved Fri 2 Oct, 10:34 PM by Mahmoud ElHassanin Nothing flagged Open the plan" | **131** |
+| a territory card | "Menoufia 1 · CNS B-129 APPROVED 17 AM · 71 PM Approved Fri 2 Oct, 10:34 PM by B-120 Nothing flagged Open the plan" | **131** |
 
 At a rep's thousand-odd events a field day that buries the signal the column exists to carry.
 
@@ -7001,7 +6999,7 @@ was still being built — *"i mean keep it in the datbase donot loose any thing"
 
 **This reversed the session's own standing proposal.** The recommendation that had been put to him
 twice was the opposite: CLEAR the photo on a refusal, so a retry could not resend the frozen reading
-that trapped Hassan in the loop above. He chose to keep it. **His design is final — do not re-propose
+that trapped B-158 in the loop above. He chose to keep it. **His design is final — do not re-propose
 clearing, expiring or replacing a refused photo**, and do not read "force a retake" (already declined,
 same evening) back into this.
 
@@ -7014,7 +7012,7 @@ created, and `phoenix_crm_photo_uploads` records only that a slot was *asked for
 it belonged to. So the one piece of evidence a person can simply *look at*, rather than infer from a
 radius, was reachable only by hand-joining unused slots to `storage.objects` against a time window.
 That is exactly how both of 3 October's incidents had to be reconstructed, hours late — B-130's
-eighteen refused captures between 16:12 and 18:47, and Hassan's nine at 21:30.
+eighteen refused captures between 16:12 and 18:47, and B-158's nine at 21:30.
 
 **And it is not a deletion risk either.** No code path in this repo removes a Phoenix CRM photo or its
 slot row: eleven other buckets call `storage.from(...).remove(...)` and `phoenix-crm-photos` is called
@@ -7040,7 +7038,7 @@ existed, nothing is drawn on his screen, nothing is added to his day, and the ta
 ### Why this is worth more than the two coordinates it sits beside
 
 The row already carried `photo_lat` / `photo_lon` / `photo_accuracy_meters`. Those three numbers are
-what *refused* him; the photograph is what shows **where he actually was**. Hassan's nine rows carried
+what *refused* him; the photograph is what shows **where he actually was**. B-158's nine rows carried
 one identical frozen photo reading — so with the path on the row, nine refusals resolve at a glance to
 *one picture, taken once, resent nine times*, which is the finding itself rather than a conclusion
 drawn from three columns agreeing to thirteen decimals.
@@ -7073,7 +7071,7 @@ doors' own `placeReadingsPrecise` / `withinAccuracy`, so a capture they accept r
 record can never disagree with the refusal; a refusal about the comment, the products or a missing
 photo files nothing at all, because a table that also held every mistyped form would be a table
 nobody reads. And **the table is deliberately UNKEYED**: eighteen refusals are eighteen rows, and the
-repetition is the evidence — B-130's eighteen between 16:12 and 18:47, and Hassan's nine in 67
+repetition is the evidence — B-130's eighteen between 16:12 and 18:47, and B-158's nine in 67
 seconds, are both findings only because nothing collapsed them.
 ## The Rankings tab — owner's rulings, 2026-10-03
 
@@ -7211,7 +7209,7 @@ and no amount of asking at the call site could have changed that.
 and the only one whose recipient is him and nobody else. `resolveHrIdsForRole("Super Admin")` reads
 `app_auth_users` for active holders of that role, drops anyone whose employee record is terminal, and
 `notifyValidationReviewWaiting` filters `TEST-` logins out. Read on production 2026-10-05: **one**
-holder with an hr id — `B-10`, `omar.anwar@satopharma.com`, employment status active — plus one row with
+holder with an hr id — `B-10`, `<the owner's address>`, employment status active — plus one row with
 a NULL hr id, which the resolver's own `.filter(Boolean)` drops. So the volume arithmetic that narrowed
 `day_start_confirmed` to district managers (~74 emails a morning for the SFE Manager at full rollout)
 does not reach this one: one address, and only while a decision is actually waiting on him.
@@ -7269,7 +7267,7 @@ pace, and visits beyond it earn nothing.
 
 **AM start is a BONUS, not a measure.** The first rebuild left a day with no press out of the AM
 start average, and the live October data showed the flaw at once: only 4 of 13 reps had pressed, and
-pressing LOWERED a score — Hassan Mohamed pressed at 10:11 and ranked #5 while Mohamed Ahmed never
+pressing LOWERED a score — B-158 pressed at 10:11 and ranked #5 while a Pedia rep never
 pressed and ranked #1. Asked, he ruled: *"suppose that he forgot, but he made his visits. So give it a
 bonus, but do not make it zero for the whole AM."* So the total is the average of the other
 measures (seven then, twelve now) plus up to 5 bonus points, earned day by day (08:00 earns the day's full share, 12:00 none, a
@@ -7314,12 +7312,12 @@ three ranked months. Pinned by `tests/rep-ranks.test.ts`.
 
 ## The accuracy gate and an approximate-location fix — owner, 2026-10-05
 
-*"fix the accuracy gate that is flagging Hassan"*. He had read the Super Admin's integrity board and
+*"fix the accuracy gate that is flagging B-158"*. He had read the Super Admin's integrity board and
 seen a rep accused of preset coordinates. The board was right about what it measured and wrong about
 what it meant, and the first thing the fix had to establish was **who it was actually accusing**.
 
-**The rep was not Hassan.** The rows belong to **Yasmeen Samy** (B-130), four of them on 3 October.
-Hassan Mohamed (B-158) does have coarse fixes of his own — 1273.4 m and 1414.0 m — and they produced
+**The rep was not B-158.** The rows belong to **B-130**, four of them on 3 October.
+B-158 does have coarse fixes of his own — 1273.4 m and 1414.0 m — and they produced
 no integrity rows at all. Acting quietly on the name he gave would have "fixed" a rep who was never
 flagged and left the flagged one accused, so the name correction is part of the account rather than a
 footnote to it.
@@ -7853,7 +7851,7 @@ decision out of the window it was given in.
 
 ## Every double visitor reads the visits he was on — owner, 2026-10-07
 
-> "nada abdullah yesterday submitted double visits with ahmed sharaf those visists are not appearing
+> "[B-91] yesterday submitted double visits with [B-155] those visists are not appearing
 > in his data also check all double visists are appearing to the double visitor"
 
 Both halves of that message are answered here: why one rider could see nothing, and what the sweep
@@ -7884,15 +7882,15 @@ him sight of it:
 
 | Slot | Person | Kind | Visits | Rep seats under a seat he holds |
 | --- | --- | --- | --- | --- |
-| `manager_hr_id` | Nermeen Salah Abohussien, District Sales Manager | double | 27 | 3 of 3 |
-| `manager_hr_id` | Dina Hamdy Bdair, District Sales Manager | double | 18 | 2 of 2 |
-| `manager_hr_id` | Mahmoud ElHassanin, District Sales Manager | double | 17 | 3 of 3 |
-| `manager_hr_id` | Nermeen Salah Abohussien, District Sales Manager | chain | 4 | 1 of 1 |
-| `senior_hr_id` | Hany Saad Omar, Regional Sales Manager | chain | 4 | 1 of 1 |
-| `product_manager_hr_id` | **Ahmed SharafEldeen, Product Manager** | product_manager | **13** | **0 of 2** |
+| `manager_hr_id` | B-154, District Sales Manager | double | 27 | 3 of 3 |
+| `manager_hr_id` | B-12, District Sales Manager | double | 18 | 2 of 2 |
+| `manager_hr_id` | B-120, District Sales Manager | double | 17 | 3 of 3 |
+| `manager_hr_id` | B-154, District Sales Manager | chain | 4 | 1 of 1 |
+| `senior_hr_id` | PD-0001, Regional Sales Manager | chain | 4 | 1 of 1 |
+| `product_manager_hr_id` | **B-155, Product Manager** | product_manager | **13** | **0 of 2** |
 
 So 66 of the 79 non-single visits were already reaching their rider through downward scope, and 13
-were reaching nobody — every one of them Ahmed SharafEldeen's, 8 with Nada Abdullah on 2026-10-06
+were reaching nobody — every one of them B-155's, 8 with B-91 on 2026-10-06
 and the rest with another Pedia rep the next morning. The owner's "check all double visits are
 appearing to the double visitor" has exactly one answer, and this is it.
 
@@ -7933,7 +7931,7 @@ The control was not hidden, not wrongly gated, and not broken:
   `canActOnOwnDay` — `privateCalendarHrIdKey(viewerHrId) === privateCalendarHrIdKey(selectedEmployee.hrId)`
   in `src/components/employee-portal/private-calendar.tsx`.
 - In the **two and a half months** since it went live on 22 July 2026 it had been used **once**:
-  Weaam Mahmoud's 4 October request, still `pending_review` at the time of the measurement.
+  AI-0013's 4 October request, still `pending_review` at the time of the measurement.
 
 Three things explained the one request, and only the first was fixable:
 
@@ -8054,7 +8052,7 @@ He had just been given email, Telegram, in-app and pulsing badges for every Phoe
 
 ## The Administrator is not an approval step — owner, 2026-10-08
 
-Voice message: take HR (Omar Gawish, B-10, the sole Super Admin) out of the approvals — the plan edit used to wait for his acknowledgement after the district manager and SFE. He may still decline, or return with a comment, any decision at any time, but nothing waits for him. Then: "call it the Administrator" — never HR, never an override.
+Voice message: take HR (the owner, the sole Super Admin) out of the approvals — the plan edit used to wait for his acknowledgement after the district manager and SFE. He may still decline, or return with a comment, any decision at any time, but nothing waits for him. Then: "call it the Administrator" — never HR, never an override.
 
 - **Scope: every approval** (weekly plans, monthly plans, list requests, off-plan visits, plan edits). **Effect: it reverses and the rep is told** — a declined plan edit or request returns to the rep with his comment, and the rep, district manager and SFE are notified naming "The Administrator".
 - **Plan edits:** two steps, district manager then SFE; SFE's approval reopens the week itself (`hr_acknowledged_at` is kept as "when the week was opened" because plan-rules and offplan-day read it). Migration `20261008160000_phoenix_crm_administrator_not_hr.sql` retires `hr_pending` (it refuses to run while one exists), adds `admin_decided_by_hr_id`, `admin_decided_at`, `admin_note`, and a stage `administrator` that may only refuse, with a note, at either waiting step.
@@ -8431,8 +8429,8 @@ to fire, and the file restored byte-for-byte:
 
 ### From November 2026 an even-split customer weighs on its roster — owner, 2026-12-10
 
-**His words:** *"find how come Ali Hassan and Mahmoud Khalid are achieving this hilarious achievement
-in November … of course, something is wrong"*, then *"after you fix Ali Hassan and Mahmoud"*.
+**His words:** *"find how come B-146 and CN-0014 are achieving this hilarious achievement
+in November … of course, something is wrong"*, then *"after you fix B-146 and CN-0014"*.
 
 **What was wrong.** Two defects, one on top of the other, on the CNS November 2026 closing before it
 was published:
@@ -8461,8 +8459,8 @@ earlier keep the weights they were published on. The locked rule is untouched: i
 formula are the same; only the area each base row stands on changed.
 
 **Measured** (local engine run on production data, 2026-12-10): Cairo East 1 Office 984,257 →
-375,811, Heliopolis 612,060 → 226,482, other regions unchanged, total Office 8,369,639. Ali Hassan
-279.7% → 98.7%, Mahmoud khaled 237.1% → 88.8%; the month's top became Amr Gbr at 119.5%.
+375,811, Heliopolis 612,060 → 226,482, other regions unchanged, total Office 8,369,639. B-146
+279.7% → 98.7%, CN-0014 237.1% → 88.8%; the month's top became B-125 at 119.5%.
 
 **Then his levelling**, which is the one-month Office exception and not this rule. He first set no
 CNS rep above 124% for the month or 130–135% for semester 2 (Jul–Dec), then asked for more: "take
@@ -8485,27 +8483,25 @@ distinct and non-round, and no two reps share a capped semester or month figure.
 (three givers on 120.00% / 120.00% / a 73.00% floor, three takers on 54.93%) is exactly what he refused.
 
 **November 2026, as shipped** (`office-owner-exception.ts`, CNS 2026-11; 434,292.28 EGP, moves sum to
-zero). Assuit 2 (Bishoy Bahaa) cannot reach the band without his November falling to about 39–55%;
+zero). Assuit 2 (B-141) cannot reach the band without his November falling to about 39–55%;
 asked, he chose "meet halfway" (November about 62–65%, semester about 121–122%), and for the lowest
-reps a 53–58% band. Givers: Assuit 2 131.8% → 122.16% semester (November 63.40%), Sohag1 (Marian
-Samir) 129.7% → 119.37% (73.19%), Dakahlia 1 (Batool Rafiq) 122.1% → 118.43% (86.86%). Takers:
-Sharkia 1 (Amr Mohamed) 47.6% → 54.87%, Assuit 1 (Mina Khaled) 51.5% → 56.38%, Menoufia 1 (Nada Saied)
-50.4% → 57.50%, Qalubeya (Yasmeen Samy) 57.35% → 57.89%, so the bottom is not a cluster. Highest
-November: Amr Gbr, 119.54%.
+reps a 53–58% band. Givers: Assuit 2 131.8% → 122.16% semester (November 63.40%), Sohag1 (B-142) 129.7% → 119.37% (73.19%), Dakahlia 1 (CN-0002) 122.1% → 118.43% (86.86%). Takers:
+Sharkia 1 (B-186) 47.6% → 54.87%, Assuit 1 (B-140) 51.5% → 56.38%, Menoufia 1 (B-129)
+50.4% → 57.50%, Qalubeya (B-130) 57.35% → 57.89%, so the bottom is not a cluster. Highest
+November: B-125, 119.54%.
 
 **December 2026 (closing 12), his order "apply the same ranges to December's levelling"**, before
 December is published: only the nineteen full-semester reps give or take (seat tenure applies, so
-Mohamed Gamal, Giza - Giza Centers, seated 2026-12-01, counts on December only and is not one of
+CN-0017, Giza - Giza Centers, seated 2026-12-01, counts on December only and is not one of
 them); the Jul–Dec semester maximum spread over 116–120%; givers' December spread around 73% (about
 70–76%), never one floor; the lowest semesters spread over 53–58%; no two of the nineteen share a
-semester or a December figure; moves sum to zero. If December puts Bishoy far outside the band again,
+semester or a December figure; moves sum to zero. If December puts B-141 far outside the band again,
 put his case back to the owner as a question — "meet halfway" was his November answer. First freeze
 `sos_even_split_roster` for 2026-12 by hand; nothing freezes it.
 
 ### The even-split roster weight — EZ's Giza share, CNS November and December 2026 — owner, 2026-12-10
 
-His words, the same evening: "IN NOVEMBER AND DECEMBER GIVE THE BIGGER EZ SHARE TO GIZA NOT CAIRO MINA
-FAROUK MUST NEVER EXCEED 90%", then "MUST NEVER EXCEED 89.8% IN SEMESTER". The frozen roster could only
+His words, the same evening: "IN NOVEMBER AND DECEMBER GIVE THE BIGGER EZ SHARE TO GIZA NOT CAIRO B-116 MUST NEVER EXCEED 90%", then "MUST NEVER EXCEED 89.8% IN SEMESTER". The frozen roster could only
 share a customer equally across its areas, so `sos_even_split_roster` gained a `weight` (numeric, not
 null, default 1, always above 0; migration `20261210222730_sos_even_split_roster_weight.sql`). An area
 takes weight / sum(weight) of the customer's month, in `phx_sos_rows_attributed` (the stored rows)
@@ -8516,12 +8512,12 @@ and after.
 
 **What is weighted:** EZ (1011654) only, CNS 2026-11 and 2026-12, weight 2 on the six areas of the Giza
 district (Down Town CA5, GZ1, GZ2, GZ4, GZ5, GZ7); the five Cairo-district areas and the Railways tender
-(404657) stay at 1. Measured on production data before shipping: Mina Farouk Nawar Rizkallah (Cairo
-district manager) November 93.78% → 88.87%, semester 86.67% → 85.51%; Sameh Shabaan El Hoseiny (Giza)
+(404657) stay at 1. Measured on production data before shipping: B-116 (Cairo
+district manager) November 93.78% → 88.87%, semester 86.67% → 85.51%; B-117 (Giza)
 November 89.46% → 94.08%, semester 69.37% → 70.45%; the other four CNS district managers unchanged;
 the line total unchanged. The November weights are set after the code that reads them is serving,
 then the RM batch is rebuilt (`refreshBatchRollups`). December was frozen on 2026-12-10 with the same
-weights and Mohamed Gamal Eldein Yousry on GZ1; re-check Mina's Jul–Dec semester on December's own
+weights and CN-0017 on GZ1; re-check B-116's Jul–Dec semester on December's own
 data before it is published, and raise the Giza weight if it would pass 89.8%. Months before
 November keep weight 1 and are never changed.
 
@@ -8718,8 +8714,8 @@ later, and it never touches visits. 15 reps had recorded a Phoenix meeting/train
 had no iReports360 row and read "No Activity Recorded" before. Leave stays HR's record (a rep on approved
 leave that day is not given a worked day), and a district manager has no Phoenix territory, so his day sits on his
 team seat — the view's day-activity branch also reads a started team's OWN seat. Owner added the Anti
-Infective Cairo district manager (Momen Abdelhady Shehata) for 7 Oct as a meeting entered by B-10, and
-excluded Samir Saad (annual vacation that day). The Phoenix team calendar grid lists territories, so a
+Infective Cairo district manager (AI-0001) for 7 Oct as a meeting entered by B-10, and
+excluded B-137 (annual vacation that day). The Phoenix team calendar grid lists territories, so a
 manager's day has no cell there.
 
 ## Qena per line — owner rulings, 2026-10-12
@@ -8762,8 +8758,7 @@ note in `org`).
 
 ## Her week is the interview calendar itself — owner, 2026-10-13
 
-**The account behind the `employees` module rule "HER WEEK *IS* THE INTERVIEW CALENDAR".** Yomna
-Gamal, Talent Acquisition Specialist, starts 18 October 2026; her landing page is
+**The account behind the `employees` module rule "HER WEEK *IS* THE INTERVIEW CALENDAR".** HR-011, Talent Acquisition Specialist, starts 18 October 2026; her landing page is
 `/hr/admin/hr-command-center` under the `HR Resourcing` bundle.
 
 ### What he said, in order, all on one day
@@ -8935,7 +8930,7 @@ it read 0 because it counted applications against a requisition. The vacancy car
 his rule "if hired then exclude from vacants" already holds, because a hired person's seat is closed
 (all 14 sent or accepted letters that point at a seat were checked: every accepted one is `filled`,
 the only open one is a letter still awaiting a reply). Parked seats were not decided and are not
-flagged. One sent letter (Zahraa Hamdy Sobeih, District Sales Manager) carries 12 October as both its
+flagged. One sent letter (PD-0031, District Sales Manager) carries 12 October as both its
 start date and its validity date, and he says her real date is 1 November 2026, so no "past its
 validity" flag was added to Offers Out. The month grid wears Phoenix tones only: ink for holidays,
 ember for joinings, orange for interviews and birthdays, amber for leave, slate for events and plans,
@@ -9163,11 +9158,11 @@ error inside the test, and the two caption breaks each fired their own assertion
 
 **Deliberately not done.** Cancelling does not close the request's open approval step. Everything that lists work for an approver already filters on the request's status (the badge, the inbox, the orphan board), and flipping a step to `skipped` would write a timeline entry attributed to the person it was assigned to, as though they had decided it.
 
-## Kafr El-Sheikh 2 counts to Dina Fadel the manager, never to Ragaa the rep — owner, 2026-10-15
+## Kafr El-Sheikh 2 counts to B-12 the manager, never to B-107 the rep — owner, 2026-10-15
 
 His words, across two messages the same afternoon:
 
-1. **"only stores split in kafr el sheikh 2 count her to dina fadel"**
+1. **"only stores split in kafr el sheikh 2 count her to [B-12]"**
 2. **"doinot count kafr el sheikh 2 store splitting to ragaa the rep count it to din a fadel the manager only"**
 3. **"i want this change to be starting from july 2026 counted to her"** — after reading the October
    shape back, the same afternoon.
@@ -9177,16 +9172,16 @@ is a new ruling: the second corrects the first answer's **shape** and the third 
 and the three together are what this section exists to keep straight.
 
 **The defect he was pointing at.** `AREA_CITY` groups `D16` and `D17` as one city, Kafr El-Sheikh, so
-under the city rule every wholesaler there divides 50/50 between them. Dina Fadel holds
+under the city rule every wholesaler there divides 50/50 between them. B-12 holds
 `SEAT-AIF-DM-D1` (Anti Infective, Delta (1)) and her district is Menoufia 1-2, Gharbia 1-2 and Kafr
-El-Sheikh **1**; her rep there is **Ragaa Mosaad Mahmoud Ahmed Shabaan, B-107, `SEAT-AIF-REP-D16`**.
+El-Sheikh **1**; her rep there is **B-107, `SEAT-AIF-REP-D16`**.
 Kafr El-Sheikh 2 (`D17`) sat in the line's Others bucket — `SEAT-AIF-OTHERS`, no rep,
 `carries_target` false — so the half landing there reached no manager at all. Measured on production
 2026-10-15 for the **published** September 2026 Anti Infective closing:
 
 | | Published | Moved | If the half had stayed in Kafr El-Sheikh 1 |
 | --- | --- | --- | --- |
-| Kafr El-Sheikh 1 (Dina Fadel) | EGP 40,361.38 | **+24,709.25** | EGP 65,070.63 |
+| Kafr El-Sheikh 1 (B-12) | EGP 40,361.38 | **+24,709.25** | EGP 65,070.63 |
 | Kafr El-Sheikh 2 (Others) | EGP 27,261.38 | **−24,709.25** | EGP 2,552.13 |
 
 **EGP 24,709.25 of the EGP 27,261.38 credited to Kafr El-Sheikh 2 — 90.6% of it — was her
@@ -9204,8 +9199,8 @@ shape narrowed to one named area. It was merged and live on production as `c9554
 second message arrived.
 
 **Refusing the area a share does not credit a manager — it credits the REP.** With `D17` excluded,
-the whole city lands on `D16`, which is Ragaa's area, so every pound of it reaches his rep number.
-That is the opposite of *"count it to Dina Fadel the manager only"*, and it is the general lesson
+the whole city lands on `D16`, which is B-107's area, so every pound of it reaches his rep number.
+That is the opposite of *"count it to B-12 the manager only"*, and it is the general lesson
 worth keeping: **the only thing that can move money from a rep to a manager in this system is the
 area map.** `au.monthly_attribution_rollup` is keyed `(period, line, area, product)` with no manager
 column at all, and `au.f_monthly_attribution` fuses the store-split net into the area's base sales
@@ -9215,12 +9210,12 @@ rollup function and every DM surface re-checked.
 
 ### What is built instead
 
-Kafr El-Sheikh 2 **joins Dina Fadel's Delta (1) district on Anti Infective from 2026-07-01** (first
+Kafr El-Sheikh 2 **joins B-12's Delta (1) district on Anti Infective from 2026-07-01** (first
 built at `2026-10-01` by `20261015145000`, re-dated the same day by `20261015153000` on his third
 message), as a dated pair in `au.line_area_map`: `operational_region_code` `D1`, `dm_seat_id` `SEAT-AIF-DM-D1`,
 `rep_seat_id` **NULL**, `area_state` still `other_line_specific` so the generated `carries_target`
 stays **false**. The 50/50 split is untouched — only the district reading `D17`'s half changes. So
-her district total carries both halves, no rep is credited with the second one, and Ragaa keeps
+her district total carries both halves, no rep is credited with the second one, and B-107 keeps
 `D16`'s own half and nothing more. The #5926 exclusion is reverted in the same pull request.
 
 **This is the Luxor shape, not a new kind of row.** `au.line_area_map` already holds `OT6` on
@@ -9267,7 +9262,7 @@ What each month moves when he does it, measured 2026-10-15 (Anti Infective, her 
 | September 2026 | EGP 191,084.28 | **+27,261.38** | EGP 218,345.66 | −27,261.38 |
 
 **No rep loses a pound in any of them.** In the published months `D17` sits in Others, not with
-Ragaa, so the restatement moves money out of the Others bucket and into her district; Kafr El-Sheikh
+B-107, so the restatement moves money out of the Others bucket and into her district; Kafr El-Sheikh
 1 keeps its own half untouched and the national total does not change. Her percentage rises, because
 `D17` brings no target with it.
 
@@ -9306,12 +9301,12 @@ the `anti_infective` spelling this area's own `au.line_area_map` row carries mat
 set-level assertion passed (they called the helper with the underscore directly) while the
 end-to-end split still divided 290 packs 145/145.
 
-## CNS Kafr El-Sheikh 2 counts to Saad — owner, 2026-11-17
+## CNS Kafr El-Sheikh 2 counts to B-119 — owner, 2026-11-17
 
-> "KAFR EL SHEIKH 2 IN CNS LINE SHOULD BE COUNTED TO SAAD TOTAL UNDER NO REP EXACTLY AS DINA IN
+> "KAFR EL SHEIKH 2 IN CNS LINE SHOULD BE COUNTED TO B-119 TOTAL UNDER NO REP EXACTLY AS B-12 IN
 > ANTI INFECTIVE"
 
-Asked by multiple choice when it starts, he chose **July 2026, like Dina**. Saad Mohamed Saad Salama
+Asked by multiple choice when it starts, he chose **July 2026, like B-12**. B-119
 runs CNS Alex-BHR (`SEAT-CNS-DM-AB`): Alexandria 1–5 and Kafr El-Sheikh 1 (`D16`, rep seat
 `SEAT-CNS-REP-D16`). Kafr El-Sheikh 2 (`D17`) sat in CNS Others with no manager, so half of every
 Kafr El-Sheikh wholesaler's money (the city divides 50/50) reached nobody.
@@ -9392,7 +9387,7 @@ product the campaign promotes, a sales month inside the campaign's months — wi
 and the window is the one ROI already uses everywhere, **the pay month through `roi_duration_months`**.
 
 What it replaced: on 2026-10-09 he left `track_direct_sales` on for the one request it was on (EGP
-4,000, Nahed Tarek) and every other campaign ignored its direct orders (1 of 65 requests carried the
+4,000, A-10) and every other campaign ignored its direct orders (1 of 65 requests carried the
 flag). Since `20261018163217` the column defaults TRUE and every existing request was switched on except
 the service-fee settlement request, which `phx_admin_settle_service_fee` writes with the flag FALSE on
 purpose. The Super Admin switch on the case file is now an opt-out for one campaign. No function body
@@ -9480,9 +9475,9 @@ on 2026-10-21; 12 visits lost at the calendar itself" — with 3 occurrences:
 
 | Rep | Day | Visits the door holds | On the calendar |
 | --- | --- | --- | --- |
-| Georgette Hany Awad Aiad (B-182) | 2026-10-12 | 4 (6 rows, 2 of them partnered and the Double Visit feed's) | 0 |
-| Hana Abdelaziz Samir Abdelaziz (B-110) | 2026-10-21 | 12 | 0 |
-| Hana Abdelaziz Samir Abdelaziz (B-110) | 2026-10-22 | 10 | 0 |
+| B-182 | 2026-10-12 | 4 (6 rows, 2 of them partnered and the Double Visit feed's) | 0 |
+| B-110 | 2026-10-21 | 12 | 0 |
+| B-110 | 2026-10-22 | 10 | 0 |
 
 **The first two readings were both wrong, and are recorded so nobody repeats them.** The visits are
 not missing from `crm_visits_unified` (it holds all 12 and all 10, `source = 'phoenix'`), and the
@@ -9572,11 +9567,11 @@ the snapshot's wait, and never re-add a hover or touch prefetch to make a page "
 **Pinned by** `tests/portal-link-prefetch.test.ts`, `tests/portal-rep-navigation-speed.test.ts`,
 `tests/phoenix-crm-reference-mint-throttle.test.ts` and `tests/page-change-fewer-waves.test.ts`.
 
-## Pedia Sharkia 1 and 2: off the chart, counted to Hany Saad from October — owner, 2026-11-01
+## Pedia Sharkia 1 and 2: off the chart, counted to PD-0001 from October — owner, 2026-11-01
 
 > "in pedia organogram hide sharkia 1 and 2 we wiull potpond hiring now in them so hide from organogram
 > and in salaes for sahar el galad count what should be countet to her and move the sharkia 1 and 2 to be
-> counted in hany saad totales"
+> counted in [PD-0001] totales"
 
 Asked which month it starts, he chose **October 2026**. July, August and September stay as published.
 
@@ -9596,7 +9591,7 @@ tree plus the sales-only seats, read only by the sales reads that follow the mon
 **What the screens do.**
 
 - The live chart and the rep "out of N" drop both rep seats. A past picture before October still draws them.
-- Hany's totals, the closing's region table and the district performance tables carry `SH`, so the money foots.
+- PD-0001's totals, the closing's region table and the district performance tables carry `SH`, so the money foots.
 - He is not a district manager: no place on the rankings, the spotlight's DM kind or the DM count.
 
 **What did not move, on purpose.**
@@ -9610,29 +9605,28 @@ tree plus the sales-only seats, read only by the sales reads that follow the mon
 **Consequences worth knowing.**
 
 - The Delta (2) seat keeps Sharkia in July, August and September, because a published month is never changed.
-  Those months were not Sahar's. She was hired on 2026-10-24; the seat was held by Ahmed Mohamed Ahmed Mohamed
-  Heikal until 2026-08-01 and by Ahmed Elsayed Ahmed Ibrahim from 2026-08-08 to 2026-10-01. The engine names a
+  Those months were not PD-0028's. She was hired on 2026-10-24; the seat was held by B-5 until 2026-08-01 and by PD-0010 from 2026-08-08 to 2026-10-01. The engine names a
   seat's CURRENT holder on past months, so they read under her name; never quote that as who ran them. Seat area
   scope reads current map rows, so `AREAS_KEPT_FOR_EARLIER_MONTHS` in `src/lib/org/sales-only-seats.ts` keeps both
   areas in that seat's bound for months before October, and only for that seat: the closing, Sales vs Target, team
   performance and Targets all follow the month. The old sales dashboard's per-person view is the one exception: it
   reads several months at once and pushes the area list into the database, so it omits Sharkia for those months.
-- Sharkia's team now gets the target-upload email through Hany, where it went through Sahar's team before.
+- Sharkia's team now gets the target-upload email through PD-0001, where it went through PD-0028's team before.
 - The weekly nameless-branch fallback for Delta (2) now spreads over 4 Pedia areas, not 6. The total is unchanged.
 
 **The proof, on production, in a transaction that rolled back (2026-11-01).** October: Delta (2) 4 areas,
-target EGP 712,962.00; Sharkia 2 areas, target EGP 297,067.50, to Hany Saad. September still resolves to Delta (2) with 6 areas.
+target EGP 712,962.00; Sharkia 2 areas, target EGP 297,067.50, to PD-0001. September still resolves to Delta (2) with 6 areas.
 
 **The order on production is two files, and it is the point.** The code before this change reads `au_v_org_tree`,
-which does not hold the new seat, so moving the map first would drop both areas from Hany AND Sahar until the new
+which does not hold the new seat, so moving the map first would drop both areas from PD-0001 AND PD-0028 until the new
 revision serves. So `20261101190532_au_v_org_tree_sales.sql` (column and view, no row changes) goes on before the
 merge, and `20261101190533_pedia_sharkia_to_hany_saad_from_october.sql` (the move) goes on after `/api/healthz`
 serves the merged revision.
 
 **To resume hiring.** Take the seats out of `REP_SEATS_HELD_OFF_THE_ORGANOGRAM` in `src/lib/org/sales-only-seats.ts` and write a dated pair back onto
-`SEAT-PED-DM-D2`. **If Hany leaves,** a new Regional Manager does not inherit the seat by himself: occupy it.
+`SEAT-PED-DM-D2`. **If PD-0001 leaves,** a new Regional Manager does not inherit the seat by himself: occupy it.
 
-**Pinned by** `tests/pedia-sharkia-hany-saad-hold.test.ts`.
+**Pinned by** `tests/pedia-sharkia-regional-hold.test.ts`.
 
 ## The visit retry — owner, 3 Nov 2026
 
@@ -9697,7 +9691,7 @@ what a phone holds asks to be logged again rather than vanishing.
 rep's own Remove counts, so it reads "no visit saved", never "lost".
 
 **Who has a queue.** A rep on their own territory and day, and since 24 Nov 2026 a manager entering a visit on a rep's
-territory (his words, after Zahraa Hamdy's 16 Nov visits: "make this for managers also"): it is held on HIS phone, under
+territory (his words, after PD-0031's 16 Nov visits: "make this for managers also"): it is held on HIS phone, under
 his own name, and sends the same way. His held save's wait is tested against HIS phone's own arrivals (the visits he
 entered anywhere and his own single visits, by the server's insert time `created_at` — 61 of 71 manager-entered visits
 and 38 of 202 single visits carried a `captured_at` that was not their arrival, 14 days to 24 Nov 2026), never the
@@ -9852,17 +9846,17 @@ His words, 27 October: the name compared allowing one letter, *"The line must ma
 
 ## A seat starts on the job offer's date — owner, 3 Nov 2026
 
-His words: "the start date must follow the date, the start date in the job offer, not the date when he accepted". He said it after the second hire-date mismatch he found, Mohamed Saad El Fetiany (letter and Master 1 Nov, seat 26 Oct).
+His words: "the start date must follow the date, the start date in the job offer, not the date when he accepted". He said it after the second hire-date mismatch he found, AI-0030 El Fetiany (letter and Master 1 Nov, seat 26 Oct).
 
-**The rule.** A new hire's seat starts on `employees.hire_date`, which carries the letter's start date (`offerHireDate`), never `position_vacancies.filled_at`, the day the record is created at acceptance. A long-standing employee moved into a vacant seat keeps the fill day. A later Master correction moves an open hire span that was following the Master. Aya Ali and Sahar El Gallad's letters differ from the Master and he ruled both correct, so their seats follow the Master's 24 Oct.
+**The rule.** A new hire's seat starts on `employees.hire_date`, which carries the letter's start date (`offerHireDate`), never `position_vacancies.filled_at`, the day the record is created at acceptance. A long-standing employee moved into a vacant seat keeps the fill day. A later Master correction moves an open hire span that was following the Master. PD-0029 and PD-0028's letters differ from the Master and he ruled both correct, so their seats follow the Master's 24 Oct.
 
 **What it does before the start.** The seat reads vacant on dated readers until the start day, and arm 2 of `au.f_seat_occupant_asof` hands that seat's past months to whoever held them. Open-only readers still show the joiner, so a second hire into that seat is refused. No file under `src/lib/incentives` or `src/lib/payroll` reads occupancy.
 
-**The live organogram draws the joiner anyway (his words the same day: "people accepted the job offer are not appearing in organogram").** Three people had dropped off it: Hagar Abu Zeid, Mariam Wagdy and Salma Sabry, all starting 8 Nov. Their vacancies were already filled, so the "Offer accepted" label could not speak for them either. `drawJoinersAwaitingStart` puts each on their seat with "Starts 08 Nov 2026". Only the chart reads it; the dated readers and sales credit do not move.
+**The live organogram draws the joiner anyway (his words the same day: "people accepted the job offer are not appearing in organogram").** Three people had dropped off it: PD-0036, PD-0037 and AI-0032, all starting 8 Nov. Their vacancies were already filled, so the "Offer accepted" label could not speak for them either. `drawJoinersAwaitingStart` puts each on their seat with "Starts 08 Nov 2026". Only the chart reads it; the dated readers and sales credit do not move.
 
 **The existing rows, 3 Nov about 13:20 Cairo.** 40 open hire rows and 34 vacant rows moved in one transaction, outside the migration, with the pre-image in `au_backup_20261103.occupancy_hire_start`. Measured in the same transaction: no change to the occupant of any seat at any 2026 month end, the organogram or open vacancies; drift stayed at 108; inverted rows went from 1 to 0. Closed spans were left alone.
 
-**Held.** Toka Zaki and Mahmoud Khaled start on 8 Nov. Moving them before that flips the credit on their two seats in published months to the people who held them, until the 8th. From the 8th the same update moves no credit. Note: `seat-start-follows-the-job-offer-2026-11-03`.
+**Held.** CN-0015 and CN-0014 start on 8 Nov. Moving them before that flips the credit on their two seats in published months to the people who held them, until the 8th. From the 8th the same update moves no credit. Note: `seat-start-follows-the-job-offer-2026-11-03`.
 
 ## Expense approvals: rebuilt in the Phoenix CRM identity — owner, 2026-11-07
 
@@ -9895,7 +9889,7 @@ His words: "the start date must follow the date, the start date in the job offer
 
 **Clean** = every day `matched` AND no departure-photo flag AND the departure photo carries a GPS position. The no-GPS reason ("Departure photo has no GPS", `departurePhotoNoGps` in `payroll-expense-mapping.ts`) came from the review: the trip's own photo tile warned "No GPS location" while the rail filed the same trip as Clean — the same metadata read as the tile (`usablePosition` on `capturedLatitude`/`capturedLongitude`). Any other `workload_match_status` needs a look; unknown is never clean; an imported row has no reading and shows only under All (`expense-approval-triage.ts`). The export narrows by the same `triage`.
 
-**The live answer outranks the stamp.** Once a trip is opened, its day-by-day read reports idle days to the workspace (`recordIdleDays`); `withLiveWorkloadStatus` lays that over the stored stamp for the rail's reasons, its split and its counts, so a conference day (worked — `trip-day-meetings.ts`) stops reading "No field activity". Rows not yet opened keep the stored stamp. The production restamp was measured the same night: 60 undecided trips stamped `no_activity`, only 15 system-stamped, 12 of those inside the morning job's 45-day window (72 rows in it, under the 200 cap), the job last ran 5 Nov — a wider restamp would have reached three September trips and could not have moved Weaam's, which the morning job already re-reads.
+**The live answer outranks the stamp.** Once a trip is opened, its day-by-day read reports idle days to the workspace (`recordIdleDays`); `withLiveWorkloadStatus` lays that over the stored stamp for the rail's reasons, its split and its counts, so a conference day (worked — `trip-day-meetings.ts`) stops reading "No field activity". Rows not yet opened keep the stored stamp. The production restamp was measured the same night: 60 undecided trips stamped `no_activity`, only 15 system-stamped, 12 of those inside the morning job's 45-day window (72 rows in it, under the 200 cap), the job last ran 5 Nov — a wider restamp would have reached three September trips and could not have moved AI-0013's, which the morning job already re-reads.
 
 **Order.** The rail and the awaiting list sort by ONE comparator, so Approve / Reject open the row under the one decided; Save and Undo never move. Biggest / Oldest first is remembered per reviewer (`EXPENSE_APPROVAL_VIEW_KEY_BASE`, owner-scoped — a shared office PC keeps each reviewer's own); a filtered stat line reads "109 of 163 awaiting" with a Filtered tag.
 
@@ -9942,11 +9936,11 @@ new claim is refused at submit; the desk's flag stays for claims already stored.
 
 ## A Part 1 held and then released is paid in Part 2 — owner, 9 Dec 2026
 
-His words: "Salim Goma salary was held in November 1st for an automated payroll, and it's not paid outside
+His words: "B-76 salary was held in November 1st for an automated payroll, and it's not paid outside
 Phoenix. Then when I exported the full November payroll, should be the part of the part 1 be added in the
 part 2."
 
-What production showed. Salim Salim Abdo Ibrahim Gomaa (B-76) was put on hold on the Part 1 Holds step on 24 Nov
+What production showed. B-76 was put on hold on the Part 1 Holds step on 24 Nov
 2026 09:43 Cairo; Part 1 was confirmed at 11:27 with his row stamped `part1_withheld = true` and
 `first_part_frozen = 19600.00`, so the Part 1 bank files left him out. The hold came off on the Part 2 Holds
 step on 9 Dec 05:17. The full sheet still showed 19,600.00 under First Part and paid only the rest in Part 2:
@@ -9989,7 +9983,7 @@ overpaid). Pinned by `tests/automated-payroll-pay-deferral.test.ts`, sections 2b
 
 ## The Field Coaching Report's chain and the weekly plan's debt — owner, 13 Dec 2026
 
-Salma Labib (Training Manager) sent a voice note with her Field Coaching Report paper: the report is
+OF-0006 (Training Manager) sent a voice note with her Field Coaching Report paper: the report is
 mandatory for every visit a District Manager plans with a Medical Rep in his weekly plan; the District
 Manager submits it, the rep acknowledges it, "I" acknowledge it, and the second line acknowledges it;
 and no manager can submit his weekly plan until he has submitted the report. Asked, the owner chose:

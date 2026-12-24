@@ -25,7 +25,7 @@ export function isActiveLockConflict(error: unknown): boolean {
 }
 
 /**
- * "October 2026 Anti Infective is already locked, by Omar Gawish at 04 Nov 2026 · 19:36 Cairo time."
+ * "October 2026 Anti Infective is already locked, by the owner at 04 Nov 2026 · 19:36 Cairo time."
  * A name or a time that could not be read is left out rather than replaced by an HR id or a guess.
  */
 export function describeAlreadyLocked(input: {

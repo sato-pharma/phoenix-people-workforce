@@ -2,7 +2,7 @@
 //
 // ── WHAT THE OWNER ASKED FOR, AND WHY THIS IS NOT THE CANDIDATE POOL ────────────────────────────
 //
-// 2026-09-30, about Yasmeena Elsafory (`HR-009`, HR Operations): "i want to make something that she
+// 2026-09-30, about HR-009 (`HR-009`, HR Operations): "i want to make something that she
 // can search the cvs in admin account and finds only what it search for i dont want her to have
 // access to all cvs."
 //

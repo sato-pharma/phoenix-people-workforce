@@ -5,7 +5,7 @@ import {
   type AcceptedOfferForHireCheck,
 } from "@/lib/reconciliation/overdue-accepted-offers";
 
-const TODAY = "2026-10-02"; // the day the real El Sayed Rady case was found
+const TODAY = "2026-10-02"; // the day the real PD-0023 case was found
 
 function offer(partial: Partial<AcceptedOfferForHireCheck> & { id: string }): AcceptedOfferForHireCheck {
   return {
@@ -22,24 +22,24 @@ function offer(partial: Partial<AcceptedOfferForHireCheck> & { id: string }): Ac
 export function runOverdueAcceptedOffersTests() {
   // ── The headline: the real production case must be caught ──
   //
-  // El Sayed Rady accepted, letter start "01 October 2026", seat (vacancy 375) still open on the
+  // PD-0023 accepted, letter start "01 October 2026", seat (vacancy 375) still open on the
   // 2nd. This is exactly the chair the owner found empty by eye, and the whole reason the check
   // exists. Letter-format date, one day overdue.
-  const elSayedRady = offer({
+  const elSadiqRafik = offer({
     id: "a78d792b",
-    candidateName: "El Sayed Rady",
+    candidateName: "El Sadiq Rafik",
     title: "Medical Representative",
     territory: "Dakahlia (French Line)",
     startDate: "01 October 2026",
     vacancyId: 375,
   });
   const found = findOverdueAcceptedOffers({
-    offers: [elSayedRady],
+    offers: [elSadiqRafik],
     openVacancyIds: new Set([375]),
     today: TODAY,
   });
   assert.equal(found.length, 1, "an accepted offer overdue with an open seat must be flagged");
-  assert.equal(found[0]?.candidateName, "El Sayed Rady");
+  assert.equal(found[0]?.candidateName, "El Sadiq Rafik");
   assert.equal(found[0]?.startDateIso, "2026-10-01", "the letter date must parse to ISO");
   assert.equal(found[0]?.daysOverdue, 1, "started yesterday is one day overdue");
 
@@ -57,7 +57,7 @@ export function runOverdueAcceptedOffersTests() {
     "a start date of today is not overdue",
   );
 
-  // A future start (Asmaa Zaghloul's real 04 October) is never flagged.
+  // A future start (PD-0022's real 04 October) is never flagged.
   assert.equal(
     findOverdueAcceptedOffers({
       offers: [offer({ id: "future", startDate: "04 October 2026", vacancyId: 2 })],

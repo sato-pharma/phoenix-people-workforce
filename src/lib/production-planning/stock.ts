@@ -276,7 +276,7 @@ export function disposedAgainstRuns(rows: readonly StockHistoryRow[]): Map<strin
 
 // ── Reversing one wrong entry (owner, 2026-11-24) ────────────────────────────────────────────────
 //
-// Dr. Sahar asked how she could put right an entry she typed by mistake — the 576 kg of foil at
+// AB asked how she could put right an entry she typed by mistake — the 576 kg of foil at
 // Sato's warehouse needed a database write to undo. A reversal is a NEW row that puts the lot back
 // to the balance it held before that entry: nothing is deleted, and the wrong entry stays readable.
 //

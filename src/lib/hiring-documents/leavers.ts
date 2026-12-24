@@ -1,14 +1,16 @@
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // The people who have left, and what is still owed on each (owner, 2026-11-03: "build 1"). Their papers
 // come through the same read as the checklist's; the mailbox and device reads are status and count only.
+// What they still hold in AEGIS is asked of AEGIS itself, live, and kept nowhere (owner, 2026-12-24).
 //
 // `DEPARTED_EMPLOYMENT_STATUSES` decides who, inside `getDepartedEmployeesWithPapers`: a declined offer
 // has no last working day and owes no exit paper, and a ledger row or placeholder is nobody.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
+import { readAegisHr } from "@/lib/aegis/hr";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { todayInCairo } from "@/lib/date-only";
-import { leaverMailboxStanding, leaversNewestFirst } from "@/lib/hiring-documents/leavers-logic";
+import { leaverAegisFrom, leaverMailboxStanding, leaversNewestFirst } from "@/lib/hiring-documents/leavers-logic";
 import { canSeeHiringDocumentRow, getDepartedEmployeesWithPapers } from "@/lib/hiring-documents/service";
 import type { HiringLeaversData } from "@/lib/hiring-documents/types";
 import type { ExitRoute } from "@/lib/hiring-pack/types";
@@ -32,8 +34,9 @@ function keyOf(hrId: string | null | undefined): string {
 /** Scoped here rather than in the route, as the checklist's own board is, so no caller can skip it. */
 export async function getHiringLeavers(access: AccessContext): Promise<HiringLeaversData> {
   const supabase = getSupabaseAdmin();
-  const [rows, mailboxes, devices, exitRoutes] = await Promise.all([
+  const [rows, aegis, mailboxes, devices, exitRoutes] = await Promise.all([
     getDepartedEmployeesWithPapers(),
+    readAegisHr(),
     sideRead("mailbox offboarding", async () => {
       const { data, error } = await supabase.from("mailbox_offboarding_tasks").select("employee_hr_id,status");
       if (error) throw new Error(error.message);
@@ -74,9 +77,11 @@ export async function getHiringLeavers(access: AccessContext): Promise<HiringLea
   ]);
 
   return {
+    aegisLinked: aegis.state !== "off",
     leavers: leaversNewestFirst(
       rows.filter((row) => canSeeHiringDocumentRow(access, row)).map((row) => ({
         ...row,
+        aegis: leaverAegisFrom(aegis, row.hrId),
         devicesOutstanding: devices ? (devices.get(keyOf(row.hrId)) ?? 0) : null,
         exitRoute: exitRoutes?.get(keyOf(row.hrId)) ?? null,
         mailbox: mailboxes ? leaverMailboxStanding(mailboxes.get(keyOf(row.hrId)) ?? []) : null,

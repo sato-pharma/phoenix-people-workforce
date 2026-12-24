@@ -1,6 +1,6 @@
 // Probation Day 30 / 60 / 75 milestone emails.
 //
-// OWNER RULE (2026-10-20): these three emails go to ONE person — Omar Gawish (B-10), the owner —
+// OWNER RULE (2026-10-20): these three emails go to ONE person — the owner (B-10), the owner —
 // and nobody else ("To you only"). From 2026-09-29 they went to the HR Generalist of the day with
 // him on BCC; she moved to her own seat (HR Operations Specialist) on 2026-10-20 and he took the
 // milestones himself. There is no other copy: the standing admin BCC every automated email used to
@@ -34,7 +34,7 @@ import { computeDvProgress, currentProbationDay, type DvDayLite } from "./report
 import { getCaseScore } from "./scoring-service";
 import type { ProbationEvaluatorRole } from "./types";
 
-/** Omar Gawish (B-10) — the ONLY recipient (owner, 2026-10-20: "To you only"). */
+/** The owner (B-10) — the ONLY recipient (owner, 2026-10-20: "To you only"). */
 export const PROBATION_MILESTONE_TO_HR_ID = "B-10";
 
 /**
@@ -185,7 +185,7 @@ export function milestoneIsDue(currentDay: number, milestoneDay: number): boolea
 
 /**
  * Send the Day 30 / 60 / 75 milestone email for every active probation case that has crossed a
- * milestone and is still on probation. One email per (case, milestone), To Omar Gawish alone.
+ * milestone and is still on probation. One email per (case, milestone), To the owner alone.
  * Idempotent — safe to run on every daily cron tick.
  */
 export async function processProbationMilestoneEmails(

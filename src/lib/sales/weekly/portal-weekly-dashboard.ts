@@ -490,7 +490,7 @@ export async function getPortalWeeklyDashboard(
       includeFactRows: includeFieldForce,
       // Unrounded, as Depot Detail reads them: the tab totals these rows under the Sales Value tile, and a
       // manager's rows are many small split shares, so cents rounded row by row add up to a visible pound
-      // (Sally Saied, September: 285,878 against 285,879). The rows never leave the server.
+      // (B-184, September: 285,878 against 285,879). The rows never leave the server.
       factRowsFullPrecision: includeFieldForce,
       ownAreaShare,
     }),

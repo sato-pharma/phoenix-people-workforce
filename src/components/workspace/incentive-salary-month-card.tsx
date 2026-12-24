@@ -6,6 +6,7 @@ import { useState } from "react";
 import { phxButtonPrimaryClassName, phxFieldMessageClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { cn } from "@/lib/utils";
 
 /**
  * The Super Admin's choice of the salary month a semester's incentive is worked out on, for everyone at
@@ -82,7 +83,7 @@ export function IncentiveSalaryMonthCard({
                 ))}
               </select>
             </label>
-            <button className={phxButtonPrimaryClassName} disabled={busy || month === saved} onClick={() => void save()} type="button">
+            <button className={cn(phxButtonPrimaryClassName, "justify-center")} disabled={busy || month === saved} onClick={() => void save()} type="button">
               {busy ? "Saving" : "Save"}
             </button>
           </div>

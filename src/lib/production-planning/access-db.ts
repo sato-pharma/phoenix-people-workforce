@@ -7,7 +7,7 @@
  *
  * The five people the owner named on 2026-10-05 live in `access.ts`, because they are the design.
  * This file is only how a SIXTH person is admitted — and specifically the upgrade he has already
- * said is coming for Reham: "later on like I said authority on her". With this table that is a row
+ * said is coming for OF-0004: "later on like I said authority on her". With this table that is a row
  * on the Settings tab rather than a branch, a pull request, a CI run and a deploy.
  */
 import { permissionMatrix, type AccessContext } from "@/lib/auth/permissions";

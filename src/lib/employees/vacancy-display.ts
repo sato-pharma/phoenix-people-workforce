@@ -137,7 +137,7 @@ function departureClause(status: string | null): string {
 }
 
 /**
- * "Replacing Bahaa Gamal, who resigned. Last working day 9 Aug 2026."
+ * "Replacing PD-0007, who resigned. Last working day 9 Aug 2026."
  *
  * Null when there is nothing true to say — no predecessor on the vacancy, or one the `employees`
  * read could not name. The caller then renders nothing at all; it does NOT fall back to the note,

@@ -121,7 +121,7 @@ export function runPhoenixCrmTimetableScannerTests() {
   assert.equal(scheduleDoorAction(screenNoName, 0).kind, "hold", "a screen without his name is held the same — he decides");
 
   // 🔴 A BOARD THAT WRITES FIRST NAMES ONLY NAMES HIM WHEN NOBODY ELSE ON IT SHARES THAT NAME (owner,
-  // 2026-10-24, "Count it if unique"). The two boards are the real readings of Ali Mohamed Shehata's held
+  // 2026-10-24, "Count it if unique"). The two boards are the real readings of B-146's held
   // seatings that day, partial and cut off as the reader said.
   const romani = ["سوزى", "سعد", "بيتر رمزى", "ماريو", "فريد", "مريم عوني", "شيرى", "رامى", "مايكل", "الفونس", "ايفون", "يوسف", "ماريان"];
   const romaniBoard = { ...base, scheduleText: "سوزى 3-11", personNames: romani, legibility: "partial" as const, problem: "cut_off" as const };

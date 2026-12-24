@@ -55,7 +55,7 @@ const org = buildOrgIndex([CEO, NSM, DM1, REP1, CNS_NSM, CNS_DM, REPC]);
 const SFE = ["B-150", "B-151"];
 
 const NAMES = new Map([
-  ["B-7", "Aya Ibrahim"],
+  ["B-7", "Amir Ismaiel"],
   ["B-40", "Sara Nabil"],
   ["A-12", "Hossam Fouad"],
   ["B-121", "Kareem Adel"],
@@ -158,7 +158,7 @@ export function runPhoenixCrmActivityMirrorTests() {
     assert.equal(d.tab, "team");
     assert.equal(d.subjectHrId, "B-7", "the line is about the rep, which names him on the row");
     assert.equal(d.idempotencyKey, `phoenix_crm:activity:unplanned:${VISIT_ID}:raised`);
-    assert.match(d.message, /^Aya Ibrahim logged an off-plan visit to ⁨احمد زهران⁩ on Tanta · Pedia \(/, "the rep, the account bidi-isolated, the territory");
+    assert.match(d.message, /^Amir Ismaiel logged an off-plan visit to ⁨احمد زهران⁩ on Tanta · Pedia \(/, "the rep, the account bidi-isolated, the territory");
     assert.equal((d.message.match(/⁨/g) ?? []).length, 1, "exactly one isolate opens around the Arabic customer name");
     assert.doesNotMatch(d.message, /\bB-7\b/, "names, never HR codes (owner rule)");
   }
@@ -177,7 +177,7 @@ export function runPhoenixCrmActivityMirrorTests() {
     // The district manager decided instead: the NSM is not the actor, so he still hears of it.
     const d2 = buildActivityMirrorDelivery(requestDecided(REP1, "B-7", "B-40"), org, NAMES, SFE, new Set(["B-7"]));
     assert.deepEqual(d2?.recipients, ["A-12", "B-150", "B-151"], "a district manager's decision still reaches the NSM and SFE");
-    assert.match(d2!.message, /^Sara Nabil approved Aya Ibrahim's request — grade A for ⁨احمد زهران⁩ on Tanta · Pedia\.$/);
+    assert.match(d2!.message, /^Sara Nabil approved Amir Ismaiel's request — grade A for ⁨احمد زهران⁩ on Tanta · Pedia\.$/);
   }
 
   {
@@ -195,7 +195,7 @@ export function runPhoenixCrmActivityMirrorTests() {
     assert.equal(formatPhoenixDateTime(STARTED_AT), "7:42 PM, Saturday, 3 October 2026");
     assert.equal(
       d?.message,
-      "Aya Ibrahim confirmed they started working at 7:42 PM, Saturday, 3 October 2026 (Cairo), Tanta · Pedia.",
+      "Amir Ismaiel confirmed they started working at 7:42 PM, Saturday, 3 October 2026 (Cairo), Tanta · Pedia.",
       "the time and the territory, and nothing else",
     );
     assert.doesNotMatch(d!.message, /maps|https?:|30\.|31\./, "the place never travels here — that is the DM's and SFE's alone");
@@ -222,7 +222,7 @@ export function runPhoenixCrmActivityMirrorTests() {
   {
     const d = buildActivityMirrorDelivery(requestCreated(REP1, "B-7"), org, NAMES, ["b-150"], new Set(["B-40"]));
     assert.deepEqual(d?.recipients, ["A-12", "B-150"], "a lower-case SFE id resolves to the one upper-case recipient");
-    assert.match(d!.message, /^Aya Ibrahim proposed grade A for ⁨احمد زهران⁩ \(AM\) on Tanta · Pedia\.$/);
+    assert.match(d!.message, /^Amir Ismaiel proposed grade A for ⁨احمد زهران⁩ \(AM\) on Tanta · Pedia\.$/);
   }
 
   // ── 6 · in-app and Telegram only — email and the phone are both shut ─────────────────────────────

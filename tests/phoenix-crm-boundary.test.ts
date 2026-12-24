@@ -388,7 +388,7 @@ const ROUTE_GATES: RouteGate[] = [
   // A manager writes up a single visit he already logged (owner, 2026-10-23).
   patch("manager-plans/visits", "read"),
   get("manager-plans/report"),
-  // Managers' plans (owner, 2026-12-13, Hossam Reda's "Plan alignment"): `read` at the door; the service lets the
+  // Managers' plans (owner, 2026-12-13, A-9's "Plan alignment"): `read` at the door; the service lets the
   // circle read (sharedPlansAccess), a planner of it send a Conflict Request, and only its sender or recipient answer it.
   get("manager-plans/shared"),
   post("manager-plans/conflicts", "read"),
@@ -1299,6 +1299,9 @@ const LATER_MIGRATIONS = [
   // The SFE's own drop or bring-back, filed and decided together (code review, 23 Dec 2026): one NEW function,
   // phoenix_crm_file_and_decide_request, which calls the two that already do each half. It replaces nothing.
   "supabase/migrations/20261223220325_phoenix_crm_file_and_decide_request.sql",
+  // A second clinic reaches the other lines (owner, 24 Dec 2026: "Fix it"): one NEW function,
+  // phoenix_crm_copy_line_clinics. It writes copies of places and their events, and replaces nothing.
+  "supabase/migrations/20261224002343_phoenix_crm_copy_line_clinics.sql",
 ];
 
 /**

@@ -1,5 +1,5 @@
 // THE FIELD COACHING REPORT IS OWED FOR EVERY DAY A DISTRICT MANAGER WAS CONFIRMED IN THE FIELD WITH A
-// REP (owner, 13 Dec 2026, Salma Labib's voice note: "no manager can submit his weekly plan until he
+// REP (owner, 13 Dec 2026, OF-0006's voice note: "no manager can submit his weekly plan until he
 // submits the coaching report"; and, 14 Dec 2026: "even if he put the plan, this plan is confirmed that it
 // is done when the rep submit a double visit with the manager … he enters the report on the people he went
 // out with, not the ones he put in the plan, and then picks a reason for each one who was in the plan and

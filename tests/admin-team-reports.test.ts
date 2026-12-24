@@ -16,8 +16,8 @@ import { TEAM_VISITS_ADMIN_PATH, teamVisitFilterHref } from "../src/lib/phoenix-
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
- * Dr. Hany Saad's team reports for the Super Admin, over the whole company, in the admin shell (owner, 2026-11-11:
- * "add for the admin the reports u added to hany saad in his overview dashboard"). The gate is the Super Admin's
+ * PD-0001's team reports for the Super Admin, over the whole company, in the admin shell (owner, 2026-11-11:
+ * "add for the admin the reports u added to [PD-0001] in his overview dashboard"). The gate is the Super Admin's
  * alone, the reach is every rep and every district manager, the tiles sit on /admin, and each link stays in the admin
  * shell. Account: docs/regional-team-reports.md, "The Super Admin's copy".
  */
@@ -75,7 +75,7 @@ function reach() {
 
 function tiles() {
   const links = adminTeamReportLinks("2026-01-15");
-  // Hany's order, less his own plan board — the Super Admin plans no week.
+  // PD-0001's order, less his own plan board — the Super Admin plans no week.
   const hany = regionalTeamReportLinks("2026-01-15").filter((link) => link.key !== "region-plans");
   // His tiles in his order and his words, then the Visits Report last (owner, 2026-12-06: "make this module accessible
   // for the system administrator").

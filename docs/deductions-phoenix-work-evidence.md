@@ -33,13 +33,13 @@ all**, and a day spent in the field reads as a day with no activity.
 
 | Rep | Days | Amount |
 | --- | --- | --- |
-| Snagik Ayman | 4 | 2,258.06 |
-| Samah Ashraf Elsaied Mohamed Abdullah | 4 | 2,000.00 |
-| Mariam Younan Gaber Kends | 3 | 1,451.61 |
-| Osama Mohamed Ali Mohamed | 2 | 1,000.00 |
-| Taha Sheeba Alhammed Mohamed Abdelkhaleq | 1 | 483.87 |
+| CN-0008 | 4 | 2,258.06 |
+| AI-0018 | 4 | 2,000.00 |
+| AI-0023 | 3 | 1,451.61 |
+| AI-0024 | 2 | 1,000.00 |
+| PD-0018 | 1 | 483.87 |
 
-Ahmed Mohamed Abd-Elnaim (3 days, 1,693.55) was protected only by accident — he happened to have
+AI-0026 (3 days, 1,693.55) was protected only by accident — he happened to have
 iReports360 rows elsewhere in the month, so the zero-signal guard took him out of scope.
 
 Also invisible to every reader: **9 `phoenix_crm_day_starts` person-days** and **18 day-activity

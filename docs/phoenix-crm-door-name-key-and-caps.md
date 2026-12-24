@@ -144,7 +144,7 @@ be a real live finding.
 | which companion, in every one of the 27 | the **named manager** |
 | how many of the 27 went forward | **27 — nothing was refused** |
 | managers involved | 8 |
-| largest single day | Nermeen Salah, 8 in one day (7 Oct), for Khaled Saied |
+| largest single day | B-154, 8 in one day (7 Oct), for B-170 |
 
 It is absent at all three layers: `canDecideUnplannedVisit` is never given the visit,
 `decideUnplannedVisit` reads `phoenix_crm_unplanned_visits` joined to the customer only and never
@@ -181,8 +181,8 @@ and the manager keeps every other visit she has always decided.
 **The four rows that were already waiting, and why a migration was needed.** The application only
 chooses a first status as a visit *saves*, so four live rows would have been stranded — the new fence
 refuses their manager, and the SFE cannot take a step the row is not at. Measured and moved on
-production on 2026-10-12: **4 non-test rows**, all of them Nosiba Salah Hassanin Moussa (District
-Sales Manager) on four of Ahmed Mohamed Abd-Elnaim's off-plan visits of 10–11 October. All four now
+production on 2026-10-12: **4 non-test rows**, all of them B-1 (District
+Sales Manager) on four of AI-0026's off-plan visits of 10–11 October. All four now
 read `sfe_pending` at `version` 2, and **`manager_decided_at` is still null** — which is the point of
 the next paragraph. The 27 already approved were **not** reopened: restating a rep's counted month
 would be a far larger act than the gap it closes, and this was never a finding against anybody.

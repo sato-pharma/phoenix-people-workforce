@@ -31,7 +31,7 @@ import {
 } from "@/lib/marketing-functions/vocabulary";
 import { cn } from "@/lib/utils";
 
-// Dr. Rasha's Marketing Field Visit Feedback form. Every label is hers (vocabulary.ts). What the screen
+// A-8's Marketing Field Visit Feedback form. Every label is hers (vocabulary.ts). What the screen
 // adds: start from a logged Phoenix CRM ride-along day, keep the AM · PM · Pharmacies counts apart, rate
 // with one tap, and say who should act on a finding. Signing locks the form.
 

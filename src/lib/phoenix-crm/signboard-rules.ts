@@ -376,7 +376,7 @@ export function personNameWords(text: string): NameWord[] {
 }
 
 /**
- * 🔴 ONE ALEF WHERE A NAME ENDING IN ا MEETS ITS TAIL (Hadeer Abdelnaser, 23 Nov 2026). El Kholafaa's
+ * 🔴 ONE ALEF WHERE A NAME ENDING IN ا MEETS ITS TAIL (B-95, 23 Nov 2026). El Kholafaa's
  * timetable read "د. صبحي عطا الله" twice, close and straight, and both photos were refused because the
  * list holds صبحي عطالله محمد: joined as written, عطا + الله is عطاالله, which never equals عطالله, so his
  * family name was "missing" from a board that carried it. Arabic writes the compound with the two
@@ -437,7 +437,7 @@ export function spelledOneWay(word: string): string {
 /**
  * 🔴 A TIMETABLE THAT WRITES ONLY THE FIRST NAME NAMES HIM WHEN NOBODY ELSE ON IT SHARES THAT NAME
  * (owner, 2026-10-24, asked as a choice: "Count it if unique"). Polyclinic boards list their staff as
- * "د/ صلاح", "سوزى", "ماريان" — read 24 Oct 2026 on three of Ali Mohamed Shehata's held seatings, where
+ * "د/ صلاح", "سوزى", "ماريان" — read 24 Oct 2026 on three of B-146's held seatings, where
  * the full-name quorum could only ever half-match. So: some entry on the board is his given name ALONE,
  * and no other entry begins with that given name. Two people the board calls by the same first name stay
  * held, and so does a board the reader transcribed nothing from. TIMETABLES ONLY — a signboard names one
