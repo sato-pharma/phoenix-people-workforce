@@ -69,7 +69,7 @@ export const MODULE_GROUPS = [
   },
   {
     title: "Medical, quality and production",
-    modules: ids(`report-it clinical-trials aegis-in-phoenix production-planning production-planning-products production-planning-later-products
+    modules: ids(`report-it clinical-trials market-watch aegis-in-phoenix production-planning production-planning-products production-planning-later-products
       production-planning-screen`),
   },
   { title: "Portal and dashboards", modules: ids("portal portal-executive-landings portal-manager-boards portal-landing-speed") },

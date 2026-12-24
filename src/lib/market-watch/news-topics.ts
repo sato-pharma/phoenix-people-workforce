@@ -1,0 +1,88 @@
+// Market Watch — what a headline is about, by its own words. Pure, free and the same every time.
+//
+// Written against the real week of 17 to 23 Dec 2026: 91 Egyptian headlines with a medicine word, of which about
+// half are business a marketing team follows and the rest are health advice, crime, aid and shops for sale.
+
+import { foldText } from "./names";
+import type { NewsHeadline, NewsTopic } from "./types";
+
+/** The letters Arabic writes joined to the front of a word. */
+const JOINED = "(?:^| )(?:وال|فال|بال|كال|ال|لل|و|ف|ب|ك|ل)?";
+const word = (arabic: string, english = "") => new RegExp(`${JOINED}(?:${arabic})(?: |$)${english ? `|(?:^| )(?:${english})(?: |$)` : ""}`, "u");
+/** The same, for the start of a word: تصنيع, تصنيعها. */
+const start = (arabic: string, english = "") => new RegExp(`${JOINED}(?:${arabic})${english ? `|(?:^| )(?:${english})` : ""}`, "u");
+
+const MEDICINE = start("دواء|ادويه|دوائي|ادويتها|صيدل|مستحضر|مكمل|لبن الاطفال|البان الاطفال|صناعات الطبيه|مستلزمات الطبيه|علاجات", "pharma|medicine|medication|drug|supplement|infant formula|baby milk");
+const EGYPT = start("مصر", "egypt");
+
+const LEFT_OUT = start(
+  "تهريب|جمارك|مزاد|غزه|فلسطين|قافله|تجميل|بيطر|اعراض|اخطاء|خاطئ|الاستخدام الامن|دون استشاره|طرق|اضرار|مخاطر|يهدد|نصائح|ارشادات|الفرق بين|نقابه|دعوي|تراخيص|اقتحام|مقتل|قتل|ضحيه|سرقه|مخدر|تريند|حسناء|لقاح جديد|يتفقد عياده|يتفقد مستشفي|يتفقد وحده|يتفقد الوحده|يتفقد المستشفي|دراسه|باحث",
+  "smuggl|auction|gaza|cosmetic|veterinar|side effect|symptom|study finds|killed|narcotic|drug traffick|drug deal|drug bust",
+);
+const ELSEWHERE = start(
+  "انجلترا|بريطاني|امريك|العراق|السودان|ليبيا|سوريا|لبنان|الاردن|السعودي|الجزائر|تونس|المغرب|اليمن|تركيا|ايران|الهند|فرنسا|المانيا|روسيا|اوكراني|اسرائيل|باكستان|الكويت",
+  "england|britain|uk |u s |america|iraq|sudan|libya|syria|lebanon|jordan|saudi|algeria|tunisia|morocco|yemen|turkey|iran|india|france|germany|russia|ukrain|israel|pakistan|kuwait",
+);
+
+const SHORTAGE = start("نقص|نواقص|اختفاء|عجز|ازمه دواء|ازمه ادويه|ازمه الدواء|ازمه الادويه|توافر|توفير|توفر|متوفر|مخزون|ارصده|رصيد|تامين احتياجات", "shortage|short supply|out of stock|stockpile|availab|scarc");
+const PRICE = start("سعر|اسعار|تسعير|تسعيره", "price|prices|pricing|priced");
+const RECALL = start("سحب|وقف تداول|بوقف تداول|حظر|منعتها|تمنع|غير مسجل|مغشوش|غش|تشغيله|مجهوله المصدر", "recall|withdraw|counterfeit|fake|unregistered|banned|bans ");
+const BUSINESS = start(
+  "شركه|شركات|مصنع|مصانع|تطلق|اطلاق|طرح|استثمار|صادرات|تصدير|تصدر|استيراد|توطين|تصنيع|صناعه|صناعات|القابضه|سوق|استحواذ|توسع|اندماج|بورصه|ارباح|شراك|تعاون",
+  "compan|factor|plant|launch|invest|export|import|locali|manufactur|industr|market|acqui|merger|expan|profit|partner|agreement",
+);
+const RAID = start("ضبط|تضبط", "seiz|raid");
+
+/**
+ * Null: not for this screen. The headline itself must be about medicine and business; what the page says under it
+ * only tells which country. `named`: it names one of our products, an ingredient of ours or a competitor.
+ */
+export function newsTopic(news: Pick<NewsHeadline, "title" | "about">, named: boolean): NewsTopic | null {
+  const title = foldText(news.title);
+  if (LEFT_OUT.test(title)) return null;
+  if (ELSEWHERE.test(title) && !EGYPT.test(title)) return null;
+  if (!MEDICINE.test(title) && !named) return null;
+  if (PRICE.test(title)) return "price";
+  if (RECALL.test(title)) return "recall";
+  if (SHORTAGE.test(title)) return "shortage";
+  if (BUSINESS.test(title) && !RAID.test(title)) return "competitor";
+  return named ? "competitor" : null;
+}
+
+const SMALL_WORDS = new Set(["the", "and", "for", "with", "from", "علي", "الي", "عن", "من", "في", "بعد", "قبل", "خلال", "بين", "اكثر", "بعض", "هيئه", "الدواء", "المصريه", "مصر", "رئيس"]);
+
+function storyWords(title: string): Set<string> {
+  return new Set(
+    foldText(title)
+      .split(" ")
+      .filter((item) => item.length >= 3 && !SMALL_WORDS.has(item))
+      .map((item) => item.replace(/^(?:وال|فال|بال|كال|ال|لل)(?=.{3})/u, "")),
+  );
+}
+
+const SAME_STORY_DAYS = 3;
+const SAME_STORY_SHARE = 0.6;
+
+export type Story<T> = { news: T; alsoIn: T[] };
+
+/** One event, one row: headlines that share most of their words within three days are one story, the first one leading. */
+export function groupStories<T extends Pick<NewsHeadline, "title" | "publishedAt" | "source"> & { topic: NewsTopic }>(items: readonly T[]): Story<T>[] {
+  const stories: (Story<T> & { words: Set<string>[] })[] = [];
+  for (const news of [...items].sort((left, right) => left.publishedAt.localeCompare(right.publishedAt))) {
+    const words = storyWords(news.title);
+    const same = stories.find(
+      (story) =>
+        story.news.topic === news.topic &&
+        Date.parse(news.publishedAt) - Date.parse(story.news.publishedAt) <= SAME_STORY_DAYS * 86_400_000 &&
+        story.words.some((other) => {
+          const smaller = Math.min(words.size, other.size);
+          return smaller >= 3 && [...words].filter((item) => other.has(item)).length / smaller >= SAME_STORY_SHARE;
+        }),
+    );
+    if (same) {
+      same.alsoIn.push(news);
+      same.words.push(words);
+    } else stories.push({ alsoIn: [], news, words: [words] });
+  }
+  return stories.map(({ alsoIn, news }) => ({ alsoIn, news }));
+}

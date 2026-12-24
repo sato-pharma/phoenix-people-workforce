@@ -1745,6 +1745,20 @@ const HAND_MODULES = [
     keywords: ["clinical trials", "clinicaltrials.gov", "competitor trials", "trial registry"],
     tables: ["clinical_trial_watches", "clinical_trials", "clinical_trial_matches"],
   },
+  {
+    id: "market-watch",
+    title: "Market Watch — Drug Authority notices and medicine news",
+    scope: "The twice-daily read of the Egyptian Drug Authority's recall and fake-pack notices and of GDELT's open news files, the names looked for around each product, the bell, and the Market Watch screen in both shells.",
+    globs: [
+      "src/lib/market-watch/**",
+      "src/components/market-watch/**",
+      "app/**/market-watch/**",
+      "tests/market-watch*",
+      "supabase/migrations/*market_watch*",
+    ],
+    keywords: ["market watch", "drug authority", "recall notice", "gdelt", "medicine news", "fake packs"],
+    tables: ["drug_authority_notices", "market_news", "market_watch_names", "market_watch_reads"],
+  },
   // 🔴 SPLIT 2026-10-16, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `marketing` had 85 bytes
   // of pointer left under the 4,000-byte margin `tests/module-memory.test.ts` holds (3,915), and the
   // hourly fact rebuild's period-read rule took it to 4,085. The ROI half is the clean cut — the verdict

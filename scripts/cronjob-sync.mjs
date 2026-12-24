@@ -515,6 +515,15 @@ const JOBS = {
     schedule: { hours: [8], minutes: [53], mdays: [-1], months: [-1], wdays: [0] },
     requestTimeout: 300,
   },
+  "market-watch": {
+    title: "Phoenix — market watch",
+    path: "/api/cron/market-watch",
+    // 08:10 and 16:10 Cairo, every day (owner, 24 Dec 2026): the Drug Authority's notices page and GDELT's open
+    // news files, both free and with no key. Matches `10 8,16 * * *` in JOB_SCHEDULES and docs/observability.md.
+    // Half a day of news is about fifty files and a minute's work.
+    schedule: { hours: [8, 16], minutes: [10], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "fuel-price-watch": {
     title: "Phoenix — fuel price watch",
     path: "/api/cron/fuel-price-watch",

@@ -271,6 +271,7 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
   "/api/marketing-functions": { admin: "/admin/marketing-functions" },
   "/api/marketing-field-feedback": { admin: "/admin/marketing-feedback" },
   "/api/clinical-trials": { admin: "/admin/clinical-trials" },
+  "/api/market-watch": { admin: "/admin/market-watch" },
   "/api/marketing-requests": { admin: "/admin/marketing-requests", portal: "/employee-portals/marketing-requests" },
   "/api/marketing-requests/all": { admin: "/admin/marketing-requests/all", portal: "/employee-portals/marketing-requests/all" },
   "/api/marketing-requests/bulk-upload": { admin: "/admin/marketing-requests/bulk-upload" },

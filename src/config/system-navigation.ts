@@ -2129,6 +2129,14 @@ const employeePortalNavigationSectionSeeds = [
         permissions: [{ resource: "marketing_functions", action: "read" }],
         roles: ["Product Manager", "Group Product Manager", "Marketing Manager", "CEO", "Super Admin"],
       },
+      {
+        // Recall notices and the week's medicine news (owner, 2026-12-24), for the same seats as Clinical Trials.
+        href: "/employee-portals/market-watch",
+        icon: Radar,
+        label: "Market Watch",
+        permissions: [{ resource: "marketing_functions", action: "read" }],
+        roles: ["Product Manager", "Group Product Manager", "Marketing Manager", "CEO", "Super Admin"],
+      },
     ],
     label: "Marketing Functions",
   },
@@ -4092,6 +4100,14 @@ export const marketingRoiPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "CEO"],
   },
   {
+    href: "/admin/market-watch",
+    icon: Radar,
+    label: "Market Watch",
+    description: "Drug Authority recalls and fake-pack warnings, and weekly news on medicine prices, shortages and other companies in Egypt.",
+    permissions: [{ resource: "marketing_functions", action: "read" }],
+    roles: ["Super Admin", "CEO"],
+  },
+  {
     href: "/admin/marketing-feedback",
     icon: ClipboardCheck,
     label: "Field Visit Feedback",
@@ -5983,6 +5999,7 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/admin/marketing-functions",
           "/admin/marketing-feedback",
           "/admin/clinical-trials",
+          "/admin/market-watch",
           // Visual Aids is marketing MATERIAL the field uses, managed like a request's artwork, so it
           // sits beside Market Awareness rather than being appended silently to the first band.
           "/admin/visual-aids",

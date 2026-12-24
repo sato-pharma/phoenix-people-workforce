@@ -119,6 +119,7 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/marketing-functions", label: "Marketing Functions", section: "Marketing & ROI" },
   { href: "/employee-portals/marketing-feedback", label: "Field Visit Feedback", section: "Marketing & ROI" },
   { href: "/employee-portals/clinical-trials", label: "Clinical Trials", section: "Marketing & ROI" },
+  { href: "/employee-portals/market-watch", label: "Market Watch", section: "Marketing & ROI" },
   { href: "/employee-portals/roi", label: "ROI Dashboard", section: "Marketing & ROI" },
   { href: "/employee-portals/marketing-requests/control", label: "Marketing Control", section: "Marketing & ROI" },
   { href: "/employee-portals/marketing-requests/all", label: "All Marketing Requests", section: "Marketing & ROI" },

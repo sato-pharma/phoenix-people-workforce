@@ -56,6 +56,8 @@ export type AuditEntityType =
   // The words Phoenix looks up on ClinicalTrials.gov for one product, added or changed (2026-12-23): they
   // decide which trials the whole Marketing department sees.
   | "clinical_trial_watch"
+  // The names Market Watch looks for around one product (2026-12-24): they decide which recall rings whose bell.
+  | "market_watch_names"
   // The device register. `company_device` is the asset — registered, sent for repair, marked lost,
   // stolen or retired. `device_assignment` is one custody event against it — issued, returned, or
   // written off.
