@@ -24,6 +24,8 @@ export type HandMadeParts = {
   needs: string;
   areas: (cls?: string, style?: string) => string;
   applySub: string;
+  /** The QR code of this advert on its white square, or nothing when no place was chosen. */
+  qr: string;
   num: string;
   doc: (name: string, assets: JobPostAssets, css: string, body: string, fonts?: string) => string;
   esc: (value: string) => string;
@@ -158,6 +160,8 @@ function fieldCss(l: Livery, stations: number): string {
   .num b { display: block; margin-top: 6px; font-size: 37px; font-weight: 800; letter-spacing: .015em; color: #0a1322; line-height: 1; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
   .apply { flex-shrink: 0; margin-top: calc(var(--k) * 22px); padding-top: calc(var(--k) * 26px); border-top: 1px solid var(--hair); display: flex; align-items: center; justify-content: space-between; gap: 48px; }
   .apply .how { margin-top: 9px; }
+  .apply.scan { gap: 38px; padding-top: calc(var(--k) * 14px); }
+  .apply .qr { outline: 1px solid var(--hair); }
   .base { flex-shrink: 0; height: 56px; background: ${l.base}; display: flex; align-items: center; justify-content: space-between; padding: 0 72px; font-size: 10.5px; font-weight: 700; letter-spacing: .32em; color: rgba(255,255,255,.72); text-transform: uppercase; }
   .base div { display: flex; align-items: center; gap: 14px; }
   .base em { display: block; width: 5px; height: 5px; margin-left: -.32em; background: ${l.baseDot}; transform: rotate(45deg); }
@@ -286,7 +290,7 @@ function lineDesign(p: HandMadeParts, l: Livery, look: string, art: { back: stri
 </div>${art.scripts}${WIRE_SCRIPT}`, `${INTER(p.a)}${SERIF(p.a)}`);
 }
 
-const applyRow = (p: HandMadeParts) => `<div class="apply"><div><div class="k">How to apply</div><div class="how">${p.applySub}</div></div><div class="num"><div class="k"><i></i>WhatsApp</div><b>${p.num}</b></div></div>`;
+const applyRow = (p: HandMadeParts) => `<div class="apply${p.qr ? " scan" : ""}"><div><div class="k">How to apply</div><div class="how">${p.applySub}</div></div><div class="num"><div class="k"><i></i>WhatsApp</div><b>${p.num}</b></div>${p.qr}</div>`;
 
 export function antiInfective(p: HandMadeParts): string {
   return lineDesign(p, {
@@ -342,8 +346,8 @@ export function cns(p: HandMadeParts): string {
     wire: "network",
   }, "Green network", {
     apply: packs
-      ? `<div class="apply show">
-      <div class="left"><div class="k">How to apply</div><div class="num"><div class="k"><i></i>WhatsApp</div><b>${p.num}</b></div><div class="how">${p.applySub}</div></div>
+      ? `<div class="apply show${p.qr ? " scan" : ""}">
+      <div class="left"><div class="k">How to apply</div>${p.qr ? `<div class="scanrow">${p.qr}<div class="num"><div class="k"><i></i>WhatsApp</div><b>${p.num}</b></div></div>` : `<div class="num"><div class="k"><i></i>WhatsApp</div><b>${p.num}</b></div>`}<div class="how">${p.applySub}</div></div>
       <div class="right"><div class="stagelbl">${LEAF}<span class="k">From our line</span><s></s><b>Tebofortin</b></div>
         <div class="stage"><div class="bg"><img src="${p.a.connectome}" alt=""></div><div class="k1"></div><div class="surface"></div>
           <div class="packs"><img src="${p.a.packForte}" alt="Tebofortin Forte 80 mg"><img src="${p.a.packIntens}" alt="Tebofortin Intens 120 mg"></div>
@@ -358,6 +362,12 @@ export function cns(p: HandMadeParts): string {
   .apply.show .num { display: inline-block; margin-top: 20px; }
   .apply.show .num b { font-size: 34px; }
   .apply.show .how { margin-top: 16px; font-size: 14px; line-height: 1.45; }
+  .apply.show.scan { column-gap: 28px; }
+  .scanrow { margin-top: 12px; display: flex; align-items: center; gap: 24px; }
+  .apply.show .scanrow .qr { width: 140px; height: 140px; }
+  .apply.show .scanrow .num { margin-top: 0; padding: 12px 16px 14px; }
+  .apply.show .scanrow .num b { font-size: 24px; letter-spacing: 0; }
+  .apply.show.scan .how { margin-top: 12px; font-size: 13px; }
   .stagelbl { display: flex; align-items: center; gap: 10px; }
   .stagelbl svg { width: 20px; height: 17px; color: var(--left); flex: none; }
   .stagelbl s { display: block; flex: 1; height: 1px; background: var(--hair); }
@@ -507,6 +517,9 @@ export function hrPremium(p: HandMadeParts): string {
   .num b { display: block; margin-top: 8px; font-weight: 700; font-size: 46px; line-height: 1; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
   .how { margin-top: 20px; padding-top: 13px; border-top: 1px solid #22344A; font-size: 15.5px; line-height: 1.35; color: #C5CFDA; }
   .how b { color: var(--text); font-weight: 600; }
+  ${p.qr ? `.closing { padding-right: 284px; }
+  .closing > .qr { position: absolute; right: 92px; top: 30px; }
+  .apply .q { font-size: 36px; } .num { padding: 11px 20px 13px 22px; } .num b { font-size: 36px; } .how { margin-top: 17px; padding-top: 11px; font-size: 15px; }` : ""}
   .frame { position: absolute; z-index: 5; inset: 0; width: 1080px; height: 1350px; pointer-events: none; font-family: "Inter", Arial, sans-serif; }`, `
 <div class="page">
   <section class="hero">
@@ -547,7 +560,7 @@ export function hrPremium(p: HandMadeParts): string {
   <section class="closing">
     <svg class="engrave" viewBox="0 0 1080 228" aria-hidden="true"><g id="rose2" fill="none" stroke="#C9A45C" stroke-opacity=".06" stroke-width=".6"></g></svg>
     <div class="apply"><div><div class="k"><i></i>Join Sato Pharma</div><div class="q">Ready to apply?</div></div><div class="num"><div class="k">WhatsApp</div><b>${p.num}</b></div></div>
-    <div class="how">${p.applySub}</div>
+    <div class="how">${p.applySub}</div>${p.qr}
   </section>
   <svg class="frame" viewBox="0 0 1080 1350" aria-hidden="true">
     <defs><clipPath id="onNavy"><rect id="cutTop" width="1080" height="642"/><rect id="cutBottom" y="1120" width="1080" height="1350"/></clipPath><clipPath id="onPaper"><rect id="cutPaper" y="642" width="1080" height="478"/></clipPath>
@@ -629,6 +642,9 @@ export function calligraphy(p: HandMadeParts): string {
   .apply .num { font-size: 46px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
   .apply .sub { margin-top: 10px; padding: 0 60px; font-size: 14.5px; color: rgba(255,255,255,.9); }
   .apply .sub b { color: #fff; }
+  ${p.qr ? `.apply { height: 186px; padding: 0 236px 0 62px; }
+  .apply > .qr { position: absolute; right: 72px; top: 18px; z-index: 2; }
+  .apply .sub { padding: 0 20px; line-height: 1.4; }` : ""}
   ${p.footCss}`, `
 <div class="page">
   <div class="tick tl"></div><div class="tick tr"></div><div class="tick bl"></div><div class="tick br"></div>
@@ -654,7 +670,7 @@ export function calligraphy(p: HandMadeParts): string {
   <section class="apply"><div class="rail"></div><div class="rail right"></div>
     <div class="eb"><i></i>Join Sato Pharma<i></i></div>
     <div class="row"><div class="big">Ready to apply?</div><div class="div"></div><div class="num">${p.num}</div></div>
-    <div class="sub">${p.applySub}</div>
+    <div class="sub">${p.applySub}</div>${p.qr}
   </section>
   ${p.foot}
 </div>`);

@@ -12,6 +12,7 @@ import { loadMarketAwarenessLines } from "@/lib/market-awareness/lines";
 import { canBuildJobPosts, canPublishJobPosts } from "@/lib/recruitment/access";
 import { listCandidateFolderAreaOptions } from "@/lib/recruitment/candidate-folder-options";
 import { candidateRegionCodes, candidateRegionLabels, type CandidateRegionCode } from "@/lib/recruitment/candidate-region";
+import { listPostPlaces } from "@/lib/recruitment/job-posts/adverts";
 import { jobPostPlaces } from "@/lib/recruitment/job-posts/places";
 import { listJobPostTitles } from "@/lib/recruitment/job-posts/service";
 import { JOB_POST_CAREERS, JOB_POST_TEMPLATES } from "@/lib/recruitment/job-posts/templates";
@@ -42,10 +43,12 @@ export default async function JobPostsPage() {
 
   // The titles are the page's own data and a failure is shown as one; the areas and lines only feed
   // optional pickers, so a failed read degrades to an empty picker rather than an error page.
-  const [titles, areaOptions, lines] = await Promise.all([
+  const [titles, areaOptions, lines, postPlaces] = await Promise.all([
     listJobPostTitles({ includeInactive: true }),
     listCandidateFolderAreaOptions().catch(() => []),
     loadMarketAwarenessLines().catch(() => []),
+    // Null, not an empty list: "could not be read" and "there are none" are different answers.
+    listPostPlaces().catch(() => null),
   ]);
 
   // Areas grouped under their RECRUITMENT region, in the region order the CV folders use.
@@ -91,6 +94,7 @@ export default async function JobPostsPage() {
           canPublish={canPublish}
           initialTitles={titles}
           lines={lines.map((line) => line.name)}
+          postPlaces={postPlaces}
           places={{
             area: jobPostPlaces(areaOptions.map((option) => option.name), "area"),
             region: jobPostPlaces(areaGroups.map((group) => group.label), "region"),

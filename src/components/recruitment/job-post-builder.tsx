@@ -25,6 +25,10 @@
 // 2026-10-15) — so an area is picked, never counted — and "Download all" gives the all-areas picture
 // plus one per area. The line prints only when "Show the line" is ticked.
 //
+// 🔴 CHOOSING WHERE THE POST GOES IS WHAT PUTS A QR CODE ON IT. Each job, area and place has its own code
+// (advert-code.ts), so the picture on screen already carries the one it downloads with. No place chosen,
+// no code, and the design is exactly the approved one.
+//
 // 🔒 One form design (form-kit), square corners, the shared admin depth tokens, and no horizontal
 // scroll at any width. Every panel wears the dark header band (adminPanelHeaderClassName).
 
@@ -38,6 +42,8 @@ import {
   adminRecessedDepthClassName,
   adminSoftDepthClassName,
 } from "@/components/admin/admin-design-tokens";
+import { JobPostAdvertList } from "@/components/recruitment/job-post-advert-list";
+import { JobPostPlacePicker, type PostPlace } from "@/components/recruitment/job-post-place-picker";
 import { JobPostPublishDialog } from "@/components/recruitment/job-post-publish-dialog";
 import { patchJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { useCspNonce } from "@/components/security/csp-nonce-provider";
@@ -59,6 +65,8 @@ import {
   JOB_POST_MAX_AREAS,
   JOB_POST_TEMPLATES,
   JOB_POST_WIDTH,
+  jobPostAdvertOf,
+  jobPostFileStem,
   jobPostForArea,
   renderJobPostHtml,
   type JobPostAssets,
@@ -82,6 +90,8 @@ type Props = {
   /** The governorates of every area and region in the list, for the Location a post prints. */
   places: Record<"area" | "region", JobPostPlaces>;
   lines: string[];
+  /** Where a post can be put up. Null when the list could not be read. */
+  postPlaces: PostPlace[] | null;
   apply: { whatsapp: string; careers: string };
   canPublish: boolean;
 };
@@ -345,7 +355,7 @@ function LinesEditor({
   );
 }
 
-export function JobPostBuilder({ initialTitles, areaGroups, places, lines, apply, canPublish }: Props) {
+export function JobPostBuilder({ initialTitles, areaGroups, places, lines, postPlaces, apply, canPublish }: Props) {
   const [titles, setTitles] = useState(initialTitles);
   const [selectedId, setSelectedId] = useState<string>(initialTitles[0]?.id ?? NEW);
   const [draft, setDraft] = useState<JobPostTitleDraft>(initialTitles[0] ? draftOf(initialTitles[0]) : emptyDraft());
@@ -359,6 +369,9 @@ export function JobPostBuilder({ initialTitles, areaGroups, places, lines, apply
   const [areaFilter, setAreaFilter] = useState("");
   const [showLine, setShowLine] = useState(false);
   const [line, setLine] = useState(lines[0] ?? "");
+  const [postedIn, setPostedIn] = useState("");
+  // Moves each time a post leaves with a code, so the list below reads itself again.
+  const [advertsMade, setAdvertsMade] = useState(0);
   const [template, setTemplate] = useState<JobPostTemplateKey>("executive");
   const [pickedArea, setPickedArea] = useState<string | null>(null);
   const [assets, setAssets] = useState<JobPostAssets | null>(null);
@@ -462,14 +475,14 @@ export function JobPostBuilder({ initialTitles, areaGroups, places, lines, apply
 
   /** The post as the picture shows it, for a given draft and set of typed edits. */
   const contentOf = (forDraft: JobPostTitleDraft, forEdits: Record<string, string>) => {
-    const made = contentFromDraft(cleaned(forDraft), { areaNoun: areaScope, areas, edits: forEdits, line: postLine, places: places[areaScope] }, apply);
+    const made = contentFromDraft(cleaned(forDraft), { areaNoun: areaScope, areas, edits: forEdits, line: postLine, places: places[areaScope], postedIn }, apply);
     return variant ? jobPostForArea(made, variant) : made;
   };
   const content = useMemo(
-    () => contentFromDraft(saveDraft, { areaNoun: areaScope, areas, edits, line: postLine, places: places[areaScope] }, apply),
+    () => contentFromDraft(saveDraft, { areaNoun: areaScope, areas, edits, line: postLine, places: places[areaScope], postedIn }, apply),
     // saveDraft is rebuilt every render; the draft it comes from is the real dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [draft, areas, areaScope, edits, postLine, places, apply],
+    [draft, areas, areaScope, edits, postLine, places, postedIn, apply],
   );
   const shown = useSettled(variant ? jobPostForArea(content, variant) : content, 250);
   // The design thumbnails show the post's words but never its typed-over labels: a thumbnail is a look.
@@ -478,6 +491,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, places, lines, apply
     return plain;
   }, [content]);
   const thumbs = useSettled(thumbContent, 900);
+  const advert = jobPostAdvertOf(shown);
 
   const mainHtml = useMemo(() => (assets ? renderJobPostHtml(shown, template, assets, { editable: true }) : ""), [assets, shown, template]);
   const thumbHtml = useMemo(
@@ -551,7 +565,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, places, lines, apply
     setError(null);
     try {
       const res = await fetch("/api/recruitment/job-posts/render", {
-        body: JSON.stringify({ area: format === "zip" ? null : variant, areaNoun: areaScope, areas, edits, format, line: postLine, template, title: saveDraft }),
+        body: JSON.stringify({ area: format === "zip" ? null : variant, areaNoun: areaScope, areas, edits, format, line: postLine, postedIn: postedIn || null, template, title: saveDraft }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
@@ -569,6 +583,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, places, lines, apply
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      if (postedIn) setAdvertsMade((count) => count + 1);
     } catch (err) {
       setError(readFailureMessage(err, "The post could not be drawn."));
     } finally {
@@ -594,6 +609,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, places, lines, apply
   const savedTitle = titles.find((title) => title.id === selectedId) ?? null;
 
   return (
+    <div className="space-y-5">
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       {publishing && savedTitle ? (
         <JobPostPublishDialog
@@ -930,7 +946,24 @@ export function JobPostBuilder({ initialTitles, areaGroups, places, lines, apply
             ) : null}
           </div>
         </section>
+
+        <section className={panelClassName}>
+          <PanelHeader aside={advert ? "QR code on this post" : "Optional"} step={6} title="Where you will post it" />
+          <JobPostPlacePicker
+            advert={advert}
+            canPublish={canPublish}
+            fileStem={jobPostFileStem(shown, variant ?? (areas.length === 1 ? areas[0] : null))}
+            onChange={setPostedIn}
+            onMade={() => setAdvertsMade((count) => count + 1)}
+            places={postPlaces}
+            request={{ area: variant, areaNoun: areaScope, areas, line: postLine, postedIn, title: saveDraft.title }}
+            value={postedIn}
+          />
+        </section>
       </div>
+    </div>
+    {/* Outside the two columns: the picture stays pinned to the end of whatever holds it, and would lie over this. */}
+    <JobPostAdvertList made={advertsMade} />
     </div>
   );
 }

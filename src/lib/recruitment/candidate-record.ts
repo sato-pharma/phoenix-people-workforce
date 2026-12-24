@@ -38,6 +38,7 @@ import { getLatestCvExtraction } from "@/lib/recruitment/cv-extraction";
 import type { StoredCvExtraction } from "@/lib/recruitment/cv-extraction-fields";
 import { cvFolderAncestry, type CvFolderRow } from "@/lib/recruitment/cv-folder-tree";
 import { recruitmentDb } from "@/lib/recruitment/db";
+import { candidateAdvert } from "@/lib/recruitment/job-posts/adverts";
 import { listSendsForCandidate, type ManagerSend } from "@/lib/recruitment/manager-sends";
 import { listScreeningQuestionLabels } from "@/lib/recruitment/screening-question-labels";
 import type { ScreeningQuestionLabel } from "@/lib/recruitment/whatsapp-answers";
@@ -62,7 +63,7 @@ type CandidateRecordFolder = {
 };
 
 /** The parts read beside the candidate, each of which can fail without taking the page with it. */
-export type CandidateRecordPart = "extraction" | "questions" | "sends" | "viewers" | "folders" | "offer";
+export type CandidateRecordPart = "extraction" | "questions" | "sends" | "viewers" | "folders" | "offer" | "advert";
 
 export type CandidateRecord = {
   profile: CandidateProfile;
@@ -74,6 +75,8 @@ export type CandidateRecord = {
   /** Everybody who has opened this CV, most recent reader first. */
   viewers: CandidateRecordViewer[];
   cvFolders: CandidateRecordFolder[];
+  /** The job post whose QR code or link they came by, and where it was posted. Null when nothing says. */
+  advert: { post: string | null; place: string } | null;
   /**
    * The job offer letter this candidate points at, or null.
    *
@@ -213,7 +216,7 @@ export async function loadCandidateRecord(
     }
   };
 
-  const [extraction, screeningQuestions, sends, viewerRows, cvFolders, linkedOffer] = await Promise.all([
+  const [extraction, screeningQuestions, sends, viewerRows, cvFolders, linkedOffer, advert] = await Promise.all([
     settle("extraction", getLatestCvExtraction(candidateId), null),
     settle<ScreeningQuestionLabel[] | null>("questions", listScreeningQuestionLabels(), null),
     settle("sends", listSendsForCandidate(candidateId), [] as ManagerSend[]),
@@ -225,6 +228,7 @@ export async function loadCandidateRecord(
     options.withOffer
       ? settle<LinkedOfferSummary | null>("offer", linkedOfferFor(profile.candidate), null)
       : Promise.resolve(null),
+    settle("advert", candidateAdvert(candidateId), null),
     // The job they are applying for, resolved down the same ladder the pool row uses — the CV read
     // and the vacancy included — so the page and the row the name was pressed on say the same thing.
     // A failure leaves the answer the record itself gives (`candidateRowAppliedFor` falls back to
@@ -256,6 +260,7 @@ export async function loadCandidateRecord(
   }));
 
   return {
+    advert,
     cvFolders,
     extraction,
     linkedOffer,

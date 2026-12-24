@@ -349,6 +349,9 @@ export type AuditEntityType =
   // an area has already gone out. Best-effort (`writeAuditLog`): it observes a finished file and must
   // never be able to take it away. audit_logs has no CHECK on entity_type, so no migration.
   | "job_post_download"
+  // The QR code or the WhatsApp link of a job post taken on its own, without the picture: who, the job, the place.
+  // audit_logs has no CHECK on entity_type, so no migration.
+  | "job_post_advert"
   // A job post sent to the public careers page, or a card closed there, by a person's press (`action` in
   // the row says which, the entity id is the website's card). audit_logs has no CHECK on entity_type, so
   // no migration. Best-effort: the card already exists by the time this is written.

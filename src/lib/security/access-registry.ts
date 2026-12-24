@@ -2334,6 +2334,8 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["PATCH"], pattern: "/api/recruitment/job-posts/titles/*", permission: { resource: "recruitment", action: "update" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/recruitment/job-posts/publish", permission: { resource: "recruitment", action: "update" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/recruitment/job-posts/close", permission: { resource: "recruitment", action: "update" }, csrfRequired: true }),
+  sessionApi({ methods: readOnly, pattern: "/api/recruitment/job-posts/adverts", permission: { resource: "recruitment", action: "read" } }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/recruitment/job-posts/adverts", permission: { resource: "recruitment", action: "create" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "export", required: true }, methods: ["POST"], pattern: "/api/recruitment/job-posts/render", permission: { resource: "recruitment", action: "export" }, csrfRequired: true }),
   // The WhatsApp Inbox — both company numbers, SUPER ADMIN ONLY (owner, 2026-09-15). Every route
   // passes `recruitment:update` and then refuses any role but Super Admin (`inboxForbidden`), so the

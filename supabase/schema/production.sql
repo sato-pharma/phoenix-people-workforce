@@ -56590,6 +56590,46 @@ CREATE TABLE public.ats_interviews (
 ALTER TABLE public.ats_interviews OWNER TO postgres;
 
 --
+-- Name: ats_job_post_adverts; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.ats_job_post_adverts (
+    code text NOT NULL,
+    title text NOT NULL,
+    area_noun text DEFAULT 'area'::text NOT NULL,
+    areas text[] DEFAULT '{}'::text[] NOT NULL,
+    line text,
+    channel_code text NOT NULL,
+    design text,
+    created_by_hr_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_made_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ats_job_post_adverts_area_noun_check CHECK ((area_noun = ANY (ARRAY['area'::text, 'region'::text]))),
+    CONSTRAINT ats_job_post_adverts_code_check CHECK ((code ~ '^PX-Q[2-9][2-9A-HJ-NP-Z]{6}$'::text)),
+    CONSTRAINT ats_job_post_adverts_title_check CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 200)))
+);
+
+ALTER TABLE public.ats_job_post_adverts OWNER TO postgres;
+
+--
+-- Name: TABLE ats_job_post_adverts; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.ats_job_post_adverts IS 'One row per job post that carries a QR code: this job, in these areas, posted in this place. The code is inside the applicant''s first WhatsApp message, so a chat or a CV leads back to the post.';
+
+--
+-- Name: COLUMN ats_job_post_adverts.code; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.ats_job_post_adverts.code IS 'PX-Q and seven more, worked out from the advert (src/lib/recruitment/job-posts/advert-code.ts). Also in ats_cv_intake_events.source_channel_code.';
+
+--
+-- Name: COLUMN ats_job_post_adverts.channel_code; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.ats_job_post_adverts.channel_code IS 'Where it is posted: ats_job_post_channels.code. A CV from this advert also counts for that place.';
+
+--
 -- Name: ats_job_post_channels; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -81969,6 +82009,13 @@ ALTER TABLE ONLY public.ats_interview_zoom_polls
     ADD CONSTRAINT ats_interview_zoom_polls_pkey PRIMARY KEY (id);
 
 --
+-- Name: ats_job_post_adverts ats_job_post_adverts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ats_job_post_adverts
+    ADD CONSTRAINT ats_job_post_adverts_pkey PRIMARY KEY (code);
+
+--
 -- Name: ats_job_post_channels ats_job_post_channels_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -88528,6 +88575,12 @@ CREATE INDEX ats_interview_zoom_polls_poll_set_id_fk_idx ON public.ats_interview
 --
 
 CREATE INDEX ats_interview_zoom_polls_session_idx ON public.ats_interview_zoom_polls USING btree (session_id) WHERE (session_id IS NOT NULL);
+
+--
+-- Name: ats_job_post_adverts_channel_code_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX ats_job_post_adverts_channel_code_idx ON public.ats_job_post_adverts USING btree (channel_code);
 
 --
 -- Name: ats_job_post_channels_active_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -98221,6 +98274,13 @@ ALTER TABLE ONLY public.ats_interview_zoom_polls
     ADD CONSTRAINT ats_interview_zoom_polls_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.ats_interview_sessions(id) ON DELETE CASCADE;
 
 --
+-- Name: ats_job_post_adverts ats_job_post_adverts_channel_code_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ats_job_post_adverts
+    ADD CONSTRAINT ats_job_post_adverts_channel_code_fkey FOREIGN KEY (channel_code) REFERENCES public.ats_job_post_channels(code) ON UPDATE CASCADE;
+
+--
 -- Name: ats_mr_area_manager_notices ats_mr_area_manager_notices_candidate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -102531,6 +102591,12 @@ ALTER TABLE public.ats_interview_zoom_polls ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.ats_interviews ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ats_job_post_adverts; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.ats_job_post_adverts ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: ats_job_post_channels; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -115526,6 +115592,12 @@ GRANT ALL ON TABLE public.ats_interview_zoom_polls TO service_role;
 --
 
 GRANT ALL ON TABLE public.ats_interviews TO service_role;
+
+--
+-- Name: TABLE ats_job_post_adverts; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.ats_job_post_adverts TO service_role;
 
 --
 -- Name: TABLE ats_job_post_channels; Type: ACL; Schema: public; Owner: postgres

@@ -98,9 +98,11 @@ const NAME_OR_JOB_PREFIX: RegExp[] = [
 /**
  * Trailing boilerplate. Same rule: each one earned its place.
  * "Sales manager position", "Office Coordinator job", "National Sales Manager post",
- * "Accounts Payable Accountant – Sato Pharma", "Office Coordinator at Sato Pharma".
+ * "Accounts Payable Accountant – Sato Pharma", "Office Coordinator at Sato Pharma". And our own words: every
+ * message a job post's link or QR code types ends in its code, "Medical Representative. Ref PX-Q89FQ3RQ".
  */
 const TRAILING_BOILERPLATE: RegExp[] = [
+  /[\s.,;–—-]*\bref\b[\s.:]*px-[a-z0-9]{2,10}\s*$/i,
   /[\s"'“”«»:;,.\-–—|/\\]+$/,
   /\s*(?:at|for|from|with|[-–—|])\s*sato\s*pharma\s*$/i,
   /\s+(?:position|post|vacancy|job|role)\s*$/i,

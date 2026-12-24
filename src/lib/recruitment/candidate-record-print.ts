@@ -145,6 +145,7 @@ export type CandidateRecordPrintInput = {
  * salary lives. Until somebody decides that, the paper copy says nothing about it.
  */
 const PART_WORDS: Record<CandidateRecordPart, string> = {
+  advert: "the job post they came from",
   extraction: "the CV reader's last read",
   folders: "the folders this CV is in",
   offer: "the job offer letter",
@@ -367,6 +368,10 @@ function howTheyReachedUs(record: CandidateRecord): PrintSection {
 
   const fields: PrintField[] = [makeField("Came in by", channel.label, { note: channel.title })];
   if (candidate.createdAt) fields.push(makeField("Arrived", recordStamp(candidate.createdAt)));
+  if (record.advert) {
+    const { place, post } = record.advert;
+    fields.push(post ? makeField("Job post", post, { note: `Posted in ${place}` }) : makeField("Posted in", place));
+  }
   if (addedBy) fields.push(makeField("Added by", addedBy));
 
   const appliedNote = appliedFor.source
