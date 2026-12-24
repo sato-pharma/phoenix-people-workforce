@@ -70,6 +70,21 @@ reading. The board reads those places through
 `PLACE_EVIDENCE_COLUMNS` and builds each one with `placeEvidence`. A place the other line validated without a
 photo (a trusted point) says so in place of the picture.
 
+## The rep's own visits (owner, 24 December 2026: "Add the visits")
+
+The first row's side of each card says how near its own visits were to the place the other line validated:
+the count, the closest visit with its day and distance, the farthest, and how many had no usable location. It
+informs and decides nothing: no pair is listed, ordered or hidden by it.
+
+- **Read by the first row's customer id** in `phoenix_crm_visits`, never through the old CRM's contact, which
+  mixes the two lines. Test and archived visits are left out.
+- **Whose visit it was is always said.** The rep who holds the list now (both of them on a shared seat) stands
+  under "This rep's own visits"; anybody else under "Not by this list's rep". A rep with none reads "no visit yet".
+- The distance is to the nearest of the places the pair would copy or join. An old-CRM visit is marked
+  "(old CRM)", and one whose point is rounded to two decimals (about 1 km) counts as having no usable location.
+
+Rule: `src/lib/phoenix-crm/line-lookalike-visits.ts` (pure).
+
 ## The answer — `answerLineLookalike`
 
 Two buttons on each card, nothing else acts:
