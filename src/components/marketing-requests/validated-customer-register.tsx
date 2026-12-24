@@ -142,7 +142,7 @@ export function ValidatedCustomerRegister() {
     });
   }, [ownerFilter, search, transferFilter, workspace.rows]);
 
-  const [filteredPage, markListTop] = usePagedList(filtered, 50, `${ownerFilter}|${transferFilter}|${search}`);
+  const [filteredPage, markListTop] = usePagedList(filtered, 25, `${ownerFilter}|${transferFilter}|${search}`);
 
   const duplicateCount = useMemo(
     () => workspace.rows.filter((row) => row.duplicateCount > 0).length,

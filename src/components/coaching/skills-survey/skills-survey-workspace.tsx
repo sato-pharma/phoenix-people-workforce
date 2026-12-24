@@ -52,6 +52,8 @@ import {
   skillsSurveyYearsNotFilled,
   type SkillsSurveyTab,
 } from "@/lib/coaching/skills-survey/vocabulary";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
@@ -254,6 +256,8 @@ function TeamTable({ data, memberHrefBase }: { data: SkillsSurveyWorkspaceData; 
   );
 }
 
+const SURVEYS_PAGE_SIZE = 25;
+
 function SurveysTable({
   entries,
   memberHrefBase,
@@ -271,9 +275,10 @@ function SurveysTable({
   const href = (entry: SkillsSurveyEntry) =>
     `${memberHrefBase}/${encodeURIComponent(entry.memberHrId)}?quarter=${quarterKey}`;
   const average = (entry: SkillsSurveyEntry) => capabilityAverage(entry.scores);
+  const [paged, markTop] = usePagedList(sorted, SURVEYS_PAGE_SIZE, quarterKey);
 
   return (
-    <div className="@container min-w-0">
+    <div className="@container min-w-0 scroll-mt-28" ref={markTop}>
       <table className="hidden w-full table-fixed border-collapse text-xs @min-[1080px]:table">
         <colgroup>
           <col className="w-[10%]" />
@@ -300,7 +305,7 @@ function SurveysTable({
           </tr>
         </thead>
         <tbody>
-          {sorted.map((entry) => (
+          {paged.rows.map((entry) => (
             <tr className={surveyBodyRow} key={entry.id}>
               <td className={cn(surveyBodyCell, "tabular-nums text-slate-700")}>{formatSurveyDate(entry.surveyDate)}</td>
               <td className={cn(surveyBodyCell, "text-slate-700")}>{entry.districtName ?? "-"}</td>
@@ -347,7 +352,7 @@ function SurveysTable({
           </tr>
         </thead>
         <tbody>
-          {sorted.map((entry) => (
+          {paged.rows.map((entry) => (
             <tr className={surveyBodyRow} key={entry.id}>
               <td className={surveyBodyCell}>
                 <p className="font-bold text-slate-900">{entry.memberName}</p>
@@ -375,7 +380,7 @@ function SurveysTable({
       </table>
 
       <ul className="space-y-2 @min-[700px]:hidden">
-        {sorted.map((entry) => (
+        {paged.rows.map((entry) => (
           <li className="border border-slate-200 bg-white p-3 text-xs" key={entry.id}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -405,6 +410,7 @@ function SurveysTable({
           </li>
         ))}
       </ul>
+      <PaginationControls {...paged.controls} />
     </div>
   );
 }

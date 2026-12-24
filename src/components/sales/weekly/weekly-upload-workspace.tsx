@@ -20,6 +20,8 @@ import { weeklyProductKeysAreOne, weeklyUploadThisWeekUnits, weeklyUploadUnitSco
 import { weeklyVerifyAiBadge } from "@/lib/sales/weekly/verify-ai-state";
 import type { SourceOfSalesProduct } from "@/lib/sales/monthly-distributor-import";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { CSV_BOM, csvLine } from "@/lib/export/spreadsheet-safe";
 
 import { WeeklyBranchMappingManager } from "./weekly-branch-mapping-manager";
@@ -143,6 +145,8 @@ async function postWeekly(endpoint: string, input: WeeklyPostInput): Promise<Res
   return fetch(endpoint, { body: JSON.stringify(body), headers: { "content-type": "application/json" }, method: "POST" });
 }
 
+const BATCHES_PAGE_SIZE = 25;
+
 export function WeeklyUploadWorkspace({
   distributors,
   initialBatches,
@@ -221,6 +225,8 @@ export function WeeklyUploadWorkspace({
     [batches, filterDistributor, filterPeriod],
   );
   const filtersActive = Boolean(filterDistributor || filterPeriod);
+  // One page on screen; "Select all" and the count beside it still mean every upload the filters leave.
+  const [pagedBatches, markBatchesTop] = usePagedList(filteredBatches, BATCHES_PAGE_SIZE, `${filterDistributor}|${filterPeriod}`);
 
   const allFilteredSelected =
     filteredBatches.length > 0 && filteredBatches.every((b) => selectedIds.has(b.id));
@@ -830,7 +836,7 @@ export function WeeklyUploadWorkspace({
           </div>
         )}
 
-        <div className={card}>
+        <div className={`${card} scroll-mt-28`} ref={markBatchesTop}>
           <div className="hidden md:block">
             <table className="w-full table-fixed text-sm">
               <colgroup>
@@ -862,7 +868,7 @@ export function WeeklyUploadWorkspace({
                 </tr>
               </thead>
               <tbody>
-                {filteredBatches.map((batch) => (
+                {pagedBatches.rows.map((batch) => (
                   <tr className="border-t border-[#FFE8D6]" key={batch.id}>
                     <td className="px-3 py-2">
                       <input
@@ -916,7 +922,7 @@ export function WeeklyUploadWorkspace({
                 Select all
               </label>
             )}
-            {filteredBatches.map((batch) => (
+            {pagedBatches.rows.map((batch) => (
               <PhoneCard key={`card-${batch.id}`}>
                 <div className="flex items-start gap-2">
                   <input
@@ -942,6 +948,7 @@ export function WeeklyUploadWorkspace({
               </PhoneCard>
             ))}
           </div>
+          <PaginationControls {...pagedBatches.controls} />
         </div>
       </section>
     </div>

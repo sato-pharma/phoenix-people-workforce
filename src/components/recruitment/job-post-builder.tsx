@@ -799,14 +799,25 @@ export function JobPostBuilder({ initialTitles, areaGroups, places, lines, postP
           <PanelHeader aside={templateName?.name} step={2} title="Design" />
           <div className="grid grid-cols-3 gap-2 p-3 sm:grid-cols-5">
             {JOB_POST_TEMPLATES.map((t, index) => (
-              <CheckTile checked={template === t.key} key={t.key} name="job-post-template" onChange={() => setTemplate(t.key)} type="radio">
-                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+              // The circle sits on the picture's corner, so the picture and the name have the tile's whole width:
+              // beside them it left 49 px on a phone, and "Calligraphy" ran out of its tile.
+              <CheckTile
+                checked={template === t.key}
+                className="relative flex-col items-stretch gap-1.5 p-2 [&>input]:absolute [&>input]:left-3 [&>input]:top-3 [&>input]:z-10 [&>input]:bg-white"
+                key={t.key}
+                name="job-post-template"
+                onChange={() => setTemplate(t.key)}
+                type="radio"
+              >
+                <span className="block min-w-0">
                   {thumbHtml[index] ? (
                     <PostFrame html={thumbHtml[index]!} label={`${t.name} design`} onFit={(fit) => setFits((current) => ({ ...current, [t.key]: fit }))} />
                   ) : (
                     <span className="block aspect-[4/5] animate-pulse bg-slate-100" />
                   )}
-                  <span className="text-xs font-bold leading-tight text-slate-800 sm:text-[10px]">{t.name}</span>
+                </span>
+                <span className="min-w-0 break-words text-xs font-bold leading-tight text-slate-800">{t.name}</span>
+                <span className="min-w-0">
                   <FitBadge fit={fits[t.key]} />
                 </span>
               </CheckTile>

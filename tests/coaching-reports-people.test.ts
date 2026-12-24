@@ -90,6 +90,12 @@ export function runCoachingReportsPeopleTests() {
   assert.equal(archivedScoreText({ overall_score: "80", scores: {} }), "80/100");
   assert.equal(archivedScoreText({ overall_score: null, scores: { a: 3, b: 4 } }), "7/100");
 
+  // On a phone the archived sheets are cards: in a table the notes, their whole point, had one word to a line
+  // and 69 sheets ran 21,000 px down (24 Dec 2026). PagedRows draws the table from a laptop up, 25 to a page.
+  const archivedList = stripComments(read("../src/components/coaching/coaching-archived-list.tsx"));
+  assert.match(archivedList, /<PagedRows\b[\s\S]*card: <PhoneCard/, "a phone reads the archived evaluations as cards");
+  assert.doesNotMatch(archivedList, /<table\b/, "and never as a table of its own");
+
   // The wiring. The list reads leavers too, or nobody can be marked.
   const service = read("../src/lib/coaching/service.ts");
   const list = service.slice(service.indexOf("export async function getCoachingReports("));
