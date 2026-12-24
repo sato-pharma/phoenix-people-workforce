@@ -74,10 +74,11 @@ async function poll(emails: Array<{ from: string; bodyStructure?: unknown }>, se
   const standIn: StandIn = {
     tables: { ats_email_intake_cursors: [{ imap_uidvalidity: 1, last_processed_uid: 100, mailbox_label: "hr" }], ats_inbound_intake_queue: [] },
   };
-  const summary = await withPostgrestStandIn(standIn, () =>
-    pollFolder(client as unknown as Parameters<typeof pollFolder>[0], { cursorLabel: "hr", folderPath: "INBOX" }, { mailboxLabel: "hr" }),
-  );
-  assert.equal(summary.error, undefined);
+  await withPostgrestStandIn(standIn, async () => {
+    const mailClient = client as unknown as Parameters<typeof pollFolder>[0];
+    const summary = await pollFolder(mailClient, { cursorLabel: "hr", folderPath: "INBOX" }, { mailboxLabel: "hr" });
+    assert.equal(summary.error, undefined, "the poll itself reports no failure");
+  });
   return {
     cursor: Number(standIn.tables.ats_email_intake_cursors[0].last_processed_uid),
     queued: standIn.tables.ats_inbound_intake_queue.map((row) => emails[(row.payload as { uid: number }).uid - 101].from),
