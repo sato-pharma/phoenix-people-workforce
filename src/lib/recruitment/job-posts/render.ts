@@ -23,8 +23,8 @@ import {
   JOB_POST_HEIGHT,
   JOB_POST_WIDTH,
   JOB_POST_ASSET_FILES,
+  jobPostBundleContents,
   jobPostFileStem,
-  jobPostForArea,
   renderJobPostHtml,
   type JobPostAssets,
   type JobPostContent,
@@ -116,12 +116,15 @@ export async function renderJobPostPdf(content: JobPostContent, template: JobPos
 export async function renderJobPostBundle(content: JobPostContent, template: JobPostTemplateKey): Promise<Uint8Array> {
   const assets = jobPostServerAssets();
   const stem = jobPostFileStem(content);
-  const variants: Array<{ name: string; where: string | undefined; content: JobPostContent }> = [
-    { name: content.areas.length > 1 ? `${stem}-all-areas` : stem, where: content.areas.length > 1 ? "the all-areas post" : undefined, content },
-    ...(content.areas.length > 1
-      ? content.areas.map((area) => ({ name: jobPostFileStem(content, area), where: `the ${area} post`, content: jobPostForArea(content, area) }))
-      : []),
-  ];
+  const many = content.areas.length > 1;
+  const variants = jobPostBundleContents(content).map((one, index) => {
+    const area = index ? content.areas[index - 1]! : null;
+    return {
+      content: one,
+      name: area ? jobPostFileStem(content, area) : many ? `${stem}-all-areas` : stem,
+      where: area ? `the ${area} post` : many ? "the all-areas post" : undefined,
+    };
+  });
 
   const rendered = await withChromiumPage(async (page) => {
     const out: Array<{ name: string; png: Uint8Array; pdf: Uint8Array }> = [];

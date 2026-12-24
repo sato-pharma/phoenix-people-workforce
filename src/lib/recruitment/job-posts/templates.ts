@@ -26,6 +26,8 @@
 //
 // 🔒 NOT ONE ROUNDED CORNER (AGENTS.md §4).
 
+import { encodeQrText, qrSvgPath, QR_QUIET_ZONE } from "@/lib/qr/qr-code";
+import { jobPostAdvertCode, jobPostAdvertLink, type JobPostAdvert } from "@/lib/recruitment/job-posts/advert-code";
 import { printedAreaName } from "@/lib/recruitment/job-posts/area-names";
 import { antiInfective, calligraphy, cns, hrPremium, type HandMadeParts } from "@/lib/recruitment/job-posts/hand-made-designs";
 
@@ -72,6 +74,12 @@ export type JobPostContent = {
    * the download all print the same words.
    */
   edits?: Record<string, string>;
+  /**
+   * Where this post is going: the code of a place in the list of places we post in. Chosen, the picture
+   * carries a QR code of its own for this job, these areas and that place (`jobPostAdvertOf`). Absent, the
+   * post looks exactly as the approved design does.
+   */
+  postedIn?: string | null;
 };
 
 /**
@@ -184,6 +192,32 @@ export function jobPostForArea(content: JobPostContent, area: string): JobPostCo
   return { ...content, areas: [area] };
 }
 
+/** Every picture of the full set, in its order: the all-areas post first, then one for each area when there are several. */
+export function jobPostBundleContents(content: JobPostContent): JobPostContent[] {
+  return content.areas.length > 1 ? [content, ...content.areas.map((area) => jobPostForArea(content, area))] : [content];
+}
+
+/** The advert a post is: this job, the areas THIS picture names, and the place chosen. Null with no place. */
+export function jobPostAdvertFields(content: JobPostContent): JobPostAdvert | null {
+  if (!content.postedIn) return null;
+  return {
+    areaNoun: content.areaNoun === "region" ? "region" : "area",
+    areas: content.areas,
+    channelCode: content.postedIn,
+    line: content.line,
+    title: content.title,
+  };
+}
+
+/** That advert's code, and the link its QR code opens. The picture of one area carries that area's own code. */
+export function jobPostAdvertOf(content: JobPostContent): { code: string; link: string } | null {
+  const advert = jobPostAdvertFields(content);
+  if (!advert) return null;
+  const code = jobPostAdvertCode(advert);
+  const link = jobPostAdvertLink({ code, title: content.title, whatsapp: content.whatsapp });
+  return link ? { code, link } : null;
+}
+
 /** A filename-safe stem, e.g. "medical-representative-nasr-city". */
 export function jobPostFileStem(content: Pick<JobPostContent, "title">, area?: string | null): string {
   const slug = (value: string) =>
@@ -246,6 +280,8 @@ const BASE_CSS = `
   ul, ol { list-style: none; }
   li p b { font-weight: 700; }
   .fit { min-height: 0; overflow: hidden; }
+  .qr { flex: none; width: 150px; height: 150px; background: #fff; }
+  .qr svg { display: block; width: 100%; height: 100%; }
   .tick { position: absolute; width: 36px; height: 36px; z-index: 20; }
   .tick.tl { top: 8px; left: 8px; border-top: 3px solid var(--blue); border-left: 3px solid var(--blue); }
   .tick.tr { top: 8px; right: 8px; border-top: 3px solid var(--blue); border-right: 3px solid var(--blue); }
@@ -405,6 +441,17 @@ function doc(name: string, assets: JobPostAssets, css: string, body: string, own
 ${FIT_SCRIPT}</body></html>`;
 }
 
+/**
+ * The QR code, drawn as one shape, black on its own white square with the full quiet zone: a phone finds it
+ * on a navy band as easily as on paper. The lightest correction level on purpose. The picture is a clean
+ * file, and larger squares are what lets a phone read it off a screen or a shrunk copy.
+ */
+function qrBlock(link: string): string {
+  const code = encodeQrText(link, { errorCorrection: "L" });
+  const side = code.size + QR_QUIET_ZONE * 2;
+  return `<div class="qr"><svg viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges" role="img" aria-label="QR code to apply on WhatsApp"><path d="${qrSvgPath(code)}" fill="#000"/></svg></div>`;
+}
+
 /* ───────────── the five looks ───────────── */
 
 type Parts = HandMadeParts;
@@ -423,7 +470,8 @@ function parts(c: JobPostContent, a: JobPostAssets): Parts {
           .map((area) => `<span><i></i>${escapeHtml(printedAreaName(area))}</span>`)
           .join("")}</div></div>`
       : "";
-  const applySub = `Send your CV on WhatsApp and choose <b>${escapeHtml(c.menuName)}</b>${n > 1 ? ` and your ${noun}` : ""} &mdash; or apply at <b>${escapeHtml(c.careers)}</b>`;
+  const advert = jobPostAdvertOf(c);
+  const applySub = `${advert ? "Scan to open WhatsApp, send your CV" : "Send your CV on WhatsApp"} and choose <b>${escapeHtml(c.menuName)}</b>${n > 1 ? ` and your ${noun}` : ""} &mdash; or apply at <b>${escapeHtml(c.careers)}</b>`;
   return {
     c,
     a,
@@ -434,6 +482,7 @@ function parts(c: JobPostContent, a: JobPostAssets): Parts {
     needs: li(c.needs, "n"),
     areas,
     applySub,
+    qr: advert ? qrBlock(advert.link) : "",
     num: escapeHtml(formatPostNumber(c.whatsapp)),
     doc,
     esc: escapeHtml,
@@ -511,10 +560,13 @@ function executive(p: Parts): string {
   .apply .num { font-size: 46px; font-weight: 700; white-space: nowrap; }
   .apply .sub { margin-top: 9px; padding: 0 60px; font-size: 14.5px; color: rgba(255,255,255,.84); }
   .apply .sub b { color: #fff; }
+  ${p.qr ? `.apply { height: 186px; padding: 0 236px 0 62px; }
+  .apply > .qr { position: absolute; right: 72px; top: 18px; }
+  .apply .sub { padding: 0 20px; line-height: 1.4; }` : ""}
   ${FOOT_CSS}`, `
 <div class="page frame">${TICKS}
   <div class="rail"></div><div class="rail right"></div>
-  ${watermark("right: 46px; bottom: 242px; width: 480px")}
+  ${watermark(`right: 46px; bottom: ${p.qr ? 278 : 242}px; width: 480px`)}
   <header class="mast"><img src="${p.a.logo}" alt="Sato Pharma"><div><div class="micro">Careers</div><div class="city">Cairo, Egypt</div></div></header>
   <div class="seam"></div>
   <section class="hero"><div class="rail"></div><div class="rail right"></div>${blocks()}
@@ -531,7 +583,7 @@ function executive(p: Parts): string {
   <section class="apply"><div class="rail"></div><div class="rail right"></div>
     <div class="eb"><i></i>Join Sato Pharma<i></i></div>
     <div class="row"><div class="big">Ready to apply?</div><div class="div"></div><div class="num">${p.num}</div></div>
-    <div class="sub">${p.applySub}</div>
+    <div class="sub">${p.applySub}</div>${p.qr}
   </section>
   ${FOOT}
 </div>`);
@@ -579,6 +631,8 @@ function split(p: Parts): string {
   .apply .num { font-size: 50px; font-weight: 700; letter-spacing: -.01em; line-height: 1; }
   .apply .sub { margin-top: 12px; font-size: 14px; color: rgba(255,255,255,.86); }
   .apply .sub b { color: #fff; }
+  ${p.qr ? `.apply { height: 174px; } .apply .r { position: relative; padding-right: 246px; } .apply .num { font-size: 46px; white-space: nowrap; } .apply .sub { line-height: 1.45; }
+  .apply .qr { position: absolute; right: 72px; top: 12px; }` : ""}
   ${FOOT_CSS}`, `
 <div class="page frame">${TICKS}
   <header class="mast"><img src="${p.a.logo}" alt="Sato Pharma"><span class="tag"><s></s>Careers &middot; Cairo, Egypt</span></header>
@@ -599,7 +653,7 @@ function split(p: Parts): string {
   </div>
   <section class="apply">
     <div class="l"><div class="k">Join Sato Pharma</div><div class="v">Ready to apply?</div></div>
-    <div class="r"><div class="num">${p.num}</div><div class="sub">${p.applySub}</div></div>
+    <div class="r"><div class="num">${p.num}</div><div class="sub">${p.applySub}</div>${p.qr}</div>
   </section>
   ${FOOT}
 </div>`);
@@ -652,6 +706,7 @@ function editorial(p: Parts): string {
   .apply .sub { margin-top: 7px; font-size: 14.5px; line-height: 1.45; color: var(--soft); }
   .apply .sub b { color: var(--ink); }
   .apply > div:last-child { padding-left: 34px; border-left: 1px solid var(--line); }
+  ${p.qr ? `.apply { grid-template-columns: auto auto 1fr; column-gap: 30px; padding: 14px 0; } .apply .num { font-size: 48px; } .apply .qr { margin-left: -13px; }` : ""}
   ${FOOT_CSS}`, `
 <div class="page frame">${TICKS}
   <header class="mast"><img src="${p.a.logo}" alt="Sato Pharma"><div class="issue"><div class="k">Careers</div><div class="v">${escapeHtml(p.c.department)} &middot; Cairo</div></div></header>
@@ -668,7 +723,7 @@ function editorial(p: Parts): string {
   ${p.areas("", "margin: 24px 84px 0")}
   <section class="duties"><div class="sec">What you will do <span>The role</span></div><ol>${numbered}</ol></section>
   <section class="needs fit"><div class="sec">What you need <span>The person</span></div><ul>${p.needs}</ul></section>
-  <section class="apply"><div class="num">${p.num}</div><div><div class="k">Ready to apply?</div><div class="sub">${p.applySub}</div></div></section>
+  <section class="apply">${p.qr}<div class="num">${p.num}</div><div><div class="k">Ready to apply?</div><div class="sub">${p.applySub}</div></div></section>
   ${FOOT}
 </div>`);
 }
@@ -726,6 +781,7 @@ function boldBlue(p: Parts): string {
   .apply .num { margin-top: 8px; font-size: 52px; font-weight: 700; letter-spacing: -.01em; line-height: 1; white-space: nowrap; }
   .apply .sub { max-width: 470px; font-size: 17px; line-height: 1.5; color: rgba(255,255,255,.8); text-align: left; padding-left: 32px; border-left: 1px solid rgba(255,255,255,.22); }
   .apply .sub b { color: #fff; }
+  ${p.qr ? ".apply { height: 178px; gap: 32px; } .apply .num { font-size: 48px; } .apply .sub { flex: 1; font-size: 15.5px; }" : ""}
   .foot { position: relative; z-index: 2; height: 70px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 72px; border-top: 1px solid rgba(93,183,232,.35); background: #0b121a; }
   .foot b { font-size: 15px; letter-spacing: .3em; text-transform: uppercase; }
   .foot span { font-size: 15.5px; color: rgba(255,255,255,.75); }`, `
@@ -739,7 +795,7 @@ function boldBlue(p: Parts): string {
   </section>
   ${p.areas("ink", "margin: 42px 56px 0; position: relative; z-index: 2")}
   <section class="card fit"><div class="d"><div class="lbl"><em>01</em>What you will do</div><ul>${p.duties}</ul></div><i class="sep"></i><div class="n"><div class="lbl"><em>02</em>What you need</div><ul>${p.needs}</ul></div></section>
-  <section class="apply"><div><div class="k">Ready to apply? WhatsApp</div><div class="num">${p.num}</div></div><div class="sub">${p.applySub}</div></section>
+  <section class="apply"><div><div class="k">Ready to apply? WhatsApp</div><div class="num">${p.num}</div></div><div class="sub">${p.applySub}</div>${p.qr}</section>
   <footer class="foot"><b>Sato Pharma</b><span>www.satopharma.com &middot; Sheraton, Cairo, Egypt</span></footer>
 </div>`);
 }
@@ -791,6 +847,7 @@ function nightBlueprint(p: Parts): string {
   .apply .k { font-size: 11px; font-weight: 700; letter-spacing: .34em; text-transform: uppercase; color: var(--blue-light); }
   .apply .sub { margin-top: 7px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.78); }
   .apply .sub b { color: #fff; }
+  ${p.qr ? ".apply { grid-template-columns: auto auto 1fr; column-gap: 28px; padding: 16px 26px 16px 16px; } .apply .num { font-size: 46px; } .apply > div:last-child { padding-left: 28px; }" : ""}
   .foot { height: 70px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 72px; border-top: 1px solid rgba(93,183,232,.3); background: rgba(0,0,0,.35); }
   .foot b { font-size: 13px; letter-spacing: .3em; text-transform: uppercase; }
   .foot span { font-size: 13.5px; color: rgba(255,255,255,.7); }`, `
@@ -806,7 +863,7 @@ function nightBlueprint(p: Parts): string {
   <section class="keys">${p.f.map(([k, v]) => `<div class="key"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("")}</section>
   ${p.areas("dark", "margin: 18px 72px 0")}
   <section class="cols fit"><div class="d"><div class="lbl"><em>01</em>What you will do</div><ul>${p.duties}</ul></div><div class="n"><div class="lbl"><em>02</em>What you need</div><ul>${p.needs}</ul></div></section>
-  <section class="apply"><div class="num">${p.num}</div><div><div class="k">Ready to apply?</div><div class="sub">${p.applySub}</div></div></section>
+  <section class="apply">${p.qr}<div class="num">${p.num}</div><div><div class="k">Ready to apply?</div><div class="sub">${p.applySub}</div></div></section>
   <footer class="foot"><b>Sato Pharma</b><span>www.satopharma.com &middot; Sheraton, Cairo, Egypt</span></footer>
 </div>`);
 }
@@ -921,6 +978,9 @@ function brandBrief(p: Parts): string {
   .cta .h { font-size: 26px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
   .cta .sub { margin-top: 8px; font-size: 15px; line-height: 1.5; color: var(--soft); }
   .cta .sub b { color: var(--ink); }
+  ${p.qr ? `.cta { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 30px; } .cta .ann { grid-column: 1 / 3; margin-bottom: 0; }
+  .btn .num { font-size: 40px; } .cta .h { font-size: 22px; } .cta .sub { font-size: 14px; }
+  .cta .qr { grid-column: 3; grid-row: 1 / 3; margin: -6px -13px -6px 0; }` : ""}
   .bf { flex-shrink: 0; margin-top: 26px; height: 56px; border-top: 2px solid var(--ink); display: flex; align-items: center; justify-content: space-between; }
   .bf b { display: flex; align-items: center; gap: 12px; font-size: 12.5px; letter-spacing: .3em; text-transform: uppercase; color: var(--ink); }
   .bf b s { display: block; width: 8px; height: 8px; background: var(--blue); }
@@ -953,7 +1013,7 @@ function brandBrief(p: Parts): string {
     </section>
     <section class="cta"><div class="ann">Call to action<i></i></div>
       <div class="btn"><div><div class="k">WhatsApp</div><div class="num">${p.num}</div></div><i class="arr" aria-hidden="true"></i></div>
-      <div><div class="h">Ready to apply?</div><div class="sub">${p.applySub}</div></div>
+      <div><div class="h">Ready to apply?</div><div class="sub">${p.applySub}</div></div>${p.qr}
     </section>
     <footer class="bf"><b><s></s>Sato Pharma</b><span>www.satopharma.com &middot; Head Office: Sheraton, Cairo, Egypt</span></footer>
   </main>

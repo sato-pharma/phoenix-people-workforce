@@ -127,6 +127,7 @@ const AUDIT_ENTITY_TYPE_PRESENT: Record<AuditEntityType, true> = {
   hr_ops_report_bridge_run: true,
   hr_retention_conversation: true,
   job_offer: true,
+  job_post_advert: true,
   job_post_download: true,
   job_post_publish: true,
   mailbox_offboarding: true,
