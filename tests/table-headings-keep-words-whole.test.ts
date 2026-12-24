@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { cutHeadings, readHeadingTables } from "./support/table-heading-widths.ts";
+import { cutHeadings, exportedClassNames, readHeadingTables } from "./support/table-heading-widths.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // NO DESKTOP TABLE CUTS A HEADING INSIDE A WORD (owner, 25 Dec 2026: "check every other desktop table for
@@ -36,13 +36,19 @@ export function runTableHeadingsKeepWordsWholeTests() {
   assert.deepEqual(cutHeadings(readHeadingTables(list).tables[0]).map((cut) => cut.text), ["Exceptions"], "headings written as a list are read too");
   const sorted = `<colgroup><col className="w-[89%]" /><col className="w-[11%]" /></colgroup><thead><tr><th>Rep</th><SortableTh className="uppercase tracking-[0.12em]" label="Territory" sortKey="area" /></tr></thead>`;
   assert.equal(cutHeadings(readHeadingTables(sorted).tables[0]).length, 1, "a sortable heading also carries its arrow");
+  const crm = `<CrmTable columns={["60%", null, "8%"]}><thead><tr><th className={crmTh}>Rep</th><th className={crmTh}>Area</th><th className={crmTh}>Details</th></tr></thead></CrmTable>`;
+  assert.deepEqual(
+    cutHeadings(readHeadingTables(crm, { crmTh: "px-3 uppercase tracking-[0.12em]" }).tables[0]).map((cut) => cut.text),
+    ["Details"],
+    "a Phoenix CRM table's list of widths and its shared heading class are read too",
+  );
 
   const cuts: string[] = [];
   let read = 0;
-  for (const file of [...screens("src/components"), ...screens("app")]) {
-    const source = readFileSync(file, "utf8");
-    if (!source.includes("<colgroup")) continue;
-    for (const table of readHeadingTables(source).tables) {
+  const sources = new Map([...screens("src/components"), ...screens("app")].map((file) => [file, readFileSync(file, "utf8")]));
+  const shared = exportedClassNames(sources.values());
+  for (const [file, source] of sources) {
+    for (const table of readHeadingTables(source, shared).tables) {
       read += 1;
       for (const cut of cutHeadings(table)) {
         cuts.push(`${file}:${table.line} "${cut.text}" needs ${cut.needsPx}px and gets ${cut.givesPx}px: give its column ${cut.needsPercent}%`);

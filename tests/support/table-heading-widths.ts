@@ -55,9 +55,11 @@ export function headingNeedsPx(heading: { className: string; sortable: boolean; 
   return Math.ceil(widest + sidePadding(heading.className) + 1 + (heading.sortable ? 16 : 0));
 }
 
+/** A column's own width: a share of the table, a set size, or null for one that shares what is left. */
+type ColumnWidth = { percent: number } | { px: number } | null;
+
 export type HeadingTable = {
-  /** Each column's share of the table, in percent. */
-  columns: number[];
+  columns: ColumnWidth[];
   headings: { className: string; sortable: boolean; text: string }[];
   line: number;
   rowClassName: string;
@@ -65,10 +67,38 @@ export type HeadingTable = {
   widthPx: number;
 };
 
-/** Every table in a source file whose columns are fixed percentages and whose headings are written out. */
-export function readHeadingTables(rawSource: string): { skipped: number; tables: HeadingTable[] } {
+function columnWidth(attributes: string): ColumnWidth | undefined {
+  const widths = [...attributes.matchAll(/w-\[(\d+(?:\.\d+)?)(%|px|rem)\]|(?<![\w-])w-(\d+(?:\.\d+)?)(?![\w.%[])|width:\s*["'`](\d+(?:\.\d+)?)(%|px|rem)/g)];
+  const last = widths[widths.length - 1];
+  if (!last) return /width/.test(attributes) ? undefined : null;
+  if (last[3]) return { px: Number(last[3]) * 4 };
+  const size = Number(last[1] ?? last[4]);
+  const unit = last[2] ?? last[5];
+  return unit === "%" ? { percent: size } : { px: unit === "rem" ? size * 16 : size };
+}
+
+/** What each column measures in a table this wide. Shares alone always fill the table, as the browser draws them. */
+export function columnPixels(columns: readonly ColumnWidth[], widthPx: number): number[] {
+  const own = columns.map((column) => (column === null ? 0 : "px" in column ? column.px : (column.percent / 100) * widthPx));
+  const taken = own.reduce((sum, px) => sum + px, 0);
+  const open = columns.filter((column) => column === null).length;
+  if (open === 0) return own.map((px) => (px / taken) * widthPx);
+  return columns.map((column, index) => (column === null ? Math.max(0, widthPx - taken) / open : own[index]));
+}
+
+/** Class names one file exports and another uses for its headings (`crmThClassName`), by name. */
+export function exportedClassNames(sources: Iterable<string>): Record<string, string> {
+  const names: Record<string, string> = {};
+  for (const source of sources) {
+    for (const m of source.matchAll(/export const (\w+)(?::\s*string)?\s*=\s*(["'`])([^"'`]*)\2/g)) names[m[1]] ??= m[3];
+  }
+  return names;
+}
+
+/** Every table in a source file whose columns have written widths and whose headings are written out. */
+export function readHeadingTables(rawSource: string, shared: Readonly<Record<string, string>> = {}): { skipped: number; tables: HeadingTable[] } {
   const source = rawSource.replace(/\r\n/g, "\n");
-  const constants: Record<string, string> = {};
+  const constants: Record<string, string> = { ...shared };
   for (const m of source.matchAll(/const (\w+)\s*(?::\s*string\s*)?=\s*(["'`])([^"'`]*)\2/g)) constants[m[1]] = m[3];
   const classOf = (attributes: string) => {
     const m = /className=(?:"([^"]*)"|\{(\w+)\}|\{([^}]*)\})/.exec(attributes);
@@ -80,18 +110,17 @@ export function readHeadingTables(rawSource: string): { skipped: number; tables:
 
   const tables: HeadingTable[] = [];
   let skipped = 0;
-  for (const group of source.matchAll(/<colgroup[\s\S]*?<\/colgroup>/g)) {
+  for (const group of source.matchAll(/<colgroup[\s\S]*?<\/colgroup>|<CrmTable\b[^>]*?\bcolumns=\{\[([^\]]*)\]\}/g)) {
     const inner = group[0].replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
     // Two layouts in one group, or columns made by a loop: the shares cannot be read off the page.
     if (/\.map\(|\?|&&/.test(inner)) { skipped += 1; continue; }
-    const columns = [...inner.matchAll(/<col\b([^>]*?)\/?>/g)].map((m) => {
-      const shares = [...m[1].matchAll(/w-\[(\d+(?:\.\d+)?)%\]|width:\s*["'`](\d+(?:\.\d+)?)%/g)];
-      const last = shares[shares.length - 1];
-      return last ? Number(last[1] ?? last[2]) : Number.NaN;
-    });
+    const columns =
+      group[1] === undefined
+        ? [...inner.matchAll(/<col\b([^>]*?)\/?>/g)].map((m) => columnWidth(m[1]))
+        : [...group[1].matchAll(/["'](\d+(?:\.\d+)?)%["']|null/g)].map((m) => (m[1] ? { percent: Number(m[1]) } : null));
     const after = source.slice(group.index + group[0].length);
     const headEnd = after.search(/<\/thead>/);
-    if (columns.length === 0 || columns.some(Number.isNaN) || headEnd < 0 || headEnd > 12_000) { skipped += 1; continue; }
+    if (columns.length === 0 || columns.includes(undefined) || headEnd < 0 || headEnd > 12_000) { skipped += 1; continue; }
     const head = after.slice(0, headEnd).replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
     const rowClassName = [...head.matchAll(/<(?:thead|tr)\b((?:[^>"{]|"[^"]*"|\{[^}]*\})*)>/g)].map((m) => classOf(m[1])).join(" ");
 
@@ -101,7 +130,7 @@ export function readHeadingTables(rawSource: string): { skipped: number; tables:
       const label = /label="([^"]+)"/.exec(m[2])?.[1];
       const body = m[4] ?? "";
       // A tick box, or anything worked out at run time, has no word to judge.
-      const text = label ?? (/<input|<button|\{/.test(body) ? "" : body.replace(/<[^>]+>/g, " ").replace(/&\w+;/g, " "));
+      const text = label ?? (/<input|<button|\{/.test(body) ? "" : body.replace(/<(\w+) className="sr-only">[^<]*<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/&\w+;/g, " "));
       headings.push({
         className: `${m[1] === "SortableTh" ? "px-3 " : ""}${classOf(m[2])}`,
         sortable: m[1] === "SortableTh" && /sortKey/.test(m[2]),
@@ -118,17 +147,17 @@ export function readHeadingTables(rawSource: string): { skipped: number; tables:
     const before = source.slice(0, group.index);
     const from = /@(?:min-)?\[(\d+(?:\.\d+)?)(rem|px)\]:table\b/.exec(before.slice(before.lastIndexOf("<table")));
     const widthPx = Math.max(TABLE_WIDTH_PX, from ? Number(from[1]) * (from[2] === "rem" ? 16 : 1) : 0);
-    tables.push({ columns, headings, line: before.split("\n").length, rowClassName, widthPx });
+    tables.push({ columns: columns as ColumnWidth[], headings, line: before.split("\n").length, rowClassName, widthPx });
   }
   return { skipped, tables };
 }
 
 /** The headings of one table that a 1280px screen would cut inside a word. */
 export function cutHeadings(table: HeadingTable): { givesPx: number; needsPercent: number; needsPx: number; text: string }[] {
-  const total = table.columns.reduce((sum, share) => sum + share, 0);
+  const widths = columnPixels(table.columns, table.widthPx);
   return table.headings.flatMap((heading, index) => {
     const needsPx = headingNeedsPx(heading, table.rowClassName);
-    const givesPx = (table.columns[index] / total) * table.widthPx;
+    const givesPx = widths[index];
     if (givesPx >= needsPx) return [];
     return [{ givesPx: Math.floor(givesPx), needsPercent: Math.ceil((needsPx / table.widthPx) * 200) / 2, needsPx, text: heading.text }];
   });

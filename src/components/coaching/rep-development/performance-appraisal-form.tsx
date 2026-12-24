@@ -403,7 +403,7 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
               <table className="w-full table-fixed text-sm">
                 <colgroup>
                   <col className="w-28" />
-                  <col className="w-14" />
+                  <col className="w-16" />
                   <col />
                 </colgroup>
                 <thead>

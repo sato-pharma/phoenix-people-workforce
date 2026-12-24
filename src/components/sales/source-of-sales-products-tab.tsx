@@ -79,7 +79,7 @@ const emptyProductForm: ProductFormState = {
 
 // Tighter side padding on a phone, so the four columns that survive the fold keep enough room for
 // the Edit / Delete buttons without a sideways scroll.
-const tableCellClassName = "break-words px-2 py-3 align-top lg:px-4";
+const tableCellClassName = "break-words px-2 py-3 align-top";
 
 function sortProducts(products: SourceOfSalesProduct[]) {
   return [...products].sort(
@@ -343,7 +343,7 @@ export function SourceOfSalesProductsTab({
     ],
     initialSort: null,
   });
-  const thProps = { sort: table.sort, onSort: table.toggleSort, variant: "light" as const, className: "break-words px-2 text-xs lg:px-4" };
+  const thProps = { sort: table.sort, onSort: table.toggleSort, variant: "light" as const, className: "break-words px-2 text-xs" };
 
   async function reloadProducts() {
     setRefreshing(true);
@@ -508,26 +508,26 @@ export function SourceOfSalesProductsTab({
                 detail columns fold away and reappear as sub-lines under the product. */}
             <table className="w-full table-fixed text-left text-sm">
               <colgroup>
-                <col className="w-[34%] lg:w-[14%]" />
-                <col className="w-[16%] lg:w-[10%]" />
-                <col className="hidden lg:table-column lg:w-[10%]" />
-                <col className="hidden lg:table-column lg:w-[9.5%]" />
-                <col className="hidden lg:table-column lg:w-[10%]" />
-                <col className="hidden lg:table-column lg:w-[14%]" />
-                <col className="w-[16%] lg:w-[9.5%]" />
-                <col className="hidden lg:table-column lg:w-[11%]" />
-                <col className="w-[34%] lg:w-[12%]" />
+                <col className="w-[34%] lg:w-[13%]" />
+                <col className="w-[16%] lg:w-[11%]" />
+                <col className="hidden lg:table-column lg:w-[11.5%]" />
+                <col className="hidden lg:table-column lg:w-[10.5%]" />
+                <col className="hidden lg:table-column lg:w-[9%]" />
+                <col className="hidden lg:table-column lg:w-[12.5%]" />
+                <col className="w-[16%] lg:w-[9%]" />
+                <col className="hidden lg:table-column lg:w-[11.7%]" />
+                <col className="w-[34%] lg:w-[11.8%]" />
               </colgroup>
               <thead className="bg-phx-paper">
                 <tr>
                   <SortableTh label="Product" sortKey="productName" {...thProps} />
                   <SortableTh label="Factory Price" sortKey="factoryPrice" {...thProps} />
-                  <SortableTh className="hidden text-xs lg:table-cell" label="Family" sortKey="family" sort={table.sort} onSort={table.toggleSort} variant="light" />
-                  <SortableTh className="hidden text-xs lg:table-cell" label="Source" sortKey="source" sort={table.sort} onSort={table.toggleSort} variant="light" />
-                  <SortableTh className="hidden text-xs lg:table-cell" label="Line" sortKey="line" sort={table.sort} onSort={table.toggleSort} variant="light" />
-                  <SortableTh className="hidden text-xs lg:table-cell" label="Source File" sortKey="sourceFile" sort={table.sort} onSort={table.toggleSort} variant="light" />
+                  <SortableTh className="hidden px-2 text-xs lg:table-cell" label="Family" sortKey="family" sort={table.sort} onSort={table.toggleSort} variant="light" />
+                  <SortableTh className="hidden px-2 text-xs lg:table-cell" label="Source" sortKey="source" sort={table.sort} onSort={table.toggleSort} variant="light" />
+                  <SortableTh className="hidden px-2 text-xs lg:table-cell" label="Line" sortKey="line" sort={table.sort} onSort={table.toggleSort} variant="light" />
+                  <SortableTh className="hidden px-2 text-xs lg:table-cell" label="Source File" sortKey="sourceFile" sort={table.sort} onSort={table.toggleSort} variant="light" />
                   <SortableTh label="Active" sortKey="active" {...thProps} />
-                  <SortableTh className="hidden text-xs lg:table-cell" label="Created · Updated" sortKey="updatedAt" sort={table.sort} onSort={table.toggleSort} variant="light" />
+                  <SortableTh className="hidden px-2 text-xs lg:table-cell" label="Created · Updated" sortKey="updatedAt" sort={table.sort} onSort={table.toggleSort} variant="light" />
                   <SortableTh label="Action" {...thProps} />
                 </tr>
               </thead>

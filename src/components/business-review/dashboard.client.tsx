@@ -1397,7 +1397,7 @@ function CompanyAchieversTab({ company, dms, areas }: { company: ReviewCompany; 
             belong to, spend is one cell, and doubles ride under the visit rate. */}
         <ReviewTable
           breakpoint="lg"
-          cols={<Cols fixed={[4, 20, 14, 9, 14, 15, 10, 14]} />}
+          cols={<Cols fixed={[4, 19.5, 14, 9, 14, 15, 10.5, 14]} />}
           empty="No district carried a target in this view."
           getKey={(d) => `${d.lineId}:${d.dm}`}
           head={

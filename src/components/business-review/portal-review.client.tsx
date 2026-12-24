@@ -535,15 +535,14 @@ export function BusinessReviewPortal({
                   <PortalDesktopTable
                     cols={
                       <colgroup>
-                        <col className="w-[14.5%]" />
-                        <col className="w-[14.5%]" />
-                        <col className="w-[12%]" />
-                        <col className="w-[12%]" />
-                        <col className="w-[9%]" />
-                        <col className="w-[9%]" />
-                        <col className="w-[9%]" />
                         <col className="w-[11%]" />
-                        <col className="w-[9%]" />
+                        <col className="w-[14.5%]" />
+                        <col className="w-[12.5%]" />
+                        <col className="w-[12.5%]" />
+                        <col className="w-[10.5%]" />
+                        <col className="w-[9.5%]" />
+                        <col className="w-[14%]" />
+                        <col className="w-[15.5%]" />
                       </colgroup>
                     }
                   >
@@ -555,7 +554,6 @@ export function BusinessReviewPortal({
                         <th className={THR}>Target</th>
                         <th className={THR}>Earners</th>
                         <th className={THR}>Areas</th>
-                        <th className={THR}>Vacant</th>
                         <th className={THR}>Marketing</th>
                         <th className={THR}>AM · PM · Pharmacies</th>
                       </tr>
@@ -570,8 +568,10 @@ export function BusinessReviewPortal({
                           <td className={TDR}>{egp(row.allProducts.sales)}</td>
                           <td className={cn(TDR, "text-slate-500")}>{egp(row.allProducts.target)}</td>
                           <td className={TDR}>{num(row.earners)}</td>
-                          <td className={TDR}>{num(row.areas)}</td>
-                          <td className={cn(TDR, "text-slate-500")}>{num(row.areasVacant)}</td>
+                          <td className={TDR}>
+                            {num(row.areas)}
+                            <span className="block text-xs text-slate-500">{num(row.areasVacant)} vacant</span>
+                          </td>
                           <td className={cn(TDR, "text-slate-500")}>{egp(row.marketingCost)}</td>
                           <td className={TDR}>{splitOrNA(row, row.visitsAvailable)}</td>
                         </tr>
@@ -626,16 +626,16 @@ export function BusinessReviewPortal({
                   <PortalDesktopTable
                     cols={
                       <colgroup>
-                        <col className="w-[15%]" />
-                        {showLines ? <col className="w-[8%]" /> : null}
-                        <col className="w-[14.5%]" />
-                        <col className="w-[8%]" />
-                        <col className="w-[8%]" />
+                        <col className="w-[11.5%]" />
+                        {showLines ? <col className="w-[7.5%]" /> : null}
+                        <col className="w-[12.5%]" />
+                        <col className="w-[9%]" />
+                        <col className="w-[8.2%]" />
                         <col className="w-[10.5%]" />
                         <col className="w-[10.5%]" />
-                        <col className="w-[7%]" />
-                        <col className="w-[8.5%]" />
-                        <col className="w-[10%]" />
+                        <col className="w-[7.2%]" />
+                        <col className="w-[10.1%]" />
+                        <col className="w-[13%]" />
                       </colgroup>
                     }
                   >
@@ -742,16 +742,14 @@ export function BusinessReviewPortal({
                     <colgroup>
                       <col className="w-[13%]" />
                       {showLines ? <col className="w-[8%]" /> : null}
-                      <col className="w-[12%]" />
                       <col className="w-[11%]" />
-                      <col className="w-[8%]" />
-                      <col className="w-[8%]" />
-                      <col className="w-[10%]" />
-                      <col className="w-[10%]" />
-                      {keyProducts.map((product) => (
-                        <col key={product} />
-                      ))}
-                      <col className="w-[8%]" />
+                      <col className="w-[12.5%]" />
+                      <col className="w-[9%]" />
+                      <col className="w-[8.2%]" />
+                      <col className="w-[10.5%]" />
+                      <col className="w-[10.5%]" />
+                      {keyProducts.length > 0 ? <col className="w-[16.3%]" /> : null}
+                      <col className="w-[9%]" />
                     </colgroup>
                   }
                 >
@@ -765,11 +763,7 @@ export function BusinessReviewPortal({
                       <th className={THR}>Payout</th>
                       <th className={THR}>Sales</th>
                       <th className={THR}>Target</th>
-                      {keyProducts.map((product) => (
-                        <th className={THR} key={product}>
-                          {product}
-                        </th>
-                      ))}
+                      {keyProducts.length > 0 ? <th className={TH}>Per product</th> : null}
                       <th className={TH}>Flag</th>
                     </tr>
                   </thead>
@@ -793,11 +787,18 @@ export function BusinessReviewPortal({
                         <td className={cn(TDR, "font-black")}>{row.vacant || row.payoutPct <= 0 ? "—" : `${row.payoutPct.toFixed(0)}%`}</td>
                         <td className={TDR}>{egp(row.allProducts.sales)}</td>
                         <td className={cn(TDR, "text-slate-500")}>{egp(row.allProducts.target)}</td>
-                        {keyProducts.map((product) => (
-                          <td className={TDR} key={product}>
-                            <Ach value={row.products?.[product]?.ach ?? null} />
+                        {/* One cell, every product named: a column each gave CNS fifteen columns of about 10px. */}
+                        {keyProducts.length > 0 ? (
+                          <td className={TD}>
+                            <span className="flex flex-wrap gap-x-3 gap-y-0.5">
+                              {keyProducts.map((product) => (
+                                <span className="min-w-0 break-words text-xs" key={product}>
+                                  <span className="text-slate-500">{product}</span> <Ach value={row.products?.[product]?.ach ?? null} />
+                                </span>
+                              ))}
+                            </span>
                           </td>
-                        ))}
+                        ) : null}
                         <td className={TD}>
                           <span className="flex gap-1">
                             {row.hasReturns ? <Tag tone="rose">Returns</Tag> : null}

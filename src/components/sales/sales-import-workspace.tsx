@@ -411,6 +411,12 @@ function DashboardDistributorTable({ rows }: { rows: SourceOfSalesDashboardDistr
 
 type SummaryEntry = { display: string[]; raw: ExportRow | null; index: number };
 
+/** The name in front and the money at the end need more room than the counts between them. */
+function summaryColumnWidth(index: number, count: number): string {
+  const weight = index === 0 ? 1.6 : index === count - 1 ? 1.2 : 1;
+  return `${(weight / (count + 0.8)) * 100}%`;
+}
+
 function SummaryTable({
   columns,
   exportColumns,
@@ -545,8 +551,8 @@ function SummaryTable({
         <div>
           <table className="w-full table-fixed text-left text-sm">
             <colgroup>
-              {columns.map((column) => (
-                <col key={column} style={{ width: `${100 / columns.length}%` }} />
+              {columns.map((column, i) => (
+                <col key={column} style={{ width: summaryColumnWidth(i, columns.length) }} />
               ))}
             </colgroup>
             <thead className="bg-phx-paper">
