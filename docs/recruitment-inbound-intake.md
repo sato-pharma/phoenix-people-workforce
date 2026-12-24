@@ -8,7 +8,8 @@ code. Companion to the reliability queue (`src/lib/recruitment/inbound/`) and th
 Receipt → **enqueue** (`ats_inbound_intake_queue`) → **worker** (`/api/cron/inbound-intake`, every
 2 min) re-materializes bytes + runs `ingestInboundCv` → candidate. Failures **retry with backoff →
 dead-letter** with a Telegram/push alert. The WhatsApp webhook acks in <1s (enqueue only); the email
-poll only discovers UIDs and enqueues. Health is probed every 10 min by the
+poll only discovers UIDs and enqueues, leaving out LinkedIn's own automatic mail
+(`isAutomaticLinkedInEmail`). Health is probed every 10 min by the
 `recruitment-email-intake` cron (per-number API probe + channel-wide + per-line silence).
 
 ## Keeping Meta from blocking the number (why the 2026-07-26 outage happened)

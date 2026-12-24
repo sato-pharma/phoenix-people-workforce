@@ -73,9 +73,10 @@ type CustomerMapDbRow = {
  * span. Those cut points only balance the work. The ranges are contiguous and the last is open-ended
  * (keysetRanges), so a stale count or a row written mid-read can slow one walk but never lose a row.
  */
-async function loadActiveCustomerMap(): Promise<CustomerMapDbRow[]> {
+export async function loadActiveCustomerMap(options: { distributors?: string[] } = {}): Promise<CustomerMapDbRow[]> {
   const supabase = getSupabaseAdmin();
-  const ranges = keysetRanges(await customerMapCuts());
+  // A few named distributors are a small part of the map: one walk reads them.
+  const ranges = keysetRanges(options.distributors ? [] : await customerMapCuts());
   const walks = await Promise.all(
     ranges.map((range) =>
       fetchAllRowsKeyset<CustomerMapDbRow>(
@@ -85,6 +86,7 @@ async function loadActiveCustomerMap(): Promise<CustomerMapDbRow[]> {
             .select("id,customer_name,address,brick_id,customer_code,distributor_code,source,confidence")
             .eq("active", true)
             .not("brick_id", "is", null);
+          if (options.distributors) query = query.in("distributor_code", options.distributors);
           if (range.from !== null) query = query.gte("id", range.from);
           if (range.below !== null) query = query.lt("id", range.below);
           return query;

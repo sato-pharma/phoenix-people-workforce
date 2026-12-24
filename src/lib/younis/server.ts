@@ -3,15 +3,17 @@
  *
  * WHO MAY READ WHICH TERRITORY IS BORROWED, NEVER REWRITTEN. The audience and the scope are Field Activity's
  * (`resolveFieldActivityAccess` + `canOpenSubject`) — the National Sales, Regional, District, Product and Group
- * Product Managers, the SFE Manager, the CEO and the Super Admin, over the people their org tree gives them, and
- * never the Medical Rep. A territory is offered when one of the people on it is in the viewer's scope — and never
- * when the only person on it is the viewer himself: an acting District Manager's own rep seat is HIS month, and
- * the days-between judge it (Phoenix CRM golden rule #1).
+ * Product Managers, the SFE Manager, the CEO and the Super Admin, over the people their org tree gives them. A
+ * territory is offered when one of the people on it is in the viewer's scope. The seat a viewer works HIMSELF is his own
+ * month, and the notes judge it (Phoenix CRM golden rule #1), so it is offered in his own name with a report without them
+ * (`repView`): a MEDICAL REP is offered those seats and no other (owner, 24 Dec 2026: "show Younis to reps"), and an
+ * acting District Manager his beside his team's (same day). `younisSeatFor` decides it.
  *
  * WHAT IT COUNTS. `listedCustomers` and `visitDaysByCustomer` are the Frequency / Tracking sheet reports' own
  * reads (`phoenix-crm/server/reports.ts`), imported rather than copied, so a doctor's number here is the number
  * on those tabs. The brick is the doctor's validated Phoenix place (`phoenix_crm_places`, active), the order the
- * Reps List reads a brick in.
+ * Reps List reads a brick in. A doctor DROPPED by the month's end is taken off here (`droppedByMonthEnd`): those tabs
+ * keep him for the month he was worked in, and the owner wants no dropped doctor on this sheet (24 Dec 2026).
  */
 
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -22,6 +24,7 @@ import { cairoMonthDayTime12h } from "@/lib/format/cairo-datetime";
 import { canOpenSubject, type FieldActivityAccess } from "@/lib/field-activity/access";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { gradeTarget } from "@/lib/phoenix-crm/coverage";
+import { cairoDayOfInstant } from "@/lib/phoenix-crm/daily-plan-report";
 import { resolveReportMonth, type ReportMonth } from "@/lib/phoenix-crm/report-rules";
 import { seatOccupants, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
@@ -35,6 +38,7 @@ import type { PhoenixCrmGrade } from "@/lib/phoenix-crm/types";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import {
+  droppedByMonthEnd,
   shapeYounisRow,
   sortYounisRows,
   summarizeYounis,
@@ -44,9 +48,12 @@ import {
   type YounisCallRateSide,
   type YounisDay,
   type YounisDoctorRow,
+  type YounisDropped,
   type YounisList,
   type YounisQuery,
   type YounisSummary,
+  younisRowForRep,
+  younisSeatFor,
   younisVisitKind,
   type YounisVisitDetail,
 } from "@/lib/younis/rules";
@@ -62,6 +69,8 @@ export type YounisTerritory = {
   lineName: string | null;
   areaName: string | null;
   regionName: string | null;
+  /** The viewer works this seat himself, so what he reads of it is the rep's copy. */
+  own: boolean;
 };
 
 type Row = Record<string, unknown>;
@@ -70,24 +79,35 @@ function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+/** A Medical Rep: his own month is all he reads, so the page has nobody to pick. A manager's own seat is one tab of many. */
+export function readsOwnYounis(access: Pick<FieldActivityAccess, "role">): boolean {
+  return access.role === "Medical Rep";
+}
+
 /** The territories this viewer may open — the picker IS the scope. */
 export async function loadYounisTerritories(access: FieldActivityAccess): Promise<YounisTerritory[]> {
   const index = await loadPhoenixCrmOrg();
   const viewerKey = canonicalHrIdKey(access.viewerHrId ?? null);
-  const open: Array<{ seat: OrgSeat; people: string[] }> = [];
+  const ownOnly = readsOwnYounis(access);
+  if (ownOnly && !viewerKey) return [];
+  const viewer = {
+    canOpen: (hrId: string) => canOpenSubject(access, hrId),
+    is: (hrId: string) => Boolean(viewerKey) && canonicalHrIdKey(hrId) === viewerKey,
+    ownOnly,
+  };
+  const open: Array<{ seat: OrgSeat; people: string[]; own: boolean }> = [];
   for (const seat of index.territories) {
     if (seat.isOtherPseudoDm) continue;
-    const people = seatOccupants(seat);
-    // Never the viewer's own rep seat — and a seat whose people are all outside his scope is not his to read.
-    const others = people.filter((hrId) => canonicalHrIdKey(hrId) !== viewerKey);
-    if (others.length === 0 || !others.some((hrId) => canOpenSubject(access, hrId))) continue;
-    open.push({ people: others, seat });
+    // A seat whose people are all outside his scope, and none of them him, is not his to read.
+    const reading = younisSeatFor(seatOccupants(seat), viewer);
+    if (reading) open.push({ ...reading, seat });
   }
   const names = await loadPeopleNames(open.flatMap((entry) => entry.people));
   return open
-    .map(({ people, seat }) => ({
+    .map(({ own, people, seat }) => ({
       areaName: seat.areaName,
       lineName: seat.lineName,
+      own,
       regionName: seat.regionName,
       repHrIds: people,
       repNames: people.map((hrId) => nameOf(names, hrId, "Name not on record")).join(" & "),
@@ -108,6 +128,10 @@ export type YounisReport = {
   summaries: Record<YounisList, YounisSummary>;
   /** Doctors on the territory still waiting for validation — not on the sheet, counted in nothing yet. */
   waitingForValidation: Record<YounisList, number>;
+  /** Doctors dropped by the month's end — on no row and in no figure, said once as a number under the table. */
+  dropped: Record<YounisList, YounisDropped>;
+  /** The rep is reading his own month: no notes, no repeat marks, no red 0 (Phoenix CRM golden rule #1). */
+  repView: boolean;
   /** The holiday calendar could not be read: a holiday may be shaded as a working day. */
   holidaysUnread: boolean;
   /** The rep's call rate, AM and PM apart — the KPIs board's own row for him. */
@@ -238,29 +262,37 @@ export async function loadYounisReport(
 
   // Where the month has got to: today on a running month, so no note judges a day nobody has lived.
   const through = month.monthEnd > cairoToday ? cairoToday : month.monthEnd;
+  const repView = territory.own;
+  const dropped: Record<YounisList, YounisDropped> = { AM: { doctors: 0, visitDays: [] }, PM: { doctors: 0, visitDays: [] } };
   const rows = sortYounisRows(
     listed.flatMap((row) => {
       const list = row.list_type === "AM" || row.list_type === "PM" ? (row.list_type as YounisList) : null;
       if (!list) return [];
       const customerId = String(row.id);
+      const changedAt = text(row.status_changed_at);
+      if (droppedByMonthEnd(text(row.status), changedAt ? cairoDayOfInstant(changedAt) : null, month.monthEnd)) {
+        dropped[list].doctors += 1;
+        dropped[list].visitDays.push(...(visits.days.get(customerId) ?? []));
+        return [];
+      }
       const gradeText = text(row.grade)?.toUpperCase() ?? null;
       const grade: PhoenixCrmGrade | null = gradeText === "A" || gradeText === "B" || gradeText === "C" ? gradeText : null;
-      return [
-        shapeYounisRow(
-          {
-            bricks: bricks.get(customerId) ?? [],
-            customerId,
-            grade,
-            list,
-            name: text(row.name) ?? "Unnamed doctor",
-            speciality: text(row.speciality),
-            target: gradeTarget(config.settings, list, grade),
-            visitDays: visits.days.get(customerId) ?? [],
-            visitDetails: details.get(customerId) ?? [],
-          },
-          { inProgress: month.inProgress, through },
-        ),
-      ];
+      const shaped = shapeYounisRow(
+        {
+          bricks: bricks.get(customerId) ?? [],
+          customerId,
+          grade,
+          list,
+          name: text(row.name) ?? "Unnamed doctor",
+          speciality: text(row.speciality),
+          target: gradeTarget(config.settings, list, grade),
+          visitDays: visits.days.get(customerId) ?? [],
+          visitDetails: details.get(customerId) ?? [],
+        },
+        { inProgress: month.inProgress, through },
+      );
+      // Stripped here, before anything is counted, so neither the screen nor the file is trusted to hide it.
+      return [repView ? younisRowForRep(shaped) : shaped];
     }),
   );
   // PM doctors first, then AM accounts — two sections, each brick by brick.
@@ -270,9 +302,11 @@ export async function loadYounisReport(
     cairoToday,
     callRate,
     days: younisDays(month.month, cairoToday, holidays.dates),
+    dropped,
     holidaysUnread: !holidays.complete,
     month,
     query: { month: month.month, seatId: query.seatId },
+    repView,
     rows: ordered,
     summaries: { AM: summarizeYounis(ordered, "AM"), PM: summarizeYounis(ordered, "PM") },
     territory,

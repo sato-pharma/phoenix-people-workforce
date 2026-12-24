@@ -12,7 +12,7 @@ import { writeAuditLog } from "@/lib/admin/audit";
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { cairoTodayIso } from "@/lib/crm/dates";
-import { resolveYounisAccess } from "@/lib/field-activity/access";
+import { resolveYounisAccess, younisGrant } from "@/lib/field-activity/access";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
@@ -46,8 +46,9 @@ export async function GET(request: Request) {
   try {
     const access = await resolveAccessContext(request);
     // The coarse gate, named where a reviewer looks for it; the module gate and the org-tree scope follow, and the
-    // loader looks the territory up in the viewer's own list again.
-    await assertPermission(access, "double_visit_analytics", "read");
+    // loader looks the territory up in the viewer's own list again. A Medical Rep's grant is his own crm_visits read
+    // (`younisGrant`), and the only territory in his list is his own.
+    await assertPermission(access, younisGrant(access.role), "read");
     const resolved = await resolveYounisAccess(access);
     if (!resolved) return NextResponse.json({ error: "forbidden", success: false }, { status: 403 });
     await assertExportRateLimit({ actor: access.loginId ?? access.hrId, request, scope: "export:younis" });

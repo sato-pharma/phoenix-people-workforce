@@ -144,7 +144,7 @@ const managedPlayCsp = contentSecurityPolicy
   )
   .concat("; frame-src 'self' https://play.google.com https://apis.google.com");
 
-// A CSP for the Telegram Mini App ONLY — /telegram-app, the Approvals screen the Phoenix bot's menu button
+// A CSP for the Telegram Mini App ONLY — /telegram-app, the Requests screen the Phoenix bot's menu button
 // opens (15 Dec 2026). Telegram's WEB client (web.telegram.org) shows a Mini App inside an <iframe>, which
 // the site-wide `frame-ancestors 'none'` refuses; the phone and desktop apps use their own webview and need
 // nothing. So exactly one directive changes, for one page: Telegram Web may frame it, nobody else (not even
@@ -353,8 +353,18 @@ const nextConfig: NextConfig = {
       // Same reasoning as the signature: the owner's card artwork is read by the server, never served.
       "./assets/business-cards/*.pdf",
       "./assets/business-cards/*.ttf",
-      "./node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js/src/worker-script/**",
-      "./node_modules/.pnpm/tesseract.js-core@*/node_modules/tesseract.js-core/**",
+      // The free OCR worker is started by file path, so the tracer never follows what it require()s: its own
+      // library's files (the WHOLE src folder — worker-script/** alone left out src/constants/imageType.js)
+      // and five packages, each named at the path the worker looks in, its own sibling folder. The core's own
+      // store path (the entry here until 24 Dec 2026) shipped the bytes without the link. With any one of
+      // them missing the worker dies on start-up and every free read of a photographed CV waits out its 60 s
+      // deadline. tests/pdf-canvas-trace.test.ts follows every require() from the worker script.
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js/src/**",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/bmp-js/**",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/is-url/**",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/regenerator-runtime/**",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js-core/**",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/wasm-feature-detect/**",
       "./node_modules/@napi-rs/*/**",
       // The isolated CV reader (src/lib/recruitment/cv-text-isolation.ts) runs in a worker thread that
       // require()s its library BY BARE NAME from /app/node_modules. Next links a package there only when
