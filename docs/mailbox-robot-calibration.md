@@ -11,13 +11,11 @@ purpose. This is the order we arm it — the safe steps first, and each destruct
 2. **Dry run is the default once enabled.** With the robot enabled it runs every gate against the
    real register and reports the *plan* — what it would reset, what it refused and why — touching
    nothing. A live run is opt-in: only `PHOENIX_TURBIFY_ROBOT_DRY_RUN=false` arms it.
-3. **The console driver — RESET now calibrated (2026-09-25), DELETE still locked.** Two flags in
-   `src/lib/mailbox-offboarding/robot/turbify-console.ts`: `TURBIFY_RESET_CALIBRATED` (now `true` —
-   the reset flow was read from the live console) and `TURBIFY_DELETE_CALIBRATED` (still `false`).
-   `createTurbifyConsoleDriver()` builds only when reset is calibrated and re-checks that no reset
-   selector is still a placeholder; `deleteMailbox()` throws `TurbifyDeleteNotCalibratedError` until
-   the delete flow is observed live. So a live run can reset, but any delete-due task fails loudly (a
-   person looks) rather than guessing a permanent action. Dry run still touches nothing regardless.
+3. **The console driver — RESET calibrated (2026-09-25), and there is no DELETE.** The flag
+   `TURBIFY_RESET_CALIBRATED` in `src/lib/mailbox-offboarding/robot/turbify-console.ts` is `true`: the
+   reset flow was read from the live console. `createTurbifyConsoleDriver()` builds only when it is, and
+   re-checks that no reset selector is still a placeholder. The driver holds no way to delete a mailbox
+   (step 4). Dry run still touches nothing regardless.
 
 ## Environment variables (set in Railway `production`, never in the repo)
 
@@ -55,7 +53,6 @@ sweep keeps alerting. The real selectors now live in `turbify-console.ts`:
 | Reset (direct row button) | `button[aria-label="Reset password"]` |
 | Success dialog | `div.modal-container` headed "One-time password", must name the mailbox |
 | Close dialog | `button[aria-label="Close modal"]` |
-| More actions (kebab — for DELETE later) | `button[aria-label="More actions"]` |
 
 🔴 **A dry run does NOT prove these selectors.** Dry run uses the touch-nothing driver
 (`createDryRunDriver`), so it exercises the register, gates and plan — never the browser. The reset
@@ -68,26 +65,28 @@ Set `PHOENIX_TURBIFY_ROBOT_DRY_RUN=false`. Because a dry run cannot exercise the
 live sweep **is** the proof of the selectors — so watch it. It resets up to five overdue leavers per
 run (`ROBOT_DEFAULT_MAX_PER_RUN`), and records each reset only after the "One-time password" dialog
 named that mailbox; confirm the register moved those rows to `in_progress` and the mailboxes can no
-longer log in. Reset is reversible; deletion is not, and cannot happen yet — the delete flow is still
-uncalibrated, and a reset mailbox is not eligible to delete until 30 days after the robot reset it.
-The 13 overdue clear over three runs.
+longer log in. Reset is reversible. The 13 overdue clear over three runs.
 
 The owner asked for it on 24 Dec 2026, and what had to change first is the last section of this document.
 The variable is set on the ROBOT SERVICE, where the robots run.
 
-## Step 4 — calibrate DELETE (about 30 days later, first supervised deletion)
+## Step 4 — a mailbox due for deletion is NAMED, never deleted (24 Dec 2026)
 
-The delete-confirmation behaviour was deliberately never guessed — the console executes destructive
-actions with no "are you sure", and a delete is permanent with no backup. When the first
-robot-reset mailbox reaches its 30-day grace, we calibrate the delete flow on that first supervised
-deletion: run `phxDump("delete-confirm")` at the confirmation step and confirm the address is gone
-from the list afterward. I then write the `deleteMailbox` implementation and its selectors.
+This step was going to teach the robot to delete. The owner ruled out automated deletion on 23 Dec 2026,
+and on 24 Dec chose a list instead ("Make it a list").
 
-**The calibration flags are split (done 2026-09-25).** `TURBIFY_RESET_CALIBRATED` (now `true`) and
-`TURBIFY_DELETE_CALIBRATED` (still `false`) replace the single `TURBIFY_SELECTORS_CALIBRATED` boolean,
-which is kept as a back-compat alias of the reset flag. Reset can go live in step 3 while delete stays
-locked until step 4 — the two-phase reality the robot already models. `deleteMailbox()` throws
-`TurbifyDeleteNotCalibratedError` until step 4 writes its selectors and flips the delete flag.
+- **Due** means the robot reset the password at least 30 days ago, every gate in `safety.ts` passes again on
+  the live employee record, nobody recorded a decision about the mailbox, and Turbify still has it.
+- **Once a week** the website names the due mailboxes to the Super Admin, in the app, on Telegram and by push,
+  never by email (`src/lib/turbify/mailboxes-due-for-deletion.ts`). Somebody who falls due mid-week is on
+  the next week's list.
+- **He deletes them** in Turbify (More actions, then Delete; its screen says every message is permanently
+  deleted) and records it on Mailbox Revocation. "Left running deliberately" takes a mailbox off the list.
+- **A mailbox a person reset is never on it.** They may be managing it by hand.
+
+The unbuilt delete step is gone from the robot, with its cap of two a run. It would have failed on every due
+mailbox, up to two each morning from 23 Jan 2027, and turned `phoenix-mailbox-robots` red over it, the same
+heartbeat that says the missing-mailbox check could not run.
 
 ## The console's search is a SUBSTRING match, and a row count cannot see that
 
@@ -1754,9 +1753,7 @@ employee's button.
 
 **What a live run still does not do.**
 
-- **It deletes nothing.** The delete step is not written (step 4). From 30 days after the first robot reset, up to
-  two mailboxes due for deletion fail loudly every morning, until a person records what happened to them or step
-  4 is done.
+- **It deletes nothing**, and never will. 30 days after its reset a mailbox is named to the Super Admin (step 4).
 - **It does not end a phone that is already connected.** An app password survives a reset. The register's
   "App passwords live" list keeps every one of them until the app passwords are cleared or the mailbox is deleted.
 - **It leaves alone** a mailbox a person reset, and anyone whose live status is not resigned or terminated.
