@@ -46,6 +46,30 @@ export type RegisterPlan = {
 };
 
 const keyOf = (shop: SheetShop) => shopKey(shop.company, shop.codeKey);
+
+/**
+ * EPDA's pharmacies list gives one code to shops of different bricks, and the customer map keeps the last one read. When
+ * that code now stands in another brick it is another shop: the pharmacy that holds it keeps it as it was, and the new
+ * one cannot be saved under a code that is taken.
+ */
+export function isAnotherShopNow(shop: SheetShop, held: StoredCode | undefined): boolean {
+  return shop.company === "EPPHS" && held !== undefined && held.brickId !== shop.brickId;
+}
+
+/**
+ * The distributors whose list looks unread: more than one in ten of the codes the register holds of it are gone, and
+ * more than thirty. A list read short finds fewer namesakes, which would make a tie look certain.
+ */
+export function listsReadShort(shops: ReadonlyArray<SheetShop>, stored: StoredRegister): RegisterCompany[] {
+  const read = new Set(shops.map(keyOf));
+  const [held, gone] = [new Map<string, number>(), new Map<string, number>()];
+  for (const key of stored.codes.keys()) {
+    const company = key.slice(0, key.indexOf("|"));
+    held.set(company, (held.get(company) ?? 0) + 1);
+    if (!read.has(key)) gone.set(company, (gone.get(company) ?? 0) + 1);
+  }
+  return [...gone].filter(([company, count]) => count > 30 && count * 10 > (held.get(company) ?? 0)).map(([company]) => company as RegisterCompany);
+}
 /** The sheets that write a pharmacy's name best, first. Ibn Sina writes the name alone; Pharma Overseas adds the place. */
 const NAME_FROM: readonly RegisterCompany[] = ["DIRECTREQ", "IS", "RM", "MC", "SF", "EG", "EPPHS", "EP", "PS", "EZB"];
 const nameRank = (shop: SheetShop) => NAME_FROM.indexOf(shop.company);
@@ -96,7 +120,9 @@ export function planRegister(
 ): RegisterPlan {
   const plan: RegisterPlan = { create: [], add: [], refresh: [], questions: [] };
 
-  for (const { shops, ties } of groups) {
+  for (const { shops: together, ties } of groups) {
+    const shops = together.filter((shop) => !isAnotherShopNow(shop, stored.codes.get(keyOf(shop))));
+    if (shops.length === 0) continue;
     const codes = shops.map((shop) => ({ ...codeOf(shop), ...reasonFor(shop, ties) }));
     const owners = [...new Set(shops.flatMap((shop) => stored.codes.get(keyOf(shop))?.pharmacyId ?? []))];
     if (owners.length === 0) {

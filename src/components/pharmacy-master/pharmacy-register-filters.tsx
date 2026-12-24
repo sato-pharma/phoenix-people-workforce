@@ -57,7 +57,7 @@ function Territory({ label, value, choices, everything, onPick }: { label: strin
   return (
     <label className="min-w-0">
       <span className={phxLabelTextClassName}>{label}</span>
-      <SearchableSelect aria-label={label} className={cn(phxSelectClassName, "mt-1.5")} maxResults={700} value={value} onValueChange={onPick}>
+      <SearchableSelect aria-label={label} className={cn(phxSelectClassName, "mt-1.5")} maxResults={700} value={value} wrapValue onValueChange={onPick}>
         <option value="">{everything}</option>
         {choices.map((choice) => (
           <option key={choice.code} value={choice.code}>

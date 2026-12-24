@@ -7,14 +7,18 @@
  *   1. how the two NAMES stand to each other, and how many bricks elsewhere hold that name;
  *   2. what the two ADDRESSES say;
  *   3. whether either distributor has a second shop of that name in the brick;
- *   4. what a person already recorded, and the map, where there is one.
+ *   4. what a person already recorded, and how far apart the two stand, where that is known.
  *
  * 🔴 A NAME BY ITSELF IS NOT EVIDENCE WHEN IT IS COMMON. Measured on production on 24 Dec 2026 by laying bricks of
  * different regions on top of each other: of the pairs one brick shows for a name found in 16 to 40 other bricks, 1 in 4
  * is what two unrelated shops give by chance; for a name found nowhere else, none. `CHANCE` holds those shares.
  *
- * Judged against the shops placed on the map, with the map kept out of the decision: 829 of the pairs it calls certain are
- * one place and 3 are not, one of those a wrong pin.
+ * 🔴 THE MAP PARTS TWO SHOPS, IT NEVER JOINS THEM. A sheet shop is placed by searching the map for its name, so namesakes
+ * land on one point: 208 places hold two codes of one distributor, many of them in two villages. Only a point a person
+ * stood at counts for a pair.
+ *
+ * Judged by the codes people recorded at a pharmacy, kept out of the decision: of 97 pairs they can judge, 84 are one
+ * pharmacy, 12 are one name at one address that two people recorded apart, and 1 cannot be told.
  *
  * Pure: no read and no server, React or Next import.
  */
@@ -90,6 +94,8 @@ export type PairEvidence = {
   relation: NameRelation;
   /** One of the two names is a single word ("الشرقية"), which a town, a street or a school also carries. */
   oneWord: boolean;
+  /** Both names have three words or more ("ضياء عبدالمعطى عبدالله"): the pharmacist's own full name. */
+  fullName: boolean;
   /** Bricks outside the shop's own area that hold the shorter name. */
   bricksElsewhere: number;
   address: AddressVerdict;
@@ -103,10 +109,12 @@ export type PairEvidence = {
   onlyOneOfTheName: boolean;
   /** "ال" on one side of a one-word name and not on the other. */
   articleDiffers: boolean;
-  /** Who tied the two codes before: a person who validated the pharmacy, a rep's link, or one place on the map. */
-  recorded: "person" | "rep_or_map" | null;
+  /** Who tied the two codes before: a person who validated the pharmacy, or a rep's link. */
+  recorded: "person" | "rep" | null;
   /** Metres between the two on the map, when both are placed. */
   metresApart: number | null;
+  /** A person stood at both. */
+  bothSeen: boolean;
 };
 
 export type PairJudgement = { likelihood: number; certain: boolean; reason: string };
@@ -171,15 +179,19 @@ export function judgePair(evidence: PairEvidence): PairJudgement {
   let odds = ((1 - chance) / chance) * addressWeight(evidence) * (evidence.onlyOneOfTheName ? 2.5 : 0.5);
   if (evidence.namesAnotherPlace) odds *= 0.17;
   if (evidence.recorded) odds *= person ? 200 : 12;
-  if (evidence.metresApart !== null) odds *= farApart ? 0.02 : 5;
+  if (farApart) odds *= 0.02;
+  else if (evidence.metresApart !== null && evidence.bothSeen) odds *= 5;
   const likelihood = odds / (1 + odds);
 
   const oneAddress = evidence.address === "same" && evidence.houseNumbers >= 0;
-  const somethingAgrees = oneAddress || evidence.sameVillage || evidence.address === "partly";
+  const somethingAgrees = oneAddress || evidence.sameVillage || evidence.address === "partly" || (evidence.houseNumbers > 0 && !evidence.oneWord);
+  // Two sheets describe one street in two ways ("خلف المستشفى", "ش الجمهورية"). A pharmacist's full name says more than the
+  // wording does; the odds let it through only when no other brick holds it and neither distributor has a second one.
+  const byFullName = evidence.relation === "same" && evidence.fullName;
   // 🔴 What the odds may never decide alone. A person's own record passes all of it but the map.
   const heldBack =
     evidence.houseNumbers < 0 ||
-    (evidence.address === "different" && !somethingAgrees) ||
+    (evidence.address === "different" && !somethingAgrees && !byFullName) ||
     ((evidence.relation === "inside" || evidence.relation === "misspelt" || evidence.oneWord) && !somethingAgrees) ||
     ((evidence.relation === "one_word" || evidence.relation === "reordered") && !oneAddress) ||
     evidence.articleDiffers;

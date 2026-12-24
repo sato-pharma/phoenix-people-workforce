@@ -3,14 +3,14 @@ import { readFileSync } from "node:fs";
 
 import { judgePair, isASlip, nameRelation, writesTheArticle, type PairEvidence } from "../src/lib/pharmacy-register/match-rules.ts";
 import { groupPharmacies, NOTHING_RECORDED, type PharmacyGroup, type RecordedTies, type Tie } from "../src/lib/pharmacy-register/pharmacy-groups.ts";
-import { homeBrick, pharmacyTitle, planRegister, type StoredRegister } from "../src/lib/pharmacy-register/register-plan.ts";
+import { homeBrick, listsReadShort, pharmacyTitle, planRegister, type StoredRegister } from "../src/lib/pharmacy-register/register-plan.ts";
 import { readRegisterQuery, readRegisterSearch, registerHref } from "../src/lib/pharmacy-register/register-view.ts";
 import { runPharmacyRegister } from "../src/lib/pharmacy-register/server/register-run.ts";
 import { buildSheetWorld, registerCodeKey, shopKey, type RegisterCompany, type SheetRow, type SheetShop, type SheetWorld } from "../src/lib/pharmacy-register/sheet-shops.ts";
 import { readSheetAddress, readSheetName, sheetTitle, sheetWords, wordsMatch } from "../src/lib/pharmacy-register/sheet-text.ts";
 import { JOB_SCHEDULES } from "../src/lib/observability/job-schedule.ts";
 import { JOBS } from "../scripts/cronjob-sync.mjs";
-import { stripComments } from "./support/comment-strip.ts";
+import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 import { outboundCalls, rpcCalls, withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // The pharmacy register (owner, 24 Dec 2026): "suspected same name do the linkage … to be accurate … save this pharmacy and
@@ -36,8 +36,8 @@ const row = (distributorCode: string, customerCode: string, name: string, addres
 const BRICKS = new Map([["T1", sheetWords("المثال")], ["T2", sheetWords("القرية")], ["T3", sheetWords("البعيدة")]]);
 const CROWD = [...crowd("T1", "TA", "TR", 1), ...crowd("T2", "TA", "TR", 2), ...crowd("T3", "TB", "TR", 3)];
 
-const world = (rows: SheetRow[], points: Record<string, [number, number]> = {}) =>
-  buildSheetWorld([...CROWD, ...rows], BRICKS, { pointOf: (key) => (points[key] ? { latitude: points[key][0], longitude: points[key][1] } : null) });
+const world = (rows: SheetRow[], points: Record<string, [number, number]> = {}, seen = false) =>
+  buildSheetWorld([...CROWD, ...rows], BRICKS, { pointOf: (key) => (points[key] ? { latitude: points[key][0], longitude: points[key][1], seen } : null) });
 const at = (own: SheetWorld, company: RegisterCompany, code: string): SheetShop => {
   const shop = own.byKey.get(shopKey(company, registerCodeKey(code)));
   assert.ok(shop, `${company} ${code} is read`);
@@ -102,7 +102,7 @@ const soundsOf = (words: readonly string[]) => {
 
 function whatIsCertain() {
   const pair = (evidence: Partial<PairEvidence>) =>
-    judgePair({ relation: "same", oneWord: false, bricksElsewhere: 0, address: "same", houseNumbers: 0, sameVillage: false, namesAnotherPlace: false, onlyOneOfTheName: true, articleDiffers: false, recorded: null, metresApart: null, ...evidence });
+    judgePair({ relation: "same", oneWord: false, fullName: false, bricksElsewhere: 0, address: "same", houseNumbers: 0, sameVillage: false, namesAnotherPlace: false, onlyOneOfTheName: true, articleDiffers: false, recorded: null, metresApart: null, bothSeen: false, ...evidence });
   assert.equal(pair({}).certain, true);
   assert.equal(pair({ bricksElsewhere: 60 }).certain, true, "a common name at one address");
 
@@ -113,15 +113,27 @@ function whatIsCertain() {
   assert.equal(pair({ bricksElsewhere: 0, address: "none", oneWord: true }).certain, false, "a single word is also a town, a street or a school");
   assert.equal(pair({ bricksElsewhere: 0, address: "different" }).certain, false, "two addresses that disagree are asked about");
   assert.equal(pair({ bricksElsewhere: 0, address: "different", sameVillage: true }).certain, true);
+  assert.equal(pair({ address: "different", fullName: true }).certain, true, "a pharmacist's full name that no other brick holds, one street described two ways");
+  assert.equal(pair({ address: "different", fullName: true, bricksElsewhere: 5 }).certain, false);
+  assert.equal(pair({ address: "different", fullName: true, onlyOneOfTheName: false }).certain, false);
+  assert.equal(pair({ address: "different", fullName: true, houseNumbers: -1 }).certain, false);
+  assert.equal(pair({ address: "different", houseNumbers: 1 }).certain, true, "one house number, its street spelled two ways");
+  assert.equal(pair({ address: "different", houseNumbers: 1, oneWord: true }).certain, false);
 
   assert.equal(pair({ houseNumbers: -1 }).certain, false, "one street, two house numbers");
   assert.equal(pair({ relation: "family_name", bricksElsewhere: 0 }).certain, false, "a father and a son share an address");
   assert.equal(pair({ relation: "one_word", bricksElsewhere: 0, oneWord: true, articleDiffers: true }).certain, false);
   assert.equal(pair({ relation: "inside", address: "none" }).certain, false);
 
+  // HEADLINE: the map finds a shop by its name, so two namesakes on one point are no proof. Only a person who stood there is.
+  const commonAtOnePoint = { bricksElsewhere: 20, address: "none", metresApart: 0 } as const;
+  assert.equal(pair(commonAtOnePoint).likelihood, pair({ ...commonAtOnePoint, metresApart: null }).likelihood);
+  assert.equal(pair({ ...commonAtOnePoint, recorded: "rep" }).certain, false);
+  assert.ok(pair({ ...commonAtOnePoint, bothSeen: true }).likelihood > pair(commonAtOnePoint).likelihood);
+
   // The map and a person outrank the sheets, and the map outranks a rep's link.
   assert.equal(pair({ metresApart: 900 }).certain, false);
-  assert.equal(pair({ metresApart: 900, recorded: "rep_or_map" }).certain, false);
+  assert.equal(pair({ metresApart: 900, recorded: "rep" }).certain, false);
   assert.equal(pair({ bricksElsewhere: 60, address: "different", houseNumbers: -1, recorded: "person" }).certain, true, "a person validated both codes on one pharmacy");
 }
 
@@ -135,8 +147,13 @@ async function onePharmacyOneGroup() {
     row("RM", "7700", "ص. سنابل المدينى", "ش النخيل - المثال"),
     row("QM", "7", "سنابل المدينى", "17 ش النخيل"),
     row("SF", "88", "مخزن سنابل المدينى", "17 ش النخيل"),
+    row("EG-HOS", "5", "سنابل المدينى", null, { brickId: "" }),
+    row("SF-T", "89", "سنابل المدينى", "17 ش النخيل"),
   ]);
-  assert.deepEqual(await together(own, "IS", "700"), ["IS|700", "PS|1500700", "RM|7700"], "three distributors, Ibn Sina's channels read as one, no El Qema and no warehouse");
+  assert.deepEqual(await together(own, "IS", "700"), ["IS|700", "PS|1500700", "RM|7700"], "three distributors, Ibn Sina's channels read as one, no El Qema, no tender and no warehouse");
+  // A tender row read first must not lend the code its channel: Potential vs sales reads no tender.
+  const tenderFirst = await world([row("IS-T", "700", "سنابل المدينى", "17 ش النخيل"), row("IS", "700", "سنابل المدينى", "17 ش النخيل")]);
+  assert.equal(at(tenderFirst, "IS", "700").distributorCode, "IS");
 }
 
 async function twoShopsStayTwo() {
@@ -150,6 +167,10 @@ async function twoShopsStayTwo() {
   // One distributor that wrote one shop down twice, name and address, holds one shop under two codes.
   const twice = await world([row("PS", "1", "سنابل المدينى", "17 ش النخيل القبلى"), row("PS", "2", "سنابل المدينى الجديدة", "17 ش النخيل القبلى"), row("IS", "9", "سنابل المدينى", "17ش النخيل القبلى")]);
   assert.deepEqual(await together(twice, "IS", "9"), ["IS|9", "PS|1", "PS|2"]);
+
+  // Near names never chain: a short name fits two full ones, and those two are two people.
+  const chain = await world([row("IS", "1", "سنابل فؤاد المدينى", "17 ش النخيل القبلى"), row("PS", "2", "سنابل المدينى", "17 ش النخيل القبلى"), row("RM", "3", "سنابل حلمى المدينى", "17 ش النخيل القبلى")]);
+  assert.equal((await together(chain, "PS", "2")).length, 2, "with one of them, never with both");
 
   // Two verified direct-order pharmacies are never joined, however alike: a person merges them on their own screen.
   const venues = await world([row("DIRECTREQ", "DOP-000901", "سنابل المدينى", "17 ش النخيل القبلى"), row("DIRECTREQ", "DOP-000902", "سنابل المدينى", "17 ش النخيل القبلى"), row("IS", "9", "سنابل المدينى", "17 ش النخيل القبلى")]);
@@ -185,6 +206,9 @@ async function whatAPersonSaidStands() {
   const [ibnSina, overseas, ramco] = [at(own, "IS", "1"), at(own, "PS", "2"), at(own, "RM", "3")];
   assert.deepEqual(await together(own, "IS", "1", { apart: [[ibnSina, overseas]] }), ["IS|1"], "he said they are two");
   assert.deepEqual(await together(own, "IS", "1", { facts: [{ left: ibnSina, right: ramco, reason: "confirmed by a person" }] }), ["IS|1", "PS|2", "RM|3"], "he said two names are one");
+
+  // He took a code off its pharmacy: the distributor's own renumbering does not put it back.
+  assert.deepEqual(await together(own, "IS", "1", { apart: [[ibnSina, ramco]], facts: [{ left: ibnSina, right: ramco, reason: "Sofico's own old and new code" }] }), ["IS|1", "PS|2"]);
 
   // Two pharmacies that already have a Sato code are never joined by a run; the pair is asked about.
   const stored = new Map([[ibnSina, "p1"], [overseas, "p2"]]);
@@ -226,6 +250,27 @@ async function aRunSavesEachPharmacyOnce() {
   assert.deepEqual(joined.add[0].codes.map((code) => code.customerCode), ["3"]);
 }
 
+async function aSharedCodeKeepsItsShop() {
+  // EPDA's pharmacies list gave code 5 to a shop of another brick, and the customer map now holds that one.
+  const held: StoredRegister = {
+    pharmacies: new Map([["p1", { id: "p1", name: "سنابل المدينى", brickId: "T1" }]]),
+    codes: new Map([["EPPHS|5", { pharmacyId: "p1", name: "سنابل المدينى", address: "17 ش النخيل", brickId: "T1" }], ["IS|1", { pharmacyId: "p1", name: "سنابل المدينى", address: "17 ش النخيل", brickId: "T1" }]]),
+  };
+  const own = await world([row("IS", "1", "سنابل المدينى", "17 ش النخيل"), row("EP-PHS", "5", "بيسان الحلوانى", "3 ش الورشة", { brickId: "T3", areaCode: "TB" }), row("PS", "8", "بيسان الحلوانى", "3 ش الورشة", { brickId: "T3", areaCode: "TB" })]);
+  const plan = planRegister(await groupPharmacies(own, BRICKS), BRICKS, held);
+  assert.deepEqual([plan.create, plan.add, plan.refresh], [[], [], []], "the pharmacy keeps the code in its own brick, and the other shop does not take it");
+}
+
+function aListReadShortIsNoticed() {
+  const shop = (company: string, code: number) => ({ company, codeKey: String(code) }) as unknown as SheetShop;
+  const held = (company: string, count: number) => Array.from({ length: count }, (_, code) => [`${company}|${code}`, { pharmacyId: "p", name: null, address: null, brickId: "T1" }] as const);
+  const stored: StoredRegister = { pharmacies: new Map(), codes: new Map([...held("IS", 1000), ...held("RM", 100)]) };
+  const read = (sina: number, ramco: number) => [...Array.from({ length: sina }, (_, code) => shop("IS", code)), ...Array.from({ length: ramco }, (_, code) => shop("RM", code))];
+  assert.deepEqual(listsReadShort(read(1000, 100), stored), []);
+  assert.deepEqual(listsReadShort(read(980, 75), stored), [], "shops close");
+  assert.deepEqual(listsReadShort(read(1000, 0), stored), ["RM"], "a whole list gone is a list not read");
+}
+
 async function whereAndWhatItIsCalled() {
   const own = await world([
     row("IS", "1", "سنابل المدينى", "ش النخيل"),
@@ -264,14 +309,18 @@ function theScreensAddress() {
 
   assert.deepEqual(readRegisterSearch("0001500700"), { codeKey: "1500700", satoCode: "", namePattern: "0001500700" });
   assert.equal(readRegisterSearch("sato-000012").satoCode, "SATO-000012");
+  assert.deepEqual(readRegisterSearch("DOP-000900"), { codeKey: "dop-000900", satoCode: "DOP-000900", namePattern: readRegisterSearch("DOP-000900").namePattern }, "a direct-order code is found as a Sato code and as one of the pharmacy's codes");
   assert.equal(readRegisterSearch("عبد الغنى").namePattern, readRegisterSearch("عبد الغني").namePattern, "either spelling finds it");
   assert.equal(/[%*\\]/.test(readRegisterSearch("%").namePattern), false, "a lone wildcard is not a search");
 }
 
 function theLocks() {
   const read = (path: string) => stripComments(readFileSync(path, "utf8"));
-  const answer = read("app/api/pharmacy-register/answer/route.ts");
-  assert.match(answer, /assertSameOriginMutation\(request\)[\s\S]*assertPermission\(access, "customer_identity", "update"\)[\s\S]*answerRegisterQuestion\(/, "the Super Admin alone, checked before anything is written");
+  for (const [route, press] of [["answer", "answerRegisterQuestion"], ["separate", "separateRegisterCode"]]) {
+    const source = read(`app/api/pharmacy-register/${route}/route.ts`);
+    const steps = ["assertSameOriginMutation(request)", 'assertPermission(access, "customer_identity", "update")', `await ${press}(`].map((step) => source.indexOf(step));
+    assert.ok(steps[0] > 0 && steps[0] < steps[1] && steps[1] < steps[2], `${route}: the Super Admin alone, checked before anything is written`);
+  }
   const page = read("app/(admin)/admin/pharmacy-master/page.tsx");
   assert.ok(page.indexOf("canAccessPharmacyMaster(access)") < page.indexOf("countRegister()"), "the page is closed before it reads");
 
@@ -287,7 +336,16 @@ function theLocks() {
   for (const name of ["recount(uuid[])", "save(jsonb, jsonb, jsonb)", "ask(uuid, jsonb, boolean)", "answer(bigint, boolean, text)"]) {
     assert.ok(sql.includes(`revoke execute on function public.phx_pharmacy_register_${name} from public, anon, authenticated;`), name);
   }
-  assert.equal(/\bdelete from\b/i.test(sql.replace(/^--.*$/gm, "")), false, "nothing is ever taken out of the register");
+  assert.equal(/\bdelete from\b/i.test(stripSqlComments(sql)), false, "no run takes anything out of the register");
+
+  const later = stripSqlComments(readFileSync("supabase/migrations/20261224170757_pharmacy_register_corrections.sql", "utf8"));
+  const bodyOf = (name: string) => later.slice(later.indexOf(`function public.${name}(`), later.indexOf(`revoke execute on function public.${name}(`));
+  for (const name of ["phx_pharmacy_register_save", "phx_pharmacy_register_answer", "phx_pharmacy_register_separate"]) {
+    assert.match(bodyOf(name), /pg_advisory_xact_lock\(hashtext\('pharmacy_register'\)\)/, `${name} waits its turn`);
+    assert.equal(/\bdelete from\b/i.test(bodyOf(name)), name.endsWith("separate"), "a code leaves a pharmacy only when a person takes it off");
+  }
+  assert.match(bodyOf("phx_pharmacy_register_answer"), /pharmacy_register_two_codes_of_one_distributor[\s\S]*pharmacy_register_said_to_be_two/, "one pharmacy is refused when the two sides cannot be one");
+  assert.equal(bodyOf("phx_pharmacy_record_codes").includes("distributor_shop_locations"), false, "the map ties nothing");
 }
 
 export async function runPharmacyRegisterTests() {
@@ -300,6 +358,8 @@ export async function runPharmacyRegisterTests() {
   await oneShopUnderTwoBricks();
   await whatAPersonSaidStands();
   await aRunSavesEachPharmacyOnce();
+  await aSharedCodeKeepsItsShop();
+  aListReadShortIsNoticed();
   await whereAndWhatItIsCalled();
   await aShortReadWritesNothing();
   theScreensAddress();

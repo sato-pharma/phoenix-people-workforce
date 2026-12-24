@@ -32,7 +32,6 @@ function everyDistributorAndDirectOrders() {
   assert.deepEqual(gained(linked, [group("register", [code("PS", "0001500001"), code("RM", "700"), code("SF", "TNT55")])]), ["RM:700", "RM-T:700", "SF:tnt55", "SF-T:tnt55"], "every channel of the other distributors");
   assert.deepEqual(gained(linked, [group("venue", [code("PS", "0001500001"), code("DIRECTREQ", "DOP-000900")])]), ["DIRECTREQ:dop-000900"], "its direct orders");
   assert.deepEqual(gained(linked, [group("marketing", [code("PS", "1500001"), code("IS-S", "44")])]), ["IS:44", "IS-S:44", "IS-L:44"], "an Ibn Sina code on all three channels");
-  assert.deepEqual(gained(linked, [group("place", [code("PS", "1500001", "النموذج الجديدة"), code("IS", "44", "صيدلية النموذج الجديدة")])]), ["IS:44", "IS-S:44", "IS-L:44"]);
   // A venue and those merged into it: every Sato code is its own.
   assert.deepEqual(gained(linked, [group("venue", [code("PS", "1500001"), code("DIRECTREQ", "DOP-000900"), code("DIRECTREQ", "DOP-000901")])]), ["DIRECTREQ:dop-000900", "DIRECTREQ:dop-000901"]);
   // EPDA's pharmacies list repeats a code across bricks, so it counts with its brick alone.
@@ -56,9 +55,11 @@ function certainOrNotCounted() {
   assert.deepEqual(gained(linked, [group("crm", [code("PS", "1500001"), code("RM", "700"), code("RM", "701"), code("IS", "44")])]), ["IS:44", "IS-S:44", "IS-L:44"], "a record's one code at another distributor still counts");
   assert.deepEqual(gained(link("p1", [["PS", "1500001"], ["IS", "10"]]), [group("marketing", [code("PS", "1500001"), code("IS", "44")])]), [], "the code it already has at a distributor is never replaced");
   assert.deepEqual(gained(link("p1", []), [group("register", [code("PS", "1500001"), code("RM", "700")])]), [], "a pharmacy with no code is nobody's twin");
-  assert.deepEqual(gained(linked, [group("place", [code("PS", "1500001", "النموذج"), code("IS", "44", "المثال")])]), [], "two names at one place are two shops");
-  // A name found once in a brick ties nothing by itself: the register asks for the address too (24 Dec 2026).
-  assert.equal(sameShopGroupsOf([["name", "B1|نموذج", "PS", "1500001", "B1", "النموذج", null, null], ["name", "B1|نموذج", "RM", "700", "B1", "النموذج", null, null]]).length, 0);
+  // A name found once in a brick, or one point on the map, ties nothing by itself: the register asks for the address too,
+  // and the map finds a shop by its name (24 Dec 2026).
+  for (const kind of ["name", "place"]) {
+    assert.equal(sameShopGroupsOf([[kind, "g", "PS", "1500001", "B1", "النموذج", null, null], [kind, "g", "RM", "700", "B1", "النموذج", null, null]]).length, 0, kind);
+  }
 
   // The place a sheet writes after the name: the other row's, or the brick's own, or it is another village's shop.
   const says = (left: Partial<SameShopCode>, right: Partial<SameShopCode>, kind: SameShopKind = "crm") => gained(linked, [group(kind, [code("PS", "1500001", "النموذج", left), code("RM", "700", "النموذج", right)])]).length > 0;

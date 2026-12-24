@@ -1,11 +1,12 @@
 import { adminPanelDepthClassName, adminPanelHeaderClassName } from "@/components/admin/admin-design-tokens";
+import { PharmacyRegisterSeparate } from "@/components/pharmacy-master/pharmacy-register-separate";
 import { companyName, type RegisterPharmacy, type RegisterShop } from "@/lib/pharmacy-register/register-view";
 import { cn } from "@/lib/utils";
 
 const where = (pharmacy: RegisterPharmacy) => [pharmacy.brick, pharmacy.area, pharmacy.region].filter(Boolean).join(" · ");
 
 /** Every pharmacy of a page with its Sato code and what each distributor calls it. A table on a desktop, cards on a phone. */
-export function PharmacyRegisterList({ pharmacies }: { pharmacies: RegisterPharmacy[] }) {
+export function PharmacyRegisterList({ pharmacies, canAnswer }: { pharmacies: RegisterPharmacy[]; canAnswer: boolean }) {
   if (pharmacies.length === 0) {
     return <p className="border border-dashed border-slate-300 bg-white p-8 text-center text-sm font-semibold text-slate-500">No pharmacy fits this search.</p>;
   }
@@ -14,9 +15,9 @@ export function PharmacyRegisterList({ pharmacies }: { pharmacies: RegisterPharm
       <div className={cn("hidden border border-slate-200 bg-white lg:block", adminPanelDepthClassName)}>
         <table className="w-full table-fixed border-collapse text-left">
           <colgroup>
-            <col className="w-[14%]" />
-            <col className="w-[26%]" />
-            <col className="w-[60%]" />
+            <col className="w-[17%]" />
+            <col className="w-[25%]" />
+            <col className="w-[58%]" />
           </colgroup>
           <thead className={adminPanelHeaderClassName}>
             <tr className="text-phx-2xs font-black uppercase tracking-[0.12em]">
@@ -33,7 +34,7 @@ export function PharmacyRegisterList({ pharmacies }: { pharmacies: RegisterPharm
                   <PharmacyName pharmacy={pharmacy} />
                 </td>
                 <td className="px-3 py-3">
-                  <Shops pharmacy={pharmacy} />
+                  <Shops canAnswer={canAnswer} pharmacy={pharmacy} />
                 </td>
               </tr>
             ))}
@@ -46,7 +47,7 @@ export function PharmacyRegisterList({ pharmacies }: { pharmacies: RegisterPharm
             <p className="break-all font-mono text-phx-xs font-black text-slate-900">{pharmacy.satoCode}</p>
             <PharmacyName pharmacy={pharmacy} />
             <div className="mt-2 border-t border-slate-200 pt-2">
-              <Shops pharmacy={pharmacy} />
+              <Shops canAnswer={canAnswer} pharmacy={pharmacy} />
             </div>
           </li>
         ))}
@@ -58,7 +59,7 @@ export function PharmacyRegisterList({ pharmacies }: { pharmacies: RegisterPharm
 function PharmacyName({ pharmacy }: { pharmacy: RegisterPharmacy }) {
   return (
     <>
-      <p className="break-words text-sm font-black text-slate-900" dir="auto">
+      <p className="break-words text-left text-sm font-black text-slate-900" dir="auto">
         {pharmacy.name}
       </p>
       <p className="mt-0.5 break-words text-xs font-semibold text-slate-500">{where(pharmacy)}</p>
@@ -67,16 +68,21 @@ function PharmacyName({ pharmacy }: { pharmacy: RegisterPharmacy }) {
   );
 }
 
-function Shops({ pharmacy }: { pharmacy: RegisterPharmacy }) {
+function Shops({ pharmacy, canAnswer }: { pharmacy: RegisterPharmacy; canAnswer: boolean }) {
+  // The code that is the pharmacy's own Sato code, and an only code, stay.
+  const mayGo = (shop: RegisterShop) => canAnswer && pharmacy.shops.length > 1 && shop.customerCode.toUpperCase() !== pharmacy.satoCode;
   return (
     <ul className="divide-y divide-slate-100">
       {pharmacy.shops.map((shop) => (
-        <li className="grid grid-cols-1 gap-x-3 gap-y-0.5 py-1.5 first:pt-0 last:pb-0 sm:grid-cols-[9.5rem_minmax(0,1fr)]" key={`${shop.company}|${shop.customerCode}`} title={shop.reason}>
+        <li className="grid grid-cols-1 gap-x-3 gap-y-0.5 py-1.5 first:pt-0 last:pb-0 sm:grid-cols-[9.5rem_minmax(0,1fr)]" key={`${shop.company}|${shop.customerCode}`}>
           <p className="min-w-0 text-xs font-bold text-slate-600">
             {companyName(shop.company)}
             <span className="block break-all font-mono font-black text-slate-900">{shop.customerCode}</span>
           </p>
-          <ShopText shop={shop} homeBrick={pharmacy.brick} />
+          <div className="flex min-w-0 flex-wrap items-start gap-x-3">
+            <ShopText shop={shop} homeBrick={pharmacy.brick} />
+            {mayGo(shop) ? <PharmacyRegisterSeparate codeKey={shop.codeKey} company={shop.company} shopName={shop.name ?? shop.customerCode} /> : null}
+          </div>
         </li>
       ))}
     </ul>
@@ -85,16 +91,16 @@ function Shops({ pharmacy }: { pharmacy: RegisterPharmacy }) {
 
 function ShopText({ shop, homeBrick }: { shop: RegisterShop; homeBrick: string }) {
   return (
-    <div className="min-w-0 text-xs text-slate-600">
-      <p className="break-words font-semibold text-slate-900" dir="auto">
+    <div className="min-w-0 flex-1 text-xs text-slate-600">
+      <p className="break-words text-left font-semibold text-slate-900" dir="auto">
         {shop.name ?? "No name on its sheet"}
       </p>
       {shop.address ? (
-        <p className="break-words" dir="auto">
+        <p className="break-words text-left" dir="auto">
           {shop.address}
         </p>
       ) : null}
-      {shop.brick !== homeBrick ? <p className="font-bold text-amber-700">Under {shop.brick}</p> : null}
+      {shop.brick !== homeBrick ? <p className="font-bold text-amber-700">Filed under {shop.brick}</p> : null}
     </div>
   );
 }

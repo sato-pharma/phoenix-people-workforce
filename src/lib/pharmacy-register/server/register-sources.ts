@@ -9,7 +9,7 @@
 import { fetchAllRows, fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, toQueryError } from "@/lib/supabase/server";
 import { NOTHING_RECORDED, type RecordedTies } from "@/lib/pharmacy-register/pharmacy-groups";
-import type { StoredCode, StoredPharmacy, StoredRegister } from "@/lib/pharmacy-register/register-plan";
+import { isAnotherShopNow, type StoredCode, type StoredPharmacy, type StoredRegister } from "@/lib/pharmacy-register/register-plan";
 import { buildSheetWorld, registerCodeKey, registerCompanyOf, shopKey, type MapPoint, type Pause, type RegisterCompany, type SheetRow, type SheetShop, type SheetWorld } from "@/lib/pharmacy-register/sheet-shops";
 import { sheetWords } from "@/lib/pharmacy-register/sheet-text";
 
@@ -69,7 +69,7 @@ export async function loadRegisterSources(pause: Pause): Promise<RegisterSources
     readTable("marketing_pharmacy_distributor_codes", "id, pharmacy_id, mapped_distributor_code, mapped_customer_code", "id", (query) => query.eq("active", true)),
     readTable("phoenix_crm_pharmacy_distributor_links", "id, crm_customer_id, distributor_code, customer_code", "id", (query) => query.eq("active", true)),
     // Neither has a key of one column, and a walk on a column that repeats would drop the rows at a page's edge.
-    fetchAllRows<Row>(() => getSupabaseAdmin().from("distributor_shop_locations").select("distributor_code, customer_code, google_place_id, latitude, longitude").eq("verdict", "located").order("book"), "code_key"),
+    fetchAllRows<Row>(() => getSupabaseAdmin().from("distributor_shop_locations").select("distributor_code, customer_code, latitude, longitude").eq("verdict", "located").order("book"), "code_key"),
     fetchAllRows<Row>(() => getSupabaseAdmin().from("distributor_address_pins").select("distributor_code, customer_code, latitude, longitude").eq("verdict", "located").order("distributor_code"), "customer_code"),
     readSoficoRenumbering(),
     readTable("pharmacy_register", "id, pharmacy_name, brick_id", "id", (query) => query.is("merged_into_pharmacy_id", null)),
@@ -83,19 +83,19 @@ export async function loadRegisterSources(pause: Pause): Promise<RegisterSources
     return company && codeKey ? shopKey(company, codeKey) : null;
   };
 
-  // Where each shop stands: a person's photo first, then the desk's record, then its sheet address on the map.
+  // Where each shop stands: a person's photo first, then the desk's record, then what a search of its name found.
   const points = new Map<string, MapPoint>();
-  const place = (key: string | null, latitude: unknown, longitude: unknown) => {
-    const point = { latitude: Number(latitude), longitude: Number(longitude) };
+  const place = (key: string | null, latitude: unknown, longitude: unknown, seen: boolean) => {
+    const point = { latitude: Number(latitude), longitude: Number(longitude), seen };
     if (key && point.latitude && point.longitude && !points.has(key)) points.set(key, point);
   };
   const venueById = new Map(venues.map((venue) => [text(venue.id), venue]));
   const marketingById = new Map(marketing.map((pharmacy) => [text(pharmacy.id), pharmacy]));
-  for (const code of marketingCodes) place(keyOf(code.mapped_distributor_code, code.mapped_customer_code), marketingById.get(text(code.pharmacy_id))?.captured_latitude, marketingById.get(text(code.pharmacy_id))?.captured_longitude);
-  for (const capture of captures) place(keyOf(capture.matched_distributor_code, capture.matched_customer_code), capture.captured_latitude, capture.captured_longitude);
-  for (const code of venueCodes) place(keyOf(code.distributor_code, code.customer_code), venueById.get(text(code.pharmacy_id))?.record_latitude, venueById.get(text(code.pharmacy_id))?.record_longitude);
-  for (const venue of venues) place(keyOf("DIRECTREQ", venue.phoenix_pharmacy_code), venue.record_latitude, venue.record_longitude);
-  for (const shop of [...pins, ...locations]) for (const code of text(shop.customer_code).split("/")) place(keyOf(shop.distributor_code, code), shop.latitude, shop.longitude);
+  for (const code of marketingCodes) place(keyOf(code.mapped_distributor_code, code.mapped_customer_code), marketingById.get(text(code.pharmacy_id))?.captured_latitude, marketingById.get(text(code.pharmacy_id))?.captured_longitude, true);
+  for (const capture of captures) place(keyOf(capture.matched_distributor_code, capture.matched_customer_code), capture.captured_latitude, capture.captured_longitude, true);
+  for (const code of venueCodes) place(keyOf(code.distributor_code, code.customer_code), venueById.get(text(code.pharmacy_id))?.record_latitude, venueById.get(text(code.pharmacy_id))?.record_longitude, false);
+  for (const venue of venues) place(keyOf("DIRECTREQ", venue.phoenix_pharmacy_code), venue.record_latitude, venue.record_longitude, false);
+  for (const shop of [...pins, ...locations]) for (const code of text(shop.customer_code).split("/")) place(keyOf(shop.distributor_code, code), shop.latitude, shop.longitude, false);
 
   const brickById = new Map(bricks.map((brick) => [text(brick.brick_id), brick]));
   const brickWords = new Map(bricks.map((brick) => [text(brick.brick_id), sheetWords(text(brick.brick_name))]));
@@ -121,7 +121,7 @@ export async function loadRegisterSources(pause: Pause): Promise<RegisterSources
   const world = await buildSheetWorld(rows, brickWords, { pointOf: (key) => points.get(key) ?? null, pause });
 
   const stored = readStored(pharmacies, codes);
-  const known = readKnown({ world, keyOf, venueCodes, survivorOf, isVerified, marketingById, marketingCodes, repLinks, locations, renumbered, stored, answers });
+  const known = readKnown({ world, keyOf, venueCodes, survivorOf, isVerified, marketingById, marketingCodes, repLinks, renumbered, stored, answers });
   return { world, brickWords, known, stored };
 }
 
@@ -144,7 +144,6 @@ type KnownInput = {
   marketingById: ReadonlyMap<string, Row>;
   marketingCodes: ReadonlyArray<Row>;
   repLinks: ReadonlyArray<Row>;
-  locations: ReadonlyArray<Row>;
   renumbered: ReadonlyArray<{ before: string; after: string }>;
   stored: StoredRegister;
   answers: ReadonlyArray<Row>;
@@ -171,30 +170,22 @@ function readKnown(input: KnownInput): RecordedTies {
     const pharmacy = input.marketingById.get(text(code.pharmacy_id));
     if (pharmacy?.venue_type === "pharmacy") hold(`person|marketing|${text(pharmacy.merged_into_pharmacy_id) || text(pharmacy.id)}`, at(keyOf(code.mapped_distributor_code, code.mapped_customer_code)));
   }
-  for (const link of input.repLinks) hold(`rep_or_map|rep|${text(link.crm_customer_id)}`, at(keyOf(link.distributor_code, link.customer_code)));
-  for (const shop of input.locations) {
-    if (!shop.google_place_id) continue;
-    for (const code of text(shop.customer_code).split("/")) hold(`rep_or_map|place|${text(shop.google_place_id)}`, at(keyOf(shop.distributor_code, code)));
-  }
+  for (const link of input.repLinks) hold(`rep|${text(link.crm_customer_id)}`, at(keyOf(link.distributor_code, link.customer_code)));
   const pairOf = (left: SheetShop, right: SheetShop) => (left.index < right.index ? `${left.index}|${right.index}` : `${right.index}|${left.index}`);
-  const recorded = new Map<string, "person" | "rep_or_map">();
+  const recorded = new Map<string, "person" | "rep">();
   for (const [record, shops] of byRecord) {
-    const maker = record.startsWith("person") ? "person" : "rep_or_map";
+    const maker = record.startsWith("person") ? "person" : "rep";
     const list = [...shops];
     for (const [at, left] of list.entries()) for (const right of list.slice(at + 1)) if (recorded.get(pairOf(left, right)) !== "person") recorded.set(pairOf(left, right), maker);
   }
 
   const facts: Array<RecordedTies["facts"][number]> = [];
-  for (const { before, after } of input.renumbered) {
-    const [left, right] = [at(keyOf("SF", before)), at(keyOf("SF", after))];
-    if (left && right && left !== right) facts.push({ left, right, reason: "Sofico's own old and new code" });
-  }
   // What the register holds is not judged again: a pharmacy's codes start a run already together.
   const storedOf = new Map<number, string>();
   const firstOf = new Map<string, SheetShop>();
   for (const [key, code] of input.stored.codes) {
     const shop = world.byKey.get(key);
-    if (!shop) continue;
+    if (!shop || isAnotherShopNow(shop, code)) continue;
     storedOf.set(shop.index, code.pharmacyId);
     const first = firstOf.get(code.pharmacyId);
     if (first) facts.push({ left: first, right: shop, reason: "already one pharmacy in the register" });
@@ -207,6 +198,10 @@ function readKnown(input: KnownInput): RecordedTies {
     if (!left || !right) continue;
     if (row.answer === "same") facts.push({ left, right, reason: "confirmed by a person" });
     else apart.push([left, right]);
+  }
+  for (const { before, after } of input.renumbered) {
+    const [left, right] = [at(keyOf("SF", before)), at(keyOf("SF", after))];
+    if (left && right && left !== right) facts.push({ left, right, reason: "Sofico's own old and new code" });
   }
   return {
     ...NOTHING_RECORDED,

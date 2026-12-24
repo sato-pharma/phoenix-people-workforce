@@ -22,6 +22,12 @@ import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
+const ABOUT: Readonly<Record<RegisterTab, string>> = {
+  pharmacies: "Every pharmacy that two or more distributors sell to, once, with its Sato code and what each distributor calls it. New codes join by themselves every night.",
+  confirm: "Two names that may be one pharmacy, with too little to be certain. They stay apart until you answer.",
+  marketing: "Marketing pharmacies that may be recorded twice. This is a report only; nothing changes here.",
+};
+
 // One pharmacy to a row, with every distributor's code of it and its Sato code (owner, 24 Dec 2026). The pairs Phoenix is
 // not certain of wait on "To confirm" for the Super Admin. "Marketing duplicates" is the read-only report that was here before.
 export default async function PharmacyMasterPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -39,7 +45,7 @@ export default async function PharmacyMasterPage({ searchParams }: { searchParam
           <p className={pageHeaderKickerClassName}>Master Data</p>
           <h1 className={pageHeaderTitleClassName}>Pharmacy Master</h1>
           <p className={pageHeaderDescriptionClassName}>
-            Every pharmacy that two or more distributors sell to, once, with its Sato code and what each distributor calls it. New codes join by themselves every night.
+            {ABOUT[query.tab]}
           </p>
         </div>
       </div>
@@ -85,7 +91,7 @@ async function Register({ query, canAnswer }: { query: RegisterQuery; canAnswer:
       <p className="text-sm font-bold text-slate-600">
         {total.toLocaleString("en-US")} {total === 1 ? "pharmacy" : "pharmacies"}
       </p>
-      <PharmacyRegisterList pharmacies={pharmacies} />
+      <PharmacyRegisterList canAnswer={canAnswer} pharmacies={pharmacies} />
       <PharmacyRegisterPages pageSize={PHARMACIES_A_PAGE} query={query} total={total} />
     </div>
   );

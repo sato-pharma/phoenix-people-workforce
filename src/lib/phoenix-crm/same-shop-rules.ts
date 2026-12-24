@@ -13,11 +13,11 @@
  *   register   a pharmacy of the pharmacy register (src/lib/pharmacy-register), which judges the name, the address and how
  *              common the name is, over every distributor's list
  *   crm        a Phoenix CRM pharmacy's distributor links ("ONE SHOP, OR NO DISTRIBUTOR LINK", 13 Nov 2026)
- *   place      sheet shops at one Google place, under names that agree
  *
  * 🔴 A NAME FOUND ONCE IN A BRICK NO LONGER TIES A CODE BY ITSELF. It did for the first hours of 24 Dec 2026, and the map
  * could not judge it: a sheet shop is placed on the map by searching its name, so two namesakes land on one point. For a
  * name that 16 to 40 other bricks hold, about 1 such pair in 4 is two pharmacies. The register asks for the address too.
+ * Two shops on one point of the map were tied the same way, and went with it.
  *
  * 🔴 CERTAIN, OR NOT COUNTED. A pharmacy is never given another pharmacy's boxes on a guess:
  *   - A pharmacy keeps the code it already has at a distributor; only a distributor it has no code at is added. The
@@ -30,7 +30,6 @@
  * Pure — no read and no server, React or Next import.
  */
 
-import { pharmacyNamesAgree } from "@/lib/phoenix-crm/customer-potential-rules";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { DIRECT_ORDER_DISTRIBUTOR, groupShops, NEVER_COUNTED, pairKey, salesPair, type SalesLink, type SalesPair } from "@/lib/phoenix-crm/potential-sales-rules";
 import { SHOP_BOOK_CODES, shopBookOf } from "@/lib/venues/shop-books";
@@ -87,7 +86,7 @@ function placeAgrees(row: SameShopCode, other: SameShopCode): boolean {
 // ── The groups ─────────────────────────────────────────────────────────────────────────────────
 
 /** Strongest first: a tie a person made comes before one the sheets made. */
-export const SAME_SHOP_KINDS = ["venue", "marketing", "register", "crm", "place"] as const;
+export const SAME_SHOP_KINDS = ["venue", "marketing", "register", "crm"] as const;
 export type SameShopKind = (typeof SAME_SHOP_KINDS)[number];
 
 /** One code in a group, as its own sheet or record writes the shop. */
@@ -152,11 +151,7 @@ function offeredBy(group: SameShopGroup, held: ReadonlySet<string>): Map<string,
   }
   const anchors = group.codes.filter((code) => pairsOf(code).some((pair) => held.has(pairKey(pair))));
   const samePlace = (code: SameShopCode) => anchors.some((anchor) => placeAgrees(anchor, code) && placeAgrees(code, anchor));
-  if (group.kind === "crm") {
-    return new Map([...byCompany].filter(([company, codes]) => oneShopAt(company, codes) && codes.every(samePlace)));
-  }
-  const agreeing = [...byCompany].map(([company, codes]) => [company, codes.filter((code) => anchors.some((anchor) => pharmacyNamesAgree(anchor.name, code.name)))] as const);
-  return new Map(agreeing.filter(([company, codes]) => codes.length > 0 && oneShopAt(company, codes)));
+  return new Map([...byCompany].filter(([company, codes]) => oneShopAt(company, codes) && codes.every(samePlace)));
 }
 
 /**

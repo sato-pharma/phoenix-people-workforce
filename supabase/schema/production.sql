@@ -40134,10 +40134,6 @@ CREATE FUNCTION public.phx_pharmacy_record_codes(p_pairs text[]) RETURNS jsonb
     left join public.source_of_sales_customer_map m
       on m.distributor_code = l.distributor_code and m.customer_code = l.customer_code and m.active
     where l.active
-    union all
-    select 'place', l.google_place_id, l.distributor_code, l.customer_code, l.brick_id, l.sheet_name, l.sheet_address
-    from public.distributor_shop_locations l
-    where l.verdict = 'located' and l.google_place_id is not null
   ),
   -- The company whose list a distributor code is on: Ibn Sina's channels, and a tender or branch copy, number once.
   record_keys as materialized (
@@ -40197,6 +40193,8 @@ declare
   v_q public.pharmacy_register_questions%rowtype;
   v_left public.pharmacy_register%rowtype;
   v_right public.pharmacy_register%rowtype;
+  v_left_codes text[];
+  v_right_codes text[];
   v_keep uuid;
   v_drop uuid;
   v_side jsonb;
@@ -40205,6 +40203,7 @@ begin
   if coalesce(btrim(p_actor_hr_id), '') = '' then
     raise exception 'pharmacy_register_answer_needs_a_person';
   end if;
+  perform pg_advisory_xact_lock(hashtext('pharmacy_register'));
   select * into v_q from public.pharmacy_register_questions where id = p_question for update;
   if not found then
     raise exception 'pharmacy_register_question_not_found';
@@ -40223,6 +40222,24 @@ begin
    where c.company = v_q.left_shop->>'company' and c.code_key = v_q.left_shop->>'codeKey';
   select p.* into v_right from public.pharmacy_register_codes c join public.pharmacy_register p on p.id = c.pharmacy_id
    where c.company = v_q.right_shop->>'company' and c.code_key = v_q.right_shop->>'codeKey';
+
+  if v_left.id is distinct from v_right.id or v_left.id is null then
+    v_left_codes := array[(v_q.left_shop->>'company') || '|' || (v_q.left_shop->>'codeKey')]
+      || coalesce((select array_agg(c.company || '|' || c.code_key) from public.pharmacy_register_codes c where c.pharmacy_id = v_left.id), array[]::text[]);
+    v_right_codes := array[(v_q.right_shop->>'company') || '|' || (v_q.right_shop->>'codeKey')]
+      || coalesce((select array_agg(c.company || '|' || c.code_key) from public.pharmacy_register_codes c where c.pharmacy_id = v_right.id), array[]::text[]);
+    if exists (select 1 from unnest(v_left_codes) l join unnest(v_right_codes) r on split_part(l, '|', 1) = split_part(r, '|', 1)) then
+      raise exception 'pharmacy_register_two_codes_of_one_distributor';
+    end if;
+    if exists (
+      select 1 from public.pharmacy_register_questions q
+      cross join lateral (select (q.left_shop->>'company') || '|' || (q.left_shop->>'codeKey') as one, (q.right_shop->>'company') || '|' || (q.right_shop->>'codeKey') as two) k
+      where q.answer = 'different'
+        and ((k.one = any (v_left_codes) and k.two = any (v_right_codes)) or (k.two = any (v_left_codes) and k.one = any (v_right_codes)))
+    ) then
+      raise exception 'pharmacy_register_said_to_be_two';
+    end if;
+  end if;
 
   if v_left.id is null and v_right.id is null then
     v_sato := (select upper(side->>'customerCode') from unnest(array[v_q.left_shop, v_q.right_shop]) side where side->>'company' = 'DIRECTREQ' limit 1);
@@ -40331,6 +40348,7 @@ declare
   v_touched uuid[] := array[]::uuid[];
   v_codes jsonb := '[]'::jsonb;
 begin
+  perform pg_advisory_xact_lock(hashtext('pharmacy_register'));
   for v_item in select value from jsonb_array_elements(coalesce(p_create, '[]'::jsonb)) loop
     v_code := nullif(v_item->>'satoCode', '');
     if v_code is null then
@@ -40347,30 +40365,32 @@ begin
 
   insert into public.pharmacy_register_codes as held
     (pharmacy_id, company, code_key, distributor_code, customer_code, brick_id, sheet_name, sheet_address, tied_by, likelihood)
-  select (p.value->>'pharmacyId')::uuid, c->>'company', c->>'codeKey', c->>'distributorCode', c->>'customerCode', c->>'brickId',
+  select coalesce(own.merged_into_pharmacy_id, own.id), c->>'company', c->>'codeKey', c->>'distributorCode', c->>'customerCode', c->>'brickId',
          c->>'name', c->>'address', c->>'reason', (c->>'likelihood')::numeric
-  from jsonb_array_elements(v_codes) p, jsonb_array_elements(p.value->'codes') c
+  from jsonb_array_elements(v_codes) p
+  join public.pharmacy_register own on own.id = (p.value->>'pharmacyId')::uuid
+  cross join jsonb_array_elements(p.value->'codes') c
   on conflict (company, code_key) do update
     set sheet_name = excluded.sheet_name, sheet_address = excluded.sheet_address, brick_id = excluded.brick_id
     where (held.sheet_name, held.sheet_address, held.brick_id) is distinct from (excluded.sheet_name, excluded.sheet_address, excluded.brick_id);
   get diagnostics v_linked = row_count;
 
-  -- A pharmacy created for codes that another run had already filed would stand empty: refuse the whole save instead.
-  if exists (
-    select 1 from public.pharmacy_register p
-    where p.id = any (v_touched) and not exists (select 1 from public.pharmacy_register_codes c where c.pharmacy_id = p.id)
-  ) then
+  -- A code of a new pharmacy that somebody filed since the lists were read: refuse the whole part, or one pharmacy would
+  -- stand under two Sato codes. The next run reads the register again.
+  if (select count(*) from public.pharmacy_register_codes c where c.pharmacy_id = any (v_touched))
+     <> (select coalesce(sum(jsonb_array_length(value->'codes')), 0) from jsonb_array_elements(coalesce(p_create, '[]'::jsonb))) then
     raise exception 'pharmacy_register_changed_meanwhile';
   end if;
 
   update public.pharmacy_register p
      set pharmacy_name = r.name, brick_id = r.brick, updated_at = now()
     from (select (value->>'pharmacyId')::uuid as id, value->>'name' as name, value->>'brickId' as brick from jsonb_array_elements(coalesce(p_refresh, '[]'::jsonb))) r
-   where p.id = r.id and (p.pharmacy_name, p.brick_id) is distinct from (r.name, r.brick);
+   where p.id = r.id and p.merged_into_pharmacy_id is null and (p.pharmacy_name, p.brick_id) is distinct from (r.name, r.brick);
   get diagnostics v_rows = row_count;
 
-  select v_touched || coalesce(array_agg((value->>'pharmacyId')::uuid), array[]::uuid[]) into v_touched
-  from jsonb_array_elements(coalesce(p_add, '[]'::jsonb));
+  select v_touched || coalesce(array_agg(coalesce(own.merged_into_pharmacy_id, own.id)), array[]::uuid[]) into v_touched
+  from jsonb_array_elements(coalesce(p_add, '[]'::jsonb)) a
+  join public.pharmacy_register own on own.id = (a.value->>'pharmacyId')::uuid;
   perform public.phx_pharmacy_register_recount(v_touched);
   return jsonb_build_object('created', v_created, 'codes', v_linked, 'refreshed', v_rows);
 end;
@@ -40383,6 +40403,69 @@ ALTER FUNCTION public.phx_pharmacy_register_save(p_create jsonb, p_add jsonb, p_
 --
 
 COMMENT ON FUNCTION public.phx_pharmacy_register_save(p_create jsonb, p_add jsonb, p_refresh jsonb) IS 'Writes one part of a pharmacy register run: new pharmacies with their next Sato code, codes added to pharmacies already registered, and names or bricks brought up to date. It never moves a code from one pharmacy to another.';
+
+--
+-- Name: phx_pharmacy_register_separate(text, text, text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_pharmacy_register_separate(p_company text, p_code_key text, p_actor_hr_id text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_code public.pharmacy_register_codes%rowtype;
+  v_other public.pharmacy_register_codes%rowtype;
+  v_sato text;
+  v_pair text[];
+  v_count integer := 0;
+begin
+  if coalesce(btrim(p_actor_hr_id), '') = '' then
+    raise exception 'pharmacy_register_answer_needs_a_person';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('pharmacy_register'));
+  select * into v_code from public.pharmacy_register_codes where company = p_company and code_key = p_code_key for update;
+  if not found then
+    raise exception 'pharmacy_register_code_not_found';
+  end if;
+  select sato_code into v_sato from public.pharmacy_register where id = v_code.pharmacy_id;
+  if v_code.company = 'DIRECTREQ' and upper(v_code.customer_code) = v_sato then
+    raise exception 'pharmacy_register_own_code';
+  end if;
+
+  for v_other in select * from public.pharmacy_register_codes where pharmacy_id = v_code.pharmacy_id and id <> v_code.id loop
+    v_pair := array[v_code.company || '|' || v_code.code_key, v_other.company || '|' || v_other.code_key];
+    update public.pharmacy_register_questions
+       set answer = 'different', answered_at = now(), answered_by_hr_id = p_actor_hr_id
+     where pair_key in (v_pair[1] || '~' || v_pair[2], v_pair[2] || '~' || v_pair[1]);
+    if not found then
+      insert into public.pharmacy_register_questions
+        (pair_key, left_shop, right_shop, brick_id, likelihood, reason, last_run_id, answer, answered_at, answered_by_hr_id)
+      values (
+        v_pair[1] || '~' || v_pair[2],
+        jsonb_build_object('company', v_code.company, 'codeKey', v_code.code_key, 'distributorCode', v_code.distributor_code, 'customerCode', v_code.customer_code,
+          'brickId', v_code.brick_id, 'name', v_code.sheet_name, 'address', v_code.sheet_address, 'title', v_code.sheet_name),
+        jsonb_build_object('company', v_other.company, 'codeKey', v_other.code_key, 'distributorCode', v_other.distributor_code, 'customerCode', v_other.customer_code,
+          'brickId', v_other.brick_id, 'name', v_other.sheet_name, 'address', v_other.sheet_address, 'title', v_other.sheet_name),
+        v_code.brick_id, v_code.likelihood, v_code.tied_by, gen_random_uuid(), 'different', now(), p_actor_hr_id);
+    end if;
+    v_count := v_count + 1;
+  end loop;
+  if v_count = 0 then
+    raise exception 'pharmacy_register_last_code';
+  end if;
+  delete from public.pharmacy_register_codes where id = v_code.id;
+  perform public.phx_pharmacy_register_recount(array[v_code.pharmacy_id]);
+  return jsonb_build_object('satoCode', v_sato);
+end;
+$$;
+
+ALTER FUNCTION public.phx_pharmacy_register_separate(p_company text, p_code_key text, p_actor_hr_id text) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_separate(p_company text, p_code_key text, p_actor_hr_id text); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_pharmacy_register_separate(p_company text, p_code_key text, p_actor_hr_id text) IS 'Takes one code off the pharmacy it was tied to by mistake, on the Super Admin''s word, and keeps the two apart for good.';
 
 --
 -- Name: phx_prevent_closed_salary_batch_delete(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -114697,6 +114780,13 @@ GRANT ALL ON FUNCTION public.phx_pharmacy_register_recount(p_pharmacies uuid[]) 
 
 REVOKE ALL ON FUNCTION public.phx_pharmacy_register_save(p_create jsonb, p_add jsonb, p_refresh jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_pharmacy_register_save(p_create jsonb, p_add jsonb, p_refresh jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_separate(p_company text, p_code_key text, p_actor_hr_id text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_pharmacy_register_separate(p_company text, p_code_key text, p_actor_hr_id text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_pharmacy_register_separate(p_company text, p_code_key text, p_actor_hr_id text) TO service_role;
 
 --
 -- Name: FUNCTION phx_prevent_closed_salary_batch_delete(); Type: ACL; Schema: public; Owner: postgres

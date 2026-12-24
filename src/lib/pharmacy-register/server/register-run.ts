@@ -8,9 +8,9 @@
 import { randomUUID } from "node:crypto";
 
 import { groupPharmacies } from "@/lib/pharmacy-register/pharmacy-groups";
-import { planRegister, type RegisterPlan } from "@/lib/pharmacy-register/register-plan";
+import { listsReadShort, planRegister, type RegisterPlan } from "@/lib/pharmacy-register/register-plan";
 import { loadRegisterSources } from "@/lib/pharmacy-register/server/register-sources";
-import type { Pause } from "@/lib/pharmacy-register/sheet-shops";
+import { REGISTER_COMPANIES, type Pause } from "@/lib/pharmacy-register/sheet-shops";
 import { getSupabaseAdmin, toQueryError } from "@/lib/supabase/server";
 
 const PHARMACIES_A_SAVE = 500;
@@ -54,6 +54,8 @@ export async function planRegisterRun(): Promise<{ plan: RegisterPlan; shops: nu
   const pause = breathing();
   const { world, brickWords, known, stored } = await loadRegisterSources(pause);
   if (world.shops.length < FEWEST_SHOPS) throw new Error(`Only ${world.shops.length} pharmacies were read from the distributors' lists, so the pharmacy register was left as it is.`);
+  const short = listsReadShort(world.shops, stored);
+  if (short.length > 0) throw new Error(`The list of ${short.map((company) => REGISTER_COMPANIES[company]).join(", ")} was read short, so the pharmacy register was left as it is.`);
   return { plan: planRegister(await groupPharmacies(world, brickWords, known, pause), brickWords, stored), shops: world.shops.length };
 }
 

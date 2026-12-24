@@ -24,7 +24,7 @@ export type PharmacyGroup = { shops: SheetShop[]; ties: Tie[] };
 
 /** What Phoenix already holds about the codes, before any name is read. */
 export type RecordedTies = {
-  /** Tied as a fact: a distributor's own old and new code, a stored pharmacy's codes, a pair he said is one. */
+  /** Tied as a fact: a stored pharmacy's codes, a pair he said is one, a distributor's own old and new code. */
   facts: ReadonlyArray<{ left: SheetShop; right: SheetShop; reason: string }>;
   /** Pairs he said are two pharmacies. */
   apart: ReadonlyArray<readonly [SheetShop, SheetShop]>;
@@ -38,7 +38,7 @@ export type RecordedTies = {
 
 export const NOTHING_RECORDED: RecordedTies = { facts: [], apart: [], recorded: () => null, venueOf: () => null, storedOf: () => null };
 
-export function metresBetween(left: MapPoint, right: MapPoint): number {
+export function metresBetween(left: Pick<MapPoint, "latitude" | "longitude">, right: Pick<MapPoint, "latitude" | "longitude">): number {
   const radians = Math.PI / 180;
   return Math.round(6371000 * Math.hypot((right.latitude - left.latitude) * radians, (right.longitude - left.longitude) * radians * Math.cos(left.latitude * radians)));
 }
@@ -126,6 +126,10 @@ class Pharmacies {
   keepApart(left: SheetShop, right: SheetShop) {
     this.keptApart.add(pairNumber(left, right));
   }
+  /** Before a brick is compared, only his own answers are kept apart. */
+  saidToBeTwo(left: SheetShop, right: SheetShop): boolean {
+    return this.groupOf(left).some((own) => this.groupOf(right).some((other) => this.keptApart.has(pairNumber(own, other))));
+  }
   allowTwice(left: SheetShop, right: SheetShop) {
     this.twiceAtOne.add(pairNumber(left, right));
   }
@@ -195,6 +199,7 @@ function settleBrick(shops: ReadonlyArray<SheetShop>, book: AddressBook, town: R
       right,
       relation,
       oneWord: Math.min(left.words.length, right.words.length) === 1,
+      fullName: Math.min(left.words.length, right.words.length) >= 3,
       bricksElsewhere: eitherMayBeRare ? world.bricksElsewhere(shorter) : Math.max(world.bricksElsewhere(left), world.bricksElsewhere(right)),
       ...book.compare(left, right),
       sameVillage: book.sameVillage(left, right),
@@ -202,6 +207,7 @@ function settleBrick(shops: ReadonlyArray<SheetShop>, book: AddressBook, town: R
       articleDiffers: leftArticle !== null && rightArticle !== null && leftArticle !== rightArticle,
       recorded: known.recorded(left, right),
       metresApart: left.point && right.point ? metresBetween(left.point, right.point) : null,
+      bothSeen: Boolean(left.point?.seen && right.point?.seen),
     };
   });
 
@@ -290,12 +296,16 @@ export async function groupPharmacies(
   pause: Pause = async () => {},
 ): Promise<{ groups: PharmacyGroup[]; questions: Tie[] }> {
   const pharmacies = new Pharmacies(world.shops, known);
+  const asked: Tie[] = [];
   for (const { left, right, reason } of known.facts) {
+    // What he said are two pharmacies stay two, whatever a list or an older tie says.
+    if (pharmacies.saidToBeTwo(left, right)) continue;
     pharmacies.allowTwice(left, right);
-    pharmacies.join({ left, right, likelihood: 1, reason }, { asFact: true });
+    const [record, otherRecord] = [known.storedOf(left), known.storedOf(right)];
+    if (record && otherRecord && record !== otherRecord) asked.push({ left, right, likelihood: 0.99, reason });
+    else pharmacies.join({ left, right, likelihood: 1, reason }, { asFact: true });
   }
 
-  const asked: Tie[] = [];
   for (const [brickId, shops] of world.byBrick) {
     await pause();
     const town = world.townWords.get(brickId) ?? new Set<string>();

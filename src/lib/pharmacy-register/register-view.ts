@@ -59,9 +59,9 @@ export function readRegisterSearch(search: string): { codeKey: string; satoCode:
 export const companyName = (company: string) => REGISTER_COMPANIES[company as RegisterCompany] ?? company;
 
 export type TerritoryChoice = { code: string; name: string; parent: string };
-export type RegisterTerritories = { regions: TerritoryChoice[]; areas: TerritoryChoice[]; bricks: TerritoryChoice[] };
+export type RegisterTerritories = { regions: TerritoryChoice[]; areas: TerritoryChoice[]; bricks: TerritoryChoice[]; closedBricks: TerritoryChoice[] };
 
-export type RegisterShop = { company: string; customerCode: string; name: string | null; address: string | null; brick: string; reason: string };
+export type RegisterShop = { company: string; codeKey: string; customerCode: string; name: string | null; address: string | null; brick: string };
 export type RegisterPharmacy = { id: string; satoCode: string; name: string; brick: string; area: string; region: string; inTwoBricks: boolean; shops: RegisterShop[] };
 export type RegisterQuestionCard = { id: number; likelihood: number; reason: string; brick: string; area: string; region: string; left: RegisterSide; right: RegisterSide };
-export type RegisterSide = { company: string; customerCode: string; name: string; address: string | null; brick: string; satoCode: string | null };
+export type RegisterSide = { company: string; customerCode: string; name: string; address: string | null; brick: string; satoCode: string | null; others: string[] };

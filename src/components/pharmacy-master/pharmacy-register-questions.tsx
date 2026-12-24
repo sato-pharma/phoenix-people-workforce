@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 
 import { adminPanelDepthClassName } from "@/components/admin/admin-design-tokens";
-import { phxButtonApproveClassName, phxButtonDangerClassName, phxFormErrorClassName } from "@/components/ui/form-tokens";
+import { FormError } from "@/components/ui/form-kit";
+import { phxButtonApproveClassName, phxButtonDangerClassName } from "@/components/ui/form-tokens";
 import { companyName, type RegisterQuestionCard, type RegisterSide } from "@/lib/pharmacy-register/register-view";
 import { cn } from "@/lib/utils";
 
@@ -67,7 +68,7 @@ function Question({ question, canAnswer }: { question: RegisterQuestionCard; can
           </p>
         ) : canAnswer ? (
           <>
-            {bothRegistered ? <p className="text-xs font-semibold text-slate-500">Both are registered. One pharmacy keeps the older Sato code, and the other code still finds it.</p> : null}
+            {bothRegistered ? <p className="text-xs font-semibold text-slate-500">Both already have a Sato code. If you press One pharmacy, the older code is kept and the other one still finds it.</p> : null}
             <div className="flex flex-wrap gap-2">
               <button className={phxButtonApproveClassName} disabled={pending} type="button" onClick={() => answer(true)}>
                 One pharmacy
@@ -78,7 +79,7 @@ function Question({ question, canAnswer }: { question: RegisterQuestionCard; can
             </div>
           </>
         ) : null}
-        {error ? <p className={phxFormErrorClassName}>{error}</p> : null}
+        <FormError>{error}</FormError>
       </footer>
     </article>
   );
@@ -90,14 +91,14 @@ function Side({ side, homeBrick }: { side: RegisterSide; homeBrick: string }) {
       <p className="font-bold">
         {companyName(side.company)} <span className="break-all font-mono font-black text-slate-900">{side.customerCode}</span>
       </p>
-      <p className="break-words text-sm font-black text-slate-900" dir="auto">
+      <p className="break-words text-left text-sm font-black text-slate-900" dir="auto">
         {side.name}
       </p>
-      <p className="break-words" dir="auto">
+      <p className="break-words text-left" dir="auto">
         {side.address ?? "No address on its sheet"}
       </p>
-      {side.brick !== homeBrick ? <p className="font-bold text-amber-700">Under {side.brick}</p> : null}
-      {side.satoCode ? <p className="font-semibold">Sato code {side.satoCode}</p> : null}
+      {side.brick !== homeBrick ? <p className="font-bold text-amber-700">Filed under {side.brick}</p> : null}
+      {side.satoCode ? <p className="font-semibold">Already {side.satoCode}{side.others.length > 0 ? `, with ${side.others.join(", ")}` : ""}</p> : null}
     </div>
   );
 }

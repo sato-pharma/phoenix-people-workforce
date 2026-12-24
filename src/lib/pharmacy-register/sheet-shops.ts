@@ -11,7 +11,7 @@ import { readSheetAddress, readSheetName, soundOf, wordsMatch, type SheetAddress
 import type { NamedShop } from "@/lib/pharmacy-register/match-rules";
 import { classifyCustomerChannel } from "@/lib/sales/customer-channel";
 
-/** The company whose list each distributor code is. One missing here (El Qema, the Office) is never read. */
+/** The company whose list each distributor code is. One missing here (El Qema, the Office, a tender) is never read. */
 export const REGISTER_COMPANIES = {
   DIRECTREQ: "Direct orders",
   IS: "Ibn Sina",
@@ -28,10 +28,10 @@ export type RegisterCompany = keyof typeof REGISTER_COMPANIES;
 
 const COMPANY_OF_CODE: Readonly<Record<string, RegisterCompany>> = {
   DIRECTREQ: "DIRECTREQ",
-  PS: "PS", "PS-T": "PS",
-  IS: "IS", "IS-S": "IS", "IS-L": "IS", "IS-T": "IS",
-  RM: "RM", "RM-T": "RM",
-  SF: "SF", "SF-T": "SF",
+  PS: "PS",
+  IS: "IS", "IS-S": "IS", "IS-L": "IS",
+  RM: "RM",
+  SF: "SF",
   EG: "EG", "EG-HOS": "EG", "EG-BR": "EG",
   EP: "EP", "EP-BK": "EP",
   "EP-PHS": "EPPHS",
@@ -60,7 +60,11 @@ export type SheetRow = {
   regionCode: string;
 };
 
-export type MapPoint = { latitude: number; longitude: number };
+/**
+ * Where a shop stands. `seen` when a person stood there. Any other point was found by searching the map for the shop's
+ * name, so two namesakes share it: it can show that two shops are far apart, never that they are one.
+ */
+export type MapPoint = { latitude: number; longitude: number; seen: boolean };
 
 export type SheetShop = SheetRow &
   NamedShop & {

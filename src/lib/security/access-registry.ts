@@ -1819,8 +1819,9 @@ export const accessRegistry = [
   // (Phase 1, no write actions). Role gate lives in the domain helper
   // (assertPharmacyMasterAccess); Super Admin + CEO only.
   sessionApi({ audit: { classification: "access-read", required: false }, methods: ["GET"], pattern: "/api/pharmacy-master/candidates", permission: null, guard: "domain-helper" }),
-  // The pharmacy register's "to confirm" list (owner, 24 Dec 2026): the Super Admin alone says two codes are one pharmacy.
+  // The pharmacy register (owner, 24 Dec 2026): the Super Admin alone says two codes are one pharmacy, or takes one off.
   sessionApi({ csrfRequired: true, methods: ["POST"], pattern: "/api/pharmacy-register/answer", permission: { resource: "customer_identity", action: "update" } }),
+  sessionApi({ csrfRequired: true, methods: ["POST"], pattern: "/api/pharmacy-register/separate", permission: { resource: "customer_identity", action: "update" } }),
   // "My email" in the envelope — each person's OWN Turbify mailbox, connected once with their own
   // app password. `permission: null` for the same reason as the personal layout below: every route
   // derives the owner from the session (src/lib/personal-mailbox/service.ts) and accepts no id, so
