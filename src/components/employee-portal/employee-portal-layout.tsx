@@ -856,8 +856,9 @@ function EmployeePortalHeaderDate() {
  * because a rep in the field needs to know BEFORE he taps Save. Before mount it reads "Employee
  * Portal" exactly as the server rendered it, so the first client pass matches the HTML.
  *
- * On a phone the greeting stays "Employee Portal": the header's identity column has ~126px at 320px
- * wide, and a name that long would push the role label to three lines inside a 56px bar.
+ * On a phone the line is the one word "Phoenix". The five buttons leave this column ~85px on a 360px
+ * phone, where "Employee Portal" broke in two and "District Sales Manager" in two more: four lines in
+ * a 56px bar, the first and the last cut off (seen on the live page, 23 Dec 2026).
  */
 function EmployeePortalGreeting({ firstName }: { firstName: string }) {
   const online = useIsOnline();
@@ -876,7 +877,7 @@ function EmployeePortalGreeting({ firstName }: { firstName: string }) {
 
   if (!online) {
     return (
-      <p className="flex items-center gap-1 text-phx-xs font-black uppercase tracking-[0.14em] text-red-600 sm:text-phx-xs" role="status">
+      <p className="flex items-center gap-1 text-phx-xs font-black uppercase leading-tight tracking-[0.04em] text-red-600 sm:tracking-[0.14em]" data-offline="" role="status">
         <WifiOff className="h-3 w-3 shrink-0" />
         {/* 🔴 Never "nothing will save" above "Saved on this phone": the press on staging showed the two together, and a rep who reads this line may not press at all. */}
         {visitsCanBeHeld ? "Offline — only visits will save" : "Offline — nothing will save"}
@@ -885,13 +886,15 @@ function EmployeePortalGreeting({ firstName }: { firstName: string }) {
   }
 
   return (
-    <p className="text-phx-xs font-black uppercase tracking-[0.22em] text-orange-600 sm:text-phx-xs sm:tracking-[0.26em]">
-      <span className={greeting ? "sm:hidden" : undefined}>Employee Portal</span>
+    <p className="text-phx-xs font-black uppercase leading-tight tracking-[0.14em] text-orange-600 sm:tracking-[0.26em]">
+      <span className="hidden min-[360px]:inline sm:hidden">Phoenix</span>
       {greeting ? (
         <span className="hidden normal-case tracking-[0.02em] sm:inline">
           {greeting}, {firstName}
         </span>
-      ) : null}
+      ) : (
+        <span className="hidden sm:inline">Employee Portal</span>
+      )}
     </p>
   );
 }
@@ -1064,6 +1067,9 @@ function EmployeePortalInbox({ mailboxConnected }: { mailboxConnected: boolean }
  * already offers, surfaced as one tap so a field user never needs the keyboard to start them. Each
  * action is gated by the same visibility flag its sidebar row is, so this can never offer something
  * the person cannot do. Renders nothing when the viewer has no action at all.
+ *
+ * From `sm` up only (24 Dec 2026). A phone already has this exact list on the floating button above its
+ * bottom bar, so it showed two orange "+" at once, and this one took the 44px the role label needed.
  */
 function PortalQuickActions({
   onNavigate,
@@ -1084,7 +1090,7 @@ function PortalQuickActions({
   if (actions.length === 0) return null;
 
   return (
-    <div className="relative shrink-0" ref={ref}>
+    <div className="relative hidden shrink-0 sm:block" ref={ref}>
       <button
         aria-expanded={open}
         aria-haspopup="menu"
@@ -1638,9 +1644,10 @@ export function EmployeePortalTopNav({
               title ever arrives it must WRAP (hence `leading-tight`, which keeps two lines inside the
               56px bar), never clip. */}
           <div className="flex min-w-0 flex-1 items-center md:flex-none">
-            <div className="min-w-0">
+            {/* Offline on a phone the warning takes the bar's whole height, so the role steps aside for it. */}
+            <div className="group/identity min-w-0">
               <EmployeePortalGreeting firstName={firstName} />
-              <p className="text-phx-sm font-bold leading-tight text-slate-500 sm:text-phx-xs">{data.employee.roleLabel}</p>
+              <p className="text-phx-sm font-bold leading-tight text-slate-500 max-sm:group-has-[[data-offline]]/identity:hidden sm:text-phx-xs">{data.employee.roleLabel}</p>
             </div>
           </div>
 

@@ -36,7 +36,8 @@ import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens"
  *
  * A native `<select>` at `text-base`, square, full width on a phone. The owner's fits-the-screen rule
  * names a native select as the one control that cannot be shrunk — iOS zooms the whole page when a
- * select's text is under 16px — so it keeps its size and the row wraps around it instead. Square
+ * select's text is under 16px — so it keeps its size, and it shares ONE row with its label (24 Dec
+ * 2026: `w-full` had pushed it onto a second line and doubled the box's height). Square
  * corners are written out, never inherited: `tokens.css` still defaults `--phx-radius` to 4px.
  *
  * The month rides in the URL, so picking one re-runs the page's access gates server-side and the back
@@ -59,13 +60,13 @@ export function RepKpiMonthPicker({
   if (options.length === 0) return null;
 
   return (
-    <label className={`flex flex-wrap items-center gap-2 border border-slate-200 bg-white px-3 py-2 ${adminSoftDepthClassName}`}>
-      <span className="text-phx-sm font-bold uppercase tracking-[0.1em] text-slate-500">KPI month</span>
+    <label className={`flex items-center gap-3 border border-slate-200 bg-white px-3 py-2 ${adminSoftDepthClassName}`}>
+      <span className="shrink-0 whitespace-nowrap text-phx-sm font-bold uppercase tracking-[0.1em] text-slate-500">KPI month</span>
       <select
         // `text-base` and `font-semibold` are this screen's own, kept through `cn()` so
         // tailwind-merge drops the token's `text-sm`: a native select under 16px makes iOS
         // zoom the whole page on focus, which the fits-the-screen rule forbids.
-        className={cn(phxSelectClassName, "ml-auto min-w-0 text-base font-semibold sm:w-56")}
+        className={cn(phxSelectClassName, "ml-auto min-w-0 flex-1 text-base font-semibold sm:w-56 sm:flex-none")}
         disabled={pending}
         onChange={(event) =>
           startTransition(() =>
