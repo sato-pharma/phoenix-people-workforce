@@ -11,6 +11,12 @@ export function miniAppJson(body: Record<string, unknown>, status = 200): NextRe
   return NextResponse.json(body, { headers: NO_STORE, status });
 }
 
+/**
+ * Calls a minute from one address, counted before the signature is even read. A whole office shares one address,
+ * and so does a mobile network's, so it only stops a flood; what one PERSON may send is miniAppPersonLimit.
+ */
+const ADDRESS_LIMIT = 120;
+
 /** One count against a limit: null when it passes, else the refusal to send. A limit that cannot be read refuses. */
 async function limitRefusal(identifier: string, scope: string, limit: number): Promise<NextResponse | null> {
   try {
@@ -42,7 +48,7 @@ export async function miniAppViewerFor(
   scope: string,
   deps: MiniAppDeps,
 ): Promise<{ viewer: MiniAppViewer; body: Record<string, unknown> } | { response: NextResponse }> {
-  const limited = await limitRefusal(rateLimitIdentity({ request }), scope, 30);
+  const limited = await limitRefusal(rateLimitIdentity({ request }), scope, ADDRESS_LIMIT);
   if (limited) return { response: limited };
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body !== "object" || Array.isArray(body)) {

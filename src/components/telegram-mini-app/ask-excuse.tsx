@@ -9,8 +9,8 @@ import { weekdayOf, type DayRun } from "@/components/telegram-mini-app/day-run";
 import { messageOf, postJson } from "@/components/telegram-mini-app/mini-app-client";
 import { phxLabelClassName } from "@/components/ui/form-tokens";
 import { utcDate } from "@/lib/format/cairo-datetime";
-import { saveFailureMessage } from "@/lib/http/connection-words";
 import type { AskExcuseDetails, AskExcuseReceipt } from "@/lib/notifications/telegram-mini-app/ask";
+import { ASK_UNCONFIRMED } from "@/lib/notifications/telegram-mini-app/ask-words";
 import { getVacationPolicyToday } from "@/lib/vacation/calculations";
 
 const HALVES = [
@@ -30,6 +30,8 @@ export function AskExcuse({ excuse, initData, onBack, onSent }: { excuse: AskExc
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<AskExcuseReceipt | null>(null);
+  // Once an excuse has been on its way without a receipt, Back reads the last requests again.
+  const [tried, setTried] = useState(false);
 
   const usedThisMonth = excuse.remaining === 0 && run !== null && run.start.slice(0, 7) === today.slice(0, 7);
 
@@ -37,15 +39,16 @@ export function AskExcuse({ excuse, initData, onBack, onSent }: { excuse: AskExc
     if (!half || !run) return;
     setError(null);
     setBusy("Sending…");
+    setTried(true);
     try {
       const answer = await postJson("/api/telegram/mini-app/ask", { excuseDate: run.start, excuseType: half, initData, kind: "excuse" });
       if (!answer.ok) {
-        setError(messageOf(answer.data, "This could not be sent from here. Send it from Phoenix."));
+        setError(messageOf(answer.data, ASK_UNCONFIRMED));
         return;
       }
       setReceipt(answer.data.receipt as AskExcuseReceipt);
-    } catch (failure) {
-      setError(saveFailureMessage(failure, "This could not be sent from here. Send it from Phoenix."));
+    } catch {
+      setError(ASK_UNCONFIRMED);
     } finally {
       setBusy(null);
     }
@@ -67,7 +70,7 @@ export function AskExcuse({ excuse, initData, onBack, onSent }: { excuse: AskExc
 
   return (
     <>
-      <BackRow disabled={Boolean(busy)} onBack={onBack} title="Ask for an excuse" />
+      <BackRow disabled={Boolean(busy)} onBack={tried ? onSent : onBack} title="Ask for an excuse" />
       <Panel>
         <Notice>{excusesLeft(excuse)} Each one is 2 hours.</Notice>
         <Choices columns={2} label="Which half" onChange={setHalf} options={HALVES} value={half} />

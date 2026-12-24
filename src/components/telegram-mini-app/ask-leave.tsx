@@ -5,18 +5,19 @@
  * own; the leave service decides everything (telegram-mini-app/ask.ts). What is said here before sending is
  * worked out by the same functions the website's form uses, so the two never tell a person two things.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FileText, X } from "lucide-react";
 
 import { BackRow, Choices, Notice, Panel, Receipt, SendRow } from "@/components/telegram-mini-app/ask-kit";
 import { DayPicker } from "@/components/telegram-mini-app/day-picker";
 import { weekdayOf, type DayRun } from "@/components/telegram-mini-app/day-run";
-import { messageOf, postJson, uploadPickedFile } from "@/components/telegram-mini-app/mini-app-client";
+import { createUploadSlots, giveBackUploads, messageOf, postJson, uploadPickedFile } from "@/components/telegram-mini-app/mini-app-client";
 import { phxFieldClassName, phxLabelClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import { addDaysToDateOnly } from "@/lib/date-only";
 import { utcDate } from "@/lib/format/cairo-datetime";
-import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { isConnectionFailure, readFailureMessage } from "@/lib/http/connection-words";
 import type { AskLeaveDetails, AskLeaveReceipt } from "@/lib/notifications/telegram-mini-app/ask";
+import { ASK_UNCONFIRMED } from "@/lib/notifications/telegram-mini-app/ask-words";
 import { calculateVacationDurationDays, getVacationPolicyToday, getVacationPolicyWarnings } from "@/lib/vacation/calculations";
 import { VACATION_DAY_PARTS, VACATION_REQUEST_TYPES, type VacationDayPart } from "@/lib/vacation/types";
 
@@ -25,6 +26,7 @@ type EventDetails = { date: string; location: string; manager1: string; manager2
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_DOCUMENTS = 10;
+const UPLOAD_DROPPED = "The connection dropped while the file was uploading, so nothing was sent. Press Send request again.";
 const NO_EVENT: EventDetails = { date: "", location: "", manager1: "", manager2: "", name: "" };
 
 export function dayCount(days: number): string {
@@ -76,6 +78,18 @@ export function AskLeave({ initData, leave, onBack, onSent }: { initData: string
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<AskLeaveReceipt | null>(null);
+  // Once a request has been on its way without a receipt, Back reads the last requests again.
+  const [tried, setTried] = useState(false);
+  const [slots] = useState(() => createUploadSlots((paths) => giveBackUploads(initData, paths)));
+
+  useEffect(() => {
+    const leaving = () => void slots.discard();
+    window.addEventListener("pagehide", leaving);
+    return () => {
+      window.removeEventListener("pagehide", leaving);
+      leaving();
+    };
+  }, [slots]);
 
   const isOff = (day: string) => {
     const weekday = weekdayOf(day);
@@ -146,20 +160,25 @@ export function AskLeave({ initData, leave, onBack, onSent }: { initData: string
     if (!run) return;
     setError(null);
     setBusy("Sending…");
+    void slots.discard();
+    let sending = false;
     try {
       const sickFiles = [];
       if (type === "sick") {
         for (const [index, file] of documents.entries()) {
           setBusy(documents.length > 1 ? `Uploading ${index + 1} of ${documents.length}…` : "Uploading…");
-          sickFiles.push(await uploadPickedFile(initData, file, "sick"));
+          sickFiles.push(await uploadPickedFile(initData, file, "sick", slots.minted));
         }
       }
       let eventPhoto = null;
       if (type === "compensatory" && photo) {
         setBusy("Uploading…");
-        eventPhoto = await uploadPickedFile(initData, photo, "compensatory");
+        eventPhoto = await uploadPickedFile(initData, photo, "compensatory", slots.minted);
       }
       setBusy("Sending…");
+      sending = true;
+      setTried(true);
+      slots.asking();
       const answer = await postJson("/api/telegram/mini-app/ask", {
         dayPart,
         employeeNote: note,
@@ -174,13 +193,17 @@ export function AskLeave({ initData, leave, onBack, onSent }: { initData: string
         vacationType: type,
       });
       if (!answer.ok) {
-        setError(messageOf(answer.data, "This could not be sent from here. Send it from Phoenix."));
+        // A page with no sentence of ours is a gateway's: the request may have been saved behind it.
+        setError(messageOf(answer.data, ASK_UNCONFIRMED));
         return;
       }
+      slots.filed();
       setReceipt(answer.data.receipt as AskLeaveReceipt);
     } catch (failure) {
-      setError(saveFailureMessage(failure, "This could not be sent from here. Send it from Phoenix."));
+      if (sending) setError(ASK_UNCONFIRMED);
+      else setError(isConnectionFailure(failure) ? UPLOAD_DROPPED : readFailureMessage(failure, UPLOAD_DROPPED));
     } finally {
+      slots.answered();
       setBusy(null);
     }
   };
@@ -208,7 +231,7 @@ export function AskLeave({ initData, leave, onBack, onSent }: { initData: string
 
   return (
     <>
-      <BackRow disabled={Boolean(busy)} onBack={onBack} title="Ask for leave" />
+      <BackRow disabled={Boolean(busy)} onBack={tried ? onSent : onBack} title="Ask for leave" />
       <Panel>
         <Choices columns={2} label="Type" onChange={chooseType} options={VACATION_REQUEST_TYPES} value={type} />
 

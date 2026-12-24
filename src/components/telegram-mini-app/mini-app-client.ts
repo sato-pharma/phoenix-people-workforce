@@ -58,11 +58,13 @@ export function tellTelegram(event: "web_app_ready" | "web_app_expand" | "web_ap
 
 export type PostAnswer = { ok: boolean; status: number; data: Record<string, unknown> };
 
-export async function postJson(path: string, body: Record<string, unknown>): Promise<PostAnswer> {
+/** `outlive`: the call is finished by the browser even when the window is closed on it. */
+export async function postJson(path: string, body: Record<string, unknown>, outlive = false): Promise<PostAnswer> {
   const response = await fetch(path, {
     body: JSON.stringify(body),
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
+    keepalive: outlive,
     method: "POST",
   });
   const data = ((await response.json().catch(() => null)) ?? {}) as Record<string, unknown>;
@@ -73,12 +75,53 @@ export function messageOf(data: Record<string, unknown>, fallback: string): stri
   return typeof data.message === "string" && data.message.trim() ? data.message : fallback;
 }
 
+/**
+ * The upload slots a form has filled and Phoenix has not taken or cleared yet. A sick note must not stay
+ * behind because the third photo failed, so whatever is still loose is given back: before the next try, on
+ * Back, and when the window closes. Never while a request naming them is on its way, which clears them itself.
+ */
+export function createUploadSlots(giveBack: (paths: string[]) => Promise<boolean>) {
+  let loose: string[] = [];
+  let asking = false;
+  return {
+    answered: () => {
+      asking = false;
+    },
+    asking: () => {
+      asking = true;
+    },
+    discard: async () => {
+      if (asking || loose.length === 0) return;
+      const paths = loose.splice(0, 50);
+      if (!(await giveBack(paths).catch(() => false))) loose = [...paths, ...loose];
+    },
+    filed: () => {
+      asking = false;
+      loose = [];
+    },
+    minted: (path: string) => {
+      loose.push(path);
+    },
+  };
+}
+
+export async function giveBackUploads(initData: string, paths: string[]): Promise<boolean> {
+  return (await postJson("/api/telegram/mini-app/discard-uploads", { initData, paths }, true)).ok;
+}
+
 /** Streams one picked file into this person's own upload slot; answers what the request then names it by. */
-export async function uploadPickedFile(initData: string, file: File, uploadKind: AskUploadKind): Promise<{ name: string; path: string; type: string }> {
+export async function uploadPickedFile(
+  initData: string,
+  file: File,
+  uploadKind: AskUploadKind,
+  onSlot: (path: string) => void,
+): Promise<{ name: string; path: string; type: string }> {
   const slot = await postJson("/api/telegram/mini-app/upload-url", { fileName: file.name, initData, uploadKind });
   const signedUrl = typeof slot.data.signedUrl === "string" ? slot.data.signedUrl : "";
   const path = typeof slot.data.path === "string" ? slot.data.path : "";
   if (!slot.ok || !signedUrl || !path) throw new Error(messageOf(slot.data, `${file.name} could not be uploaded. Try again.`));
+  // Before the bytes go: an upload cut off half way can still have been stored.
+  onSlot(path);
   const put = await fetch(signedUrl, {
     body: file,
     headers: { "content-type": file.type || "application/octet-stream", "x-upsert": "false" },

@@ -12,16 +12,20 @@
  *    chain and every notice are the same. This file re-implements no leave rule.
  * 3. What the service refuses is shown in its own words, and nothing is filed.
  * 4. A document is taken only from the person's OWN pending upload slot of the right kind, exactly as the
- *    website's submit route checks it, and every slot named is cleared afterwards, filed or refused.
+ *    website's submit route checks it. Every slot named is cleared once the person is known, filed or
+ *    refused; a slot whose request never got that far is given back by the page (discardOwnUploads).
  * 5. An excuse carries the two checks the website's own form makes before it sends: not a past day, and not
  *    the same half of the same day twice (a second press after a dropped answer would file it again; leave
  *    has its own overlap refusal in the service).
  * 6. A part that could not be read says so. It is never shown as a zero balance or "no requests".
+ * 7. "Not sent" is said only when nothing was sent. Once the service has been asked, a fault with no
+ *    sentence of its own may have come after the save, so the answer is ASK_UNCONFIRMED: look first.
  *
  * Every read and write comes in through `AskDeps`, so these rules are tested without a database.
  */
 import type { AccessContext } from "@/lib/auth/permissions";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { ASK_UNCONFIRMED } from "@/lib/notifications/telegram-mini-app/ask-words";
 import type { MiniAppRefusal, MiniAppViewer } from "@/lib/notifications/telegram-mini-app/service";
 import type { VacationType, VacationWeeklyOffMode } from "@/lib/vacation/types";
 
@@ -83,7 +87,8 @@ export type AskHome = {
 
 export type AskExcuseRecord = { excuseDate: string; excuseType: string; status: string };
 
-export type AskUploadKind = "sick" | "compensatory";
+const ASK_UPLOAD_KINDS = ["sick", "compensatory"] as const;
+export type AskUploadKind = (typeof ASK_UPLOAD_KINDS)[number];
 export type AskFile = { path: string; name: string; type: string };
 
 export type AskLeaveSubmission = {
@@ -132,7 +137,7 @@ export type AskDeps = {
 
 export const ASK_LEAVE_UNREADABLE = "Your leave balance could not be read just now. Close this and try again in a minute.";
 export const ASK_EXCUSE_UNREADABLE = "Your excuses could not be read just now. Close this and try again in a minute.";
-const ASK_NOT_FILED = "This could not be sent from here. Send it from Phoenix.";
+const ASK_NOT_FILED = "This was not sent. Try again in a minute, or send it from Phoenix.";
 /** The most pending slots one call clears. Each is one storage delete, and a list of paths costs a caller nothing. */
 const MAX_UPLOADS_CLEARED = 50;
 
@@ -205,39 +210,38 @@ export async function askForLeave(
   deps: AskDeps,
 ): Promise<{ ok: true; receipt: AskLeaveReceipt } | MiniAppRefusal> {
   const { access } = viewer;
-  const vacationType = ASK_LEAVE_TYPES.find((type) => type === body.vacationType);
-  if (!vacationType) return refused("Choose the type of leave.");
-  const dayPart = text(body.dayPart, 20);
-  const startDate = text(body.startDate, 10);
-  const endDate = text(body.endDate, 10);
-  if (!isDay(startDate) || !isDay(endDate)) return refused("Choose the days first.");
-
   const documents = readFiles(body.sickFiles);
   const photos = readFiles(body.eventPhoto ? [body.eventPhoto] : []);
   if (!documents || !photos) return refused("A file could not be read. Attach it again and send.");
-  // Only the files the chosen type takes: a sick note left over from a changed mind is not filed.
-  const sickFiles = vacationType === "sick" ? documents : [];
-  const eventPhoto = vacationType === "compensatory" ? (photos[0] ?? null) : null;
-
-  try {
-    await deps.assertMayAskLeave(access);
-  } catch (error) {
-    return refused(sentenceOf(error, ASK_NOT_FILED), 403);
-  }
   // Every path is matched to this person before one is read, filed or cleared (rule 4).
   const mine = (file: AskFile, kind: AskUploadKind) => deps.isOwnUpload({ access, kind, path: file.path });
   if (!documents.every((file) => mine(file, "sick")) || !photos.every((file) => mine(file, "compensatory"))) {
     return refused("The attached file does not match your upload. Attach it again and send.");
   }
   const uploads = [...documents, ...photos].slice(0, MAX_UPLOADS_CLEARED).map((file) => file.path);
+  let asked = false;
   try {
+    const vacationType = ASK_LEAVE_TYPES.find((type) => type === body.vacationType);
+    if (!vacationType) return refused("Choose the type of leave.");
+    const startDate = text(body.startDate, 10);
+    const endDate = text(body.endDate, 10);
+    if (!isDay(startDate) || !isDay(endDate)) return refused("Choose the days first.");
+    // Only the files the chosen type takes: a sick note left over from a changed mind is not filed.
+    const sickFiles = vacationType === "sick" ? documents : [];
+    const eventPhoto = vacationType === "compensatory" ? (photos[0] ?? null) : null;
+    try {
+      await deps.assertMayAskLeave(access);
+    } catch (error) {
+      return refused(sentenceOf(error, ASK_NOT_FILED), 403);
+    }
     if (sickFiles.length > ASK_MAX_DOCUMENTS) {
       return refused(`Up to ${ASK_MAX_DOCUMENTS} documents can go with one request. Add the rest in Phoenix afterwards.`);
     }
     const event = body.event && typeof body.event === "object" ? (body.event as Record<string, unknown>) : {};
     await deps.rememberActor(access);
+    asked = true;
     const receipt = await deps.fileLeave(access, {
-      dayPart,
+      dayPart: text(body.dayPart, 20),
       employeeNote: text(body.employeeNote, ASK_NOTE_MAX),
       endDate,
       event:
@@ -258,9 +262,27 @@ export async function askForLeave(
     });
     return { ok: true, receipt };
   } catch (error) {
-    return refused(sentenceOf(error, ASK_NOT_FILED), 422);
+    return refused(sentenceOf(error, asked ? ASK_UNCONFIRMED : ASK_NOT_FILED), 422);
   } finally {
     await Promise.all(uploads.map((path) => deps.clearUpload(path).catch(() => undefined)));
+  }
+}
+
+/**
+ * Rule 4, the other way round: the page gives back slots it filled and never sent with a request (a third
+ * photo that failed, a refusal before the person was known, the window closed half way). Medical papers are
+ * not left behind. The person's own pending slots only, and one foreign path clears nothing.
+ */
+export async function discardOwnUploads(viewer: MiniAppViewer, paths: unknown, deps: AskDeps): Promise<{ ok: true } | MiniAppRefusal> {
+  if (!Array.isArray(paths) || paths.length === 0 || paths.length > MAX_UPLOADS_CLEARED) return refused("No files were named.");
+  const own = (path: unknown): path is string =>
+    typeof path === "string" && ASK_UPLOAD_KINDS.some((kind) => deps.isOwnUpload({ access: viewer.access, kind, path }));
+  if (!paths.every(own)) return refused("These files are not yours to remove.");
+  try {
+    await Promise.all(paths.map((path) => deps.clearUpload(path)));
+    return { ok: true };
+  } catch {
+    return refused("The files could not be removed just now.", 503);
   }
 }
 
@@ -276,6 +298,7 @@ export async function askForExcuse(
   const excuseDate = text(body.excuseDate, 10);
   if (!isDay(excuseDate)) return refused("Choose the day first.");
   if (excuseDate < deps.today()) return refused("An excuse cannot be sent for a day that has passed.");
+  let asked = false;
   try {
     const twice = (await deps.loadOwnExcuses(access)).some(
       (row) =>
@@ -285,8 +308,9 @@ export async function askForExcuse(
     );
     if (twice) return refused(`You already have ${excuseType === "morning" ? "a morning" : "an afternoon"} excuse on that day.`, 409);
     await deps.rememberActor(access);
+    asked = true;
     return { ok: true, receipt: await deps.fileExcuse(access, { excuseDate, excuseType }) };
   } catch (error) {
-    return refused(sentenceOf(error, ASK_NOT_FILED), 422);
+    return refused(sentenceOf(error, asked ? ASK_UNCONFIRMED : ASK_NOT_FILED), 422);
   }
 }

@@ -3,9 +3,11 @@ import { readFileSync } from "node:fs";
 
 import { POST as webhookPost } from "../app/api/integrations/telegram/webhook/route.ts";
 import { POST as askRoutePost } from "../app/api/telegram/mini-app/ask/route.ts";
+import { POST as discardRoutePost } from "../app/api/telegram/mini-app/discard-uploads/route.ts";
 import { POST as homeRoutePost } from "../app/api/telegram/mini-app/home/route.ts";
 import { POST as uploadRoutePost } from "../app/api/telegram/mini-app/upload-url/route.ts";
 import { nextRun, weekdayOf } from "../src/components/telegram-mini-app/day-run.ts";
+import { createUploadSlots } from "../src/components/telegram-mini-app/mini-app-client.ts";
 import { createAccessContext } from "../src/lib/auth/permissions.ts";
 import { addDaysToDateOnly } from "../src/lib/date-only.ts";
 import {
@@ -15,12 +17,12 @@ import {
   forgetMiniAppMenuCheckForTests,
 } from "../src/lib/notifications/telegram.ts";
 import { askForExcuse, askForLeave, readAskHome, type AskDeps, type AskLeaveSubmission } from "../src/lib/notifications/telegram-mini-app/ask.ts";
-import { askFormFromText } from "../src/lib/notifications/telegram-mini-app/ask-words.ts";
+import { ASK_UNCONFIRMED, askFormFromText } from "../src/lib/notifications/telegram-mini-app/ask-words.ts";
 import { signMiniAppFields } from "../src/lib/notifications/telegram-mini-app/init-data.ts";
 import { getVacationPolicyToday } from "../src/lib/vacation/calculations.ts";
 import { getCompanyHolidaysForMonth, getEgyptFixedPublicHolidaysForMonth } from "../src/lib/vacation/company-holidays.ts";
 import { buildPendingVacationAttachmentPath } from "../src/lib/vacation/attachment-transport.ts";
-import { RATE_LIMIT_ALLOWS, registryModuleRow, withPostgrestStandIn, writesTo, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
+import { RATE_LIMIT_ALLOWS, registryModuleRow, rpcCalls, withPostgrestStandIn, writesTo, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // Asking for leave or an excuse from Telegram (owner, 24 Dec 2026, "Build item 130").
 //
@@ -266,6 +268,22 @@ async function testSickNotes() {
       assert.deepEqual(files.map((file) => file.original_name), ["scan.jpg", "page2.pdf"], "both documents are kept, in the order picked");
       const cleared = seen.filter((entry) => entry.kind === "storage" && entry.method === "DELETE").map((entry) => JSON.stringify(entry.body));
       assert.ok(cleared.some((body) => body.includes(mine("scan.jpg"))) && cleared.some((body) => body.includes(mine("page2.pdf"))), "and both upload slots are cleared");
+
+      // The page gives back what it filled and never sent. Its own pending slots, and nobody else's.
+      const giveBack = (paths: unknown, chat = REP_CHAT) => discardRoutePost(post("/api/telegram/mini-app/discard-uploads", { initData: initData(chat), paths }));
+      const deletes = () => seen.filter((entry) => entry.kind === "storage" && entry.method === "DELETE").map((entry) => JSON.stringify(entry.body));
+      const had = deletes().length;
+      for (const paths of [[theirs], [mine("left.jpg"), theirs], ["leave-attachments/mr-41/filed.pdf"], [], "x", [7]]) {
+        assert.equal((await answerOf(await giveBack(paths))).status, 400, `${JSON.stringify(paths)} is refused`);
+      }
+      assert.equal((await answerOf(await giveBack([mine("left.jpg")], STRANGER_CHAT))).status, 403);
+      assert.equal(deletes().length, had, "🔴 nothing is deleted for a stranger, for somebody else's slot, or for a filed document");
+      assert.equal((await answerOf(await giveBack([mine("left.jpg")]))).status, 200);
+      assert.ok(deletes().slice(had).some((body) => body.includes(mine("left.jpg"))), "their own forgotten upload is removed");
+
+      // An office shares one address: the flood limit is the address's, the working limit is the person's.
+      const limits = rpcCalls(seen, "api_rate_limit_consume").map((entry) => (entry.body as Row).p_limit);
+      assert.deepEqual(limits.slice(0, 2), [120, 24], "one upload counts 120 a minute for the address, then 24 for the person");
     },
     { env: ENV },
   );
@@ -339,6 +357,22 @@ async function testTheRules() {
   assert.ok(!refused.ok && /official national holiday/.test(refused.message), "the service's refusal is shown in its own words");
   assert.ok(refusedLog.includes("clear mine/1"), "and the upload is cleared all the same");
 
+  // Refused before the service is ever reached, the upload is cleared all the same.
+  for (const early of [{ startDate: "" }, { vacationType: "unpaid" }]) {
+    const left: string[] = [];
+    assert.ok(!(await askForLeave(VIEWER, { ...body, sickFiles: [file("mine/1")], vacationType: "sick", ...early }, fakeDeps(left))).ok);
+    assert.deepEqual(left, ["clear mine/1"], `${JSON.stringify(early)}: a medical paper is not left behind`);
+  }
+
+  // "Not sent" is a promise: once the service was asked, an unexplained fault may have come after the save.
+  const fault = async () => { throw { code: "57014", message: "canceling statement due to statement timeout" }; };
+  const unsureLeave = await askForLeave(VIEWER, body, fakeDeps([], { fileLeave: fault }));
+  const unsureExcuse = await askForExcuse(VIEWER, { excuseDate: "2026-12-28", excuseType: "morning" }, fakeDeps([], { fileExcuse: fault }));
+  assert.ok(!unsureLeave.ok && unsureLeave.message === ASK_UNCONFIRMED, "🔴 leave that may have been saved is never called not sent");
+  assert.ok(!unsureExcuse.ok && unsureExcuse.message === ASK_UNCONFIRMED, "🔴 nor an excuse, because sending it again spends the second one");
+  const before = await askForLeave(VIEWER, body, fakeDeps([], { rememberActor: fault }));
+  assert.ok(!before.ok && /^This was not sent/.test(before.message), "a fault before the service was asked did not send it, and says so");
+
   const mixed: string[] = [];
   const foreign = await askForLeave(VIEWER, { ...body, sickFiles: [file("mine/1"), file("theirs/2")], vacationType: "sick" }, fakeDeps(mixed));
   assert.ok(!foreign.ok && foreign.status === 400);
@@ -370,6 +404,39 @@ async function testTheRules() {
   assert.ok(partly.leave.ok, "one part failing never empties the others");
   assert.ok(partly.excuse && !partly.excuse.ok && /could not be read/.test(partly.excuse.message), "🔴 unread excuses say so, never 'none left'");
   assert.equal(partly.latest, null, "🔴 unread requests are null, never an empty list");
+}
+
+async function testUploadsAreGivenBack() {
+  const given: string[][] = [];
+  let works = true;
+  const slots = createUploadSlots(async (paths) => { given.push(paths); return works; });
+  await slots.discard();
+  assert.deepEqual(given, [], "nothing filled, nothing to give back");
+
+  slots.minted("a");
+  slots.minted("b");
+  works = false;
+  await slots.discard();
+  works = true;
+  await slots.discard();
+  assert.deepEqual(given, [["a", "b"], ["a", "b"]], "🔴 two photos up and the third failed: both go back, and again when the first try did not get through");
+  await slots.discard();
+  assert.equal(given.length, 2, "once given back they are forgotten");
+
+  slots.minted("c");
+  slots.asking();
+  await slots.discard();
+  assert.equal(given.length, 2, "🔴 never while a request naming them is on its way");
+  slots.answered();
+  await slots.discard();
+  assert.deepEqual(given[2], ["c"], "a request turned away (too many tries) leaves them loose, so they go back");
+
+  slots.minted("d");
+  slots.asking();
+  slots.filed();
+  slots.answered();
+  await slots.discard();
+  assert.equal(given.length, 3, "a filed request took its own files");
 }
 
 const telegramCalls = (seen: Seen[]) => seen.filter((entry) => entry.kind === "outbound" && entry.target === "api.telegram.org").map((entry) => entry.body as Row | null);
@@ -462,7 +529,7 @@ function testWordsAndDays() {
     assert.equal(askFormFromText(text), "leave", text);
   }
   for (const text of ["/excuse", "excuse", "إذن", "محتاج اذن بكرة", "استئذان"]) assert.equal(askFormFromText(text), "excuse", text);
-  for (const text of ["", null, "/start", "/leaves", "hello", "شكرا", "believe", `Please leave the samples with the pharmacist on the second floor, he knows`]) {
+  for (const text of ["", null, "/start", "/leaves", "hello", "شكرا", "believe", "Please leave it with me", "leave me alone", "Excuse me", "excuse me, where is my payslip?", `Please leave the samples with the pharmacist on the second floor, he knows`]) {
     assert.equal(askFormFromText(text), null, String(text));
   }
 
@@ -483,6 +550,7 @@ function testWordsAndDays() {
 export async function runTelegramAskTests() {
   testWordsAndDays();
   await testTheRules();
+  await testUploadsAreGivenBack();
   await testTheScreenOpens();
   await testLeaveIsFiledAsTheWebsiteFilesIt();
   await testNobodyElseGetsIn();

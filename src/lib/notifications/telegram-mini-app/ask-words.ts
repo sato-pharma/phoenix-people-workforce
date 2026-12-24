@@ -8,7 +8,14 @@
  */
 import type { TelegramAskForm } from "@/lib/notifications/telegram";
 
+/** When Phoenix cannot tell whether a request was saved. It claims neither, because a second excuse is spent for good. */
+export const ASK_UNCONFIRMED =
+  "Phoenix could not confirm this, so it may or may not have been sent. Go back and look at your last requests before sending again.";
+
 const LONGEST_ASK = 60;
+
+/** "Leave it with me", "excuse me": the word, never the request. */
+const NOT_ASKING = /\b(?:leave|excuse) (?:it|me|them|us)\b/i;
 
 const EXCUSE_WORDS = new Set(["excuse", "excuses", "permission", "اذن", "الاذن", "استاذان", "استاذن", "استئذان"]);
 const LEAVE_WORDS = new Set(["leave", "vacation", "vacations", "اجازه", "اجازات", "الاجازه", "سنوي", "سنويه", "عارضه", "مرضي", "مرضيه"]);
@@ -28,7 +35,7 @@ export function askFormFromText(text: string | null | undefined): TelegramAskFor
   if (!trimmed || trimmed.length > LONGEST_ASK) return null;
   const command = trimmed.match(/^\/(leave|excuse)(?:@\w+)?(?:\s|$)/i);
   if (command) return command[1].toLowerCase() as TelegramAskForm;
-  if (trimmed.startsWith("/")) return null;
+  if (trimmed.startsWith("/") || NOT_ASKING.test(trimmed)) return null;
   const words = fold(trimmed).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   // Both words in one line is rare; the excuse is the narrower ask, and the other form is one tap away.
   if (words.some((word) => EXCUSE_WORDS.has(word))) return "excuse";

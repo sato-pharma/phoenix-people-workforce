@@ -28,8 +28,14 @@ Whoever has something waiting sees it first; everyone else sees their own half f
 - Nothing in the body can name another employee. The request is filed through the website's own
   `createVacationRequest` / `createExcuseRequest` as that person (`source: "session"`, so module locks apply).
 - A file goes to a slot minted under that person's HR ID (`/api/telegram/mini-app/upload-url`), and the request
-  accepts no other slot. Every slot named is cleared, whether the request was filed or refused.
-- 30 calls a minute per address, before any read; 12 requests and 24 uploads a minute per person.
+  accepts no other slot. Every slot named is cleared once the person is known, whether the request was filed or
+  refused. What the page filled and never sent (a later photo failed, a refusal before that point, Back, the window
+  closed) it gives back through `/api/telegram/mini-app/discard-uploads`. A phone that dies half way can still leave
+  one behind, as the website's large files can; the folder is private and nothing opens it.
+- "Not sent" is said only when nothing was sent. When Phoenix cannot tell, the screen says so and Back reads the last
+  requests again, because a second excuse would be spent for good.
+- 120 calls a minute per address, before any read (an office shares one); 12 requests, 24 uploads and 24 clean-ups a
+  minute per person.
 - The log keeps the kind and the outcome, never the days, the type, the note or the chat.
 
 ## The button and the commands
@@ -42,5 +48,5 @@ one-tap notice, on the first `/leave`, and whenever the page is opened, so a new
 
 `src/lib/notifications/telegram-mini-app/`: `init-data.ts` (who opened it), `service.ts` (deciding), `ask.ts` (asking,
 every read injected), `ask-server.ts` (the live reads and writes), `ask-words.ts` (what counts as asking in the chat).
-Routes under `app/api/telegram/mini-app/`: `home`, `ask`, `upload-url`, `approvals`, `decide`. Screen:
+Routes under `app/api/telegram/mini-app/`: `home`, `ask`, `upload-url`, `discard-uploads`, `approvals`, `decide`. Screen:
 `src/components/telegram-mini-app/`. Tests: `tests/telegram-ask.test.ts`, `tests/telegram-mini-app.test.ts`.
