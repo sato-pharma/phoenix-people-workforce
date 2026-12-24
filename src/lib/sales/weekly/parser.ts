@@ -2007,6 +2007,8 @@ function resolveRegion(
   if (!entry) {
     // Soft fallback: tolerates weekly PS header drift (trailing digit suffix, _ك variant,
     // parenthetical qualifier). Hits only when the exact normalizeKey lookup already failed.
+    // Branch NAMES only: a short depot code (Ibn Sina's "A2") has no soft key, so an unmapped one
+    // falls through to the failure below and blocks the upload.
     const softKey = normalizeSoft(branchKeyRaw);
     const softEntry = softKey
       ? (branchMapIndex.bySoftName.get(`${obs.branchFileType}|${softKey}`) ?? branchMapIndex.bySoftName.get(`any|${softKey}`))
