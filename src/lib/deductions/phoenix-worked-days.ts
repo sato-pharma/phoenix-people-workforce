@@ -33,6 +33,7 @@ import {
   loadPhoenixWorkEvidenceDays,
   phoenixWorkEvidenceProvesWorkedDay,
   describePhoenixWorkEvidence,
+  mergeManagerVisitEvidence,
   type PhoenixWorkEvidenceDay,
 } from "@/lib/crm/phoenix-work-evidence";
 import { compactDeductionsHrId } from "@/lib/deductions/candidate-key.ts";
@@ -65,6 +66,8 @@ export function selectPhoenixWorkedDays(days: readonly PhoenixWorkEvidenceDay[])
       // second replace the first and lose its visits.
       merged.visits += day.visits;
       merged.dayStarts += day.dayStarts;
+      const withManager = mergeManagerVisitEvidence(merged.withManager, day.withManager);
+      if (withManager) merged.withManager = withManager;
       for (const label of day.dayActivities) {
         if (!merged.dayActivities.includes(label)) merged.dayActivities.push(label);
       }

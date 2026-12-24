@@ -4,13 +4,16 @@
  * For example, Line Pedia was training on … Did A-8 was in all days … and he gave me the days
  * as MCQ multiple choice … never automatic."*
  *
- * Two kinds of question, both answered day by day with ticks, and NOTHING covers a day until he ticks it:
+ * Three kinds of question, all answered day by day with ticks, and NOTHING covers a day until he ticks it:
  *
  *   1. **Line training** — a product manager has no record on days her line was in Training (2+ of its
  *      people logged it in Phoenix CRM). "Pedia was in training on 8–12 Nov — was A-8 with them?"
  *      A ticked day becomes a `confirmed` day record (`origin = line_training`), an unticked one
  *      `declined`, so a day once answered is never asked again.
  *   2. **A rep named him on a Conference** — a `pending` record; ticked → `confirmed`, unticked → `declined`.
+ *   3. **A colleague's own day note names him** (24 Dec 2026) — "Scientific event with Dr …", written by a rep on
+ *      a day the manager named has no record. Read by rule, never by the AI (`named-in-note-rules.ts`); a ticked day is
+ *      a `confirmed` record under the colleague's name (`origin = rep_named`), an unticked one `declined`.
  *
  * The AI (the one shared door, `createOpenAiResponseText`, Anthropic first) reads what the line's people
  * wrote on each training day and SUGGESTS which days look like the whole line together (pre-ticked, with
@@ -33,10 +36,20 @@ import {
   PRIVATE_CALENDAR_DAY_RECORDS_TABLE,
   type LineTrainingDaySummary,
 } from "@/lib/private-calendar/day-records";
-import { buildLineTrainingQuestions, listDayLabels, parseDayQuestionAnswer, type DayQuestion, type DayQuestionsResult } from "@/lib/private-calendar/day-record-question-rules";
+import {
+  buildLineTrainingQuestions,
+  buildNamedInNoteQuestions,
+  listDayLabels,
+  parseDayQuestionAnswer,
+  selectNoteMentions,
+  type DayQuestionsResult,
+  type NotedActivityRow,
+  type NotedPerson,
+  type NoteMention,
+} from "@/lib/private-calendar/day-record-question-rules";
 import { privateCalendarHrIdKey } from "@/lib/private-calendar/logic";
 import { getCompanyNoActivityDays } from "@/lib/private-calendar/service";
-import { fetchAllRows } from "@/lib/supabase/paginated";
+import { fetchAllRows, fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { hrIdForStorage } from "@/lib/hr-id";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -125,6 +138,43 @@ function monthWindow(year: number, month: number) {
   return { end: `${key}-${String(last).padStart(2, "0")}`, start: `${key}-01` };
 }
 
+/** Every manager a colleague's day note names in the window, with everybody's name. Throws on a failed read. */
+async function loadNoteMentions(window: { end: string; start: string }): Promise<{ mentions: NoteMention[]; nameOf: (hrId: string) => string }> {
+  const supabase = getSupabaseAdmin();
+  const [activities, employees] = await Promise.all([
+    fetchAllRowsKeyset<NotedActivityRow & { id: string }>(
+      () =>
+        supabase
+          .from("phoenix_crm_day_activities")
+          .select("id, activity_date, activity_type, rep_hr_id, note")
+          .eq("is_test", false)
+          .not("note", "is", null)
+          .gte("activity_date", window.start)
+          .lte("activity_date", window.end),
+      { cursorColumn: "id", cursorOf: (row) => String(row.id) },
+    ),
+    fetchAllRows<Row>(
+      () => supabase.from("employees").select("hr_id, full_name, nickname, job_title, line_id, hire_date, last_working_date"),
+      "hr_id",
+    ),
+  ]);
+  const people: NotedPerson[] = employees.flatMap((row) => {
+    const hrId = String(row.hr_id ?? "").trim();
+    if (!hrId) return [];
+    return [{
+      fullName: (row.full_name as string | null) ?? null,
+      hireDate: (row.hire_date as string | null) ?? null,
+      hrId,
+      jobTitle: (row.job_title as string | null) ?? null,
+      lastWorkingDate: (row.last_working_date as string | null) ?? null,
+      lineId: row.line_id === null || row.line_id === undefined ? null : String(row.line_id),
+      nickname: (row.nickname as string | null) ?? null,
+    }];
+  });
+  const names = new Map(employees.map((row) => [privateCalendarHrIdKey(String(row.hr_id ?? "")), displayName(row)]));
+  return { mentions: selectNoteMentions(activities, people), nameOf: (hrId) => names.get(privateCalendarHrIdKey(hrId)) ?? "Not an employee" };
+}
+
 export type { DayQuestion, DayQuestionDay, DayQuestionsResult } from "@/lib/private-calendar/day-record-question-rules";
 
 /** Every open question for one month. Super Admin only. */
@@ -135,7 +185,7 @@ export async function findDayRecordQuestions(access: AccessContext, input: { mon
   }
   const window = monthWindow(input.year, input.month);
   const supabase = getSupabaseAdmin();
-  const [lineTraining, records, emptyDays, managerRows] = await Promise.all([
+  const [lineTraining, records, emptyDays, managerRows, noted] = await Promise.all([
     loadLineTrainingDays(window),
     fetchAllRows<Row>(
       () =>
@@ -152,6 +202,7 @@ export async function findDayRecordQuestions(access: AccessContext, input: { mon
       () => supabase.from("employees").select("hr_id, full_name, nickname, job_title, line_id, hire_date, last_working_date").ilike("job_title", "%product manager%"),
       "hr_id",
     ),
+    loadNoteMentions(window),
   ]);
 
   const answered = new Set(records.map((row) => `${privateCalendarHrIdKey(String(row.employee_hr_id ?? ""))}|${String(row.record_date).slice(0, 10)}`));
@@ -210,6 +261,10 @@ export async function findDayRecordQuestions(access: AccessContext, input: { mon
     }
   }
 
+  // A colleague's own note names him on an empty day. A day another question already asks about is asked once.
+  const asked = new Set([...answered, ...questions.flatMap((question) => question.days.map((day) => `${privateCalendarHrIdKey(question.hrId)}|${day.date}`))]);
+  questions.push(...buildNamedInNoteQuestions({ answered: asked, emptyDays: empty, mentions: noted.mentions, nameOf: noted.nameOf }));
+
   // The AI reads only the line-days a question asks about.
   const askedKeys = new Set<string>();
   for (const question of questions) {
@@ -265,20 +320,32 @@ export async function answerDayRecordQuestion(access: Pick<AccessContext, "hrId"
   if (existingError) throw new Error(`Could not read the day's records: ${existingError.message}`);
   const taken = new Set(((existing ?? []) as Row[]).map((row) => String(row.record_date).slice(0, 10)));
   const batchId = randomUUID();
-  const rows = answer.dates
-    .filter((date) => !taken.has(date))
-    .map((date) => ({
-      activity_type: "training",
+  const open = answer.dates.filter((date) => !taken.has(date)).sort();
+  // Who wrote his name, and what they were doing, is read again here: the browser sends only the ticks.
+  const mentions =
+    answer.kind === "named_in_note" && open.length > 0
+      ? (await loadNoteMentions({ end: open[open.length - 1], start: open[0] })).mentions.filter(
+          (mention) => privateCalendarHrIdKey(mention.hrId) === privateCalendarHrIdKey(answer.hrId),
+        )
+      : [];
+  const rows = open.flatMap((date) => {
+    const mention = mentions.find((entry) => entry.date === date);
+    // A day nobody's note names any more is not written under anybody's name.
+    if (answer.kind === "named_in_note" && !mention) return [];
+    return [{
+      activity_type: mention ? mention.activityType : "training",
       batch_id: batchId,
       decided_at: now,
       decided_by_hr_id: hrIdForStorage(access.hrId),
       employee_hr_id: answer.hrId,
       entered_by_hr_id: hrIdForStorage(access.hrId),
-      note: answer.trainingNote,
-      origin: "line_training",
+      named_by_hr_id: mention ? hrIdForStorage(mention.byHrId) : null,
+      note: answer.kind === "line_training" ? answer.trainingNote : (mention?.note ?? null),
+      origin: mention ? "rep_named" : "line_training",
       record_date: date,
       status: answer.ticked.includes(date) ? "confirmed" : "declined",
-    }));
+    }];
+  });
   if (rows.length > 0) {
     const { error } = await supabase.from(PRIVATE_CALENDAR_DAY_RECORDS_TABLE).insert(rows);
     if (error) throw new Error(`Could not save the answer: ${error.message}`);

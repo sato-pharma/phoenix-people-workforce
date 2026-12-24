@@ -510,6 +510,83 @@ export async function loadManagerOwnVisitDays(input: {
   return [...counts.values()].sort((left, right) => left.date.localeCompare(right.date) || left.hrId.localeCompare(right.hrId));
 }
 
+/** One person, one day, and how many of ANOTHER manager's own visits name them as having been there. */
+export type ManagerVisitCompanionDay = {
+  hrId: string;
+  date: string;
+  visits: number;
+  /** The managers whose visits these are, each once, in the order they were read. */
+  loggedByHrIds: string[];
+  /** The visits themselves, so a calendar that already shows one can tell it is the same visit. */
+  visitIds: string[];
+};
+
+/** The rows of the companion read — a manager's own visit with the people ticked under "Who went with you". */
+export type ManagerVisitCompanionRow = {
+  manager_hr_id: string | null;
+  visit_date: string | null;
+  companions?: ReadonlyArray<{ hr_id: string | null }> | null;
+  /** The keyset walk's cursor — read only by the loader, never by the fold. */
+  id?: unknown;
+};
+
+/**
+ * Fold those rows into one entry per (person, day). Pure, so who is credited is pinned by a test.
+ *
+ * 🔴 STORED COMPANIONS ONLY. The half-day's planned people are never read here: a plan says who was meant to
+ * come, and a plan is never coverage for a deduction. The visit's own manager is not his own companion.
+ */
+export function foldManagerVisitCompanionDays(rows: readonly ManagerVisitCompanionRow[]): ManagerVisitCompanionDay[] {
+  const days = new Map<string, ManagerVisitCompanionDay>();
+  for (const row of rows) {
+    const manager = personKey(textOrNull(row.manager_hr_id));
+    const date = (textOrNull(row.visit_date) ?? "").slice(0, 10);
+    if (date.length !== 10) continue;
+    const people = new Set((row.companions ?? []).map((companion) => personKey(textOrNull(companion.hr_id))));
+    for (const hrId of people) {
+      if (!hrId || hrId === manager) continue;
+      const key = `${hrId}|${date}`;
+      const day = days.get(key) ?? { date, hrId, loggedByHrIds: [], visitIds: [], visits: 0 };
+      day.visits += 1;
+      if (typeof row.id === "string" && row.id) day.visitIds.push(row.id);
+      if (manager && !day.loggedByHrIds.includes(manager)) day.loggedByHrIds.push(manager);
+      days.set(key, day);
+    }
+  }
+  return [...days.values()].sort((left, right) => left.date.localeCompare(right.date) || left.hrId.localeCompare(right.hrId));
+}
+
+/**
+ * 🔴 WHOEVER WENT WITH A MANAGER ON HIS OWN VISIT WORKED THAT DAY TOO (24 Dec 2026). The people he ticks under
+ * "Who went with you" are stored on `phoenix_crm_visit_companions.manager_visit_id`, beside the reps' visits'
+ * companions, and only the reps' half was ever read as evidence. A regional manager named on seven visits a
+ * district manager logged on 14 December had no record in any reader, and a full day was proposed against him.
+ *
+ * It answers "was he there", as the days above do: no KPI, coverage, call rate or target reads it. Folded into
+ * `loadPhoenixWorkEvidenceDays`, the one evidence read every deduction, calendar and absence screen shares.
+ */
+export async function loadManagerVisitCompanionDays(input: { start: string; end: string }): Promise<ManagerVisitCompanionDay[]> {
+  if (input.end < input.start) return [];
+  const rows = await fetchAllRowsKeyset<ManagerVisitCompanionRow>(
+    () =>
+      getSupabaseAdmin()
+        .from("phoenix_crm_manager_visits")
+        .select("id, manager_hr_id, visit_date, companions:phoenix_crm_visit_companions!inner(hr_id)")
+        .eq("is_test", false)
+        .gte("visit_date", input.start)
+        .lte("visit_date", input.end),
+    {
+      cursorColumn: "id",
+      // A row with no id would end the walk early and hand back a short list that reads as whole.
+      cursorOf: (row) => {
+        if (typeof row.id === "string" && row.id) return row.id;
+        throw new Error("a manager's visit came back without its id, so the walk cannot continue past it");
+      },
+    },
+  );
+  return foldManagerVisitCompanionDays(rows);
+}
+
 /**
  * The area of the customers a manager visited, one entry per visit (owner, 2026-10-24: "check his CRM
  * visits, where was he"). The Planning Calendar reads it to fill a plan day that names no area. Real
@@ -718,6 +795,8 @@ export {
   loadManagerOwnVisitDetails,
   loadManagerRideAlongDetails,
   loadManagerVisitDetails,
+  // Strips the screen label off one of his visits' ids, back to the table's own.
+  managerOwnVisitUuid,
   // Every rep's visits in full, the same record (owner, 2026-10-21: "everyone, exactly as B-116").
   loadRepVisitDetails,
   type ManagerVisitDetailInput,
