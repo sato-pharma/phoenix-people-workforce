@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Search } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
 import type { ExportColumn, ExportRow } from "@/lib/export/table-workbook";
 import type {
@@ -121,6 +123,8 @@ export function DoubleVisitDataIntegrityWorkspace({ report }: { report: DoubleVi
     });
     return copy;
   }, [filtered, sortKey, sortDir]);
+
+  const [paged, markTop] = usePagedList(sorted, 50);
 
   function onSort(key: SortKey) {
     if (key === sortKey) {
@@ -259,6 +263,7 @@ export function DoubleVisitDataIntegrityWorkspace({ report }: { report: DoubleVi
             <div className="border border-slate-200 bg-white px-3 py-8 text-center text-sm text-slate-500">No flagged rows match these filters.</div>
           ) : (
             <div className="border border-slate-200 bg-white">
+              <div className="scroll-mt-28" ref={markTop} />
               <CrmTable columns={["10%", "15%", "16%", "16%", "11%", "10%", "14%", "8%"]}>
                 <thead className="bg-slate-900">
                   <tr>
@@ -273,7 +278,7 @@ export function DoubleVisitDataIntegrityWorkspace({ report }: { report: DoubleVi
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-orange-100">
-                  {sorted.map((issue, index) => (
+                  {paged.rows.map((issue, index) => (
                     <tr key={issue.id} className={index % 2 === 0 ? "bg-white" : "bg-orange-50/30"}>
                       <td className="min-w-0 break-words px-3 py-2.5">{formatDate(issue.activityDate)}</td>
                       <td className="min-w-0 px-3 py-2.5">
@@ -290,7 +295,7 @@ export function DoubleVisitDataIntegrityWorkspace({ report }: { report: DoubleVi
                 </tbody>
               </CrmTable>
               <CrmCardsOnPhone>
-                {sorted.map((issue) => (
+                {paged.rows.map((issue) => (
                   <CrmCard key={issue.id} meta={formatDate(issue.activityDate)} status={<IssueBadge issue={issue} />} title={issue.doubleVisitorName ?? "—"}>
                     <CrmFacts
                       facts={[
@@ -304,6 +309,7 @@ export function DoubleVisitDataIntegrityWorkspace({ report }: { report: DoubleVi
                   </CrmCard>
                 ))}
               </CrmCardsOnPhone>
+              <PaginationControls {...paged.controls} />
             </div>
           )}
         </>
