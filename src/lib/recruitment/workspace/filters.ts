@@ -18,6 +18,7 @@ import {
 } from "@/lib/recruitment/workspace/role-tabs";
 import { DEFAULT_CANDIDATE_STATUS, candidateStatuses } from "@/lib/recruitment/candidate-status";
 import { isUuid } from "@/lib/http/uuid";
+import { isUniversityKey } from "@/lib/recruitment/workspace/universities";
 import {
   OVERDUE_SENT_DAYS,
   OVERDUE_SHORTLIST_DAYS,
@@ -56,6 +57,8 @@ export type WorkspaceFilters = {
   sources: CandidateSourceKey[];
   /** Sources to hide. Never also in `sources`. */
   excludeSources: CandidateSourceKey[];
+  /** University keys (workspace/universities.ts), any of them. */
+  universities: string[];
   datePick: QuickDatePick | null;
   /** YYYY-MM-DD, Cairo. Ignored while a quick pick is set. */
   fromDate: string | null;
@@ -88,6 +91,7 @@ export function emptyWorkspaceFilters(): WorkspaceFilters {
     excludeStatuses: [],
     sources: [],
     excludeSources: [],
+    universities: [],
     datePick: null,
     fromDate: null,
     fromTime: null,
@@ -161,6 +165,7 @@ export function parseWorkspaceFilters(params: ParamsLike): WorkspaceFilters {
   filters.excludeStatuses = list(params.get("notStatus")).filter((s) => isStatus(s) && !filters.statuses.includes(s));
   filters.sources = list(params.get("source")).filter(isSource);
   filters.excludeSources = list(params.get("notSource")).filter((s): s is CandidateSourceKey => isSource(s) && !filters.sources.includes(s));
+  filters.universities = [...new Set(list(params.get("uni")).filter(isUniversityKey))];
   const pick = params.get("date");
   filters.datePick = pick && (quickDatePicks as readonly string[]).includes(pick) ? (pick as QuickDatePick) : null;
   filters.fromDate = validDate(params.get("from"));
@@ -200,6 +205,7 @@ export function serializeWorkspaceFilters(filters: WorkspaceFilters): URLSearchP
   if (filters.excludeStatuses.length) params.set("notStatus", filters.excludeStatuses.join(LIST_SEP));
   if (filters.sources.length) params.set("source", filters.sources.join(LIST_SEP));
   if (filters.excludeSources.length) params.set("notSource", filters.excludeSources.join(LIST_SEP));
+  if (filters.universities.length) params.set("uni", filters.universities.join(LIST_SEP));
   if (filters.datePick) params.set("date", filters.datePick);
   else {
     if (filters.fromDate) params.set("from", filters.fromDate);
@@ -309,6 +315,7 @@ export function activeFilterCount(filters: WorkspaceFilters): number {
   if (filters.excludeStatuses.length) n += 1;
   if (filters.sources.length) n += 1;
   if (filters.excludeSources.length) n += 1;
+  if (filters.universities.length) n += 1;
   if (filters.datePick || filters.fromDate || filters.toDate) n += 1;
   n += Object.values(filters.answers).filter((v) => v.length).length;
   if (filters.missing !== null) n += 1;
@@ -447,6 +454,7 @@ export function workspaceDbParams(
   if (filters.excludeStatuses.length) p.exclude_statuses = filters.excludeStatuses;
   if (filters.sources.length) p.sources = filters.sources;
   if (filters.excludeSources.length) p.exclude_sources = filters.excludeSources;
+  if (filters.universities.length) p.universities = filters.universities;
   if (from) p.from = from;
   if (to) p.to = to;
   const answers = Object.fromEntries(Object.entries(filters.answers).filter(([, values]) => values.length));

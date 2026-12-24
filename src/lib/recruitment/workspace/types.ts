@@ -92,6 +92,8 @@ export type WorkspaceCounts = {
   byPlace: { region: string; area: string | null; n: number }[];
   /** Per status in the current tab and place, ignoring the status filter. */
   byStatus: Partial<Record<string, number>>;
+  /** Per university key in the current tab and place, ignoring the university filter. A CV naming two counts in both. */
+  byUniversity: Partial<Record<string, number>>;
   funnel: WorkspaceFunnel;
 };
 

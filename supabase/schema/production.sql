@@ -2655,6 +2655,34 @@ ALTER FUNCTION public.ats_bulk_set_candidate_status(p_candidate_ids uuid[], p_st
 COMMENT ON FUNCTION public.ats_bulk_set_candidate_status(p_candidate_ids uuid[], p_status text, p_note text, p_actor_hr_id text) IS 'One screening decision across many candidates, atomically: moves each candidate and writes its status-history row in the same transaction, returning one row per candidate actually moved with the status it came from. Capped at 200 per call as a blast-radius limit. Does not validate the status vocabulary (TypeScript is the single authority) and runs as its caller rather than as the table owner. EXECUTE is service_role only. Added 2026-09-05 to make clearing a 238-CV backlog one press instead of 238.';
 
 --
+-- Name: ats_candidate_university_keys(text, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_candidate_university_keys(p_university text, p_fields jsonb) RETURNS text[]
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    SET search_path TO ''
+    AS $$
+  -- The university the reading put on the record; when it put none, the ones its education history names. A course or
+  -- a secondary school in that history is not where somebody graduated.
+  select public.ats_university_keys(coalesce(
+    nullif(btrim(p_university), ''),
+    (select string_agg(e.item->>'institution', ' ; ')
+       from jsonb_array_elements(case when jsonb_typeof(p_fields->'educationHistory') = 'array'
+                                      then p_fields->'educationHistory' else '[]'::jsonb end) as e(item)
+      where nullif(btrim(coalesce(e.item->>'institution', '')), '') is not null
+        and e.item->>'institution' !~* '(track|course|training|certificat|secondary|high school|language school|experimental)')
+  ))
+$$;
+
+ALTER FUNCTION public.ats_candidate_university_keys(p_university text, p_fields jsonb) OWNER TO postgres;
+
+--
+-- Name: FUNCTION ats_candidate_university_keys(p_university text, p_fields jsonb); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.ats_candidate_university_keys(p_university text, p_fields jsonb) IS 'ats_university_keys for one candidate: the university on the record, or the education history when the record has none. The column ats_candidates.university_keys is this.';
+
+--
 -- Name: ats_candidates; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -2749,6 +2777,7 @@ CREATE TABLE public.ats_candidates (
     missing_answer_keys text[],
     followup_sent_at timestamp with time zone,
     followup_sent_by text,
+    university_keys text[] GENERATED ALWAYS AS (public.ats_candidate_university_keys(university, position_specific_fields)) STORED,
     CONSTRAINT ats_candidates_answer_marks_is_object CHECK ((jsonb_typeof(answer_marks) = 'object'::text)),
     CONSTRAINT ats_candidates_background_confirmation_complete CHECK ((((background_confirmed_outcome IS NULL) AND (background_confirmed_at IS NULL)) OR ((background_confirmed_outcome IS NOT NULL) AND (background_confirmed_at IS NOT NULL)))),
     CONSTRAINT ats_candidates_background_confirmed_outcome_known CHECK (((background_confirmed_outcome IS NULL) OR (background_confirmed_outcome = ANY (ARRAY['eligible'::text, 'paramedical'::text])))),
@@ -3017,6 +3046,12 @@ COMMENT ON COLUMN public.ats_candidates.answer_marks IS '{answer key: {by: "hr",
 --
 
 COMMENT ON COLUMN public.ats_candidates.followup_sent_at IS 'When HR last pressed "Ask again on WhatsApp" (the phx_application_followup template). Sent only on that press.';
+
+--
+-- Name: COLUMN ats_candidates.university_keys; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.ats_candidates.university_keys IS 'Computed, never written: the universities the CV names, whatever the spelling (src/lib/recruitment/workspace/universities.ts holds their names). Read by ats_workspace_filter and ats_workspace_counts.';
 
 --
 -- Name: CONSTRAINT ats_candidates_folder_kind_known ON ats_candidates; Type: COMMENT; Schema: public; Owner: postgres
@@ -3483,6 +3518,193 @@ $$;
 ALTER FUNCTION public.ats_set_answer_mark(p_candidate_id uuid, p_key text, p_marked_by_hr_id text) OWNER TO postgres;
 
 --
+-- Name: ats_university_keys(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_university_keys(p_text text) RETURNS text[]
+    LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE
+    SET search_path TO ''
+    AS $_$
+declare
+  -- [spelling, university key], letters and digits only, the LONGEST FIRST: a spelling that was found is taken out of
+  -- the text, so "New Mansoura University" is never Mansoura University too. An empty key is somebody else's name.
+  c_anywhere constant text[] := array[
+    ['الاكاديميهالعربيهللعلوموالتكنولوجيا','arab_academy'],
+    ['6thofoctoberuniversityoftechno','october_technological'], ['modernuniversityforinformation','mti'],
+    ['الجامعهالمصريهللتعلمالالكتروني','egyptian_elearning'], ['modernuniversityfortechnology','mti'],
+    ['6thofoctobertechnologicaluni','october_technological'], ['canadianinternationalcollege','canadian_college'],
+    ['highertechnologicalinstitute','higher_technological'], ['modernuniversityoftechnology','mti'],
+    ['capitaluniversityofscience',''], ['kingsalmaninternationaluni','king_salman'],
+    ['americanuniversityincairo','american_cairo'], ['americanuniversityofcairo','american_cairo'],
+    ['arabacademygraduateschool','arab_academy'], ['الجامعهالحديثهللتكنولوجيا','mti'],
+    ['6octobertechnologicaluni','october_technological'], ['administrativecapitaluni',''],
+    ['britishuniversityinegypt','british'], ['britishuniversityofegypt','british'],
+    ['misruniversityforscience','misr_science'], ['universityofkafrelsheikh','kafrelsheikh'],
+    ['الجامعهالالمانيهبالقاهره','german'], ['alameininternationaluni','alamein'],
+    ['americanuniversitycairo','american_cairo'], ['frenchuniversityinegypt','french'],
+    ['frenchuniversityofegypt','french'], ['germanuniversityincairo','german'], ['germanuniversityofcairo','german'],
+    ['misruniversityofscience','misr_science'], ['octobertechnologicaluni','october_technological'],
+    ['universityofsouthvalley','qena'], ['الجامعهالالمانيهالدوليه','german_international'],
+    ['الجامعهالمصريهاليابانيه','egypt_japan'], ['arabacademyformaritime','arab_academy'],
+    ['badruniversityinassiut','badr_assiut'], ['britishuniversityegypt','british'],
+    ['germaninternationaluni','german_international'], ['hayahuniversityincairo','al_hayah'],
+    ['southvalleynationaluni','qena_national'], ['universityofalexandria','alexandria'],
+    ['اكاديميهالقاهرهالجديده','new_cairo_academy'], ['الجامعهالعربيهالمفتوحه','arab_open'],
+    ['المعهدالتكنولوجيالعالي','higher_technological'], ['جامعهالاسكندريهالاهليه','alexandria_national'],
+    ['جامعهجنوبالواديالاهليه','qena_national'], ['alexandrianationaluni','alexandria_national'],
+    ['arabacademyforscience','arab_academy'], ['germanuniversitycairo','german'], ['modernsciencesandarts','msa'],
+    ['universityofdamanhour','damanhour'], ['universityofsuezcanal','suez_canal'],
+    ['الجامعهالمصريهالروسيه','egyptian_russian'], ['الجامعهالمصريهالصينيه','egyptian_chinese'],
+    ['arabacademyofscience','arab_academy'], ['badruniversityassiut','badr_assiut'],
+    ['egyptianelearninguni','egyptian_elearning'], ['misrinternationaluni','misr_international'],
+    ['modernscienceandarts','msa'], ['obourhigherinstitute','obour'], ['universityofainshams','ain_shams'],
+    ['universityofbenisuef','beni_suef'], ['universityofdamietta','damietta'], ['universityofmansoura','mansoura'],
+    ['universityofmenoufia','menoufia'], ['universityofportsaid','port_said'],
+    ['الكليهالكنديهالدوليه','canadian_college'], ['جامعهالمنصورهالاهليه','mansoura_national'],
+    ['جامعهالمنصورهالجديده','mansoura_new'], ['benisuefnationaluni','beni_suef_national'],
+    ['mansouranationaluni','mansoura_national'], ['universityofalazhar','al_azhar'],
+    ['universityofzagazig','zagazig'], ['اكتوبرللعلومالحديثه','msa'], ['جامعهالسادسمناكتوبر','october_6'],
+    ['جامعهبنيسويفالاهليه','beni_suef_national'], ['egyptianchineseuni','egyptian_chinese'],
+    ['egyptianrussianuni','egyptian_russian'], ['modernsciencesarts','msa'], ['obourhighinstitute','obour'],
+    ['russianegyptianuni','egyptian_russian'], ['universityofassiut','assiut'], ['universityoffayoum','fayoum'],
+    ['universityofhelwan','capital'], ['اكاديميهاخباراليوم','akhbar_el_yom'], ['جامعهالجيزهالجديده','new_giza'],
+    ['modernsciencearts','msa'], ['sixthofoctoberuni','october_6'], ['universityofarish','arish'],
+    ['universityofaswan','aswan'], ['universityofbanha','benha'], ['universityofbenha','benha'],
+    ['universityofcairo','cairo'], ['universityofminia','minia'], ['universityofminya','minia'],
+    ['universityofsadat','sadat_city'], ['universityofsohag','sohag'], ['universityoftanta','tanta'],
+    ['الاكاديميهالحديثه','modern_academy'], ['الجامعهالبريطانيه','british'], ['جامعهالواديالجديد','new_valley'],
+    ['جامعهمدينهالسادات','sadat_city'], ['ahramcanadianuni','ahram_canadian'], ['banhanationaluni','benha_national'],
+    ['benhanationaluni','benha_national'], ['kaferelsheikhuni','kafrelsheikh'], ['الجامعهالامريكيه','american_cairo'],
+    ['جامعهبنهاالاهليه','benha_national'], ['6thofoctoberuni','october_6'], ['kafralsheikhuni','kafrelsheikh'],
+    ['kafrelshaikhuni','kafrelsheikh'], ['kafrelsheihkuni','kafrelsheikh'], ['kafrelsheikhuni','kafrelsheikh'],
+    ['kafrelshiekhuni','kafrelsheikh'], ['knowledgehubuni','knowledge_hub'], ['newcairoacademy','new_cairo_academy'],
+    ['qenanationaluni','qena_national'], ['shebinelkoumuni','menoufia'], ['sixofoctoberuni','october_6'],
+    ['اكاديميهالسادات','sadat_academy'], ['الجامعهالفرنسيه','french'], ['جامعهالاسكندريه','alexandria'],
+    ['جامعهالملكسلمان','king_salman'], ['جامعهجنوبالوادي','qena'], ['جامعهقناالاهليه','qena_national'],
+    ['جامعهقناهالسويس','suez_canal'], ['جامعهمصرالدوليه','misr_international'], ['azharassiutuni','al_azhar'],
+    ['azharassuituni','al_azhar'], ['kafrelsheikuni','kafrelsheikh'], ['kafrelshikhuni','kafrelsheikh'],
+    ['newmansourauni','mansoura_new'], ['obourinstitute','obour'], ['shebinelkomuni','menoufia'],
+    ['shibinelkomuni','menoufia'], ['shoroukacademy','shorouk'], ['shorouqacademy','shorouk'],
+    ['southvalleyuni','qena'], ['اكاديميهالشروق','shorouk'], ['الاهرامالكنديه','ahram_canadian'],
+    ['الجامعهالروسيه','egyptian_russian'], ['جامعهبدرباسيوط','badr_assiut'], ['جامعهمصرللعلوم','misr_science'],
+    ['جامعههليوبوليس','heliopolis'], ['6thoctoberuni','october_6'], ['alexandreauni','alexandria'],
+    ['alexandriauni','alexandria'], ['azharasyutuni','al_azhar'], ['egyptjapanuni','egypt_japan'],
+    ['heliopolisuni','heliopolis'], ['kafrsheikhuni','kafrelsheikh'], ['kingsalmanuni','king_salman'],
+    ['modernacademy','modern_academy'], ['newmansorauni','mansoura_new'], ['newmansurauni','mansoura_new'],
+    ['october6thuni','october_6'], ['shroukacademy','shorouk'], ['thebesacademy','thebes'],
+    ['جامعاتالمعرفه','knowledge_hub'], ['جامعهاسكندريه','alexandria'], ['جامعهالزقازيق','zagazig'],
+    ['جامعهالمستقبل','future'], ['جامعهالمنصوره','mansoura'], ['جامعهالمنوفيه','menoufia'],
+    ['جامعهكفرالشيخ','kafrelsheikh'], ['akhbaralyoum','akhbar_el_yom'], ['akhbarelyoum','akhbar_el_yom'],
+    ['banisweifuni','beni_suef'], ['benisouefuni','beni_suef'], ['benisweefuni','beni_suef'],
+    ['benisweifuni','beni_suef'], ['damanhouruni','damanhour'], ['menoufiyauni','menoufia'],
+    ['newvalleyuni','new_valley'], ['portsaeeduni','port_said'], ['sadatacademy','sadat_academy'],
+    ['sadatcityuni','sadat_city'], ['suezcanaluni','suez_canal'], ['whitenileuni',''], ['اكاديميهطيبه','thebes'],
+    ['جامعه6اكتوبر','october_6'], ['جامعهالجلاله','galala'], ['جامعهالسادات','sadat_city'],
+    ['جامعهالسويدي','elsewedy'], ['جامعهالعاصمه','capital'], ['جامعهالعلمين','alamein'], ['جامعهالقاهره','cairo'],
+    ['جامعهبنيسويف','beni_suef'], ['جامعهبورسعيد','port_said'], ['جامعهنيوجيزه','new_giza'],
+    ['6octoberuni','october_6'], ['ainchamsuni','ain_shams'], ['ainshamsuni','ain_shams'],
+    ['akhbarelyom','akhbar_el_yom'], ['arabopenuni','arab_open'], ['aynshamsuni','ain_shams'],
+    ['banisuefuni','beni_suef'], ['baniswefuni','beni_suef'], ['beniseufuni','beni_suef'],
+    ['benisuefuni','beni_suef'], ['beniswefuni','beni_suef'], ['bluenileuni',''], ['damanhoruni','damanhour'],
+    ['damanhuruni','damanhour'], ['damiettauni','damietta'], ['damnhouruni','damanhour'], ['dmanhouruni','damanhour'],
+    ['einshamsuni','ain_shams'], ['elsewedyuni','elsewedy'], ['mansourauni','mansoura'], ['menoufiauni','menoufia'],
+    ['menoufyauni','menoufia'], ['minoufiauni','menoufia'], ['minufiyauni','menoufia'], ['october6uni','october_6'],
+    ['portsaeduni','port_said'], ['portsaiduni','port_said'], ['zagzaziguni','zagazig'], ['جامعهاكتوبر','october_6'],
+    ['جامعهالازهر','al_azhar'], ['جامعهالاقصر','luxor'], ['جامعهالحياه','al_hayah'], ['جامعهالدلتا','delta'],
+    ['جامعهالسلام','al_salam'], ['جامعهالسويس','suez'], ['جامعهالعريش','arish'], ['جامعهالفيوم','fayoum'],
+    ['جامعهالمنيا','minia'], ['جامعهالنهضه','nahda'], ['جامعهدمنهور','damanhour'], ['جامعهعينشمس','ain_shams'],
+    ['معاهدالعبور','obour'], ['ainshamuni','ain_shams'], ['ainshmsuni','ain_shams'], ['alameinuni','alamein'],
+    ['alhayahuni','al_hayah'], ['alsalamuni','al_salam'], ['capitaluni','capital'], ['damittauni','damietta'],
+    ['damnhuruni','damanhour'], ['elsalamuni','al_salam'], ['elswedyuni','elsewedy'], ['fayyoumuni','fayoum'],
+    ['mansorauni','mansoura'], ['mansurauni','mansoura'], ['matrouhuni','matrouh'], ['menofiauni','menoufia'],
+    ['menofyauni','menoufia'], ['mnoufiauni','menoufia'], ['monofiauni','menoufia'], ['monufiauni','menoufia'],
+    ['munofiauni','menoufia'], ['newgizauni','new_giza'], ['zagaziguni','zagazig'], ['zakazikuni','zagazig'],
+    ['zaqaziguni','zagazig'], ['zaqaziquni','zagazig'], ['zewailcity','zewail'], ['جامعهاسوان','aswan'],
+    ['جامعهاسيوط','assiut'], ['جامعهالنيل','nile'], ['جامعهحلوان','capital'], ['جامعهدرايه','deraya'],
+    ['جامعهدمياط','damietta'], ['جامعهسفنكس','sphinx'], ['جامعهسوهاج','sohag'], ['جامعهسيناء','sinai'],
+    ['جامعهفاروس','pharos'], ['جامعهمطروح','matrouh'], ['assiotuni','assiut'], ['assiutuni','assiut'],
+    ['assuituni','assiut'], ['assyutuni','assiut'], ['derayauni','deraya'], ['dirayauni','deraya'],
+    ['dumyatuni','damietta'], ['faiyumuni','fayoum'], ['fayoumuni','fayoum'], ['futureuni','future'],
+    ['galalauni','galala'], ['halwanuni','capital'], ['helwanuni','capital'], ['hilwanuni','capital'],
+    ['matruhuni','matrouh'], ['nahdahuni','nahda'], ['pharosuni','pharos'], ['sohageuni','sohag'],
+    ['souhaguni','sohag'], ['sphinxuni','sphinx'], ['zagziguni','zagazig'], ['zewailuni','zewail'],
+    ['جامعهبنها','benha'], ['جامعهحورس','horus'], ['جامعهطنطا','tanta'], ['مدينهزويل','zewail'], ['arishuni','arish'],
+    ['asiutuni','assiut'], ['asuituni','assiut'], ['aswanuni','aswan'], ['asyutuni','assiut'],
+    ['azharuni','al_azhar'], ['banhauni','benha'], ['benhauni','benha'], ['cairouni','cairo'], ['deltauni','delta'],
+    ['fayomuni','fayoum'], ['fayumuni','fayoum'], ['helwnuni','capital'], ['horusuni','horus'], ['luxoruni','luxor'],
+    ['meniauni','minia'], ['menyauni','minia'], ['miniauni','minia'], ['minyauni','minia'], ['nahdauni','nahda'],
+    ['sadatuni','sadat_city'], ['sinaiuni','sinai'], ['sohaguni','sohag'], ['suhaguni','sohag'], ['tantauni','tanta'],
+    ['جامعهبدر','badr_cairo'], ['جامعهقنا','qena'], ['alexuni','alexandria'], ['badruni','badr_cairo'],
+    ['nileuni','nile'], ['qenauni','qena'], ['suezuni','suez']
+  ];
+  -- initials, matched only as a word of their own
+  c_initials constant text[] := array[
+    ['aast','arab_academy'], ['aastmt','arab_academy'], ['acu','ahram_canadian'], ['aou','arab_open'],
+    ['auc','american_cairo'], ['bua','badr_assiut'], ['buc','badr_cairo'], ['bue','british'],
+    ['cic','canadian_college'], ['ecu','egyptian_chinese'], ['eelu','egyptian_elearning'], ['ejust','egypt_japan'],
+    ['eru','egyptian_russian'], ['fue','future'], ['giu','german_international'], ['guc','german'],
+    ['hti','higher_technological'], ['hue','horus'], ['ksiu','king_salman'], ['miu','misr_international'],
+    ['msa','msa'], ['mti','mti'], ['must','misr_science'], ['ngu','new_giza'], ['nmu','mansoura_new'],
+    ['nub','nahda'], ['o6u','october_6'], ['pua','pharos'], ['svu','qena'], ['tkh','knowledge_hub'], ['ufe','french']
+  ];
+  -- a city, only when the CV writes nothing else as the university
+  c_alone constant text[] := array[
+    ['ainshams','ain_shams'], ['alazhar','al_azhar'], ['alexandria','alexandria'], ['assiut','assiut'],
+    ['assuit','assiut'], ['aswan','aswan'], ['asyut','assiut'], ['azhar','al_azhar'], ['banha','benha'],
+    ['benha','benha'], ['benisuef','beni_suef'], ['damanhour','damanhour'], ['damanhur','damanhour'],
+    ['damietta','damietta'], ['damnhour','damanhour'], ['ejust','egypt_japan'], ['elazhar','al_azhar'],
+    ['elminia','minia'], ['elminya','minia'], ['fayoum','fayoum'], ['helwan','capital'],
+    ['kafrelsheikh','kafrelsheikh'], ['kafrelshiekh','kafrelsheikh'], ['mansoura','mansoura'], ['menofia','menoufia'],
+    ['menoufia','menoufia'], ['minia','minia'], ['minya','minia'], ['monufia','menoufia'], ['portsaid','port_said'],
+    ['sohag','sohag'], ['tanta','tanta'], ['zagazig','zagazig']
+  ];
+  v_parts text := regexp_replace(regexp_replace(public.phx_arabic_fold(p_text), '[;,،/()•]+', '|', 'g'), ' [-–—]+ ', '|', 'g');
+  v_tight text := btrim(regexp_replace(regexp_replace(v_parts, '[^a-z0-9ء-ي|]+', '', 'g'), '[|]+', '|', 'g'), '|');
+  v_words text;
+  v_whole text;
+  v_pair text[];
+  v_keys text[] := '{}';
+begin
+  if v_tight = '' then
+    return array['__missing__'];
+  end if;
+  v_whole := regexp_replace(regexp_replace(v_tight, '^(facultyof|collegeof)[^|]*[|]', ''), '[|]egypt$', '');
+  foreach v_pair slice 1 in array c_anywhere loop
+    if strpos(v_tight, v_pair[1]) > 0 then
+      if v_pair[2] <> '' and v_pair[2] <> all (v_keys) then
+        v_keys := v_keys || v_pair[2];
+      end if;
+      v_tight := replace(v_tight, v_pair[1], '|');
+    end if;
+  end loop;
+  if cardinality(v_keys) = 0 then
+    v_words := ' ' || btrim(regexp_replace(v_parts, '[^a-z0-9ء-ي]+', ' ', 'g')) || ' ';
+    foreach v_pair slice 1 in array c_initials loop
+      if strpos(v_words, ' ' || v_pair[1] || ' ') > 0 and v_pair[2] <> all (v_keys) then
+        v_keys := v_keys || v_pair[2];
+      end if;
+    end loop;
+  end if;
+  if cardinality(v_keys) = 0 then
+    foreach v_pair slice 1 in array c_alone loop
+      if v_whole = v_pair[1] then
+        v_keys := v_keys || v_pair[2];
+      end if;
+    end loop;
+  end if;
+  return case when cardinality(v_keys) = 0 then array['other'] else v_keys end;
+end;
+$_$;
+
+ALTER FUNCTION public.ats_university_keys(p_text text) OWNER TO postgres;
+
+--
+-- Name: FUNCTION ats_university_keys(p_text text); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.ats_university_keys(p_text text) IS 'The universities a CV''s own words name, as the keys of src/lib/recruitment/workspace/universities.ts. ''other'' when it names a place not on that list, ''__missing__'' when it names none. ats_candidates.university_keys is computed from it when a row is written, so a new spelling needs this function replaced AND that column recomputed with alter column ... set expression.';
+
+--
 -- Name: ats_whatsapp_screening_questions_immutable_key(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -3548,6 +3770,13 @@ CREATE FUNCTION public.ats_workspace_counts(p jsonb) RETURNS jsonb
     from public.ats_candidates c join base_status b on b.id = c.id
     group by 1
   ),
+  base_university as (select id from public.ats_workspace_filter(p - 'universities') as f(id)),
+  university_rows as (
+    select u.k, count(*) as n
+    from public.ats_candidates c join base_university b on b.id = c.id
+    cross join lateral unnest(c.university_keys) as u(k)
+    group by u.k
+  ),
   funnel as (
     select
       count(*) as received,
@@ -3565,6 +3794,7 @@ CREATE FUNCTION public.ats_workspace_counts(p jsonb) RETURNS jsonb
     'by_tab', coalesce((select jsonb_object_agg(k, n) from tab_rows), '{}'::jsonb),
     'by_place', coalesce((select jsonb_agg(jsonb_build_object('region', region_key, 'area', area_key, 'n', n)) from place_rows), '[]'::jsonb),
     'by_status', coalesce((select jsonb_object_agg(k, n) from status_rows), '{}'::jsonb),
+    'by_university', coalesce((select jsonb_object_agg(k, n) from university_rows), '{}'::jsonb),
     'funnel', (select to_jsonb(funnel) from funnel)
   )
 $$;
@@ -3590,6 +3820,7 @@ CREATE FUNCTION public.ats_workspace_filter(p jsonb) RETURNS SETOF uuid
       case when jsonb_typeof(p->'exclude_statuses') = 'array' and jsonb_array_length(p->'exclude_statuses') > 0 then array(select jsonb_array_elements_text(p->'exclude_statuses')) end as exclude_statuses,
       case when jsonb_typeof(p->'sources') = 'array' and jsonb_array_length(p->'sources') > 0 then array(select jsonb_array_elements_text(p->'sources')) end as sources,
       case when jsonb_typeof(p->'exclude_sources') = 'array' and jsonb_array_length(p->'exclude_sources') > 0 then array(select jsonb_array_elements_text(p->'exclude_sources')) end as exclude_sources,
+      case when jsonb_typeof(p->'universities') = 'array' and jsonb_array_length(p->'universities') > 0 then array(select jsonb_array_elements_text(p->'universities')) end as universities,
       nullif(p->>'from', '')::timestamptz as from_at,
       nullif(p->>'to', '')::timestamptz as to_at,
       case when p ? 'answers' and jsonb_typeof(p->'answers') = 'object' then p->'answers' end as answers,
@@ -3676,6 +3907,8 @@ CREATE FUNCTION public.ats_workspace_filter(p jsonb) RETURNS SETOF uuid
         else 'other'
       end
     ) <> all(pr.exclude_sources))
+    -- the university the CV names, whatever its spelling (24 Dec 2026)
+    and (pr.universities is null or c.university_keys && pr.universities)
     and (pr.from_at is null or c.created_at >= pr.from_at)
     and (pr.to_at is null or c.created_at < pr.to_at)
     -- an answer matches a ticked value however it was capitalised, spaced or quoted, and a salary
@@ -110423,6 +110656,13 @@ REVOKE ALL ON FUNCTION public.ats_bulk_set_candidate_status(p_candidate_ids uuid
 GRANT ALL ON FUNCTION public.ats_bulk_set_candidate_status(p_candidate_ids uuid[], p_status text, p_note text, p_actor_hr_id text) TO service_role;
 
 --
+-- Name: FUNCTION ats_candidate_university_keys(p_university text, p_fields jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_candidate_university_keys(p_university text, p_fields jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_candidate_university_keys(p_university text, p_fields jsonb) TO service_role;
+
+--
 -- Name: TABLE ats_candidates; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -110525,6 +110765,13 @@ GRANT ALL ON FUNCTION public.ats_search_candidate_names_folded(p_query text, p_l
 
 REVOKE ALL ON FUNCTION public.ats_set_answer_mark(p_candidate_id uuid, p_key text, p_marked_by_hr_id text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.ats_set_answer_mark(p_candidate_id uuid, p_key text, p_marked_by_hr_id text) TO service_role;
+
+--
+-- Name: FUNCTION ats_university_keys(p_text text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_university_keys(p_text text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_university_keys(p_text text) TO service_role;
 
 --
 -- Name: FUNCTION ats_whatsapp_screening_questions_immutable_key(); Type: ACL; Schema: public; Owner: postgres
