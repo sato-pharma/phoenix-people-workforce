@@ -17,7 +17,8 @@ async function anEmailedCvOutlastsAMailOutage() {
       source: "email_poll",
     });
   });
-  const tries = Number(standIn.tables.ats_inbound_intake_queue[0]?.max_attempts);
+  // A row that names no limit gets the table's own default, five.
+  const tries = Number(standIn.tables.ats_inbound_intake_queue[0]?.max_attempts ?? 5);
   let waited = 0;
   for (let attempt = 1; !shouldDeadLetter(attempt, tries); attempt += 1) waited += backoffMs(attempt);
   assert.ok(waited >= 5 * 60 * 60_000, `an emailed CV is tried for five hours before anybody is told it is lost, not ${waited / 60_000} minutes`);
