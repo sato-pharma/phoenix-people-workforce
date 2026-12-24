@@ -16,7 +16,7 @@
  *   2. Dry run is the DEFAULT once enabled. Turning the enable flag on runs the gates against the
  *      real register and reports the PLAN — what it would reset, what it refused and why — while
  *      touching nothing. A live run must be asked for explicitly with
- *      `PHOENIX_TURBIFY_ROBOT_DRY_RUN=false`; the enable flag alone can never delete a mailbox.
+ *      `PHOENIX_TURBIFY_ROBOT_DRY_RUN=false`; the enable flag alone can never touch a mailbox.
  *   3. Even a live run cannot proceed until the console driver is calibrated:
  *      `createTurbifyConsoleDriver()` throws `TurbifyConsoleNotCalibratedError` while the selectors
  *      are placeholders. This module catches that, logs it, and reports it — a premature live
@@ -117,17 +117,17 @@ export async function runRobotSweepPass(
 
     const result = await deps.runRobot({ enabled: true, dryRun: config.dryRun, driver });
 
-    // A run that reset or deleted anything, or refused for a real reason, is worth a line in the log
+    // A run that reset anything, or refused for a real reason, is worth a line in the log
     // even on success — this is automation acting on live mailboxes and the record should be legible
     // outside the sweep response too.
-    if (result.reset > 0 || result.nothingToReset > 0 || result.deleted > 0 || result.refused > 0 || result.failed > 0) {
+    if (result.reset > 0 || result.nothingToReset > 0 || result.refused > 0 || result.failed > 0) {
       logInfo("Turbify revocation robot ran during the sweep", {
         labels: {
           event: "turbify_robot_run",
           dryRun: result.dryRun,
           reset: result.reset,
           nothingToReset: result.nothingToReset,
-          deleted: result.deleted,
+          dueForDeletion: result.dueForDeletion,
           refused: result.refused,
           failed: result.failed,
           deferred: result.deferred,

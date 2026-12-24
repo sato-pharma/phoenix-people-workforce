@@ -13,7 +13,7 @@
  * clears app passwords — that was confirmed against the live console on 2026-09-24 and it is still
  * true. App passwords live in the MAILBOX OWNER's own account security pages, which an admin cannot
  * reach. The conclusion drawn at the time was that the robot therefore could not clear them and that
- * only `deleteMailbox` could close the door.
+ * only deleting the mailbox could close the door.
  *
  * 🔴 WHAT CHANGED IS THAT THE ROBOT NO LONGER HAS TO BE AN ADMIN — IT CAN BECOME THE USER. The joiner
  * robot already signs in AS a mailbox and is built to reach `Manage App Passwords` and mint one
