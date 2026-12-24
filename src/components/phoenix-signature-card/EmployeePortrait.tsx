@@ -1,16 +1,6 @@
 import Image from "next/image";
 
-function initialsFor(name: string) {
-  return (
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part.charAt(0))
-      .join("")
-      .toUpperCase() || "EM"
-  );
-}
+import { initialsFor } from "@/lib/employee-portal/portal-chrome";
 
 type EmployeePortraitProps = {
   src: string | null;
