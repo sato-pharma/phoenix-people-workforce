@@ -508,13 +508,13 @@ export function SourceOfSalesProductsTab({
                 detail columns fold away and reappear as sub-lines under the product. */}
             <table className="w-full table-fixed text-left text-sm">
               <colgroup>
-                <col className="w-[34%] lg:w-[18%]" />
-                <col className="w-[16%] lg:w-[9%]" />
+                <col className="w-[34%] lg:w-[14%]" />
+                <col className="w-[16%] lg:w-[10%]" />
                 <col className="hidden lg:table-column lg:w-[10%]" />
-                <col className="hidden lg:table-column lg:w-[8%]" />
+                <col className="hidden lg:table-column lg:w-[9.5%]" />
                 <col className="hidden lg:table-column lg:w-[10%]" />
                 <col className="hidden lg:table-column lg:w-[14%]" />
-                <col className="w-[16%] lg:w-[8%]" />
+                <col className="w-[16%] lg:w-[9.5%]" />
                 <col className="hidden lg:table-column lg:w-[11%]" />
                 <col className="w-[34%] lg:w-[12%]" />
               </colgroup>

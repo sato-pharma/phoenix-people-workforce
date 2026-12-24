@@ -100,8 +100,8 @@ export function ReturnedAgeingDesk({ rows }: Props) {
             <col className="w-[22%]" />
             <col className="w-[11%]" />
             <col className="w-[11%]" />
-            <col className="w-[8%]" />
-            <col className="w-[31%]" />
+            <col className="w-[10%]" />
+            <col className="w-[29%]" />
           </colgroup>
           <thead>
             <tr className="border-b border-phx-line text-phx-xs font-black uppercase tracking-wider text-slate-500">

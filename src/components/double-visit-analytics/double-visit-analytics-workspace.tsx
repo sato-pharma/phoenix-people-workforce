@@ -1313,24 +1313,22 @@ export function DoubleVisitAnalyticsWorkspace({
                     cols={
                       <colgroup>
                         <col className="w-[4%]" />
-                        <col className="w-[16%]" />
-                        <col className="w-[8%]" />
-                        <col className="w-[12%]" />
-                        <col className="w-[8%]" />
-                        <col className="w-[8%]" />
-                        <col className="w-[8%]" />
-                        <col className="w-[9%]" />
-                        <col className="w-[9%]" />
-                        <col className="w-[9%]" />
-                        <col className="w-[9%]" />
+                        <col className="w-[13.5%]" />
+                        <col className="w-[14%]" />
+                        <col className="w-[7.5%]" />
+                        <col className="w-[10.5%]" />
+                        <col className="w-[7.5%]" />
+                        <col className="w-[11%]" />
+                        <col className="w-[13%]" />
+                        <col className="w-[12.5%]" />
+                        <col className="w-[6.5%]" />
                       </colgroup>
                     }
                   >
                     <thead className="sticky top-0 bg-slate-50 text-xs font-black uppercase tracking-wide text-slate-500">
                       <tr>
-                        <th className="px-3 py-3">#</th>
+                        <th className="px-2 py-3">#</th>
                         <SortHeader label="Manager" field="name" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
-                        <th className="px-3 py-3">Role</th>
                         <SortHeader label="DVs" field="totalDvs" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
                         <SortHeader label="Active Days" field="activeDvDays" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} align="right" />
                         <SortHeader label="Calls/Day" field="callsPerActiveDay" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} align="right" />
@@ -1344,17 +1342,17 @@ export function DoubleVisitAnalyticsWorkspace({
                     <tbody>
                       {leaderboardRows.map((row, index) => (
                         <tr key={row.managerHrId} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50" onClick={() => openManager(row.managerHrId)}>
-                          <td className="px-3 py-2.5 text-sm font-bold tabular-nums text-slate-500">{index + 1}</td>
+                          <td className="px-2 py-2.5 text-sm font-bold tabular-nums text-slate-500">{index + 1}</td>
                           <td className="px-3 py-2.5">
-                            <p className="text-sm font-bold text-slate-800">{row.managerName}</p>
+                            <p className="mb-1 text-sm font-bold text-slate-800">{row.managerName}</p>
+                            <RoleBadge role={row.roleCode} />
                           </td>
-                          <td className="px-3 py-2.5"><RoleBadge role={row.roleCode} /></td>
                           <td className="px-3 py-2.5">
                             <div className="flex items-center gap-2">
-                              <div className="relative h-2 w-16 bg-slate-100">
+                              <div className="relative h-2 min-w-0 flex-1 bg-slate-100">
                                 <div className="absolute inset-y-0 left-0 bg-phx-accent" style={{ width: `${leaderboardMaxDvs ? (row.totalDvs / leaderboardMaxDvs) * 100 : 0}%` }} />
                               </div>
-                              <span className="text-sm font-black tabular-nums text-slate-950">{row.totalDvs}</span>
+                              <span className="shrink-0 text-sm font-black tabular-nums text-slate-950">{row.totalDvs}</span>
                             </div>
                           </td>
                           <td className="px-3 py-2.5 text-right text-sm tabular-nums text-slate-700">{row.activeDvDays}</td>
@@ -1555,14 +1553,14 @@ export function DoubleVisitAnalyticsWorkspace({
                           breakpoint="lg"
                           cols={
                             <colgroup>
-                              <col className="w-[18%]" />
-                              <col className="w-[16%]" />
+                              <col className="w-[17%]" />
+                              <col className="w-[14%]" />
                               <col className="w-[8%]" />
-                              <col className="w-[10%]" />
-                              <col className="w-[16%]" />
+                              <col className="w-[11%]" />
+                              <col className="w-[13.5%]" />
                               <col className="w-[8%]" />
                               <col className="w-[8%]" />
-                              <col className="w-[8%]" />
+                              <col className="w-[12.5%]" />
                               <col className="w-[8%]" />
                             </colgroup>
                           }
@@ -1635,12 +1633,12 @@ export function DoubleVisitAnalyticsWorkspace({
                           <PortalDesktopTable
                             cols={
                               <colgroup>
-                                <col className="w-[28%]" />
+                                <col className="w-[27%]" />
                                 <col className="w-[12%]" />
                                 <col className="w-[12%]" />
                                 <col className="w-[12%]" />
                                 <col className="w-[12%]" />
-                                <col className="w-[12%]" />
+                                <col className="w-[13%]" />
                                 <col className="w-[12%]" />
                               </colgroup>
                             }
@@ -1753,13 +1751,13 @@ export function DoubleVisitAnalyticsWorkspace({
                 cols={
                   <colgroup>
                     <col className="w-[4%]" />
-                    <col className="w-[18%]" />
+                    <col className="w-[17%]" />
                     <col className="w-[11%]" />
                     <col className="w-[14%]" />
                     <col className="w-[9%]" />
                     <col className="w-[9%]" />
                     <col className="w-[11%]" />
-                    <col className="w-[6%]" />
+                    <col className="w-[7%]" />
                     <col className="w-[10%]" />
                     <col className="w-[8%]" />
                   </colgroup>

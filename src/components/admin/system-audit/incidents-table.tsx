@@ -1,7 +1,8 @@
 "use client";
 
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
+import { BreakableCode } from "@/components/ui/breakable-code";
 import {
   INCIDENT_COLUMN_HEADINGS,
   incidentCairoDate,
@@ -60,21 +61,7 @@ const bodyCell = "px-2 py-2 align-top break-words";
  * instead; the break opportunity keeps every piece whole.
  */
 function CodeAndRef({ row }: { row: SystemAuditPageRow }) {
-  const pieces = incidentCodeAndRef(row).split("-");
-  return (
-    <>
-      {pieces.map((piece, index) => (
-        <Fragment key={index}>
-          {piece}
-          {index < pieces.length - 1 ? (
-            <>
-              -<wbr />
-            </>
-          ) : null}
-        </Fragment>
-      ))}
-    </>
-  );
+  return <BreakableCode value={incidentCodeAndRef(row)} />;
 }
 
 function NameButton({ row, onOpen }: { row: SystemAuditPageRow; onOpen: (row: SystemAuditPageRow) => void }) {
@@ -167,7 +154,7 @@ function WideTable({ rows, onOpen, selectedId }: TableProps) {
             <td className={bodyCell}>
               <NameButton onOpen={onOpen} row={row} />
             </td>
-            <td className={cn(bodyCell, "text-slate-700")}>{row.moduleLabel}</td>
+            <td className={cn(bodyCell, "text-slate-700")}><BreakableCode value={row.moduleLabel} /></td>
             <td className={cn(bodyCell, "tabular-nums text-slate-700")}>{incidentCairoDate(row)}</td>
             <td className={cn(bodyCell, "tabular-nums text-slate-700")}>{incidentCairoTime(row)}</td>
             <td className={bodyCell}>
@@ -235,7 +222,7 @@ function MergedTable({ rows, onOpen, selectedId }: TableProps) {
               <NameButton onOpen={onOpen} row={row} />
               {isSystemRow(row) ? null : <p className="mt-0.5 font-mono text-phx-sm text-slate-500">{incidentHrId(row)}</p>}
             </td>
-            <td className={cn(bodyCell, "text-slate-700")}>{row.moduleLabel}</td>
+            <td className={cn(bodyCell, "text-slate-700")}><BreakableCode value={row.moduleLabel} /></td>
             <td className={cn(bodyCell, "tabular-nums text-slate-700")}>
               <p>{incidentCairoDate(row)}</p>
               <p className="text-slate-500">{incidentCairoTime(row)}</p>

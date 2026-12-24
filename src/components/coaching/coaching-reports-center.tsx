@@ -564,12 +564,12 @@ export function CoachingReportsCenter({
               <colgroup>
                 <col className="w-[11%]" />
                 <col className="w-[16%]" />
+                <col className="w-[13.5%]" />
                 <col className="w-[14%]" />
-                <col className="w-[15%]" />
                 <col className="w-[10%]" />
                 <col className="w-[12%]" />
                 <col className="w-[12%]" />
-                <col className="w-[10%]" />
+                <col className="w-[11.5%]" />
               </colgroup>
               <thead className="bg-phx-paper">
                 <tr className="border-b border-phx-line text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">

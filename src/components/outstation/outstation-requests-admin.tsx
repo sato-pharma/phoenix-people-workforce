@@ -1276,24 +1276,20 @@ export function OutstationRequestsAdmin({
             <div className="hidden md:block">
               <table className="w-full table-fixed text-left text-sm">
                 <colgroup>
+                  <col className="w-[18%]" />
+                  <col className="w-[17%]" />
                   <col className="w-[20%]" />
                   <col className="w-[14%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[12%]" />
-                  <col className="w-[12%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[12%]" />
-                  <col className="w-[12%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[18%]" />
                 </colgroup>
                 <thead className="bg-phx-paper text-phx-xs uppercase tracking-[0.16em] text-phx-ink-soft">
                   <tr>
                     <th className={adminTableHeaderClassName}>Employee</th>
-                    <th className={adminTableHeaderClassName}>Trip</th>
-                    <th className={adminTableHeaderClassName}>Distance</th>
-                    <th className={adminTableHeaderClassName}>Eligibility</th>
+                    <th className={adminTableHeaderClassName}>Trip / Distance</th>
+                    <th className={adminTableHeaderClassName}>Eligibility / Recommendation</th>
                     <th className={adminTableHeaderClassName}>Status</th>
                     <th className={adminTableHeaderClassName}>Claimed</th>
-                    <th className={adminTableHeaderClassName}>Recommendation</th>
                     <th className={adminTableHeaderClassName}>Actions</th>
                   </tr>
                 </thead>
@@ -1312,14 +1308,15 @@ export function OutstationRequestsAdmin({
                         </td>
                         <td className="break-words px-4 py-3 text-phx-ink-soft">
                           {formatDate(request.tripStartDate)} to {formatDate(request.tripEndDate)}
-                        </td>
-                        <td className="px-4 py-3 font-semibold text-phx-ink">
-                          {formatKm(request.distanceFromResidenceKm)}
+                          <div className="font-semibold text-phx-ink">{formatKm(request.distanceFromResidenceKm)}</div>
                         </td>
                         <td className="px-4 py-3">
                           <span className={`inline-flex break-words px-3 py-1 text-xs font-bold ring-1 ${statusTone(request.eligibilityStatus)}`}>
                             {formatStatus(request.eligibilityStatus)}
                           </span>
+                          <div className={`mt-1.5 text-phx-xs font-black uppercase tracking-[0.08em] ${recommendationTone(request.approvalRecommendation)}`}>
+                            {formatStatus(request.approvalRecommendation)}
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           <span className={`inline-flex break-words px-3 py-1 text-xs font-bold ring-1 ${requestStatusTone(request.status)}`}>
@@ -1328,9 +1325,6 @@ export function OutstationRequestsAdmin({
                         </td>
                         <td className="px-4 py-3 font-semibold text-phx-ink-soft">
                           {formatCurrency(request.claimedTotalAmount)}
-                        </td>
-                        <td className={`px-4 py-3 text-phx-xs font-black uppercase tracking-[0.14em] ${recommendationTone(request.approvalRecommendation)}`}>
-                          {formatStatus(request.approvalRecommendation)}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap items-center gap-1.5">

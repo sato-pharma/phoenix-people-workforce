@@ -1,0 +1,135 @@
+/**
+ * How wide a table heading's longest word is, against the share of the table its column gets.
+ *
+ * Both shells force every heading to 0.78rem (`.admin-shell thead th`, `.employee-portal-shell thead th` in
+ * app/globals.css), most tables set it in spaced capitals, and `break-words` splits a word that does not fit
+ * instead of letting it out: "PHARMAC / IES", "EXCEPTIO / NS". The letter widths below were measured in a
+ * browser in the app's own typeface, as a share of the type size, so the answer needs no browser.
+ */
+
+/** The table's width on a 1280px screen at 100% zoom, inside a panel with a border. */
+export const TABLE_WIDTH_PX = 905;
+const HEADING_PX = 0.78 * 16;
+
+const LETTER: Readonly<Record<string, number>> = {
+  A: 0.7, B: 0.64, C: 0.62, D: 0.74, E: 0.53, F: 0.52, G: 0.71, H: 0.77, I: 0.32, J: 0.45, K: 0.65, L: 0.51, M: 0.96,
+  N: 0.79, O: 0.76, P: 0.61, Q: 0.76, R: 0.65, S: 0.56, T: 0.59, U: 0.72, V: 0.67, W: 1, X: 0.66, Y: 0.61, Z: 0.61,
+  a: 0.54, b: 0.62, c: 0.48, d: 0.62, e: 0.54, f: 0.38, g: 0.62, h: 0.6, i: 0.28, j: 0.28, k: 0.56, l: 0.28, m: 0.92,
+  n: 0.6, o: 0.61, p: 0.62, q: 0.62, r: 0.4, s: 0.44, t: 0.39, u: 0.6, v: 0.54, w: 0.8, x: 0.55, y: 0.54, z: 0.48,
+};
+const letter = (character: string) => LETTER[character] ?? (/\d/.test(character) ? 0.58 : 0.35);
+
+function tracking(className: string): number | null {
+  const em = /tracking-\[(-?[\d.]+)em\]/.exec(className);
+  if (em) return Number(em[1]);
+  if (/tracking-widest/.test(className)) return 0.1;
+  if (/tracking-wider/.test(className)) return 0.05;
+  if (/tracking-wide\b/.test(className)) return 0.025;
+  return null;
+}
+
+function sidePadding(className: string): number {
+  const last = (pattern: RegExp) => {
+    const found = [...className.matchAll(pattern)].pop();
+    if (!found) return null;
+    return found[1].startsWith("[") ? Number.parseFloat(found[1].slice(1)) : Number(found[1]) * 4;
+  };
+  const both = last(/(?:^|\s)(?:\w+:)?px-(\[?[\d.]+(?:px\])?)/g) ?? last(/(?:^|\s)p-(\[?[\d.]+(?:px\])?)/g) ?? 0;
+  const left = last(/(?:^|\s)pl-(\[?[\d.]+(?:px\])?)/g) ?? both;
+  const right = last(/(?:^|\s)pr-(\[?[\d.]+(?:px\])?)/g) ?? both;
+  return left + right;
+}
+
+/** The narrowest column, in px, that keeps every word of this heading whole. A word wraps only after a hyphen. */
+export function headingNeedsPx(heading: { className: string; sortable: boolean; text: string }, rowClassName: string): number {
+  const classes = `${rowClassName} ${heading.className}`;
+  const upper = /uppercase/.test(classes) && !/normal-case/.test(heading.className);
+  const gap = tracking(heading.className) ?? tracking(rowClassName) ?? 0;
+  const words = heading.text.split(/\s+/).flatMap((word) => word.split(/(?<=-)/));
+  const widest = Math.max(
+    0,
+    ...words.map((word) => [...(upper ? word.toUpperCase() : word)].reduce((sum, c) => sum + (letter(c) + gap) * HEADING_PX, 0)),
+  );
+  if (widest === 0) return 0;
+  // One px of border, and a sortable heading's arrow with its gap.
+  return Math.ceil(widest + sidePadding(heading.className) + 1 + (heading.sortable ? 16 : 0));
+}
+
+export type HeadingTable = {
+  /** Each column's share of the table, in percent. */
+  columns: number[];
+  headings: { className: string; sortable: boolean; text: string }[];
+  line: number;
+  rowClassName: string;
+  /** The narrowest a laptop draws it: a table marked `@[68rem]:table` never appears below 1088px. */
+  widthPx: number;
+};
+
+/** Every table in a source file whose columns are fixed percentages and whose headings are written out. */
+export function readHeadingTables(rawSource: string): { skipped: number; tables: HeadingTable[] } {
+  const source = rawSource.replace(/\r\n/g, "\n");
+  const constants: Record<string, string> = {};
+  for (const m of source.matchAll(/const (\w+)\s*(?::\s*string\s*)?=\s*(["'`])([^"'`]*)\2/g)) constants[m[1]] = m[3];
+  const classOf = (attributes: string) => {
+    const m = /className=(?:"([^"]*)"|\{(\w+)\}|\{([^}]*)\})/.exec(attributes);
+    if (!m) return "";
+    if (m[1] !== undefined) return m[1];
+    if (m[2] !== undefined) return constants[m[2]] ?? "";
+    return [...m[3].matchAll(/["'`]([^"'`]*)["'`]|(\w+)/g)].map((x) => x[1] ?? constants[x[2]] ?? "").join(" ");
+  };
+
+  const tables: HeadingTable[] = [];
+  let skipped = 0;
+  for (const group of source.matchAll(/<colgroup[\s\S]*?<\/colgroup>/g)) {
+    const inner = group[0].replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+    // Two layouts in one group, or columns made by a loop: the shares cannot be read off the page.
+    if (/\.map\(|\?|&&/.test(inner)) { skipped += 1; continue; }
+    const columns = [...inner.matchAll(/<col\b([^>]*?)\/?>/g)].map((m) => {
+      const shares = [...m[1].matchAll(/w-\[(\d+(?:\.\d+)?)%\]|width:\s*["'`](\d+(?:\.\d+)?)%/g)];
+      const last = shares[shares.length - 1];
+      return last ? Number(last[1] ?? last[2]) : Number.NaN;
+    });
+    const after = source.slice(group.index + group[0].length);
+    const headEnd = after.search(/<\/thead>/);
+    if (columns.length === 0 || columns.some(Number.isNaN) || headEnd < 0 || headEnd > 12_000) { skipped += 1; continue; }
+    const head = after.slice(0, headEnd).replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+    const rowClassName = [...head.matchAll(/<(?:thead|tr)\b((?:[^>"{]|"[^"]*"|\{[^}]*\})*)>/g)].map((m) => classOf(m[1])).join(" ");
+
+    let headings: HeadingTable["headings"] = [];
+    const cell = /<(th|SortableTh)\b((?:[^>"'`{]|"[^"]*"|'[^']*'|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*?)(\/>|>([\s\S]*?)<\/\1>)/g;
+    for (const m of head.matchAll(cell)) {
+      const label = /label="([^"]+)"/.exec(m[2])?.[1];
+      const body = m[4] ?? "";
+      // A tick box, or anything worked out at run time, has no word to judge.
+      const text = label ?? (/<input|<button|\{/.test(body) ? "" : body.replace(/<[^>]+>/g, " ").replace(/&\w+;/g, " "));
+      headings.push({
+        className: `${m[1] === "SortableTh" ? "px-3 " : ""}${classOf(m[2])}`,
+        sortable: m[1] === "SortableTh" && /sortKey/.test(m[2]),
+        text: text.replace(/\s+/g, " ").trim(),
+      });
+    }
+    // Headings written as a list: ["Rep", "Area"].map((label) => <th …>{label}</th>).
+    if (headings.length === 1 && columns.length > 1) {
+      const list = /\[((?:\s*["'][^"'\n]*["']\s*,?)+)\s*\](?:\s*as const)?\s*\)?\s*\.map/.exec(head);
+      const labels = list ? [...list[1].matchAll(/["']([^"'\n]*)["']/g)].map((x) => x[1]) : [];
+      if (labels.length === columns.length) headings = labels.map((text) => ({ ...headings[0], text }));
+    }
+    if (headings.length !== columns.length) { skipped += 1; continue; }
+    const before = source.slice(0, group.index);
+    const from = /@(?:min-)?\[(\d+(?:\.\d+)?)(rem|px)\]:table\b/.exec(before.slice(before.lastIndexOf("<table")));
+    const widthPx = Math.max(TABLE_WIDTH_PX, from ? Number(from[1]) * (from[2] === "rem" ? 16 : 1) : 0);
+    tables.push({ columns, headings, line: before.split("\n").length, rowClassName, widthPx });
+  }
+  return { skipped, tables };
+}
+
+/** The headings of one table that a 1280px screen would cut inside a word. */
+export function cutHeadings(table: HeadingTable): { givesPx: number; needsPercent: number; needsPx: number; text: string }[] {
+  const total = table.columns.reduce((sum, share) => sum + share, 0);
+  return table.headings.flatMap((heading, index) => {
+    const needsPx = headingNeedsPx(heading, table.rowClassName);
+    const givesPx = (table.columns[index] / total) * table.widthPx;
+    if (givesPx >= needsPx) return [];
+    return [{ givesPx: Math.floor(givesPx), needsPercent: Math.ceil((needsPx / table.widthPx) * 200) / 2, needsPx, text: heading.text }];
+  });
+}

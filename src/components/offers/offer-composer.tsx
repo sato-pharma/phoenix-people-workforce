@@ -2017,9 +2017,9 @@ export function OfferComposer({
                 scroll, however many controls a row grows. */}
             {/* "Sent by" (owner, 2026-11-10) took its width from Candidate, Title and Package, which wrap. */}
             <colgroup>
-              <col className="w-[21%]" />
+              <col className="w-[19%]" />
               <col className="w-[13%]" />
-              <col className="w-[11%]" />
+              <col className="w-[13%]" />
               <col className="w-[11%]" />
               <col className="w-[11%]" />
               <col className="w-[13%]" />

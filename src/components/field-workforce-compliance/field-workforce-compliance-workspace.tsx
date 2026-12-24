@@ -1236,10 +1236,10 @@ function ReviewQueue({
             <col className="w-[14%]" />
             <col className="w-[9%]" />
             <col className="w-[12%]" />
-            <col className="w-[9%]" />
+            <col className="w-[12%]" />
             <col className="w-[19%]" />
             <col className="w-[14%]" />
-            <col className="w-[23%]" />
+            <col className="w-[20%]" />
           </colgroup>
           <thead className="sticky top-0 z-10 bg-slate-50 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
             <tr>
@@ -1432,13 +1432,13 @@ function MonthlySummaryTable({
             <PortalDesktopTable
               cols={
                 <colgroup>
-                  <col className="w-[18%]" />
-                  <col className="w-[13%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[17%]" />
+                  <col className="w-[17.5%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[13.5%]" />
+                  <col className="w-[15%]" />
                   <col className="w-[12%]" />
                   <col className="w-[14%]" />
-                  <col className="w-[18%]" />
+                  <col className="w-[16%]" />
                 </colgroup>
               }
             >
@@ -1571,8 +1571,8 @@ function ScorecardTable({ scorecards, title }: { scorecards: FieldWorkforceGroup
         */}
         <table className="w-full table-fixed text-left text-sm">
           <colgroup>
-            <col className="w-[22%]" />
-            <col className="w-[13%]" />
+            <col className="w-[21.5%]" />
+            <col className="w-[13.5%]" />
             <col className="w-[16%]" />
             <col className="w-[17%]" />
             <col className="w-[17%]" />
@@ -2008,8 +2008,10 @@ function RecommendationRows({
           decision select rightwards, which is the entire point of this screen, was off the
           right edge; an HR reviewer had to scroll to reach the control she came here to use.
 
-          Merged, not shrunk. Eleven columns become seven, and nothing is dropped:
+          Merged, not shrunk. Eleven columns become six, and nothing is dropped:
             * Days is the count of the dates beside it -> folded into the Dates cell.
+            * Severity is how strong the recommendation is -> a badge above its sentence. As a
+              column of its own at 8% its heading broke inside the word ("SEVERI / TY").
             * Decision, Reason, HR Note and Save are one act, not four -> one "HR decision"
               cell with the three controls stacked and the Save button under them.
           Those three controls were a fixed `w-64` (256px each, 768px between them) and are
@@ -2019,13 +2021,12 @@ function RecommendationRows({
         */}
         <table className="w-full table-fixed text-left text-sm">
           <colgroup>
-            <col className="w-[13%]" />
+            <col className="w-[15.5%]" />
             <col className="w-[14%]" />
-            <col className="w-[10%]" />
-            <col className="w-[14%]" />
-            <col className="w-[17%]" />
-            <col className="w-[8%]" />
-            <col className="w-[24%]" />
+            <col className="w-[12.5%]" />
+            <col className="w-[14.5%]" />
+            <col className="w-[20.5%]" />
+            <col className="w-[23%]" />
           </colgroup>
           <thead className="sticky top-0 z-10 bg-slate-50 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
             <tr>
@@ -2034,7 +2035,6 @@ function RecommendationRows({
               <th className="break-words px-4 py-3">Source</th>
               <th className="break-words px-4 py-3">Coverage / Amount</th>
               <th className="break-words px-4 py-3">Recommendation</th>
-              <th className="break-words px-4 py-3">Severity</th>
               <th className="break-words px-4 py-3">HR decision</th>
             </tr>
           </thead>
@@ -2058,8 +2058,10 @@ function RecommendationRows({
                     <p className="break-words">{coverageLabel(recommendation.existingCoverageStatus)}</p>
                     <p className="mt-1 break-words text-xs text-slate-500">Amount: {recommendation.estimatedAmount === null ? "Requires payroll calculation" : formatNumber(recommendation.estimatedAmount)}</p>
                   </td>
-                  <td className="break-words px-4 py-3 leading-6">{recommendation.recommendation}</td>
-                  <td className="px-4 py-3">{severityBadge(recommendation.severity)}</td>
+                  <td className="break-words px-4 py-3 leading-6">
+                    <div className="mb-1">{severityBadge(recommendation.severity)}</div>
+                    {recommendation.recommendation}
+                  </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-col gap-2">
                       {decisionSelect(recommendation, "w-full")}
@@ -2153,14 +2155,14 @@ function FinalActionsTable({
         */}
         <table className="w-full table-fixed text-left text-sm">
           <colgroup>
-            <col className="w-[15%]" />
+            <col className="w-[14.5%]" />
             <col className="w-[11%]" />
-            <col className="w-[15%]" />
-            <col className="w-[10%]" />
             <col className="w-[14%]" />
+            <col className="w-[11.5%]" />
+            <col className="w-[12.5%]" />
             <col className="w-[14%]" />
             <col className="w-[12%]" />
-            <col className="w-[9%]" />
+            <col className="w-[10.5%]" />
           </colgroup>
           <thead className="sticky top-0 z-10 bg-slate-50 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
             <tr>

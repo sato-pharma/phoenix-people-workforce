@@ -417,8 +417,8 @@ export function EmployeeDayReport({
                     <col className="w-[22%]" />
                     <col className="w-[11%]" />
                     <col className="w-[18%]" />
-                    <col className="w-[28%]" />
-                    <col className="w-[10%]" />
+                    <col className="w-[27%]" />
+                    <col className="w-[11%]" />
                   </colgroup>
                   <thead className={portalStackingHeadClassName}>
                     <tr className="border-b border-slate-200 text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">

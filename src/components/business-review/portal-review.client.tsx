@@ -535,8 +535,8 @@ export function BusinessReviewPortal({
                   <PortalDesktopTable
                     cols={
                       <colgroup>
-                        <col className="w-[15%]" />
-                        <col className="w-[14%]" />
+                        <col className="w-[14.5%]" />
+                        <col className="w-[14.5%]" />
                         <col className="w-[12%]" />
                         <col className="w-[12%]" />
                         <col className="w-[9%]" />
@@ -626,15 +626,15 @@ export function BusinessReviewPortal({
                   <PortalDesktopTable
                     cols={
                       <colgroup>
-                        <col className="w-[16%]" />
+                        <col className="w-[15%]" />
                         {showLines ? <col className="w-[8%]" /> : null}
-                        <col className="w-[11%]" />
+                        <col className="w-[14.5%]" />
                         <col className="w-[8%]" />
                         <col className="w-[8%]" />
-                        <col className="w-[11%]" />
-                        <col className="w-[11%]" />
+                        <col className="w-[10.5%]" />
+                        <col className="w-[10.5%]" />
                         <col className="w-[7%]" />
-                        <col className="w-[10%]" />
+                        <col className="w-[8.5%]" />
                         <col className="w-[10%]" />
                       </colgroup>
                     }
@@ -839,9 +839,9 @@ export function BusinessReviewPortal({
                   <PortalDesktopTable
                     cols={
                       <colgroup>
-                        <col className="w-[22%]" />
+                        <col className="w-[21.5%]" />
                         {showLines ? <col className="w-[10%]" /> : null}
-                        <col className="w-[14%]" />
+                        <col className="w-[14.5%]" />
                         <col className="w-[14%]" />
                         <col className="w-[14%]" />
                         <col className="w-[14%]" />
@@ -910,14 +910,14 @@ export function BusinessReviewPortal({
                 <PortalDesktopTable
                   cols={
                     <colgroup>
-                      <col className="w-[16%]" />
+                      <col className="w-[15%]" />
                       {showLines ? <col className="w-[9%]" /> : null}
                       <col className="w-[14%]" />
-                      <col className="w-[13%]" />
+                      <col className="w-[14.5%]" />
                       <col className="w-[12%]" />
                       <col className="w-[12%]" />
                       <col className="w-[12%]" />
-                      <col className="w-[12%]" />
+                      <col className="w-[11.5%]" />
                     </colgroup>
                   }
                 >

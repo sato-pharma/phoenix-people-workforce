@@ -194,9 +194,16 @@ function noWordBreaksTests() {
     }
   }
   // The browser will not break between a hyphen and a digit, so the code offers its own breaks.
-  assert.match(code, /-<wbr \/>/, "HEADLINE: the error code may wrap after each hyphen, never mid-token");
+  assert.match(code, /return <BreakableCode value=\{incidentCodeAndRef\(row\)\} \/>;/, "the code and reference are printed with their break points");
+  assert.equal((code.match(/<BreakableCode value=\{row\.moduleLabel\} \/>/g) ?? []).length, 2, "and so is a module's name, which can be one long joined word");
+  const breakable = readFileSync("src/components/ui/breakable-code.tsx", "utf8");
+  assert.match(
+    breakable,
+    /split\(\/\(\?<=\[-_\/\.\]\)\/\)[\s\S]*\{piece\}\s*\{index < pieces\.length - 1 \? <wbr \/> : null\}/,
+    "HEADLINE: the error code may wrap after each hyphen, never mid-token",
+  );
   assert.equal((code.match(/<CodeAndRef row=\{row\} \/>/g) ?? []).length, 3, "the wide cell, the merged cell and the card all use it");
-  assert.doesNotMatch(code, /\{incidentCodeAndRef\(row\)\}/, "no code cell prints the code without its break points");
+  assert.doesNotMatch(code, />\s*\{incidentCodeAndRef\(row\)\}/, "no code cell prints the code without its break points");
 }
 
 function clientBoundaryTests() {

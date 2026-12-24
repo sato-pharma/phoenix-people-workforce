@@ -738,10 +738,10 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
               cols={
                 <colgroup>
                   <col className="w-[22%]" />
-                  <col className="w-[24%]" />
+                  <col className="w-[23%]" />
                   <col className="w-[20%]" />
                   <col className="w-[22%]" />
-                  <col className="w-[12%]" />
+                  <col className="w-[13%]" />
                 </colgroup>
               }
             >

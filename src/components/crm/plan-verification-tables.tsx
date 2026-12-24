@@ -268,9 +268,9 @@ export function PlanListTable({
             className="text-xs"
             cols={
               <colgroup>
-                <col className="w-[22%]" />
+                <col className="w-[19%]" />
                 <col className="w-[16%]" />
-                <col className="w-[10%]" />
+                <col className="w-[13%]" />
                 <col className="w-[13%]" />
                 <col className="w-[15%]" />
                 <col className="w-[24%]" />
@@ -689,16 +689,16 @@ export function PlanDoctorsTable({
                 {kind === "weekly" ? (
                   <>
                     <col className="w-[9%]" />
-                    <col className="w-[8%]" />
+                    <col className="w-[9%]" />
                   </>
                 ) : (
                   <col className="w-[13%]" />
                 )}
                 <col className="w-[20%]" />
-                <col className="w-[8%]" />
+                <col className="w-[10.5%]" />
                 <col className="w-[15%]" />
                 <col className="w-[13%]" />
-                <col className="w-[27%]" />
+                <col className="w-[23.5%]" />
               </colgroup>
             }
           >

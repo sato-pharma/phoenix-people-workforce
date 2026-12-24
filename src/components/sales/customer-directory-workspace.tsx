@@ -242,11 +242,11 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
                   included: a figure that splits across two lines reads as two figures. */}
               <table className="w-full table-fixed text-sm">
                 <colgroup>
-                  <col className="w-[43%] md:w-[17%] lg:w-[17%]" />
-                  <col className="hidden md:table-column md:w-[13%] lg:w-[15%]" />
-                  <col className="hidden md:table-column md:w-[12%] lg:w-[13%]" />
-                  <col className="hidden md:table-column md:w-[12%] lg:w-[11%]" />
-                  <col className="hidden md:table-column md:w-[12%] lg:w-[13%]" />
+                  <col className="w-[43%] md:w-[16.5%] lg:w-[17%]" />
+                  <col className="hidden md:table-column md:w-[12%] lg:w-[14%]" />
+                  <col className="hidden md:table-column md:w-[14%] lg:w-[14%]" />
+                  <col className="hidden md:table-column md:w-[11%] lg:w-[11%]" />
+                  <col className="hidden md:table-column md:w-[12.5%] lg:w-[13%]" />
                   <col className="hidden md:table-column md:w-[10%] lg:w-[10%]" />
                   <col className="w-[29%] md:w-[13%] lg:w-[13%]" />
                   {/* The View link cannot shrink below about 75px, so the action column keeps a

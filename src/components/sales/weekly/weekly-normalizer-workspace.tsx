@@ -585,8 +585,8 @@ export function WeeklyNormalizerWorkspace({
                           <col className="w-[24%]" />
                           <col className="w-[9%]" />
                           <col className="w-[11%]" />
-                          <col className="w-[30%]" />
-                          <col className="w-[10%]" />
+                          <col className="w-[29%]" />
+                          <col className="w-[11%]" />
                         </colgroup>
                         <thead className="bg-slate-100"><tr>{["Raw code", "Raw name", "Rows", "Net units", "Phoenix product", "Confidence"].map((h) => <th className="px-3 py-2 text-left font-semibold text-slate-600" key={h}>{h}</th>)}</tr></thead>
                         <tbody>
@@ -651,9 +651,9 @@ export function WeeklyNormalizerWorkspace({
                           <col className="w-[17%]" />
                           <col className="w-[9%]" />
                           <col className="w-[11%]" />
-                          <col className="w-[20%]" />
-                          <col className="w-[20%]" />
-                          <col className="w-[10%]" />
+                          <col className="w-[19.5%]" />
+                          <col className="w-[19.5%]" />
+                          <col className="w-[11%]" />
                         </colgroup>
                         <thead className="bg-slate-100"><tr>{["Branch", "Name", "Source", "Volume", "Phoenix region", "Area (optional)", "Confidence"].map((h) => <th className="px-3 py-2 text-left font-semibold text-slate-600" key={h}>{h}</th>)}</tr></thead>
                         <tbody>

@@ -775,14 +775,14 @@ export function ClosingPerformanceReviewWorkspace({
               width most of these are read at. The colgroup owns it now. */}
           <table className="w-full table-fixed border-collapse">
             <colgroup>
-              <col className="w-[6%]" />
-              <col className="w-[14%]" />
-              <col className="w-[16%]" />
-              <col className="w-[13%]" />
-              <col className="w-[16%]" />
-              <col className="w-[12%]" />
-              <col className="w-[12%]" />
+              <col className="w-[8%]" />
+              <col className="w-[12.5%]" />
+              <col className="w-[15%]" />
+              <col className="w-[12.5%]" />
+              <col className="w-[15%]" />
               <col className="w-[11%]" />
+              <col className="w-[11%]" />
+              <col className="w-[15%]" />
             </colgroup>
             <thead className="border-b border-slate-200 bg-slate-50/80">
               <tr>

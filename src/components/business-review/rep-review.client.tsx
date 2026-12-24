@@ -344,9 +344,9 @@ export function RepBusinessReview({
             <PortalDesktopTable
               cols={
                 <colgroup>
-                  <col className="w-[24%]" />
+                  <col className="w-[23.5%]" />
                   <col className="w-[16%]" />
-                  <col className="w-[14%]" />
+                  <col className="w-[14.5%]" />
                   <col className="w-[16%]" />
                   <col className="w-[16%]" />
                   <col className="w-[14%]" />

@@ -967,11 +967,11 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
                   <colgroup>
                     <col className="w-[14%]" />
                     <col className="w-[15%]" />
-                    <col className="w-[8%]" />
+                    <col className="w-[11.5%]" />
                     <col className="w-[14%]" />
                     <col className="w-[12%]" />
                     <col className="w-[14%]" />
-                    <col className="w-[23%]" />
+                    <col className="w-[19.5%]" />
                   </colgroup>
                   <thead className="bg-slate-50 text-phx-sm font-bold uppercase tracking-[0.10em] text-slate-500">
                     <tr>

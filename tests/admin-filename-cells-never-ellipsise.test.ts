@@ -65,7 +65,7 @@ export function runAdminFilenameCellsNeverEllipsiseTests() {
 
   // ── 2. the distributor import batch File column ────────────────────────────────────────────
   const salesImport = stripComments(readFileSync(SALES_IMPORT, "utf8"));
-  const salesCell = salesImport.match(/<p className="([^"]*)">\{batch\.fileName\}<\/p>/);
+  const salesCell = salesImport.match(/<p className="([^"]*)"><BreakableCode value=\{batch\.fileName\} \/><\/p>/);
   assert.ok(
     salesCell,
     `${SALES_IMPORT}: the batch table no longer renders {batch.fileName} in a <p> with a literal ` +
