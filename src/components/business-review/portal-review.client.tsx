@@ -626,28 +626,24 @@ export function BusinessReviewPortal({
                   <PortalDesktopTable
                     cols={
                       <colgroup>
+                        <col className="w-[15.5%]" />
+                        <col className="w-[14.5%]" />
+                        <col className="w-[10%]" />
+                        <col className="w-[9.5%]" />
+                        <col className="w-[13.5%]" />
+                        <col className="w-[8%]" />
                         <col className="w-[11.5%]" />
-                        {showLines ? <col className="w-[7.5%]" /> : null}
-                        <col className="w-[12.5%]" />
-                        <col className="w-[9%]" />
-                        <col className="w-[8.2%]" />
-                        <col className="w-[10.5%]" />
-                        <col className="w-[10.5%]" />
-                        <col className="w-[7.2%]" />
-                        <col className="w-[10.1%]" />
-                        <col className="w-[13%]" />
+                        <col className="w-[17.5%]" />
                       </colgroup>
                     }
                   >
                     <thead>
                       <tr className={HEAD}>
                         <th className={TH}>District manager</th>
-                        {showLines ? <th className={TH}>Line</th> : null}
                         <th className={TH}>Achievement</th>
                         <th className={TH}>Band</th>
                         <th className={THR}>Payout</th>
                         <th className={THR}>Sales</th>
-                        <th className={THR}>Target</th>
                         <th className={THR}>Areas</th>
                         <th className={THR}>Visits/mo</th>
                         <th className={THR}>AM · PM · Pharmacies</th>
@@ -663,8 +659,8 @@ export function BusinessReviewPortal({
                                 <Tag tone="slate">Vacant</Tag>
                               </span>
                             ) : null}
+                            {showLines && row.line ? <span className="mt-0.5 block text-xs font-semibold text-slate-500">{row.line}</span> : null}
                           </td>
-                          {showLines ? <td className={cn(TD, "text-xs text-slate-500")}>{row.line}</td> : null}
                           <td className={TD}>
                             <Ach value={row.allProducts.ach} />
                           </td>
@@ -672,8 +668,10 @@ export function BusinessReviewPortal({
                             <Band band={row.band} />
                           </td>
                           <td className={cn(TDR, "font-black")}>{row.payoutPct > 0 ? `${row.payoutPct.toFixed(0)}%` : "—"}</td>
-                          <td className={TDR}>{egp(row.allProducts.sales)}</td>
-                          <td className={cn(TDR, "text-slate-500")}>{egp(row.allProducts.target)}</td>
+                          <td className={TDR}>
+                            {egp(row.allProducts.sales)}
+                            <span className="block text-xs text-slate-500">of {egp(row.allProducts.target)}</span>
+                          </td>
                           <td className={TDR}>{num(row.areas.length)}</td>
                           <td className={TDR}>{numOrNA(row.visitsAvgPerMonth, visitsOf(row))}</td>
                           <td className={TDR}>{splitOrNA(row, visitsOf(row))}</td>
@@ -740,31 +738,23 @@ export function BusinessReviewPortal({
                 <PortalDesktopTable
                   cols={
                     <colgroup>
-                      <col className="w-[13%]" />
-                      {showLines ? <col className="w-[8%]" /> : null}
-                      <col className="w-[11%]" />
+                      <col className="w-[15.5%]" />
                       <col className="w-[12.5%]" />
                       <col className="w-[9%]" />
-                      <col className="w-[8.2%]" />
-                      <col className="w-[10.5%]" />
-                      <col className="w-[10.5%]" />
-                      {keyProducts.length > 0 ? <col className="w-[16.3%]" /> : null}
-                      <col className="w-[9%]" />
+                      <col className="w-[8.3%]" />
+                      <col className="w-[11.7%]" />
+                      {keyProducts.length > 0 ? <col className="w-[43%]" /> : null}
                     </colgroup>
                   }
                 >
                   <thead>
                     <tr className={HEAD}>
                       <th className={TH}>Area</th>
-                      {showLines ? <th className={TH}>Line</th> : null}
-                      <th className={TH}>District</th>
                       <th className={TH}>Achievement</th>
                       <th className={TH}>Band</th>
                       <th className={THR}>Payout</th>
                       <th className={THR}>Sales</th>
-                      <th className={THR}>Target</th>
                       {keyProducts.length > 0 ? <th className={TH}>Per product</th> : null}
-                      <th className={TH}>Flag</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -772,22 +762,28 @@ export function BusinessReviewPortal({
                       <tr className={cn(ROW, (row.allProducts.ach ?? 0) >= 90 && !row.vacant && "bg-emerald-50/40")} key={areaKey(row)}>
                         <td className={cn(TD, "font-black")}>
                           {row.area}
-                          {row.vacant ? (
-                            <span className="ml-2 inline-flex">
-                              <Tag tone="slate">Vacant</Tag>
+                          <span className="mt-0.5 block text-xs font-semibold text-slate-500">
+                            {showLines && row.line ? `${row.line} · ` : ""}
+                            {row.dm}
+                          </span>
+                          {row.vacant || row.hasReturns || (!row.hasTarget && row.ungradeable) ? (
+                            <span className="mt-1 flex flex-wrap gap-1">
+                              {row.vacant ? <Tag tone="slate">Vacant</Tag> : null}
+                              {row.hasReturns ? <Tag tone="rose">Returns</Tag> : null}
+                              {!row.hasTarget && row.ungradeable ? <Tag tone="slate">No target</Tag> : null}
                             </span>
                           ) : null}
                         </td>
-                        {showLines ? <td className={cn(TD, "text-xs text-slate-500")}>{row.line}</td> : null}
-                        <td className={cn(TD, "text-xs text-slate-500")}>{row.dm}</td>
                         <td className={TD}>
                           <Ach value={row.allProducts.ach} />
                         </td>
                         <td className={TD}>{row.vacant ? <span className="text-xs text-slate-400">—</span> : <Band band={row.band} />}</td>
                         <td className={cn(TDR, "font-black")}>{row.vacant || row.payoutPct <= 0 ? "—" : `${row.payoutPct.toFixed(0)}%`}</td>
-                        <td className={TDR}>{egp(row.allProducts.sales)}</td>
-                        <td className={cn(TDR, "text-slate-500")}>{egp(row.allProducts.target)}</td>
-                        {/* One cell, every product named: a column each gave CNS fifteen columns of about 10px. */}
+                        <td className={TDR}>
+                          {egp(row.allProducts.sales)}
+                          <span className="block text-xs text-slate-500">of {egp(row.allProducts.target)}</span>
+                        </td>
+                        {/* One wide cell, every product named: a column each gave CNS fifteen columns of about 10px. */}
                         {keyProducts.length > 0 ? (
                           <td className={TD}>
                             <span className="flex flex-wrap gap-x-3 gap-y-0.5">
@@ -799,12 +795,6 @@ export function BusinessReviewPortal({
                             </span>
                           </td>
                         ) : null}
-                        <td className={TD}>
-                          <span className="flex gap-1">
-                            {row.hasReturns ? <Tag tone="rose">Returns</Tag> : null}
-                            {!row.hasTarget && row.ungradeable ? <Tag tone="slate">No target</Tag> : null}
-                          </span>
-                        </td>
                       </tr>
                     ))}
                   </tbody>

@@ -243,7 +243,7 @@ function SortableHeader({
       className="cursor-pointer select-none border-b border-r border-slate-100 px-2 py-2.5 transition hover:bg-slate-100"
       onClick={() => onSort(sortKey)}
     >
-      <span className="inline-flex flex-wrap items-center gap-1">
+      <span className="inline-flex flex-wrap items-center justify-center gap-1">
         {children}
         {active ? (
           direction === "asc" ? (
