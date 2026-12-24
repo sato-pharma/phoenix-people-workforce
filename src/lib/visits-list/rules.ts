@@ -28,6 +28,7 @@ import { addDaysIso } from "@/lib/crm/dates";
 import { cairoWallClock } from "@/lib/format/cairo-zone";
 import { monthEndOf, monthStartOf, VISIT_DAY_CUTOFF_HOURS } from "@/lib/phoenix-crm/calendar";
 import { FAR_VISIT_REJECTED_LABEL } from "@/lib/phoenix-crm/far-visit-safeguards";
+import { isNoonStandIn } from "@/lib/phoenix-crm/missed-records";
 import { ARCHIVE_HISTORY_LABEL, kpiHoldBackOf, visitCountsAsVisit, type visitCountsInKpi } from "@/lib/phoenix-crm/unplanned-rules";
 import { phoenixVisitKindLabel } from "@/lib/phoenix-crm/visit-kind-labels";
 import { isVisitNextStep, isVisitObjection, visitNextStepLabel, visitObjectionLabel } from "@/lib/phoenix-crm/visit-outcome";
@@ -262,8 +263,9 @@ export function shapeVisitsReportRow(source: VisitsReportSource): VisitsReportRo
     products: (source.products ?? []).filter((entry) => typeof entry === "string" && entry.trim()).join(", "),
     speciality: clean(source.speciality),
     standing: visitStanding(source.count),
-    // A visit copied from the old CRM carries that day's midnight as its instant, not a clock anybody read: no time.
-    time: source.copiedFromOldCrm ? "" : cairoClock(source.capturedAt),
+    // No time where nobody read a clock: a visit copied from the old CRM carries that day's midnight, and one the
+    // Super Admin entered without a time carries noon.
+    time: source.copiedFromOldCrm || isNoonStandIn(source.capturedAt) ? "" : cairoClock(source.capturedAt),
     visit: joinParts([kind, source.count.isUnplanned ? "off plan" : null], " · "),
     weekday: weekdayOf(source.visitDate),
     withWhom: joinParts([source.repName, ...source.companions], ", "),
@@ -272,7 +274,7 @@ export function shapeVisitsReportRow(source: VisitsReportSource): VisitsReportRo
 
 /**
  * Where a row sits inside its visit day. The day turns over at 02:00 Cairo (calendar.ts), so a clock
- * before that is the END of the day, after 23:59; a row with no time (a copied visit) comes last, AM before PM
+ * before that is the END of the day, after 23:59; a row with no time comes last, AM before PM
  * before Pharmacy.
  */
 function orderInDay({ list, time }: Pick<VisitsReportRow, "list" | "time">): string {

@@ -30,10 +30,10 @@
  * dependency and no image weight.
  */
 
-import { COMPANY_MAIL_DOMAIN } from "@/lib/new-hire-mailbox/address";
 import { loadPuppeteer, resolveChromiumPath, type ChromiumPage } from "@/lib/pdf/chromium";
 import { assertRobotDriverAllowedHere } from "@/lib/platform/robot-service";
 import { CONSOLE_VIEWPORT } from "@/lib/turbify/click-delivery";
+import { MAILBOX_LIST_URL, readAllMailboxes } from "@/lib/turbify/mailbox-list";
 // The exactly-one-row rule is stated ONCE for the whole Turbify console, in the shared resolver,
 // so the revocation driver and the provisioning driver cannot drift into two different ideas of
 // when it is safe to click a row action.
@@ -46,13 +46,10 @@ import {
   type ConsoleMailboxRow,
 } from "@/lib/turbify/resolve";
 
-import { NothingToResetError, type RobotStepResult, type TurbifyConsoleDriver } from "./driver";
+import { NothingToResetError, type RobotStepResult, type TurbifyListingDriver } from "./driver";
 
 /** The console's own sign-in page. Confirmed to redirect here from ecp.turbify.com. */
 const LOGIN_URL = "https://login.turbify.com/login?.done=https%3A%2F%2Fecp.turbify.com%2F";
-
-/** The account list. Loaded afresh for every mailbox, because only the first search on a page filters. */
-const MAILBOX_LIST_URL = `https://ecp.turbify.com/${COMPANY_MAIL_DOMAIN}`;
 
 /** Read from the live page on 2026-09-24. These are real. */
 const LOGIN_SELECTORS = {
@@ -192,7 +189,7 @@ type ConsolePage = ChromiumPage & {
    * the template-literal layers and arrives changed — one lost backslash turned `/\s+/g` into
    * `/s+/g` and made the console's "Email user" button read "Email u er" for an hour.
    */
-  evaluate: <T>(fn: () => T) => Promise<T>;
+  evaluate: <T, A extends unknown[] = []>(fn: (...args: A) => T, ...args: A) => Promise<T>;
   url: () => string;
 };
 
@@ -342,7 +339,7 @@ export async function resetMailboxPassword(
  * Throws before launching anything when the selectors are uncalibrated or the credential is
  * missing — both are configuration failures, and failing early costs nothing.
  */
-export async function createTurbifyConsoleDriver(): Promise<TurbifyConsoleDriver> {
+export async function createTurbifyConsoleDriver(): Promise<TurbifyListingDriver> {
   // FIRST, before anything else is read or launched (audit REC-075): once PHOENIX_ROBOT_SERVICE_URL is
   // set, a robot browser opens on the robot service and nowhere else. src/lib/platform/robot-service.ts.
   assertRobotDriverAllowedHere();
@@ -416,6 +413,8 @@ export async function createTurbifyConsoleDriver(): Promise<TurbifyConsoleDriver
         );
       });
     },
+
+    listMailboxes: () => readAllMailboxes(page),
 
     resetPassword: (address: string) => resetMailboxPassword(page, address),
 

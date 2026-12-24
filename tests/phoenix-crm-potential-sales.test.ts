@@ -9,6 +9,7 @@ import {
   brickMonths,
   buildPotentialSales,
   CODE_NEEDS_BRICK,
+  filedCodePairs,
   groupByBrick,
   NEVER_COUNTED,
   officeCellKey,
@@ -127,8 +128,34 @@ function theCodes() {
   assert.equal(salesPair("EP-PHS", "1234"), null);
   assert.equal(salesPair("EP-PHS", "1234", "BR-1")?.brickId, "BR-1");
   assert.equal(salesPair("IS", "1234", "BR-1")?.brickId, null, "any other distributor ignores the brick");
+  // Zeros alone are no code. Typed to get past the box, they made fourteen pharmacies one shop (24 Dec 2026).
+  for (const zeros of ["0", "0000", " 00 "]) assert.equal(salesPair("PS", zeros), null, `"${zeros}" is no code`);
+  assert.deepEqual(typedCodePairs("ibn_sina", "0/428628").map((pair) => pair.codeKey), ["428628", "428628", "428628"], "the real code beside it still counts");
   // El Qema is never counted.
   assert.equal(salesPair("QM", "1234"), null);
+
+  // Owner, 24 Dec 2026: "Count all three Ibn Sina channels in Potential vs sales". A code FILED under one Ibn Sina channel
+  // (a marketing pharmacy, a direct-order venue, a CRM distributor link) reaches all three, as a typed one always did.
+  for (const channel of ["IS", "IS-S", "is-l"]) {
+    assert.deepEqual(filedCodePairs(channel, "0428628").map((pair) => [pair.distributorCode, pair.codeKey]), [["IS", "428628"], ["IS-S", "428628"], ["IS-L", "428628"]], `filed under ${channel}`);
+  }
+  assert.deepEqual(filedCodePairs("IS-T", "1").map((pair) => pair.distributorCode), ["IS-T"], "the tender channel is not one of the three");
+  assert.deepEqual(filedCodePairs("PS", "1").map((pair) => pair.distributorCode), ["PS"], "any other distributor is read as it is filed");
+  assert.deepEqual(filedCodePairs("EP-PHS", "1234"), [], "EP-PHS still needs its brick");
+  assert.equal(filedCodePairs("EP-PHS", "1234", "BR-1")[0].brickId, "BR-1");
+  assert.deepEqual(filedCodePairs("QM", "1234"), [], "El Qema is still never counted");
+  // The case it was found on: filed under IS, its boxes billed on IS-S. Three channels are one shop, each box counted once.
+  const [billedElsewhere] = build(
+    [customer("a", { Saginkgo: 5 })],
+    [link("a", "p1", [], { pairs: filedCodePairs("IS", "428628") })],
+    [row("IS-S", "428628", "SG001", 3, 300), row("IS", "428628", "SG001", 1, 100)],
+  );
+  assert.equal(billedElsewhere.products[0].months["2026-07"].boxes, 4, "3 on IS-S and 1 on IS are 4 boxes");
+  assert.equal(billedElsewhere.pharmacies.length, 1);
+  // Every filed code goes through that door; the one salesPair left in the loader is the Sato code typed on the link.
+  const codeLoader = stripComments(readFileSync("src/lib/phoenix-crm/server/potential-sales.ts", "utf8"));
+  assert.equal((codeLoader.match(/\bfiledCodePairs\(/g) ?? []).length, 4, "the CRM links, the marketing codes, the venue codes and the merged Sato codes");
+  assert.equal((codeLoader.match(/\bsalesPair\(/g) ?? []).length, 1, "a filed code read by salesPair alone is one channel again");
 
   // The two lists are the repo's own, never a second copy that drifts.
   assert.deepEqual([...CODE_NEEDS_BRICK].sort(), [...DISTRIBUTORS_WHOSE_CODE_IS_NOT_PROOF].sort());

@@ -17,9 +17,12 @@
  *   - The sales are the PUBLISHED Monthly Closing's own (`phx_closing_customer_products_for_pairs`), read through the
  *     distributor codes of the pharmacies the rep linked. A month that is not published for the customer's line is
  *     "not closed yet", never a zero.
+ *   - EVERYTHING THE PHARMACY BOUGHT, from every distributor and by direct order (owner, 24 Dec 2026): the other codes
+ *     Phoenix is certain are the same pharmacy are added to the ones it was linked by (`same-shop-rules.ts`).
  *   - ONE SHOP: links that share a code, or the same pharmacy, are one shop. Its boxes and value of a product are split
  *     between every customer linked to it, company-wide, by their prescriptions of that product. A customer with no
  *     prescription of a product takes none of it.
+ *   - An Ibn Sina code is one pharmacy on all three of its channels (IS, IS-S, IS-L), whichever one it is filed under.
  *   - A code that is not proof of a shop on its own (EP-PHS) counts only with its brick; El Qema (QM) never counts.
  *   - The CONTRIBUTION is the customer's share of the value sold in the areas his rep's seat held that month, over that
  *     seat's whole sales in the month (`phx_monthly_achievement`). No sales on the seat → no share, never 0%.
@@ -66,7 +69,7 @@ export const POTENTIAL_SALES_AUDIENCE =
 
 /** The one sentence that says what a target is. */
 export const TARGET_RULE_TEXT =
-  "Each prescription a month is a target of one box of that product, every month. The potential saved today stands for every month shown. A pharmacy shared by several customers is split between them by their prescriptions. In CNS the boxes are the pharmacy's own invoiced rows in the monthly closing; with the Office switch on, they also include its share of its area's Office boxes of that product, by its own sales of it.";
+  "Each prescription a month is a target of one box of that product, every month. The potential saved today stands for every month shown. A pharmacy shared by several customers is split between them by their prescriptions. A pharmacy's boxes are what it bought from every distributor and by direct order. In CNS the boxes are the pharmacy's own invoiced rows in the monthly closing; with the Office switch on, they also include its share of its area's Office boxes of that product, by its own sales of it.";
 
 // ── Codes ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -90,12 +93,15 @@ export function salesCodeKey(code: string): string {
   return code.replace(/\s+/g, "").toLowerCase().replace(/^0+(?=.)/, "");
 }
 
-/** A pair that may be read: a distributor and a code, a brick where the distributor needs one, never El Qema. */
+/**
+ * A pair that may be read: a distributor and a code, a brick where the distributor needs one, never El Qema. A code of
+ * zeros alone ("0", "0000", typed to get past the box) is no code: read as one, it made 14 pharmacies one shop.
+ */
 export function salesPair(distributorCode: unknown, code: unknown, brickId: unknown = null): SalesPair | null {
   const distributor = String(distributorCode ?? "").trim().toUpperCase();
   const key = salesCodeKey(String(code ?? ""));
   const brick = String(brickId ?? "").trim() || null;
-  if (!distributor || !key || !/[0-9]/.test(key) || NEVER_COUNTED.has(distributor)) return null;
+  if (!distributor || !key || !/[1-9]/.test(key) || NEVER_COUNTED.has(distributor)) return null;
   if (CODE_NEEDS_BRICK.has(distributor) && !brick) return null;
   return { distributorCode: distributor, codeKey: key, brickId: CODE_NEEDS_BRICK.has(distributor) ? brick : null };
 }
@@ -107,6 +113,21 @@ export function typedCodePairs(kind: keyof typeof TYPED_CODE_CHANNELS, raw: unkn
     .map((part) => part.trim())
     .filter(Boolean);
   return codes.flatMap((code) => TYPED_CODE_CHANNELS[kind].flatMap((distributor) => salesPair(distributor, code) ?? []));
+}
+
+/**
+ * The pairs of a code already filed under ONE distributor: a Phoenix CRM pharmacy's distributor link, a marketing
+ * pharmacy's mapped code, a direct-order venue's code. An Ibn Sina code is the same pharmacy on all three of its channels
+ * and is billed on whichever one the product ships through, so it is read on every one, as a typed code is (owner,
+ * 24 Dec 2026: "Count all three Ibn Sina channels in Potential vs sales"). Read on its own channel alone, a pharmacy
+ * filed under IS hid everything it bought on IS-S and IS-L. Every other distributor is read as it is filed; the tender
+ * channel (IS-T) is not one of the three.
+ */
+export function filedCodePairs(distributorCode: unknown, code: unknown, brickId: unknown = null): SalesPair[] {
+  const filed = salesPair(distributorCode, code, brickId);
+  if (!filed) return [];
+  const channels: readonly string[] = TYPED_CODE_CHANNELS.ibn_sina;
+  return channels.includes(filed.distributorCode) ? channels.map((channel) => ({ ...filed, distributorCode: channel })) : [filed];
 }
 
 /**

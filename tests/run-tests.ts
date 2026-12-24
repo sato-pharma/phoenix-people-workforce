@@ -250,6 +250,7 @@ import { runRecruitmentAnswerPlaceOptionsTests } from "./recruitment-answer-plac
 import { runRecruitmentRoleTabsTests } from "./recruitment-role-tabs.test.ts";
 import { runRecruitmentWorkspaceFiltersTests } from "./recruitment-workspace-filters.test.ts";
 import { runRecruitmentWorkspaceExcludeFiltersTests } from "./recruitment-workspace-exclude-filters.test.ts";
+import { runRecruitmentUniversityFilterTests } from "./recruitment-workspace-university-filter.test.ts";
 import { runRecruitmentRejectionReasonsTests } from "./recruitment-rejection-reasons.test.ts";
 import { runRecruitmentTaFenceTests } from "./recruitment-ta-fence.test.ts";
 import { runRecruitmentWorkspaceScreenTests } from "./recruitment-workspace-screen.test.ts";
@@ -2472,6 +2473,7 @@ import { runPhoenixCrmVisitReportTests } from "./phoenix-crm-visit-report.test.t
 import { runPhoenixCrmFarVisitWeekTests } from "./phoenix-crm-far-visit-week.test.ts";
 import { runPhoenixCrmCustomerPotentialTests } from "./phoenix-crm-customer-potential.test.ts";
 import { runPhoenixCrmPotentialSalesTests } from "./phoenix-crm-potential-sales.test.ts";
+import { runPhoenixCrmSameShopTests } from "./phoenix-crm-same-shop.test.ts";
 import { runPhoenixCrmApprovalPotentialTests } from "./phoenix-crm-approval-potential.test.ts";
 import { runDistributorShopLocationTests } from "./distributor-shop-location.test.ts";
 import { runPhoenixCrmVisitDetailEditTests } from "./phoenix-crm-visit-detail-edit.test.ts";
@@ -3370,6 +3372,7 @@ import { runNotificationDrainTwoInstancesTests } from "./notification-drain-two-
 import { runPermissionMatrixSharedVersionTests } from "./permission-matrix-shared-version.test.ts";
 import { runWorkerOnlyCronRoutesTests } from "./worker-only-cron-routes.test.ts";
 import { runMailboxRobotServiceTests } from "./mailbox-robot-service.test.ts";
+import { runMailboxListReaderTests, runMailboxWatchPassTests, runMailboxWatchRouteTests, runMailboxWatchTellingTests, runMailboxWatchWhoTests } from "./mailbox-watch.test.ts";
 import { runIntegrationDeadlinesTests } from "./integration-deadlines.test.ts";
 import { runErrorScreenshotIntakeTests } from "./error-screenshot-intake.test.ts";
 import { runErrorScreenPictureFilterTests } from "./error-screenshot-picture-filter.test.ts";
@@ -4301,6 +4304,7 @@ await runTest("recruitment role tabs", runRecruitmentRoleTabsTests);
 await runTest("recruitment answer place options", runRecruitmentAnswerPlaceOptionsTests);
 await runTest("recruitment workspace filters", runRecruitmentWorkspaceFiltersTests);
 await runTest("recruitment workspace hide filters (status, source, call result) and the page sweep", runRecruitmentWorkspaceExcludeFiltersTests);
+await runTest("recruitment workspace university filter: every spelling is one university", runRecruitmentUniversityFilterTests);
 await runTest("recruitment rejection reasons", runRecruitmentRejectionReasonsTests);
 await runTest("recruitment ta fence", runRecruitmentTaFenceTests);
 await runTest("recruitment workspace screen", runRecruitmentWorkspaceScreenTests);
@@ -9032,6 +9036,10 @@ await runTest(
 await runTest(
   "PHOENIX CRM: Potential vs sales (owner, 17 Dec 2026) — a customer's prescriptions a month of a product are its target in boxes, against what his linked pharmacies bought in the published closing; a shared pharmacy is split by prescriptions and a shared code is one shop; EP-PHS counts only with its brick and El Qema never; a pharmacy with no code is never 'did not buy' and an unpublished month has no figure; the contribution is the share of the rep's seat sales in its own areas, none when the seat sold nothing; in CNS a switch (off by default: the pharmacy's own invoiced rows) adds its share of its area's Office of that product, by its own sales of it, on this page only, and the Office is not read while it is off; reps read their own customers, the board's readers their scope, a test persona nothing",
   runPhoenixCrmPotentialSalesTests,
+);
+await runTest(
+  "PHOENIX CRM: Potential vs sales counts everything a linked pharmacy bought (owner, 24 Dec 2026) — every distributor and its direct orders, and only the codes that are certainly the same pharmacy",
+  runPhoenixCrmSameShopTests,
 );
 
 await runTest(
@@ -14226,6 +14234,11 @@ await runTest("petrol prices: the per-km rate that matches petrol 92, from the d
 await runTest("petrol prices: a new price is told once, to the Super Admin, never by email; the rate is never written; a missed notice goes out the next morning", runFuelPriceWatchTests);
 await runTest("petrol prices: the card on Outstation Policy counts three finished months of fuel really paid, and says when its price is old", runFuelPriceCardTests);
 await runTest("petrol prices: the daily job is guarded, scheduled and declared", runFuelPriceWiringTests);
+await runTest("the mailbox watch (24 Dec 2026) reads the whole Turbify list or nothing, and presses only the next-page button", runMailboxListReaderTests);
+await runTest("the mailbox watch: everybody who works here is watched, a joiner after 14 days, a leaver never", runMailboxWatchWhoTests);
+await runTest("the mailbox watch: the Super Admin is told once a week on Telegram, never by email, and a check that could not be made is never a clean answer", runMailboxWatchTellingTests);
+await runTest("the mailbox watch shares the leaver robot's one sign-in, and any failure turns the robots' heartbeat red", runMailboxWatchPassTests);
+await runTest("the mailbox watch's door: the secret first, never on the robot service, and only a list of company mailboxes", runMailboxWatchRouteTests);
 await runTest("the office scanner (23 Dec 2026): a scanned paper files itself only when the person and the paper are both certain, and every doubt is a question", runHiringScanInboxTests);
 await runTest("Source of Sales and weekly sales, the 23 Dec 2026 review: a deleted upload leaves the month's totals, a row with no readable date is filed under the sheet's month and said so, a weekly cell left off one sheet is never booked twice, a weekly upload counts only once its rows are in, a dead save never makes the retry a repeat, a locked closing is refused before anything is written, one sheet of a group is still recognised, a month-cycle is the first of its month, a name alone matches nobody, a switched-off customer row is never a candidate, and a weekly database failure is said in our words", runSosWeeklyReviewFixesTests);
 await runTest("dead links: a Head Office attendance day cell opens that person's day on the Fingerprint Report, a real page, and only for a viewer who can open it", runHeadOfficeAttendanceCellLinkTests);
