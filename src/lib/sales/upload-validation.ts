@@ -1,6 +1,7 @@
 import { describeCellCorrection, listRowLines } from "@/lib/sales/normalizer/row-messages";
 import type { NormalizeResult } from "@/lib/sales/normalizer/types";
 import { periodProseLabel } from "@/lib/sales/periods";
+import { findLargeReturns, largeReturnsFinding, type PriorMonthPurchases } from "@/lib/sales/upload-large-returns";
 import { plural } from "@/lib/format/plural";
 
 // ── Strict post-analyze validation ─────────────────────────────────────────────────────────────
@@ -39,6 +40,7 @@ export type ValidationFinding = {
   count: number; // affected rows / entities, or 1 for a batch-level finding
   sampleRows: number[]; // up to SAMPLE_LIMIT raw row numbers for drill-down
   sampleProducts?: string[]; // parallel to sampleRows — product label for each sampled row
+  entries?: { who: string; what: string }[]; // one line each, when the finding is about named customers
   fixHint?: string;
 };
 
@@ -74,6 +76,7 @@ export type ValidationContext = {
   resolvedPeriod?: string | null; // the single period this upload will be stored under
   existingBatchPeriods?: string[]; // periods already imported for THIS distributor
   priorPeriodTotals?: PriorPeriodTotals | null; // most recent earlier batch's totals (anomaly checks)
+  priorPurchases?: PriorMonthPurchases | null; // what the customers with a large return bought the month before
   detectorCrossCheck?: DistributorCrossCheck | null; // verify-against-pick cross-check (advisory warning)
 };
 
@@ -303,6 +306,10 @@ export function validateNormalizedUpload(result: NormalizeResult, ctx: Validatio
       });
     }
   }
+
+  // One large return, though, is named with its customer: a month's file can carry a whole order going back.
+  const largeReturns = largeReturnsFinding(findLargeReturns(coded), ctx.priorPurchases ?? null);
+  if (largeReturns) add(largeReturns);
 
   // Zero-quantity rows add nothing to sales and are harmless, so this is advisory (info) — it was pure
   // acknowledge-tax as a warning. A genuinely broken quantity COLUMN surfaces via all_zero_value_batch /

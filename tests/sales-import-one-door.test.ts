@@ -66,8 +66,10 @@ function testNoImportRunsTheRulesOnItsOwn() {
     [
       "src/lib/sales/import-epda-bonus-deduction.ts:summarizeEpdaBonusDeduction",
       "src/lib/sales/import-store-rules.ts:applyImportStoreRules",
+      // Reads the rows as they will be stored, to name a large return on Validate. Nothing it returns is stored.
+      "src/lib/sales/upload-large-returns.ts:findLargeReturns",
     ],
-    "only the door deducts on a write (the summary is the preview's read)",
+    "only the door deducts on a write (the summary and the large-returns warning are the preview's reads)",
   );
   assert.deepEqual(callersOf("assertNotADuplicateUpload"), [], "only the door looks for the same workbook (through its seam)");
   assert.deepEqual(
