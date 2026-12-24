@@ -235,7 +235,7 @@ const KPI_FLAG_HINT: Record<KpiFlag, string> = {
   "below-am-target": "Verified morning calls came in under the AM target, judged on its own.",
   "below-pm-target": "Verified afternoon calls came in under the PM target, judged on its own.",
   "perfect-frequency": "100% frequency. Exact is the only pass, so this is the real thing.",
-  "below-coverage-floor": "Owner's floor, 2026-09-05: coverage should be no less than 95%.",
+  "below-coverage-floor": "Coverage should be no less than 95%.",
 };
 
 /**

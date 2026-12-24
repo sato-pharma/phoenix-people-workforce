@@ -39,6 +39,7 @@ import { CardSection, SectionHeading } from "./section-shell";
 import { CellHistorySection } from "./cell-history";
 import { formatPayrollDay, formatPayrollMoney, isPlaceholderReason, peopleCount } from "./format";
 import { phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { datesInWords } from "@/lib/format/cairo-datetime";
 import { humanizeCode } from "@/lib/format/code-label";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
@@ -1060,7 +1061,7 @@ export function RecommendationStep({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-black tracking-tight text-slate-900">{definition.title}</h3>
-          <p className="mt-0.5 text-sm text-slate-500">{definition.subtitle}</p>
+          <p className="mt-0.5 text-sm text-slate-500">{datesInWords(definition.subtitle)}</p>
           {/* The three Part-2 feeder steps cover DIFFERENT date ranges and used to
               say nothing about it, which makes a correct figure look wrong. */}
           {windowLabel ? (

@@ -7,6 +7,7 @@ import { AdminSectionHeader } from "@/components/admin/admin-design-system";
 import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { Switch } from "@/components/ui/switch";
 import { phoenixRoles, type PhoenixRole } from "@/lib/auth/permissions";
+import { datesInWords } from "@/lib/format/cairo-datetime";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import type { NotificationRoleKey } from "@/lib/notifications/role-recipients";
 
@@ -125,7 +126,7 @@ function NotificationPolicyCard({
             <BellRing className="h-4 w-4 text-phx-accent" />
             {policy.label}
           </h3>
-          <p className="mt-1 max-w-2xl text-sm text-phx-ink-soft">{policy.description}</p>
+          <p className="mt-1 max-w-2xl text-sm text-phx-ink-soft">{datesInWords(policy.description)}</p>
           {triggeredBy ? <p className="mt-1 text-xs font-semibold text-phx-ink-faint">Triggered by: {triggeredBy}</p> : null}
         </div>
         <div className="flex items-center gap-3 rounded-full border border-phx-line bg-phx-paper px-3 py-2">

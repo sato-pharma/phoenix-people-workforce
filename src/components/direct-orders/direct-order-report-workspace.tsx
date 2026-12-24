@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { DirectOrderStatusPill } from "@/components/direct-orders/direct-order-status-pill";
 import {
@@ -19,6 +19,7 @@ import {
 import { cairoDateTime, utcDate } from "@/lib/format/cairo-datetime";
 import { periodShortLabel } from "@/lib/sales/periods";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { cn } from "@/lib/utils";
 import { adminPanelHeaderClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
@@ -36,6 +37,8 @@ import { readFailureMessage } from "@/lib/http/connection-words";
 // DirectOrderSalesMonthControl renders, and booking an approved order into a sales month is
 // Finance's job (canSetDirectOrderSalesMonth).
 const DEFAULT_DETAIL_BASE = "/admin/direct-orders";
+
+const PAGE_SIZE = 100;
 
 // The local STATUS_TONE map that used to live here is gone (2026-08-12). Its values were
 // byte-identical to RING_TONE in direct-order-status-pill.tsx, and it rendered the raw database
@@ -235,6 +238,14 @@ export function DirectOrderReportWorkspace({
     });
   }, [rows, filters, sortKey, sortDir]);
 
+  // A hundred orders a page: every order since January on one screen was 40,000 pixels tall. The
+  // cards above and the export still count the whole filtered list. The page number belongs to the
+  // list it was turned on, so a new filter or sort opens at page 1.
+  const [paging, setPaging] = useState<{ list: DirectOrderReportRow[]; page: number }>({ list: filtered, page: 0 });
+  const page = paging.list === filtered ? paging.page : 0;
+  const pageRows = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const listTop = useRef<HTMLDivElement>(null);
+
   const kpis = useMemo(() => {
     const totalValue = filtered.reduce((s, r) => s + (r.salesValue || 0), 0);
     const approvedValue = filtered.filter((r) => r.status === "approved").reduce((s, r) => s + (r.salesValue || 0), 0);
@@ -382,10 +393,11 @@ export function DirectOrderReportWorkspace({
 
       {error ? <div className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div> : null}
 
+      <div className="scroll-mt-28" ref={listTop} />
       <PortalResponsiveDataList
         empty={<p className="border border-slate-200 px-3 py-8 text-center text-slate-400">No direct orders match your filters.</p>}
         getKey={(row) => row.id}
-        items={filtered}
+        items={pageRows}
         renderCard={(row) => (
           <PortalRecordCard
             actions={
@@ -436,7 +448,7 @@ export function DirectOrderReportWorkspace({
               </tr>
             </thead>
             <tbody>
-              {filtered.map((row, index) => (
+              {pageRows.map((row, index) => (
                 <tr key={row.id} className={cn("align-top", index % 2 ? "bg-slate-50" : "bg-white")}>
                   {COLUMNS.map((col) => (
                     <td className="break-words px-3 py-1.5 text-left text-slate-700" key={String(col.key)}>
@@ -458,6 +470,15 @@ export function DirectOrderReportWorkspace({
             </tbody>
           </PortalDesktopTable>
         )}
+      />
+      <PaginationControls
+        onPageChange={(next) => {
+          setPaging({ list: filtered, page: next });
+          listTop.current?.scrollIntoView({ block: "start" });
+        }}
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={filtered.length}
       />
     </div>
   );

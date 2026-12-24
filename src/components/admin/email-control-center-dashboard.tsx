@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { Switch } from "@/components/ui/switch";
 import { phoenixRoles, type PhoenixRole } from "@/lib/auth/permissions";
+import { datesInWords } from "@/lib/format/cairo-datetime";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { EmailControlCenterItem, EmailControlCenterSnapshot } from "@/lib/notifications/email-control-center";
 import { cn } from "@/lib/utils";
@@ -188,7 +189,7 @@ function ControlCenterRow({
               {SOURCE_LABEL[item.sourceSystem]}
             </span>
           </div>
-          <p className="mt-1 max-w-2xl text-xs text-phx-ink-soft">{item.description}</p>
+          <p className="mt-1 max-w-2xl text-xs text-phx-ink-soft">{datesInWords(item.description)}</p>
           <p className="mt-1 text-phx-xs font-semibold text-phx-ink-faint">{item.recipientSummary.countLabel}</p>
         </div>
 

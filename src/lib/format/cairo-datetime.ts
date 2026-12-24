@@ -91,6 +91,19 @@ export function cairoDate(iso: string | null | undefined): string {
   return value ? formatCairoDatePart(value) : "—";
 }
 
+/**
+ * A sentence whose coded dates read as dates: "agreed on 2026-08-30" becomes "agreed on 30 Aug 2026".
+ * For descriptions kept in a registry and printed on a screen. A date inside a longer code
+ * (`MKT-2026-08-30-1`) or a timestamp (`2026-08-30T…`) is left alone, because that is not a sentence.
+ */
+export function datesInWords(text: string): string {
+  return text.replace(
+    /(^|[^\w-])(20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?![\w-])/g,
+    (_, before: string, year: string, month: string, day: string) =>
+      `${before}${day} ${CAIRO_MONTHS[Number(month) - 1]} ${year}`,
+  );
+}
+
 /** e.g. `30 Aug 2026 · 14:05`. An absent or unparseable value renders as an em dash, never as now. */
 export function cairoDateTime(iso: string | null | undefined): string {
   const value = parseIsoInstant(iso);

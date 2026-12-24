@@ -8,6 +8,7 @@ import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { Switch } from "@/components/ui/switch";
 import { phoenixRoles, type PhoenixRole } from "@/lib/auth/permissions";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { datesInWords } from "@/lib/format/cairo-datetime";
 import { plural } from "@/lib/format/plural";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 
@@ -231,7 +232,7 @@ function ListCard({
             <Users className="h-4 w-4 text-phx-accent" />
             {list.label}
           </h3>
-          <p className="mt-1 max-w-2xl text-sm text-phx-ink-soft">{spec?.description}</p>
+          <p className="mt-1 max-w-2xl text-sm text-phx-ink-soft">{datesInWords(spec?.description ?? "")}</p>
         </div>
         <div className="flex items-center gap-3 rounded-full border border-phx-line bg-phx-paper px-3 py-2">
           <span className="text-xs font-bold text-phx-ink-2">{enabled ? "Enabled" : "Disabled"}</span>
