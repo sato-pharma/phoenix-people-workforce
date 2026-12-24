@@ -552,11 +552,10 @@ export async function runEmailProviderFailoverTests() {
       const silent = world();
       await resendProvider.send(offer);
       silent.state.listStatus = 401;
-      assert.deepEqual(
-        await resendProvider.send({ ...offer, html: "<p>again</p>" }),
-        { outcome: "error", reason: "This idempotency key was used with another payload." },
-        "with no answer from Resend nothing is sent again",
-      );
+      const refused = await resendProvider.send({ ...offer, html: "<p>again</p>" });
+      assert.equal(refused.outcome, "error", "with no answer from Resend nothing is sent again");
+      assert.equal(refused.outcome === "error" ? refused.reason : "", "This idempotency key was used with another payload.", "and HR reads Resend's own refusal");
+      assert.equal(silent.emails.length, 1, "Resend holds one letter only");
     } finally {
       globalThis.fetch = realFetch;
       for (const name of names) {
@@ -571,13 +570,19 @@ export async function runEmailProviderFailoverTests() {
     const row = (id: string, created_at: string, last_event: string, to = "candidate@example.com") => ({ created_at, from: offer.from, id, last_event, subject: offer.subject, to: [to] });
     const listing = (pages: Array<ReturnType<typeof row>[]>, endless = false) => {
       let page = 0;
-      return (async () => {
+      return async (after: string) => {
+        assert.equal(after, page === 0 ? "" : pages[Math.min(page, pages.length) - 1].at(-1)?.id, "each page starts after the last email read");
         const data = pages[Math.min(page, pages.length - 1)];
         page += 1;
-        return new Response(JSON.stringify({ data, has_more: endless || page < pages.length }), { status: 200 });
-      }) as unknown as typeof fetch;
+        return { data, has_more: endless || page < pages.length };
+      };
     };
-    const find = (fetchImpl: typeof fetch) => findEarlierResendCopy(offer, { apiKey: "re_one", fetchImpl, nowMs });
+    const find = (readPage: ReturnType<typeof listing>) => findEarlierResendCopy(offer, readPage, nowMs);
+    assert.deepEqual(
+      await findEarlierResendCopy(offer, async () => { throw new Error("offline"); }, nowMs),
+      { state: "unknown" },
+      "a read that throws is unknown, and never reaches the caller",
+    );
     assert.equal(parseResendTimestamp("2026-12-24 08:20:50.972000+00"), Date.parse("2026-12-24T08:20:50.972Z"), "Resend's own timestamp shape is read");
     assert.deepEqual(
       await find(listing([[row("X", "2026-12-24 09:00:00+00", "delivered", "other@example.com"), row("R2", "2026-12-24 08:00:00+00", "failed")], [row("R1", "2026-12-23 08:00:00+00", "delivered")]])),

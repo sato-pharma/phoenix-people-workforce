@@ -17,20 +17,21 @@ import { createHash } from "node:crypto";
  *   may_have_gone → at least one copy is not marked failed: never sent a second time.
  *   unknown       → no copy found, or Resend could not be asked: the refusal stands, as it always did.
  *
- * Read-only, and it never throws.
+ * It never throws, and it calls nobody itself: `email-providers.ts` is the one file that talks to Resend,
+ * so the page reader is handed in.
  */
 export type EarlierResendCopy =
   | { state: "all_failed"; lastId: string }
   | { state: "may_have_gone" }
   | { state: "unknown" };
 
-const resendListEndpoint = "https://api.resend.com/emails";
 const keyLifetimeMs = 24 * 60 * 60 * 1000;
-const pageSize = 100;
 const maxPages = 5;
-const listTimeoutMs = 10000;
 
 type ListedEmail = { created_at?: string; from?: string; id?: string; last_event?: string; subject?: string; to?: string[] | string };
+
+/** One page of the emails Resend was given, newest first; `null` when it could not be read. */
+export type ResendSentPage = { data?: ListedEmail[]; has_more?: boolean } | null;
 
 /** Resend writes `2026-12-24 08:20:50.972000+00`, which `Date.parse` does not read as it stands. */
 export function parseResendTimestamp(value: string | undefined): number {
@@ -44,10 +45,10 @@ function addressKey(value: string[] | string | undefined): string {
 
 export async function findEarlierResendCopy(
   email: { from: string; subject: string; to: string[] },
-  options: { apiKey: string; fetchImpl?: typeof fetch; nowMs?: number },
+  readPage: (after: string) => Promise<ResendSentPage>,
+  nowMs: number = Date.now(),
 ): Promise<EarlierResendCopy> {
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const oldest = (options.nowMs ?? Date.now()) - keyLifetimeMs;
+  const oldest = nowMs - keyLifetimeMs;
   const people = addressKey(email.to);
   const from = email.from.trim().toLowerCase();
   let lastId = "";
@@ -55,13 +56,7 @@ export async function findEarlierResendCopy(
 
   try {
     for (let page = 0; page < maxPages; page += 1) {
-      const response = await fetchImpl(`${resendListEndpoint}?limit=${pageSize}${after ? `&after=${encodeURIComponent(after)}` : ""}`, {
-        headers: { Authorization: `Bearer ${options.apiKey}` },
-        method: "GET",
-        signal: AbortSignal.timeout(listTimeoutMs),
-      });
-      if (!response.ok) return { state: "unknown" };
-      const payload = (await response.json().catch(() => null)) as { data?: ListedEmail[]; has_more?: boolean } | null;
+      const payload = await readPage(after);
       const rows = payload?.data;
       if (!Array.isArray(rows)) return { state: "unknown" };
 
