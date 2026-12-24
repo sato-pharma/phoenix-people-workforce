@@ -35,6 +35,7 @@ export function runOfferOutOnSeatsTests() {
     lineName: "Pedia",
     managerHrId: "PD-0012",
     managerName: "Merna Abohussien Elall Akram",
+    managerTitle: "District Sales Manager",
     positionId: 2,
     positionTitle: "Medical Representative",
     regionName: "Alex-BHR",

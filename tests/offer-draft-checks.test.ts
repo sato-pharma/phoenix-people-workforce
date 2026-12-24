@@ -123,17 +123,33 @@ export function runOfferDraftCheckTests() {
     "an address that is not an address is one problem, not two",
   );
 
+  // ── A District Manager's letter naming a manager his seat does not sit under ──
+  const wrongLine = offerDraftWarnings({ ...CLEAN, reportsTo: "National Sales Manager", seatReportsTo: "Regional Sales Manager" });
+  assert.equal(offerWarningsFor(wrongLine, "reportsTo").length, 1, "the wrong manager on the letter is said beside the box");
+  assert.match(wrongLine[0].message, /reports to the Regional Sales Manager/, "and the note names the right one");
+  assert.deepEqual(
+    offerDraftWarnings({ ...CLEAN, reportsTo: " regional sales manager ", seatReportsTo: "Regional Sales Manager" }),
+    [],
+    "the same line in another casing is not a disagreement",
+  );
+  assert.deepEqual(
+    offerDraftWarnings({ ...CLEAN, reportsTo: "Marketing Manager", seatReportsTo: null }),
+    [],
+    "a seat that does not decide the line raises nothing",
+  );
+
   // ── Every warning must name a field the composer can actually put it beside ──
   const all = [
+    ...wrongLine,
     ...offerDraftWarnings({ ...CLEAN, validUntil: "2026-08-20" }),
     ...offerDraftWarnings({ ...CLEAN, startDate: "2026-08-01" }),
     ...offerDraftWarnings({ ...CLEAN, candidateEmail: "nope" }),
     ...offerDraftWarnings({ ...CLEAN, existingEmails: ["sanaa@example.com"] }),
   ];
-  assert.ok(all.length >= 4, "the cases above must actually produce warnings");
+  assert.ok(all.length >= 5, "the cases above must actually produce warnings");
   for (const warning of all) {
     assert.ok(
-      ["candidateEmail", "startDate", "validUntil"].includes(warning.field),
+      ["candidateEmail", "reportsTo", "startDate", "validUntil"].includes(warning.field),
       `a warning on "${warning.field}" has no field to sit beside and would never be seen`,
     );
     assert.ok(warning.message.trim().length > 0, "a warning with no words is an amber triangle and nothing else");

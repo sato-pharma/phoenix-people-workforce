@@ -7,7 +7,7 @@ import { executiveOfferBlocks } from "../src/lib/offers/executive-template.ts";
 import { houseOfferBlocks } from "../src/lib/offers/house-template.ts";
 import { premiumOfferBlocks } from "../src/lib/offers/premium-template.ts";
 import { prestigeOfferBlocks } from "../src/lib/offers/prestige-template.ts";
-import { pickReportsToManager, reportsToChoicesForTitle, type ReportsToPerson } from "../src/lib/offers/reports-to-choices.ts";
+import { pickReportsToManager, reportsToChoicesForTitle, reportsToForSeat, type ReportsToPerson } from "../src/lib/offers/reports-to-choices.ts";
 import { satoOfferBlocks } from "../src/lib/offers/sato-template.ts";
 import {
   OFFER_FIELD_FORCE_ROLE_SUMMARY,
@@ -20,6 +20,7 @@ import {
 import { OFFER_PLACEHOLDER_KEYS } from "../src/lib/offers/placeholders.ts";
 import { buildOfferTokens, renderOfferBlock, renderOfferDocument } from "../src/lib/offers/render.ts";
 import type { OfferBlock, OfferFields } from "../src/lib/offers/types.ts";
+import { stripComments } from "./support/comment-strip.ts";
 
 /**
  * The offer letter's role paragraph belongs to the JOB TITLE, never to the design.
@@ -343,6 +344,27 @@ export function runOfferRoleSummaryTests(): void {
   const two = [...people, { active: true, hrId: "A-6", jobTitle: "Group Product Manager", lineId: 2, name: "Second" }];
   assert.deepEqual(pick("Group Product Manager", "Product Manager", two, 2), { hrId: "A-6", name: "Second" }, "two holders: the one on the seat's line");
   assert.equal(pick("Group Product Manager", "Product Manager", two, 9), null, "two holders and neither on the seat's line: never a guess");
+  // A District Manager's letter names the manager his SEAT sits under (owner, 24 Dec 2026): in Pedia,
+  // Alex-BHR, Delta (1) and Delta (2) report to the Regional Sales Manager, never the National one.
+  const underRsm = { managerTitle: "Regional Sales Manager" };
+  const underNsm = { managerTitle: "National Sales Manager" };
+  assert.equal(reportsToForSeat("District Sales Manager", underRsm), "Regional Sales Manager", "a district under the Regional Sales Manager says so");
+  assert.equal(reportsToForSeat("District Manager", underRsm), "Regional Sales Manager", "every spelling of the title");
+  assert.equal(reportsToForSeat("District Sales Manager", underNsm), "National Sales Manager", "every other district keeps the National Sales Manager");
+  assert.equal(reportsToForSeat("Medical Representative", { managerTitle: "Senior District Manager" }), null, "a rep's line stays the job title's own");
+  assert.equal(reportsToForSeat("Product Manager", underRsm), null, "a Product Manager's line stays HR's choice");
+  assert.equal(reportsToForSeat("District Sales Manager", null), null, "no seat chosen: the box keeps what it holds");
+  assert.equal(reportsToForSeat("District Sales Manager", { managerTitle: null }), null, "an unread manager never blanks the box");
+  // Both doors into the box go through it — the seat chosen after the title, and the title after the
+  // seat — and the title it reads comes with the open seat itself.
+  const source = (file: string) => stripComments(readFileSync(file, "utf8")).replace(/\s+/g, " ");
+  const composer = source("src/components/offers/offer-composer.tsx");
+  assert.ok(composer.includes("reportsTo: reportsToForSeat(current.title, vacancy) ?? current.reportsTo,"), "choosing the seat fills the reporting line");
+  assert.ok(composer.includes("reportsTo: reportsToForSeat(title, seatById(current.vacancyId)) ?? match?.reportsTo ?? current.reportsTo,"), "choosing the title keeps the seat's line over the catalogue's");
+  assert.ok(source("src/lib/employees/vacancy-closer.ts").includes('select: "hr_id,full_name,nickname,job_title"'), "the open-seat read asks for the manager's title");
+  assert.ok(source("src/lib/employees/vacancy-closer.ts").includes("managerTitle: manager?.jobTitle ?? null,"), "and carries it on the seat");
+  assert.ok(source("src/lib/offers/vacancies.ts").includes("managerTitle: row.managerTitle,"), "and hands it to the offer form");
+
   const pmLetter = renderedBody(prestigeOfferBlocks(), {
     ...FIELDS,
     reportsTo: "Group Product Manager",

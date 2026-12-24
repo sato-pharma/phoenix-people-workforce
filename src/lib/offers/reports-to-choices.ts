@@ -13,6 +13,8 @@
  * form imports it, so it must never import the server-side offer service.
  */
 
+import { isDistrictManagerOfferTitle } from "@/lib/offers/joining-form";
+
 const REPORTS_TO_CHOICES: Readonly<Record<string, readonly string[]>> = {
   "product manager": ["Marketing Manager", "Group Product Manager"],
 };
@@ -27,6 +29,28 @@ function normalizeTitle(title: string | null | undefined): string {
 /** The reporting lines offered for a title, in the order they are shown; empty for every other title. */
 export function reportsToChoicesForTitle(title: string | null | undefined): readonly string[] {
   return REPORTS_TO_CHOICES[normalizeTitle(title)] ?? [];
+}
+
+/**
+ * The reporting line a District Manager's letter prints, read from the SEAT it is written against:
+ * the job title of the manager that seat sits under on the organogram.
+ *
+ * WHY. The job title carries ONE reporting line, "National Sales Manager", and the letter printed it
+ * for every district. In Pedia, Alex-BHR, Delta (1) and Delta (2) report to the Regional Sales
+ * Manager (owner, 24 Dec 2026), so a letter for one of them named the wrong manager while the
+ * joiner's record, filed from the seat, named the right one. Read from the seat, the letter follows
+ * the organogram when a district moves; there is no list of districts here to go stale.
+ *
+ * District Managers only: a Medical Representative's line is "District Sales Manager" whatever title
+ * his manager holds (one is a "Senior District Manager"). Null = no seat, or a manager whose title
+ * could not be read, and the caller keeps what the box holds. PURE.
+ */
+export function reportsToForSeat(
+  title: string | null | undefined,
+  seat: { managerTitle: string | null } | null | undefined,
+): string | null {
+  if (!seat || !isDistrictManagerOfferTitle(title)) return null;
+  return seat.managerTitle?.trim() || null;
 }
 
 /** One person the joining form may file a new joiner under. */

@@ -77,6 +77,7 @@ async function loadOfferVacancyOptionsStrict(): Promise<OfferVacancyOption[]> {
       lineName: row.lineName,
       managerHrId: row.managerHrId,
       managerName: row.managerName,
+      managerTitle: row.managerTitle,
       positionId: row.positionId,
       positionTitle: row.positionTitle,
       regionName: row.regionName,
