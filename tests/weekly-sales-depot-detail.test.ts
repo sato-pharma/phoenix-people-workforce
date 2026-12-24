@@ -577,9 +577,9 @@ export async function runWeeklySalesDepotDetailTests() {
   assert.deepEqual(
     view.depots.map((depot) => [depot.name, depot.parentName, depot.value]),
     [
-      ["Minia Branch", "Upper Egypt · Pharma Overseas (purchasing sales file)", 3700],
+      ["Minia Branch", "Upper Egypt · Pharma Overseas", 3700],
       ["Cairo Wholesale", "Cairo · Ibn Sina", 700],
-      ["UE Key Accounts", "Upper Egypt · Pharma Overseas (purchasing sales file)", 500],
+      ["UE Key Accounts", "Upper Egypt · Pharma Overseas", 500],
     ],
   );
   assert.deepEqual(
@@ -699,12 +699,12 @@ export async function runWeeklySalesDepotDetailTests() {
   {
     // A depot with no code is keyed by its NAME, and a name can hold a comma.
     const key = salesDepotKey({ distributorCode: "POS", branchCode: "", branchName: "Minia, East" });
-    assert.equal(key, "POS|MINIA, EAST");
+    assert.equal(key, "PS|MINIA, EAST", "the branch is the company's, whichever of its files names it");
     const query = new URLSearchParams();
     query.append("depot", key);
     query.append("depot", "IS|CW1");
     const parsed = parseWeeklySalesDetailManagerParams(new URLSearchParams(query.toString()));
-    assert.deepEqual(parsed.local.branchKeys, ["POS|MINIA, EAST", "IS|CW1"], "a depot name with a comma survives the URL");
+    assert.deepEqual(parsed.local.branchKeys, ["PS|MINIA, EAST", "IS|CW1"], "a depot name with a comma survives the URL");
     const commaView = buildWeeklySalesDepotDetail({
       audience: "manager",
       rows: [...MANAGER_ROWS, sourceRow({ branchCode: "", branchName: "Minia, East", salesUnits: 1, salesValue: 90 })],
@@ -792,7 +792,7 @@ export async function runWeeklySalesDepotDetailTests() {
     ],
   );
   assert.equal(twoAreaRep.regions.length, 0, "a rep sees no region total, not even one that would only restate his own");
-  assert.equal(twoAreaRep.depots[0].parentName, "Pharma Overseas (purchasing sales file)", "a rep's depot sits under its distributor alone");
+  assert.equal(twoAreaRep.depots[0].parentName, "Pharma Overseas", "a rep's depot sits under its distributor alone");
 
   // ── 9. a rep's detail is his own share, and it is the figure on his own page ──────────────────
   const index = selectFieldForceSeats(SEATS, nameOf);

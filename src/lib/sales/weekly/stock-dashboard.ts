@@ -19,7 +19,7 @@
 //   • One product at a time (owner, 2026-09-19): a group row still totals VALUE only, and beside it the
 //     screen shows ONE picked product's own units there (weeklyStockProductUnitsByGroup).
 
-import { distributorCompanyCode, distributorCompanyName } from "@/lib/sales/distributor-company";
+import { companyBranchKey, distributorCompanyCode, distributorCompanyName, foldCompanyBranchKey } from "@/lib/sales/distributor-company";
 import { weeklyDistributorLabel } from "@/lib/sales/weekly/display-labels";
 
 export const WEEKLY_STOCK_COVER_LOW_WEEKS = 2;
@@ -172,9 +172,9 @@ export type WeeklyStockView = {
 const up = (value: string | null | undefined) => (value ?? "").trim().toUpperCase();
 const round2 = (value: number) => Number(value.toFixed(2));
 
-/** Stable depot identity inside one distributor: its code, or its name when it has no code. */
+/** Stable depot identity inside one distributor company: its code, or its name when it has no code. */
 function depotKey(row: { distributorCode: string; branchCode: string; branchName: string }): string {
-  return `${up(row.distributorCode)}|${up(row.branchCode) || up(row.branchName)}`;
+  return companyBranchKey(row.distributorCode, row.branchCode, row.branchName);
 }
 
 /** The tables that group several products — a branch, an area, a region, a distributor. */
@@ -401,7 +401,7 @@ export function buildWeeklyStockView(
   }
 
   const areaFilter = new Set((filters.areaCodes ?? []).map(up).filter(Boolean));
-  const branchFilter = new Set((filters.branchKeys ?? []).map(up).filter(Boolean));
+  const branchFilter = new Set((filters.branchKeys ?? []).map((key) => foldCompanyBranchKey(up(key))).filter(Boolean));
   const statusFilter = new Set(filters.statuses ?? []);
   const areaOptions = new Map<string, string>();
   const branchOptions = new Map<string, string>();
@@ -450,7 +450,7 @@ export function buildWeeklyStockView(
       }
       allCells.push({
         distributorCode: row.distributorCode,
-        distributorName: weeklyDistributorLabel(row.distributorName || row.distributorCode, row.distributorCode),
+        distributorName: distributorCompanyName(row.distributorCode, row.distributorName || row.distributorCode),
         regionCode: row.regionCode,
         regionName: row.regionName || row.regionCode,
         areaCode,
@@ -495,6 +495,9 @@ export function buildWeeklyStockView(
   const distributors = new Map<string, GroupAccumulator>();
   const fileSnapshot = new Map<string, { company: string; name: string; asOfWeekStart: string }>();
   const depotKeys = new Set<string>();
+  // A branch two files place in different regions is under both, never under whichever file came first.
+  const depotRegions = new Map<string, Set<string>>();
+  for (const cell of cells) depotRegions.set(cell.branchKey, (depotRegions.get(cell.branchKey) ?? new Set()).add(cell.regionName));
 
   for (const cell of cells) {
     const price = productPrice.get(cell.productCode) ?? null;
@@ -528,12 +531,16 @@ export function buildWeeklyStockView(
     if (cell.status === "out_of_stock") product.outDepots += 1;
     products.set(cell.productCode, product);
 
-    accumulate(depots, weeklyStockGroupKey(cell, "depots"), cell.branchName, cell.regionName, cell, avgWeeklyValue);
+    accumulate(depots, weeklyStockGroupKey(cell, "depots"), cell.branchName, [...depotRegions.get(cell.branchKey)!].join(", "), cell, avgWeeklyValue);
     accumulate(areas, weeklyStockGroupKey(cell, "areas"), cell.areaName, cell.regionName, cell, avgWeeklyValue);
     accumulate(regions, weeklyStockGroupKey(cell, "regions"), cell.regionName, "", cell, avgWeeklyValue);
     const company = weeklyStockGroupKey(cell, "distributors");
-    accumulate(distributors, company, distributorCompanyName(cell.distributorCode, cell.distributorName), "", cell, avgWeeklyValue);
-    fileSnapshot.set(up(cell.distributorCode), { company, name: cell.distributorName, asOfWeekStart: cell.asOfWeekStart });
+    accumulate(distributors, company, cell.distributorName, "", cell, avgWeeklyValue);
+    fileSnapshot.set(up(cell.distributorCode), {
+      company,
+      name: weeklyDistributorLabel(cell.distributorName, cell.distributorCode),
+      asOfWeekStart: cell.asOfWeekStart,
+    });
   }
 
   const productRows: WeeklyStockProductRow[] = [...products.values()]

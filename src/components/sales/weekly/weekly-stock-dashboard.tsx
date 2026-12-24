@@ -744,7 +744,7 @@ function CellsTable({ rows }: { rows: WeeklyStockCell[] }) {
           </thead>
           <tbody>
             {rows.map((cell) => (
-              <tr key={`${cell.branchKey}|${cell.productCode}`} className="border-b border-slate-100 align-top transition hover:bg-orange-50/40">
+              <tr key={`${cell.distributorCode}|${cell.branchKey}|${cell.productCode}`} className="border-b border-slate-100 align-top transition hover:bg-orange-50/40">
                 <td className="px-3 py-2.5">
                   <p className="break-words font-bold text-slate-900">{cell.branchName}</p>
                   <p className="break-words text-phx-sm font-semibold text-slate-500">
@@ -771,7 +771,7 @@ function CellsTable({ rows }: { rows: WeeklyStockCell[] }) {
       </div>
       <div className="space-y-2 p-3 md:hidden">
         {rows.map((cell) => (
-          <div key={`${cell.branchKey}|${cell.productCode}`} className="flex overflow-hidden rounded-sm border border-slate-200 bg-white">
+          <div key={`${cell.distributorCode}|${cell.branchKey}|${cell.productCode}`} className="flex overflow-hidden rounded-sm border border-slate-200 bg-white">
             <span className={`w-[3px] shrink-0 ${STATUS_RAIL[cell.status]}`} />
             <div className="min-w-0 flex-1 p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -897,7 +897,7 @@ function cellPlace(cell: WeeklyStockCell): string {
   return joinParts([
     cell.areaName ? weeklyAreaLabel(cell.areaName) : "",
     cell.regionName ? weeklyRegionLabel(cell.regionName) : "",
-    weeklyDistributorLabel(cell.distributorName, cell.distributorCode),
+    cell.distributorName,
   ]);
 }
 

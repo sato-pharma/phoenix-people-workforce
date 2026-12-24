@@ -1644,7 +1644,8 @@ export function buildInsights(input: {
       text: `Total value is ${momValue.deltaPct >= 0 ? "up" : "down"} ${pct(Math.abs(momValue.deltaPct))} vs ${input.mom!.priorPeriod}.`,
     });
   }
-  const lead = input.byDistributor[0];
+  // Direct is our own channel: it never leads distribution, and has its own line below.
+  const lead = input.byDistributor.find((row) => !isDirect(row.code));
   if (lead) out.push({ tone: "neutral", text: `${lead.label} leads distribution with ${pct(lead.share)} of value across ${lead.regions} ${plural(lead.regions, "region")}.` });
   if (input.singleRegion) {
     // One region only → "top region = 100%" is noise. Surface the strongest area instead

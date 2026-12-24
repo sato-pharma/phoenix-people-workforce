@@ -30,9 +30,14 @@
 // its uploads span, never a count of uploads — the same telescoping Weekly Stock's cover average uses.
 // A non-cumulative distributor (Direct) and an untagged upload cover exactly one week each.
 
-import { countDistributorCompanies, distributorCompanyCode, distributorCompanyName } from "@/lib/sales/distributor-company";
+import {
+  companyBranchKey,
+  countDistributorCompanies,
+  distributorCompanyCode,
+  distributorCompanyName,
+  foldCompanyBranchKey,
+} from "@/lib/sales/distributor-company";
 import { weeklyDistributorIsCumulative } from "@/lib/sales/weekly/distributors";
-import { weeklyDistributorLabel } from "@/lib/sales/weekly/display-labels";
 import type { WeeklyFilterMode } from "@/lib/sales/weekly/types";
 
 /** Filter code for depots that carry no area mapping — the same code Weekly Stock uses. */
@@ -310,7 +315,7 @@ const EPSILON = 0.005;
 
 /** Stable depot identity inside one distributor: its code, or its name when it has no code. Same as Weekly Stock's. */
 export function salesDepotKey(row: { distributorCode: string; branchCode: string; branchName: string }): string {
-  return `${up(row.distributorCode)}|${up(row.branchCode) || up(row.branchName)}`;
+  return companyBranchKey(row.distributorCode, row.branchCode, row.branchName);
 }
 
 /** Net direction of a period's figures. Units lead; a unit-less row (a value-only adjustment) reads its value. */
@@ -596,7 +601,7 @@ export function buildWeeklySalesDepotDetail(input: {
   for (const row of rows) {
     if (!weekPasses(row.weekNumber)) continue;
     const areaCode = row.areaCode?.trim() ? row.areaCode.trim().toUpperCase() : null;
-    const key = `${salesDepotKey(row)}|${up(row.productCode)}|${areaCode ?? WEEKLY_SALES_DETAIL_UNMAPPED_AREA}`;
+    const key = `${up(row.distributorCode)}|${salesDepotKey(row)}|${up(row.productCode)}|${areaCode ?? WEEKLY_SALES_DETAIL_UNMAPPED_AREA}`;
     const areaName = areaCode
       ? row.areaName?.trim() || areaNames.get(areaCode) || areaCode
       : WEEKLY_SALES_DETAIL_UNMAPPED_AREA_LABEL;
@@ -662,7 +667,7 @@ export function buildWeeklySalesDepotDetail(input: {
       exact,
       cell: {
         distributorCode: up(row.distributorCode),
-        distributorName: weeklyDistributorLabel(row.distributorName || row.distributorCode, row.distributorCode),
+        distributorName: distributorCompanyName(row.distributorCode, row.distributorName || row.distributorCode),
         regionCode: up(row.regionCode),
         regionName: row.regionName || row.regionCode || WEEKLY_SALES_DETAIL_UNMAPPED_REGION_LABEL,
         areaCode: row.areaCode?.trim() ? row.areaCode.trim().toUpperCase() : null,
@@ -690,7 +695,7 @@ export function buildWeeklySalesDepotDetail(input: {
   // picking one value never hides the others from the same list.
   const distributorFilter = includeSet((filters.distributorCodes ?? []).map((code) => distributorCompanyCode(code)));
   const areaFilter = includeSet(filters.areaCodes);
-  const branchFilter = includeSet(filters.branchKeys);
+  const branchFilter = includeSet((filters.branchKeys ?? []).map(foldCompanyBranchKey));
   const productFilter = includeSet(filters.productCodes);
   const movementFilter = new Set<string>((filters.movements ?? []).map((movement) => movement.trim()).filter(Boolean));
   const distributorOptions = new Map<string, string>();
@@ -701,7 +706,7 @@ export function buildWeeklySalesDepotDetail(input: {
   const entries = allEntries
     .filter(({ cell }) => {
       const company = distributorCompanyCode(cell.distributorCode);
-      distributorOptions.set(company, distributorCompanyName(cell.distributorCode, cell.distributorName));
+      distributorOptions.set(company, cell.distributorName);
       if (distributorFilter.size > 0 && !distributorFilter.has(company)) return false;
       areaOptions.set(cell.areaCode ?? WEEKLY_SALES_DETAIL_UNMAPPED_AREA, cell.areaName);
       if (areaFilter.size > 0 && !areaFilter.has(up(cell.areaCode ?? WEEKLY_SALES_DETAIL_UNMAPPED_AREA))) return false;
@@ -737,6 +742,11 @@ export function buildWeeklySalesDepotDetail(input: {
   let allocatedValue = 0;
   let returnsValue = 0;
   let returnsCount = 0;
+  // A branch two files place in different regions is under both, never under whichever file came first.
+  const depotRegions = new Map<string, Set<string>>();
+  for (const { cell } of entries) {
+    depotRegions.set(cell.branchKey, (depotRegions.get(cell.branchKey) ?? new Set()).add(cell.regionName));
+  }
 
   for (const { cell, exact } of entries) {
     depotKeys.add(cell.branchKey);
@@ -777,19 +787,14 @@ export function buildWeeklySalesDepotDetail(input: {
     products.set(cell.productCode, product);
 
     const depotParent =
-      audience === "rep" ? cell.distributorName : [cell.regionName, cell.distributorName].filter(Boolean).join(" · ");
+      audience === "rep"
+        ? cell.distributorName
+        : [[...depotRegions.get(cell.branchKey)!].join(", "), cell.distributorName].filter(Boolean).join(" · ");
     // One key per grouping (weeklySalesDetailGroupKey), shared with the "Units for" column beside each row.
     accumulate(depots, weeklySalesDetailGroupKey(cell, "depots"), cell.branchName, depotParent, cell, exact);
     accumulate(areas, weeklySalesDetailGroupKey(cell, "areas"), cell.areaName, cell.regionName, cell, exact);
     if (audience === "manager") accumulate(regions, weeklySalesDetailGroupKey(cell, "regions"), cell.regionName, "", cell, exact);
-    accumulate(
-      distributors,
-      weeklySalesDetailGroupKey(cell, "distributors"),
-      distributorCompanyName(cell.distributorCode, cell.distributorName),
-      "",
-      cell,
-      exact,
-    );
+    accumulate(distributors, weeklySalesDetailGroupKey(cell, "distributors"), cell.distributorName, "", cell, exact);
   }
 
   const productRows = [...products.values()]

@@ -112,6 +112,20 @@ export function companyCustomerKey(distributorCode: unknown, customerCode: unkno
   return `${OWN_CUSTOMER_LIST.has(code) ? code : distributorCompanyCode(code)}|${raw(customerCode)}`;
 }
 
+/**
+ * One branch of a company, whichever of its files names it: its code, or its name when it has no code. Ibn Sina's files
+ * share one branch list (production, Nov and Dec 2026: 54 branches, every shared code under one name), so a branch
+ * keyed by file was listed and counted three times.
+ */
+export function companyBranchKey(distributorCode: unknown, branchCode: unknown, branchName: unknown): string {
+  return [distributorCompanyCode(distributorCode), raw(branchCode) || raw(branchName)].join("|").toUpperCase();
+}
+
+/** A branch picked before its company's files became one ("IS-S|A2"), as the key it has now ("IS|A2"). */
+export function foldCompanyBranchKey(key: string): string {
+  return key.replace(/^[^|]*/, (code) => distributorCompanyCode(code));
+}
+
 /** A filter's companies as the codes the data is stored under. A code this file does not know passes as it is. */
 export function expandDistributorCompanies(codes: readonly string[] | null | undefined): string[] {
   const expanded = new Set<string>();

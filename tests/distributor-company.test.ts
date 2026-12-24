@@ -13,6 +13,9 @@ import {
   foldDistributorCodes,
 } from "@/lib/sales/distributor-company";
 import { assembleComparison, type AssembleComparisonInput } from "@/lib/sales/monthly-closing-comparison";
+import { buildInsights } from "@/lib/sales/sos-dashboard";
+import { buildWeeklySalesDepotDetail, type WeeklySalesDetailSourceRow } from "@/lib/sales/weekly/sales-depot-detail";
+import { buildWeeklyStockView, type WeeklyStockSourceRow } from "@/lib/sales/weekly/stock-dashboard";
 
 /**
  * One distributor company is counted and listed ONCE, whatever files it sends (owner, 24 Dec 2026, of Ibn Sina,
@@ -151,4 +154,52 @@ function runComparisonCountsCompaniesOnce() {
   assert.equal(comparison.data.customers.length, 5, "the raw rows stay one to a file");
   assert.equal(comparison.data.customers[1]?.distributorName, "Ibn Sina (Sato file)");
   assert.equal(comparison.whiteSpace.singleDistributorAreas.length, 0, "Ibn Sina and EPDA both sell there");
+
+  runBranchTests();
+  runDirectNeverLeadsTests();
+}
+
+/** Ibn Sina's files share one branch list, so a branch is the company's too: once on the board, once in the filter. */
+function runBranchTests() {
+  const file = (distributorCode: string, productCode: string, units: number, more: Partial<WeeklyStockSourceRow> = {}): WeeklyStockSourceRow => ({
+    distributorCode, distributorName: distributorCode, regionCode: "UE", regionName: "Upper Egypt", areaCode: "UE4",
+    branchCode: "A2", branchName: "Assiut 2", productCode, productName: productCode, line: "Pedia",
+    cycleMonth: "2026-12-01", weekNumber: 1, weekStart: "2026-12-05", netUnits: units, stockUnits: units, factoryPrice: 10, ...more,
+  });
+  const rows = [file("IS", "P1", 1), file("IS-S", "P2", 2, { regionCode: "CA", regionName: "Cairo", areaCode: null }), file("IS-L", "P3", 3), file("EG", "P1", 4)];
+  const areaNames = new Map([["UE4", "Assuit 2"]]);
+
+  const stock = buildWeeklyStockView(rows, areaNames, {});
+  assert.deepEqual(
+    stock.depots.map((branch) => [branch.code, branch.name, branch.parentName, branch.stockValue, branch.productCount]),
+    [["IS|A2", "Assiut 2", "Cairo, Upper Egypt", 60, 3], ["EG|A2", "Assiut 2", "Upper Egypt", 40, 1]],
+    "one row for Ibn Sina's branch, its files added, under both regions its files give it; EGD's branch A2 is another branch",
+  );
+  assert.equal(stock.kpis.depotCount, 2, "and counted once");
+  assert.deepEqual(stock.cells.map((cell) => cell.distributorName).sort(), ["EGD", "Ibn Sina", "Ibn Sina", "Ibn Sina"], "a stock row says the company, never the file");
+  const picked = buildWeeklyStockView(rows, areaNames, { branchKeys: ["IS|A2"] });
+  assert.equal(picked.kpis.stockValue, 60, "picking the branch brings all of its files");
+  assert.equal(buildWeeklyStockView(rows, areaNames, { branchKeys: ["IS-S|A2"] }).kpis.stockValue, 60, "and so does a choice kept from before");
+
+  const sales = (row: WeeklyStockSourceRow): WeeklySalesDetailSourceRow => ({
+    ...row, batchId: row.distributorCode, salesValue: row.netUnits * 10, salesUnits: row.netUnits, basis: "whole",
+  } as unknown as WeeklySalesDetailSourceRow);
+  const detail = buildWeeklySalesDepotDetail({ audience: "manager", rows: rows.map(sales), areaNames, uploads: [] } as unknown as Parameters<typeof buildWeeklySalesDepotDetail>[0]);
+  assert.deepEqual(
+    detail.depots.map((branch) => [branch.name, branch.parentName, branch.value]),
+    [["Assiut 2", "Cairo, Upper Egypt · Ibn Sina", 60], ["Assiut 2", "Upper Egypt · EGD", 40]],
+  );
+  assert.equal(detail.kpis.value, 100, "the total is what the files add up to");
+}
+
+/** A month whose only sales are our own direct orders has no distributor on top of it. */
+function runDirectNeverLeadsTests() {
+  const row = (code: string, label: string, share: number) => ({ code, label, share, regions: 2, areas: 3, products: 4, value: share * 100, units: 1 });
+  const lead = (byDistributor: ReturnType<typeof row>[]) =>
+    buildInsights({
+      byDistributor, byRegion: [], byArea: [], byProduct: [], customerTop10Share: 0, incompleteReason: [], singleRegion: false,
+      summary: { directShare: 0, totalAreas: 0, areasReached: 0 },
+    } as unknown as Parameters<typeof buildInsights>[0]).filter((insight) => insight.text.includes("leads distribution")).map((insight) => insight.text);
+  assert.deepEqual(lead([row("DIRECTREQ", "Direct (Company)", 1)]), [], "Direct alone: nobody leads distribution");
+  assert.match(lead([row("DIRECTREQ", "Direct (Company)", 0.6), row("IS", "Ibn Sina", 0.4)])[0] ?? "", /^Ibn Sina leads distribution/);
 }

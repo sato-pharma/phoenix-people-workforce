@@ -42,6 +42,7 @@ import { MultiSelectFilter, type MultiSelectFilterMode } from "@/components/ui/m
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable, visibleMax } from "@/components/ui/sortable-table";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { isDirectChannelCode } from "@/lib/sales/direct-channel";
 import { formatCurrency, formatNumber, formatPercent } from "@/lib/sales/format";
 import { periodProseLabel } from "@/lib/sales/periods";
 import type {
@@ -483,7 +484,8 @@ export function SosDashboard({
   const brickBottomMax = visibleMax(bottomBricks, (row) => row.value);
 
   const hasData = !error && !!summary && summary.totalValue > 0;
-  const topDistributor = byDistributor[0];
+  // Direct is our own channel: it never tops the list of distributors.
+  const topDistributor = byDistributor.find((row) => !isDirectChannelCode(row.code));
   const priorLabel = mom ? periodProseLabel(mom.priorPeriod) : null;
   const movers = mom?.movers[moverTab] ?? null;
   const yoyLabel = yoy ? periodProseLabel(yoy.priorPeriod) : null;
