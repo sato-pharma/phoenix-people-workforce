@@ -20,8 +20,8 @@ export type BoardMonthState =
   | "own"
   /** Another person's month: no sales are counted, and its target still is (owner, 24 Dec 2026). */
   | "target_only"
-  /** The line's closing of that month is not published. */
-  | "unpublished"
+  /** The line's closing of that month is not published: its target counts, and its sales are left empty. */
+  | "open"
   /** Published, and neither sales nor target belong to this rep. */
   | "none";
 
@@ -71,6 +71,8 @@ export type ClosingCell = {
   areaCode: string;
   lineCode: string;
   managerKey: string;
+  /** The month is not published on this line: this is its target alone. */
+  open?: boolean;
   period: string;
   sales: number;
   target: number;
@@ -89,7 +91,7 @@ export type IncentiveBoardData = {
   lines: BoardOption[];
   managers: BoardManagerOption[];
   months: Array<{ label: string; period: string }>;
-  /** Months of the semester no line has published yet, by name. */
+  /** Months of the semester still to be published, by name, with the lines when it is not all of them. */
   pendingMonths: string[];
   reps: BoardRep[];
   semester: string;
@@ -153,18 +155,23 @@ export function closingInView(data: IncentiveBoardData, filters: BoardFilters): 
 }
 
 export type ClosingFigure = { achievement: number | null; sales: number; target: number };
-export type ClosingSummary = ClosingFigure & { months: Map<string, ClosingFigure> };
+/** `published` is "some" when the figure adds up lines and only part of them have published the month. */
+export type ClosingMonthFigure = ClosingFigure & { published: "all" | "none" | "some" };
+export type ClosingSummary = ClosingFigure & { months: Map<string, ClosingMonthFigure> };
 
 /**
  * Closing cells added up the way the Monthly Closing grades them: inside a month every pound over the target;
- * across months only a month that carries a target counts in the percentage. The same rule as `totalRows` in
+ * across months only a month that carries a target counts in the percentage. A month still to be published adds its
+ * target and no sales, so the semester is over its whole target (owner, 24 Dec 2026). The same rule as `totalRows` in
  * src/lib/sales/vs-target.ts, which cannot be shipped to a browser; tests/incentive-board.test.ts holds the
  * two to one answer.
  */
 export function sumClosing(cells: readonly ClosingCell[]): ClosingSummary {
-  const months = new Map<string, ClosingFigure>();
+  const months = new Map<string, ClosingMonthFigure>();
   for (const cell of cells) {
-    const month = months.get(cell.period) ?? { achievement: null, sales: 0, target: 0 };
+    const published = cell.open ? "none" : "all";
+    const month: ClosingMonthFigure = months.get(cell.period) ?? { achievement: null, published, sales: 0, target: 0 };
+    if (month.published !== published) month.published = "some";
     month.sales += cell.sales;
     month.target += cell.target;
     months.set(cell.period, month);
@@ -173,7 +180,7 @@ export function sumClosing(cells: readonly ClosingCell[]): ClosingSummary {
   let target = 0;
   let graded = 0;
   for (const month of months.values()) {
-    month.achievement = month.target > 0 ? month.sales / month.target : null;
+    month.achievement = month.published !== "none" && month.target > 0 ? month.sales / month.target : null;
     sales += month.sales;
     target += month.target;
     if (month.target > 0) graded += month.sales;
