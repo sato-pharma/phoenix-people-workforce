@@ -65,7 +65,7 @@ export const MODULE_GROUPS = [
   {
     title: "Marketing",
     modules: ids(`marketing marketing-request-form marketing-approval-chain marketing-customer-edit marketing-functions marketing-list-check
-      marketing-pharmacy-codes marketing-roi`),
+      marketing-pharmacy-codes marketing-roi pharmacy-register`),
   },
   {
     title: "Medical, quality and production",
