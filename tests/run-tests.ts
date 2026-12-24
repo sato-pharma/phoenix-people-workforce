@@ -3047,6 +3047,7 @@ import { runDevServerLeanTests } from "./dev-server-lean.test.ts";
 import { runAwsSdkClientS3BuildStubTests } from "./aws-sdk-client-s3-build-stub.test.ts";
 import { runDevServerGracefulRestartTests } from "./dev-server-graceful-restart.test.ts";
 import { runDevServerPageRetentionTests } from "./dev-server-page-retention.test.ts";
+import { runDevServerUnloadPagesTests } from "./dev-server-unload-pages.test.ts";
 import { runRawNextDevGuardTests } from "./raw-next-dev-guard.test.ts";
 import { runLocalTypecheckGuardTests } from "./local-typecheck-guard.test.ts";
 import { runRailwayIacPreapplyTests } from "./railway-iac-preapply.test.ts";
@@ -12227,6 +12228,11 @@ await runTest(
 await runTest(
   "the dev server keeps more compiled pages only when asked: PHOENIX_DEV_PAGES_KEPT and PHOENIX_DEV_PAGE_IDLE_MINUTES reach Next's onDemandEntries outside production, unset or nonsense leaves Next's 5 pages and 1 minute, and the installed Next still reads both",
   runDevServerPageRetentionTests,
+);
+
+await runTest(
+  "a page the dev server drops leaves its memory: once a build no longer has the page, the copy already loaded is unloaded through Next's own deleteCache; pages still in the build, the middleware and a failed build are left alone, only the dev server's own builds carry it, and a page Next cleared really leaves memory instead of staying held by the shared files it had loaded first",
+  runDevServerUnloadPagesTests,
 );
 
 await runTest(
