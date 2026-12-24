@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { RetryableEmailError } from "../src/lib/email/email-errors.ts";
 import {
@@ -398,7 +399,7 @@ export async function runEmailProviderFailoverTests() {
       delete process.env.EMAIL_FAILOVER_ENABLED;
 
       // Every kind of mail is sent through the same two accounts: a module that used to own an
-      // account, mail from hr@, and plain Phoenix mail. The send is the POST; the accepted check is a GET.
+      // account, mail from hr@, and plain Phoenix mail (Resend first here: BREVO_EMAIL_FROM is not set). The send is the POST; the accepted check is a GET.
       const requests: Array<{ auth: string; body: Record<string, unknown> | null; method: string; url: string }> = [];
       let resendAnswer = 200;
       globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -431,18 +432,19 @@ export async function runEmailProviderFailoverTests() {
         assert.ok(requests.every((request) => !retiredKeys.includes(request.auth)), "no retired account is ever called");
       }
 
-      // Resend out of quota → Brevo, with Brevo's own sender, and still never a retired account.
+      // Resend out of quota → Brevo, with Brevo's own sender, and still never a retired account. A letter
+      // from hrbp@ starts at Resend; routine mail starts at Brevo since 2026-12-24 (§ 17).
       resendAnswer = 429;
       process.env.BREVO_EMAIL_FROM = "Phoenix Workforce <phoenix@send.satopharma.com>";
       requests.length = 0;
-      const overflow = await sendPreparedEmailWithFailover({ ...sampleEmail, from: "Phoenix Workforce <phoenix@send.satopharma.com>", module: "sales" });
+      const overflow = await sendPreparedEmailWithFailover({ ...sampleEmail, from: "Sato Pharma HR <hrbp@send.satopharma.com>", module: "sales" });
       assert.deepEqual(overflow, { id: "<B>", provider: "brevo" }, "a capped Resend account hands the mail to Brevo");
       assert.deepEqual(
         requests.map((request) => request.auth),
         ["Bearer re_one", "brevo_one"],
         "exactly two calls: the one Resend account, then the one Brevo account",
       );
-      assert.deepEqual(requests.at(-1)?.body?.sender, { email: "phoenix@send.satopharma.com", name: "Phoenix Workforce" });
+      assert.deepEqual(requests.at(-1)?.body?.sender, { email: "phoenix@send.satopharma.com", name: "Sato Pharma HR" });
 
       // THE NAME A READER SEES IS THE MESSAGE'S OWN (owner, 20 Nov 2026: "fix the naming of the pumped
       // emails"). A CEO letter and a Sato composer letter that overflow to Brevo borrow ONLY Brevo's
@@ -592,5 +594,77 @@ export async function runEmailProviderFailoverTests() {
     assert.deepEqual(await find(listing([[row("R2", "2026-12-24 08:00:00+00", "failed")], [row("R1", "2026-12-24 07:00:00+00", "delivered")]])), { state: "may_have_gone" }, "the second page is read too");
     assert.deepEqual(await find(listing([[row("X", "2026-12-24 09:00:00+00", "failed", "other@example.com")]])), { state: "unknown" }, "no copy found is not a failed copy");
     assert.deepEqual(await find(listing([[row("R2", "2026-12-24 08:00:00+00", "failed")]], true)), { state: "unknown" }, "a day too long to read whole is never called all failed");
+  }
+
+  // 17) RESEND IS KEPT FOR THE JOB OFFERS; ROUTINE MAIL GOES BY BREVO (owner, 2026-12-24: "Keep Resend for
+  //     offers"). Routine = what already leaves from Brevo's own address. Resend's 3,000 a month ran out on
+  //     20 Dec under ~4,700 routine recipients, and no offer could leave through it.
+  {
+    const names = ["RESEND_API_KEY", "BREVO_API_KEY", "BREVO_EMAIL_FROM", "EMAIL_FAILOVER_ENABLED"];
+    const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+    const realFetch = globalThis.fetch;
+    const routine: PreparedEmail = { ...sampleEmail, from: "Phoenix Workforce <phoenix@send.satopharma.com>" };
+    const offer: PreparedEmail = { ...sampleEmail, from: "Sato Pharma HR <hr@satopharma.com>" };
+    const order = (email?: Pick<PreparedEmail, "credential" | "from">) => resolveEmailProviders(email).map((provider) => provider.name);
+    try {
+      process.env.RESEND_API_KEY = "re_one";
+      process.env.BREVO_API_KEY = "brevo_one";
+      process.env.BREVO_EMAIL_FROM = "Phoenix Workforce <phoenix@send.satopharma.com>";
+      delete process.env.EMAIL_FAILOVER_ENABLED;
+
+      assert.deepEqual(order(routine), ["brevo", "resend"], "routine mail starts at Brevo");
+      assert.deepEqual(order({ from: "Another Name <PHOENIX@send.satopharma.com>" }), ["brevo", "resend"], "the address decides, not the name or the case");
+      for (const from of [offer.from, "Sato Pharma HR <hr@send.satopharma.com>", "HR <hrbp@send.satopharma.com>", "CEO <ceo@send.satopharma.com>"]) {
+        assert.deepEqual(order({ from }), ["resend", "brevo"], `${from} keeps Resend first: Brevo would have to change its address`);
+      }
+      assert.deepEqual(order({ ...routine, credential: true }), ["resend", "brevo"], "a reset code never waits behind a day's notices");
+      assert.deepEqual(order(), ["resend", "brevo"], "with no email named the order is the offers' own");
+      process.env.BREVO_EMAIL_FROM = "hr@send.satopharma.com";
+      assert.deepEqual(order({ from: "Sato Pharma HR <hr@send.satopharma.com>" }), ["resend", "brevo"], "an offer is never routine, whatever Brevo's own address becomes");
+      delete process.env.BREVO_EMAIL_FROM;
+      assert.deepEqual(order(routine), ["resend", "brevo"], "with no Brevo address set nothing is routine");
+      process.env.BREVO_EMAIL_FROM = "Phoenix Workforce <phoenix@send.satopharma.com>";
+      process.env.EMAIL_FAILOVER_ENABLED = "false";
+      assert.deepEqual(order(routine), ["resend"], "the kill switch leaves Resend alone, routine mail included");
+      delete process.env.EMAIL_FAILOVER_ENABLED;
+
+      const calls: string[] = [];
+      const answers = { brevo: 200, resend: 200 };
+      globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+        const name = String(input).includes("brevo") ? "brevo" : "resend";
+        if (name === "resend" && (init?.method ?? "GET") === "GET") return new Response(JSON.stringify({ last_event: "delivered" }), { status: 200 });
+        calls.push(name);
+        const status = answers[name];
+        return new Response(JSON.stringify(status === 200 ? { id: "R", messageId: "<B>" } : { message: `${name} says ${status}` }), { status });
+      }) as typeof fetch;
+      const send = async (email: PreparedEmail, brevo: number, resend: number) => {
+        calls.length = 0;
+        Object.assign(answers, { brevo, resend });
+        return sendPreparedEmailWithFailover(email);
+      };
+
+      assert.deepEqual(await send(routine, 200, 200), { id: "<B>", provider: "brevo" });
+      assert.deepEqual(calls, ["brevo"], "a routine email never touches Resend's allowance");
+      assert.deepEqual(await send(offer, 200, 200), { id: "R", provider: "resend" });
+      assert.deepEqual(calls, ["resend"], "an offer goes by Resend, and by Resend alone");
+
+      assert.deepEqual(await send(routine, 402, 200), { id: "R", provider: "resend" }, "past Brevo's daily allowance routine mail goes by Resend");
+      assert.deepEqual(await send(routine, 400, 200), { id: "R", provider: "resend" }, "what Brevo refuses outright goes by Resend: a 4xx never left");
+      assert.deepEqual(calls, ["brevo", "resend"]);
+
+      await assert.rejects(send(routine, 503, 200), (error: unknown) => error instanceof RetryableEmailError, "a Brevo 5xx may have gone out, so it waits for a retry");
+      assert.deepEqual(calls, ["brevo"], "and is never handed to Resend, which could make it two");
+
+      await assert.rejects(send(offer, 400, 429), (error: unknown) => error instanceof Error && !(error instanceof RetryableEmailError), "a refusal by the last provider is final, as before");
+    } finally {
+      globalThis.fetch = realFetch;
+      for (const name of names) {
+        if (saved[name] === undefined) delete process.env[name];
+        else process.env[name] = saved[name];
+      }
+    }
+
+    const sender = readFileSync(new URL("../src/lib/email/send-phoenix-email.ts", import.meta.url), "utf8");
+    assert.match(sender, /credential: Boolean\(input\.credentialEmail\),/, "the one sender says which email is a credential, or a reset code would be routine");
   }
 }
