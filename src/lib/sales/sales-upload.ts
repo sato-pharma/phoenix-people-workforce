@@ -36,9 +36,10 @@ import {
   type UploadFileFingerprint,
   type UploadFileGroup,
 } from "@/lib/sales/sales-upload-files";
+import { findLargeReturns, purchaseKey, type PriorMonthPurchases } from "@/lib/sales/upload-large-returns";
 import { validateNormalizedUpload, type DistributorCrossCheck, type ValidationContext, type ValidationFinding, type ValidationReport, type ValidationSeverity } from "@/lib/sales/upload-validation";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { periodProseLabel } from "@/lib/sales/periods";
+import { periodProseLabel, shiftPeriod } from "@/lib/sales/periods";
 
 // ── E3: the single raw-only upload pipeline ────────────────────────────────────────────────────
 // Sales Upload's analyze (dry-run) and commit (persist) BOTH run through recognizeDistributorWorkbook
@@ -446,13 +447,51 @@ async function getPriorPeriodTotals(distributorCode: string, resolvedPeriod: str
   }
 }
 
+// What the customers with a large return bought from this distributor the month before, so the warning can
+// say it beside the return. Nothing is read when the file has no large return. Best-effort: a read that
+// fails leaves the comparison out, never the warning.
+async function getPriorPurchases(distributorCode: string, resolvedPeriod: string | null, coded: readonly CodedRow[]): Promise<PriorMonthPurchases | null> {
+  const period = resolvedPeriod ? shiftPeriod(resolvedPeriod, 1) : null;
+  const lines = period ? findLargeReturns(coded).filter((line) => line.clientCode) : [];
+  if (!period || lines.length === 0) return null;
+  try {
+    const supabase = getSupabaseAdmin();
+    const batch = await supabase
+      .from("source_of_sales_import_batches")
+      .select("id")
+      .eq("distributor_code", normalizeCodeKey(distributorCode))
+      .eq("status", "validated")
+      .eq("period", period)
+      .limit(1)
+      .maybeSingle();
+    if (batch.error) return null;
+    if (!batch.data) return { period, uploaded: false, units: new Map() };
+    const { data, error } = await supabase
+      .from("source_of_sales_import_rows")
+      .select("client_code,product_code,qty")
+      .eq("batch_id", (batch.data as { id: string }).id)
+      .in("client_code", [...new Set(lines.map((line) => line.clientCode))])
+      .in("product_code", [...new Set(lines.map((line) => line.productCode))]);
+    if (error) return null;
+    const units = new Map<string, number>();
+    for (const row of (data ?? []) as { client_code: string | null; product_code: string; qty: number | string }[]) {
+      const key = purchaseKey(row.client_code ?? "", row.product_code);
+      units.set(key, (units.get(key) ?? 0) + Number(row.qty));
+    }
+    return { period, uploaded: true, units };
+  } catch {
+    return null;
+  }
+}
+
 // Assemble the (async) validation context, then run the pure strict validator over the result that
 // WILL be persisted (already consolidated when the user picked a period). The SAME path runs at
 // analyze and commit so the report can never differ between them.
 async function runStrictValidation(distributorCode: string, rec: Extract<NormalizeFileResult, { status: "ok" }>, resultToValidate: NormalizeResult, resolvedPeriod: string | null, crossCheck: DistributorCrossCheck | null = null): Promise<ValidationReport> {
-  const [existingBatchPeriods, priorPeriodTotals] = await Promise.all([
+  const [existingBatchPeriods, priorPeriodTotals, priorPurchases] = await Promise.all([
     listExistingBatchPeriods(distributorCode),
     getPriorPeriodTotals(distributorCode, resolvedPeriod),
+    getPriorPurchases(distributorCode, resolvedPeriod, resultToValidate.coded),
   ]);
   const ctx: ValidationContext = {
     valueSource: rec.valueSource,
@@ -463,6 +502,7 @@ async function runStrictValidation(distributorCode: string, rec: Extract<Normali
     resolvedPeriod,
     existingBatchPeriods,
     priorPeriodTotals,
+    priorPurchases,
     detectorCrossCheck: crossCheck,
   };
   return validateNormalizedUpload(resultToValidate, ctx);
