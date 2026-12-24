@@ -463,9 +463,9 @@ export async function provisionTelegramBot(input?: { dropPendingUpdates?: boolea
   });
 
   const setCommands = await callTelegram("setMyCommands", {
-    commands: [{ command: "start", description: "Connect & receive Phoenix Workforce notifications" }],
+    commands: TELEGRAM_BOT_COMMANDS,
   });
-  steps.push({ detail: setCommands.ok ? "/start command registered." : setCommands.error, ok: setCommands.ok, step: "Register /start command" });
+  steps.push({ detail: setCommands.ok ? "/leave, /excuse and /start registered." : setCommands.error, ok: setCommands.ok, step: "Register the bot's commands" });
 
   // Bot profile copy — best effort (does not block provisioning ok), but reported honestly.
   const setShort = await callTelegram("setMyShortDescription", { short_description: "Phoenix Workforce notifications center." });
@@ -603,18 +603,29 @@ export function ensureTelegramCallbackUpdates(): Promise<boolean> {
   return done;
 }
 
-/** The Phoenix path the bot's menu button opens: the Approvals Mini App (telegram-mini-app/). */
+/** The Phoenix path the bot's menu button opens: the Requests Mini App (telegram-mini-app/). */
 export const TELEGRAM_MINI_APP_PATH = "/telegram-app";
-/** The menu button's words in the chat. */
-export const TELEGRAM_MINI_APP_BUTTON_TEXT = "Approvals";
+/**
+ * The menu button's words in the chat. "Approvals" until 24 Dec 2026, when the same screen began to take
+ * the person's own leave and excuse requests: a rep decides nothing and would never have pressed it.
+ */
+export const TELEGRAM_MINI_APP_BUTTON_TEXT = "Requests";
+
+/** What a person can type to the bot. /leave and /excuse answer with a button that opens the form. */
+export const TELEGRAM_BOT_COMMANDS = [
+  { command: "leave", description: "Ask for leave" },
+  { command: "excuse", description: "Ask for an excuse" },
+  { command: "start", description: "Connect & receive Phoenix Workforce notifications" },
+];
 
 let miniAppMenuCheck: { at: number; done: Promise<boolean> } | null = null;
 
 /**
- * Puts the Approvals Mini App on the bot's menu button (15 Dec 2026), the same way the callback check
+ * Puts the Requests Mini App on the bot's menu button (15 Dec 2026), the same way the callback check
  * above repairs the webhook: once per process (again after 10 minutes if it failed), and ONLY on the
  * server whose own address the webhook is registered to — staging and a laptop never move the button
- * of the production bot. Leaves a button that already opens this address alone.
+ * of the production bot. Leaves a button that already opens this address under these words alone, and
+ * puts the bot's typed commands right in the same visit.
  */
 export function ensureTelegramMiniAppMenuButton(): Promise<boolean> {
   const now = Date.now();
@@ -626,18 +637,36 @@ export function ensureTelegramMiniAppMenuButton(): Promise<boolean> {
     if (!expectedUrl || String(info.result?.url ?? "").trim() !== expectedUrl) return false;
     const appUrl = phoenixActionUrl(TELEGRAM_MINI_APP_PATH);
     if (!appUrl || !appUrl.startsWith("https://")) return false;
-    const current = await callTelegram<{ type?: string; web_app?: { url?: string } }>("getChatMenuButton", {});
-    if (current.ok && current.result?.type === "web_app" && current.result.web_app?.url === appUrl) return true;
-    const set = await callTelegram("setChatMenuButton", {
-      menu_button: { text: TELEGRAM_MINI_APP_BUTTON_TEXT, type: "web_app", web_app: { url: appUrl } },
-    });
-    return set.ok;
+    const current = await callTelegram<{ text?: string; type?: string; web_app?: { url?: string } }>("getChatMenuButton", {});
+    const buttonIsRight =
+      current.ok &&
+      current.result?.type === "web_app" &&
+      current.result.web_app?.url === appUrl &&
+      current.result.text === TELEGRAM_MINI_APP_BUTTON_TEXT;
+    const button = buttonIsRight
+      ? { ok: true }
+      : await callTelegram("setChatMenuButton", {
+          menu_button: { text: TELEGRAM_MINI_APP_BUTTON_TEXT, type: "web_app", web_app: { url: appUrl } },
+        });
+    const listed = await callTelegram<Array<{ command?: string; description?: string }>>("getMyCommands", {});
+    const wanted = JSON.stringify(TELEGRAM_BOT_COMMANDS.map((entry) => [entry.command, entry.description]));
+    const commandsAreRight =
+      listed.ok &&
+      Array.isArray(listed.result) &&
+      JSON.stringify(listed.result.map((entry) => [entry.command, entry.description])) === wanted;
+    const commands = commandsAreRight ? { ok: true } : await callTelegram("setMyCommands", { commands: TELEGRAM_BOT_COMMANDS });
+    return button.ok && commands.ok;
   })().catch(() => false);
   miniAppMenuCheck = { at: now, done };
   void done.then((ok) => {
     if (ok && miniAppMenuCheck) miniAppMenuCheck.at = Number.POSITIVE_INFINITY;
   });
   return done;
+}
+
+/** The check above runs once per process; a test that watches it run starts from an unchecked one. */
+export function forgetMiniAppMenuCheckForTests(): void {
+  miniAppMenuCheck = null;
 }
 
 /** Answers a button press (the little toast, or an alert the person must close). Never throws. */
@@ -710,6 +739,29 @@ export async function sendTelegramReasonPrompt(input: {
 /** A plain line in the chat. Never throws. */
 export async function sendTelegramLine(chatId: string, text: string): Promise<void> {
   await callTelegram("sendMessage", { chat_id: chatId, disable_web_page_preview: true, text: text.slice(0, 900) }).catch(() => undefined);
+}
+
+/** What the button in the chat opens the Mini App on. */
+export type TelegramAskForm = "leave" | "excuse";
+
+/**
+ * Answers "/leave" or "/excuse" with one button that opens that form inside Telegram. Telegram lets such a
+ * button sit only in a private chat, and hands the page the same signed identity the menu button does.
+ * Never throws; false when Telegram refused it.
+ */
+export async function sendTelegramAskButton(input: { chatId: string; form: TelegramAskForm }): Promise<boolean> {
+  const url = phoenixActionUrl(`${TELEGRAM_MINI_APP_PATH}?ask=${input.form}`);
+  if (!url.startsWith("https://")) return false;
+  const words =
+    input.form === "leave"
+      ? { button: "Ask for leave", text: "Choose the days and send. Your manager gets it at once." }
+      : { button: "Ask for an excuse", text: "Choose the day and send. Your manager gets it at once." };
+  const sent = await callTelegram("sendMessage", {
+    chat_id: input.chatId,
+    reply_markup: { inline_keyboard: [[{ text: words.button, web_app: { url } }]] },
+    text: words.text,
+  });
+  return sent.ok;
 }
 
 /** The absolute address of a Phoenix path, for a button made after the fact. Null when it is not Phoenix's. */

@@ -15,12 +15,16 @@
  * shared stream, and a connect token is a credential until it is used.
  */
 
+import { askFormFromText } from "@/lib/notifications/telegram-mini-app/ask-words";
+
 /** What a person's message to the bot amounted to. */
 export type TelegramInboundKind =
   /** `/start <token>` — the connect press this webhook exists for. */
   | "start_with_token"
   /** `/start` alone: found the bot without a connect link. */
   | "bare_start"
+  /** Asked for leave or an excuse: "/leave", "اجازة", "excuse" (telegram-mini-app/ask-words.ts). */
+  | "ask"
   /** Any other text, or an update with no message at all. */
   | "other";
 
@@ -31,6 +35,7 @@ export function classifyTelegramInbound(text: string | null | undefined): Telegr
   const trimmed = String(text ?? "").trim();
   if (/^\/start(?:@\w+)?\s+[A-Za-z0-9_-]+$/.test(trimmed)) return "start_with_token";
   if (/^\/start(?:@\w+)?\s*$/.test(trimmed)) return "bare_start";
+  if (askFormFromText(trimmed)) return "ask";
   return "other";
 }
 
@@ -58,7 +63,8 @@ export function telegramLinkReply(outcome: TelegramLinkOutcome): TelegramReply |
     case "linked":
       return {
         title: "✅ Telegram connected",
-        message: "Phoenix Workforce messages will reach you here. You can turn them off any time from Notification Settings in Phoenix.",
+        message:
+          "Phoenix Workforce messages will reach you here. To ask for leave, press Requests beside the message box or send /leave. You can turn messages off any time from Notification Settings in Phoenix.",
       };
     case "token_expired":
       return {
@@ -81,6 +87,6 @@ export function telegramLinkReply(outcome: TelegramLinkOutcome): TelegramReply |
 }
 
 /** The one line the webhook logs per update — an outcome and a kind, never a credential or a person. */
-export function telegramWebhookLogLabels(kind: TelegramInboundKind, outcome: TelegramLinkOutcome | "ignored") {
+export function telegramWebhookLogLabels(kind: TelegramInboundKind, outcome: TelegramLinkOutcome | "ignored" | "answered") {
   return { event: "telegram_webhook_update", kind, outcome };
 }
