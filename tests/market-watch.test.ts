@@ -89,6 +89,32 @@ export function runMarketWatchLetterTests() {
     "two products side by side, and an Arabic maker's name is not shown scrambled",
   );
   assert.equal(letterFacts([[["جميع التشغيالت حتي تاريخه", "رقم التشغيلة"], ["مجهول", "سبب التحذير"]]], "")?.batches, "All batches");
+  // Real rows of 2025 and 2026: a batch number that is on the letter is never lost.
+  const facts = (...form: string[][]) => letterFacts([[...form, ["مجهول", "سبب التحذير"]]], "");
+  for (const [printed, shown] of [
+    ["D877734وD872150وD899702", "D877734, D872150, D899702"],
+    ["1587-\n1589", "1587-1589"],
+    ["326/48/2025\n36/48/2026", "326/48/2025, 36/48/2026"],
+    ["25101132\\ 25101001\\\n25101131", "25101132, 25101001, 25101131"],
+    ["BRNOV24", "BRNOV24"],
+    ["2283106\nو جميع التشغيالت المطابقة تماما للشكل\nالموضح بالرابط", "2283106 and every pack like it"],
+    ["Ibrance® (palbociclib)125 mg\ncapsules", null],
+    ["غير مدون على العبوات", null],
+  ] as const) assert.equal(facts([printed, "رقم التشغيلة"])?.batches, shown, printed);
+  assert.equal(facts(["20240727 (tube)", "رقم التشغيلة المدون على\nالعبوة الداخلية"], ["2407089 (box)", "رقمالتشغيلةالمدونعلى\nالعبوةالخارجية"])?.batches, "20240727 (tube), 2407089 (box)", "the box and the tube each have a batch");
+  const tavanic = facts(["EEG006", "رقم التشغيلة"], ["202502", "تاريخ االنتاج المدون على العبوة\nالمقلدة منالتشغيلةالموضحة"], ["202801", "تاريخ االنتهاء المدون على العبوة\nالمقلدة منالتشغيلةالموضحة"]);
+  assert.deepEqual([tavanic?.batches, tavanic?.expiry], ["EEG006", "01/2028"], "a date row that names the batch is a date, not a batch");
+  for (const [printed, shown] of [
+    ["11/2028-11/2025", "11/2028"],
+    ["11/24 - 11/27", "11/2027"],
+    ["19\\4\\2025 - 20\\12\\2029", "20/12/2029"],
+    ["16-11-2024 , 15-11-2026", "15/11/2026"],
+    ["10.2024-10.2026", "10/2026"],
+    ["027\\12\\024", "12/2027"],
+    ["2026/01/2029", "01/2029"],
+    ["DEC 2025 – DEC 2028", "DEC 2028"],
+  ] as const) assert.equal(facts([printed, "تاريخ اإلنتاج واالنتهاء"])?.expiry, shown, `made and expires: ${printed}`);
+  assert.equal(facts(["1/2027-5/2026", "تاريخ االنتهاء"])?.expiry, "1/2027-5/2026", "two expiries stay two");
   assert.equal(letterFacts([[["Something", "Else"]]], "يونيو 2025"), null, "a page that is not the form is not marked as read");
   for (const [arabic, english] of [
     ["صادر له عدم مطابقة من معامل هيئة الدواء المصرية", "The batch failed the Authority's laboratory tests."],
