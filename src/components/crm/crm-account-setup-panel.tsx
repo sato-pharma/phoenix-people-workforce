@@ -458,7 +458,7 @@ export function CrmAccountSetupPanel({
                           {task.crmId ? <span className="block text-xs text-slate-500">Code {task.crmId}</span> : null}
                         </>
                       ) : (
-                        <span className="text-slate-400">{NOT_RECORDED}</span>
+                        <span className="text-slate-500">{NOT_RECORDED}</span>
                       )}
                     </td>
                     <td className="break-words px-3 py-2.5 align-top text-sm text-slate-700">

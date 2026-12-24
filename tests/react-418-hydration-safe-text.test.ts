@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { CAIRO_MONTHS, cairoDate, cairoDateTime, cairoDateTime12h, cairoDateTimeSortable, cairoMonthDayTime12h, stableEnGbFormatter, utcDate } from "../src/lib/format/cairo-datetime.ts";
+import { CAIRO_MONTHS, cairoDate, cairoDateTime, cairoDateTime12h, cairoDateTimeSortable, cairoDayMonthTime12h, stableEnGbFormatter, utcDate } from "../src/lib/format/cairo-datetime.ts";
 import { offerWhen } from "../src/components/offers/offer-ui.ts";
 import { cairoStamp } from "../src/components/recruitment/workspace/workspace-format.ts";
 import { compareMyMapNames } from "../src/lib/phoenix-crm/my-map-rules.ts";
@@ -450,8 +450,10 @@ export function runReact418HydrationSafeTextTests() {
   // iPhone also gets Cairo's hour wrong for half the year. 7 hydration mismatches, 4 people,
   // 4 Sep – 20 Oct 2026. cairoDateTime12h builds the text from digits instead.
   //
-  // (a) Nothing on screen changes: the output is exactly what the server printed before, across both
-  // daylight-saving seasons, midnight and noon.
+  // (a) The day comes first since 24 Dec 2026, as on every other screen; the parts are exactly what the
+  // server printed before, across both daylight-saving seasons, midnight and noon.
+  const dayFirst = (american: string) =>
+    american.replace(/[\u202f\u00a0]/g, " ").replace("Sep ", "Sept ").replace(/^(\w+) (\d\d)(?:, (\d{4}))?,/, (_, month, day, year) => `${day} ${month}${year ? ` ${year}` : ""},`);
   const serverBefore = new Intl.DateTimeFormat("en", {
     day: "2-digit", hour: "2-digit", hour12: true, minute: "2-digit", month: "short", timeZone: "Africa/Cairo", year: "numeric",
   });
@@ -459,7 +461,7 @@ export function runReact418HydrationSafeTextTests() {
     "2026-01-15T08:05:00Z", "2026-04-24T21:59:00Z", "2026-07-01T09:30:00Z", "2026-09-30T22:00:00Z",
     "2026-10-20T11:04:21Z", "2026-10-29T21:00:00Z", "2026-12-31T22:00:00Z", "2026-06-15T10:00:00Z",
   ]) {
-    assert.equal(cairoDateTime12h(iso), serverBefore.format(new Date(iso)).replace(/[\u202f\u00a0]/g, " "), `${iso}: the 12-hour Cairo text must read exactly as the server printed it before`);
+    assert.equal(cairoDateTime12h(iso), dayFirst(serverBefore.format(new Date(iso))), `${iso}: the 12-hour Cairo text carries the server's own parts, day first`);
   }
   assert.equal(cairoDateTime12h(null), "-", "an empty instant keeps the report's own dash");
   assert.equal(cairoDateTime12h("not a date"), "-", "an unreadable instant is a dash, never 'Invalid Date'");
@@ -502,7 +504,7 @@ export function runReact418HydrationSafeTextTests() {
   // (d2) The same bug a third time, on Access Control (System Audit, "/admin/access", 31 Oct 2026):
   // "Updated Oct 28, 11:16 AM" on every account row and audit line, from `Intl.DateTimeFormat("en-US",
   // { hour: "2-digit", … })` — no `hour12` written, but en-US with an hour IS the 12-hour clock.
-  // cairoMonthDayTime12h prints exactly what the server printed, and asks the engine for nothing.
+  // cairoDayMonthTime12h prints exactly what the server printed, and asks the engine for nothing.
   const accessServerBefore = new Intl.DateTimeFormat("en-US", {
     day: "2-digit", hour: "2-digit", minute: "2-digit", month: "short", timeZone: "Africa/Cairo",
   });
@@ -510,19 +512,19 @@ export function runReact418HydrationSafeTextTests() {
     "2026-10-28T08:16:59Z", "2026-09-05T22:05:00Z", "2026-01-01T00:00:00Z", "2026-06-15T09:00:00Z",
     "2026-04-24T21:59:00Z", "2026-10-29T21:00:00Z", "2026-12-31T22:00:00Z", "2026-03-10T11:59:00Z",
   ]) {
-    assert.equal(cairoMonthDayTime12h(iso), accessServerBefore.format(new Date(iso)).replace(/[  ]/g, " "), `${iso}: Access Control's time must read exactly as the server printed it before`);
+    assert.equal(cairoDayMonthTime12h(iso), dayFirst(accessServerBefore.format(new Date(iso))), `${iso}: Access Control's time carries the server's own parts, day first`);
   }
-  assert.equal(cairoMonthDayTime12h(null), "-", "an empty instant is a dash");
+  assert.equal(cairoDayMonthTime12h(null), "-", "an empty instant is a dash");
   try {
     (Intl as { DateTimeFormat: unknown }).DateTimeFormat = function SafariLike() {
       return { format: () => "Jan 01, 01:00 AM", formatToParts: () => [], resolvedOptions: () => ({}) };
     } as unknown as typeof Intl.DateTimeFormat;
-    assert.equal(cairoMonthDayTime12h("2026-10-28T08:16:59Z"), "Oct 28, 11:16 AM", "🔴 Access Control's time must not depend on the reader's engine at all");
+    assert.equal(cairoDayMonthTime12h("2026-10-28T08:16:59Z"), "28 Oct, 11:16 AM", "🔴 Access Control's time must not depend on the reader's engine at all");
   } finally {
     (Intl as { DateTimeFormat: unknown }).DateTimeFormat = RealDateTimeFormat;
   }
   const accessControl = codeOnly(read("src/components/admin/access-control-manager.tsx"));
-  assert.match(accessControl, /function formatDate\([^)]*\)\s*\{\s*return cairoMonthDayTime12h\(value\);/, "🔴 Access Control formats its times through cairoMonthDayTime12h");
+  assert.match(accessControl, /function formatDate\([^)]*\)\s*\{\s*return cairoDayMonthTime12h\(value\);/, "🔴 Access Control formats its times through cairoDayMonthTime12h");
 
   // (d3) Offers (System Audit, "/offers", 31 Oct 2026). Its four recorded #418s were the Cloudflare
   // email rewrite (every offer row prints the candidate's email; none in 13 days of use before the
@@ -673,22 +675,10 @@ export function runReact418HydrationSafeTextTests() {
   // through cairoDateTime12h or a mount effect. A fixed call means lowering its number here.
   const KNOWN_CLIENT_12H_CALLS: Record<string, number> = {
     "src/components/admin/ceo-hero-clock.tsx": 1,
-    "src/components/admin/email-notification-center.tsx": 1,
-    "src/components/admin/notification-confidence-workspace.tsx": 1,
-    "src/components/admin/workflow-registry-manager.tsx": 1,
-    "src/components/coaching/employee-coaching-review-impl.tsx": 1,
-    "src/components/employee-portal/employee-excuses-workspace.tsx": 1,
     "src/components/employee-portal/employee-portal-layout.tsx": 1,
-    "src/components/employee-portal/marketing-control-workspace.tsx": 1,
     "src/components/employee-portal/my-visits-workspace.tsx": 2,
     "src/components/employee-portal/private-calendar.tsx": 1,
-    "src/components/field-workforce-compliance/field-workforce-compliance-workspace.tsx": 1,
     "src/components/field-workforce-compliance/field-workforce-route-map.tsx": 1,
-    // Moved, not added, on 19 Nov 2026: the two panel bodies left the bell and the envelope to load
-    // on first use, and took their one time format each with them. Both load with `ssr: false`.
-    "src/components/layout/in-app-notifications-panel.tsx": 1,
-    "src/components/layout/internal-messages-panel.tsx": 1,
-    "src/components/phoenix-signature-card/PhoenixIdentityNotices.tsx": 1,
   };
   const twelveHourCalls = new Map<string, number>();
   const callArguments = (source: string, from: number): string | null => {

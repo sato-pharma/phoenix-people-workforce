@@ -173,7 +173,7 @@ export function ExpenseDetailTable({
           </span>
         );
       case "km":
-        return <span className="tabular-nums text-slate-600">{Math.round(row.km ?? 0).toLocaleString()}</span>;
+        return <span className="tabular-nums text-slate-600">{Math.round(row.km ?? 0).toLocaleString("en-US")}</span>;
       case "total":
         return <span className="tabular-nums font-black text-phx-ink">{egp(row.total)}</span>;
       default:
@@ -185,11 +185,11 @@ export function ExpenseDetailTable({
     <AdminTableShell
       title="Expense ledger"
       description={`Every outstation expense matching the active filters.${
-        sorted.length > RENDER_CAP ? ` Showing the first ${RENDER_CAP} of ${sorted.length.toLocaleString()}.` : ""
+        sorted.length > RENDER_CAP ? ` Showing the first ${RENDER_CAP} of ${sorted.length.toLocaleString("en-US")}.` : ""
       } Full amount breakdown is in the charts above and the Excel export.`}
       action={
         <span className="inline-flex items-center border border-phx-line bg-phx-paper px-3 py-1 text-xs font-bold text-phx-ink-soft">
-          {sorted.length.toLocaleString()} rows
+          {sorted.length.toLocaleString("en-US")} rows
         </span>
       }
     >
@@ -244,7 +244,7 @@ export function ExpenseDetailTable({
                   { label: "Type", value: [row.tripType, row.transportationType].filter(Boolean).join(" · ") || "—" },
                   { label: "Source", value: renderCell("source", row) },
                   { label: "Status", value: renderCell("status", row) },
-                  { label: "KM", value: Math.round(row.km ?? 0).toLocaleString() },
+                  { label: "KM", value: Math.round(row.km ?? 0).toLocaleString("en-US") },
                 ]}
               />
             </PortalRecordCard>

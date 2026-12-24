@@ -27,6 +27,7 @@ import {
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { downloadRefusalMessage } from "@/lib/http/download-refusal";
 import { cn } from "@/lib/utils";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 // renderCell / formatVendorLocal / formatVendorTimeOnly / recognitionLabel — and the export-only
 // renderExportCell — now live in the shared, server-safe @/lib/crm/master-cell-format, so the
@@ -854,11 +855,11 @@ export function CrmMasterTable({
   const activeChips: Array<{ id: string; label: string; keys: string[] }> = [];
   if (data.search) activeChips.push({ id: "search", label: `Search: "${data.search}"`, keys: ["search"] });
   if (data.dateFrom || data.dateTo)
-    activeChips.push({ id: "date", label: `Date: ${data.dateFrom ?? "…"} → ${data.dateTo ?? "…"}`, keys: ["dateFrom", "dateTo"] });
+    activeChips.push({ id: "date", label: `Date: ${data.dateFrom ? cairoDate(data.dateFrom) : "…"} → ${data.dateTo ? cairoDate(data.dateTo) : "…"}`, keys: ["dateFrom", "dateTo"] });
   if (data.agentHrId) activeChips.push({ id: "agentHrId", label: `Agent HR ID: ${data.agentHrId}`, keys: ["agentHrId"] });
   if (data.line) activeChips.push({ id: "line", label: `Line: ${data.line}`, keys: ["line"] });
   if (data.hireFrom || data.hireTo)
-    activeChips.push({ id: "hire", label: `Hired: ${data.hireFrom ?? "…"} → ${data.hireTo ?? "…"}`, keys: ["hireFrom", "hireTo"] });
+    activeChips.push({ id: "hire", label: `Hired: ${data.hireFrom ? cairoDate(data.hireFrom) : "…"} → ${data.hireTo ? cairoDate(data.hireTo) : "…"}`, keys: ["hireFrom", "hireTo"] });
   if (data.ampm !== "all") activeChips.push({ id: "ampm", label: `AM/PM: ${data.ampm}`, keys: ["ampm"] });
   if (data.visitType) activeChips.push({ id: "visitType", label: `Visit Type: ${data.visitType}`, keys: ["visitType"] });
   if (data.mappingStatus !== "all")
@@ -1082,7 +1083,7 @@ export function CrmMasterTable({
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <div className="flex flex-wrap items-center gap-2">
             {activeChips.length === 0 ? (
-              <span className="text-xs text-slate-400">No filters applied</span>
+              <span className="text-xs text-slate-500">No filters applied</span>
             ) : (
               activeChips.map((chip) => (
                 <button
@@ -1127,7 +1128,7 @@ export function CrmMasterTable({
               className="inline-flex items-center gap-1 font-semibold text-amber-600"
               title="This tab is computed in memory and hit its 60,000 source-row cap; some rows may be missing. Narrow the date range for a complete view."
             >
-              ⚠ capped at 60,000 source rows — some may be missing
+              Stopped at 60,000 rows: some may be missing
             </span>
           ) : null}
           {isPending ? (
@@ -1170,19 +1171,19 @@ export function CrmMasterTable({
           </label>
           <div className="flex items-center gap-2">
             <button
-              className="inline-flex items-center gap-1 border border-slate-200 px-2 py-1 font-semibold text-slate-600 transition enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-9 items-center gap-1 border border-slate-200 px-3 py-1 font-semibold text-slate-600 transition enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               disabled={data.page <= 1}
               onClick={() => navigate({ page: String(data.page - 1) })}
               type="button"
             >
               <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-              Prev
+              Previous
             </button>
             <span className="tabular-nums text-slate-500">
               Page {data.page.toLocaleString("en-US")} / {totalPages.toLocaleString("en-US")}
             </span>
             <button
-              className="inline-flex items-center gap-1 border border-slate-200 px-2 py-1 font-semibold text-slate-600 transition enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-9 items-center gap-1 border border-slate-200 px-3 py-1 font-semibold text-slate-600 transition enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               disabled={data.page >= totalPages}
               onClick={() => navigate({ page: String(data.page + 1) })}
               type="button"
@@ -1205,7 +1206,7 @@ export function CrmMasterTable({
       <div className={isPending ? "pointer-events-none opacity-50 transition-opacity" : "transition-opacity"}>
       {!data.schemaReady ? (
         <div className="border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500">
-          The iReports360 mirror is not set up yet — no CRM data to show.
+          There are no visits to show yet.
         </div>
       ) : data.rows.length === 0 ? (
         <div className="border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500">

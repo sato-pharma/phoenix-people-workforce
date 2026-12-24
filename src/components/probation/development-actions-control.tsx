@@ -6,6 +6,8 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { cairoDate } from "@/lib/format/cairo-datetime";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // Development-actions "mark improvement" control (module completion C5). The report already lists
 // development actions read-only; this adds the write control to advance an action's status and record a
@@ -61,7 +63,7 @@ function ActionRow({ action }: { action: DevAction }) {
         router.refresh();
       } else {
         const data = await res.json().catch(() => ({}));
-        setError(data.error ?? "Failed to update the action.");
+        setError(replyMessage(data, "Failed to update the action."));
       }
     } finally {
       setBusy(false);
@@ -77,7 +79,7 @@ function ActionRow({ action }: { action: DevAction }) {
             <span className={`rounded px-1.5 py-0.5 text-phx-2xs font-medium ${STATUS_STYLE[action.status]}`}>{action.status.replace("_", " ")}</span>
           </div>
           <div className="text-phx-xs text-slate-400">
-            {action.ownerHrId ? `Owner ${action.ownerName ?? action.ownerHrId}` : "No owner"}{action.dueDate ? ` · due ${action.dueDate}` : ""}
+            {action.ownerHrId ? `Owner ${action.ownerName ?? action.ownerHrId}` : "No owner"}{action.dueDate ? ` · due ${cairoDate(action.dueDate)}` : ""}
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -92,7 +94,7 @@ function ActionRow({ action }: { action: DevAction }) {
       <input
         value={outcome}
         onChange={(e) => setOutcome(e.target.value)}
-        placeholder="Follow-up outcome (e.g. 'objection handling improved on next DV')…"
+        placeholder="Follow-up outcome (e.g. 'objection handling improved on next DV')"
         className={`${phxFieldClassName} mt-2`}
       />
       {saved && <p className="mt-1 text-phx-xs text-emerald-600">Saved.</p>}

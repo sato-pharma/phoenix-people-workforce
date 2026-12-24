@@ -127,11 +127,11 @@ function MetricTile({
 
   return (
     <div className="min-h-32 border border-slate-200 bg-white px-4 py-4 text-center">
-      <div className="text-[9px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500">
+      <div className="text-[10px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500">
         {label}
       </div>
       <p className={`mt-4 text-3xl font-black leading-none tabular-nums ${toneClass}`}>{value}</p>
-      <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{sub}</p>
+      <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">{sub}</p>
     </div>
   );
 }
@@ -244,7 +244,7 @@ function StepPanel({
                 Closes webmail. On its own it closes nothing else.
               </p>
               {task.passwordResetAt ? (
-                <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
                   Recorded by {task.passwordResetByName ?? task.passwordResetBy}
                 </p>
               ) : null}
@@ -281,7 +281,7 @@ function StepPanel({
                 above and have to be deleted from inside the mailbox.
               </p>
               {task.appPasswordsClearedAt ? (
-                <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
                   Recorded by {task.appPasswordsClearedByName ?? task.appPasswordsClearedBy}
                 </p>
               ) : null}
@@ -312,7 +312,7 @@ function StepPanel({
                 unnecessary. Forwarding and retaining do not — the mailbox is still alive.
               </p>
               {task.disposition ? (
-                <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
                   {DISPOSITION_LABEL[task.disposition]}
                   {task.forwardingTo ? ` to ${task.forwardingTo}` : ""}
                   {task.forwardingExpiresOn ? ` until ${formatDate(task.forwardingExpiresOn)}` : ""}
@@ -469,7 +469,7 @@ function makeDraft(task: MailboxOffboardingTask, kind: DraftKind): Draft {
 function StepRow({ children, label }: { children: ReactNode; label: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-      <span className="text-[9px] font-black uppercase tracking-[0.12em] text-slate-500">{label}</span>
+      <span className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">{label}</span>
       {children}
     </div>
   );
@@ -504,7 +504,7 @@ function StepCell({
     );
   }
   if (locked) {
-    return <span className="text-[12px] font-semibold text-slate-300">—</span>;
+    return <span className="text-[12px] font-semibold text-slate-400">—</span>;
   }
   return (
     <button
@@ -608,7 +608,7 @@ function DispositionCell({
     );
   }
 
-  if (locked) return <span className="text-[12px] font-semibold text-slate-300">—</span>;
+  if (locked) return <span className="text-[12px] font-semibold text-slate-400">—</span>;
 
   return (
     <button
@@ -834,7 +834,7 @@ function BulkReport({ outcomes, onDismiss }: { outcomes: MailboxBulkOutcome[]; o
         {skipped.length > 0 ? ` · ${skipped.length} already done` : ""}
         {failed.length > 0 ? ` · ${failed.length} failed` : ""}
         <button
-          className="ml-3 border border-slate-300 bg-white px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.1em] text-slate-600 hover:bg-slate-100"
+          className="ml-3 border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.1em] text-slate-600 hover:bg-slate-100"
           onClick={onDismiss}
           type="button"
         >
@@ -1268,7 +1268,7 @@ export function MailboxOffboardingWorkspace({
               </th>
               {["Person & mailbox", "Steps", "State"].map((heading) => (
                 <th
-                  className="px-3 py-2 text-left text-[9px] font-black uppercase tracking-[0.14em] text-slate-500"
+                  className="px-3 py-2 text-left text-[10px] font-black uppercase tracking-[0.14em] text-slate-500"
                   key={heading}
                   scope="col"
                 >
@@ -1415,7 +1415,7 @@ export function MailboxOffboardingWorkspace({
             <div className="px-4 py-3">
               <p className="text-[13px] font-black text-slate-900">{task.employeeName}</p>
               <p className="mt-1 text-[12px] font-semibold text-slate-700">{task.workEmail}</p>
-              <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.1em] text-slate-400">
+              <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500">
                 Last day {formatDate(task.lastWorkingDate)}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">

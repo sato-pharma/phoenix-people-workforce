@@ -152,7 +152,7 @@ export function BusinessCardRequestsQueue({
                     <Badge variant={STATUS_VARIANT[item.status]}>{item.status}</Badge>
                   </div>
                   <p className="mt-0.5 text-phx-sm text-slate-500">
-                    {item.employeeName} ({item.hrId}) · {formatDate(item.createdAt)}
+                    {item.employeeName} · {formatDate(item.createdAt)}
                   </p>
                 </div>
 

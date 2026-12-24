@@ -524,7 +524,7 @@ export const systemNotificationEmailText = {
 } as const;
 
 export const systemUiText = {
-  globalSearchPlaceholder: "Search employees, reports, pages...",
+  globalSearchPlaceholder: "Search employees, reports, pages",
   sidebarSearchPlaceholder: "Search modules...",
   loadingMessage: "Loading Phoenix Workforce...",
   routeErrorDescription: "Phoenix Workforce could not finish loading this workspace view. Retry the render before refreshing or changing routes.",

@@ -36,6 +36,7 @@ import type {
   CompanyActivityEmployeeSummary,
   CompanyActivityReport,
 } from "@/lib/company-activity-report/types";
+import { plural } from "@/lib/format/plural";
 
 // ── Palette additions ────────────────────────────────────────────────────────
 // The shared kit's own palette (BLACK/ORANGE/AMBER/WHITE/SLATE/MUTED/ZEBRA) has no alarm red and no
@@ -466,7 +467,7 @@ function addNotesSheet(workbook: ExcelJS.Workbook, report: CompanyActivityReport
       : "Google's Egypt holiday calendar could NOT be read for part of this range. Company and fixed-date public holidays are still applied, but the moving Islamic and Coptic holidays — both Eids, Islamic New Year, the Prophet's Birthday and Coptic Easter — are missing, so such a day shows here as an ordinary working day."],
     ["Unmapped CRM visits", report.unmappedCrmVisitCount == null
       ? "Not computed for this query (only tracked on a full company-wide scan)."
-      : `${report.unmappedCrmVisitCount} CRM visit(s) in this date range have no resolved employee identity at all (company-wide, not limited to the filtered roster) — a blind spot in CRM attribution, not necessarily related to anyone shown above.`],
+      : `${report.unmappedCrmVisitCount} CRM ${plural(report.unmappedCrmVisitCount, "visit")} in this date range have no resolved employee identity at all (company-wide, not limited to the filtered roster) — a blind spot in CRM attribution, not necessarily related to anyone shown above.`],
   ];
 
   const sheet = workbook.addWorksheet("Notes & Legend");

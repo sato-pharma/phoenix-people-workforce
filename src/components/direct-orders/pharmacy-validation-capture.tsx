@@ -514,7 +514,7 @@ export function PharmacyValidationCapture({
                   <li key={`${s.distributorCode}:${s.customerCode}`} className="text-phx-sm text-slate-700">
                     <span className="font-bold" dir="auto">{s.customerName}</span>
                     <span className="text-slate-500"> — {s.distributorCode} · {s.customerCode}</span>
-                    {s.areaCode ? <span className="text-slate-400"> · {s.areaCode}</span> : null}
+                    {s.areaCode ? <span className="text-slate-500"> · {s.areaCode}</span> : null}
                   </li>
                 ))}
               </ul>
@@ -542,7 +542,7 @@ export function PharmacyValidationCapture({
             rows={2}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="New pharmacy, hospital, nursery, deals with no distributor…"
+            placeholder="New pharmacy, hospital, nursery, deals with no distributor"
             dir="auto"
           />
         </div>
@@ -631,7 +631,7 @@ export function PharmacyValidationCapture({
               >
                 Choose file
               </button>
-              <span className="text-phx-xs font-medium text-slate-400">JPEG, PNG or PDF · up to 5 MB</span>
+              <span className="text-phx-xs font-medium text-slate-500">JPEG, PNG or PDF · up to 5 MB</span>
             </div>
             {license ? (
               <div className="mt-2 border border-emerald-300 bg-emerald-50 px-3 py-2">

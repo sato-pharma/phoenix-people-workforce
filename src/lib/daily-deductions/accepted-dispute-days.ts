@@ -30,6 +30,7 @@ import { compactDeductionsHrId } from "@/lib/deductions/candidate-key.ts";
 import type { DeductionsCandidateDraft } from "@/lib/deductions/types.ts";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 export type AcceptedDailyDisputeRow = {
   category: string;
@@ -93,8 +94,8 @@ export function spareAcceptedDailyDisputeDays(
     if (!Number.isFinite(rawValue) || rawValue !== dates.length) {
       kept.push(draft);
       notes.push(
-        `${who}: ${hit.join(", ")} won a daily deduction dispute, but this finding charges ${draft.rawValue} day(s) over ` +
-          `${dates.length} date(s), so those days cannot be removed exactly. It was kept — narrow it by hand.`,
+        `${who}: ${hit.join(", ")} won a daily deduction dispute, but this finding charges ${draft.rawValue} ${plural(draft.rawValue, "day")} over ` +
+          `${dates.length} ${plural(dates.length, "date")}, so those days cannot be removed exactly. It was kept — narrow it by hand.`,
       );
       continue;
     }

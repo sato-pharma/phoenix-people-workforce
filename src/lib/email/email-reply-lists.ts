@@ -34,6 +34,7 @@ import {
 } from "@/lib/sato-email/plan";
 import { getSatoEmailListOptions, resolveSatoEmailAudience, type SatoEmailListOption } from "@/lib/sato-email/service";
 import { satoTypedAddressPolicy } from "@/lib/sato-email/typed-policy";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Distribution lists in the Email Reply Composer — a bulk send that keeps the Phoenix identity.
@@ -302,7 +303,7 @@ export async function sendReplyBulk(input: {
       subject: normalized.subject,
       templateKey: normalized.templateKey || null,
     },
-    summary: `Sent a Phoenix HR email "${normalized.subject}" to ${audience.plan.recipients.length} recipient(s) in ${outcomes.length} email(s) through distribution list(s)`,
+    summary: `Sent a Phoenix HR email "${normalized.subject}" to ${audience.plan.recipients.length} ${plural(audience.plan.recipients.length, "recipient")} in ${outcomes.length} ${plural(outcomes.length, "email")} through distribution list(s)`,
   });
 
   return {

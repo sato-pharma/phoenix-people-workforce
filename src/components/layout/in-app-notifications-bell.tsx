@@ -248,7 +248,7 @@ export function InAppNotificationsBell({
           // when it sees another `text-` class beside them, and nothing here needs merging.
           <span
             aria-label={`${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}`}
-            className="nav-badge-alarm absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded bg-phx-accent px-1 text-phx-3xs font-black text-white"
+            className="nav-badge-alarm absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded bg-orange-600 px-1 text-phx-3xs font-black text-white"
             ref={alarmGlowRef}
             role="status"
           >

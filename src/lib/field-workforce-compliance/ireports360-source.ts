@@ -57,6 +57,7 @@ import { loadFieldLeaveDaysFromHr } from "@/lib/crm/hr-leave-days";
 import { loadManagerOwnVisitDays } from "@/lib/phoenix-crm/server/manager-plan-readers";
 import { classifyEmployeeNode } from "@/lib/workforce-classification";
 import { loadActiveDeviceMappedHrIds } from "@/lib/attendance/device-user-mapping";
+import { plural } from "@/lib/format/plural";
 
 type DirectoryRow = Awaited<ReturnType<typeof getEmployeeDirectoryRows>>[number];
 
@@ -1082,7 +1083,7 @@ export async function buildFieldWorkforceCompliancePreviewFromVisitsReport(input
     warnings.push({
       code: "crm_identity_unresolved",
       message:
-        `${unresolvedHrIds.length} eligible employee(s) have no iReports360 CRM identity mapping ` +
+        `${unresolvedHrIds.length} eligible ${plural(unresolvedHrIds.length, "employee")} ${unresolvedHrIds.length === 1 ? "has" : "have"} no iReports360 CRM identity mapping ` +
         `(no crm_id / username): ${sample}${unresolvedHrIds.length > 8 ? ", …" : ""}. Their days ` +
         `cannot be verified against the visits mirror, so they are shown for review only and excluded ` +
         `from deduction candidates. Fix their CRM mapping in Visits Report to include them.`,

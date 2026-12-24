@@ -19,11 +19,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SortableTh, useSortableTable } from "@/components/ui/sortable-table";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import type {
   SourceOfSalesProduct,
   SourceOfSalesProductInput,
 } from "@/lib/sales/monthly-distributor-import";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
 
 type ProductFormState = {
   active: boolean;
@@ -195,7 +197,7 @@ function ProductModal({
             </p>
             <h2 className="mt-1 text-xl font-black tracking-tight text-phx-ink">{title}</h2>
           </div>
-          <Button className="h-9 w-9 rounded-xl p-0" disabled={saving} onClick={onClose} variant="secondary">
+          <Button aria-label="Close" title="Close" className="h-9 w-9 rounded-xl p-0" disabled={saving} onClick={onClose} variant="secondary">
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -277,7 +279,7 @@ function ProductModal({
           </Button>
           <Button className="gap-2 bg-[#0B0B0B] text-white hover:bg-phx-accent" disabled={saving} onClick={onSubmit}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-            Save Product
+            Save product
           </Button>
         </div>
       </div>
@@ -353,7 +355,7 @@ export function SourceOfSalesProductsTab({
         setProducts(nextProducts);
         onProductsChange?.(nextProducts.length);
       } else {
-        setMessage({ type: "error", text: payload.error ?? "Failed to refresh products." });
+        setMessage({ type: "error", text: replyMessage(payload, "Failed to refresh products.") });
       }
     } catch (caught) {
       setMessage({ type: "error", text: readFailureMessage(caught, "Failed to refresh products.") });
@@ -407,7 +409,7 @@ export function SourceOfSalesProductsTab({
       );
       const payload = await readJsonResponse<ProductResponse>(response);
       if (!payload.success || !payload.data) {
-        setMessage({ type: "error", text: payload.error ?? "Product save failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Product save failed.") });
         return;
       }
 
@@ -449,7 +451,7 @@ export function SourceOfSalesProductsTab({
         });
         setMessage({ type: "success", text: "Product deleted." });
       } else {
-        setMessage({ type: "error", text: payload.error ?? "Product delete failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Product delete failed.") });
       }
     } catch (caught) {
       setMessage({ type: "error", text: saveFailureMessage(caught, "Product delete failed.") });
@@ -480,11 +482,11 @@ export function SourceOfSalesProductsTab({
             </Button>
             <Button className="gap-2 bg-[#0B0B0B] text-white hover:bg-phx-accent" onClick={openCreateModal}>
               <Plus className="h-4 w-4" />
-              Add Product
+              Add product
             </Button>
           </div>
         )}
-        description="Product reference rows stored in Supabase Source of Sales."
+        description="The products Source of Sales knows."
         title="Products Reference"
       >
         <div className="border-b border-phx-line p-4 md:p-5">
@@ -493,7 +495,7 @@ export function SourceOfSalesProductsTab({
             <Input
               className="pl-10"
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search products..."
+              placeholder="Search products"
               value={search}
             />
           </label>
@@ -551,7 +553,7 @@ export function SourceOfSalesProductsTab({
                             .join(" · ") || "—"}
                         </span>
                         <span className="block text-xs lg:hidden">
-                          {`Created ${product.createdAt ? new Date(product.createdAt).toLocaleString() : "—"} · Updated ${product.updatedAt ? new Date(product.updatedAt).toLocaleString() : "—"}`}
+                          {`Created ${product.createdAt ? cairoDateTime(product.createdAt) : "—"} · Updated ${product.updatedAt ? cairoDateTime(product.updatedAt) : "—"}`}
                         </span>
                       </td>
                       <td className={tableCellClassName}>{formatCurrency(product.factoryPrice)}</td>
@@ -578,9 +580,9 @@ export function SourceOfSalesProductsTab({
                         </Badge>
                       </td>
                       <td className={`${tableCellClassName} hidden lg:table-cell`}>
-                        <span className="block">{product.createdAt ? new Date(product.createdAt).toLocaleString() : "—"}</span>
+                        <span className="block">{product.createdAt ? cairoDateTime(product.createdAt) : "—"}</span>
                         <span className="block text-xs text-phx-ink-faint">
-                          {product.updatedAt ? new Date(product.updatedAt).toLocaleString() : "—"}
+                          {product.updatedAt ? cairoDateTime(product.updatedAt) : "—"}
                         </span>
                       </td>
                       <td className={tableCellClassName}>

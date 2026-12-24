@@ -9,6 +9,7 @@ import {
 } from "@/lib/sales/product-period-price";
 import { getSupabaseAdmin, rpcAll } from "@/lib/supabase/server";
 import { memoInFlight, type SingleFlightEntry } from "@/lib/crm/ttl-single-flight";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SOURCE OF TRUTH — sales targets live in `au.monthly_targets`, and nowhere else.
@@ -296,7 +297,7 @@ export function validateTargetRows(
     }
 
     if (refs.closedMonths.has(`${lineCode}|${row.period}`)) {
-      errors.push({ rowNumber, field: "period", code: "closing_closed", message: `${lineName(lineCode)} ${row.period} has a published or locked monthly closing, so its targets cannot be changed.` });
+      errors.push({ rowNumber, field: "period", code: "closing_closed", message: `${lineName(lineCode)} ${periodProseLabel(row.period)} has a published or locked monthly closing, so its targets cannot be changed.` });
       continue;
     }
 

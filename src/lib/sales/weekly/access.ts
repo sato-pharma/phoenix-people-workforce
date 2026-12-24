@@ -150,7 +150,7 @@ export async function resolveWeeklyProductBound(
   return codes.size > 0 ? codes : null;
 }
 
-/** All product-scope assignments, grouped by canonical HR_ID (for the admin manager). */
+/** All product-scope assignments, grouped by canonical HR ID (for the admin manager). */
 export async function listWeeklyProductScopeAssignments(): Promise<Map<string, Set<string>>> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase.from("weekly_sales_product_scope").select("hr_id, product_code");
@@ -179,7 +179,7 @@ export async function replaceWeeklyProductScope(
   supabase: Pick<ReturnType<typeof getSupabaseAdmin>, "from"> = getSupabaseAdmin(),
 ): Promise<void> {
   const hrKey = canonicalHrIdKey(hrId);
-  if (!hrKey) throw new Error("A valid HR_ID is required.");
+  if (!hrKey) throw new Error("A valid HR ID is required.");
   const codes = [...new Set(productCodes.map((code) => code.trim().toUpperCase()).filter(Boolean))];
 
   const del = await supabase.from("weekly_sales_product_scope").delete().eq("hr_id", hrKey);

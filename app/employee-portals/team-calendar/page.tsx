@@ -59,7 +59,7 @@ export default async function TeamCalendarPage({
         <EmployeePortalEmptyState
           message={
             data.message ??
-            "The iReports360 visits mirror isn't set up yet, so the team calendar has no data to show."
+            "The team calendar has no visits to show yet."
           }
           title="Visits Mirror Not Ready"
         />

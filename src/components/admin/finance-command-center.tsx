@@ -184,7 +184,7 @@ function MetricTile({
         {label}
       </div>
       <p className={`mt-4 text-3xl font-black leading-none tabular-nums ${toneClass}`}>{value}</p>
-      <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">{sub}</p>
+      <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">{sub}</p>
     </div>
   );
 }
@@ -262,14 +262,14 @@ function PipelineStat({
   tone?: "slate" | "emerald" | "amber" | "rose";
 }) {
   const toneClass = muted
-    ? "text-slate-300"
+    ? "text-slate-400"
     : { amber: "text-amber-700", emerald: "text-emerald-700", rose: "text-rose-700", slate: "text-slate-900" }[tone];
 
   return (
     <div className="min-w-0 border border-slate-200 bg-white px-4 py-3.5 text-center">
       <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">{label}</p>
       <p className={`mt-2 text-xl font-black leading-none tabular-nums ${toneClass}`}>{value}</p>
-      {sub ? <p className="mt-1.5 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">{sub}</p> : null}
+      {sub ? <p className="mt-1.5 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">{sub}</p> : null}
     </div>
   );
 }
@@ -535,7 +535,7 @@ function PayrollCycle({ view }: { view: FinanceCommandCenterView }) {
               </div>
               <div className="hidden shrink-0 text-right sm:block">
                 <p
-                  className={`text-sm font-black tabular-nums ${run.on_hold_count > 0 ? "text-amber-700" : "text-slate-300"}`}
+                  className={`text-sm font-black tabular-nums ${run.on_hold_count > 0 ? "text-amber-700" : "text-slate-400"}`}
                 >
                   {n(run.on_hold_count)}
                 </p>

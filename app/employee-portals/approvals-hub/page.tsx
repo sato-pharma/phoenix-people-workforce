@@ -115,7 +115,7 @@ export default async function PortalApprovalsHubPage({
 
   return (
     <EmployeePortalPageShell
-      badge="Approvals Hub"
+      badge="Approvals"
       description="Approvals waiting on your decision, the live status of your requests, and your full approval history."
       title="Approvals Hub"
     >

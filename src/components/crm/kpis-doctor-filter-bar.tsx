@@ -249,7 +249,7 @@ export function KpisDoctorFilterBar({
             return (
               <fieldset className="min-w-0 border border-slate-200 px-3 py-2" key={group.key}>
                 <legend className={`px-1 ${LABEL}`}>{group.title}</legend>
-                <p className="text-phx-xs leading-4 text-slate-400">{group.hint}</p>
+                <p className="text-phx-xs leading-4 text-slate-500">{group.hint}</p>
                 <div className="mt-2 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
                   {options.map((option) => {
                     const on = selected.includes(option.value);
@@ -275,7 +275,7 @@ export function KpisDoctorFilterBar({
                           type="checkbox"
                         />
                         <span dir="auto">{option.label}</span>
-                        <span className="tabular-nums text-slate-400">{option.count}</span>
+                        <span className="tabular-nums text-slate-500">{option.count}</span>
                       </label>
                     );
                   })}

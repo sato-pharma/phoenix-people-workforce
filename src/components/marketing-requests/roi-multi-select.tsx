@@ -50,7 +50,7 @@ export function RoiMultiSelect({
           <span className="flex flex-wrap items-center gap-1.5">
             <span className="min-w-0 break-words text-sm font-black text-phx-ink">{summary}</span>
             {selected.length > 0 ? (
-              <span className="shrink-0 bg-phx-accent px-1 text-phx-xs font-black uppercase tracking-wide text-white">incl</span>
+              <span className="shrink-0 bg-orange-600 px-1 text-phx-xs font-black uppercase tracking-wide text-white">incl</span>
             ) : null}
           </span>
         </span>

@@ -56,6 +56,7 @@ import { masterRowLayout } from "@/lib/sales/master-data/row-layout";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 const fieldInputClass = phxFieldClassName;
 
@@ -247,7 +248,7 @@ function MasterTab({
 
   const layout = masterRowLayout(def);
   const identityHead = layout.identity[0];
-  const identityHeader = identityHead ? `${identityHead.label}${identityHead.locked ? " 🔒" : ""}` : "Row";
+  const identityHeader = identityHead ? `${identityHead.label}${identityHead.locked ? " (locked)" : ""}` : "Row";
 
   function rowState(row: MasterRowRecord) {
     const rowKey = String(row[def.keyColumn]);
@@ -388,7 +389,7 @@ function MasterTab({
       const response = await fetch(`/api/sales/database-mapping/${def.master}/export`, { cache: "no-store" });
       if (!response.ok) {
         const payload = await readJson<ListResponse>(response);
-        setMessage({ type: "error", text: payload.error ?? "Export failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Export failed.") });
         return;
       }
       const blob = await response.blob();
@@ -411,7 +412,7 @@ function MasterTab({
       const response = await fetch(`/api/sales/database-mapping/${def.master}`, { cache: "no-store" });
       const payload = await readJson<ListResponse>(response);
       if (payload.success) onRowsChange(payload.data ?? []);
-      else setMessage({ type: "error", text: payload.error ?? "Failed to refresh rows." });
+      else setMessage({ type: "error", text: replyMessage(payload, "Failed to refresh rows.") });
     } catch (caught) {
       setMessage({ type: "error", text: readFailureMessage(caught, "Failed to refresh rows.") });
     } finally {
@@ -436,7 +437,7 @@ function MasterTab({
         setMessage({ type: "success", text: payload.message ?? "Import complete." });
         await refresh();
       } else {
-        setMessage({ type: "error", text: payload.error ?? "Import failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Import failed.") });
       }
     } catch (caught) {
       setMessage({ type: "error", text: saveFailureMessage(caught, "Import failed.") });
@@ -457,11 +458,11 @@ function MasterTab({
       });
       const payload = await readJson<{ success: boolean; message?: string; error?: string }>(response);
       if (payload.success) {
-        setMessage({ type: "success", text: payload.message ?? "Row added successfully." });
+        setMessage({ type: "success", text: payload.message ?? "Row added." });
         setAddFormValues({});
         await refresh();
       } else {
-        setMessage({ type: "error", text: payload.error ?? "Add failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Add failed.") });
       }
     } catch (caught) {
       setMessage({ type: "error", text: saveFailureMessage(caught, "Add failed.") });
@@ -512,13 +513,13 @@ function MasterTab({
       );
       const payload = await readJson<{ success: boolean; message?: string; error?: string; move?: unknown }>(response);
       if (payload.success) {
-        setMessage({ type: "success", text: payload.message ?? "Row updated successfully." });
+        setMessage({ type: "success", text: payload.message ?? "Row saved." });
         setEditingKey(null);
         setEditValues({});
         if (isBrickRelocate) onBrickMoved(parseBrickRelocation(payload.move)?.pendingFiles ?? 0);
         await refresh();
       } else {
-        setMessage({ type: "error", text: payload.error ?? "Update failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Update failed.") });
       }
     } catch (caught) {
       setMessage({ type: "error", text: saveFailureMessage(caught, "Update failed.") });
@@ -543,7 +544,7 @@ function MasterTab({
         setConfirmDeleteKey(null);
         await refresh();
       } else {
-        setMessage({ type: "error", text: payload.error ?? "Update failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Update failed.") });
       }
     } catch (caught) {
       setMessage({ type: "error", text: saveFailureMessage(caught, "Update failed.") });
@@ -691,7 +692,7 @@ function MasterTab({
               </Field>
             ))}
             <Button
-              className="h-9 gap-1 rounded-xl bg-phx-accent font-black text-white transition hover:bg-[#EA6A0C]"
+              className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-orange-700"
               disabled={adding}
               onClick={() => void handleAddRow()}
               type="button"
@@ -718,7 +719,7 @@ function MasterTab({
                   {layout.fields.map((column) => (
                     <th className={tableHeaderClassName} key={column.key}>
                       {column.label}
-                      {column.locked ? " 🔒" : ""}
+                      {column.locked ? " (locked)" : ""}
                     </th>
                   ))}
                   <th className={tableHeaderClassName}>Status</th>
@@ -862,7 +863,7 @@ export function DatabaseMappingWorkspace({
       const response = await fetch("/api/sales/master-workbook/export", { cache: "no-store" });
       if (!response.ok) {
         const payload = await readJson<{ error?: string; success: boolean }>(response);
-        setMasterError(payload.error ?? "Download failed.");
+        setMasterError(replyMessage(payload, "Download failed."));
         return;
       }
       const blob = await response.blob();
@@ -919,14 +920,14 @@ export function DatabaseMappingWorkspace({
                 title="Download the full master workbook, populated live from the current system data."
               >
                 {downloadingMaster ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                Download Master Workbook
+                Download master workbook
               </Button>
-              <Link href="/sales/import">
-                <Button className="gap-2" variant="secondary">
+              <Button asChild className="gap-2" variant="secondary">
+                <Link href="/sales/import">
                   <Database className="h-4 w-4" />
                   Source of Sales
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
           </div>
         </div>

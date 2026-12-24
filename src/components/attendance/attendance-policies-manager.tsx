@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { humanizeCode } from "@/lib/format/code-label";
 import { BadgeCheck, CalendarClock, Clock3, FileWarning, Layers3, Pencil, Plus, RefreshCw, Save, ShieldCheck, Trash2 } from "lucide-react";
 
 import {
@@ -36,6 +37,8 @@ import {
   phxFieldClassName,
   phxLabelTextClassName,
 } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
@@ -153,18 +156,17 @@ function formFromPolicy(policy: AttendancePolicyGroup): PolicyForm {
 function targetLabel(policy: Pick<AttendancePolicyGroup, "targetType" | "targetValue">) {
   if (policy.targetType === "default") return "Default company policy";
   if (policy.targetType === "job_title") return `Title: ${policy.targetValue}`;
-  return `HR_ID: ${policy.targetValue}`;
+  return `HR ID: ${policy.targetValue}`;
 }
 
 function targetBadge(policy: Pick<AttendancePolicyGroup, "targetType" | "targetValue">) {
   if (policy.targetType === "default") return <Badge variant="neutral">Default</Badge>;
   if (policy.targetType === "job_title") return <Badge variant="warning">Job Title</Badge>;
-  return <Badge variant="success">HR_ID</Badge>;
+  return <Badge variant="success">HR ID</Badge>;
 }
 
 function eventLabel(value: AttendancePolicyEventType) {
-  if (value === "exception") return "Exception";
-  return value.replace("_", " ");
+  return humanizeCode(value);
 }
 
 function ruleSummary(rule: AttendancePolicyGroup["rules"][number]) {
@@ -176,15 +178,15 @@ function ruleSummary(rule: AttendancePolicyGroup["rules"][number]) {
 }
 
 function formatTargetType(value: AttendancePolicyTargetType) {
-  if (value === "employee_hr_id") return "Employee HR_ID";
+  if (value === "employee_hr_id") return "Employee HR ID";
   if (value === "job_title") return "Job title";
   return "Default";
 }
 
 function policyScopeDetail(form: PolicyForm) {
-  if (form.targetType === "default") return "Applies when no title or HR_ID override is active.";
+  if (form.targetType === "default") return "Applies when no title or HR ID override is active.";
   if (form.targetType === "job_title") return form.targetValue || "Select or type the job title for this rule set.";
-  return form.targetValue || "Select the employee HR_ID for a direct override.";
+  return form.targetValue || "Select the employee HR ID for a direct override.";
 }
 
 function previewToneClasses(status: string) {
@@ -249,7 +251,7 @@ function validateRuleDrafts(rules: RuleForm[]) {
       const rightFrom = numberOrNull(right.fromMinutes) ?? 0;
       const rightTo = numberOrNull(right.toMinutes) ?? Number.POSITIVE_INFINITY;
       if (leftFrom <= rightTo && rightFrom <= leftTo) {
-        issues.push(`Rules ${left.index + 1} and ${right.index + 1} overlap for ${eventLabel(left.eventType)}.`);
+        issues.push(`Rules ${left.index + 1} and ${right.index + 1} overlap for ${eventLabel(left.eventType).toLowerCase()}.`);
       }
     }
   }
@@ -380,7 +382,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
 
   async function deletePolicy(policy: AttendancePolicyGroup) {
     if (!canUpdate || deletingPolicyId !== null) return;
-    const confirmed = window.confirm(`Delete "${policy.policyName}" and all its rules? This cannot be undone.`);
+    const confirmed = await askConfirm(`Delete "${policy.policyName}" and all its rules? This cannot be undone.`, { title: "Delete policy", confirmLabel: "Delete", tone: "danger" });
     if (!confirmed) return;
 
     setDeletingPolicyId(policy.id);
@@ -509,10 +511,10 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
           <>
             <AdminInsightChip>{data?.summary.total ?? 0} policies</AdminInsightChip>
             <AdminInsightChip tone="slate">{data?.summary.jobTitlePolicies ?? 0} title policies</AdminInsightChip>
-            <AdminInsightChip tone="orange">{data?.summary.employeePolicies ?? 0} HR_ID overrides</AdminInsightChip>
+            <AdminInsightChip tone="orange">{data?.summary.employeePolicies ?? 0} HR ID overrides</AdminInsightChip>
           </>
         )}
-        description="Configure attendance policies by default, job title, or employee HR_ID. HR_ID policies override title policies later when report calculations are connected."
+        description="Configure attendance policies by default, job title, or employee HR ID. HR ID policies override title policies later when report calculations are connected."
         eyebrow="Attendance"
         icon={<CalendarClock className="h-3.5 w-3.5" />}
         title="Attendance Policies"
@@ -539,7 +541,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
             </span>
             <div className="min-w-0">
               <p className={labelClassName}>Policy Priority</p>
-              <p className="mt-1 text-sm font-black text-slate-950">HR_ID override, job title, then default</p>
+              <p className="mt-1 text-sm font-black text-slate-950">HR ID override, job title, then default</p>
             </div>
           </div>
         </div>
@@ -569,7 +571,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
 
       <div ref={formRef}>
         <AdminTableShell
-          description="Create a default policy, job-title policy, HR_ID-specific override, or exception review rule."
+          description="Create a default policy, job-title policy, HR ID-specific override, or exception review rule."
           title={form.id ? "Edit Policy" : "New Policy"}
         >
           {form.id ? (
@@ -589,7 +591,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
                   <SearchableSelect className={fieldClassName} value={form.targetType} onChange={(event) => setForm({ ...form, targetType: event.target.value as AttendancePolicyTargetType, targetValue: "" })}>
                     <option value="default">Default</option>
                     <option value="job_title">Job Title</option>
-                    <option value="employee_hr_id">Employee HR_ID</option>
+                    <option value="employee_hr_id">Employee HR ID</option>
                   </SearchableSelect>
                 </label>
                 {form.targetType === "job_title" ? (
@@ -603,7 +605,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
                 ) : null}
                 {form.targetType === "employee_hr_id" ? (
                   <label className="space-y-1.5 md:col-span-2 xl:col-span-3">
-                    <span className={labelClassName}>Employee HR_ID</span>
+                    <span className={labelClassName}>Employee HR ID</span>
                     <SearchableSelect className={fieldClassName} value={form.targetValue} onChange={(event) => setForm({ ...form, targetValue: event.target.value })}>
                       <option value="">Select employee</option>
                       {targetOptions.employees.map((employee) => (
@@ -747,22 +749,22 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
               </div>
               <div className="mt-5 space-y-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">Scope</p>
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-300">Scope</p>
                   <p className="mt-1 text-lg font-black text-white">{formatTargetType(form.targetType)}</p>
                   <p className="mt-1 text-sm leading-5 text-slate-300">{policyScopeDetail(form)}</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-white/10 bg-white/[0.06] p-3">
-                    <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Shift</p>
+                    <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-300">Shift</p>
                     <p className="mt-1 text-sm font-black text-white">{form.scheduledStart} - {form.scheduledEnd}</p>
                   </div>
                   <div className="rounded-lg border border-white/10 bg-white/[0.06] p-3">
-                    <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Grace</p>
+                    <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-300">Grace</p>
                     <p className="mt-1 text-sm font-black text-white">{form.graceMinutes || 0} minutes</p>
                   </div>
                 </div>
                 <div className="rounded-lg border border-white/10 bg-white/[0.06] p-3">
-                  <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Workdays</p>
+                  <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-300">Workdays</p>
                   <p className="mt-1 text-sm font-black text-white">{formatAttendanceWorkingWeekdays(form.workingWeekdays)}</p>
                 </div>
                 <div className="rounded-lg border border-orange-400/25 bg-orange-500/10 p-3">
@@ -916,7 +918,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
       </div>
 
       <AdminTableShell
-        description="Priority is HR_ID policy, then job title policy, then default policy."
+        description="Priority is HR ID policy, then job title policy, then default policy."
         title="Configured Policies"
       >
         {/* Seven columns, three of which carry stacked sub-content. Unlike the device-mapping
@@ -937,8 +939,8 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
               actions={policyActions(policy)}
               meta={
                 <span>
-                  {policy.effectiveFrom}
-                  {policy.effectiveTo ? ` to ${policy.effectiveTo}` : ""}
+                  {cairoDate(policy.effectiveFrom)}
+                  {policy.effectiveTo ? ` to ${cairoDate(policy.effectiveTo)}` : ""}
                 </span>
               }
               status={
@@ -1005,7 +1007,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
                   <tr className="border-b border-slate-100 bg-white transition hover:bg-orange-50/40 last:border-0" key={policy.id}>
                     <td className="break-words px-3 py-3">
                       <p className="font-black text-slate-950">{policy.policyName}</p>
-                      <p className="text-xs text-slate-500">{policy.effectiveFrom}{policy.effectiveTo ? ` to ${policy.effectiveTo}` : ""}</p>
+                      <p className="text-xs text-slate-500">{cairoDate(policy.effectiveFrom)}{policy.effectiveTo ? ` to ${cairoDate(policy.effectiveTo)}` : ""}</p>
                     </td>
                     <td className="break-words px-3 py-3">
                       <div className="space-y-1">
@@ -1020,7 +1022,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
                     </td>
                     <td className="break-words px-3 py-3 text-sm text-slate-700">
                       {policy.rules.length === 0 ? (
-                        <span className="font-semibold text-slate-400">No rules</span>
+                        <span className="font-semibold text-slate-500">No rules</span>
                       ) : (
                         <div className="space-y-1.5">
                           {policy.rules.slice(0, 2).map((rule) => (

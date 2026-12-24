@@ -1,5 +1,6 @@
 import { hrIdsMatch, resolveNavigationMode, type AccessContext } from "@/lib/auth/permissions";
 import { humanizeCode } from "@/lib/format/code-label";
+import { workflowNoteInWords } from "@/lib/format/workflow-note-words";
 import { otherApprovalsInboxIsAlwaysEmptyFor } from "@/lib/action-center/inbox-reach";
 import { isSamePerson, sharedIdentityKeys } from "@/lib/auth/identity-aliases";
 import type { ActionHubItem, ActionHubModule, HistoricalApprovalItem, MyRequestItem, MyRequestStatusTone } from "@/components/action-center/types";
@@ -42,6 +43,8 @@ import type { VacationRequestRecord } from "@/lib/vacation/types";
 import type { OutstationExpenseRequest } from "@/lib/outstation/types";
 import type { ResignationRecord } from "@/lib/resignations/types";
 import type { ContractRow } from "@/lib/contracts/types";
+import { cairoDate } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
 
 // Normalize any module's raw status token into a small set of display tones.
 function toTone(status: string): MyRequestStatusTone {
@@ -81,8 +84,8 @@ function mapVacation(row: VacationRequestRecord): MyRequestItem {
     href: `/employee-portals/excuses?requestId=${encodeURIComponent(row.id)}`,
     lines: [
       { label: "Type", value: type },
-      { label: "From", value: row.startDate },
-      { label: "To", value: row.endDate },
+      { label: "From", value: cairoDate(row.startDate) },
+      { label: "To", value: cairoDate(row.endDate) },
     ],
     decisionNote: row.hrDecisionComment ?? row.managerDecisionComment ?? null,
   };
@@ -92,13 +95,13 @@ function mapExcuse(row: EmployeeExcuseRequest): MyRequestItem {
   return {
     id: `excuse:${row.id}`,
     module: "excuse",
-    title: `${row.excuseType === "morning" ? "Morning" : "Afternoon"} excuse · ${row.excuseDate}`,
+    title: `${row.excuseType === "morning" ? "Morning" : "Afternoon"} excuse · ${cairoDate(row.excuseDate)}`,
     statusLabel: humanize(row.status),
     statusTone: toTone(row.status),
     submittedAt: row.createdAt,
     href: null,
     lines: [
-      { label: "Date", value: row.excuseDate },
+      { label: "Date", value: cairoDate(row.excuseDate) },
       { label: "Duration", value: `${row.durationHours} hours` },
     ],
     decisionNote: row.managerDecisionComment,
@@ -110,14 +113,14 @@ function mapOutstation(row: OutstationExpenseRequest): MyRequestItem {
   return {
     id: `outstation:${row.id}`,
     module: "outstation",
-    title: `Outstation · ${row.tripStartDate}`,
+    title: `Outstation · ${cairoDate(row.tripStartDate)}`,
     statusLabel: humanize(status),
     statusTone: toTone(status),
     submittedAt: row.createdAt,
     href: null,
     lines: [
       { label: "Type", value: String(row.expenseType) },
-      { label: "Trip start", value: row.tripStartDate },
+      { label: "Trip start", value: cairoDate(row.tripStartDate) },
       { label: "Claimed", value: `${Number(row.claimedTotalAmount || 0).toLocaleString("en-EG", { maximumFractionDigits: 2 })} EGP` },
     ],
     decisionNote: null,
@@ -128,13 +131,13 @@ function mapPlan(row: OwnPlanSummary): MyRequestItem {
   return {
     id: `weekly_plan:${row.id}`,
     module: "weekly_plan",
-    title: `Weekly plan · ${row.periodKey}`,
+    title: `Weekly plan · week of ${cairoDate(row.periodStartDate)}`,
     statusLabel: humanize(row.status),
     statusTone: toTone(row.status),
     submittedAt: row.submittedAt ?? row.updatedAt,
     href: null,
     lines: [
-      { label: "Period", value: row.periodStartDate },
+      { label: "Period", value: cairoDate(row.periodStartDate) },
       ...(row.managerName ? [{ label: "Manager", value: row.managerName }] : []),
     ],
     decisionNote: null,
@@ -145,16 +148,16 @@ function mapResignationRecord(row: ResignationRecord): MyRequestItem {
   return {
     id: `resignation:${row.id}`,
     module: "resignation",
-    title: `Resignation · effective ${row.effectiveDate}`,
+    title: `Resignation · effective ${cairoDate(row.effectiveDate)}`,
     statusLabel: humanize(row.status),
     statusTone: toTone(row.status),
     submittedAt: row.createdAt,
     href: null,
     lines: [
-      { label: "Effective", value: row.effectiveDate },
-      { label: "Submitted", value: row.submittedDate },
+      { label: "Effective", value: cairoDate(row.effectiveDate) },
+      { label: "Submitted", value: cairoDate(row.submittedDate) },
     ],
-    decisionNote: row.rejectedReason ?? row.workflowNotes ?? null,
+    decisionNote: row.rejectedReason ?? (workflowNoteInWords(row.workflowNotes) || null),
   };
 }
 
@@ -167,7 +170,7 @@ function egp(amount: number): string {
 function directOrderDealLine(row: DirectOrderApprovalListItem): { label: string; value: string } {
   return row.dealType === "discount"
     ? { label: "Discount", value: `${Number(row.discountPct ?? 0)}%` }
-    : { label: "Bonus", value: `${row.bonus} unit(s)` };
+    : { label: "Bonus", value: `${row.bonus} ${plural(row.bonus, "unit")}` };
 }
 
 function mapMyDirectOrder(row: DirectOrderApprovalListItem): MyRequestItem {
@@ -305,7 +308,7 @@ function mapResignationItem(
     module: "resignation",
     employeeName: liveEmployeeName(employees, record.employeeHrId, record.employeeName),
     employeeHrId: record.employeeHrId,
-    title: `Resignation · ${record.effectiveDate}`,
+    title: `Resignation · ${cairoDate(record.effectiveDate)}`,
     statusLabel: humanizeCode(record.status),
     submittedAt: record.createdAt,
     urgency: "high",
@@ -315,7 +318,7 @@ function mapResignationItem(
       effectiveDate: record.effectiveDate,
       submittedDate: record.submittedDate,
       reason: record.reason,
-      workflowNotes: record.workflowNotes,
+      workflowNotes: workflowNoteInWords(record.workflowNotes, (actor) => liveEmployeeName(employees, actor, "")) || null,
       rejectedReason: record.rejectedReason,
       jobTitle: record.jobTitle,
       lineName: record.lineName,
@@ -333,7 +336,7 @@ function mapExcuseItem(
     module: "excuse",
     employeeName: liveEmployeeName(employees, request.employeeHrId, request.employeeName),
     employeeHrId: request.employeeHrId,
-    title: `${request.excuseType === "morning" ? "Morning" : "Afternoon"} Excuse · ${request.excuseDate}`,
+    title: `${request.excuseType === "morning" ? "Morning" : "Afternoon"} Excuse · ${cairoDate(request.excuseDate)}`,
     statusLabel: humanize(request.status),
     submittedAt: request.createdAt,
     urgency: "normal",
@@ -359,7 +362,7 @@ function mapOutstationItem(
     module: "outstation",
     employeeName: liveEmployeeName(employees, request.employeeHrId, request.employeeName),
     employeeHrId: request.employeeHrId,
-    title: `Outstation · ${request.tripStartDate}`,
+    title: `Outstation · ${cairoDate(request.tripStartDate)}`,
     statusLabel: "Pending approval",
     submittedAt: request.createdAt,
     urgency: request.approvalRecommendation === "auto_approve" ? "low" : request.approvalRecommendation === "reject" ? "high" : "normal",
@@ -391,7 +394,7 @@ function mapContractRenewalItem(
     module: "contract_renewal",
     employeeName: liveEmployeeName(employees, w.employeeHrId, w.employeeName),
     employeeHrId: w.employeeHrId,
-    title: `Contract Renewal · ${w.requestedRenewalDate}`,
+    title: `Contract Renewal · ${cairoDate(w.requestedRenewalDate)}`,
     statusLabel: humanizeCode(w.status),
     submittedAt: w.createdAt,
     urgency: "high",

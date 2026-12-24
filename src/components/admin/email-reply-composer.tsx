@@ -29,6 +29,7 @@ import {
   phxFieldClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
@@ -435,7 +436,7 @@ export function EmailReplyComposer() {
       const bulk = payload.result?.bulk as BulkSendResult | undefined;
       if (bulk) {
         const notSent = bulk.outcomes.filter((outcome) => outcome.status !== "sent");
-        const summary = `Sent ${bulk.sentEmails} of ${bulk.emailCount} email(s) to ${bulk.recipientCount} people.`;
+        const summary = `Sent ${bulk.sentEmails} of ${bulk.emailCount} ${plural(bulk.emailCount, "email")} to ${bulk.recipientCount} people.`;
         if (notSent.length > 0) {
           setError(`${summary} Not sent: ${notSent.map((outcome) => `email ${outcome.batchIndex + 1} (${outcome.recipients} people) - ${outcome.reason ?? "refused"}`).join("; ")}`);
         } else {
@@ -489,7 +490,7 @@ export function EmailReplyComposer() {
     void sendEmail();
   }
 
-  const bulkCount = preview?.bulk ? `${preview.bulk.recipientCount} people in ${preview.bulk.emailCount} email(s)` : null;
+  const bulkCount = preview?.bulk ? `${preview.bulk.recipientCount} people in ${preview.bulk.emailCount} ${plural(preview.bulk.emailCount, "email")}` : null;
   const sendLabel = !bulkMode
     ? null
     : confirmBulk && bulkCount
@@ -508,9 +509,9 @@ export function EmailReplyComposer() {
             <>
               <Button className="h-11 rounded-xl border border-phx-line bg-white px-4 text-phx-ink" disabled={busy} onClick={backendPreview} type="button" variant="secondary">
                 <Eye className="mr-2 h-4 w-4" />
-                Preview &amp; Check
+                Preview and check
               </Button>
-              <Button className="h-11 rounded-xl bg-phx-accent px-4 text-white" disabled={busy || policyIssues.length > 0 || !preview} onClick={pressSend} type="button">
+              <Button className="h-11 rounded-xl bg-orange-600 px-4 text-white" disabled={busy || policyIssues.length > 0 || !preview} onClick={pressSend} type="button">
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                 {sendLabel ?? "Send Email"}
               </Button>
@@ -523,7 +524,7 @@ export function EmailReplyComposer() {
               <AdminInsightChip tone="slate">{options?.maxRecipients ?? 25} recipient limit</AdminInsightChip>
             </div>
           }
-          description="Write the email exactly as it will look. Recipients, external justification, preview, signature validation, idempotency, and audit stay enforced by the backend."
+          description="Write the email exactly as it will look. Phoenix still checks the recipients, the reason for writing outside the company, the preview and the signature, never sends it twice, and keeps a record."
           eyebrow="HR Communications"
           icon={<Mail className="h-3.5 w-3.5" />}
           title="Email Composer"
@@ -537,7 +538,7 @@ export function EmailReplyComposer() {
           <Card className={cn(adminPanelClassName, "overflow-hidden p-0")}>
             <div className="flex items-center justify-between bg-[#070b12] px-5 py-3.5">
               <p className="text-sm font-black text-white">New HR Email</p>
-              <p className="text-xs font-bold text-phx-ink-faint">From: {form.senderName}</p>
+              <p className="text-xs font-bold text-slate-300">From: {form.senderName}</p>
             </div>
 
             <div className="border-b border-[#E8EDF3] px-5">
@@ -671,7 +672,7 @@ export function EmailReplyComposer() {
                 />
                 <Button className="shrink-0 bg-phx-ink text-white" disabled={busy} onClick={() => void runAiAssist()} type="button">
                   <Sparkles className="mr-2 h-4 w-4" />
-                  {aiBusy ? "Thinking..." : "Draft with AI"}
+                  {aiBusy ? "Thinking…" : "Draft with AI"}
                 </Button>
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -713,7 +714,7 @@ export function EmailReplyComposer() {
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E8EDF3] bg-phx-paper px-5 py-3">
               <div className="flex flex-wrap items-center gap-2">
-                <Button className="h-10 rounded-xl bg-phx-accent px-4 text-white" disabled={busy || policyIssues.length > 0 || !preview} onClick={pressSend} type="button">
+                <Button className="h-10 rounded-xl bg-orange-600 px-4 text-white" disabled={busy || policyIssues.length > 0 || !preview} onClick={pressSend} type="button">
                   {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                   {sendLabel ?? "Send"}
                 </Button>
@@ -724,7 +725,7 @@ export function EmailReplyComposer() {
                 ) : null}
                 <Button className="h-10 rounded-xl border border-phx-line bg-white px-3 text-phx-ink" disabled={busy} onClick={backendPreview} type="button" variant="secondary">
                   <Eye className="mr-2 h-4 w-4" />
-                  Preview &amp; Check
+                  Preview and check
                 </Button>
                 {!preview ? <span className="text-xs font-bold text-phx-ink-faint">Preview is required before sending.</span> : null}
               </div>
@@ -753,7 +754,7 @@ export function EmailReplyComposer() {
 
             <details className="border-t border-[#E8EDF3] px-5 py-3">
               <summary className="cursor-pointer text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">
-                More options - sender name &amp; raw email lists
+                More options — sender name and typed email lists
               </summary>
               <div className="mt-3 grid gap-3 md:grid-cols-2">
                 <Field label="Sender name">
@@ -777,7 +778,7 @@ export function EmailReplyComposer() {
               <p className="text-xs font-black uppercase tracking-[0.18em] text-phx-accent-press">Variables</p>
               {variablesAvailable ? (
                 <>
-                  <p className="text-xs leading-5 text-phx-ink-soft">Click to insert at the cursor. The backend fills values from the first selected employee.</p>
+                  <p className="text-xs leading-5 text-phx-ink-soft">Click to insert at the cursor. The values come from the first employee you selected.</p>
                   <div className="flex max-h-[260px] flex-wrap gap-2 overflow-auto">
                     {(options?.variables ?? []).map((variable) => (
                       <button
@@ -795,7 +796,7 @@ export function EmailReplyComposer() {
               ) : bulkMode ? (
                 <p className="text-sm leading-6 text-phx-ink-soft">Variables are off for a distribution-list email: it goes to many people at once, so one person&apos;s details cannot be filled in.</p>
               ) : (
-                <p className="text-sm leading-6 text-phx-ink-soft">Choose an employee recipient first so the backend can fill variable values.</p>
+                <p className="text-sm leading-6 text-phx-ink-soft">Choose an employee first, so Phoenix can fill in the values.</p>
               )}
             </Card>
             <PreviewChecklist preview={preview} />
@@ -811,7 +812,7 @@ export function EmailReplyComposer() {
                   Copy
                 </Button>
               }
-              description="This is the backend-rendered email, exactly as recipients will see it."
+              description="This is the email exactly as the recipients will see it."
               title="Final preview"
             />
             <div className="bg-[#EEF2F7] p-4">
@@ -1050,7 +1051,7 @@ function PreviewChecklist({ preview }: { preview: PreviewState | null }) {
               <AlertTriangle className="mr-1 inline h-3.5 w-3.5" />
               {warning}
             </div>
-          )) : <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-sm font-semibold text-[#166534]">All backend checks passed. Ready to send.</div>}
+          )) : <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-sm font-semibold text-[#166534]">All checks passed. Ready to send.</div>}
           <RecipientBucket label="TO" recipients={preview.recipients.to} />
           <RecipientBucket label="CC" recipients={preview.recipients.cc} />
           <RecipientBucket label="BCC" recipients={preview.recipients.bcc} />
@@ -1112,7 +1113,7 @@ function DeliveryAnalyticsPanel({ analytics }: { analytics: ComposerOptions["ana
     <details className="group">
       <summary className="flex cursor-pointer items-center gap-2 text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">
         <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
-        Delivery analytics - last 30 days
+        Delivery, last 30 days
       </summary>
       <Card className={cn(adminPanelClassName, "mt-3 p-4")}>
         <div className="grid gap-3 md:grid-cols-4">
@@ -1124,8 +1125,8 @@ function DeliveryAnalyticsPanel({ analytics }: { analytics: ComposerOptions["ana
         <div className="mt-4 grid gap-2 lg:grid-cols-4">
           {analytics.recentManualSends.length > 0 ? analytics.recentManualSends.slice(0, 4).map((send, index) => (
             <div className="rounded-xl border border-phx-line bg-phx-paper p-3" key={`${send.createdAt ?? index}-${send.subject}`}>
-              <p className="truncate text-sm font-black text-phx-ink">{send.subject}</p>
-              <p className="mt-1 text-xs font-bold text-phx-ink-soft">{send.status} - {send.totalRecipients} recipient(s)</p>
+              <p className="min-w-0 break-words text-sm font-black text-phx-ink">{send.subject}</p>
+              <p className="mt-1 text-xs font-bold text-phx-ink-soft">{send.status} - {send.totalRecipients} {plural(send.totalRecipients, "recipient")}</p>
             </div>
           )) : <p className="text-sm font-semibold text-phx-ink-soft">No manual sends recorded in the last 30 days.</p>}
         </div>
@@ -1142,8 +1143,8 @@ function RecipientBucket({ label, recipients }: { label: string; recipients: Arr
       <div className="mt-2 space-y-2">
         {recipients.map((recipient) => (
           <div className="rounded-lg bg-phx-paper px-2.5 py-2" key={`${label}-${recipient.email}`}>
-            <p className="truncate text-sm font-bold text-phx-ink">{recipient.email}</p>
-            <p className="truncate text-xs font-semibold text-phx-ink-soft">{recipient.source}</p>
+            <p className="min-w-0 break-words text-sm font-bold text-phx-ink">{recipient.email}</p>
+            <p className="min-w-0 break-words text-xs font-semibold text-phx-ink-soft">{recipient.source}</p>
           </div>
         ))}
       </div>

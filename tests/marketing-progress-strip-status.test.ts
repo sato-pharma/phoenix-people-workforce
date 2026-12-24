@@ -103,8 +103,8 @@ export async function runMarketingProgressStripStatusTests() {
   // An unmapped status must still produce a sentence rather than falling through to nothing.
   assert.match(
     sentences,
-    /default:\s*\n\s*return `No longer in approval \(\$\{status\.replace\(\/_\/g, " "\)\}\)`;/,
-    "an unmapped status must still say something readable, with the database underscores removed",
+    /default:\s*\n\s*return `No longer in approval \(\$\{humanizeCode\(status\)\}\)`;/,
+    "an unmapped status must still say something readable, in words and never as the stored code",
   );
 
   /* ---------------------------------------------------------------------- */

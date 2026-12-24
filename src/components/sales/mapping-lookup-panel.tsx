@@ -19,6 +19,7 @@ import {
   phxLabelTextClassName,
 } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 const panel = "border border-phx-line bg-white/95";
 const label = phxLabelTextClassName;
@@ -141,7 +142,7 @@ export function MappingLookupPanel() {
       const res = await fetch(`/api/sales/mapping-database/lookup?code=${encodeURIComponent(value)}`);
       const payload = (await res.json()) as CodePayload;
       if (payload.success && payload.result) setCodeResult(payload.result);
-      else setCodeError(payload.error ?? "Lookup failed.");
+      else setCodeError(replyMessage(payload, "Lookup failed."));
     } catch (caught) {
       setCodeError(readFailureMessage(caught, "Lookup failed."));
     } finally {
@@ -159,7 +160,7 @@ export function MappingLookupPanel() {
       const res = await fetch(`/api/sales/mapping-database/lookup?territory=${encodeURIComponent(value)}`);
       const payload = (await res.json()) as TerritoryPayload;
       if (payload.success && payload.result) setTerritoryResult(payload.result);
-      else setTerritoryError(payload.error ?? "Lookup failed.");
+      else setTerritoryError(replyMessage(payload, "Lookup failed."));
     } catch (caught) {
       setTerritoryError(readFailureMessage(caught, "Lookup failed."));
     } finally {

@@ -175,15 +175,15 @@ export function MarketingWatchedRequests({ workspace }: { workspace: MarketingWa
             >
               <div className="grid grid-cols-2 gap-2 text-phx-sm">
                 <div className="min-w-0">
-                  <span className="block text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">Customer</span>
+                  <span className="block text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">Customer</span>
                   <span className="block break-words font-semibold text-slate-700">{row.customerName}</span>
                 </div>
                 <div className="min-w-0">
-                  <span className="block text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">Estimated cost</span>
+                  <span className="block text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">Estimated cost</span>
                   <span className="block font-black text-slate-950">{egp(row.estimatedCost)}</span>
                 </div>
                 <div className="col-span-2 min-w-0">
-                  <span className="block text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">Products</span>
+                  <span className="block text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">Products</span>
                   <span className="block break-words font-semibold text-slate-700">{row.productNames.join(", ")}</span>
                 </div>
               </div>

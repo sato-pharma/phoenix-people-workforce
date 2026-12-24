@@ -5,6 +5,7 @@ import { forbiddenError } from "@/lib/http/api-errors";
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { normalizeVenueType, venueCanAttributeSales, venueTypeLabel } from "@/lib/venues/venue-type";
+import { plural } from "@/lib/format/plural";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Probation and the phantom report (spec A3 — docs/specs/direct-orders-v2.md).
@@ -195,7 +196,7 @@ export async function runDirectOrderProbationSweep(
         newValues: { trustState: "phantom_suspected", daysOnProbation, orders: orderRows.length, salesValue, venueType },
         summary:
           `${venueTypeLabel(venueType)} ${row.pharmacy_name ?? row.id} completed ${daysOnProbation} days on probation ` +
-          `with ${missingProof}. ${orderRows.length} order(s), ${Math.round(salesValue).toLocaleString("en-US")} EGP.`,
+          `with ${missingProof}. ${orderRows.length} ${plural(orderRows.length, "order")}, ${Math.round(salesValue).toLocaleString("en-US")} EGP.`,
       });
 
       result.flagged.push({

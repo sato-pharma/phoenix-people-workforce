@@ -96,18 +96,21 @@ export default async function PlanVerificationPage({ searchParams }: PageProps) 
   if (!board) {
     return (
       <div className="border border-rose-200 bg-rose-50 px-5 py-4">
-        <p className="text-sm font-bold text-rose-800">Plans could not load.</p>
+        <h1 className="text-sm font-bold text-rose-800">Plans could not load.</h1>
         <p className="mt-1 text-xs text-rose-700">{loadError}</p>
       </div>
     );
   }
 
   return (
-    <PlanVerificationBoardView
-      basePath="/admin/plan-verification"
-      board={board}
-      canApprove={canApprove}
-      years={years}
-    />
+    <>
+      <h1 className="sr-only">Plan verification</h1>
+      <PlanVerificationBoardView
+        basePath="/admin/plan-verification"
+        board={board}
+        canApprove={canApprove}
+        years={years}
+      />
+    </>
   );
 }

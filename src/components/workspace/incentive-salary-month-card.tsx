@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { phxButtonPrimaryClassName, phxFieldMessageClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -44,7 +45,7 @@ export function IncentiveSalaryMonthCard({
         method: "POST",
       });
       const data = await response.json().catch(() => null);
-      if (!response.ok || !data) throw new Error(data?.error ?? "The salary month could not be saved. Reload the page to see where it stands.");
+      if (!response.ok || !data) throw new Error(replyMessage(data, "The salary month could not be saved. Reload the page to see where it stands."));
       setSaved(month);
       router.refresh();
     } catch (saveError) {

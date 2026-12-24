@@ -159,7 +159,7 @@ function VisitQuestions({
               </>
             ) : (
               <>
-                Comment <span className="font-semibold normal-case tracking-normal text-slate-400">(optional)</span>
+                Comment <span className="font-semibold normal-case tracking-normal text-slate-500">(optional)</span>
               </>
             )}
           </label>
@@ -291,7 +291,7 @@ export function UnloggedVisitsPicker({
                     type="checkbox"
                   />
                   <span className="min-w-0 flex-1 space-y-1">
-                    <span className={cn("block break-words text-sm font-bold", option.visited ? "text-slate-400" : "text-slate-900")}>
+                    <span className={cn("block break-words text-sm font-bold", option.visited ? "text-slate-500" : "text-slate-900")}>
                       {option.name}
                     </span>
                     {kind ? <span className="block break-words text-xs text-slate-500">{kind}</span> : null}

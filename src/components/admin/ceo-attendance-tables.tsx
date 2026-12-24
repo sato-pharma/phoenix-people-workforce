@@ -32,7 +32,7 @@ function ManagersOnLeaveTable({ rows }: { rows: ManagerOnLeave[] }) {
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <TableSearchInput
-          placeholder="Filter name or role…"
+          placeholder="Filter name or role"
           value={table.query}
           onChange={table.setQuery}
           onClear={table.clearQuery}
@@ -108,7 +108,7 @@ function AbsenteesTable({ rows, allCount }: { rows: AbsenteeRow[]; allCount: num
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <TableSearchInput
-          placeholder="Filter name or dept…"
+          placeholder="Filter name or dept"
           value={table.query}
           onChange={table.setQuery}
           onClear={table.clearQuery}
@@ -184,7 +184,7 @@ function ChronicLateTable({ rows }: { rows: ChronicLateRow[] }) {
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <TableSearchInput
-          placeholder="Filter name…"
+          placeholder="Filter name"
           value={table.query}
           onChange={table.setQuery}
           onClear={table.clearQuery}

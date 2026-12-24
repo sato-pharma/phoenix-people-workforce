@@ -595,7 +595,7 @@ function PlatformCard({
       onClick={onSelect}
       type="button"
     >
-      <span className={cn("shrink-0", selected ? "text-orange-600" : "text-slate-400")}>{icon}</span>
+      <span className={cn("shrink-0", selected ? "text-orange-600" : "text-slate-500")}>{icon}</span>
       <span className="min-w-0">
         <span className="block text-[13px] font-bold">{label}</span>
         <span className="block text-[11px] text-slate-500">{sub}</span>

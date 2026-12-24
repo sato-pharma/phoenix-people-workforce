@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EVERYONE_ELSE_ROLE } from "@/lib/outstation/policy-for-role";
+import { replyMessage } from "@/lib/http/reply-words";
 import type { OutstationPolicyRule } from "@/lib/outstation/types";
 
 type EditableRule = OutstationPolicyRule;
@@ -131,12 +132,12 @@ export function OutstationPolicyAdmin({
 
       const payload = await response.json();
       if (!response.ok) {
-        setMessage(payload.message ?? payload.error ?? "Unable to save outstation policy.");
+        setMessage(replyMessage(payload, "Unable to save outstation policy."));
         return;
       }
 
       setRules(buildManagedRules(Array.isArray(payload.policies) ? payload.policies : []));
-      setMessage("Outstation policy updated successfully.");
+      setMessage("Outstation policy saved.");
       // The petrol card compares against the saved rates.
       router.refresh();
     } catch {
@@ -322,19 +323,19 @@ export function OutstationPolicyAdmin({
         <Card className={`${panelClassName} p-5`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.16em] text-phx-accent-hover">Save policy</p>
+              <p className="text-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Save policy</p>
               <h3 className="mt-1 text-lg font-black tracking-[-0.03em] text-phx-ink">Publish updates</h3>
               <p className="mt-1 text-sm text-phx-ink-soft">Persist edits so new rules are used for eligibility and allowance calculations.</p>
             </div>
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <Button
-                className="rounded-2xl bg-phx-accent px-4 py-2.5 font-semibold text-white shadow-[0_14px_30px_rgba(249,115,22,0.22)] hover:bg-phx-accent-hover"
+                className="rounded-2xl bg-orange-600 px-4 py-2.5 font-semibold text-white shadow-[0_14px_30px_rgba(249,115,22,0.22)] hover:bg-orange-700"
                 disabled={saving}
                 onClick={savePolicies}
                 type="button"
               >
                 <Save className="h-4 w-4" />
-                {saving ? "Saving..." : "Save Policy"}
+                {saving ? "Saving…" : "Save policy"}
               </Button>
               {message ? <span className="text-sm font-semibold text-phx-ink-2">{message}</span> : null}
             </div>
@@ -358,7 +359,7 @@ function MetricBlock({
   return (
     <Card className={`${panelClassName} p-4 transition-transform duration-200 hover:-translate-y-0.5`}>
       <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-ink-soft">{label}</p>
-      <p className="mt-2 truncate text-2xl font-black text-phx-ink">{value}</p>
+      <p className="mt-2 min-w-0 break-words text-2xl font-black text-phx-ink">{value}</p>
       <p className="mt-2 text-xs text-phx-ink-soft">{description}</p>
     </Card>
   );

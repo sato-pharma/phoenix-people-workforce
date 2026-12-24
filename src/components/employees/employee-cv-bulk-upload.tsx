@@ -201,7 +201,7 @@ export function EmployeeCvBulkUpload({
         </button>
         {rows.length > 0 ? (
           <button
-            className="inline-flex h-9 items-center gap-2 border border-phx-accent bg-phx-accent px-3 text-xs font-bold text-white transition disabled:opacity-50"
+            className="inline-flex h-9 items-center gap-2 border border-orange-600 bg-orange-600 px-3 text-xs font-bold text-white transition disabled:opacity-50"
             disabled={busy || ready.length === 0}
             onClick={() => void uploadAll()}
             type="button"

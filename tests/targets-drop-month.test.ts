@@ -39,7 +39,7 @@ export function runTargetsDropMonthTests() {
   assert.match(page, /canDrop=\{canEdit && access\.role === "Super Admin"\}/);
   assert.match(ui, /props\.canDrop === true/, "canDrop must be opt-in, never defaulted on");
   assert.match(ui, /canDrop \? \(/, "the button must sit behind canDrop");
-  assert.match(ui, /window\.confirm\(\s*`Drop ALL \$\{lineLabel\} targets for/, "the drop must ask first, naming line and month");
+  assert.match(ui, /await askConfirm\(\s*`Drop ALL \$\{lineLabel\} targets for/, "the drop must ask first, naming line and month");
   assert.match(ui, /"\/api\/sales\/targets\/drop"/);
 
   // ── The SQL archives before deleting, and is service-role only ──

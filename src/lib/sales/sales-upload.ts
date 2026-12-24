@@ -38,6 +38,7 @@ import {
 } from "@/lib/sales/sales-upload-files";
 import { validateNormalizedUpload, type DistributorCrossCheck, type ValidationContext, type ValidationFinding, type ValidationReport, type ValidationSeverity } from "@/lib/sales/upload-validation";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 // ── E3: the single raw-only upload pipeline ────────────────────────────────────────────────────
 // Sales Upload's analyze (dry-run) and commit (persist) BOTH run through recognizeDistributorWorkbook
@@ -282,14 +283,14 @@ export function redatedRowsFinding(
   const byMonth = new Map<string, number>();
   for (const r of moved) byMonth.set(r.invoiceDate, (byMonth.get(r.invoiceDate) ?? 0) + 1);
   const months = [...byMonth].sort(([a], [b]) => a.localeCompare(b));
-  const parts = months.map(([month, n]) => `${month} (${n.toLocaleString("en-US")} ${n === 1 ? "row" : "rows"})`);
+  const parts = months.map(([month, n]) => `${periodProseLabel(month)} (${n.toLocaleString("en-US")} ${n === 1 ? "row" : "rows"})`);
   const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
-  const left = months.length === 1 ? `${months[0][0]} will not include them` : "Those months will not include them";
+  const left = months.length === 1 ? `${periodProseLabel(months[0][0])} will not include them` : "Those months will not include them";
   return {
     code: "rows_redated",
     severity: "warning",
-    title: `Rows dated in another month will be filed under ${decision.period}`,
-    detail: `Rows dated ${list} will be imported as ${decision.period} sales, because ${decision.period} is the month picked for this file. ${left}.`,
+    title: `Rows dated in another month will be filed under ${periodProseLabel(decision.period)}`,
+    detail: `Rows dated ${list} will be imported as ${periodProseLabel(decision.period)} sales, because ${periodProseLabel(decision.period)} is the month picked for this file. ${left}.`,
     count: moved.length,
     sampleRows: moved.slice(0, 12).map((r) => r.rawRowNumber),
     fixHint: "If they belong to their own month, upload one month per file. If they are meant to count in this month, there is nothing to do.",
@@ -317,8 +318,8 @@ export function undatedRowsFinding(
   return {
     code: "rows_undated",
     severity: "warning",
-    title: `Rows with no readable date will be filed under ${decision.period}`,
-    detail: `${rows} no readable invoice date. They are this sheet's sales, so they will be imported as ${decision.period} sales with the rest of it.`,
+    title: `Rows with no readable date will be filed under ${periodProseLabel(decision.period)}`,
+    detail: `${rows} no readable invoice date. They are this sheet's sales, so they will be imported as ${periodProseLabel(decision.period)} sales with the rest of it.`,
     count: undated.length,
     sampleRows: undated.slice(0, 12).map((r) => r.rawRowNumber),
     fixHint: "If one of them belongs to another month, correct its date cell in the distributor's sheet and analyze again. Otherwise there is nothing to do.",

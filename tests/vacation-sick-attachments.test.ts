@@ -197,7 +197,7 @@ export function runVacationSickAttachmentsTests() {
   );
   assert.equal(
     cairoDateTime12h("2026-10-26T14:29:14Z"),
-    "Oct 26, 2026, 05:29 PM",
+    "26 Oct 2026, 05:29 PM",
     "a sick note uploaded at 14:29 UTC on 26 Oct reads 05:29 PM, Cairo summer time — never the raw UTC hour",
   );
   assert.match(

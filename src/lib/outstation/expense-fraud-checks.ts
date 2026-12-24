@@ -28,6 +28,7 @@ import { hasRealVendorTime } from "@/lib/crm/dates";
 import { haversineKm } from "@/lib/sales/normalizer/geo-validate";
 import { DEPARTURE_REVIEW_DISTANCE_KM } from "@/lib/outstation/departure-evidence";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 
 /**
  * How far the captured point may sit from the corroborating check-in before it is worth a look.
@@ -156,12 +157,12 @@ function cairoDayOf(value: string | null | undefined): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(parts) ? parts : null;
 }
 
-/** "2026-10-01" → "Thu, Oct 01" — a reviewer reads a day, never an ISO key. */
+/** "2026-10-01" → "Thu, 01 Oct" — a reviewer reads a day, never an ISO key. */
 function readableDay(day: string | null): string {
   if (!day) return "an unknown day";
   const date = new Date(`${day}T12:00:00Z`);
   if (Number.isNaN(date.getTime())) return day;
-  return new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short", timeZone: "UTC", weekday: "short" }).format(date);
+  return formatStableEnGb(date, { day: "2-digit", month: "short", timeZone: "UTC", weekday: "short" });
 }
 
 function clockLabel(minutes: number): string {

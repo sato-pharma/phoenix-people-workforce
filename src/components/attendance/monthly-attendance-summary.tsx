@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import type { MonthlyAttendanceSummaryData } from "@/lib/attendance/monthly-summary";
 import { attendanceMonthlyCycleNote } from "@/lib/attendance/monthly-summary-note";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type Props = {
   initialData: MonthlyAttendanceSummaryData | null;
@@ -60,7 +61,7 @@ export function MonthlyAttendanceSummary({ initialData, initialError, month }: P
         badges={(
           <>
             <AdminInsightChip>{totals.employees} employees</AdminInsightChip>
-            <AdminInsightChip tone="slate">{initialData?.dateFrom ?? ""} → {initialData?.dateTo ?? ""}</AdminInsightChip>
+            <AdminInsightChip tone="slate">{cairoDate(initialData?.dateFrom)} to {cairoDate(initialData?.dateTo)}</AdminInsightChip>
             <AdminInsightChip tone="orange">{totals.absenceRate}% absence rate</AdminInsightChip>
           </>
         )}

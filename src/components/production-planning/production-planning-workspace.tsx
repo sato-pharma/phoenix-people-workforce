@@ -223,7 +223,7 @@ const BUTTON_QUIET =
   "text-[12px] font-bold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow " +
   "hover:bg-slate-50 hover:shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_16px_rgba(15,23,42,0.06)] " +
   "disabled:text-slate-400 disabled:shadow-none";
-const TH = "px-3 py-2 text-right text-[9px] font-black uppercase tracking-[0.14em] text-slate-500";
+const TH = "px-3 py-2 text-right text-[10px] font-black uppercase tracking-[0.14em] text-slate-500";
 const TD = "px-3 py-2 align-top text-[12px] leading-5 text-slate-800";
 /** The mobile card is the same row of the same table, so it gets the soft panel, one step quieter. */
 const CARD = `${adminSoftPanelClassName} px-3 py-3 lg:hidden`;
@@ -321,7 +321,7 @@ function Tile({
             : "bg-gradient-to-r from-orange-500/0 via-orange-400/80 to-orange-500/0"
         }`}
       />
-      <p className="text-[9px] font-black uppercase tracking-[0.14em] text-slate-500">{label}</p>
+      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">{label}</p>
       <p className="mt-1 text-3xl font-black leading-none text-slate-900">
         <Num>{formatNumberLatin(value)}</Num>
       </p>
@@ -1822,7 +1822,7 @@ export function StockTab({
                       <>
                         <Qty unit={material.displayUnit} value={material.expiredTotalDisplay} />
                         <p className="mt-0.5 text-[11px] text-slate-500">
-                          <Num>{expiredLots.at(-1)?.expiryDate}</Num>
+                          {spellDate(expiredLots.at(-1)?.expiryDate, S.lang)}
                           {expiredLots.length > 1 ? ` · ${formatNumberLatin(expiredLots.length)}` : ""}
                         </p>
                       </>
@@ -1874,10 +1874,10 @@ export function StockTab({
                               key={`${row.locationId}-${row.expiryDate ?? "none"}-${row.asOfDate}`}
                             >
                               <span className="break-words">
-                                {row.expiryDate ? <Num>{row.expiryDate}</Num> : t.stockNoExpiry}
+                                {row.expiryDate ? spellDate(row.expiryDate, S.lang) : t.stockNoExpiry}
                               </span>
                               <span>
-                                <Qty unit={material.displayUnit} value={row.qtyDisplay} /> <Num>{row.asOfDate}</Num>
+                                <Qty unit={material.displayUnit} value={row.qtyDisplay} /> {spellDate(row.asOfDate, S.lang)}
                               </span>
                             </li>
                           ))}
@@ -2324,7 +2324,8 @@ function StoreHeld({
   lots: WireStockRow[];
   unit: string;
 }) {
-  const t = useProductionPlanningStrings().t;
+  const S = useProductionPlanningStrings();
+  const t = S.t;
   if (!held) return <span className="break-words text-[11px] text-slate-500">{t.stockNothingHere}</span>;
   // The server sends the live lots soonest-expiry first; packaging lots carry no date at all.
   const soonest = lots.find((row) => row.expiryDate !== null)?.expiryDate ?? null;
@@ -2334,7 +2335,7 @@ function StoreHeld({
         <Qty unit={unit} value={held.qtyDisplay} />
       </p>
       <p className="mt-0.5 break-words text-[11px] text-slate-500">
-        {t.stockAsOf} <Num>{held.newestAsOfDate}</Num>
+        {t.stockAsOf} {spellDate(held.newestAsOfDate, S.lang)}
       </p>
       {held.lots > 1 ? (
         <p className="mt-0.5 break-words text-[11px] text-slate-500">
@@ -2344,7 +2345,7 @@ function StoreHeld({
       <p className="mt-0.5 break-words text-[11px] text-slate-500">
         {soonest ? (
           <>
-            {t.stockSoonestExpiry} <Num>{soonest}</Num>
+            {t.stockSoonestExpiry} {spellDate(soonest, S.lang)}
           </>
         ) : (
           t.stockNoExpiry
@@ -2381,7 +2382,7 @@ function ExpiredStock({
             className="border border-slate-300 bg-slate-50 px-3 py-2 text-[12px] font-semibold break-words text-slate-700"
             key={`${material.id}-${lot.locationId}-${lot.expiryDate}`}
           >
-            {S.name(material)} — {locationName(lot.locationId)} · <Num>{lot.expiryDate}</Num> ·{" "}
+            {S.name(material)} — {locationName(lot.locationId)} · {spellDate(lot.expiryDate, S.lang)} ·{" "}
             <Qty unit={material.displayUnit} value={lot.qtyDisplay} />
           </li>
         ))}
@@ -2450,7 +2451,7 @@ function LotExpiryEditor({
             <option value="">{t.stockLot}</option>
             {lots.map((candidate) => (
               <option key={keyOf(candidate)} value={keyOf(candidate)}>
-                {locationName(candidate.locationId)} · {candidate.expiryDate ?? t.stockNoExpiry} ·{" "}
+                {locationName(candidate.locationId)} · {candidate.expiryDate ? spellDate(candidate.expiryDate, S.lang) : t.stockNoExpiry} ·{" "}
                 {formatNumberLatin(candidate.qtyDisplay)} {S.unitLabel(material?.displayUnit)}
               </option>
             ))}
@@ -2585,7 +2586,7 @@ function StockMoveEditor({
             <option value="">{t.stockLot}</option>
             {lots.map((candidate) => (
               <option key={keyOf(candidate)} value={keyOf(candidate)}>
-                {locationName(candidate.locationId)} · {candidate.expiryDate ?? t.stockNoExpiry} ·{" "}
+                {locationName(candidate.locationId)} · {candidate.expiryDate ? spellDate(candidate.expiryDate, S.lang) : t.stockNoExpiry} ·{" "}
                 {formatNumberLatin(candidate.qtyDisplay)} {S.unitLabel(material?.displayUnit)}
               </option>
             ))}
@@ -2720,7 +2721,7 @@ function StockDisposeEditor({
             <option value="">{t.stockLot}</option>
             {lots.map((candidate) => (
               <option key={keyOf(candidate)} value={keyOf(candidate)}>
-                {locationName(candidate.locationId)} · {candidate.expiryDate ?? t.stockNoExpiry} ·{" "}
+                {locationName(candidate.locationId)} · {candidate.expiryDate ? spellDate(candidate.expiryDate, S.lang) : t.stockNoExpiry} ·{" "}
                 {formatNumberLatin(candidate.qtyDisplay)} {S.unitLabel(material?.displayUnit)}
               </option>
             ))}
@@ -2922,7 +2923,7 @@ function ExpiryBanner({ rows }: { rows: WireExpiryVerdict[] }) {
             className={`border px-3 py-2 text-[12px] font-semibold break-words ${TONES[row.severity]}`}
             key={`${row.materialId}-${row.locationId}-${row.expiryDate}`}
           >
-            {S.name(row)} — <Num>{row.expiryDate}</Num> · {S.expirySeverityLabels[row.severity]} ·{" "}
+            {S.name(row)} — {spellDate(row.expiryDate, S.lang)} · {S.expirySeverityLabels[row.severity]} ·{" "}
             {S.expiryDaysNote(
               formatNumberLatin(Math.abs(row.daysLeft)),
               row.daysLeft < 0,
@@ -2980,7 +2981,7 @@ export function CostTab({
             <>
               {" "}
               <span className="text-[11px] text-slate-500">
-                {t.fxRateDate} <Num>{data.fx.rateDate}</Num>
+                {t.fxRateDate} {spellDate(data.fx.rateDate, S.lang)}
               </span>
             </>
           ) : null}
@@ -3526,10 +3527,11 @@ function wastePctText(consumed: string, formula: string | null): string | null {
 }
 
 function RunHeadline({ run, saleableWord }: { run: WireRun; saleableWord: string }) {
-  const t = useProductionPlanningStrings().t;
+  const S = useProductionPlanningStrings();
+  const t = S.t;
   return (
     <p className="mt-0.5 break-words text-[12px] text-slate-700">
-      <Num>{run.producedOn}</Num> — <Num>{formatNumberLatin(run.saleableBoxes ?? run.actualGoodUnits)}</Num>{" "}
+      {spellDate(run.producedOn, S.lang)} — <Num>{formatNumberLatin(run.saleableBoxes ?? run.actualGoodUnits)}</Num>{" "}
       {run.saleableBoxes ? t.execBoxesWord : saleableWord}, <Num>{formatNumberLatin(run.actualSampleUnits)}</Num> {t.unitSample} ·{" "}
       <Num>{formatNumberLatin(run.exactRuns ?? run.runsCount)}</Num> {t.unitRuns}
     </p>
@@ -4442,7 +4444,7 @@ export function SettingsTab({
         <ul className="mt-2 space-y-1 text-[11px] text-slate-500">
           {settings.alarmLastEvaluatedOn ? (
             <li>
-              {t.stockAsOf} <Num>{settings.alarmLastEvaluatedOn}</Num>
+              {t.stockAsOf} {spellDate(settings.alarmLastEvaluatedOn, S.lang)}
             </li>
           ) : null}
           <li>
@@ -4494,12 +4496,12 @@ export function SettingsTab({
         <ul className="mt-2 space-y-1 text-[11px] text-slate-500">
           {settings.expiryLastEvaluatedOn ? (
             <li>
-              {t.expiryLastEvaluated} <Num>{settings.expiryLastEvaluatedOn}</Num>
+              {t.expiryLastEvaluated} {spellDate(settings.expiryLastEvaluatedOn, S.lang)}
             </li>
           ) : null}
           {settings.expiryLastSentOn ? (
             <li>
-              {t.expiryLastSent} <Num>{settings.expiryLastSentOn}</Num>
+              {t.expiryLastSent} {spellDate(settings.expiryLastSentOn, S.lang)}
             </li>
           ) : null}
         </ul>

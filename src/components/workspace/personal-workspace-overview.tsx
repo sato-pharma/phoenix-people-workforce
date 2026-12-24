@@ -6,6 +6,7 @@ import { MetricTile, SectionShell } from "@/components/admin/ceo-command-center"
 import type { EmployeeExcuseRequest, EmployeeExcuseWorkspaceData } from "@/lib/excuses/service";
 import type { VacationBalanceSnapshot } from "@/lib/vacation/types";
 import type { PersonalWorkspaceTab } from "@/lib/workspace/personal-workspace-nav";
+import { humanizeCode } from "@/lib/format/code-label";
 
 /**
  * The personal workspace overview.
@@ -61,7 +62,7 @@ const STATUS_LABELS: Record<string, { label: string; tone: "amber" | "emerald" |
 };
 
 function StatusPill({ status }: { status: string }) {
-  const resolved = STATUS_LABELS[status] ?? { label: status.replace(/_/g, " "), tone: "slate" as const };
+  const resolved = STATUS_LABELS[status] ?? { label: humanizeCode(status), tone: "slate" as const };
   const toneClass = {
     amber: "border-amber-200 bg-amber-50 text-amber-800",
     emerald: "border-emerald-200 bg-emerald-50 text-emerald-800",
@@ -201,7 +202,7 @@ export function PersonalWorkspaceOverview({
                 <div className="min-w-0">
                   <p className="whitespace-nowrap text-sm font-bold text-slate-900">{cairoDate(request.excuseDate)}</p>
                   <p className="mt-0.5 whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.12em] text-slate-400">
-                    {request.excuseType.replace(/_/g, " ")} · {request.durationHours}h
+                    {humanizeCode(request.excuseType)} · {request.durationHours}h
                     {request.managerName ? ` · ${request.managerName}` : ""}
                   </p>
                 </div>

@@ -312,6 +312,7 @@ import type {
   OutstationTerritoryValidationStatus,
   OutstationTransportationType,
 } from "@/lib/outstation/types";
+import { plural } from "@/lib/format/plural";
 
 type ValidationContext = {
   access: AccessContext;
@@ -2032,7 +2033,7 @@ async function notifyOutstationSubmitted(
     const roleHrefs = Object.fromEntries(
       OUTSTATION_REVIEW_PORTAL_ROLES.map((role) => [role, portalOutstationReviewUrl]),
     );
-    const tripLength = request.sameDayTrip ? "Same-day" : `${request.overnightDays} night(s)`;
+    const tripLength = request.sameDayTrip ? "Same-day" : `${request.overnightDays} ${plural(request.overnightDays, "night")}`;
 
     const managerName = text(routing.managerName) || "—";
     // Brick / area / region for the captured GPS point, so the mail carries a place
@@ -3458,7 +3459,7 @@ export async function addExtraTicketsToOwnOutstationRequest(
 
     const mergedPaths = [...existing.ticketAttachmentPaths, ...uploaded.map((a) => a.path)];
     const mergedMetadata = [...existing.ticketAttachmentMetadata, ...uploaded];
-    const noteLine = `${uploaded.length} extra ticket(s) added to ${destination} (${formatEgp(extraTotal)}): ${reason}`;
+    const noteLine = `${uploaded.length} extra ${plural(uploaded.length, "ticket")} added to ${destination} (${formatEgp(extraTotal)}): ${reason}`;
     const newNotes = existing.notes ? `${existing.notes}\n${noteLine}` : noteLine;
     const now = new Date().toISOString();
 
@@ -3501,7 +3502,7 @@ export async function addExtraTicketsToOwnOutstationRequest(
         source: "employee_extra_ticket",
         status: updated.status,
       },
-      summary: `Employee added ${uploaded.length} extra ticket(s) to ${destination} (${formatEgp(extraTotal)}) on outstation request ${updated.id}.`,
+      summary: `Employee added ${uploaded.length} extra ${plural(uploaded.length, "ticket")} to ${destination} (${formatEgp(extraTotal)}) on outstation request ${updated.id}.`,
     });
 
     return updated;
@@ -3673,7 +3674,7 @@ export async function attachMissingTicketsToOwnOutstationRequest(
         attachmentCount: existing.attachmentCount,
         eligibilityStatus: existing.eligibilityStatus,
       },
-      summary: `Employee attached the missing ticket (${uploaded.length} file(s)) to outstation request ${updated.id}.`,
+      summary: `Employee attached the missing ticket (${uploaded.length} ${plural(uploaded.length, "file")}) to outstation request ${updated.id}.`,
     });
 
     return updated;

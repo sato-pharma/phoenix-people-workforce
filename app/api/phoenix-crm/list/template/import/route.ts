@@ -8,6 +8,7 @@ import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { phoenixCrmFailure } from "@/lib/phoenix-crm/server/http";
 import { importListTemplate } from "@/lib/phoenix-crm/server/list-template";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
+import { plural } from "@/lib/format/plural";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
         actorLoginId: access.loginId ?? null,
         entityId: result.seatId,
         entityType: "phoenix_crm_list_template_import",
-        summary: `Loaded ${result.loaded} customer(s) onto the Phoenix CRM list for ${result.seatId} from a sheet (${result.refused.length} row(s) refused, days and hours set for ${result.hoursSet})`,
+        summary: `Loaded ${result.loaded} ${plural(result.loaded, "customer")} onto the Phoenix CRM list for ${result.seatId} from a sheet (${result.refused.length} ${plural(result.refused.length, "row")} refused, days and hours set for ${result.hoursSet})`,
       }),
     );
     return NextResponse.json({ result, success: true });

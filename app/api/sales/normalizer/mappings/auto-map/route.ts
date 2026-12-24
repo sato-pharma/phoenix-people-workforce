@@ -9,6 +9,7 @@ import { autoAcceptMin, partitionAutoApply } from "@/lib/sales/normalizer/auto-a
 import { suggestCustomerBricks } from "@/lib/sales/normalizer/customer-suggest";
 import { saveMappings } from "@/lib/sales/normalizer/mapping";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { plural } from "@/lib/format/plural";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
         entityId: "source_of_sales_customer_map",
         entityType: "sales_import_batch",
         newValues: { applied: accepted.length, backfilled, distributor_code: distributorCode, min_confidence: min, parked: parked.length, source: "customer_map_auto_apply" },
-        summary: `Auto-map — ${accepted.length} customer mapping(s) applied for ${distributorCode} (gate ≥${min}, ${parked.length} parked, ${backfilled} historical rows healed).`,
+        summary: `Auto-map — ${accepted.length} customer ${plural(accepted.length, "mapping")} applied for ${distributorCode} (gate ≥${min}, ${parked.length} parked, ${backfilled} historical rows healed).`,
       });
       for (const s of accepted) {
         await writeMappingAudit({

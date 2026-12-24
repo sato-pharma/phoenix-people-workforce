@@ -4,6 +4,8 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFP
 import { PHOENIX_RAIL_MARK_PNG_BASE64 } from "@/lib/export/phoenix-pdf-assets";
 import { activityDisplayLabel, planSlotLabel } from "@/lib/weekly-planning/calendar";
 import type { EmployeePlan } from "@/lib/weekly-planning/service";
+import { plural } from "@/lib/format/plural";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 
 // Premium Phoenix-identity exporters for weekly / monthly plans.
 //
@@ -80,7 +82,7 @@ function formatDayName(value: string) {
 function formatDayDate(value: string) {
   const parsed = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return value;
-  return new Intl.DateTimeFormat("en", { day: "2-digit", month: "short", timeZone: "UTC" }).format(parsed);
+  return formatStableEnGb(parsed, { day: "2-digit", month: "short", timeZone: "UTC" });
 }
 
 type StatusToneKey = "red" | "amber" | "emerald" | "sky" | "slate";
@@ -309,7 +311,7 @@ export async function buildEmployeePlansWorkbook(
   sheet.mergeCells(2, 1, 2, XLSX_COL_COUNT);
   const sub = sheet.getCell(2, 1);
   const scopeText = options.scopeLabel ? `${options.scopeLabel} · ` : "";
-  sub.value = `Phoenix Workforce · ${scopeText}${plans.length} plan(s) · exported ${formatStamp(generatedAt)}`;
+  sub.value = `Phoenix Workforce · ${scopeText}${plans.length} ${plural(plans.length, "plan")} · exported ${formatStamp(generatedAt)}`;
   sub.font = { name: "Calibri", size: 10, italic: true, color: { argb: X.slate400 } };
   sub.alignment = { vertical: "middle", horizontal: "left", indent: 5 };
   sub.fill = fill(X.black);
@@ -545,7 +547,7 @@ export async function buildEmployeePlansPdf(
     emblem = null;
   }
 
-  const subtitle = `${options.scopeLabel ? `${options.scopeLabel} · ` : ""}${plans.length} plan(s) · ${formatStamp(generatedAt)}`;
+  const subtitle = `${options.scopeLabel ? `${options.scopeLabel} · ` : ""}${plans.length} ${plural(plans.length, "plan")} · ${formatStamp(generatedAt)}`;
 
   const ctx = new PdfRenderer(doc, font, bold, emblem, subtitle);
 

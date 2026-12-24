@@ -2,6 +2,7 @@ import { findDayCollisions } from "@/lib/deductions/conflict";
 
 import type { EmployeeDeductions } from "./deductions-source.ts";
 import type { PopulationMember } from "./recommend.ts";
+import { plural } from "@/lib/format/plural";
 
 /**
  * One absence day, charged once.
@@ -104,7 +105,7 @@ export function describePayrollDayCollisions(collisions: PayrollDayCollision[]):
     .map((collision) => `${collision.fullName} on ${collision.date} (${collision.categories.join(" + ")})`);
   const more = collisions.length > 6 ? ` …and ${collisions.length - 6} more.` : "";
   return (
-    `${collisions.length} employee-day(s) would be charged twice: ${sample.join("; ")}${more} ` +
+    `${collisions.length} ${plural(collisions.length, "employee-day")} would be charged twice: ${sample.join("; ")}${more} ` +
     "Clear the wrong claim in the Deductions module — payroll cannot choose between them."
   );
 }

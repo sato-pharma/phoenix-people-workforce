@@ -193,7 +193,7 @@ function ChatsBoard({ basePath, board, chatId, filter }: { basePath: string; boa
                     <span className="min-w-0 flex-1 break-words text-[13px] font-bold leading-snug text-slate-900" dir="auto">
                       <Joined parts={orderLine(chat)} />
                     </span>
-                    <span className="shrink-0 text-[11px] tabular-nums text-slate-400">{chat.lastAtText}</span>
+                    <span className="shrink-0 text-[11px] tabular-nums text-slate-500">{chat.lastAtText}</span>
                   </span>
                   {orderFacts(chat).length > 0 ? (
                     <span className="break-words text-xs text-slate-500">
@@ -315,7 +315,7 @@ function Bubble({ bubble }: { bubble: SatoslimChatBubble }) {
           buyer ? "border-slate-200 bg-white" : bubble.side === "team" ? "border-slate-200 border-l-[3px] border-l-orange-600 bg-white" : "border-emerald-200 bg-emerald-50/60",
         )}
       >
-        <span className="break-words text-[11px] font-black uppercase tracking-[0.1em] text-slate-400">
+        <span className="break-words text-[11px] font-black uppercase tracking-[0.1em] text-slate-500">
           {who}
           {kind}
         </span>
@@ -331,7 +331,7 @@ function Bubble({ bubble }: { bubble: SatoslimChatBubble }) {
             ))}
           </ul>
         ) : null}
-        <span className="text-[11px] tabular-nums text-slate-400">
+        <span className="text-[11px] tabular-nums text-slate-500">
           {bubble.atText}
           {bubble.status && STATUS_WORDS[bubble.status] ? ` · ${STATUS_WORDS[bubble.status]}` : ""}
         </span>

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { PortalDesktopTable, PortalResponsiveDataList } from "@/components/employee-portal/portal-primitives";
 import { adminPanelClassName, adminPanelHeaderClassName, adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { plural } from "@/lib/format/plural";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = { rows: HeldDirectOrderRow[] };
@@ -155,7 +156,7 @@ export function HeldDesk({ rows }: Props) {
     return (
       <section className={`border border-phx-line bg-white px-4 py-8 text-center ${adminSoftDepthClassName}`}>
         <p className="text-sm font-bold text-slate-600">No held direct orders.</p>
-        <p className="mt-1 text-phx-sm text-slate-400">
+        <p className="mt-1 text-phx-sm text-slate-500">
           Every submitted request is on a venue the master database recognises.
         </p>
       </section>
@@ -310,7 +311,7 @@ export function HeldDesk({ rows }: Props) {
               {/* Declared vs mapped, side by side — the comparison this desk never showed. */}
               <dl className="mt-2 space-y-1 text-phx-xs">
                 <div className="flex flex-wrap gap-x-2">
-                  <dt className="font-black uppercase tracking-wider text-slate-400">Declared</dt>
+                  <dt className="font-black uppercase tracking-wider text-slate-500">Declared</dt>
                   <dd className="text-slate-700">
                     brick {head.declaredBrickId ?? "—"} · area {head.declaredAreaCode ?? "—"}
                   </dd>
@@ -320,7 +321,7 @@ export function HeldDesk({ rows }: Props) {
                 ) : (
                   head.distributorCodes.map((pair) => (
                     <div key={`${pair.distributorCode}-${pair.customerCode}`} className="flex flex-wrap gap-x-2">
-                      <dt className="font-black uppercase tracking-wider text-slate-400">
+                      <dt className="font-black uppercase tracking-wider text-slate-500">
                         {pair.distributorName || pair.distributorCode}
                       </dt>
                       <dd className="text-slate-700">
@@ -373,7 +374,7 @@ export function HeldDesk({ rows }: Props) {
                           renameToCustomerName: renameOn[head.pharmacyId] !== false,
                         },
                         (result) =>
-                          `Code linked. ${Number(result.released ?? 0)} order(s) moved into the approval chain.`,
+                          `Code linked. ${Number(result.released ?? 0)} ${plural(Number(result.released ?? 0), "order")} moved into the approval chain.`,
                       )
                     }
                     className={cn(
@@ -390,7 +391,7 @@ export function HeldDesk({ rows }: Props) {
                 value={reason}
                 onChange={(event) => setReasons((prev) => ({ ...prev, [head.pharmacyId]: event.target.value }))}
                 rows={2}
-                placeholder="Reason (required for both buttons below)…"
+                placeholder="Reason (required for both buttons below)"
                 className={`${phxTextareaClassName} mt-2`}
                 dir="auto"
               />
@@ -400,7 +401,7 @@ export function HeldDesk({ rows }: Props) {
                   disabled={busy || !reason.trim()}
                   onClick={() =>
                     decide(head.pharmacyId, { decision: "release", reason }, (result) =>
-                      `Released ${Number(result.released ?? 0)} order(s) into the approval chain.`,
+                      `Released ${Number(result.released ?? 0)} ${plural(Number(result.released ?? 0), "order")} into the approval chain.`,
                     )
                   }
                   className="bg-slate-900 px-3 py-1.5 text-phx-sm font-black uppercase tracking-wider text-white hover:bg-black disabled:bg-slate-300"

@@ -1,6 +1,7 @@
 "use client";
 
 import { humanizeCode } from "@/lib/format/code-label";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   AlertCircle,
   BriefcaseBusiness,
@@ -36,6 +37,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { LoadingSpinner } from "@/components/ui/loading-state";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { formatDateOnly } from "@/lib/date-only";
 import { buildSeatHireHref } from "@/lib/employees/vacancy-hire-link";
 import { CSV_BOM, csvLine } from "@/lib/export/spreadsheet-safe";
@@ -93,7 +96,7 @@ function uniqueOptions(values: Array<string | null>) {
 }
 
 function formatDate(value: string | null | undefined) {
-  return formatDateOnly(value, "en", {
+  return formatDateOnly(value, "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -137,14 +140,14 @@ function BreakdownPanel({
           </p>
           <p className="mt-1 text-sm text-phx-ink-soft">Top groups by visible vacancies.</p>
         </div>
-        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-phx-accent-soft text-phx-accent shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]">
+        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-phx-accent-soft text-phx-accent-press shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]">
           {icon}
         </div>
       </div>
 
       <div className="mt-5 space-y-3">
         {topItems.length === 0 ? (
-          <p className="text-sm text-phx-ink-soft">No data available.</p>
+          <p className="text-sm text-phx-ink-soft">No vacant seats.</p>
         ) : (
           topItems.map((item) => {
             const width = total > 0 ? `${Math.max((item.count / total) * 100, 6)}%` : "0%";
@@ -193,10 +196,10 @@ function SelectFilter({
         onChange={(event) => onChange(event.target.value)}
         value={value}
       >
-        <option value="">All {label}s</option>
+        <option value="">{label === "Status" ? "All statuses" : `All ${label.toLowerCase()}s`}</option>
         {options.map((option) => (
           <option key={option} value={option}>
-            {option}
+            {label === "Status" ? humanizeCode(option) : option}
           </option>
         ))}
       </SearchableSelect>
@@ -244,7 +247,7 @@ export function VacanciesReport({
       const payload = await response.json();
 
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "vacancy_report_failed");
+        setError(replyMessage(payload, "The vacancies could not be loaded. Try again."));
         return;
       }
 
@@ -252,7 +255,7 @@ export function VacanciesReport({
     } catch (caughtError) {
       setError(
         caughtError instanceof Error && caughtError.name === "AbortError"
-          ? "Vacancy report request timed out. Check Supabase connection and schema setup."
+          ? "This took too long to load. Refresh the page; if it stays like this, try again in a few minutes."
           : "Unable to load vacancy report.",
       );
     } finally {
@@ -320,6 +323,7 @@ export function VacanciesReport({
     report,
     statusFilter,
   ]);
+  const [paged, markTop] = usePagedList(filteredRows, 25);
 
   const filteredSummary = React.useMemo(() => {
     const openRows = filteredRows.filter((row) => row.status === "open");
@@ -450,7 +454,7 @@ export function VacanciesReport({
             </Button>
           </div>
         }
-        description="Open positions sourced from employee master records without HR_ID. Inspect vacancies by area, line, manager, and status, then export filtered extracts."
+        description="Open positions sourced from employee master records without HR ID. Inspect vacancies by area, line, manager, and status, then export filtered extracts."
         eyebrow="Workforce Reports"
         icon={<Building2 className="h-3.5 w-3.5" />}
         title="Vacancies Report"
@@ -469,15 +473,17 @@ export function VacanciesReport({
         title="Filters"
       >
         <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))]">
-          <label className="relative block">
-            <span className="sr-only">Search vacancies</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-phx-ink-soft" />
-            <Input
-              className="pl-9"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search vacancy, area, line, position..."
-              value={query}
-            />
+          <label className="block">
+            <span className="mb-1.5 block text-phx-xs font-black uppercase tracking-[0.16em] text-phx-ink-soft">Search</span>
+            <span className="relative block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-phx-ink-soft" />
+              <Input
+                className="pl-9"
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Vacancy, area, line, position"
+                value={query}
+              />
+            </span>
           </label>
           <SelectFilter
             label="Department"
@@ -549,7 +555,7 @@ export function VacanciesReport({
         <Card className={`${panelClassName} p-4`}>
           <div className="flex items-center gap-3 text-sm text-phx-ink-soft">
             <LoadingSpinner />
-            Loading vacancies...
+            Loading vacancies…
           </div>
         </Card>
       ) : null}
@@ -619,6 +625,7 @@ export function VacanciesReport({
             {/* Nine columns at px-4 spend 288px on padding alone, so this never fitted a 375px
                 screen even with no declared minimum width — Region, Area, Manager, Source and
                 Status all sat past the right edge. Desktop keeps the table. */}
+            <div className="scroll-mt-28" ref={markTop} />
             <PortalResponsiveDataList
               empty={
                 <PortalEmptyState
@@ -627,7 +634,7 @@ export function VacanciesReport({
                 />
               }
               getKey={(row) => String(row.id)}
-              items={filteredRows}
+              items={paged.rows}
               renderCard={(row) => (
                 <PortalRecordCard
                   accent={row.status === "open" ? "amber" : "slate"}
@@ -653,7 +660,7 @@ export function VacanciesReport({
                   />
                   {canAddEmployee && row.status === "open" ? (
                     <a
-                      className="mt-3 flex w-full items-center justify-center gap-2 border border-phx-accent bg-phx-accent px-4 py-2.5 text-sm font-bold text-white transition hover:bg-phx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
+                      className="mt-3 flex w-full items-center justify-center gap-2 border border-orange-600 bg-orange-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
                       href={buildSeatHireHref(hireBasePath, row, row.pendingOffer)}
                     >
                       <UserPlus className="h-4 w-4" />
@@ -682,7 +689,7 @@ export function VacanciesReport({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-phx-line">
-                      {filteredRows.map((row) => (
+                      {paged.rows.map((row) => (
                         <tr className="transition-colors hover:bg-phx-accent-soft/65" key={row.id}>
                           <td className="min-w-0 break-words px-3 py-3 align-top">
                             <p className="font-mono text-xs font-bold text-phx-ink">{vacancyLabel(row.vacancyCode)}</p>
@@ -709,7 +716,7 @@ export function VacanciesReport({
                             </Badge>
                             {canAddEmployee && row.status === "open" ? (
                               <a
-                                className="mt-2 flex w-full items-center justify-center gap-1.5 border border-phx-accent bg-phx-accent px-2.5 py-1 text-center text-xs font-bold leading-tight text-white transition hover:bg-phx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
+                                className="mt-2 flex w-full items-center justify-center gap-1.5 border border-orange-600 bg-orange-600 px-2.5 py-1 text-center text-xs font-bold leading-tight text-white transition hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
                                 href={buildSeatHireHref(hireBasePath, row, row.pendingOffer)}
                                 title={`Add an employee to the open ${row.positionTitle ?? row.jobTitle ?? "seat"}`}
                               >
@@ -725,6 +732,7 @@ export function VacanciesReport({
                 </div>
               )}
             />
+            <PaginationControls {...paged.controls} />
           </Card>
         </>
       ) : (

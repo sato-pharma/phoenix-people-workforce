@@ -8,8 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LABEL_CLASS, SURFACE_CLASS, SectionCard, formatEgpFull, formatPeriod } from "@/components/sales/target-visuals";
 import { savedTargetsMessage } from "@/lib/sales/targets-save-message";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Targets — AUTHORING.
@@ -361,16 +364,17 @@ export function TargetsAuthoring(props: {
     return () => window.removeEventListener("beforeunload", warnBeforeUnload);
   }, [hasUnsavedEdits]);
 
-  function navigate(line: string, period: string) {
+  async function navigate(line: string, period: string) {
     // Both dropdowns funnel through here, and both used to wipe the grid without a word. This is
     // the one exit that is DELIBERATE, so confirming it drops the draft with the edits; the draft
     // is there for the exits nobody chose — a reload, a sidebar click, a closed tab.
     if (
       hasUnsavedEdits
-      && !window.confirm(
+      && !(await askConfirm(
         `${editedKeys.length} unsaved target edit${editedKeys.length === 1 ? "" : "s"} on this grid will be discarded.\n\n`
           + "Press Cancel to go back and press \"Save edits\" first — nothing typed here is stored until you do.",
-      )
+        { title: "Unsaved edits", confirmLabel: "Discard edits", tone: "danger" },
+      ))
     ) {
       return;
     }
@@ -540,15 +544,16 @@ export function TargetsAuthoring(props: {
       }
       const lines = (preview?.periods ?? []).map(
         (entry) =>
-          `  • ${formatPeriod(entry.period)} — ${entry.rows.toLocaleString("en-US")} row(s)`
+          `  • ${formatPeriod(entry.period)} — ${entry.rows.toLocaleString("en-US")} ${plural(entry.rows, "row")}`
           + (entry.overwrites > 0 ? `, ${entry.overwrites.toLocaleString("en-US")} replacing a target already set` : ""),
       );
       const months = [...new Set(confirmPeriods)];
       if (
-        !window.confirm(
+        !(await askConfirm(
           `This file writes targets for ${months.length} month${months.length === 1 ? "" : "s"}:\n\n${lines.join("\n")}\n\n`
             + "A replaced target cannot be recovered — nothing keeps its previous value. Save?",
-        )
+          { title: "Save targets", confirmLabel: "Save targets", tone: "danger" },
+        ))
       ) {
         return;
       }
@@ -567,7 +572,7 @@ export function TargetsAuthoring(props: {
         // A 409 means the file's months are not the ones that were confirmed — re-check it rather
         // than letting a second press through.
         if (json.code === "period_confirmation_required") setPreview(null);
-        setMessage(json.error ?? "Upload failed.");
+        setMessage(replyMessage(json, "Upload failed."));
         return;
       }
       if (commit) {
@@ -627,7 +632,7 @@ export function TargetsAuthoring(props: {
       });
       const json = await res.json();
       if (!json.success) {
-        setMessage(json.error ?? "Save failed.");
+        setMessage(replyMessage(json, "Save failed."));
         return;
       }
       setEdits({});
@@ -646,11 +651,12 @@ export function TargetsAuthoring(props: {
 
   async function dropMonth() {
     if (
-      !window.confirm(
+      !(await askConfirm(
         `Drop ALL ${lineLabel} targets for ${formatPeriod(props.selectedPeriod)}?\n\n`
-          + `${storedCells.toLocaleString("en-US")} stored target cell(s) will be removed from this line and month only. `
-          + "They are archived first, but nothing on this screen brings them back.\n\nPress OK to drop them.",
-      )
+          + `${storedCells.toLocaleString("en-US")} stored target ${plural(storedCells, "cell")} will be removed from this line and month only. `
+          + "They are archived first, but nothing on this screen brings them back.",
+        { title: "Drop targets", confirmLabel: "Drop targets", tone: "danger" },
+      ))
     ) {
       return;
     }
@@ -664,13 +670,13 @@ export function TargetsAuthoring(props: {
       });
       const json = await res.json();
       if (!json.success) {
-        setMessage(json.error ?? "Drop failed.");
+        setMessage(replyMessage(json, "Drop failed."));
         return;
       }
       // Typing for the dropped grid is stale now; leaving it would offer to re-save the dropped numbers.
       setEdits({});
       setUnitEdits({});
-      setMessage(`Dropped ${json.dropped} ${lineLabel} target row(s) for ${formatPeriod(props.selectedPeriod)}.`);
+      setMessage(`Dropped ${json.dropped} ${lineLabel} target ${plural(json.dropped, "row")} for ${formatPeriod(props.selectedPeriod)}.`);
       router.refresh();
     } catch {
       setMessage("Drop failed (network).");
@@ -728,7 +734,7 @@ export function TargetsAuthoring(props: {
           <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
             <span className="min-w-0">
               <span className={`block ${LABEL_CLASS}`}>Target</span>
-              <span className="block whitespace-nowrap text-xl font-black leading-tight tabular-nums text-sky-600">
+              <span className="block whitespace-nowrap text-xl font-black leading-tight tabular-nums text-sky-700">
                 {formatEgpFull(totals.value)}
               </span>
             </span>
@@ -811,7 +817,7 @@ export function TargetsAuthoring(props: {
           {preview ? (
             <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-3 text-xs">
               <p className="font-bold text-slate-900">
-                {preview.validRows.toLocaleString("en-US")} of {preview.totalRows.toLocaleString("en-US")} row(s) are valid.
+                {preview.validRows.toLocaleString("en-US")} of {preview.totalRows.toLocaleString("en-US")} {plural(preview.totalRows, "row is", "rows are")} valid.
               </p>
 
               {/* The months the FILE holds — not the month on screen. Shown before the save, and

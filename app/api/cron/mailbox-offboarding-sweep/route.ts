@@ -13,6 +13,7 @@ import { logError } from "@/lib/observability/log";
 import { purgeDepartedPersonalMailboxes } from "@/lib/personal-mailbox/service";
 import { ROBOT_SERVICE_NAME, robotServiceConfigured } from "@/lib/platform/robot-service";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
+import { plural } from "@/lib/format/plural";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -106,7 +107,7 @@ async function runSweep(): Promise<Response> {
     await pingDeadMansSwitch(
       "phoenix-mailbox-offboarding-sweep",
       result.errors > 0 ? "fail" : "success",
-      result.errors > 0 ? `${result.errors} error(s) during the sweep` : undefined,
+      result.errors > 0 ? `${result.errors} ${plural(result.errors, "error")} during the sweep` : undefined,
     );
     return NextResponse.json({ success: true, ...result, departedAccess: access, joiner, personalMailboxes, robot });
   } catch (error) {

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
 
 import {
   TYPED_CRM_DOCTOR_PREFIX,
   typedCrmDoctorOffer,
 } from "../src/lib/marketing-requests/crm-doctor-pick.ts";
+import { optionWords } from "../src/components/ui/option-words.ts";
 import { filterOptionsByTypedText, isSameTypedText, searchKey } from "../src/lib/text/option-search.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -23,6 +25,12 @@ const find = (labels: string[], typed: string) => {
 };
 
 export function runOptionSearchTests() {
+  // What a list shows is what was written: a value inside the words is not a word of its own (24 Dec 2026).
+  assert.equal(optionWords(["All ", "Department", "s"]), "All Departments", "🔴 every filter on the Vacancies Report read \"All Department s\"");
+  assert.equal(optionWords(["Cairo", " (", 12, ")"]), "Cairo (12)", "a count sits inside its brackets");
+  assert.equal(optionWords([createElement("span", null, "Aya"), createElement("span", null, "Pedia")]), "Aya Pedia", "two elements are still held apart");
+  assert.equal(optionWords([null, false, "Open"]), "Open", "nothing drawn adds nothing");
+
   const ashraf = "أشرف   إدهام · Validated · Chest · PM · Aya Mohamed (Anti Infective)";
   const other = "سمير حسن · Not validated · ENT · PM · Aya Mohamed (Anti Infective)";
 

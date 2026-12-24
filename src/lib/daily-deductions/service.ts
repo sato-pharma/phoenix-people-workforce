@@ -29,6 +29,7 @@ import {
   type DailyDeductionsPortalLine,
   type DailyDeductionsPublication,
 } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 type ConnectorRunner = (input: { month: number; year: number }) => Promise<DeductionsCandidateDraft[]>;
 
@@ -102,14 +103,14 @@ export async function runConnectorForRange(input: {
   const aggregated = aggregateClippedLines(clipped);
   if (aggregated.droppedUnidentified > 0) {
     warnings.push(
-      `${label}: ${aggregated.droppedUnidentified} finding(s) had no resolvable HR id and were left out of the tally.`,
+      `${label}: ${aggregated.droppedUnidentified} ${plural(aggregated.droppedUnidentified, "finding")} had no resolvable HR id and were left out of the tally.`,
     );
   }
   if (aggregated.amountUnknownEmployees.length > 0) {
     const shown = aggregated.amountUnknownEmployees.slice(0, 8).join(", ");
     const more = aggregated.amountUnknownEmployees.length > 8 ? `, …and ${aggregated.amountUnknownEmployees.length - 8} more` : "";
     warnings.push(
-      `${label}: ${aggregated.amountUnknownEmployees.length} employee(s) have counted days but no computable amount (usually a missing base salary) — days are counted, but the line is held back from release until the salary is on file: ${shown}${more}.`,
+      `${label}: ${aggregated.amountUnknownEmployees.length} ${plural(aggregated.amountUnknownEmployees.length, "employee")} ${aggregated.amountUnknownEmployees.length === 1 ? "has" : "have"} counted days but no computable amount (usually a missing base salary) — days are counted, but the line is held back from release until the salary is on file: ${shown}${more}.`,
     );
   }
   if (resolved.truncated) {

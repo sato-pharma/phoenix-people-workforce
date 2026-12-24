@@ -16,6 +16,7 @@ import {
   vacationUnpaidReasonLabel,
 } from "@/lib/vacation/calculations";
 import type { VacationDecision, VacationRequestRecord, VacationType } from "@/lib/vacation/types";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 
 type VacationManagerEmailInput = {
   cc?: string[];
@@ -40,12 +41,7 @@ function formatDays(days: number) {
 }
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${value}T00:00:00Z`));
+  return formatStableEnGb(new Date(`${value}T00:00:00Z`), { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 function formatPaymentStatus(request: VacationRequestRecord) {

@@ -17,6 +17,8 @@ import {
 } from "@/lib/marketing-requests/roi-explain";
 import { cn } from "@/lib/utils";
 import { adminPanelClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
+import { cairoDate } from "@/lib/format/cairo-datetime";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 const moneyFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 function money(value: number) {
@@ -132,7 +134,7 @@ export function MarketingRoiExplainPanel({ requestId }: { requestId: string }) {
             <p className="mb-1.5 text-phx-xs font-black uppercase tracking-[0.12em] text-phx-ink-faint">Request summary</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
               <SummaryStat label="Request" value={data.summary.requestCode} hint={data.summary.customerName} />
-              <SummaryStat label="Pay date" value={data.summary.payDate ?? "—"} hint={data.summary.roiWindowLabel ?? "no window"} />
+              <SummaryStat label="Pay date" value={cairoDate(data.summary.payDate)} hint={data.summary.roiWindowLabel ?? "no window"} />
               <SummaryStat label="Required ROI" value={money(data.summary.requiredRoiValue)} />
               <SummaryStat label="Forecast ROI" value={money(data.summary.expectedRoiValue)} />
               <SummaryStat label="Actual sales" value={money(data.summary.actualSalesValue)} />
@@ -222,7 +224,7 @@ export function MarketingRoiExplainPanel({ requestId }: { requestId: string }) {
                 <PortalRecordCard
                   accent="emerald"
                   title={row.productName}
-                  meta={`${row.invoicePeriod} · ${row.distributorCode} · ${row.clientCode}`}
+                  meta={`${periodShortLabel(row.invoicePeriod)} · ${row.distributorCode} · ${row.clientCode}`}
                   status={<span className="text-phx-xs font-bold uppercase text-emerald-700">{row.confidence}</span>}
                 >
                   <PortalRecordFields
@@ -266,7 +268,7 @@ export function MarketingRoiExplainPanel({ requestId }: { requestId: string }) {
                       <tr key={row.ledgerKey} className="border-t border-[#FEE7D2]">
                         <td className="break-words px-3 py-1.5 font-mono text-phx-ink-faint">{row.sosRowId ?? "—"}</td>
                         <td className="break-words px-3 py-1.5">
-                          <span className="block font-mono font-bold text-phx-ink">{row.invoicePeriod}</span>
+                          <span className="block font-bold text-phx-ink">{periodShortLabel(row.invoicePeriod)}</span>
                           <span className="block font-medium text-phx-ink-soft">{row.distributorCode}</span>
                         </td>
                         <td className="break-words px-3 py-1.5 font-mono text-phx-ink-soft">{row.clientCode}</td>

@@ -66,7 +66,7 @@ export function ComboBox({ className, disabled, onChange, options, placeholder, 
               type="button"
             >{o.label}</button>
           ))}
-          {filtered.length === 0 ? <div className="px-2 py-2 text-xs text-slate-400">Type to search… no match.</div> : null}
+          {filtered.length === 0 ? <div className="px-2 py-2 text-xs text-slate-500">Type to search… no match.</div> : null}
         </div>
       ) : null}
     </div>

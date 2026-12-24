@@ -95,7 +95,7 @@ export async function PortalKpiReportPage({
     return (
       <EmployeePortalPageShell badge="CRM" title={title}>
         <EmployeePortalEmptyState
-          message={`${title} could not load. The CRM mirror is unavailable right now — this is a load failure, not a month in which nobody called anyone.`}
+          message={`${title} could not be read just now. The visits are safe; reload the page in a minute.`}
           title={`${title} Unavailable`}
         />
       </EmployeePortalPageShell>

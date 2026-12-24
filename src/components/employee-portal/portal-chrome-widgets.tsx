@@ -211,7 +211,7 @@ export function WaitingOnYouChip({
                 <span className="min-w-0">
                   <span className="block">{queue.label}</span>
                   {queue.navBadge === "approvals-hub-pending" && queues.some((other) => COVERED_BY_HUB.has(other.navBadge ?? "")) ? (
-                    <span className="mt-0.5 block text-phx-sm font-semibold text-slate-400">
+                    <span className="mt-0.5 block text-phx-sm font-semibold text-slate-500">
                       Includes the leave, excuse and plan requests listed here
                     </span>
                   ) : null}

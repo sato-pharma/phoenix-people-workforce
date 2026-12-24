@@ -203,7 +203,7 @@ function DistrictsAttention({ rmRegional }: { rmRegional: PortalHomeSnapshot["rm
               </div>
               <div className="shrink-0 text-right">
                 <p className={`text-lg font-black tabular-nums ${ATTENTION_INK[d.band]}`}>{d.percent}%</p>
-                <p className="mt-0.5 whitespace-nowrap text-phx-sm font-semibold uppercase tracking-wide text-slate-400">
+                <p className="mt-0.5 whitespace-nowrap text-phx-sm font-semibold uppercase tracking-wide text-slate-500">
                   {d.gapText}
                 </p>
               </div>

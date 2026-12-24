@@ -286,7 +286,7 @@ function GuideCell({
     <div className="flex min-w-0 flex-col gap-1.5 border border-phx-line bg-white p-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[10px] font-black uppercase tracking-[0.14em] text-phx-ink-faint">{label}</span>
-        <span className={cn("text-[11px] font-bold", texts.saved ? "text-phx-accent" : "text-phx-ink-soft")}>{texts.saved ? "Your version" : "As written from the screen"}</span>
+        <span className={cn("text-[11px] font-bold", texts.saved ? "text-phx-accent-press" : "text-phx-ink-soft")}>{texts.saved ? "Your version" : "As written from the screen"}</span>
         {!editing ? (
           <Action
             className="ml-auto"

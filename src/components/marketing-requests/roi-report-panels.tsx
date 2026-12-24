@@ -120,7 +120,7 @@ function StandingPanel({ report }: { report: MarketingRoiReport }) {
 function ViewSales({ row, viewSalesBasePath }: { row: MarketingRoiReportRow; viewSalesBasePath: string }) {
   return (
     <a
-      className="inline-flex items-center gap-1 border border-phx-line bg-white px-2 py-1 text-phx-xs font-black text-phx-accent shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition hover:border-phx-accent-line hover:bg-phx-accent-soft"
+      className="inline-flex items-center gap-1 border border-phx-line bg-white px-2 py-1 text-phx-xs font-black text-phx-accent-press shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition hover:border-phx-accent-line hover:bg-phx-accent-soft"
       href={`${viewSalesBasePath}/marketing-requests/${row.requestId}/view-sales`}
       rel="noopener noreferrer"
       target="_blank"
@@ -282,7 +282,7 @@ function RequestsPanel({ report, viewSalesBasePath }: { report: MarketingRoiRepo
     <section className={cn(adminPanelClassName, "overflow-hidden")}>
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-phx-line px-4 py-3 sm:px-5">
         <div>
-          <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent">ROI report</p>
+          <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">ROI report</p>
           <h3 className="text-phx-lg font-black tracking-tight text-phx-ink">Actual against required return</h3>
         </div>
         <p className="break-words text-phx-xs font-bold text-phx-ink-soft">

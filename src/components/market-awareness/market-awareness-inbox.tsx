@@ -25,6 +25,7 @@ import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-wo
 // Pure, and client-safe: workflow.ts imports permissions only as a TYPE, so nothing server-side
 // follows it into this bundle.
 import { describeInboxStep, describeInboxWait } from "@/lib/market-awareness/workflow";
+import { humanizeCode } from "@/lib/format/code-label";
 
 /**
  * Market Awareness — the approvals inbox.
@@ -541,7 +542,7 @@ function InboxCard({
                     {decision.actorName ?? "Unknown"}
                   </span>
                   <span className="text-phx-3xs font-bold uppercase tracking-[0.08em] text-phx-ink-soft">
-                    {decision.action}
+                    {humanizeCode(decision.action)}
                   </span>
                   <span className="text-phx-3xs font-medium text-phx-ink-faint">
                     {cairoDate(decision.createdAt)}

@@ -30,6 +30,7 @@ import { addHeldSheet } from "./held-sheet.ts";
 import { monthLabel } from "../notify.ts";
 import type { MonthlySalaryRun, NonEmployeePayrollRow } from "../types.ts";
 import { sortForExport, unlistedExportHrIds } from "./export-order.ts";
+import { plural } from "@/lib/format/plural";
 
 const HELD_FILL = "FFFEE2E2";
 const HELD_TEXT = "FF991B1B";
@@ -524,7 +525,7 @@ function coverRows(run: MonthlySalaryRun, rows: AssembledRow[], scopeLabel: stri
   if (unlisted.length > 0) {
     cover.push([
       "Not in fixed export order",
-      `${unlisted.length} employee(s) appended at the end — update FIXED_EXPORT_HR_ID_ORDER`,
+      `${unlisted.length} ${plural(unlisted.length, "employee")} appended at the end — update FIXED_EXPORT_HR_ID_ORDER`,
     ]);
   }
   return cover;

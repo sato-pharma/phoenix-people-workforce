@@ -67,7 +67,7 @@ function Stat({
         <span className="flex h-6 w-6 shrink-0 items-center justify-center bg-slate-900 text-white">
           <Icon className="h-3 w-3" />
         </span>
-        <p className="min-w-0 break-words text-phx-3xs font-black uppercase tracking-[0.12em] text-slate-400">
+        <p className="min-w-0 break-words text-phx-3xs font-black uppercase tracking-[0.12em] text-slate-500">
           {label}
         </p>
       </div>
@@ -100,7 +100,7 @@ function DayTimeline({ score, period }: { score: EarlyBirdsRepScore; period: Ear
           >
             <div className={`h-[3px] ${startTierClass(day.startMinutes, day.expectedWeight)}`} />
             <div className="px-1 py-1.5 text-center">
-              <p className="text-phx-3xs font-black uppercase tracking-wide text-slate-400">
+              <p className="text-phx-3xs font-black uppercase tracking-wide text-slate-500">
                 {Number(day.dateIso.slice(8, 10))}
               </p>
               <p className="break-words text-phx-2xs font-black tabular-nums text-slate-900">
@@ -167,7 +167,7 @@ export function EarlyBirdsRepHistoryPanel({
         <p className="break-words text-xl font-black leading-tight text-slate-900" dir="auto">
           {name}
         </p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
           <span className="min-w-0 break-words" dir="auto">
             {profile?.areaName ?? "—"}
           </span>
@@ -294,7 +294,7 @@ export function EarlyBirdsRepHistoryPanel({
                         : []),
                     ].map(([label, value]) => (
                       <div className="min-w-0 border border-slate-200 px-2 py-1.5" key={label}>
-                        <p className="break-words text-phx-3xs font-black uppercase tracking-wider text-slate-400">
+                        <p className="break-words text-phx-3xs font-black uppercase tracking-wider text-slate-500">
                           {label}
                         </p>
                         <p className="break-words text-xs font-bold tabular-nums text-slate-900">{value}</p>
@@ -356,7 +356,7 @@ export function EarlyBirdsRepHistoryPanel({
                     <tr className="bg-white hover:bg-slate-50" key={entry.periodKey}>
                       <td className="px-3 py-2 align-top">
                         <p className="break-words font-bold text-slate-900">{formatPeriodChip(entry)}</p>
-                        <p className="break-words text-phx-3xs font-semibold uppercase tracking-wide text-slate-400">
+                        <p className="break-words text-phx-3xs font-semibold uppercase tracking-wide text-slate-500">
                           {entry.periodLabel}
                         </p>
                         {entry.won ? (
@@ -401,7 +401,7 @@ export function EarlyBirdsRepHistoryPanel({
                             zero — a closed fortnight must still be able to show it, not just the
                             live board. */}
                         {entry.regularVisitsNoCheckin > 0 ? (
-                          <span className="mt-0.5 block text-phx-3xs font-semibold text-slate-400">
+                          <span className="mt-0.5 block text-phx-3xs font-semibold text-slate-500">
                             {entry.regularVisitsNoCheckin} Regular, no check-in
                           </span>
                         ) : null}

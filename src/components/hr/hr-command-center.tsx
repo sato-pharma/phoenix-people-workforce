@@ -205,7 +205,7 @@ function MetricTile({ tile }: { tile: HrCommandTile }) {
         aria-hidden="true"
         className="absolute right-2 top-2.5 h-3.5 w-3.5 text-orange-400 opacity-0 transition-opacity duration-200 group-hover/tile:opacity-100"
       />
-      <div className="text-[9px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500">
+      <div className="text-[10px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500">
         {tile.label}
       </div>
       {/* `valueLabel` wins when the fact has no unit — see HrCommandTile.valueLabel. `break-words`
@@ -279,11 +279,11 @@ function HiredWindowPicker({ window: current }: { window: { fromIso: string; toI
 
   return (
     <div className="flex flex-wrap items-end gap-2 border-b border-slate-200/70 bg-slate-50/60 px-5 py-3">
-      <span className="w-full text-[9px] font-black uppercase tracking-[0.14em] text-slate-500 sm:w-auto sm:self-center">
+      <span className="w-full text-[10px] font-black uppercase tracking-[0.14em] text-slate-500 sm:w-auto sm:self-center">
         Hired between
       </span>
       <label className="flex flex-col gap-1">
-        <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400">From</span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">From</span>
         <input
           className={phxFieldClassName}
           onChange={(event) => setFrom(event.target.value)}
@@ -292,7 +292,7 @@ function HiredWindowPicker({ window: current }: { window: { fromIso: string; toI
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400">To</span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">To</span>
         <input
           className={phxFieldClassName}
           onChange={(event) => setTo(event.target.value)}
@@ -511,7 +511,7 @@ export function HrCommandCenter({
               aria-label="Filter figures on this page"
               className={cn(phxFieldClassName, "pl-9 pr-16")}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Filter figures..."
+              placeholder="Filter figures"
               ref={searchRef}
               type="search"
               value={query}
@@ -677,7 +677,7 @@ export function HrCommandCenter({
                   {/* The count travels with the header, so a collapsed group still says whether
                       anything inside it is waiting — otherwise collapsing could hide a queue. */}
                   {groupAttention > 0 ? (
-                    <span className="whitespace-nowrap border border-orange-200 bg-orange-50 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-[0.12em] text-orange-700">
+                    <span className="whitespace-nowrap border border-orange-200 bg-orange-50 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.12em] text-orange-700">
                       {groupAttention} to action
                     </span>
                   ) : null}

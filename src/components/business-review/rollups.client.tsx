@@ -79,7 +79,7 @@ function PanelNote({ children }: { children: React.ReactNode }) {
 function Field({ label, value, tone }: { label: string; value: React.ReactNode; tone?: string }) {
   return (
     <div className="min-w-0 rounded border border-slate-100 bg-slate-50 px-2 py-1.5">
-      <dt className="text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-400">{label}</dt>
+      <dt className="text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">{label}</dt>
       <dd className={cn("mt-0.5 min-w-0 break-words text-xs font-bold tabular-nums text-slate-800", tone)}>
         {value}
       </dd>
@@ -426,7 +426,7 @@ export function PeopleActivityTable({
               </div>
               {/* `shrink-0` — the chip is `whitespace-nowrap`, so a flex parent that is allowed to
                   shrink it hands it 13px for 21px of content and it hangs out of its own row. */}
-              <span className="shrink-0 whitespace-nowrap text-xs font-black tabular-nums text-slate-400">#{i + 1}</span>
+              <span className="shrink-0 whitespace-nowrap text-xs font-black tabular-nums text-slate-500">#{i + 1}</span>
             </div>
             <dl className="mt-2 grid grid-cols-3 gap-2">
               <Field label="Field visits" tone="text-slate-950" value={num(p.fieldVisits)} />

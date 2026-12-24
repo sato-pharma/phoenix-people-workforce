@@ -62,6 +62,7 @@ import type {
 import { hardNavigate } from "@/lib/navigation/browser-navigation";
 import { cn, formatEmployeeDisplayName } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { askConfirm, askText } from "@/components/ui/ask";
 import { isConnectionFailure, saveFailureMessage, UNCONFIRMED_SAVE_MESSAGE, UNREACHABLE_MESSAGE } from "@/lib/http/connection-words";
 
 
@@ -188,14 +189,14 @@ async function readPayrollApiPayload(response: Response) {
       .trim()
       .slice(0, 260);
     const redirectedMessage = response.redirected
-      ? " The request was redirected, so your session may need a refresh."
+      ? " You may have been signed out: refresh the page and sign in again."
       : "";
 
     return {
       error: "non_json_response",
       message: compactBody
-        ? `Payroll API returned a non-JSON response (${status}).${redirectedMessage} ${compactBody}`
-        : `Payroll API returned an empty or unreadable response (${status}).${redirectedMessage}`,
+        ? `The server did not answer properly (${status}).${redirectedMessage} ${compactBody}`
+        : `The server gave no answer (${status}).${redirectedMessage || " Try again in a moment."}`,
     };
   }
 }
@@ -1597,7 +1598,7 @@ function BarRows({
   const visibleRows = rows.slice(safeStart, safeStart + presetSize);
 
   if (rows.length === 0) {
-    return <p className="text-sm text-text-secondary">No data available.</p>;
+    return <p className="text-sm text-text-secondary">Nothing to chart yet.</p>;
   }
 
   return (
@@ -1617,7 +1618,7 @@ function BarRows({
               <button
                 className={cn(
                   "rounded-lg px-2 py-1 text-phx-2xs font-semibold transition",
-                  zoomPreset === preset ? "bg-phx-accent/10 text-phx-accent" : "text-phx-ink-soft hover:bg-phx-paper",
+                  zoomPreset === preset ? "bg-phx-accent/10 text-phx-accent-press" : "text-phx-ink-soft hover:bg-phx-paper",
                 )}
                 key={preset}
                 onClick={() => {
@@ -1631,7 +1632,7 @@ function BarRows({
             ))}
           </div>
           <button
-            className="text-phx-2xs font-semibold uppercase tracking-[0.14em] text-phx-accent"
+            className="text-phx-2xs font-semibold uppercase tracking-[0.14em] text-phx-accent-press"
             onClick={() => {
               setZoomPreset("All");
               setViewStart(0);
@@ -1649,7 +1650,7 @@ function BarRows({
           onMouseLeave={() => setHoveredRow(null)}
         >
           <div className="mb-1 flex items-center justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate font-medium text-text">{row.label}</span>
+            <span className="min-w-0 break-words font-medium text-text">{row.label}</span>
             <span className="shrink-0 font-mono text-xs text-text-secondary">
               {valueFormatter(row.value)}
             </span>
@@ -1754,7 +1755,7 @@ function InteractiveVerticalBars({
               <button
                 className={cn(
                   "rounded-lg px-2 py-1 text-phx-2xs font-semibold transition",
-                  zoomPreset === preset ? "bg-phx-accent/10 text-phx-accent" : "text-phx-ink-soft hover:bg-phx-paper",
+                  zoomPreset === preset ? "bg-phx-accent/10 text-phx-accent-press" : "text-phx-ink-soft hover:bg-phx-paper",
                 )}
                 key={preset}
                 onClick={() => {
@@ -1768,7 +1769,7 @@ function InteractiveVerticalBars({
             ))}
           </div>
           <button
-            className="text-phx-2xs font-semibold uppercase tracking-[0.14em] text-phx-accent"
+            className="text-phx-2xs font-semibold uppercase tracking-[0.14em] text-phx-accent-press"
             onClick={() => {
               setZoomPreset("All");
               setViewStart(0);
@@ -2027,7 +2028,7 @@ function ComparePayrollChart({
               "rounded-full border px-3 py-1 text-xs font-semibold transition",
               hiddenKeys.includes(option.key)
                 ? "border-phx-line bg-phx-paper text-phx-ink-soft opacity-50"
-                : "border-phx-accent/20 bg-phx-accent/10 text-phx-accent",
+                : "border-phx-accent/20 bg-phx-accent/10 text-phx-accent-press",
             )}
             key={option.key}
             onClick={() =>
@@ -2054,7 +2055,7 @@ function ComparePayrollChart({
         )}
       >
         <svg
-          className="h-[240px] min-w-[720px] w-full"
+          className="h-[240px] w-full"
           onMouseLeave={() => {
             setHoverIndex(null);
             setHoverSeriesKey(null);
@@ -2159,7 +2160,7 @@ function ComparePayrollChart({
             <p className="mb-2 text-sm font-semibold text-text">{periods[hoverIndex]} comparison</p>
             <div className="rounded-xl bg-phx-accent/10 px-2 py-1.5 text-phx-accent">
               <div className="flex items-center justify-between gap-3">
-                <span className="flex min-w-0 items-center gap-2 truncate">
+                <span className="flex min-w-0 items-center gap-2 break-words">
                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: activeCompareSeries.color }} />
                   {activeCompareSeries.label}
                 </span>
@@ -2318,7 +2319,7 @@ function PayrollOverviewChart({
             <button
               className={cn(
                 "rounded-lg px-2.5 py-1 text-phx-xs font-semibold transition",
-                zoomPreset === preset ? "bg-phx-accent/10 text-phx-accent" : "text-phx-ink-soft hover:bg-phx-paper",
+                zoomPreset === preset ? "bg-phx-accent/10 text-phx-accent-press" : "text-phx-ink-soft hover:bg-phx-paper",
               )}
               key={preset}
               onClick={() => setPreset(preset)}
@@ -2585,7 +2586,7 @@ function PayrollOverviewChart({
             >
               <p className="mb-2 text-sm font-semibold text-text">{visibleLabels[hover.index]}</p>
               <div className="flex items-center justify-between gap-3 rounded-xl bg-orange-50 px-2 py-1.5">
-                <span className="flex min-w-0 items-center gap-2 truncate text-text-secondary">
+                <span className="flex min-w-0 items-center gap-2 break-words text-text-secondary">
                   <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: activeValue.color }} />
                   {activeValue.label}
                 </span>
@@ -2663,7 +2664,7 @@ function KpiCard({
     <Card className={cn(interactiveCardClass, "phoenix-kpi-card min-h-[116px] rounded-2xl p-4")}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="truncate text-xs font-bold uppercase tracking-[0.12em] text-text-secondary">
+          <p className="min-w-0 break-words text-xs font-bold uppercase tracking-[0.12em] text-text-secondary">
             {label}
           </p>
           <p className="mt-2 text-xl font-semibold tracking-tight text-text 2xl:text-2xl">
@@ -2790,7 +2791,7 @@ function GenerateReadyPayrollSheet({
         </div>
 
         <div className="rounded-2xl border border-orange-200 bg-orange-50/50 p-5 shadow-[0_18px_45px_rgba(249,115,22,0.10)]">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-phx-accent">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-phx-accent-press">
             Payroll Period
           </p>
           <div className="mt-4 grid gap-3">
@@ -2840,13 +2841,13 @@ function GenerateReadyPayrollSheet({
             <Button asChild className="mt-4 w-full gap-2">
               <a href={`/api/payroll/template?ready=1&month=${month}&year=${year}`}>
                 <Download className="h-4 w-4" />
-                Download Ready Payroll Sheet
+                Download ready payroll sheet
               </a>
             </Button>
           ) : (
             <Button className="mt-4 w-full gap-2" disabled>
               <Download className="h-4 w-4" />
-              Download Ready Payroll Sheet
+              Download ready payroll sheet
             </Button>
           )}
         </div>
@@ -2936,8 +2937,8 @@ function IntelligenceSkeleton() {
           <div className="phoenix-skeleton h-28 rounded-2xl" key={item} />
         ))}
       </div>
-      <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-phx-accent">
-        Analyzing payroll...
+      <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-phx-accent-press">
+        Analyzing payroll…
       </p>
     </Card>
   );
@@ -2999,7 +3000,7 @@ function AiPayrollInsights({
             </p>
             <p className="mt-2 min-h-12 text-sm text-text-secondary">{insight.summary}</p>
             <div className="mt-4 rounded-xl border border-white/70 bg-white/70 p-3">
-              <p className="text-phx-2xs font-bold uppercase tracking-[0.16em] text-phx-accent">
+              <p className="text-phx-2xs font-bold uppercase tracking-[0.16em] text-phx-accent-press">
                 Suggested action
               </p>
               <p className="mt-1 text-xs text-text">{insight.action}</p>
@@ -3044,7 +3045,7 @@ function PayrollScoringPanel({
       </div>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <ScoreGauge label="Overall payroll health" score={score.score} />
-        <div className="grid min-w-[360px] flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid min-w-[min(100%,360px)] flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {score.components.map((component) => (
             <div className="rounded-2xl border border-border bg-bg-soft p-3" key={component.label}>
               <div className="mb-2 flex items-center justify-between text-xs">
@@ -3081,14 +3082,14 @@ function PayrollScoringPanel({
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-text">{row.label}</p>
-                      <p className="truncate text-xs text-text-secondary">{row.meta}</p>
+                      <p className="min-w-0 break-words text-sm font-semibold text-text">{row.label}</p>
+                      <p className="min-w-0 break-words text-xs text-text-secondary">{row.meta}</p>
                     </div>
                     <span
                       className={cn(
                         "rounded-full px-2.5 py-1 text-xs font-bold",
                         row.score >= 90 && "bg-green-50 text-success",
-                        row.score >= 75 && row.score < 90 && "bg-phx-accent/10 text-phx-accent",
+                        row.score >= 75 && row.score < 90 && "bg-phx-accent/10 text-phx-accent-press",
                         row.score >= 60 && row.score < 75 && "bg-amber-50 text-amber-600",
                         row.score < 60 && "bg-red-50 text-danger",
                       )}
@@ -3145,7 +3146,7 @@ function ExecutiveActionPanel({
     <Card className="overflow-hidden border-orange-200 bg-gradient-to-br from-white via-white to-orange-50/55">
       <div className="grid gap-5 xl:grid-cols-[0.72fr_1fr_1fr]">
         <div className="rounded-2xl border border-phx-line bg-white p-5 shadow-[0_0_32px_rgba(249,115,22,0.12)]">
-          <p className="text-xs font-bold uppercase tracking-[0.22em] text-phx-accent">
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-phx-accent-press">
             Executive Action Panel
           </p>
           <p className="mt-4 text-5xl font-semibold tracking-tight text-text">
@@ -3155,7 +3156,7 @@ function ExecutiveActionPanel({
             Payroll readiness
           </p>
           <button
-            className="phoenix-action-button mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-phx-accent px-4 py-3 text-sm font-semibold text-white shadow-[0_16px_34px_rgba(249,115,22,0.28)]"
+            className="phoenix-action-button mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-orange-600 px-4 py-3 text-sm font-semibold text-white shadow-[0_16px_34px_rgba(249,115,22,0.28)]"
             onClick={onApprove}
             type="button"
           >
@@ -3200,7 +3201,7 @@ function ExecutiveActionPanel({
             ))}
           </div>
           <button
-            className="mt-3 text-xs font-semibold text-phx-accent"
+            className="mt-3 text-xs font-semibold text-phx-accent-press"
             onClick={onDrilldown}
             type="button"
           >
@@ -3434,7 +3435,7 @@ export function PayrollDashboard({
 
     const rejectedReason =
       action === "reject"
-        ? window.prompt("Rejection reason")
+        ? await askText("Rejection reason", { title: "Reject payroll", confirmLabel: "Reject", tone: "danger", multiline: true, required: true })
         : undefined;
 
     if (action === "reject" && !rejectedReason?.trim()) {
@@ -3445,12 +3446,13 @@ export function PayrollDashboard({
     const requiresConfirmation =
       action === "mark_part1_paid" || action === "approve" || action === "lock";
     if (requiresConfirmation) {
-      const confirmed = window.confirm(
+      const confirmed = await askConfirm(
         action === "mark_part1_paid"
           ? "Confirm Part 1 was paid? Base, Basic, and First Part values will be locked."
           : action === "approve"
             ? "Approve this payroll period and publish payslips?"
             : "Lock this payroll period permanently?",
+        { title: action === "mark_part1_paid" ? "Part 1 paid" : action === "approve" ? "Approve and publish" : "Lock the period", confirmLabel: action === "mark_part1_paid" ? "Part 1 is paid" : action === "approve" ? "Approve and publish" : "Lock", tone: action === "mark_part1_paid" ? "commit" : "danger" },
       );
 
       if (!confirmed) return;
@@ -3485,8 +3487,9 @@ export function PayrollDashboard({
   }
 
   async function handleDeleteBatch(batchId: string) {
-    const confirmed = window.confirm(
+    const confirmed = await askConfirm(
       "Admin cleanup: delete this uploaded payroll sheet? This removes the batch, salary records, governance flags, and any published payslips for this period. Re-upload the period after deletion.",
+      { title: "Delete payroll sheet", confirmLabel: "Delete", tone: "danger" },
     );
 
     if (!confirmed) return;
@@ -3528,8 +3531,9 @@ export function PayrollDashboard({
     { confirmFirst }: { confirmFirst: boolean },
   ) {
     if (confirmFirst) {
-      const confirmed = window.confirm(
+      const confirmed = await askConfirm(
         `Replace ${payrollPeriodLabel(target.month, target.year)} with this file? The old uploaded sheet will be removed after the new file is imported.`,
+        { title: "Replace payroll sheet", confirmLabel: "Replace", tone: "danger" },
       );
 
       if (!confirmed) return false;
@@ -3914,14 +3918,18 @@ export function PayrollDashboard({
       <PayrollGovernanceAlerts flags={flags} />
 
       <div className={`${panelClassName} flex flex-wrap gap-2 p-2`}>
-        <Button className="rounded-xl border border-[#FED7AA] bg-phx-accent-soft px-4 py-2 text-sm text-phx-accent-hover hover:bg-[#FFF1DD]" variant="secondary">
+        {/* The screen you are on: a marker, not a button — it has nowhere to go. */}
+        <span
+          aria-current="page"
+          className="inline-flex h-8 items-center border border-[#FED7AA] bg-phx-accent-soft px-4 text-sm font-medium text-phx-accent-press"
+        >
           Payroll Sheet
-        </Button>
-        <Link href="/admin/outstation/expenses">
-          <Button className="rounded-xl px-4 py-2 text-sm" variant="secondary">
+        </span>
+        <Button asChild className="rounded-xl px-4 py-2 text-sm" variant="secondary">
+          <Link href="/admin/outstation/expenses">
             Outstation Expenses
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       </div>
 
       <>
@@ -3991,7 +3999,7 @@ export function PayrollDashboard({
               ].map((metric) => (
                 <div className={cn("rounded-[22px] border border-phx-line p-4 shadow-[0_12px_30px_rgba(15,23,42,0.05)]", metric.tone)} key={metric.label}>
                   <p className="text-phx-2xs font-bold uppercase tracking-[0.16em] opacity-70">{metric.label}</p>
-                  <p className="mt-2 truncate font-mono text-lg font-bold">{metric.value}</p>
+                  <p className="mt-2 min-w-0 break-words font-mono text-lg font-bold">{metric.value}</p>
                 </div>
               ))}
             </div>
@@ -3999,7 +4007,7 @@ export function PayrollDashboard({
             <div className="grid gap-3 rounded-2xl border border-phx-line bg-phx-paper/80 p-3 xl:grid-cols-[1fr_auto_auto_auto]">
               <Input
                 onChange={(event) => setSalaryReportSearch(event.target.value)}
-                placeholder="Search HR ID, employee, line, area, job title..."
+                placeholder="Search HR ID, employee, line, area, job title"
                 value={salaryReportSearch}
               />
               <SearchableSelect

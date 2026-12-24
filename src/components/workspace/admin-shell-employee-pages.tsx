@@ -239,22 +239,22 @@ function employeeDataUnavailable(title = "Workspace Unavailable") {
 }
 
 function reportPageError(error: unknown) {
-  if (isSupabaseTimeout(error)) return "Supabase request timed out. Check your connection and try again.";
-  if (isSupabaseEnvMissing(error)) return "Supabase environment variables are missing.";
-  if (isDatabaseSchemaMissing(error)) return "Supabase schema is not ready.";
+  if (isSupabaseTimeout(error)) return "This took too long to load. Refresh the page; if it stays like this, try again in a few minutes.";
+  if (isSupabaseEnvMissing(error)) return "Phoenix could not reach its data. Try again in a few minutes; if it stays like this, tell the system administrator.";
+  if (isDatabaseSchemaMissing(error)) return "This page is not set up yet. Tell the system administrator.";
   return errorMessage(error);
 }
 
 function probationPageError(error: unknown) {
-  if (isEmployeeDirectoryTimeout(error)) return "Supabase request timed out. Check your connection and try again.";
-  if (isEmployeeDirectoryEnvMissing(error)) return "Supabase environment variables are missing.";
-  if (isEmployeeDirectorySchemaMissing(error)) return "Supabase schema is not ready.";
-  if (isProbationSchemaMissing(error)) return "Probation review schema is not ready.";
+  if (isEmployeeDirectoryTimeout(error)) return "This took too long to load. Refresh the page; if it stays like this, try again in a few minutes.";
+  if (isEmployeeDirectoryEnvMissing(error)) return "Phoenix could not reach its data. Try again in a few minutes; if it stays like this, tell the system administrator.";
+  if (isEmployeeDirectorySchemaMissing(error)) return "This page is not set up yet. Tell the system administrator.";
+  if (isProbationSchemaMissing(error)) return "This page is not set up yet. Tell the system administrator.";
   return probationErrorMessage(error) || employeeDirectoryErrorMessage(error);
 }
 
 function vacationPageError(error: unknown) {
-  if (isVacationSchemaMissing(error)) return "Vacation schema is not ready. Apply the vacation migration before using this module.";
+  if (isVacationSchemaMissing(error)) return "This page is not set up yet. Tell the system administrator.";
   return vacationErrorMessage(error) || "Unable to load vacation data.";
 }
 
@@ -961,7 +961,7 @@ export async function WorkspaceExcusesPage() {
   } catch (error) {
     logPortalFailure({ route: "/workspace/excuses", module: "excuses", role: access.role, hrId: access.hrId }, error);
     if (isExcusesSchemaMissing(error)) {
-      errorMessage = "Excuse database tables are not deployed yet. Run the latest Supabase migration.";
+      errorMessage = "This page is not set up yet. Tell the system administrator.";
     } else if (excuseErrorMessage(error).toLowerCase().startsWith("forbidden:")) {
       errorMessage = "Excuses are available for Head Office employees and selected management roles.";
     } else {

@@ -8,6 +8,7 @@ import { AdminCallout, AdminInsightChip, AdminTableShell } from "@/components/ad
 import { Button } from "@/components/ui/button";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import type { CustomerChannel } from "@/lib/sales/customer-channel";
@@ -16,6 +17,7 @@ import type {
   CustomerDirectoryChannelResult,
   CustomerDirectoryRow,
 } from "@/lib/sales/customer-directory";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 // Customers tab — the Source-of-Sales customer base split into the three channels the owner
 // cares about: PHARMACIES (normal customers), STORES (wholesalers / warehouses / trading
@@ -97,7 +99,7 @@ export function CustomersChannelTab() {
         if (!alive) return;
         const payload: ChannelResponse = text ? JSON.parse(text) : { success: response.ok };
         if (payload.success && payload.data) setResult(payload.data);
-        else setError(payload.error ?? "Failed to load Customers.");
+        else setError(replyMessage(payload, "Failed to load Customers."));
       } catch (caught) {
         if (!alive) return;
         setError(readFailureMessage(caught, "Failed to load Customers."));
@@ -162,7 +164,7 @@ export function CustomersChannelTab() {
                   <p className="text-xs font-black uppercase tracking-[0.12em] text-slate-500">{entry.label}</p>
                 </div>
                 <p className="mt-2 text-2xl font-black tabular-nums text-phx-ink">{formatCurrency(side.totalValue)}</p>
-                <p className="mt-1 whitespace-nowrap text-xs font-semibold text-slate-500">
+                <p className="mt-1 text-xs font-semibold text-slate-500">
                   {formatNumber(side.totalCustomers)} customers · {formatNumber(side.totalUnits)} units
                 </p>
               </div>
@@ -193,10 +195,7 @@ export function CustomersChannelTab() {
             </AdminCallout>
           </div>
         ) : isLoading || !group ? (
-          <div className="p-10 text-center text-slate-400">
-            <Loader2 className="mx-auto h-6 w-6 animate-spin" />
-            <p className="mt-2 text-xs font-semibold">Loading customers…</p>
-          </div>
+          <LoadingLine className="p-10 text-center text-xs font-semibold text-slate-400">Loading customers…</LoadingLine>
         ) : (
           <ChannelPanel channel={channel} group={group} key={channel} />
         )}
@@ -291,7 +290,7 @@ function ChannelPanel({ channel, group }: { channel: CustomerChannel; group: Cus
             {formatNumber(group.totalCustomers)} {plural} · {formatCurrency(group.totalValue)}
           </AdminInsightChip>
           {group.truncated ? (
-            <span className="whitespace-nowrap text-xs font-semibold text-[#92400E]">
+            <span className="text-xs font-semibold text-[#92400E]">
               Showing the first {formatNumber(group.customers.length)} — the totals above cover all{" "}
               {formatNumber(group.totalCustomers)}.
             </span>
@@ -307,7 +306,7 @@ function ChannelPanel({ channel, group }: { channel: CustomerChannel; group: Cus
             <TableSearchInput
               onChange={table.setQuery}
               onClear={table.clearQuery}
-              placeholder="Quick-filter loaded rows…"
+              placeholder="Quick-filter loaded rows"
               size="md"
               value={table.query}
             />
@@ -434,11 +433,11 @@ function ChannelPanel({ channel, group }: { channel: CustomerChannel; group: Cus
               </p>
               <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <dt className="text-phx-sm font-bold uppercase text-slate-400">Units</dt>
+                  <dt className="text-phx-sm font-bold uppercase text-slate-500">Units</dt>
                   <dd className="font-bold tabular-nums text-slate-800">{formatNumber(row.totalUnits)}</dd>
                 </div>
                 <div>
-                  <dt className="text-phx-sm font-bold uppercase text-slate-400">Value</dt>
+                  <dt className="text-phx-sm font-bold uppercase text-slate-500">Value</dt>
                   <dd className="font-bold tabular-nums text-slate-800">{formatCurrency(row.totalValue)}</dd>
                 </div>
               </dl>

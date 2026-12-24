@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import type { ExpenseFinding, ExpenseReconciliationRow } from "@/lib/automated-payroll/expense-reconciliation";
 import type { ExpensePeriod, ExpenseReconciliationResult } from "@/lib/automated-payroll/expense-reconciliation-server";
+import { plural } from "@/lib/format/plural";
 
 /**
  * APPROVED EXPENSES AGAINST THE PAYSLIPS — the third tab on Expense Command (owner, 2026-11-03). Reads
@@ -185,7 +186,7 @@ export function ExpensePayslipReconciliationPanel({
           ) : null}
           {result.importedHistoryTrips > 0 ? (
             <p className="text-sm leading-6 text-slate-600">
-              {result.importedHistoryTrips} trip(s) in this month are imported history, dated before Phoenix approvals began.
+              {result.importedHistoryTrips} {plural(result.importedHistoryTrips, "trip")} in this month are imported history, dated before Phoenix approvals began.
             </p>
           ) : null}
           {result.report.rows.length === 0 ? (

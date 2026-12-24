@@ -104,7 +104,7 @@ const monthNames = [
 function formatDate(value: string | null | undefined) {
   // Parse + format both in local time via the shared helper so the literal
   // date-only value never shifts a day on non-UTC clients (e.g. Cairo browsers).
-  return formatDateOnly(value, "en-US", { day: "2-digit", month: "short", year: "numeric" }, "—");
+  return formatDateOnly(value, "en-GB", { day: "2-digit", month: "short", year: "numeric" }, "—");
 }
 
 function formatPct(value: number) {
@@ -211,8 +211,7 @@ function buildRepComparisonData(reports: CoachingReportSummaryRow[]) {
       avg: round2(rep.scores.reduce((s, v) => s + v, 0) / rep.scores.length),
       count: rep.scores.length,
       hrId: rep.hrId,
-      name: rep.name.length > 20 ? `${rep.name.slice(0, 18)}..` : rep.name,
-      fullName: rep.name,
+      name: rep.name,
     }))
     .sort((a, b) => b.avg - a.avg);
 }
@@ -403,7 +402,7 @@ function MetricCard({
   return (
     <div className="relative bg-white p-3 sm:p-4" role="group" aria-label={`${label}: ${value}`}>
       <div className="absolute inset-y-0 left-0 w-[3px]" style={{ backgroundColor: accentColor ?? "#e2e8f0" }} />
-      <p className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">{label}</p>
+      <p className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
       <p className="mt-1 text-xl font-bold leading-tight text-slate-900 sm:text-2xl">{value}</p>
       {sub ? <p className="mt-0.5 text-phx-xs text-slate-500">{sub}</p> : null}
     </div>
@@ -585,14 +584,14 @@ function PeriodFilterPanel({
 
           <div className="space-y-3">
             <label className="block">
-              <span className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">Year</span>
+              <span className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">Year</span>
               <SearchableSelect className="mt-1 h-9 w-full px-2" onChange={(e) => onChange({ ...filter, year: e.target.value })} value={filter.year}>
                 <option value="">All years</option>
                 {years.map((y) => <option key={y} value={String(y)}>{y}</option>)}
               </SearchableSelect>
             </label>
             <label className="block">
-              <span className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">Quarter</span>
+              <span className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">Quarter</span>
               <SearchableSelect className="mt-1 h-9 w-full px-2" onChange={(e) => onChange({ ...filter, quarter: e.target.value })} value={filter.quarter}>
                 <option value="">All quarters</option>
                 <option value="1">Q1 (Jan–Mar)</option>
@@ -602,7 +601,7 @@ function PeriodFilterPanel({
               </SearchableSelect>
             </label>
             <label className="block">
-              <span className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">Month</span>
+              <span className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">Month</span>
               <SearchableSelect className="mt-1 h-9 w-full px-2" onChange={(e) => onChange({ ...filter, month: e.target.value })} value={filter.month}>
                 <option value="">All months</option>
                 {monthNames.map((name, i) => <option key={name} value={String(i + 1)}>{name}</option>)}
@@ -626,13 +625,13 @@ function ScoreTrendChart({ data, title }: { data: { avg: number; count: number; 
   return (
     <ErrorBoundaryChart title="Score trend">
       <div className="border border-slate-200 bg-white p-4" role="region" aria-label="Score trend chart">
-        <p className="mb-3 text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">{title ?? "Monthly score trend"}</p>
+        <p className="mb-3 text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">{title ?? "Monthly score trend"}</p>
         <div className="h-52">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 4, right: 12, left: -16, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
-              <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} domain={[0, 100]} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#64748B" }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
+              <YAxis tick={{ fontSize: 10, fill: "#64748B" }} domain={[0, 100]} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
               <Tooltip contentStyle={{ borderRadius: 0, border: "1px solid #e2e8f0", fontSize: 12 }} formatter={(value) => [`${Number(value ?? 0).toFixed(1)}%`, "Score"]} />
               <Line type="monotone" dataKey="avg" stroke="#ea580c" strokeWidth={2} dot={{ r: 3, fill: "#ea580c", stroke: "#fff", strokeWidth: 2 }} activeDot={{ r: 5 }} />
             </LineChart>
@@ -643,17 +642,17 @@ function ScoreTrendChart({ data, title }: { data: { avg: number; count: number; 
   );
 }
 
-function RepComparisonChart({ data }: { data: { avg: number; name: string; fullName: string }[] }) {
+function RepComparisonChart({ data }: { data: { avg: number; name: string }[] }) {
   if (data.length === 0) return null;
   return (
     <ErrorBoundaryChart title="Rep comparison">
       <div className="border border-slate-200 bg-white p-4" role="region" aria-label="Rep score comparison chart">
-        <p className="mb-3 text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">Rep avg. score comparison</p>
+        <p className="mb-3 text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">Rep avg. score comparison</p>
         <div style={{ height: Math.max(data.length * 36 + 24, 120) }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} layout="vertical" margin={{ top: 0, right: 12, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
-              <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
+              <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10, fill: "#64748B" }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
               <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11, fill: "#334155" }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
               <Tooltip contentStyle={{ borderRadius: 0, border: "1px solid #e2e8f0", fontSize: 12 }} formatter={(value) => [`${Number(value ?? 0).toFixed(1)}%`, "Avg Score"]} />
               <Bar dataKey="avg" radius={0} barSize={20}>
@@ -675,14 +674,14 @@ function CoachingRadarChart({ data, wide = false }: { data: { dimension: string;
   return (
     <ErrorBoundaryChart title="Coaching quality radar">
       <div className="border border-slate-200 bg-white p-4" role="region" aria-label="Coaching quality radar chart">
-        <p className="mb-3 text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">Coaching quality overview</p>
+        <p className="mb-3 text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">Coaching quality overview</p>
         <div className={cn("grid gap-4", wide ? "md:grid-cols-2 md:items-center" : "")}>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart cx="50%" cy="50%" outerRadius="80%" data={data}>
                 <PolarGrid stroke="#e2e8f0" />
                 <PolarAngleAxis dataKey="dimension" tick={{ fontSize: 10, fill: "#64748b" }} />
-                <PolarRadiusAxis angle={90} domain={[0, 100]} tick={{ fontSize: 9, fill: "#94a3b8" }} axisLine={false} />
+                <PolarRadiusAxis angle={90} domain={[0, 100]} tick={{ fontSize: 10, fill: "#64748B" }} axisLine={false} />
                 <Radar name="Score" dataKey="value" stroke="#ea580c" fill="#ea580c" fillOpacity={0.15} strokeWidth={2} />
               </RadarChart>
             </ResponsiveContainer>
@@ -1042,8 +1041,8 @@ export function EmployeeCoachingList({ mode = "self", reports }: EmployeeCoachin
         {isTeamMode ? (
           <div className="relative w-full sm:max-w-xs">
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input className={cn(phxFieldClassName, "pl-8 pr-8")} onChange={(e) => setSearch(e.target.value)} placeholder="Search rep, coach, team..." type="text" value={search} />
-            {search ? <button className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" onClick={() => setSearch("")} type="button"><X className="h-3.5 w-3.5" /></button> : null}
+            <input className={cn(phxFieldClassName, "pl-8 pr-8")} onChange={(e) => setSearch(e.target.value)} placeholder="Search rep, coach, team" type="text" value={search} />
+            {search ? <button aria-label="Clear the search" title="Clear the search" className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" onClick={() => setSearch("")} type="button"><X className="h-3.5 w-3.5" /></button> : null}
           </div>
         ) : null}
       </div>
@@ -1103,7 +1102,7 @@ export function EmployeeCoachingList({ mode = "self", reports }: EmployeeCoachin
       ) : filtered.length > 0 ? (
         <div className="border border-slate-200 bg-white px-4 py-6 text-center">
           <p className="text-sm font-semibold text-slate-500">Not enough data for trend analysis</p>
-          <p className="mt-1 text-phx-xs text-slate-400">Score trend charts require at least 2 scored reports across different periods.</p>
+          <p className="mt-1 text-phx-xs text-slate-500">Score trend charts require at least 2 scored reports across different periods.</p>
         </div>
       ) : null}
 

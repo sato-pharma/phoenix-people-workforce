@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowLeft, Loader2, RefreshCw, RotateCcw } from "lucide-react";
 
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { cn } from "@/lib/utils";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { CaseBriefingPanel } from "@/components/disputes/case-briefing-panel";
@@ -86,7 +88,7 @@ function CaseRow({
         type="button"
       >
         <p className="flex flex-wrap items-center gap-1.5">
-          <span className="text-phx-xs font-black uppercase tracking-wide text-slate-400">
+          <span className="text-phx-xs font-black uppercase tracking-wide text-slate-500">
             {DISPUTE_CASE_KIND_LABELS[dispute.kind]}
           </span>
           <span className={`border px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide ${STATE_CHIP[dispute.state]}`}>
@@ -95,7 +97,7 @@ function CaseRow({
         </p>
         <p className="mt-1 break-words text-sm font-bold text-slate-900">{dispute.title}</p>
         {audience === "reviewer" ? <p className="break-words text-xs text-slate-600">{dispute.employeeName}</p> : null}
-        <p className="mt-0.5 text-xs text-slate-400">{cairoDateTime(dispute.lastActivityAt)}</p>
+        <p className="mt-0.5 text-xs text-slate-500">{cairoDateTime(dispute.lastActivityAt)}</p>
       </button>
     </li>
   );
@@ -153,7 +155,7 @@ function History({ dispute }: { dispute: DisputeCase }) {
           <li className="px-4 py-2" key={event.id}>
             <p className="flex flex-wrap items-baseline gap-x-2">
               <span className="text-sm font-bold text-slate-900">{EVENT_WORDS[event.eventType]}</span>
-              <span className="text-xs text-slate-400">{cairoDateTime(event.createdAt)}</span>
+              <span className="text-xs text-slate-500">{cairoDateTime(event.createdAt)}</span>
               {event.actorName ? <span className="text-xs text-slate-500">{event.actorName}</span> : null}
             </p>
             {event.note ? <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-slate-600">{event.note}</p> : null}
@@ -165,7 +167,7 @@ function History({ dispute }: { dispute: DisputeCase }) {
               <span className="text-sm font-bold text-slate-900">
                 {refund.status === "cancelled" ? "Money back cancelled" : "Money back recommended"}
               </span>
-              <span className="text-xs text-slate-400">{cairoDateTime(refund.createdAt)}</span>
+              <span className="text-xs text-slate-500">{cairoDateTime(refund.createdAt)}</span>
             </p>
             <p className="mt-0.5 break-words text-xs text-slate-600">{refund.reason}</p>
           </li>
@@ -349,6 +351,8 @@ export function DisputeCenterWorkspace({
   }, [audience, cases]);
 
   const visible = useMemo(() => cases.filter((dispute) => tabOf(dispute, audience).includes(tab)), [audience, cases, tab]);
+  // Named by the tab, not by the rows: an answer reloads them, and the reader stays on the page they were on.
+  const [visiblePage, markListTop] = usePagedList(visible, 25, tab);
 
   // The case on screen is the one that was PICKED, never the one still in state from the last pick:
   // while a new case loads, the old one must not be read as it, and a reader deciding somebody pay
@@ -391,7 +395,7 @@ export function DisputeCenterWorkspace({
       {error ? <p className="border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">{error}</p> : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
-        <div className={`border border-slate-200 bg-white ${selected ? "hidden lg:block" : ""}`}>
+        <div className={`scroll-mt-28 border border-slate-200 bg-white ${selected ? "hidden lg:block" : ""}`} ref={markListTop}>
           {loading ? (
             <p className="flex items-center gap-2 px-4 py-6 text-sm text-slate-500">
               <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
@@ -401,7 +405,7 @@ export function DisputeCenterWorkspace({
             <p className="px-4 py-6 text-sm text-slate-500">Nothing in this tab.</p>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {visible.map((dispute) => (
+              {visiblePage.rows.map((dispute) => (
                 <CaseRow
                   active={selected?.kind === dispute.kind && selected?.ref === dispute.ref}
                   audience={audience}
@@ -412,6 +416,7 @@ export function DisputeCenterWorkspace({
               ))}
             </ul>
           )}
+          {loading ? null : <PaginationControls {...visiblePage.controls} />}
         </div>
 
         <div className="min-w-0 space-y-4">
@@ -439,7 +444,7 @@ export function DisputeCenterWorkspace({
                   Back
                 </button>
                 <div className="min-w-0 basis-full @min-[480px]:flex-1 @min-[480px]:basis-auto">
-                  <p className="text-phx-xs font-black uppercase tracking-wide text-slate-400">
+                  <p className="text-phx-xs font-black uppercase tracking-wide text-slate-500">
                     {DISPUTE_CASE_KIND_LABELS[current.kind]}
                   </p>
                   <h2 className="break-words text-lg font-black text-slate-900">{current.title}</h2>

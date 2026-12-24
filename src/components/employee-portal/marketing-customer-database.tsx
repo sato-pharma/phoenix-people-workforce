@@ -27,12 +27,15 @@ import type {
   MarketingValidationStatus,
   MarketingVenueMergeCandidate,
 } from "@/lib/marketing-requests/types";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { humanizeCode } from "@/lib/format/code-label";
 import { linkStatusIsSelectable } from "@/lib/marketing-requests/code-link-reach";
 import { customerFieldEvidenceGap } from "@/lib/marketing-requests/validation-report";
 import { pharmacyLicenseVerdictLabel } from "@/lib/venues/pharmacy-license";
 import { venueCanAttributeSales, venueTypeLabel } from "@/lib/venues/venue-type";
 import { adminControlDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { askConfirm } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 const PAGE_SIZE = 25;
 
@@ -87,7 +90,9 @@ function PhotoCell({ value }: { value: string | null }) {
       </a>
     );
   }
-  return <CodeCell value={value} />;
+  // A stored file name, never a link: the camera writes the moment into it, so that is what is said.
+  const takenAt = value.match(/-live-(\d{4}-\d\d-\d\dT[\d:.]+Z)/)?.[1];
+  return <span className="text-slate-700">{takenAt ? `Live photo, ${cairoDateTime(takenAt)}` : value.startsWith("phoenix-crm-place-") ? "Phoenix CRM photo" : "Photo recorded"}</span>;
 }
 
 /**
@@ -293,10 +298,11 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
 
   async function submitMerge() {
     if (!canMerge || !survivor || !loser) return;
-    const confirmed = window.confirm(
+    const confirmed = await askConfirm(
       `Merge "${loser.displayName}" (${loser.pharmacyCode}) into "${survivor.displayName}" (${survivor.pharmacyCode})?\n\n`
       + "Every customer link, request target, distributor code and transfer moves to the survivor, "
       + "and the duplicate is deactivated. This is written to the audit log and is not undone from this screen.",
+      { title: "Merge venues", confirmLabel: "Merge venues", tone: "danger" },
     );
     if (!confirmed) return;
 
@@ -422,11 +428,11 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
 
         {outcome ? (
           <div className="rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold leading-6 text-emerald-900">
-            {`Merged. Moved ${outcome.customerLinksMoved} customer link(s), ${outcome.requestTargetsMoved} request target(s), `}
-            {`${outcome.codesMoved} distributor code(s) and ${outcome.transfersMoved} transfer(s); `}
+            {`Merged. Moved ${outcome.customerLinksMoved} customer ${plural(outcome.customerLinksMoved, "link")}, ${outcome.requestTargetsMoved} request ${plural(outcome.requestTargetsMoved, "target")}, `}
+            {`${outcome.codesMoved} distributor ${plural(outcome.codesMoved, "code")} and ${outcome.transfersMoved} ${plural(outcome.transfersMoved, "transfer")}; `}
             {`${outcome.alreadyOnSurvivor} were already on the survivor.`}
             {outcome.duplicateCodesRetired > 0
-              ? ` Switched off ${outcome.duplicateCodesRetired} duplicate distributor code(s) the survivor already had, and moved ${outcome.repointed} link(s) and target(s) onto the survivor's copy.`
+              ? ` Switched off ${outcome.duplicateCodesRetired} duplicate distributor ${plural(outcome.duplicateCodesRetired, "code")} the survivor already had, and moved ${outcome.repointed} ${plural(outcome.repointed, "link or target", "links and targets")} onto the survivor's copy.`
               : null}
           </div>
         ) : null}
@@ -443,7 +449,7 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
           </Button>
           {isLoadingVenues ? (
             <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-500">
-              <LoadingSpinner /> Loading venues...
+              <LoadingSpinner /> Loading venues…
             </span>
           ) : null}
         </div>
@@ -544,7 +550,7 @@ export function MarketingCustomerDatabase() {
               />
             ) : (
               <div className="px-4 py-8 text-center text-sm font-semibold text-slate-500">
-                <span className="inline-flex items-center gap-2"><LoadingSpinner /> Loading customer database...</span>
+                <span className="inline-flex items-center gap-2"><LoadingSpinner /> Loading customer database…</span>
               </div>
             )
           }
@@ -635,7 +641,7 @@ export function MarketingCustomerDatabase() {
         />
         <PortalPagination label={pageLabel}>
           <button
-            className={`rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
+            className={`min-h-9 rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
             disabled={safePage <= 1}
             onClick={() => setPage((current) => Math.max(1, current - 1))}
             type="button"
@@ -643,7 +649,7 @@ export function MarketingCustomerDatabase() {
             Previous
           </button>
           <button
-            className={`rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
+            className={`min-h-9 rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
             disabled={safePage >= totalPages}
             onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
             type="button"

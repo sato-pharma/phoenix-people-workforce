@@ -29,6 +29,8 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { codeOrWords, humanizeCode } from "@/lib/format/code-label";
+import { plural } from "@/lib/format/plural";
 
 // Mirrors the server-side `emailTemplateCategories` order in
 // src/lib/email-templates/service.ts (a plain string list, kept separate rather than
@@ -540,7 +542,7 @@ export function EmailTemplateManager({
     setError(null);
     setMessage(null);
     if (mode === "publish" && !canPublish) {
-      setError("Run backend validation and add a publish reason of at least 10 characters.");
+      setError("Check the final email first, and add a reason for publishing of at least 10 characters.");
       return;
     }
     startTransition(async () => {
@@ -566,12 +568,12 @@ export function EmailTemplateManager({
       setValidation(null);
       setMessage(
         mode === "publish"
-          ? "Published and saved to the backend. Every upcoming automated email of this type now uses this version."
+          ? "Published. Every upcoming automated email of this type now uses this version."
           : mode === "save"
             ? saved.isActive
-              ? "Saved to the backend. Upcoming automated emails of this type now use this version."
-              : "Saved to the backend - but this template is INACTIVE, so automated emails of this type are skipped until you switch it to Active."
-            : "Draft saved to the backend. Automated emails keep using the published version until you publish this draft.",
+              ? "Saved. Upcoming automated emails of this type now use this version."
+              : "Saved, but this template is switched off, so automated emails of this type are skipped until you switch it to Active."
+            : "Draft saved. Automated emails keep using the published version until you publish this draft.",
       );
     });
   }
@@ -638,7 +640,7 @@ export function EmailTemplateManager({
   if (!draft) {
     return (
       <main className="min-h-screen bg-[#F3F6FA] p-6">
-        <AdminCallout tone="warning">Email templates are not available. Run the email template migration and refresh.</AdminCallout>
+        <AdminCallout tone="warning">Email templates are not available yet. They appear once this part of the system is switched on.</AdminCallout>
       </main>
     );
   }
@@ -651,19 +653,19 @@ export function EmailTemplateManager({
             <>
               <Button className="gap-2 rounded-xl border border-phx-line-strong bg-white px-4 py-2.5 font-black text-phx-ink" disabled={isPending || aiBusy} onClick={validateDraft} type="button" variant="secondary">
                 <Eye className="h-4 w-4" />
-                Backend Preview
+                Preview
               </Button>
               <Button className="gap-2 rounded-xl border border-phx-line-strong bg-white px-4 py-2.5 font-black text-phx-ink" disabled={isPending || aiBusy} onClick={() => saveTemplate("save")} type="button" variant="secondary">
                 <Save className="h-4 w-4" />
-                Save Changes
+                Save changes
               </Button>
-              <Button className="gap-2 rounded-xl bg-phx-accent px-4 py-2.5 font-black text-white" disabled={isPending || aiBusy || !canPublish} onClick={() => saveTemplate("publish")} type="button">
+              <Button className="gap-2 rounded-xl bg-orange-600 px-4 py-2.5 font-black text-white" disabled={isPending || aiBusy || !canPublish} onClick={() => saveTemplate("publish")} type="button">
                 <Send className="h-4 w-4" />
                 Publish
               </Button>
               <Button className="gap-2 rounded-xl border border-phx-line-strong bg-white px-4 py-2.5 font-black text-phx-ink" onClick={toggleCustomVariablesPanel} type="button" variant="secondary">
                 <Sparkles className="h-4 w-4" />
-                Custom Variables
+                Custom variables
               </Button>
             </>
           }
@@ -674,7 +676,7 @@ export function EmailTemplateManager({
               <AdminInsightChip tone={templateReadiness.missingRecipients > 0 ? "orange" : "slate"}>{templateReadiness.missingRecipients} routing gaps</AdminInsightChip>
             </div>
           }
-          description="A guided editor for system emails. The backend still validates variables, recipients, preview, publishing, restore, and sending behavior."
+          description="A guided editor for system emails. Phoenix still checks the variables, the recipients and the preview before anything is published or sent."
           eyebrow="Admin Communication"
           icon={<Mail className="h-3.5 w-3.5" />}
           title="Email Templates"
@@ -716,7 +718,7 @@ export function EmailTemplateManager({
                   onChange={(event) => setNewVariableSourceColumn(event.target.value)}
                   value={newVariableSourceColumn}
                 >
-                  <option value="">Choose a field...</option>
+                  <option value="">Choose a field…</option>
                   {customVariableSources.map((source) => (
                     <option key={source.column} value={source.column}>{source.label}</option>
                   ))}
@@ -727,7 +729,7 @@ export function EmailTemplateManager({
               </Field>
               <div className="flex items-end">
                 <Button className="h-10 w-full rounded-xl bg-phx-ink text-white" disabled={customVariableBusy} onClick={saveCustomVariable} type="button">
-                  Add Variable
+                  Add variable
                 </Button>
               </div>
             </div>
@@ -820,7 +822,7 @@ export function EmailTemplateManager({
                       <div className={cn("mt-4 flex items-center gap-2 rounded-lg px-3 py-2", template.sentCount > 0 ? "bg-[#F0FDF4]" : "bg-phx-paper")}>
                         <Send className={cn("h-3.5 w-3.5", template.sentCount > 0 ? "text-[#166534]" : "text-phx-ink-faint")} />
                         <span className={cn("text-xs font-black", template.sentCount > 0 ? "text-[#166534]" : "text-phx-ink-soft")}>
-                          {template.sentCount.toLocaleString()} fired
+                          {template.sentCount.toLocaleString("en-US")} fired
                         </span>
                         {template.lastSentAt ? (
                           <span className="text-xs font-bold text-phx-ink-faint">· last {new Date(template.lastSentAt).toLocaleDateString("en-GB", { timeZone: PHOENIX_BUSINESS_TIME_ZONE })}</span>
@@ -855,7 +857,7 @@ export function EmailTemplateManager({
                   <div className="flex items-center gap-2 rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2">
                     <Send className="h-3.5 w-3.5 text-[#166534]" />
                     <span className="text-xs font-black text-[#166534]">
-                      {draft.sentCount.toLocaleString()} fired{draft.lastSentAt ? ` · last ${new Date(draft.lastSentAt).toLocaleDateString("en-GB", { timeZone: PHOENIX_BUSINESS_TIME_ZONE })}` : ""}
+                      {draft.sentCount.toLocaleString("en-US")} fired{draft.lastSentAt ? ` · last ${new Date(draft.lastSentAt).toLocaleDateString("en-GB", { timeZone: PHOENIX_BUSINESS_TIME_ZONE })}` : ""}
                     </span>
                   </div>
                   <div className="flex items-center gap-3 rounded-full border border-phx-line bg-phx-paper px-3 py-2">
@@ -864,7 +866,7 @@ export function EmailTemplateManager({
                   </div>
                   <Button className="h-10 gap-2 rounded-xl border border-phx-line-strong bg-white px-3 text-xs font-black text-phx-ink" disabled={isPending || aiBusy} onClick={() => saveTemplate("save")} type="button" variant="secondary">
                     <Save className="h-4 w-4" />
-                    Save Changes
+                    Save changes
                   </Button>
                 </div>
               </div>
@@ -874,7 +876,7 @@ export function EmailTemplateManager({
                   <p className="text-xs font-black uppercase tracking-[0.18em] text-phx-accent-press">AI Assist</p>
                 </div>
                 <p className="mt-1 text-sm leading-6 text-phx-ink-soft">
-                  Describe what you want in English or Arabic. The AI writes it with the correct variables, and the backend still validates everything before any send.
+                  Describe what you want in English or Arabic. The AI writes it with the correct variables, and Phoenix still checks everything before any send.
                 </p>
                 <div className="mt-3 flex flex-col gap-2 md:flex-row">
                   <Input
@@ -887,7 +889,7 @@ export function EmailTemplateManager({
                   />
                   <Button className="shrink-0 bg-phx-ink text-white" disabled={aiBusy || isPending} onClick={() => void runAiAssist()} type="button">
                     <Sparkles className="mr-2 h-4 w-4" />
-                    {aiBusy ? "Thinking..." : "Draft with AI"}
+                    {aiBusy ? "Thinking…" : "Draft with AI"}
                   </Button>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -916,7 +918,7 @@ export function EmailTemplateManager({
                     onDragOver={(event) => event.preventDefault()}
                     onDrop={(event) => dropVariable(event, "subject")}
                     onFocus={() => setActiveField("subject")}
-                    placeholder="Email title - also the inbox subject"
+                    placeholder="Email title, also the inbox subject"
                     style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
                     title="This headline is also the subject employees see in their inbox."
                     value={draft.subject}
@@ -1012,7 +1014,7 @@ export function EmailTemplateManager({
                   <div className={cn(adminSoftPanelClassName, "p-4")} key={channel}>
                     <p className="text-sm font-black text-phx-ink">{channel === "toRoles" ? "TO" : channel === "ccRoles" ? "CC" : "BCC"}</p>
                     <div className="mt-3 space-y-2">
-                      {(presets.length > 0 ? presets : Object.keys(presetRoles).map((key) => ({ description: key, key, label: key.replace(/_/g, " "), role: presetRoles[key] }))).map((preset) => (
+                      {(presets.length > 0 ? presets : Object.keys(presetRoles).map((key) => ({ description: key, key, label: humanizeCode(key), role: presetRoles[key] }))).map((preset) => (
                         <label className="flex items-start gap-2 rounded-lg px-2 py-2 text-sm text-phx-ink-2 hover:bg-phx-accent-soft" key={`${channel}-${preset.key}`}>
                           <input checked={presetChecked(channel, preset.key)} className="mt-1 h-4 w-4 accent-phx-accent" onChange={() => togglePreset(channel, preset.key)} type="checkbox" />
                           <span>
@@ -1044,8 +1046,8 @@ export function EmailTemplateManager({
                 <Field label="Sample employee HR ID"><Input value={sampleEmployeeHrId} onChange={(event) => setSampleEmployeeHrId(event.target.value)} placeholder="PHX-1024" /></Field>
                 <Field label="Candidate email"><Input value={sampleCandidateEmail} onChange={(event) => setSampleCandidateEmail(event.target.value)} placeholder="candidate@example.com" /></Field>
               </div>
-              <Button className="w-full rounded-xl bg-phx-ink text-white" disabled={isPending || aiBusy} onClick={validateDraft} type="button">Resolve with backend</Button>
-              {validation ? <RecipientPreview validation={validation} /> : <p className="text-sm leading-6 text-phx-ink-soft">Run backend resolution to see the exact TO, CC, and BCC recipients.</p>}
+              <Button className="w-full rounded-xl bg-phx-ink text-white" disabled={isPending || aiBusy} onClick={validateDraft} type="button">Show the recipients</Button>
+              {validation ? <RecipientPreview validation={validation} /> : <p className="text-sm leading-6 text-phx-ink-soft">Press “Show the recipients” to see exactly who is in To, Cc and Bcc.</p>}
             </Card>
           </div>
         ) : null}
@@ -1058,7 +1060,7 @@ export function EmailTemplateManager({
                   <p className="text-xs font-black uppercase tracking-[0.18em] text-phx-accent-press">Review & Publish</p>
                   <h2 className="mt-1 text-xl font-black text-phx-ink">{validation?.preview.subject ?? draft.subject}</h2>
                 </div>
-                <Button className="rounded-xl bg-phx-ink text-white" disabled={isPending || aiBusy} onClick={validateDraft} type="button">Run backend review</Button>
+                <Button className="rounded-xl bg-phx-ink text-white" disabled={isPending || aiBusy} onClick={validateDraft} type="button">Check the final email</Button>
               </div>
               {issues.length > 0 ? (
                 <div className="space-y-2">
@@ -1070,7 +1072,7 @@ export function EmailTemplateManager({
                 </div>
               ) : null}
               <div className="overflow-hidden rounded-xl border border-phx-line-strong bg-white">
-                {validation?.preview.html ? <iframe className="h-[620px] w-full bg-white" sandbox="" srcDoc={validation.preview.html} title="Backend email preview" /> : <div className="flex h-[620px] items-center justify-center px-6 text-center text-sm text-phx-ink-soft">Run backend review to render the final email.</div>}
+                {validation?.preview.html ? <iframe className="h-[620px] w-full bg-white" sandbox="" srcDoc={validation.preview.html} title="Backend email preview" /> : <div className="flex h-[620px] items-center justify-center px-6 text-center text-sm text-phx-ink-soft">Press “Check the final email” to see it as it will arrive.</div>}
               </div>
             </Card>
             <aside className="space-y-5">
@@ -1082,12 +1084,12 @@ export function EmailTemplateManager({
                   <p>Automated emails continue using the published version until this draft is published.</p>
                 </div>
                 <div className="grid gap-2">
-                  <Button className="rounded-xl border border-phx-line-strong bg-white text-phx-ink" disabled={isPending || aiBusy} onClick={() => saveTemplate("draft")} type="button" variant="secondary"><Save className="mr-2 h-4 w-4" />Save Draft</Button>
-                  <Button className="rounded-xl bg-phx-accent text-white" disabled={!canPublish || isPending || aiBusy} onClick={() => saveTemplate("publish")} type="button"><Send className="mr-2 h-4 w-4" />Publish</Button>
+                  <Button className="rounded-xl border border-phx-line-strong bg-white text-phx-ink" disabled={isPending || aiBusy} onClick={() => saveTemplate("draft")} type="button" variant="secondary"><Save className="mr-2 h-4 w-4" />Save draft</Button>
+                  <Button className="rounded-xl bg-orange-600 text-white" disabled={!canPublish || isPending || aiBusy} onClick={() => saveTemplate("publish")} type="button"><Send className="mr-2 h-4 w-4" />Publish</Button>
                 </div>
                 <div className="grid gap-2">
                   <Field label="Send test to"><Input type="email" value={testEmail} onChange={(event) => setTestEmail(event.target.value)} placeholder="admin@satopharma.com" /></Field>
-                  <Button className="rounded-xl border border-phx-line-strong bg-white text-phx-ink" onClick={sendTestEmail} type="button" variant="secondary">Send Test</Button>
+                  <Button className="rounded-xl border border-phx-line-strong bg-white text-phx-ink" onClick={sendTestEmail} type="button" variant="secondary">Send a test</Button>
                 </div>
               </Card>
               <Card className={cn(adminPanelClassName, "space-y-4 p-5")}>
@@ -1105,10 +1107,10 @@ export function EmailTemplateManager({
                           <p className="mt-1 text-xs font-semibold text-phx-ink-soft">{new Date(entry.changedAt).toLocaleString("en-GB", { timeZone: PHOENIX_BUSINESS_TIME_ZONE })}</p>
                           {entry.reason ? <p className="mt-2 text-xs leading-5 text-phx-ink-2">{entry.reason}</p> : null}
                         </div>
-                        <Button className="h-9 rounded-xl border border-phx-line-strong bg-white text-phx-ink" onClick={() => restoreTemplate(entry.versionNumber)} type="button" variant="secondary"><RotateCcw className="h-4 w-4" /></Button>
+                        <Button aria-label={`Restore version ${entry.versionNumber}`} className="h-9 rounded-xl border border-phx-line-strong bg-white text-phx-ink" onClick={() => restoreTemplate(entry.versionNumber)} title={`Restore version ${entry.versionNumber}`} type="button" variant="secondary"><RotateCcw className="h-4 w-4" /></Button>
                       </div>
                     </div>
-                  )) : <p className="text-sm leading-6 text-phx-ink-soft">Load history to restore an older backend snapshot.</p>}
+                  )) : <p className="text-sm leading-6 text-phx-ink-soft">Load the history to go back to an older version.</p>}
                 </div>
               </Card>
             </aside>
@@ -1150,7 +1152,7 @@ function RecipientRoleFlow({ label, roles }: { label: string; roles: EmailTempla
       <div className="mt-2 flex flex-wrap gap-2">
         {roles.length > 0 ? roles.map((role) => (
           <span className="rounded-full bg-phx-paper px-2.5 py-1 text-xs font-black text-phx-ink" key={`${label}-${role}`}>
-            {role.replace(/_/g, " ")}
+            {codeOrWords(role)}
           </span>
         )) : <span className="text-sm font-semibold text-phx-ink-faint">No preset selected.</span>}
       </div>
@@ -1233,7 +1235,7 @@ function RecipientPreview({ validation }: { validation: ValidationState }) {
         <RecipientList label="BCC" recipients={validation.simulation.bcc} />
       </div>
       <p className="text-xs font-bold text-phx-ink-soft">
-        {validation.simulation.diagnostics.finalRecipientCount} final recipient(s). {validation.duplicateRecipientsRemoved} duplicate(s) removed by backend.
+        {validation.simulation.diagnostics.finalRecipientCount} final {plural(validation.simulation.diagnostics.finalRecipientCount, "recipient")}. {validation.duplicateRecipientsRemoved} {plural(validation.duplicateRecipientsRemoved, "duplicate")} removed by Phoenix.
       </p>
     </div>
   );
@@ -1246,8 +1248,8 @@ function RecipientList({ label, recipients }: { label: string; recipients: Simul
       <div className="mt-2 space-y-2">
         {recipients.length > 0 ? recipients.map((recipient) => (
           <div className="min-w-0 rounded-lg bg-phx-paper px-2.5 py-2" key={`${label}-${recipient.email}`}>
-            <p className="truncate text-sm font-bold text-phx-ink">{recipient.email}</p>
-            {recipient.name ? <p className="truncate text-xs font-semibold text-phx-ink-soft">{recipient.name}</p> : null}
+            <p className="min-w-0 break-words text-sm font-bold text-phx-ink">{recipient.email}</p>
+            {recipient.name ? <p className="min-w-0 break-words text-xs font-semibold text-phx-ink-soft">{recipient.name}</p> : null}
           </div>
         )) : <p className="text-sm font-semibold text-phx-ink-faint">No recipients resolved.</p>}
       </div>

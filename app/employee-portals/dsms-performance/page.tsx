@@ -179,7 +179,7 @@ export default async function DsmsPerformancePage({
             </div>
 
             <div className="w-full rounded-lg border border-gray-100 bg-gray-50 px-4 py-3 text-left sm:w-auto sm:text-right">
-              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                 {scopeWord} achievement
               </p>
               <p className={`mt-1 text-2xl font-bold ${achievementColor(lineAchievementPercent)}`}>
@@ -227,7 +227,7 @@ export default async function DsmsPerformancePage({
                 className={`min-w-0 border-l-2 ${statBorders[stat.label] ?? "border-l-gray-300"} bg-white px-3 py-3 sm:px-4 sm:py-4`}
                 key={stat.label}
               >
-                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                   {stat.label}
                 </p>
                 <p className="mt-1.5 break-words text-lg font-bold text-slate-900 sm:text-xl">

@@ -16,8 +16,11 @@ import {
   PortalRecordFields,
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
-import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { cairoDateTime, utcDate } from "@/lib/format/cairo-datetime";
+import { periodShortLabel } from "@/lib/sales/periods";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { cn } from "@/lib/utils";
 import { adminPanelHeaderClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
@@ -35,6 +38,8 @@ import { readFailureMessage } from "@/lib/http/connection-words";
 // DirectOrderSalesMonthControl renders, and booking an approved order into a sales month is
 // Finance's job (canSetDirectOrderSalesMonth).
 const DEFAULT_DETAIL_BASE = "/admin/direct-orders";
+
+const PAGE_SIZE = 100;
 
 // The local STATUS_TONE map that used to live here is gone (2026-08-12). Its values were
 // byte-identical to RING_TONE in direct-order-status-pill.tsx, and it rendered the raw database
@@ -155,13 +160,13 @@ const COLUMNS: Col[] = [
     facts: (r) => [
       { label: "Created", value: cairoDateTime(r.createdAt) },
       ...(has(r.decidedAt) ? [{ label: "Decided", value: cairoDateTime(r.decidedAt) }] : []),
-      ...(has(r.collectionDate) ? [{ label: "Collection", value: r.collectionDate }] : []),
-      ...(has(r.paymentDate) ? [{ label: "Payment", value: r.paymentDate }] : []),
+      ...(has(r.collectionDate) ? [{ label: "Collection", value: utcDate(r.collectionDate) }] : []),
+      ...(has(r.paymentDate) ? [{ label: "Payment", value: utcDate(r.paymentDate) }] : []),
       // An APPROVED order with no sales month is money that has been signed off but is not in
       // Source of Sales — a state someone has to act on, not an absent value. Rendering it as the
       // same "—" every other empty cell uses is what let it stay invisible. Non-approved rows are
       // not expected to carry a month, so those keep the neutral dash.
-      { label: "Sales month", value: r.salesMonth ? r.salesMonth : r.status === "approved" ? "Not booked" : "—" },
+      { label: "Sales month", value: r.salesMonth ? periodShortLabel(r.salesMonth) : r.status === "approved" ? "Not booked" : "—" },
     ],
   },
 ];
@@ -182,7 +187,7 @@ function FactLines({ facts }: { facts: Fact[] }) {
 function KpiCard({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className={`rounded-lg border border-slate-200 bg-white px-4 py-3 ${adminSoftDepthClassName}`}>
-      <div className="text-phx-xs font-black uppercase tracking-wider text-slate-400">{label}</div>
+      <div className="text-phx-xs font-black uppercase tracking-wider text-slate-500">{label}</div>
       <div className={`text-xl font-black ${tone ?? "text-slate-900"}`}>{value}</div>
     </div>
   );
@@ -233,6 +238,10 @@ export function DirectOrderReportWorkspace({
         : String(bv ?? "").localeCompare(String(av ?? ""));
     });
   }, [rows, filters, sortKey, sortDir]);
+
+  // A hundred orders a page: every order since January on one screen was 40,000 pixels tall. The
+  // cards above and the export still count the whole filtered list.
+  const [paged, markTop] = usePagedList(filtered, PAGE_SIZE);
 
   const kpis = useMemo(() => {
     const totalValue = filtered.reduce((s, r) => s + (r.salesValue || 0), 0);
@@ -341,7 +350,7 @@ export function DirectOrderReportWorkspace({
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search requester, product, pharmacy, area…"
+          placeholder="Search requester, product, pharmacy, area"
           className={cn(phxFieldClassName, "w-72")}
         />
         {/* Finance's own slice, and the reason this control exists: booking approved orders into a
@@ -381,10 +390,11 @@ export function DirectOrderReportWorkspace({
 
       {error ? <div className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div> : null}
 
+      <div className="scroll-mt-28" ref={markTop} />
       <PortalResponsiveDataList
         empty={<p className="border border-slate-200 px-3 py-8 text-center text-slate-400">No direct orders match your filters.</p>}
         getKey={(row) => row.id}
-        items={filtered}
+        items={paged.rows}
         renderCard={(row) => (
           <PortalRecordCard
             actions={
@@ -435,7 +445,7 @@ export function DirectOrderReportWorkspace({
               </tr>
             </thead>
             <tbody>
-              {filtered.map((row, index) => (
+              {paged.rows.map((row, index) => (
                 <tr key={row.id} className={cn("align-top", index % 2 ? "bg-slate-50" : "bg-white")}>
                   {COLUMNS.map((col) => (
                     <td className="break-words px-3 py-1.5 text-left text-slate-700" key={String(col.key)}>
@@ -458,6 +468,7 @@ export function DirectOrderReportWorkspace({
           </PortalDesktopTable>
         )}
       />
+      <PaginationControls {...paged.controls} />
     </div>
   );
 }

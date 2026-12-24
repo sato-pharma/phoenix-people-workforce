@@ -17,6 +17,7 @@ import { findDayCollisions } from "./conflict.ts";
 import { assertDeductionsPublishActor } from "./permissions.ts";
 import { countCandidatesForMonth, listCandidatesForMonth } from "./service.ts";
 import type { DeductionsCandidateWithDecision, DeductionsCategory, DeductionsPublication } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 // The publish-eligibility predicate itself now lives in calculations.ts (pure,
 // no DB) so service.ts's Overview totals can use the EXACT same rule without a
@@ -114,7 +115,7 @@ export async function publishMonth(input: {
   const liveCount = await countCandidatesForMonth({ monthKey });
   if (candidates.length !== liveCount) {
     throw new Error(
-      `Aborting to avoid silent data loss: read ${candidates.length} candidate(s) for ${monthKey} but the ledger holds ${liveCount}. Nothing was published.`,
+      `Aborting to avoid silent data loss: read ${candidates.length} ${plural(candidates.length, "candidate")} for ${monthKey} but the ledger holds ${liveCount}. Nothing was published.`,
     );
   }
 
@@ -141,7 +142,7 @@ export async function publishMonth(input: {
       .join("; ");
     const more = collisions.length > 10 ? ` …and ${collisions.length - 10} more` : "";
     throw new Error(
-      `Validation: ${collisions.length} employee-day(s) for ${monthKey} would be deducted more than once across categories. Nothing was published. Clear the duplicate in whichever category is wrong ("Do Not Take Action"), then publish again: ${named}${more}`,
+      `Validation: ${collisions.length} ${plural(collisions.length, "employee-day")} for ${monthKey} would be deducted more than once across categories. Nothing was published. Clear the duplicate in whichever category is wrong ("Do Not Take Action"), then publish again: ${named}${more}`,
     );
   }
 
@@ -159,7 +160,7 @@ export async function publishMonth(input: {
       .join("; ");
     const more = unresolved.length > 10 ? ` …and ${unresolved.length - 10} more` : "";
     throw new Error(
-      `Validation: ${unresolved.length} eligible candidate(s) for ${monthKey} have no computable amount and would publish as 0.00 EGP. Nothing was published. Fix the source data (usually a missing base salary) or clear them with "Do Not Take Action": ${named}${more}`,
+      `Validation: ${unresolved.length} eligible ${plural(unresolved.length, "candidate")} for ${monthKey} have no computable amount and would publish as 0.00 EGP. Nothing was published. Fix the source data (usually a missing base salary) or clear them with "Do Not Take Action": ${named}${more}`,
     );
   }
 

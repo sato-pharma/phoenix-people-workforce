@@ -1585,7 +1585,7 @@ export function SatoEmailComposer({
 function ChoiceTick({ picked }: { picked: boolean }) {
   if (picked) {
     return (
-      <span className="flex h-4 w-4 shrink-0 items-center justify-center bg-phx-accent text-white">
+      <span className="flex h-4 w-4 shrink-0 items-center justify-center bg-orange-600 text-white">
         <Check className="h-3 w-3" strokeWidth={3.5} />
       </span>
     );

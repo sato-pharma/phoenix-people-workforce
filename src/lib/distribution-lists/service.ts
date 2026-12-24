@@ -14,6 +14,7 @@ import {
   type DistributionListSpec,
   type ResolvedDistributionList,
 } from "./spec";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Database half of the distribution-list domain. The matching logic itself is in ./spec.ts and is
@@ -414,7 +415,7 @@ export async function recordAliasMembership(
     entityType: "company_email_alias",
     newValues: { recordedMemberEmails: emails },
     oldValues: null,
-    summary: `${actorId} recorded ${emails.length} member(s) on alias "${address}".`,
+    summary: `${actorId} recorded ${emails.length} ${plural(emails.length, "member")} on alias "${address}".`,
   });
 
   return rowToAlias(data as Record<string, unknown>);

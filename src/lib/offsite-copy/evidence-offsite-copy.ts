@@ -1,6 +1,7 @@
 import { describeThrown } from "@/lib/error-monitor/describe-thrown";
 import { listR2Objects, putR2Object, R2_ENV_NAMES, readR2Config, type R2Config } from "@/lib/offsite-copy/r2";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 /**
  * THE OFF-SITE COPY OF THE EVIDENCE FILES (owner, 14 Dec 2026: "Cloudflare R2. An off-site copy of the
@@ -98,7 +99,7 @@ export function judgeEvidenceCopy(read: EvidenceCopyRead, nowMs: number): Eviden
     `${read.copied} copied this run (${gigabytes(read.copiedBytes)}), ${read.left} still to copy.`;
   if (read.failed.length > 0) {
     const first = read.failed[0];
-    return { outcome: "fail", detail: `${read.failed.length} file(s) could not be copied — first ${first.key}: ${first.reason}. ${summary}` };
+    return { outcome: "fail", detail: `${read.failed.length} ${plural(read.failed.length, "file")} could not be copied — first ${first.key}: ${first.reason}. ${summary}` };
   }
   if (read.oldestLeftCreatedAt) {
     const ageHours = (nowMs - Date.parse(read.oldestLeftCreatedAt)) / 3_600_000;

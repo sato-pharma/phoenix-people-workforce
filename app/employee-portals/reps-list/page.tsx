@@ -127,7 +127,7 @@ export default async function PortalRepsListPage({ searchParams }: PageProps) {
     if (!vacantBoard) {
       return (
         <EmployeePortalEmptyState
-          message="Vacant Areas could not load. The organogram or the CRM mirror is unavailable right now — this is a load failure, not a company with no vacant areas."
+          message="The vacant areas could not be read just now. Reload the page in a minute."
           title="Reps List Unavailable"
         />
       );
@@ -185,7 +185,7 @@ export default async function PortalRepsListPage({ searchParams }: PageProps) {
     if (!plansBoard) {
       return (
         <EmployeePortalEmptyState
-          message="Reps Weekly Plans could not load. The CRM plan mirror is unavailable right now — this is a load failure, not a week nobody planned."
+          message="The weekly plans could not be read just now. The plans are safe; reload the page in a minute."
           title="Reps List Unavailable"
         />
       );
@@ -221,7 +221,7 @@ export default async function PortalRepsListPage({ searchParams }: PageProps) {
   if (!board) {
     return (
       <EmployeePortalEmptyState
-        message="Reps List could not load. The CRM mirror is unavailable right now — this is a load failure, not an empty team."
+        message="The reps list could not be read just now. Reload the page in a minute."
         title="Reps List Unavailable"
       />
     );

@@ -183,7 +183,7 @@ function TeamMatrix({ trend }: { trend: KpiTrend }) {
                   key={column.key}
                 >
                   <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">{column.label}</p>
-                  <p className="text-phx-xs text-slate-400">{column.span}</p>
+                  <p className="text-phx-xs text-slate-500">{column.span}</p>
                   <div className="mt-1 tabular-nums">
                     <ReadingBlock reading={readingOf(team[index] ?? null, metric, column)} />
                   </div>
@@ -269,7 +269,7 @@ function RepMatrix({ metric, trend }: { metric: KpiTrendMetric; trend: KpiTrend 
             <tr>
               <th className={TH} scope="col">
                 Medical rep
-                <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+                <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
                   Line · area
                 </span>
               </th>

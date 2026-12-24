@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { periodProseLabel } from "@/lib/sales/periods";
+import { cn } from "@/lib/utils";
 
 /**
  * Finance's sales-month control.
@@ -77,14 +79,14 @@ export function DirectOrderSalesMonthControl({
 
       {!canEdit ? (
         <p className="mt-0.5 text-sm font-semibold text-slate-900">
-          {salesMonth ?? "— not booked into any month yet"}
+          {salesMonth ? periodProseLabel(salesMonth) : "Not booked into any month yet"}
         </p>
       ) : (
         <div className="mt-1.5 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="month"
-              className={phxFieldClassName}
+              className={cn(phxFieldClassName, "sm:w-44")}
               value={value}
               onChange={(event) => setValue(event.target.value)}
               disabled={busy}

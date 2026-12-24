@@ -51,7 +51,7 @@ function Shell({
   title: string;
 }) {
   return (
-    <EmployeePortalPageShell badge="Employee 360" description={description} title={title}>
+    <EmployeePortalPageShell badge="My Workspace" description={description} title={title}>
       {children}
     </EmployeePortalPageShell>
   );

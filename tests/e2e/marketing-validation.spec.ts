@@ -98,7 +98,7 @@ test.describe("Marketing Validation Workspace", () => {
   });
 
   test("save validation button is disabled when form is empty", async ({ page }) => {
-    const saveButton = page.getByRole("button", { name: /Save Validation/i });
+    const saveButton = page.getByRole("button", { name: /Save validation/i });
     await expect(saveButton).toBeDisabled();
   });
 
@@ -188,7 +188,7 @@ test.describe("Marketing Validation Workspace", () => {
   test("shows validation error when submitting empty form", async ({ page }) => {
     // Try to submit empty by clicking save (force-enable for test)
     // Save should be disabled, but let's verify
-    const saveButton = page.getByRole("button", { name: /Save Validation/i });
+    const saveButton = page.getByRole("button", { name: /Save validation/i });
     await expect(saveButton).toBeDisabled();
   });
 

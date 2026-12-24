@@ -151,7 +151,7 @@ function PersonWeek({ person, days, today }: { person: SharedPlanPerson; days: s
           return (
             <div className={`grid content-start gap-2 p-4 ${isToday ? "border-t-2 border-t-orange-500 bg-orange-50/40" : "bg-white"}`} key={date}>
               <p className={isToday ? `${LABEL} text-orange-700` : LABEL}>{isToday ? `Today · ${sharedDayHeading(date)}` : sharedDayHeading(date)}</p>
-              {halves.length === 0 ? <p className="text-phx-sm text-slate-400">Nothing planned</p> : null}
+              {halves.length === 0 ? <p className="text-phx-sm text-slate-500">Nothing planned</p> : null}
               {halves.map((half) => (
                 <Half half={half} key={half.slotId} ownerName={person.name} />
               ))}

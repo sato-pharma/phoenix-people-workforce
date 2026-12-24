@@ -19,6 +19,7 @@ import { readMarketingPanel } from "@/components/marketing-requests/marketing-pa
 import { useNearViewport } from "@/hooks/use-near-viewport";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
+import { humanizeCode } from "@/lib/format/code-label";
 
 /* ------------------------------------------------------------------------------------------- */
 /* Formatters                                                                                    */
@@ -360,7 +361,7 @@ export function MarketingRequestApproverDetail({ requestId }: { requestId: strin
           <ul className="mt-1 space-y-0.5">
             {detail.contestedBy.map((overlap) => (
               <li className="text-phx-xs font-medium text-rose-900" key={overlap.requestCode}>
-                {overlap.requestCode} ({overlap.status}) — {overlap.description}
+                {overlap.requestCode} ({humanizeCode(overlap.status)}) — {overlap.description}
               </li>
             ))}
           </ul>
@@ -465,19 +466,16 @@ export function MarketingRequestApproverDetail({ requestId }: { requestId: strin
               />
               <figcaption className="flex items-center gap-1.5 border-t border-slate-200 px-2 py-1 text-phx-xs font-medium text-slate-700">
                 <Camera className="h-3 w-3 shrink-0 text-slate-400" />
-                Live capture on file{detail.evidencePhotoName ? `: ${detail.evidencePhotoName}` : ""}
+                Live capture on file
               </figcaption>
             </figure>
           ) : (
             <p className="flex items-center gap-1.5 text-phx-xs font-medium text-slate-700">
               <Camera className="h-3 w-3 shrink-0 text-slate-400" />
               {detail.evidencePhotoName ? (
-                <>
-                  Live capture recorded: {detail.evidencePhotoName}
-                  <span className="italic text-slate-400"> — filename only, no image was retained</span>
-                </>
+                <span>A live capture was recorded, but no picture was kept.</span>
               ) : (
-                <span className="italic text-slate-400">No live capture recorded for this customer.</span>
+                <span className="text-slate-500">No live capture recorded for this customer.</span>
               )}
             </p>
           )}
@@ -623,7 +621,7 @@ export function MarketingRequestApproverDetail({ requestId }: { requestId: strin
                   key={entry.requestCode}
                 >
                   <span className="text-phx-xs font-black text-slate-900">{entry.requestCode}</span>
-                  <span className="text-phx-xs font-medium text-slate-600">{entry.status}</span>
+                  <span className="text-phx-xs font-medium text-slate-600">{humanizeCode(entry.status)}</span>
                   {formatDate(entry.payDate) ? (
                     <span className="text-phx-sm font-medium text-slate-500">{formatDate(entry.payDate)}</span>
                   ) : null}

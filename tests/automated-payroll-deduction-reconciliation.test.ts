@@ -218,7 +218,7 @@ export function runAutomatedPayrollDeductionReconciliationTests() {
     assert.equal(over?.verdict, "charged more");
     assert.equal(over?.difference, -50);
     assert.equal(report.netDifference, 433.33);
-    assert.match(describeReconciliation(report), /2 figure\(s\) differ/);
+    assert.match(describeReconciliation(report), /2 figures differ/);
     assert.match(describeReconciliation(report), /Employee B-54/, "the report names people");
   }
 

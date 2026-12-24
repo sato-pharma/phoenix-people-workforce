@@ -6,6 +6,7 @@ import { hrIdForStorage } from "@/lib/hr-id";
 import { forbiddenError, validationError } from "@/lib/http/api-errors";
 import type { MarketingCustomerMergeOption } from "@/lib/marketing-requests/customer-merge-rules";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Merge one marketing customer into another (owner, 2026-11-03). Every rule is in the database function
@@ -115,8 +116,8 @@ export async function mergeMarketingCustomers(
     newValues: { active: false, mergedIntoCustomerId: survivorId, ...result },
     oldValues: { active: true, mergedIntoCustomerId: null },
     summary:
-      `Marketing customer merged into ${survivorId}. Moved ${result.requestsMoved} request(s), ${result.contactsMoved} contact(s), `
-      + `${result.linksMoved} link(s) and ${result.transfersMoved} transfer(s). Reason: ${reason}`,
+      `Marketing customer merged into ${survivorId}. Moved ${result.requestsMoved} ${plural(result.requestsMoved, "request")}, ${result.contactsMoved} ${plural(result.contactsMoved, "contact")}, `
+      + `${result.linksMoved} ${plural(result.linksMoved, "link")} and ${result.transfersMoved} ${plural(result.transfersMoved, "transfer")}. Reason: ${reason}`,
   });
   bumpCustomer360Cache("marketing customer merged");
   return result;

@@ -25,6 +25,7 @@ import { excelSpreadsheetValidation, spreadsheetTooLargeMessage, validateSpreads
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { parseFormBody } from "@/lib/http/request-body";
 import { logError } from "@/lib/observability/log";
+import { plural } from "@/lib/format/plural";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -206,7 +207,7 @@ export async function POST(request: Request) {
         // instead of the generic "Label: value | Label: value | ..." metric dump.
         templateContext: {
           status: result.governanceWarnings > 0
-            ? `Imported with ${result.governanceWarnings} governance warning(s) (${month}/${year})`
+            ? `Imported with ${result.governanceWarnings} governance ${plural(result.governanceWarnings, "warning")} (${month}/${year})`
             : `Imported cleanly, no governance warnings (${month}/${year})`,
         },
         title: "Payroll Upload Imported",

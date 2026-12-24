@@ -287,7 +287,7 @@ export async function saveAttendanceDeviceUserMapping(input: {
 
     if (error) throw error;
     if (!data) {
-      throw new Error(`Employee HR_ID ${employeeHrId} does not exist.`);
+      throw new Error(`Employee HR ID ${employeeHrId} does not exist.`);
     }
   }
 

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, Search } from "lucide-react";
 
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { optionWords } from "@/components/ui/option-words";
 import { filterOptionsByTypedText, isSameTypedText, searchKey } from "@/lib/text/option-search";
 import { cn } from "@/lib/utils";
 
@@ -80,18 +81,6 @@ const OPTION_TONE_SQUARE: Readonly<Record<string, string>> = {
   waiting: "bg-amber-500",
 };
 
-function toDisplayText(node: React.ReactNode): string {
-  if (node == null) return "";
-  if (Array.isArray(node)) return node.map(toDisplayText).join(" ").trim();
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (typeof node === "boolean") return "";
-  if (React.isValidElement(node)) {
-    const props = node.props as { children?: React.ReactNode };
-    return toDisplayText(props.children);
-  }
-  return "";
-}
-
 function parseOptions(children: React.ReactNode): ParsedOption[] {
   const options: ParsedOption[] = [];
 
@@ -117,7 +106,7 @@ function parseOptions(children: React.ReactNode): ParsedOption[] {
     if (node.type === "option") {
       const rawValue = props.value ?? props.children ?? "";
       const value = String(rawValue);
-      const label = toDisplayText(props.children);
+      const label = optionWords(props.children);
       const rawTone = props["data-tone"];
       options.push({
         value,

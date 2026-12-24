@@ -13,9 +13,11 @@ import {
 } from "@/lib/automated-payroll/cell-history-labels";
 import type { DraftCellChange } from "@/lib/automated-payroll/types";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 import { CardSection, SectionHeading } from "./section-shell";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 /**
  * The card's "Edit history" block: every recorded change to this person's figures on the run —
@@ -39,7 +41,7 @@ export function CellHistorySection({ runId, hrId }: { runId: string; hrId: strin
         `/api/automated-payroll/runs/${runId}/cell-history?hrId=${encodeURIComponent(hrId)}`,
       );
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to load the history.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load the history."));
       setChanges((data.changes ?? []) as DraftCellChange[]);
     } catch (loadError) {
       setError(readFailureMessage(loadError, "Failed to load the history."));
@@ -84,7 +86,7 @@ export function CellHistorySection({ runId, hrId }: { runId: string; hrId: strin
         </button>
       }
     >
-      {loading ? <div className="text-xs text-slate-400">Loading…</div> : null}
+      {loading ? <LoadingLine className="text-xs text-slate-400">Loading…</LoadingLine> : null}
       {error ? <div className="text-xs text-rose-700">{error}</div> : null}
       {!loading && !error && changes && changes.length === 0 ? (
         <div className="text-xs text-slate-500">

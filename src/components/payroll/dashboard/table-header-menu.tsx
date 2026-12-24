@@ -1,3 +1,5 @@
+import { ChevronDown } from "lucide-react";
+
 import { Input } from "@/components/ui/input";
 
 export function TableHeaderMenu({
@@ -15,9 +17,9 @@ export function TableHeaderMenu({
 }) {
   return (
     <details className="group relative">
-      <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-semibold uppercase tracking-[0.12em] text-text-secondary">
+      <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-semibold uppercase tracking-[0.12em] text-slate-100">
         {label}
-        <span className="text-phx-2xs text-text-secondary group-open:rotate-180">v</span>
+        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-300 transition-transform group-open:rotate-180" />
       </summary>
       <div className="absolute left-0 top-7 z-20 w-56 rounded-xl border border-border bg-card p-3 normal-case tracking-normal shadow-xl">
         <div className="mb-2 grid gap-2">

@@ -14,7 +14,10 @@ import {
   emptyCustomerDirectoryFilterState,
   type CustomerDirectoryFilterState,
 } from "@/components/sales/customer-directory-filters";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import type {
   CustomerDirectoryFilterOptions,
   CustomerMappingResult,
@@ -37,6 +40,9 @@ type MappingResponse = {
 
 type ViewMode = "byDistributor" | "consolidated";
 
+/** Rows on one page: the whole answer on one screen was a page 93,000 pixels tall. */
+const PAGE_SIZE = 100;
+
 const headerCell = "break-words px-3 py-2 text-left text-xs font-black uppercase tracking-[0.12em]";
 
 export function CustomerMappingWorkspace({ initialError, initialResult, options }: Props) {
@@ -46,6 +52,11 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
   const [isLoading, setIsLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
+  const rows = result?.rows ?? [];
+  const consolidated = result?.consolidated ?? [];
+  // Each view keeps its own page, and a fresh answer opens both at page 1.
+  const [pagedRows, markPagedRowsTop] = usePagedList(rows, PAGE_SIZE, result);
+  const [pagedMasters, markPagedMastersTop] = usePagedList(consolidated, PAGE_SIZE, result);
 
   async function handleExport() {
     setIsExporting(true);
@@ -102,7 +113,7 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
 
       if (!response.ok) {
         setError(
-          payload?.error ?? payload?.message ?? `Request failed${response.status ? ` (${response.status} ${response.statusText})` : ""}.`,
+          replyMessage(payload, `Request failed${response.status ? ` (${response.status} ${response.statusText})` : ""}.`),
         );
         return;
       }
@@ -110,7 +121,7 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
       if (payload?.success && payload.data) {
         setResult(payload.data);
       } else {
-        setError(payload?.error ?? "Failed to load Customer Mapping.");
+        setError(replyMessage(payload, "Failed to load Customer Mapping."));
       }
     } catch (caught) {
       setError(readFailureMessage(caught, "Failed to load Customer Mapping."));
@@ -130,8 +141,6 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
     );
   }
 
-  const rows = result?.rows ?? [];
-  const consolidated = result?.consolidated ?? [];
   const shownCount = view === "byDistributor" ? rows.length : consolidated.length;
   const totalCount = view === "byDistributor" ? result?.totalRows ?? rows.length : result?.totalConsolidated ?? consolidated.length;
 
@@ -206,6 +215,7 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
                 Showing the first {formatNumber(shownCount)} of {formatNumber(totalCount)} — refine the filters to narrow the list. The XLSX export always contains the full filtered set.
               </p>
             ) : null}
+            <div className="scroll-mt-28" ref={view === "byDistributor" ? markPagedRowsTop : markPagedMastersTop} />
             <div className="overflow-hidden border border-phx-line">
               {view === "byDistributor" ? (
                 /* Eleven columns cannot divide a screen, so each ID rides UNDER the name it
@@ -242,7 +252,7 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
                     ) : rows.length === 0 ? (
                       <tr><td className="px-3 py-6 text-center text-slate-400" colSpan={7}>No customers match these filters.</td></tr>
                     ) : (
-                      rows.map((row) => (
+                      pagedRows.rows.map((row) => (
                         <tr className="transition-colors hover:bg-orange-50/50" key={`${row.distributorCode}:${row.customerCode}`}>
                           <td className="break-words px-3 py-2.5 align-top text-slate-700">
                             <span className="block">{row.customerName || "—"}</span>
@@ -272,7 +282,7 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
                           <td className="break-words px-3 py-2.5 align-top">
                             <span className="font-mono text-xs font-semibold text-slate-700">{row.masterCustomerId}</span>
                             {row.matched ? (
-                              <span className="ml-2 inline-block bg-phx-accent px-1.5 text-phx-sm font-black text-white">×{row.distributorSpan}</span>
+                              <span className="ml-2 inline-block bg-orange-600 px-1.5 text-phx-sm font-black text-white">×{row.distributorSpan}</span>
                             ) : null}
                           </td>
                         </tr>
@@ -314,13 +324,13 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
                     ) : consolidated.length === 0 ? (
                       <tr><td className="px-3 py-6 text-center text-slate-400" colSpan={8}>No customers match these filters.</td></tr>
                     ) : (
-                      consolidated.map((master) => (
+                      pagedMasters.rows.map((master) => (
                         <tr className="transition-colors hover:bg-orange-50/50" key={master.masterCustomerId}>
                           <td className="break-words px-3 py-2.5 align-top">
                             <span className="block font-semibold text-phx-ink">{master.customerName || "—"}</span>
                             <span className="font-mono text-xs font-semibold text-slate-400">{master.masterCustomerId}</span>
                             {master.distributorSpan > 1 ? (
-                              <span className="ml-2 inline-block bg-phx-accent px-1.5 text-phx-sm font-black text-white">×{master.distributorSpan}</span>
+                              <span className="ml-2 inline-block bg-orange-600 px-1.5 text-phx-sm font-black text-white">×{master.distributorSpan}</span>
                             ) : null}
                             {/* Below `md` the six folded columns come back here, so a phone loses
                                 nothing. */}
@@ -351,6 +361,7 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
                   </tbody>
                 </table>
               )}
+              <PaginationControls {...(view === "byDistributor" ? pagedRows.controls : pagedMasters.controls)} />
             </div>
           </div>
         )}

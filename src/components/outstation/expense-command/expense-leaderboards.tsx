@@ -91,7 +91,7 @@ export function ExpenseLeaderboards({
                   className="cursor-pointer bg-white hover:bg-phx-accent-soft"
                   onClick={() => onSelectEmployee?.(row.hrId)}
                 >
-                  <td className={`${BODY_CELL} font-black text-slate-400`}>{index + 1}</td>
+                  <td className={`${BODY_CELL} font-black text-slate-500`}>{index + 1}</td>
                   <td className={`${BODY_CELL} font-semibold text-slate-800`}>{row.name}</td>
                   <td className={`${BODY_CELL} text-right tabular-nums text-slate-700`}>{row.trips}</td>
                   <td className={`${BODY_CELL} text-right font-black tabular-nums text-slate-900`}>{egp(row.total)}</td>

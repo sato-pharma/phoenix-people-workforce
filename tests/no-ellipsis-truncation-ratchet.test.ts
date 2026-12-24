@@ -243,8 +243,12 @@ import { stripComments } from "./support/comment-strip.ts";
  *
  * 141 -> 140 on 2026-10-20: the approval exceptions desk in Direct Orders stopped cutting a
  * name (#6177), lowered here so the ground cannot be given back.
+ *
+ * 140 -> 5 on 2026-12-23: the premium polish pass. 50 cuts became wraps, and the rest of the drop is
+ * ground other work had already won. The five left cannot wrap: two are `<input>`s, and three are the
+ * admin sidebar's safety net, which tests/sidebar-label-width.test.ts proves is never reached.
  */
-const BASELINE = 140;
+const BASELINE = 5;
 
 const ROOTS = ["app", "src"];
 

@@ -84,6 +84,7 @@ import type {
   WeeklyPlanDetail,
 } from "@/components/action-center/types";
 import { APPROVALS_SLA_THRESHOLDS, slaTone } from "@/components/approvals-hub/sla-thresholds";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 /**
  * Approvals Hub — Vacation & Excuse responder service (Phase 1).
@@ -997,7 +998,7 @@ export async function getExcuseWorkspaceData(access: AccessContext): Promise<Exc
     id: req.id,
     href: excuseApprovalHref(access, req.id),
     employeeName: req.employeeName,
-    title: `${req.excuseType === "morning" ? "Morning" : "Afternoon"} excuse · ${req.excuseDate}`,
+    title: `${req.excuseType === "morning" ? "Morning" : "Afternoon"} excuse · ${cairoDate(req.excuseDate)}`,
     statusLabel: humanizeStatus(req.status),
     ageDays: daysSinceCalendar(req.createdAt),
   });

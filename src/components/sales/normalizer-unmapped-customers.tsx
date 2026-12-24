@@ -6,8 +6,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxButtonGhostClassName, phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import type { UnmappedCustomer, UnmappedCustomersResult } from "@/lib/sales/normalizer/unmapped-customers";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 // Every customer with no ACTIVE mapping, whatever file is or is not open. The Needs mapping tab beside it only
 // lists what the one analyzed file does not know, so a customer switched off in the database never showed there.
@@ -56,7 +58,7 @@ export function NormalizerUnmappedCustomers() {
     fetch("/api/sales/normalizer/unmapped-customers", { cache: "no-store" })
       .then(async (response) => {
         const json = (await response.json()) as { success: boolean; data?: UnmappedCustomersResult; error?: string };
-        if (!json.success || !json.data) throw new Error(json.error ?? "Could not load the unmapped customers.");
+        if (!json.success || !json.data) throw new Error(replyMessage(json, "Could not load the unmapped customers."));
         if (live) setResult(json.data);
       })
       .catch((e: unknown) => {
@@ -120,7 +122,7 @@ export function NormalizerUnmappedCustomers() {
       {result?.possiblyTruncated ? (
         <p className="border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">The database returned its row ceiling exactly, so this list may be cut. Filter by distributor to see the rest.</p>
       ) : null}
-      {loading && !result ? <p className="p-4 text-sm text-slate-600">Loading…</p> : null}
+      {loading && !result ? <LoadingLine className="p-4 text-sm text-slate-600">Loading…</LoadingLine> : null}
 
       {result ? (
         <>

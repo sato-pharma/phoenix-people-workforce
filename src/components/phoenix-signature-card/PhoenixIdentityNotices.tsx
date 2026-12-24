@@ -3,6 +3,7 @@
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 
 /**
  * THE WIRE — the notice centre under the identity bar, rebuilt from nothing on 2026-10-12.
@@ -131,15 +132,6 @@ const PAPER = "#fdfaf6";
 const MUTED = "#8a7a66";
 const FAINT = "#a8907a";
 
-/** Cairo wall-clock, whatever zone the device is on — the same formatter the bell uses. */
-const noticeTime = new Intl.DateTimeFormat("en-US", {
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  month: "short",
-  timeZone: "Africa/Cairo",
-});
-
 /** `en-CA` is the one locale that formats a date as YYYY-MM-DD, which is all this comparison needs. */
 const cairoDay = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
@@ -173,7 +165,7 @@ function moduleLabel(code: string) {
 function stampOf(sentAt: string | null) {
   if (!sentAt) return "";
   const date = new Date(sentAt);
-  return Number.isNaN(date.getTime()) ? "" : noticeTime.format(date);
+  return Number.isNaN(date.getTime()) ? "" : cairoDayMonthTime12h(sentAt);
 }
 
 function dayOf(sentAt: string | null) {
@@ -313,7 +305,7 @@ function ModuleTag({
   if (!module) return null;
   return (
     <span
-      className={`whitespace-nowrap text-[9px] font-black uppercase tracking-[0.18em] ${TAG_FROM[from]}`}
+      className={`whitespace-nowrap text-[10px] font-black uppercase tracking-[0.18em] ${TAG_FROM[from]}`}
       style={{ color: FAINT }}
     >
       {moduleLabel(module)}
@@ -766,7 +758,7 @@ export function PhoenixIdentityNotices({
               >
                 {payloadAtCap && unreadCount >= FETCH_LIMIT ? `${unreadCount}+` : unreadCount}
               </span>
-              <span className="whitespace-nowrap text-[9px] font-black uppercase tracking-[0.18em] text-[#9a9087]">
+              <span className="whitespace-nowrap text-[10px] font-black uppercase tracking-[0.18em] text-[#9a9087]">
                 unread
               </span>
             </>

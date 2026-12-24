@@ -112,12 +112,12 @@ export default async function MPayrollPage({
     <div className="space-y-6">
       <AdminPageHero
         actions={(
-          <Link href={selectedDownloadUrl} target="_blank">
-            <Button className="h-10 rounded-xl border border-phx-accent-line bg-phx-accent-soft px-5 font-semibold text-[#9A3412] hover:bg-[#FFEDD5]">
+          <Button asChild className="h-10 rounded-xl border border-phx-accent-line bg-phx-accent-soft px-5 font-semibold text-[#9A3412] hover:bg-[#FFEDD5]">
+            <Link href={selectedDownloadUrl} target="_blank">
               <Download className="mr-2 h-4 w-4" />
               Download Payroll XLSX
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         )}
         badges={(
           <div className="flex flex-wrap gap-2">
@@ -254,17 +254,17 @@ export default async function MPayrollPage({
                     <td className="min-w-0 break-words px-3 py-3 text-phx-ink-soft">{formatDateTimeValue(batch.createdAt)}</td>
                     <td className="px-3 py-3">
                       <div className="flex flex-wrap gap-2">
-                        <Link href={`/api/payroll/${batch.id}/download`} target="_blank">
-                          <Button className="h-9 px-3 py-1.5 text-xs" variant="secondary">
+                        <Button asChild className="h-9 px-3 py-1.5 text-xs" variant="secondary">
+                          <Link href={`/api/payroll/${batch.id}/download`} target="_blank">
                             <Download className="mr-2 h-3.5 w-3.5" />
                             Download
-                          </Button>
-                        </Link>
-                        <Link href={`/admin/m-payroll?batchId=${encodeURIComponent(batch.id)}`}>
-                          <Button className="h-9 px-3 py-1.5 text-xs" variant="secondary">
+                          </Link>
+                        </Button>
+                        <Button asChild className="h-9 px-3 py-1.5 text-xs" variant="secondary">
+                          <Link href={`/admin/m-payroll?batchId=${encodeURIComponent(batch.id)}`}>
                             Open batch
-                          </Button>
-                        </Link>
+                          </Link>
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -291,17 +291,17 @@ export default async function MPayrollPage({
                   {batch.uploadedBy ?? "System Upload"} · {formatDateTimeValue(batch.createdAt)}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <Link href={`/api/payroll/${batch.id}/download`} target="_blank">
-                    <Button className="h-9 px-3 py-1.5 text-xs" variant="secondary">
+                  <Button asChild className="h-9 px-3 py-1.5 text-xs" variant="secondary">
+                    <Link href={`/api/payroll/${batch.id}/download`} target="_blank">
                       <Download className="mr-2 h-3.5 w-3.5" />
                       Download
-                    </Button>
-                  </Link>
-                  <Link href={`/admin/m-payroll?batchId=${encodeURIComponent(batch.id)}`}>
-                    <Button className="h-9 px-3 py-1.5 text-xs" variant="secondary">
+                    </Link>
+                  </Button>
+                  <Button asChild className="h-9 px-3 py-1.5 text-xs" variant="secondary">
+                    <Link href={`/admin/m-payroll?batchId=${encodeURIComponent(batch.id)}`}>
                       Open batch
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
                 </div>
               </div>
             ))

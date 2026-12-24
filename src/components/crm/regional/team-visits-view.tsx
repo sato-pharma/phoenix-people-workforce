@@ -105,7 +105,7 @@ function Figures({ day }: { day: TeamVisitDay }) {
           return (
             <div className={`min-w-0 px-2 py-1 ${index > 0 ? "border-l border-slate-200" : ""}`} key={cell.key}>
               <dt className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">{cell.label}</dt>
-              <dd className={`text-phx-lg font-black leading-tight tabular-nums ${value === 0 ? "text-slate-300" : "text-slate-900"}`}>{value}</dd>
+              <dd className={`text-phx-lg font-black leading-tight tabular-nums ${value === 0 ? "text-slate-400" : "text-slate-900"}`}>{value}</dd>
             </div>
           );
         })}
@@ -189,7 +189,7 @@ function VisitLine({ time }: { time: TeamVisitDay["times"][number] }) {
           <span className="flex flex-wrap gap-x-2 text-phx-xs">
             {tagged ? <span className={`font-black uppercase tracking-[0.08em] ${TEAM_VISIT_ORIGIN_INK[time.origin]}`}>{TEAM_VISIT_ORIGIN_LABEL[time.origin]}</span> : null}
             {time.waiting ? <span className="font-black uppercase tracking-[0.08em] text-amber-800">Waiting for validation</span> : null}
-            {note ? <span className="font-semibold text-slate-400">{note}</span> : null}
+            {note ? <span className="font-semibold text-slate-500">{note}</span> : null}
           </span>
         ) : null}
       </span>
@@ -349,7 +349,7 @@ function DayCell({ day, fold = false, href, pace = null }: { day: TeamVisitDay; 
       {fold ? <FoldedTimes day={day} /> : <Times day={day} />}
       {href && day.times.length > 0 ? (
         <Link
-          className="mt-2 inline-block border border-slate-300 bg-white px-2.5 py-1 text-phx-xs font-black uppercase tracking-[0.1em] text-slate-800 hover:border-slate-900 hover:bg-slate-50"
+          className="mt-2 inline-flex min-h-8 items-center border border-slate-300 bg-white px-2.5 py-1 text-phx-xs font-black uppercase tracking-[0.1em] text-slate-800 hover:border-slate-900 hover:bg-slate-50"
           href={href}
         >
           Open the day →

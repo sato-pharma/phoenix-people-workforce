@@ -34,6 +34,7 @@ import {
   offerTokenChipHtml,
 } from "@/lib/offers/rich-text";
 import { cn } from "@/lib/utils";
+import { askText } from "@/components/ui/ask";
 
 export type OfferTokenTarget = {
   /**
@@ -186,8 +187,8 @@ export function OfferRichText({
     if (editor) onFocusProse?.({ element: editor, insert: insertToken });
   }, [insertToken, onFocusProse]);
 
-  const addLink = useCallback(() => {
-    const url = window.prompt("Link address (https://… or mailto:…)")?.trim();
+  const addLink = useCallback(async () => {
+    const url = (await askText("Link address (https://… or mailto:…)", { title: "Add a link", confirmLabel: "Add link", placeholder: "https://", required: true }))?.trim();
     if (!url) return;
     const selection = window.getSelection();
     if (selection && selection.rangeCount > 0 && !selection.getRangeAt(0).collapsed) {
@@ -295,7 +296,7 @@ export function OfferRichText({
         <div
           className="phx-offer-prose min-h-[190px] px-4 py-3 text-sm leading-[1.7] text-slate-900 outline-none"
           contentEditable={canManage}
-          data-placeholder="Write the letter here…"
+          data-placeholder="Write the letter here"
           onBlur={rememberSelection}
           onFocus={registerFocus}
           onInput={emit}

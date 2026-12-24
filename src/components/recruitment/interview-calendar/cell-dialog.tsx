@@ -105,7 +105,7 @@ export function PlatformChoice({
             onClick={() => onChange(option.platform)}
             type="button"
           >
-            <span className={cn("shrink-0", selected ? "text-orange-600" : "text-slate-400")}>
+            <span className={cn("shrink-0", selected ? "text-orange-600" : "text-slate-500")}>
               {option.platform === "zoom" ? <Video className="h-5 w-5" /> : <Building2 className="h-5 w-5" />}
             </span>
             <span className="min-w-0">

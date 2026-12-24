@@ -53,7 +53,7 @@ export function LineTopAchieversCard({
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-sm font-bold leading-snug text-slate-900">{achiever.name}</p>
-                    <p className="break-words text-phx-xs leading-snug text-slate-400">{achiever.areaName ?? "—"}</p>
+                    <p className="break-words text-phx-xs leading-snug text-slate-500">{achiever.areaName ?? "—"}</p>
                   </div>
                   <span className={`whitespace-nowrap text-base font-black tabular-nums ${achievementColor(achiever.achievementPercent)}`}>
                     {achiever.achievementPercent.toFixed(1)}%

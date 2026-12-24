@@ -103,7 +103,7 @@ function Figure({ label, note, strong = false, value }: { label: string; note: s
   return (
     <div className="bg-white p-4">
       <dt className="text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">{label}</dt>
-      <dd className={`mt-2 text-lg font-black leading-6 ${strong ? "text-phx-accent-hover" : "text-phx-ink"}`}>{value}</dd>
+      <dd className={`mt-2 text-lg font-black leading-6 ${strong ? "text-phx-accent-press" : "text-phx-ink"}`}>{value}</dd>
       <dd className="mt-1 text-xs leading-5 text-phx-ink-soft">{note}</dd>
     </div>
   );

@@ -76,7 +76,7 @@ function PlanActivityCard({ item }: { item: WeeklyPlanDetail["items"][number] })
                 </span>
                 {" · "}{vd.address}
               </p>
-              {vd.objective && <p className="mt-0.5 text-phx-2xs italic text-sky-600">{vd.objective}</p>}
+              {vd.objective && <p className="mt-0.5 text-phx-2xs italic text-sky-700">{vd.objective}</p>}
             </div>
           ))}
         </div>
@@ -111,7 +111,7 @@ export function WeeklyPlanCalendar({ detail }: { detail: WeeklyPlanDetail }) {
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-sm font-black text-slate-900">
-            {detail.planKind === "weekly" ? "Weekly plan" : "Monthly plan"} · {detail.periodKey}
+            {detail.planKind === "weekly" ? "Weekly plan" : "Monthly plan"}
           </p>
           <p className="text-phx-xs text-slate-500">
             {rangeLabel} · {detail.itemCount} activit{detail.itemCount === 1 ? "y" : "ies"} ·{" "}
@@ -134,7 +134,7 @@ export function WeeklyPlanCalendar({ detail }: { detail: WeeklyPlanDetail }) {
       </div>
 
       {days.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-white py-6 text-center text-xs text-slate-400">
+        <p className="rounded-lg border border-dashed border-slate-300 bg-white py-6 text-center text-xs text-slate-500">
           This plan has no activities yet.
         </p>
       ) : (
@@ -146,11 +146,11 @@ export function WeeklyPlanCalendar({ detail }: { detail: WeeklyPlanDetail }) {
               <div key={day} className="flex flex-col rounded-lg border border-slate-200 bg-white p-2">
                 <div className="mb-1.5 flex items-baseline justify-between border-b border-slate-100 pb-1">
                   <span className="text-phx-xs font-black uppercase tracking-wide text-slate-700">{parts.weekday}</span>
-                  <span className="text-phx-2xs font-bold text-slate-400">{parts.dayNumber} {parts.month}</span>
+                  <span className="text-phx-2xs font-bold text-slate-500">{parts.dayNumber} {parts.month}</span>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   {dayItems.length === 0 ? (
-                    <p className="py-2 text-center text-phx-2xs text-slate-300">No activity</p>
+                    <p className="py-2 text-center text-phx-2xs text-slate-500">No activity</p>
                   ) : (
                     dayItems.map((item, idx) => <PlanActivityCard key={`${day}-${idx}`} item={item} />)
                   )}

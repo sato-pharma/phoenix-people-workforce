@@ -14,6 +14,9 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
+import { cn } from "@/lib/utils";
 
 // CEO exception dashboard: exception-first table of active probation cases with filters, search,
 // and sorting. Risk is shown as colour + TEXT LABEL (accessibility). Each row links to the live
@@ -134,10 +137,10 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search employee, line, manager…"
+          placeholder="Search employee, line, manager"
           className={`${phxFieldClassName} min-w-[220px] flex-1`}
         />
-        <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={phxSelectClassName}>
+        <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={cn(phxSelectClassName, "sm:w-auto")}>
           <option value="risk">Sort: Risk</option>
           <option value="daysRemaining">Sort: Days remaining</option>
           <option value="score">Sort: Score</option>
@@ -213,11 +216,11 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
                 },
                 {
                   label: "SFE / HR",
-                  value: `SFE ${row.sfeStatus === "submitted" ? "✓" : "—"} · HR ${row.hrStatus === "submitted" ? "✓" : "—"}`,
+                  value: `SFE ${row.sfeStatus === "submitted" ? "sent" : "—"} · HR ${row.hrStatus === "submitted" ? "sent" : "—"}`,
                 },
                 {
                   label: "Score",
-                  value: `${row.finalScore ?? row.provisionalScore ?? "—"}${row.contradictionsCount > 0 ? ` · ⚠${row.contradictionsCount}` : ""}${row.openActions > 0 ? ` · ${row.openActions} open` : ""}`,
+                  value: `${row.finalScore ?? row.provisionalScore ?? "—"}${row.contradictionsCount > 0 ? ` · ${row.contradictionsCount} conflicting` : ""}${row.openActions > 0 ? ` · ${row.openActions} open` : ""}`,
                 },
               ]}
             />
@@ -288,15 +291,15 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
                       {row.feedbackOverdue > 0 && <span className="ml-1 text-xs text-rose-600">{row.feedbackOverdue} overdue</span>}
                     </td>
                     <td className="px-3 py-2 text-xs">
-                      <span className={row.sfeStatus === "submitted" ? "text-emerald-600" : "text-slate-400"}>SFE {row.sfeStatus === "submitted" ? "✓" : "—"}</span>
+                      <span className={row.sfeStatus === "submitted" ? "text-emerald-600" : "text-slate-400"}>SFE {row.sfeStatus === "submitted" ? "sent" : "—"}</span>
                       {" · "}
-                      <span className={row.hrStatus === "submitted" ? "text-emerald-600" : "text-slate-400"}>HR {row.hrStatus === "submitted" ? "✓" : "—"}</span>
+                      <span className={row.hrStatus === "submitted" ? "text-emerald-600" : "text-slate-400"}>HR {row.hrStatus === "submitted" ? "sent" : "—"}</span>
                     </td>
                     <td className="px-3 py-2 text-slate-800">
                       {row.finalScore ?? row.provisionalScore ?? "—"}
-                      {row.contradictionsCount > 0 && <span className="ml-1 text-xs text-amber-600">⚠{row.contradictionsCount}</span>}
+                      {row.contradictionsCount > 0 && <span className="ml-1 text-xs text-amber-700">{row.contradictionsCount} conflicting</span>}
                       {row.openActions > 0 && (
-                        <span className="ml-1 text-xs text-blue-600" title={`${row.openActions} open development action(s)`}>&bull;{row.openActions} act</span>
+                        <span className="ml-1 text-xs text-blue-600" title={`${row.openActions} open development ${plural(row.openActions, "action")}`}>{row.openActions} open</span>
                       )}
                     </td>
                     <td className="px-3 py-2">
@@ -317,7 +320,7 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
         )}
       />
       <p className="text-phx-xs text-slate-400">
-        {rows.length} of {data.rows.length} cases · generated {data.generatedAt.slice(0, 16).replace("T", " ")}
+        {rows.length} of {data.rows.length} cases · updated {cairoDateTime(data.generatedAt)}
       </p>
     </div>
   );

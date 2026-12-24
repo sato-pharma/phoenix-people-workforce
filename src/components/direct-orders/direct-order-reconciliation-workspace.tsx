@@ -10,6 +10,7 @@ import {
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { periodProseLabel, periodShortLabel } from "@/lib/sales/periods";
 
 const money = (n: number | null | undefined) =>
   n == null || !Number.isFinite(n) ? "—" : Math.round(n).toLocaleString("en-US");
@@ -104,7 +105,7 @@ export function DirectOrderReconciliationWorkspace({ result }: { result: DirectS
         getKey={(o, i) => `${o.period}-${o.line}-${o.regionCode}-${o.productCode}-${i}`}
         items={rows}
         renderCard={(o) => (
-          <PortalRecordCard accent="rose" meta={`${o.period} · ${o.line}`} title={o.productCode}>
+          <PortalRecordCard accent="rose" meta={`${periodProseLabel(o.period)} · ${o.line}`} title={o.productCode}>
             <PortalRecordFields
               fields={[
                 { label: "Region", value: o.regionCode },
@@ -143,7 +144,7 @@ export function DirectOrderReconciliationWorkspace({ result }: { result: DirectS
             <tbody>
               {rows.map((o, i) => (
                 <tr key={`${o.period}-${o.line}-${o.regionCode}-${o.productCode}-${i}`} className="border-t border-slate-100">
-                  <td className="break-words px-3 py-2 tabular-nums">{o.period}</td>
+                  <td className="break-words px-3 py-2 tabular-nums">{periodShortLabel(o.period)}</td>
                   <td className="break-words px-3 py-2">{o.line}</td>
                   <td className="break-words px-3 py-2">{o.regionCode}</td>
                   <td className="break-words px-3 py-2">{o.productCode}</td>

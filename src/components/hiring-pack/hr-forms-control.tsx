@@ -217,7 +217,7 @@ export function HrFormsControl({
                   {movable.map((step, index) => (
                     <li className="flex flex-col gap-2 border-b border-phx-line px-4 py-2.5 last:border-b-0" key={step}>
                       <div className="flex items-start gap-2">
-                        <span className="w-5 shrink-0 text-sm font-black text-phx-accent">{fixed.length + index + 1}</span>
+                        <span className="w-5 shrink-0 text-sm font-black text-phx-accent-press">{fixed.length + index + 1}</span>
                         <span className="min-w-0 flex-1 break-words text-sm font-bold text-phx-ink">
                           {arrangedStepLabel(step)}
                         </span>

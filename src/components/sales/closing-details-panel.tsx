@@ -18,6 +18,7 @@ import type {
 import type { ClosingDetailsTotals } from "@/lib/sales/monthly-closing-details";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // The Details tab: every distributor invoice line behind the closing, with the Phoenix
 // brick -> area roll-up applied and an explicit flag for whether the row is inside the
@@ -143,7 +144,7 @@ export function ClosingDetailsPanel({ line, period, periodsInView = null, showCo
           setData(payload.data);
           setError(null);
         } else {
-          setError(payload.error ?? "Failed to load details.");
+          setError(replyMessage(payload, "Failed to load details."));
         }
       } catch (caught) {
         if (!cancelled) setError(readFailureMessage(caught, "Failed to load details."));
@@ -204,7 +205,7 @@ export function ClosingDetailsPanel({ line, period, periodsInView = null, showCo
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-        throw new Error(payload?.error ?? payload?.message ?? "Export failed.");
+        throw new Error(replyMessage(payload, "Export failed."));
       }
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") ?? "";
@@ -415,7 +416,7 @@ export function ClosingDetailsPanel({ line, period, periodsInView = null, showCo
             <input
               className={`${selectClassName} pl-9`}
               onChange={(event) => onFilter(setSearch)(event.target.value)}
-              placeholder="Customer, brick, area, product…"
+              placeholder="Customer, brick, area, product"
               value={search}
             />
           </div>
@@ -578,7 +579,7 @@ function DetailTable({ rows, totals }: { rows: NamedClosingDetailRow[]; totals: 
               <tr className={`border-b border-slate-100 align-top ${counted ? "" : "bg-amber-50/70"}`} key={row.id}>
                 <td className="px-3 py-2">
                   <p className="break-words font-semibold text-slate-800">
-                    {row.clientName || <span className="text-slate-400">— no customer —</span>}
+                    {row.clientName || <span className="text-slate-500">— no customer —</span>}
                   </p>
                   <p className="mt-0.5 break-words text-phx-sm text-slate-500">
                     {place}
@@ -640,11 +641,11 @@ function DetailCards({ rows }: { rows: NamedClosingDetailRow[] }) {
           <p className="mt-1 break-words text-xs font-semibold text-slate-700">{row.productName}</p>
           <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
             <div>
-              <dt className="text-phx-sm font-bold uppercase text-slate-400">Units</dt>
+              <dt className="text-phx-sm font-bold uppercase text-slate-500">Units</dt>
               <dd className="font-bold tabular-nums text-slate-800">{fmtUnits(row.qty)}</dd>
             </div>
             <div>
-              <dt className="text-phx-sm font-bold uppercase text-slate-400">Value</dt>
+              <dt className="text-phx-sm font-bold uppercase text-slate-500">Value</dt>
               <dd className="font-bold tabular-nums text-slate-800">{fmtValue(row.salesValue)}</dd>
             </div>
           </dl>

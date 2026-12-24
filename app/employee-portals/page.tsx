@@ -121,6 +121,7 @@ export default async function EmployeePortalsHomePage({ searchParams }: PageProp
   // the moment he signs in. Its own Suspense — the landing never waits on it.
   return (
     <>
+      <h1 className="sr-only">My portal</h1>
       <Suspense fallback={null}>
         <MrAreaNoticeBanner hrId={access.hrId} />
       </Suspense>

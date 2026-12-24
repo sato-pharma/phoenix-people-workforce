@@ -651,7 +651,7 @@ function decisionRest(tone: DecisionTone): string {
         ? "border-phx-line bg-white text-phx-info hover:border-phx-info-line hover:bg-phx-info-bg"
         : tone === "whatsapp"
           ? phxWhatsAppShareButtonClassName
-          : "border-phx-accent-press bg-phx-accent text-phx-accent-ink hover:bg-phx-accent-hover";
+          : "border-phx-accent-press bg-orange-600 text-phx-accent-ink hover:bg-orange-700";
 }
 
 function DecisionButton({

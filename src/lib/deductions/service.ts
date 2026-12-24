@@ -55,6 +55,7 @@ import {
   type DeductionsDecision,
   type DeductionsDecisionStatus,
 } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 export type CandidateValidationResult = {
   valid: boolean;
@@ -533,7 +534,7 @@ export async function insertCandidateDrafts(input: {
         )
       : await supabase.from("deductions_decisions").insert(chunk.map((candidateId) => ({ candidate_id: candidateId })));
     if (decisionInsert.error) {
-      warnings.push(`${input.sourceLabel}: paired decision rows failed for ${chunk.length} candidate(s): ${decisionInsert.error.message}`);
+      warnings.push(`${input.sourceLabel}: paired decision rows failed for ${chunk.length} ${plural(chunk.length, "candidate")}: ${decisionInsert.error.message}`);
     }
   }
 
@@ -570,7 +571,7 @@ export async function insertCandidateDrafts(input: {
   // match, say so where someone will actually read it.
   if (auditWritten < auditable.length) {
     warnings.push(
-      `${input.sourceLabel}: audit trail incomplete — ${auditWritten} of ${auditable.length} candidate(s) were logged. The candidates were created; their audit rows were not.`,
+      `${input.sourceLabel}: audit trail incomplete — ${auditWritten} of ${auditable.length} ${plural(auditable.length, "candidate")} ${auditable.length === 1 ? "was" : "were"} logged. The candidates were created; their audit rows were not.`,
     );
   }
 
@@ -754,7 +755,7 @@ export async function reconcileCandidateDrafts(input: {
     // without reconciling. This is the backstop for a read that returns empty WITHOUT throwing.
     if (input.drafts.length === 0 && scoped.length > 0 && !input.scope.onlyCandidateIds) {
       warnings.push(
-        `${input.sourceLabel}: produced no candidates at all while ${scoped.length} live one(s) exist for ` +
+        `${input.sourceLabel}: produced no candidates at all while ${scoped.length} live ${plural(scoped.length, "one")} exist for ` +
           `${input.scope.category} ${input.scope.monthKey}. Nothing was retired — a source that returns ` +
           "nothing is treated as a failed read, not as a retraction of the whole month. Re-run the " +
           "collection once the source is healthy.",

@@ -9,6 +9,7 @@ import type {
   TerritorySyncReport,
   TerritorySyncStatus,
 } from "./types";
+import { plural } from "@/lib/format/plural";
 
 // The Territory Drilldown never looks back further than 12 months (see the area route's
 // MAX_MONTHS_BACK), so the default Sync window matches: re-stamping older periods would mutate
@@ -72,13 +73,13 @@ export function unfinishedSummary(
 ): string {
   const parts: string[] = [];
   for (const failure of outcome.failedPeriods) {
-    parts.push(`${failure.period} failed after ${failure.attempts} attempt(s): ${failure.message}`);
+    parts.push(`${failure.period} failed after ${failure.attempts} ${plural(failure.attempts, "attempt")}: ${failure.message}`);
   }
   if (outcome.notReachedPeriods.length > 0) {
     parts.push(`${outcome.notReachedPeriods.join(", ")} not started — the run's time was spent`);
   }
   if (parts.length === 0) return "";
-  return ` ${parts.join("; ")}. ${outcome.committedPeriods.length} other period(s) committed.`;
+  return ` ${parts.join("; ")}. ${outcome.committedPeriods.length} other ${plural(outcome.committedPeriods.length, "period")} committed.`;
 }
 
 /**
@@ -329,7 +330,7 @@ export async function syncTerritoryData(input: {
   const geographyChecked = reconciliation.every((row) => row.geographyChecked);
 
   if (restampedRows > 0) {
-    invalidateSalesDashboardCache(`territory sync — ${restampedRows} row(s) re-stamped`);
+    invalidateSalesDashboardCache(`territory sync — ${restampedRows} ${plural(restampedRows, "row")} re-stamped`);
   }
 
   const syncedAt = new Date().toISOString();
@@ -350,10 +351,10 @@ export async function syncTerritoryData(input: {
       synced_at: syncedAt,
     },
     summary:
-      `Territory sync: re-stamped ${restampedRows} row(s), rebuilt ${refreshedBatches} batch(es), ` +
+      `Territory sync: re-stamped ${restampedRows} ${plural(restampedRows, "row")}, rebuilt ${refreshedBatches} batch(es), ` +
       `reconciled=${allReconciled}` +
       (geographyChecked
-        ? `, geography off on ${geoMismatchRows} row(s), ${unrollupRows} row(s) with no rollup row.`
+        ? `, geography off on ${geoMismatchRows} ${plural(geoMismatchRows, "row")}, ${unrollupRows} ${plural(unrollupRows, "row")} with no rollup row.`
         : " — geography NOT checked (database still on the quantity-only reconciliation function).") +
       unfinishedSummary(restamp),
   });

@@ -455,18 +455,18 @@ export function runNotificationRecipientIsolationTests() {
   // Submitted: employee + type + period (start->end) + clear action.
   assert.match(
     vacationSource,
-    /\$\{input\.request\.employeeName\} submitted \$\{vacationTypeLabel\(input\.request\.vacationType\)\} from \$\{input\.request\.startDate\} to \$\{input\.request\.endDate\}[\s\S]*Review is pending your decision\./,
+    /\$\{input\.request\.employeeName\} submitted \$\{vacationTypeLabel\(input\.request\.vacationType\)\} from \$\{cairoDate\(input\.request\.startDate\)\} to \$\{cairoDate\(input\.request\.endDate\)\}[\s\S]*Review is pending your decision\./,
     "vacation submitted message must include employee, type, dates and the pending-decision action",
   );
   // Manager review + HR decision messages must include type + period.
   assert.match(
     vacationSource,
-    /\$\{input\.request\.employeeName\}'s \$\{vacationTypeLabel\(input\.request\.vacationType\)\} \(\$\{input\.request\.startDate\} to \$\{input\.request\.endDate\}\)[\s\S]*HR final decision is required\./,
+    /\$\{input\.request\.employeeName\}'s \$\{vacationTypeLabel\(input\.request\.vacationType\)\} \(\$\{cairoDate\(input\.request\.startDate\)\} to \$\{cairoDate\(input\.request\.endDate\)\}\)[\s\S]*HR final decision is required\./,
     "vacation manager-review message must include type, period and required HR action",
   );
   assert.match(
     vacationSource,
-    /\$\{vacationTypeLabel\(input\.request\.vacationType\)\} \(\$\{input\.request\.startDate\} to \$\{input\.request\.endDate\}\) was/,
+    /\$\{vacationTypeLabel\(input\.request\.vacationType\)\} \(\$\{cairoDate\(input\.request\.startDate\)\} to \$\{cairoDate\(input\.request\.endDate\)\}\) was/,
     "vacation HR-decision message must include type and period",
   );
   // WP-N2: titles must LEAD with the employee name.

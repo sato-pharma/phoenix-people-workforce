@@ -5,6 +5,7 @@ import type { PayrollSalarySource } from "@/lib/payroll/salary-source-model.ts";
 import type { DeductionBuckets, EmployeeDeductions } from "./deductions-source.ts";
 import { isSettledInPart1, type PopulationMember } from "./recommend.ts";
 import type { DraftRow } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 /**
  * DOES THIS RUN CHARGE WHAT THE DEDUCTIONS MODULE APPROVED?
@@ -381,7 +382,7 @@ export function describeReconciliation(report: ReconciliationReport): string {
     )
     .join("; ");
   const pricedNote = priced
-    ? ` Separately, ${report.notComparableGaps.length} figure(s) are priced by a different rule and ` +
+    ? ` Separately, ${report.notComparableGaps.length} ${plural(report.notComparableGaps.length, "figure")} ${report.notComparableGaps.length === 1 ? "is" : "are"} priced by a different rule and ` +
       `are NOT counted above — each is either that rate difference or somebody's own typed figure, ` +
       `so read the step before calling it either: ${priced}.`
     : "";
@@ -400,7 +401,7 @@ export function describeReconciliation(report: ReconciliationReport): string {
     )
     .join("; ");
   return (
-    `${report.differences.length} figure(s) differ from the Deductions module, ` +
+    `${report.differences.length} ${plural(report.differences.length, "figure")} differ from the Deductions module, ` +
     `${money(Math.abs(report.netDifference))} ${direction}-charged in total. ${named}. ` +
     `A difference is not automatically a defect — a trimmed proposal is a decision.` +
     pricedNote

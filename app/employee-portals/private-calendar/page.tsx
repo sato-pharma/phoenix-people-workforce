@@ -42,7 +42,7 @@ export default async function EmployeePrivateCalendarPage() {
 
   return (
     <EmployeePortalPageShell
-      badge="Private Calendar"
+      badge="My Workspace"
       description="The actual activity the system recognized for you this month — attendance punches, approved vacations, approved excuses, CRM visits (single, double and chain) and national holidays. A day slot shows only what was recorded; the plan reads in the day's detail below, against the actual."
       title="Private Calendar"
     >

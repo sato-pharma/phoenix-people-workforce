@@ -343,7 +343,7 @@ export async function runSearchConsoleIndexWatchTests() {
     });
     assert.equal(verdict.state, "healthy");
     assert.equal(verdict.state === "healthy" && verdict.skipped, 3);
-    assert.match(verdict.detail, /3 page\(s\) were not checked/);
+    assert.match(verdict.detail, /3 pages were not checked/);
   }
   {
     const read = await inspectSearchConsoleUrl("https://satopharma.com/en/careers", "sc-domain:satopharma.com", "t", fakeGoogle(() => json(429, {})).fetchImpl);

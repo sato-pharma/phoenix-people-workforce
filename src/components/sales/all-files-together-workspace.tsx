@@ -58,6 +58,7 @@ import {
   type TogetherPlacement,
 } from "@/lib/sales/upload-together";
 import { cn } from "@/lib/utils";
+import { askConfirm } from "@/components/ui/ask";
 
 // ── All files together ──────────────────────────────────────────────────────────────────────────
 // The third way on Sales Upload (owner, 2026-12-23: "make me able 2 ways, as today and the one drop
@@ -269,8 +270,8 @@ export function AllFilesTogetherWorkspace({ aiEnabled, batches, brickOptions, di
     setChanging(null);
   }
 
-  function startAgain() {
-    if (files.some((f) => !importedIds.has(f.id)) && !window.confirm("Clear every file here? The files not imported yet, and their checks, will be gone from this screen.")) return;
+  async function startAgain() {
+    if (files.some((f) => !importedIds.has(f.id)) && !(await askConfirm("Clear every file here? The files not imported yet, and their checks, will be gone from this screen.", { title: "Start again", confirmLabel: "Clear the files", tone: "danger" }))) return;
     setFiles([]); setStatuses({}); setTicked(new Set()); setImportedIds(new Set()); setOpen(new Set()); setNotRead([]); setNotice(null); setChanging(null);
   }
 

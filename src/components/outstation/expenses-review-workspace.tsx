@@ -15,6 +15,7 @@ import type {
   ExpenseTripRecord,
   PayrollExpenseReport,
 } from "@/lib/payroll/types";
+import { askConfirm } from "@/components/ui/ask";
 
 function ExpensesReviewShell({ children }: { children: ReactNode }) {
   return (
@@ -51,14 +52,14 @@ async function readExpensesApiPayload(response: Response) {
       .trim()
       .slice(0, 260);
     const redirectedMessage = response.redirected
-      ? " The request was redirected, so your session may need a refresh."
+      ? " You may have been signed out: refresh the page and sign in again."
       : "";
 
     return {
       error: "non_json_response",
       message: compactBody
-        ? `Outstation expenses API returned a non-JSON response (${status}).${redirectedMessage} ${compactBody}`
-        : `Outstation expenses API returned an empty or unreadable response (${status}).${redirectedMessage}`,
+        ? `The server did not answer properly (${status}).${redirectedMessage} ${compactBody}`
+        : `The server gave no answer (${status}).${redirectedMessage || " Try again in a moment."}`,
     };
   }
 }
@@ -142,8 +143,9 @@ export function ExpensesReviewWorkspace() {
 
   async function handleDeleteExpenseReport(reportId: string) {
     const report = expenseReports.find((item) => item.id === reportId);
-    const confirmed = window.confirm(
+    const confirmed = await askConfirm(
       `Delete historical outstation upload "${report?.fileName ?? reportId}"? This removes the saved report and all expense rows inside it.`,
+      { title: "Delete upload", confirmLabel: "Delete", tone: "danger" },
     );
 
     if (!confirmed) return;
@@ -183,8 +185,9 @@ export function ExpensesReviewWorkspace() {
     if (!reportId || !file) return;
 
     const report = expenseReports.find((item) => item.id === reportId);
-    const confirmed = window.confirm(
+    const confirmed = await askConfirm(
       `Replace historical outstation upload "${report?.fileName ?? reportId}" with this file? Existing rows in this report will be removed.`,
+      { title: "Replace upload", confirmLabel: "Replace", tone: "danger" },
     );
 
     if (!confirmed) return;

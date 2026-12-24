@@ -93,7 +93,7 @@ export function runOffersPagePolishTests() {
   // "no" leaves before anything is written; both surfaces go through this one function.
   const answerStart = composer.indexOf("async function recordAnswer(");
   const answer = composer.slice(answerStart, composer.indexOf("\n  }\n", answerStart));
-  const asks = answer.search(/status === "declined" &&\s+!window\.confirm\(/);
+  const asks = answer.search(/status === "declined" &&\s+!\(await askConfirm\(/);
   const leaves = answer.indexOf("return;", asks);
   const writes = answer.indexOf('"PATCH", { status }');
   assert.ok(answerStart > -1 && asks > -1, "Declined asks for a confirmation before it is recorded");

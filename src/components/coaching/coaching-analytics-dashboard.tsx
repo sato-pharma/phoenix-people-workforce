@@ -159,7 +159,7 @@ function formatPercent(value: number | string | null | undefined) {
 function formatDate(value: string | null | undefined) {
   // Parse + format both in local time via the shared helper so the literal
   // date-only value never shifts a day on non-UTC clients (e.g. Cairo browsers).
-  return formatDateOnly(value, "en-US", { day: "2-digit", month: "short", year: "numeric" }, "Not available");
+  return formatDateOnly(value, "en-GB", { day: "2-digit", month: "short", year: "numeric" }, "Not available");
 }
 
 function normalizeSearchText(value: string | number | null | undefined) {
@@ -676,7 +676,7 @@ function RepDetailCard({ coachingReportBase, row }: { coachingReportBase: string
           {
             label: "Trend",
             value: (
-              <span className={cn("font-black tabular-nums", trendUp ? "text-emerald-700" : trendDown ? "text-rose-700" : "text-slate-400")}>
+              <span className={cn("font-black tabular-nums", trendUp ? "text-emerald-700" : trendDown ? "text-rose-700" : "text-slate-500")}>
                 {trendUp ? "▲ +" : trendDown ? "▼ " : ""}
                 {formatNumber(row.improvementScore, 1)}
               </span>
@@ -1003,7 +1003,7 @@ export function CoachingAnalyticsDashboard({
             type="button"
           >
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-            Apply Filters
+            Apply filters
           </button>
           <button
             className="inline-flex items-center justify-center gap-2 border border-phx-line-strong bg-white px-5 py-2 text-sm font-black text-phx-ink transition hover:border-phx-accent/60 hover:text-phx-accent disabled:cursor-not-allowed disabled:opacity-60"
@@ -1042,7 +1042,7 @@ export function CoachingAnalyticsDashboard({
             </p>
             {showSkillsSurveyLink ? (
               <Link
-                className="mt-5 inline-flex items-center justify-center gap-2 bg-phx-accent px-5 py-2 text-sm font-black text-white transition hover:bg-phx-accent-hover"
+                className="mt-5 inline-flex items-center justify-center gap-2 bg-orange-600 px-5 py-2 text-sm font-black text-white transition hover:bg-orange-700"
                 href={skillsSurveyHref}
               >
                 <ListChecks className="h-4 w-4" />
@@ -1241,7 +1241,7 @@ export function CoachingAnalyticsDashboard({
                           <span
                             className={cn(
                               "font-black tabular-nums",
-                              row.improvementScore > 0 ? "text-emerald-700" : row.improvementScore < 0 ? "text-rose-700" : "text-slate-400",
+                              row.improvementScore > 0 ? "text-emerald-700" : row.improvementScore < 0 ? "text-rose-700" : "text-slate-500",
                             )}
                           >
                             {row.improvementScore > 0 ? "▲ +" : row.improvementScore < 0 ? "▼ " : ""}{formatNumber(row.improvementScore, 1)}

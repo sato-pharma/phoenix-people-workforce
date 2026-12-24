@@ -599,7 +599,7 @@ export async function runRecruitmentPoolWhatsAppColumnsTests() {
     "the desktop row's contact line carries the flag, the likely address in its tooltip",
   );
   assert.ok(
-    card.includes("...(emailProblem ? [{ label: `⚠ ${EMAIL_CHECK_LABEL}`, value: emailProblem.explanation }] : []),"),
+    card.includes("...(emailProblem ? [{ label: EMAIL_CHECK_LABEL, value: emailProblem.explanation }] : []),"),
     "a phone has no hover, so the card spells the reason out under the address",
   );
 

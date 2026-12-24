@@ -243,7 +243,7 @@ function InboxRowCard({
           product line and every pharmacy on the request. */}
       <div className="grid gap-3 border-b border-slate-100 px-4 py-3 sm:grid-cols-4">
         <div className="flex flex-col">
-          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
             Estimated Cost
           </span>
           <span className="text-phx-md font-black text-slate-950">
@@ -251,7 +251,7 @@ function InboxRowCard({
           </span>
         </div>
         <div className="flex flex-col">
-          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
             Pay Date
           </span>
           <span className="flex items-center gap-1 text-phx-md font-bold text-slate-700">
@@ -260,7 +260,7 @@ function InboxRowCard({
           </span>
         </div>
         <div className="flex flex-col">
-          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
             Submitted
           </span>
           <span className="text-phx-md font-bold text-slate-700">
@@ -268,7 +268,7 @@ function InboxRowCard({
           </span>
         </div>
         <div className="flex flex-col">
-          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
             Waiting
           </span>
           <span className="whitespace-nowrap text-phx-md font-bold text-slate-700">
@@ -314,7 +314,7 @@ function InboxRowCard({
             )}
             Full request detail
           </span>
-          <span className="whitespace-nowrap text-phx-sm font-bold text-slate-400">
+          <span className="whitespace-nowrap text-phx-sm font-bold text-slate-500">
             {isDetailOpen ? "Hide" : "Show"}
           </span>
         </button>
@@ -401,7 +401,7 @@ function AdvisoryRowCard({ onPosted, row }: { onPosted: () => void; row: Marketi
     <Card className="rounded-sm border border-l-[3px] border-sky-200 border-l-sky-500 bg-white p-0 shadow-[0_8px_24px_rgba(15,23,42,0.05)]">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 bg-gradient-to-r from-white via-sky-50/40 to-white px-4 py-3">
         <div className="min-w-0">
-          <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-sky-600">{row.requestCode}</p>
+          <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-sky-700">{row.requestCode}</p>
           {/* IT WRAPS. The note here used to read "never truncate with an ellipsis, never wrap to a
               second line" and only the first half is the owner's rule — AGENTS.md §4 says that where
               the no-ellipsis rule meets the no-horizontal-scroll rule, WRAPPING WINS. The measurement
@@ -683,7 +683,7 @@ function MarketingRequestInboxInner({ decisionBasePath }: { decisionBasePath: st
       {/* ------ Queue navigator ------------------------------------------------------------------- */}
       {!isLoading && segments.length > 1 ? (
         <div
-          className="flex w-full gap-1 overflow-x-auto rounded-sm border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(15,23,42,0.05)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex w-full flex-wrap gap-1 rounded-sm border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(15,23,42,0.05)]"
           role="tablist"
         >
           {segments.map((segment) => {
@@ -959,7 +959,7 @@ function ChainWatchList({
                   {row.requestCode} · Customer: {row.customerName} · {egp(row.estimatedCost)}
                 </span>
                 <span className="mt-1 block text-slate-700">{holder(row)}</span>
-                <span className="mt-0.5 block text-slate-400">{position(row)}</span>
+                <span className="mt-0.5 block text-slate-500">{position(row)}</span>
               </>
             }
             status={

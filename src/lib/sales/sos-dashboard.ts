@@ -79,6 +79,7 @@ import {
 } from "@/lib/sales/sos-analytics";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, rpcAll } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 export type {
   SosContributionRow,
@@ -1617,7 +1618,7 @@ export function buildInsights(input: {
     const failed = input.incompleteReason.join(", ");
     out.push({
       tone: "danger",
-      text: `This view is INCOMPLETE — ${input.incompleteReason.length} data source(s) failed to load (${failed}). Every figure below is partial: read it as missing data, never as a fall in sales.`,
+      text: `This view is INCOMPLETE — ${input.incompleteReason.length} data ${plural(input.incompleteReason.length, "source")} failed to load (${failed}). Every figure below is partial: read it as missing data, never as a fall in sales.`,
     });
   }
   // Then, before any movement commentary: if a month or a distributor never landed, every "up
@@ -1632,7 +1633,7 @@ export function buildInsights(input: {
     });
   }
   const lead = input.byDistributor[0];
-  if (lead) out.push({ tone: "neutral", text: `${lead.label} leads distribution with ${pct(lead.share)} of value across ${lead.regions} region(s).` });
+  if (lead) out.push({ tone: "neutral", text: `${lead.label} leads distribution with ${pct(lead.share)} of value across ${lead.regions} ${plural(lead.regions, "region")}.` });
   if (input.singleRegion) {
     // One region only → "top region = 100%" is noise. Surface the strongest area instead
     // (skip the national "Direct" pseudo-area so this stays a real geographic insight).

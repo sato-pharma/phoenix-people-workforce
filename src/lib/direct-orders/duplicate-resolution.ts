@@ -1,4 +1,5 @@
 import { normalizeCustomerCode } from "@/lib/direct-orders/hold-decision";
+import { plural } from "@/lib/format/plural";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // One real pharmacy, entered twice. One real order, submitted twice. (owner rules 1–5, 2026-08-09)
@@ -540,7 +541,7 @@ export function findDuplicateRequestGroups(
       },
       reason:
         keeper.approvedStepCount > 0
-          ? `kept because ${keeper.approvedStepCount} approval(s) have already been given on it`
+          ? `kept because ${keeper.approvedStepCount} ${plural(keeper.approvedStepCount, "approval")} ${keeper.approvedStepCount === 1 ? "has" : "have"} already been given on it`
           : keeper.status === "pending_approval"
             ? "kept because it is the copy already in the approval chain"
             : "kept because it is the earliest submission",

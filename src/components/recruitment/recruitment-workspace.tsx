@@ -224,13 +224,15 @@ import {
 } from "@/lib/recruitment/cv-extraction-fields";
 import { defaultCvPositionKey, getCvPositionSchema, listCvPositionSchemas } from "@/lib/recruitment/cv-field-schemas";
 import { detectCvFileKind } from "@/lib/recruitment/cv-file-kind";
-import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { cairoDate, cairoDateTime } from "@/lib/format/cairo-datetime";
 import {
   phxButtonGhostClassName,
   phxFieldClassName,
   phxLabelTextClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { askConfirm, askText } from "@/components/ui/ask";
+import { LoadingLine } from "@/components/ui/loading-line";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
@@ -821,7 +823,7 @@ function FinalSelectionCard({
             <tbody>
               {board.length === 0 ? (
                 <tr>
-                  <td className="px-2 py-2 text-center text-slate-400" colSpan={5}>
+                  <td className="px-2 py-2 text-center text-slate-500" colSpan={5}>
                     No candidates at selection.
                   </td>
                 </tr>
@@ -984,7 +986,7 @@ function OfferCard({
       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Offer</p>
 
       {loading ? (
-        <p className="text-xs text-slate-500">Loading the offer…</p>
+        <LoadingLine className="text-xs text-slate-500">Loading the offer…</LoadingLine>
       ) : editable ? (
         <div className="space-y-1">
           <Input placeholder="Job title" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
@@ -1044,7 +1046,7 @@ function OfferCard({
             label="Monthly gross"
             value={offer.monthlyGross != null ? `${offer.monthlyGross.toLocaleString("en-GB")} EGP` : "—"}
           />
-          <OfferFact label="Start date" value={offer.startDate ?? "—"} />
+          <OfferFact label="Start date" value={cairoDate(offer.startDate)} />
           {offer.submittedForApprovalAt ? (
             <OfferFact label="Submitted" value={cairoDateTime(offer.submittedForApprovalAt)} />
           ) : null}
@@ -1423,9 +1425,9 @@ export function RecruitmentWorkspace(props: Props) {
  * backlog that does not exist.
  */
 function WaitingInStage({ application, asOf }: { application: ApplicationWithContext; asOf: string }) {
-  if (isTerminalApplicationStage(application.stage)) return <span className="text-slate-300">—</span>;
+  if (isTerminalApplicationStage(application.stage)) return <span className="text-slate-400">—</span>;
   const days = daysInStage(application, asOf);
-  if (days === null) return <span className="text-slate-300">—</span>;
+  if (days === null) return <span className="text-slate-400">—</span>;
   const label = days === 0 ? "Today" : days === 1 ? "1 day" : `${days} days`;
   return (
     <span className={cn(days >= STALLED_AFTER_DAYS ? "font-semibold text-rose-600" : "text-slate-600")}>{label}</span>
@@ -1461,9 +1463,9 @@ function PipelineApplicationCard({
             <Button
               variant="destructive"
               disabled={pending}
-              onClick={(e) => {
+              onClick={async (e) => {
                 e.stopPropagation();
-                if (!window.confirm("Delete this application permanently? This cannot be undone.")) return;
+                if (!(await askConfirm("Delete this application permanently? This cannot be undone.", { title: "Delete application", confirmLabel: "Delete", tone: "danger" }))) return;
                 run(async () => {
                   await deleteRequest(`/api/recruitment/applications/${application.id}`);
                   return "Application deleted.";
@@ -1725,9 +1727,9 @@ function PipelineTab({
                           <Button
                             variant="destructive"
                             disabled={pending}
-                            onClick={(e) => {
+                            onClick={async (e) => {
                               e.stopPropagation();
-                              if (!window.confirm("Delete this application permanently? This cannot be undone.")) return;
+                              if (!(await askConfirm("Delete this application permanently? This cannot be undone.", { title: "Delete application", confirmLabel: "Delete", tone: "danger" }))) return;
                               run(async () => {
                                 await deleteRequest(`/api/recruitment/applications/${application.id}`);
                                 return "Application deleted.";
@@ -1859,7 +1861,7 @@ function PipelineTab({
                   <p className="text-xs text-slate-500">
                     The employee record is created by the normal HR &quot;Add Employee&quot; flow (it also closes the
                     matching vacancy). Opening it from here carries the candidate&apos;s details and the offer
-                    across, and brings you back with their HR_ID already filled in.
+                    across, and brings you back with their HR ID already filled in.
                   </p>
                   <a
                     className={cn(phxButtonGhostClassName, "w-full justify-center")}
@@ -1867,7 +1869,7 @@ function PipelineTab({
                   >
                     Open Add Employee with these details
                   </a>
-                  <Input placeholder="Employee HR_ID" value={employeeHrId} onChange={(e) => setEmployeeHrId(e.target.value)} />
+                  <Input placeholder="Employee HR ID" value={employeeHrId} onChange={(e) => setEmployeeHrId(e.target.value)} />
                   <Input placeholder="Start date (optional)" type="date" value={hireStartDate} onChange={(e) => setHireStartDate(e.target.value)} />
                   <Input
                     placeholder="Probation (months, optional)"
@@ -2017,21 +2019,27 @@ function RequisitionActionsControl({
           key={item.action}
           variant={item.variant ?? "default"}
           disabled={pending}
-          onClick={() =>
+          onClick={async () => {
+            let reason: string | undefined;
+            if (item.reason) {
+              const entered = await askText(`Why ${item.label.toLowerCase()} requisition ${requisition.requisitionCode}?`, {
+                title: `${item.label} requisition`,
+                confirmLabel: `${item.label} requisition`,
+                cancelLabel: "Go back",
+                multiline: true,
+                tone: item.variant === "destructive" ? "danger" : "commit",
+              });
+              if (entered === null) return;
+              reason = entered;
+            }
             run(async () => {
-              let reason: string | undefined;
-              if (item.reason) {
-                const entered = window.prompt(`Reason for "${item.label}"`);
-                if (entered === null) return;
-                reason = entered;
-              }
               await postJson(`/api/recruitment/requisitions/${requisition.id}/workflow`, {
                 action: item.action,
                 reason,
               });
               return `${item.label} complete.`;
-            })
-          }
+            });
+          }}
         >
           {item.label}
         </Button>
@@ -2056,11 +2064,12 @@ function RequisitionActionsControl({
         <Button
           variant="destructive"
           disabled={pending}
-          onClick={() => {
+          onClick={async () => {
             if (
-              !window.confirm(
+              !(await askConfirm(
                 `Delete requisition ${requisition.requisitionCode} and all of its applications? This cannot be undone.`,
-              )
+                { title: "Delete requisition", confirmLabel: "Delete", tone: "danger" },
+              ))
             )
               return;
             run(async () => {
@@ -2300,7 +2309,7 @@ function RequisitionsTab({
                   onChange={(hrIds) => setHiringManagerHrId(hrIds[0] ?? "")}
                   options={hiringManagers}
                   panelId="requisition-hiring-manager"
-                  placeholder="Hiring manager…"
+                  placeholder="Hiring manager"
                   value={hiringManagerHrId ? [hiringManagerHrId] : []}
                 />
               </RequisitionField>
@@ -2310,7 +2319,7 @@ function RequisitionsTab({
                 <option value="">Recruitment owner…</option>
                 {managers.map((manager) => (
                   <option key={manager.hrId} value={manager.hrId}>
-                    {manager.fullName} ({manager.hrId})
+                    {manager.fullName}
                   </option>
                 ))}
               </SearchableSelect>
@@ -2597,8 +2606,8 @@ function CandidateDecisionButtons({
   const shortlistLabel = current === "sent_to_manager" ? "Already sent to a manager" : "Already shortlisted";
 
   const shortlist = () => decide("shortlisted", null);
-  const reject = () => {
-    const entered = window.prompt(`Why is ${candidate.fullName} not proceeding?`);
+  const reject = async () => {
+    const entered = await askText(`Why is ${candidate.fullName} not proceeding?`, { title: "Reject candidate", confirmLabel: "Reject", tone: "danger", multiline: true });
     if (entered === null) return;
     const note = entered.trim().slice(0, CANDIDATE_STATUS_NOTE_MAX_LENGTH);
     decide("rejected", note || null);
@@ -2673,7 +2682,7 @@ function PoolIconButton({
   return (
     <button
       aria-label={label}
-      className={cn(poolIconButtonClass, toneClass, active && "border-phx-accent-line bg-orange-50 text-phx-accent")}
+      className={cn(poolIconButtonClass, toneClass, active && "border-phx-accent-line bg-orange-50 text-phx-accent-press")}
       disabled={disabled}
       onClick={onClick}
       title={label}
@@ -2727,13 +2736,14 @@ function DuplicateFlagControl({
       aria-label={`Merge ${thisName} into ${otherName}`}
       className="shrink-0 text-amber-600 hover:text-amber-800"
       disabled={pending}
-      onClick={(event) => {
+      onClick={async (event) => {
         // The whole name cell opens the profile. Merging is a different intention entirely.
         event.stopPropagation();
         if (
-          !window.confirm(
+          !(await askConfirm(
             `Merge ${thisName} into ${otherName}?\n\nThis record is removed. Its CV, files, applications and history move across, and anything blank on ${otherName} is filled in from here. Nothing already on ${otherName} is overwritten.`,
-          )
+            { title: "Merge candidates", confirmLabel: "Merge", tone: "danger" },
+          ))
         )
           return;
         run(async () => {
@@ -3060,11 +3070,12 @@ function CandidateActionsControl({
                 disabled={pending}
                 label="Delete candidate"
                 tone="danger"
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    !window.confirm(
+                    !(await askConfirm(
                       `Delete candidate ${candidateDisplayName(candidate.fullName)} and all of their applications? This cannot be undone.`,
-                    )
+                      { title: "Delete candidate", confirmLabel: "Delete", tone: "danger" },
+                    ))
                   )
                     return;
                   run(async () => {
@@ -3462,7 +3473,7 @@ function poolSharedCells(
           {/* "Not stated" gives way to the badge — it is the weaker of the two facts,
               and stacking both would say the same nothing twice. */}
           {!appliedFor.text && !facts.roleTitle && !isNotACv(candidate) ? (
-            <span className="text-slate-300">Not stated</span>
+            <span className="text-slate-500">Not stated</span>
           ) : null}
           {/* The badge lives in THIS cell rather than beside the name, deliberately
               twice over. It is a fact about the attachment, not about the person, and
@@ -3499,7 +3510,7 @@ function poolSharedCells(
               {touch ? <span className="not-italic text-slate-400"> (from CV)</span> : null}
             </span>
           ) : (
-            <span className="text-slate-300">—</span>
+            <span className="text-slate-400">—</span>
           )}
         </>
       ),
@@ -3560,7 +3571,7 @@ function poolSharedCells(
               {facts.area ? facts.area.value : facts.governorate!.value}
             </div>
           ) : facts.region ? null : (
-            <span className="text-slate-300">Not on file</span>
+            <span className="text-slate-500">Not on file</span>
           )}
         </>
       ),
@@ -3612,7 +3623,7 @@ function poolSharedCells(
               ) : null}
             </span>
           ) : facts.declaredExperience ? null : (
-            <span className="text-slate-300">—</span>
+            <span className="text-slate-400">—</span>
           )}
           {/* The answer and the CV cannot both be right. Amber, like "Not a CV": nothing is
               wrong with the person, there is a question to ask before sending them on. The phone
@@ -3659,7 +3670,7 @@ function poolSharedCells(
               ) : null}
             </span>
           ) : (
-            <span className="text-slate-300">—</span>
+            <span className="text-slate-400">—</span>
           )}
         </>
       ),
@@ -3724,7 +3735,7 @@ function PoolAnswerText({ answer }: { answer: string | null }) {
       {answer}
     </span>
   ) : (
-    <span className="text-slate-300">—</span>
+    <span className="text-slate-400">—</span>
   );
 }
 
@@ -3862,7 +3873,7 @@ function CandidatePoolCard({
   const whatsappAnswersSection = hasAnswersSection ? (
     <section aria-label={`WhatsApp answers of ${displayName}`} className="my-2 border border-slate-100 bg-slate-50 px-2.5 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-400">WhatsApp answers</h4>
+        <h4 className="text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">WhatsApp answers</h4>
         <button
           aria-controls={answersBodyId}
           aria-expanded={answersOpen}
@@ -3888,7 +3899,7 @@ function CandidatePoolCard({
                       <dt className="break-words text-xs text-slate-500" dir="auto">
                         {column.header}
                         {column.askedTo && !roleQuestionKeys.has(column.key) ? (
-                          <span className="block text-phx-xs text-slate-400">{column.askedTo}</span>
+                          <span className="block text-phx-xs text-slate-500">{column.askedTo}</span>
                         ) : null}
                       </dt>
                       <dd className="mt-0.5 min-w-0 text-xs">
@@ -4019,7 +4030,7 @@ function CandidatePoolCard({
                     : "Not stated"}
                 {/* The family, and only when it is not just the title again in capitals. */}
                 {roleFamily && !roleTitleAlreadySaysFamily ? (
-                  <div className="mt-0.5 text-phx-2xs font-black uppercase tracking-[0.06em] text-slate-400">
+                  <div className="mt-0.5 text-phx-2xs font-black uppercase tracking-[0.06em] text-slate-500">
                     {candidateRoleFamilyLabels[roleFamily]}
                   </div>
                 ) : null}
@@ -4123,7 +4134,7 @@ function CandidatePoolCard({
           { label: "Received", value: cairoDateTime(candidate.createdAt) },
           { label: "Email", value: candidate.email ?? "—" },
           // A phone has no hover, so the reason is spelled out as its own line under the address.
-          ...(emailProblem ? [{ label: `⚠ ${EMAIL_CHECK_LABEL}`, value: emailProblem.explanation }] : []),
+          ...(emailProblem ? [{ label: EMAIL_CHECK_LABEL, value: emailProblem.explanation }] : []),
           { label: "Phone", value: candidate.phone ?? "—" },
           // Mobile gets the channel on EVERY row, same as the desktop badge. It used to appear
           // only when a shortLabel existed, so a WhatsApp CV with no caption showed no source at
@@ -4135,7 +4146,7 @@ function CandidatePoolCard({
           ...(candidate.possibleDuplicate
             ? [
                 {
-                  label: "⚠ Possible duplicate",
+                  label: "Possible duplicate",
                   value: candidate.possibleDuplicate.reason === "phone_tail" ? "shares a phone number" : "shares a name",
                 },
               ]
@@ -5248,7 +5259,7 @@ function CandidatesTab({
                 onChange={(hrIds) => setBulkManagerHrId(hrIds[0] ?? "")}
                 options={hiringManagers}
                 panelId="pool-manager-bulk"
-                placeholder="Send all of them to…"
+                placeholder="Send all of them to"
                 value={bulkManagerHrId ? [bulkManagerHrId] : []}
               />
             </div>
@@ -5647,7 +5658,7 @@ function CandidatesTab({
                             line of height on all 555 of them (75px → 59px without it). The stored
                             envelope is still the name's hover text, which is where it belongs. */}
                         <div className="mt-0.5 break-words text-phx-xs text-slate-500" title={contact || undefined}>
-                          {contact || <span className="text-slate-300">No contact details</span>}
+                          {contact || <span className="text-slate-500">No contact details</span>}
                         </div>
                         {/* An address that cannot receive mail (owner, 2026-10-19 — "Stop broken
                             emails at intake"). Flagged with the likely address, never rewritten: the
@@ -5790,7 +5801,7 @@ function CandidatesTab({
            */}
           {wayBackOffScreen ? (
             <button
-              className="fixed bottom-6 right-6 z-50 inline-flex items-center gap-1.5 whitespace-nowrap border border-phx-accent-line bg-white px-4 py-2.5 text-xs font-semibold text-phx-accent shadow-[0_10px_30px_rgba(15,23,42,0.18)] transition hover:bg-phx-accent-soft"
+              className="fixed bottom-6 right-6 z-50 inline-flex items-center gap-1.5 whitespace-nowrap border border-phx-accent-line bg-white px-4 py-2.5 text-xs font-semibold text-phx-accent-press shadow-[0_10px_30px_rgba(15,23,42,0.18)] transition hover:bg-phx-accent-soft"
               onClick={returnToPool}
               type="button"
             >
@@ -6058,7 +6069,7 @@ function CandidatesTab({
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Applied positions</p>
               {profile.applications.length === 0 ? (
-                <p className="text-xs text-slate-400">None</p>
+                <p className="text-xs text-slate-500">None</p>
               ) : (
                 profile.applications.map((entry) => (
                   <p key={entry.application.id} className="text-xs text-slate-600">
@@ -6072,11 +6083,11 @@ function CandidatesTab({
                 Ratings (avg {profile.ratingAverage ?? "—"})
               </p>
               {profile.interviews.length === 0 ? (
-                <p className="text-xs text-slate-400">No interviews</p>
+                <p className="text-xs text-slate-500">No interviews</p>
               ) : (
                 profile.interviews.map((entry) => (
                   <p key={entry.interview.id} className="text-xs text-slate-600">
-                    {humanizeRecruitmentTerm(entry.interview.interviewType)} · {entry.summary.average ?? "—"} · {entry.interview.outcome ?? "—"}
+                    {humanizeRecruitmentTerm(entry.interview.interviewType)} · {entry.summary.average ?? "—"} · {humanizeRecruitmentTerm(entry.interview.outcome) || "—"}
                   </p>
                 ))
               )}
@@ -6084,7 +6095,7 @@ function CandidatesTab({
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">CV / files</p>
               {profile.files.length === 0 ? (
-                <p className="text-xs text-slate-400">No files</p>
+                <p className="text-xs text-slate-500">No files</p>
               ) : (
                 profile.files.map((file) =>
                   file.kind === "cv" && detectCvFileKind(file.mimeType ?? "", file.fileName) !== "unsupported" ? (
@@ -6112,7 +6123,7 @@ function CandidatesTab({
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Rejection history</p>
               {profile.rejectionHistory.length === 0 ? (
-                <p className="text-xs text-slate-400">None</p>
+                <p className="text-xs text-slate-500">None</p>
               ) : (
                 profile.rejectionHistory.map((event) => (
                   <p key={event.id} className="text-xs text-slate-600">
@@ -6339,7 +6350,7 @@ function InterviewsSection({
             <option value="">Interviewer…</option>
             {managers.map((manager) => (
               <option key={manager.hrId} value={manager.hrId}>
-                {manager.fullName} ({manager.hrId})
+                {manager.fullName}
               </option>
             ))}
           </SearchableSelect>

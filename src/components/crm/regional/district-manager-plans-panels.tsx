@@ -231,7 +231,7 @@ export function DistrictPlansStandPanel({ report }: { report: DistrictManagersPl
 function GridCell({ cell }: { cell: DistrictPlanGridCell }) {
   if (cell.state === "unsent") return <span className="text-phx-xs font-semibold text-slate-400">Not sent</span>;
   if (cell.state === "leave") return <span className="text-phx-xs font-black uppercase tracking-[0.1em] text-sky-800">On leave</span>;
-  if (cell.state === "open") return <span className="text-phx-xs text-slate-300">Nothing</span>;
+  if (cell.state === "open") return <span className="text-phx-xs text-slate-500">Nothing</span>;
   return (
     <span className={`block break-words border-l-2 pl-1.5 text-phx-xs font-semibold leading-4 text-slate-800 ${DISTRICT_PLAN_KIND_EDGE[cell.kind]}`}>
       {cell.text}
@@ -290,7 +290,7 @@ export function DistrictPlansGridPanel({ report, show }: { report: DistrictManag
                         .filter((entry) => entry.date === date)
                         .map((entry) => (
                           <div className="grid gap-0.5" key={entry.half}>
-                            <span className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-400">{entry.half}</span>
+                            <span className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">{entry.half}</span>
                             <GridCell cell={entry.cell} />
                           </div>
                         ))}
@@ -321,7 +321,7 @@ export function DistrictPlansGridPanel({ report, show }: { report: DistrictManag
                           .filter((entry) => entry.date === date)
                           .map((entry) => (
                             <span className="flex min-w-0 items-start gap-1.5" key={entry.half}>
-                              <span className="text-phx-xs font-black text-slate-400">{entry.half}</span>
+                              <span className="text-phx-xs font-black text-slate-500">{entry.half}</span>
                               <span className="min-w-0">
                                 <GridCell cell={entry.cell} />
                               </span>

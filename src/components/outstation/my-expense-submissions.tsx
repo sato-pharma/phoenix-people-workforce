@@ -29,6 +29,7 @@ import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { tidyOutstationAddress } from "@/lib/outstation/description-format";
 import { claimsLabel, isPassedValidation, summarizeMyClaims } from "@/lib/outstation/my-claims-summary";
+import { plural } from "@/lib/format/plural";
 
 /** A stored address with its leading plus code ("2C2Q+R4 …") and trailing "Egypt" removed; the raw text when nothing readable is left. */
 function readableAddress(value: string | null | undefined): string {
@@ -551,7 +552,7 @@ export function MyExpenseSubmissions({
                           <div className="min-w-0">
                             <p
                               className={`text-phx-md font-bold ${
-                                stage.state === "waiting" ? "text-slate-400" : "text-slate-900"
+                                stage.state === "waiting" ? "text-slate-500" : "text-slate-900"
                               }`}
                             >
                               {stage.label}
@@ -607,7 +608,7 @@ export function MyExpenseSubmissions({
                           humanizeCode(submission.tripType) ||
                           (submission.sameDayTrip
                             ? "Same day"
-                            : `Overnight · ${submission.overnightDays} night(s)`)
+                            : `Overnight · ${submission.overnightDays} ${plural(submission.overnightDays, "night")}`)
                         }
                       />
                       <Fact
@@ -745,7 +746,7 @@ export function MyExpenseSubmissions({
                             ) : null}
                           </>
                         ) : (
-                          <p className="mt-1 text-sm font-bold text-slate-400">Pending</p>
+                          <p className="mt-1 text-sm font-bold text-slate-500">Pending</p>
                         )}
 
                         {submission.decision?.hrComment || submission.decision?.hrNotes ? (
@@ -814,7 +815,7 @@ export function MyExpenseSubmissions({
                                 src={photo.url}
                               />
                             ) : (
-                              <div className="flex h-32 items-center justify-center gap-2 text-xs font-bold text-slate-400">
+                              <div className="flex h-32 items-center justify-center gap-2 text-xs font-bold text-slate-500">
                                 <ImageOff className="h-4 w-4" />
                                 Not captured
                               </div>
@@ -840,7 +841,7 @@ export function MyExpenseSubmissions({
                           ? `${submission.departureDistanceFromArrivalKm} km from the arrival photo`
                           : "Distance from the arrival photo unknown"}
                         {submission.departureMinutesAfterArrival !== null
-                          ? ` · ${submission.departureMinutesAfterArrival} minute(s) later`
+                          ? ` · ${submission.departureMinutesAfterArrival} ${plural(submission.departureMinutesAfterArrival, "minute")} later`
                           : ""}
                       </p>
                     ) : null}

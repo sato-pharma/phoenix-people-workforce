@@ -34,7 +34,11 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 import { isConnectionFailure, readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 
 type DistributorOption = { code: string; name: string };
@@ -191,17 +195,17 @@ function BulkAssignBar({ assignLabel, busy, onAssign, onSelectAll, options, sele
           onChange={(e) => onSelectAll(e.target.checked)}
           type="checkbox"
         />
-        Select all {total.toLocaleString()}
+        Select all {total.toLocaleString("en-US")}
       </label>
-      <span className={cn("font-semibold tabular-nums", selectedCount > 0 ? "text-orange-700" : "text-slate-400")}>
-        {selectedCount.toLocaleString()} ticked
+      <span className={cn("font-semibold tabular-nums", selectedCount > 0 ? "text-orange-700" : "text-slate-500")}>
+        {selectedCount.toLocaleString("en-US")} ticked
       </span>
       {selectedCount > 0 ? (
         <button className="font-semibold text-slate-500 underline transition hover:text-orange-600" onClick={() => onSelectAll(false)} type="button">Clear</button>
       ) : null}
       <div className="ml-auto flex items-center gap-2">
         <span className="font-semibold text-slate-500">{assignLabel}</span>
-        <ComboBox disabled={busy || selectedCount === 0} onChange={onAssign} options={options} placeholder={selectedCount === 0 ? "Tick rows first…" : `Give all ${selectedCount.toLocaleString()} this code…`} value="" />
+        <ComboBox disabled={busy || selectedCount === 0} onChange={onAssign} options={options} placeholder={selectedCount === 0 ? "Tick rows first…" : `Give all ${selectedCount.toLocaleString("en-US")} this code…`} value="" />
       </div>
     </div>
   );
@@ -218,12 +222,12 @@ function RowLimitFoot({ listLength, onShowAll, previewTotal, shown }: { listLeng
     <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-600">
       {shown < listLength ? (
         <>
-          <span>Showing {shown.toLocaleString()} of {listLength.toLocaleString()} — ticking, Select all and bulk assign still cover all {listLength.toLocaleString()}.</span>
-          <button className="font-bold text-orange-700 underline transition hover:text-orange-800" onClick={onShowAll} type="button">Show all {listLength.toLocaleString()}</button>
+          <span>Showing {shown.toLocaleString("en-US")} of {listLength.toLocaleString("en-US")} — ticking, Select all and bulk assign still cover all {listLength.toLocaleString("en-US")}.</span>
+          <button className="font-bold text-orange-700 underline transition hover:text-orange-800" onClick={onShowAll} type="button">Show all {listLength.toLocaleString("en-US")}</button>
         </>
       ) : null}
       {previewTotal > listLength ? (
-        <span className="font-semibold text-amber-700">This file has {previewTotal.toLocaleString()} distinct unknowns here. Map these {listLength.toLocaleString()}, save, then Analyze again for the rest.</span>
+        <span className="font-semibold text-amber-700">This file has {previewTotal.toLocaleString("en-US")} distinct unknowns here. Map these {listLength.toLocaleString("en-US")}, save, then Analyze again for the rest.</span>
       ) : null}
     </div>
   );
@@ -267,7 +271,7 @@ function RowTick({ checked, label, onChange }: { checked: boolean; label: string
  * reloads this page's lists (useBrickMovesListener) so the Area shown here follows it.
  */
 function BrickAreaCell({ brick }: { brick: MappingBrickReference | null }) {
-  if (!brick) return <span className="text-slate-300">—</span>;
+  if (!brick) return <span className="text-slate-400">—</span>;
   return (
     <span className="block space-y-0.5">
       <span className="block font-semibold text-slate-800 [overflow-wrap:anywhere]">{brick.areaName || "No area on the brick master"}</span>
@@ -378,7 +382,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
     await run("centroids", async () => {
       const res = await fetch("/api/sales/normalizer/brick-centroids", { method: "POST" });
       const json = await res.json().catch(() => null) as { data?: { fieldGps: number; geocoded: number; mismatched: number; remaining: number }; error?: string; success?: boolean } | null;
-      if (!json?.success || !json.data) throw new Error(json?.error ?? "Geo index build failed.");
+      if (!json?.success || !json.data) throw new Error(replyMessage(json, "Geo index build failed."));
       const d = json.data;
       setNotice(`Geo index updated: ${d.fieldGps} from field GPS, ${d.geocoded} geocoded, ${d.mismatched} flagged for review, ${d.remaining} remaining${d.remaining > 0 ? " — click Build geo index again to continue" : ""}.`);
       const cov = await fetch("/api/sales/normalizer/brick-centroids");
@@ -468,7 +472,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
         seedPicks(p);
         return p;
       }
-      if (!options.quietFailure) setError(json?.error ?? `Failed to analyze. (${res.status})`);
+      if (!options.quietFailure) setError(replyMessage(json, `Failed to analyze. (${res.status})`));
       return null;
     } catch (e) {
       if (!options.quietFailure) setError(readFailureMessage(e, "Failed to analyze."));
@@ -545,33 +549,33 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
           else failureReason = saveFailureMessage(e, "the request failed");
         } finally {
           doneChunks += 1;
-          if (chunks.length > 1) setNotice(`Saving — ${Math.min(doneChunks * SAVE_CHUNK_SIZE, mappings.length).toLocaleString()} of ${mappings.length.toLocaleString()} mapping(s) sent…`);
+          if (chunks.length > 1) setNotice(`Saving — ${Math.min(doneChunks * SAVE_CHUNK_SIZE, mappings.length).toLocaleString("en-US")} of ${mappings.length.toLocaleString("en-US")} ${plural(mappings.length, "mapping")} sent…`);
         }
       });
       if (saved === 0 && failedMappings > 0) {
-        const all = failedMappings.toLocaleString();
+        const all = `${failedMappings.toLocaleString("en-US")} ${plural(failedMappings, "mapping")}`;
         setError(unconfirmed
-          ? `No answer came back for ${all} mapping(s) — ${CONNECTION_DROPPED_REASON}. Check the connection, then click Analyze to see which were saved.`
-          : `Save failed for all ${all} mapping(s) — ${failureReason.replace(/\.$/, "")}.`);
+          ? `No answer came back for ${all} — ${CONNECTION_DROPPED_REASON}. Check the connection, then click Analyze to see which were saved.`
+          : `Save failed for all ${all} — ${failureReason.replace(/\.$/, "")}.`);
         return;
       }
       const detail = [
         failedMappings
           ? unconfirmed
-            ? ` ${failedMappings.toLocaleString()} got no answer (${CONNECTION_DROPPED_REASON}) — any still listed below need Save mappings again.`
-            : ` ${failedMappings.toLocaleString()} could not be sent (${failureReason.replace(/\.$/, "")}) — click Save mappings again for those.`
+            ? ` ${failedMappings.toLocaleString("en-US")} got no answer (${CONNECTION_DROPPED_REASON}) — any still listed below need Save mappings again.`
+            : ` ${failedMappings.toLocaleString("en-US")} could not be sent (${failureReason.replace(/\.$/, "")}) — click Save mappings again for those.`
           : "",
         skipped || invalid ? ` ${skipped} skipped, ${invalid} invalid.` : "",
-        backfilled ? ` ${backfilled} historical row(s) healed.` : "",
+        backfilled ? ` ${backfilled} historical ${plural(backfilled, "row")} healed.` : "",
         ...egdLists.map((note) => ` ${note}`),
       ].join("");
-      setNotice(`Saved ${saved} mapping(s). Refreshing coverage...`);
+      setNotice(`Saved ${saved} ${plural(saved, "mapping")}. Refreshing coverage...`);
       const p = await analyze(true, { quietFailure: true });
       if (p) {
         // The true totals, never the lists: those refill to 2,000 after every save while more are left.
-        setNotice(`Saved ${saved} mapping(s). ${stillNeedMappingSentence(mappingLeft(p))}${detail}`);
+        setNotice(`Saved ${saved} ${plural(saved, "mapping")}. ${stillNeedMappingSentence(mappingLeft(p))}${detail}`);
       } else {
-        setNotice(`Saved ${saved} mapping(s). Automatic coverage refresh could not complete. Click Analyze to refresh coverage.${detail}`);
+        setNotice(`Saved ${saved} ${plural(saved, "mapping")}. Automatic coverage refresh could not complete. Click Analyze to refresh coverage.${detail}`);
       }
     } catch (e) { setError(saveFailureMessage(e, "Save failed.")); }
     finally { setBusy(null); }
@@ -668,7 +672,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
         customerSplit = ` Customers: ${customerSourceSplit(free, ai)}.`;
       }
       if (failures.length) setError(`AI suggest failed for ${failures.join("; ")}. Click AI suggest again to retry them.`);
-      if (filled) setNotice(`AI pre-filled ${filled} suggestion(s) — review the dropdowns, fix any wrong ones, then Save.${customerSplit}`);
+      if (filled) setNotice(`AI pre-filled ${filled} ${plural(filled, "suggestion")} — review the dropdowns, fix any wrong ones, then Save.${customerSplit}`);
       else setNotice(failures.length ? null : "AI found no confident matches — map them by hand.");
     } catch (e) { setError(readFailureMessage(e, "AI suggest failed.")); }
     finally { setBusy(null); }
@@ -727,17 +731,17 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
         asked += group.length;
         setNotice(`Auto-map — the AI is on ${asked.toLocaleString("en-US")} of the ${forAi.length.toLocaleString("en-US")} customers the free steps left, ${applied.toLocaleString("en-US")} applied so far…`);
       });
-      const healed = backfilled ? `, healed ${backfilled} historical row(s)` : "";
+      const healed = backfilled ? `, healed ${backfilled} historical ${plural(backfilled, "row")}` : "";
       const split = free + ai > 0 ? ` Suggestions: ${customerSourceSplit(free, ai)}.` : "";
       if (applied > 0) {
-        setNotice(`Auto-mapped ${applied} customer(s) (gate ≥${minConfidence ?? 95}%)${healed}. ${parked} parked for your review — undo any auto-mapping from the Mapping Database page.${split} Refreshing coverage...`);
+        setNotice(`Auto-mapped ${applied} ${plural(applied, "customer")} (gate ≥${minConfidence ?? 95}%)${healed}. ${parked} parked for your review — undo any auto-mapping from the Mapping Database page.${split} Refreshing coverage...`);
         const p = await analyze(true, { quietFailure: true });
         if (p) {
           const left = mappingLeft(p).pharmacies;
-          setNotice(`Auto-mapped ${applied} customer(s)${healed}. ${left.toLocaleString("en-US")} ${left === 1 ? "pharmacy still needs" : "pharmacies still need"} manual mapping.`);
+          setNotice(`Auto-mapped ${applied} ${plural(applied, "customer")}${healed}. ${left.toLocaleString("en-US")} ${left === 1 ? "pharmacy still needs" : "pharmacies still need"} manual mapping.`);
         }
       } else {
-        setNotice(failedRows === customers.length ? null : `Nothing cleared the auto-map gate — ${parked} suggestion(s) pre-filled for manual review instead.${split}`);
+        setNotice(failedRows === customers.length ? null : `Nothing cleared the auto-map gate — ${parked} ${plural(parked, "suggestion")} pre-filled for manual review instead.${split}`);
       }
       // Set after the coverage refresh, which clears the error line.
       if (failedRows) setError(`Auto-map failed for ${failedRows} of ${customers.length} customers — ${reason.replace(/\.$/, "")}. Everything counted as applied is saved; click Auto-map again for the rest.`);
@@ -754,7 +758,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
         method: "POST",
       });
       const json = await res.json().catch(() => null) as { data?: { clusters: CustomerCluster[] }; error?: string; success?: boolean } | null;
-      if (!json?.success || !json.data) throw new Error(json?.error ?? "Clustering failed.");
+      if (!json?.success || !json.data) throw new Error(replyMessage(json, "Clustering failed."));
       setClusters(json.data.clusters);
       setClusterView(true);
     });
@@ -780,8 +784,8 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
       const form = new FormData(); form.set("distributorCode", dist); form.set("file", f);
       const res = await fetch("/api/sales/normalizer/mappings/bootstrap", { body: form, method: "POST" });
       const json = await res.json();
-      if (json.success) setNotice(`Learned ${json.data.saved} new mapping(s) from ${json.data.scannedRows.toLocaleString()} rows of the cleaned ${effectiveDistributorName} file (${json.data.skipped} already known). Re-analyze a raw file to see the higher coverage.`);
-      else setError(json.error ?? "Learn failed.");
+      if (json.success) setNotice(`Learned ${json.data.saved} new ${plural(json.data.saved, "mapping")} from ${json.data.scannedRows.toLocaleString("en-US")} rows of the cleaned ${effectiveDistributorName} file (${json.data.skipped} already known). Re-analyze a raw file to see the higher coverage.`);
+      else setError(replyMessage(json, "Learn failed."));
     } catch (e) { setError(saveFailureMessage(e, "Learn failed.")); }
     finally { setBusy(null); if (cleanFileRef.current) cleanFileRef.current.value = ""; }
   }
@@ -794,8 +798,8 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
       const form = new FormData(); form.set("file", f); form.set("distributorCode", dist);
       const res = await fetch("/api/sales/normalizer/mappings/learn", { body: form, method: "POST" });
       const json = await res.json();
-      if (!json.success) { setError(json.error ?? "Learn failed."); return; }
-      setNotice(`Learned ${json.data.saved} mapping(s) from Excel (${json.data.skipped} already known, ${json.data.invalid} invalid).${json.data.egdLists ? ` ${json.data.egdLists}` : ""} Re-analyzing…`);
+      if (!json.success) { setError(replyMessage(json, "Learn failed.")); return; }
+      setNotice(`Learned ${json.data.saved} ${plural(json.data.saved, "mapping")} from Excel (${json.data.skipped} already known, ${json.data.invalid} invalid).${json.data.egdLists ? ` ${json.data.egdLists}` : ""} Re-analyzing…`);
       await analyze(true);
     } catch (e) { setError(saveFailureMessage(e, "Learn failed.")); }
     finally { setBusy(null); if (mapFileRef.current) mapFileRef.current.value = ""; }
@@ -812,8 +816,8 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
         method: "POST",
       });
       const json = await res.json();
-      if (!json.success) { setError(json.error ?? "Mine history failed."); return; }
-      setNotice(`Mined ${json.data.scannedRows.toLocaleString()} import rows — saved ${json.data.saved} new mapping(s) (${json.data.skipped} already known). Re-analyzing…`);
+      if (!json.success) { setError(replyMessage(json, "Mine history failed.")); return; }
+      setNotice(`Mined ${json.data.scannedRows.toLocaleString("en-US")} import rows — saved ${json.data.saved} new ${plural(json.data.saved, "mapping")} (${json.data.skipped} already known). Re-analyzing…`);
       if (files.length > 0) await analyze(true);
     } catch (e) { setError(saveFailureMessage(e, "Mine history failed.")); }
     finally { setBusy(null); }
@@ -861,7 +865,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
     });
     setError(null);
     const label = options.find((o) => o.value === code)?.label ?? code;
-    setNotice(`${keys.length.toLocaleString()} row(s) set to ${label}. Review them, then click Save mappings.`);
+    setNotice(`${keys.length.toLocaleString("en-US")} ${plural(keys.length, "row")} set to ${label}. Review them, then click Save mappings.`);
   }
 
   /** Rows painted before "Show all" — a live combo box per row makes several thousand at once unusable. */
@@ -878,7 +882,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
 
   function countLabel(kind: UnknownKind, shown: number) {
     const total = unknownTotal(kind, shown);
-    return total > shown ? `${shown.toLocaleString()} of ${total.toLocaleString()}` : shown.toLocaleString();
+    return total > shown ? `${shown.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}` : shown.toLocaleString("en-US");
   }
 
   const s = preview?.summary;
@@ -888,7 +892,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
   const fileCoded = parts.reduce((n, part) => n + part.summary.fullyCoded, 0);
   // What is really left, from the true totals: the lists stop at 2,000 and refill after every save.
   const codesLeft = preview ? mappingLeft(preview).codes : 0;
-  const productOptions = [{ label: "🚫 Ignore — we don't sell this", value: "IGNORE" }, ...references.products.map((p) => ({ label: `${p.name} (${p.code})`, value: p.code }))];
+  const productOptions = [{ label: "Ignore: we do not sell this", value: "IGNORE" }, ...references.products.map((p) => ({ label: `${p.name} (${p.code})`, value: p.code }))];
   const brickOptions = references.bricks.map((b) => ({ label: b.name, value: b.id }));
   const selectClass  = phxSelectClassName;
 
@@ -943,7 +947,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
               </SearchableSelect>
             </label>
             <label className="flex flex-col gap-1 sm:w-60">
-              <span className="text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">Raw file(s)</span>
+              <span className="text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">Raw files</span>
               <input
                 accept=".xlsx,.xls"
                 className="h-11 border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
@@ -1022,7 +1026,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {([
-                  { label: "Rows", value: s!.totalRows.toLocaleString(), icon: Layers },
+                  { label: "Rows", value: s!.totalRows.toLocaleString("en-US"), icon: Layers },
                   { label: "Product coded", value: pct(s!.productResolved, s!.totalRows), ratio: s!.totalRows ? s!.productResolved / s!.totalRows : 0, icon: Package },
                   { label: "Brick coded", value: pct(s!.brickResolved, s!.totalRows), ratio: s!.totalRows ? s!.brickResolved / s!.totalRows : 0, icon: MapPin },
                   { label: "Fully auto-coded", value: pct(s!.fullyCoded, s!.totalRows), ratio: s!.totalRows ? s!.fullyCoded / s!.totalRows : 0, icon: CheckCircle2, strong: true },
@@ -1033,7 +1037,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                       <span aria-hidden="true" className={cn("absolute inset-x-0 top-0 h-1 bg-gradient-to-r", k.strong ? "from-orange-500 via-orange-400 to-amber-300" : "from-slate-400 via-slate-300 to-slate-200")} />
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">{k.label}</p>
+                          <p className="min-w-0 break-words text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">{k.label}</p>
                           <p className={cn("mt-1 text-xl font-black tabular-nums", k.strong ? "text-orange-700" : "text-slate-900")}>{k.value}</p>
                         </div>
                         <Icon aria-hidden="true" className={cn("h-4 w-4 shrink-0 transition-colors", k.strong ? "text-orange-400" : "text-slate-300 group-hover:text-orange-400")} />
@@ -1061,7 +1065,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                         type="button"
                       >
                         {partTabLabel(part, parts)}
-                        <span className={i === activePart ? "text-orange-100" : "text-slate-400"}>{part.summary.totalRows.toLocaleString()}</span>
+                        <span className={i === activePart ? "text-orange-100" : "text-slate-500"}>{part.summary.totalRows.toLocaleString("en-US")}</span>
                       </button>
                     ))}
                   </div>
@@ -1073,7 +1077,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                 ) : null}
                 <div className="flex items-center gap-2">
                   <span className="text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">Detected month</span>
-                  <span className="inline-flex items-center gap-1.5 border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-900"><CalendarDays className="h-3.5 w-3.5 text-orange-500" />{preview.period ?? "—"}</span>
+                  <span className="inline-flex items-center gap-1.5 border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-900"><CalendarDays className="h-3.5 w-3.5 text-orange-500" />{preview.period ? periodShortLabel(preview.period) : "—"}</span>
                 </div>
                 <div className="ml-auto flex flex-col items-end gap-1">
                   <div className="flex gap-2">
@@ -1086,8 +1090,8 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                       if (json.success) {
                         const landed = (json.data?.batches ?? []) as Array<{ distributorName: string; importableRows: number }>;
                         setNotice(landed.length > 1
-                          ? `Imported ${json.data.importableRows.toLocaleString()} validated row(s) for ${json.data.period ?? "—"} into Source of Sales, as ${landed.length} batches: ${landed.map((b) => `${b.distributorName} (${b.importableRows.toLocaleString()})`).join(", ")}.`
-                          : `Imported ${json.data.importableRows} validated row(s) for ${json.data.period ?? "—"} into Source of Sales.`);
+                          ? `Imported ${json.data.importableRows.toLocaleString("en-US")} validated ${plural(json.data.importableRows, "row")} for ${json.data.period ?? "—"} into Source of Sales, as ${landed.length} batches: ${landed.map((b) => `${b.distributorName} (${b.importableRows.toLocaleString("en-US")})`).join(", ")}.`
+                          : `Imported ${json.data.importableRows} validated ${plural(json.data.importableRows, "row")} for ${json.data.period ?? "—"} into Source of Sales.`);
                       }
                       else { const reasons = (json.data?.blockingReasons ?? []) as string[]; setError(`${json.error ?? "Import failed."}${reasons.length ? " — " + reasons.slice(0, 3).join("; ") : ""}`); }
                     }, saveFailureMessage)} type="button">
@@ -1099,20 +1103,20 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                     <button className="underline transition hover:text-orange-600" onClick={() => setAdvanced((v) => !v)} type="button">{advanced ? "Hide advanced" : "Advanced"}</button>
                   </div>
                   {advanced ? (
-                    <button className="inline-flex h-8 items-center gap-2 border border-amber-300 bg-amber-50 px-3 text-phx-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-50" disabled={busy !== null || fileCoded === 0} onClick={() => {
+                    <button className="inline-flex h-8 items-center gap-2 border border-amber-300 bg-amber-50 px-3 text-phx-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-50" disabled={busy !== null || fileCoded === 0} onClick={async () => {
                       // Writing unvalidated rows straight to Source of Sales is irreversible from here —
                       // require an explicit confirmation, not just the Advanced toggle.
-                      if (!window.confirm("Direct import SKIPS Source of Sales validation and writes the coded rows straight to the database. This cannot be previewed or undone here. Proceed?")) return;
+                      if (!(await askConfirm("Direct import SKIPS Source of Sales validation and writes the coded rows straight to the database. This cannot be previewed or undone here. Proceed?", { title: "Direct import", confirmLabel: "Import without validation", tone: "danger" }))) return;
                       void run("import-direct", async () => {
                         const res = await fetch("/api/sales/normalizer/import", { body: fd(), method: "POST" });
                         const json = await res.json();
                         if (json.success) {
                           const landed = (json.data?.batches ?? []) as Array<{ distributorName: string; importedRows: number }>;
                           setNotice(landed.length > 1
-                            ? `Direct import: ${json.data.importedRows.toLocaleString()} row(s) for ${json.data.period ?? "—"} as ${landed.length} batches (${landed.map((b) => b.distributorName).join(", ")}) — validation skipped.`
-                            : `Direct import: ${json.data.importedRows} row(s) for ${json.data.period ?? "—"} (validation skipped).`);
+                            ? `Direct import: ${json.data.importedRows.toLocaleString("en-US")} ${plural(json.data.importedRows, "row")} for ${json.data.period ?? "—"} as ${landed.length} batches (${landed.map((b) => b.distributorName).join(", ")}) — validation skipped.`
+                            : `Direct import: ${json.data.importedRows} ${plural(json.data.importedRows, "row")} for ${json.data.period ?? "—"} (validation skipped).`);
                         }
-                        else setError(json.error ?? "Import failed.");
+                        else setError(replyMessage(json, "Import failed."));
                       }, saveFailureMessage);
                     }} title="Skips the Source of Sales validation — use only if you trust the coded rows." type="button">
                       {busy === "import-direct" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AlertTriangle className="h-3.5 w-3.5" />} Direct import (skip validation)
@@ -1152,7 +1156,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                             <span className="block">{r.brickName}</span>
                           </td>
                           <td className="break-words px-3 py-1.5 align-top text-slate-600">{r.areaCode} · {r.regionCode}</td>
-                          <td className="px-3 py-1.5 text-right align-top font-semibold tabular-nums text-slate-900">{r.qty.toLocaleString()}</td>
+                          <td className="px-3 py-1.5 text-right align-top font-semibold tabular-nums text-slate-900">{r.qty.toLocaleString("en-US")}</td>
                           <td className="break-words px-3 py-1.5 align-top text-slate-600">{r.clientName ?? ""}</td>
                         </tr>
                       ))}
@@ -1223,10 +1227,10 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                               <td className={stackTickCell}><RowTick checked={selected[`p:${u.raw}`] ?? false} label={u.rawName || u.raw} onChange={(on) => toggleRow("p", u.raw, on)} /></td>
                               <td className={cn(stackCell, "font-semibold text-slate-900")}><StackLabel>Raw code</StackLabel><span className="flex items-start gap-1"><span className="min-w-0 break-words [overflow-wrap:anywhere]">{u.raw}</span><CopyBtn text={u.raw} /></span></td>
                               <td className={cn(stackCell, "text-slate-600")}><StackLabel>Raw name</StackLabel><span className="flex items-start gap-1"><span className="min-w-0 break-words [overflow-wrap:anywhere]">{u.rawName}</span><CopyBtn text={u.rawName} /></span></td>
-                              <td className={cn(stackCell, "font-semibold tabular-nums text-slate-700 md:text-right")}><StackLabel>Rows</StackLabel>{u.count.toLocaleString()}</td>
+                              <td className={cn(stackCell, "font-semibold tabular-nums text-slate-700 md:text-right")}><StackLabel>Rows</StackLabel>{u.count.toLocaleString("en-US")}</td>
                               <td className={cn(stackCell, "min-w-0")}>
                                 <StackLabel>Phoenix product</StackLabel>
-                                <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`p:${u.raw}`]: v }))} options={productOptions} placeholder="Type product or code…" value={picks[`p:${u.raw}`] ?? ""} />
+                                <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`p:${u.raw}`]: v }))} options={productOptions} placeholder="Type product or code" value={picks[`p:${u.raw}`] ?? ""} />
                               </td>
                             </tr>
                           ))}
@@ -1267,10 +1271,10 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                             <tr className={stackRow} key={u.raw}>
                               <td className={stackTickCell}><RowTick checked={selected[`t:${u.raw}`] ?? false} label={u.raw} onChange={(on) => toggleRow("t", u.raw, on)} /></td>
                               <td className={cn(stackCell, "text-slate-700 [overflow-wrap:anywhere]")}><StackLabel>Raw territory</StackLabel>{u.raw}<CopyBtn text={u.raw} /></td>
-                              <td className={cn(stackCell, "font-semibold tabular-nums text-slate-700 md:text-right")}><StackLabel>Rows</StackLabel>{u.count.toLocaleString()}</td>
+                              <td className={cn(stackCell, "font-semibold tabular-nums text-slate-700 md:text-right")}><StackLabel>Rows</StackLabel>{u.count.toLocaleString("en-US")}</td>
                               <td className={stackCell}>
                                 <StackLabel>Phoenix brick</StackLabel>
-                                <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`t:${u.raw}`]: v }))} options={brickOptions} placeholder="Type brick id or name…" value={picks[`t:${u.raw}`] ?? ""} />
+                                <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`t:${u.raw}`]: v }))} options={brickOptions} placeholder="Type brick id or name" value={picks[`t:${u.raw}`] ?? ""} />
                               </td>
                               <td className={cn(stackCell, "text-xs")}>
                                 <StackLabel>Area</StackLabel>
@@ -1324,7 +1328,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                                   );
                                 })}
                                 <div className="w-full sm:w-64">
-                                  <ComboBox className="min-w-0" onChange={(v) => assignClusterBrick(c, v)} options={brickOptions} placeholder="Assign brick to whole group…" value="" />
+                                  <ComboBox className="min-w-0" onChange={(v) => assignClusterBrick(c, v)} options={brickOptions} placeholder="Assign brick to whole group" value="" />
                                 </div>
                               </div>
                               <div className="mt-1.5 space-y-1">
@@ -1333,7 +1337,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                                     <span className="font-mono font-semibold text-slate-800">{m.raw}</span>
                                     <span className="min-w-0 [overflow-wrap:anywhere]">{m.rawName}</span>
                                     <div className="w-full sm:ml-auto sm:w-56">
-                                      <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`c:${m.raw}`]: v }))} options={brickOptions} placeholder="brick…" value={picks[`c:${m.raw}`] ?? ""} />
+                                      <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`c:${m.raw}`]: v }))} options={brickOptions} placeholder="brick" value={picks[`c:${m.raw}`] ?? ""} />
                                     </div>
                                     <div className="w-full sm:w-40">
                                       <BrickAreaCell brick={pickedBrick(picks[`c:${m.raw}`], bricksById, movedBricks)} />
@@ -1381,12 +1385,12 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                                 <StackLabel>Address / Territory</StackLabel>
                                 {u.rawAddress ? <span className="block">{u.rawAddress}<CopyBtn text={u.rawAddress} /></span> : null}
                                 {u.rawTerritory ? <span className="block text-slate-400">{u.rawTerritory}<CopyBtn text={u.rawTerritory} /></span> : null}
-                                {!u.rawAddress && !u.rawTerritory ? <span className="text-slate-300">—</span> : null}
+                                {!u.rawAddress && !u.rawTerritory ? <span className="text-slate-400">—</span> : null}
                               </td>
-                              <td className={cn(stackCell, "font-semibold tabular-nums text-slate-700 md:text-right")}><StackLabel>Rows</StackLabel>{u.count.toLocaleString()}</td>
+                              <td className={cn(stackCell, "font-semibold tabular-nums text-slate-700 md:text-right")}><StackLabel>Rows</StackLabel>{u.count.toLocaleString("en-US")}</td>
                               <td className={stackCell}>
                                 <StackLabel>Phoenix brick</StackLabel>
-                                <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`c:${u.raw}`]: v }))} options={brickOptions} placeholder="Type brick id or name…" value={picks[`c:${u.raw}`] ?? ""} />
+                                <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`c:${u.raw}`]: v }))} options={brickOptions} placeholder="Type brick id or name" value={picks[`c:${u.raw}`] ?? ""} />
                               </td>
                               <td className={cn(stackCell, "text-xs")}>
                                 <StackLabel>Area</StackLabel>
@@ -1416,7 +1420,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                                       </span>
                                     ) : null}
                                   </span>
-                                ) : <span className="text-slate-300">—</span>}
+                                ) : <span className="text-slate-400">—</span>}
                               </td>
                             </tr>
                           ))}
@@ -1433,7 +1437,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                     </div>
                   ) : null}
 
-                  {codesLeft === 0 ? <AdminCallout tone="success"><Sparkles className="mt-0.5 h-4 w-4" /><p>Everything coded — nothing to map. 🎉</p></AdminCallout> : null}
+                  {codesLeft === 0 ? <AdminCallout tone="success"><Sparkles className="mt-0.5 h-4 w-4" /><p>Everything coded — nothing to map.</p></AdminCallout> : null}
                 </div>
               )}
             </>

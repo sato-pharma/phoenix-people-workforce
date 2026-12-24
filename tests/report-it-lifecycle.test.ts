@@ -212,7 +212,7 @@ export async function runReportItLifecycleTests() {
     }
     assert.match(email.subject, /RPT-2026-00042/, "the subject names the reference");
     assert.match(email.text, /RPT-2026-00042/, "the body names the reference");
-    assert.match(email.text, /Nov 13, 2026, 10:30 AM \(Cairo time\)/, "the submit time is in Cairo time");
+    assert.match(email.text, /13 Nov 2026, 10:30 AM \(Cairo time\)/, "the submit time is in Cairo time");
     assert.match(email.text, /\/admin\/report-it/, "the body links to the desk");
 
     // Everything the layout is handed — body, rows, button, preview — not only what a renderer

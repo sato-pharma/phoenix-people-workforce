@@ -20,6 +20,8 @@
  * about a place, and this company's place is Cairo.
  */
 
+import { utcDate } from "@/lib/format/cairo-datetime";
+
 const MONTHS = [
   "January",
   "February",
@@ -109,6 +111,15 @@ export function parseLetterDate(text: string): string | null {
   if (monthIndex < 0) return null;
   const iso = `${year}-${String(monthIndex + 1).padStart(2, "0")}-${day.padStart(2, "0")}`;
   return isIsoDate(iso) ? iso : null;
+}
+
+/**
+ * An offer's start day for a screen: `01 Oct 2026`, whichever way it is stored. A letter keeps its day as text
+ * ("01 October 2026"), and an older one may say "As soon as possible": what is not a date is shown as it was typed.
+ */
+export function offerDayInWords(text: string): string {
+  const iso = parseLetterDate(text) ?? (isIsoDate(text) ? text : null);
+  return iso ? utcDate(iso) : text;
 }
 
 /** The same calendar date shifted by whole days. Returns "" if the input is not a date. */

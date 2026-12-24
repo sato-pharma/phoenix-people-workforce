@@ -26,7 +26,7 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { readFailureMessage, UNCONFIRMED_SAVE_MESSAGE, UNREACHABLE_MESSAGE } from "@/lib/http/connection-words";
 
-export const MICRO_LABEL = "text-[9px] font-black uppercase tracking-[0.14em] text-slate-500";
+export const MICRO_LABEL = "text-[10px] font-black uppercase tracking-[0.14em] text-slate-500";
 
 /** A quiet action. `break-all` is not decoration — a label can carry a package name, one long word. */
 export const PANEL_ACTION =

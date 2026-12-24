@@ -33,6 +33,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { humanizeCode } from "@/lib/format/code-label";
 
 // The card shape is built on the server (buildEmployee360ListItems); re-exported so the pages keep
 // importing it from here.
@@ -231,7 +232,7 @@ export function EmployeeSearchList({
               <span
                 className={cn(
                   "border-l pl-2 text-xs font-black tabular-nums",
-                  active ? "border-white/40 text-white" : "border-slate-200 text-slate-400",
+                  active ? "border-white/40 text-white" : "border-slate-200 text-slate-500",
                 )}
               >
                 {countByCategory.get(c) ?? 0}
@@ -417,19 +418,19 @@ function EmployeeCard({ e, basePath }: { e: Employee360ListItem; basePath: strin
           <span className="mt-0.5 block break-words text-xs text-slate-500">{e.jobTitle || "No job title on record"}</span>
           {e.employmentStatus && e.employmentStatus !== "active" ? (
             <span className="mt-1.5 inline-block border border-amber-400 px-1.5 py-0.5 text-phx-3xs font-black uppercase tracking-[0.12em] text-amber-800">
-              {e.employmentStatus.replace(/_/g, " ")}
+              {humanizeCode(e.employmentStatus)}
             </span>
           ) : null}
         </div>
       </div>
       <dl className="mt-auto grid grid-cols-[auto_minmax(0,1fr)] border-t border-slate-100 text-phx-xs">
         <div className="border-r border-slate-100 px-4 py-2">
-          <dt className="text-phx-3xs font-black uppercase tracking-[0.14em] text-slate-400">HR ID</dt>
+          <dt className="text-phx-3xs font-black uppercase tracking-[0.14em] text-slate-500">HR ID</dt>
           <dd className="font-mono font-bold text-slate-600">{e.hrId.toUpperCase()}</dd>
         </div>
         <div className="flex min-w-0 items-center justify-between gap-2 px-4 py-2">
           <div className="min-w-0">
-            <dt className="text-phx-3xs font-black uppercase tracking-[0.14em] text-slate-400">Reports to</dt>
+            <dt className="text-phx-3xs font-black uppercase tracking-[0.14em] text-slate-500">Reports to</dt>
             <dd className="break-words font-bold text-slate-600">{e.managerName || "No manager on record"}</dd>
           </div>
           <ArrowRight aria-hidden className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-orange-600" />

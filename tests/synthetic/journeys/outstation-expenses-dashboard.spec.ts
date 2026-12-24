@@ -18,7 +18,7 @@ import { runJourney } from "../helpers/run-journey";
  * trap the Employee 360 journeys guard with SCHEMA_ERROR_TEXT.
  *
  * So the check is the absence of the failure branch AND the presence of something only the success
- * branch renders. The error branch returns early with just a callout; "Review Requests" lives in the
+ * branch renders. The error branch returns early with just a callout; "Review requests" lives in the
  * hero that only renders when data loaded.
  */
 test("Outstation Expenses dashboard loads real analytics", async ({ page }, testInfo) => {
@@ -37,7 +37,7 @@ test("Outstation Expenses dashboard loads real analytics", async ({ page }, test
       await expect(page.getByText("The expenses dashboard failed to load")).toHaveCount(0);
 
       // Only rendered once the data actually loaded.
-      await expect(page.getByText("Review Requests").first()).toBeVisible();
+      await expect(page.getByText("Review requests").first()).toBeVisible();
     },
   );
 });

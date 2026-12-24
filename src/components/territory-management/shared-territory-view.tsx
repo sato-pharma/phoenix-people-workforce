@@ -19,6 +19,7 @@ import {
   phxLabelClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
 import { readFailureMessage } from "@/lib/http/connection-words";
 
 type Props = { token: string };
@@ -279,7 +280,7 @@ export function SharedTerritoryView({ token }: Props) {
         </div>
 
         {loadingArea ? (
-          <p className="text-phx-md text-slate-600">Loading the bricks…</p>
+          <LoadingLine className="text-phx-md text-slate-600">Loading the bricks…</LoadingLine>
         ) : !areaCode ? (
           <p className="text-phx-md text-slate-600">
             Choose a region and then an area to see its bricks on the map.

@@ -7,6 +7,9 @@ import { AdminCallout, AdminInsightChip, AdminPageHero, AdminTableShell } from "
 import { Button } from "@/components/ui/button";
 import type { HolidayCalendarYearRow } from "@/lib/attendance/holiday-overrides";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
+import { cairoDate } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type YearView = { rows: HolidayCalendarYearRow[]; sourceConnected: boolean };
@@ -22,7 +25,7 @@ type Props = {
 };
 
 function observedRangeLabel(observedDate: string, observedEndDate: string) {
-  return observedDate === observedEndDate ? observedDate : `${observedDate} to ${observedEndDate}`;
+  return observedDate === observedEndDate ? cairoDate(observedDate) : `${cairoDate(observedDate)} to ${cairoDate(observedEndDate)}`;
 }
 
 export function HolidayCalendarManager({ initialYear, initialView, initialError, canEdit, focusDate = null }: Props) {
@@ -107,7 +110,7 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
         officialDate: row.officialDate,
       }));
       const payload = await saveEntries(entries);
-      setNotice(`Saved ${payload.saved} holiday(s) for ${year}.`);
+      setNotice(`Saved ${payload.saved} ${plural(payload.saved, "holiday")} for ${year}.`);
       await loadYear(year);
     } catch (saveError) {
       setError(saveFailureMessage(saveError, "Bulk holiday calendar save failed."));
@@ -140,8 +143,8 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
       }]);
       setNotice(
         observedDate === row.officialDate && observedEndDate === row.officialDate
-          ? `Confirmed ${row.holidayName} for ${observedDate} (same as the official date).`
-          : `Confirmed ${row.holidayName} — observed ${observedRangeLabel(observedDate, observedEndDate)} instead of the official ${row.officialDate}.`,
+          ? `Confirmed ${row.holidayName} for ${cairoDate(observedDate)} (same as the official date).`
+          : `Confirmed ${row.holidayName} — observed ${observedRangeLabel(observedDate, observedEndDate)} instead of the official ${cairoDate(row.officialDate)}.`,
       );
       await loadYear(year);
     } catch (confirmError) {
@@ -160,14 +163,14 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
       <AdminPageHero
         badges={
           <>
-            <AdminInsightChip tone="orange">{rows.length} holiday(s) in {year}</AdminInsightChip>
+            <AdminInsightChip tone="orange">{rows.length} {plural(rows.length, "holiday")} in {year}</AdminInsightChip>
             {shiftedCount > 0 ? <AdminInsightChip tone="orange">{shiftedCount} postponed</AdminInsightChip> : null}
             {multiDayCount > 0 ? <AdminInsightChip tone="orange">{multiDayCount} multi-day</AdminInsightChip> : null}
             {unconfirmedCount > 0 ? <AdminInsightChip tone="orange">{unconfirmedCount} awaiting confirmation</AdminInsightChip> : null}
             {!sourceConnected ? <AdminInsightChip tone="orange">Google Calendar unreachable — company list only</AdminInsightChip> : null}
           </>
         }
-        description="Review a full year's official holidays in one pass and confirm the real observed day(s) off when a holiday is postponed or spans more than one day. Nothing is published to calendars, weekly/monthly plans, vacation, or attendance until it is confirmed here — the raw source date is a provisional default only."
+        description="Review a full year's official holidays in one pass and confirm the real days off when a holiday is postponed or spans more than one day. Nothing is published to calendars, weekly/monthly plans, vacation, or attendance until it is confirmed here — the raw source date is a provisional default only."
         eyebrow="Attendance"
         icon={<CalendarClock className="h-3.5 w-3.5" />}
         title="Bulk Holiday Calendar"
@@ -179,26 +182,26 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
       <AdminTableShell
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Button disabled={loading} size="icon" type="button" variant="secondary" onClick={() => loadYear(year - 1)}>
+            <Button aria-label="Previous year" title="Previous year" disabled={loading} size="icon" type="button" variant="secondary" onClick={() => loadYear(year - 1)}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <span className="min-w-[3.5rem] text-center text-sm font-black text-slate-950">{year}</span>
-            <Button disabled={loading} size="icon" type="button" variant="secondary" onClick={() => loadYear(year + 1)}>
+            <Button aria-label="Next year" title="Next year" disabled={loading} size="icon" type="button" variant="secondary" onClick={() => loadYear(year + 1)}>
               <ChevronRight className="h-4 w-4" />
             </Button>
             {canEdit ? (
               <Button disabled={saving || rows.length === 0} type="button" onClick={saveAll}>
                 <Save className="h-4 w-4" />
-                {saving ? "Saving…" : "Save All Changes"}
+                {saving ? "Saving…" : "Save all changes"}
               </Button>
             ) : null}
           </div>
         }
-        description="Official date is the raw source date. Observed from/to is the actual day(s) off — edit it when a holiday is postponed or spans more than one day, then confirm."
+        description="Official date is the raw source date. Observed from/to is the actual time off — edit it when a holiday is postponed or spans more than one day, then confirm."
         title={`Holidays — ${year}`}
       >
         {loading ? (
-          <div className="p-8 text-center text-sm font-semibold text-slate-500">Loading…</div>
+          <LoadingLine className="p-8 text-center text-sm font-semibold text-slate-500">Loading…</LoadingLine>
         ) : rows.length === 0 ? (
           <div className="p-8 text-center text-sm font-semibold text-slate-500">No holidays found for {year}.</div>
         ) : (
@@ -215,7 +218,7 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
                 >
                   <div className="w-32 shrink-0">
                     <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Official</p>
-                    <p className="text-sm font-bold text-slate-900">{row.officialDate}</p>
+                    <p className="text-sm font-bold text-slate-900">{cairoDate(row.officialDate)}</p>
                   </div>
                   <div className="min-w-[12rem] flex-1">
                     <label className="block space-y-1">

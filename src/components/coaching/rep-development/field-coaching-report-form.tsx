@@ -382,14 +382,14 @@ function ChainTracker({ points, byTrainingManager = false }: { points: readonly 
             <span
               className={cn(
                 "flex h-7 w-7 shrink-0 items-center justify-center border text-xs font-black tabular-nums",
-                done ? "border-emerald-600 bg-emerald-600 text-white" : waiting ? "border-orange-500 text-orange-600" : "border-slate-300 text-slate-400",
+                done ? "border-emerald-600 bg-emerald-600 text-white" : waiting ? "border-orange-500 text-orange-600" : "border-slate-300 text-slate-500",
               )}
             >
               {done ? <Check className="h-4 w-4" /> : index + 1}
             </span>
             <span className="min-w-0">
               <span className="block break-words text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">{step.label}</span>
-              <span className={cn("block break-words text-sm font-bold", done ? "text-slate-900" : "text-slate-400")}>
+              <span className={cn("block break-words text-sm font-bold", done ? "text-slate-900" : "text-slate-500")}>
                 {done ? point?.name || "-" : waiting ? (index === 0 ? "Not shared yet" : "Waiting") : "Next"}
               </span>
               {done ? <span className="block text-xs text-slate-500">{formatSignedDay(point?.at)}</span> : null}
@@ -1226,7 +1226,7 @@ function ReportEditor({
                     }
                     label={
                       <span className="break-words">
-                        <span className="tabular-nums text-slate-400">{section.number}.</span> {section.name}
+                        <span className="tabular-nums text-slate-500">{section.number}.</span> {section.name}
                       </span>
                     }
                   />

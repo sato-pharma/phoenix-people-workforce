@@ -19,7 +19,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
-import { cairoDate, cairoDateTime, cairoMonthDayTime12h, utcDate } from "@/lib/format/cairo-datetime";
+import { cairoDate, cairoDateTime, cairoDayMonthTime12h, utcDate } from "@/lib/format/cairo-datetime";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import {
   CEO_APPROVAL_LISTED_AS_LABEL,
@@ -41,7 +41,7 @@ const money = (value: number): string => Math.round(value).toLocaleString("en-US
 
 /** "11:03 AM" — built from digits by the shared formatter, never asked of the browser. */
 function cairoTime12h(iso: string | null | undefined): string {
-  return cairoMonthDayTime12h(iso).split(", ").at(-1) ?? "-";
+  return cairoDayMonthTime12h(iso).split(", ").at(-1) ?? "-";
 }
 
 /** Only the paint is decided here; the state itself is `buildCeoApprovalRows`, pinned by a test. */

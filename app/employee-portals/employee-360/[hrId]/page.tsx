@@ -61,7 +61,7 @@ function Shell({
   title: string;
 }) {
   return (
-    <EmployeePortalPageShell badge="Employee 360" description={description} title={title}>
+    <EmployeePortalPageShell badge="Team" description={description} title={title}>
       {/* "Back" to the page the person was pressed on (owner, 2026-11-09); with nothing of ours behind it, All employees. */}
       <BackToPreviousPage fallbackHref={PORTAL_BASE_PATH} />
       {children}

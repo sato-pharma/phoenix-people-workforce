@@ -11,6 +11,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 const TONE_CLASSES: Record<CompanyRequestStatusTone, string> = {
   pending: "bg-amber-100 text-amber-700",
@@ -89,7 +90,7 @@ export function CompanyRequestsList({ items, emptyLabel, exportTitle, exportShee
             type="text"
             value={employee}
             onChange={(e) => setEmployee(e.target.value)}
-            placeholder="Search…"
+            placeholder="Search"
             className={cn(phxFieldClassName, "w-44")}
           />
         </label>
@@ -186,7 +187,7 @@ export function CompanyRequestsList({ items, emptyLabel, exportTitle, exportShee
                 </p>
                 <p className="break-words text-xs text-slate-600">
                   {item.typeLabel}
-                  {item.requestDate ? ` · ${item.requestDate}` : ""}
+                  {item.requestDate ? ` · ${cairoDate(item.requestDate)}` : ""}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">

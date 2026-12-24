@@ -13,6 +13,7 @@ import { notifyTargetsUploaded } from "@/lib/sales/targets-uploaded-notification
 import { validateSpreadsheetFile, xlsxSpreadsheetValidation } from "@/lib/uploads/spreadsheets";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { logError } from "@/lib/observability/log";
+import { plural } from "@/lib/format/plural";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -124,7 +125,7 @@ export async function POST(request: Request) {
         {
           success: false,
           error:
-            `This file sets targets for ${periodKeys.length} month(s): ${periodKeys.join(", ")}. `
+            `This file sets targets for ${periodKeys.length} ${plural(periodKeys.length, "month")}: ${periodKeys.join(", ")}. `
             + "Check the file again and confirm those months before saving.",
           code: "period_confirmation_required",
           periods: periodSummary,

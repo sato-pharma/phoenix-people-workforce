@@ -21,6 +21,7 @@ import type { MonthlyClosingMatrix } from "@/lib/sales/monthly-distributor-impor
 import { filterMonthlyClosingMatrix } from "@/lib/sales/monthly-closing-matrix-cells";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // Employee-portal render of the SAME Closing Matrix + Details view an admin sees at
 // /sales/monthly-closing — but scoped to the viewer (District/Regional/National Sales Manager,
@@ -191,7 +192,7 @@ export function PortalMonthlyClosingView({ matrix, office = null, line, availabl
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-        throw new Error(payload?.error ?? payload?.message ?? "Export failed.");
+        throw new Error(replyMessage(payload, "Export failed."));
       }
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") ?? "";

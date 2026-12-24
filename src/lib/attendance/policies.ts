@@ -133,7 +133,7 @@ function normalizeTarget(input: { targetType: unknown; targetValue: unknown }) {
 
   const targetValue = targetType === "default" ? null : nullableText(input.targetValue);
   if (targetType !== "default" && !targetValue) {
-    throw new Error("targetValue is required for job title and HR_ID policies.");
+    throw new Error("Pick the job title or the employee this policy is for.");
   }
 
   return {
@@ -322,7 +322,7 @@ export async function saveAttendancePolicy(input: {
       .eq("hr_id", targetValue)
       .maybeSingle();
     if (error) throw error;
-    if (!data) throw new Error(`Employee HR_ID ${targetValue} does not exist.`);
+    if (!data) throw new Error(`Employee HR ID ${targetValue} does not exist.`);
   }
 
   const now = new Date().toISOString();

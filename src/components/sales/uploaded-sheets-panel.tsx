@@ -6,8 +6,12 @@ import { AlertTriangle, CheckCircle2, FileSpreadsheet, Loader2, Trash2 } from "l
 import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { humanizeCode } from "@/lib/format/code-label";
+import { replyMessage } from "@/lib/http/reply-words";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import type { SourceOfSalesUploadBatch } from "@/lib/sales/monthly-distributor-import";
+import { askConfirm } from "@/components/ui/ask";
+import { toast } from "sonner";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 const card = "rounded-[6px] border border-phx-line bg-white shadow-sm";
 const darkHead = "bg-[#020617] text-left text-phx-xs font-black uppercase tracking-wide text-white";
@@ -20,11 +24,6 @@ function formatPeriod(period: string | null): string {
   if (!match) return period || "—";
   const monthIndex = Number(match[2]) - 1;
   return monthIndex >= 0 && monthIndex < 12 ? `${MONTHS[monthIndex]} ${match[1]}` : period!;
-}
-function formatDate(iso: string): string {
-  if (!iso) return "—";
-  const parsed = new Date(iso);
-  return Number.isNaN(parsed.getTime()) ? "—" : parsed.toISOString().slice(0, 10);
 }
 /** The first 12 characters of a file's fingerprint, in threes ("a1b 2c3 d4e 5f6"); the whole one is the tooltip. */
 export function shortFingerprint(sha256: string): string {
@@ -79,15 +78,15 @@ export function UploadedSheetsPanel({
   }
 
   async function remove(batch: SourceOfSalesUploadBatch) {
-    if (!window.confirm(`Delete the uploaded sheet for ${batch.distributorName} (${formatPeriod(batch.period)})? Its stored rows will be removed.`)) return;
+    if (!(await askConfirm(`Delete the uploaded sheet for ${batch.distributorName} (${formatPeriod(batch.period)})? Its stored rows will be removed.`, { title: "Delete sheet", confirmLabel: "Delete", tone: "danger" }))) return;
     setBusyId(batch.batchId);
     try {
       const response = await fetch(`/api/sales/monthly-import/batches/${encodeURIComponent(batch.batchId)}`, { method: "DELETE" });
       const payload = (await response.json()) as { success?: boolean; error?: string };
-      if (!payload?.success) alert(payload?.error ?? "Delete failed.");
+      if (!payload?.success) toast.error(replyMessage(payload, "Delete failed."));
       else await refresh();
     } catch {
-      alert("Delete failed.");
+      toast.error("Delete failed.");
     } finally {
       setBusyId(null);
     }
@@ -116,7 +115,7 @@ export function UploadedSheetsPanel({
         <div>
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-phx-accent" aria-hidden />
-            <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent">Uploaded Sheets</span>
+            <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Uploaded Sheets</span>
           </div>
           <p className="mt-1 text-sm font-medium text-phx-ink-soft">
             Every monthly sheet uploaded for the chosen month, across all distributors — and who is still pending.
@@ -169,7 +168,7 @@ export function UploadedSheetsPanel({
                 facts={[
                   { label: "Rows", value: num(batch.rowCount) },
                   { label: "Value", value: money(batch.totalValue) },
-                  { label: "Uploaded", value: formatDate(batch.createdAt) },
+                  { label: "Uploaded", value: cairoDate(batch.createdAt) },
                   { label: "File", value: batch.fileName || "—" },
                   ...(batch.fileSha256 ? [{ label: "Fingerprint", value: shortFingerprint(batch.fileSha256) }] : []),
                 ]}
@@ -203,7 +202,7 @@ export function UploadedSheetsPanel({
                 <td className="px-3 py-2">{statusChip(batch)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{num(batch.rowCount)}</td>
                 <td className="break-words px-3 py-2 text-right tabular-nums">{money(batch.totalValue)}</td>
-                <td className="break-words px-3 py-2 tabular-nums text-phx-ink-2">{formatDate(batch.createdAt)}</td>
+                <td className="break-words px-3 py-2 tabular-nums text-phx-ink-2">{cairoDate(batch.createdAt)}</td>
                 <td className="px-3 py-2 text-phx-ink-soft">
                   {/* The name used to be sliced at 28 characters to hold the width down,
                       which silently dropped the rest of it. The column wraps now, so the

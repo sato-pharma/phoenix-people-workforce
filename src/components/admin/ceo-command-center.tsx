@@ -33,6 +33,17 @@ import type {
 import { sosPeriodDisplayLabel } from "@/lib/ceo/command-center";
 import type { UncomputedRate } from "@/lib/platform/metrics";
 import { cn } from "@/lib/utils";
+import { periodProseLabel } from "@/lib/sales/periods";
+import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
+
+/**
+ * "11/2026" read as "November 2026". Only here: the payroll reconciliation check parses the stored label
+ * (src/lib/reconciliation/checks/payroll.ts), so the label itself keeps its shape.
+ */
+function payrollMonthWords(label: string): string {
+  const match = /^(\d{1,2})\/(\d{4})$/.exec(label);
+  return match ? periodProseLabel(`${match[2]}-${match[1].padStart(2, "0")}`) : label;
+}
 
 /**
  * The identity band's data. Back, and it is the ORIGINAL band, not the thin strip.
@@ -121,7 +132,7 @@ export function MetricTile({
         {label}
       </div>
       <p className={`mt-4 text-3xl font-black leading-none ${toneClass}`}>{value}</p>
-      <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">{sub}</p>
+      <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">{sub}</p>
     </div>
   );
 }
@@ -378,7 +389,7 @@ function PerfCard({
       </div>
       <div className="border-b border-slate-100 px-4 py-4">
         <p className="text-[32px] font-black leading-none tracking-tight text-slate-900">{headline}</p>
-        <p className="mt-1 text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-400">{headlineSub}</p>
+        <p className="mt-1 text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-500">{headlineSub}</p>
       </div>
       <div className="flex-1 px-4 py-4">{children}</div>
     </div>
@@ -410,7 +421,7 @@ export function QuickLinkCard({
       <div className="flex flex-1 flex-col items-start justify-between gap-6 px-4 py-5">
         <div>
           <p className="text-[28px] font-black leading-none tracking-tight text-slate-900">Open →</p>
-          <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">{headline}</p>
+          <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">{headline}</p>
         </div>
         <div className="border border-slate-200 px-3 py-2 text-xs text-slate-500 group-hover:border-orange-300 group-hover:text-orange-700">
           {sub}
@@ -473,7 +484,7 @@ export function CeoCommandCenter({
 }) {
   const { attention, approvals, dataUnavailable, headcount, health, payroll, publishedSales, sos } = data;
   // The sales card's month: the PUBLISHED Monthly Closing (owner, 27 Nov 2026), named as one.
-  const publishedLabel = publishedSales ? `${publishedSales.period} closing` : null;
+  const publishedLabel = publishedSales ? `${periodProseLabel(publishedSales.period)} closing` : null;
   const publishedTopLines = (publishedSales?.byLine ?? []).slice(0, 5).map((line) => ({ label: line.name, value: line.value }));
   const publishedTopRegions = (publishedSales?.byRegion ?? []).slice(0, 5).map((region) => ({ label: region.name, value: region.value }));
   // Name the month AND say what it is, everywhere the month appears. This card shows the last
@@ -492,11 +503,7 @@ export function CeoCommandCenter({
     ? attention.filter((item) => SFE_ATTENTION_KEYS.has(item.key))
     : attention;
   const visibleDataUnavailable = dataUnavailable.filter((source) => !isSfe || isSfeDataSource(source));
-  const generatedLabel = new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Africa/Cairo",
-  }).format(new Date(data.generatedAt));
+  const generatedLabel = cairoDateTime12h(data.generatedAt);
 
   const dataAvailable = visibleDataUnavailable.length === 0;
   /**
@@ -677,7 +684,7 @@ export function CeoCommandCenter({
             icon={<BarChart3 className="h-3.5 w-3.5" />}
             label="Lines"
             value={workforceWasRead ? n(headcount.uniqueLines) : "—"}
-            sub="Lookup-backed count"
+            sub="Lines with an active employee"
           />}
           {/* NOT the region count: regions cannot be filtered to his lines (see
               applySfeSalesLineScope), so that tile would read a flat "0" and assert nobody is
@@ -698,7 +705,7 @@ export function CeoCommandCenter({
             icon={<Wallet className="h-3.5 w-3.5" />}
             label="Net payroll"
             value={egp(payroll.net)}
-            sub={payroll.batchLabel}
+            sub={payrollMonthWords(payroll.batchLabel)}
             tone={payroll.available ? "slate" : "amber"}
           /> : null}
           {!isSfe ? <MetricTile

@@ -330,7 +330,7 @@ export function InternalMessagesMenu({
       >
         <Mail className="h-[18px] w-[18px]" />
         {badgeLabel ? (
-          <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded bg-phx-accent px-1 text-phx-3xs font-black text-white">
+          <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded bg-orange-600 px-1 text-phx-3xs font-black text-white">
             {badgeLabel}
           </span>
         ) : null}

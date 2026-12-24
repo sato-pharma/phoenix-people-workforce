@@ -238,6 +238,7 @@ import type {
   StepState,
 } from "./types.ts";
 import { PART1_STEP_KEYS, PART2_STEP_KEYS, stepPhase } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 export type { StepEditInput } from "./types.ts";
 
@@ -1894,7 +1895,7 @@ export async function confirmPart1(
   if (!part1Preflight.ok) {
     const sample = part1Preflight.issues.slice(0, 6).map((issue) => `${issue.hrId ?? "?"}: ${issue.message}`);
     throw new Error(
-      `Validation: fix ${part1Preflight.errorCount} issue(s) before confirming Part 1. ${sample.join("; ")} ` +
+      `Validation: fix ${part1Preflight.errorCount} ${plural(part1Preflight.errorCount, "issue")} before confirming Part 1. ${sample.join("; ")} ` +
         "(These cannot be acknowledged past: Part 2 refuses them outright, so confirming Part 1 now would " +
         "freeze money for people the month can never be completed with.)",
     );
@@ -2380,7 +2381,7 @@ export async function confirmPart2(
   const preflight = preflightValidate(rows);
   if (!preflight.ok) {
     const sample = preflight.issues.slice(0, 6).map((issue) => `${issue.hrId ?? "?"}: ${issue.message}`);
-    throw new Error(`Validation: fix ${preflight.errorCount} issue(s) before confirming Part 2. ${sample.join("; ")}`);
+    throw new Error(`Validation: fix ${preflight.errorCount} ${plural(preflight.errorCount, "issue")} before confirming Part 2. ${sample.join("; ")}`);
   }
   await assertHeldReleasesPayable(runId, assembledDraftRows, rows);
 
@@ -2453,7 +2454,7 @@ export async function confirmPart2(
       .slice(0, 5)
       .map((row) => `${row.hrId}: ${row.firstPart} + ${row.secondPart} != ${row.monthSalary}`);
     throw new Error(
-      `Conflict: ${totals.splitMismatches.length} row(s) have First Part + Second Part != Month Salary. ` +
+      `Conflict: ${totals.splitMismatches.length} ${plural(totals.splitMismatches.length, "row")} ${totals.splitMismatches.length === 1 ? "has" : "have"} First Part + Second Part != Month Salary. ` +
         `This indicates a calculation bug, not a data-entry problem — do not confirm; report it. ${sample.join("; ")}`,
     );
   }
@@ -2470,7 +2471,7 @@ export async function confirmPart2(
       marker: OVERPAID_ACK_REQUIRED,
       actorHrId: actorId(access),
       warning:
-        `${totals.overpaid.length} employee(s) were overpaid in Part 1 by a ` +
+        `${totals.overpaid.length} ${plural(totals.overpaid.length, "employee")} ${totals.overpaid.length === 1 ? "was" : "were"} overpaid in Part 1 by a ` +
         `total of ${totalResidual} (Part 2 deductions exceeded their already-paid first installment). ` +
         `Acknowledge to confirm and carry these balances forward to next month. ${sample.join("; ")}`,
       token: options.acknowledgeOverpaidToken,
@@ -3160,7 +3161,7 @@ export async function publishToPayslips(access: AccessContext, runId: string): P
         .slice(0, 6)
         .map((issue) => `${issue.hrId ?? "?"}: ${issue.message}`);
       throw new Error(
-        `Validation: ${publishPreflight.errorCount} issue(s) in the rows about to be published. ` +
+        `Validation: ${publishPreflight.errorCount} ${plural(publishPreflight.errorCount, "issue")} in the rows about to be published. ` +
           `${sample.join("; ")} (These passed at Part 2 confirm, so something has changed since.)`,
       );
     }
@@ -3172,7 +3173,7 @@ export async function publishToPayslips(access: AccessContext, runId: string): P
         .slice(0, 5)
         .map((one) => `${one.hrId}: ${one.firstPart} + ${one.secondPart} != ${one.monthSalary}`);
       throw new Error(
-        `Conflict: the split does not reconcile for ${publishTotals.splitMismatches.length} row(s) ` +
+        `Conflict: the split does not reconcile for ${publishTotals.splitMismatches.length} ${plural(publishTotals.splitMismatches.length, "row")} ` +
           `about to be published. ${sample.join("; ")}`,
       );
     }

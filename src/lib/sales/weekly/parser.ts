@@ -24,6 +24,7 @@ import type {
   WeeklyTotals,
   WeeklyValidationIssue,
 } from "@/lib/sales/weekly/types";
+import { plural } from "@/lib/format/plural";
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════════
 // Weekly Sales — mapping-driven parser engine.
@@ -312,7 +313,7 @@ export function unreadableNumbersMessage(distributorName: string, cells: readonl
   );
   const more = cells.length > named.length ? ` There are ${cells.length - named.length} more like them.` : "";
   return (
-    `${distributorName}: ${cells.length} quantity cell(s) can only be read by guessing — ${named.join("; ")}.${more} ` +
+    `${distributorName}: ${cells.length} quantity ${plural(cells.length, "cell")} can only be read by guessing — ${named.join("; ")}.${more} ` +
     "Nothing was imported. Write each one as a plain number (for example 12.5 or 125), or store the column as " +
     "numbers in Excel, and upload again."
   );
@@ -686,7 +687,7 @@ function adaptEG(ctx: AdapterContext): AdapterResult {
     } else if (stockRowsWithQty === 0) {
       const header = cellText(at(stock.getRow(headerRowOf(stockC, 1)), stockQtyCol)) || "blank";
       blockingReasons.push(
-        `${sheetLabel} has ${stockRows} row(s) but no stock quantity in column ${stockQtyCol} (header: ${header}), ` +
+        `${sheetLabel} has ${stockRows} ${plural(stockRows, "row")} but no stock quantity in column ${stockQtyCol} (header: ${header}), ` +
           "so the stock column has moved or is missing and importing would store every branch with zero stock. " +
           "Nothing was imported. Check the column layout for EGD before uploading again.",
       );
@@ -1771,7 +1772,7 @@ function adaptDirect(ctx: AdapterContext): AdapterResult {
   const blockingReasons: string[] = [];
   if (mismatchedDistributorRows > 0) {
     blockingReasons.push(
-      `${mismatchedDistributorRows} row(s) have a Distrub ID that is not "Direct" (first at row ${firstMismatchRow}). Fix the workbook before importing.`,
+      `${mismatchedDistributorRows} ${plural(mismatchedDistributorRows, "row")} ${mismatchedDistributorRows === 1 ? "has" : "have"} a Distrub ID that is not "Direct" (first at row ${firstMismatchRow}). Fix the workbook before importing.`,
     );
   }
 
@@ -2264,7 +2265,7 @@ export async function parseWeeklyWorkbookBuffer(input: {
     blockingReasons.push(
       `The file writes its date as "${first.cell.text}" (${first.cell.where}), which could be ` +
         `${spokenDate(first.dayFirst)} or ${spokenDate(first.monthFirst)}` +
-        (unresolvedDates.length > 1 ? `, and ${unresolvedDates.length - 1} more date cell(s) read the same way` : "") +
+        (unresolvedDates.length > 1 ? `, and ${unresolvedDates.length - 1} more date ${plural(unresolvedDates.length - 1, "cell")} read the same way` : "") +
         ". Provide the period date (YYYY-MM-DD) for this upload.",
     );
   } else if (unresolvedDates.length > 0) {
@@ -2659,7 +2660,7 @@ export function summarizeWeekly(input: {
   const blockingReasons = [...input.blockingReasons];
   if (hasFailure && !blockingReasons.some((reason) => reason.startsWith("Validation failed:"))) {
     blockingReasons.push(
-      `Validation failed: ${failedRows} row(s) have unresolved product/region/price/line issues. Fix them, then re-upload.`,
+      `Validation failed: ${failedRows} ${plural(failedRows, "row")} ${failedRows === 1 ? "has" : "have"} unresolved product/region/price/line issues. Fix them, then re-upload.`,
     );
   }
   const status: "blocked" | "validated" = blockingReasons.length > 0 ? "blocked" : "validated";

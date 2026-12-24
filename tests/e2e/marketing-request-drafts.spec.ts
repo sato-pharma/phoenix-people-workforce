@@ -155,7 +155,7 @@ test.describe("Marketing Request Drafts Workspace", () => {
 
     // Search input should appear when there are approved requests
     const searchInput = page.getByPlaceholder(
-      "Search customer, contact, code, date...",
+      "Search customer, contact, code, date",
     );
     // May or may not be visible depending on data
     if (await searchInput.isVisible()) {
@@ -169,7 +169,7 @@ test.describe("Marketing Request Drafts Workspace", () => {
     await approvedTab.click();
 
     const searchInput = page.getByPlaceholder(
-      "Search customer, contact, code, date...",
+      "Search customer, contact, code, date",
     );
 
     if (await searchInput.isVisible()) {

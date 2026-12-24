@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Eye, EyeOff, Lock, Play, RotateCcw, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Eye, EyeOff, Play, RotateCcw, ShieldCheck, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { humanizeCode } from "@/lib/format/code-label";
 import type { WorkflowControlStep } from "@/lib/workflow-control/definitions";
 import {
   buildDraftMapSteps,
@@ -22,21 +23,23 @@ import {
 import { simulateWorkflow, type WorkflowSimulationResult } from "@/lib/workflow-control/simulator";
 
 import { WorkflowMap } from "./workflow-map";
-import { PersistenceStatusPanel } from "./persistence-status-panel";
-import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 
-const inputBase  = phxFieldClassName;
-const label = cn(phxFieldClassName, "text-phx-2xs uppercase tracking-[0.10em]");
+const inputBase = phxFieldClassName;
+const label = phxLabelClassName;
 const currentNote = "mt-0.5 text-phx-xs text-phx-ink-faint";
 
 /**
- * Phase 2A/2B/2C Controlled Draft Builder (CLIENT-ONLY).
+ * The sketch window (CLIENT-ONLY).
  *
  * A simple, safe workflow builder: edit safe display/config fields, reorder
  * steps (Move Up/Down), hide steps from the DRAFT map, see Current-vs-Draft
  * impact, validate, and simulate the draft read-only ("Draft simulation only").
  * It does NOT persist, call any API, change runtime behavior, or publish.
- * Save/Publish are intentionally disabled (Phase 3).
+ * It carried four locked buttons (Save Draft, Load Draft, Publish, Rollback) and a panel of
+ * engineering status for storage that was never switched on. They were taken off on 23 Dec 2026
+ * with the other stale controls: a button nobody can ever press only says something is broken.
+ * The day a draft can really be saved, its button comes back with the save behind it.
  */
 export function WorkflowDraftEditor({
   domainKey,
@@ -113,7 +116,7 @@ export function WorkflowDraftEditor({
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-phx-line px-5 py-4">
           <div className="min-w-0">
-            <h2 className="text-lg font-black text-phx-ink">Draft Editor — Phase 2A</h2>
+            <h2 className="text-lg font-black text-phx-ink">Sketch a change</h2>
             <p className="text-xs text-phx-ink-soft">
               {domainName} · <span className="font-semibold">{subflowName}</span>
             </p>
@@ -127,13 +130,10 @@ export function WorkflowDraftEditor({
         <div className="mx-5 mt-4 flex items-start gap-2 rounded-xl border border-[#FED7AA] bg-phx-accent-soft px-4 py-3">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-phx-accent-press" />
           <p className="text-phx-md leading-5 text-[#9A3412]">
-            <span className="font-black">Local preview only — the runtime workflow is unchanged.</span> Nothing is saved,
-            published, or run. Save/Persist and Publish/versioning come in Phase 3.
+            <span className="font-black">Local preview only — the runtime workflow is unchanged.</span> Nothing here is saved,
+            published or run, and it goes away when this window closes.
           </p>
         </div>
-
-        {/* Phase 3E persistence/status panel (read-only; reflects disabled flags). */}
-        <PersistenceStatusPanel />
 
         {/* Draft impact summary (Current vs Draft) */}
         <div className="mx-5 mt-3 rounded-xl border border-phx-line px-4 py-2.5">
@@ -155,34 +155,18 @@ export function WorkflowDraftEditor({
         {/* Actions */}
         <div className="flex flex-wrap items-center gap-2 px-5 pt-4">
           <button className="inline-flex items-center gap-1.5 rounded-lg border border-phx-line bg-white px-3 py-2 text-sm font-bold text-phx-ink hover:bg-phx-paper" onClick={runValidate} type="button">
-            <CheckCircle2 className="h-4 w-4" /> Validate Draft
+            <CheckCircle2 className="h-4 w-4" /> Validate draft
           </button>
-          <button className="inline-flex items-center gap-1.5 rounded-lg bg-phx-accent px-3 py-2 text-sm font-black text-white hover:bg-phx-accent-hover" onClick={runSimulate} type="button">
-            <Play className="h-4 w-4" /> Simulate Draft
+          <button className="inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-3 py-2 text-sm font-black text-white hover:bg-orange-700" onClick={runSimulate} type="button">
+            <Play className="h-4 w-4" /> Simulate draft
           </button>
           <button className="inline-flex items-center gap-1.5 rounded-lg border border-phx-line bg-white px-3 py-2 text-sm font-bold text-phx-ink-2 hover:bg-phx-paper" onClick={() => setShowPreview((v) => !v)} type="button">
-            <Eye className="h-4 w-4" /> {showPreview ? "Hide" : "Show"} Draft Map
+            <Eye className="h-4 w-4" /> {showPreview ? "Hide" : "Show"} Draft map
           </button>
           <button className="inline-flex items-center gap-1.5 rounded-lg border border-phx-line bg-white px-3 py-2 text-sm font-bold text-phx-ink-soft hover:bg-phx-paper disabled:opacity-50" disabled={!hasAnyChange} onClick={resetDraft} type="button">
-            <RotateCcw className="h-4 w-4" /> Reset Draft
-          </button>
-          <button className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-phx-line bg-phx-paper px-3 py-2 text-sm font-bold text-phx-ink-faint" disabled title="Phase 3 persistence required" type="button">
-            <Lock className="h-4 w-4" /> Save Draft <span className="font-normal">(Phase 3 persistence required)</span>
-          </button>
-          <button className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-phx-line bg-phx-paper px-3 py-2 text-sm font-bold text-phx-ink-faint" disabled title="Saved drafts unavailable until persistence is enabled" type="button">
-            <Lock className="h-4 w-4" /> Load Draft <span className="font-normal">(Saved drafts unavailable until persistence is enabled)</span>
-          </button>
-          <button className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-phx-line bg-phx-paper px-3 py-2 text-sm font-bold text-phx-ink-faint" disabled title="Requires Phase 3 versioning + approval" type="button">
-            <Lock className="h-4 w-4" /> Publish <span className="font-normal">(Requires Phase 3 versioning + approval)</span>
-          </button>
-          <button className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-phx-line bg-phx-paper px-3 py-2 text-sm font-bold text-phx-ink-faint" disabled title="Rollback requires published versions" type="button">
-            <Lock className="h-4 w-4" /> Rollback <span className="font-normal">(Rollback requires published versions)</span>
+            <RotateCcw className="h-4 w-4" /> Reset draft
           </button>
         </div>
-        <p className="px-5 pt-1.5 text-phx-xs text-phx-ink-faint">
-          Reorder/visibility/edits are <span className="font-bold">draft preview only</span>. Save Draft →{" "}
-          <span className="font-bold">Phase 3 persistence required</span>. Publish → <span className="font-bold">Phase 3 versioning + approval required</span>. Rollback → <span className="font-bold">Rollback requires published versions</span>.
-        </p>
 
         {/* Draft map preview */}
         {showPreview ? (
@@ -209,9 +193,8 @@ export function WorkflowDraftEditor({
             ) : (
               <p className="mt-1 text-phx-sm text-phx-ink-2">All edited fields look fine.</p>
             )}
-            <p className="mt-2 text-phx-2xs font-black uppercase tracking-[0.10em] text-phx-ink-faint">Blocked fields (not editable in Phase 2)</p>
+            <p className="mt-2 text-phx-2xs font-black uppercase tracking-[0.10em] text-phx-ink-faint">Not editable here</p>
             <p className="mt-0.5 text-phx-xs leading-5 text-phx-ink-soft">{validation.blockedFields.join(" · ")}</p>
-            <p className="mt-1.5 text-phx-xs font-semibold text-[#B91C1C]">Publish blocked: {validation.publishBlocked}</p>
           </div>
         ) : null}
 
@@ -258,11 +241,11 @@ export function WorkflowDraftEditor({
         {/* Draft simulation inputs */}
         <div className="grid grid-cols-1 gap-3 px-5 pt-3 sm:grid-cols-2">
           <label className="block">
-            <span className={label}>Employee HR_ID (for draft simulation)</span>
+            <span className={label}>Employee HR ID (for draft simulation)</span>
             <input className={cn(inputBase, "")} value={employeeHrId} onChange={(e) => setEmployeeHrId(e.target.value)} placeholder="e.g. B-52" />
           </label>
           <label className="block">
-            <span className={label}>Direct manager HR_ID</span>
+            <span className={label}>Direct manager HR ID</span>
             <input className={cn(inputBase, "")} value={managerHrId} onChange={(e) => setManagerHrId(e.target.value)} placeholder="blank = test missing manager" />
           </label>
         </div>
@@ -280,7 +263,7 @@ export function WorkflowDraftEditor({
               <div key={step.id} className={cn("rounded-xl border p-3", hidden ? "border-phx-line bg-phx-paper-2 opacity-80" : stepChanged ? "border-[#FED7AA] bg-[#FFFBEB]" : "border-phx-line")}>
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-phx-xs font-black uppercase tracking-[0.12em] text-phx-ink-faint">
-                    Draft step {oi + 1} · <span className="text-phx-ink-2">{step.actor} / {step.role}</span> · → {step.statusProduced}
+                    Draft step {oi + 1} · <span className="text-phx-ink-2">{step.actor} / {step.role}</span> · → {humanizeCode(step.statusProduced)}
                     {stepChanged ? <span className="ml-1.5 rounded bg-phx-accent-soft px-1.5 py-0.5 text-phx-3xs font-black text-phx-accent-press">CHANGED</span> : null}
                     {hidden ? <span className="ml-1.5 rounded bg-phx-line px-1.5 py-0.5 text-phx-3xs font-black text-phx-ink-2">HIDDEN</span> : null}
                   </p>

@@ -7,6 +7,7 @@ import { SalesWorkflowError } from "@/lib/sales/contracts";
 import { importSosTerritoryMappingWorkbook } from "@/lib/sales/sos-mapping-templates";
 import { spreadsheetTooLargeMessage, validateSpreadsheetFile, xlsxSpreadsheetValidation } from "@/lib/uploads/spreadsheets";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { plural } from "@/lib/format/plural";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
         result,
         error: hardFail ? "No rows could be imported. Fix the listed rows and re-upload." : undefined,
         message: blocked
-          ? `${result.saved} mapping(s) saved — ${result.blockedRows.length} row(s) need fixing (see below).${egdNote}`
+          ? `${result.saved} ${plural(result.saved, "mapping")} saved — ${result.blockedRows.length} ${plural(result.blockedRows.length, "row needs", "rows need")} fixing (see below).${egdNote}`
           : `${result.saved} mappings saved, ${result.skipped} skipped.${egdNote}`,
       },
       { status: hardFail ? 400 : 200 },

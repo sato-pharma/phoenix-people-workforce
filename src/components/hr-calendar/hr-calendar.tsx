@@ -108,7 +108,7 @@ function parseDate(value: string | null) {
 }
 
 function formatDate(value: string) {
-  return formatDateOnly(value, "en", {
+  return formatDateOnly(value, "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -639,7 +639,7 @@ export function HrCalendar({ canPrintCards, initialData, initialError, quality }
                         <div
                           className={cn(
                             "mb-2 flex h-6 w-6 items-center justify-center rounded-full text-sm font-semibold text-phx-ink",
-                            isToday && "bg-phx-accent text-white",
+                            isToday && "bg-orange-600 text-white",
                           )}
                         >
                           {day}

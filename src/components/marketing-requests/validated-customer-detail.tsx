@@ -411,7 +411,7 @@ export function ValidatedCustomerDetailView({
 
       {/* ── Completeness ── */}
       <PortalSection
-        description="What the automatic validation did NOT check. Marketing grants system_validated on evidence alone — a GPS fix and a timestamped photo — so everything else is here."
+        description="What the automatic validation did NOT check. It passes a customer on a GPS reading and a timed photo alone, so everything else is listed here."
         eyebrow="Data check"
         title="Is this record full?"
       >

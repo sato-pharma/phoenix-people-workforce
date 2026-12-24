@@ -9,6 +9,7 @@ import type { EmployeePlanComment } from "@/lib/weekly-planning/service";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type Props = {
   // Callers key this component by planId (key={planId}) so switching to a
@@ -82,9 +83,9 @@ export function PlanConversationThread({ planId }: Props) {
       </div>
       <div className="max-h-72 space-y-2 overflow-y-auto p-3">
         {!loaded ? (
-          <p className="text-xs font-semibold text-slate-400">Loading conversation…</p>
+          <LoadingLine className="text-xs font-semibold text-slate-400">Loading conversation…</LoadingLine>
         ) : comments.length === 0 ? (
-          <p className="text-xs font-semibold text-slate-400">No messages yet. Start the conversation below.</p>
+          <p className="text-xs font-semibold text-slate-500">No messages yet. Start the conversation below.</p>
         ) : (
           comments.map((comment) => (
             <div className="border border-slate-100 bg-slate-50 p-2.5" key={comment.id}>
@@ -95,7 +96,7 @@ export function PlanConversationThread({ planId }: Props) {
                     <span className="ml-1 font-semibold text-slate-500">({comment.authorRole})</span>
                   ) : null}
                 </p>
-                <p className="shrink-0 whitespace-nowrap text-phx-2xs text-slate-400">
+                <p className="shrink-0 whitespace-nowrap text-phx-2xs text-slate-500">
                   {/*
                     Pinned to Cairo through the shared helper. This call previously named NO
                     timeZone at all, so it rendered in whatever zone the reader's device was set
@@ -121,7 +122,7 @@ export function PlanConversationThread({ planId }: Props) {
           className={cn(phxTextareaClassName, "min-h-16")}
           disabled={sending}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="Reply in this conversation…"
+          placeholder="Reply in this conversation"
           value={draft}
         />
         {error ? <p className="text-xs font-bold text-red-600">{error}</p> : null}

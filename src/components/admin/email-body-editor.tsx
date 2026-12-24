@@ -25,6 +25,8 @@ import type { ClipboardEvent, DragEvent } from "react";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { EDITOR_IMAGE_ACCEPT, nonPicturesFromTransfer, picturesFromTransfer } from "@/lib/email/transfer-files";
+import { askText } from "@/components/ui/ask";
+import { toast } from "sonner";
 
 
 export type EditorVariable = {
@@ -105,7 +107,7 @@ function escapeHtml(value: string) {
 
 function chipHtml(token: string, label: string) {
   const safeToken = token.replace(/[^a-zA-Z0-9_]/g, "");
-  return `<span class="phx-var-chip" contenteditable="false" data-token="${safeToken}" title="Filled automatically by the backend">${escapeHtml(label)}</span>`;
+  return `<span class="phx-var-chip" contenteditable="false" data-token="${safeToken}" title="Filled in automatically by Phoenix">${escapeHtml(label)}</span>`;
 }
 
 /**
@@ -438,8 +440,8 @@ export const EmailBodyEditor = forwardRef<EmailBodyEditorHandle, Props>(function
 
   useImperativeHandle(ref, () => ({ focusBody: restoreSelection, insertToken }), [insertToken, restoreSelection]);
 
-  const addLink = useCallback(() => {
-    const url = window.prompt("Paste the link address (https://...)");
+  const addLink = useCallback(async () => {
+    const url = await askText("Paste the link address (https://...)", { title: "Add a link", confirmLabel: "Add link", placeholder: "https://", required: true });
     const trimmed = url?.trim();
     if (!trimmed) return;
     const selection = window.getSelection();
@@ -466,17 +468,17 @@ export const EmailBodyEditor = forwardRef<EmailBodyEditorHandle, Props>(function
    * the editor and the browser does not hand the caret back, so without this the picture would land
    * at the end of the body rather than where the sender was typing.
    */
-  const addImage = useCallback(() => {
+  const addImage = useCallback(async () => {
     if (uploadImage) {
       rememberSelection();
       imageInputRef.current?.click();
       return;
     }
-    const url = window.prompt("Paste the image address (must start with https://)");
+    const url = await askText("Paste the image address (must start with https://)", { title: "Add an image", confirmLabel: "Add image", placeholder: "https://", required: true });
     const trimmed = url?.trim();
     if (!trimmed) return;
     if (!/^https:\/\//i.test(trimmed)) {
-      window.alert("Images must use an https:// address so email apps can load them.");
+      toast.error("Images must use an https:// address so email apps can load them.");
       return;
     }
     insertHtmlAtCaret(`<img src="${escapeHtml(trimmed)}" alt="" style="max-width: 100%" />`);
@@ -1090,7 +1092,7 @@ export const EmailBodyEditor = forwardRef<EmailBodyEditorHandle, Props>(function
           />
         ) : null}
         <span className="ml-auto hidden text-xs font-bold text-phx-ink-faint xl:block">
-          Write here like Gmail - check the Preview for the exact employee view.
+          Write here as in Gmail. The Preview shows exactly what the employee sees.
         </span>
       </div>
       {inTable && tableShown ? (
@@ -1113,7 +1115,7 @@ export const EmailBodyEditor = forwardRef<EmailBodyEditorHandle, Props>(function
       <div
         className="phx-email-editor min-h-[320px] w-full bg-white px-5 py-4 text-phx-lg leading-[1.75] text-[#111827] outline-none"
         contentEditable
-        data-placeholder="Write the email message here..."
+        data-placeholder="Write the email message here"
         onBlur={rememberSelection}
         onDragOver={(event) => event.preventDefault()}
         onDrop={handleDrop}

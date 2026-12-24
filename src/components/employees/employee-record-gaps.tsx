@@ -83,7 +83,7 @@ export function EmployeeRecordGaps({ canEdit, canOpenBankLetter, data, error }: 
     if (!canEdit) return null;
     return (
       <a
-        className="inline-block text-phx-xs font-bold text-phx-accent hover:underline"
+        className="inline-block text-phx-xs font-bold text-phx-accent-press hover:underline"
         href={recordGapRecordHref(pathname, row.hrId)}
       >
         Open record

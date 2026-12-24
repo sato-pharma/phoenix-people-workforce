@@ -8,6 +8,7 @@ import { assertPermission, resolveNavigationMode } from "@/lib/auth/permissions"
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
 import { loadCustomerSales } from "@/lib/sales/customer-directory";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 export const dynamic = "force-dynamic";
 
@@ -142,7 +143,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
               {detail.lines.map((line, index) => (
                 <tr className="align-top text-slate-600" key={`${line.invoicePeriod}:${line.productCode}:${index}`}>
                   <td className="min-w-0 break-words px-3 py-2.5">
-                    <p>{line.invoicePeriod ?? "—"}</p>
+                    <p>{line.invoicePeriod ? periodShortLabel(line.invoicePeriod) : "—"}</p>
                     {line.brickId ? <p className="text-xs text-slate-500">{line.brickId}</p> : null}
                   </td>
                   <td className="min-w-0 break-words px-3 py-2.5">

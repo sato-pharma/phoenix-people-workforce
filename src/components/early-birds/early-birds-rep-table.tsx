@@ -105,7 +105,7 @@ export function EarlyBirdsRepTable({
       <SectionHead
         title="Every rep, in detail"
         right={
-          <span className="text-phx-2xs font-bold uppercase tracking-widest text-slate-400">
+          <span className="text-phx-2xs font-bold uppercase tracking-widest text-slate-300">
             {scores.length} rows
           </span>
         }
@@ -123,7 +123,7 @@ export function EarlyBirdsRepTable({
                       here) and the source badge is square, per the square-edge golden rule; it
                       carried `rounded` from the day it shipped. */}
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="shrink-0 text-phx-xs font-black text-slate-400">{index + 1}</span>
+                    <span className="shrink-0 text-phx-xs font-black text-slate-500">{index + 1}</span>
                     <p className="min-w-0 flex-1 break-words text-sm font-bold text-slate-900">
                       <EarlyBirdsRepLink
                         active={score.hrIdKey === openRepHrIdKey}
@@ -159,7 +159,7 @@ export function EarlyBirdsRepTable({
                       ["Points", score.eligible ? formatPoints(score.totalScore) : "—"],
                     ].map(([label, value]) => (
                       <div key={label} className="min-w-0 border border-slate-200 px-2 py-1.5">
-                        <p className="break-words text-phx-3xs font-black uppercase tracking-wider text-slate-400">{label}</p>
+                        <p className="break-words text-phx-3xs font-black uppercase tracking-wider text-slate-500">{label}</p>
                         <p className="break-words text-xs font-bold tabular-nums text-slate-900">{value}</p>
                       </div>
                     ))}
@@ -208,7 +208,7 @@ export function EarlyBirdsRepTable({
                   const badge = startBadge(score);
                   return (
                     <tr key={score.hrIdKey} className="bg-white hover:bg-slate-50">
-                      <td className={`${TD} font-black text-slate-400`}>{index + 1}</td>
+                      <td className={`${TD} font-black text-slate-500`}>{index + 1}</td>
                       <td className={TD}>
                         <p className="break-words text-xs font-bold text-slate-900">
                           <EarlyBirdsRepLink
@@ -219,7 +219,7 @@ export function EarlyBirdsRepTable({
                           />
                         </p>
                         <p
-                          className="break-words text-phx-3xs font-semibold uppercase tracking-wide text-slate-400"
+                          className="break-words text-phx-3xs font-semibold uppercase tracking-wide text-slate-500"
                           dir="auto"
                         >
                           {profile?.areaName ?? "—"}
@@ -249,7 +249,7 @@ export function EarlyBirdsRepTable({
                       </td>
                       <td className={TD}>
                         <p className="break-words font-bold tabular-nums text-slate-900">{score.totalVisits}</p>
-                        <p className="break-words text-phx-3xs font-semibold text-slate-400">
+                        <p className="break-words text-phx-3xs font-semibold text-slate-500">
                           {/* Three buckets that sum to totalVisits: the credited Regular figure is
                               regularVisitsWithCheckin, never the raw total, so this line never
                               overstates what earned Regular score. */}
@@ -264,7 +264,7 @@ export function EarlyBirdsRepTable({
                       <td className={`${TD} tabular-nums`}>
                         {phoenixBoard ? startDays(score) : score.gpsVerifiedDays}/{score.daysWithSubmission}
                         {score.gpsShare !== null && !score.phoenixClock && (
-                          <span className="ml-1 text-slate-400">({formatPercent(score.gpsShare)})</span>
+                          <span className="ml-1 text-slate-500">({formatPercent(score.gpsShare)})</span>
                         )}
                       </td>
                       <td className={`${TD} tabular-nums`}>{score.dailyWins}</td>

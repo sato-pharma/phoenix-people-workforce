@@ -203,19 +203,19 @@ function ListTable({ caption, rateHeading, rows }: { caption: string; rateHeadin
           </th>
           <th className={TH} scope="col">
             Call rate
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
               {rateHeading}
             </span>
           </th>
           <th className={TH} scope="col">
             Coverage
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
               Seen at least once ÷ their list
             </span>
           </th>
           <th className={TH} scope="col">
             Frequency
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
               Met the grade&apos;s own norm
             </span>
           </th>

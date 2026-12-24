@@ -46,7 +46,7 @@ function compactEgp(value: number) {
 }
 
 function formatKm(value: number) {
-  return `${Math.round(Number.isFinite(value) ? value : 0).toLocaleString()} km`;
+  return `${Math.round(Number.isFinite(value) ? value : 0).toLocaleString("en-US")} km`;
 }
 
 function formatDate(value: string | null | undefined) {
@@ -121,7 +121,7 @@ function TrendTooltip({
         <p key={p.name} className="text-slate-600">
           {p.name === "trips" ? "Trips" : "Expenses"}:{" "}
           <span className="font-medium" style={{ color: p.color }}>
-            {p.name === "trips" ? Number(p.value).toLocaleString() : egp(Number(p.value))}
+            {p.name === "trips" ? Number(p.value).toLocaleString("en-US") : egp(Number(p.value))}
           </span>
         </p>
       ))}
@@ -172,12 +172,12 @@ export function NsmTeamExpensesDashboard({
     {
       label: "Approved Amount",
       value: egp(data.summary.approvedAmount),
-      helper: `${data.summary.approvedTrips.toLocaleString()} approved trips`,
+      helper: `${data.summary.approvedTrips.toLocaleString("en-US")} approved trips`,
     },
     {
       label: "Pending Amount",
       value: egp(data.summary.pendingAmount),
-      helper: `${data.summary.pendingTrips.toLocaleString()} pending trips`,
+      helper: `${data.summary.pendingTrips.toLocaleString("en-US")} pending trips`,
     },
     {
       label: "Avg Cost / Trip",
@@ -196,14 +196,14 @@ export function NsmTeamExpensesDashboard({
               className={`min-w-0 border-l-2 ${statBorders[stat.label] ?? "border-l-slate-300"} bg-white px-3 py-3 sm:px-4 sm:py-4`}
               key={stat.label}
             >
-              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                 {stat.label}
               </p>
               <p className="mt-1.5 break-words text-lg font-bold text-slate-900 sm:text-xl">
                 {stat.value}
               </p>
               {stat.helper ? (
-                <p className="mt-1 text-phx-xs font-medium text-slate-400">{stat.helper}</p>
+                <p className="mt-1 text-phx-xs font-medium text-slate-500">{stat.helper}</p>
               ) : null}
             </div>
           ))}
@@ -228,13 +228,13 @@ export function NsmTeamExpensesDashboard({
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis
                     dataKey="month"
-                    tick={{ fontSize: 10, fill: "#94a3b8" }}
+                    tick={{ fontSize: 10, fill: "#64748B" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     yAxisId="expenses"
-                    tick={{ fontSize: 10, fill: "#94a3b8" }}
+                    tick={{ fontSize: 10, fill: "#64748B" }}
                     tickFormatter={(value) => compactEgp(Number(value))}
                     axisLine={false}
                     tickLine={false}
@@ -243,7 +243,7 @@ export function NsmTeamExpensesDashboard({
                   <YAxis
                     yAxisId="trips"
                     orientation="right"
-                    tick={{ fontSize: 10, fill: "#94a3b8" }}
+                    tick={{ fontSize: 10, fill: "#64748B" }}
                     axisLine={false}
                     tickLine={false}
                     width={28}
@@ -287,7 +287,7 @@ export function NsmTeamExpensesDashboard({
                 >
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis
-                    tick={{ fontSize: 10, fill: "#94a3b8" }}
+                    tick={{ fontSize: 10, fill: "#64748B" }}
                     tickFormatter={(value) => compactEgp(Number(value))}
                     type="number"
                     axisLine={false}
@@ -342,7 +342,7 @@ export function NsmTeamExpensesDashboard({
                       <p className="break-words text-sm font-semibold leading-tight text-slate-900">
                         {formatEmployeeDisplayName(dsm.name)}
                       </p>
-                      <p className="mt-0.5 break-words text-phx-sm text-slate-400">
+                      <p className="mt-0.5 break-words text-phx-sm text-slate-500">
                         {dsm.lineName}
                       </p>
                     </div>
@@ -410,18 +410,18 @@ export function NsmTeamExpensesDashboard({
                 <tr key={dsm.hrId} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
                   <td className="min-w-0 py-2.5 px-3 border-r border-slate-100">
                     <p className="break-words font-medium leading-tight text-slate-900">{formatEmployeeDisplayName(dsm.name)}</p>
-                    {dsm.lineName ? <p className="break-words text-phx-sm text-slate-400">{dsm.lineName}</p> : null}
+                    {dsm.lineName ? <p className="break-words text-phx-sm text-slate-500">{dsm.lineName}</p> : null}
                   </td>
                   <td className="py-2.5 px-3 text-right border-r border-slate-100 text-slate-700">
-                    {dsm.totalTrips.toLocaleString()}
+                    {dsm.totalTrips.toLocaleString("en-US")}
                   </td>
                   <td className="py-2.5 px-3 text-right border-r border-slate-100">
                     <p className="font-medium text-slate-900">{egp(dsm.approvedAmount)}</p>
-                    <p className="text-phx-sm text-slate-400">{dsm.approvedTrips} trips</p>
+                    <p className="text-phx-sm text-slate-500">{dsm.approvedTrips} trips</p>
                   </td>
                   <td className="py-2.5 px-3 text-right border-r border-slate-100">
                     <p className="font-medium text-slate-900">{egp(dsm.pendingAmount)}</p>
-                    <p className="text-phx-sm text-slate-400">{dsm.pendingTrips} trips</p>
+                    <p className="text-phx-sm text-slate-500">{dsm.pendingTrips} trips</p>
                   </td>
                   <td className="py-2.5 px-3 text-right border-r border-slate-100 text-slate-700">
                     {formatKm(dsm.totalDistance)}
@@ -471,7 +471,7 @@ export function NsmTeamExpensesDashboard({
                       <p className="break-words text-sm font-semibold leading-tight text-slate-900">
                         {expense.dsmName}
                       </p>
-                      <p className="mt-0.5 text-phx-sm text-slate-400">
+                      <p className="mt-0.5 text-phx-sm text-slate-500">
                         {formatDate(expense.date)}{expense.tripId ? ` · Trip #${expense.tripId}` : ""}
                       </p>
                     </div>
@@ -495,7 +495,7 @@ export function NsmTeamExpensesDashboard({
                     </span>
                   </div>
 
-                  <p className="mt-1.5 break-words text-phx-sm text-slate-400">
+                  <p className="mt-1.5 break-words text-phx-sm text-slate-500">
                     {formatRoute(expense.from, expense.to)}
                   </p>
                 </div>

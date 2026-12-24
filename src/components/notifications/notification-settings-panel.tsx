@@ -9,6 +9,7 @@ import { onesignalAppId, pushUnsupportedMessage, requestOneSignalPermission } fr
 // The one connect path — Phoenix CRM's "Get Phoenix CRM messages on Telegram" card goes through it too.
 import { openTelegramConnectInsidePress, telegramActionErrorMessage } from "@/components/notifications/telegram-connect";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type NotificationSettings = {
@@ -362,7 +363,7 @@ export function NotificationSettingsPanel() {
             type="button"
           >
             <Send className="h-4 w-4" />
-            Test Push
+            Test push
           </button>
         ) : null}
       </div>
@@ -379,7 +380,7 @@ export function NotificationSettingsPanel() {
         <div className="mt-3 rounded border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-medium text-orange-800">
           <p className="break-all">Telegram link: {connectLink}</p>
           <p className="mt-1 font-semibold">
-            This personal link can be used once and expires {connectExpiresAt ? `at ${new Date(connectExpiresAt).toLocaleTimeString()}` : "in 15 minutes"}. Press START in the bot to finish connecting.
+            This personal link can be used once and expires {connectExpiresAt ? `at ${cairoDateTime12h(connectExpiresAt)}` : "in 15 minutes"}. Press START in the bot to finish connecting.
           </p>
           <button
             className="mt-2 inline-flex items-center gap-2 rounded border border-orange-300 bg-white px-2.5 py-1 text-xs font-bold text-orange-800 disabled:opacity-60"

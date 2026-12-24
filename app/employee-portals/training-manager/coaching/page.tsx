@@ -66,7 +66,7 @@ export default async function TrainingManagerCoachingDashboardPage() {
   if (!normalizeHrId(access.hrId)) {
     return (
       <EmployeePortalEmptyState
-        message="This Training Manager account needs a linked HR_ID before coaching analytics can be loaded."
+        message="This Training Manager account needs a linked HR ID before coaching analytics can be loaded."
         title="Training Manager Profile Unlinked"
       />
     );

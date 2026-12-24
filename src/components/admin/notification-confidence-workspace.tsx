@@ -16,6 +16,8 @@ import {
   phxFieldClassName,
 } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
+import { humanizeCode } from "@/lib/format/code-label";
 
 type AdminConfidenceCheck = {
   detail: string;
@@ -51,10 +53,15 @@ const CHECK_LABELS: Record<string, string> = {
   recipient_validity: "Recipient validity",
 };
 
+/** "Private calendar · Explanation accepted": the module and the kind of email, in words. */
+function emailKind(review: AdminNotificationSendReview): string {
+  return [humanizeCode(review.module), humanizeCode(review.eventType)].filter(Boolean).join(" · ") || "Kind not recorded";
+}
+
 function formatWhen(iso: string) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Cairo" }).format(date);
+  return cairoDayMonthTime12h(iso);
 }
 
 function statusTone(status: AdminNotificationSendReview["status"]) {
@@ -132,8 +139,8 @@ function ReviewRow({ review, onDecided }: { review: AdminNotificationSendReview;
         <span className={`whitespace-nowrap px-2 py-0.5 text-phx-sm font-black uppercase tracking-[0.1em] ${confidenceTone(review.confidencePercent)}`}>
           {review.confidencePercent}% confidence
         </span>
-        <span className="whitespace-nowrap bg-slate-100 px-2 py-0.5 text-phx-xs font-semibold text-slate-700">
-          {review.module ?? "unknown"} / {review.eventType ?? "unknown"}
+        <span className="min-w-0 break-words bg-slate-100 px-2 py-0.5 text-phx-xs font-semibold text-slate-700">
+          {emailKind(review)}
         </span>
         <span className="whitespace-nowrap font-mono text-phx-xs text-slate-500">{formatWhen(review.createdAt)}</span>
         {/* How long this has waited. A hold has no clock and nothing chases it, so the age is the
@@ -206,15 +213,15 @@ function RecentRow({ review }: { review: AdminNotificationSendReview }) {
     <div className="px-4 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`whitespace-nowrap px-2 py-0.5 text-phx-sm font-black uppercase tracking-[0.1em] ${statusTone(review.status)}`}>
-          {review.status.replace("_", " ")}
+          {humanizeCode(review.status)}
         </span>
         <span className={`text-phx-xs font-black ${confidenceTone(review.confidencePercent)}`}>{review.confidencePercent}%</span>
-        <span className="whitespace-nowrap bg-slate-100 px-2 py-0.5 text-phx-xs font-semibold text-slate-700">
-          {review.module ?? "unknown"} / {review.eventType ?? "unknown"}
+        <span className="min-w-0 break-words bg-slate-100 px-2 py-0.5 text-phx-xs font-semibold text-slate-700">
+          {emailKind(review)}
         </span>
-        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-800">{review.subject}</span>
+        <span className="min-w-0 flex-1 break-words text-xs font-semibold text-slate-800">{review.subject}</span>
         <span className="whitespace-nowrap font-mono text-phx-xs text-slate-500">{formatWhen(review.createdAt)}</span>
-        <button className="text-slate-400 hover:text-slate-700" onClick={() => setExpanded((value) => !value)} type="button">
+        <button aria-label={expanded ? "Hide the details" : "Show the details"} title={expanded ? "Hide the details" : "Show the details"} className="text-slate-400 hover:text-slate-700" onClick={() => setExpanded((value) => !value)} type="button">
           {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </button>
       </div>
@@ -265,15 +272,15 @@ export function NotificationConfidenceWorkspace({
     <section className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="border border-slate-200 bg-white p-4">
-          <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-400">Recorded sends</p>
+          <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">Recorded sends</p>
           <p className="mt-1 text-2xl font-black text-slate-900">{stats.total}</p>
         </div>
         <div className="border border-slate-200 bg-white p-4">
-          <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-400">Avg. confidence</p>
+          <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">Avg. confidence</p>
           <p className={`mt-1 text-2xl font-black ${confidenceTone(stats.avgConfidence)}`}>{stats.avgConfidence}%</p>
         </div>
         <div className="border border-slate-200 bg-white p-4">
-          <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-400">Held (in this list)</p>
+          <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">Held (in this list)</p>
           <p className="mt-1 text-2xl font-black text-red-700">{stats.held}</p>
         </div>
       </div>
@@ -305,7 +312,7 @@ export function NotificationConfidenceWorkspace({
         {pending.length === 0 ? (
           <div className="p-10 text-center">
             <p className="text-sm font-bold text-slate-500">Nothing is being held right now.</p>
-            <p className="mt-1 text-phx-sm text-slate-400">
+            <p className="mt-1 text-phx-sm text-slate-500">
               A held notification waits for a decision indefinitely — it never expires and nothing
               chases it, so this queue is only empty when it has genuinely been cleared.
             </p>

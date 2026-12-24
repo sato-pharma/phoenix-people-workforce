@@ -123,7 +123,7 @@ export function runPhoenixCrmFarVisitHoldFiltersTests() {
   {
     const page = readFileSync("app/(admin)/admin/phoenix-crm/far-visit-holds/page.tsx", "utf8");
     assert.match(page, /const shown = filterFarVisitHolds\(holds, filter\);/, "the page narrows its own rows through the rule");
-    assert.equal((page.match(/\{shown\.map\(\(entry\) => \(/g) ?? []).length, 2, "🔴 the desktop table AND the phone cards both draw the filtered rows");
+    assert.equal((page.match(/rows=\{shown\.map\(\(entry\) => \(\{\s+card: \(/g) ?? []).length, 1, "🔴 the desktop table AND the phone cards both draw the filtered rows, from one list of rows");
     assert.doesNotMatch(page, /\[\.\.\.waiting, \.\.\.decided\]\.map/, "no list still draws the whole queue");
     assert.match(page, /value=\{attempts\.length\}/, "the cards still count every attempt");
     assert.doesNotMatch(page, /name="status"/, "🔴 no status to choose: every attempt is refused (owner, 9 Dec 2026)");

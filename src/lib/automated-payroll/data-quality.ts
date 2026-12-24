@@ -4,6 +4,7 @@ import { usableInsuranceWage } from "@/lib/payroll/statutory/insurance-wages.ts"
 
 import type { PopulationMember } from "./recommend.ts";
 import type { DraftRow } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Pay-determining data that is missing or ambiguous, per employee, for one run.
@@ -211,5 +212,5 @@ export function describePayrollDataQuality(report: PayrollDataQualityReport): st
     .slice(0, 5)
     .map((row) => `${row.fullName} (${row.hrId}): ${row.issues.map((issue) => PAYROLL_DATA_ISSUE_LABELS[issue]).join("; ")}`);
   const more = report.total > 5 ? ` …and ${report.total - 5} more.` : "";
-  return `${report.total} employee(s) have missing payroll data. ${sample.join(" | ")}${more}`;
+  return `${report.total} ${plural(report.total, "employee")} ${report.total === 1 ? "has" : "have"} missing payroll data. ${sample.join(" | ")}${more}`;
 }

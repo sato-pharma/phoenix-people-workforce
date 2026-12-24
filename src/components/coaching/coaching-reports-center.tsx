@@ -128,7 +128,7 @@ const monthOptions = Array.from({ length: 12 }, (_, index) => ({
 function formatDate(value: string | null | undefined) {
   // Parse + format both in local time via the shared helper so the literal
   // date-only value never shifts a day on non-UTC clients (e.g. Cairo browsers).
-  return formatDateOnly(value, "en-US", { day: "2-digit", month: "short", year: "numeric" }, "Not set");
+  return formatDateOnly(value, "en-GB", { day: "2-digit", month: "short", year: "numeric" }, "Not set");
 }
 
 function formatPercent(value: number | string | null | undefined) {
@@ -491,7 +491,7 @@ export function CoachingReportsCenter({
               type="button"
             >
               {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-              Apply Filters
+              Apply filters
             </button>
             <button
               className="inline-flex items-center justify-center gap-2 rounded-full border border-phx-line-strong bg-white px-5 py-2.5 text-sm font-black text-phx-ink shadow-sm transition hover:border-phx-accent/50 hover:text-phx-accent disabled:cursor-not-allowed disabled:opacity-60"
@@ -512,7 +512,7 @@ export function CoachingReportsCenter({
       <Card className={cn(adminPanelClassName, "overflow-hidden p-0")}>
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-phx-line px-5 py-4 sm:px-6">
           <div>
-            <p className="text-phx-xs font-black uppercase tracking-[0.18em] text-phx-accent">Reports</p>
+            <p className="text-phx-xs font-black uppercase tracking-[0.18em] text-phx-accent-press">Reports</p>
             <h2 className="mt-1 text-xl font-black tracking-[-0.03em] text-phx-ink">
               Coaching reports center
             </h2>

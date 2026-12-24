@@ -151,7 +151,7 @@ export function SupportBotAllChatsView({
                     <span className={cn("min-w-0 flex-1 break-words text-[12px] leading-snug", unread ? "text-phx-ink-2" : "text-phx-ink-soft")} dir="auto">
                       {chat.lastMessagePreview ?? ""}
                     </span>
-                    {unread ? <span className="min-w-[1.375rem] shrink-0 bg-phx-accent px-1.5 py-[3px] text-center text-[11px] font-black leading-none tabular-nums text-white">{chat.unread}</span> : null}
+                    {unread ? <span className="min-w-[1.375rem] shrink-0 bg-orange-600 px-1.5 py-[3px] text-center text-[11px] font-black leading-none tabular-nums text-white">{chat.unread}</span> : null}
                   </span>
                   <span className="text-[11px] tabular-nums text-phx-ink-faint">{chat.lastMessageAtText ?? ""}</span>
                 </button>

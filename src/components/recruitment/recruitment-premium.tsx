@@ -229,7 +229,7 @@ export function RecruitmentTabBar<K extends string>({
             type="button"
           >
             {tab.icon ? (
-              <span aria-hidden="true" className={selected ? "text-orange-600" : "text-slate-400"}>
+              <span aria-hidden="true" className={selected ? "text-orange-600" : "text-slate-500"}>
                 {tab.icon}
               </span>
             ) : null}

@@ -319,7 +319,7 @@ export function CvLookupSearch() {
           </form>
 
           <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Match by">
-            <span className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Match by</span>
+            <span className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Match by</span>
             <div className="flex">
               {SEARCH_MODES.map((option) => (
                 <button
@@ -350,7 +350,7 @@ export function CvLookupSearch() {
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Searches</span>
+            <span className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Searches</span>
             {SEARCHABLE_FIELDS.map((field) => (
               <span
                 className={`border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-phx-2xs font-bold text-slate-600 ${adminChipDepthClassName}`}

@@ -1527,7 +1527,7 @@ async function runSignInLandingCases(): Promise<void> {
     notices: [],
     webdriver: false,
   }, [secret]);
-  assert.match(some, /made 1 request\(s\): \[POST login\.turbify\.com\/.* -> 403\]/);
+  assert.match(some, /made 1 request: \[POST login\.turbify\.com\/.* -> 403\]/);
   assert.match(some, /hidden bot check from \[www\.google\.com\/recaptcha\]/);
   assert.ok(!some.includes(secret), "a measured line must pass through the secret redaction");
   assert.ok(!/automated/.test(some), "webdriver false must not be reported as automated");
@@ -1568,7 +1568,7 @@ async function runSignInLandingCases(): Promise<void> {
   assert.ok(!refusedText.includes("Signed in as"), "a refused login must never be reported as a sign-in that happened");
   assert.match(refusedText, /\(POST platform-api\.turbify\.com\/api\/idm\/user\/login\)/, "the refusing call is named");
   assert.match(refusedText, /PHOENIX_TURBIFY_ADMIN_PASSWORD/, "the administrator's refusal names where Phoenix holds the password");
-  assert.match(refusedText, /After the press the page made 6 request\(s\)/, "the measurement still follows the verdict");
+  assert.match(refusedText, /After the press the page made 6 requests/, "the measurement still follows the verdict");
   assert.ok(!refusedText.includes(secret), "the refusal never prints the password");
   assert.equal(
     describeSignInStall("the administrator", 30_000, { captcha: true, exchanges: measuredRefusal, notices: [] }, "url x", []).startsWith("Turbify showed"),

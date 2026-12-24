@@ -749,7 +749,7 @@ export function runAutomatedPayrollModuleDriftTests() {
   );
   assert.match(
     describeModuleDriftBlock(frozenReport),
-    /^1 figure\(s\) on this run no longer match .* is set to 0\.00 and the Deductions module now says 733\.33/,
+    /^1 figure on this run no longer match .* is set to 0\.00 and the Deductions module now says 733\.33/,
     "and the refusal counts and quotes the money, never the day count",
   );
   const afterTakingBoth = takeCurrentModuleFigures(moneyFrozenAtZero);

@@ -479,11 +479,11 @@ export function runVacationModuleTests() {
   assert.match(vacationReportSource, />To</);
   assert.match(vacationReportSource, /SortableHeader/);
   assert.match(vacationReportSource, /requestId: initialData\?\.filters\.requestId/);
-  assert.match(vacationReportSource, /Add Vacation/);
+  assert.match(vacationReportSource, /Add vacation/);
   // Owner, 2026-10-08: any leave is edited or deleted in the Leave Approvals hub, NEVER in this report.
   assert.doesNotMatch(
     vacationReportSource,
-    /Save Changes|deleteAdminRequest|startAdminEdit|method: adminMode === "edit"|Delete vacation request/,
+    /Save changes|deleteAdminRequest|startAdminEdit|method: adminMode === "edit"|Delete vacation request/,
     "the Vacation requests report must carry no Edit or Delete — they live on the request page in Leave Approvals",
   );
   const vacationAdminControlsSource = readFileSync(

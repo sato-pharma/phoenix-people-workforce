@@ -26,6 +26,7 @@
  * to be wrong here, because every number below it is right.
  */
 import { ceilDiv, ProductionPlanningInputError, QTY_SCALE, type PlanRequestMode } from "./rules";
+import { plural } from "@/lib/format/plural";
 
 /** The fixed geometry of one run, straight off the `prodplan_products` row. */
 export type RunGeometry = {
@@ -154,7 +155,7 @@ export function yieldForRuns(geometry: RunGeometry, runs: bigint, sampleUnits: b
   const sampleVolumeMl = sampleUnits * geometry.sampleUnitMl;
   if (sampleVolumeMl > totalVolumeMl) {
     throw new ProductionPlanningInputError(
-      `${sampleUnits} samples need more syrup than ${runs} run(s) make. Raise the run count or lower the samples.`,
+      `${sampleUnits} samples need more syrup than ${runs} ${plural(runs, "run")} make. Raise the run count or lower the samples.`,
       "sampleUnits",
     );
   }
@@ -222,7 +223,7 @@ export function resolveRunGeometry(geometry: RunGeometry, request: PlanRequest):
     // A sample in its own box takes a whole box out of the total, not one unit of it.
     if (geometry.sampleInOwnBox ? samples > request.requestedQty : samples > targetSets) {
       throw new ProductionPlanningInputError(
-        `${samples} samples do not fit inside an order of ${request.requestedQty} box(es). The samples come out of the total, not on top of it.`,
+        `${samples} samples do not fit inside an order of ${request.requestedQty} ${plural(request.requestedQty, "box", "boxes")}. The samples come out of the total, not on top of it.`,
         "sampleUnits",
       );
     }

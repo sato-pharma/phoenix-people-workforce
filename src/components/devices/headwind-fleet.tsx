@@ -35,7 +35,7 @@ import type { AssignableEmployee, DeviceStatus } from "@/lib/devices/types";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
-const MICRO_LABEL = "text-[9px] font-black uppercase tracking-[0.14em] text-slate-500";
+const MICRO_LABEL = "text-[10px] font-black uppercase tracking-[0.14em] text-slate-500";
 
 /**
  * Tailwind's `md` — the width where the desktop table shows and the phone cards hide. This project pins
@@ -88,11 +88,11 @@ const DANGER_ARMED = "border-rose-700 bg-rose-700 text-white hover:bg-rose-800";
 const FREE_ACTION =
   "inline-flex items-center gap-1.5 border border-emerald-600 bg-emerald-50 px-2.5 py-1.5 text-[12px] font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50";
 /** The little square "FREE" chip inside a screen-session button — colour is never the only signal. */
-const FREE_CHIP = "border border-emerald-600 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-emerald-800";
+const FREE_CHIP = "border border-emerald-600 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-emerald-800";
 /** An action whose wire name is not confirmed yet: greyed, with its own chip saying why. */
 const PENDING_ACTION =
   "inline-flex items-center gap-1.5 border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[12px] font-semibold text-slate-400";
-const PENDING_CHIP = "border border-slate-300 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-slate-500";
+const PENDING_CHIP = "border border-slate-300 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500";
 
 type FleetRow = {
   deviceNumber: string;

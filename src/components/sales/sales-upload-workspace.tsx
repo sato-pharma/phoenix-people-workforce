@@ -28,7 +28,10 @@ import { validationHeadline } from "@/lib/sales/upload-validation-headline";
 import { resolveVerificationStep } from "@/lib/sales/upload-verification-step";
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { periodProseLabel, periodShortLabel } from "@/lib/sales/periods";
 
 export type MapOption = { code: string; name: string };
 type Props = {
@@ -74,7 +77,7 @@ export type BulkSlotStatus = {
   needsReview: boolean;
 };
 export type MonthlyUploadHandle = {
-  /** Confirm & Upload. True when the file went in. */
+  /** Confirm and upload. True when the file went in. */
   commit: () => Promise<boolean>;
   /** Validate. */
   check: () => Promise<void>;
@@ -145,7 +148,7 @@ function Metric({ label, value, accent }: { label: string; value: string; accent
   return (
     <div className="bg-white px-3 py-2.5">
       <div className="text-phx-sm font-black uppercase tracking-wide text-phx-ink-faint">{label}</div>
-      <div className={cn("mt-0.5 text-sm font-black tabular-nums", accent ? "text-phx-accent" : "text-phx-ink")}>{value}</div>
+      <div className={cn("mt-0.5 text-sm font-black tabular-nums", accent ? "text-phx-accent-press" : "text-phx-ink")}>{value}</div>
     </div>
   );
 }
@@ -208,7 +211,7 @@ export function BreakdownTable({ title, headLabel, rows }: { title: string; head
 }
 
 // EPDA's two Sato books, from October: the sheet's figures beside what the rows store. It stays on the
-// screen after Confirm & Upload, so it is the receipt as well.
+// screen after Confirm and upload, so it is the receipt as well.
 function BonusDeductionTable({ lines }: { lines: EpdaDeductionLine[] }) {
   return (
     <div className="@container min-w-0 overflow-hidden rounded-[6px] border border-phx-line @min-[880px]:col-span-2">
@@ -316,7 +319,7 @@ async function postSalesUpload(endpoint: string, files: readonly File[], fields:
 
 function ProfileViewer({ summary }: { summary?: DistributorProfileSummary }) {
   if (!summary) {
-    return <AdminCallout tone="neutral"><span>No recognition profile for this distributor yet. Set one up in <Link className="font-semibold text-phx-accent underline" href="/sales/database-mapping">Master Data &amp; Profiles</Link>.</span></AdminCallout>;
+    return <AdminCallout tone="neutral"><span>No recognition profile for this distributor yet. Set one up in <Link className="font-semibold text-phx-accent-press underline" href="/sales/database-mapping">Master Data &amp; Profiles</Link>.</span></AdminCallout>;
   }
   const rows: { label: string; value: string[] }[] = [
     { label: "Product", value: summary.productColumns },
@@ -384,10 +387,10 @@ function ValidationPanel({ report, unmapped }: { report: ValidationReport; unmap
               <div className="flex items-start gap-2">
                 <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", st.iconClass)} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-phx-ink">{f.title}{f.count > 1 ? <span className="ml-1 font-mono text-xs text-phx-ink-soft">×{f.count.toLocaleString()}</span> : null}</p>
+                  <p className="text-sm font-bold text-phx-ink">{f.title}{f.count > 1 ? <span className="ml-1 font-mono text-xs text-phx-ink-soft">×{f.count.toLocaleString("en-US")}</span> : null}</p>
                   <p className="text-xs text-phx-ink-2">{f.detail}</p>
                   {f.fixHint ? <p className="mt-0.5 text-xs italic text-phx-ink-soft">{f.fixHint}</p> : null}
-                  {f.sampleRows.length > 0 ? <p className="mt-0.5 break-words font-mono text-phx-xs text-phx-ink-faint">rows: {f.sampleRows.map((row, i) => { const where = f.sampleRowLabels?.[i] ?? String(row); return f.sampleProducts?.[i] ? `${where} (${f.sampleProducts[i]})` : where; }).join(", ")}{f.count > f.sampleRows.length ? ` and ${(f.count - f.sampleRows.length).toLocaleString()} more` : ""}</p> : null}
+                  {f.sampleRows.length > 0 ? <p className="mt-0.5 break-words font-mono text-phx-xs text-phx-ink-faint">rows: {f.sampleRows.map((row, i) => { const where = f.sampleRowLabels?.[i] ?? String(row); return f.sampleProducts?.[i] ? `${where} (${f.sampleProducts[i]})` : where; }).join(", ")}{f.count > f.sampleRows.length ? ` and ${(f.count - f.sampleRows.length).toLocaleString("en-US")} more` : ""}</p> : null}
                 </div>
               </div>
             </li>
@@ -429,7 +432,7 @@ async function fetchAiProductAnswers(distributorCode: string, unknowns: { raw: s
     body: JSON.stringify({ distributorCode, kind: "product", unknowns }),
   });
   const payload = await readJson<{ success: boolean; data?: { suggestions: AiProductAnswer[] }; error?: string }>(res);
-  if (!payload.success) throw new Error(payload.error ?? "AI suggest failed.");
+  if (!payload.success) throw new Error(replyMessage(payload, "AI suggest failed."));
   return payload.data?.suggestions ?? [];
 }
 
@@ -493,16 +496,16 @@ function IgnoredItemsReview({ items, productOptions, distributorCode, onSaved, o
           body: JSON.stringify({ distributorCode, mappings }),
         });
         const payload = await readJson<{ success: boolean; error?: string }>(res);
-        if (!payload.success) { setErr(payload.error ?? "Save failed."); setBusy(false); return; }
+        if (!payload.success) { setErr(replyMessage(payload, "Save failed.")); setBusy(false); return; }
       }
       if (keepItems.length > 0) onIgnoresConfirmed(keepItems.map((i) => i.raw));
       if (includeItems.length > 0) {
         // Re-validate so the newly-mapped products drop out of the ignored list.
         onSaved();
       } else {
-        // All items kept as ignored — collapse the panel and let the user scroll to "Confirm & Upload".
+        // All items kept as ignored — collapse the panel and let the user scroll to "Confirm and upload".
         const kn = keepItems.length;
-        setDoneBanner(`${kn} product${kn === 1 ? "" : "s"} confirmed as ignored — scroll down to the "Confirm & Upload" button.`);
+        setDoneBanner(`${kn} product${kn === 1 ? "" : "s"} confirmed as ignored — scroll down to the "Confirm and upload" button.`);
       }
     } catch (e) {
       setErr(saveFailureMessage(e, "Failed."));
@@ -566,7 +569,7 @@ function IgnoredItemsReview({ items, productOptions, distributorCode, onSaved, o
                       <span><span className="font-mono text-xs font-semibold text-phx-ink">{item.raw}</span><span className="ml-1 text-phx-xs text-phx-ink-faint">no name in sheet</span></span>
                     )}
                   </td>
-                  <td className={cn(stackCell, "tabular-nums text-phx-ink-2 md:text-right")}><StackLabel>Rows</StackLabel>{item.count.toLocaleString()}</td>
+                  <td className={cn(stackCell, "tabular-nums text-phx-ink-2 md:text-right")}><StackLabel>Rows</StackLabel>{item.count.toLocaleString("en-US")}</td>
                   <td className={stackCell}>
                     <StackLabel>Your decision</StackLabel>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -710,7 +713,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
         body: JSON.stringify({ kind: type, unknowns: items.map((u) => ({ raw: u.raw, rawName: u.rawName })) }),
       });
       const payload = await readJson<{ success: boolean; data?: { suggestions: { raw: string; code: string }[] }; error?: string }>(res);
-      if (!payload.success) { setErr(payload.error ?? "AI suggest failed."); return; }
+      if (!payload.success) { setErr(replyMessage(payload, "AI suggest failed.")); return; }
       for (const s of payload.data?.suggestions ?? []) setCode(type, s.raw, s.code);
       setMsg(`AI pre-filled ${(payload.data?.suggestions ?? []).length} of ${items.length} — review, then save.`);
     } catch (e) {
@@ -785,7 +788,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
         body: JSON.stringify({ distributorCode, mappings: ready }),
       });
       const payload = await readJson<{ success: boolean; message?: string; error?: string; result?: { invalid: number; invalidEntries?: { raw: string; reason: string }[] } }>(res);
-      if (!payload.success) { setErr(payload.error ?? "Save failed."); return; }
+      if (!payload.success) { setErr(replyMessage(payload, "Save failed.")); return; }
       const invalid = payload.result?.invalidEntries ?? [];
       setMsg(invalid.length ? `${payload.message} Some couldn't be saved: ${invalid.map((e) => e.raw).join(", ")}.` : (payload.message ?? "Mappings saved."));
       onSaved(); // re-validate the same file so the mapped rows drop out and the upload can proceed
@@ -808,7 +811,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
               label="Customer fix template (XLSX)"
               rows={customerFixRows}
               sheetName="Customer Mapping"
-              subtitle={`${distributorCode} · ${customerFixRows.length} customer(s) · fill the Brick ID column (name / address / area are there to help), then import it at ${CUSTOMER_FIX_IMPORT}`}
+              subtitle={`${distributorCode} · ${customerFixRows.length} ${plural(customerFixRows.length, "customer")} · fill the Brick ID column (name / address / area are there to help), then import it at ${CUSTOMER_FIX_IMPORT}`}
               title={`Customer Fix Template — ${distributorCode}`}
             />
           ) : null}
@@ -864,7 +867,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
                     <tr className={cn(stackRow, "border-[#FFE8D6]")} key={k}>
                       <td className={cn(stackCell, "font-mono text-xs font-semibold text-phx-ink")}><StackLabel>Value in sheet</StackLabel>{u.raw || <span className="italic text-phx-ink-faint">(blank)</span>}</td>
                       <td className={cn(stackCell, "text-phx-ink-2")}><StackLabel>Name in sheet</StackLabel>{u.rawName || <span className="italic text-phx-ink-faint">—</span>}</td>
-                      <td className={cn(stackCell, "tabular-nums text-phx-ink-2 md:text-right")}><StackLabel>Rows</StackLabel>{u.count.toLocaleString()}</td>
+                      <td className={cn(stackCell, "tabular-nums text-phx-ink-2 md:text-right")}><StackLabel>Rows</StackLabel>{u.count.toLocaleString("en-US")}</td>
                       <td className={stackCell}>
                         <StackLabel>Map to {g.type === "product" ? "product" : "brick"}</StackLabel>
                         {excluded[k] ? (
@@ -1026,7 +1029,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
     ? "border border-amber-300 bg-white text-amber-800 hover:bg-amber-50"
     : verifyStep.panel === "unrecognized"
       ? "bg-phx-ink text-white hover:bg-[#1E293B]"
-      : "bg-phx-accent text-white hover:bg-[#EA6A0C]";
+      : "bg-orange-600 text-white hover:bg-orange-700";
   const confirmLabel = verifyStep.panel === "mismatch"
     ? `Yes, this is the ${distributorCode} sheet — continue`
     : verifyStep.panel === "unrecognized"
@@ -1056,7 +1059,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
       // A multi-month sheet is left blank: picking the month is the operator's choice.
       const detectedPeriod = periodToAutoFill(payload.data, period);
       if (detectedPeriod) applyAutoDetectedPeriod(detectedPeriod);
-      if (!payload.success) setError(payload.error ?? "Validation failed.");
+      if (!payload.success) setError(replyMessage(payload, "Validation failed."));
     } catch (e) { setError(readFailureMessage(e, "Validation failed.")); }
     finally { setBusy(null); analyzingRef.current = false; }
   }
@@ -1071,7 +1074,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
       const res = await postSalesUpload("/api/sales/sales-upload/commit", files, { distributorCode, period });
       const payload = await readJson<CommitResponse>(res);
       setCommitted(payload);
-      if (!payload.success) setError(payload.error ?? "Import failed.");
+      if (!payload.success) setError(replyMessage(payload, "Import failed."));
       else onUploaded?.();
       return payload.success;
     } catch (e) { setError(saveFailureMessage(e, "Import failed.")); return false; }
@@ -1080,7 +1083,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
 
   const rec = analysis?.success ? (analysis.reconciliation ?? null) : null;
 
-  // Bulk mode: expose the SAME commit() this component's own "Confirm & Upload" button calls, so the
+  // Bulk mode: expose the SAME commit() this component's own "Confirm and upload" button calls, so the
   // bulk grid's "Confirm & Import All" can trigger it externally without duplicating commit logic.
   // "All files together" also starts the check from outside, and answers the ignored products there.
   useImperativeHandle(ref, () => ({
@@ -1135,8 +1138,8 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
             </select>
           </div>
         </div>
-        <Button className="h-9 gap-2 bg-[#0B0B0B] font-black text-white hover:bg-phx-accent" disabled={!hasProfile || busy !== null} onClick={() => fileRef.current?.click()} type="button">
-          <FileText className="h-4 w-4" />{files.length > 1 ? `${files.length} sheets chosen` : file ? file.name.slice(0, 28) : "Choose raw sheet(s)"}
+        <Button className="h-auto min-h-9 max-w-full gap-2 bg-[#0B0B0B] font-black text-white hover:bg-phx-accent" disabled={!hasProfile || busy !== null} onClick={() => fileRef.current?.click()} type="button">
+          <FileText className="h-4 w-4 shrink-0" /><span className="min-w-0 break-all text-left">{files.length > 1 ? `${files.length} sheets chosen` : file ? file.name : "Choose raw sheets"}</span>
         </Button>
         <input
           accept=".xlsx"
@@ -1236,7 +1239,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
               ))}
             </ul>
           ) : null}
-          <p className="mt-1 text-xs">Do not rename or remove the template&apos;s required columns. Fix the header(s) above, then re-validate.</p>
+          <p className="mt-1 text-xs">Do not rename or remove the template&apos;s required columns. Fix the headers above, then re-validate.</p>
           {analysis.fingerprintWarning ? <p className="mt-1 text-xs">Tip: this looks more like {analysis.fingerprintWarning.likelyName} ({analysis.fingerprintWarning.likelyCode}). Did you pick the right distributor?</p> : null}
           {analysis.aiExplanation?.aiUsed && (analysis.aiExplanation.summary || analysis.aiExplanation.suggestions.length > 0) ? (
             <div className="mt-2 rounded-[6px] border border-[#F59E0B]/40 bg-amber-50/60 px-3 py-2">
@@ -1279,7 +1282,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
                 screen showed a Qty smaller than the sheet's with nothing to explain the difference. */}
             {(rec.freeGoodsQty ?? 0) > 0 ? (
               <AdminCallout tone="neutral"><div>
-                <p className="font-semibold">{num(rec.freeGoodsQty ?? 0)} unit(s) on {num(rec.rowsFreeGoods ?? 0)} row(s) are free goods — excluded from sales, not lost.</p>
+                <p className="font-semibold">{num(rec.freeGoodsQty ?? 0)} {plural(rec.freeGoodsQty ?? 0, "unit")} on {num(rec.rowsFreeGoods ?? 0)} {plural(rec.rowsFreeGoods ?? 0, "row is", "rows are")} free goods — excluded from sales, not lost.</p>
                 <p className="text-xs">The sheet flags these rows as free goods, and no distributor&apos;s bonus is ever counted as sales. They are listed in the <b>Bonus</b> column of <b>By product</b> below, so Qty + Bonus there equals the quantity in your file.</p>
               </div></AdminCallout>
             ) : null}
@@ -1305,7 +1308,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
             {productUnknowns > 0 ? (
               <div className="space-y-2">
                 <AdminCallout tone="warning"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><div>
-                  <p className="font-semibold">{productUnknowns} unrecognized product(s) — {num(rec.rowsBlocked)} row(s) will be skipped unless you map them.</p>
+                  <p className="font-semibold">{productUnknowns} unrecognized {plural(productUnknowns, "product")} — {num(rec.rowsBlocked)} {plural(rec.rowsBlocked, "row")} will be skipped unless you map them.</p>
                   <p className="text-xs">This does <b>not</b> block the upload. If any of these are our products, map them inline below and re-validate to include them. If they are not ours, leave them — those rows are skipped and you can still confirm the upload as-is.</p>
                 </div></AdminCallout>
                 <UnmappedList aiEnabled={aiEnabled} brickOptions={brickOptions} customers={[]} distributorCode={distributorCode} onSaved={() => void analyze()} productOptions={productOptions} products={analysis.data?.unknownProducts ?? []} territories={[]} />
@@ -1328,24 +1331,24 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
             </TotalsGrid>
           ) : null}
 
-          {/* Step 3 — Confirm & Upload (one button for every distributor on "All files together") */}
+          {/* Step 3 — Confirm and upload (one button for every distributor on "All files together") */}
           {given ? null : <div className="border-t border-phx-line px-4 py-4">
-            <div className="mb-3"><StepBadge active label="Confirm & Upload" n={3} /></div>
+            <div className="mb-3"><StepBadge active label="Confirm and upload" n={3} /></div>
             {committed?.success ? (
               <div className="flex items-center gap-2 rounded-[6px] border border-emerald-200 bg-emerald-50 px-4 py-3">
                 <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
                 <div>
                   <p className="text-sm font-black text-emerald-700">{committed.message}</p>
-                  <p className="mt-0.5 text-xs font-medium text-emerald-600">Any earlier upload for {committed.batches && committed.batches.length > 1 ? committed.batches.map((b) => b.period).join(", ") : committed.period} was replaced — no double count.</p>
+                  <p className="mt-0.5 text-xs font-medium text-emerald-600">Any earlier upload for {committed.batches && committed.batches.length > 1 ? committed.batches.map((b) => periodShortLabel(b.period)).join(", ") : periodShortLabel(committed.period)} was replaced — no double count.</p>
                 </div>
               </div>
             ) : canImport ? (
               <div className="flex flex-wrap items-center gap-3">
-                <button className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-phx-accent px-5 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:cursor-not-allowed disabled:bg-phx-line-strong" disabled={busy !== null} onClick={() => void commit()} type="button">
+                <button className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-orange-600 px-5 text-sm font-black text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:bg-phx-line-strong" disabled={busy !== null} onClick={() => void commit()} type="button">
                   {busy === "commit" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                  {busy === "commit" ? "Uploading…" : "Confirm & Upload"}
+                  {busy === "commit" ? "Uploading…" : "Confirm and upload"}
                 </button>
-                <span className="text-xs font-medium text-phx-ink-soft">{productUnknowns > 0 ? `${num(rec.rowsBlocked)} unmapped product row(s) will be excluded — the rest will be stored.` : "Review the totals above, then confirm to store the data."}</span>
+                <span className="text-xs font-medium text-phx-ink-soft">{productUnknowns > 0 ? `${num(rec.rowsBlocked)} unmapped product ${plural(rec.rowsBlocked, "row")} will be excluded — the rest will be stored.` : "Review the totals above, then confirm to store the data."}</span>
               </div>
             ) : (
               <p className="text-xs font-semibold text-amber-700">{notReadyWords({ errorsInValidation: validationBlocks, ignoredToReview: ignoredUnreviewed, monthMissing, unmapped: blockerUnknowns })}</p>
@@ -1408,9 +1411,9 @@ function HealthDashboard({ distributorCode }: { distributorCode: string }) {
     <div className="flex flex-wrap items-center gap-2">
       {readiness ? <span className={cn("rounded-full border px-3 py-1 text-xs font-black", bandTone)}>{readiness.band} · {readiness.score}</span> : null}
       {certification ? <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-xs font-bold text-phx-ink-2">Cert: {certification}</span> : null}
-      {chip("Customers", health.customerMappings.toLocaleString())}
-      {chip("Products", health.productAliases.toLocaleString())}
-      {chip("Last monthly", health.lastMonthlyPeriod ?? "—")}
+      {chip("Customers", health.customerMappings.toLocaleString("en-US"))}
+      {chip("Products", health.productAliases.toLocaleString("en-US"))}
+      {chip("Last monthly", health.lastMonthlyPeriod ? periodProseLabel(health.lastMonthlyPeriod) : "—")}
       {health.lastWeeklyWeek ? chip("Last weekly", health.lastWeeklyWeek) : null}
     </div>
   );
@@ -1466,7 +1469,7 @@ export function SalesUploadWorkspace({ distributors, summaries, batches, product
           <div>
             <div className="flex items-center gap-2">
               <span aria-hidden className="h-2 w-2 rounded-full bg-phx-accent" />
-              <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent">Sales · One connected module</span>
+              <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Sales · One connected module</span>
             </div>
             <h1 className="mt-1 text-xl font-black text-phx-ink">Sales Upload</h1>
             <p className="mt-1 text-sm font-medium text-phx-ink-soft">

@@ -60,10 +60,10 @@ export function runEmployeePortalNavigationTests() {
     /@phoenix\.local|wa\.me\/20100000000/,
     "Request Support must not offer placeholder HR contacts; requests go through the tracked form.",
   );
-  assert.match(supportPageSource, /Loading\.\.\./);
+  assert.match(supportPageSource, /Loading…/);
   assert.match(layoutSource, /searchMatches/);
   assert.match(layoutSource, /navigateToSearchResult/);
-  assert.match(layoutSource, /Search portal pages\.\.\./);
+  assert.match(layoutSource, /Search portal pages/);
   assert.match(layoutSource, /timeZone: "Africa\/Cairo"/);
   assert.doesNotMatch(
     layoutSource,

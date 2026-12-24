@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { adminPanelDepthClassName } from "@/components/admin/admin-design-tokens";
 
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { filterQuery, phaseLabel, RECENT_DAYS, statusLabel, trialDateLabel, trialUrl, whoRunsItHere, type TrialFilters, type TrialRow } from "@/lib/clinical-trials/rules";
@@ -41,7 +42,7 @@ function Figures({ data, basePath }: Props) {
     { change: { ...base, recent: "changed" as const, status: "all" as const }, label: `Status changed in the last ${RECENT_DAYS} days`, value: board.figures.changed },
   ];
   return (
-    <div className="grid grid-cols-2 border-l border-t border-slate-200 bg-white @2xl:grid-cols-5">
+    <div className={cn("grid grid-cols-2 border-l border-t border-slate-200 bg-white @2xl:grid-cols-5", adminPanelDepthClassName)}>
       {cells.map((cell) => (
         <Link className="block border-b border-r border-slate-200 p-4 transition first:col-span-2 hover:bg-slate-50 @2xl:first:col-span-1" href={`${basePath}?${filterQuery(filters, cell.change)}`} key={cell.label}>
           <span className="block text-2xl font-black tabular-nums text-slate-900">{cell.value.toLocaleString("en-US")}</span>

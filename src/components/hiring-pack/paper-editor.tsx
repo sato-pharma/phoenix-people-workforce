@@ -101,6 +101,7 @@ import {
 } from "@/lib/hiring-pack/types";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { askConfirm } from "@/components/ui/ask";
 
 /**
  * Turn "type anywhere" on or off inside the framed document.
@@ -1102,8 +1103,9 @@ export function HiringPackPaperEditor({
 
   /** Delete every row for this document and version, back to exactly what the source measures. */
   const resetLayout = useCallback(async () => {
-    const sure = window.confirm(
+    const sure = await askConfirm(
       `Reset ${documentLabel} to its default layout? Every moved, hidden or added field on this document is removed.`,
+      { title: "Reset layout", confirmLabel: "Reset", tone: "danger" },
     );
     if (!sure) return;
     setLayoutBusy(true);
@@ -1145,13 +1147,14 @@ export function HiringPackPaperEditor({
   const carryLayoutForward = useCallback(async () => {
     const offer = carryOffer;
     if (!offer) return;
-    const sure = window.confirm(
+    const sure = await askConfirm(
       `Bring ${offer.fields} field${offer.fields === 1 ? "" : "s"} from ${offer.fromLabelEn} onto this version?
 
 ` +
         "Positions come across exactly as they were. If the artwork changed between the two " +
         "versions, check every box on the page afterwards — a coordinate that was right on the old " +
         "page can land somewhere else on the new one.",
+      { title: "Bring the layout forward", confirmLabel: "Bring it forward" },
     );
     if (!sure) return;
     setLayoutBusy(true);
@@ -2284,7 +2287,7 @@ export function HiringPackPaperEditor({
                   className={cn(
                     "flex-1 rounded-lg px-3 py-1.5 text-phx-2xs font-semibold",
                     layoutTab === tab
-                      ? "bg-phx-accent text-white"
+                      ? "bg-orange-600 text-white"
                       : "text-phx-ink-soft hover:bg-phx-accent/10",
                   )}
                   key={tab}
@@ -2323,11 +2326,12 @@ export function HiringPackPaperEditor({
                 loading={inventoryLoading}
                 onAddBox={armAddBox}
                 onDryRun={applyDryRun}
-                onDeleteRow={(row) => {
-                  const sure = window.confirm(
+                onDeleteRow={async (row) => {
+                  const sure = await askConfirm(
                     row.defaultKey
                       ? "Remove this override? It returns to its default position."
                       : "Delete this field?",
+                    { title: "Remove field", confirmLabel: "Remove", tone: "danger" },
                   );
                   if (sure) void deleteLayoutField(row.id);
                 }}
@@ -2504,10 +2508,11 @@ export function HiringPackPaperEditor({
                     <Button
                       className="ml-auto gap-1.5 text-red-600 hover:text-red-700"
                       disabled={layoutBusy}
-                      onClick={() => {
-                        const sure = window.confirm(
+                      onClick={async () => {
+                        const sure = await askConfirm(
                           `Remove the ${DOCUMENT_MARK_LABELS[row.source.mark].toLowerCase()} position? ` +
                             "The print dialog will stop offering it on this paper.",
+                          { title: "Remove position", confirmLabel: "Remove", tone: "danger" },
                         );
                         if (sure) void deleteLayoutField(row.id);
                       }}
@@ -2576,12 +2581,13 @@ export function HiringPackPaperEditor({
                     <Button
                       className="gap-2 text-red-600 hover:text-red-700"
                       disabled={signatureBusy}
-                      onClick={() => {
+                      onClick={async () => {
                         // Asked for by name, because this is not only a stored file: every paper
                         // that already carries the signature prints unsigned from here on, and
                         // nothing on those papers says so.
-                        const sure = window.confirm(
+                        const sure = await askConfirm(
                           "Remove the stored signature? Every paper it has been placed on will print unsigned.",
+                          { title: "Remove signature", confirmLabel: "Remove", tone: "danger" },
                         );
                         if (sure) void removeSignature();
                       }}
@@ -2647,11 +2653,12 @@ export function HiringPackPaperEditor({
                 onCancel={() => setLayoutSelection(null)}
                 onDelete={
                   layoutSelection.id
-                    ? () => {
-                        const sure = window.confirm(
+                    ? async () => {
+                        const sure = await askConfirm(
                           layoutSelection.defaultKey
                             ? "Remove this override? It returns to its default position."
                             : "Delete this field?",
+                          { title: "Remove field", confirmLabel: "Remove", tone: "danger" },
                         );
                         if (sure) void deleteLayoutField(layoutSelection.id!);
                       }

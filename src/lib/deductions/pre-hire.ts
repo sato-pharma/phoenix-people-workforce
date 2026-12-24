@@ -25,6 +25,7 @@
 import { daysForTickedDates, scaleDeductionAmountToKeptDates } from "./calculations.ts";
 import { compactDeductionsHrId } from "./candidate-key.ts";
 import type { DeductionsCandidate, DeductionsCandidateDraft } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 /** The hand-entered writer — its dates are placeholders, never worked days. */
 const MANUAL_SOURCE_SYSTEM = "manual_hr";
@@ -123,7 +124,7 @@ export function planPreHireRetirement(input: { rows: readonly PreHireRow[]; hire
       if (Number(row.rawValue) !== row.dates.length) {
         notNarrowable.push({
           id: row.id,
-          reason: `charges ${row.rawValue} day(s) over ${row.dates.length} date(s), so the days before ${hireDate} cannot be removed exactly`,
+          reason: `charges ${row.rawValue} day(s) over ${row.dates.length} ${plural(row.dates.length, "date")}, so the days before ${hireDate} cannot be removed exactly`,
         });
         continue;
       }

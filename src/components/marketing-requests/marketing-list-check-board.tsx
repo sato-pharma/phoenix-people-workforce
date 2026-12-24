@@ -10,8 +10,13 @@ import {
   adminSoftPanelClassName,
 } from "@/components/admin/admin-design-tokens";
 import { ListCheckTwoPhotos } from "@/components/marketing-requests/list-check-two-photos";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { cairoDateTime, utcDate } from "@/lib/format/cairo-datetime";
 import { visitsSinceThen, type ListCheckBoard, type ListCheckBoardRow, type ListCheckBreakdownRow } from "@/lib/marketing-requests/crm-list-check-board";
+
+const QUEUE_PAGE_SIZE = 10;
+const LIST_PAGE_SIZE = 50;
 
 const money = (value: number): string => `EGP ${Math.round(value).toLocaleString("en-US")}`;
 
@@ -164,6 +169,9 @@ export function MarketingListCheckBoard({ board }: { board: ListCheckBoard }) {
   const leftList = board.rows.filter((row) => row.state === "left_list");
   const queue = board.rows.filter((row) => row.open);
   const shown = filter ? board.rows.filter((row) => row.state === filter) : board.rows;
+  // Named, not left to the rows: an answer reloads them, and the reader stays on the page they were on.
+  const [queuePage, markQueueTop] = usePagedList(queue, QUEUE_PAGE_SIZE, "queue");
+  const [shownPage, markListTop] = usePagedList(shown, LIST_PAGE_SIZE, filter ?? "all");
 
   if (board.rows.length === 0) {
     return (
@@ -228,20 +236,21 @@ export function MarketingListCheckBoard({ board }: { board: ListCheckBoard }) {
       ) : null}
 
       {queue.length > 0 ? (
-        <section className={adminPanelClassName}>
+        <section className={`${adminPanelClassName} scroll-mt-28`} ref={markQueueTop}>
           <header className={`${adminPanelHeaderClassName} px-4 py-3`}>
             <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-white">Check queue, {queue.length.toLocaleString("en-US")} waiting</p>
             <p className="mt-0.5 text-phx-xs text-slate-300">
               {board.canDecide ? "Compare the two photos and answer. Your name and the time are recorded." : "The SFE Manager or the Super Admin answers these."}
             </p>
           </header>
-          {queue.map((row) => (
+          {queuePage.rows.map((row) => (
             <QueueRow canDecide={board.canDecide} key={row.checkId} row={row} />
           ))}
+          <PaginationControls {...queuePage.controls} />
         </section>
       ) : null}
 
-      <section className={adminPanelClassName}>
+      <section className={`${adminPanelClassName} scroll-mt-28`} ref={markListTop}>
         <header className={`${adminPanelHeaderClassName} px-4 py-3`}>
           <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-white">Every customer{filter ? `, ${shown[0]?.stateLabel ?? "none here"}` : ""}</p>
           <p className="mt-0.5 text-phx-xs text-slate-300">Read {cairoDateTime(board.generatedAtIso)} Cairo</p>
@@ -271,7 +280,7 @@ export function MarketingListCheckBoard({ board }: { board: ListCheckBoard }) {
               </tr>
             </thead>
             <tbody>
-              {shown.map((row) => (
+              {shownPage.rows.map((row) => (
                 <tr className="border-t border-slate-100 align-top" key={row.checkId} title={row.reason}>
                   <td className="break-words px-2 py-2 font-bold text-slate-900" dir="auto">
                     {row.customerName}
@@ -302,7 +311,7 @@ export function MarketingListCheckBoard({ board }: { board: ListCheckBoard }) {
           </table>
         </div>
         <ul className="xl:hidden">
-          {shown.map((row) => (
+          {shownPage.rows.map((row) => (
             <li className="space-y-2 border-t border-slate-100 p-3 first:border-t-0" key={row.checkId}>
               <div className="flex flex-wrap items-center gap-2">
                 <StateChip row={row} />
@@ -330,6 +339,7 @@ export function MarketingListCheckBoard({ board }: { board: ListCheckBoard }) {
             </li>
           ))}
         </ul>
+        <PaginationControls {...shownPage.controls} />
       </section>
 
       <div className="grid gap-4 2xl:grid-cols-3">

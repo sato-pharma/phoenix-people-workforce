@@ -237,7 +237,7 @@ export function CandidateFoldersTab({
                   ) : (
                     <Undo2 aria-hidden className="h-3.5 w-3.5" />
                   )}
-                  {busyId === candidate.id ? "Putting back..." : "Put back in the pool"}
+                  {busyId === candidate.id ? "Putting back…" : "Put back in the pool"}
                 </button>
               </li>
             ))}

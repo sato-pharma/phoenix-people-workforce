@@ -145,7 +145,7 @@ export function runPrivateCalendarSaidOnceTests() {
   assert.ok(!/pending/i.test(pendingVacation.approvalImpact ?? ""), "the note does not say pending a third time");
   assert.match(pendingVacation.sourceLabel, /pending/i, "pending is said once, in the source label");
   assert.ok(!pendingVacation.detailLines.some((line) => /^Paid:/.test(line)), "Paid equal to Duration is the same number twice");
-  assert.ok(vacation(false, "full_day", "0.5").detailLines.some((line) => line === "Paid: 0.5 day(s)"), "a paid figure that differs stays");
+  assert.ok(vacation(false, "full_day", "0.5").detailLines.some((line) => line === "Paid: 0.5 days"), "a paid figure that differs stays");
   const half = vacation(false, "pm_only", "1");
   assert.equal(half.time, "PM only");
   assert.ok(!half.detailLines.some((line) => /^Day part:/.test(line)), "the day part is the time");

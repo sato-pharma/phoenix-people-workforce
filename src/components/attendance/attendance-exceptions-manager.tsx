@@ -188,7 +188,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
           {canReview && (
             <Button size="sm" onClick={() => setShowForm((v) => !v)} disabled={isPending}>
               <Plus className="mr-1.5 h-3.5 w-3.5" />
-              Add Exception
+              Add exception
             </Button>
           )}
         </div>

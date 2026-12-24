@@ -1,4 +1,5 @@
 import { writeAuditLog } from "@/lib/admin/audit";
+import { humanizeCode } from "@/lib/format/code-label";
 import { describeDrainHealth, type DrainHealthVerdict } from "@/lib/notifications/drain-health";
 import { resolveNotificationPersonRecipients } from "@/lib/notifications/role-recipients";
 import { createSystemNotification } from "@/lib/notifications/system";
@@ -102,7 +103,7 @@ export async function notifyDrainStranded(verdict: DrainHealthVerdict): Promise<
           recipientHrId: recipient.hrId,
           recipientUserId: recipient.userId,
           telegram: { ctaLabel: "Open the System Audit", ctaUrl: "/admin/system-audit" },
-          title: `Notification drain stranded — ${strandedQueues.join(", ")}`,
+          title: `Notification queue stopped — ${strandedQueues.map(humanizeCode).join(", ")}`,
         });
         delivered += 1;
       }),

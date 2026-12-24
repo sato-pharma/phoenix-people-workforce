@@ -1,6 +1,7 @@
 ﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿"use client";
 
 import { humanizeCode } from "@/lib/format/code-label";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   AlertCircle,
   ArrowLeftRight,
@@ -84,6 +85,7 @@ import { FROM_CANDIDATE_PARAM, workspaceCandidateHref } from "@/lib/recruitment/
 import { formatVacancyOptionLabel } from "@/lib/employees/vacancy-option-label";
 import { deriveSalaryFromNet } from "@/lib/payroll/salary-autofill";
 import { todayInCairo } from "@/lib/date-only";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 import { DECLINE_OFFER_WINDOW_DAYS, isDeclineOfferEligible } from "@/lib/resignations/decline-offer-eligibility";
 import { COMPANY_MAIL_DOMAIN } from "@/lib/new-hire-mailbox/address";
 import { cn } from "@/lib/utils";
@@ -91,6 +93,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { CrmWorkAfterWarning, dayBefore } from "@/components/resignations/crm-work-after-warning";
+import { plural } from "@/lib/format/plural";
 
 
 type EmployeeManagementProps = {
@@ -455,7 +458,7 @@ function masterText(value: string | number | boolean | null | undefined) {
 }
 
 function dateText(value: string | null | undefined) {
-  return value ? value.slice(0, 10) : "Not provided";
+  return value ? cairoDate(value) : "Not provided";
 }
 
 function optionName(value: string) {
@@ -1389,7 +1392,7 @@ export function EmployeeManagement({
       };
 
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "employee_load_failed");
+        setError(replyMessage(payload, "The employees could not be loaded. Try again."));
         return;
       }
 
@@ -2300,7 +2303,7 @@ export function EmployeeManagement({
         });
         const payload = await response.json();
         if (!response.ok) {
-          setTransferError(payload.message ?? payload.error ?? "seat_transfer_options_failed");
+          setTransferError(replyMessage(payload, "The vacant seats could not be loaded. Try again."));
           return;
         }
         setTransferOptions(payload.data as SeatTransferOptions);
@@ -2349,7 +2352,7 @@ export function EmployeeManagement({
       const payload = await response.json();
 
       if (!response.ok) {
-        setTransferError(payload.message ?? payload.error ?? "seat_transfer_failed");
+        setTransferError(replyMessage(payload, "The move was not saved. Try again."));
         return;
       }
 
@@ -2415,7 +2418,7 @@ export function EmployeeManagement({
       };
 
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "employee_save_failed");
+        setError(replyMessage(payload, "The employee was not saved. Try again."));
         return;
       }
 
@@ -2517,7 +2520,7 @@ export function EmployeeManagement({
       const payload = await response.json();
 
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "template_import_failed");
+        setError(replyMessage(payload, "The file was not imported. Try again."));
         return;
       }
 
@@ -2610,7 +2613,7 @@ export function EmployeeManagement({
       const payload = await response.json();
 
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "template_import_failed");
+        setError(replyMessage(payload, "The file was not imported. Try again."));
         return;
       }
 
@@ -2623,7 +2626,7 @@ export function EmployeeManagement({
         } updated, ${payload.accessUsersCreated ?? 0} access accounts added${
           payload.accessUsersFailed ? `, ${payload.accessUsersFailed} access accounts need review` : ""
         }${
-          payload.blockedRows ? `, ${payload.blockedRows} row(s) skipped (fix and re-upload to apply them)` : ""
+          payload.blockedRows ? `, ${payload.blockedRows} ${plural(payload.blockedRows, "row")} skipped (fix and re-upload to apply them)` : ""
         }.`,
       );
     } catch {
@@ -2658,7 +2661,7 @@ export function EmployeeManagement({
       const payload = await response.json();
 
       if (!response.ok) {
-        setResignationError(payload.message ?? payload.error ?? "employee_resign_failed");
+        setResignationError(replyMessage(payload, "The resignation was not saved. Try again."));
         return;
       }
 
@@ -2703,7 +2706,7 @@ export function EmployeeManagement({
       const payload = await response.json();
 
       if (!response.ok) {
-        setDeclineOfferError(payload.message ?? payload.error ?? "employee_decline_offer_failed");
+        setDeclineOfferError(replyMessage(payload, "The declined offer was not saved. Try again."));
         return;
       }
 
@@ -2774,7 +2777,7 @@ export function EmployeeManagement({
               <span className="hidden lg:inline">Sync</span>
             </Button>
             {canEdit && canCreate ? (
-              <Button className="h-11 gap-2 rounded-2xl bg-phx-accent px-6 text-xs font-bold text-white shadow-[0_14px_30px_rgba(249,115,22,0.3)] transition-all hover:bg-phx-accent-hover hover:shadow-[0_18px_36px_rgba(249,115,22,0.4)] focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1" onClick={startCreate}>
+              <Button className="h-11 gap-2 rounded-2xl bg-orange-600 px-6 text-xs font-bold text-white shadow-[0_14px_30px_rgba(249,115,22,0.3)] transition-all hover:bg-orange-700 hover:shadow-[0_18px_36px_rgba(249,115,22,0.4)] focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1" onClick={startCreate}>
                 <UserPlus className="h-4 w-4" />
                 Add Employee
               </Button>
@@ -2928,7 +2931,7 @@ export function EmployeeManagement({
                   <Input
                     className="w-full pl-11"
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search by name, ID, email, or manager..."
+                    placeholder="Search by name, ID, email, or manager"
                     value={query}
                   />
                 </label>
@@ -2939,7 +2942,7 @@ export function EmployeeManagement({
                   variant="outline"
                 >
                   <X className="h-4 w-4" />
-                  Reset Filters {activeFilterCount > 0 ? `(${activeFilterCount})` : ""}
+                  Clear filters {activeFilterCount > 0 ? `(${activeFilterCount})` : ""}
                 </Button>
               </div>
 
@@ -3166,7 +3169,7 @@ export function EmployeeManagement({
                           },
                           {
                             label: "Hired",
-                            value: employee.hireDate ? employee.hireDate.slice(0, 10) : "—",
+                            value: cairoDate(employee.hireDate),
                           },
                           {
                             label: "Manager",
@@ -3288,7 +3291,7 @@ export function EmployeeManagement({
                       </td>
                       <td className="px-3 py-4">
                         <span className="font-mono text-xs text-phx-ink-2">
-                          {employee.hireDate ? employee.hireDate.slice(0, 10) : "—"}
+                          {cairoDate(employee.hireDate)}
                         </span>
                       </td>
                       <td className="px-3 py-4">
@@ -3490,7 +3493,7 @@ export function EmployeeManagement({
                     ["Title", masterDetailsEmployee.jobTitle],
                     ["Position", masterDetailsEmployee.positionTitle],
                     ["Direct Manager", masterDetailsEmployee.managerName],
-                    ["Manager HR_ID", masterDetailsEmployee.managerHrId],
+                    ["Manager HR ID", masterDetailsEmployee.managerHrId],
                     ["Hiring Date", dateText(masterDetailsEmployee.hireDate)],
                     ["Probation End Date", dateText(masterDetailsEmployee.probationEndDate)],
                     ["Employment Status", optionName(masterDetailsEmployee.employmentStatus ?? "active")],
@@ -3620,7 +3623,7 @@ export function EmployeeManagement({
                 className="h-11 rounded-2xl px-8 text-sm font-bold text-white bg-phx-ink hover:bg-[#1E293B] shadow-lg transition-all focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1"
                 onClick={() => setMasterDetailsEmployee(null)}
               >
-                Close Details
+                Close details
               </Button>
             </div>
           </Card>
@@ -3650,7 +3653,7 @@ export function EmployeeManagement({
                 {/* Names the seat that was pressed on the organogram, so whoever lands here from
                     a chart box can see the form opened on the right one before typing a name. */}
                 {!editingHrId && vacancySeatLabel ? (
-                  <p className="mt-2 border border-phx-accent-line bg-orange-50 px-2.5 py-1.5 text-xs font-semibold text-phx-accent-hover">
+                  <p className="mt-2 border border-phx-accent-line bg-orange-50 px-2.5 py-1.5 text-xs font-semibold text-phx-accent-press">
                     Filling the open seat — {vacancySeatLabel}
                   </p>
                 ) : null}
@@ -3807,7 +3810,7 @@ export function EmployeeManagement({
                   <TextField
                     label="Qualification"
                     onChange={(value) => updateForm("qualification", value)}
-                    placeholder="e.g. Bachelor - license"
+                    placeholder="For example: Bachelor, licence"
                     value={form.qualification}
                   />
                   <TextField
@@ -4044,7 +4047,7 @@ export function EmployeeManagement({
                   <TextField
                     label="Mobile Number"
                     onChange={(value) => updateForm("mobileNumber", value)}
-                    placeholder="+20..."
+                    placeholder="+20"
                     value={form.mobileNumber}
                   />
                   <TextField
@@ -4332,7 +4335,7 @@ export function EmployeeManagement({
                       variant="ghost"
                     >
                       <Plus className="mr-2 h-4 w-4" />
-                      Add Salary Detail
+                      Add salary detail
                     </Button>
                   </div>
                   <div className="mt-4 space-y-3">
@@ -4481,7 +4484,7 @@ export function EmployeeManagement({
                   onClick={closeForm}
                   variant="ghost"
                 >
-                  Discard Changes
+                  Discard changes
                 </Button>
                 <Button
                   className="h-11 gap-2 rounded-2xl bg-phx-ink px-8 text-sm font-bold text-white shadow-lg transition-all hover:bg-[#1E293B] hover:shadow-xl disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1"
@@ -4489,7 +4492,7 @@ export function EmployeeManagement({
                   onClick={() => void saveEmployee()}
                 >
                   {isSaving ? <LoadingSpinner /> : <Check className="h-4 w-4" />}
-                  {editingHrId ? "Update Record" : "Create Master Record"}
+                  {editingHrId ? "Update record" : "Create master record"}
                 </Button>
               </div>
             </div>
@@ -4508,6 +4511,8 @@ export function EmployeeManagement({
             <AdminSectionHeader
               action={
                 <Button
+                  aria-label="Close"
+                  title="Close"
                   className="h-9 rounded-xl px-3 text-xs"
                   onClick={closeResignation}
                   variant="secondary"
@@ -4539,13 +4544,13 @@ export function EmployeeManagement({
               </div>
 
               <TextField
-                label="submitted_date"
+                label="Date submitted"
                 onChange={(value) => updateResignationForm("submittedDate", value)}
                 type="date"
                 value={resignationForm.submittedDate}
               />
               <TextField
-                label="effective_date"
+                label="Effective date"
                 onChange={(value) => updateResignationForm("effectiveDate", value)}
                 type="date"
                 value={resignationForm.effectiveDate}
@@ -4556,20 +4561,20 @@ export function EmployeeManagement({
                 hrId={resigningEmployee.hrId}
               />
               <SelectField
-                label="employee_status"
+                label="Employee status"
                 onChange={(value) => updateResignationForm("employeeStatus", value)}
                 options={resignationStatusOptions}
                 value={resignationForm.employeeStatus}
               />
               <TextField
-                label="reason"
+                label="Reason"
                 onChange={(value) => updateResignationForm("reason", value)}
                 placeholder="Employee resignation reason"
                 value={resignationForm.reason}
               />
               <label className="block md:col-span-2">
                 <span className="mb-1.5 block text-xs font-medium text-text-secondary">
-                  workflow_notes
+                  Notes
                 </span>
                 <textarea
                   className={cn(phxTextareaClassName, "min-h-28")}
@@ -4590,7 +4595,7 @@ export function EmployeeManagement({
                 onClick={() => void submitResignation()}
               >
                 {isResigning ? <LoadingSpinner /> : <UserX className="h-4 w-4" />}
-                Confirm Resignation
+                Confirm resignation
               </Button>
             </div>
           </Card>
@@ -4609,6 +4614,8 @@ export function EmployeeManagement({
             <AdminSectionHeader
               action={
                 <Button
+                  aria-label="Close"
+                  title="Close"
                   className="h-9 rounded-xl px-3 text-xs"
                   onClick={closeDeclineOffer}
                   variant="secondary"
@@ -4636,18 +4643,18 @@ export function EmployeeManagement({
                 <p className="font-semibold text-amber-900">{decliningEmployee.displayName}</p>
                 <p className="mt-1 text-sm text-amber-800">
                   {decliningEmployee.hrId} · {emptyText(decliningEmployee.positionTitle ?? decliningEmployee.jobTitle)} · {emptyText(decliningEmployee.areaName)}
-                  {decliningEmployee.hireDate ? ` · Hired ${decliningEmployee.hireDate.slice(0, 10)}` : ""}
+                  {decliningEmployee.hireDate ? ` · Hired ${cairoDate(decliningEmployee.hireDate)}` : ""}
                 </p>
               </div>
 
               <TextField
-                label="last_day_worked"
+                label="Last day worked"
                 onChange={(value) => updateDeclineOfferForm("lastWorkingDate", value)}
                 type="date"
                 value={declineOfferForm.lastWorkingDate}
               />
               <SelectField
-                label="enter_into_payroll"
+                label="Include in payroll"
                 onChange={(value) => updateDeclineOfferForm("includeInPayroll", value)}
                 options={declineOfferPayrollOptions}
                 tone="orange"
@@ -4694,7 +4701,7 @@ export function EmployeeManagement({
                 onClick={() => void submitDeclineOffer()}
               >
                 {isDecliningOffer ? <LoadingSpinner /> : <UserMinus className="h-4 w-4" />}
-                Confirm Declined Offer
+                Confirm declined offer
               </Button>
             </div>
           </Card>
@@ -4713,6 +4720,8 @@ export function EmployeeManagement({
             <AdminSectionHeader
               action={
                 <Button
+                  aria-label="Close"
+                  title="Close"
                   className="h-9 rounded-xl px-3 text-xs"
                   onClick={closeSeatTransfer}
                   variant="secondary"
@@ -4765,7 +4774,7 @@ export function EmployeeManagement({
                   !transferOptions ||
                   transferOptions.vacantSeats.length + transferOptions.otherLineVacantSeats.length === 0
                 }
-                label="destination_seat"
+                label="New seat"
                 onChange={(value) => setTransferForm((current) => ({ ...current, toSeatId: value }))}
                 options={[...(transferOptions?.vacantSeats ?? []), ...(transferOptions?.otherLineVacantSeats ?? [])].map(
                   (seat) => ({
@@ -4793,22 +4802,22 @@ export function EmployeeManagement({
                 ) : null;
               })()}
               <TextField
-                label="effective_date"
+                label="Effective date"
                 onChange={(value) => setTransferForm((current) => ({ ...current, effectiveDate: value }))}
                 type="date"
                 value={transferForm.effectiveDate}
               />
               {transferOptions && transferOptions.currentSeats.length > 1 ? (
                 <SelectField
-                  label="seat_to_vacate"
+                  label="Seat to leave"
                   onChange={(value) => setTransferForm((current) => ({ ...current, fromSeatId: value }))}
                   options={transferOptions.currentSeats.map((seat) => ({ label: seat.label, value: seat.seatId }))}
-                  placeholder="They hold more than one seat - choose which one to vacate"
+                  placeholder="They hold more than one seat. Choose the one to leave"
                   value={transferForm.fromSeatId}
                 />
               ) : null}
               <TextField
-                label="reason"
+                label="Reason"
                 onChange={(value) => setTransferForm((current) => ({ ...current, reason: value }))}
                 placeholder="Why this move (kept in the audit log)"
                 value={transferForm.reason}
@@ -4825,7 +4834,7 @@ export function EmployeeManagement({
                 onClick={() => void submitSeatTransfer()}
               >
                 {isTransferring ? <LoadingSpinner /> : <ArrowLeftRight className="h-4 w-4" />}
-                Confirm Transfer
+                Confirm transfer
               </Button>
             </div>
           </Card>

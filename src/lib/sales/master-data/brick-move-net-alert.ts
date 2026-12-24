@@ -2,6 +2,7 @@ import { writeAuditLog } from "@/lib/admin/audit";
 import { resolveNotificationPersonRecipients } from "@/lib/notifications/role-recipients";
 import { createSystemNotification } from "@/lib/notifications/system";
 import { logError } from "@/lib/observability/log";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 import type { BrickMoveNetSettleResult } from "./brick-move-net-settle";
 
@@ -165,7 +166,10 @@ export async function notifyBrickMoveNetUnsettled(
 
     const message = buildBrickMoveNetUnsettledMessage(verdict);
     const idempotencyBase = `brick-move-net-unsettled:${cairoDayKey(now)}:${verdict.periods.join(",")}`;
-    const named = [...new Set([...verdict.publishedLines, ...verdict.owedPeriods])].sort();
+    // "2026-08 CNS" sorts by month; the title then says "Aug 2026 CNS".
+    const named = [...new Set([...verdict.publishedLines, ...verdict.owedPeriods])]
+      .sort()
+      .map((name) => name.replace(/^\d{4}-\d{2}/, (period) => periodShortLabel(period)));
     const title = `Brick move not in the numbers — ${named.join(", ")} still on the pre-move split`;
 
     let delivered = 0;

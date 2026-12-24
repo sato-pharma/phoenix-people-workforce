@@ -118,7 +118,7 @@ export function CeoTopMoversTable({
   // there is no row to export.
   if (movers.length === 0) {
     return (
-      <div className="border border-slate-200 bg-slate-50/70 px-3 py-4 text-center text-phx-xs text-slate-400">
+      <div className="border border-slate-200 bg-slate-50/70 px-3 py-4 text-center text-phx-xs text-slate-500">
         {empty}
       </div>
     );
@@ -164,7 +164,7 @@ export function CeoTopMoversTable({
           </colgroup>
           <thead>
             <tr className="bg-slate-900 text-left">
-              <th className="px-2 py-2 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
+              <th className="px-2 py-2 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-300">
                 #
               </th>
               <SortableTh

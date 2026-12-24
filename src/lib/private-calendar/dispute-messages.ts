@@ -1,3 +1,4 @@
+import { cairoDate } from "@/lib/format/cairo-datetime";
 import {
   assertPermission,
   normalizeHrId,
@@ -293,7 +294,7 @@ export async function addPrivateCalendarDisputeMessage(
     module: "private_calendar",
     participantHrIds: [dispute.employee_hr_id, ...admins.map((admin) => admin.hrId)],
     recordId: dispute.id,
-    subjectLabel: `review request for ${dispute.dispute_date}`,
+    subjectLabel: `review request for ${cairoDate(dispute.dispute_date)}`,
     submitterHrId: dispute.employee_hr_id,
     threadLabel: "calendar",
   });

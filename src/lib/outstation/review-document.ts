@@ -43,6 +43,7 @@ import { viewEligibilityReason } from "@/lib/outstation/eligibility-reason";
 import { PHOTO_FRAME_INDEX_ATTRIBUTE } from "@/lib/outstation/photo-frame";
 import type { OutstationExpenseRequest } from "@/lib/outstation/types";
 import { outstationWorkloadSourceLabel } from "@/lib/outstation/workload-source-label";
+import { plural } from "@/lib/format/plural";
 
 /** The light-mode Phoenix tokens, pinned. See the header: dark mode must never reach paper. */
 const P = {
@@ -180,7 +181,7 @@ function section(title: string, body: string): string {
 
 function factsBlock(request: OutstationExpenseRequest): string {
   const location = request.capturedLocation;
-  const trip = request.sameDayTrip ? "Same-day" : `${request.overnightDays} night(s)`;
+  const trip = request.sameDayTrip ? "Same-day" : `${request.overnightDays} ${plural(request.overnightDays, "night")}`;
   const accuracy =
     request.capturedAccuracyMeters === null || request.capturedAccuracyMeters === undefined
       ? "Not reported"

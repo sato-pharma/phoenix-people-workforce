@@ -13,6 +13,7 @@ import {
 } from "@/lib/google-maps/browser";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { loadOpenMap } from "@/lib/maps/open-map";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 export type RouteCheckin = {
   address: string | null;
@@ -358,7 +359,7 @@ export function FieldWorkforceRouteMap({
         ) : (
           <>
             <div className="h-[360px] border border-slate-200 bg-slate-50 sm:h-[420px]" ref={mapRef} />
-            {!ready ? <p className="mt-1 text-xs text-slate-500">Loading the map&hellip;</p> : null}
+            {!ready ? <LoadingLine className="mt-1 text-xs text-slate-500">Loading the map…</LoadingLine> : null}
             {error ? <p className="mt-1 text-xs text-amber-700">{error}</p> : null}
           </>
         )}
@@ -387,7 +388,7 @@ export function FieldWorkforceRouteMap({
       ) : (
         <div className="space-y-3">
           <div className="h-[360px] rounded-md border border-slate-100 bg-slate-50 sm:h-[420px]" ref={mapRef} />
-          {!ready ? <p className="text-phx-md text-slate-500">Loading the map&hellip;</p> : null}
+          {!ready ? <LoadingLine className="text-phx-md text-slate-500">Loading the map…</LoadingLine> : null}
           {error ? <p className="text-phx-md text-amber-700">{error}</p> : null}
           {/*
             This line used to read "once the Maps key is allowed to use the Routes API", which named

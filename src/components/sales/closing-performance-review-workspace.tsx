@@ -36,6 +36,7 @@ import {
 } from "@/lib/sales/closing-performance-review-regions";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // The screen half of the Performance Review. Its sections are the workbook's tabs, in the same
 // order, from the same object — the owner's rule is that an export matches the screen, and the
@@ -549,7 +550,7 @@ export function ClosingPerformanceReviewWorkspace({
         success: boolean;
       };
       if (payload.success && payload.data) setReview(payload.data);
-      else setError(payload.error ?? "Failed to load the Performance Review.");
+      else setError(replyMessage(payload, "Failed to load the Performance Review."));
     } catch (caught) {
       setError(readFailureMessage(caught, "Failed to load the Performance Review."));
     } finally {
@@ -589,7 +590,7 @@ export function ClosingPerformanceReviewWorkspace({
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(payload?.error ?? "Export failed.");
+        throw new Error(replyMessage(payload, "Export failed."));
       }
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") ?? "";
@@ -798,7 +799,7 @@ export function ClosingPerformanceReviewWorkspace({
             <tbody>
               {review.areas.map((area, index) => (
                 <tr className={index % 2 === 1 ? "bg-slate-50/50" : undefined} key={area.regionCode + "-" + area.areaCode}>
-                  <td className={cellClassName + " font-black text-slate-400"}>
+                  <td className={cellClassName + " font-black text-slate-500"}>
                     {area.achievement == null ? EM : index + 1}
                   </td>
                   <td className={cellClassName}>
@@ -809,7 +810,7 @@ export function ClosingPerformanceReviewWorkspace({
                   </td>
                   <td className={cellClassName + " font-semibold text-slate-900"}>
                     {area.repName ?? (
-                      <span className="italic text-slate-400">{area.repIsVacant ? "Vacant seat" : EM}</span>
+                      <span className="italic text-slate-500">{area.repIsVacant ? "Vacant seat" : EM}</span>
                     )}
                   </td>
                   <td className={cellClassName}>{area.areaName}</td>
@@ -854,10 +855,10 @@ export function ClosingPerformanceReviewWorkspace({
                 {area.repName ?? (area.repIsVacant ? "Vacant seat" : EM)}
               </p>
               <p className="text-sm text-slate-500">{area.areaName}</p>
-              {area.managerName ? <p className="text-xs text-slate-400">Reports to {area.managerName}</p> : null}
+              {area.managerName ? <p className="text-xs text-slate-500">Reports to {area.managerName}</p> : null}
               <p className="mt-2 text-sm font-semibold text-slate-700">
                 <Figure value={area.salesValue} />
-                <span className="text-slate-400"> of </span>
+                <span className="text-slate-500"> of </span>
                 <Figure value={area.targetValue} />
               </p>
             </div>
@@ -868,7 +869,7 @@ export function ClosingPerformanceReviewWorkspace({
             </p>
             <p className="mt-2 text-sm font-semibold text-slate-700">
               <Figure value={review.totals.salesValue} />
-              <span className="text-slate-400"> of </span>
+              <span className="text-slate-500"> of </span>
               <Figure value={review.totals.targetValue} />
               <span className="ml-2"><Achievement ratio={review.totals.achievement} /></span>
             </p>
@@ -1013,7 +1014,7 @@ export function ClosingPerformanceReviewWorkspace({
                     {family.unitsAreAddable ? (
                       <Figure value={family.salesUnits} />
                     ) : (
-                      <span className="text-xs italic text-slate-400">several products</span>
+                      <span className="text-xs italic text-slate-500">several products</span>
                     )}
                   </td>
                   <td className={cellClassName + " text-right font-semibold text-slate-900"}>

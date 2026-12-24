@@ -40,6 +40,7 @@ import {
 } from "@/lib/sales-marketing-intelligence/service";
 import type { SalesMarketingRoiTrendPoint } from "@/lib/sales-marketing-intelligence/types";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 /**
  * Bespoke executive data layer for the CEO Command Center, split for streaming.
@@ -288,9 +289,9 @@ export function buildCeoHealth(
   };
 }
 
-/** "2026-07 to 2026-10", or the one month when the window is a single month. */
+/** "July 2026 to October 2026", or the one month when the window is a single month. */
 export function ceoPeriodWindowLabel(fromPeriod: string, toPeriod: string): string {
-  return fromPeriod === toPeriod ? toPeriod : `${fromPeriod} to ${toPeriod}`;
+  return fromPeriod === toPeriod ? periodProseLabel(toPeriod) : `${periodProseLabel(fromPeriod)} to ${periodProseLabel(toPeriod)}`;
 }
 
 /**

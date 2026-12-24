@@ -363,14 +363,14 @@ test.describe("Vacation Request Page", () => {
     await expect(offlineBanner).toBeHidden({ timeout: 3000 });
   });
 
-  test("submit button shows Queue Request when offline", async ({
+  test("submit button shows Queue request when offline", async ({
     page,
     context,
   }) => {
     await context.setOffline(true);
     await page.waitForTimeout(500);
 
-    const queueBtn = page.getByRole("button", { name: /Queue Request/i });
+    const queueBtn = page.getByRole("button", { name: /Queue request/i });
     if (await queueBtn.isVisible().catch(() => false)) {
       await expect(queueBtn).toBeVisible();
     }

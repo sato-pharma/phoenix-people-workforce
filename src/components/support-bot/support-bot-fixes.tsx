@@ -117,7 +117,7 @@ function SessionList({ rows }: { rows: readonly SupportFixSessionView[] }) {
                 {row.url ? (
                   <>
                     {" "}
-                    <a className="font-bold text-phx-accent underline underline-offset-2" href={row.url} rel="noreferrer" target="_blank">
+                    <a className="font-bold text-phx-accent-press underline underline-offset-2" href={row.url} rel="noreferrer" target="_blank">
                       Open the session
                     </a>
                   </>

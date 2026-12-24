@@ -53,7 +53,7 @@ function DvTrendBlock({ trend, reportHref }: { trend: DoubleVisitFocusTrendPoint
                 </div>
                 {/* Wraps to "Jul" / "26" in a narrow column rather than running out of the card.
                     Never truncated — the month is the whole point of the label. */}
-                <span className="break-words text-center text-phx-sm font-semibold uppercase leading-tight tracking-widest text-slate-400">
+                <span className="break-words text-center text-phx-sm font-semibold uppercase leading-tight tracking-widest text-slate-500">
                   {point.label}
                 </span>
               </div>
@@ -171,7 +171,7 @@ function ScopeFocusPanel({
                 <span
                   className={cn(
                     "shrink-0 text-phx-sm font-bold uppercase tracking-wider",
-                    entry.flagged ? "text-rose-600" : "text-slate-400",
+                    entry.flagged ? "text-rose-600" : "text-slate-500",
                   )}
                 >
                   {entry.daysSinceHire != null ? `${entry.daysSinceHire}d since hire` : "hire date unknown"}
@@ -179,7 +179,7 @@ function ScopeFocusPanel({
               </div>
             ))}
             {scope.neglectedTruncated && (
-              <p className="pt-1 text-center text-phx-sm font-semibold uppercase tracking-wider text-slate-400">
+              <p className="pt-1 text-center text-phx-sm font-semibold uppercase tracking-wider text-slate-500">
                 +{scope.neglectedCount - scope.neglected.length} more in the full report
               </p>
             )}
@@ -241,7 +241,7 @@ function ProbationWatchlistBlock({
             </div>
           ))}
           {probationTruncated && (
-            <p className="px-5 py-2 text-center text-phx-sm font-semibold uppercase tracking-wider text-slate-400">
+            <p className="px-5 py-2 text-center text-phx-sm font-semibold uppercase tracking-wider text-slate-500">
               More in the full report
             </p>
           )}

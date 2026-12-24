@@ -6,6 +6,7 @@ import Link from "next/link";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { systemUiText } from "@/config/system-settings";
 import { cn } from "@/lib/utils";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 
 /**
  * The notifications panel's BODY: the header with its three actions, the module filter and the
@@ -42,13 +43,7 @@ function formatNotificationTime(value: string | null) {
   if (!value) return "Now";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Now";
-  return new Intl.DateTimeFormat("en-US", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-    timeZone: "Africa/Cairo",
-  }).format(date);
+  return cairoDayMonthTime12h(value);
 }
 
 const NOTIFICATION_CODE_ACRONYMS = new Set(["crm", "hr", "kpi", "roi", "sos"]);
@@ -120,7 +115,7 @@ export function InAppNotificationsPanel({
   const panelText = {
     border: isAdminMode ? "border-[#333333]" : "border-phx-line",
     title: isAdminMode ? "text-white" : "text-phx-ink",
-    muted: isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft",
+    muted: isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft",
     body: isAdminMode ? "text-phx-line-strong" : "text-phx-ink-2",
     rowHover: isAdminMode ? "hover:bg-[#111111]" : "hover:bg-phx-paper",
     // Carded rows, matching InternalMessagesMenu's own `rounded border px-3 py-2.5` treatment. The
@@ -150,7 +145,7 @@ export function InAppNotificationsPanel({
               onClick={() => void onMarkAllRead()}
               type="button"
             >
-              <CheckCheck className={cn("h-4 w-4", isAdminMode ? "text-phx-ink-soft" : "text-phx-ink-faint")} />
+              <CheckCheck className={cn("h-4 w-4", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-faint")} />
             </button>
             <button
               aria-label="Clear all notifications"
@@ -163,7 +158,7 @@ export function InAppNotificationsPanel({
               onClick={() => void onClearAll()}
               type="button"
             >
-              <Trash2 className={cn("h-4 w-4", isAdminMode ? "text-phx-ink-soft" : "text-phx-ink-faint")} />
+              <Trash2 className={cn("h-4 w-4", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-faint")} />
             </button>
             <button
               aria-label="Refresh notifications"
@@ -178,7 +173,7 @@ export function InAppNotificationsPanel({
               {loading ? (
                 <Loader2 className={cn("h-4 w-4 animate-spin", isAdminMode ? "text-[#F8B56B]" : "text-phx-accent")} />
               ) : (
-                <RefreshCw className={cn("h-4 w-4", isAdminMode ? "text-phx-ink-soft" : "text-phx-ink-faint")} />
+                <RefreshCw className={cn("h-4 w-4", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-faint")} />
               )}
             </button>
           </div>

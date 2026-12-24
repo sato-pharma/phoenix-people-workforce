@@ -80,7 +80,7 @@ export function HistoryList({ items, emptyLabel, exportTitle, exportSheetName, s
             type="text"
             value={employee}
             onChange={(e) => setEmployee(e.target.value)}
-            placeholder="Search name…"
+            placeholder="Search name"
             className={cn(phxFieldClassName, "w-40")}
           />
         </label>

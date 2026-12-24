@@ -104,7 +104,7 @@ export function SupportBotScreen({
                 type="button"
               >
                 {item.label}
-                {count > 0 ? <span className="bg-phx-accent px-1.5 py-[3px] text-[11px] font-black leading-none tabular-nums text-white">{count}</span> : null}
+                {count > 0 ? <span className="bg-orange-600 px-1.5 py-[3px] text-[11px] font-black leading-none tabular-nums text-white">{count}</span> : null}
               </button>
             );
           })}

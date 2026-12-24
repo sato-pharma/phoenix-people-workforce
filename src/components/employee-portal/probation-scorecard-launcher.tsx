@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { replyMessage } from "@/lib/http/reply-words";
 import { useState } from "react";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 
@@ -64,7 +65,7 @@ export function ProbationScorecardLauncher({
       });
       const payload = (await response.json().catch(() => ({}))) as { dvDayId?: string; error?: string };
       if (!response.ok || !payload.dvDayId) {
-        setError(payload.error ?? "The scorecard could not be opened.");
+        setError(replyMessage(payload, "The scorecard could not be opened."));
         setBusyHrId(null);
         return;
       }
@@ -87,7 +88,7 @@ export function ProbationScorecardLauncher({
             {probationers.length} {probationers.length === 1 ? "rep" : "reps"}
           </span>
         </span>
-        <span className="text-xs text-slate-400">{open ? "Hide" : "Show"}</span>
+        <span className="text-xs text-slate-500">{open ? "Hide" : "Show"}</span>
       </button>
 
       {open && (
@@ -116,10 +117,10 @@ export function ProbationScorecardLauncher({
                         className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
                       >
                         <div className="min-w-0">
-                          <div className="whitespace-nowrap text-sm font-semibold text-slate-800">
+                          <div className="text-sm font-semibold text-slate-800">
                             {probationer.employeeName}
                           </div>
-                          <div className="whitespace-nowrap text-xs text-slate-500">
+                          <div className="text-xs text-slate-500">
                             Scoring as {probationer.evaluatorRoleLabel} · Probation ends{" "}
                             {probationer.probationEndLabel}
                           </div>

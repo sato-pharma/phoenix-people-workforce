@@ -28,6 +28,7 @@ import {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 
 type DecisionState = "pending" | "deduct" | "exempt";
@@ -187,7 +188,7 @@ export function FingerprintReport({ initialData, initialError }: Props) {
 
       {rows.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
-          <span className="text-xs font-black uppercase tracking-[0.14em] text-slate-400">Before Decision</span>
+          <span className="text-xs font-black uppercase tracking-[0.14em] text-slate-500">Before Decision</span>
           <div className="flex items-center gap-1.5 rounded-full bg-phx-paper px-3 py-1 text-xs font-bold text-phx-ink-soft ring-1 ring-phx-line">
             <CircleDashed className="h-3.5 w-3.5" />
             {pendingCount} pending
@@ -232,7 +233,7 @@ export function FingerprintReport({ initialData, initialError }: Props) {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 className={cn(phxFieldClassName, "pl-9")}
-                placeholder="HR_ID, name, device user, department"
+                placeholder="HR ID, name, device user, department"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
@@ -321,7 +322,7 @@ export function FingerprintReport({ initialData, initialError }: Props) {
 
       {activeTab === "policies" ? (
         <AdminTableShell
-          description="Schedule details resolved from employee HR_ID policy, then job title policy, then default policy."
+          description="Schedule details resolved from employee HR ID policy, then job title policy, then default policy."
           title="Employee Policy Details"
         >
           {/* Cards below md, the ten-column table from md up — the owner's standing rule:
@@ -402,7 +403,7 @@ export function FingerprintReport({ initialData, initialError }: Props) {
                       <td className="break-words border-b border-slate-100 px-3 py-3 text-slate-700">{row.graceMinutes || "—"}</td>
                       <td className="break-words border-b border-slate-100 px-3 py-3 text-slate-700">{row.workingDays || "—"}</td>
                       <td className="break-words border-b border-slate-100 px-3 py-3 text-slate-700">
-                        {row.effectiveFrom || "—"}{row.effectiveTo ? ` to ${row.effectiveTo}` : ""}
+                        {cairoDate(row.effectiveFrom)}{row.effectiveTo ? ` to ${cairoDate(row.effectiveTo)}` : ""}
                       </td>
                     </tr>
                   ))}
@@ -506,7 +507,7 @@ export function FingerprintReport({ initialData, initialError }: Props) {
                     <DailyCell className={cn(cell, "@[44rem]:col-span-2")} label="Recommended Action">{row.recommendedAction || "—"}</DailyCell>
                     <DailyCell label="Before Decision">
                       {row.status === "Complete" ? (
-                        <span className="text-slate-300">—</span>
+                        <span className="text-slate-400">—</span>
                       ) : (
                         <DecisionToggle
                           state={decision}

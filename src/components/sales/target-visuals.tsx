@@ -238,8 +238,8 @@ export function AchievementRing({
         </span>
         {label ? (
           <span
-            className="mt-0.5 whitespace-nowrap font-bold uppercase tracking-[0.14em] text-slate-500"
-            style={{ fontSize: Math.max(8, size / 15) }}
+            className="mt-0.5 whitespace-nowrap font-bold uppercase tracking-[0.04em] text-slate-500"
+            style={{ fontSize: Math.max(10, size / 15) }}
           >
             {label}
           </span>
@@ -536,7 +536,7 @@ export function BandStat({
       <p
         className={cn(
           "mt-0.5 whitespace-nowrap text-3xl font-black tabular-nums",
-          tone === "sky" ? "text-sky-600" : tone === "amber" ? "text-amber-600" : "text-slate-900",
+          tone === "sky" ? "text-sky-700" : tone === "amber" ? "text-amber-600" : "text-slate-900",
         )}
       >
         {value}

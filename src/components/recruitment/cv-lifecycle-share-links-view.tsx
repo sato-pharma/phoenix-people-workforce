@@ -47,6 +47,7 @@ import {
 } from "@/components/recruitment/recruitment-premium";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { plural } from "@/lib/format/plural";
 
 type Props = { productionUrl: string };
 
@@ -617,7 +618,7 @@ function ExpiryBanner({ verdict }: { verdict: ReturnType<typeof assessCvLifecycl
           <p className="mt-1 break-words text-phx-sm font-semibold text-rose-900">
             {verdict.liveCount === 0
               ? "No live link remains, so the Google Sheet is showing numbers that have stopped moving rather than an error. Create a link below and paste it into the sheet's Apps Script."
-              : `${verdict.expired.length} link(s) lapsed without being replaced. A live link still feeds the sheet, but tidy these away.`}
+              : `${verdict.expired.length} ${plural(verdict.expired.length, "link")} lapsed without being replaced. A live link still feeds the sheet, but tidy these away.`}
           </p>
         </div>
       </section>

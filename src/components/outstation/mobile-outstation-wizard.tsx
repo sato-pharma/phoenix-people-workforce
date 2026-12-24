@@ -98,6 +98,7 @@ import { blankFrameRefusal } from "@/lib/outstation/blank-frame";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 type MedicalTripOption = {
@@ -1134,7 +1135,7 @@ export function MobileOutstationWizard({
         if (submittedCalculationKey === lastCalculationKeyRef.current) {
           lastCalculationKeyRef.current = "";
         }
-        setMessage(payload.message ?? payload.error ?? "Unable to calculate the request.");
+        setMessage(replyMessage(payload, "Unable to calculate the request."));
         return;
       }
       // A newer recalculation can start (and overwrite the ref) while this fetch is still in
@@ -1255,7 +1256,7 @@ export function MobileOutstationWizard({
       });
       const payload = await response.json();
       if (!response.ok) {
-        setMessage(payload.message ?? payload.error ?? "Unable to capture your location.");
+        setMessage(replyMessage(payload, "Unable to capture your location."));
         return;
       }
 
@@ -1653,7 +1654,7 @@ export function MobileOutstationWizard({
         );
       }
       if (!response.ok) {
-        setMessage(payload.message ?? payload.error ?? "Unable to submit the request.");
+        setMessage(replyMessage(payload, "Unable to submit the request."));
         return;
       }
 
@@ -2594,7 +2595,7 @@ function NextSteps({ items }: { items: ReadonlyArray<AfterSubmitItem> }) {
                   ? "bg-orange-600 text-white"
                   : item.state === "if-needed"
                     ? "border border-dashed border-orange-400 bg-white text-orange-700"
-                    : "border border-slate-300 bg-white text-slate-400",
+                    : "border border-slate-300 bg-white text-slate-500",
             )}
           >
             {item.state === "done" ? <Check className="h-4 w-4" /> : index + 1}

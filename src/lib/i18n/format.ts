@@ -1,4 +1,5 @@
 import { parseDateOnly } from "../date-only.ts";
+import { cairoDateTime12h, formatStableEnGb } from "../format/cairo-datetime.ts";
 
 import { defaultIntlLocale, type AppLocale, DEFAULT_LOCALE } from "./config.ts";
 
@@ -122,6 +123,13 @@ function asValidDateTime(value: Date | string | null | undefined) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** "24 Dec 2026". English is written the British way: `en-EG` prints "Dec 24, 2026" on some engines. */
+function dayFirst(date: Date, locale: AppLocale | null | undefined, options: Intl.DateTimeFormatOptions) {
+  if (normalizeLocale(locale) !== "en") return new Intl.DateTimeFormat(defaultIntlLocale(normalizeLocale(locale)), options).format(date);
+  if (options.month === "short") return formatStableEnGb(date, options);
+  return new Intl.DateTimeFormat("en-GB", options).format(date);
+}
+
 export function formatDateValue(
   value: Date | string | null | undefined,
   locale?: AppLocale | null,
@@ -136,13 +144,13 @@ export function formatDateValue(
     return typeof value === "string" ? value : "-";
   }
 
-  return new Intl.DateTimeFormat(defaultIntlLocale(normalizeLocale(locale)), {
+  return dayFirst(date, locale, {
     day: "2-digit",
     month: "short",
     year: "numeric",
     timeZone: PHOENIX_BUSINESS_TIME_ZONE,
     ...options,
-  }).format(date);
+  });
 }
 
 // ── Owner-specified notification format (2026-08-04) ──────────────────────────
@@ -226,11 +234,8 @@ export function formatPhoenixDateTime(value: Date | string | null | undefined) {
   return `${formatPhoenixTime(date)}, ${formatPhoenixLongDate(date)}`;
 }
 
-export function formatDateTimeValue(
-  value: Date | string | null | undefined,
-  locale?: AppLocale | null,
-  options: Intl.DateTimeFormatOptions = {},
-) {
+/** "24 Dec 2026, 02:05 PM" in Africa/Cairo. */
+export function formatDateTimeValue(value: Date | string | null | undefined, locale?: AppLocale | null) {
   if (!value) {
     return "-";
   }
@@ -240,6 +245,7 @@ export function formatDateTimeValue(
     return typeof value === "string" ? value : "-";
   }
 
+  if (normalizeLocale(locale) === "en") return cairoDateTime12h(date.toISOString());
   return new Intl.DateTimeFormat(defaultIntlLocale(normalizeLocale(locale)), {
     day: "2-digit",
     hour: "2-digit",
@@ -247,6 +253,5 @@ export function formatDateTimeValue(
     month: "short",
     year: "numeric",
     timeZone: PHOENIX_BUSINESS_TIME_ZONE,
-    ...options,
   }).format(date);
 }

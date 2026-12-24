@@ -152,11 +152,11 @@ function MetricTile({
 
   return (
     <div className="min-h-32 border border-slate-200 bg-white px-4 py-4 text-center">
-      <div className="text-[9px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500">
+      <div className="text-[10px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500">
         {label}
       </div>
       <p className={`mt-4 text-3xl font-black leading-none tabular-nums ${toneClass}`}>{value}</p>
-      <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{sub}</p>
+      <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">{sub}</p>
     </div>
   );
 }
@@ -210,7 +210,7 @@ function Field({
 }) {
   return (
     <label className="block min-w-0">
-      <span className="block text-[9px] font-black uppercase tracking-[0.14em] text-slate-500">
+      <span className="block text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
         {label}
       </span>
       {children}
@@ -800,12 +800,7 @@ export function DeviceRegisterWorkspace({
               Or pull the fleet from Action1
             </p>
             <p className="mt-1.5 text-[11px] font-semibold leading-relaxed text-slate-500">
-              Every machine running the Action1 agent, with its manufacturer, model, serial number,
-              processor and memory read off the endpoint itself rather than copied by hand. Devices
-              arrive in stock and nobody is signed for anything. The import result then lists each
-              one with a Hand over button: choose who is signing for it, and that press is what the
-              custody receipt records. A machine already in the register comes back as a skip, so
-              this is safe to run again whenever a laptop is set up.
+              Every machine running the Action1 agent, with its manufacturer, model, serial number, processor and memory read from the machine itself rather than copied by hand. Devices arrive in stock and nobody is signed for anything. The import result then lists each one with a Hand over button: choose who is signing for it, and that press is what the custody receipt records. A machine already in the register is skipped, so this is safe to run again whenever a laptop is set up.
             </p>
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
               <button
@@ -1225,7 +1220,7 @@ export function DeviceRegisterWorkspace({
               <tr className="border-b border-slate-300 bg-slate-50">
                 {["Device", "Holder", "State", "Record"].map((heading) => (
                   <th
-                    className="px-3 py-2 text-left text-[9px] font-black uppercase tracking-[0.14em] text-slate-500"
+                    className="px-3 py-2 text-left text-[10px] font-black uppercase tracking-[0.14em] text-slate-500"
                     key={heading}
                     scope="col"
                   >
@@ -1370,7 +1365,7 @@ export function DeviceRegisterWorkspace({
                   </p>
                 </>
               ) : (
-                <p className="break-words text-[11px] font-semibold text-slate-400">
+                <p className="break-words text-[11px] font-semibold text-slate-500">
                   Nobody — held by the company
                 </p>
               )}

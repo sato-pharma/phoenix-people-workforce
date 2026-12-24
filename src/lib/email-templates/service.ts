@@ -33,6 +33,7 @@ import type { NotificationOrigin } from "@/lib/notifications/confidence-gate";
 import { getEmployeeDirectory, type EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 // Key resolution lives in ./key-resolution so it can be unit-tested without this module's
 // JSX-layout and Supabase imports. Re-exported here: these are the paths every caller uses.
@@ -2454,7 +2455,7 @@ export async function simulateTemplateRecipients(input: {
   }
 
   if (resolved.diagnostics.duplicateRecipientsRemoved > 0) {
-    warnings.push(`${resolved.diagnostics.duplicateRecipientsRemoved} duplicate recipient(s) were removed across TO, CC, and BCC.`);
+    warnings.push(`${resolved.diagnostics.duplicateRecipientsRemoved} duplicate ${plural(resolved.diagnostics.duplicateRecipientsRemoved, "recipient")} ${resolved.diagnostics.duplicateRecipientsRemoved === 1 ? "was" : "were"} removed across TO, CC, and BCC.`);
   }
 
   return { ...resolved, warnings };

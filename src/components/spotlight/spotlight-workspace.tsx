@@ -16,6 +16,7 @@ import type {
 } from "@/lib/spotlight/types";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -150,7 +151,7 @@ export function SpotlightWorkspace({ canExport, facets, windowsByLines }: Props)
         body: JSON.stringify(selection),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error ?? "Spotlight failed to load.");
+      if (!response.ok) throw new Error(replyMessage(payload, "Spotlight failed to load."));
       setResult(payload.result as SpotlightResult);
     } catch (caught) {
       setResult(null);
@@ -171,7 +172,7 @@ export function SpotlightWorkspace({ canExport, facets, windowsByLines }: Props)
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error ?? "Spotlight export failed.");
+        throw new Error(replyMessage(payload, "Spotlight export failed."));
       }
       // The filename the server chose travels in Content-Disposition; falling back to a fixed name
       // is better than inventing one that disagrees with the sheet's own headline.

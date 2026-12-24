@@ -8,6 +8,8 @@ import { useMemo, useState } from "react";
 
 import { AdminTableShell } from "@/components/admin/admin-design-system";
 import { phxFieldClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 
 export type NotificationTypeRow = {
   channels: string[];
@@ -69,6 +71,7 @@ export function NotificationTypesRegistry({ rows, untyped }: { rows: Notificatio
       return [row.label, row.eventType, row.moduleLabel, ...row.recipients, ...row.channels].some((text) => text.toLowerCase().includes(needle));
     });
   }, [rows, moduleFilter, query]);
+  const [paged, markTop] = usePagedList(visible, 50);
 
   return (
     <div className="space-y-6">
@@ -103,7 +106,7 @@ export function NotificationTypesRegistry({ rows, untyped }: { rows: Notificatio
         {visible.length === 0 ? (
           <p className="px-4 py-6 text-sm text-phx-ink-soft">No notification type matches this filter.</p>
         ) : (
-          <>
+          <div className="scroll-mt-28" ref={markTop}>
             <div className="hidden md:block">
               <table className="w-full table-fixed border-collapse">
                 <colgroup>
@@ -125,7 +128,7 @@ export function NotificationTypesRegistry({ rows, untyped }: { rows: Notificatio
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-phx-paper-2">
-                  {visible.map((row) => (
+                  {paged.rows.map((row) => (
                     <tr key={row.key}>
                       <td className={tdClassName}>
                         <span className="block text-sm font-semibold text-phx-ink">{row.label}</span>
@@ -146,7 +149,7 @@ export function NotificationTypesRegistry({ rows, untyped }: { rows: Notificatio
             </div>
 
             <div className="divide-y divide-phx-paper-2 md:hidden">
-              {visible.map((row) => (
+              {paged.rows.map((row) => (
                 <div className="min-w-0 space-y-1 px-4 py-3" key={row.key}>
                   <p className="break-words text-sm font-semibold text-phx-ink">{row.label}</p>
                   <p className="break-words text-phx-xs font-bold uppercase tracking-wide text-phx-ink-soft">{row.moduleLabel}</p>
@@ -169,7 +172,8 @@ export function NotificationTypesRegistry({ rows, untyped }: { rows: Notificatio
                 </div>
               ))}
             </div>
-          </>
+            <PaginationControls {...paged.controls} />
+          </div>
         )}
       </AdminTableShell>
 

@@ -18,7 +18,9 @@ import {
 } from "@/components/ui/form-tokens";
 import { deductionsCategoryNames, type DeductionsCategory } from "@/lib/deductions/types.ts";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
+import { humanizeCode } from "@/lib/format/code-label";
 
 const PANEL = cn("border border-slate-200 bg-white", adminPanelDepthClassName);
 const PANEL_TITLE = "text-xs font-black uppercase tracking-[0.14em] text-white";
@@ -69,7 +71,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error || payload?.message || `Request failed (${response.status})`);
+    throw new Error(replyMessage(payload, `Request failed (${response.status})`));
   }
   return payload as T;
 }
@@ -332,7 +334,7 @@ export function DailyDeductionsDayReview({ today }: { today: string }) {
                       <span className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">{item.sourceLabel}</span>
                       <span className="text-sm font-bold text-slate-900">{item.title}</span>
                       {item.time ? <span className="text-xs text-slate-500">{item.time}</span> : null}
-                      {item.status ? <span className="text-xs text-slate-500">· {item.status}</span> : null}
+                      {item.status ? <span className="text-xs text-slate-500">· {humanizeCode(item.status)}</span> : null}
                     </div>
                     {item.isPlan ? (
                       <p className="mt-1 text-xs font-bold text-amber-800">A plan is what was intended, not a record of what was done.</p>

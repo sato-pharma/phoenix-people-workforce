@@ -19,6 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 const moneyFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const unitFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -203,7 +204,7 @@ export function MarketingRequestSalesView({ requestId, viewSalesBasePath }: { re
             <section className={`${adminPanelClassName} rounded-[6px] p-4 sm:p-5`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent">View Sales · {data.context.requestCode}</p>
+                  <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent-press">View Sales · {data.context.requestCode}</p>
                   <h2 className="mt-1 text-lg font-black tracking-tight text-phx-ink">{data.context.customerName}</h2>
                   <p className="mt-1 text-phx-sm font-semibold text-phx-ink-soft">
                     {data.context.requesterName ?? "Unknown requester"}
@@ -240,7 +241,7 @@ export function MarketingRequestSalesView({ requestId, viewSalesBasePath }: { re
               <div className="flex items-center gap-1.5 text-phx-xs font-black uppercase tracking-[0.12em] text-phx-ink-faint">
                 <CalendarRange className="h-3.5 w-3.5" /> Period range
                 {data.range.isCustom ? (
-                  <span className="rounded-[3px] bg-phx-accent px-1 text-phx-xs text-white">custom</span>
+                  <span className="rounded-[3px] bg-orange-600 px-1 text-phx-xs text-white">custom</span>
                 ) : (
                   <span className="rounded-[3px] bg-phx-ink px-1 text-phx-xs text-white">ROI window</span>
                 )}
@@ -257,7 +258,7 @@ export function MarketingRequestSalesView({ requestId, viewSalesBasePath }: { re
                 type="button"
                 onClick={() => void load(from, to)}
                 disabled={loading}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-phx-accent px-3 text-phx-sm font-black uppercase tracking-wide text-white transition hover:bg-phx-accent-hover disabled:opacity-60"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-orange-600 px-3 text-phx-sm font-black uppercase tracking-wide text-white transition hover:bg-orange-700 disabled:opacity-60"
               >
                 {loading ? <LoadingSpinner /> : <Target className="h-3.5 w-3.5" />} Apply range
               </button>
@@ -303,7 +304,7 @@ export function MarketingRequestSalesView({ requestId, viewSalesBasePath }: { re
                 renderCard={(row) => (
                   <PortalRecordCard
                     title={row.productName}
-                    meta={`${row.invoicePeriod} · ${row.distributorName}`}
+                    meta={`${periodShortLabel(row.invoicePeriod)} · ${row.distributorName}`}
                     status={
                       <span className="whitespace-nowrap text-sm font-black text-phx-ink">
                         {money(row.value)} EGP
@@ -362,7 +363,7 @@ export function MarketingRequestSalesView({ requestId, viewSalesBasePath }: { re
                     <tbody>
                       {sortedRows.map((row, index) => (
                         <tr key={`${row.customerCode}-${row.productCode}-${row.invoicePeriod}-${index}`} className="border-t border-[#FEE7D2]">
-                          <td className="break-words px-3 py-2 font-mono text-phx-sm font-bold text-phx-ink">{row.invoicePeriod}</td>
+                          <td className="break-words px-3 py-2 text-phx-sm font-bold text-phx-ink">{periodShortLabel(row.invoicePeriod)}</td>
                           <td className="break-words px-3 py-2 font-medium text-phx-ink-soft">{row.distributorName}</td>
                           <td className="break-words px-3 py-2 font-semibold text-phx-ink-2">{row.productName}</td>
                           <td className="break-words px-3 py-2 font-mono text-phx-sm text-phx-ink-soft">{row.customerCode}</td>
@@ -396,7 +397,7 @@ export function MarketingRequestSalesView({ requestId, viewSalesBasePath }: { re
                         href={`${viewSalesBasePath}/marketing-requests/${row.requestId}/view-sales`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-[5px] border border-phx-line bg-white px-2 py-1 text-phx-xs font-black text-phx-accent transition hover:border-phx-accent-line hover:bg-phx-accent-soft shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:shadow-[0_2px_6px_rgba(15,23,42,0.10)]"
+                        className="inline-flex items-center gap-1 rounded-[5px] border border-phx-line bg-white px-2 py-1 text-phx-xs font-black text-phx-accent-press transition hover:border-phx-accent-line hover:bg-phx-accent-soft shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:shadow-[0_2px_6px_rgba(15,23,42,0.10)]"
                       >
                         <ExternalLink className="h-3 w-3" /> View Sales
                       </a>

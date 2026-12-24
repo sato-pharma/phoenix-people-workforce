@@ -138,18 +138,18 @@ export function PortalWeeklyRepView({ data }: { data: PortalWeeklyRepSales }) {
         <div className="flex min-w-0 items-center gap-3">
           <span className="h-9 w-[3px] shrink-0 bg-orange-500" />
           <div className="min-w-0">
-            <p className="text-phx-sm font-black uppercase tracking-[0.18em] text-slate-400">
+            <p className="text-phx-sm font-black uppercase tracking-[0.18em] text-slate-500">
               {areas.length > 1 ? "Your areas" : "Your area"}
             </p>
             <p className="break-words text-sm font-black text-slate-900">{areaSummary}</p>
             {placeSummary ? (
-              <p className="break-words text-phx-sm font-bold tracking-wide text-slate-400">{placeSummary}</p>
+              <p className="break-words text-phx-sm font-bold tracking-wide text-slate-500">{placeSummary}</p>
             ) : null}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2">
-            <span className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">Month</span>
+            <span className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">Month</span>
             <select
               value={data.month?.code ?? ""}
               onChange={(event) => goToMonth(event.target.value)}
@@ -222,7 +222,7 @@ export function PortalWeeklyRepView({ data }: { data: PortalWeeklyRepSales }) {
             <Notice>
               {`${gapWeeks.length === 1 ? "Week" : "Weeks"} ${gapWeeks.join(", ")} ${
                 gapWeeks.length === 1 ? "carries" : "carry"
-              } sales from a branch that sent no sheet for the week before, so the figure also holds the week(s) it skipped and reads high. It is marked with a dotted amber line and is never counted as your best week.`}
+              } sales from a branch that sent no sheet for the week before, so the figure also holds the weeks it skipped and reads high. It is marked with a dotted amber line and is never counted as your best week.`}
             </Notice>
           ) : null}
 
@@ -492,7 +492,7 @@ function ProductCards({ products, weeks }: { products: ProductRow[]; weeks: RepW
                           : "border-slate-200 bg-slate-50"
                     } ${rank.text}`}
                   >
-                    <span className="text-slate-400">{`W${week.weekNumber}`}</span>
+                    <span className="text-slate-500">{`W${week.weekNumber}`}</span>
                     <DirectionArrow direction={weekDirection(units, previous, week.spansGap)} />
                     {unitsCell(units)}
                   </span>
@@ -624,11 +624,11 @@ function RepTile({
           </span>
           {delta != null ? <DeltaPill delta={delta} /> : null}
         </div>
-        <p className="mt-2.5 text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">{label}</p>
+        <p className="mt-2.5 text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">{label}</p>
         <p className="mt-0.5 break-words text-lg font-black tabular-nums tracking-tight text-slate-900 sm:text-xl">
           {value}
         </p>
-        {sub ? <p className="mt-0.5 text-phx-sm font-semibold leading-snug text-slate-400">{sub}</p> : null}
+        {sub ? <p className="mt-0.5 text-phx-sm font-semibold leading-snug text-slate-500">{sub}</p> : null}
       </div>
     </div>
   );

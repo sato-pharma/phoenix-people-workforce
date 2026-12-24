@@ -53,6 +53,7 @@ import { createRequisition, runRequisitionWorkflow } from "@/lib/recruitment/req
 import { getVacancyReport } from "@/lib/reports/vacancies";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 /** Statuses in which a requisition is still recruiting, or about to — a seat holding one is covered. */
 const ACTIVE_STATUSES = new Set(["req_draft", "req_open", "req_published", "req_on_hold"]);
@@ -449,7 +450,7 @@ export async function runRequisitionAutopilot(options: { dryRun?: boolean } = {}
 
   if (result.failed.length > 0) {
     throw new Error(
-      `Requisition autopilot: ${result.failed.length} change(s) failed — `
+      `Requisition autopilot: ${result.failed.length} ${plural(result.failed.length, "change")} failed — `
         + result.failed.map((entry) => `${entry.target}: ${entry.error}`).join("; ").slice(0, 600),
     );
   }

@@ -38,22 +38,22 @@ export function PageLoadingState({ title = "Loading" }: { title?: string }) {
       <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((item) => (
           <Card className="space-y-5" key={item}>
-            <div className="h-4 w-28 rounded bg-bg-muted" />
-            <div className="h-8 w-20 rounded bg-bg-muted" />
-            <div className="h-3 w-36 rounded bg-bg-muted" />
+            <div className="h-4 w-28 animate-pulse bg-bg-muted" />
+            <div className="h-8 w-20 animate-pulse bg-bg-muted" />
+            <div className="h-3 w-36 animate-pulse bg-bg-muted" />
           </Card>
         ))}
       </section>
 
       <section className="grid gap-5 lg:grid-cols-12">
         <Card className="space-y-5 lg:col-span-7">
-          <div className="h-5 w-40 rounded bg-bg-muted" />
-          <div className="h-48 rounded-lg bg-bg-muted" />
+          <div className="h-5 w-40 animate-pulse bg-bg-muted" />
+          <div className="h-48 animate-pulse bg-bg-muted" />
         </Card>
         <Card className="space-y-5 lg:col-span-5">
-          <div className="h-5 w-48 rounded bg-bg-muted" />
+          <div className="h-5 w-48 animate-pulse bg-bg-muted" />
           {[0, 1, 2, 3].map((item) => (
-            <div className="h-3 rounded bg-bg-muted" key={item} />
+            <div className="h-3 animate-pulse bg-bg-muted" key={item} />
           ))}
         </Card>
       </section>

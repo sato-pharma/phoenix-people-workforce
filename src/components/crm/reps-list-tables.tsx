@@ -1147,7 +1147,7 @@ function GroupTable({
             </>
           }
           status={
-            <span className="text-phx-sm font-black uppercase tracking-[0.1em] text-slate-400">
+            <span className="text-phx-sm font-black uppercase tracking-[0.1em] text-slate-500">
               {LIST_LABEL[row.listType]}
             </span>
           }
@@ -1753,7 +1753,7 @@ export function RepsListContacts({
             <TableSearchInput
               onChange={setQuery}
               onClear={() => setQuery("")}
-              placeholder="Search contact, specialty or address…"
+              placeholder="Search contact, specialty or address"
               value={query}
             />
           )}
@@ -2012,7 +2012,7 @@ function PlanDayHeading({ day }: { day: PlanDoctorDay }) {
           The CAMPAIGN count is printed whenever there is one, because a campaign call names no
           doctor and can therefore satisfy no planned row: without it, a rep who spent the whole day
           on a campaign reads as a rep who did nothing. */}
-      <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">
+      <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">
         <span>
           {`${day.rows.length} ${day.rows.length === 1 ? "call" : "calls"} · ${doctors} ${
             doctors === 1 ? "doctor" : "doctors"
@@ -2151,7 +2151,7 @@ function PlanDayTable({
             }
             status={
               <span className="flex flex-col items-end gap-1">
-                <span className="text-phx-sm font-black uppercase tracking-[0.1em] text-slate-400">
+                <span className="text-phx-sm font-black uppercase tracking-[0.1em] text-slate-500">
                   {LIST_LABEL[contact.listType]}
                 </span>
                 <VerdictChip verdict={row.verdict} />
@@ -2229,7 +2229,7 @@ function PlanDayTable({
                     </td>
                     <td className="break-words px-3 py-2 text-slate-600">{speciality(row)}</td>
                     <td
-                      className={`break-words px-3 py-2 ${contact ? "text-slate-400" : "font-semibold text-amber-700"}`}
+                      className={`break-words px-3 py-2 ${contact ? "text-slate-500" : "font-semibold text-amber-700"}`}
                     >
                       {contact ? LIST_LABEL[contact.listType] : "Not on their list"}
                     </td>
@@ -2245,7 +2245,7 @@ function PlanDayTable({
                       {contact ? (
                         <ConfidenceChip onOpen={() => onOpenConfidence(contact)} row={contact} />
                       ) : (
-                        <span className="text-phx-sm font-semibold text-slate-400">No contact record</span>
+                        <span className="text-phx-sm font-semibold text-slate-500">No contact record</span>
                       )}
                     </td>
                     <td className={`px-3 py-2 text-slate-600 ${tint && !shared ? tint.fill : ""}`}>

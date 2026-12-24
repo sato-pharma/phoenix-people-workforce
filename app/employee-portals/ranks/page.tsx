@@ -34,7 +34,7 @@ export default async function PortalRepRanksPage({ searchParams }: PageProps) {
 
   const shell = (children: React.ReactNode) => (
     <EmployeePortalPageShell
-      badge="Phoenix Ranks"
+      badge="Recognition"
       description="Every medical rep of every line, scored on the same twelve measures plus an AM start bonus. Top of the day, week, month, quarter and semester."
       title="Phoenix Ranks"
     >

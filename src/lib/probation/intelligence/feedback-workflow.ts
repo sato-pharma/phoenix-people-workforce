@@ -26,6 +26,7 @@ import type {
   ProbationRecommendation,
   ProbationScorecard,
 } from "./types";
+import { plural } from "@/lib/format/plural";
 
 function norm(value: string | null | undefined): string {
   return normalizeHrId(value) ?? String(value ?? "").trim().toLowerCase();
@@ -322,7 +323,7 @@ export async function submitDvFeedback(
       ...(developmentActionsError ? { developmentActionsFailed: requestedActions, developmentActionsError } : {}),
     },
     summary: `Probation DV feedback submitted for ${dvDay.employee_hr_id}${auth.isOverride ? " (admin override)" : ""}`
-      + (developmentActionsError ? ` — ${requestedActions} development action(s) were NOT created` : ""),
+      + (developmentActionsError ? ` — ${requestedActions} development ${plural(requestedActions, "action was", "actions were")} NOT created` : ""),
   });
 
   return { feedback, developmentActionsError };

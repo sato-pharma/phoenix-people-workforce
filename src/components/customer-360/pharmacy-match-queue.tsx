@@ -14,7 +14,10 @@ import {
   phxCheckTileClassName,
   phxFormErrorClassName,
 } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import type { MatchQueueItem, MatchQueueShop } from "@/lib/customer-360/match-queue";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +45,8 @@ export function PharmacyMatchQueue({ items, lastMonthsLabel }: { items: MatchQue
     return out;
   }, [items]);
   const shown = items.filter((item) => item.status === filter);
+  // Named by the tab, not by the rows: a decision reloads them, and the reader stays on the page they were on.
+  const [shownPage, markListTop] = usePagedList(shown, 20, filter);
 
   return (
     <div className="space-y-4">
@@ -72,13 +77,16 @@ export function PharmacyMatchQueue({ items, lastMonthsLabel }: { items: MatchQue
           No pharmacy name is in this list.
         </div>
       ) : (
-        <ul className="space-y-4">
-          {shown.map((item) => (
-            <li key={item.key}>
-              <MatchCard item={item} />
-            </li>
-          ))}
-        </ul>
+        <div className="scroll-mt-28" ref={markListTop}>
+          <ul className="space-y-4">
+            {shownPage.rows.map((item) => (
+              <li key={item.key}>
+                <MatchCard item={item} />
+              </li>
+            ))}
+          </ul>
+          <PaginationControls {...shownPage.controls} />
+        </div>
       )}
     </div>
   );
@@ -100,7 +108,7 @@ function MatchCard({ item }: { item: MatchQueueItem }) {
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(payload?.error ?? "The decision could not be recorded.");
+        setError(replyMessage(payload, "The decision could not be recorded."));
         return;
       }
       router.refresh();
@@ -139,7 +147,7 @@ function MatchCard({ item }: { item: MatchQueueItem }) {
                   <Link dir="auto" href={sighting.customerHref} className="break-words font-bold text-slate-900 hover:text-orange-700 hover:underline">
                     {sighting.customerName}
                   </Link>
-                  <span className="font-semibold text-slate-400">{sighting.customerKind}</span>
+                  <span className="font-semibold text-slate-500">{sighting.customerKind}</span>
                 </p>
                 <p className="break-words">
                   {sighting.repName} · {sighting.lineLabel} · {cairoDate(sighting.visitDate)} · typed <span dir="auto">“{sighting.typed}”</span>

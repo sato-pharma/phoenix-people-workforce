@@ -45,6 +45,7 @@
  */
 
 import type { RepHeadwindRow } from "@/lib/devices/headwind/fleet";
+import { plural } from "@/lib/format/plural";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -349,7 +350,7 @@ export function assessTabletFleet(input: {
   const awaiting = input.read.awaitingHardwareReport ?? 0;
   return {
     awaitingHardwareReport: awaiting,
-    detail: `${input.read.rows.length} tablet(s), ${silent} silent, ${quiet} quiet inside the working day, ${noFix} lost their location fix, ${neverFixed} never reported one, ${behind} on a launcher behind their rules, ${input.read.pendingRegistration} unregistered, ${awaiting} never sent their hardware report. ${marker(nowIso)}${wantedSinceMarker(wantedSince)}`,
+    detail: `${input.read.rows.length} ${plural(input.read.rows.length, "tablet")}, ${silent} silent, ${quiet} quiet inside the working day, ${noFix} lost their location fix, ${neverFixed} never reported one, ${behind} on a launcher behind their rules, ${input.read.pendingRegistration} unregistered, ${awaiting} never sent their hardware report. ${marker(nowIso)}${wantedSinceMarker(wantedSince)}`,
     faults,
     outcome: "success",
     serverDown: false,

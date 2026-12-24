@@ -205,7 +205,7 @@ export function PasswordSetupForm({
             type="submit"
           >
             {isSaving ? <span className="h-5 w-5 animate-spin border-2 border-white/35 border-t-white" /> : <Lock className="h-5 w-5" />}
-            {isSaving ? "Saving..." : signInAfter ? "Save and open my account" : purpose === "setup" ? "Create password" : "Reset password"}
+            {isSaving ? "Saving…" : signInAfter ? "Save and open my account" : purpose === "setup" ? "Create password" : "Reset password"}
           </button>
         </form>
       </section>

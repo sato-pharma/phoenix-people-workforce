@@ -18,6 +18,7 @@ import { DeskAmounts, type OnEdited, amountsOpen } from "./desk-amounts";
 import { DeskDays } from "./desk-days";
 import { type DecisionMode, DecisionButtons, DecisionPanel, type OnPress } from "./desk-decision";
 import { StandingPill, TripLine, WaitFigure, egp } from "./desk-parts";
+import { utcWeekdayDay } from "@/lib/format/weekday-day";
 
 /** What `GET /api/admin/outstation/approvals/:requestId` answers (src/lib/outstation/approvals/trip-file.ts). */
 type TripFile = {
@@ -220,7 +221,7 @@ export function DeskTripFile({
                   {formatNumberValue(claim.verdict.idleDates.length)} {claim.verdict.idleDates.length === 1 ? "day" : "days"} with no visit and no recorded meeting
                 </span>
                 {" · "}
-                {claim.verdict.idleDates.map((date) => formatDateValue(date, null, { weekday: "short", year: undefined })).join(", ")}
+                {claim.verdict.idleDates.map((date) => utcWeekdayDay(date, "short")).join(", ")}
               </p>
             ) : null}
             {cut ? (

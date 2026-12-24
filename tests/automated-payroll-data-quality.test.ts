@@ -314,7 +314,7 @@ export function runAutomatedPayrollDataQualityTests() {
       assert.ok(PAYROLL_DATA_ISSUE_LABELS[issue]?.length > 10, `${issue} needs a plain-English label`);
     }
   }
-  assert.match(describePayrollDataQuality(report), /3 employee\(s\) have missing payroll data/);
+  assert.match(describePayrollDataQuality(report), /3 employees have missing payroll data/);
 
   // ---- F3: a confirmed Part 1 must never be recomputed ----------------------
   // Somebody who entered the population after the freeze was NOT in the first

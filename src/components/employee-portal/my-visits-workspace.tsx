@@ -233,7 +233,7 @@ function DaysNotInFieldGroup({ rows, showRep }: { rows: Array<MyCrmVisitRow & { 
       </div>
       <div className="p-4">
         <PortalResponsiveDataList
-          empty={<p className="px-3 py-6 text-center text-xs text-slate-400">None in this window.</p>}
+          empty={<p className="px-3 py-6 text-center text-xs text-slate-500">None in this window.</p>}
           getKey={(row) => row.id}
           items={rows}
           renderCard={(row) => (
@@ -289,7 +289,7 @@ function DaysNotInFieldGroup({ rows, showRep }: { rows: Array<MyCrmVisitRow & { 
                       </td>
                       <td className="break-words px-3 py-2 font-semibold text-slate-600">{row.visitTypeDescription || "—"}</td>
                       <td className="break-words px-3 py-2 text-slate-600">
-                        {myOffDutyReason(row) ?? <span className="text-slate-300">—</span>}
+                        {myOffDutyReason(row) ?? <span className="text-slate-400">—</span>}
                       </td>
                     </tr>
                   ))}

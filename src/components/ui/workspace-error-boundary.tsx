@@ -120,7 +120,7 @@ export class WorkspaceErrorBoundary extends Component<Props, State> {
             type="button"
           >
             <RefreshCcw className="h-3.5 w-3.5" />
-            Try Again
+            Try again
           </button>
         </div>
       );

@@ -163,7 +163,7 @@ export function PasswordResetRequestPage() {
               ) : (
                 <Mail className="h-5 w-5" />
               )}
-              {isSubmitting ? "Sending..." : "Email me a code"}
+              {isSubmitting ? "Sending…" : "Email me a code"}
             </button>
           </form>
         ) : (
@@ -200,7 +200,7 @@ export function PasswordResetRequestPage() {
               ) : (
                 <KeyRound className="h-5 w-5" />
               )}
-              {isSubmitting ? "Checking..." : "Verify and continue"}
+              {isSubmitting ? "Checking…" : "Verify and continue"}
             </button>
 
             <div className="flex items-center justify-between pt-1 text-sm">

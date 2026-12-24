@@ -32,6 +32,7 @@ import { quotedOrClause } from "@/lib/supabase/search-filter";
 import { todayInCairo } from "@/lib/date-only";
 import { noticeIsDue } from "@/lib/notifications/due-today";
 import { afterResponse } from "@/lib/http/after-response";
+import { plural } from "@/lib/format/plural";
 
 export type InAppNotificationCategory = "coaching_report" | "general" | "internal_message";
 
@@ -849,7 +850,7 @@ export async function markAllInAppNotificationsRead(access: AccessContext) {
   const failures = results.filter((result): result is PromiseRejectedResult => result.status === "rejected");
   if (failures.length > 0) {
     logError(
-      `markAllInAppNotificationsRead: ${failures.length}/${unread.length} notification(s) failed to mark read`,
+      `markAllInAppNotificationsRead: ${failures.length}/${unread.length} ${plural(unread.length, "notification")} failed to mark read`,
       {
         labels: { event: "in_app_mark_all_read_partial_failure", failed: failures.length, total: unread.length },
         error: failures[0].reason,
@@ -919,7 +920,7 @@ export async function archiveAllInAppNotifications(access: AccessContext) {
   const failures = results.filter((result): result is PromiseRejectedResult => result.status === "rejected");
   if (failures.length > 0) {
     logError(
-      `archiveAllInAppNotifications: ${failures.length}/${notifications.length} notification(s) failed to archive`,
+      `archiveAllInAppNotifications: ${failures.length}/${notifications.length} ${plural(notifications.length, "notification")} failed to archive`,
       {
         labels: { event: "in_app_archive_all_partial_failure", failed: failures.length, total: notifications.length },
         error: failures[0].reason,

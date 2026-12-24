@@ -46,6 +46,7 @@ import {
   type MrResultStep,
 } from "@/lib/recruitment/mr-hiring/vocabulary";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type Journey = { row: MrRow; timeline: CandidateTimelineEvent[]; areaChoices: MrAreaChoice[] };
 type Mode = null | { kind: "result"; step: MrResultStep; withoutDsm: boolean } | { kind: "recommend" } | { kind: "book" } | { kind: "reschedule" };
@@ -151,7 +152,7 @@ export function MrJourneyDrawer({
           {wide ? <MrCvApplication candidateId={candidateId} layout="panes" /> : null}
           <div className="min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-5">
             {error ? <p className="border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-800">{error}</p> : null}
-            {!row && !error ? <p className="text-sm text-slate-500">Loading the journey…</p> : null}
+            {!row && !error ? <LoadingLine className="text-sm text-slate-500">Loading the journey…</LoadingLine> : null}
 
             {row ? (
               <>
@@ -256,7 +257,7 @@ export function MrJourneyDrawer({
                               item.status === "done" && "border-emerald-600 bg-emerald-600 text-white",
                               item.status === "current" && "border-orange-500 text-orange-600",
                               item.status === "closed_here" && "border-rose-600 bg-rose-600 text-white",
-                              (item.status === "upcoming" || item.status === "skipped") && "border-slate-300 text-slate-400",
+                              (item.status === "upcoming" || item.status === "skipped") && "border-slate-300 text-slate-500",
                             )}
                           >
                             {item.status === "done" ? (

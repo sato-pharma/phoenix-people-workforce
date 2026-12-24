@@ -185,7 +185,7 @@ export default async function MedRepsPerformancePage({
             </div>
 
             <div className="w-full rounded-lg border border-gray-100 bg-gray-50 px-4 py-3 text-left sm:w-auto sm:text-right">
-              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                 {scopeWord} achievement
               </p>
               <p className={`mt-1 text-2xl font-bold ${achievementColor(teamAchievementPercent)}`}>
@@ -224,7 +224,7 @@ export default async function MedRepsPerformancePage({
                 className={`min-w-0 border-l-2 ${statBorders[stat.label] ?? "border-l-gray-300"} bg-white px-3 py-3 sm:px-4 sm:py-4`}
                 key={stat.label}
               >
-                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                   {stat.label}
                 </p>
                 <p className="mt-1.5 break-words text-lg font-bold text-slate-900 sm:text-xl">
@@ -319,7 +319,7 @@ export default async function MedRepsPerformancePage({
                 <div className="flex items-center gap-2">
                   <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                   <div className="min-w-0 text-left">
-                    <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-300">
                       Top rep
                     </p>
                     <p className="max-w-[10rem] break-words text-xs font-bold leading-snug text-white">
@@ -332,7 +332,7 @@ export default async function MedRepsPerformancePage({
                 </div>
               )}
               <div className="text-right">
-                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-300">
                   {scopeWord} achievement
                 </p>
                 <p className={`text-sm font-black ${achievementColorOnDark(teamAchievementPercent)}`}>
@@ -340,7 +340,7 @@ export default async function MedRepsPerformancePage({
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-300">
                   Gap to target
                 </p>
                 <p className="text-sm font-black text-white">{egp(totalGap)}</p>
@@ -402,7 +402,7 @@ export default async function MedRepsPerformancePage({
                       <p className="break-words text-sm font-bold text-slate-900">
                         {formatEmployeeDisplayName(group.managerName)}
                       </p>
-                      <p className="text-phx-sm font-medium text-slate-400">
+                      <p className="text-phx-sm font-medium text-slate-500">
                         {/* A vacant district has no manager to title (owner, 2026-10-20). */}
                         {group.isVacantSeat ? "Vacant seat" : "District Manager"} &middot; {medicalRepCountLabel(group.members.length)}
                       </p>

@@ -118,5 +118,5 @@ export function runMarketingVenueMergeRouteTests() {
   );
 
   // 8. A merge deactivates a venue and moves four kinds of child row. It must not be one misclick.
-  assert.match(component, /window\.confirm\(/, "the merge must be confirmed before it is sent");
+  assert.match(component, /await askConfirm\(/, "the merge must be confirmed before it is sent");
 }

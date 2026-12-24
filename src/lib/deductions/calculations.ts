@@ -11,6 +11,7 @@ import type {
   DeductionsSalaryRecordsColumn,
   DeductionsUnit,
 } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 // Static mirror of the deductions_categories seed rows (20260725115137_deductions_module.sql).
 // Kept as a pure, synchronous lookup — same convention the legacy module used for
@@ -622,7 +623,7 @@ export function resolveCarriedDecision(input: {
       appliedDates: null,
       decisionReason:
         `Reset to Pending automatically: this deduction was re-calculated and now also covers ` +
-        `${unseenDays.length} day(s) the previous decision never saw (${unseenDays.slice(0, 5).join(", ")}` +
+        `${unseenDays.length} ${plural(unseenDays.length, "day")} the previous decision never saw (${unseenDays.slice(0, 5).join(", ")}` +
         `${unseenDays.length > 5 ? ", …" : ""}). The earlier decision was "${status}".`,
       decisionStatus: "Pending",
       droppedToPending: true,

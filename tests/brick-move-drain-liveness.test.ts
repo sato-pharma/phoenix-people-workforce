@@ -298,7 +298,7 @@ export async function runBrickMoveDrainLivenessTests() {
       rows: [file({ movedAt: "2026-10-12T10:27:00.000Z", refreshStartedAt: "2026-10-12T11:45:00.000Z" })],
     }),
   );
-  assert.match(message, /1 sales file\(s\) have been waiting 1h 33m/);
+  assert.match(message, /1 sales file has been waiting 1h 33m/);
   assert.match(message, /B209-1/, "the message must name the brick, never only a count");
   // Cairo, never raw UTC: 10:27Z is 13:27 Cairo. A UTC reading would print the 10:27 below.
   assert.match(message, /12 Oct, 13:27 Cairo/, "times reported to the owner are Africa/Cairo local");

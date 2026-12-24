@@ -3,12 +3,13 @@
 import { ArrowRight, ShieldCheck } from "lucide-react";
 
 import { CrmPill, type PillTone } from "@/components/phoenix-crm/ui";
-import { formatCurrencyValue, formatDateValue, formatNumberValue } from "@/lib/i18n/format";
+import { formatCurrencyValue, formatNumberValue } from "@/lib/i18n/format";
 import { CLAIM_KIND_LABEL, claimKindOf } from "@/lib/outstation/approvals/claim-kind";
 import { otherFindings, tripDayCount, waitLabel } from "@/lib/outstation/approvals/desk-view";
 import { TRIP_STANDING_LABEL, TRIP_STANDING_MEANING, type TripStanding } from "@/lib/outstation/approvals/standing";
 import type { DeskClaim } from "@/lib/outstation/approvals/types";
 import { displayPlace } from "@/lib/outstation/place-label";
+import { utcWeekdayDay } from "@/lib/format/weekday-day";
 
 /**
  * The small parts every screen of the Expense Approvals desk draws the same way: money, the trip in
@@ -79,9 +80,9 @@ export function StandingPill({ standing }: { standing: TripStanding }) {
 /** The trip's dates — with its length when it ran over more than one day. */
 export function tripDates(claim: Pick<DeskClaim, "tripEnd" | "tripStart">): string {
   const days = tripDayCount(claim);
-  const start = formatDateValue(claim.tripStart, null, { weekday: "short", year: undefined });
+  const start = utcWeekdayDay(claim.tripStart, "short");
   if (days <= 1) return start;
-  return `${start} → ${formatDateValue(claim.tripEnd, null, { weekday: "short", year: undefined })} · ${formatNumberValue(days)} days`;
+  return `${start} → ${utcWeekdayDay(claim.tripEnd, "short")} · ${formatNumberValue(days)} days`;
 }
 
 /** "Meeting" or "Other" on a claim that is not a trip; nothing on a trip, whose line says how it was travelled. */

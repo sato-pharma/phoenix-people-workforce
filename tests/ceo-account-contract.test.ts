@@ -269,8 +269,13 @@ export async function runCeoAccountContractTests() {
   );
   assert.match(
     ceoCommandCenterSource,
-    /timeZone: "Africa\/Cairo"/,
-    "CEO generated-at label must use a fixed timezone to avoid server/client text drift",
+    /const generatedLabel = cairoDateTime12h\(data\.generatedAt\);/,
+    "CEO generated-at label must come from the shared Cairo helper, which reads the shipped offset table, to avoid server/client text drift",
+  );
+  assert.doesNotMatch(
+    ceoCommandCenterSource,
+    /Intl\.DateTimeFormat|toLocale(?:Date|Time)String\(/,
+    "CEO Command Center must not format a date with the engine's own locale data",
   );
   assert.match(
     ceoHeroClockSource,

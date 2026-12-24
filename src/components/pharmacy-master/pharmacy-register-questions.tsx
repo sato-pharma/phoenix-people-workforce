@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { adminPanelDepthClassName } from "@/components/admin/admin-design-tokens";
 import { FormError } from "@/components/ui/form-kit";
 import { phxButtonApproveClassName, phxButtonDangerClassName } from "@/components/ui/form-tokens";
+import { replyMessage } from "@/lib/http/reply-words";
 import { companyName, type RegisterQuestionCard, type RegisterSide } from "@/lib/pharmacy-register/register-view";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +41,7 @@ function Question({ question, canAnswer }: { question: RegisterQuestionCard; can
       }).catch(() => null);
       const payload = (await response?.json().catch(() => null)) as { error?: string; satoCode?: string } | null;
       if (!response?.ok) {
-        setError(payload?.error ?? "The answer could not be saved.");
+        setError(replyMessage(payload, "The answer could not be saved. Try again."));
         return;
       }
       // The card stays with what was saved on it, so he sees his answer land before he moves on.

@@ -44,6 +44,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-kit";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -818,7 +819,7 @@ export function ReportItForm({ onSubmitSuccess, variant = "employee" }: ReportIt
         body: JSON.stringify({ payload }),
       });
       const data = (await res.json()) as { reportNumber?: string; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Submission failed.");
+      if (!res.ok) throw new Error(replyMessage(data, "Submission failed."));
       setReportNumber(data.reportNumber ?? "—");
     } catch (e) {
       setError(saveFailureMessage(e, "Submission failed. Please try again."));

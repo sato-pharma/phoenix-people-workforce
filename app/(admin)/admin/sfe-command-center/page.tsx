@@ -81,6 +81,7 @@ async function SfeCommandContent({ access }: { access: Awaited<ReturnType<typeof
 
   return (
     <div className="min-w-0 max-w-full overflow-x-hidden">
+      <h1 className="sr-only">SFE Command Center</h1>
       <CeoCommandCenter
         data={result.data}
         welcome={welcome}

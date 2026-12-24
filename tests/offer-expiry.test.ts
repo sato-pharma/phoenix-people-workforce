@@ -123,7 +123,7 @@ export async function runOfferExpiryTests() {
   // ── 6. The button: beside Withdraw, on BOTH surfaces, confirmed, only on a sent offer ─────────
   const composer = readFileSync("src/components/offers/offer-composer.tsx", "utf8");
   assert.ok(composer.includes("call(`/api/offers/${offer.id}/expire`, \"POST\", {})"), "the button posts to the expire route");
-  assert.ok(/async function expireOffer[\s\S]{0,1600}window\.confirm\(/.test(composer), "confirmed before a notice goes out and the offer is retired");
+  assert.ok(/async function expireOffer[\s\S]{0,1600}await askConfirm\(/.test(composer), "confirmed before a notice goes out and the offer is retired");
   const buttons = composer.split("onClick={() => void expireOffer(offer)}").length - 1;
   assert.equal(buttons, 2, "the desktop row AND the phone card — a phone is how these are read");
   // Each Expire sits inside the same `canManage && offer.status === "sent"` block as Withdraw.

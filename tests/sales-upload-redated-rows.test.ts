@@ -47,8 +47,8 @@ export function runSalesUploadRedatedRowsTests() {
   assert.deepEqual(report.findings[0], {
     code: "rows_redated",
     severity: "warning",
-    title: "Rows dated in another month will be filed under 2026-08",
-    detail: "Rows dated 2026-07 (1 row) will be imported as 2026-08 sales, because 2026-08 is the month picked for this file. 2026-07 will not include them.",
+    title: "Rows dated in another month will be filed under August 2026",
+    detail: "Rows dated July 2026 (1 row) will be imported as August 2026 sales, because August 2026 is the month picked for this file. July 2026 will not include them.",
     count: 1,
     sampleRows: [17],
     fixHint: "If they belong to their own month, upload one month per file. If they are meant to count in this month, there is nothing to do.",
@@ -62,7 +62,7 @@ export function runSalesUploadRedatedRowsTests() {
   const july = withPeriodGateFinding(clean, resolveUploadPeriod(spread.map((r) => r.invoiceDate), "2026-07"), spread);
   assert.equal(
     july.findings[0].detail,
-    "Rows dated 2026-04 (1 row), 2026-05 (12 rows) and 2026-06 (400 rows) will be imported as 2026-07 sales, because 2026-07 is the month picked for this file. Those months will not include them.",
+    "Rows dated April 2026 (1 row), May 2026 (12 rows) and June 2026 (400 rows) will be imported as July 2026 sales, because July 2026 is the month picked for this file. Those months will not include them.",
   );
   assert.equal(july.findings[0].count, 413);
   assert.deepEqual(july.findings[0].sampleRows, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], "the first twelve moved rows");
@@ -73,7 +73,7 @@ export function runSalesUploadRedatedRowsTests() {
   const shifted = withPeriodGateFinding(clean, resolveUploadPeriod(june.map((r) => r.invoiceDate), "2026-07"), june);
   assert.equal(
     shifted.findings[0].detail,
-    "Rows dated 2026-06 (30 rows) will be imported as 2026-07 sales, because 2026-07 is the month picked for this file. 2026-06 will not include them.",
+    "Rows dated June 2026 (30 rows) will be imported as July 2026 sales, because July 2026 is the month picked for this file. June 2026 will not include them.",
   );
 
   // ── Nothing moves, nothing is said ────────────────────────────────────────────

@@ -17,6 +17,7 @@ import { readFailureMessage } from "@/lib/http/connection-words";
 import { loadH3Cells, type H3Cells } from "@/lib/maps/h3-cells";
 import { loadOpenMap } from "@/lib/maps/open-map";
 import { binExpensePoints, EXPENSE_HEX_RESOLUTION, expenseHexAsPoint } from "@/lib/outstation/expense-hexagons";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 export type ExpenseBubbleInput = {
   id: string | number;
@@ -97,7 +98,7 @@ function infoContent(point: ExpenseBubbleInput, mode: BubbleMode): string {
     : mode === "pending" ? point.pendingCount ?? 0
     : point.count ?? 0;
   const amountColor = mode === "pending" ? "#92400E" : "#C2410C";
-  const trips = tripCount ? `${tripCount.toLocaleString()} trip${tripCount === 1 ? "" : "s"}` : "";
+  const trips = tripCount ? `${tripCount.toLocaleString("en-US")} trip${tripCount === 1 ? "" : "s"}` : "";
   const modeLine =
     mode === "all" && (point.approvedWeight !== undefined || point.pendingWeight !== undefined)
       ? `<div style="margin-top:4px;color:#64748B;font-size:11px">Approved ${escapeHtml(egp(point.approvedWeight ?? 0))} · Pending ${escapeHtml(egp(point.pendingWeight ?? 0))}</div>`
@@ -367,7 +368,7 @@ export function ExpenseHeatmapLayer({
         />
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="inline-flex rounded-full border border-phx-accent/35 bg-phx-accent/12 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-phx-accent">
+            <p className="inline-flex rounded-full border border-phx-accent/35 bg-phx-accent/12 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">
               Spend Map
             </p>
             <h2 className="mt-3 text-xl font-black tracking-[-0.03em] text-white">{title}</h2>
@@ -379,8 +380,8 @@ export function ExpenseHeatmapLayer({
                 <button
                   aria-pressed={view === option.value}
                   key={option.value}
-                  className={`px-3 py-1 text-phx-sm font-bold uppercase tracking-[0.14em] transition-colors ${
-                    view === option.value ? "bg-phx-accent text-white" : "text-phx-line-strong hover:text-white"
+                  className={`min-h-9 px-3 py-1 text-phx-sm font-bold uppercase tracking-[0.14em] transition-colors ${
+                    view === option.value ? "bg-orange-600 text-white" : "text-phx-line-strong hover:text-white"
                   }`}
                   onClick={() => setView(option.value)}
                   type="button"
@@ -394,8 +395,8 @@ export function ExpenseHeatmapLayer({
                 {MODE_OPTIONS.map((option) => (
                   <button
                     key={option.value}
-                    className={`px-3 py-1 text-phx-sm font-bold uppercase tracking-[0.14em] transition-colors ${
-                      mode === option.value ? "bg-phx-accent text-white" : "text-phx-line-strong hover:text-white"
+                    className={`min-h-9 px-3 py-1 text-phx-sm font-bold uppercase tracking-[0.14em] transition-colors ${
+                      mode === option.value ? "bg-orange-600 text-white" : "text-phx-line-strong hover:text-white"
                     }`}
                     onClick={() => setMode(option.value)}
                     type="button"
@@ -430,7 +431,7 @@ export function ExpenseHeatmapLayer({
               <p className="mt-2 max-w-xl text-sm leading-6 text-phx-ink-soft">{error}</p>
             </div>
           ) : !ready ? (
-            <p className="text-sm font-semibold text-phx-ink-soft">Loading the map…</p>
+            <LoadingLine className="text-sm font-semibold text-phx-ink-soft">Loading the map…</LoadingLine>
           ) : !hasPoints ? (
             <p className="text-sm font-semibold text-phx-ink-soft">
               {mode === "approved"
@@ -459,7 +460,7 @@ export function ExpenseHeatmapLayer({
         {unmappedCount > 0 ? (
           <AdminCallout tone="warning">
             <span>
-              <strong>{unmappedCount.toLocaleString()}</strong> expense row{unmappedCount === 1 ? "" : "s"}
+              <strong>{unmappedCount.toLocaleString("en-US")}</strong> expense row{unmappedCount === 1 ? "" : "s"}
               {unmappedAmount > 0 ? ` (${egp(unmappedAmount)})` : ""} have no resolved location and aren&apos;t shown
               on the map. They remain in every KPI, chart, table, and the export. Mapped spend shown:{" "}
               {compactEgp(mappedSpend)} across {displayPoints.length} location{displayPoints.length === 1 ? "" : "s"}.

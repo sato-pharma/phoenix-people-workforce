@@ -161,7 +161,7 @@ export function CommandPalette({
               setActiveIndex(0);
             }}
             onKeyDown={onInputKeyDown}
-            placeholder="Jump to a page or module…"
+            placeholder="Jump to a page or module"
             ref={inputRef}
             value={query}
           />
@@ -191,8 +191,8 @@ export function CommandPalette({
                         <Icon aria-hidden="true" className="h-4 w-4" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-slate-900">{item.label}</span>
-                        <span className="block truncate text-xs text-slate-400">{item.section}</span>
+                        <span className="block min-w-0 break-words text-sm font-semibold text-slate-900">{item.label}</span>
+                        <span className="block min-w-0 break-words text-xs text-slate-500">{item.section}</span>
                       </span>
                       {active ? <CornerDownLeft aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-orange-500" /> : null}
                     </button>

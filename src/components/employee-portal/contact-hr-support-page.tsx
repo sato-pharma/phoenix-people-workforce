@@ -311,7 +311,7 @@ export function ContactHRSupportPage({
       for (let index = 0; index < attachments.length; index += 1) {
         const file = attachments[index];
         setUploadStatus(
-          attachments.length === 1 ? "Uploading file..." : `Uploading file ${index + 1} of ${attachments.length}...`,
+          attachments.length === 1 ? "Uploading file…" : `Uploading file ${index + 1} of ${attachments.length}...`,
         );
         uploaded.push({ name: file.name, path: await uploadAttachment(file) });
       }
@@ -439,7 +439,7 @@ export function ContactHRSupportPage({
               >
                 <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
                 <span className="min-w-0 break-words">
-                  Request submitted successfully.
+                  Request sent.
                   {alertNotDelivered
                     ? " HR could not be alerted automatically, but your request is saved and waiting in their queue."
                     : " HR has been alerted and you can follow it below."}
@@ -516,7 +516,7 @@ export function ContactHRSupportPage({
                 <span
                   aria-live="polite"
                   className={`text-phx-sm font-semibold tabular-nums ${
-                    descriptionOverSoftLimit ? "text-rose-600" : "text-slate-400"
+                    descriptionOverSoftLimit ? "text-rose-600" : "text-slate-500"
                   }`}
                 >
                   {descriptionCount} / {DESCRIPTION_SOFT_LIMIT}
@@ -526,7 +526,7 @@ export function ContactHRSupportPage({
                 aria-label="Support description"
                 className={`${phxTextareaClassName} ${descriptionOverSoftLimit ? phxFieldInvalidClassName : ""}`}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe your issue or request in detail..."
+                placeholder="Describe your issue or request in detail"
                 required
                 rows={5}
                 value={description}
@@ -562,7 +562,7 @@ export function ContactHRSupportPage({
                 <p className="text-phx-xs font-semibold text-slate-600">
                   Tap to choose files
                 </p>
-                <p className="text-phx-sm text-slate-400">
+                <p className="text-phx-sm text-slate-500">
                   Max 10 MB each &middot; up to 10 files &middot; PDF, PNG, JPG
                 </p>
               </button>
@@ -612,7 +612,7 @@ export function ContactHRSupportPage({
               type="submit"
             >
               {isSubmitting ? (
-                uploadStatus ?? "Submitting..."
+                uploadStatus ?? "Submitting…"
               ) : (
                 <>
                   <Send className="mr-2 h-4 w-4" />
@@ -675,7 +675,7 @@ export function ContactHRSupportPage({
       >
         {isLoadingRequests ? (
           <div className="space-y-2 px-4 py-4 sm:px-5" aria-busy="true">
-            <span className="sr-only">Loading...</span>
+            <span className="sr-only">Loading…</span>
             <PortalSkeleton className="h-12 w-full" />
             <PortalSkeleton className="h-12 w-full" />
           </div>
@@ -730,7 +730,7 @@ export function ContactHRSupportPage({
                       <td className="break-words px-3 py-2.5 text-slate-600">
                         {request.category}
                         {request.subcategory ? (
-                          <span className="block text-phx-sm text-slate-400">{request.subcategory}</span>
+                          <span className="block text-phx-sm text-slate-500">{request.subcategory}</span>
                         ) : null}
                       </td>
                       <td className="px-3 py-2.5">

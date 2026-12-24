@@ -14,9 +14,11 @@ import type {
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 import { formatPayrollMoney } from "./format";
 import { WrappingTextField } from "./wrapping-text-field";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type Props = {
   /** Refreshed after a change so the caller can offer a re-sync. Must be referentially stable. */
@@ -82,7 +84,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to load the standing roster.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load the standing roster."));
       const loaded = data.rows as RecurringNonEmployeeRow[];
       setRows(loaded);
       setEdits(
@@ -140,7 +142,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to save.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to save."));
       await afterWrite();
     } catch (saveError) {
       setError(saveFailureMessage(saveError, "Failed to save."));
@@ -157,7 +159,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to remove.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to remove."));
       await afterWrite();
     } catch (deleteError) {
       setError(saveFailureMessage(deleteError, "Failed to remove."));
@@ -233,7 +235,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to add.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to add."));
       setNewRows((prev) => prev.filter((row) => row.tempId !== tempId));
       await afterWrite();
     } catch (addError) {
@@ -247,7 +249,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
   const monthlyTotal = activeRows.reduce((sum, row) => sum + row.totalSalary, 0);
 
   if (loading) {
-    return <div className="p-6 text-sm text-slate-500">Loading the standing roster…</div>;
+    return <LoadingLine className="p-6 text-sm text-slate-500">Loading the standing roster…</LoadingLine>;
   }
 
   return (
@@ -465,7 +467,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
           </tbody>
         </table>
         {rows.length === 0 && newRows.length === 0 ? (
-          <p className="border-t border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+          <p className="border-t border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
             Nobody on the standing list yet — anyone added here joins every future month automatically.
           </p>
         ) : null}
@@ -643,7 +645,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
         ))}
 
         {rows.length === 0 && newRows.length === 0 ? (
-          <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+          <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
             Nobody on the standing list yet — anyone added here joins every future month automatically.
           </div>
         ) : null}

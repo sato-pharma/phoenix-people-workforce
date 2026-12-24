@@ -138,6 +138,8 @@ export function PlacesAutocompleteInput({
           <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-phx-accent" />
         ) : inputValue ? (
           <button
+            aria-label="Clear the place"
+            title="Clear the place"
             className="absolute right-3 top-1/2 -translate-y-1/2 text-phx-ink-faint hover:text-phx-ink-soft"
             onClick={handleClear}
             tabIndex={-1}

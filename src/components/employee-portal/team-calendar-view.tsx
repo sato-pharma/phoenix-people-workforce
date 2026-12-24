@@ -27,6 +27,7 @@ import { complianceLabel } from "@/lib/field-workforce-compliance/compliance-lab
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { adminControlDepthClassName, adminPanelDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 const ALL_FILTER = "All";
 
@@ -197,7 +198,7 @@ function TeamCalendarDayCell({ cell }: { cell: FieldWorkforceDayCell }) {
   if (cell.status === "VISITS" || cell.status === "CP" || cell.attendanceCrossCheck === "punch_no_visits") {
     return (
       <Link
-        aria-label={`${cell.employeeName} ${cell.dateIso}: ${explanation} (open visits)`}
+        aria-label={`${cell.employeeName} ${cairoDate(cell.dateIso)}: ${explanation} (open visits)`}
         className={cn(baseClass, "transition hover:ring-2 hover:ring-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-300")}
         href={`/employee-portals/team-calendar/visits/${encodeURIComponent(cell.hrId)}/${cell.dateIso}`}
         title={`${explanation} — open the day's visits`}
@@ -207,7 +208,7 @@ function TeamCalendarDayCell({ cell }: { cell: FieldWorkforceDayCell }) {
     );
   }
   return (
-    <div aria-label={`${cell.employeeName} ${cell.dateIso}: ${explanation}`} className={baseClass} title={explanation}>
+    <div aria-label={`${cell.employeeName} ${cairoDate(cell.dateIso)}: ${explanation}`} className={baseClass} title={explanation}>
       {content}
     </div>
   );

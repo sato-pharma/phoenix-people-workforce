@@ -147,19 +147,19 @@ export function PlanAdherenceDashboardCard({
           <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-slate-900 text-white transition-colors group-hover:bg-orange-600">
             <Target className="h-3.5 w-3.5" />
           </span>
-          <p className="whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.12em] text-slate-400">
+          <p className="whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.12em] text-slate-500">
             My plan score
           </p>
         </div>
         {adherence.averagePct != null ? (
-          <p className="whitespace-nowrap text-phx-xs font-bold text-slate-500 tabular-nums">
+          <p className="text-phx-xs font-bold text-slate-500 tabular-nums">
             {adherence.averagePct}% across {adherence.measuredPeriods} period{adherence.measuredPeriods === 1 ? "" : "s"}
           </p>
         ) : null}
       </div>
       <p
         className={`mt-3 break-words text-xl font-black leading-tight tabular-nums sm:text-2xl ${
-          latest.measurable ? planAdherenceTone(latest.scorePct) : "text-slate-400"
+          latest.measurable ? planAdherenceTone(latest.scorePct) : "text-slate-500"
         }`}
       >
         {headline}
@@ -168,7 +168,7 @@ export function PlanAdherenceDashboardCard({
           ellipsised in this product. The longest this line gets is
           "2026-W34 · nothing in it the CRM can check", which fits the card at 375px. */}
       <p className="whitespace-nowrap text-phx-xs font-medium text-slate-500">{sub}</p>
-      <p className="mt-1 whitespace-nowrap text-phx-xs font-bold text-orange-600 group-hover:text-orange-700">
+      <p className="mt-1 text-phx-xs font-bold text-orange-600 group-hover:text-orange-700">
         See where the plan and the CRM disagree →
       </p>
     </Link>
@@ -221,7 +221,7 @@ export function PlanAdherenceReport({ score }: { score: PlanAdherenceScore }) {
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-phx-line bg-slate-900 px-4 py-2.5">
         <h3 className="text-phx-xs font-black uppercase tracking-[0.14em] text-white">Did the plan hold up</h3>
         {score.measurable ? (
-          <span className="whitespace-nowrap text-phx-xs font-bold text-white/70">
+          <span className="text-phx-xs font-bold text-white/70">
             {score.kept} of {score.checkable} checked against the CRM
           </span>
         ) : null}
@@ -233,7 +233,7 @@ export function PlanAdherenceReport({ score }: { score: PlanAdherenceScore }) {
             {score.scorePct}%
           </p>
         ) : (
-          <p className="text-lg font-black leading-none text-slate-400">Not measured</p>
+          <p className="text-lg font-black leading-none text-slate-500">Not measured</p>
         )}
         <div className="flex flex-wrap items-center gap-2">
           {score.measurable ? (
@@ -243,7 +243,7 @@ export function PlanAdherenceReport({ score }: { score: PlanAdherenceScore }) {
             </span>
           ) : null}
           {swaps.length > 0 ? (
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-bold text-teal-800">
+            <span className="inline-flex items-center gap-1.5 border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-bold text-teal-800">
               <UserCheck className="h-3.5 w-3.5" />
               {swaps.length} partner {swaps.length === 1 ? "swap" : "swaps"}, counted as kept
             </span>
@@ -360,9 +360,8 @@ export function PlanAdherenceHistoryPanel({
         {history.entries.map((entry) => {
           const label = (
             <>
-              <span className="whitespace-nowrap text-sm font-black text-slate-900">{entry.periodKey}</span>
-              <span className="whitespace-nowrap text-xs text-slate-500">
-                {dayLabel(entry.periodStartDate)} – {dayLabel(entry.periodEndDate)}
+              <span className="whitespace-nowrap text-sm font-black text-slate-900">
+                {dayLabel(entry.periodStartDate)} to {dayLabel(entry.periodEndDate)}
               </span>
             </>
           );
@@ -402,7 +401,7 @@ export function PlanAdherenceHistoryPanel({
                     </span>
                   </>
                 ) : (
-                  <span className="whitespace-nowrap text-xs font-bold text-slate-400">Not measured</span>
+                  <span className="whitespace-nowrap text-xs font-bold text-slate-500">Not measured</span>
                 )}
               </div>
             </li>

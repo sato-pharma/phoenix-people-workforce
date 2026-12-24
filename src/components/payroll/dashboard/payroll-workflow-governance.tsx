@@ -18,6 +18,7 @@ import {
   payrollPeriodLabel,
   statusBadge,
 } from "./shared";
+import { humanizeCode } from "@/lib/format/code-label";
 
 type WorkflowActionOption = {
   action: PayrollWorkflowAction;
@@ -64,10 +65,7 @@ function workflowActionsForStatus(status: string): WorkflowActionOption[] {
 }
 
 function payrollStageLabel(status: string) {
-  return status
-    .replace(/^part(\d)/, "part $1")
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return humanizeCode(status.replace(/^part(\d)/, "part_$1"));
 }
 
 export function PayrollWorkflowPanel({
@@ -104,7 +102,7 @@ export function PayrollWorkflowPanel({
               className={cn(
                 "h-9 rounded-xl px-3 py-2 text-xs",
                 item.tone === "danger" && "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100",
-                item.tone === "primary" && "bg-phx-accent text-white hover:bg-phx-accent-hover",
+                item.tone === "primary" && "bg-orange-600 text-white hover:bg-orange-700",
               )}
               disabled={Boolean(busyAction)}
               key={item.action}
@@ -184,7 +182,7 @@ export function PayrollGovernanceAlerts({ flags }: { flags: SalaryFlag[] }) {
                     : "neutral"
               }
             >
-              {flag.severity}
+              {humanizeCode(flag.severity)}
             </Badge>
           </div>
         ))}

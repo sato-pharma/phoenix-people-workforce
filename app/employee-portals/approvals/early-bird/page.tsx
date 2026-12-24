@@ -63,7 +63,7 @@ export default async function EarlyBirdApprovalsPage() {
               <p className="text-lg font-black text-slate-900" dir="auto">
                 {candidate.employeeName}
               </p>
-              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400" dir="auto">
+              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500" dir="auto">
                 {candidate.areaName ?? "—"} · joined {formatHireDate(candidate.hireDate)}
               </p>
               <p className="mt-1 text-xs font-semibold text-emerald-700">
@@ -72,7 +72,7 @@ export default async function EarlyBirdApprovalsPage() {
             </div>
             <span className="ml-auto shrink-0 whitespace-nowrap text-xl font-black tabular-nums text-slate-900">
               {formatPoints(candidate.totalScore)}
-              <span className="ml-1 text-phx-sm font-bold uppercase text-slate-400">pts</span>
+              <span className="ml-1 text-phx-sm font-bold uppercase text-slate-500">pts</span>
             </span>
           </div>
 
@@ -80,7 +80,7 @@ export default async function EarlyBirdApprovalsPage() {
             // Without this a third recommendation arrives with no explanation of why the first two
             // are gone.
             <div className="border-t border-slate-200 px-4 py-3 sm:px-5">
-              <p className="mb-1.5 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">
+              <p className="mb-1.5 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">
                 Already rejected this fortnight
               </p>
               <div className="space-y-1">
@@ -96,7 +96,7 @@ export default async function EarlyBirdApprovalsPage() {
 
           {candidate.runnersUp.length > 0 && (
             <div className="border-t border-slate-200 px-4 py-3 sm:px-5">
-              <p className="mb-1.5 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">
+              <p className="mb-1.5 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">
                 Who you would be choosing over
               </p>
               <div className="divide-y divide-slate-100">

@@ -28,7 +28,7 @@ import type {
   HiringJoiner,
   HiringJoinersData,
 } from "@/lib/hiring-documents/types";
-import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { stableEnGbFormatter, utcDate } from "@/lib/format/cairo-datetime";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { daysUntilLabel } from "@/lib/hr/talent-acquisition-logic";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
@@ -87,7 +87,7 @@ function isDirty(joiner: HiringJoiner, draft: Draft): boolean {
 function formatDay(key: string): string {
   const date = new Date(`${key}T00:00:00`);
   if (Number.isNaN(date.getTime())) return key;
-  return new Intl.DateTimeFormat("en", { day: "2-digit", month: "short", year: "numeric" }).format(date);
+  return utcDate(key);
 }
 
 function formatSavedAt(iso: string): string {
@@ -273,7 +273,7 @@ export function HiringJoinersPanel({ canManage, documents, employees, onArriving
     return (
       <div className="space-y-1.5 text-phx-xs font-semibold">
         {joiner.mobile ? (
-          <a className="flex items-center gap-1.5 text-phx-accent hover:underline" dir="ltr" href={`tel:${joiner.mobile}`}>
+          <a className="flex items-center gap-1.5 text-phx-accent-press hover:underline" dir="ltr" href={`tel:${joiner.mobile}`}>
             <Phone className="h-3.5 w-3.5 shrink-0" />
             {joiner.mobile}
           </a>
@@ -282,7 +282,7 @@ export function HiringJoinersPanel({ canManage, documents, employees, onArriving
         )}
         {whatsApp ? (
           <a
-            className="flex items-center gap-1.5 text-phx-accent hover:underline"
+            className="flex items-center gap-1.5 text-phx-accent-press hover:underline"
             href={whatsApp}
             rel="noopener noreferrer"
             target="_blank"
@@ -293,7 +293,7 @@ export function HiringJoinersPanel({ canManage, documents, employees, onArriving
           </a>
         ) : null}
         {joiner.email ? (
-          <a className="flex items-start gap-1.5 break-all text-phx-accent hover:underline" href={`mailto:${joiner.email}`}>
+          <a className="flex items-start gap-1.5 break-all text-phx-accent-press hover:underline" href={`mailto:${joiner.email}`}>
             <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {joiner.email}
           </a>

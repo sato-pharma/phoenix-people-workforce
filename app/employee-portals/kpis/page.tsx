@@ -138,7 +138,7 @@ export default async function PortalKpisPage({ searchParams }: PageProps) {
     return (
       <EmployeePortalPageShell badge="CRM" title="KPIs">
         <EmployeePortalEmptyState
-          message="KPIs could not load. The CRM mirror is unavailable right now — this is a load failure, not a month in which nobody called anyone."
+          message="The KPIs could not be read just now. The visits are safe; reload the page in a minute."
           title="KPIs Unavailable"
         />
       </EmployeePortalPageShell>

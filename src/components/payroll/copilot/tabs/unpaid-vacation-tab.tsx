@@ -4,6 +4,9 @@ import { PortalDesktopTable, PortalResponsiveDataList } from "@/components/emplo
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { vacationTypeLabel } from "@/lib/vacation/calculations";
 import { useCallback, useEffect, useState } from "react";
+import { LoadingLine } from "@/components/ui/loading-line";
+import { cairoDate } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
 
 type UnpaidVacationCandidate = {
   requestId: string;
@@ -139,8 +142,8 @@ export function UnpaidVacationTab({ runId }: { runId: string }) {
           </p>
         ) : row.remainingSalaryDays > 0 ? (
           <p className="px-2 text-phx-xs text-amber-700">
-            Partial: {row.balanceDaysToConsume} day(s) from balance +{" "}
-            {egp(row.remainingSalaryDeductionAmount)} ({row.remainingSalaryDays} day(s)) from salary.
+            Partial: {row.balanceDaysToConsume} {plural(row.balanceDaysToConsume, "day")} from balance +{" "}
+            {egp(row.remainingSalaryDeductionAmount)} ({row.remainingSalaryDays} {plural(row.remainingSalaryDays, "day")}) from salary.
           </p>
         ) : null}
 
@@ -159,8 +162,8 @@ export function UnpaidVacationTab({ runId }: { runId: string }) {
               Defer to future balance
             </button>
             <p className="px-2 text-phx-xs text-amber-700">
-              {row.balanceDaysToConsume > 0 ? `${row.balanceDaysToConsume} day(s) now, ` : ""}
-              {row.unpaidDays - row.balanceDaysToConsume} day(s) will be deferred to future balance.
+              {row.balanceDaysToConsume > 0 ? `${row.balanceDaysToConsume} ${plural(row.balanceDaysToConsume, "day")} now, ` : ""}
+              {row.unpaidDays - row.balanceDaysToConsume} {plural(row.unpaidDays - row.balanceDaysToConsume, "day")} will be deferred to future balance.
             </p>
           </div>
         )}
@@ -198,7 +201,7 @@ export function UnpaidVacationTab({ runId }: { runId: string }) {
         <div className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">{error}</div>
       ) : null}
       {!rows ? (
-        <p className="px-4 py-6 text-sm text-slate-500">Loading…</p>
+        <LoadingLine className="px-4 py-6 text-sm text-slate-500">Loading…</LoadingLine>
       ) : rows.length === 0 ? (
         <p className="px-4 py-6 text-sm text-slate-500">No unpaid-vacation candidates for this period.</p>
       ) : (
@@ -210,10 +213,10 @@ export function UnpaidVacationTab({ runId }: { runId: string }) {
             <div className="space-y-1.5 px-4 py-3 text-sm">
               <p className="break-words font-medium text-slate-800">{row.employeeName ?? "—"}</p>
               <p className="break-words text-xs text-slate-600">
-                {vacationTypeLabel(row.vacationType)} · {row.startDate} → {row.endDate}
+                {vacationTypeLabel(row.vacationType)} · {cairoDate(row.startDate)} → {cairoDate(row.endDate)}
               </p>
               <p className="text-xs text-slate-700">
-                {row.unpaidDays} unpaid day(s) · salary deduction{" "}
+                {row.unpaidDays} unpaid {plural(row.unpaidDays, "day")} · salary deduction{" "}
                 <span className="font-medium text-slate-900">{egp(row.salaryDeductionAmount)}</span>
               </p>
               {decisionPanel(row)}
@@ -246,8 +249,8 @@ export function UnpaidVacationTab({ runId }: { runId: string }) {
                     <td className="break-words px-4 py-2 text-slate-700">{row.employeeName ?? "—"}</td>
                     <td className="break-words px-4 py-2 text-slate-600">
                       {vacationTypeLabel(row.vacationType)} <br />
-                      <span className="text-xs text-slate-400">
-                        {row.startDate} → {row.endDate}
+                      <span className="text-xs text-slate-500">
+                        {cairoDate(row.startDate)} → {cairoDate(row.endDate)}
                       </span>
                     </td>
                     <td className="px-4 py-2 text-slate-700">{row.unpaidDays}</td>

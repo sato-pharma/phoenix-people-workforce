@@ -30,6 +30,7 @@ import type {
   UpdateHiringDocumentStatusInput,
 } from "@/lib/hiring-documents/types";
 import { isUuid } from "@/lib/http/uuid";
+import { plural } from "@/lib/format/plural";
 
 type EmployeeDbRow = {
   employment_status: string | null;
@@ -950,7 +951,7 @@ export async function attachHiringDocumentFiles(
         totalBytes: inserted.reduce((sum, row) => sum + (row.size_bytes ?? 0), 0),
       },
       oldValues: {},
-      summary: `${inserted.length} file(s) filed against ${target.documentName} for ${target.employeeName}`
+      summary: `${inserted.length} ${plural(inserted.length, "file")} filed against ${target.documentName} for ${target.employeeName}`
         + ` by ${input.mode}${input.matchedBy ? `, sorted automatically by the ${input.matchedBy === "name" ? "name" : "ID number"} on the paper` : ""}${markedSubmitted ? ", and the checklist ticked." : ", with the checklist left as it was."}`,
     });
 

@@ -31,6 +31,7 @@
 import { type ExtractedCandidateFields, isEmptyExtractedField } from "@/lib/recruitment/cv-extraction-fields";
 import { isThinCvRead, scoreCvExtraction } from "@/lib/recruitment/cv-extraction-quality";
 import type { RuleExtractionResult } from "@/lib/recruitment/rule-extraction";
+import { plural } from "@/lib/format/plural";
 
 /** Which engine a merged value came from — recorded so a wrong field can be traced to its source. */
 type CvFieldSource = "rule" | "ai";
@@ -254,7 +255,7 @@ export function shouldEscalateToAi(result: RuleExtractionResult): EscalationDeci
   if (missingFields.length >= 3) {
     return { escalate: true, missingFields, reason: `${missingFields.length} judgement fields unanswered by rules` };
   }
-  return { escalate: false, missingFields, reason: `only ${missingFields.length} field(s) missing — not worth a model call` };
+  return { escalate: false, missingFields, reason: `only ${missingFields.length} ${plural(missingFields.length, "field")} missing — not worth a model call` };
 }
 
 /**

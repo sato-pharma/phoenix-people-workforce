@@ -14,6 +14,7 @@ import { stableEnGbFormatter, utcDate } from "@/lib/format/cairo-datetime";
 import { humanizeCode } from "@/lib/format/code-label";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminPanelHeaderClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { plural } from "@/lib/format/plural";
 
 type Props = { plan: DirectOrderCleanupPlan };
 
@@ -50,7 +51,7 @@ function OrderLine({ request }: { request: DirectOrderCleanupRequestSummary }) {
         </span>
         {request.approvedStepCount > 0 ? (
           <span className="bg-emerald-100 px-1.5 py-0.5 text-phx-2xs font-black uppercase text-emerald-800">
-            {request.approvedStepCount} approval(s) given
+            {request.approvedStepCount} {plural(request.approvedStepCount, "approval")} given
           </span>
         ) : null}
       </div>
@@ -97,7 +98,7 @@ function LookAlikes({ groups }: { groups: DirectOrderCleanupLookAlike[] }) {
           Look-alike venues — your judgement
         </p>
         <p className="text-phx-sm text-amber-900">
-          {groups.length} pair(s) share a name and an area, and the system will not merge them on its own. Nothing
+          {groups.length} {plural(groups.length, "pair shares", "pairs share")} a name and an area, and the system will not merge them on its own. Nothing
           here is applied by the confirm button — read them and decide.
         </p>
       </header>
@@ -129,7 +130,7 @@ function LookAlikes({ groups }: { groups: DirectOrderCleanupLookAlike[] }) {
                   </p>
                   {member.approvedRequestCount > 0 ? (
                     <p className="text-phx-xs font-bold text-amber-700">
-                      {member.approvedRequestCount} approved order(s) · {money(member.approvedRequestValue)} already
+                      {member.approvedRequestCount} approved {plural(member.approvedRequestCount, "order")} · {money(member.approvedRequestValue)} already
                       committed — this record cannot be closed while that stands
                     </p>
                   ) : null}
@@ -238,8 +239,8 @@ export function DirectOrderCleanupDesk({ plan }: Props) {
         return;
       }
       setOk(
-        `Done — ${data.pharmaciesMerged ?? 0} venue record(s) merged, ${countOf(data.requestsMoved ?? 0, "request")} moved, ` +
-          `${data.requestsCancelled ?? 0} duplicate(s) cancelled, ${data.codesRepaired ?? 0} code(s) repaired, ` +
+        `Done — ${data.pharmaciesMerged ?? 0} venue ${plural(data.pharmaciesMerged ?? 0, "record")} merged, ${countOf(data.requestsMoved ?? 0, "request")} moved, ` +
+          `${data.requestsCancelled ?? 0} ${plural(data.requestsCancelled ?? 0, "duplicate")} cancelled, ${data.codesRepaired ?? 0} ${plural(data.codesRepaired ?? 0, "code")} repaired, ` +
           `${countOf(data.requestsReleased ?? 0, "held request")} released.`,
       );
       setReason("");
@@ -262,7 +263,7 @@ export function DirectOrderCleanupDesk({ plan }: Props) {
             {plan.lookAlikes.length > 0 ? (
               <>
                 No order is submitted twice and every distributor code is in its own column. What is left is{" "}
-                {plan.lookAlikes.length} look-alike pair(s) below that only a person can rule on. This page checks
+                {plan.lookAlikes.length} look-alike {plural(plan.lookAlikes.length, "pair")} below that only a person can rule on. This page checks
                 live data each time it loads.
               </>
             ) : (
@@ -285,7 +286,7 @@ export function DirectOrderCleanupDesk({ plan }: Props) {
           <div>
             <p className="text-phx-xs font-black uppercase tracking-wider text-orange-400">Proposed cleanup</p>
             <p className="text-phx-sm text-slate-300">
-              {changeCount.total} change(s) selected — everything is on by default; untick anything you disagree with.
+              {changeCount.total} {plural(changeCount.total, "change")} selected — everything is on by default; untick anything you disagree with.
             </p>
           </div>
         </header>
@@ -363,7 +364,7 @@ export function DirectOrderCleanupDesk({ plan }: Props) {
                             </span>
                             {pharmacy.approvedRequestCount > 0 ? (
                               <span className="block text-phx-xs font-bold text-amber-700">
-                                {pharmacy.approvedRequestCount} approved order(s) · {money(pharmacy.approvedRequestValue)}{" "}
+                                {pharmacy.approvedRequestCount} approved {plural(pharmacy.approvedRequestCount, "order")} · {money(pharmacy.approvedRequestValue)}{" "}
                                 already committed — a merge moves these onto the surviving record
                               </span>
                             ) : null}
@@ -374,7 +375,7 @@ export function DirectOrderCleanupDesk({ plan }: Props) {
                     <p className="mt-1.5 text-phx-xs text-slate-500">
                       Kept because {merge.reason}. {countOf(merge.requestsMoved.length, "open request")}
                       {approvedMoving(merge) > 0
-                        ? ` and ${approvedMoving(merge)} approved order(s) move across`
+                        ? ` and ${approvedMoving(merge)} approved ${plural(approvedMoving(merge), "order")} move across`
                         : " move across"}
                       ; nothing is deleted and the closed record keeps a pointer to the one that survived.
                     </p>
@@ -521,11 +522,11 @@ export function DirectOrderCleanupDesk({ plan }: Props) {
               disabled={busy || changeCount.total === 0}
               className="bg-slate-900 px-4 py-2 text-phx-sm font-black uppercase tracking-wider text-white disabled:opacity-50"
             >
-              {busy ? "Applying…" : `Confirm ${changeCount.total} change(s)`}
+              {busy ? "Applying…" : `Confirm ${changeCount.total} ${plural(changeCount.total, "change")}`}
             </button>
             <p className="text-phx-xs text-slate-500">
-              {changeCount.merges} merge(s) · {changeCount.duplicates} cancellation(s) · {changeCount.repairs} code
-              repair(s) · {changeCount.releases} release(s)
+              {changeCount.merges} {plural(changeCount.merges, "merge")} · {changeCount.duplicates} {plural(changeCount.duplicates, "cancellation")} · {changeCount.repairs} code
+              {plural(changeCount.repairs, "repair")} · {changeCount.releases} {plural(changeCount.releases, "release")}
             </p>
           </div>
         </div>

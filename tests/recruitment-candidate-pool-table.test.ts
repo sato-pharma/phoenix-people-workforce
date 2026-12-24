@@ -437,7 +437,7 @@ export async function runRecruitmentCandidatePoolTableTests() {
   // What must hold is that "Not stated" prints only when the cell has nothing else to show AND the
   // badge is not about to say the same nothing directly underneath it.
   const notStatedGuard = workspace.match(
-    /\{([^{}]*)\?\s*\(\s*<span className="text-slate-300">Not stated<\/span>/,
+    /\{([^{}]*)\?\s*\(\s*<span className="[^"]*">Not stated<\/span>/,
   );
   assert.ok(notStatedGuard, "the desktop 'Not stated' fallback must still be a guarded branch");
   assert.match(

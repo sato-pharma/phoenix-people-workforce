@@ -233,7 +233,7 @@ export default async function EmployeePortalVacanciesPage({
             <span className="inline-flex border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
               Filters
             </span>
-            <span className="text-phx-xs font-medium text-slate-400">
+            <span className="text-phx-xs font-medium text-slate-500">
               {isNsm ? "Line Sales View" : "District Sales View"} &middot;{" "}
               {filteredVacancies.length} matching
             </span>
@@ -245,7 +245,7 @@ export default async function EmployeePortalVacanciesPage({
           >
             <div>
               <label
-                className="mb-2 block text-phx-xs font-semibold uppercase tracking-wider text-slate-400"
+                className="mb-2 block text-phx-xs font-semibold uppercase tracking-wider text-slate-500"
                 htmlFor="vacancies-area"
               >
                 Area
@@ -267,7 +267,7 @@ export default async function EmployeePortalVacanciesPage({
 
             <div>
               <label
-                className="mb-2 block text-phx-xs font-semibold uppercase tracking-wider text-slate-400"
+                className="mb-2 block text-phx-xs font-semibold uppercase tracking-wider text-slate-500"
                 htmlFor="vacancies-manager"
               >
                 Manager
@@ -312,13 +312,13 @@ export default async function EmployeePortalVacanciesPage({
                 key={stat.label}
                 className={`border-l-2 ${statBorders[stat.label] ?? "border-l-slate-300"} px-3 py-3 sm:px-4 sm:py-4`}
               >
-                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                   {stat.label}
                 </p>
                 <p className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">
                   {stat.value}
                 </p>
-                <p className="mt-0.5 text-phx-xs font-medium text-slate-400">
+                <p className="mt-0.5 text-phx-xs font-medium text-slate-500">
                   {stat.sub}
                 </p>
               </div>
@@ -332,20 +332,20 @@ export default async function EmployeePortalVacanciesPage({
             <p className="text-base font-semibold text-slate-700">
               No matching vacancies
             </p>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-1 text-sm text-slate-500">
               Adjust the area or manager filter to broaden the results.
             </p>
           </Card>
         ) : (
           <Card className="overflow-hidden rounded-none border border-gray-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.08)] print:shadow-none">
             <div className="border-b border-gray-100 px-4 py-4 sm:px-6">
-              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                 Open Positions
               </p>
               <h2 className="mt-1 text-base font-semibold text-slate-900">
                 Vacancy List
               </h2>
-              <p className="mt-0.5 text-phx-xs font-medium text-slate-400">
+              <p className="mt-0.5 text-phx-xs font-medium text-slate-500">
                 {filteredVacancies.length}{" "}
                 {filteredVacancies.length === 1 ? "vacancy" : "vacancies"} in
                 selected scope
@@ -428,7 +428,7 @@ export default async function EmployeePortalVacanciesPage({
                             </p>
                           ) : null}
                           {canSeeVacancyJournal && vacancy.note ? (
-                            <p className="mt-0.5 text-phx-sm text-slate-400">
+                            <p className="mt-0.5 text-phx-sm text-slate-500">
                               {vacancy.note}
                             </p>
                           ) : null}
@@ -441,7 +441,7 @@ export default async function EmployeePortalVacanciesPage({
                         <td className="border-r border-slate-100 px-3 py-3 text-slate-600 sm:px-4">
                           <p>{vacancy.areaName ?? "—"}</p>
                           {vacancy.regionName ? (
-                            <p className="mt-0.5 text-phx-xs text-slate-400">
+                            <p className="mt-0.5 text-phx-xs text-slate-500">
                               {vacancy.regionName}
                             </p>
                           ) : null}
@@ -461,7 +461,7 @@ export default async function EmployeePortalVacanciesPage({
                           </span>
                           {canAddEmployee && vacancy.status === "open" ? (
                             <a
-                              className="mt-1.5 flex w-full items-center justify-center border border-phx-accent bg-phx-accent px-2 py-1 text-center text-phx-sm font-bold leading-tight text-white transition hover:bg-phx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
+                              className="mt-1.5 flex w-full items-center justify-center border border-orange-600 bg-orange-600 px-2 py-1 text-center text-phx-sm font-bold leading-tight text-white transition hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
                               href={buildSeatHireHref("/employee-portals/employees", vacancy, vacancy.pendingOffer)}
                             >
                               Add employee to this seat
@@ -542,14 +542,14 @@ export default async function EmployeePortalVacanciesPage({
                     ) : null}
 
                     {canSeeVacancyJournal && vacancy.note ? (
-                      <p className="mt-1 text-phx-sm text-slate-400">
+                      <p className="mt-1 text-phx-sm text-slate-500">
                         {vacancy.note}
                       </p>
                     ) : null}
 
                     {canAddEmployee && vacancy.status === "open" ? (
                       <a
-                        className="mt-2.5 flex w-full items-center justify-center gap-2 border border-phx-accent bg-phx-accent px-4 py-2 text-sm font-bold text-white transition hover:bg-phx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
+                        className="mt-2.5 flex w-full items-center justify-center gap-2 border border-orange-600 bg-orange-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phx-accent"
                         href={buildSeatHireHref("/employee-portals/employees", vacancy, vacancy.pendingOffer)}
                       >
                         Add employee to this seat

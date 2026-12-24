@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 function devicePageError(error: unknown) {
   if (isDeviceRegisterSchemaMissing(error)) {
-    return "The device register is not ready. Run the Supabase migration for company_devices and device_assignments.";
+    return "This page is not set up yet. Tell the system administrator.";
   }
   return deviceErrorMessage(error);
 }

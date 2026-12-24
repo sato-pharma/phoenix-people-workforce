@@ -8,6 +8,7 @@ import { readCompanyInitialPassword } from "../initial-password";
 import { INVITE_INBOX_ADDRESS } from "../invite-inbox";
 import { createJoinerDriverFromEnv } from "../sweep-deps";
 import type { RobotActor } from "./actor";
+import { plural } from "@/lib/format/plural";
 
 /**
  * The LIVE body of `POST /api/new-hire-mailboxes/app-password-controls`, after its access checks, its
@@ -99,7 +100,7 @@ export async function runAppPasswordControlsAction(input: { actor: RobotActor })
         why: reading.why,
       },
       summary: reading.reached
-        ? `Read ${reading.controls.length} control(s) off the App Passwords page of ${INVITE_INBOX_ADDRESS}`
+        ? `Read ${reading.controls.length} ${plural(reading.controls.length, "control")} off the App Passwords page of ${INVITE_INBOX_ADDRESS}`
         : `Could not read the App Passwords page of ${INVITE_INBOX_ADDRESS}`,
     });
 

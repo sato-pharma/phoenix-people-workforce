@@ -229,7 +229,7 @@ export function PortalWeeklyFieldForceView({
           <p className="text-xs font-semibold text-amber-900">
             {`${gapWeeks.size === 1 ? "Week" : "Weeks"} ${[...gapWeeks].join(", ")} ${
               gapWeeks.size === 1 ? "carries" : "carry"
-            } sales from a branch that sent no sheet for the week before, so the figure also holds the week(s) it skipped and reads high. Marked with a dot in the table below.`}
+            } sales from a branch that sent no sheet for the week before, so the figure also holds the weeks it skipped and reads high. Marked with a dot in the table below.`}
           </p>
         </div>
       ) : null}
@@ -435,7 +435,7 @@ export function PortalWeeklyFieldForceView({
         </div>
 
         {rows.length === 0 ? (
-          <p className="px-4 py-8 text-center text-xs font-semibold text-slate-400">
+          <p className="px-4 py-8 text-center text-xs font-semibold text-slate-500">
             No rep matches that search.
           </p>
         ) : (
@@ -457,7 +457,7 @@ export function PortalWeeklyFieldForceView({
               <ArrowDown className="h-2 w-2 shrink-0 text-rose-400" strokeWidth={4} />
               <span className="min-w-0 break-words">up or down on the week before</span>
             </span>
-            <span className="break-words text-phx-sm font-semibold text-slate-400">
+            <span className="break-words text-phx-sm font-semibold text-slate-500">
               Weight is read across one rep&rsquo;s own row, never between reps.
             </span>
           </div>
@@ -520,14 +520,14 @@ function RepRow({
               <p className="mt-0.5 break-words text-xs font-semibold text-slate-600">
                 {rep.areaName ? weeklyAreaLabel(rep.areaName) : "—"}
                 {rep.regionName ? (
-                  <span className="ml-1.5 text-phx-sm font-bold tracking-wide text-slate-400">
+                  <span className="ml-1.5 text-phx-sm font-bold tracking-wide text-slate-500">
                     {weeklyRegionLabel(rep.regionName)}
                   </span>
                 ) : null}
               </p>
               {rep.managerName ? (
                 <p className="break-words text-xs font-semibold text-slate-500">
-                  <span className="mr-1.5 text-phx-sm font-bold uppercase tracking-wide text-slate-400">
+                  <span className="mr-1.5 text-phx-sm font-bold uppercase tracking-wide text-slate-500">
                     District manager
                   </span>
                   {weeklyPersonLabel(rep.managerName)}
@@ -607,7 +607,7 @@ function ProductGrid({
         <p className="min-w-0 break-words text-phx-sm font-black tracking-[0.04em] text-slate-500">
           Units per product, week by week
         </p>
-        <span className="min-w-0 break-words text-phx-sm font-bold uppercase tracking-wide text-slate-400">
+        <span className="min-w-0 break-words text-phx-sm font-bold uppercase tracking-wide text-slate-500">
           {`${rep.products.length} product${rep.products.length === 1 ? "" : "s"} · ${rep.lineName}`}
         </span>
       </div>
@@ -690,7 +690,7 @@ function ProductGrid({
                     <p className="whitespace-nowrap text-xs font-black tabular-nums text-slate-900">
                       {`${unitsTotal(product.units)} units`}
                     </p>
-                    <p className="whitespace-nowrap text-phx-sm font-bold tabular-nums text-slate-400">
+                    <p className="whitespace-nowrap text-phx-sm font-bold tabular-nums text-slate-500">
                       {formatEgp(product.value)}
                     </p>
                   </div>
@@ -716,7 +716,7 @@ function ProductGrid({
           })}
         </div>
       )}
-      <p className="border-t border-slate-100 px-3 py-1.5 text-phx-sm font-semibold text-slate-400">
+      <p className="border-t border-slate-100 px-3 py-1.5 text-phx-sm font-semibold text-slate-500">
         Units are shown per product only — units of different products are never added together.
       </p>
     </div>
@@ -824,7 +824,7 @@ function RepCard({
 type WeekRank = { text: string; peak: boolean };
 
 function rankWeek(value: number, peak: number): WeekRank {
-  if (!(value > 0) || !(peak > 0)) return { text: "font-medium text-slate-300", peak: false };
+  if (!(value > 0) || !(peak > 0)) return { text: "font-medium text-slate-400", peak: false };
   const share = value / peak;
   if (share >= 0.999) return { text: "font-bold text-slate-900", peak: true };
   if (share >= 0.5) return { text: "font-semibold text-slate-700", peak: false };
@@ -909,7 +909,7 @@ function WeekChip({
         rank.text
       } ${rank.peak ? "ring-1 ring-orange-300" : ""} ${gap ? "ring-1 ring-amber-300" : ""}`}
     >
-      <span className="text-slate-400">{`W${week}`}</span>
+      <span className="text-slate-500">{`W${week}`}</span>
       {direction === "up" ? (
         <ArrowUp className="h-2 w-2 shrink-0 text-emerald-500" strokeWidth={4} />
       ) : direction === "down" ? (
@@ -993,7 +993,7 @@ function AttributionStrip({
               <span className={`whitespace-nowrap text-xs font-black tabular-nums ${part.tone}`}>
                 {formatEgp(part.value)}
               </span>
-              <span className="whitespace-nowrap text-phx-sm font-bold tabular-nums text-slate-400">
+              <span className="whitespace-nowrap text-phx-sm font-bold tabular-nums text-slate-500">
                 {formatPct(part.value / safe)}
               </span>
             </div>
@@ -1039,13 +1039,13 @@ function FieldTile({
         >
           <Icon className="h-3.5 w-3.5" />
         </span>
-        <p className="mt-2.5 break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">
+        <p className="mt-2.5 break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">
           {label}
         </p>
         <p className="mt-0.5 break-words text-lg font-black tabular-nums tracking-tight text-slate-900 sm:text-xl">
           {value}
         </p>
-        {sub ? <p className="mt-0.5 break-words text-phx-sm font-semibold text-slate-400">{sub}</p> : null}
+        {sub ? <p className="mt-0.5 break-words text-phx-sm font-semibold text-slate-500">{sub}</p> : null}
       </div>
     </div>
   );

@@ -188,11 +188,8 @@ export function runPortalNavChromeBehaviourTests() {
   // ── 5. Header panel times read in Cairo ─────────────────────────────────────────────────────
   for (const file of [BELL_PANEL, MESSAGES_PANEL]) {
     const source = stripComments(readFileSync(file, "utf8"));
-    const formatters = Array.from(source.matchAll(/new Intl\.DateTimeFormat\([\s\S]*?\}\)/g)).map((m) => m[0]);
-    assert.ok(formatters.length > 0, `${file} must still format its times with Intl.DateTimeFormat`);
-    for (const formatter of formatters) {
-      assert.match(formatter, /timeZone: "Africa\/Cairo"/, `${file}: every displayed time is Cairo wall-clock, never the device's zone.`);
-    }
+    assert.match(source, /cairoDayMonthTime12h\(/, `${file}: every displayed time is Cairo wall-clock, through the shared helper that ships its own offset table`);
+    assert.doesNotMatch(source, /Intl\.DateTimeFormat|\.toLocale(?:Date|Time)String\(/, `${file} must not ask the reader's own device for a time`);
   }
 
   // ── 6. Header panels stop at the screen, above the phone bottom bar ─────────────────────────

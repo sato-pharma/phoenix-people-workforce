@@ -57,7 +57,10 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
+import { askConfirm } from "@/components/ui/ask";
+import { utcDate } from "@/lib/format/cairo-datetime";
 
 
 type Props = {
@@ -111,11 +114,7 @@ function formatDate(value: string | null | undefined) {
   if (!value) return "-";
   const date = new Date(`${value}T00:00:00`);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(date);
+  return utcDate(value);
 }
 
 function uniqueOptions(values: Array<string | null | undefined>) {
@@ -336,7 +335,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       const response = await fetch("/api/hiring-documents", { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Hiring documents failed to load.");
+        setError(replyMessage(payload, "Hiring documents failed to load."));
         return;
       }
       setData(payload);
@@ -416,7 +415,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to update document status.");
+        setError(replyMessage(payload, "Unable to update document status."));
         return;
       }
       setData(payload);
@@ -446,7 +445,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to save notes.");
+        setError(replyMessage(payload, "Unable to save notes."));
         return;
       }
       setData(payload);
@@ -481,7 +480,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to add hiring document.");
+        setError(replyMessage(payload, "Unable to add hiring document."));
         return;
       }
       setData(payload);
@@ -497,7 +496,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
 
   async function deleteDocument(document: HiringDocumentDefinition) {
     if (!canManage) return;
-    const confirmed = window.confirm(`Remove "${document.name}" from the hiring documents table?`);
+    const confirmed = await askConfirm(`Remove "${document.name}" from the hiring documents table?`, { title: "Remove document", confirmLabel: "Remove", tone: "danger" });
     if (!confirmed) return;
 
     setBusyKey(`document:${document.id}:delete`);
@@ -509,7 +508,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to delete hiring document.");
+        setError(replyMessage(payload, "Unable to delete hiring document."));
         return;
       }
       setData(payload);
@@ -572,7 +571,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
           if (currentValue !== (employee.notes ?? "")) void saveEmployeeNotes(employee.hrId, currentValue);
         }}
         onChange={(event) => setDraftNotes((current) => ({ ...current, [employee.hrId]: event.target.value }))}
-        placeholder="HR notes..."
+        placeholder="HR notes"
         value={draftNotes[employee.hrId] ?? employee.notes ?? ""}
       />
     </div>

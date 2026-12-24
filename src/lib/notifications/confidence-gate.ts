@@ -11,6 +11,7 @@ import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
 import { logError, logInfo } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { HELD_ATTACHMENT_TYPES, storedContentType } from "@/lib/uploads/stored-content-type";
+import { plural } from "@/lib/format/plural";
 
 // Notification Confidence Gate — every automated email in Phoenix passes through
 // evaluateAndRecordNotificationSend() from send-phoenix-email.ts (the single choke point
@@ -224,7 +225,7 @@ export function checkRecipientValidity(input: ConfidenceGateInput): ConfidenceCh
   const to = input.to.filter(Boolean);
   const passed = to.length > 0 && to.every((address) => EMAIL_PATTERN.test(address));
   return {
-    detail: passed ? `${to.length} valid recipient address(es).` : "No recipient, or a recipient address failed basic format validation.",
+    detail: passed ? `${to.length} valid recipient ${plural(to.length, "address", "addresses")}.` : "No recipient, or a recipient address failed basic format validation.",
     name: "recipient_validity",
     passed,
   };
@@ -519,11 +520,11 @@ async function checkRecipientVolume(input: ConfidenceGateInput): Promise<Confide
     const detail =
       basis === "established"
         ? override !== undefined
-          ? `${currentRecipientCount} recipient(s) on this send vs an established baseline of ~${(mean ?? 0).toFixed(1)} (±${(stddev ?? 0).toFixed(1)} stddev) over ${priorCounts.length} prior sends of "${moduleName}/${eventType}" — judged against a known-design ceiling of ${ceiling} instead, because this notice's audience changed after that baseline was measured.`
-          : `${currentRecipientCount} recipient(s) on this send vs an established baseline of ~${(mean ?? 0).toFixed(1)} (±${(stddev ?? 0).toFixed(1)} stddev) over ${priorCounts.length} prior sends of "${moduleName}/${eventType}".`
+          ? `${currentRecipientCount} ${plural(currentRecipientCount, "recipient")} on this send vs an established baseline of ~${(mean ?? 0).toFixed(1)} (±${(stddev ?? 0).toFixed(1)} stddev) over ${priorCounts.length} prior sends of "${moduleName}/${eventType}" — judged against a known-design ceiling of ${ceiling} instead, because this notice's audience changed after that baseline was measured.`
+          : `${currentRecipientCount} ${plural(currentRecipientCount, "recipient")} on this send vs an established baseline of ~${(mean ?? 0).toFixed(1)} (±${(stddev ?? 0).toFixed(1)} stddev) over ${priorCounts.length} prior sends of "${moduleName}/${eventType}".`
         : override !== undefined
-          ? `${currentRecipientCount} recipient(s) on this send for "${moduleName}/${eventType}" — no established history yet, but a known-design ceiling of ${ceiling} applies instead of the generic first-run cap.`
-          : `${currentRecipientCount} recipient(s) on this send for "${moduleName}/${eventType}", which has no established history yet — capped at ${ceiling} while it's new.`;
+          ? `${currentRecipientCount} ${plural(currentRecipientCount, "recipient")} on this send for "${moduleName}/${eventType}" — no established history yet, but a known-design ceiling of ${ceiling} applies instead of the generic first-run cap.`
+          : `${currentRecipientCount} ${plural(currentRecipientCount, "recipient")} on this send for "${moduleName}/${eventType}", which has no established history yet — capped at ${ceiling} while it's new.`;
     return { detail, name: "recipient_volume", passed };
   } catch (error) {
     logError("Confidence gate recipient-volume check failed — defaulting to pass (fail-open on infra error)", {
@@ -934,7 +935,7 @@ export async function expireStaleHeldNotifications(): Promise<HoldExpiryResult> 
     const rows = (data ?? []) as Array<{ event_type: string | null; module: string | null; subject: string }>;
     if (rows.length === 0) return { expired: 0, reason: "nothing to expire", skipped: true };
 
-    logInfo(`Confidence gate auto-discarded ${rows.length} notification(s) held beyond ${HOLD_EXPIRY_HOURS}h`, {
+    logInfo(`Confidence gate auto-discarded ${rows.length} ${plural(rows.length, "notification")} held beyond ${HOLD_EXPIRY_HOURS}h`, {
       labels: { count: String(rows.length), event: "confidence_gate_holds_expired" },
     });
 

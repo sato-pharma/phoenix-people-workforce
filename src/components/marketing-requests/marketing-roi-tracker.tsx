@@ -48,7 +48,10 @@ import { singleProductUnits } from "@/lib/marketing-requests/roi-units";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
+import { plural } from "@/lib/format/plural";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 const money = (value: number) => `EGP ${Math.round(value).toLocaleString("en-US")}`;
 const compact = (value: number) =>
@@ -533,7 +536,7 @@ function Maturation({ rows }: { rows: RoiTrackerRow[] }) {
           const ratio = required > 0 ? m.earned / required : 0;
           return (
             <li className="flex items-center gap-3" key={month}>
-              <span className="w-16 shrink-0 font-mono text-xs tabular-nums text-slate-600">{month}</span>
+              <span className="w-16 shrink-0 font-mono text-xs tabular-nums text-slate-600">{periodShortLabel(month)}</span>
               <span className="w-20 shrink-0 text-xs tabular-nums text-slate-500">{compact(m.committed)} spent</span>
               <div className="h-2 flex-1 overflow-hidden rounded-sm bg-slate-100">
                 <div
@@ -542,7 +545,7 @@ function Maturation({ rows }: { rows: RoiTrackerRow[] }) {
                 />
               </div>
               <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums text-slate-600">{percent(ratio)}</span>
-              <span className="w-14 shrink-0 text-right text-phx-xs text-slate-400">{m.count} req</span>
+              <span className="w-14 shrink-0 text-right text-phx-xs text-slate-500">{m.count} req</span>
             </li>
           );
         })}
@@ -653,7 +656,7 @@ function CaseFile({ row }: { row: RoiTrackerRow }) {
     <div className="flex flex-col gap-4 border-t border-slate-200 bg-slate-50/70 p-4">
       <section className="flex flex-col gap-2">
         <h4 className="text-xs font-black uppercase tracking-wide text-slate-500">Why this number</h4>
-        {state === "loading" ? <p className="text-sm text-slate-500">Loading…</p> : null}
+        {state === "loading" ? <LoadingLine className="text-sm text-slate-500">Loading…</LoadingLine> : null}
         {state === "error" ? <p className="text-sm text-rose-600">{message}</p> : null}
         {d ? (
           <>
@@ -702,7 +705,7 @@ function CaseFile({ row }: { row: RoiTrackerRow }) {
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-800">{ROI_NEAR_MISS_LABEL[group.kind]}</span>
                   <span className="text-xs font-semibold tabular-nums text-slate-700">
-                    {money(group.valueIfMatched)} · {units(group.units)} units · {group.rows} line(s)
+                    {money(group.valueIfMatched)} · {units(group.units)} units · {group.rows} {plural(group.rows, "line")}
                   </span>
                 </div>
                 <span className="text-phx-xs text-slate-500">{ROI_NEAR_MISS_ACTION[group.kind]}</span>
@@ -710,7 +713,7 @@ function CaseFile({ row }: { row: RoiTrackerRow }) {
                   <ul className="mt-1 flex flex-col gap-0.5">
                     {group.sample.map((sample, index) => (
                       <li className="flex flex-wrap gap-x-2 text-phx-xs tabular-nums text-slate-500" key={`${group.kind}-${index}`}>
-                        <span className="font-mono">{sample.invoicePeriod}</span>
+                        <span>{periodShortLabel(sample.invoicePeriod)}</span>
                         <span>{sample.productName}</span>
                         <span>· {sample.distributorCode}</span>
                         <span>· code {sample.clientCode}</span>
@@ -838,7 +841,7 @@ function CaseFile({ row }: { row: RoiTrackerRow }) {
               <tbody>
                 {explain.ledger.map((l) => (
                   <tr className="border-b border-slate-100" key={l.ledgerKey}>
-                    <td className="px-2 py-1.5 tabular-nums">{l.invoicePeriod}</td>
+                    <td className="px-2 py-1.5 tabular-nums">{periodShortLabel(l.invoicePeriod)}</td>
                     <td className="break-words px-2 py-1.5">{l.productName || l.productCode}</td>
                     <td className="break-all px-2 py-1.5 font-mono">{l.clientCode}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{units(l.qty)}</td>
@@ -1037,7 +1040,7 @@ export function MarketingRoiTracker({
         </AdminCallout>
       ) : null}
 
-      {loading ? <p className="text-sm text-slate-500">Loading the ROI tracker…</p> : null}
+      {loading ? <LoadingLine className="text-sm text-slate-500">Loading the ROI tracker…</LoadingLine> : null}
 
       {!loading && allRows.length === 0 ? (
         <AdminCallout tone="neutral">
@@ -1076,7 +1079,7 @@ export function MarketingRoiTracker({
                     aria-label="Search requests"
                     className={cn(phxFieldClassName, "pl-7 lg:w-56")}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Request, customer, requester…"
+                    placeholder="Request, customer, requester"
                     type="search"
                     value={search}
                   />
@@ -1116,7 +1119,7 @@ export function MarketingRoiTracker({
                   onClick={() => setFacets({})}
                   type="button"
                 >
-                  Clear {activeFilterCount} filter(s)
+                  Clear {activeFilterCount} {plural(activeFilterCount, "filter")}
                 </button>
               ) : null}
             </div>
@@ -1156,7 +1159,7 @@ export function MarketingRoiTracker({
                         <Badge className={VERDICT_STYLE[row.resultStatus]}>{ROI_RESULT_STATUS_LABEL[row.resultStatus]}</Badge>
                         {row.suspectPharmacyCount > 0 ? (
                           <Badge className={REFERENCE_STYLE.not_found}>
-                            {row.suspectPharmacyCount} unverified pharmacy code(s)
+                            {row.suspectPharmacyCount} unverified pharmacy {plural(row.suspectPharmacyCount, "code")}
                           </Badge>
                         ) : null}
                         <button
@@ -1182,20 +1185,20 @@ export function MarketingRoiTracker({
                             form, so it fills in as soon as the requester has a region on file.
                           */}
                           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs">
-                            <dt className="text-slate-400">Region</dt>
-                            <dd className={row.region ? "text-slate-700" : "text-slate-400 italic"}>
+                            <dt className="text-slate-500">Region</dt>
+                            <dd className={row.region ? "text-slate-700" : "text-slate-500 italic"}>
                               {row.region ?? "Not recorded yet"}
                             </dd>
-                            <dt className="text-slate-400">Line</dt>
+                            <dt className="text-slate-500">Line</dt>
                             <dd className="text-slate-700">{row.line ?? "—"}</dd>
-                            <dt className="text-slate-400">Requester</dt>
+                            <dt className="text-slate-500">Requester</dt>
                             <dd className="text-slate-700">{row.requesterName ?? "Unknown requester"}</dd>
-                            <dt className="text-slate-400">Paid</dt>
-                            <dd className="tabular-nums text-slate-700">{row.payDate ?? "—"}</dd>
-                            <dt className="text-slate-400">Window</dt>
+                            <dt className="text-slate-500">Paid</dt>
+                            <dd className="tabular-nums text-slate-700">{cairoDate(row.payDate)}</dd>
+                            <dt className="text-slate-500">Window</dt>
                             <dd className="tabular-nums text-slate-700">{row.roiWindow ?? "—"}</dd>
                           </dl>
-                          <span className="text-xs text-slate-400">{ROI_DATA_COVERAGE_LABEL[row.dataCoverage]}</span>
+                          <span className="text-xs text-slate-500">{ROI_DATA_COVERAGE_LABEL[row.dataCoverage]}</span>
                         </div>
 
                         {/* UNITS — how many we forecast vs how many actually sold */}

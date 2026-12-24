@@ -141,6 +141,7 @@ import {
   type StockSource,
   undoneEntryIds,
 } from "./stock";
+import { plural } from "@/lib/format/plural";
 
 const T = {
   products: "prodplan_products",
@@ -3040,7 +3041,7 @@ export async function recordRun(access: AccessContext, body: Record<string, unkn
       materials: rows.length,
       isExcludedFromLearning: isExcluded,
     },
-    summary: `Production planner: recorded run "${runLabel}" of ${product.code} — ${runsCount} run(s), ${actualGoodUnits} units, ${rows.length} material line(s)${isExcluded ? " (excluded from learning)" : ""}`,
+    summary: `Production planner: recorded run "${runLabel}" of ${product.code} — ${runsCount} ${plural(runsCount, "run")}, ${actualGoodUnits} units, ${rows.length} material ${plural(rows.length, "line")}${isExcluded ? " (excluded from learning)" : ""}`,
   });
 
   return { id: runId, materialLines: rows.length };
@@ -3263,7 +3264,7 @@ export async function executeProduction(access: AccessContext, body: Record<stri
       stockRows: stockRows.length,
       unrecordedLines,
     },
-    summary: `Production planner: recorded production "${runLabel}" of ${product.code} — ${parsed.saleableBoxes} boxes, ${parsed.sampleUnits} samples; ${stockRows.length} lot(s) taken off at the formula, ${unrecordedLines} material(s) short of the records; waiting for the factory's balance`,
+    summary: `Production planner: recorded production "${runLabel}" of ${product.code} — ${parsed.saleableBoxes} boxes, ${parsed.sampleUnits} samples; ${stockRows.length} ${plural(stockRows.length, "lot")} taken off at the formula, ${unrecordedLines} material(s) short of the records; waiting for the factory's balance`,
   });
 
   return { id: runId, preview: wireExecutionPreview(parsed, lines) };
@@ -3408,7 +3409,7 @@ export async function recordFactoryBalance(access: AccessContext, body: Record<s
       })),
       stockRows: stockRows.length,
     },
-    summary: `Production planner: factory balance for "${run.runLabel}" as of ${balanceDate} — ${updates.length} material(s) measured, ${stockRows.length} factory stock row(s)`,
+    summary: `Production planner: factory balance for "${run.runLabel}" as of ${balanceDate} — ${updates.length} ${plural(updates.length, "material")} measured, ${stockRows.length} factory stock ${plural(stockRows.length, "row")}`,
   });
 
   return { id: run.runId, measured: updates.length };
@@ -3496,7 +3497,7 @@ export async function cancelExecution(access: AccessContext, body: Record<string
     entityType: "production_run",
     entityId: run.runId,
     newValues: { previousStage: "awaiting_balance", stage: "cancelled", reason, lotsGivenBack: giveBack.length },
-    summary: `Production planner: cancelled production "${run.runLabel}" — ${giveBack.length} lot(s) given back (${reason})`,
+    summary: `Production planner: cancelled production "${run.runLabel}" — ${giveBack.length} ${plural(giveBack.length, "lot")} given back (${reason})`,
   });
 
   return { id: run.runId, lotsGivenBack: giveBack.length };
@@ -3796,7 +3797,7 @@ export async function setMaterialActive(access: AccessContext, body: Record<stri
     newValues: { isActive: active, closedCompositionIds },
     summary: active
       ? `Production planner: material ${previous.data.code} restored — its product links are back on and its formula line must be re-entered`
-      : `Production planner: material ${previous.data.code} retired — ${closedCompositionIds.length} formula row(s) closed at ${today}, stock kept`,
+      : `Production planner: material ${previous.data.code} retired — ${closedCompositionIds.length} formula ${plural(closedCompositionIds.length, "row")} closed at ${today}, stock kept`,
   });
 
   return { materialId, active, closedCompositions: closedCompositionIds.length };
@@ -3943,7 +3944,7 @@ export async function savePlan(access: AccessContext, body: Record<string, unkno
       costUsd: result.totals.costUsd,
       costEgp: result.totals.costEgp,
     },
-    summary: `Production planner: ${commit ? "COMMITTED" : "drafted"} "${title}" — ${result.runs} run(s), ${result.goodUnits} units + ${result.sampleUnits} samples`,
+    summary: `Production planner: ${commit ? "COMMITTED" : "drafted"} "${title}" — ${result.runs} ${plural(result.runs, "run")}, ${result.goodUnits} units + ${result.sampleUnits} samples`,
   });
 
   return { id: planId, status: commit ? "committed" : "draft", plan: result };

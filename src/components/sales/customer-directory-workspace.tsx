@@ -15,8 +15,11 @@ import {
   emptyCustomerDirectoryFilterState,
   type CustomerDirectoryFilterState,
 } from "@/components/sales/customer-directory-filters";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import type {
   CustomerDirectoryFilterOptions,
@@ -37,6 +40,9 @@ type DirectoryResponse = {
 };
 
 const headerCell = "break-words px-3 py-2 text-left text-xs font-black uppercase tracking-[0.12em]";
+
+/** Customers on one page: the loaded thousand on one screen was a page 95,000 pixels tall. */
+const PAGE_SIZE = 100;
 
 function customerHref(row: CustomerDirectoryRow) {
   return `/sales/customer-directory/${encodeURIComponent(row.distributorCode)}/${encodeURIComponent(row.clientCode)}`;
@@ -104,7 +110,7 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
       if (payload.success && payload.data) {
         setResult(payload.data);
       } else {
-        setError(payload.error ?? "Failed to load Customer Directory.");
+        setError(replyMessage(payload, "Failed to load Customer Directory."));
       }
     } catch (caught) {
       setError(readFailureMessage(caught, "Failed to load Customer Directory."));
@@ -140,6 +146,8 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
     ],
     initialSort: null,
   });
+  // The sorted list is rebuilt on every render, so the page belongs to the search, the sort and the filters.
+  const [paged, markTop] = usePagedList(table.rows, PAGE_SIZE, JSON.stringify([table.query, table.sort, filter]));
 
   if (initialError && !result) {
     return (
@@ -219,13 +227,13 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
                     value={table.query}
                     onChange={table.setQuery}
                     onClear={table.clearQuery}
-                    placeholder="Quick-filter loaded rows…"
+                    placeholder="Quick-filter loaded rows"
                     size="md"
                   />
                 </div>
               </div>
             </div>
-            <div className="overflow-hidden border border-phx-line">
+            <div className="scroll-mt-28 overflow-hidden border border-phx-line" ref={markTop}>
               {/* Ten columns cannot divide a screen, so two pairs are MERGED rather than shrunk:
                   Brick ID rides under Brick, Region under Territory. table-fixed + a percentage
                   colgroup then makes a sideways scroll impossible whatever the data. */}
@@ -271,7 +279,7 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
                       <TableNoResults colSpan={8} filtered label="customers" />
                     )
                   ) : (
-                    table.rows.map((row) => (
+                    paged.rows.map((row) => (
                       <tr className="transition-colors hover:bg-orange-50/50" key={`${row.distributorCode}:${row.clientCode}`}>
                         <td className="break-words px-3 py-2.5 align-top">
                           <Link className="block" href={customerHref(row)}>
@@ -311,6 +319,7 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
                   )}
                 </tbody>
               </table>
+              <PaginationControls {...paged.controls} />
             </div>
           </div>
         )}

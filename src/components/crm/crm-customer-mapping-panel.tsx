@@ -66,7 +66,7 @@ function TemplateToolbar({ onImported }: { onImported: (summary: ImportSummary) 
         className="inline-flex h-9 items-center gap-2 border border-phx-line bg-white px-3 text-xs font-bold text-phx-ink shadow-sm transition hover:border-phx-accent-line hover:text-phx-accent"
       >
         <Download className="h-3.5 w-3.5" />
-        Download Template
+        Download template
       </a>
       <button
         type="button"
@@ -75,7 +75,7 @@ function TemplateToolbar({ onImported }: { onImported: (summary: ImportSummary) 
         className="inline-flex h-9 items-center gap-2 border border-phx-line bg-white px-3 text-xs font-bold text-phx-ink shadow-sm transition hover:border-phx-accent-line hover:text-phx-accent disabled:opacity-50"
       >
         {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-        Upload Mapping
+        Upload mapping
       </button>
       <input ref={fileInputRef} type="file" accept=".xlsx" className="hidden" onChange={handleFileChosen} />
       <p className="text-xs text-slate-500">
@@ -297,7 +297,7 @@ export function CrmCustomerMappingPanel({
             type="text"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by CRM contact name or ID…"
+            placeholder="Search by CRM contact name or ID"
             className={cn(phxFieldClassName, "pl-8")}
           />
         </div>
@@ -396,7 +396,7 @@ export function CrmCustomerMappingPanel({
                     </td>
                     <td className="break-words px-3 py-2.5">
                       {isNeverVisited(customer) ? (
-                        <span className="text-xs text-slate-400">No visits to open</span>
+                        <span className="text-xs text-slate-500">No visits to open</span>
                       ) : (
                         <button
                           type="button"
