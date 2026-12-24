@@ -53,8 +53,9 @@
      The blue-grey greys (#f8fafc, #f1f5f9, #0f172a, #475569) move to the warm
      neutrals for the same reason the surfaces did: one family, not two. */
 
-  --phoenix-primary: var(--phx-accent);
-  --phoenix-primary-hover: var(--phx-accent-hover);
+  /* The house button (phxButtonAccentClassName) and its hover: white words on the brand orange read 2.8:1. */
+  --phoenix-primary: var(--color-orange-600);
+  --phoenix-primary-hover: var(--color-orange-700);
 
   --bg: var(--phx-surface);
   --bg-soft: var(--phx-paper);

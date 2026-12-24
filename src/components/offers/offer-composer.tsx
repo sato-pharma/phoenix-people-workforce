@@ -867,11 +867,12 @@ export function OfferComposer({
   async function recordAnswer(offer: OfferRecord, status: "accepted" | "declined") {
     if (
       status === "declined" &&
-      !window.confirm(
+      !(await askConfirm(
         `Mark offer ${offer.reference} to ${offer.candidateName} as declined?\n\n` +
-          "Press OK only if the candidate said no. Their offer link stops working, a CV linked to this " +
+          "Do this only if the candidate said no. Their offer link stops working, a CV linked to this " +
           "offer moves to Rejected, and they are sent nothing.",
-      )
+        { title: "Mark as declined", confirmLabel: "Mark as declined", tone: "danger" },
+      ))
     ) {
       return;
     }

@@ -337,7 +337,7 @@ function Notice({ tone, children }: { tone: "info" | "warn" | "good"; children: 
 
 const INPUT = cn(phxSelectClassName, "w-full px-3 text-phx-sm disabled:text-phx-ink-faint");
 const BTN_PRIMARY =
-  "inline-flex items-center justify-center gap-2 border border-phx-accent bg-phx-accent px-4 py-2.5 text-phx-xs font-black uppercase tracking-[0.10em] text-phx-accent-ink transition hover:bg-phx-accent-hover disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 border border-orange-600 bg-orange-600 px-4 py-2.5 text-phx-xs font-black uppercase tracking-[0.10em] text-phx-accent-ink transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60";
 const BTN_QUIET =
   "inline-flex items-center justify-center gap-2 border border-phx-line bg-phx-paper px-3 py-2 text-phx-2xs font-black uppercase tracking-[0.10em] text-phx-ink-soft transition hover:border-phx-line-strong hover:text-phx-ink";
 
@@ -913,7 +913,7 @@ function RequestTab({
                       <StatusChip status={activity.status} />
                       {["draft", "returned"].includes(activity.status) ? (
                         <button
-                          className="mt-1.5 inline-flex items-center gap-1.5 border border-phx-accent bg-phx-accent px-2 py-1 text-phx-3xs font-black uppercase tracking-[0.10em] text-phx-accent-ink transition hover:bg-phx-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+                          className="mt-1.5 inline-flex items-center gap-1.5 border border-orange-600 bg-orange-600 px-2 py-1 text-phx-3xs font-black uppercase tracking-[0.10em] text-phx-accent-ink transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
                           disabled={busyId === activity.id}
                           onClick={(event) => {
                             event.stopPropagation();
@@ -948,7 +948,7 @@ function RequestTab({
                     </span>
                     {["draft", "returned"].includes(activity.status) ? (
                       <span
-                        className="inline-flex w-fit items-center gap-1.5 border border-phx-accent bg-phx-accent px-2.5 py-1.5 text-phx-3xs font-black uppercase tracking-[0.10em] text-phx-accent-ink"
+                        className="inline-flex w-fit items-center gap-1.5 border border-orange-600 bg-orange-600 px-2.5 py-1.5 text-phx-3xs font-black uppercase tracking-[0.10em] text-phx-accent-ink"
                         onClick={(event) => {
                           event.stopPropagation();
                           onSubmitActivity(activity.id);
@@ -1383,7 +1383,7 @@ function FormSection({
   return (
     <section className="min-w-0">
       <div className="mb-3 flex min-w-0 items-center gap-2.5 border-b border-phx-line pb-2">
-        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-phx-accent bg-phx-accent text-phx-3xs font-black text-phx-accent-ink">
+        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-orange-600 bg-orange-600 text-phx-3xs font-black text-phx-accent-ink">
           {step}
         </span>
         <h3 className="break-words text-phx-xs font-black uppercase tracking-[0.10em] text-phx-ink">

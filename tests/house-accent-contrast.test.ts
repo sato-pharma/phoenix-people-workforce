@@ -154,7 +154,7 @@ export function runHouseAccentContrastTests(): void {
   for (const root of ["app", "src"]) {
     for (const file of sourceFiles(path.join(REPO_ROOT, root))) {
       for (const [text] of cachedReadFile(file).matchAll(/(["'`])(?:(?!\1)[^\\\n])*\1/g)) {
-        if (/(?<![\w:/-])bg-phx-accent(?![\w/-])/.test(text) && /(?<![\w:-])text-white(?![\w/])/.test(text)) bright.push(`${path.relative(REPO_ROOT, file)}: ${text.slice(0, 90)}`);
+        if (/(?<![\w:/-])bg-phx-accent(?![\w/-])/.test(text) && /(?<![\w:-])text-(?:white|phx-accent-ink)(?![\w/])/.test(text)) bright.push(`${path.relative(REPO_ROOT, file)}: ${text.slice(0, 90)}`);
       }
     }
   }
