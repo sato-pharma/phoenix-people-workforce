@@ -46,6 +46,7 @@
 
 import { SCHEDULE_MAX_TRIES, type ScheduleHeldBecause, type ScheduleLegibility, type ScheduleProblem } from "@/lib/phoenix-crm/schedule-rules";
 import { approve, BUILDING_PREFIX, GOOGLE_PREFIX, look, NO_ANSWER, type PlaceCheckAdvice, PROBLEM_CLAUSE, reject, type SignEvidence, type TimetableEvidence } from "@/lib/phoenix-crm/place-check-advice-kinds";
+import type { OtherTimetablePhoto } from "@/lib/phoenix-crm/timetable-other-photos";
 
 // The kinds, their labels and the evidence each adviser reads live in `place-check-advice-kinds.ts` since
 // the split of 23 Nov 2026 (no file of Place checks over 400 lines); every caller still imports them here.
@@ -138,9 +139,21 @@ function signAdvice(sign: SignEvidence, subject: "customer" | "building"): Place
  * timetable a fault and recommending a rejection the rep would be told is about his photo.
  */
 export function adviseOnTimetable(timetable: TimetableEvidence, buildingHasNone = false): PlaceCheckAdvice {
-  const advice = timetableAdvice(timetable, buildingHasNone);
+  const advice = withOtherPhoto(timetableAdvice(timetable, buildingHasNone), buildingHasNone ? null : timetable?.otherPhoto);
   // Said whatever the reading was: the stamp on an upload looks exactly like a capture's (owner, 2026-11-02).
   return timetable?.uploaded ? { ...advice, reason: `${advice.reason} This photo was uploaded from the phone, after two live photos could not be read.` } : advice;
+}
+
+/**
+ * 🔴 ANOTHER PHOTO OF THE BUILDING NAMES HIM (owner, 24 Dec 2026: "Check all photos"). A board replaced by a
+ * new one leaves its reading behind, and the customer was judged on the new one alone. It is said beside what
+ * his own photo showed, and it is always "Check it yourself": never an Approve, because the older timetable may
+ * have changed, and never a Reject with a reason filled in, because a photo of that building does name him.
+ */
+function withOtherPhoto(advice: PlaceCheckAdvice, other: OtherTimetablePhoto | null | undefined): PlaceCheckAdvice {
+  if (!other || advice.kind === "approve") return advice;
+  const taken = other.takenOn ? `, taken on ${other.takenOn},` : "";
+  return look("timetable_other_photo", `${advice.reason} Another photo of this building's timetable${taken} names this customer. Open it too: a timetable can change.`, advice.quote);
 }
 
 function timetableAdvice(timetable: TimetableEvidence, buildingHasNone: boolean): PlaceCheckAdvice {
@@ -239,6 +252,7 @@ export type HeldRowEvidence = {
     problem: ScheduleProblem | null;
     signboard: SignEvidence;
     uploaded?: boolean;
+    otherPhoto?: OtherTimetablePhoto | null;
   };
 };
 
@@ -258,6 +272,7 @@ export function adviseOnHeldRow(row: HeldRowEvidence, buildingHasNoTimetable = f
         problem: row.evidence.problem,
         heldBecause: row.evidence.heldBecause,
         uploaded: row.evidence.uploaded,
+        otherPhoto: row.evidence.otherPhoto,
       },
       buildingHasNoTimetable,
     );

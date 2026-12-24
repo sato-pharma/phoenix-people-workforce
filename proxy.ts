@@ -336,6 +336,9 @@ function securityProxy(request: NextRequest): NextResponse | null {
       // rate limit itself. Each route checks the CRON_SECRET bearer and that it is running on the robot
       // service before it reads the body, so it is CSRF-exempt by the same shared-secret pattern.
       request.nextUrl.pathname.startsWith("/api/internal/mailbox-robot/") ||
+      // The mailbox watch (24 Dec 2026), the other way round: the ROBOT SERVICE POSTs Turbify's mailbox
+      // list to the website. No Origin and no cookie; the route checks the CRON_SECRET bearer first.
+      request.nextUrl.pathname === "/api/internal/mailbox-watch" ||
       // RFC 8058 one-click unsubscribe: the mailbox provider POSTs cross-origin; the
       // signed token (not a session) authorises it, so it is CSRF-exempt by design.
       request.nextUrl.pathname.startsWith("/api/email/unsubscribe/") ||

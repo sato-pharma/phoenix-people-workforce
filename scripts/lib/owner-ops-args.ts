@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "add-camera-boards", "confirm-seated", "close-camera-items", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-offplan-visit", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "remove-crm-pharmacy", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "record-resignation", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "rename-marketing-customer", "pin-pharmacy", "load-crm-list", "seat-in-building", "add-camera-boards", "confirm-seated", "close-camera-items", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "reject-crm-validation", "approve-offplan-visit", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "remove-crm-pharmacy", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "record-resignation", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -64,6 +64,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "merge-customers": ["--survivor", "--retired", "--reason"],
   "finish-crm-proof": ["--customers"],
   "remove-customer-pharmacy": ["--customer", "--pharmacy", "--reason"],
+  "rename-marketing-customer": ["--customer", "--name"],
   "pin-pharmacy": ["--pharmacy", "--lat", "--lng", "--employee"],
   "load-crm-list": ["--seat", "--body"],
   "seat-in-building": ["--seat", "--building", "--customers", "--reason"],
@@ -87,6 +88,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "enter-missed-visits": ["--seat", "--body"],
   "restore-crm-validation": ["--review", "--name"],
   "approve-crm-validation": ["--review"],
+  "reject-crm-validation": ["--review", "--reason"],
   "approve-offplan-visit": ["--visit"],
   "approve-crm-building": ["--building"],
   "crm-building-no-timetable": ["--building"],
@@ -142,6 +144,7 @@ export type OwnerOpsPlan =
   | { job: "finish-crm-proof"; apply: boolean; customerCodes: string[] }
   | { job: "merge-customers"; apply: boolean; survivorId: string; retiredId: string; reason: string }
   | { job: "remove-customer-pharmacy"; apply: boolean; customerId: string; pharmacyId: string; reason: string }
+  | { job: "rename-marketing-customer"; apply: boolean; customerId: string; name: string }
   | { job: "pin-pharmacy"; apply: boolean; pharmacyId: string; latitude: number; longitude: number; employeeHrId: string | null }
   | { job: "load-crm-list"; apply: boolean; seatId: string; bodyPath: string }
   | { job: "seat-in-building"; apply: boolean; seatId: string; buildingId: string; customerIds: string[]; reason: string }
@@ -170,6 +173,7 @@ export type OwnerOpsPlan =
   | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
   | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null }
   | { job: "approve-crm-validation"; apply: boolean; reviewId: string }
+  | { job: "reject-crm-validation"; apply: boolean; reviewId: string; reason: string }
   | { job: "approve-offplan-visit"; apply: boolean; visitId: string }
   | { job: "approve-crm-building"; apply: boolean; buildingId: string }
   | { job: "crm-building-no-timetable"; apply: boolean; buildingId: string }
@@ -325,6 +329,9 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
   remove-customer-pharmacy --customer <customer id> --pharmacy <pharmacy id> --reason "<why it comes off>"
       Switch off one pharmacy on one customer (the Customer Check page's "Remove"), e.g. the second
       copy of a pharmacy the customer already holds. Switched off, never deleted.
+  rename-marketing-customer --customer <customer id> --name "<the whole new name>"
+      Correct the name of one customer on the marketing request form (the Customer Check page's name
+      edit); the speciality and phone stay. The rep's own list is rename-crm-customer.
   pin-pharmacy --pharmacy <pharmacy id> --lat <latitude> --lng <longitude> [--employee <hr id>]
       Put a map pin on a saved pharmacy that has none (evidence stays pending: no shop photo).
   load-crm-list --seat <seat id> --body <file.json>
@@ -426,6 +433,10 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       Place checks' "Approve" on a validation still WAITING for the Super Admin (decideValidationReview):
       the customer is validated in the rep's name, or waits for his building if it is still being
       checked. A rejected review is refused here; that is restore-crm-validation. No note is sent.
+  reject-crm-validation --review <validation review id> --reason <refusal reason key>
+      Place checks' "Reject" on a validation still WAITING for the Super Admin (decideValidationReview): the
+      place is retired and the customer goes back to To validate. The rep reads the reason's own sentence
+      about the photo. The keys are VALIDATION_REFUSAL_REASONS. An approved review is refused here. No note is sent.
   approve-offplan-visit --visit <off-plan visit id>
       The Team tab's "Approve" on an off-plan visit, pressed as the Administrator (decideUnplannedVisit) at the
       step it waits at: the manager's step sends it to SFE, SFE's step makes it count. One step per run, so a
@@ -634,6 +645,16 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (typeof reviewId !== "string") return { ok: false, ...reviewId };
     if (!UUID.test(reviewId)) return { ok: false, error: `--review must be a validation review id (a uuid), got "${reviewId}"` };
     return { ok: true, plan: { job, apply, reviewId: reviewId.toLowerCase() } };
+  }
+
+  if (job === "reject-crm-validation") {
+    const reviewId = need("--review");
+    if (typeof reviewId !== "string") return { ok: false, ...reviewId };
+    if (!UUID.test(reviewId)) return { ok: false, error: `--review must be a validation review id (a uuid), got "${reviewId}"` };
+    const reason = need("--reason");
+    if (typeof reason !== "string") return { ok: false, ...reason };
+    if (!/^[a-z]+(?:_[a-z]+)*$/.test(reason)) return { ok: false, error: `--reason must be a refusal reason's key (such as schedule_other_name), got "${reason}"` };
+    return { ok: true, plan: { job, apply, reviewId: reviewId.toLowerCase(), reason } };
   }
 
   if (job === "approve-crm-building" || job === "crm-building-no-timetable") {
@@ -979,6 +1000,15 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (typeof reason !== "string") return { ok: false, ...reason };
     if (reason.length < 10 || reason.length > 500) return { ok: false, error: "--reason must be 10 to 500 characters: it is the only record of why the pharmacy came off" };
     return { ok: true, plan: { job, apply, customerId, pharmacyId, reason } };
+  }
+
+  if (job === "rename-marketing-customer") {
+    const customerId = id("--customer");
+    if (typeof customerId !== "string") return { ok: false, ...customerId };
+    const name = need("--name");
+    if (typeof name !== "string") return { ok: false, ...name };
+    if (name.length < 3 || name.length > 120) return { ok: false, error: "--name must be 3 to 120 characters: the customer's whole name" };
+    return { ok: true, plan: { job, apply, customerId, name } };
   }
 
   if (job === "finish-crm-proof") {

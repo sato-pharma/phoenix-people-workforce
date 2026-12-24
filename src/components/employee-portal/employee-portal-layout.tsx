@@ -426,6 +426,7 @@ function buildEmployeePortalSections({
   showDoubleVisitAnalyticsTab: _showDoubleVisitAnalyticsTab = false,
   showDoubleVisitReportTab = false,
   showFieldActivityTab = false,
+  showVisitsReportTab = false,
   showYounisTab = false,
   showEarlyBirdsTab = false,
   showRanksTab = false,
@@ -683,8 +684,8 @@ function buildEmployeePortalSections({
         // It arrived on main (#4700) AFTER the owner filled in his sidebar-placement sheet, so the
         // sheet has no answer for it — it keeps the place main gave it, here under Field Work.
         ...(showFieldActivityTab ? [{ href: "/employee-portals/field-activity", label: "Field Activity", icon: MapPinned }] : []),
-        // Visits Report (owner, 6 Dec 2026) — the same audience as Field Activity, so the same flag.
-        ...(showFieldActivityTab ? [{ href: "/employee-portals/visits-list", label: "Visits Report", icon: ListChecks }] : []),
+        // Visits Report (owner, 6 Dec 2026) — Field Activity's audience plus the rep on his own visits, so its own flag.
+        ...(showVisitsReportTab ? [{ href: "/employee-portals/visits-list", label: "Visits Report", icon: ListChecks }] : []),
         // Younis (owner, 18 Dec 2026) — Field Activity's audience plus Marketing, Training and the rep, so its own flag.
         ...(showYounisTab ? [{ href: "/employee-portals/younis", label: "Younis", icon: CalendarCheck2 }] : []),
         // The field and its sales on one 3D map of Egypt (owner, 16 Dec 2026) — the Territory Management audience.

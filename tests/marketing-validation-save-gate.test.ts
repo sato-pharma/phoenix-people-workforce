@@ -217,6 +217,18 @@ export async function runMarketingValidationSaveGateTests() {
       what: "desk mode with no venue pin",
     },
     {
+      customers: [customer({ capture: pinOnlyCapture(), pharmacies: [pharmacy({ onRecord: true })] })],
+      expect: null,
+      isDeskMode: true,
+      what: "a pharmacy with its location and code on file, which the desk is not asked to pin (owner, 24 Dec 2026)",
+    },
+    {
+      customers: [customer({ capture: pinOnlyCapture(), pharmacies: [pharmacy({ onRecord: true, vendorCodes: [{ distributorCode: "", distributorId: "dist-pos" }] })] })],
+      expect: /Enter the distributor code for/,
+      isDeskMode: true,
+      what: "and its code is still asked for: without one nothing is on file",
+    },
+    {
       customers: [customer({ capture: pinOnlyCapture(), pharmacies: [pharmacy({ capture: pinOnlyCapture() })] })],
       expect: null,
       isDeskMode: true,

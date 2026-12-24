@@ -434,7 +434,7 @@ export async function withPostgrestStandIn(
       }
     }
     if (url.origin !== STAND_IN_ORIGIN) {
-      const entry = record({ body: parsed, headers, kind: "outbound", method, rpc: null, table: null, target: url.host });
+      const entry = record({ body: parsed, headers, kind: "outbound", method, params: url.searchParams, rpc: null, table: null, target: url.host });
       const answer = standIn.outbound?.(entry, standIn);
       if (answer) return json(answer.body, answer.status);
       return json({ error: "stand_in_outbound_blocked" }, 503);

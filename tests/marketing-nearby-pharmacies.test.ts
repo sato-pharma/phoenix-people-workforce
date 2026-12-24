@@ -258,11 +258,11 @@ export function runMarketingNearbyPharmaciesTests() {
     const service = read("src/lib/marketing-requests/nearby-pharmacies-service.ts");
     const guarded = service.slice(service.indexOf("async function phoenixCrmOrUnread("), service.indexOf("/** GET:"));
     assert.ok(guarded.includes("return null;") && !guarded.includes("return [];"), "a failed read is never handed on as an empty list");
-    assert.ok(service.includes("phoenixCrmUnread: perBox.some(([, crm]) => crm === null)"), "one square's failed read is enough to say so");
-    assert.ok(service.slice(service.indexOf("export async function countPharmaciesNearDoctors(")).includes("if (phoenixCrmUnread) throw"),
+    assert.ok(service.includes("phoenixCrmUnread: perBox.some((crm) => crm === null)"), "one square's failed read is enough to say so");
+    assert.ok(service.slice(service.indexOf("export async function countPharmaciesNearDoctors(")).includes("if (phoenixCrmUnread || !potential) throw"),
       "and a short count is never sent as the number");
     const panel = read("src/components/marketing-requests/nearby-pharmacies-panel.tsx");
-    assert.ok(panel.includes("nearbyPharmaciesNotice(answer, pharmacies.length)") && !panel.includes("No pharmacy on file"),
+    assert.ok(panel.includes("nearbyPharmaciesNotice(answer, suggested.length)") && !panel.includes("No pharmacy on file"),
       "the box takes its words from the one rule");
   }
 
@@ -289,7 +289,7 @@ export function runMarketingNearbyPharmaciesTests() {
     assert.ok(picker.includes("maxResults={Number.POSITIVE_INFINITY}"),
       "an area holds up to 424 doctors: at the default 100 rows the ones not validated never came up");
     const panel = form.slice(form.indexOf("<NearbyPharmaciesPanel"));
-    assert.ok(panel.includes("key={customer.crmCustomerId}"), "another doctor starts the suggestions again");
+    assert.ok(panel.includes("key={customer.notOnCrmList ? `typed:${customer.crmAreaSeatId}` : customer.crmCustomerId}"), "another doctor starts the suggestions again");
     assert.ok(panel.includes("nearbyPharmacyIsOnForm(nearby, customer.pharmacies, nearbyOnFileId(nearby))"));
     const add = form.slice(form.indexOf("function addNearbyPharmacy("), form.indexOf("function applyLivePhoto("));
     assert.ok(add.includes("emptyVenueLine(customer.pharmacies)") && add.includes("checkVendorCode("), "a filled code is checked like a typed one");
@@ -315,7 +315,7 @@ export function runMarketingNearbyPharmaciesTests() {
     const sent = service.slice(service.indexOf("out.push({"), service.indexOf("return out;"));
     assert.ok(sent.includes("approximate: !place") && !/visit|call/i.test(sent.replace(/\/\/.*/g, "")), "nothing sent says where an estimate comes from");
     const panelWords = read("src/components/marketing-requests/nearby-pharmacies-panel.tsx");
-    assert.ok(panelWords.includes('pharmacy.metres === null ? "Nearby" : formatDistance(pharmacy.metres)') && !/visit|estimat|about /i.test(panelWords));
+    assert.ok(panelWords.includes('pharmacy.metres === null ? (isAround ? "Nearby" : null) : formatDistance(pharmacy.metres)') && !/visit|estimat|about /i.test(panelWords));
     // One area rule for what is offered and what a save accepts, or the box offers a shop the save refuses.
     const marketing = read("src/lib/marketing-requests/service.ts");
     assert.equal(marketing.match(/canReuseMarketingPharmacy\(access, \w+, employeeRows, areaIds\)/g)?.length, 4);

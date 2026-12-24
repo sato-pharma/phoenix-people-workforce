@@ -5,7 +5,7 @@ import { AdminPageHero } from "@/components/admin/admin-design-system";
 import { VisitsReportScreen } from "@/components/visits-list/visits-report-screen";
 import { canAccess, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
-import { resolveFieldActivityAccess } from "@/lib/field-activity/access";
+import { resolveVisitsReportAccess } from "@/lib/field-activity/access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export default async function VisitsReportPage({ searchParams }: { searchParams:
   if (!access.loginId && !access.hrId) redirect("/login");
   if (resolveNavigationMode(access) === "employee-portal") redirect("/employee-portals/visits-list");
   if (!(await canAccess(access, "double_visit_analytics", "read"))) redirect("/admin");
-  const resolved = await resolveFieldActivityAccess(access);
+  const resolved = await resolveVisitsReportAccess(access);
   if (!resolved) redirect("/admin");
 
   return (

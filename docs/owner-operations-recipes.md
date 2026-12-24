@@ -102,6 +102,27 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 - **Proof:** the workspace of every employee holding a doctor linked to either pharmacy, or of
   `--employee` if given.
 
+### Make a pharmacy appear under an account on a manager's request form ("make this pharmacy appear for this account, as an exception")
+
+- The form offers a customer's own links only, and Customer Validation brings by itself the pharmacies within 1,500 m,
+  so a further one (up to the 4 km limit) is linked by hand. **Run** `link-doctor` (above) on behalf of the manager,
+  with the account's CRM id and seat and the pharmacy's code. A shop Phoenix can place by its Ibn Sina or POS code is
+  validated in the same save, although the dry run still prints it as pending.
+- **A second distributor code for the same shop:** `link-doctor` with `existingCustomerId` and that code alone (it
+  saves a copy), then `merge-venues` the copy into the first pharmacy: the code and the link move across. The manager
+  sees one line per code and ticks each one that should count.
+- First done 24 Dec 2026 for PD-0031's Nasr City account: POS 1550738, then Ibn Sina 422612.
+
+### Correct a customer's name on the marketing request form ("fix the spelling")
+
+- **Run:** `owner-ops.ts rename-marketing-customer --customer <marketing customer id> --name "<the whole new name>"`,
+  a dry run first. It calls `updateMarketingCustomerDetails` (the Customer Check page's edit) and sends the speciality
+  and phone on file back as they are, because that edit writes all three.
+- 🔴 **The rep's list holds its own copy of the name**: a customer from Phoenix CRM needs `rename-crm-customer` too
+  ("Rename a doctor on a rep's list", below). Neither one reaches the other.
+- **Proof:** the name read back, then the owner's request form listing it.
+- First done 24 Dec 2026 for the same account.
+
 ### Finish a customer whose doctor is already validated in Phoenix CRM ("he is already validated in phoenix crm")
 
 - **Run:** `owner-ops.ts finish-crm-proof --customers <MKT-HCP code[,code...]>` — a dry run first, then the same line
@@ -383,7 +404,8 @@ both CVs. Find them in Needs placing by a `phone_norm` that another live record 
   view markers, folder filings, history, comments, the WhatsApp session and (since 19 Dec 2026) the
   tab filing. In a tab both records hold, the kept filing takes the region and area it was missing.
   Since 20 Dec 2026 also: area-manager notices, logged calls, interview-request lines, template sends,
-  WhatsApp chats and the attachments saved from them. Medical Rep interview results and
+  WhatsApp chats and the attachments saved from them; since 24 Dec 2026 the bot's question about an
+  email address that cannot receive mail. Medical Rep interview results and
   recommendations are append-only (the database refuses an UPDATE), so they are COPIED onto the kept
   record, every column kept, and each notice is pointed at its result's copy; the originals go with
   the duplicate.
@@ -1184,7 +1206,12 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 
 ### Reject a place check waiting in "Your call" ("approve that one, reject those")
 
-- **Approving is the runner job above** (`approve-crm-validation`). Rejecting has no runner job yet.
+- **Approving is the runner job above** (`approve-crm-validation`).
+- **Run:** `owner-ops.ts reject-crm-validation --review <validation review id> --reason <key>`. Dry run first, then the
+  same line with `--apply`. One review per run, and only one still `pending`. No note is sent; the rep reads the
+  reason's own sentence. First run 24 Dec 2026: seven of CN-0001's doctors in one hospital, named on none of its
+  photos, on the owner's "Send back the 7". Read EVERY photo of the building first: the system compares a doctor
+  with one set of pages, and that day it leaned to Reject on a ninth whom another page named.
 - **What it calls:** `decideValidationReview(viewer, { reviewId, decision: "reject", refusalReason, note })` in
   `src/lib/phoenix-crm/server/validation-reviews.ts`, the same path the Reject button takes
   (`POST /api/phoenix-crm/validation-reviews`). The viewer is built as in "Approve a rejected validation after all"
@@ -1876,6 +1903,8 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
      alias can go against his ruling, as الحلمية did.
   3. Show him the brick for each and wait for his yes. Copy the existing alias rows first.
 - **Proof:** `resolveBrick` on fresh `loadCrosswalks()` gives the same brick, source `territory`, under two different branches.
+- The same call also sets the pharmacy in EGD's own list when that list has it, and answers with what it matched
+  (`egdLists`; `src/lib/sales/normalizer/egd-lists-match.ts`). Saving it in EGD's own list does the reverse.
 - It works from the next file on. A published month does not move.
 - First done 24 Dec 2026: 16 pharmacies. Backup and script in `F:/PHX backup/egd-branch-pharmacy-bricks-20261224`.
 

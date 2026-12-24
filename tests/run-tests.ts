@@ -1035,6 +1035,7 @@ import { runMarketingValidationDraftTests } from "./marketing-validation-draft.t
 import { runMarketingValidationSaveGateTests } from "./marketing-validation-save-gate.test.ts";
 import { runMarketingCrmDoctorPickTests } from "./marketing-crm-doctor-pick.test.ts";
 import { runMarketingNearbyPharmaciesTests } from "./marketing-nearby-pharmacies.test.ts";
+import { runMarketingPotentialPharmaciesTests } from "./marketing-potential-pharmacies.test.ts";
 import { runMarketingCrmDoctorProofTests } from "./marketing-crm-doctor-proof.test.ts";
 import { runMarketingCrmDoctorCompletionTests } from "./marketing-crm-doctor-completion.test.ts";
 import { runMarketingPharmacyOnRecordTests } from "./marketing-pharmacy-on-record.test.ts";
@@ -2448,6 +2449,7 @@ import { runPhoenixCrmPhotoReadingTests } from "./phoenix-crm-photo-reading.test
 import { runPhoenixCrmTimetableScannerTests } from "./phoenix-crm-timetable-scanner.test.ts";
 import { runPhoenixCrmTimetableUploadTests } from "./phoenix-crm-timetable-upload.test.ts";
 import { runPhoenixCrmTimetablePagesTests } from "./phoenix-crm-timetable-pages.test.ts";
+import { runPhoenixCrmTimetableOtherPhotosTests } from "./phoenix-crm-timetable-other-photos.test.ts";
 import { runPhoenixCrmHeldSignboardTests } from "./phoenix-crm-held-signboard.test.ts";
 import { runPhoenixCrmPlaceCheckAdviceTests } from "./phoenix-crm-place-check-advice.test.ts";
 import { runPhoenixCrmBuildingSignTests } from "./phoenix-crm-building-sign.test.ts";
@@ -2877,6 +2879,7 @@ import { runOnlyRealBricksTests } from "./only-real-bricks.test.ts";
 import { runUploadBlockedWordsTests } from "./upload-blocked-words.test.ts";
 import { runUploadTotalsTablesFitTests } from "./upload-totals-tables-fit.test.ts";
 import { runSamePharmacyBrickTests } from "./same-pharmacy-brick.test.ts";
+import { runEgdListsMatchTests } from "./egd-lists-match.test.ts";
 import { runSalesUploadAnalyzeMatchesCommitTests } from "./sales-upload-analyze-matches-commit.test.ts";
 import { runSalesUploadReceiptConfidentialityTests } from "./sales-upload-receipt-confidentiality.test.ts";
 import { runRetentionRiskDetectorTests } from "./retention-risk-detector.test.ts";
@@ -3366,6 +3369,7 @@ import { runNotificationDrainTwoInstancesTests } from "./notification-drain-two-
 import { runPermissionMatrixSharedVersionTests } from "./permission-matrix-shared-version.test.ts";
 import { runWorkerOnlyCronRoutesTests } from "./worker-only-cron-routes.test.ts";
 import { runMailboxRobotServiceTests } from "./mailbox-robot-service.test.ts";
+import { runMailboxListReaderTests, runMailboxWatchPassTests, runMailboxWatchRouteTests, runMailboxWatchTellingTests, runMailboxWatchWhoTests } from "./mailbox-watch.test.ts";
 import { runIntegrationDeadlinesTests } from "./integration-deadlines.test.ts";
 import { runErrorScreenshotIntakeTests } from "./error-screenshot-intake.test.ts";
 import { runErrorScreenPictureFilterTests } from "./error-screenshot-picture-filter.test.ts";
@@ -3484,6 +3488,7 @@ import { runNotificationTypeRegistryTests } from "./notification-type-registry.t
 import { runNotificationRegistryLooseEndsTests } from "./notification-registry-loose-ends.test.ts";
 import { runWhatsAppLineSubscriptionTests } from "./whatsapp-line-subscription.test.ts";
 import { runWhatsAppNumberWarningTests } from "./whatsapp-number-warning.test.ts";
+import { runApplicantEmailTests } from "./applicant-email.test.ts";
 import { runResignationReminderPolicyTests } from "./resignation-reminder-policy.test.ts";
 import { runSyntheticJourneyAdviceTests } from "./synthetic-journey-advice.test.ts";
 import { runSyntheticJourneyRunStatusTests } from "./synthetic-journey-run-status.test.ts";
@@ -5828,6 +5833,10 @@ await runTest(
 await runTest(
   "marketing customer validation: the doctor list says who is validated and who is not, and the pharmacies within 2,000 m of a validated doctor are suggested (validated first, then nearest; one shop once; a tap fills the form and saves nothing; read inside the viewer's reach only)",
   runMarketingNearbyPharmaciesTests,
+);
+await runTest(
+  "Customer Validation brings the pharmacies of Customer potential (owner, 24 Dec 2026): the ones linked to the doctor first and every one within 1,500 m, any found by its name or code, and one with its location and code on file is validated without a photo",
+  runMarketingPotentialPharmaciesTests,
 );
 await runTest(
   "a doctor a rep validated in Phoenix CRM needs no second photo in Customer Validation, and the approver sees that validation",
@@ -8948,6 +8957,11 @@ await runTest(
 await runTest(
   "the Phoenix CRM timetable MAY BE SEVERAL PHOTOS, and a doctor named on ANY of them is named on it (owner, 25 Nov 2026: \"make the rep able to upload multiple photos for a timetable … and every photo appear … he can validate 1, 2, 3 doctors in one timetable if it has their name\"). Pinned: the doctor on the second photo saves where the first alone would hold him, with which photo and how many on the record and every page's names kept; one photo keeps its old record; a lost read outranks a clear board without him, a screen never validates by itself, no timetable on any photo is still refused; the phone's extra photos are unique, never the first, at most four, and none without a fresh first photo; both seating doors, the building's settle and the night judge on every photo; only a fresh board's pages are written; and every screen that shows the timetable draws the others",
   runPhoenixCrmTimetablePagesTests,
+);
+
+await runTest(
+  "a waiting Phoenix CRM customer is looked for on EVERY stored photo of the building's timetable, and a name found on another board only advises",
+  runPhoenixCrmTimetableOtherPhotosTests,
 );
 
 await runTest(
@@ -14212,6 +14226,11 @@ await runTest("petrol prices: the per-km rate that matches petrol 92, from the d
 await runTest("petrol prices: a new price is told once, to the Super Admin, never by email; the rate is never written; a missed notice goes out the next morning", runFuelPriceWatchTests);
 await runTest("petrol prices: the card on Outstation Policy counts three finished months of fuel really paid, and says when its price is old", runFuelPriceCardTests);
 await runTest("petrol prices: the daily job is guarded, scheduled and declared", runFuelPriceWiringTests);
+await runTest("the mailbox watch (24 Dec 2026) reads the whole Turbify list or nothing, and presses only the next-page button", runMailboxListReaderTests);
+await runTest("the mailbox watch: everybody who works here is watched, a joiner after 14 days, a leaver never", runMailboxWatchWhoTests);
+await runTest("the mailbox watch: the Super Admin is told once a week on Telegram, never by email, and a check that could not be made is never a clean answer", runMailboxWatchTellingTests);
+await runTest("the mailbox watch shares the leaver robot's one sign-in, and any failure turns the robots' heartbeat red", runMailboxWatchPassTests);
+await runTest("the mailbox watch's door: the secret first, never on the robot service, and only a list of company mailboxes", runMailboxWatchRouteTests);
 await runTest("the office scanner (23 Dec 2026): a scanned paper files itself only when the person and the paper are both certain, and every doubt is a question", runHiringScanInboxTests);
 await runTest("stale controls (23 Dec 2026): no button without a handler, no empty handler, no button inside a link, no dead href", runStaleControlsRatchetTests);
 await runTest("what the browser draws (23 Dec 2026): the hand over a button, one square orange tick box and radio on screen only, a real Choose File button, the portal keyboard focus, the house depth on Card and Button", runNativeControlsPolishTests);
@@ -14230,6 +14249,8 @@ await runTest("the brick and product box accepts only a real option: part of a n
 await runTest("Sales Upload on a blocked file says only the steps that apply: no customer template without an unmapped customer, no tab the page does not have, and the real reason Confirm is not offered", runUploadBlockedWordsTests);
 await runTest("the totals tables on Sales Upload and Bulk Import never cut a heading or a figure: each figure column has a fixed width that holds it, the table turns to cards by its own box and not the window, and two stand side by side only when both fit", runUploadTotalsTablesFitTests);
 await runTest("Sales Upload suggests the brick a blocked pharmacy already has at another distributor: the same code and name in a sister list, the same name and address anywhere, never a name alone at another company, never ticked for him, and never from El Qema", runSamePharmacyBrickTests);
+await runTest("a pharmacy EGD Branch and EGD's own list share stays on one brick: a person's save in one list sets the other, by the whole name and one code, at a ruling's confidence with its history, and a machine's save never does", runEgdListsMatchTests);
+await runTest("an applicant's email address that cannot receive mail (24 Dec 2026, \"Build item 117\"): the careers form refuses it and names the likely right one, the WhatsApp bot asks for a working one and saves the answer, every doubt passes, nobody HR has closed or is writing to is asked, and only the part after the @ is looked up", runApplicantEmailTests);
 await runTest("a long list drawn a page at a time: Next leaves page 1 even when the rows arrive in a new array, a search, a sort or a filter opens at page 1, and a decision never lands on a blank page", runPagedListTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);

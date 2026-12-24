@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { assertPermission, resolveEmployeeIdentityId } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { hrIdForStorage } from "@/lib/hr-id";
 import { SalesWorkflowError } from "@/lib/sales/contracts";
 import { importCustomerMap } from "@/lib/sales/normalizer/customer-map";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
@@ -24,12 +25,13 @@ export async function POST(request: Request) {
     // The selected distributor fills in any row that left Distrub ID blank (the template is per-distributor).
     const defaultDistributorCode = String(formData.get("distributorCode") ?? "").trim();
 
-    const actorLoginId = resolveEmployeeIdentityId(access) ?? access.loginId ?? "system";
+    const actorLoginId = hrIdForStorage(access.hrId) ?? resolveEmployeeIdentityId(access) ?? access.loginId ?? "system";
     const result = await importCustomerMap({ actorLoginId, backfill: true, defaultDistributorCode, file });
     const blocked = result.blockedRows.length > 0;
     // Per-row tolerant: valid rows are upserted even when some are blocked. Only fail hard when nothing
     // was saved; a partial save succeeds and surfaces the blocked rows for the user to fix and re-upload.
     const hardFail = blocked && result.inserted + result.updated === 0;
+    const egdNote = result.egdLists ? ` ${result.egdLists}` : "";
     const backfillNote = result.backfilled > 0
       ? ` ${result.backfilled} historical ${plural(result.backfilled, "row")} healed.`
       : result.backfillSkipped
@@ -42,8 +44,8 @@ export async function POST(request: Request) {
         result,
         error: hardFail ? "No rows could be imported. Fix the listed rows and re-upload." : undefined,
         message: blocked
-          ? `${result.inserted} added, ${result.updated} updated — ${result.blockedRows.length} ${plural(result.blockedRows.length, "row needs", "rows need")} fixing (see below).${backfillNote}`
-          : `${result.inserted} added, ${result.updated} updated, ${result.skipped} skipped.${backfillNote}`,
+          ? `${result.inserted} added, ${result.updated} updated — ${result.blockedRows.length} ${plural(result.blockedRows.length, "row needs", "rows need")} fixing (see below).${backfillNote}${egdNote}`
+          : `${result.inserted} added, ${result.updated} updated, ${result.skipped} skipped.${backfillNote}${egdNote}`,
       },
       { status: hardFail ? 400 : 200 },
     );

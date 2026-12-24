@@ -38731,6 +38731,12 @@ begin
   get diagnostics v_count = row_count;
   v_reassigned := v_reassigned || jsonb_build_object('ats_whatsapp_template_sends', v_count);
 
+  -- The WhatsApp question about an address that cannot receive mail (24 Dec 2026): the applicant's reply is saved on
+  -- the record this row names, so it must name the one being kept.
+  update public.ats_whatsapp_email_checks set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_reassigned := v_reassigned || jsonb_build_object('ats_whatsapp_email_checks', v_count);
+
   update public.whatsapp_inbox_conversations set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
   get diagnostics v_count = row_count;
   v_reassigned := v_reassigned || jsonb_build_object('whatsapp_inbox_conversations', v_count);
@@ -46095,6 +46101,68 @@ END;
 $$;
 
 ALTER FUNCTION public.phx_save_attendance_policy(p_id bigint, p_policy_name text, p_target_type text, p_target_value text, p_sched_start text, p_sched_end text, p_grace_minutes integer, p_effective_from date, p_effective_to date, p_is_active boolean, p_weekdays smallint[], p_rules jsonb, p_now timestamp with time zone) OWNER TO postgres;
+
+--
+-- Name: phx_search_area_pharmacies(text, text, text, text[], integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_search_area_pharmacies(p_query text, p_area_code text, p_region_code text, p_distributor_codes text[], p_limit integer DEFAULT 60) RETURNS TABLE(distributor_code text, customer_code text, customer_name text, address text, brick_id text, area_code text)
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $_$
+  with probe as materialized (
+    select
+      btrim(coalesce(p_query, '')) as raw,
+      regexp_replace(btrim(coalesce(p_query, '')), '^0+(?=.)', '') as bare,
+      (
+        select array_agg('%' || t.word || '%' order by char_length(t.word) desc, t.word)
+        from (
+          select case when n.w like U&'\0627\0644%' and char_length(n.w) >= 4 then substr(n.w, 3) else n.w end as word
+          from regexp_split_to_table(btrim(coalesce(p_query, '')), U&'[[:space:][:punct:]\060C\061B]+') as piece
+          cross join lateral (select public.phx_normalize_arabic(piece) as w) n
+        ) t
+        where t.word is not null
+          and t.word <> all (array['صيدليه', 'الصيدليه', 'صيدليات', 'ص', 'د', 'دكتور', 'دكتوره', 'pharmacy', 'dr'])
+      ) as patterns,
+      -- The sheets keep the region an area had: Delta (3) and the two halves of Upper Egypt are the organogram's alone.
+      (select array_agg(distinct b.region_code) from public.source_of_sales_bricks b where b.area_code = p_area_code) as regions
+  ),
+  hits as (
+    select m.id, m.distributor_code, m.customer_code, m.customer_name, m.address, m.brick_id, m.area_code,
+           ltrim(m.customer_code, '0') = p.bare as exact_code
+    from public.source_of_sales_customer_map m, probe p
+    where m.active
+      and p.bare ~ '^[0-9A-Za-z-]{3,30}$'
+      and p.bare ~ '[0-9]'
+      and m.customer_code ilike '%' || p.bare || '%'
+      and m.distributor_code = any (p_distributor_codes)
+
+    union all
+
+    select m.id, m.distributor_code, m.customer_code, m.customer_name, m.address, m.brick_id, m.area_code,
+           false as exact_code
+    from public.source_of_sales_customer_map m, probe p
+    where m.active
+      and char_length(p.raw) >= 2
+      and p.patterns is not null
+      and public.phx_normalize_arabic(m.customer_name) ilike p.patterns[1]
+      and (cardinality(p.patterns) = 1 or public.phx_normalize_arabic(m.customer_name) ilike all (p.patterns))
+      and m.distributor_code = any (p_distributor_codes)
+      and ((p.regions is null and p_region_code is null) or m.region_code = p_region_code or m.region_code = any (p.regions))
+  )
+  select h.distributor_code, h.customer_code, h.customer_name, h.address, h.brick_id, h.area_code
+  from (select distinct on (id) * from hits order by id, exact_code desc) h
+  order by
+    h.exact_code desc,
+    (h.area_code = p_area_code) desc nulls last,
+    (h.customer_name is not null) desc,
+    char_length(h.customer_name) asc nulls last,
+    h.customer_name asc nulls last,
+    h.customer_code asc
+  limit least(greatest(coalesce(p_limit, 60), 1), 200);
+$_$;
+
+ALTER FUNCTION public.phx_search_area_pharmacies(p_query text, p_area_code text, p_region_code text, p_distributor_codes text[], p_limit integer) OWNER TO postgres;
 
 --
 -- Name: phx_search_direct_order_customers(text, text, integer); Type: FUNCTION; Schema: public; Owner: postgres
@@ -57160,7 +57228,7 @@ CREATE TABLE public.ats_whatsapp_auto_replies (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT ats_whatsapp_auto_replies_body_check CHECK (((char_length(body_text) >= 1) AND (char_length(body_text) <= 1500))),
-    CONSTRAINT ats_whatsapp_auto_replies_key_check CHECK ((reply_key = ANY (ARRAY['text_only_plain'::text, 'text_only_job_enquiry'::text, 'unreadable_photo'::text, 'unreadable_too_large'::text, 'closing_intro'::text, 'closing_outro'::text])))
+    CONSTRAINT ats_whatsapp_auto_replies_key_check CHECK ((reply_key = ANY (ARRAY['text_only_plain'::text, 'text_only_job_enquiry'::text, 'unreadable_photo'::text, 'unreadable_too_large'::text, 'email_check'::text, 'email_saved'::text, 'closing_intro'::text, 'closing_outro'::text])))
 );
 
 ALTER TABLE public.ats_whatsapp_auto_replies OWNER TO postgres;
@@ -57367,6 +57435,33 @@ ALTER TABLE public.ats_whatsapp_cv_archive_files OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.ats_whatsapp_cv_archive_files IS 'CV files of ats_whatsapp_cv_archive rows, stored in the private recruitment-cv-archive bucket.';
+
+--
+-- Name: ats_whatsapp_email_checks; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.ats_whatsapp_email_checks (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    candidate_id uuid NOT NULL,
+    wa_id text NOT NULL,
+    phone_number_id text,
+    bad_email text NOT NULL,
+    asked_at timestamp with time zone DEFAULT now() NOT NULL,
+    times_asked integer DEFAULT 1 NOT NULL,
+    closed_at timestamp with time zone,
+    outcome text,
+    new_email text,
+    CONSTRAINT ats_whatsapp_email_checks_closed_check CHECK (((closed_at IS NULL) = (outcome IS NULL))),
+    CONSTRAINT ats_whatsapp_email_checks_outcome_check CHECK (((outcome IS NULL) OR (outcome = ANY (ARRAY['saved'::text, 'not_saved'::text, 'not_sent'::text, 'no_answer'::text]))))
+);
+
+ALTER TABLE public.ats_whatsapp_email_checks OWNER TO postgres;
+
+--
+-- Name: TABLE ats_whatsapp_email_checks; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.ats_whatsapp_email_checks IS 'Applicants asked on WhatsApp for a working email address because the one read from their CV cannot receive mail (src/lib/recruitment/inbound/whatsapp-email-check.ts). Open while closed_at is null. not_saved = they answered and the record was not changed: it belongs to another candidate, or a person had already corrected it.';
 
 --
 -- Name: ats_whatsapp_inbound_messages; Type: TABLE; Schema: public; Owner: postgres
@@ -68416,11 +68511,13 @@ CREATE TABLE public.marketing_pharmacies (
     license_name_matches_sign boolean,
     license_name_checked_by_hr_id text,
     license_name_checked_at timestamp with time zone,
+    location_source text,
     CONSTRAINT marketing_pharmacies_accuracy_check CHECK (((captured_accuracy_meters IS NULL) OR (captured_accuracy_meters >= (0)::double precision))),
     CONSTRAINT marketing_pharmacies_code_not_blank CHECK ((btrim(pharmacy_code) <> ''::text)),
     CONSTRAINT marketing_pharmacies_evidence_status_check CHECK ((evidence_status = ANY (ARRAY['missing'::text, 'pending'::text, 'complete'::text]))),
     CONSTRAINT marketing_pharmacies_latitude_check CHECK (((captured_latitude IS NULL) OR ((captured_latitude >= ('-90'::integer)::double precision) AND (captured_latitude <= (90)::double precision)))),
     CONSTRAINT marketing_pharmacies_license_verdict_check CHECK ((((license_name_matches_sign IS NULL) AND (license_name_checked_by_hr_id IS NULL) AND (license_name_checked_at IS NULL)) OR ((license_name_matches_sign IS NOT NULL) AND (license_name_checked_by_hr_id IS NOT NULL) AND (license_name_checked_at IS NOT NULL)))),
+    CONSTRAINT marketing_pharmacies_location_source_check CHECK (((location_source IS NULL) OR (location_source = ANY (ARRAY['direct_orders'::text, 'phoenix_crm'::text, 'marketing'::text, 'customer_potential'::text, 'distributor_address'::text, 'shop_point'::text])))),
     CONSTRAINT marketing_pharmacies_longitude_check CHECK (((captured_longitude IS NULL) OR ((captured_longitude >= ('-180'::integer)::double precision) AND (captured_longitude <= (180)::double precision)))),
     CONSTRAINT marketing_pharmacies_merged_not_self_check CHECK (((merged_into_pharmacy_id IS NULL) OR (merged_into_pharmacy_id <> id))),
     CONSTRAINT marketing_pharmacies_name_not_blank CHECK ((btrim(display_name) <> ''::text)),
@@ -68472,6 +68569,12 @@ COMMENT ON COLUMN public.marketing_pharmacies.license_name_checked_by_hr_id IS '
 --
 
 COMMENT ON COLUMN public.marketing_pharmacies.license_name_checked_at IS 'When the comparison was recorded. NULL whenever the verdict is NULL.';
+
+--
+-- Name: COLUMN marketing_pharmacies.location_source; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.marketing_pharmacies.location_source IS 'Where a location nobody captured for this pharmacy was copied from: direct_orders, phoenix_crm or marketing (a person stood there), customer_potential (read by Marketing alone), distributor_address (the pin of its sheet address) or shop_point (Google''s point of the distributor''s shop, renewed or removed within 30 days). Null: captured or pinned for this pharmacy. Kept when a copied point is removed, so the pharmacy is placed again.';
 
 --
 -- Name: marketing_pharmacy_code_references; Type: TABLE; Schema: public; Owner: postgres
@@ -82121,6 +82224,13 @@ ALTER TABLE ONLY public.ats_whatsapp_cv_archive
     ADD CONSTRAINT ats_whatsapp_cv_archive_pkey PRIMARY KEY (id);
 
 --
+-- Name: ats_whatsapp_email_checks ats_whatsapp_email_checks_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ats_whatsapp_email_checks
+    ADD CONSTRAINT ats_whatsapp_email_checks_pkey PRIMARY KEY (id);
+
+--
 -- Name: ats_whatsapp_inbound_messages ats_whatsapp_inbound_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -88689,6 +88799,18 @@ CREATE INDEX ats_whatsapp_cv_archive_received_idx ON public.ats_whatsapp_cv_arch
 --
 
 CREATE INDEX ats_whatsapp_cv_archive_unrestored_idx ON public.ats_whatsapp_cv_archive USING btree (received_at DESC) WHERE (restored_at IS NULL);
+
+--
+-- Name: ats_whatsapp_email_checks_candidate_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX ats_whatsapp_email_checks_candidate_idx ON public.ats_whatsapp_email_checks USING btree (candidate_id);
+
+--
+-- Name: ats_whatsapp_email_checks_one_open_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX ats_whatsapp_email_checks_one_open_idx ON public.ats_whatsapp_email_checks USING btree (wa_id) WHERE (closed_at IS NULL);
 
 --
 -- Name: ats_whatsapp_inbound_messages_received_at_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -98337,6 +98459,13 @@ ALTER TABLE ONLY public.ats_whatsapp_cv_archive_files
     ADD CONSTRAINT ats_whatsapp_cv_archive_files_archive_id_fkey FOREIGN KEY (archive_id) REFERENCES public.ats_whatsapp_cv_archive(id) ON DELETE CASCADE;
 
 --
+-- Name: ats_whatsapp_email_checks ats_whatsapp_email_checks_candidate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ats_whatsapp_email_checks
+    ADD CONSTRAINT ats_whatsapp_email_checks_candidate_id_fkey FOREIGN KEY (candidate_id) REFERENCES public.ats_candidates(id) ON DELETE CASCADE;
+
+--
 -- Name: ats_whatsapp_template_sends ats_whatsapp_template_sends_candidate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -102693,6 +102822,12 @@ CREATE POLICY ats_whatsapp_cv_archive_files_service_role ON public.ats_whatsapp_
 --
 
 CREATE POLICY ats_whatsapp_cv_archive_service_role ON public.ats_whatsapp_cv_archive TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: ats_whatsapp_email_checks; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.ats_whatsapp_email_checks ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: ats_whatsapp_inbound_messages; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -107349,6 +107484,12 @@ CREATE POLICY phx_ats_recruitment_settings_service_role ON public.ats_recruitmen
 --
 
 CREATE POLICY phx_ats_whatsapp_auto_replies_service_role ON public.ats_whatsapp_auto_replies TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: ats_whatsapp_email_checks phx_ats_whatsapp_email_checks_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_ats_whatsapp_email_checks_service_role ON public.ats_whatsapp_email_checks TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: ats_whatsapp_question_prompts phx_ats_whatsapp_question_prompts_service_role; Type: POLICY; Schema: public; Owner: postgres
@@ -114125,6 +114266,13 @@ REVOKE ALL ON FUNCTION public.phx_save_attendance_policy(p_id bigint, p_policy_n
 GRANT ALL ON FUNCTION public.phx_save_attendance_policy(p_id bigint, p_policy_name text, p_target_type text, p_target_value text, p_sched_start text, p_sched_end text, p_grace_minutes integer, p_effective_from date, p_effective_to date, p_is_active boolean, p_weekdays smallint[], p_rules jsonb, p_now timestamp with time zone) TO service_role;
 
 --
+-- Name: FUNCTION phx_search_area_pharmacies(p_query text, p_area_code text, p_region_code text, p_distributor_codes text[], p_limit integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_search_area_pharmacies(p_query text, p_area_code text, p_region_code text, p_distributor_codes text[], p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_search_area_pharmacies(p_query text, p_area_code text, p_region_code text, p_distributor_codes text[], p_limit integer) TO service_role;
+
+--
 -- Name: FUNCTION phx_search_direct_order_customers(p_query text, p_distributor_code text, p_limit integer); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -115706,6 +115854,12 @@ GRANT ALL ON TABLE public.ats_whatsapp_cv_archive TO service_role;
 --
 
 GRANT ALL ON TABLE public.ats_whatsapp_cv_archive_files TO service_role;
+
+--
+-- Name: TABLE ats_whatsapp_email_checks; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.ats_whatsapp_email_checks TO service_role;
 
 --
 -- Name: TABLE ats_whatsapp_inbound_messages; Type: ACL; Schema: public; Owner: postgres

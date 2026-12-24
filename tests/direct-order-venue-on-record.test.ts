@@ -317,6 +317,16 @@ async function validatedByItsCode() {
   await unplaced("a code another venue holds, with its zeros", { ...placed, direct_order_pharmacy_distributor_codes: [venueCode(), venueCode({ customer_code: "0000004471", pharmacy_id: "venue-2" })] });
   await unplaced("a location in another city", { ...placed, marketing_pharmacies: [marketingPharmacy({ captured_latitude: 30.05, captured_longitude: 31.23 })] });
   await unplaced("the only location is the sheet's, and this run may not ask for one", {}, { lookups: never, maxPinLookups: 0 });
+  // 🔴 What Marketing alone reads (24 Dec 2026) never reaches Direct Orders second hand, whichever code the venue holds:
+  // the Marketing pharmacy was placed under its Ibn Sina code, and the venue asks by its POS code.
+  const byPos: Tables = {
+    direct_order_pharmacy_distributor_codes: [venueCode({ customer_code: "0001582952", distributor_code: "PS" })],
+    marketing_pharmacy_distributor_codes: [marketingCode(), marketingCode({ distributor_id: PHARMA_OVERSEAS, id: "mc-2", normalized_pharmacy_code: "0001582952" })],
+  };
+  await pass({ ...byPos, marketing_pharmacies: [marketingPharmacy({ location_source: "direct_orders" })] }, ({ outcomes }) => assert.equal(outcomes.length, 1, "a place somebody stood at does"));
+  for (const source of ["shop_point", "customer_potential", "distributor_address"]) {
+    await unplaced(`a Marketing pharmacy placed from ${source}`, { ...byPos, marketing_pharmacies: [marketingPharmacy({ location_source: source })] });
+  }
 
   // Ground 2 with nobody's location: the sheet's own address, when two answers agree.
   await pass(coded, ({ outcomes, tables }) => {
@@ -423,6 +433,13 @@ async function theAddressPin() {
     assert.equal(aged.tables.direct_order_pharmacies[1].record_latitude, SHOP.lat, "a location somebody took is never moved by Google");
     assert.deepEqual(await refreshDistributorAddressPins({ limit: 5, lookups: never }), { gone: 0, refreshed: 0 }, "a fresh one is left alone");
   });
+  // 🔴 Only its copies: a pharmacy the desk pinned on Google's own spot keeps its place when the listing goes.
+  const onTheSpot = (id: string, over: Row): Row => marketingPharmacy({ id, ...over });
+  const spots = world({ distributor_address_pins: [{ ...old }], marketing_pharmacies: [onTheSpot("copy", { captured_at: null, location_source: "distributor_address" }), onTheSpot("old-copy", { captured_at: null }), onTheSpot("desk", { validation_status: "sfe_validated" })] });
+  await withPostgrestStandIn(spots, async () => {
+    await refreshDistributorAddressPins({ limit: 5, lookups: google({ listings: async () => [], place: async () => ({ status: "none" }) }) });
+  });
+  assert.deepEqual(spots.tables.marketing_pharmacies.map((row) => [row.id, row.captured_latitude]), [["copy", null], ["old-copy", null], ["desk", SHOP.lat]]);
   const closed = world({ direct_order_pharmacies: [venue(copy)], distributor_address_pins: [{ ...old }] });
   await withPostgrestStandIn(closed, async () => {
     assert.deepEqual(await refreshDistributorAddressPins({ limit: 5, lookups: google({ listings: async () => [], place: async () => ({ status: "none" }) }) }), { gone: 1, refreshed: 0 });
@@ -457,6 +474,13 @@ async function acrossFromMarketing() {
   assert.equal(tables.direct_order_pharmacy_validations.length, 0, "and no claim says it was photographed");
   assert.deepEqual((await cross({ source_of_sales_customer_map: [] })).result.skipped.map((row) => row.reason), ["no_venue_photo"], "without the master's own row nothing crosses");
   assert.deepEqual((await cross({ marketing_pharmacies: [marketingPharmacy({ validation_status: "pending" })] })).result.created, [], "nor a pharmacy Marketing has not validated");
+  // 🔴 A location Marketing alone reads makes no venue: a direct order counts at its pharmacy's own brick, and nobody stood there.
+  for (const source of ["shop_point", "customer_potential"]) {
+    const held = await cross({ marketing_pharmacies: [marketingPharmacy({ captured_at: null, location_source: source })] });
+    assert.deepEqual([held.tables.direct_order_pharmacies.length, held.result.skipped.map((row) => row.reason)], [0, ["no_venue_gps"]], source);
+  }
+  const pinned = await cross({ marketing_pharmacies: [marketingPharmacy({ captured_at: null, location_source: "distributor_address" })] });
+  assert.equal(pinned.tables.direct_order_pharmacies[0].record_location_source, "distributor_address", "the sheet-address pin crosses as before, and says what it is");
 }
 
 export async function runDirectOrderVenueOnRecordTests() {

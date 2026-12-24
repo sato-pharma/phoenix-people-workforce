@@ -26,7 +26,8 @@
 // server-side because it imports those senders.
 
 /**
- * The six automatic replies, in the order an applicant meets them.
+ * The automatic replies, in the order an applicant meets them. Six until 24 Dec 2026, when the two about an email
+ * address that cannot receive mail joined them (whatsapp-email-check.ts).
  *
  * Spelled exactly as the table's CHECK constraint spells them — one vocabulary, two places. A typo'd
  * key would otherwise sit in the table overriding nothing at all, which on screen reads exactly like
@@ -37,6 +38,8 @@ export const AUTO_REPLY_KEYS = [
   "text_only_job_enquiry",
   "unreadable_photo",
   "unreadable_too_large",
+  "email_check",
+  "email_saved",
   "closing_intro",
   "closing_outro",
 ] as const;
@@ -61,10 +64,14 @@ export const AUTO_REPLY_BODY_MAX = 1_500;
 /** The file-size token. Written in the message; replaced at send time with the limit in force. */
 export const MAX_MB_TOKEN = "{maxMb}";
 
+/** The email address a message is about, replaced at send time. */
+export const EMAIL_TOKEN = "{email}";
+
 /**
  * Tokens a message MUST keep.
  *
- * Only the too-large reply has one, and it is required rather than optional on purpose: the size
+ * The email question must name the address it is about, or the applicant cannot see what is wrong with it.
+ * The too-large reply's is required rather than optional on purpose: the size
  * ceiling is env-overridable (RECRUITMENT_INBOUND_CV_MAX_BYTES), and a message quoting a number the
  * system no longer enforces sends a real applicant away to shrink a file that would have been
  * accepted. The token keeps the sentence true whatever the limit becomes.
@@ -72,6 +79,8 @@ export const MAX_MB_TOKEN = "{maxMb}";
 export const AUTO_REPLY_REQUIRED_TOKENS: Record<AutoReplyKey, readonly string[]> = {
   closing_intro: [],
   closing_outro: [],
+  email_check: [EMAIL_TOKEN],
+  email_saved: [],
   text_only_job_enquiry: [],
   text_only_plain: [],
   unreadable_photo: [],
@@ -89,6 +98,14 @@ export const AUTO_REPLY_META: Record<AutoReplyKey, AutoReplyMeta> = {
   closing_outro: {
     label: "Closing summary — last line",
     note: "The last line of that same message, after the summary of what they told us. Also sent on its own when somebody who has just answered everything sends another file.",
+  },
+  email_check: {
+    label: "The email address on their CV cannot receive mail",
+    note: `Sent after a CV is read, when the address on it cannot receive email, and again if the address they send back cannot either. Write ${EMAIL_TOKEN} where the address should appear.`,
+  },
+  email_saved: {
+    label: "They sent a working email address",
+    note: `Sent when they answer that message with an address that works. ${EMAIL_TOKEN} is replaced with it, if you use it.`,
   },
   text_only_job_enquiry: {
     label: "They wrote asking about the job, with no CV",
@@ -111,8 +128,8 @@ export const AUTO_REPLY_META: Record<AutoReplyKey, AutoReplyMeta> = {
 /** The saved wording, keyed by reply. Sparse: an absent key means the code default. */
 export type AutoReplyOverrides = ReadonlyMap<string, string>;
 
-/** Values a message may interpolate. Only the too-large reply uses one today. */
-export type AutoReplyTokens = { maxMb?: number };
+/** Values a message may interpolate: the size limit, or the email address the message is about. */
+export type AutoReplyTokens = { email?: string; maxMb?: number };
 
 /**
  * Fills the tokens in a message. Applied to the DEFAULT and to an OVERRIDE through the same path, so
@@ -126,6 +143,7 @@ export function applyAutoReplyTokens(text: string, tokens: AutoReplyTokens = {})
   if (typeof tokens.maxMb === "number" && Number.isFinite(tokens.maxMb)) {
     out = out.split(MAX_MB_TOKEN).join(String(tokens.maxMb));
   }
+  if (tokens.email) out = out.split(EMAIL_TOKEN).join(tokens.email);
   return out;
 }
 
@@ -175,7 +193,9 @@ export function autoReplyViolations(input: { key: string; bodyText: string }): s
   for (const token of AUTO_REPLY_REQUIRED_TOKENS[input.key]) {
     if (!body.includes(token)) {
       problems.push(
-        `Keep ${token} in this message — the bot replaces it with the size limit actually in force, and a fixed number would send applicants away to shrink a file Phoenix would have accepted.`,
+        token === EMAIL_TOKEN
+          ? `Keep ${token} in this message — the bot replaces it with the address that cannot receive mail, so the applicant can see what is wrong.`
+          : `Keep ${token} in this message — the bot replaces it with the size limit actually in force, and a fixed number would send applicants away to shrink a file Phoenix would have accepted.`,
       );
     }
   }

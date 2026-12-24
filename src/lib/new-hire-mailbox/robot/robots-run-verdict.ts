@@ -17,6 +17,8 @@
  *     since 5 Dec 2026 — an invite inbox that cannot be read, the cause of that morning's two
  *     mailboxes left Pending; the refusal names the inbox and its error), or
  *   - had a mailbox fail in the console (`failed > 0`).
+ * So did the mailbox watch (24 Dec 2026) when it could not read the whole list or could not reach the
+ * website: silence from it must only ever mean that every current employee has a mailbox.
  * A switched-off pass, a dry run's plan, a gate's refusal for a person to read (`refused`), a
  * deferral, a mailbox the console showed ALREADY EXISTS (`existing` — counted apart from `failed`
  * since 4 Dec 2026, when eleven of them turned this heartbeat red on its first honest run) and a
@@ -26,6 +28,7 @@
  */
 
 import type { RobotSweepReport } from "@/lib/mailbox-offboarding/robot/sweep-hook";
+import type { MailboxWatchReport } from "@/lib/turbify/mailbox-watch-pass";
 
 import type { JoinerSweepReport } from "./sweep-hook";
 
@@ -41,7 +44,11 @@ function clip(text: string): string {
  * Null when the run did its job; otherwise one line naming each pass that failed and why, for
  * `pingDeadMansSwitch(..., "fail", detail)`.
  */
-export function mailboxRobotsRunFailure(robot: RobotSweepReport, joiner: JoinerSweepReport): string | null {
+export function mailboxRobotsRunFailure(
+  robot: RobotSweepReport,
+  joiner: JoinerSweepReport,
+  watch?: MailboxWatchReport,
+): string | null {
   const failures: string[] = [];
 
   if (robot.enabled) {
@@ -58,6 +65,8 @@ export function mailboxRobotsRunFailure(robot: RobotSweepReport, joiner: JoinerS
       failures.push(`The new-hire mailbox robot failed on ${joiner.result?.failed} mailbox(es) in the Turbify console.`);
     }
   }
+
+  if (watch?.enabled && watch.error) failures.push(`The mailbox watch could not run: ${clip(watch.error)}`);
 
   return failures.length > 0 ? failures.join(" | ") : null;
 }

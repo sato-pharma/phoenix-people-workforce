@@ -136,7 +136,7 @@ fold splits off is in its parent's group by itself.
 | --- | --- |
 | `recruitment` — Recruitment, CVs and offers | `src/lib/{recruitment,cv,offers,whatsapp-inbox,mailbox-monitor,zoom}/**` and 4 more |
 | `recruitment-workspace` — Recruitment — the /recruitment workspace, its tabs and Needs placing | `src/lib/recruitment/workspace/**` and 4 more |
-| `recruitment-inbound` — Recruitment — the WhatsApp bot, the screening questions and the careers form | `src/lib/recruitment/inbound/**` and 5 more |
+| `recruitment-inbound` — Recruitment — the WhatsApp bot, the screening questions and the careers form | `src/lib/recruitment/inbound/**` and 6 more |
 | `recruitment-cv-reading` — Recruitment — reading a CV file: its text, OCR, the rule pass and the model read | `src/lib/recruitment/cv-*` and 2 more |
 | `recruitment-interviews` — Recruitment — the interview calendar and interview outcomes | `src/lib/recruitment/interview*` and 3 more |
 | `recruitment-job-posts` — Job Posts and the careers page — the picture, the Publish press and the guard | `src/lib/recruitment/job-posts/**` and 4 more |
@@ -156,7 +156,7 @@ fold splits off is in its parent's group by itself.
 | `phoenix-crm-list-sheet` — Phoenix CRM — the SFE's list sheet: loading a whole list from a template | `src/lib/phoenix-crm/{list-template-rules,list-sheet-hours}.ts` and 4 more |
 | `phoenix-crm-list-speed` — How fast the Phoenix CRM List, Team and Plan tabs open | `src/components/phoenix-crm/list-tab.tsx` and 8 more |
 | `phoenix-crm-focus-list` — Phoenix CRM — the Focus list | `src/lib/phoenix-crm/focus-list-rules.ts` and 5 more |
-| `phoenix-crm-polyclinic` — Phoenix CRM — the polyclinic: one building, one timetable, and seating in it | `src/lib/phoenix-crm/{schedule-rules,shared-place-rules,failing-timetable-rules}.ts` and 5 more |
+| `phoenix-crm-polyclinic` — Phoenix CRM — the polyclinic: one building, one timetable, and seating in it | `src/lib/phoenix-crm/{schedule-rules,shared-place-rules,failing-timetable-rules,timetable-other-photos}.ts` and 5 more |
 | `phoenix-crm-new-hire-accounts` — Phoenix CRM — the New hire accounts page | `src/lib/new-hire-accounts/**` and 3 more |
 | `phoenix-crm-requests` — Phoenix CRM — how a request answers the screen | `src/components/phoenix-crm/api.ts` and 23 more |
 
@@ -275,7 +275,7 @@ fold splits off is in its parent's group by itself.
 | `marketing-approval-chain` — Marketing approval chain — deciding, cancelling, reopening and resubmitting a request | `src/lib/marketing-requests/{cancel,reopen-rule}*` and 6 more |
 | `marketing-customer-edit` — Editing a marketing customer on file, and find-before-create on Save Validation | `src/lib/marketing-requests/customer-edit*` and 4 more |
 | `marketing-functions` — Monthly Marketing Functions and the Marketing Field Visit Feedback | `src/lib/marketing-functions/**` and 4 more |
-| `marketing-list-check` — Marketing doctor-list check and Finance Ageing | `src/lib/marketing-requests/{crm-list-check,crm-doctor,finance-ageing,pharmacy-on-record,customer-photo,nearby-pharmacies}*` and 5 more |
+| `marketing-list-check` — Marketing doctor-list check and Finance Ageing | `src/lib/marketing-requests/{crm-list-check,crm-doctor,finance-ageing,pharmacy-on-record,customer-photo,nearby-pharmacies,potential-pharmacies,pharmacy-search,pharmacy-code-recognition}*` and 5 more |
 | `marketing-pharmacy-codes` — Marketing pharmacy codes — the resolver, not-found codes and the nightly sync | `src/lib/marketing-requests/sales-code-sync*` and 7 more |
 | `marketing-roi` — Marketing ROI — the fact rebuild, the verdict, the Tracker, the Coverage Report and the Scorecard | `src/lib/marketing-requests/{roi,coverage-report,manager-scorecard}*` and 4 more |
 

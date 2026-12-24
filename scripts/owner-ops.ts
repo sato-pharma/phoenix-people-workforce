@@ -22,6 +22,10 @@
 //   remove-customer-pharmacy removePharmacyFromMarketingCustomer (the Customer Check page's "Remove")
 //                 Switches one pharmacy off one customer, with the reason in the link's notes and the audit.
 //                 First used for the customers holding one pharmacy twice through two venue copies.
+//   rename-marketing-customer updateMarketingCustomerDetails (the Customer Check page's name edit)
+//                 The marketing request form keeps its own copy of a customer's name, so rename-crm-customer
+//                 does not reach it. The speciality and phone on file are sent back as they are. First used
+//                 24 Dec 2026 for a Nasr City account a rep had mistyped, on the owner's "Fix the spelling".
 //   pin-pharmacy  the desk-entry pin: captured_latitude/longitude/at on marketing_pharmacies with
 //                 evidence_status 'pending' (no shop photo). No route writes this; the 25 Nov pins were
 //                 one hand UPDATE, so it is done here with that UPDATE's own guard (no pin yet) plus a
@@ -129,6 +133,10 @@
 //                 A validation still waiting on Place checks, approved as his press does. First used 14 Dec 2026
 //                 for B-143's Dr Ahmed Saeed El-Kabouly (Alexandria 3), whose door sign is his father's
 //                 clinic, on the owner's "Approve it after all" (Phoenix Support PS-1008).
+//   reject-crm-validation decideValidationReview   (the same route, "Reject")
+//                 A validation still waiting on Place checks, sent back with one of the fixed reasons, as his
+//                 press does. First used 24 Dec 2026 for seven of CN-0001's doctors in one hospital, named on
+//                 none of its photos, on the owner's "Send back the 7".
 //   approve-offplan-visit decideUnplannedVisit   (POST /api/phoenix-crm/visits/unplanned, the Team tab's "Approve")
 //                 One off-plan visit approved as the Administrator at the step it waits at, one step per run.
 //                 First used 21 Dec 2026 for AI-0016's four visits (Anti Infective, 20–21 Dec), whose
@@ -557,6 +565,52 @@ async function runRemoveCustomerPharmacy(plan: Extract<OwnerOpsPlan, { job: "rem
   return { employees: [], focus: {}, proofDone: true };
 }
 
+/** The customer's name, and the contact whose speciality and phone the page's edit writes with it. */
+async function readCustomerDetails(customerId: string) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const supabase = getSupabaseAdmin();
+  const customer = await supabase.from("marketing_customers").select("display_name, customer_code, owner_hr_id").eq("id", customerId).maybeSingle();
+  if (customer.error) throw customer.error;
+  // The same contact updateMarketingCustomerDetails writes: the first live one.
+  const contacts = await supabase
+    .from("marketing_customer_contacts")
+    .select("specialty, mobile_number")
+    .eq("customer_id", customerId)
+    .neq("active", false)
+    .order("created_at", { ascending: true })
+    .limit(1);
+  if (contacts.error) throw contacts.error;
+  return {
+    customer: customer.data as { customer_code: string; display_name: string; owner_hr_id: string | null } | null,
+    contact: ((contacts.data ?? [])[0] ?? null) as { mobile_number: string | null; specialty: string | null } | null,
+  };
+}
+
+async function runRenameMarketingCustomer(plan: Extract<OwnerOpsPlan, { job: "rename-marketing-customer" }>, owner: AccessContext) {
+  const { updateMarketingCustomerDetails } = await import("@/lib/marketing-requests/customer-edit");
+  const before = await readCustomerDetails(plan.customerId);
+  if (!before.customer) throw new Error(`no marketing customer ${plan.customerId}`);
+  console.log(`${before.customer.customer_code}:  ${before.customer.display_name}  ->  ${plan.name}`);
+  // The edit writes all three fields together, so the two he did not ask about go back as they stand.
+  await updateMarketingCustomerDetails(owner, plan.customerId, {
+    displayName: plan.name,
+    mobileNumber: before.contact?.mobile_number ?? null,
+    speciality: before.contact?.specialty ?? null,
+  });
+
+  // PROOF — read back, not the function's own report; then the owner's request form, below.
+  const after = await readCustomerDetails(plan.customerId);
+  console.log(`\nThe name on file now: ${after.customer?.display_name ?? "not found"}`);
+  const kept = after.contact?.specialty === before.contact?.specialty && after.contact?.mobile_number === before.contact?.mobile_number;
+  if (plan.apply && (after.customer?.display_name !== plan.name || !kept)) {
+    // Exit 3, never a refusal: the write has already happened, and "refused" would read as "nothing changed".
+    console.error("\nPROOF FAILED — the name, speciality or phone on file is not what this run meant to leave.");
+    process.exitCode = 3;
+  }
+  const holder = before.customer.owner_hr_id;
+  return { employees: holder ? [holder] : [], focus: { doctorNames: [plan.name, before.customer.display_name] }, proofDone: !holder };
+}
+
 async function readVenueCodes(pharmacyId: string) {
   const { getSupabaseAdmin } = await import("@/lib/supabase/server");
   const supabase = getSupabaseAdmin();
@@ -672,6 +726,7 @@ async function runPinPharmacy(plan: Extract<OwnerOpsPlan, { job: "pin-pharmacy" 
       captured_latitude: plan.latitude,
       captured_longitude: plan.longitude,
       evidence_status: "pending",
+      location_source: null,
       updated_at: now,
       updated_by_hr_id: actor,
     })
@@ -1584,6 +1639,37 @@ ${describeCrmRestore(await crmRestoreRows(plan.reviewId))}`);
   } catch (error) {
     console.error(`
 PROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
+/**
+ * Place checks' "Reject" on a validation still waiting for the Super Admin, through its own decideValidationReview
+ * (the route's gate first). Only a review still waiting: an approval is taken back on its own row, by eye.
+ */
+async function runRejectCrmValidation(plan: Extract<OwnerOpsPlan, { job: "reject-crm-validation" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { decideValidationReview } = await import("@/lib/phoenix-crm/server/validation-reviews");
+  const { parseValidationRefusalReason, VALIDATION_REFUSAL_REASONS, validationRefusalLabel } = await import("@/lib/phoenix-crm/validation-feedback");
+
+  const reason = parseValidationRefusalReason(plan.reason);
+  if (!reason) fail(`--reason ${plan.reason}: choose one of ${VALIDATION_REFUSAL_REASONS.map((known) => known.key).join(", ")}`, 1);
+  const before = await crmRestoreRows(plan.reviewId);
+  if (!before.review || !before.customer) fail(`--review ${plan.reviewId}: no such validation review`, 1);
+  console.log(`Before:\n${describeCrmRestore(before)}\n  reason    ${validationRefusalLabel(reason)}`);
+  if (before.review.status !== "pending") fail(`the review is ${String(before.review.status)}, not waiting — there is nothing to reject`, 1);
+
+  const decided = await decideValidationReview(viewer, { reviewId: plan.reviewId, decision: "reject", refusalReason: reason });
+  console.log(`\nThe app ${plan.apply ? "rejected" : "would reject"} it: ${decided.status}`);
+
+  try {
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:\n${describeCrmRestore(await crmRestoreRows(plan.reviewId))}`);
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
     process.exitCode = 3;
   }
   return { employees: [] as string[], focus: {}, proofDone: true };
@@ -3076,6 +3162,7 @@ async function main() {
     else if (plan.job === "merge-customers") outcome = await runMergeCustomers(plan, owner.access);
     else if (plan.job === "finish-crm-proof") outcome = await runFinishCrmProof(plan);
     else if (plan.job === "remove-customer-pharmacy") outcome = await runRemoveCustomerPharmacy(plan, owner.access);
+    else if (plan.job === "rename-marketing-customer") outcome = await runRenameMarketingCustomer(plan, owner.access);
     else if (plan.job === "load-crm-list") outcome = await runLoadCrmList(plan, owner.access);
     else if (plan.job === "seat-in-building") outcome = await runSeatInBuilding(plan, owner.access);
     else if (plan.job === "add-camera-boards") outcome = await runAddCameraBoards(plan, owner.access);
@@ -3103,6 +3190,7 @@ async function main() {
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
     else if (plan.job === "approve-crm-validation") outcome = await runApproveCrmValidation(plan, owner.access);
+    else if (plan.job === "reject-crm-validation") outcome = await runRejectCrmValidation(plan, owner.access);
     else if (plan.job === "approve-offplan-visit") outcome = await runApproveOffPlanVisit(plan, owner.access);
     else if (plan.job === "approve-crm-building") outcome = await runApproveCrmBuilding(plan, owner.access);
     else if (plan.job === "crm-building-no-timetable") outcome = await runCrmBuildingNoTimetable(plan, owner.access);
