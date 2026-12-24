@@ -4,7 +4,12 @@ import ExcelJS from "exceljs";
 
 import type { SalesReferenceData } from "../src/lib/sales/monthly-distributor-import.ts";
 import { weeklyContractByCode } from "../src/lib/sales/weekly/column-contract.ts";
-import { WEEKLY_DISTRIBUTORS, weeklyDistributorOptions } from "../src/lib/sales/weekly/distributors.ts";
+import {
+  WEEKLY_DISTRIBUTORS,
+  weeklyChecklistDistributors,
+  weeklyChecklistWeeks,
+  weeklyDistributorOptions,
+} from "../src/lib/sales/weekly/distributors.ts";
 // Imported as a namespace on purpose: the guard below asserts that a deleted export has NOT come
 // back, and a named import of a missing binding would fail to load rather than fail an assertion.
 import * as weeklyTemplates from "../src/lib/sales/weekly/templates.ts";
@@ -1560,5 +1565,20 @@ export async function runWeeklySalesImportTests() {
       WEEKLY_DISTRIBUTORS.length,
       "the live mapping dropdowns offer every registry distributor, nothing curated out",
     );
+  }
+
+  // ════════════ the month checklist waits only for the files that come ════════════
+  // Owner, 2026-12-24: "take both off the weekly checklist" (Pharma Overseas purchasing sales, Sofico).
+  {
+    const codes = (uploaded: string[]) => weeklyChecklistDistributors(new Set(uploaded)).map((d) => d.code);
+    assert.deepEqual(codes([]), ["IS", "IS-S", "IS-L", "PS", "EG", "RM", "Direct"], "POS and SF are not waited for");
+    assert.equal(
+      weeklyChecklistDistributors(new Set()).reduce((sum, d) => sum + weeklyChecklistWeeks(d).length, 0),
+      24,
+      "five weekly files and two twice a month: 24 sheets a month, where it used to be 30",
+    );
+    assert.ok(codes(["SF"]).includes("SF"), "a sheet that does arrive still shows");
+    assert.deepEqual(weeklyChecklistWeeks(WEEKLY_DISTRIBUTORS.find((d) => d.code === "SF")!), [], "and never turns its other weeks amber");
+    assert.ok(WEEKLY_DISTRIBUTORS.some((d) => d.code === "POS"), "the upload itself still takes the file");
   }
 }
