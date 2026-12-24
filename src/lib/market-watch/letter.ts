@@ -86,7 +86,7 @@ function batchNumbers(cells: readonly string[]): string[] {
     .flatMap((cell) => cell.replace(/([-–])\s*\n\s*/g, "$1").split(/\s*(?:و|\\|\n|,)\s*/u))
     .map((part) => latinOnly(clean([part], 100)))
     .filter((part): part is string => part !== null && !/\p{L}{5,}(?![\p{L}\d])/u.test(part));
-  if (all) return [numbers.length ? `${[...new Set(numbers)].join(", ")} and every pack like it` : "All batches"];
+  if (all) return [numbers.length ? `${[...new Set(numbers)].join(", ")} and every pack like it` : "All"];
   return numbers;
 }
 

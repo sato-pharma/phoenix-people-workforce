@@ -88,7 +88,7 @@ export function runMarketWatchLetterTests() {
     { batches: "287, 285", expiry: null, issuedMonth: "2025-06", maker: null, reason: "The company reports copies of this product on the market." },
     "two products side by side, and an Arabic maker's name is not shown scrambled",
   );
-  assert.equal(letterFacts([[["جميع التشغيالت حتي تاريخه", "رقم التشغيلة"], ["مجهول", "سبب التحذير"]]], "")?.batches, "All batches");
+  assert.equal(letterFacts([[["جميع التشغيالت حتي تاريخه", "رقم التشغيلة"], ["مجهول", "سبب التحذير"]]], "")?.batches, "All");
   // Real rows of 2025 and 2026: a batch number that is on the letter is never lost.
   const facts = (...form: string[][]) => letterFacts([[...form, ["مجهول", "سبب التحذير"]]], "");
   for (const [printed, shown] of [
