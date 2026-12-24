@@ -1040,7 +1040,7 @@ function MetricCard({
   const iconStyles = {
     green: "text-emerald-600",
     amber: "text-amber-600",
-    blue: "text-sky-600",
+    blue: "text-sky-700",
     red: "text-rose-600",
   };
 

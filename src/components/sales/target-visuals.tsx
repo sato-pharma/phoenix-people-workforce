@@ -536,7 +536,7 @@ export function BandStat({
       <p
         className={cn(
           "mt-0.5 whitespace-nowrap text-3xl font-black tabular-nums",
-          tone === "sky" ? "text-sky-600" : tone === "amber" ? "text-amber-600" : "text-slate-900",
+          tone === "sky" ? "text-sky-700" : tone === "amber" ? "text-amber-600" : "text-slate-900",
         )}
       >
         {value}

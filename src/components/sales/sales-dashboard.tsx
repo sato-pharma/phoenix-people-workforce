@@ -1207,7 +1207,7 @@ function SalesDashboardContent({
                 <Users className="h-4.5 w-4.5" />
               </div>
               <div className="flex-1">
-                <p className="text-phx-sm font-bold uppercase tracking-[0.1em] text-sky-600">Top Performer</p>
+                <p className="text-phx-sm font-bold uppercase tracking-[0.1em] text-sky-700">Top Performer</p>
                 <p className="mt-1 text-lg font-black text-slate-900">{topRep ? valueAsText(topRep.name) : "—"}</p>
                 <p className="mt-0.5 text-xs font-semibold text-slate-500">{topRep ? formatPercent(valueAsNumber(topRep.achievementRate)) : "—"} achievement</p>
               </div>

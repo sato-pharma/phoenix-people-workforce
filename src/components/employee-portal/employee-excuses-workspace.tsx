@@ -230,7 +230,7 @@ function MetricCard({
     blue: {
       bg: "bg-sky-50",
       border: "border-sky-100",
-      label: "text-sky-600",
+      label: "text-sky-700",
       value: "text-sky-900",
     },
     emerald: {

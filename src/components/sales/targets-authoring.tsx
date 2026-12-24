@@ -734,7 +734,7 @@ export function TargetsAuthoring(props: {
           <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
             <span className="min-w-0">
               <span className={`block ${LABEL_CLASS}`}>Target</span>
-              <span className="block whitespace-nowrap text-xl font-black leading-tight tabular-nums text-sky-600">
+              <span className="block whitespace-nowrap text-xl font-black leading-tight tabular-nums text-sky-700">
                 {formatEgpFull(totals.value)}
               </span>
             </span>

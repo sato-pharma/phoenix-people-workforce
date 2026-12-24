@@ -1495,7 +1495,7 @@ function ProductMixChart({
         <div>
           <div className="flex items-center gap-2">
             <Layers className="h-4 w-4 text-sky-500" />
-            <p className="text-phx-sm font-bold uppercase tracking-widest text-sky-600">Product mix</p>
+            <p className="text-phx-sm font-bold uppercase tracking-widest text-sky-700">Product mix</p>
           </div>
           <h2 className="mt-1 text-base font-black text-slate-900 sm:text-lg">Revenue concentration</h2>
         </div>
@@ -1506,7 +1506,7 @@ function ProductMixChart({
           </div>
           <div className="rounded border border-slate-100 bg-slate-50 px-2.5 py-1.5">
             <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-500">Top 3</p>
-            <p className="mt-0.5 text-xs font-bold text-sky-600">{concentration.toFixed(1)}%</p>
+            <p className="mt-0.5 text-xs font-bold text-sky-700">{concentration.toFixed(1)}%</p>
           </div>
         </div>
       </div>

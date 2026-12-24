@@ -322,7 +322,7 @@ function RollupList({
         {entries.map((entry) => (
           <li key={entry.name} className="grid grid-cols-[minmax(0,1fr)_5.5rem] items-center gap-x-3 gap-y-1.5 px-4 py-3">
             <p className="min-w-0 break-words text-phx-md font-bold text-slate-900">{entry.name}</p>
-            <span className="whitespace-nowrap text-right text-phx-md font-black tabular-nums text-sky-600">
+            <span className="whitespace-nowrap text-right text-phx-md font-black tabular-nums text-sky-700">
               {formatEgp(entry.targetValue)}
             </span>
             <ProportionBar fraction={Math.abs(entry.targetValue) / maxTarget} color={TARGET_COLOR} />
@@ -832,7 +832,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
                           </div>
                           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                             <dt className="text-slate-500">Target value</dt>
-                            <dd className="whitespace-nowrap font-black tabular-nums text-sky-600">
+                            <dd className="whitespace-nowrap font-black tabular-nums text-sky-700">
                               {row.targetValue == null ? "—" : formatEgp(row.targetValue)}
                             </dd>
                           </div>
@@ -958,7 +958,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
                               </>
                             ) : (
                               <>
-                                <p className="font-semibold tabular-nums text-sky-600">
+                                <p className="font-semibold tabular-nums text-sky-700">
                                   {row.targetValue == null ? "—" : formatEgpFull(row.targetValue)}
                                 </p>
                                 {row.targetUnits == null ? null : (

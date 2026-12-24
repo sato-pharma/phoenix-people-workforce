@@ -76,7 +76,7 @@ function PlanActivityCard({ item }: { item: WeeklyPlanDetail["items"][number] })
                 </span>
                 {" · "}{vd.address}
               </p>
-              {vd.objective && <p className="mt-0.5 text-phx-2xs italic text-sky-600">{vd.objective}</p>}
+              {vd.objective && <p className="mt-0.5 text-phx-2xs italic text-sky-700">{vd.objective}</p>}
             </div>
           ))}
         </div>

@@ -105,7 +105,7 @@ export function PortalMetricCard({
     emerald: "border-l-emerald-500 text-emerald-600 bg-emerald-50",
     orange: "border-l-orange-500 text-orange-600 bg-orange-50",
     rose: "border-l-rose-500 text-rose-600 bg-rose-50",
-    sky: "border-l-sky-500 text-sky-600 bg-sky-50",
+    sky: "border-l-sky-500 text-sky-700 bg-sky-50",
     slate: "border-l-slate-500 text-slate-600 bg-slate-50",
   }[accent];
 

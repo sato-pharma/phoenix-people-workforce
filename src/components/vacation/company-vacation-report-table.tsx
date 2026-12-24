@@ -223,7 +223,7 @@ function MetricCard({
   value: number | string;
 }) {
   const toneMap = {
-    blue: { bg: "bg-sky-50", border: "border-sky-100", label: "text-sky-600", value: "text-sky-900" },
+    blue: { bg: "bg-sky-50", border: "border-sky-100", label: "text-sky-700", value: "text-sky-900" },
     emerald: { bg: "bg-emerald-50", border: "border-emerald-100", label: "text-emerald-600", value: "text-emerald-900" },
     orange: { bg: "bg-orange-50", border: "border-orange-100", label: "text-orange-600", value: "text-orange-900" },
     slate: { bg: "bg-slate-50", border: "border-slate-200", label: "text-slate-500", value: "text-slate-900" },

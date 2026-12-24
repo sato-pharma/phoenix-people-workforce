@@ -51,7 +51,7 @@ function renewalTone(daysUntilRenewal: number | null) {
   if (daysUntilRenewal === null) return "text-slate-600";
   if (daysUntilRenewal <= 0) return "text-rose-600";
   if (daysUntilRenewal <= 30) return "text-amber-600";
-  if (daysUntilRenewal <= 90) return "text-sky-600";
+  if (daysUntilRenewal <= 90) return "text-sky-700";
   return "text-emerald-600";
 }
 

@@ -800,7 +800,7 @@ export function VsTargetDashboard({
                       </div>
                       <div className={CARD_FACT_CLASS}>
                         <dt className="text-slate-500">Target</dt>
-                        <dd className="whitespace-nowrap font-semibold tabular-nums text-sky-600">
+                        <dd className="whitespace-nowrap font-semibold tabular-nums text-sky-700">
                           {team.current.targetValue === 0 ? "No target set" : formatEgpFull(team.current.targetValue)}
                         </dd>
                       </div>
