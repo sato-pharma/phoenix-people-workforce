@@ -8,6 +8,8 @@ import { resolveDoctorCoverageScope } from "../src/lib/crm/doctor-coverage-scope
 import { resolveEmployeePortalNavVisibility } from "../src/lib/employee-portal/navigation.ts";
 import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directory.ts";
 import { canOpenSubject, isFieldActivityRole, isVisitsReportRole, VISITS_REPORT_ROLES, younisGrant, type FieldActivityAccess } from "../src/lib/field-activity/access.ts";
+import { cairoOffsetMinutes } from "../src/lib/format/cairo-zone.ts";
+import { missedVisitInstant } from "../src/lib/phoenix-crm/missed-records.ts";
 import { visitsReportHref } from "../src/lib/visits-list/href.ts";
 import { leaversInScope, readsOwnVisits, VISITS_REPORT_TAB_MAX, visitsReportPeople, visitsReportPersonLine, visitsReportTabs, type VisitsReportPerson } from "../src/lib/visits-list/people.ts";
 import {
@@ -118,6 +120,18 @@ export async function runVisitsListTests() {
   assert.equal(copied.time, "", "a copied visit has no time, on screen or in Excel");
   assert.equal(copied.visit, "Old CRM visit");
   assert.equal(visitsReportExportRows([copied])[0].time, "");
+  // A visit the Super Admin enters without a time is filed at noon, which nobody recorded (owner, 24 Dec 2026: "Blank the time").
+  for (const [season, day] of [["summer", "2026-10-20"], ["winter", "2026-12-15"]] as const) {
+    const filed = missedVisitInstant(day, null, new Date("2026-12-24T12:00:00Z"), cairoOffsetMinutes).toISOString();
+    const noTime = shapeVisitsReportRow(source({ capturedAt: filed, visitDate: day }));
+    assert.equal(noTime.time, "", `${season}: a visit entered without a time prints none on screen`);
+    assert.equal(visitsReportExportRows([noTime])[0].time, "", `${season}: nor in Excel`);
+    const given = missedVisitInstant(day, 12 * 60 + 1, new Date("2026-12-24T12:00:00Z"), cairoOffsetMinutes).toISOString();
+    assert.equal(shapeVisitsReportRow(source({ capturedAt: given, visitDate: day })).time, "12:01", `${season}: a time he gave is printed`);
+  }
+  // A phone's reading carries its seconds, so a real visit in the noon minute keeps its clock.
+  assert.equal(shapeVisitsReportRow(source({ capturedAt: "2026-12-15T10:00:07.412Z" })).time, "12:00");
+  assert.equal(shapeVisitsReportRow(source({ capturedAt: "2026-12-15T10:00:00.001Z" })).time, "12:00");
 
   // ── AM · PM · Pharmacy stay three counts apart; the brick filter's options come busiest first ────
   const rows = sortVisitsReportRows([
