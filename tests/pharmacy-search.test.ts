@@ -908,7 +908,7 @@ export function runPharmacySearchTests() {
       fileURLToPath(new URL("../src/components/pharmacy-search/pharmacy-profile-panel.tsx", import.meta.url)),
       "utf8",
     );
-    const section = source.indexOf("Distributor codes (");
+    const section = source.indexOf("Distributors (");
     const cardStart = source.indexOf("renderCard=", section);
     const cardEnd = source.indexOf("renderTable=", cardStart);
     assert.ok(

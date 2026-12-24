@@ -3,6 +3,7 @@
 import { AlertTriangle, Download, Loader2, Plus, Trash2, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { weeklyDistributorLabel } from "@/lib/sales/weekly/display-labels";
 import type { WeeklyBranchSplitPreview } from "@/lib/sales/weekly/branch-attribution";
 import type {
   WeeklyBranchFileType,
@@ -287,7 +288,7 @@ export function WeeklyBranchMappingManager({
             >
               {data.distributors.map((option) => (
                 <option key={option.code} value={option.code}>
-                  {option.name} ({option.code})
+                  {weeklyDistributorLabel(option.name, option.code)} ({option.code})
                 </option>
               ))}
             </SearchableSelect>

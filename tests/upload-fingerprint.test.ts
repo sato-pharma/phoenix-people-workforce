@@ -163,7 +163,7 @@ function testTheRefusalNamesTheUploadItRepeats() {
   const clash = pickFingerprintClash([stored()], { distributorCode: "IS-S", fileSha256: APRIL, period: "2026-05" });
   assert.ok(clash);
   const message = fingerprintClashMessage(clash, { distributorCode: "IS-S", period: "2026-05" });
-  assert.match(message, /Ibn Sina Specialty for 2026-04/, "it names the distributor and month of the upload it repeats");
+  assert.match(message, /Ibn Sina \(Sato file\) for 2026-04/, "it names the file and month of the upload it repeats");
   assert.match(message, /"Monthly_Sales_by_Client_for_SATO_PHARMA_\(PAS\)\.xlsx"/, "it names that upload's file");
   assert.match(message, /uploaded 3 Jun 2026/, "it gives the day it was uploaded, in Cairo");
   assert.match(message, /whatever the file is called now/, "it says a new name does not make it a new file");

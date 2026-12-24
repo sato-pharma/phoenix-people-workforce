@@ -63,6 +63,12 @@ import type {
   SourceOfSalesProduct,
   SourceOfSalesUploadBatch,
 } from "@/lib/sales/monthly-distributor-import";
+import {
+  countDistributorCompanies,
+  distributorCompanyCode,
+  distributorCompanyOptions,
+  distributorFileLabel,
+} from "@/lib/sales/distributor-company";
 import type { SalesHistoryRow } from "@/lib/sales/types";
 import type { MappingReferences } from "@/lib/sales/normalizer/service";
 import { cn } from "@/lib/utils";
@@ -165,7 +171,7 @@ function StatusBanner({ result, error }: { error: string | null; result: Distrib
         <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
         <div>
           <p className="font-semibold">Validation passed</p>
-          <p className="mt-1 leading-6">The sheet is clean for {result.distributor.name} / {result.distributor.code}.</p>
+          <p className="mt-1 leading-6">The sheet is clean for {distributorFileLabel(result.distributor.code, result.distributor.name)} / {result.distributor.code}.</p>
         </div>
       </AdminCallout>
     );
@@ -192,7 +198,7 @@ function TotalsGrid({ result }: { result: DistributorSalesValidationResult }) {
       <Metric label="Total Qty" value={numberWithDecimals(result.totals.totalQty)} />
       <Metric label="Total B. Qty" value={numberWithDecimals(result.totals.totalBonusQty)} />
       <Metric label="Total Value" value={formatCurrency(result.totals.totalValue)} />
-      <Metric label="Distributor" value={`${result.distributor.name} / ${result.distributor.code}`} />
+      <Metric label="Distributor" value={`${distributorFileLabel(result.distributor.code, result.distributor.name)} / ${result.distributor.code}`} />
     </div>
   );
 }
@@ -676,7 +682,8 @@ function UploadedSheetsTable({
     for (const batch of batches) {
       if (batch.distributorCode) map.set(batch.distributorCode, batch.distributorName || batch.distributorCode);
     }
-    return [...map.entries()].map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name));
+    // One choice per company: Ibn Sina lists every sheet Ibn Sina sent.
+    return distributorCompanyOptions([...map.entries()].map(([code, name]) => ({ code, name })));
   }, [batches]);
 
   const periodOptions = useMemo(() => {
@@ -688,7 +695,7 @@ function UploadedSheetsTable({
   const filtered = useMemo(
     () =>
       batches.filter((batch) => {
-        if (distributorFilter !== "all" && batch.distributorCode !== distributorFilter) return false;
+        if (distributorFilter !== "all" && distributorCompanyCode(batch.distributorCode) !== distributorFilter) return false;
         if (periodFilter.length > 0 && !(batch.period && periodFilter.includes(batch.period))) return false;
         return true;
       }),
@@ -1015,7 +1022,7 @@ function UploadStatusPanel({
           <p className="mt-0.5 text-sm font-semibold text-phx-ink">
             {periodOptions.length === 0
               ? "No uploads yet"
-              : `${validatedCount} of ${distributors.length} distributors validated`}
+              : `${validatedCount} of ${distributors.length} files validated, from ${countDistributorCompanies(distributors.map((d) => d.code))} distributors`}
             {selectedPeriod ? ` — ${periodShortLabel(selectedPeriod)}` : ""}
           </p>
         </div>
@@ -1232,12 +1239,12 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
       if (best && confidence === "high" && distributors.some((d) => d.code === best.distributorCode)) {
         if (best.distributorCode !== selectedDistributorCode) {
           setSelectedDistributorCode(best.distributorCode);
-          setDetection({ text: `Auto-selected ${best.distributorName} (${best.distributorCode}) from the file's columns.`, tone: "good" });
+          setDetection({ text: `Auto-selected ${distributorFileLabel(best.distributorCode, best.distributorName)} (${best.distributorCode}) from the file's columns.`, tone: "good" });
         } else {
-          setDetection({ text: `Confirmed ${best.distributorName} (${best.distributorCode}) from the file's columns.`, tone: "good" });
+          setDetection({ text: `Confirmed ${distributorFileLabel(best.distributorCode, best.distributorName)} (${best.distributorCode}) from the file's columns.`, tone: "good" });
         }
       } else if (matches.length > 1) {
-        setDetection({ text: `Couldn't auto-detect — the columns match ${matches.length} distributors. Please confirm the distributor above.`, tone: "info" });
+        setDetection({ text: `Couldn't auto-detect — the columns match ${matches.length} files. Please confirm the distributor above.`, tone: "info" });
       }
       // confidence "none" → stay silent (unrecognized layout; the user picks manually).
     } catch {
@@ -1361,7 +1368,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
         await reloadBatches();
         await reloadDashboard(data.period ?? null);
         const periodLabel = data.period ?? "an undated period (check the sheet's dates)";
-        const distributorLabel = data.distributor?.name ?? selectedDistributorCode;
+        const distributorLabel = distributorFileLabel(data.distributor?.code ?? selectedDistributorCode, data.distributor?.name);
         setActionMessage({
           type: "success",
           text: `Saved ${formatNumber(data.rowCount)} rows — ${formatCurrency(data.totals.totalValue)} for ${periodLabel} (${distributorLabel}). Dashboard updated.`,
@@ -1431,7 +1438,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
             </div>
           </div>
           <div className="relative mt-5 flex flex-wrap gap-2 border-t border-phx-line pt-4">
-            <AdminInsightChip>Distributors: {formatNumber(distributors.length)}</AdminInsightChip>
+            <AdminInsightChip>Distributors: {formatNumber(countDistributorCompanies(distributors.map((d) => d.code)))}</AdminInsightChip>
             <AdminInsightChip>Uploaded sheets: {formatNumber(batches.length)}</AdminInsightChip>
             <AdminInsightChip>Products: {formatNumber(productsCount)}</AdminInsightChip>
             <AdminInsightChip>Dashboard month: {dashboard?.period ? periodShortLabel(dashboard.period) : "No validated data"}</AdminInsightChip>

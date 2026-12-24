@@ -8,6 +8,7 @@ import {
   AdminStatCard,
   AdminTableShell,
 } from "@/components/admin/admin-design-system";
+import { distributorNumberingName } from "@/lib/sales/distributor-company";
 import { identitySourceLabel } from "@/lib/customer-identity/labels";
 // Through `types`, never `server/profile`: a component may not name server code, and an
 // `import type` counts — the boundary rule this module wrote for `SuggestionCluster`.
@@ -68,7 +69,7 @@ function factsOf(row: IdentityProfileRow): Array<{ label: string; value: string 
       // different shops, which is the whole reason a code pair only counts within one distributor.
       // A shop with two codes shows BOTH — dropping one hides the evidence the link was made on.
       label: pairs.length === 1 ? "Distributor code" : "Distributor codes",
-      value: pairs.map((pair) => `${pair.code} · at ${pair.distributorId}`).join(" · "),
+      value: [...new Set(pairs.map((pair) => `${pair.code} · at ${distributorNumberingName(pair.distributorId)}`))].join(" · "),
     });
   }
   if (row.contactCrmId !== null && row.contactCrmId !== undefined) {

@@ -12,6 +12,7 @@
  * agrees. What it misses, he can still link by hand; what it wrongly offers, he has to notice.
  */
 
+import { distributorNumberingName } from "@/lib/sales/distributor-company";
 import { normalizeContactName } from "@/lib/crm/campaign-contact-match";
 import { metresBetween } from "@/lib/crm/location-confidence";
 import { placeNameKey } from "@/lib/geo/arabic-name-key";
@@ -277,7 +278,7 @@ export function judgePair(left: IdentityCandidate, right: IdentityCandidate): Pa
   // one name at a time, so its code is a reason to look and never the proof. See the constant above.
   const shared = left.kind === "pharmacy" ? sharedProvingDistributorPair(left, right) : null;
   if (shared) {
-    return { band: "fact", caution, reason: `Both carry customer code ${shared.code} at ${shared.distributorId}.` };
+    return { band: "fact", caution, reason: `Both carry customer code ${shared.code} at ${distributorNumberingName(shared.distributorId)}.` };
   }
 
   const nameKey = identityNameKey(left.name);

@@ -320,7 +320,7 @@ export function runWeeklyStockDashboardTests() {
   assert.doesNotMatch(dashboard, /\{cell\.areaName\} · \{cell\.regionName\}/, "an empty region is skipped, not printed as a bare separator");
   assert.match(
     dashboard,
-    /function cellPlace\(cell: WeeklyStockCell\): string \{\s*return joinParts\(\[\s*cell\.areaName \? weeklyAreaLabel\(cell\.areaName\) : "",\s*cell\.regionName \? weeklyRegionLabel\(cell\.regionName\) : "",\s*weeklyDistributorLabel\(cell\.distributorName, cell\.distributorCode\),/,
+    /function cellPlace\(cell: WeeklyStockCell\): string \{\s*return joinParts\(\[\s*cell\.areaName \? weeklyAreaLabel\(cell\.areaName\) : "",\s*cell\.regionName \? weeklyRegionLabel\(cell\.regionName\) : "",\s*cell\.distributorName,/,
     "the branch cards join only the parts that exist, in the screen's labels",
   );
   assert.equal((dashboard.match(/\{cellPlace\(cell\)\}/g) ?? []).length, 2, "the desktop table and the phone cards both print the joined place");

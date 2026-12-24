@@ -477,7 +477,10 @@ export type WeeklyDashboard = {
    * distributors routinely share one, and computeWeekGroups() merges near dates into one group.
    */
   availableUploads: WeeklyDistributorOption[];
+  /** One option per COMPANY (distributor-company.ts); `code` is the company's own code. */
   distributors: WeeklyDistributorOption[];
+  /** The files those companies send, by file code, for the screen that shows which one is late. */
+  distributorFiles: WeeklyDistributorOption[];
   appliedFilters: {
     weekStart: string | null;
     weekStarts: string[];

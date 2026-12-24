@@ -2081,6 +2081,7 @@ import { runImportSplitPreviewTests } from "./import-split-preview.test.ts";
 import { runCityListNewAreaGuardTests } from "./city-list-new-area-guard.test.ts";
 import { runClosingSourceMaskTests } from "./closing-source-mask.test.ts";
 import { runClosingDetailsDistributorNamesTests } from "./closing-details-distributor-names.test.ts";
+import { runDistributorCompanyTests } from "./distributor-company.test.ts";
 import { runQemaWarehouseSplitTests } from "./qema-warehouse-split.test.ts";
 import { runQemaNoTownFlatTests } from "./qema-no-town-flat.test.ts";
 import { runMergedAreaAttributionTests } from "./merged-area-attribution.test.ts";
@@ -7818,6 +7819,10 @@ await runTest(
 await runTest(
   "Closing Details shows distributor NAMES, never codes (master name, else Unnamed distributor; named after the El Qema mask, so a masked or blank source gets no name and no filter option)",
   runClosingDetailsDistributorNamesTests,
+);
+await runTest(
+  "A distributor company is counted and listed once whatever files it sends (all 21 codes named, the closing comparison folded with its totals unchanged, El Qema's name never in the browser's list)",
+  runDistributorCompanyTests,
 );
 await runTest(
   "Pedia Upper Egypt split (August closes on the single Upper Egypt district over 37 El Qema areas; September resolves Upper Egypt 1 and Upper Egypt 2 with Luxor inside Qena 2 over 39; and the August distribution is identical before and after the dated pair is written)",

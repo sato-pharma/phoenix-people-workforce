@@ -42,6 +42,7 @@ import { MultiSelectFilter, type MultiSelectFilterMode } from "@/components/ui/m
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable, visibleMax } from "@/components/ui/sortable-table";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { isDirectChannelCode } from "@/lib/sales/direct-channel";
 import { formatCurrency, formatNumber, formatPercent } from "@/lib/sales/format";
 import { MASKED_SOURCE_LABEL } from "@/lib/sales/masked-source-label";
 import { periodProseLabel } from "@/lib/sales/periods";
@@ -488,7 +489,8 @@ export function SosDashboard({
   const brickBottomMax = visibleMax(bottomBricks, (row) => row.value);
 
   const hasData = !error && !!summary && summary.totalValue > 0;
-  const topDistributor = byDistributor[0];
+  // Direct is our own channel: it never tops the list of distributors.
+  const topDistributor = byDistributor.find((row) => !isDirectChannelCode(row.code));
   const priorLabel = mom ? periodProseLabel(mom.priorPeriod) : null;
   const movers = mom?.movers[moverTab] ?? null;
   const yoyLabel = yoy ? periodProseLabel(yoy.priorPeriod) : null;
@@ -695,7 +697,7 @@ export function SosDashboard({
             />
             <KpiTile label="Total Units" icon={<Boxes className="h-4 w-4" />} value={formatNumber(summary.totalUnits)} sub="invoiced units" delta={deltas?.totalUnits} />
             <KpiTile label="Avg Price / Unit" icon={<Gauge className="h-4 w-4" />} value={compactEGP(summary.avgPricePerUnit)} sub="value ÷ units" delta={deltas?.avgPricePerUnit} />
-            <KpiTile label="Distributors" icon={<Truck className="h-4 w-4" />} value={formatNumber(summary.distributorCount)} sub="active channels" delta={deltas?.distributorCount} />
+            <KpiTile label="Distributors" icon={<Truck className="h-4 w-4" />} value={formatNumber(summary.distributorCount)} sub="companies" delta={deltas?.distributorCount} />
             <KpiTile label="Products" icon={<PackageSearch className="h-4 w-4" />} value={formatNumber(summary.productCount)} sub="SKUs sold" delta={deltas?.productCount} />
             <KpiTile label="Customers" icon={<Users className="h-4 w-4" />} value={formatNumber(summary.customerCount)} sub="distributor clients" />
             <KpiTile label="Direct Share" icon={<Building2 className="h-4 w-4" />} value={formatPercent(summary.directShare, { digits: 1 })} sub={`${compactEGP(summary.directValue)} direct`} delta={deltas?.directShare} />

@@ -403,10 +403,10 @@ export function PortalWeeklyDashboard({ initialData, scope, initialComparison, i
   const unitTiles = weeklyUnitTiles(data);
   const unitView = showUnitTiles ? null : (data.unitView ?? null);
 
-  // Upload status chip — derived from sources vs distributors list
+  // Upload status chip — the files that arrived against the files expected (Ibn Sina alone sends several)
   const uploadedCount = new Set(data.sources.map((s) => s.distributorCode)).size;
-  const totalDistributors = data.distributors.length;
-  const allUploaded = totalDistributors > 0 && uploadedCount >= totalDistributors;
+  const totalFiles = data.distributorFiles.length;
+  const allUploaded = totalFiles > 0 && uploadedCount >= totalFiles;
 
   // The filter bar governs EVERY tab, so it is defined once and rendered inside each. Rendering it
   // here rather than above the tab content keeps the Distribution tab's own order (KPIs, then
@@ -555,7 +555,7 @@ export function PortalWeeklyDashboard({ initialData, scope, initialComparison, i
             <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
             Sync now
           </button>
-          {totalDistributors > 0 ? (
+          {totalFiles > 0 ? (
             <span
               className={`hidden items-center gap-1.5 border px-2.5 py-1 text-phx-sm font-black uppercase tracking-wide sm:inline-flex ${
                 allUploaded
@@ -564,7 +564,7 @@ export function PortalWeeklyDashboard({ initialData, scope, initialComparison, i
               }`}
             >
               {allUploaded ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
-              {uploadedCount}/{totalDistributors} uploaded
+              {uploadedCount}/{totalFiles} files uploaded
             </span>
           ) : null}
           {loading ? (
@@ -1394,13 +1394,13 @@ function CompletenessTracker({ data }: { data: WeeklyDashboard }) {
     return keys;
   }, [data.sources]);
 
-  // Only show tracker when we have month + distributor context
+  // Only show tracker when we have month + file context. One row per FILE: this is where a late one is seen.
   const months = useMemo(
     () => [...new Set(data.sources.map((s) => s.cycleMonth).filter(Boolean) as string[])].sort().reverse().slice(0, 3),
     [data.sources],
   );
 
-  if (data.distributors.length === 0 || months.length === 0) return null;
+  if (data.distributorFiles.length === 0 || months.length === 0) return null;
 
   const weeks = [1, 2, 3, 4];
   // Each month column holds four 20px marks; the distributor name takes the rest and wraps.
@@ -1408,9 +1408,9 @@ function CompletenessTracker({ data }: { data: WeeklyDashboard }) {
 
   return (
     <Section title="Upload completeness · current period">
-      {/* Mobile: per-distributor completeness cards (wide matrix is desktop-only) */}
+      {/* Mobile: per-file completeness cards (wide matrix is desktop-only) */}
       <div className="space-y-2 md:hidden">
-        {data.distributors.map((dist) => (
+        {data.distributorFiles.map((dist) => (
           <div className="border border-slate-100 bg-white px-3 py-2.5" key={`m-${dist.code}`}>
             <p className="break-words text-phx-md font-semibold text-slate-800">{dist.name}</p>
             <div className="mt-2 space-y-1.5">
@@ -1457,7 +1457,7 @@ function CompletenessTracker({ data }: { data: WeeklyDashboard }) {
           </colgroup>
           <thead>
             <tr className="border-b border-slate-200 text-phx-sm uppercase tracking-wide text-slate-500">
-              <th className="px-3 py-2 font-black">Distributor</th>
+              <th className="px-3 py-2 font-black">Distributor file</th>
               {months.map((m) => (
                 <th key={m} className="px-2 py-2 text-center font-black">
                   <span className="block break-words">{formatCycleMonth(m)}</span>
@@ -1473,7 +1473,7 @@ function CompletenessTracker({ data }: { data: WeeklyDashboard }) {
             </tr>
           </thead>
           <tbody>
-            {data.distributors.map((dist) => (
+            {data.distributorFiles.map((dist) => (
               <tr key={dist.code} className="border-b border-slate-100">
                 <td className="break-words px-3 py-2 font-semibold text-slate-800">{dist.name}</td>
                 {months.map((m) => (

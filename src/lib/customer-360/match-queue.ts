@@ -10,6 +10,7 @@
  * distributor by name with that distributor's own code for the shop, and its recent closing value.
  */
 
+import { companyCustomerKey } from "@/lib/sales/distributor-company";
 import { hubLineLabel } from "./hub";
 import { WAIT_REASON_TEXT, type MatchStatus } from "./pharmacy-matcher";
 import type { MatchItemView } from "./report";
@@ -98,12 +99,13 @@ function groupShops(
       };
       shops.set(key, entry);
     }
-    entry.shop.codes.push({
-      customerCode: pair.customerCode.trim(),
-      distributorCode,
-      distributorName,
-      recentValue: item.candidateSales[candidateSalesKey(distributorCode, pair.customerCode)] ?? 0,
-    });
+    const recentValue = item.candidateSales[candidateSalesKey(distributorCode, pair.customerCode)] ?? 0;
+    // One customer number in two files of one company is one line, with both files' sales.
+    const sameNumber = entry.shop.codes.find(
+      (code) => companyCustomerKey(code.distributorCode, code.customerCode) === companyCustomerKey(distributorCode, pair.customerCode),
+    );
+    if (sameNumber) sameNumber.recentValue += recentValue;
+    else entry.shop.codes.push({ customerCode: pair.customerCode.trim(), distributorCode, distributorName, recentValue });
     entry.raw.push({ brickId: pair.brickId, customerCode: pair.customerCode.trim(), customerName: pair.customerName, distributorCode });
   }
   const list = [...shops.values()];

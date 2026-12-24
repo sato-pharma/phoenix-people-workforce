@@ -1,4 +1,5 @@
 import { SalesWorkflowError } from "@/lib/sales/contracts";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import { isOfficeDistributorCode } from "@/lib/sales/office-distributor";
 import { repriceValue, type ProductPeriodPrices } from "@/lib/sales/product-period-price";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -428,7 +429,7 @@ export function fingerprintClashMessage(
   input: { distributorCode: string; period: string | null },
 ): string {
   const earlier = match.period ?? "that month";
-  const where = `${match.distributorName || match.distributorCode || "another distributor"} for ${match.period ?? "another period"}`;
+  const where = `${distributorFileLabel(match.distributorCode, match.distributorName) || "another distributor"} for ${match.period ?? "another period"}`;
   const when = cairoDay(match.createdAt);
   const sameDistributor =
     String(match.distributorCode ?? "").trim().toUpperCase() === input.distributorCode.trim().toUpperCase();

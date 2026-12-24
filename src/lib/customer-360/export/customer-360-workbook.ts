@@ -177,7 +177,7 @@ export async function buildCustomer360Workbook(input: Customer360WorkbookInput):
           ].filter(Boolean).join(" · "),
           [pharmacy.brickName, pharmacy.areaName].filter(Boolean).join(" · "),
           pharmacy.address,
-          pharmacy.pairs.map((pair) => `${input.distributorNames[pair.distributorCode] ?? "Unnamed distributor"} ${pair.customerCode}`).join(" · ") || "No distributor code",
+          [...new Set(pharmacy.pairs.map((pair) => `${input.distributorNames[pair.distributorCode] ?? "Unnamed distributor"} ${pair.customerCode}`))].join(" · ") || "No distributor code",
           last3,
           sales?.total ?? 0,
         ];

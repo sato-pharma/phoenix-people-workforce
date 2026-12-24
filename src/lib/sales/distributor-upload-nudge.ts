@@ -27,6 +27,7 @@
 // after an unactionable "critical" mail re-sent every morning for weeks.
 
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
+import { countDistributorCompanies, distributorFileLabel, isDistributorChannel } from "@/lib/sales/distributor-company";
 import { resolveNotificationPersonRecipients } from "@/lib/notifications/role-recipients";
 import { createSystemNotification, logNotificationSendFailure } from "@/lib/notifications/system";
 import { logError } from "@/lib/observability/log";
@@ -72,7 +73,7 @@ export type DistributorUploadExpectation = {
   expectedDate: string;
   /** How the expectation was derived, so the message can be honest about a guess. */
   basis: "own-history" | "peer-median" | "fallback";
-  /** Human name — the standing rule is names, never codes, in both UI and message text. */
+  /** The file's name, under its company ("Ibn Sina (tender file)"): names, never codes, in UI and message text. */
   name: string;
   /** What this distributor was worth in the previous month, which is the money now missing. */
   priorValue: number;
@@ -195,13 +196,20 @@ export function overdueDistributorMessage(period: string, overdue: readonly Dist
   const value = overdue.reduce((sum, one) => sum + one.priorValue, 0);
   const lines = overdue.map((one) => {
     const worth = one.priorValue > 0 ? `, worth ${Math.round(one.priorValue).toLocaleString("en-US")} EGP last month` : "";
-    const guess = one.basis === "own-history" ? "" : " (expected date estimated — no file from this distributor last month)";
+    const guess = one.basis === "own-history" ? "" : " (expected date estimated — this file did not come last month)";
     return `• ${one.name} — ${one.daysOverdue} ${one.daysOverdue === 1 ? "day" : "days"} past ${one.expectedDate}${worth}${guess}`;
   });
+  // The late things are FILES; when one company owes several, the count of distributors is said beside them.
+  const fromCompanies = overdue.filter((one) => !isDistributorChannel(one.code));
+  const companies = countDistributorCompanies(fromCompanies.map((one) => one.code));
+  const senders =
+    fromCompanies.length > companies
+      ? `, ${fromCompanies.length === overdue.length ? "" : `${fromCompanies.length} of them `}from ${companies} ${companies === 1 ? "distributor" : "distributors"}`
+      : "";
   const head =
     overdue.length === 1
       ? `1 distributor file for ${monthLabel} is later than it was last month.`
-      : `${overdue.length} distributor files for ${monthLabel} are later than they were last month.`;
+      : `${overdue.length} distributor files for ${monthLabel} are later than they were last month${senders}.`;
   const tail =
     value > 0
       ? `\n\nTogether they carried ${Math.round(value).toLocaleString("en-US")} EGP last month. The closing understates every total until they arrive.`
@@ -258,7 +266,7 @@ async function loadDistributorUploadRows(period: string): Promise<DistributorUpl
       return {
         code,
         currentArrivedOn: current.get(code) ?? null,
-        name: String(row.distributor_name ?? "").trim() || code,
+        name: distributorFileLabel(code, row.distributor_name),
         priorArrivedOn: priorArrival.get(code) ?? null,
         priorValue: priorValue.get(code) ?? 0,
       } satisfies DistributorUploadRow;

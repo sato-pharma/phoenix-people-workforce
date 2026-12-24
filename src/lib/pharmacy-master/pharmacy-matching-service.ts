@@ -5,6 +5,7 @@
 // pharmacy-matching.ts. No insert/update/delete/upsert anywhere in this file, no new
 // tables, no migration. Access is gated to Super Admin + CEO (assertPharmacyMasterAccess).
 
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import type { AccessContext } from "@/lib/auth/permissions";
 import {
   assertPharmacyMasterAccess,
@@ -89,7 +90,7 @@ export async function getPharmacyMasterCandidates(access: AccessContext): Promis
       areaName: pharmacy.extracted_area_name,
       distributorCode: distributor.distributor_code,
       distributorId: distributor.id,
-      distributorName: distributor.display_name,
+      distributorName: distributorFileLabel(distributor.distributor_code, distributor.display_name),
       distributorPharmacyCode: link.distributor_pharmacy_code,
       governorateName: pharmacy.extracted_governorate_name,
       latitude: pharmacy.captured_latitude,
@@ -101,10 +102,13 @@ export async function getPharmacyMasterCandidates(access: AccessContext): Promis
     });
   }
 
+  // Only a distributor a pharmacy is linked to is a choice: the company's other files, which nobody links, are not.
+  const linkedIds = new Set(members.map((member) => member.distributorId));
   return {
     candidates: findPharmacyMatchCandidates(members),
     distributors: distributors
-      .map((row) => ({ code: row.distributor_code, id: row.id, name: row.display_name }))
+      .filter((row) => linkedIds.has(row.id))
+      .map((row) => ({ code: row.distributor_code, id: row.id, name: distributorFileLabel(row.distributor_code, row.display_name) }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     totalLinked: members.length,
     totalPharmacies: pharmacies.length,

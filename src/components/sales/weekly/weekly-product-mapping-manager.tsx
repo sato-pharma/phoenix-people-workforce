@@ -3,6 +3,7 @@
 import { AlertTriangle, Download, Loader2, Plus, Sparkles, Trash2, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { weeklyDistributorLabel } from "@/lib/sales/weekly/display-labels";
 import type { WeeklyAliasKind, WeeklyProductAliasAdmin } from "@/lib/sales/weekly/product-aliases";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
@@ -235,7 +236,7 @@ export function WeeklyProductMappingManager({
             >
               {data.distributors.map((option) => (
                 <option key={option.code} value={option.code}>
-                  {option.name}
+                  {weeklyDistributorLabel(option.name, option.code)}
                 </option>
               ))}
             </SearchableSelect>

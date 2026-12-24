@@ -30,6 +30,7 @@
 import ExcelJS from "exceljs";
 
 import { systemIdentity } from "@/config/system-settings";
+import { distributorCompanyName, distributorFileLabel } from "@/lib/sales/distributor-company";
 import { sanitizeSheetName } from "@/lib/sales/sales-workbook-kit";
 import type { WeeklyAreaSplitIndex } from "@/lib/sales/weekly/branch-area-split";
 import { splitWeeklyRowsByBranch } from "@/lib/sales/weekly/branch-attribution";
@@ -302,7 +303,7 @@ function idOf(input: NsmDsmWorkbookInput, row: Split, tab: TabKey): Record<strin
     if (column === "Region") out[column] = regionOf(input, row);
     else if (column === "Area") out[column] = areaLabel(input, row);
     else if (column === "Branch") out[column] = row.branchName || row.branchCode;
-    else if (column === "Distributor") out[column] = row.distributorName || row.distributorCode;
+    else if (column === "Distributor") out[column] = distributorCompanyName(row.distributorCode, row.distributorName);
   }
   return out;
 }
@@ -597,22 +598,24 @@ const DAY_MONTH = (iso: string) => {
   return `${Number(day)} ${names[Number(month) - 1] ?? month}`;
 };
 
-/** Short, recognisable distributor name for a header that must fit on one line. */
+/** Short, recognisable distributor name for a header that must fit on one line. A file is named as its company's. */
 function shortDistributor(name: string): string {
   const trimmed = name.trim();
+  if (/ file\)$/.test(trimmed)) return trimmed;
   if (/^pos/i.test(trimmed)) return "POS";
-  if (/ibn\s*sina[-\s]*sato/i.test(trimmed)) return "Ibn Sina-Sato";
+  if (/ibn\s*sina[-\s]*sato/i.test(trimmed)) return "Ibn Sina (Sato file)";
   if (/ibn\s*sina/i.test(trimmed)) return "Ibn Sina";
-  if (/overseas/i.test(trimmed)) return "Overseas";
+  if (/overseas/i.test(trimmed)) return "Pharma Overseas";
   return trimmed.split(/\s+/).slice(0, 2).join(" ");
 }
 
 type Upload = { name: string; weeks: number[]; latest: string; value: number };
 
+/** One entry per FILE, not per company: this is the note that says which sheet stopped early. */
 function uploadsOf(rows: Split[]): Upload[] {
   const byDistributor = new Map<string, Upload>();
   for (const row of rows) {
-    const name = row.distributorName || row.distributorCode;
+    const name = distributorFileLabel(row.distributorCode, row.distributorName);
     const upload = byDistributor.get(name) ?? { name, weeks: [], latest: "", value: 0 };
     if (row.weekNumber !== null && !upload.weeks.includes(row.weekNumber)) upload.weeks.push(row.weekNumber);
     if (row.weekStart > upload.latest) upload.latest = row.weekStart;
@@ -713,21 +716,24 @@ function paintMasthead(
   scopeLine: string,
   headline: { big: string; notes: string[] },
   extraNote: string | null,
+  /** The same note in the longer words the sheet must stay wide enough for. */
+  roomForNote: string | null = extraNote,
 ): void {
   const widths: number[] = [];
   for (let column = 1; column <= columns; column += 1) widths.push(sheet.getColumn(column).width ?? 10);
   let total = widths.reduce((sum, value) => sum + value, 0);
 
-  const stripParts = [systemIdentity.appName.toUpperCase(), scopeLine, ...headline.notes];
-  if (extraNote) stripParts.push(extraNote);
-  const strip = stripParts.join("   ·   ");
+  const stripWith = (note: string | null) =>
+    [systemIdentity.appName.toUpperCase(), scopeLine, ...headline.notes, ...(note ? [note] : [])].join("   ·   ");
+  const strip = stripWith(extraNote);
+  const stripWidth = (size: number) => Math.max(widthOf(strip, size), widthOf(stripWith(roomForNote), size));
 
   // The strip carries the caveats, so it must stay READABLE. It shrinks only to 7.5pt; past that
   // the LAST column is widened to make room instead. A 6.5pt explanation explains nothing.
   let stripSize = 8.5;
-  while (stripSize > 7.5 && widthOf(strip, stripSize) > total) stripSize -= 0.5;
-  if (widthOf(strip, stripSize) > total) {
-    const grow = widthOf(strip, stripSize) - total;
+  while (stripSize > 7.5 && stripWidth(stripSize) > total) stripSize -= 0.5;
+  if (stripWidth(stripSize) > total) {
+    const grow = stripWidth(stripSize) - total;
     sheet.getColumn(columns).width = Math.round((widths[columns - 1] + grow) * 10) / 10;
     widths[columns - 1] += grow;
     total += grow;
@@ -1635,9 +1641,9 @@ function drawStockByBranchSheet(workbook: ExcelJS.Workbook, context: SheetContex
 
   const reporting = new Set<string>();
   for (const row of context.rawRows) {
-    if (num(row.stockUnits) !== 0) reporting.add(row.distributorName || row.distributorCode);
+    if (num(row.stockUnits) !== 0) reporting.add(distributorCompanyName(row.distributorCode, row.distributorName));
   }
-  const rows = context.rawRows.filter((row) => reporting.has(row.distributorName || row.distributorCode));
+  const rows = context.rawRows.filter((row) => reporting.has(distributorCompanyName(row.distributorCode, row.distributorName)));
 
   // Only products that are actually held somewhere in scope. A column of zeros across every branch
   // in the line is a column the eye has to cross and learn nothing from.
@@ -1661,7 +1667,7 @@ function drawStockByBranchSheet(workbook: ExcelJS.Workbook, context: SheetContex
     const region = regionOf(input, row);
     const area = areaLabel(input, row);
     const branch = row.branchName || row.branchCode;
-    const distributor = row.distributorName || row.distributorCode;
+    const distributor = distributorCompanyName(row.distributorCode, row.distributorName);
     const key = entryKeyOf({ area, branch, distributor, region });
     let entry = byKey.get(key);
     if (!entry) {
@@ -1873,7 +1879,10 @@ function drawStockByBranchSheet(workbook: ExcelJS.Workbook, context: SheetContex
     if (shade) sheet.getCell(entry.row, totalColumn).fill = { type: "pattern", pattern: "solid", fgColor: { argb: shade } };
   }
 
-  const floor = new Map<number, number>();
+  // 🔒 The design is locked, and its widths were always taken from the STORED distributor names. They still are: the
+  // sheet prints each company once, in the room those names took.
+  const storedNames = [...new Set(rows.filter((row) => num(row.stockUnits) !== 0).map((row) => row.distributorName || row.distributorCode))];
+  const floor = new Map<number, number>([[2, Math.max(0, ...storedNames.map((name) => widthOf(name, 10) * 1.02))]]);
   autofit(sheet, columns, HEADER_ROW, row - 1, floor);
   // A merged band is never measured by autofit, so give a product column whatever its own name needs.
   for (const span of spans) {
@@ -1892,12 +1901,13 @@ function drawStockByBranchSheet(workbook: ExcelJS.Workbook, context: SheetContex
     }
   }
 
-  const named = [...reporting].sort();
-  const note =
-    named.length > 0
+  const noteNaming = (names: Iterable<string>) => {
+    const named = [...new Set(names)].sort();
+    return named.length > 0
       ? `branches holding stock, from the distributors that send a stock column - ${named.join(", ")}; a branch holding nothing is not listed, and distributors that report no stock at all are not on this sheet`
       : "no distributor in this scope reports stock on hand";
-  paintMasthead(sheet, columns, "Stock on hand, by branch", context.scopeLine, context.headline, note);
+  };
+  paintMasthead(sheet, columns, "Stock on hand, by branch", context.scopeLine, context.headline, noteNaming(reporting), noteNaming(storedNames));
 
   sheet.views = [{ state: "frozen", xSplit: 2, ySplit: HEADER_ROW, showGridLines: false }];
   applyPrint(sheet, columns, row - 1);

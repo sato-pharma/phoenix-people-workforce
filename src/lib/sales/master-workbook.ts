@@ -14,6 +14,7 @@ import ExcelJS from "exceljs";
 import { systemIdentity } from "@/config/system-settings";
 import { houseGeneratedRow } from "@/lib/export/house-xlsx-identity";
 import { isRestrictedProductCode } from "@/lib/sales/access-scope";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import { listMasterRows } from "@/lib/sales/master-data/list";
 import { listCustomerMap } from "@/lib/sales/normalizer/customer-map";
 import { freeGoodsFlagNote } from "@/lib/sales/normalizer/free-goods-flag";
@@ -443,7 +444,7 @@ export async function buildMasterWorkbookBuffer(
         "Area & Region are derived from the Brick.",
       ].filter(Boolean).join(" | ");
       return [
-        `${p.distributorCode} (${p.distributorName})`,
+        `${p.distributorCode} (${distributorFileLabel(p.distributorCode, p.distributorName)})`,
         p.territoryColumns?.[0] ?? "",
         p.productColumns[0] ?? "",
         p.qtyColumns[0] ?? "",

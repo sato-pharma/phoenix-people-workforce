@@ -116,12 +116,15 @@ function theClosingSentenceReadsAsASentence() {
 }
 
 function theUploadStateIsWords() {
-  assert.deepEqual(uploadWords({ uploadedCount: 7, expectedCount: 9, awaitingCount: 2 }), {
-    text: "7 of 9 distributors uploaded · 2 still to come",
+  assert.deepEqual(uploadWords({ uploadedCount: 7, expectedCount: 9, companyCount: 5, awaitingCount: 2 }), {
+    text: "7 of 9 files in from 5 distributors · 2 still to come",
     tone: "waiting",
   });
-  assert.deepEqual(uploadWords({ uploadedCount: 9, expectedCount: 9, awaitingCount: 0 }), { text: "9 of 9 distributors uploaded", tone: "done" });
-  assert.equal(uploadWords({ uploadedCount: 0, expectedCount: 0, awaitingCount: 0 }), null);
+  assert.deepEqual(uploadWords({ uploadedCount: 9, expectedCount: 9, companyCount: 5, awaitingCount: 0 }), {
+    text: "9 of 9 files in from 5 distributors",
+    tone: "done",
+  });
+  assert.equal(uploadWords({ uploadedCount: 0, expectedCount: 0, companyCount: 0, awaitingCount: 0 }), null);
   assert.equal(uploadWords(null), null);
 }
 

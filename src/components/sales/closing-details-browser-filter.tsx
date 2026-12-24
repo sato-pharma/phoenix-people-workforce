@@ -372,7 +372,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
 }
 
 function placeOf(row: BrowserFilterRow): string {
-  return [text(row.brick), text(row.area), text(row.region), text(row.distributor)].filter(Boolean).join(" · ");
+  return [text(row.brick), text(row.area), text(row.region), text(row.distributorFile)].filter(Boolean).join(" · ");
 }
 
 function counted(row: BrowserFilterRow): boolean {

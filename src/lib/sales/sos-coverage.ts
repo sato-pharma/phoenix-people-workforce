@@ -474,7 +474,7 @@ export function describeSosCoverageGaps(report: SosCoverageReport): string | nul
         (worst.estimatedMissingValue > 0
           ? ` (roughly ${Math.round(worst.estimatedMissingValue).toLocaleString("en-US")} EGP, estimated from its other months)`
           : "") +
-        (others > 0 ? `, and ${others} other distributor${others === 1 ? " has" : "s have"} gaps too` : ""),
+        (others > 0 ? `, and ${others} other distributor file${others === 1 ? " has" : "s have"} gaps too` : ""),
     );
   }
   const merged = describeSosMergedSources(report);

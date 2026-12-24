@@ -55,19 +55,20 @@ export function runWeeklyNsmDsmWorkbookTests() {
   // are named — but the caveat has to say WHY, because the distributor that stopped early can be
   // most of the line, and a reader who misses that reads a short month as a bad month.
   const uploads = [
-    { name: "overseas", weeks: [1, 3, 4], latest: "2026-08-29", value: 754_434 },
-    { name: "Ibn Sina-Sato", weeks: [1, 3, 4], latest: "2026-08-29", value: 31_894 },
-    { name: "POS Purchasing Sales", weeks: [2, 3, 4], latest: "2026-08-25", value: 44_408 },
+    // One entry per FILE, named under its company, as the workbook hands them over.
+    { name: "Pharma Overseas", weeks: [1, 3, 4], latest: "2026-08-29", value: 754_434 },
+    { name: "Ibn Sina (Sato file)", weeks: [1, 3, 4], latest: "2026-08-29", value: 31_894 },
+    { name: "Pharma Overseas (purchasing sales file)", weeks: [2, 3, 4], latest: "2026-08-25", value: 44_408 },
   ];
   const headline = dateHeadline("August 2026", uploads, [1, 2, 3, 4]);
 
   assert.ok(headline.big.includes("August 2026"), "the period must be named");
   assert.ok(headline.big.includes("sales up to 29 Aug"), "the latest date must read as English");
-  assert.ok(headline.big.includes("POS only up to 25 Aug"), "a distributor that stopped early must be named");
+  assert.ok(headline.big.includes("Pharma Overseas (purchasing sales file) only up to 25 Aug"), "a file that stopped early must be named");
 
   const notes = headline.notes.join(" | ");
   // The share is stated, so the reader can weigh the gap rather than guess at it.
-  assert.ok(/POS is \d+% of this line and stops on 25 Aug, not 29 Aug/.test(notes), notes);
+  assert.ok(/Pharma Overseas \(purchasing sales file\) is \d+% of this line and stops on 25 Aug, not 29 Aug/.test(notes), notes);
   // At a SMALL share the sentence must not claim most of the report is short — that phrasing was
   // written when POS was 66% of the line and stayed on the page at 5%, where it was simply false.
   assert.ok(!notes.includes("most of this report is short"), notes);
@@ -76,10 +77,10 @@ export function runWeeklyNsmDsmWorkbookTests() {
   // be told where those sales went — not merely that a sheet is missing.
   // Both names must appear against W2; the order between them is not meaningful, so do not pin it.
   assert.ok(/W2 reads 0 for [^,]*Overseas/.test(notes), notes);
-  assert.ok(/W2 reads 0 for [^,]*Ibn Sina-Sato/.test(notes), notes);
+  assert.ok(/W2 reads 0 for [^,]*Ibn Sina \(Sato file\)/.test(notes), notes);
   // A LATE FIRST SHEET is the same defect as a gap in the middle. POS starts at W2, so its W1 reads
   // 0 and its W2 carries it. This was invisible until POS re-uploaded starting at week 2.
-  assert.ok(notes.includes("W1 reads 0 for POS"), notes);
+  assert.ok(notes.includes("W1 reads 0 for Pharma Overseas (purchasing sales file)"), notes);
   assert.ok(notes.includes("those sales sit in the week after"), notes);
 
   // ── the big-share case still warns ──────────────────────────────────────────────────────────
