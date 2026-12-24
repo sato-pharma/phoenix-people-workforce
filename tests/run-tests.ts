@@ -829,6 +829,7 @@ import { runWeeklyPosValueRowTests } from "./weekly-pos-value-row-is-not-units.t
 import { runWeeklyFileTotalsSelfCheckTests } from "./weekly-file-totals-self-check.test.ts";
 import { runWeeklyEgdMissingStockTests } from "./weekly-egd-missing-stock.test.ts";
 import { runWeeklyVerifySheetMatchTests } from "./weekly-verify-sheet-match.test.ts";
+import { runWeeklyDepotCodeNeverGuessedTests } from "./weekly-depot-code-never-guessed.test.ts";
 import { runWeeklySalesAccessTests } from "./weekly-sales-access.test.ts";
 import { runWeeklyStockDashboardTests } from "./weekly-stock-dashboard.test.ts";
 import { runWeeklyStockGovernorateScopeTests } from "./weekly-stock-governorate-scope.test.ts";
@@ -5412,6 +5413,7 @@ await runTest("weekly POS value row is not units", runWeeklyPosValueRowTests);
 await runTest("weekly file totals self-check", runWeeklyFileTotalsSelfCheckTests);
 await runTest("weekly EGD: a workbook with no readable stock blocks instead of storing zero", runWeeklyEgdMissingStockTests);
 await runTest("weekly verification screen reads the same sheets as the import and reports a missing sheet as MISSING", runWeeklyVerifySheetMatchTests);
+await runTest("a depot code the weekly branch map has never seen (Ibn Sina's A2) blocks the upload and is never filed under another depot's region, while a drifted Overseas branch name still resolves", runWeeklyDepotCodeNeverGuessedTests);
 await runTest("weekly sales access", runWeeklySalesAccessTests);
 await runTest("weekly stock dashboard", runWeeklyStockDashboardTests);
 await runTest("weekly stock: territory viewers see only their own governorate; Kibar Omala stays visible to all", runWeeklyStockGovernorateScopeTests);

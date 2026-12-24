@@ -80,6 +80,7 @@ export type WeeklyBranchRegionIndex = {
    * Soft/fuzzy fallback keyed by `${sourceFileType}|${normalizeSoft(normalizedBranch)}`.
    * Tolerates the weekly PS header drift pattern: trailing digit suffixes, _ك variants,
    * parenthetical qualifiers. Only consulted when the exact byBranch lookup fails.
+   * Holds branch NAMES only: a short depot code ("A2") has no soft key (isShortDepotCode).
    * First registered entry wins (avoids overwriting an exact match that also soft-matches).
    */
   bySoftName: Map<string, WeeklyBranchRegionEntry>;
@@ -672,6 +673,8 @@ export async function loadBranchRegionIndex(distributorCode: string): Promise<We
       // Soft fallback: strip _ك, parentheticals, trailing digit suffix so weekly PS name drift
       // ("Mansoura" → "Mansoura2") still resolves. First-registered wins (exact match takes
       // priority by being in byBranch; this only matters when the exact lookup already failed).
+      // A short depot code ("A3") answers "" and is never offered here, or an unmapped "A2" would
+      // be filed under it.
       const softKey = normalizeSoft(normalized);
       if (softKey && !index.bySoftName.has(`${fileType}|${softKey}`)) {
         index.bySoftName.set(`${fileType}|${softKey}`, entry);
