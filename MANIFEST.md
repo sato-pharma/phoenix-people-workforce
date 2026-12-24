@@ -114,6 +114,10 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/phx-live.ps1` | 13199 | `ccd2f526fde22fcd` |
 | `scripts/phx-memory-health.ps1` | 9252 | `42a06c3eb1d87266` |
 | `scripts/portal-home-speed/measure.mjs` | 4373 | `839f2fbb28046402` |
+| `scripts/potential-accuracy/build.mjs` | 18268 | `e552866cbdddf5dd` |
+| `scripts/potential-accuracy/make.mjs` | 1436 | `a8184efb3f853950` |
+| `scripts/potential-accuracy/read-job.sh` | 4513 | `296f0c7c1441335c` |
+| `scripts/potential-accuracy/shell.mjs` | 11259 | `48bba3a5c8f8796a` |
 | `scripts/potential-daily/build.mjs` | 28589 | `39029ae6ae98c7a8` |
 | `scripts/potential-daily/clean-packs.py` | 1047 | `1ff3e1074082c542` |
 | `scripts/potential-daily/data.mjs` | 9134 | `17fbe8e6b3b35389` |
