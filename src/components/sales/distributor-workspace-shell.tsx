@@ -4,7 +4,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Search, Store } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
+import { groupDistributorFiles } from "@/lib/sales/distributor-company";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
+import { salesDistributorCode } from "@/lib/sales/normalizer/distributor-templates";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { useDetailUnderList } from "@/components/ui/use-detail-under-list";
@@ -37,6 +39,9 @@ export function DistributorWorkspaceShell({ distributors, children, weeklyOnly =
     return list.filter((d) => d.code.toLowerCase().includes(q) || d.name.toLowerCase().includes(q));
   }, [list, query]);
 
+  // A company's other files stand under it: EGD, then its branch and hospital files, not three distributors.
+  const grouped = useMemo(() => groupDistributorFiles(filtered, (d) => salesDistributorCode(d.code)), [filtered]);
+
   const [distributorRef, showDistributor] = useDetailUnderList();
   const selected = list.find((d) => d.code === selectedCode) ?? filtered[0] ?? list[0] ?? null;
 
@@ -58,13 +63,14 @@ export function DistributorWorkspaceShell({ distributors, children, weeklyOnly =
           {filtered.length === 0 ? (
             <p className="px-2 py-3 text-xs text-phx-ink-soft">No distributors match.</p>
           ) : (
-            filtered.map((d) => {
+            grouped.map(({ entry: d, file }) => {
               const active = selected?.code === d.code;
               return (
                 <button
                   key={d.code}
                   className={cn(
-                    "mb-1 flex w-full items-center justify-between gap-2 rounded-[6px] px-3 py-2 text-left text-sm transition",
+                    "mb-1 flex w-full items-center justify-between gap-2 rounded-[6px] py-2 pr-3 text-left text-sm transition",
+                    file ? "pl-7" : "pl-3",
                     active ? "bg-[#0B0B0B] text-white" : "text-phx-ink hover:bg-phx-accent-soft",
                   )}
                   onClick={() => {
@@ -74,7 +80,7 @@ export function DistributorWorkspaceShell({ distributors, children, weeklyOnly =
                   type="button"
                 >
                   <span className="min-w-0">
-                    <span className="block min-w-0 break-words font-bold">{d.name}</span>
+                    <span className={cn("block min-w-0 break-words", file ? "font-medium" : "font-bold")}>{file ?? d.name}</span>
                     <span className={cn("block font-mono text-phx-xs", active ? "text-slate-300" : "text-phx-ink-faint")}>{d.code}</span>
                   </span>
                   {d.weeklySupported ? (

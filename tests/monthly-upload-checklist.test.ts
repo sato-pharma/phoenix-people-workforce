@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import {
   buildMonthlyUploadChecklist,
+  checklistColumnBreak,
   missingUploads,
   monthBeingCollected,
   type ChecklistBatch,
@@ -84,6 +85,22 @@ function theCountTests() {
   assert.deepEqual([surprise.done, surprise.expected], [2, 5], "a sheet nobody expected counts on both sides, never 5 of 4");
 }
 
+// Owner, 25 Dec 2026: a company's other files stand under it and are not counted as distributors.
+function theCompanyTests() {
+  const built = build([...HISTORY, sheet("2026-11", "EP-BK", "EPDA-BULK")]);
+  assert.deepEqual(built.rows.map((row) => [row.key, row.file]), [["DIRECTREQ", null], ["EP", null], ["EP-BK", "EPDA-BULK"], ["EP-PHS", "EPDA-Pharmacies"], ["IS", null]]);
+  assert.equal(built.distributors, 2, "EPDA's two books are one distributor beside Ibn Sina, and Direct is never one");
+  assert.deepEqual([built.done, built.expected], [2, 4], "while each sheet is still waited for by itself");
+
+  const rows = (files: string) => [...files].map((mark) => ({ file: mark === "f" ? "Branch file" : null }));
+  assert.equal(checklistColumnBreak(rows("mmmm")), 2);
+  assert.equal(checklistColumnBreak(rows("mmmffm")), 2, "never between a company and its files: back to it");
+  assert.equal(checklistColumnBreak(rows("mfffmm")), 4, "or past them, whichever is nearer");
+  assert.equal(checklistColumnBreak(rows("mfff")), 4, "one company alone fills one column");
+  assert.equal(checklistColumnBreak(rows("m")), 1);
+  assert.equal(checklistColumnBreak([]), 0);
+}
+
 function thePendingLineTests() {
   assert.deepEqual(
     missingUploads(HISTORY, "2026-11", TODAY)?.map((one) => one.name),
@@ -111,6 +128,7 @@ export function runMonthlyUploadChecklistTests() {
   theChecksTests();
   theQuietMonthTests();
   theCountTests();
+  theCompanyTests();
   thePendingLineTests();
   thePageTests();
 }

@@ -5,8 +5,9 @@ import { CheckCircle2 } from "lucide-react";
 
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import type { SourceOfSalesUploadBatch } from "@/lib/sales/monthly-distributor-import";
-import { buildMonthlyUploadChecklist, type ChecklistCell, type ChecklistMark, type ChecklistRow } from "@/lib/sales/monthly-upload-checklist";
+import { buildMonthlyUploadChecklist, checklistColumnBreak, type ChecklistCell, type ChecklistMark, type ChecklistRow } from "@/lib/sales/monthly-upload-checklist";
 import { periodShortLabel } from "@/lib/sales/periods";
+import { cn } from "@/lib/utils";
 
 // The weekly checklist's own marks and colours (weekly-upload-workspace.tsx, MonthCompletenessTracker).
 const MARK: Record<ChecklistMark, { className: string; sign: string }> = {
@@ -54,8 +55,8 @@ function ChecklistTable({ headOnlyWhenWide, periods, rows }: { headOnlyWhenWide?
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr className="border-t border-phx-paper-2" key={row.key}>
-            <td className="break-words px-2 py-1 font-bold text-phx-ink">{row.name}</td>
+          <tr className={cn(!row.file && "border-t border-phx-paper-2")} key={row.key}>
+            <td className={cn("break-words py-1 pr-2", row.file ? "pl-6 font-medium text-phx-ink-soft" : "pl-2 font-bold text-phx-ink")}>{row.file ?? row.name}</td>
             {row.cells.map((cell) => (
               <td className="px-0 py-1 text-center" key={cell.period}><Mark cell={cell} /></td>
             ))}
@@ -75,13 +76,13 @@ export function MonthlyUploadChecklist({ batches, distributors, today }: {
   distributors: SalesDistributorEntry[];
   today: string;
 }) {
-  const { done, expected, month, periods, rows } = useMemo(
+  const { distributors: companies, done, expected, month, periods, rows } = useMemo(
     () => buildMonthlyUploadChecklist({ batches, distributors, today }),
     [batches, distributors, today],
   );
   if (rows.length === 0) return null;
   const allIn = done >= expected;
-  const half = Math.ceil(rows.length / 2);
+  const half = checklistColumnBreak(rows);
   return (
     <section aria-label="Monthly sheets checklist" className="rounded-[6px] border border-phx-line bg-white p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -93,7 +94,7 @@ export function MonthlyUploadChecklist({ batches, distributors, today }: {
             </span>
           ) : null}
         </div>
-        <span className="text-sm font-black tabular-nums text-phx-ink">{done} / {expected} sheets</span>
+        <span className="text-sm font-black tabular-nums text-phx-ink">{companies} {companies === 1 ? "distributor" : "distributors"} · {done} / {expected} sheets</span>
       </div>
       <div className="mt-3 h-2 w-full overflow-hidden bg-phx-paper-2">
         <div className={`h-full ${allIn ? "bg-emerald-500" : "bg-phx-accent"}`} style={{ width: `${expected > 0 ? Math.floor((done / expected) * 100) : 0}%` }} />
@@ -109,11 +110,11 @@ export function MonthlyUploadChecklist({ batches, distributors, today }: {
         </div>
       </div>
 
-      {/* Phones: one card per distributor, its six marks under the name. */}
+      {/* Phones: one card per distributor, its six marks under the name, and its other files set in below it. */}
       <div className="mt-4 space-y-1.5 md:hidden">
         {rows.map((row) => (
-          <div className="border border-phx-line bg-white px-3 py-2" key={`card-${row.key}`}>
-            <p className="break-words text-sm font-bold text-phx-ink">{row.name}</p>
+          <div className={cn("border border-phx-line bg-white px-3 py-2", row.file && "ml-4")} key={`card-${row.key}`}>
+            <p className={cn("break-words text-sm", row.file ? "font-medium text-phx-ink-soft" : "font-bold text-phx-ink")}>{row.file ?? row.name}</p>
             <div className="mt-1 grid grid-cols-6 gap-1">
               {row.cells.map((cell) => (
                 <span className="flex flex-col items-center gap-0.5" key={cell.period}>
