@@ -8,7 +8,7 @@
 // send path both share.
 
 import { systemDeployment } from "@/config/system-settings";
-import { systemAccessContext } from "@/lib/auth/permissions";
+import { systemAccessContext, type PhoenixRole } from "@/lib/auth/permissions";
 import { isTerminalEmploymentStatus } from "@/lib/auth/session-lifecycle";
 import {
   renderPhoenixMetadataTable,
@@ -16,6 +16,7 @@ import {
 } from "@/emails/phoenix-email-layout";
 import { sendTemplatedEmail } from "@/lib/email-templates/service";
 import { closingPeriodGateMessage, isClosingPeriodComplete } from "@/lib/sales/closing-period-gate";
+import { canRevealClosingSource, maskAdminSosDashboard, type SourceMaskViewer } from "@/lib/sales/closing-source-mask";
 import { listAllPublishedClosings, normalizeClosingLine } from "@/lib/sales/monthly-closing-publication";
 import { listMonthlyClosingLines } from "@/lib/sales/monthly-distributor-import";
 import { periodProseLabel } from "@/lib/sales/periods";
@@ -29,13 +30,33 @@ export type SosReportDeliveryResult =
   | { period: string; recipients: string[]; sent: true }
   | { period: string; reason: string; sent: false };
 
+type SosReportCopy = { email: string; viewer: SourceMaskViewer };
+
+/**
+ * 🔴 ONE EMAIL PER READER, NEVER ONE FOR THEM ALL. The two roles may not see the same names: the masked distributor
+ * reaches the Super Admin and nobody else, the CEO included (closing-source-mask.ts), so a file attached to both
+ * addresses can only be right for one of them. And two addresses on one email are moved to Bcc behind a shared mailbox
+ * (`fanoutToBcc`), which would then hold the file too. Every figure is the same in every copy.
+ *
+ * An address with more than one account behind it gets the copy its LEAST trusted account may read.
+ */
+export function splitReportCopies(readers: ReadonlyArray<{ email: string; role: PhoenixRole }>): SosReportCopy[] {
+  const copies = new Map<string, SosReportCopy>();
+  for (const { email, role } of readers) {
+    const viewer: SourceMaskViewer = { role, scope: "company" };
+    const held = copies.get(email);
+    if (!held || !canRevealClosingSource(viewer)) copies.set(email, { email, viewer });
+  }
+  return [...copies.values()];
+}
+
 /** Dynamic recipient list: every active CEO / Super Admin with a work email on file — never a
  *  hardcoded address, so adding/removing an executive account changes delivery automatically. */
-async function resolveCeoSuperAdminRecipients(): Promise<string[]> {
+async function resolveCeoSuperAdminRecipients(): Promise<SosReportCopy[]> {
   const supabase = getSupabaseAdmin();
   const { data: authRows, error: authError } = await supabase
     .from("app_auth_users")
-    .select("hr_id")
+    .select("hr_id,role")
     .eq("is_active", true)
     .in("role", ["CEO", "Super Admin"]);
   if (authError) throw authError;
@@ -44,13 +65,10 @@ async function resolveCeoSuperAdminRecipients(): Promise<string[]> {
   // target, and normalizeHrId() produces a lowercase equality key meant for comparisons, not
   // for querying that column directly (confirmed against live data: normalizing first returned
   // zero matches, the raw value matched every account).
-  const hrIds = [
-    ...new Set(
-      ((authRows ?? []) as Array<{ hr_id: string | null }>)
-        .map((row) => row.hr_id?.trim())
-        .filter((id): id is string => Boolean(id)),
-    ),
-  ];
+  const accounts = ((authRows ?? []) as Array<{ hr_id: string | null; role: PhoenixRole }>)
+    .map((row) => ({ hrId: row.hr_id?.trim() ?? "", role: row.role }))
+    .filter((account) => account.hrId);
+  const hrIds = [...new Set(accounts.map((account) => account.hrId))];
   if (hrIds.length === 0) return [];
 
   const { data: employeeRows, error: employeeError } = await supabase
@@ -60,13 +78,14 @@ async function resolveCeoSuperAdminRecipients(): Promise<string[]> {
     .not("work_email", "is", null);
   if (employeeError) throw employeeError;
 
-  const emails = new Set<string>();
-  for (const row of (employeeRows ?? []) as Array<{ employment_status: string | null; work_email: string | null }>) {
+  const readers: Array<{ email: string; role: PhoenixRole }> = [];
+  for (const row of (employeeRows ?? []) as Array<{ employment_status: string | null; hr_id: string; work_email: string | null }>) {
     if (isTerminalEmploymentStatus(row.employment_status)) continue;
     const email = String(row.work_email ?? "").trim().toLowerCase();
-    if (email) emails.add(email);
+    if (!email) continue;
+    for (const account of accounts) if (account.hrId === row.hr_id) readers.push({ email, role: account.role });
   }
-  return [...emails];
+  return splitReportCopies(readers);
 }
 
 /**
@@ -89,12 +108,17 @@ export function reportPeriodMismatch(
 
 /**
  * Build the CEO/Super-Admin-scope Source-of-Sales BI workbook for `period` and email it to
- * every active CEO / Super Admin (or `recipientsOverride`, for manual testing against a single
- * address). Never sends confidential data anywhere but this fixed, role-derived recipient set.
+ * every active CEO / Super Admin, each their own copy (or `recipientsOverride`, for manual testing
+ * against a single address, which gets the CEO's: nobody has said who reads it). Never sends
+ * confidential data anywhere but this fixed, role-derived recipient set.
  */
 export async function buildAndEmailSosBiReport(input: {
   period: string;
   recipientsOverride?: string[];
+  /** Addresses an earlier run reached: a month that stopped half way is finished, and nobody gets it twice. */
+  alreadySent?: ReadonlySet<string>;
+  /** Told as each copy leaves, so a failure on the next one cannot lose the record of this one. */
+  onCopySent?: (email: string) => Promise<void>;
 }): Promise<SosReportDeliveryResult> {
   const { period } = input;
 
@@ -107,8 +131,10 @@ export async function buildAndEmailSosBiReport(input: {
     return { period, reason: closingPeriodGateMessage(period), sent: false };
   }
 
+  // Read ONCE, whoever the copies are for: two reads could disagree, and one of them could be the partial one.
   const data = await getSosDashboard({ periods: [period] }, systemAccessContext, {
     includeDetailRows: true,
+    includeMaskedInsights: true,
     includeMomComparison: true,
     includeYoY: true,
     // Safe to reveal unconditionally here: this workbook is only ever emailed to the same
@@ -120,21 +146,27 @@ export async function buildAndEmailSosBiReport(input: {
     return { period, reason: wrongMonth, sent: false };
   }
 
-  const recipients =
+  const copies: SosReportCopy[] =
     input.recipientsOverride && input.recipientsOverride.length > 0
-      ? input.recipientsOverride
+      ? splitReportCopies(input.recipientsOverride.map((email) => ({ email, role: "CEO" as const })))
       : await resolveCeoSuperAdminRecipients();
-  if (recipients.length === 0) {
+  if (copies.length === 0) {
     return { period, reason: "No active CEO / Super Admin has a work email on file.", sent: false };
   }
 
+  // Every file is built before the first one leaves, so a workbook that cannot be built sends nothing at all.
   const generatedAt = cairoDateTimeSortable(new Date().toISOString()) + " Cairo";
-  const buffer = await buildSosBiWorkbook({
-    data,
-    filterSummary: "No filters (full scope) — CEO / Super Admin monthly report",
-    generatedAt,
-    generatedBy: "Phoenix Automated Report",
-  });
+  const files: Array<{ content: string; copy: SosReportCopy }> = [];
+  for (const copy of copies) {
+    if (input.alreadySent?.has(copy.email)) continue;
+    const buffer = await buildSosBiWorkbook({
+      data: maskAdminSosDashboard(data, copy.viewer),
+      filterSummary: "No filters (full scope) — CEO / Super Admin monthly report",
+      generatedAt,
+      generatedBy: "Phoenix Automated Report",
+    });
+    files.push({ content: buffer.toString("base64"), copy });
+  }
 
   const periodLabel = periodProseLabel(period);
   const subject = `Source of Sales — ${periodLabel} Executive BI Report`;
@@ -146,34 +178,36 @@ export async function buildAndEmailSosBiReport(input: {
   ];
   // Wording lives in /admin/email-templates under "Source of Sales Executive Report". The
   // workbook rides beside the template as an attachment: generated content, never wording.
-  const result = await sendTemplatedEmail({
-    attachments: [
-      {
-        content: buffer.toString("base64"),
-        contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        filename: `phoenix-sos-dashboard_${period}.xlsx`,
+  for (const { content, copy } of files) {
+    const result = await sendTemplatedEmail({
+      attachments: [
+        {
+          content,
+          contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          filename: `phoenix-sos-dashboard_${period}.xlsx`,
+        },
+      ],
+      context: {
+        ctaLabel: "Open live dashboard",
+        ctaUrl: `${systemDeployment.productionUrl}/sales`,
+        detailsTable: renderPhoenixMetadataTable(metadataRows),
+        detailsTableText: renderPhoenixMetadataTableText(metadataRows),
+        periodLabel,
+        subject,
+        summary: `The ${periodLabel} Source-of-Sales executive BI workbook is attached.`,
       },
-    ],
-    context: {
-      ctaLabel: "Open live dashboard",
-      ctaUrl: `${systemDeployment.productionUrl}/sales`,
-      detailsTable: renderPhoenixMetadataTable(metadataRows),
-      detailsTableText: renderPhoenixMetadataTableText(metadataRows),
-      periodLabel,
-      subject,
-      summary: `The ${periodLabel} Source-of-Sales executive BI workbook is attached.`,
-    },
-    fallbackTo: recipients,
-    idempotencyKey: `sos-bi-report:${period}`,
-    origin: { eventType: "sos_monthly_closing_report", module: "sales" },
-    overrides: { replaceRecipients: true, to: recipients },
-    templateKey: "sos_executive_report",
-  });
-
-  if (result.skipped) {
-    return { period, reason: result.reason, sent: false };
+      fallbackTo: [copy.email],
+      idempotencyKey: `sos-bi-report:${period}:${copy.email}`,
+      origin: { eventType: "sos_monthly_closing_report", module: "sales" },
+      overrides: { replaceRecipients: true, to: [copy.email] },
+      templateKey: "sos_executive_report",
+    });
+    if (result.skipped) {
+      return { period, reason: result.reason, sent: false };
+    }
+    await input.onCopySent?.(copy.email);
   }
-  return { period, recipients, sent: true };
+  return { period, recipients: copies.map((copy) => copy.email), sent: true };
 }
 
 export type SosMonthlyReportCheckResult = {
@@ -220,9 +254,10 @@ export function computeFullyPublishedPeriods(
  * "Fully published" stays true indefinitely once reached (nothing un-publishes a period in
  * the normal flow), so this can't rely on Resend's own Idempotency-Key header alone — that
  * key's dedupe window is not documented as indefinite, and this check runs daily forever.
- * Own dedupe via `notification_outbox.dedupe_key` (same key string also passed as
- * sendPhoenixEmail's idempotencyKey, so both layers agree): insert a `status: "sent"` marker
- * row after a successful send. The outbox drain worker only ever claims
+ * Own dedupe via `notification_outbox.dedupe_key`: insert a `status: "sent"` marker row after a
+ * successful send. The month's own key means every copy left; a copy's key (the string also passed
+ * as sendPhoenixEmail's idempotencyKey) means that one did, so a run that failed between the two is
+ * finished the next day without mailing the first reader again. The outbox drain worker only ever claims
  * `status IN ("pending", "failed")` rows (see processNotificationOutbox in
  * src/lib/notifications/email.ts), so this marker is never picked up for delivery — it is
  * purely a "have we already reported this period" flag, reusing existing infrastructure
@@ -262,34 +297,44 @@ export async function runSosMonthlyClosingReportCheck(): Promise<SosMonthlyRepor
       checkedPeriods.push(period);
 
       const dedupeKey = `sos-bi-report:${period}`;
-      const { data: existingMarker, error: lookupError } = await supabase
+      const { data: markers, error: lookupError } = await supabase
         .from("notification_outbox")
-        .select("id")
-        .eq("dedupe_key", dedupeKey)
-        .maybeSingle();
+        .select("dedupe_key")
+        .like("dedupe_key", `${dedupeKey}%`);
       if (lookupError) {
         errors.push({ period, error: lookupError.message });
         continue;
       }
-      if (existingMarker) continue; // Already reported for this period.
+      const marked = new Set(((markers ?? []) as Array<{ dedupe_key: string }>).map((row) => row.dedupe_key));
+      if (marked.has(dedupeKey)) continue; // Already reported for this period.
 
-      const result = await buildAndEmailSosBiReport({ period });
+      const mark = (key: string, payload: Record<string, unknown>) => {
+        const now = new Date().toISOString();
+        return supabase.from("notification_outbox").insert({
+          attempts: 1,
+          dedupe_key: key,
+          max_attempts: 1,
+          next_attempt_at: now,
+          payload: { period, ...payload, type: "sos_monthly_bi_report" },
+          sent_at: now,
+          status: "sent",
+          updated_at: now,
+        });
+      };
+      const result = await buildAndEmailSosBiReport({
+        alreadySent: new Set([...marked].map((key) => key.slice(dedupeKey.length + 1))),
+        onCopySent: async (email) => {
+          const { error } = await mark(`${dedupeKey}:${email}`, { recipients: [email] });
+          if (error) errors.push({ period, error: `One copy was sent but its dedupe marker insert failed: ${error.message}` });
+        },
+        period,
+      });
       if (!result.sent) {
         errors.push({ period, error: result.reason });
         continue;
       }
 
-      const now = new Date().toISOString();
-      const { error: markerError } = await supabase.from("notification_outbox").insert({
-        attempts: 1,
-        dedupe_key: dedupeKey,
-        max_attempts: 1,
-        next_attempt_at: now,
-        payload: { period, recipients: result.recipients, type: "sos_monthly_bi_report" },
-        sent_at: now,
-        status: "sent",
-        updated_at: now,
-      });
+      const { error: markerError } = await mark(dedupeKey, { recipients: result.recipients });
       if (markerError) {
         errors.push({ period, error: `Report sent but dedupe marker insert failed: ${markerError.message}` });
         continue;
