@@ -23,6 +23,8 @@ export type VacancyLookupRow = {
   lineName: string | null;
   managerHrId: string | null;
   managerName: string | null;
+  /** The manager's own job title ("Regional Sales Manager"), or null when it could not be read. */
+  managerTitle: string | null;
   positionId: number | null;
   positionTitle: string | null;
   regionName: string | null;
@@ -151,28 +153,33 @@ async function loadEmployeeFullName(hrId: string | null) {
  * the file). Chunked at 50 keys for the same reason as `namesByHrId`, and a failed chunk costs only
  * the names in it: those seats keep the stored name, and the seat list still loads.
  */
-async function loadManagerDisplayNames(hrIds: Array<string | null>) {
+async function loadManagerIdentities(hrIds: Array<string | null>) {
   const keys = [...new Set(hrIds.flatMap((hrId) => hrIdLookupKeys(hrId)))];
-  const names = new Map<string, string>();
+  const managers = new Map<string, { jobTitle: string | null; name: string }>();
   for (let start = 0; start < keys.length; start += 50) {
     try {
       const params = new URLSearchParams({
         hr_id: `in.(${quotedInList(keys.slice(start, start + 50))})`,
-        select: "hr_id,full_name,nickname",
+        select: "hr_id,full_name,nickname,job_title",
       });
-      const rows = await supabaseRest<Array<{ full_name: string | null; hr_id: string | null; nickname: string | null }>>(
-        `employees?${params}`,
-      );
+      const rows = await supabaseRest<
+        Array<{ full_name: string | null; hr_id: string | null; job_title: string | null; nickname: string | null }>
+      >(`employees?${params}`);
       for (const row of rows) {
         const key = canonicalHrIdKey(row.hr_id);
         const fullName = compact(row.full_name);
-        if (key && fullName) names.set(key, resolveEmployeeDisplayName(fullName, row.nickname, row.hr_id));
+        if (key && fullName) {
+          managers.set(key, {
+            jobTitle: compact(row.job_title),
+            name: resolveEmployeeDisplayName(fullName, row.nickname, row.hr_id),
+          });
+        }
       }
     } catch {
       continue;
     }
   }
-  return names;
+  return managers;
 }
 
 // Memoized per-request (React cache()): getOpenWorkforceVacancies()/getOpenMedicalRepVacancies()
@@ -254,10 +261,11 @@ async function loadOpenVacancyRows(): Promise<VacancyLookupRow[]> {
     vacancies = await loadRows(false);
   }
 
-  const managerNames = await loadManagerDisplayNames(vacancies.map((v) => v.manager_hr_id));
+  const managers = await loadManagerIdentities(vacancies.map((v) => v.manager_hr_id));
 
   return vacancies.map((v) => {
     const positionTitle = v.positions?.title ?? v.job_title ?? "";
+    const manager = managers.get(canonicalHrIdKey(v.manager_hr_id) ?? "");
     return {
       areaId: v.area_id,
       areaName: v.areas?.name ?? "Unknown Area",
@@ -266,7 +274,8 @@ async function loadOpenVacancyRows(): Promise<VacancyLookupRow[]> {
       lineId: v.line_id,
       lineName: v.lines?.name ?? "Unknown Line",
       managerHrId: v.manager_hr_id,
-      managerName: managerNames.get(canonicalHrIdKey(v.manager_hr_id) ?? "") ?? v.manager_name,
+      managerName: manager?.name ?? v.manager_name,
+      managerTitle: manager?.jobTitle ?? null,
       positionId: v.position_id,
       positionTitle,
       regionName: v.region_name,
