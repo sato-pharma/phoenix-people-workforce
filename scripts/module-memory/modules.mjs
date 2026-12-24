@@ -1903,10 +1903,11 @@ const HAND_MODULES = [
     scope: "What an applicant is asked and reads: the WhatsApp classify flow and its role menu, the owner-worded auto-replies and screening questions, show_if/end_on, and the public careers application form.",
     globs: [
       "src/lib/recruitment/inbound/**",
+      "src/lib/recruitment/applicant-email.ts",
       "app/api/public/apply/**",
       "app/api/webhooks/facebook/**",
       "app/**/screening-questions/**",
-      "tests/*{whatsapp,screening,website-apply,facebook-lead}*",
+      "tests/*{whatsapp,screening,website-apply,facebook-lead,applicant-email}*",
       "supabase/migrations/*{whatsapp,screening,facebook_lead}*",
     ],
     keywords: ["whatsapp bot", "screening question", "screening questions", "auto reply", "auto-replies", "careers form", "careers page", "apply form", "role menu", "show_if", "end_on", "facebook lead", "facebook form", "lead form"],

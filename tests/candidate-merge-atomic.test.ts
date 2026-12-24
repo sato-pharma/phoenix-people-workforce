@@ -326,6 +326,7 @@ export async function runCandidateMergeAtomicTests() {
       "ats_candidate_call_results",
       "ats_interview_request_items",
       "ats_whatsapp_template_sends",
+      "ats_whatsapp_email_checks",
       "whatsapp_inbox_conversations",
     ]) {
       assert.ok(carried.has(table), `${table} belongs to the person, so a merge must move it to the kept record`);

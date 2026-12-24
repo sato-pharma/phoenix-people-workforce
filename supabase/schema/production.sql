@@ -38731,6 +38731,12 @@ begin
   get diagnostics v_count = row_count;
   v_reassigned := v_reassigned || jsonb_build_object('ats_whatsapp_template_sends', v_count);
 
+  -- The WhatsApp question about an address that cannot receive mail (24 Dec 2026): the applicant's reply is saved on
+  -- the record this row names, so it must name the one being kept.
+  update public.ats_whatsapp_email_checks set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_reassigned := v_reassigned || jsonb_build_object('ats_whatsapp_email_checks', v_count);
+
   update public.whatsapp_inbox_conversations set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
   get diagnostics v_count = row_count;
   v_reassigned := v_reassigned || jsonb_build_object('whatsapp_inbox_conversations', v_count);
@@ -57222,7 +57228,7 @@ CREATE TABLE public.ats_whatsapp_auto_replies (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT ats_whatsapp_auto_replies_body_check CHECK (((char_length(body_text) >= 1) AND (char_length(body_text) <= 1500))),
-    CONSTRAINT ats_whatsapp_auto_replies_key_check CHECK ((reply_key = ANY (ARRAY['text_only_plain'::text, 'text_only_job_enquiry'::text, 'unreadable_photo'::text, 'unreadable_too_large'::text, 'closing_intro'::text, 'closing_outro'::text])))
+    CONSTRAINT ats_whatsapp_auto_replies_key_check CHECK ((reply_key = ANY (ARRAY['text_only_plain'::text, 'text_only_job_enquiry'::text, 'unreadable_photo'::text, 'unreadable_too_large'::text, 'email_check'::text, 'email_saved'::text, 'closing_intro'::text, 'closing_outro'::text])))
 );
 
 ALTER TABLE public.ats_whatsapp_auto_replies OWNER TO postgres;
@@ -57429,6 +57435,33 @@ ALTER TABLE public.ats_whatsapp_cv_archive_files OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.ats_whatsapp_cv_archive_files IS 'CV files of ats_whatsapp_cv_archive rows, stored in the private recruitment-cv-archive bucket.';
+
+--
+-- Name: ats_whatsapp_email_checks; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.ats_whatsapp_email_checks (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    candidate_id uuid NOT NULL,
+    wa_id text NOT NULL,
+    phone_number_id text,
+    bad_email text NOT NULL,
+    asked_at timestamp with time zone DEFAULT now() NOT NULL,
+    times_asked integer DEFAULT 1 NOT NULL,
+    closed_at timestamp with time zone,
+    outcome text,
+    new_email text,
+    CONSTRAINT ats_whatsapp_email_checks_closed_check CHECK (((closed_at IS NULL) = (outcome IS NULL))),
+    CONSTRAINT ats_whatsapp_email_checks_outcome_check CHECK (((outcome IS NULL) OR (outcome = ANY (ARRAY['saved'::text, 'not_saved'::text, 'not_sent'::text, 'no_answer'::text]))))
+);
+
+ALTER TABLE public.ats_whatsapp_email_checks OWNER TO postgres;
+
+--
+-- Name: TABLE ats_whatsapp_email_checks; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.ats_whatsapp_email_checks IS 'Applicants asked on WhatsApp for a working email address because the one read from their CV cannot receive mail (src/lib/recruitment/inbound/whatsapp-email-check.ts). Open while closed_at is null. not_saved = they answered and the record was not changed: it belongs to another candidate, or a person had already corrected it.';
 
 --
 -- Name: ats_whatsapp_inbound_messages; Type: TABLE; Schema: public; Owner: postgres
@@ -82191,6 +82224,13 @@ ALTER TABLE ONLY public.ats_whatsapp_cv_archive
     ADD CONSTRAINT ats_whatsapp_cv_archive_pkey PRIMARY KEY (id);
 
 --
+-- Name: ats_whatsapp_email_checks ats_whatsapp_email_checks_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ats_whatsapp_email_checks
+    ADD CONSTRAINT ats_whatsapp_email_checks_pkey PRIMARY KEY (id);
+
+--
 -- Name: ats_whatsapp_inbound_messages ats_whatsapp_inbound_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -88759,6 +88799,18 @@ CREATE INDEX ats_whatsapp_cv_archive_received_idx ON public.ats_whatsapp_cv_arch
 --
 
 CREATE INDEX ats_whatsapp_cv_archive_unrestored_idx ON public.ats_whatsapp_cv_archive USING btree (received_at DESC) WHERE (restored_at IS NULL);
+
+--
+-- Name: ats_whatsapp_email_checks_candidate_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX ats_whatsapp_email_checks_candidate_idx ON public.ats_whatsapp_email_checks USING btree (candidate_id);
+
+--
+-- Name: ats_whatsapp_email_checks_one_open_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX ats_whatsapp_email_checks_one_open_idx ON public.ats_whatsapp_email_checks USING btree (wa_id) WHERE (closed_at IS NULL);
 
 --
 -- Name: ats_whatsapp_inbound_messages_received_at_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -98407,6 +98459,13 @@ ALTER TABLE ONLY public.ats_whatsapp_cv_archive_files
     ADD CONSTRAINT ats_whatsapp_cv_archive_files_archive_id_fkey FOREIGN KEY (archive_id) REFERENCES public.ats_whatsapp_cv_archive(id) ON DELETE CASCADE;
 
 --
+-- Name: ats_whatsapp_email_checks ats_whatsapp_email_checks_candidate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ats_whatsapp_email_checks
+    ADD CONSTRAINT ats_whatsapp_email_checks_candidate_id_fkey FOREIGN KEY (candidate_id) REFERENCES public.ats_candidates(id) ON DELETE CASCADE;
+
+--
 -- Name: ats_whatsapp_template_sends ats_whatsapp_template_sends_candidate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -102763,6 +102822,12 @@ CREATE POLICY ats_whatsapp_cv_archive_files_service_role ON public.ats_whatsapp_
 --
 
 CREATE POLICY ats_whatsapp_cv_archive_service_role ON public.ats_whatsapp_cv_archive TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: ats_whatsapp_email_checks; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.ats_whatsapp_email_checks ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: ats_whatsapp_inbound_messages; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -107419,6 +107484,12 @@ CREATE POLICY phx_ats_recruitment_settings_service_role ON public.ats_recruitmen
 --
 
 CREATE POLICY phx_ats_whatsapp_auto_replies_service_role ON public.ats_whatsapp_auto_replies TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: ats_whatsapp_email_checks phx_ats_whatsapp_email_checks_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_ats_whatsapp_email_checks_service_role ON public.ats_whatsapp_email_checks TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: ats_whatsapp_question_prompts phx_ats_whatsapp_question_prompts_service_role; Type: POLICY; Schema: public; Owner: postgres
@@ -115783,6 +115854,12 @@ GRANT ALL ON TABLE public.ats_whatsapp_cv_archive TO service_role;
 --
 
 GRANT ALL ON TABLE public.ats_whatsapp_cv_archive_files TO service_role;
+
+--
+-- Name: TABLE ats_whatsapp_email_checks; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.ats_whatsapp_email_checks TO service_role;
 
 --
 -- Name: TABLE ats_whatsapp_inbound_messages; Type: ACL; Schema: public; Owner: postgres

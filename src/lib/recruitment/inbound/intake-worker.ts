@@ -18,6 +18,7 @@ import { applyPendingClassification, sweepFinishedClassifications } from "@/lib/
 import { resumeInterruptedConversations } from "@/lib/recruitment/inbound/whatsapp-form-session";
 import { keepScreeningFormReady } from "@/lib/recruitment/inbound/whatsapp-form-publish";
 import { isScreeningFormEnabled } from "@/lib/recruitment/recruitment-settings-db";
+import { askForWorkingEmail } from "@/lib/recruitment/inbound/whatsapp-email-check";
 import { newerCvTakesTheChat, settleFileAfterAnsweredChat } from "@/lib/recruitment/inbound/whatsapp-answered-chat";
 import { decideWhatsAppCvFollowUps } from "@/lib/recruitment/inbound/whatsapp-cv-follow-ups";
 import { applyPendingExtraAnswers } from "@/lib/recruitment/inbound/whatsapp-screening-questions-session";
@@ -217,6 +218,12 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload, row: InboundQue
       // Same race, for the admin-defined extra questions that can finish after the fixed six.
       await applyPendingExtraAnswers({ candidateId: result.candidateId, waId }).catch(() => {});
     }
+  }
+
+  // The address on the CV cannot receive mail: ask for a working one while they are here. Not on a retry that is
+  // still settling whose file this is, and never on a history replay. Never throws.
+  if (followUps.applyAnswers && waId && result.candidateId && !unsettled && payload.historical !== true) {
+    await askForWorkingEmail({ candidateId: result.candidateId, phoneNumberId: payload.deliveredToPhoneNumberId, waId });
   }
 
   // File the CV into the owner's Google Drive, under the region/area folders that mirror the

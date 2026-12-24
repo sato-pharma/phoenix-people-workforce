@@ -27,7 +27,7 @@ import {
 export type ConversationHold = "closed" | "person" | null;
 
 /** After this long HR's conversation is over, and a bot that still says nothing looks broken. */
-const PERSON_HOLD_MS = 24 * 60 * 60 * 1000;
+export const PERSON_HOLD_MS = 24 * 60 * 60 * 1000;
 
 export async function candidateIsClosed(session: LinkableSession & { started_at?: string | null }): Promise<boolean> {
   const candidateId = (await linkSessionsToCandidates([session])).get(session.id);
@@ -141,7 +141,8 @@ export async function senderStanding(waId: string, now: Date): Promise<"applied"
   return decidedAt.length === 0 || Math.max(...decidedAt) > now.getTime() - APPLYING_AGAIN_AFTER_MS ? "turned_down" : null;
 }
 
-async function personWroteSince(waId: string, since: string): Promise<boolean> {
+/** Whether a person of ours, on the phone or in the Inbox, wrote to them since. Throws on a failed read. */
+export async function personWroteSince(waId: string, since: string): Promise<boolean> {
   const { data, error } = await recruitmentDb()
     .from("whatsapp_inbox_messages")
     .select("origin,sent_by_hr_id,template_name")

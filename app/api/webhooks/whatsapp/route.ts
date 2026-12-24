@@ -15,6 +15,7 @@ import {
   handleClassifyText,
   startClassification,
 } from "@/lib/recruitment/inbound/whatsapp-classify-session";
+import { takeEmailAnswer } from "@/lib/recruitment/inbound/whatsapp-email-check";
 import {
   handleScreeningFormReply,
   handleUndeliveredForms,
@@ -328,6 +329,20 @@ export async function POST(request: Request) {
       if (message.text && !message.document && isSosCodeRequest(message.text)) {
         outcomes.push({ outcome: "sos_code_request", wamid: message.wamid });
         continue;
+      }
+
+      // THE WORKING EMAIL ADDRESS WE ASKED FOR (24 Dec 2026). Before the questions, or the address is saved as
+      // their salary; the question they are on stays open. Anything else typed goes on as before.
+      if (message.text && !message.document && conversationKey && !message.historical) {
+        const emailAnswer = await takeEmailAnswer({
+          phoneNumberId: message.deliveredToPhoneNumberId,
+          text: message.text,
+          waId: conversationKey,
+        });
+        if (emailAnswer !== "not_ours" && emailAnswer !== "failed") {
+          outcomes.push({ outcome: `email_${emailAnswer}`, wamid: message.wamid });
+          continue;
+        }
       }
 
       // A CUSTOMER, NOT AN APPLICANT ("where is it sold", "my order came one box short"). The Super Admin is told, and
