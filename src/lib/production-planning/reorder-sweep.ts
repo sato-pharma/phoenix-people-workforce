@@ -24,11 +24,12 @@
  * bypassed gate fails at the database rather than in his inbox.
  */
 import { renderPhoenixDataGrid, renderPhoenixDataGridText } from "@/emails/phoenix-email-layout";
-import { sendTemplatedEmail } from "@/lib/email-templates/service";
-import { logError } from "@/lib/observability/log";
+import { sendDurableEmail } from "@/lib/notifications/durable-email";
+import { logError, logWarning } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { formatCoverRuns, type AlarmVerdict } from "./alarm";
+import { productionAlarmEmailOptions, productionAlarmEmailOutcome } from "./alarm-email-retry";
 import { resolveRunGeometry, type RunGeometry } from "./geometry";
 import { formatQty, toDisplayQty } from "./rules";
 import {
@@ -59,6 +60,8 @@ export type ReorderSweepResult = {
   readonly alarms: number;
   readonly recorded: number;
   readonly emailSent: boolean;
+  /** The provider failed and the email is waiting in the outbox, which tries it again. Not a send. */
+  readonly emailQueued: boolean;
   readonly emailSkippedReason: string | null;
   readonly warnings: string[];
 };
@@ -136,6 +139,7 @@ export async function runProductionPlanningReorderSweep(): Promise<ReorderSweepR
   const base: ReorderSweepResult = {
     alarms: 0,
     dryRun: data.settings.alarmDryRun,
+    emailQueued: false,
     emailSent: false,
     emailSkippedReason: null,
     evaluatedOn,
@@ -194,30 +198,45 @@ export async function runProductionPlanningReorderSweep(): Promise<ReorderSweepR
   const worstCover = formatCoverRuns(verdicts[0]!.coverRunsMicro);
   // Switches 3 and 4 live inside sendTemplatedEmail: an inactive template and a disabled notification
   // environment both come back as `skipped` with a reason, which is reported rather than swallowed.
-  const sent = await sendTemplatedEmail({
-    context: {
-      detailsTable: renderPhoenixDataGrid(REORDER_EMAIL_COLUMNS, rowsForEmail),
-      detailsTableText: renderPhoenixDataGridText(REORDER_EMAIL_COLUMNS, rowsForEmail),
-      status: PP_EN.alarmEmailStatus,
-      subject: PP_EN.alarmEmailSubject,
-      summary: buildAlarmEmailSummary({
-        count: formatNumberLatin(verdicts.length),
-        productName: nameEnglish(product),
-      }),
-    },
-    // The Cairo date AND what the sweep actually found: a repeat run the same morning reaches nobody
-    // twice, while a material that falls further tomorrow still gets through.
-    idempotencyKey: `prodplan-reorder:${evaluatedOn}:${verdicts.length}:${worstCover}`,
-    origin: { eventType: "production_reorder_alarm", module: "production_planning" },
-    templateKey: "production_planning_reorder",
-  });
+  // Through the durable outbox: a provider that does not answer costs a few minutes, never the day's email.
+  const email = await productionAlarmEmailOutcome(
+    sendDurableEmail(
+      {
+        input: {
+          context: {
+            detailsTable: renderPhoenixDataGrid(REORDER_EMAIL_COLUMNS, rowsForEmail),
+            detailsTableText: renderPhoenixDataGridText(REORDER_EMAIL_COLUMNS, rowsForEmail),
+            status: PP_EN.alarmEmailStatus,
+            subject: PP_EN.alarmEmailSubject,
+            summary: buildAlarmEmailSummary({
+              count: formatNumberLatin(verdicts.length),
+              productName: nameEnglish(product),
+            }),
+          },
+          // The Cairo date AND what the sweep actually found: a repeat run the same morning reaches nobody
+          // twice, while a material that falls further tomorrow still gets through.
+          idempotencyKey: `prodplan-reorder:${evaluatedOn}:${verdicts.length}:${worstCover}`,
+          origin: { eventType: "production_reorder_alarm", module: "production_planning" },
+          templateKey: "production_planning_reorder",
+        },
+        sender: "templated",
+      },
+      productionAlarmEmailOptions("reorder", evaluatedOn),
+    ),
+  );
 
-  if (sent.skipped) {
+  if (email.state !== "sent") {
     await stampEvaluated(evaluatedOn, null);
+    if (email.state === "queued") {
+      logWarning("Production planner reorder email did not leave and is waiting to be sent again", {
+        labels: { event: "prodplan_reorder_email_queued", job: "production-planning-reorder", reason: email.reason },
+      });
+    }
     return {
       ...base,
       alarms: verdicts.length,
-      emailSkippedReason: sent.reason ?? "The email was not sent.",
+      emailQueued: email.state === "queued",
+      emailSkippedReason: email.reason,
       recorded,
       warnings,
     };
