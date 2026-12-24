@@ -453,6 +453,16 @@ export async function isVacationAwaitingOverdue(access: AccessContext): Promise<
   }
 }
 
+/** One leave request past its waiting limit on the viewer's own turn: who, what, and how many working days it has waited. */
+export type OverdueLeaveRequest = {
+  durationDays: number;
+  employeeHrId: string;
+  employeeName: string;
+  id: string;
+  typeLabel: string;
+  waitingDays: number;
+};
+
 /**
  * Badge count + overdue flag derived from ONE getVacationApprovalsForResponder fetch.
  * countVacationAwaiting and isVacationAwaitingOverdue each fetch the full responder
@@ -471,16 +481,27 @@ export async function isVacationAwaitingOverdue(access: AccessContext): Promise<
  */
 export async function getVacationAwaitingBadge(
   access: AccessContext,
-): Promise<{ count: number; overdue: boolean; overdueCount: number; available: boolean }> {
+): Promise<{ count: number; overdue: boolean; overdueCount: number; overdueRequests: OverdueLeaveRequest[]; available: boolean }> {
   try {
     const awaiting = await getVacationAwaitingForBadge(access);
     // `overdueCount` is additive, for the executive landing's URGENT row (owner, 27 Nov 2026: every
     // approval number counts only the viewer's own turn). The badge itself still reads `overdue`.
-    const overdueCount = awaiting.filter((row) => slaTone(row.slaAgeDays, APPROVALS_SLA_THRESHOLDS.leave) === "overdue").length;
+    const overdueRows = awaiting.filter((row) => slaTone(row.slaAgeDays, APPROVALS_SLA_THRESHOLDS.leave) === "overdue");
+    const overdueCount = overdueRows.length;
     return {
       count: awaiting.length,
       overdue: overdueCount > 0,
       overdueCount,
+      overdueRequests: overdueRows
+        .map((row) => ({
+          durationDays: row.durationDays,
+          employeeHrId: row.employeeHrId,
+          employeeName: row.employeeName,
+          id: row.id,
+          typeLabel: vacationTypeLabel(row.vacationType),
+          waitingDays: row.slaAgeDays,
+        }))
+        .sort((left, right) => right.waitingDays - left.waitingDays),
       available: true,
     };
   } catch (error) {
@@ -488,7 +509,7 @@ export async function getVacationAwaitingBadge(
       labels: { event: "approvals_hub_vacation_awaiting_badge_failed", hrId: access.hrId, role: access.role, scope: access.scope },
       error,
     });
-    return { count: 0, overdue: false, overdueCount: 0, available: false };
+    return { count: 0, overdue: false, overdueCount: 0, overdueRequests: [], available: false };
   }
 }
 

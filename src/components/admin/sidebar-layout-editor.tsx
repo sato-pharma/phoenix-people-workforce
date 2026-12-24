@@ -818,7 +818,7 @@ export function SidebarLayoutEditor({
             {status.text}
           </span>
         ) : null}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {/* Super Admin only, and hidden rather than disabled for everyone else — there is nothing
               useful a non-admin could do with a greyed-out company-wide control. The gate that
               matters is server-side in /api/navigation/company-layout; this is only the UX half. */}

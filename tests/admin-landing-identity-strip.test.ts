@@ -113,17 +113,17 @@ export function runAdminLandingIdentityStripTests() {
       "his instruction belongs here beside the entry.",
   );
 
-  // ── 2. /admin passes welcome={null}, which is what keeps it to ONE identity ─
+  // ── 2. /admin carries ONE identity ──────────────────────────────────────────
   //
-  // `CeoCommandCenter` draws the band whenever `welcome` is non-null. /admin renders that same
-  // component AND its own strip, so a profile passed there would stack two identities on one page
-  // — the defect tests/workspace-single-hero.test.ts exists for, reached by a different route.
+  // Until 24 Dec 2026 /admin mounted `CeoCommandCenter` under its own strip and had to pass
+  // `welcome={null}` to keep the band out. It is a page of its own now, so the rule is simpler: it
+  // mounts no board that can draw a second identity.
   const adminOverview = codeOnly(readFileSync("src/components/admin/system-admin-overview.tsx", "utf8"));
-  assert.match(
+  assert.doesNotMatch(
     adminOverview,
-    /welcome=\{null\}/,
-    "/admin must pass welcome={null} to CeoCommandCenter. It carries the thin strip itself, so a " +
-      "profile here would draw a band underneath it — two identities on the Super Admin's page.",
+    /<CeoCommandCenter\b/,
+    "/admin must not mount the CEO's board: it draws the band whenever it is given a profile, which would be a " +
+      "second identity under the strip.",
   );
 
   // ── 3. every band call site actually supplies a subject ─────────────────────

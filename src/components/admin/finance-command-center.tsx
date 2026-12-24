@@ -607,7 +607,7 @@ function PayrollCycle({ view }: { view: FinanceCommandCenterView }) {
  * Overview counts the identical set - two surfaces quoting a different "waiting" number for the
  * same backlog is how a queue gets argued about instead of worked.
  */
-function financeActionTotal(data: FinanceCommandCenterData) {
+export function financeActionTotal(data: FinanceCommandCenterData) {
   return (
     data.directOrders.awaitingCount +
     data.marketing.awaitingMyStep +
