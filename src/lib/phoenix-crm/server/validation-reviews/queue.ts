@@ -43,7 +43,7 @@ export async function loadValidationReviews(
   options: {
     /**
      * Every decision ever made, not only the recent ones (owner, 2026-10-26: "view only approved by me or
-     * only by khaled bedair"). 🔴 THE 14-DAY WINDOW WOULD HAVE HIDDEN 86 OF HIS 480 DECISIONS, so a
+     * only by [A-2]"). 🔴 THE 14-DAY WINDOW WOULD HAVE HIDDEN 86 OF HIS 480 DECISIONS, so a
      * "Decided by" filter on the recent read alone answers a smaller number than the one he was told. The
      * Super Admin's page asks for it (772 decisions in all, 2026-10-26); each row says whether it is
      * `recent`, and the board shows the others only while `needsOlderDecisions` says so.

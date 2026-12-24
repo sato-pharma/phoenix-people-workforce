@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 /**
  * The Production Planner in the employee portal, which is where its MAIN USER opens it.
  *
- * Dr. Sahar Khalil holds `Manager` and Reham Elwiy holds `Employee`. Both are portal-shell roles,
+ * AB holds `Manager` and OF-0004 holds `Employee`. Both are portal-shell roles,
  * so app/(admin)/layout.tsx would redirect either of them out of the admin twin before it ran —
  * this page is not a secondary surface, it is the primary one.
  *

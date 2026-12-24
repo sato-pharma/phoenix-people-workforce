@@ -215,7 +215,7 @@ function buildReadMe(workbook: ExcelJS.Workbook): void {
     ],
     [
       "Why this matters — your own example",
-      "Batool Rafiq carries 113 doctors, 16 accounts and 58 pharmacies. Counted together she reads "
+      "CN-0002 carries 113 doctors, 16 accounts and 58 pharmacies. Counted together she reads "
         + "65% covered and looks like she is failing. On the list every rep is judged on she is at "
         + "92%. Splitting the two reports is what stops a strong rep reading as a weak one.",
     ],

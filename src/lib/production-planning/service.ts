@@ -1816,7 +1816,7 @@ export async function getProductionPlanningWorkspace(
 
 /**
  * The selected product's stock entries, newest first, each saying whether it can be reversed and,
- * when it cannot, why — the list Dr. Sahar asked for so a wrong entry can be put right from the
+ * when it cannot, why — the list AB asked for so a wrong entry can be put right from the
  * screen (owner, 2026-11-24). Only the product's own factory and Sato's stores, like the stock table.
  */
 const STOCK_ENTRIES_SHOWN = 150;
@@ -2061,7 +2061,7 @@ export async function getProductionHistory(
 // ── Writes ─────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * 🔴 A balance or a production cannot be dated after today (owner, 2026-11-24). Dr. Sahar's three
+ * 🔴 A balance or a production cannot be dated after today (owner, 2026-11-24). AB's three
  * deliveries typed on 12 October were stored as 10 November — the date box reads month/day — and
  * nothing refused them. `isAfterToday` is the pure half; this is where every writer asks it.
  */
@@ -2673,7 +2673,7 @@ export async function disposeStock(access: AccessContext, body: Record<string, u
  */
 /**
  * Reverse ONE wrong stock entry: a new row puts its lot back to the balance it held before it
- * (owner, 2026-11-24 — Dr. Sahar: how can a wrong entry be put right without a database write).
+ * (owner, 2026-11-24 — AB: how can a wrong entry be put right without a database write).
  * Append-only like every stock write; the wrong entry stays in the list, and so does its reversal.
  * `stockReversal` decides, over the entry's lot and every row written in the same insert.
  */

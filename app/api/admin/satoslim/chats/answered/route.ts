@@ -18,7 +18,7 @@ const CHAT_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /**
  * "Answered" on the Satoslim WhatsApp chats page: { chatId, through }. `through` is the buyer's last message the page
  * showed, or null to take the mark back. The page's own two people only (canViewSatoslimChats: the Super Admin and
- * Ahmed Amin). It records that a person replied from the team's phone; it sends nothing to anyone.
+ * OF-0001). It records that a person replied from the team's phone; it sends nothing to anyone.
  */
 export async function POST(request: Request) {
   try {

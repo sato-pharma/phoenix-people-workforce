@@ -1,7 +1,7 @@
 // Satoslim order-confirmation bot — telling the team a buyer needs a person (owner, 7 Dec 2026: "phone call or
 // whatsapp this number 01050277042", then "Both": the buyer is given the number, and the bot alerts it).
 //
-// One WhatsApp template to the Satoslim team's line (SATOSLIM_TEAM_WA_ID; Ahmed Amin is the one responsible for these
+// One WhatsApp template to the Satoslim team's line (SATOSLIM_TEAM_WA_ID; OF-0001 is the one responsible for these
 // buyers) carrying the ORDER NUMBER and the BUYER'S OWN WORDS — never the buyer's name, phone or address: he finds
 // those in the orders export on Phoenix.
 //

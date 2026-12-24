@@ -1001,7 +1001,7 @@ const HAND_MODULES = [
     tables: [],
   },
   // 🔴 SPLIT AT BIRTH, 2026-12-13: Managers' plans — the sales, product and training managers' approved weeks side by side and the Conflict
-  // Request (Hossam Reda's "Plan alignment") — kept out of `phoenix-crm-manager-plan`, whose pointer sits at its margin.
+  // Request (A-9's "Plan alignment") — kept out of `phoenix-crm-manager-plan`, whose pointer sits at its margin.
   // Its server file and screen still match that module's globs, so a file here loads the pair.
   {
     id: "phoenix-crm-manager-plan-sharing",
@@ -1714,7 +1714,7 @@ const HAND_MODULES = [
     keywords: ["edit customer", "edit the customer", "add pharmacy to customer", "remove pharmacy from customer", "find before create", "duplicate customer on save", "saved twice"],
     tables: [],
   },
-  // Dr. Rasha's two sheets (owner, 2026-11-10), their own module rather than more globs on `marketing`,
+  // A-8's two sheets (owner, 2026-11-10), their own module rather than more globs on `marketing`,
   // whose pointer sits near its 4,000-byte margin. The migration and tests also match `marketing`'s
   // own globs, so those files load the pair.
   {

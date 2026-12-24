@@ -660,7 +660,7 @@ const SHEET_ACTOR_HR_ID = "B-10";
  *
  * MEASURED. The 2026-09-06 apply deactivated 8 code rows on the owner's answers. All 8 answers were
  * correct and stay applied. But 5 validated customer links pointed at those rows, and two customers
- * — احمد السقا (B-119 Saad Salama) and هبه حبيب (B-154 Nermeen Salah) — were left with ZERO
+ * — احمد السقا (B-119) and هبه حبيب (B-154) — were left with ZERO
  * selectable targets. Both District Sales Managers then sat in front of a complete request form with
  * a dead Save button reading "Select a target pharmacy" and an empty list to select from. Neither
  * could have fixed it; nothing told either of them, or us. One of them re-registered her shop as a

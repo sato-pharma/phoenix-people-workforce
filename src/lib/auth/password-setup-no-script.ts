@@ -6,7 +6,7 @@ import { SIGN_IN_AFTER_SETUP_PARAM, SIGN_IN_AFTER_SETUP_VALUE } from "./temporar
  *
  * Measured on production that day: Next.js's own client runtime, shipped on every page, contains a class
  * static block (`static{this.contextType=…}`), which Safari before 16.4 cannot parse. On an iPhone held at
- * iOS 15 (Ghoneim Mohamed, PD-0035, iOS 15.8) every page therefore renders but never hydrates. The sign-in
+ * iOS 15 (PD-0035, PD-0035, iOS 15.8) every page therefore renders but never hydrates. The sign-in
  * form already posted natively (app/api/auth/login, responseMode "redirect"), so the temporary password
  * worked and sent him to /password-setup — whose form had only a script submit handler and no action. A
  * press reloaded the same screen with nothing saved, four times, and then he tried the password he thought

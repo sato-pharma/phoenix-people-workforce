@@ -1730,7 +1730,7 @@ export async function getPlanApprovalsForResponder(access: AccessContext): Promi
       upcoming.push({ ...base, stage: "manager" });
       continue;
     }
-    // The second approver of the DMs reporting to Hany Saad sees each plan still with that manager
+    // The second approver of the DMs reporting to PD-0001 sees each plan still with that manager
     // as "coming to you" — the CEO has no turn on these plans, so this is the one place it is theirs.
     if (status === "submitted" && isSecondApproverForManager(hrId, managerHrId) && isDistrictManagerPlanTitle(String(raw.employee_job_title ?? ""))) {
       upcoming.push({ ...base, stage: "manager" });
@@ -2359,7 +2359,7 @@ export async function getPlanApprovalDetail(access: AccessContext, id: string): 
   const isSuperAdmin = access.role === "Super Admin" || access.scope === "system";
   const isCeo = access.role === "CEO";
   const isAssignedManager = isViewer(managerHrId, hrId);
-  // The second approver of the DMs reporting to Hany Saad opens every plan of theirs, at any
+  // The second approver of the DMs reporting to PD-0001 opens every plan of theirs, at any
   // status and period — the history he was asked to be able to read (owner 2026-09-20).
   const isSecondApprover = isSecondApproverForManager(hrId, managerHrId);
   if (!isSuperAdmin && !own && !isAssignedManager && !isCeo && !isSecondApprover) return emptyPlanDetail(id);
@@ -2730,7 +2730,7 @@ export type PlanWorkspaceData = {
 
 function planStageStatusLabel(stage: PlanApprovalStage, viewerIsCeo = true): string {
   if (stage === "manager") return "Needs manager review";
-  // The second approver of the DMs reporting to Hany Saad holds this stage, not the CEO.
+  // The second approver of the DMs reporting to PD-0001 holds this stage, not the CEO.
   if (stage === "ceo") return viewerIsCeo ? "Needs CEO approval" : "Needs your approval";
   if (stage === "edit_request") return "Edit request — decide";
   if (stage === "list_removal") return "Customer removal — decide";

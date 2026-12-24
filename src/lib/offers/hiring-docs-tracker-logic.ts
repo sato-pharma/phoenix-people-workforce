@@ -361,7 +361,7 @@ export function trackerDay(key: string | null): string | null {
 }
 
 /**
- * A name typed all in capitals or all in small letters ("OMAR ANWAR", "mina shehata") is greeted with
+ * A name typed all in capitals or all in small letters ("the owner", "mina shehata") is greeted with
  * capitals on each word; a name typed with care ("Dr Mahmoud", "McAdam") is left exactly as typed.
  */
 export function politeName(name: string): string {

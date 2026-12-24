@@ -11,7 +11,7 @@ import type { ExplainReasonCode } from "@/lib/dispute-center/explain-reasons.ts"
 
 /**
  * The reasons whose words can name visits. Training and Meeting name the trainer or the colleague in the
- * room ("Dr. Hossam and Dr. Salma can also confirm the Learning Journey training"), never a visit.
+ * room ("Dr. A and Dr. B can also confirm the Learning Journey training"), never a visit.
  */
 export const NAMED_VISIT_REASONS: ReadonlySet<ExplainReasonCode> = new Set<ExplainReasonCode>(["other", "double_visit"]);
 

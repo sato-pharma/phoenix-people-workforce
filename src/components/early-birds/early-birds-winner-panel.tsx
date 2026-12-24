@@ -128,7 +128,7 @@ export function EarlyBirdsWinnerPanel({
 
         <div className="min-w-0 flex-1">
           {/* The largest type on the board, holding the longest string on it. At 375px
-              "Hana Abdelaziz Samir Abdelaziz Ghoniem" is ~2.5 screens wide at 20px/900 — it wraps. */}
+              "B-110 Ghoniem" is ~2.5 screens wide at 20px/900 — it wraps. */}
           <p className="break-words text-xl font-black leading-tight text-slate-900" dir="auto">
             {winner.employeeName}
           </p>

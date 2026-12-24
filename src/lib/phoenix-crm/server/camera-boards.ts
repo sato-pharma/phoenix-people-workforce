@@ -2,7 +2,7 @@
  * Phoenix CRM — timetable boards a rep sent from the Phoenix Camera, and the doctors on them.
  *
  * Owner, 22 Dec 2026, on three photos of one hospital's boards sent with no location: "validate those for
- * Hagar Abdelmejid CNS line and remove them then from camera reviews". Camera reviews cannot approve such a
+ * [one rep,] CNS line and remove them then from camera reviews". Camera reviews cannot approve such a
  * photo, rightly: with no location it is nobody's place. But the hospital was already an approved building,
  * and a building's timetable takes more photos. So the board goes on the building's timetable, the doctor is
  * seated there by `seatWaitingCustomersInVenue`, and the owner's own word confirms the ones the reader could

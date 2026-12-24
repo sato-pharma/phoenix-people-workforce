@@ -19,7 +19,7 @@
  * "donot show no crm region from the address get the brick area and region … any data anywhere depending
  * on data from ireports must shift to pulling its data from phoenix crm". A doctor a rep added in Phoenix
  * CRM has no iReports360 contact, so the list used to file every one of them under "No CRM region
- * recorded" (Shahd's 122 doctors on 2026-10-31, all of them). Phoenix CRM already knows where each one is:
+ * recorded" (PD-0026's 122 doctors on 2026-10-31, all of them). Phoenix CRM already knows where each one is:
  *
  *   - a validated doctor's place was filed in a brick when it was captured (`phoenix_crm_places.brick_id`,
  *     the same place the KPIs count him under);

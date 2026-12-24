@@ -45,7 +45,7 @@ function row(overrides: Partial<Row>): Row {
     hr_id: "B-155",
     imported_payroll_batch_id: null,
     imported_to_payroll_at: null,
-    specialist: "Ahmed Sharaf",
+    specialist: "Akram Shokry",
     trip_id: "T-1001",
     ...overrides,
   };
@@ -178,10 +178,10 @@ export async function runOutstationWorkflowReportDeleteGuardTests() {
 
   const many = describeWorkflowExpenseReportRefusal(
     "replaced",
-    ["Diaa Hayam Fikry Merna Bassem", "Ahmed Sharaf", " Diaa Hayam Fikry Merna Bassem ", ""],
+    ["Diaa Hayam Fikry Merna Bassem", "Akram Shokry", " Diaa Hayam Fikry Merna Bassem ", ""],
     3,
   );
-  assert.match(many, /3 outstation trips submitted in the Phoenix app by Ahmed Sharaf and Diaa Hayam Fikry Merna Bassem,/);
+  assert.match(many, /3 outstation trips submitted in the Phoenix app by Akram Shokry and Diaa Hayam Fikry Merna Bassem,/);
   assert.match(many, /cannot be replaced here: replacing it would take those trips out of payroll/);
   assert.equal(many.split("Diaa Hayam Fikry Merna Bassem").length - 1, 1, "each person once");
 

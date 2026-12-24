@@ -34,7 +34,7 @@ const read = (relative: string) => readFileSync(new URL(`../${relative}`, import
 
 const ahmed: PrivateCalendarEmployeeOption = {
   departmentName: "Marketing",
-  fullName: "Ahmed Sharaf",
+  fullName: "Akram Shokry",
   hrId: "B-155",
   jobTitle: "Product Manager",
   lineName: "Pedia",

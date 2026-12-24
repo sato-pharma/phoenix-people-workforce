@@ -2,7 +2,7 @@
  * Phoenix CRM — the Add visit picker's search, with no I/O, so the browser runs it on every keystroke and
  * a test can call it.
  *
- * 26 Nov 2026 (owner, on محمد علي عبدالسلام, Pedia Cairo East 2): on 24 Nov he was on Hagar Abu zeid's
+ * 26 Nov 2026 (owner, on محمد علي عبدالسلام, Pedia Cairo East 2): on 24 Nov he was on PD-0036 zeid's
  * approved plan for that very day. "Out of plan" is her list WITHOUT today's plan (owner, 2026-09-29), so
  * searching it for him found nothing, and she saved him a second time to log the visit. The picker's
  * search was also a bare `toLowerCase().includes`, so علي / على and عبدالسلام / عبد السلام missed each

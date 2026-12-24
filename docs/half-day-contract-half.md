@@ -1,6 +1,6 @@
 # A half the contract does not cover was never owed
 
-**Owner, 2026-10-12, 21:3x Cairo:** *"ahmed farag is part time he works pm only"*.
+**Owner, 2026-10-12, 21:3x Cairo:** *"[AI-0020] is part time he works pm only"*.
 
 He said it while reading the first run of the October half-day trace report, which had just listed
 five of AI-0020's afternoons among its findings — each one as a morning he had failed to record.

@@ -12,8 +12,7 @@
  *
  * MEASURED, not hypothetical. The 2026-09-06 apply of the marketing-pharmacy-code-decisions sheet
  * deactivated 8 code rows on the owner's answers. Every answer was right and all 8 stay applied.
- * But 5 validated customer links pointed at those rows, and two customers — احمد السقا (B-119 Saad
- * Salama) and هبه حبيب (B-154 Nermeen Salah) — were left with ZERO selectable targets. Both
+ * But 5 validated customer links pointed at those rows, and two customers — احمد السقا (B-119) and هبه حبيب (B-154) — were left with ZERO selectable targets. Both
  * District Sales Managers then sat in front of a complete request form with a dead Save button
  * reading "Select a target pharmacy" over an empty list. Neither could have fixed it from the form,
  * and nothing told either of them or us. One re-registered her shop as a duplicate venue the next

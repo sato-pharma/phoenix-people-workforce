@@ -113,7 +113,7 @@ function normalizePeriods(requested: string | string[] | null | undefined): stri
  * Business Review, the incentive tab and /sales/rankings all print (owner, 2026-10-25: "perfectly
  * matching with the monthly closings"). Until 2026-11-17 it divided only the sales sitting on a key
  * WITH a target, which dropped a sale whose own area carries none: CNS Qena 2 shares one target with
- * Qena 1 (owner, 2026-10-13), so Amgad Ibrahim's Upper Egypt district read 83.23% on his National Sales
+ * Qena 1 (owner, 2026-10-13), so B-118's Upper Egypt district read 83.23% on his National Sales
  * Manager's landing for July–October 2026 against 91.35% on the Business Review and the closing —
  * 732,613 EGP of Qena 2 sales left out, on the wrong side of the 90% payout line.
  */

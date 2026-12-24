@@ -9,7 +9,7 @@
  *     week … here comes the role of the AI … he asks the super admin … gave me the days as MCQ … never
  *     automatic"). A line's Training day — {@link LINE_TRAINING_MIN_PEOPLE}+ of its people logged Training
  *     in Phoenix CRM — is only a QUESTION (`day-record-questions.ts`): "Pedia was in training on these
- *     days — was Dr. Rasha with them?", each day a tick. A ticked day is a `confirmed` record
+ *     days — was A-8 with them?", each day a tick. A ticked day is a `confirmed` record
  *     (`origin = line_training`); an unticked one `declined`, so it is never asked again.
  *   - **Conference: ask the rep.** A rep logging a whole-day Conference names who from the line was with
  *     him; each named person gets a `pending` record (`origin = rep_named`) that covers nothing until

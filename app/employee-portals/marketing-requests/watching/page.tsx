@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Watched Products — every marketing request, past and present, for the products the viewer follows
- * by name (owner, 2026-11-19, for Ahmed SharafEldeen: Guamusin and Ivyronc).
+ * by name (owner, 2026-11-19, for B-155: Guamusin and Ivyronc).
  *
  * 🔴 THE GATE IS THE NAMED LIST, NOT `canAccess`: a watcher holds no marketing permission beyond his
  * role's, and granting one to Product Managers would open every line's requests to all of them.

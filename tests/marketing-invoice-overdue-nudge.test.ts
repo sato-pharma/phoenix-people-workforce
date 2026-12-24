@@ -143,7 +143,7 @@ export async function runMarketingInvoiceOverdueNudgeTests() {
     invoice({ daysOverdue: 3, requestId: "a" }),
     invoice({ daysOverdue: 18, requestId: "b" }),
     invoice({ daysOverdue: 9, requestId: "c", requesterHrId: "b-184" }),
-    invoice({ daysOverdue: 1, requestId: "d", requesterHrId: "A-10", requesterName: "Nahed" }),
+    invoice({ daysOverdue: 1, requestId: "d", requesterHrId: "A-10", requesterName: "Nagwa" }),
   ]);
   assert.equal(grouped.length, 2, "B-184 and b-184 are one person — an exact-case key would have made two");
   const sahar = grouped.find((entry) => entry.hrId.toUpperCase() === "B-184");

@@ -2,8 +2,8 @@
  * TEST ACCOUNTS — a login that lives inside a real employee's portal and never writes as her.
  *
  * Owner, 2026-09-27: "I choose this test employee and I choose his test manager … he really works as
- * if he is Aya Ibrahim, with her data, with her account, with her everything … but if I submit a visit
- * in Phoenix CRM by the test employee, it goes into his test data, not Aya Ibrahim's data … he will
+ * if he is B-7, with her data, with her account, with her everything … but if I submit a visit
+ * in Phoenix CRM by the test employee, it goes into his test data, not B-7's data … he will
  * always be in the employee portal, not the admin shell". So:
  *
  *   - A test account is an `app_auth_users` row with `is_test_persona = true`, its own login id

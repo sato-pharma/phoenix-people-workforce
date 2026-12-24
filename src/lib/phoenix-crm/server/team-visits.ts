@@ -20,7 +20,7 @@ import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 /**
- * Visits — Yesterday and Today: the Regional Sales Manager's team report (owner, 2026-11-08, Dr. Hany Saad's
+ * Visits — Yesterday and Today: the Regional Sales Manager's team report (owner, 2026-11-08, PD-0001's
  * second need: "a report with the number of yesterday's visits and the times they were entered, and today's
  * visits and the times they were entered").
  *
@@ -129,7 +129,7 @@ export type TeamVisitDistrict = {
 export type TeamVisitManagerDay = {
   /** "Double visit day" · "Single visit day" · "Admin day" · "Double and single" · "Single and admin" · "Nothing planned" · "Plan could not be read". */
   headline: string;
-  /** "AM · Double with Momen Fathy · Smouha" · "PM · Single in Sidi Gaber". */
+  /** "AM · Double with PD-0005 · Smouha" · "PM · Single in Sidi Gaber". */
   halves: string[];
   /** His week's status when it is not sent yet ("Draft", "Not started"); null once sent. */
   unsent: string | null;

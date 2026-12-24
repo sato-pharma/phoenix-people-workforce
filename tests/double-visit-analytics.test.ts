@@ -335,7 +335,7 @@ export function runDoubleVisitAnalyticsTests() {
     employee({ fullName: "MR 3", hrId: "M-3", managerHrId: "B-10" }),
     employee({ fullName: "MR 4", hrId: "M-4", managerHrId: "B-10" }),
     employee({ fullName: "MR 5", hrId: "M-5", managerHrId: "B-10" }),
-    employee({ fullName: "Nahed", hrId: "A-10", jobTitle: "Product Manager", positionTitle: "Product Manager" }),
+    employee({ fullName: "Nagwa", hrId: "A-10", jobTitle: "Product Manager", positionTitle: "Product Manager" }),
   ];
   const dsmRows = asRows([
     dvRow({ date: "2026-06-01", dvHrId: "B-10", period: "AM", visit: 2, visitedHrId: "M-1" }),
@@ -394,7 +394,7 @@ export function runDoubleVisitAnalyticsTests() {
   assert.equal(dsm!.firstDvDate, "2026-06-01");
   assert.equal(dsm!.lastDvDate, "2026-06-04");
   assert.ok(dsm!.effectivenessScore != null, "effectiveness score is computed when coverage is known");
-  const pmSummary = dsmSummaries.find((s) => s.managerName === "Nahed");
+  const pmSummary = dsmSummaries.find((s) => s.managerName === "Nagwa");
   assert.ok(pmSummary, "PM summary present");
   assert.equal(pmSummary!.roleCode, "PM");
   assert.equal(pmSummary!.teamMrCount, null, "PM has no org-team denominator");

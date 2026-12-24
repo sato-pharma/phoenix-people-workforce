@@ -4,7 +4,7 @@
  * Owner, 2026-10-17: "Now do the same for the product managers and the national sales managers and the
  * regional manager." A district, regional or national sales manager is found on the organogram; a product
  * manager sits on none, so the people who plan as one are read here — every current holder of the Product
- * Manager or Group Product Manager role ("Rasha and Ahmed", "Both of them") with the manager his HR record
+ * Manager or Group Product Manager role ("A-8 and Ahmed", "Both of them") with the manager his HR record
  * names, the person who reads his week and approves it first.
  *
  * 🔴 CURRENT EMPLOYEES ONLY. `app_auth_users.is_active` lags the HR record (a resigned product manager's
@@ -157,7 +157,7 @@ export async function loadProductManagerRoster(): Promise<ProductManagerPlanner[
     }));
 }
 
-/** Every Training Manager who plans a week here (Salma Labib, 2026-10-24), under the same fifteen-minute limit. */
+/** Every Training Manager who plans a week here (OF-0006, 2026-10-24), under the same fifteen-minute limit. */
 export async function loadTrainingManagerRoster(): Promise<ProductManagerPlanner[]> {
   return rosterWithinLimit("training-managers", cachedTrainingManagerRoster, readTrainingManagerRoster, (error) =>
     logWarning("Phoenix CRM could not read the Training Manager who plans a week", {

@@ -15,7 +15,7 @@ import { MissingTicketCard, type MissingTicketRequest } from "@/components/outst
  * and the Expense Dashboard (owner, 2026-10-22: "in every step, show him what should he do in this
  * step and the next").
  *
- * WHY IT LEADS THE PAGE. Osama Mohamed El-said took his arrival photo in Assiut on Submit Expense,
+ * WHY IT LEADS THE PAGE. PD-0014-said took his arrival photo in Assiut on Submit Expense,
  * and when the trip ended he came back to the same screen for the departure photo and found nothing
  * there: its card lived only on the Expense Dashboard and inside a collapsed row of Expense
  * Submissions. Whatever is owed now sits on top of the screen people actually return to.

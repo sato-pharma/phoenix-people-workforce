@@ -2970,7 +2970,7 @@ export async function balanceSettledDaysInPeriod(input: {
 const IN_FLIGHT_VACATION_STATUSES = ["needs_assignment", "pending_manager", "pending_hr"] as const;
 
 /**
- * 🔒 ONE PERSON, ONE LIVE REQUEST PER DAY (owner, 2026-11-17, from the Ragaa audit). A request whose
+ * 🔒 ONE PERSON, ONE LIVE REQUEST PER DAY (owner, 2026-11-17, from the B-107 audit). A request whose
  * dates touch the same person's own in-flight or approved request is REFUSED, never merely warned
  * about. Two live requests on the same days are each priced on their own at approval, so the days
  * are counted twice and whichever is approved first takes the whole paid balance: VAC-0647 (3 Oct to

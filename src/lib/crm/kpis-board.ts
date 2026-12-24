@@ -900,9 +900,8 @@ export function joinKpiRows(input: {
   /**
    * Every rep the board must show even with no visit and no planned doctor yet (owner, 2026-11-09:
    * "y are not pulling data of these reports from phoenix crm"). The board was built only from the
-   * reps whose rows the doors returned, so a rep with nothing yet was simply absent: Hany Saad's
-   * Coverage read "9 of 9 medical reps in your reach" against 13 on his Phoenix CRM seats, and Sahar El
-   * Gallad's whole district (three November hires) was missing from the manager rows. A rep named here
+   * reps whose rows the doors returned, so a rep with nothing yet was simply absent: PD-0001's
+   * Coverage read "9 of 9 medical reps in your reach" against 13 on his Phoenix CRM seats, and PD-0028's whole district (three November hires) was missing from the manager rows. A rep named here
    * with no row gets a blank one, keyed by hr id as a post-cutover hire is, and the scope filter below
    * still decides — the roster can never widen what the viewer sees. Optional so the join stays testable.
    */
@@ -1192,8 +1191,7 @@ export function stampKpiJustStarted(
 }
 
 /**
- * Takes the morning visit off every rep contracted for afternoons only (owner, 2026-12-17: "leave Ahmed
- * Farag and Mohamed Gamal out of the morning visit KPI"). Run AFTER both rules have scored the row, since
+ * Takes the morning visit off every rep contracted for afternoons only (owner, 2026-12-17: "leave AI-0020 and CN-0017 out of the morning visit KPI"). Run AFTER both rules have scored the row, since
  * the Phoenix restamp writes the AM figures again, and BEFORE the manager rows, facets, filters, podium
  * and totals, so not one of them holds him to 2 a day. `pmOnly` is keyed in `normalizeHrIdForAccess` form.
  */

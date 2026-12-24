@@ -65,7 +65,7 @@ export type AreaManagerInput = { areaCode: string; lineName: string; manager: st
  * The sales lines, in the order their manager columns appear.
  *
  * A SHOP DOES NOT HAVE ONE DISTRICT MANAGER — it has one per line, and they are different people.
- * The pharmacy in Minia 1 is Nosiba's on Anti Infective, Amgad's on CNS and Yehya's on Pedia. One
+ * The pharmacy in Minia 1 is B-1's on Anti Infective, B-118's on CNS and B-23's on Pedia. One
  * "District manager" column would therefore have to pick a winner, and every reader would assume
  * the wrong one. Hence three columns.
  *

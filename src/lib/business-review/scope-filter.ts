@@ -4,7 +4,7 @@
 // could not reach it: "I want everyone to be able to export as he is filtered or as his scope. For
 // example, if a district manager wants to export for only one area, he can filter on the area and
 // export, or export for his total region. He can do this. Super Admin, for example, wants to export
-// CNS line only, or Pedia line only for the region of Dr. Hany Saad only. All of this must be
+// CNS line only, or Pedia line only for the region of PD-0001 only. All of this must be
 // applicable."
 //
 // So the pack stops having FIXED levels and follows the viewer's own filter — company, line,

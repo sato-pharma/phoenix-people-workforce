@@ -17,7 +17,7 @@ import { resolveMarketingRequestDestination } from "@/lib/marketing-requests/not
 // to answer it. The change that finally made the link land ON the request removed the recipient's
 // only one-click route to ACT on it, and did so for every historical link at once.
 //
-// Found live on 2026-08-19. MKT-REQ-20260818-8C628BF4 (EGP 3,000, Nahed Hattab) cleared Marketing
+// Found live on 2026-08-19. MKT-REQ-20260818-8C628BF4 (EGP 3,000, A-10) cleared Marketing
 // Review at 15:53 Cairo and opened `ceo_approval`. The CEO was notified within the second on
 // in-app, email and push — all three `sent`, all three carrying that same URL — and every one of
 // them opened a page with no decision control on it. His rung was even tagged "You" on the chain.

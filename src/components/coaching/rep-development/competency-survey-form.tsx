@@ -1,6 +1,6 @@
 "use client";
 
-// THE MR COMPETENCY SURVEY — Salma Labib's paper of the same name, the Training Needs Analysis
+// THE MR COMPETENCY SURVEY — OF-0006's paper of the same name, the Training Needs Analysis
 // (owner, 9 Dec 2026). The Medical Rep rates himself on the twenty-one competencies, his District
 // Manager rates him on his own, and neither reads the other's column until both are handed in: the
 // paper's "before looking at the self-rating", kept by the service, which sends a hidden column to

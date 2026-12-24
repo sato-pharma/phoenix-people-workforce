@@ -46,7 +46,7 @@ export type ResolveMarketingRoiScopeOptions = {
 };
 
 /**
- * The one role that runs the REGION route (owner, 2026-11-08, Dr. Hany Saad's eighth need: "tracking the ROI of
+ * The one role that runs the REGION route (owner, 2026-11-08, PD-0001's eighth need: "tracking the ROI of
  * the requests related to his region"). It is the Medical Rep's territory route, widened from the rep's own area
  * to every area an ACTIVE employee under him stands on, and held to his own line exactly as the rep's is.
  */
@@ -54,7 +54,7 @@ const REGION_ROUTE_ROLE = "Regional Manager" as const;
 
 /**
  * Who runs the region route: the Regional Manager over the region, and a District Manager over the areas of the
- * reps under them (owner, 2026-11-09: "all shortcuts we built for Hany, build it for all district managers, but
+ * reps under them (owner, 2026-11-09: "all shortcuts we built for PD-0001, build it for all district managers, but
  * every one based on his scope"). Same two halves, same line hold — only the chain it walks is shorter.
  */
 const TEAM_AREA_ROUTE_ROLES: ReadonlySet<string> = new Set<string>([REGION_ROUTE_ROLE, "District Manager"]);

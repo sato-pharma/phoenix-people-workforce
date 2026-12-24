@@ -86,7 +86,7 @@ export function isBenignClientDisconnect(error: unknown): boolean {
  * at a route's catch, so only the exact pair is matched — code AND message.
  *
  * Measured on production 2026-11-27: 23 of the 25 "Phoenix CRM request failed" rows of the week
- * before were this mark, among them two of Gehad Alaa El Din's plan saves at 03:39 and 03:41 Cairo
+ * before were this mark, among them two of B-166's plan saves at 03:39 and 03:41 Cairo
  * while her automatic saves around them landed and she sent the week at 03:49. Nobody was refused
  * anything: the phone that would have read the answer was already gone.
  */

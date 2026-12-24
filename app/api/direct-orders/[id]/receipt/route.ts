@@ -31,7 +31,7 @@ export const dynamic = "force-dynamic";
  *
  * `{ action: "ask_without_receipt", reason }` — Finance asks the CEO to let the order stand without a
  * receipt; `{ action: "decide_without_receipt", decision: "approve" | "refuse", note }` — the CEO alone
- * decides (owner, 27 Nov 2026: making an order without a receipt is Dr Anwar's authority only).
+ * decides (owner, 27 Nov 2026: making an order without a receipt is the CEO's authority only).
  *
  * `{ action: "decide_hand_entry", entryId, decision: "approve" | "reject", note }` — an original typed by hand
  * (its QR not read in the photo) is reviewed: Finance reviews a manager's, the Super Admin reviews Finance's

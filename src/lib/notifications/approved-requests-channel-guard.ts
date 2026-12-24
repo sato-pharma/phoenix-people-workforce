@@ -1,5 +1,5 @@
 // The "Approved requests" email (owner, 2026-11-08): the Marketing Manager sends ONE shared email from
-// CEO Approvals (To: Finance, Cc: the requesters, their managers, Dr Anwar and Omar Anwar), and each of
+// CEO Approvals (To: Finance, Cc: the requesters, their managers, the CEO and the owner), and each of
 // those people also gets the same notice in the app and on Telegram.
 //
 // The Telegram-failure fallback re-sends a failed Telegram notice as ["email", "in_app", "push"]. For

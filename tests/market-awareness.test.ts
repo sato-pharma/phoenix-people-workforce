@@ -51,11 +51,11 @@ import {
 //   AA    the CEO    CEO                     (no manager)
 //   A-9   A-9           Marketing Manager       -> AA
 //   A-8   A-8            Group Product Manager   -> A-9
-//   A-10  Nahed            Product Manager         -> A-9      <- reports to the MARKETING MANAGER
-//   B-155 Ahmed Sharaf     Product Manager         -> A-8      <- reports to the GPM
+//   A-10                   Product Manager         -> A-9      <- reports to the MARKETING MANAGER
+//   B-155                  Product Manager         -> A-8      <- reports to the GPM
 //
 // The two Product Managers report to DIFFERENT people. A chain written as "PM -> GPM" looks correct,
-// passes review, and silently routes Nahed's activity to the wrong approver — which is why the
+// passes review, and silently routes A-10's activity to the wrong approver — which is why the
 // manager step is resolved from the reporting line and pinned here.
 
 /** A slot as the group holds it, with only the fields a rule reads. */

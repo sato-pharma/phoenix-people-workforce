@@ -2,7 +2,7 @@
  * Private calendar — the doctors a review request NAMES, found on the person's own Phoenix CRM list.
  *
  * Owner, 5 Dec 2026: "Whenever anyone submit doctors in calendar disputes, and they can be, you find them
- * in their list, add them, count them as visits, instead of me then taking them manual doing." Yara Youssef
+ * in their list, add them, count them as visits, instead of me then taking them manual doing." PD-0043
  * explained 1–3 Dec with the doctors she saw, one per line, and the owner was entering them by hand.
  *
  * This file is PURE: it reads the request's words and a list, and says which customer each line names.

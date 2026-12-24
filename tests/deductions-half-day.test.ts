@@ -160,7 +160,7 @@ export async function runDeductionsHalfDayTests(): Promise<void> {
   }
 
   // ── A half OUTSIDE the contract was never owed, so no trace is asked for ──
-  // Owner, 2026-10-12: "ahmed farag is part time he works pm only" — said after the October trace
+  // Owner, 2026-10-12: "[AI-0020] is part time he works pm only" — said after the October trace
   // report listed five of his afternoons as mornings he had failed to record. The block above is
   // the SAME day and it charges; the only difference here is that the contract is on file.
   {

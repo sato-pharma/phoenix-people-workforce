@@ -3,7 +3,7 @@ import type { OfferRecord } from "@/lib/offers/types";
 /**
  * Resending an offer — the rules, with no database and no mail in them.
  *
- * Asked for by the owner on 2026-09-28, the night Resend accepted Norhan Gamal's offer and then
+ * Asked for by the owner on 2026-09-28, the night Resend accepted AI-0025's offer and then
  * failed it: the letter was marked "sent", she never received it, and the module had no way to put
  * the SAME letter in front of her again short of withdrawing it and composing a new one.
  *

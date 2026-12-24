@@ -182,7 +182,7 @@ export function DayDetailView({ view }: { view: PhoenixCrmDayDetail }) {
         ) : null}
 
         {/* Every visit in full, as the same table a manager's day page draws (owner, 2026-10-21: "everyone's visits in
-            details … exactly as Mina Farouk"). The cards below keep what only they carry: products left behind, the
+            details … exactly as B-116"). The cards below keep what only they carry: products left behind, the
             voice note, the write-up, and the Super Admin's corrections. */}
         <CrmBlock title="Plan against actual, with the detail of every visit">
           {view.visitsInFullUnread ? (

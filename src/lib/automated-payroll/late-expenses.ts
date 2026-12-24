@@ -292,7 +292,7 @@ function rowPayable(row: Pick<LateExpenseRow, "approved_amount" | "total">): num
   return roundCurrency(payableExpenseAmount(row.approved_amount, row.total));
 }
 
-/** "Dina Hamdy Fadel's trip of 2026-09-10 (carried from September 2026)". */
+/** "B-12's trip of 2026-09-10 (carried from September 2026)". */
 function tripWords(
   entry: { compact: string; payoutMonth: number; payoutYear: number; expenseDate?: string },
   names: ReadonlyMap<string, string>,

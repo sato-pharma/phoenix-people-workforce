@@ -783,7 +783,7 @@ export async function loadPlanner(viewer: PhoenixCrmViewer, raw: { seatId: unkno
         weekStart: week,
         status: weekStatus,
         // The picker reads the same words as the pill it opens, names included — a week that said
-        // "Approved" there and "Approved by Dr Taha" once opened is one status in two voices.
+        // "Approved" there and "Approved by <name>" once opened is one status in two voices.
         statusLabel: planStatusLine({
           status: weekStatus,
           ...statusReader(row),

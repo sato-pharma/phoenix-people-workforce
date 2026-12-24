@@ -177,7 +177,7 @@ export const CHOOSE_MANAGER_ABOVE = "Choose the manager above you who was on the
 /**
  * A MANAGER entering a chain visit with his territory's rep: he is the visit's manager, and he ticks ONE
  * OR MORE of the managers above himself (owner, 2026-11-17: "Alewa submit that he is in a visit with Hani
- * Saad and Ali Muhammad Ali" — a Pedia district manager with his regional AND his national manager).
+ * Saad and Ali CN-0015" — a Pedia district manager with his regional AND his national manager).
  * The nearest manager ticked takes the senior place, as every chain always had; everyone is in
  * `companions`, the manager first, then the ones above him nearest first. The server re-checks each one
  * against the territory's chain (scope.ts `resolveVisitParticipants`).

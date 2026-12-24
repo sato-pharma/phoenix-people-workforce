@@ -1,6 +1,6 @@
 "use client";
 
-// THE FIELD COACHING REPORT — Salma Labib's paper of the same name, one coaching visit at a time
+// THE FIELD COACHING REPORT — OF-0006's paper of the same name, one coaching visit at a time
 // (owner, 9 Dec 2026). The District Manager rates the twenty-five customer-facing skills 1 to 4, or
 // leaves a skill on N/O; the section averages and the overall average are the paper's own
 // (src/lib/coaching/rep-development/calculations.ts), live while he fills it. He shares it with the
@@ -22,10 +22,10 @@
 //   - Phoenix CRM fills the calls observed, the specialties and the next visit into empty boxes only;
 //     the lowest scores are offered as priorities; a new action's deadline starts on the next visit;
 //   - the score summary shows the last visit beside this one; the four acknowledgements sit on a
-//     tracker above every report; Print writes Salma's three pages in the house identity (print.ts);
+//     tracker above every report; Print writes OF-0006's three pages in the house identity (print.ts);
 //   - every change is kept in this browser until the report is saved, and offered back on reopening.
 //
-// THE TRAINING MANAGER'S ACTION UNDER EACH SKILL (Salma Labib, 15 Dec 2026): from the share until the
+// THE TRAINING MANAGER'S ACTION UNDER EACH SKILL (OF-0006, 15 Dec 2026): from the share until the
 // Training Manager acknowledges, a box under every skill says what to work on at the next visit (never
 // product and medical knowledge, the Product Manager's). The rep and the District Manager read it under
 // the skill and on the Plan step; the District Manager's next report shows it beside the same skill.

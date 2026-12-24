@@ -374,7 +374,7 @@ export function nextChromeScrollState(
 
 // ── Identity ─────────────────────────────────────────────────────────────────
 
-/** Up to two initials: first and last word. "Samaa Mosaad Said Khalil" → "SK"; one word → one letter. */
+/** Up to two initials: first and last word. "A-3" → "SK"; one word → one letter. */
 export function initialsFor(fullName: string | null | undefined): string {
   const words = String(fullName ?? "").trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return "?";

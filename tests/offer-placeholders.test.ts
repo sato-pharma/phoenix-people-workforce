@@ -28,15 +28,15 @@ import type { OfferFields } from "../src/lib/offers/types.ts";
  */
 export function runOfferPlaceholderTests() {
   const SAMPLE: OfferFields = {
-    candidateEmail: "samaa.shalaby@example.com",
-    candidateName: "SAMAA SHALABY",
+    candidateEmail: "sanaa.shokeir@example.com",
+    candidateName: "SANAA SHOKEIR",
     contractTerm: "One year, renewable",
     costOfLiving: 3500,
     dateOfIssue: "27-Aug-26",
     reference: "SP-HR-DSM-2026-019",
     reportsTo: "National Sales Manager",
     roleSummary: "",
-    salutationName: "Dr SAMAA SHALABY",
+    salutationName: "Dr SANAA SHOKEIR",
     startDate: "1 September 2026",
     territory: "Delta (3)",
     title: "District Sales Manager",
@@ -107,7 +107,7 @@ export function runOfferPlaceholderTests() {
   // `candidateEmail` was a field on every offer that no template could reach; the company trio was
   // hard-coded as type in the letterhead. Pin them so a refactor cannot quietly drop them again.
   const tokens = buildOfferTokens(SAMPLE);
-  assert.equal(tokens.candidateEmail, "samaa.shalaby@example.com", "the candidate's email must be reachable");
+  assert.equal(tokens.candidateEmail, "sanaa.shokeir@example.com", "the candidate's email must be reachable");
   assert.ok(OFFER_PLACEHOLDER_KEYS.has("companyName"), "the company name must be a placeholder, not retyped prose");
   assert.equal(tokens.companyName, "Sato Pharma", "the company name comes from the shared legal entity");
   assert.ok(

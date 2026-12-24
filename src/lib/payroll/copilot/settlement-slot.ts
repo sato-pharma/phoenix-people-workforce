@@ -12,8 +12,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
  *
  * That is why the ordering matters. A writer that retires the live row BEFORE inserting its
  * replacement destroys somebody else's decision whenever its own insert then fails — and on
- * 2026-08-04 07:49:03 Cairo exactly that happened on production: a payroll run retired Khaled
- * Mohamed Ali Bedair's 1.00-day balance settlement of 2026-07-12, written by
+ * 2026-08-04 07:49:03 Cairo exactly that happened on production: a payroll run retired A-2's 1.00-day balance settlement of 2026-07-12, written by
  * `system:crm-correction-2026-07-21`, and replaced it with nothing (fixed for that writer in #5032).
  *
  * The ordering every writer here uses instead: INSERT FIRST with nothing retired. A failure that is

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * The Satoslim returns reminder — 11:00 Cairo every day, to Ahmed Amin, copied to the Finance and Admin Manager
+ * The Satoslim returns reminder — 11:00 Cairo every day, to OF-0001, copied to the Finance and Admin Manager
  * (owner, 22 Dec 2026): if there are returns, upload them to Phoenix today. One email a day by the idempotency key
  * satoslim-returns-reminder:<date>. See src/lib/satoslim-orders/returns-reminder.ts.
  */

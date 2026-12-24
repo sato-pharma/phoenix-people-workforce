@@ -144,7 +144,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   // ── Deductions ──────────────────────────────────────────────────────────────────────────────
   { module: "deductions", eventType: "deduction_pushed", label: "A payroll deduction was recorded against you", sentFrom: ["src/lib/deductions/notify-deduction.ts"] },
   { module: "deductions", eventType: "deduction_pushed_cc", label: "A payroll deduction was recorded for your team member", sentFrom: ["src/lib/deductions/notify-deduction.ts"] },
-  // Owner, 2026-11-19: Hany Saad is emailed the rep's deduction detail for every rep under him.
+  // Owner, 2026-11-19: PD-0001 is emailed the rep's deduction detail for every rep under him.
   { module: "deductions", eventType: "deduction_pushed_manager_copy", label: "A payroll deduction was recorded for a rep on your team (email copy)", sentFrom: ["src/lib/deductions/notify-deduction.ts"] },
   { module: "deductions", eventType: "deductions_comment", label: "A new comment on a deduction", sentFrom: ["src/lib/deductions/comments.ts"] },
   { module: "deductions", eventType: "dispute_center_opened", label: "An employee disputed a daily deduction", sentFrom: [DISPUTE_CENTER] },
@@ -434,9 +434,9 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   // ── Satoslim online orders ──────────────────────────────────────────────────────────────────
   // The 09:00 daily email to the CEO, copied to the Finance and Admin Manager and the Marketing Manager (owner, 6 Dec 2026).
   { module: "satoslim", eventType: "satoslim_daily_report", label: "Satoslim online orders and returns: daily, weekly (Saturdays) and monthly (the 1st)", sentFrom: ["src/lib/satoslim-orders/daily-report.ts"], delivery: "direct_email" },
-  // The daily 11:00 reminder to Ahmed Amin, copied to the Finance and Admin Manager (owner, 22 Dec 2026).
+  // The daily 11:00 reminder to OF-0001, copied to the Finance and Admin Manager (owner, 22 Dec 2026).
   { module: "satoslim", eventType: "satoslim_returns_reminder", label: "Satoslim returns: the daily 11:00 reminder to upload them", sentFrom: ["src/lib/satoslim-orders/returns-reminder.ts"], delivery: "direct_email" },
-  // In the bell of Hossam Reda alone, at most once an hour (owner, 23 Dec 2026).
+  // In the bell of A-9 alone, at most once an hour (owner, 23 Dec 2026).
   { module: "satoslim", eventType: "satoslim_comments_waiting", label: "Comments under Satoslim's posts are waiting for a person", sentFrom: ["src/lib/satoslim-orders/comments/team-bell.ts"] },
 
   // ── System and operations ───────────────────────────────────────────────────────────────────

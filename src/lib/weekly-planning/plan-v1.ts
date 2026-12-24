@@ -242,7 +242,7 @@ export function isDistrictManagerPlanTitle(jobTitle: string | null): boolean {
  *
  * The job title is what someone IS; the app role is what they MAY DO. An acting District Manager
  * keeps her Medical Representative title and holds the District Manager app role (owner rule,
- * 2026-08-22), so the title alone sent Nosiba Salah's plans through a CEO stage DM plans do not
+ * 2026-08-22), so the title alone sent B-1's plans through a CEO stage DM plans do not
  * have. Either signal is enough. An unknown role (no login row, failed lookup) falls back to the
  * title, which is exactly the rule before 2026-09-13.
  */
@@ -269,7 +269,7 @@ export function isDistrictManagerPlanSubmitter(
  * done, which is the whole point of routing through here.
  *
  * One exception, from 2026-09-20: a District Manager plan whose manager has a configured second
- * approver (second-approver.ts — the DMs reporting to Hany Saad, decided by Ali Mohamed Ali) DOES
+ * approver (second-approver.ts — the DMs reporting to PD-0001, decided by A-12) DOES
  * carry a real second-stage decision in those columns. It is shown only when the stamp was written
  * BY that approver, so a stale stamp from before the rule can never be attributed to him.
  *

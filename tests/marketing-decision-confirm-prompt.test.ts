@@ -11,7 +11,7 @@ const BASE = {
   customerName: "احمد وحيد",
   estimatedCost: 4000,
   requestCode: "MKT-REQ-20260818-8C628BF4",
-  requesterName: "Nahed Elsayed",
+  requesterName: "Nagwa Elsayed",
 };
 
 export function runMarketingDecisionConfirmPromptTests() {
@@ -26,7 +26,7 @@ export function runMarketingDecisionConfirmPromptTests() {
   });
   assert.match(approve.body, /MKT-REQ-20260818-8C628BF4/, "the prompt must name the request being decided");
   assert.match(approve.body, /EGP 4,000/, "the prompt must state the money, formatted as the rest of the app does");
-  assert.match(approve.body, /Nahed Elsayed/, "the prompt must name who raised it");
+  assert.match(approve.body, /Nagwa Elsayed/, "the prompt must name who raised it");
   assert.match(approve.body, /احمد وحيد/, "the customer travels through unchanged, Arabic included");
 
   // ── Each decision states its OWN consequence ──────────────────────────────────────────────────
@@ -68,7 +68,7 @@ export function runMarketingDecisionConfirmPromptTests() {
     decisionLabel: "Return for edit",
     nextStepName: "Finance Execution",
   });
-  assert.match(returned.consequence, /Nahed Elsayed/, "return must name who receives it back");
+  assert.match(returned.consequence, /Nagwa Elsayed/, "return must name who receives it back");
   assert.match(
     returned.consequence,
     /Approvals already given are kept/,

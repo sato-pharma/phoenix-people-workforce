@@ -49,7 +49,7 @@ const EMAIL_SHAPE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
  * Every address typed or pasted into one line.
  *
  * Commas, semicolons and new lines separate entries, and so do plain spaces — "a@x.com b@y.com" is
- * two people. An Outlook-style `Omar Anwar <omar@satopharma.com>` is read as the address inside the
+ * two people. An Outlook-style `the owner <omar@satopharma.com>` is read as the address inside the
  * angle brackets, because that is what somebody pasting from their mail client means.
  */
 export function splitOfferCopyAddresses(value: unknown): string[] {

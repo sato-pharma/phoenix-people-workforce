@@ -17,7 +17,7 @@
  *      is worse than the visit's line (`VISIT_MAX_ACCURACY_METERS`). An old-CRM check-in carries no accuracy.
  *      🔴 And an old-CRM check-in whose latitude AND longitude both have at most two decimals: the old CRM
  *      saved some check-ins on that grid (about 1 km), so many of them carry the identical coordinate and
- *      would read as perfect agreement, spread 0 m, on a grid corner (8 Dec 2026, Salma Sabry's list,
+ *      would read as perfect agreement, spread 0 m, on a grid corner (8 Dec 2026, AI-0032's list,
  *      Anti Infective, Menoufia 1: such a point lay about 500 m from the real door). A Phoenix visit or a
  *      captured place reading is never dropped by this test.
  *   2. Seed: the per-axis median of the Phoenix readings when there are any (the module's own, sharper

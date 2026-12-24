@@ -14,7 +14,7 @@ export default function IdentityBannerPreviewPage() {
     ...employeePortalDevPreviewData,
     employee: {
       ...employeePortalDevPreviewData.employee,
-      fullName: "Nahed Tarek Hassan Omar Hattab",
+      fullName: "Specimen Employee With A Long Name",
       roleLabel: "Product Manager",
       photoUrl: "/people/nahed-hattab-reference.png",
     },

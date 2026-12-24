@@ -10,8 +10,8 @@
  * the seat's CURRENT name — so a row's name and `crm_username` describe whoever holds the seat
  * today, not whoever did the work.
  *
- * On 2026-09-30 slot 1111 (the Qena Pedia seat) read `Taha.Sheeba ( Qena 1 / P )` on 168 March
- * visits. Taha Sheeba starts 2026-10-01. The seat's March occupant was Hayam Mohamed Eladl, who
+ * On 2026-09-30 slot 1111 (the Qena Pedia seat) read `PD-0018 ( Qena 1 / P )` on 168 March
+ * visits. PD-0018 starts 2026-10-01. The seat's March occupant was B-25, who
  * resigned 2026-08-31 — every other month of the same seat carries 160-235 rows of hers and March
  * carried 8, with the missing 168 sitting under the new label.
  *

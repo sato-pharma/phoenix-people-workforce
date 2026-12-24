@@ -77,7 +77,7 @@ export type FarVisitWeekRow = {
   lineName: string | null;
   /** The district manager's seat above this territory (the `dm` filter's value), or the no-district value. */
   districtSeatId: string;
-  /** "Sahar El Gallad (Delta (2) · CNS)", "Vacant district (…)" or "No district manager". */
+  /** "PD-0028 (Delta (2) · CNS)", "Vacant district (…)" or "No district manager". */
   districtLabel: string;
   cells: FarVisitWeekCell[];
   totals: FarVisitWeekCellCounts;
@@ -159,7 +159,7 @@ function totalsOf(rows: readonly FarVisitWeekRow[]): FarVisitWeekReport["totals"
 
 const byLabel = (a: FarVisitWeekOption, b: FarVisitWeekOption): number => a.label.localeCompare(b.label);
 
-/** "Rep: Shahd Mohamed", "Reps: A, B and C", "Reps: A, B, C and 4 more" — the names, never an ellipsis. */
+/** "Rep: PD-0026", "Reps: A, B and C", "Reps: A, B, C and 4 more" — the names, never an ellipsis. */
 export function farVisitWeekRepsLabel(names: readonly string[]): string {
   if (names.length === 0) return "Rep: not in your report";
   if (names.length === 1) return `Rep: ${names[0]}`;

@@ -7,7 +7,7 @@ import { getMarketingWatchedProductRequests } from "@/lib/marketing-requests/ser
  * The watched-products list, placed where a watcher already looks (owner, 2026-11-19: "no requests
  * appeared anywhere on his account").
  *
- * The first release put the list on its own page, reached by a sidebar row. Ahmed SharafEldeen opened
+ * The first release put the list on its own page, reached by a sidebar row. B-155 opened
  * the portal on his phone and looked in Marketing Requests, the Marketing Inbox and the Approvals hub
  * (activity_events, 13:41–13:43 Cairo) — never the new row — and found nothing. So the same list now
  * leads those two marketing pages for a watcher. For anyone else this renders nothing and reads

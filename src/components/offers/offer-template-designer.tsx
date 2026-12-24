@@ -96,7 +96,7 @@ const OFFER_VARIANT_CHOICES: { label: string; value: OfferTemplateVariant }[] = 
 /** A believable letter, so the preview shows a real document rather than a grid of {{tokens}}. */
 const SAMPLE: OfferFields = {
   candidateEmail: "candidate@example.com",
-  candidateName: "SAMAA SHALABY",
+  candidateName: "SANAA SHOKEIR",
   contractTerm: "One year, renewable",
   costOfLiving: 3500,
   dateOfIssue: "26 August 2026",
@@ -106,7 +106,7 @@ const SAMPLE: OfferFields = {
   // role-neutral standard sentence. A sample paragraph typed here would hide the one case somebody
   // designing a letter most needs to see, because it is the case every brand-new job title is in.
   roleSummary: "",
-  salutationName: "Dr SAMAA SHALABY",
+  salutationName: "Dr SANAA SHOKEIR",
   startDate: "1 September 2026",
   territory: "Delta 3",
   title: "District Sales Manager",

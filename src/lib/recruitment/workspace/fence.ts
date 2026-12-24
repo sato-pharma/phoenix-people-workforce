@@ -435,7 +435,7 @@ export async function inboxConversationsHiddenFrom(
     }
     // 🔴 A Satoslim buyer's chat is never hers either (19 Dec 2026 audit: 410 buyer chats, names and phones, were open
     // to this seat). The buyer's details serve the confirmation and the orders export only; the chats page is the
-    // Super Admin's and Ahmed Amin's (.claude/rules/satoslim-orders.md).
+    // Super Admin's and OF-0001's (.claude/rules/satoslim-orders.md).
     const { data: buyers, error: buyersError } = await recruitmentDb().from("satoslim_whatsapp_conversations").select("wa_id").in("wa_id", batch);
     if (buyersError) throw buyersError;
     for (const buyer of (buyers ?? []) as Array<{ wa_id: string | null }>) {

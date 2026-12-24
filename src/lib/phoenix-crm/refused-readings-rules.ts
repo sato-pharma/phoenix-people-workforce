@@ -40,7 +40,7 @@ import { distanceMeters } from "@/lib/phoenix-crm/geo";
  * reached a row — the rep read the message, the capture ended on her screen, and the only trace
  * anywhere was the touch trail, and only if she pressed the message.
  *
- * What that cost, on 2026-10-13: Norhan Gamal could not validate on her iPhone on 10 and 12 October.
+ * What that cost, on 2026-10-13: AI-0025 could not validate on her iPhone on 10 and 12 October.
  * Her phone answered PERMISSION_DENIED within ~5 s of each press, this table held ZERO rows for her
  * seat, and finding her took a forensic dig through a trail that across 4-12 October carried 42
  * location and 30 camera refusal messages from four reps — every one of them invisible here.

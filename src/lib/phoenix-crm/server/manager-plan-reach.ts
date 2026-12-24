@@ -5,7 +5,7 @@
  *
  * Owner, 2026-10-16:
  *   - WRITES: the district manager himself — a DM or acting DM seat holder (`managerPlanSeats`) with
- *     `create`. Nosiba Salah, the one acting district manager who also holds a rep seat, files both her
+ *     `create`. B-1, the one acting district manager who also holds a rep seat, files both her
  *     rep week and this one.
  *   - READS ("him rsm dsm sfe nsm admin ceo"): his own; his RSM or NSM — any district manager whose
  *     chain above holds them; the SFE Manager, the CEO and the Super Admin — any district manager, picked
@@ -20,7 +20,7 @@
  * the regional and national sales managers, by their seat; the product managers, by their role
  * (`plansAsProductManager` — they sit on no seat). The readers widen with them: a national sales manager
  * reads the regional manager's week below him, and a product manager's week is read by the manager his HR
- * record names (Rasha Sabry reads Ahmed SharafEldeen's; Hossam Reda reads Rasha's). A week is DECIDED by
+ * record names (A-8 reads B-155's; A-9 reads A-8's). A week is DECIDED by
  * the person stored on it at send, whatever his app role grants elsewhere — the CEO and the Marketing
  * Manager approve a week here with `read` alone, as they do the legacy plan.
  *
@@ -56,7 +56,7 @@ export type ReachableManager = { hrId: string; kind: ManagerPlannerKind; seat: O
 
 /**
  * "own" — his own plan, as its writer; "pick" — any of `managers`, chosen on screen. A writer who also
- * reads others below him (Ali Mohamed Ali reads Hany Saad's week and his district managers') is "own":
+ * reads others below him (A-12 reads PD-0001's week and his district managers') is "own":
  * his own week is the one he plans, and `managers` lists the others he may open on the Team tab.
  */
 export type ManagerPlanReach = {
@@ -227,8 +227,7 @@ export type ManagerPlanReader = ManagerPlanReach & {
 
 /**
  * The managers the Team tab offers to choose between — himself FIRST when he plans a week too, then every
- * other manager he reads; null when there is nobody to choose. Without it a writer who also reads (Ali
- * Mohamed Ali, "own") could open none of the weeks below him, which he read as a "pick" reader until he
+ * other manager he reads; null when there is nobody to choose. Without it a writer who also reads (A-12, "own") could open none of the weeks below him, which he read as a "pick" reader until he
  * started planning his own (owner, 2026-10-17).
  */
 export function managerPlanChoices(viewer: PhoenixCrmViewer, reader: Pick<ManagerPlanReach, "mode" | "managers">): ReachableManager[] | null {

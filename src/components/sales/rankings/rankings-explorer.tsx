@@ -577,7 +577,7 @@ export function RankingsExplorer({ data }: { data: RankingsPageData }) {
           {data.managerOptions.length > 0 || data.filters.manager ? (
             /* 🔒 THE CHOSEN MANAGER IS SHOWN IN FULL, NEVER CUT. A closed <select> prints its choice on
                one line it cannot wrap, and a manager's full name does not fit a phone: measured
-               2026-12-15 at 375px, "Muhammad Muhammad AlMinshawy AbualMaati Muhammad Ismail" needs
+               2026-12-15 at 375px, "B-148" needs
                485px and the box had 176, so it read "Muhammad Muhamm". The native <select> stays —
                it is what opens the phone's own picker and what a screen reader announces — but it is
                laid transparently over a box that WRAPS the chosen name (aria-hidden, so the name is

@@ -6,7 +6,7 @@
  *   "…for business travel exceeding 60 km within your assigned territory, excluding Sharkia
  *    Governorate."
  *
- * It had been transcribed verbatim from one signed offer — Dr Samaa Shalaby, DSM Delta 3, ref
+ * It had been transcribed verbatim from one signed offer — AI-0014, DSM Delta 3, ref
  * SP-HR-DSM-2026-019 — and then shipped as the default for every role in every territory. Two
  * things were wrong with that, and both cost money in a signed letter:
  *

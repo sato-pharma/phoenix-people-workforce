@@ -1,5 +1,5 @@
 /**
- * The rep effectiveness review as a workbook — the layout the owner accepted on Ebtissam Alaa's case
+ * The rep effectiveness review as a workbook — the layout the owner accepted on PD-0013's case
  * (25 Nov 2026), drawn from `model.ts`. Eight sheets, in the order the managers' questions come:
  *
  *   Answers · KPIs vs target · Sales vs target · Area history · Customers per product ·

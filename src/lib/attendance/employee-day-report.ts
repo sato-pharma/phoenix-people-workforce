@@ -49,8 +49,8 @@ import { validationError } from "@/lib/http/api-errors";
 // every fingerprint deduction ignored the owner's standing "day rate = Base ÷ actual
 // calendar days, EVERYWHERE" rule while every other category honoured it.
 //
-// Measured on July 2026 production (31 days): Ali Mohamed Ali 90,000 ÷ 30 × 2.13 = 6,390.00
-// where ÷31 gives 6,183.87; Ahmed El Maraghy 37,500 ÷ 30 × 3.26 = 4,075.00. Across the
+// Measured on July 2026 production (31 days): A-12 90,000 ÷ 30 × 2.13 = 6,390.00
+// where ÷31 gives 6,183.87; B-185 37,500 ÷ 30 × 3.26 = 4,075.00. Across the
 // category that over-charged ~3.3% (~789 EGP of 24,460.21) — and would UNDER-charge 6.7%
 // in February, so it is wrong in both directions, not merely conservative.
 //

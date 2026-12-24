@@ -127,7 +127,7 @@ export function draftColumnForField(field: string): string {
  * reads and writes a leaver's figure in `unpaidVacations` (recommendP1UnpaidVacation, and the remap in
  * run-service's saveStep), so `p1odVacationValue` stays empty for them however much is charged.
  * Reading the empty column reported a charge of 0.00 and blocked Part 2 on a deduction the run already
- * took: Esraa Awad Hemida Maatouq, October 2026, 241.94 sitting in `unpaid_vacations` (14 Nov 2026).
+ * took: PD-0017, October 2026, 241.94 sitting in `unpaid_vacations` (14 Nov 2026).
  */
 export function chargedFieldFor(stepKey: StepKey, field: string, lifecycle: StepRow["lifecycle"]): string {
   if (stepKey === "p1_unpaid_vacation" && field === "p1odVacationValue" && lifecycle === "leaver") {
@@ -159,12 +159,12 @@ export const DEDUCTION_MONEY_COLUMNS: readonly string[] = [
  * Whether another deduction column on the SAME employee's row charges money too.
  *
  * 🔴 AN UNBACKED CHARGE NOTHING ELSE ON THE ROW REPEATS IS NOT REPORTED (owner, 2026-11-24, of
- * Esraa Ahmed Elshahat Mohamed's 1,133.33 typed on Resignations CRM: "make this not block this",
+ * B-40's 1,133.33 typed on Resignations CRM: "make this not block this",
  * then "Hide it when no repeat"). The finding's own remedy was "clear the figure only where the same
  * money is already being charged in another column" — so a row where every other deduction column
  * is empty has nothing to check, and the warning only asked him to look at a figure he had just
  * typed. Where another column DOES carry money the row is still reported: that is the exact shape
- * of September 2026's double-charged lateness (Nahed Tarek Hattab, 2,931.00 Other beside 2,933.32
+ * of September 2026's double-charged lateness (A-10, 2,931.00 Other beside 2,933.32
  * Fingerprint for the same six days).
  *
  * Both `field` and `chargedField` are the figure's own column (a leaver's Unpaid Vacation lives in
@@ -293,7 +293,7 @@ export function detectModuleDrift(input: {
   /**
    * Whether the run's Part 1 is confirmed. Once it is, a LOAN typed on Part 1 with no module line
    * behind it is never reported as unbacked: it is already inside the frozen first part, paid, and
-   * nothing is left to clear (owner, 2026-11-09, of Mahmoud Ibrahim Ahmed Mohamed's 1,250.00:
+   * nothing is left to clear (owner, 2026-11-09, of A-1's 1,250.00:
    * "already deducted from him first part"). The LOAN column only — a typed "Other" figure is still
    * reported, because that is the shape of September's double-charged lateness.
    */
@@ -362,10 +362,10 @@ export function detectModuleDrift(input: {
       // from the drift report, not from the Part 2 gate, and not from `takeCurrentModuleFigures`,
       // whose remedy is a re-confirm that `pick(draft, recommended)` makes a no-op anyway.
       //
-      // Measured on the live September 2026 run, 2026-10-09: Nahed Tarek Hassan Omar Hattab (A-10)
+      // Measured on the live September 2026 run, 2026-10-09: A-10
       // carried 2,931.00 in Part 1 Other Deductions → Other with no `other` candidate in the month
       // at all, beside a correct 2,933.32 in the Fingerprint column for the same six late days —
-      // the same lateness charged twice. Hossam Mohamed Reda AboElftouh Abdelghafar (A-9) carried
+      // the same lateness charged twice. A-9 carried
       // 400.00 the same way, against a correct 400.00 of fingerprint. 3,331.00 EGP over two people,
       // and every existing check silent.
       //
@@ -473,7 +473,7 @@ export function takeCurrentModuleFigures(input: {
   );
   // A DAY COUNT IS TAKEN ONLY TOGETHER WITH THE MONEY IT PRICES, NEVER ON ITS OWN. Writing the
   // module's current day count beside a figure somebody chose is what turned this remedy into the
-  // trap measured on 2026-10-09: Aisha Ehab Mamdouh Hussein (B-79) carried a chosen 1,250.00 of CRM
+  // trap measured on 2026-10-09: B-79 carried a chosen 1,250.00 of CRM
   // against the module's 1,458.33, and the only way to clear the block was a re-confirm that would
   // have left the row reading "2.50 non-working days priced at 1,250.00". Where the money IS being
   // taken, its day count comes with it — otherwise the row would read 733.33 against 0.00 days.
