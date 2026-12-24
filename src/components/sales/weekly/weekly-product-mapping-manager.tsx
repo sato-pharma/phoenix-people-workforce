@@ -203,7 +203,7 @@ export function WeeklyProductMappingManager({
           <span className="h-2 w-2 rounded-full bg-phx-accent" aria-hidden />
           <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Weekly Sales</span>
         </div>
-        <h1 className="mt-1 text-xl font-black text-phx-ink">Product Mapping</h1>
+        <h2 className="mt-1 text-xl font-black text-phx-ink">Product Mapping</h2>
         <p className="mt-1 text-sm font-medium text-phx-ink-soft">
           Tell the system which master product each distributor code or name means. The weekly upload converts the
           distributor&apos;s own codes to your products using these aliases. Price and line come from the Source-of-Sales

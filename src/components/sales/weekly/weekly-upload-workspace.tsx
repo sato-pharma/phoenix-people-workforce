@@ -454,7 +454,7 @@ export function WeeklyUploadWorkspace({
         value={retagMonth}
       />
     ) : (
-      batch.weekStart ?? "—"
+      batch.weekStart ? cairoDate(batch.weekStart) : "—"
     );
 
   const renderBatchWeek = (batch: WeeklyBatch) =>
@@ -789,7 +789,7 @@ export function WeeklyUploadWorkspace({
             >
               <option value="">All periods</option>
               {uploadPeriods.map((p) => (
-                <option key={p} value={p}>{p}</option>
+                <option key={p} value={p}>{cairoDate(p)}</option>
               ))}
             </SearchableSelect>
             {filtersActive && (
@@ -865,7 +865,7 @@ export function WeeklyUploadWorkspace({
                   <tr className="border-t border-[#FFE8D6]" key={batch.id}>
                     <td className="px-3 py-2">
                       <input
-                        aria-label={`Select ${batch.distributorName} ${batch.weekStart ?? ""}`}
+                        aria-label={`Select ${batch.distributorName} ${batch.weekStart ? cairoDate(batch.weekStart) : ""}`}
                         checked={selectedIds.has(batch.id)}
                         className="accent-phx-accent"
                         onChange={() => toggleOne(batch.id)}
@@ -919,7 +919,7 @@ export function WeeklyUploadWorkspace({
               <PhoneCard key={`card-${batch.id}`}>
                 <div className="flex items-start gap-2">
                   <input
-                    aria-label={`Select ${batch.distributorName} ${batch.weekStart ?? ""}`}
+                    aria-label={`Select ${batch.distributorName} ${batch.weekStart ? cairoDate(batch.weekStart) : ""}`}
                     checked={selectedIds.has(batch.id)}
                     className="mt-1 shrink-0 accent-phx-accent"
                     onChange={() => toggleOne(batch.id)}

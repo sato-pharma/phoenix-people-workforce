@@ -249,7 +249,7 @@ export function WeeklyBranchMappingManager({
           <span className="h-2 w-2 rounded-full bg-phx-accent" aria-hidden />
           <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Weekly Sales</span>
         </div>
-        <h1 className="mt-1 text-xl font-black text-phx-ink">Branch Region Mapping</h1>
+        <h2 className="mt-1 text-xl font-black text-phx-ink">Branch Region Mapping</h2>
         <p className="mt-1 text-sm font-medium text-phx-ink-soft">
           Map each distributor branch / outlet to one official region. The weekly upload uses this to roll every
           distributor up into the same regions. Mark warehouses, platforms or tenders as excluded to keep them out of totals.
