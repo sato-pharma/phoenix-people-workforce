@@ -2480,6 +2480,7 @@ import { runPhoenixCrmDoubleVisitRequestsTests } from "./phoenix-crm-double-visi
 import { runPhoenixCrmMyMapTests } from "./phoenix-crm-my-map.test.ts";
 import { runOpenMapEngineTests } from "./open-map-engine.test.ts";
 import { runH3HexagonsTests } from "./h3-hexagons.test.ts";
+import { runTerritoryBuildingGrowthTests } from "./territory-building-growth.test.ts";
 import { runTerritoryHiringMapTests } from "./territory-hiring-map.test.ts";
 import { runEgyptLiveTests } from "./egypt-live.test.ts";
 import { runPhoenixCrmVisitProductManagerTests } from "./phoenix-crm-visit-product-manager.test.ts";
@@ -9051,6 +9052,10 @@ await runTest(
 await runTest(
   "H3 HEXAGONS (owner, 15 Dec 2026: \"H3 hexagons\", on both screens). The Expense heatmap sums spend and trips per hexagon and keeps approved and pending apart; Territory Management's hexagons carry AM, PM and Pharmacies as three counts with no total in the shape, the popup or the colour scale, count a customer once per hexagon and list, keep the empty hexagons and drop no customer; the route asserts territory:read and refuses a portal-shell caller; the reader counts the real world only through My map's own rules; the engine draws every hexagon from one source; the Kontur population and the pharmacies on the Overture open map ride beside the three lists, each its own colour and popup line, never added to them, credited, and read in one call from a table no browser role can read; hexagons start off and the heatmap on Dots; h3-js is never imported statically and is pinned exactly",
   runH3HexagonsTests,
+);
+await runTest(
+  "NEW BUILDINGS BY BRICK (owner, 24 Dec 2026: which bricks gained the most buildings each year from 2016 to 2023): the nearest pin within 10 km, places with no brick near them, and nothing unmeasured shown as zero",
+  runTerritoryBuildingGrowthTests,
 );
 
 await runTest(
