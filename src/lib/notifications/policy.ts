@@ -152,6 +152,9 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // Clinical Trials (owner, 2026-12-23: "bell for product manager group product manager and marketing manager").
   // The bell only: no email, no Telegram, no push. clinical-trials/notify.ts names each person and passes the channel.
   "clinical_trials.*": { actionUrlRequired: true, channels: ["in_app"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"] },
+  // Market Watch (owner, 2026-12-24): the bell only, for the same three roles; our own product also reaches the Super
+  // Admin. market-watch/notify.ts names each person and passes the channel.
+  "market_watch.*": { actionUrlRequired: true, channels: ["in_app"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"] },
   "hr_ops_reports.*": { actionUrlRequired: true, channels: ["in_app", "telegram"], permissionResource: null, priority: "normal", recipientStrategy: ["role_based"], telegramAllowed: true },
   "employee_import.*": { channels: ["in_app", "email", "push"], permissionAction: "import", permissionResource: "imports", recipientStrategy: ["permission_based"] },
   "expenses.*": { channels: ["in_app", "email", "push"], recipientStrategy: ["direct_manager"] },
