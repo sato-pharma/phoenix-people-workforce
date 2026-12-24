@@ -66,7 +66,7 @@ import {
 } from "@/lib/offers/template-choice";
 import { cn } from "@/lib/utils";
 import { formatOfferVacancyLabel } from "@/lib/offers/vacancy-label";
-import { reportsToChoicesForTitle } from "@/lib/offers/reports-to-choices";
+import { reportsToChoicesForTitle, reportsToForSeat } from "@/lib/offers/reports-to-choices";
 import {
   OFFER_SEAT_REQUIRED_MESSAGE,
   OFFER_START_DATE_REQUIRED_MESSAGE,
@@ -577,10 +577,26 @@ export function OfferComposer({
         dateOfIssue: draft.dateOfIssue,
         // The offer being edited is not a duplicate of itself.
         existingEmails: offers.filter((offer) => offer.id !== savedId).map((offer) => offer.candidateEmail),
+        reportsTo: draft.reportsTo,
+        seatReportsTo: reportsToForSeat(
+          draft.title,
+          vacancies.find((vacancy) => String(vacancy.vacancyId) === draft.vacancyId),
+        ),
         startDate: draft.startDate,
         validUntil: draft.validUntil,
       }),
-    [draft.candidateEmail, draft.dateOfIssue, draft.startDate, draft.validUntil, offers, savedId],
+    [
+      draft.candidateEmail,
+      draft.dateOfIssue,
+      draft.reportsTo,
+      draft.startDate,
+      draft.title,
+      draft.vacancyId,
+      draft.validUntil,
+      offers,
+      savedId,
+      vacancies,
+    ],
   );
 
   // The same reader the server runs before sending, so what this screen says will be copied is what
@@ -709,6 +725,10 @@ export function OfferComposer({
     };
   }, [draft.dateOfIssue, draft.title, proposeReference]);
 
+  function seatById(vacancyId: string) {
+    return vacancies.find((option) => String(option.vacancyId) === vacancyId);
+  }
+
   /**
    * Choosing a title fills its cost of living, its reporting line, its contract term, what the
    * letter says the job IS, and — where the title has one — the letter design it is written on.
@@ -727,7 +747,8 @@ export function OfferComposer({
       // Only when the title is known. A blank rather than a zero, because a zero would look like a
       // valid answer and would silently inflate basic and transport on a signed letter.
       costOfLiving: match ? String(match.costOfLiving) : current.costOfLiving,
-      reportsTo: match?.reportsTo ?? current.reportsTo,
+      // A District Manager's line is the chosen seat's own manager; every other title keeps the catalogue's.
+      reportsTo: reportsToForSeat(title, seatById(current.vacancyId)) ?? match?.reportsTo ?? current.reportsTo,
       // The paragraph this position's letters open with. `?? current` for the same reason as the
       // fields above — a title nobody has worded yet must not wipe a paragraph typed here for this
       // one letter. Blank then stands, and blank prints the standard sentence.
@@ -746,19 +767,21 @@ export function OfferComposer({
    * where the organogram holds "Qena 1" and "Qena 2", so the letter and the seat disagreed about
    * the job on the day it was signed.
    *
-   * It does NOT touch "Reports to", and that is deliberate rather than an omission. The letter's
-   * reporting line is a ROLE — every production offer reads "District Sales Manager" — while the
-   * seat carries a PERSON's name. Substituting one for the other would rewrite what the letter
-   * promises about the job, and the person in that chair can change before the first working day.
+   * It fills "Reports to" for a DISTRICT MANAGER only, with the seat manager's job TITLE: in Pedia,
+   * Alex-BHR, Delta (1) and Delta (2) report to the Regional Sales Manager and every other district
+   * to the National Sales Manager (owner, 24 Dec 2026; `reportsToForSeat`). Never the manager's
+   * NAME — the letter's reporting line is a ROLE, and the person in that chair can change before the
+   * first working day. Every other title keeps the line its job title carries.
    *
    * Clearing the seat leaves territory exactly as it stands. Un-choosing a seat is not a statement
    * that the territory was wrong, and blanking a field somebody typed is never a safe read of a
    * click meant to undo something else.
    */
   function chooseVacancy(value: string) {
-    const vacancy = vacancies.find((option) => String(option.vacancyId) === value);
+    const vacancy = seatById(value);
     setDraft((current) => ({
       ...current,
+      reportsTo: reportsToForSeat(current.title, vacancy) ?? current.reportsTo,
       territory: vacancy?.areaName?.trim() || current.territory,
       vacancyId: value,
     }));
@@ -1697,7 +1720,7 @@ export function OfferComposer({
                 value={draft.reportsTo}
               />
               <p className={offerHintClassName}>Prints on the letter as “reporting to the {draft.reportsTo.trim() || "…"}”.</p>
-              {noteList(offerWarningsFor(warnings, "reportsTo" as OfferDraftWarning["field"]))}
+              {noteList(offerWarningsFor(warnings, "reportsTo"))}
             </div>
           ) : (
             text("reportsTo", "Reports to", "National Sales Manager")

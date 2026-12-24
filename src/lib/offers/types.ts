@@ -345,6 +345,8 @@ export type OfferVacancyOption = {
   lineName: string | null;
   managerHrId: string | null;
   managerName: string | null;
+  /** That manager's job title — the reporting line a District Manager's letter prints. */
+  managerTitle: string | null;
   positionId: number | null;
   positionTitle: string | null;
   regionName: string | null;
