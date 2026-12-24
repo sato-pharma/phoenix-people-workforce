@@ -11,6 +11,15 @@ export function formatCurrency(value: number) {
   }).format(value || 0);
 }
 
+/**
+ * The same amount in its two halves. `Intl` joins "EGP" to the digits with a space that may not break,
+ * so in a narrow cell the browser broke the DIGITS instead: "EGP 12,3" over "45,678".
+ */
+export function currencyParts(value: number) {
+  const [unit = "", ...digits] = formatCurrency(value).split(/\s/);
+  return { digits: digits.join(" "), unit };
+}
+
 export function formatNumber(value: number) {
   return new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 0,
