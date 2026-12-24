@@ -124,12 +124,17 @@ function hasAtMostTwoDecimals(value: number): boolean {
   return Math.round(value * 100) / 100 === value;
 }
 
+/** Both axes have at most two decimals: a point rounded to about 1 km. */
+export function onTwoDecimalGrid(lat: number, lon: number): boolean {
+  return hasAtMostTwoDecimals(lat) && hasAtMostTwoDecimals(lon);
+}
+
 /**
  * An old-CRM check-in saved on the two-decimal grid (about 1 km): BOTH axes have at most two decimals.
  * Never a Phoenix reading — a visit or a captured place that happens to sit on the grid is a real fix.
  */
 function isRoundedOldCrmReading(reading: TrustedPointReading): boolean {
-  return reading.source === "old_crm" && hasAtMostTwoDecimals(Number(reading.lat)) && hasAtMostTwoDecimals(Number(reading.lon));
+  return reading.source === "old_crm" && onTwoDecimalGrid(Number(reading.lat), Number(reading.lon));
 }
 
 function plural(count: number, one: string, many: string): string {
