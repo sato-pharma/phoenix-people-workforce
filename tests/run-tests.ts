@@ -236,6 +236,7 @@ import { runOutstationExpenseTemplatePharmaciesTests } from "./outstation-expens
 import { runMarketingBulkImportAtomicityTests } from "./marketing-bulk-import-atomicity.test.ts";
 import { runSalesBulkImportGatingTests } from "./sales-bulk-import-gating.test.ts";
 import { runSalesUploadTogetherTests } from "./sales-upload-together.test.ts";
+import { runMonthlyUploadChecklistTests } from "./monthly-upload-checklist.test.ts";
 import { runMarketingAccessGatesTests } from "./marketing-access-gates.test.ts";
 import { runMarketingProofUploadOfferTests } from "./marketing-proof-upload-offer.test.ts";
 import { runValidatedCustomerTransferTests } from "./validated-customer-transfer.test.ts";
@@ -4299,6 +4300,7 @@ await runTest("outstation expense template carries AM · PM · Pharmacies both w
 await runTest("marketing bulk-import atomicity", runMarketingBulkImportAtomicityTests);
 await runTest("sales bulk-import gating (idle/untouched never blocks Confirm & Import All)", runSalesBulkImportGatingTests);
 await runTest("sales upload: all files together (whose file it is, Office last, today's two ways kept)", runSalesUploadTogetherTests);
+await runTest("sales upload: the always-open checklist goes green only for a validated sheet, on the closing's own rule of what a month expects", runMonthlyUploadChecklistTests);
 await runTest("marketing access gates (bulk-upload preview/template + direct-tracking read)", runMarketingAccessGatesTests);
 await runTest("marketing approved list: the money transfer proof upload is offered only to whoever the server lets attach it, so a rep is never handed a Forbidden", runMarketingProofUploadOfferTests);
 await runTest("validated customer register + Direct Order transfer gates", runValidatedCustomerTransferTests);

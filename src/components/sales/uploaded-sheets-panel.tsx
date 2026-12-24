@@ -9,6 +9,7 @@ import { humanizeCode } from "@/lib/format/code-label";
 import { replyMessage } from "@/lib/http/reply-words";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import type { SourceOfSalesUploadBatch } from "@/lib/sales/monthly-distributor-import";
+import { missingUploads, monthBeingCollected } from "@/lib/sales/monthly-upload-checklist";
 import { askConfirm } from "@/components/ui/ask";
 import { toast } from "sonner";
 import { cairoDate } from "@/lib/format/cairo-datetime";
@@ -33,16 +34,21 @@ export function shortFingerprint(sha256: string): string {
 /**
  * Read-only "what's uploaded this month" panel for the Sales Upload page. Pick a month and the
  * table shows every monthly sheet uploaded for it (all distributors), plus which distributors are
- * still pending. Loads once from the server; switching months filters in-memory (instant).
+ * still pending. The page owns the list and reads it again after every upload and delete; switching
+ * months filters in-memory (instant).
  */
 export function UploadedSheetsPanel({
-  batches: initialBatches,
+  batches,
   distributors,
+  onChanged,
+  today,
 }: {
   batches: SourceOfSalesUploadBatch[];
   distributors: SalesDistributorEntry[];
+  /** Reads the list again after a delete. */
+  onChanged: () => Promise<void>;
+  today: string;
 }) {
-  const [batches, setBatches] = useState<SourceOfSalesUploadBatch[]>(initialBatches);
   const [pickedPeriod, setPickedPeriod] = useState<string>("");
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -50,8 +56,10 @@ export function UploadedSheetsPanel({
     () => [...new Set(batches.map((b) => b.period).filter((p): p is string => Boolean(p)))].sort().reverse(),
     [batches],
   );
-  // Default to the newest month until the user picks one.
-  const selectedPeriod = pickedPeriod || periods[0] || "";
+  // Until the user picks one: the month the checklist above is collecting. The newest month alone is
+  // often the running one, which holds nothing but Direct Orders.
+  const collecting = monthBeingCollected(batches, today);
+  const selectedPeriod = pickedPeriod || (periods.includes(collecting) ? collecting : periods[0]) || "";
 
   const rows = useMemo(
     () => batches.filter((b) => b.period === selectedPeriod),
@@ -62,20 +70,13 @@ export function UploadedSheetsPanel({
     () => new Set(rows.filter((b) => b.status === "validated").map((b) => b.distributorCode.trim().toUpperCase())),
     [rows],
   );
+  // The checklist's own rule. The first month on record has no month before it to expect from, so it
+  // is still held against the whole distributor list.
   const pending = useMemo(
-    () => distributors.filter((d) => d.monthlySupported && !uploadedCodes.has(d.code.trim().toUpperCase())),
-    [distributors, uploadedCodes],
+    () => missingUploads(batches, selectedPeriod, today)
+      ?? distributors.filter((d) => d.monthlySupported && !uploadedCodes.has(d.code.trim().toUpperCase())),
+    [batches, distributors, selectedPeriod, today, uploadedCodes],
   );
-
-  async function refresh() {
-    try {
-      const response = await fetch("/api/sales/monthly-import/batches", { cache: "no-store" });
-      const payload = (await response.json()) as { success?: boolean; data?: SourceOfSalesUploadBatch[] };
-      if (payload?.success && payload.data) setBatches(payload.data);
-    } catch {
-      /* keep the current list on a refresh error */
-    }
-  }
 
   async function remove(batch: SourceOfSalesUploadBatch) {
     if (!(await askConfirm(`Delete the uploaded sheet for ${batch.distributorName} (${formatPeriod(batch.period)})? Its stored rows will be removed.`, { title: "Delete sheet", confirmLabel: "Delete", tone: "danger" }))) return;
@@ -84,7 +85,7 @@ export function UploadedSheetsPanel({
       const response = await fetch(`/api/sales/monthly-import/batches/${encodeURIComponent(batch.batchId)}`, { method: "DELETE" });
       const payload = (await response.json()) as { success?: boolean; error?: string };
       if (!payload?.success) toast.error(replyMessage(payload, "Delete failed."));
-      else await refresh();
+      else await onChanged();
     } catch {
       toast.error("Delete failed.");
     } finally {

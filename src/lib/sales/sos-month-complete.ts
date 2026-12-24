@@ -42,7 +42,7 @@
 
 import { canonicalDistributorKey, DIRECT_CHANNEL_CODE, DIRECT_CHANNEL_LABEL } from "@/lib/sales/direct-channel";
 import type { SosCoverageBatch, SosCoverageReport } from "@/lib/sales/sos-coverage";
-import { previousPeriod } from "@/lib/sales/source-coverage";
+import { shiftPeriod } from "@/lib/sales/periods";
 import { sourceQuietIn } from "@/lib/sales/source-quiet-periods";
 
 /** A source that is quiet in this month because another source's file carried it. */
@@ -62,9 +62,11 @@ type MonthCompletenessMissing = {
 /**
  * The quiet-period declaration now lives in `source-quiet-periods.ts`, a leaf, and is re-exported
  * here so every existing caller and test keeps its import. It moved out on 2026-10-09 because the
- * CLOSING's coverage banner needed the same declaration, and this file imports `previousPeriod`
+ * CLOSING's coverage banner needed the same declaration, and this file imported `previousPeriod`
  * from `source-coverage.ts` — reaching back the other way would have made the two import each
- * other. Nothing about the rule changed in the move.
+ * other. Nothing about the rule changed in the move. Since 24 Dec 2026 this file takes the month
+ * before from `periods.ts`: Sales Upload's checklist runs it in the browser, where
+ * `source-coverage.ts` would bring the server's database client along.
  */
 export { SOURCE_QUIET_PERIODS, sourceQuietIn, type SourceQuietPeriod } from "@/lib/sales/source-quiet-periods";
 
@@ -145,7 +147,7 @@ export function summarizeMonthCompleteness(input: {
   report: SosCoverageReport;
 }): MonthCompleteness {
   const period = String(input.period ?? "").trim();
-  const prev = previousPeriod(period) ?? "";
+  const prev = shiftPeriod(period, 1) ?? "";
   const present = presentKeys(input.batches, period);
   const presentBefore = presentKeys(input.batches, prev);
   const names = namesByKey(input.batches);
