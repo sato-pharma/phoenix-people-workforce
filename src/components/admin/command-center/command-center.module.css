@@ -1,0 +1,1925 @@
+/* The admin Command Center. One idea carries it: the company is the Phoenix, one feather a seat. Everything
+   else is quiet ink on white, with one orange for the mark that matters. Square edges, no scroll sideways.
+
+   The page answers its own width (container queries), so an open or folded sidebar never breaks it. */
+
+@font-face {
+  font-family: "Archivo";
+  src: url("/fonts/archivo-latin.woff2") format("woff2");
+  font-weight: 400 800;
+  font-stretch: 100% 125%;
+  font-display: swap;
+}
+
+.root {
+  --ink: #1b1410;
+  --soft: #665c51;
+  --line: #e6dfd4;
+  --wash: #fbf8f3;
+  --pale: #ece4d8;
+  --past: #cbbfae;
+  --orange: var(--phx-accent);
+  --ember: #a8330b;
+  --flame: #e2590c;
+  --gold: #f6961e;
+  --tail: #7c2a12;
+  container: command-center / inline-size;
+  background: #fff;
+  color: var(--ink);
+  font: 400 14px/1.45 Archivo, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The desktop shell shows <main> at 80% by default; this page is drawn at its full size there. */
+@media screen and (min-width: 1024px) {
+  .root {
+    zoom: 1.25;
+  }
+}
+
+.root * {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: inherit;
+}
+
+.root ul,
+.root ol {
+  list-style: none;
+}
+
+.root a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.root a:focus-visible {
+  outline: 2px solid var(--flame);
+  outline-offset: 3px;
+}
+
+.root h2 {
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 600;
+  font-stretch: 108%;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.root h3 {
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 600;
+  font-stretch: 104%;
+}
+
+.arrow {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-left: 5px;
+  vertical-align: -2px;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.root a:hover .arrow {
+  transform: translateX(3px);
+}
+
+.go {
+  flex: none;
+  border-bottom: 1px solid var(--orange);
+  padding-bottom: 1px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px 20px;
+}
+
+.head p {
+  margin-top: 4px;
+  color: var(--soft);
+}
+
+.unread {
+  padding: 14px 0;
+  color: var(--soft);
+}
+
+.notice {
+  padding: 12px 28px;
+  background: var(--phx-warn-bg);
+  color: var(--phx-warn);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- Waiting for you */
+
+.wait {
+  padding: 22px 28px 24px;
+}
+
+.waitHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 20px;
+}
+
+.waitHead p {
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.jobs {
+  display: flex;
+  margin-top: 16px;
+}
+
+.job {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  align-content: start;
+  gap: 0 12px;
+  min-width: 0;
+  padding: 2px 22px;
+  border-left: 1px solid var(--line);
+}
+
+.job:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.job:last-child {
+  padding-right: 0;
+}
+
+.lead {
+  flex-grow: 1.9;
+}
+
+.job > * {
+  grid-column: 1 / -1;
+}
+
+.job h3 {
+  grid-column: 2;
+  align-self: center;
+}
+
+.job .big {
+  grid-column: 1;
+  font-size: 46px;
+  line-height: 0.92;
+  font-weight: 500;
+  font-stretch: 112%;
+  letter-spacing: -0.04em;
+}
+
+.lead .big {
+  color: var(--ember);
+}
+
+.job > p:not(.big) {
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.late {
+  margin-top: 5px;
+}
+
+.late li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 16px;
+  padding: 3px 0;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.late li span:first-child {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.late li b {
+  color: var(--ember);
+  font-weight: 600;
+}
+
+.act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: end;
+  gap: 6px 14px;
+  padding-top: 12px;
+}
+
+.act span {
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.act a {
+  padding-bottom: 1px;
+  border-bottom: 1px solid var(--orange);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.root .act .button {
+  padding: 8px 14px;
+  border: 0;
+  background: var(--ink);
+  color: #fff;
+}
+
+.root .act .button:hover {
+  background: #000;
+}
+
+/* ---------------------------------------------------------------- The Phoenix: one feather is one seat */
+
+.phoenix {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, #fff 0%, var(--wash) 100%);
+}
+
+.beside {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 18px 28px 0;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.beside b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.wings {
+  position: relative;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 6px 28px 0;
+}
+
+.bird {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: pan-y;
+}
+
+.bird [data-seat] {
+  cursor: pointer;
+  transition: opacity 0.25s ease-out;
+}
+
+.bird [data-off] {
+  opacity: 0.16;
+}
+
+.vane {
+  fill: var(--ember);
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+.shaft {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.26);
+  stroke-width: 0.8;
+  pointer-events: none;
+}
+
+[data-row="0"] .vane {
+  fill: var(--ember);
+}
+
+[data-row="1"] .vane {
+  fill: var(--flame);
+}
+
+[data-row="2"] .vane {
+  fill: var(--gold);
+}
+
+.root .vane[data-state="due"] {
+  fill: var(--ink);
+}
+
+.root .shaft[data-state="due"] {
+  stroke: rgb(255 255 255 / 0.32);
+}
+
+.root .vane[data-state="open"] {
+  fill: #fff;
+  stroke: #b39a7b;
+}
+
+.root .shaft[data-state="open"] {
+  stroke: #dccdb8;
+}
+
+/* The one moment of motion: the wings open from the body outward, once. */
+.feather {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: unfold 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(var(--rank) * 26ms);
+}
+
+.bird [data-on] .feather {
+  transform: translateX(11px);
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: rotate(42deg) scale(0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feather {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* The words stand where the Phoenix's head would be, between the raised wings. */
+.heart {
+  position: absolute;
+  top: 9%;
+  left: 50%;
+  display: grid;
+  width: 36%;
+  min-height: 34%;
+  place-items: center;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.heart > * {
+  grid-area: 1 / 1;
+}
+
+.root .heart h2 {
+  font-size: 14px;
+  font-weight: 400;
+  font-stretch: 100%;
+  letter-spacing: 0;
+  transition: opacity 0.18s ease-out;
+}
+
+.heart h2[data-hidden] {
+  opacity: 0;
+}
+
+.heart h2 b {
+  display: block;
+  font-size: clamp(38px, 11cqw, 124px);
+  line-height: 0.9;
+  font-weight: 500;
+  font-stretch: 112%;
+  letter-spacing: -0.045em;
+}
+
+.heart h2 span {
+  display: block;
+  margin-top: 0.7em;
+  color: var(--soft);
+  font-size: clamp(12.5px, 1.5cqw, 17px);
+}
+
+.person {
+  z-index: 1;
+  pointer-events: auto;
+}
+
+.person b,
+.person span,
+.person em {
+  display: block;
+}
+
+.person b {
+  font-size: clamp(15px, 2.4cqw, 27px);
+  line-height: 1.15;
+  font-weight: 600;
+  font-stretch: 108%;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.person span {
+  margin-top: 5px;
+  color: var(--soft);
+  font-size: clamp(12px, 1.3cqw, 15px);
+  text-wrap: balance;
+}
+
+.person em {
+  margin-top: 5px;
+  color: var(--ember);
+  font-size: clamp(12px, 1.3cqw, 15px);
+  font-style: normal;
+  font-weight: 600;
+}
+
+.key {
+  position: absolute;
+  bottom: 14px;
+  left: 28px;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 5px;
+}
+
+.mark {
+  flex: none;
+  width: 32px;
+  height: 11px;
+  overflow: visible;
+}
+
+.lines {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 22px 28px 24px;
+}
+
+.lines li {
+  padding: 0 20px;
+  border-left: 1px solid var(--line);
+}
+
+.lines li:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.lines h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.lines p {
+  margin-top: 5px;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.lines p b,
+.lines p strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.lines p b {
+  margin-left: 8px;
+}
+
+.lines p strong {
+  margin-right: 5px;
+}
+
+.root .lines .sum {
+  margin-top: 1px;
+}
+
+.meter {
+  height: 5px;
+  margin-top: 9px;
+  background: var(--pale);
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+/* ---------------------------------------------------------------- The closing: a region is a feather */
+
+.closing {
+  padding: 46px 28px 34px;
+  background: #fff;
+}
+
+.closing > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: end;
+  gap: 40px;
+}
+
+.closing header p {
+  margin: 12px 0 16px;
+  color: var(--soft);
+  font-size: 16px;
+}
+
+.root .closing h2 {
+  letter-spacing: 0;
+}
+
+.closing h2 span,
+.closing h2 b {
+  display: block;
+}
+
+.closing h2 span {
+  font-size: 20px;
+}
+
+.closing h2 b {
+  margin-top: 8px;
+  font-size: 92px;
+  line-height: 0.86;
+  font-weight: 500;
+  font-stretch: 112%;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+
+.closing h2 small {
+  color: var(--soft);
+  font-size: 0.27em;
+  font-weight: 500;
+  letter-spacing: 0;
+  vertical-align: 0.1em;
+}
+
+.paint {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* Each line has its own regions; the dashed line is 100% of the target, at one height for all of them. */
+.regionLines {
+  margin-top: 30px;
+}
+
+.regionLines > section {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 44px;
+  padding: 26px 0 22px;
+  border-top: 1px solid var(--line);
+}
+
+.root .regionLines h3 {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.regionLines header b {
+  display: block;
+  margin-top: 14px;
+  font-size: 50px;
+  line-height: 0.9;
+  font-weight: 500;
+  font-stretch: 112%;
+  letter-spacing: -0.04em;
+}
+
+.root .regionLines header p {
+  margin: 11px 0 0;
+  font-size: 14px;
+}
+
+.regionLines ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+
+.regionLines ol::before {
+  position: absolute;
+  top: var(--full);
+  right: 0;
+  left: 0;
+  border-top: 1px dashed #b9a68c;
+  content: "";
+}
+
+.regionLines ol::after {
+  position: absolute;
+  top: var(--full);
+  right: calc(100% + 7px);
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1;
+  content: "100%";
+  transform: translateY(-50%);
+}
+
+/* The picture, the name and the amounts share their rows, so a name on two lines moves nobody else. */
+.regionLines li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  min-width: 0;
+  text-align: center;
+}
+
+.upright {
+  display: block;
+  margin: 0 auto;
+  overflow: visible;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lying {
+  display: none;
+}
+
+/* No target, so there is no 100% to fill: the feather is only drawn. */
+.noTarget {
+  fill: none;
+  stroke: #b39d80;
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3.5;
+}
+
+.others {
+  margin-top: 16px;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.others b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.toSell {
+  fill: #f7f0e5;
+  stroke: #cdb595;
+  stroke-width: 1;
+}
+
+.barbs,
+.soldBarbs {
+  fill: none;
+  stroke: #cdb595;
+  stroke-width: 0.7;
+  opacity: 0.75;
+}
+
+.soldBarbs {
+  stroke: #5e1804;
+  opacity: 0.36;
+}
+
+.level {
+  stroke: #5e1804;
+  stroke-width: 1.3;
+}
+
+.quill {
+  stroke: #4a1406;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+/* The share is written in the picture, on the feather's own tip; here it is kept for a screen reader. */
+.share {
+  fill: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  font-stretch: 106%;
+  letter-spacing: -0.02em;
+}
+
+.regionLines li > strong {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.root .regionLines h4 {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+
+.regionLines li > p {
+  margin-top: 3px;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.regionLines li > p b {
+  display: block;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.reading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+  margin-top: 30px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.reading > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------------------------------------------------------------- Sato products beside outsource products */
+
+.sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.side {
+  min-width: 0;
+  padding: 28px 30px 6px 0;
+}
+
+.side + .side {
+  padding: 28px 0 6px 30px;
+  border-left: 1px solid var(--line);
+}
+
+.side > header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 28px;
+}
+
+.root .side h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.side header b {
+  display: block;
+  margin-top: 14px;
+  font-size: 50px;
+  line-height: 0.9;
+  font-weight: 500;
+  font-stretch: 112%;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+
+.side header b small {
+  color: var(--soft);
+  font-size: 0.32em;
+  font-weight: 500;
+  letter-spacing: 0;
+  vertical-align: 0.1em;
+}
+
+.root .side header p {
+  margin: 11px 0 0;
+  font-size: 14px;
+}
+
+.side .months ol {
+  height: 128px;
+}
+
+.side .months li b,
+.root .side .months li[data-now="true"] b {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  font-stretch: 100%;
+  letter-spacing: 0;
+}
+
+.side > ol {
+  margin-top: 22px;
+}
+
+.side > ol li {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr) 46px;
+  align-items: center;
+  column-gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.root .side h4 {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.side li > p {
+  grid-area: 2 / 1;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.side li > p b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.side li > svg {
+  grid-area: 1 / 2 / 3 / 3;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.side li > strong {
+  grid-area: 1 / 3 / 3 / 4;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: right;
+}
+
+/* ---------------------------------------------------------------- Months as one line */
+
+.months {
+  --tone: var(--flame);
+  color: var(--tone);
+}
+
+.months[data-tone="ink"] {
+  --tone: #7a5b3f;
+}
+
+.months[data-tone="gold"] {
+  --tone: #e08a10;
+}
+
+.months[data-tone="deep"] {
+  --tone: var(--ember);
+}
+
+.months figcaption {
+  display: flex;
+  justify-content: space-between;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.months figcaption span::before {
+  display: inline-block;
+  width: 22px;
+  margin-right: 7px;
+  border-top: 1.5px dashed var(--ink);
+  vertical-align: 4px;
+  content: "";
+}
+
+.months > div {
+  --foot: 24px;
+  position: relative;
+  margin-top: 12px;
+}
+
+.months[data-noted="true"] > div {
+  --foot: 42px;
+}
+
+.months svg {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 24px - var(--foot));
+  overflow: visible;
+}
+
+.valueLine,
+.targetLine {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  vector-effect: non-scaling-stroke;
+}
+
+.targetLine {
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 4;
+}
+
+.months ol {
+  display: grid;
+  height: 168px;
+}
+
+.months[data-noted="true"] ol {
+  height: 186px;
+}
+
+.months li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 24px minmax(0, 1fr) var(--foot);
+  color: var(--soft);
+  font-size: 13px;
+  text-align: center;
+}
+
+.months li b {
+  font-weight: 500;
+}
+
+.months li span {
+  position: relative;
+}
+
+.months li i {
+  position: absolute;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--tone);
+  background: #fff;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.months li em {
+  grid-area: 3 / 1;
+  padding-top: 5px;
+  font-style: normal;
+}
+
+.months li small {
+  grid-area: 3 / 1;
+  align-self: end;
+  font-size: 12px;
+}
+
+.months li[data-now="true"] i {
+  width: 12px;
+  height: 12px;
+  background: var(--tone);
+}
+
+.months li[data-now="true"] b,
+.months li[data-now="true"] em {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.root .months li[data-now="true"] b {
+  font-size: 15px;
+}
+
+/* ---------------------------------------------------------------- Sheets: money, field, today, stars */
+
+.sheets,
+.groups {
+  padding: 28px;
+  background: var(--wash);
+}
+
+.sheets {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.sheet,
+.group {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(60 34 12 / 0.05), 0 14px 30px rgb(60 34 12 / 0.06);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  grid-column: span 6;
+  padding: 26px 26px 22px;
+}
+
+.sheet .head {
+  flex-wrap: nowrap;
+}
+
+.sheet:nth-child(3) {
+  grid-column: span 7;
+}
+
+.sheet:nth-child(4) {
+  grid-column: span 5;
+}
+
+.root .sheet .head h2 {
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 550;
+  letter-spacing: -0.022em;
+}
+
+.sheet .head p {
+  margin-top: 6px;
+}
+
+.sheet .months {
+  margin-top: 24px;
+}
+
+/* The rows share whatever height the sheet beside it gives, so two sheets end on one line. */
+.statement {
+  display: grid;
+  flex: 1;
+  align-content: space-evenly;
+  margin-top: 14px;
+}
+
+.statement a {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 0;
+}
+
+.statement svg {
+  flex: none;
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  color: var(--flame);
+}
+
+.statement span {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 550;
+}
+
+.statement small {
+  display: block;
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* The row of dots a printed statement runs from the item to its figure. */
+.statement a > i {
+  flex: 1;
+  min-width: 18px;
+  height: 0;
+  border-bottom: 2px dotted #cdbfa9;
+}
+
+.statement b {
+  font-size: 23px;
+  line-height: 1;
+  font-weight: 550;
+  font-stretch: 108%;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+
+.statement li[data-hot="true"] b {
+  color: var(--ember);
+}
+
+.statement a:hover > i {
+  border-bottom-color: var(--flame);
+}
+
+.portrait {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  place-items: center;
+  border: 2px solid #f0a35a;
+  background: #fff6ec;
+  color: var(--ember);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.portrait img {
+  object-fit: cover;
+  object-position: top;
+}
+
+.visited {
+  margin-top: 14px;
+}
+
+.visited li {
+  display: grid;
+  grid-template-columns: 52px 142px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+}
+
+.visited li + li {
+  border-top: 1px solid var(--line);
+}
+
+.visited li > div:first-child {
+  grid-column: 1 / 3;
+}
+
+.visited div b,
+.stars div b {
+  display: block;
+  font-size: 15px;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.visited div span,
+.stars div span {
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.visited li > p {
+  min-width: 58px;
+  color: var(--soft);
+  font-size: 13.5px;
+  text-align: right;
+}
+
+.visited li > p b {
+  color: var(--ink);
+  font-size: 23px;
+  font-weight: 550;
+  font-stretch: 108%;
+  letter-spacing: -0.025em;
+}
+
+.flock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 0;
+}
+
+.flock svg {
+  width: 8.5px;
+  height: 27px;
+}
+
+.flock path:first-child {
+  fill: var(--flame);
+}
+
+.flock path:last-child {
+  stroke: rgb(0 0 0 / 0.28);
+  stroke-width: 0.7;
+}
+
+.flock [data-state="open"] path:first-child {
+  fill: #fff;
+  stroke: #c3ae93;
+  stroke-width: 0.8;
+}
+
+.flock [data-state="open"] path:last-child {
+  stroke: #e0d3c0;
+}
+
+.root .sheet.stars {
+  grid-column: 1 / -1;
+}
+
+.stars ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 18px 26px;
+  margin-top: 20px;
+}
+
+.stars li {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.stars .portrait {
+  width: 74px;
+  height: 74px;
+  font-size: 22px;
+}
+
+.root .stars li b {
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+.skeleton {
+  min-height: 320px;
+  grid-column: 1 / -1;
+  color: var(--soft);
+}
+
+/* ---------------------------------------------------------------- Every module, in five groups */
+
+.groups {
+  padding-top: 26px;
+  padding-bottom: 40px;
+}
+
+.root .groups > h2 {
+  padding: 8px 0 20px;
+  font-size: 30px;
+  font-weight: 550;
+  letter-spacing: -0.028em;
+}
+
+.groups > div {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.group {
+  --tone: var(--ember);
+  --deep: var(--ember);
+  --tint: #fbe7da;
+  grid-column: span 2;
+  transition: box-shadow 0.35s ease-out, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group[data-group="field"] {
+  --tone: var(--flame);
+  --deep: #b5440a;
+  --tint: #fee9d6;
+  grid-column: span 4;
+}
+
+.group[data-group="people"] {
+  --tone: var(--gold);
+  --deep: #a0560a;
+  --tint: #fef0d6;
+}
+
+.group[data-group="money"] {
+  --tone: var(--tail);
+  --deep: var(--tail);
+  --tint: #f5e6d8;
+}
+
+.group[data-group="system"] {
+  --tone: var(--ink);
+  --deep: var(--ink);
+  --tint: #eee8de;
+}
+
+.group:hover {
+  box-shadow: 0 2px 4px rgb(60 34 12 / 0.06), 0 24px 48px rgb(60 34 12 / 0.12);
+  transform: translateY(-3px);
+}
+
+.group > header {
+  display: flex;
+  min-height: 115px;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 20px 16px 0 22px;
+  border-bottom: 1px solid color-mix(in srgb, var(--tone) 34%, #fff);
+  background: linear-gradient(180deg, var(--tint), #fff);
+}
+
+.group > header > div {
+  align-self: flex-start;
+  min-width: 0;
+  padding-bottom: 16px;
+}
+
+.root .group h3 {
+  font-size: 31px;
+  line-height: 1;
+  font-weight: 550;
+  font-stretch: 112%;
+  letter-spacing: -0.035em;
+}
+
+.group header p {
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: 13.5px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.crest {
+  flex: none;
+  width: 138px;
+  height: auto;
+  overflow: visible;
+}
+
+.group[data-group="field"] .crest {
+  width: 172px;
+}
+
+.crest path:first-child {
+  fill: var(--tone);
+  stroke: #fff;
+  stroke-width: 1.2;
+}
+
+.crest path:last-child {
+  stroke: rgb(255 255 255 / 0.42);
+  stroke-width: 0.9;
+}
+
+.crest g g {
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group ul {
+  padding: 8px 10px 12px;
+}
+
+.group[data-group="field"] ul {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--half), auto);
+  column-gap: 14px;
+}
+
+.group li a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 13px;
+  padding: 8px 12px;
+  transition: background-color 0.2s ease-out;
+}
+
+.tile {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  background: var(--tint);
+  color: var(--deep);
+  transition: background-color 0.2s ease-out, color 0.2s ease-out;
+}
+
+.tile svg {
+  width: 19px;
+  height: 19px;
+}
+
+.group li b {
+  display: block;
+  font-size: 15px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.group li small {
+  display: block;
+  margin-top: 1px;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.group li .arrow {
+  align-self: center;
+  margin: 0;
+  color: var(--deep);
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 0.2s ease-out, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group li a:hover,
+.group li a:focus-visible {
+  background: color-mix(in srgb, var(--tint) 55%, #fff);
+}
+
+.group li a:hover .tile,
+.group li a:focus-visible .tile {
+  background: var(--deep);
+  color: #fff;
+}
+
+.root .group li a:hover .arrow,
+.root .group li a:focus-visible .arrow {
+  opacity: 1;
+  transform: none;
+}
+
+/* A page under the pointer lifts its own feather in the crest. */
+.group:has(li:nth-child(1) a:hover) .crest > g:nth-child(1) g,
+.group:has(li:nth-child(2) a:hover) .crest > g:nth-child(2) g,
+.group:has(li:nth-child(3) a:hover) .crest > g:nth-child(3) g,
+.group:has(li:nth-child(4) a:hover) .crest > g:nth-child(4) g,
+.group:has(li:nth-child(5) a:hover) .crest > g:nth-child(5) g,
+.group:has(li:nth-child(6) a:hover) .crest > g:nth-child(6) g,
+.group:has(li:nth-child(7) a:hover) .crest > g:nth-child(7) g,
+.group:has(li:nth-child(8) a:hover) .crest > g:nth-child(8) g,
+.group:has(li:nth-child(9) a:hover) .crest > g:nth-child(9) g,
+.group:has(li:nth-child(10) a:hover) .crest > g:nth-child(10) g,
+.group:has(li:nth-child(11) a:hover) .crest > g:nth-child(11) g,
+.group:has(li:nth-child(12) a:hover) .crest > g:nth-child(12) g {
+  transform: translateX(9px) scale(1.07);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group,
+  .crest g g,
+  .upright {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------- Narrower */
+
+/* The months need their own width: under the figure while the two sides stand together, beside it once they stack. */
+@container command-center (max-width: 1060px) {
+  .side > header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+
+@container command-center (max-width: 860px) {
+  .regionLines > section {
+    grid-template-columns: 132px minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .regionLines header b {
+    font-size: 42px;
+  }
+
+  .sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side > header {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 48px;
+  }
+
+  .side,
+  .side + .side {
+    padding: 28px 0 8px;
+    border-left: 0;
+  }
+
+  .side + .side {
+    margin-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+}
+
+@container command-center (max-width: 980px) {
+  .jobs {
+    flex-wrap: wrap;
+    row-gap: 22px;
+  }
+
+  .job {
+    flex: 1 1 210px;
+  }
+
+  .lead {
+    flex-basis: 100%;
+    padding: 0;
+  }
+
+  .lead + .job {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .late li {
+    grid-template-columns: 210px minmax(0, 1fr) auto;
+  }
+
+  .closing h2 b {
+    font-size: 72px;
+  }
+
+  .sheet,
+  .sheet:nth-child(n) {
+    grid-column: 1 / -1;
+  }
+
+  .group > header {
+    min-height: 0;
+  }
+
+  .group,
+  .group[data-group="field"] {
+    grid-column: span 6;
+  }
+
+  .group ul {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-template-rows: repeat(var(--half), auto);
+    column-gap: 14px;
+  }
+}
+
+/* Under this width the corners below the wings are too small for words. */
+@container command-center (max-width: 880px) {
+  .key {
+    position: static;
+  }
+
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 24px;
+    margin-top: 14px;
+  }
+
+}
+
+@container command-center (max-width: 680px) {
+  .wait,
+  .beside,
+  .closing,
+  .notice {
+    padding-inline: 16px;
+  }
+
+  .sheets,
+  .groups {
+    padding-inline: 10px;
+  }
+
+  .sheet {
+    padding: 20px 16px 16px;
+  }
+
+  .sheet .head {
+    flex-wrap: wrap;
+  }
+
+  .jobs {
+    flex-direction: column;
+    row-gap: 0;
+  }
+
+  .job,
+  .job:last-child,
+  .lead {
+    grid-template-columns: 58px minmax(0, 1fr);
+    flex: none;
+    column-gap: 8px;
+    padding: 15px 0;
+    border-left: 0;
+  }
+
+  .job + .job {
+    border-top: 1px solid var(--line);
+  }
+
+  .job > * {
+    grid-column: 2;
+  }
+
+  .lead > .late,
+  .lead > .act {
+    grid-column: 1 / -1;
+  }
+
+  .job .big {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    align-self: start;
+    font-size: 40px;
+  }
+
+  .lead .big {
+    grid-row: 1;
+  }
+
+  .job > p:not(.big) {
+    margin-top: 3px;
+  }
+
+  .late li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 10px;
+    padding: 5px 0;
+  }
+
+  .late li span:nth-child(2) {
+    grid-row: 2;
+  }
+
+  .late li b {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    align-self: center;
+  }
+
+  .act a {
+    padding: 8px 0 6px;
+  }
+
+  .root .act .button {
+    padding: 12px 16px;
+  }
+
+  .go {
+    padding: 8px 0 5px;
+  }
+
+  .phoenix {
+    background: #fff;
+  }
+
+  .wings {
+    padding: 20px 8px 0;
+  }
+
+  /* On a phone the number keeps its place between the wings, and a touched seat's name stands under them,
+     over the key, so a long name never lies on the feathers. */
+  .heart {
+    display: contents;
+  }
+
+  .root .heart h2 {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    text-align: center;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .heart h2 b {
+    font-size: clamp(36px, 11cqw, 70px);
+  }
+
+  .heart h2 span {
+    margin-top: 5px;
+  }
+
+  .heart h2[data-hidden] {
+    opacity: 1;
+  }
+
+  .person {
+    position: absolute;
+    right: 8px;
+    bottom: 0;
+    left: 8px;
+    min-height: 84px;
+    background: #fff;
+  }
+
+  .person b {
+    font-size: 17px;
+  }
+
+  .person span,
+  .person em {
+    margin-top: 2px;
+    font-size: 13.5px;
+  }
+
+  .key {
+    padding: 0 8px;
+  }
+
+  .beside {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .lines {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 12px 16px 8px;
+  }
+
+  .lines li,
+  .lines li:nth-child(n) {
+    padding: 13px 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .closing {
+    padding-top: 32px;
+  }
+
+  .closing > header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+
+  .side > header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .side header b {
+    font-size: 52px;
+  }
+
+  .side > ol li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 11px 0;
+  }
+
+  .side li > strong {
+    grid-area: 1 / 2;
+  }
+
+  .side li > svg {
+    grid-area: 2 / 1 / 3 / 3;
+    margin-top: 5px;
+  }
+
+  .side li > p {
+    grid-area: 3 / 1 / 4 / 3;
+    margin-top: 4px;
+    font-size: 13.5px;
+  }
+
+  .closing h2 b {
+    font-size: 66px;
+  }
+
+  /* Eight feathers side by side would be too thin to read, so on a phone each one lies down as its row. */
+  .regionLines > section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .regionLines ol {
+    display: block;
+  }
+
+  .regionLines ol::before,
+  .regionLines ol::after {
+    content: none;
+  }
+
+  .regionLines li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: none;
+    padding: 11px 0;
+    border-top: 1px solid var(--line);
+    text-align: left;
+  }
+
+  .regionLines li:first-child {
+    border-top: 0;
+  }
+
+  .upright {
+    display: none;
+  }
+
+  .lying {
+    display: block;
+    grid-area: 2 / 1 / 3 / 3;
+    width: 100%;
+    height: auto;
+    margin-top: 5px;
+    overflow: visible;
+  }
+
+  .regionLines li > strong {
+    position: static;
+    grid-area: 1 / 2;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    font-size: 17px;
+    font-weight: 600;
+    clip-path: none;
+  }
+
+  .root .regionLines h4 {
+    grid-area: 1 / 1;
+    margin: 0;
+    font-size: 15px;
+  }
+
+  .regionLines li > p {
+    display: flex;
+    grid-area: 3 / 1 / 4 / 3;
+    gap: 5px;
+    margin-top: 4px;
+    font-size: 13.5px;
+  }
+
+
+  .statement b {
+    font-size: 20px;
+  }
+
+  .statement a {
+    gap: 10px;
+  }
+
+  .visited li {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+  }
+
+  .visited li .flock {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .visited li > p {
+    grid-column: 3;
+  }
+
+  .group > header {
+    padding: 18px 12px 0 16px;
+  }
+
+  .group ul,
+  .group[data-group="field"] ul {
+    display: block;
+    padding-inline: 4px;
+  }
+
+  .group li .arrow {
+    opacity: 1;
+    transform: none;
+  }
+
+  .crest,
+  .group[data-group="field"] .crest {
+    width: 128px;
+  }
+
+  .root .groups > h2 {
+    font-size: 24px;
+  }
+}
