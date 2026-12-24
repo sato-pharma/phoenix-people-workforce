@@ -127,15 +127,22 @@ export function maskedClosingClientCodes(
 // among them. Measured against production: `phx_sos_distinct_distributors` returns `QM` for Pedia.
 // So the identity was reaching the one screen almost everybody can open.
 //
-// FOUR FIELDS CARRY IT, not one, and masking a subset is the same defect in a smaller place:
+// FIVE FIELDS CARRY IT, not one, and masking a subset is the same defect in a smaller place:
 //   • filters.distributors  — the selectable option list
 //   • byDistributor         — the ranked bars
-//   • topCustomers[].distributor — each customer row names its supplier
+//   • topCustomers          — each customer row names its supplier
 //   • comparison.distributor     — prior-period values KEYED BY distributor code
+//   • insights              — "<name> leads distribution with …", a SENTENCE, so it is masked in
+//                             `getSosDashboard` before it is written (`maskDistributorBreakdown`)
+//
+// 🔴 MASK ON THE CODE, NEVER ON A NAME (24 Dec 2026). The engine labels every row with the
+// distributor's stored NAME, and this mask compared `topCustomers[].distributor` with the CODE, so
+// it never once matched; the test passed because its fixture held the code there. The lead sentence
+// was not masked at all, and it printed the name on the portal in every month that distributor led.
 //
 // The other distributor-bearing fields on the payload type (`momComparison`, `yoyComparison`,
 // `detailRows`) are admin/BI only and the portal never requests them, so they are out of scope
-// here rather than forgotten — see the comments on those fields.
+// here rather than forgotten — `tests/portal-sos-source-mask.test.ts` reads the real payload for them.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -154,6 +161,22 @@ function isMaskedCode(value: string | null | undefined): boolean {
 }
 
 /**
+ * Take the name and the code off a masked distributor's rows in a by-distributor breakdown, and keep
+ * every figure on them. The ranked bars use it, and so does the sentence written from the first bar.
+ */
+export function maskDistributorBreakdown<R extends { code: string; label?: string; name?: string }>(
+  rows: R[],
+  access: Pick<AccessContext, "role" | "scope">,
+): R[] {
+  if (canRevealClosingSource(access)) return rows;
+  return rows.map((row) =>
+    isMaskedCode(row.code)
+      ? { ...row, code: MASKED_SOURCE_CODE, ...(row.label === undefined ? {} : { label: MASKED_SOURCE_LABEL }), ...(row.name === undefined ? {} : { name: MASKED_SOURCE_LABEL }) }
+      : row,
+  );
+}
+
+/**
  * Blank El Qema out of a portal SoS dashboard payload, unless this viewer may reveal it.
  *
  * 🔴 CALL THIS ON THE WAY OUT, at the single return, AFTER the comparison is computed. The
@@ -164,12 +187,15 @@ function isMaskedCode(value: string | null | undefined): boolean {
  * The option list DROPS the masked distributor rather than blanking it: an option is identity and
  * nothing else, so there is no value to preserve, and a blank entry in a filter is an invitation to
  * click on the thing being hidden.
+ *
+ * A customer row is a DETAIL row, so it is REMOVED like every other one (`withoutMaskedSourceRows`):
+ * the customer's own name says whose book it is. The top-10 share was computed before this runs.
  */
 export function maskPortalSosDashboard<
   T extends {
     byDistributor?: Array<{ code: string; label?: string; name?: string }> | null;
     filters?: { distributors?: Array<{ code: string }> | null } | null;
-    topCustomers?: Array<{ distributor?: string | null }> | null;
+    topCustomers?: Array<{ distributorCode: string }> | null;
   },
 >(
   data: T,
@@ -177,17 +203,11 @@ export function maskPortalSosDashboard<
 ): T {
   if (canRevealClosingSource(access)) return data;
 
-  const byDistributor = data.byDistributor?.map((row) =>
-    isMaskedCode(row.code)
-      ? { ...row, code: MASKED_SOURCE_CODE, ...(row.label === undefined ? {} : { label: MASKED_SOURCE_LABEL }), ...(row.name === undefined ? {} : { name: MASKED_SOURCE_LABEL }) }
-      : row,
-  );
+  const byDistributor = data.byDistributor ? maskDistributorBreakdown(data.byDistributor, access) : null;
 
   const distributors = data.filters?.distributors?.filter((option) => !isMaskedCode(option.code));
 
-  const topCustomers = data.topCustomers?.map((row) =>
-    isMaskedCode(row.distributor) ? { ...row, distributor: MASKED_SOURCE_LABEL } : row,
-  );
+  const topCustomers = data.topCustomers ? withoutMaskedSourceRows(data.topCustomers, access) : null;
 
   return {
     ...data,
@@ -315,7 +335,7 @@ export function maskSourceCoverage<T extends SourceCoverageLike>(coverage: T, vi
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // The Source of Sales dashboard's BATCH COVERAGE banner — the fourth surface
 //
-// 🔴 `maskPortalSosDashboard` ABOVE NEVER SAW THIS ONE. It masks four fields; the coverage warning
+// 🔴 `maskPortalSosDashboard` ABOVE NEVER SAW THIS ONE. It masks structural fields; the coverage warning
 // is a SENTENCE in `insights`, assembled from the batch-coverage report, and it names the single
 // costliest gap by estimated value. Measured on production 2026-10-09: once EPDA-BULK's merged July
 // and August stop counting as holes (sos-coverage.ts), the costliest remaining gap on Pedia is
