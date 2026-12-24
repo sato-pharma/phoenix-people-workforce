@@ -70,6 +70,13 @@ function theChecksTests() {
   assert.ok(!build(HISTORY).rows.some((row) => row.name === "chimipharm"), "a distributor with nothing in these months has no row");
 }
 
+// Sofico Tender filed July and September and nothing in August, by his word (24 Dec 2026).
+function theQuietMonthTests() {
+  const tender = (periods: string[]) => periods.map((period) => sheet(period, "SF-T", "Sofico Tender"));
+  assert.equal(marks([...HISTORY, ...tender(["2026-07", "2026-09", "2026-10", "2026-11"])], "Sofico Tender"), "in none in in in later", "August is not waited for");
+  assert.equal(marks([...HISTORY, ...tender(["2026-07", "2026-08", "2026-10", "2026-11"])], "Sofico Tender"), "in in waiting in in later", "his word covers August alone; any other gap still shows");
+}
+
 function theCountTests() {
   const before = build(HISTORY);
   assert.deepEqual([before.done, before.expected], [1, 4], "Direct is in; Ibn Sina and EPDA's two books are awaited");
@@ -102,6 +109,7 @@ function thePageTests() {
 export function runMonthlyUploadChecklistTests() {
   theMonthBeingCollectedTests();
   theChecksTests();
+  theQuietMonthTests();
   theCountTests();
   thePendingLineTests();
   thePageTests();
