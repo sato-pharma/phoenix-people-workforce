@@ -376,6 +376,17 @@ function theDeskDecisionJobsArePlaceChecksOwnPresses() {
   assert.match(review, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
   assert.match(review, /decideValidationReview\(viewer, \{ reviewId: plan\.reviewId, decision: "approve" \}\)/, "Place checks' own Approve, with no note");
   assert.match(review, /before\.review\.status !== "pending"/, "a rejected review is the take-back's, never this job's");
+  // "Send back the 7" (owner, 24 Dec 2026): Place checks' own Reject, with one of its fixed reasons.
+  assert.deepEqual(plan(["reject-crm-validation", "--review", PHARMACY.toUpperCase(), "--reason", "schedule_other_name"]), { apply: false, job: "reject-crm-validation", reason: "schedule_other_name", reviewId: PHARMACY }, "one review and its reason, a dry run until --apply");
+  refused(["reject-crm-validation", "--review", PHARMACY], "a send-back always says what is wrong with the photo");
+  refused(["reject-crm-validation", "--reason", "schedule_other_name"], "the review is named");
+  refused(["reject-crm-validation", "--review", PHARMACY, "--reason", "not on the board"], "the reason is a key, never free words the rep would not get");
+  const sendBack = jobOf("runRejectCrmValidation");
+  assert.match(sendBack, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
+  assert.match(sendBack, /decideValidationReview\(viewer, \{ reviewId: plan\.reviewId, decision: "reject", refusalReason: reason \}\)/, "Place checks' own Reject, with no note");
+  assert.ok(sendBack.indexOf('before.review.status !== "pending"') > 0 && sendBack.indexOf('before.review.status !== "pending"') < sendBack.indexOf("await decideValidationReview("), "🔴 asked first: the service would also reject a review he had approved");
+  assert.doesNotMatch(sendBack, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.ok(source.includes('plan.job === "reject-crm-validation") outcome = await'), "it is dispatched");
   const building = jobOf("runApproveCrmBuilding");
   assert.match(building, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
   assert.match(building, /decideSharedPlace\(viewer, \{ sharedPlaceId: plan\.buildingId, decision: "approve" \}\)/, "the building's own Approve");

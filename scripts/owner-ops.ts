@@ -129,6 +129,10 @@
 //                 A validation still waiting on Place checks, approved as his press does. First used 14 Dec 2026
 //                 for B-143's Dr Ahmed Saeed El-Kabouly (Alexandria 3), whose door sign is his father's
 //                 clinic, on the owner's "Approve it after all" (Phoenix Support PS-1008).
+//   reject-crm-validation decideValidationReview   (the same route, "Reject")
+//                 A validation still waiting on Place checks, sent back with one of the fixed reasons, as his
+//                 press does. First used 24 Dec 2026 for seven of CN-0001's doctors in one hospital, named on
+//                 none of its photos, on the owner's "Send back the 7".
 //   approve-offplan-visit decideUnplannedVisit   (POST /api/phoenix-crm/visits/unplanned, the Team tab's "Approve")
 //                 One off-plan visit approved as the Administrator at the step it waits at, one step per run.
 //                 First used 21 Dec 2026 for AI-0016's four visits (Anti Infective, 20–21 Dec), whose
@@ -1584,6 +1588,37 @@ ${describeCrmRestore(await crmRestoreRows(plan.reviewId))}`);
   } catch (error) {
     console.error(`
 PROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
+/**
+ * Place checks' "Reject" on a validation still waiting for the Super Admin, through its own decideValidationReview
+ * (the route's gate first). Only a review still waiting: an approval is taken back on its own row, by eye.
+ */
+async function runRejectCrmValidation(plan: Extract<OwnerOpsPlan, { job: "reject-crm-validation" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { decideValidationReview } = await import("@/lib/phoenix-crm/server/validation-reviews");
+  const { parseValidationRefusalReason, VALIDATION_REFUSAL_REASONS, validationRefusalLabel } = await import("@/lib/phoenix-crm/validation-feedback");
+
+  const reason = parseValidationRefusalReason(plan.reason);
+  if (!reason) fail(`--reason ${plan.reason}: choose one of ${VALIDATION_REFUSAL_REASONS.map((known) => known.key).join(", ")}`, 1);
+  const before = await crmRestoreRows(plan.reviewId);
+  if (!before.review || !before.customer) fail(`--review ${plan.reviewId}: no such validation review`, 1);
+  console.log(`Before:\n${describeCrmRestore(before)}\n  reason    ${validationRefusalLabel(reason)}`);
+  if (before.review.status !== "pending") fail(`the review is ${String(before.review.status)}, not waiting — there is nothing to reject`, 1);
+
+  const decided = await decideValidationReview(viewer, { reviewId: plan.reviewId, decision: "reject", refusalReason: reason });
+  console.log(`\nThe app ${plan.apply ? "rejected" : "would reject"} it: ${decided.status}`);
+
+  try {
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:\n${describeCrmRestore(await crmRestoreRows(plan.reviewId))}`);
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
     process.exitCode = 3;
   }
   return { employees: [] as string[], focus: {}, proofDone: true };
@@ -3103,6 +3138,7 @@ async function main() {
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
     else if (plan.job === "approve-crm-validation") outcome = await runApproveCrmValidation(plan, owner.access);
+    else if (plan.job === "reject-crm-validation") outcome = await runRejectCrmValidation(plan, owner.access);
     else if (plan.job === "approve-offplan-visit") outcome = await runApproveOffPlanVisit(plan, owner.access);
     else if (plan.job === "approve-crm-building") outcome = await runApproveCrmBuilding(plan, owner.access);
     else if (plan.job === "crm-building-no-timetable") outcome = await runCrmBuildingNoTimetable(plan, owner.access);
