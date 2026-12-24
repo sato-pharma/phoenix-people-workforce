@@ -17,6 +17,8 @@ import {
   portalStackingTableClassName,
 } from "@/components/employee-portal/portal-primitives";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
@@ -24,12 +26,12 @@ const PRODUCT_LINES = ["Pedia", "CNS", "Anti Infective"] as const;
 
 const SALES_SCOPE_OPTIONS = [
   { label: "— (role default)", value: "" },
-  { label: "COMPANY", value: "COMPANY" },
-  { label: "LINE", value: "LINE" },
-  { label: "HIERARCHY", value: "HIERARCHY" },
-  { label: "TEAM", value: "TEAM" },
-  { label: "SELF", value: "SELF" },
-  { label: "NONE", value: "NONE" },
+  { label: "Company", value: "COMPANY" },
+  { label: "Line", value: "LINE" },
+  { label: "Hierarchy", value: "HIERARCHY" },
+  { label: "Team", value: "TEAM" },
+  { label: "Self", value: "SELF" },
+  { label: "None", value: "NONE" },
 ] as const;
 
 type Props = {
@@ -106,14 +108,14 @@ function ProductMultiSelect({
               autoFocus
               className="h-7 text-xs"
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
-              placeholder="Search code or name…"
+              placeholder="Search code or name"
               value={search}
             />
           </div>
           <div className="max-h-64 overflow-y-auto">
             {byLine.map(({ line, items }) => (
               <div key={line}>
-                <p className="sticky top-0 bg-slate-50 px-3 py-1 text-phx-sm font-bold uppercase tracking-wider text-slate-400">
+                <p className="sticky top-0 bg-slate-50 px-3 py-1 text-phx-sm font-bold uppercase tracking-wider text-slate-500">
                   {line}
                 </p>
                 {items.map((p) => (
@@ -134,7 +136,7 @@ function ProductMultiSelect({
               </div>
             ))}
             {byLine.length === 0 && (
-              <p className="p-3 text-center text-xs text-slate-400">No products match.</p>
+              <p className="p-3 text-center text-xs text-slate-500">No products match.</p>
             )}
           </div>
           {selected.length > 0 && (
@@ -194,6 +196,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
     if (filterRole && row.role !== filterRole) return false;
     return true;
   });
+  const [paged, markTop] = usePagedList(filtered, 25, `${filterLine}|${filterRole}|${search}`);
 
   function startEdit(row: UserScopeOverride) {
     setEditingLoginId(row.loginId);
@@ -245,7 +248,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
 
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        throw new Error((json as { message?: string }).message ?? `HTTP ${res.status}`);
+        throw new Error((json as { message?: string }).message ?? `Phoenix could not do this just now (${res.status}). Try again.`);
       }
 
       setRows((prev: UserScopeOverride[]) =>
@@ -278,7 +281,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
     setError(null);
     try {
       const res = await fetch("/api/admin/scope-visibility");
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error(`Phoenix could not do this just now (${res.status}). Try again.`);
       const json = (await res.json()) as { overrides: UserScopeOverride[] };
       setRows(json.overrides ?? []);
     } catch (err) {
@@ -312,13 +315,13 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
               aria-label="Search by name, login ID, or HR ID"
               className="pl-9"
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, login ID, HR ID…"
+              placeholder="Search by name, login ID, HR ID"
               value={search}
             />
           </div>
           <select
             aria-label="Filter by line"
-            className={phxSelectClassName}
+            className={cn(phxSelectClassName, "sm:w-auto")}
             onChange={(e) => setFilterLine(e.target.value)}
             value={filterLine}
           >
@@ -331,7 +334,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
           </select>
           <select
             aria-label="Filter by role"
-            className={phxSelectClassName}
+            className={cn(phxSelectClassName, "sm:w-auto")}
             onChange={(e) => setFilterRole(e.target.value)}
             value={filterRole}
           >
@@ -347,7 +350,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
           </Button>
         </div>
 
-        <div>
+        <div className="scroll-mt-28" ref={markTop}>
           <table className={cn(portalStackingTableClassName, "text-sm md:w-full md:table-fixed md:border-collapse")}>
             <colgroup>
               <col className="md:w-[20%]" />
@@ -368,13 +371,13 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
               </tr>
             </thead>
             <tbody className={cn(portalStackingBodyClassName, "divide-y divide-slate-50")}>
-              {filtered.map((row) => {
+              {paged.rows.map((row) => {
                 const isEditing = editingLoginId === row.loginId;
                 return (
                   <tr key={row.loginId} className={cn(portalStackingRowClassName, "align-top")}>
                     <PortalStackingCell className="py-3 pr-4" label="User">
                       <p className="font-medium text-slate-900">{row.displayName ?? row.fullName ?? row.loginId}</p>
-                      <p className="text-phx-xs text-slate-400">
+                      <p className="text-phx-xs text-slate-500">
                         {row.loginId}
                       </p>
                     </PortalStackingCell>
@@ -401,7 +404,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
                               </button>
                             ))}
                           </div>
-                          <p className="mt-1 text-phx-sm text-slate-400">
+                          <p className="mt-1 text-phx-sm text-slate-500">
                             Click to toggle. Empty = role default.
                           </p>
                         </PortalStackingCell>
@@ -411,7 +414,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
                             products={initialProducts}
                             selected={editState.productCodes}
                           />
-                          <p className="mt-1 text-phx-sm text-slate-400">Empty = no restriction.</p>
+                          <p className="mt-1 text-phx-sm text-slate-500">Empty = no restriction.</p>
                         </PortalStackingCell>
                         <PortalStackingCell className="py-3 pr-4" label="Sales scope">
                           <select
@@ -474,7 +477,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
                               ))}
                             </div>
                           ) : (
-                            <span className="text-phx-xs text-slate-400">role default</span>
+                            <span className="text-phx-xs text-slate-500">role default</span>
                           )}
                         </PortalStackingCell>
                         <PortalStackingCell className="py-3 pr-4" label="Product codes">
@@ -491,16 +494,16 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
                               <span className="text-phx-xs text-red-500">sees nothing</span>
                             )
                           ) : (
-                            <span className="text-phx-xs text-slate-400">no restriction</span>
+                            <span className="text-phx-xs text-slate-500">no restriction</span>
                           )}
                         </PortalStackingCell>
                         <PortalStackingCell className="py-3 pr-4" label="Sales scope">
                           {row.salesScopeOverride ? (
                             <Badge className="text-phx-sm" variant="warning">
-                              {row.salesScopeOverride}
+                              {SALES_SCOPE_OPTIONS.find((option) => option.value === row.salesScopeOverride)?.label ?? row.salesScopeOverride}
                             </Badge>
                           ) : (
-                            <span className="text-phx-xs text-slate-400">role default</span>
+                            <span className="text-phx-xs text-slate-500">role default</span>
                           )}
                         </PortalStackingCell>
                         <PortalStackingCell className="py-3" label="Actions">
@@ -530,6 +533,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
               ) : null}
             </tbody>
           </table>
+          <PaginationControls {...paged.controls} />
         </div>
       </Card>
     </div>

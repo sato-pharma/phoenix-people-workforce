@@ -6,6 +6,7 @@ import type { ExcuseApprovalDetail } from "@/lib/approvals-hub/service";
 import { requestStatusLabel } from "@/lib/approvals-hub/request-status-label";
 import { DecisionActions } from "@/components/approvals-hub/decision-actions";
 import { ExcuseAdminControls } from "@/components/approvals-hub/excuse-admin-controls";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type Props = {
   detail: ExcuseApprovalDetail;
@@ -47,7 +48,7 @@ export function ExcuseRequestDetail({ detail, backHref }: Props) {
           <p className="font-mono text-phx-xs font-bold tracking-wide text-slate-500">{req.requestCode}</p>
           <h2 className="text-lg font-black text-slate-900">{req.employeeName}</h2>
           <p className="text-sm text-slate-600">
-            {req.excuseType === "morning" ? "Morning" : "Afternoon"} excuse · {req.excuseDate}
+            {req.excuseType === "morning" ? "Morning" : "Afternoon"} excuse · {cairoDate(req.excuseDate)}
           </p>
         </div>
         <span className="whitespace-nowrap border border-slate-300 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-slate-700">

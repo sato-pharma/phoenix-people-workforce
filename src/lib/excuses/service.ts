@@ -28,6 +28,7 @@ import { afterResponse } from "@/lib/http/after-response";
 import { getConfiguredHrNotificationEmails } from "@/lib/notifications/recipients";
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 export type EmployeeExcuseType = "morning" | "afternoon";
 export type EmployeeExcuseDecision = "approve" | "reject" | "return";
@@ -493,7 +494,7 @@ async function deliverManagerOfExcuseNotice(input: {
   const managerActionUrl = actionCenterHref(input.request.id);
   const title = input.type === "resubmitted" ? "Excuse resubmitted for approval" : "Excuse approval required";
   const verb = input.type === "resubmitted" ? "resubmitted" : "submitted";
-  const message = `${input.employee.displayName} ${verb} a ${typeLabel} for ${input.request.excuseDate}.`;
+  const message = `${input.employee.displayName} ${verb} a ${typeLabel} for ${cairoDate(input.request.excuseDate)}.`;
   const occurrenceKey = input.occurrenceKey ?? input.request.createdAt;
   await raiseApproval({ module: "excuse", step: "waiting" }, { via: "notice", notice: {
     actionUrl: managerActionUrl,
@@ -581,7 +582,7 @@ async function deliverDecisionNotices(input: {
   const actionUrl = actionCenterHref(input.request.id);
   const managerNote = cleanText(input.request.managerDecisionComment);
   const noteSuffix = managerNote ? ` Manager reply/reason: ${managerNote}` : "";
-  const summary = `Your ${input.request.excuseType} excuse for ${input.request.excuseDate} was ${managerAction} by your direct manager.${noteSuffix}`;
+  const summary = `Your ${input.request.excuseType} excuse for ${cairoDate(input.request.excuseDate)} was ${managerAction} by your direct manager.${noteSuffix}`;
   const title = `Excuse request ${requestStatusLabel}`;
   try {
     // Best-effort — the manager's decision (DB update + audit log) has already committed by
@@ -645,7 +646,7 @@ async function deliverDecisionNotices(input: {
     actionUrl,
     directory: input.directory,
     eventType: "request_decided",
-    message: `${findEmployeeByHrId(input.directory, input.request.employeeHrId)?.displayName ?? input.request.employeeName}'s ${input.request.excuseType} excuse for ${input.request.excuseDate} was ${managerAction} by the direct manager.${noteSuffix}`,
+    message: `${findEmployeeByHrId(input.directory, input.request.employeeHrId)?.displayName ?? input.request.employeeName}'s ${input.request.excuseType} excuse for ${cairoDate(input.request.excuseDate)} was ${managerAction} by the direct manager.${noteSuffix}`,
     metadata: {
       employeeHrId: input.request.employeeHrId,
       idempotencyKey: `excuse:hr-decision:${input.request.id}:${input.request.status}:${input.request.managerDecisionAt ?? ""}`,

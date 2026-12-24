@@ -214,7 +214,7 @@ export function KpiTile({
   return (
     <div className={`relative overflow-hidden border border-slate-200 bg-white px-4 pb-3.5 pt-4 ${FLAT}`}>
       <span aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-[3px] ${cap}`} />
-      <p className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400 sm:text-phx-xs">{label}</p>
+      <p className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500 sm:text-phx-xs">{label}</p>
       <p className={`mt-1 text-[1.7rem] font-black leading-none tabular-nums ${tone ? tone.text : "text-slate-900"}`}>
         {value}
       </p>
@@ -293,7 +293,7 @@ export function KpiPodiumCard({
       <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-orange-500" />
       <div className="border-b border-slate-200 bg-slate-50 px-3 py-2">
         <p className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-600 sm:text-phx-xs">{title}</p>
-        <p className="mt-0.5 text-phx-sm leading-4 text-slate-400 sm:text-phx-xs">{hint}</p>
+        <p className="mt-0.5 text-phx-sm leading-4 text-slate-500 sm:text-phx-xs">{hint}</p>
       </div>
       {entries.length === 0 ? (
         <p className="px-3 py-3 text-phx-sm text-slate-500">

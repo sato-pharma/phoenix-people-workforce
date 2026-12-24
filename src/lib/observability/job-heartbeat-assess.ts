@@ -4,6 +4,7 @@ import {
   JOB_SCHEDULE_TIMEZONE,
   type JobScheduleDeclaration,
 } from "@/lib/observability/job-schedule";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Pure verdict logic for the in-house dead-man's switch. NOTHING HERE TOUCHES A DATABASE — the IO
@@ -314,7 +315,7 @@ export function assessJobHeartbeats(params: {
 /** Human summary — used in the alert body, the audit row and the route's response. */
 export function describeJobHeartbeats(verdict: JobHeartbeatVerdict): string {
   if (verdict.healthy) {
-    return `All ${verdict.checked} watched job(s) reported on time.`;
+    return `All ${verdict.checked} watched ${plural(verdict.checked, "job")} reported on time.`;
   }
   const lines: string[] = [];
   if (verdict.stranded.length) {

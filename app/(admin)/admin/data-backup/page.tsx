@@ -47,9 +47,7 @@ export default async function AdminDataBackupPage() {
           <p className={pageHeaderKickerClassName}>System Administration</p>
           <h1 className={pageHeaderTitleClassName}>Data Backup</h1>
           <p className={pageHeaderDescriptionClassName}>
-            Export a complete snapshot of uploaded data and configuration for each module.
-            Download XLSX first — each table becomes its own color-coded sheet.
-            JSON is available for scripting and automation.
+            Download a complete copy of each module&apos;s uploaded data and settings. Take the Excel file first: each table is its own colour-coded sheet. The JSON file is for other programs.
           </p>
         </div>
       </div>
@@ -67,9 +65,9 @@ export default async function AdminDataBackupPage() {
           {/* The full all-modules export runs as a durable background job (built into
               Storage) so it never risks the Cloud Run request timeout / OOM on large data. */}
           <AsyncBackupDownload format="xlsx" label="XLSX — All Modules" variant="primary" />
-          <AsyncBackupDownload format="json" label="JSON — All Modules" variant="secondary" />
+          <AsyncBackupDownload format="json" label="JSON — all modules" variant="secondary" />
         </div>
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-slate-400">
           The complete backup is generated in the background — keep this page open; a download
           link appears when it&apos;s ready.
         </p>
@@ -93,7 +91,7 @@ export default async function AdminDataBackupPage() {
                 <p className="mb-3 text-xs text-slate-500">{rows.length} tables</p>
                 <div className="mb-4 space-y-0.5">
                   {tables.map((name) => (
-                    <p key={name} className="text-xs text-slate-400">
+                    <p key={name} className="text-xs text-slate-500">
                       {name}
                     </p>
                   ))}
@@ -159,8 +157,7 @@ export default async function AdminDataBackupPage() {
 
       {/* Footer note */}
       <p className="text-xs text-slate-400">
-        Backup downloads are rate-limited. Large datasets (SoS Uploaded Rows, Weekly Sales Rows) may take 30–60 seconds.
-        The XLSX file has one sheet per table plus a color-coded Contents sheet. JSON is a single structured document.
+        Only a few backups can be downloaded each hour. The large ones (Source of Sales rows, Weekly Sales rows) can take 30 to 60 seconds. The Excel file has one sheet per table and a colour-coded contents sheet. The JSON file is one document.
       </p>
 
       {/* Reset section */}

@@ -21,6 +21,7 @@ import { CrmCard, CrmCardsOnPhone, CrmFacts } from "@/components/phoenix-crm/ui"
 import { Button } from "@/components/ui/button";
 import { formatNumber } from "@/lib/sales/format";
 import type { ReferenceGapKind, SalesReferenceGaps } from "@/lib/sales/reference-gaps";
+import { plural } from "@/lib/format/plural";
 
 const KIND_ICON: Record<ReferenceGapKind, LucideIcon> = {
   product: Package,
@@ -53,16 +54,16 @@ function MonthlyMissing({ data, loadError }: { data: SalesReferenceGaps | null; 
     <div className="space-y-6">
       <AdminCallout tone="warning">
         <div>
-          <p className="font-semibold">{totalGapCodes} reference code(s) across {formatNumber(totalRows)} row(s) need a master entry.</p>
-          <p>Open the matching master in Master Data &amp; Profiles, add the missing row(s), then Rescan — the dashboards live-join the masters, so the affected sales rows distribute automatically.</p>
+          <p className="font-semibold">{totalGapCodes} reference {plural(totalGapCodes, "code")} across {formatNumber(totalRows)} {plural(totalRows, "row needs", "rows need")} a master entry.</p>
+          <p>Open the matching master in Master Data &amp; Profiles, add the missing rows, then Rescan — the dashboards live-join the masters, so the affected sales rows distribute automatically.</p>
         </div>
       </AdminCallout>
       {data.groups.map((group) => {
         const Icon = KIND_ICON[group.kind];
         return (
           <AdminTableShell
-            action={<Link href={group.fixHref}><Button className="rounded" type="button" variant="secondary">{group.fixLabel}<ArrowRight className="ml-2 h-4 w-4" /></Button></Link>}
-            description={`${group.description} (${group.gaps.length} code(s), ${formatNumber(group.totalRows)} row(s))`}
+            action={<Button asChild className="rounded" variant="secondary"><Link href={group.fixHref}>{group.fixLabel}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
+            description={`${group.description} (${group.gaps.length} ${plural(group.gaps.length, "code")}, ${formatNumber(group.totalRows)} ${plural(group.totalRows, "row")})`}
             key={group.kind}
             title={group.label}
           >

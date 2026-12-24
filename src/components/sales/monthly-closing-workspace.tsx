@@ -34,6 +34,9 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useClosingPharmacies } from "@/components/sales/use-closing-pharmacies";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { periodProseLabel } from "@/lib/sales/periods";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 
 type Props = {
@@ -183,9 +186,9 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
         minimumFractionDigits: 2,
       });
       parts.push(
-        `${coverage.period} is missing ${missing.length} of the ${coverage.prevSourceCount} sources that fed ` +
-        `${coverage.prevPeriod} — ${names.join(", ")}${more > 0 ? ` and ${more} more` : ""} ` +
-        `(${scale} EGP in ${coverage.prevPeriod}).`,
+        `${periodProseLabel(coverage.period)} is missing ${missing.length} of the ${coverage.prevSourceCount} sources that fed ` +
+        `${periodProseLabel(coverage.prevPeriod)} — ${names.join(", ")}${more > 0 ? ` and ${more} more` : ""} ` +
+        `(${scale} EGP in ${periodProseLabel(coverage.prevPeriod)}).`,
       );
     }
     if (missingRegions.length > 0) {
@@ -384,7 +387,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
           setFilter(emptyMonthlyClosingFilter);
         }
       } else {
-        setError(payload.error ?? "Failed to load Monthly Closing.");
+        setError(replyMessage(payload, "Failed to load Monthly Closing."));
       }
     } catch (caught) {
       setError(readFailureMessage(caught, "Failed to load Monthly Closing."));
@@ -429,7 +432,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-        throw new Error(payload?.error ?? payload?.message ?? "Export failed.");
+        throw new Error(replyMessage(payload, "Export failed."));
       }
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") ?? "";
@@ -606,7 +609,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
             ) : null}
             {canPublish && closingOpensOn ? (
               <AdminInsightChip tone="orange">
-                {periodLabel(selectedPeriod)} is still running — closing opens {closingOpensOn}
+                {periodLabel(selectedPeriod)} is still running — closing opens {cairoDate(closingOpensOn)}
               </AdminInsightChip>
             ) : null}
             {canPublish && published !== null ? (
@@ -964,7 +967,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
                         type="button"
                       >
                         {isExportingRepRanking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trophy className="h-4 w-4" />}
-                        Export Rep Ranking
+                        Export rep ranking
                       </button>
                     ) : null}
                   </div>

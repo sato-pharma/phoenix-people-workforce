@@ -205,7 +205,7 @@ export function WhatsAppReplyBox({ candidateId }: { candidateId: string }) {
               className={`${phxTextareaClassName} leading-relaxed`}
               disabled={sending}
               onChange={(event) => setText(event.target.value)}
-              placeholder="Write your reply…"
+              placeholder="Write your reply"
               rows={3}
               value={text}
             />

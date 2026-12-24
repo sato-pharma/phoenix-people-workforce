@@ -175,7 +175,7 @@ export function CustomerIdentityProfile({ profile }: { profile: IdentityProfile 
                 <dl className="mt-2.5 grid grid-cols-2 gap-2 lg:grid-cols-4">
                   {factsOf(row).map((fact) => (
                     <div className="min-w-0 border border-slate-100 bg-slate-50 px-2.5 py-2" key={fact.label}>
-                      <dt className="break-words text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-400">
+                      <dt className="break-words text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">
                         {fact.label}
                       </dt>
                       <dd className="mt-0.5 min-w-0 break-words text-xs font-bold text-slate-800" dir="auto">

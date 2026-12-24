@@ -235,7 +235,7 @@ export function SecondStepCard() {
         <span className="inline-flex border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
           Security
         </span>
-        <span className="text-phx-xs font-medium text-slate-400">Second sign-in step</span>
+        <span className="text-phx-xs font-medium text-slate-500">Second sign-in step</span>
       </div>
 
       <p className="text-sm text-slate-600">
@@ -390,7 +390,7 @@ export function SecondStepCard() {
 
       {loaded && others.length > 0 && (
         <div className="mt-5">
-          <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">Other Super Admin accounts</p>
+          <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">Other Super Admin accounts</p>
           <ul className="mt-2 space-y-2">
             {others.map((other) => (
               <li

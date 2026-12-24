@@ -57,7 +57,7 @@ export function CoachingArchivedList({ rows }: { rows: CoachingArchivedEvaluatio
                   <p className="break-words text-xs text-phx-ink-2">{archivedRepPlace(row) ?? "Area not recorded"}</p>
                 </td>
                 <td className="break-words px-4 py-3 text-phx-ink-2">
-                  {formatDateOnly(row.coaching_date, "en-US", { day: "2-digit", month: "short", year: "numeric" }, "Date not recorded")}
+                  {formatDateOnly(row.coaching_date, "en-GB", { day: "2-digit", month: "short", year: "numeric" }, "Date not recorded")}
                   {row.coaching_year ? (
                     <span className="block text-xs text-phx-ink-faint">Q{row.coaching_quarter} {row.coaching_year}</span>
                   ) : null}

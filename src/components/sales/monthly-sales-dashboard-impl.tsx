@@ -57,9 +57,12 @@ import {
   visibleMax,
 } from "@/components/ui/sortable-table";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber, formatPercent, formatUnits } from "@/lib/sales/format";
 import { periodProseLabel } from "@/lib/sales/periods";
+import { wrapAxisLabel } from "@/lib/sales/sos-portal-words";
 import type { SalesDashboardData, SalesTrendPoint } from "@/lib/sales/types";
+import { chartLegendLabel } from "@/components/ui/chart-legend-label";
 
 // ---------------------------------------------------------------------------
 // Local shapes - the service returns Record<string, any> for several slices, so
@@ -186,7 +189,7 @@ function CurrencyTooltip({ active, payload, label }: { active?: boolean; payload
   if (!active || !payload || payload.length === 0) return null;
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
-      <p className="mb-1 text-phx-sm font-black uppercase tracking-wider text-slate-400">{String(label ?? "")}</p>
+      <p className="mb-1 text-phx-sm font-black uppercase tracking-wider text-slate-500">{String(label ?? "")}</p>
       <div className="space-y-1.5">
         {payload.map((entry, index) => {
           const name = String(entry.name ?? "");
@@ -206,6 +209,19 @@ function CurrencyTooltip({ active, payload, label }: { active?: boolean; payload
         })}
       </div>
     </div>
+  );
+}
+
+/** A product name under its column, slanted and on whole lines. It is never cut. */
+function SlantedNameTick({ x, y, payload }: { x?: number | string; y?: number | string; payload?: { value?: unknown } }) {
+  return (
+    <text fill="#64748B" fontSize={10} fontWeight={700} textAnchor="end" transform={`translate(${Number(x ?? 0)},${Number(y ?? 0)}) rotate(-45)`}>
+      {wrapAxisLabel(String(payload?.value ?? ""), 15).map((line, index) => (
+        <tspan dy={index === 0 ? 4 : 11} key={index} x={0}>
+          {line}
+        </tspan>
+      ))}
+    </text>
   );
 }
 
@@ -336,7 +352,7 @@ export function MonthlySalesDashboard({
       .then(async (response) => {
         const payload = (await response.json()) as { success: boolean; data?: SalesDashboardData; error?: string };
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(payload.error ?? "Failed to load monthly sales dashboard.");
+          throw new Error(replyMessage(payload, "Failed to load monthly sales dashboard."));
         }
         setData(payload.data);
         setError(null);
@@ -355,7 +371,7 @@ export function MonthlySalesDashboard({
       const response = await fetch(`/api/sales/monthly-dashboard/export?${queryKey}`, { cache: "no-store" });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-        throw new Error(payload?.message ?? payload?.error ?? "Export failed.");
+        throw new Error(replyMessage(payload, "Export failed."));
       }
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") ?? "";
@@ -422,7 +438,7 @@ export function MonthlySalesDashboard({
   const paretoChartData = useMemo(
     () =>
       pareto.slice(0, 12).map((row) => ({
-        name: row.name.length > 14 ? `${row.name.slice(0, 13)}...` : row.name,
+        name: row.name,
         Sales: Math.round(row.sales),
         "Cumulative %": Math.round(row.cumulativePercent * 1000) / 10,
       })),
@@ -530,11 +546,11 @@ export function MonthlySalesDashboard({
             type="button"
             onClick={() => void handleExport()}
             disabled={downloading || loading || !hasData}
-            className="inline-flex items-center gap-1.5 rounded-[6px] border border-phx-accent bg-phx-accent px-3.5 py-2 text-sm font-black text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-[6px] border border-orange-600 bg-orange-600 px-3.5 py-2 text-sm font-black text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
             title="Download a detailed multi-sheet Excel workbook with the current filters applied"
           >
             {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            {downloading ? "Preparing…" : "Export Detailed XLSX"}
+            {downloading ? "Preparing…" : "Export detailed XLSX"}
           </button>
         }
         badges={
@@ -545,7 +561,7 @@ export function MonthlySalesDashboard({
                 : `${trend.length} month${trend.length === 1 ? "" : "s"}`}
             </AdminInsightChip>
             <AdminInsightChip tone="emerald">Achievement {formatPercent(achievementRate, { digits: 1 })}</AdminInsightChip>
-            {loading ? <AdminInsightChip tone="slate">Updating...</AdminInsightChip> : null}
+            {loading ? <AdminInsightChip tone="slate">Updating…</AdminInsightChip> : null}
           </>
         }
         aside={
@@ -737,11 +753,11 @@ export function MonthlySalesDashboard({
             <SafeResponsiveContainer minHeight={300}>
               <ComposedChart data={trendChartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
-                <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#94A3B8" }} minTickGap={8} />
-                <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
-                <YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={36} tickFormatter={(v: number) => `${v}%`} />
+                <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} minTickGap={8} />
+                <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
+                <YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={36} tickFormatter={(v: number) => `${v}%`} />
                 <Tooltip content={<CurrencyTooltip />} />
-                <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                 <Bar yAxisId="left" dataKey="Target" fill="#CBD5E1" radius={[0, 0, 0, 0]} barSize={18} />
                 <Bar yAxisId="left" dataKey="Sales" fill="#F97316" radius={[0, 0, 0, 0]} barSize={18} />
                 <Line yAxisId="right" type="monotone" dataKey="Achievement %" stroke="#0EA5E9" strokeWidth={3} dot={{ r: 3, fill: "#0EA5E9" }} />
@@ -770,7 +786,7 @@ export function MonthlySalesDashboard({
                       ))}
                     </Pie>
                     <Tooltip content={<CurrencyTooltip />} />
-                    <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                    <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                   </PieChart>
                 </SafeResponsiveContainer>
               )}
@@ -788,7 +804,7 @@ export function MonthlySalesDashboard({
                 <div className="space-y-3">
                   {[...familyMatrix].sort((a, b) => b.sales - a.sales).slice(0, 8).map((row) => (
                     <div key={row.name} className="flex items-center gap-3">
-                      <span className="w-32 shrink-0 truncate text-xs font-bold text-slate-700" title={row.name}>
+                      <span className="w-32 shrink-0 min-w-0 break-words text-xs font-bold text-slate-700" title={row.name}>
                         {row.name}
                       </span>
                       <div className="flex-1">
@@ -814,9 +830,9 @@ export function MonthlySalesDashboard({
                 <SafeResponsiveContainer minHeight={280}>
                   <ComposedChart data={paretoChartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
-                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 8, fontWeight: 700, fill: "#94A3B8" }} interval={0} angle={-30} textAnchor="end" height={56} />
-                    <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
-                    <YAxis yAxisId="right" orientation="right" domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={36} tickFormatter={(v: number) => `${v}%`} />
+                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={<SlantedNameTick />} interval={0} height={86} />
+                    <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
+                    <YAxis yAxisId="right" orientation="right" domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={36} tickFormatter={(v: number) => `${v}%`} />
                     <Tooltip content={<CurrencyTooltip />} />
                     <Bar yAxisId="left" dataKey="Sales" fill="#8B5CF6" radius={[0, 0, 0, 0]} barSize={16} />
                     <Line yAxisId="right" type="monotone" dataKey="Cumulative %" stroke="#F97316" strokeWidth={3} dot={{ r: 3, fill: "#F97316" }} />
@@ -832,7 +848,7 @@ export function MonthlySalesDashboard({
                 <div className="space-y-3">
                   {[...territories].sort((a, b) => b.sales - a.sales).slice(0, 10).map((row) => (
                     <div key={row.name} className="flex items-center gap-3">
-                      <span className="w-28 shrink-0 truncate text-xs font-bold text-slate-700" title={row.name}>
+                      <span className="w-28 shrink-0 min-w-0 break-words text-xs font-bold text-slate-700" title={row.name}>
                         {row.name}
                       </span>
                       <div className="flex-1">
@@ -893,7 +909,7 @@ export function MonthlySalesDashboard({
                 value={managerTable.query}
                 onChange={managerTable.setQuery}
                 onClear={managerTable.clearQuery}
-                placeholder="Search managers..."
+                placeholder="Search managers"
                 className="w-full sm:w-64"
               />
             }
@@ -1006,7 +1022,7 @@ export function MonthlySalesDashboard({
                   value={productTable.query}
                   onChange={productTable.setQuery}
                   onClear={productTable.clearQuery}
-                  placeholder="Search products..."
+                  placeholder="Search products"
                   className="w-full sm:w-56"
                 />
               }

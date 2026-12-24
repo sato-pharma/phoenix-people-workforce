@@ -50,10 +50,10 @@ function dashboardLoadMessage(error: unknown) {
     normalized.includes("schema cache") ||
     (normalized.includes("relation") && normalized.includes("does not exist"))
   ) {
-    return "The ROI Dashboard schema is not applied to the connected database yet. Apply the dashboard migration to staging before smoke testing this page.";
+    return "This page is not set up yet. Tell the system administrator.";
   }
   if (normalized.includes("timed out") || normalized.includes("57014") || normalized.includes("statement timeout")) {
-    return "The dashboard aggregate query timed out. The page did not load raw rows; review the SQL plan and indexes before widening the filters.";
+    return "The dashboard took too long to add up. Choose a shorter period or fewer filters, then try again.";
   }
   return message || "Failed to load the ROI Dashboard.";
 }

@@ -4,7 +4,7 @@ import { addDaysIso } from "@/lib/crm/dates";
 import { fieldWeekStart } from "@/lib/phoenix-crm/calendar";
 import { distanceMeters } from "@/lib/phoenix-crm/geo";
 import { isEnteredForRep } from "@/lib/phoenix-crm/missed-records";
-import { cairoMonthDayTime12h } from "@/lib/format/cairo-datetime";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 import { pharmacyNameKey, pharmacyNamesOnVisit, visitCountBucketForListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { groupByRegionAndManager } from "@/lib/phoenix-crm/region-manager-groups";
 import { personKey, seatOccupants, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
@@ -202,9 +202,9 @@ function emptyTeamVisitDay(): TeamVisitDay {
   return { am: 0, pm: 0, pharmacies: 0, times: [], waiting: 0 };
 }
 
-/** "Oct 28, 11:16 AM" → "11:16 AM". */
+/** "28 Oct, 11:16 AM" → "11:16 AM". */
 function cairoTimeOnly(iso: string | null | undefined): string | null {
-  const full = cairoMonthDayTime12h(iso);
+  const full = cairoDayMonthTime12h(iso);
   if (!full || full === "-") return null;
   const at = full.lastIndexOf(", ");
   return at >= 0 ? full.slice(at + 2) : full;

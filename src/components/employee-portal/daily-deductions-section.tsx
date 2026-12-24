@@ -52,7 +52,7 @@ export function DailyDeductionsPortalSection({
     <Card className="border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">
+          <p className="flex items-center gap-2 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
             <CalendarClock className="h-4 w-4" />
             Released during the month
           </p>
@@ -63,7 +63,7 @@ export function DailyDeductionsPortalSection({
         </div>
         {!unavailable ? (
           <div className="shrink-0 text-right">
-            <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">Released total</p>
+            <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Released total</p>
             <p className="mt-1 text-xl font-black text-slate-950">{formatMoney(total)}</p>
           </div>
         ) : null}
@@ -83,7 +83,7 @@ export function DailyDeductionsPortalSection({
                   <p className="mt-0.5 break-words text-xs text-slate-600">
                     {line.dates.length > 0 ? line.dates.map((date) => utcDate(date)).join(" · ") : "No days listed"}
                   </p>
-                  <p className="mt-0.5 text-phx-xs font-semibold text-slate-400">Released {cairoDateTime(line.createdAt)} (Cairo)</p>
+                  <p className="mt-0.5 text-phx-xs font-semibold text-slate-500">Released {cairoDateTime(line.createdAt)} (Cairo)</p>
                 </div>
                 <div className="shrink-0 sm:text-right">
                   <p className="font-mono text-sm font-black text-slate-950">{formatMoney(Number(line.amount) || 0)}</p>

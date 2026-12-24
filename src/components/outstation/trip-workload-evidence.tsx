@@ -517,7 +517,7 @@ function TripDayRow({
           <DayDetail checkins={checkins} firstCheckinNumber={1} hiddenCheckins={day.hiddenCheckins} visits={visits} />
           {opened && checkins.length > 0 ? (
             <div className="min-w-0">
-              <p className="mb-1 text-phx-sm font-black uppercase tracking-wide text-slate-400">Route map</p>
+              <p className="mb-1 text-phx-sm font-black uppercase tracking-wide text-slate-500">Route map</p>
               {/* overflow-hidden is load-bearing: Google Maps draws absolutely-positioned internals
                   wider than their box (measured at 375px: 247 vs 486), which pushed the page sideways. */}
               <div className="min-w-0 overflow-hidden">
@@ -568,7 +568,7 @@ function TripDayOpen({
       >
         <span className="min-w-0">
           {dayCount > 1 ? (
-            <span className="mr-2 text-phx-sm font-black uppercase tracking-wide text-slate-400">
+            <span className="mr-2 text-phx-sm font-black uppercase tracking-wide text-slate-500">
               Day {fmt(dayNumber)} of {fmt(dayCount)}
             </span>
           ) : null}
@@ -577,29 +577,29 @@ function TripDayOpen({
         {idle ? (
           <span className="whitespace-nowrap text-xs font-black text-rose-600">No field activity</span>
         ) : meetingOnly ? (
-          <span className="whitespace-nowrap text-xs font-bold text-slate-700">Meeting recorded · no field visits</span>
+          <span className="text-xs font-bold text-slate-700">Meeting recorded · no field visits</span>
         ) : (
           <span className="whitespace-nowrap text-xs font-bold text-emerald-700">{fmt(day.total)} field visits</span>
         )}
         <span className="grid grid-cols-3 gap-x-3 tabular-nums text-xs text-slate-700 sm:ml-auto sm:flex sm:flex-wrap sm:gap-x-4">
           <span>
-            <span className="text-phx-sm font-black uppercase tracking-wide text-slate-400">AM </span>
+            <span className="text-phx-sm font-black uppercase tracking-wide text-slate-500">AM </span>
             {fmt(day.am)}
           </span>
           <span>
-            <span className="text-phx-sm font-black uppercase tracking-wide text-slate-400">PM </span>
+            <span className="text-phx-sm font-black uppercase tracking-wide text-slate-500">PM </span>
             {fmt(day.pm)}
           </span>
           <span className="break-words">
-            <span className="text-phx-sm font-black uppercase tracking-wide text-slate-400">Pharmacies </span>
+            <span className="text-phx-sm font-black uppercase tracking-wide text-slate-500">Pharmacies </span>
             {pharmacyText}
           </span>
           <span className="text-sky-700">
-            <span className="text-phx-sm font-black uppercase tracking-wide text-slate-400">Planned </span>
+            <span className="text-phx-sm font-black uppercase tracking-wide text-slate-500">Planned </span>
             {fmt(day.regular)}
           </span>
           <span className="text-violet-700">
-            <span className="text-phx-sm font-black uppercase tracking-wide text-slate-400">Unplanned </span>
+            <span className="text-phx-sm font-black uppercase tracking-wide text-slate-500">Unplanned </span>
             {fmt(day.campaign)}
           </span>
         </span>
@@ -939,7 +939,7 @@ export function TripWorkloadEvidencePanel({
       {alwaysOpen ? (
         <ol className="space-y-2">
           {data.dateBreakdown.length === 0 ? (
-            <li className="border border-phx-line bg-white px-3 py-6 text-center text-xs font-semibold text-slate-400">
+            <li className="border border-phx-line bg-white px-3 py-6 text-center text-xs font-semibold text-slate-500">
               No days in range.
             </li>
           ) : (
@@ -965,7 +965,7 @@ export function TripWorkloadEvidencePanel({
       ) : (
         <ol className="divide-y divide-slate-200 border border-phx-line bg-white">
           {data.dateBreakdown.length === 0 ? (
-            <li className="px-3 py-6 text-center text-xs font-semibold text-slate-400">No days in range.</li>
+            <li className="px-3 py-6 text-center text-xs font-semibold text-slate-500">No days in range.</li>
           ) : (
             routedDays.map((day, index) => (
               <TripDayRow

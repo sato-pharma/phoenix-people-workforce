@@ -22,10 +22,13 @@ export default async function ScopeVisibilityPage() {
   }
 
   return (
-    <ScopeVisibilityManager
-      initialData={initialData}
-      initialError={initialError}
-      initialProducts={initialProducts}
-    />
+    <>
+      <h1 className="sr-only">Scope and visibility</h1>
+      <ScopeVisibilityManager
+        initialData={initialData}
+        initialError={initialError}
+        initialProducts={initialProducts}
+      />
+    </>
   );
 }

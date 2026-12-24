@@ -437,12 +437,12 @@ function NavRow({
           !premium && (dark
             ? active
               ? "bg-[linear-gradient(90deg,rgba(249,115,22,0.17)_0%,rgba(249,115,22,0.05)_55%,transparent_100%)] text-white"
-              : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
+              : "text-[color:var(--phx-pale-on-dark)] hover:bg-white/[0.05] hover:text-white"
             : active
               ? "bg-[linear-gradient(90deg,#FFF1E4_0%,#FFFBF7_65%,transparent_100%)] text-phx-ink"
               : "text-[#5A6678] hover:bg-[#F7F4EF] hover:text-phx-ink"),
           // A shade brighter at rest on the HR drawer rail: under a tile the label is the second
-          // thing read, and slate-400 on black read as disabled beside the lit tile.
+          // thing read, and the pale grey on black read as disabled beside the lit tile.
           tiled && dark && !active && !premium && "text-slate-300",
         )}
         href={item.href}
@@ -467,11 +467,11 @@ function NavRow({
                       // Bevelled, never orange: a lit top edge over a falling wash gives the tile
                       // depth, and the accent stays spent on the active row alone.
                       ? "bg-[linear-gradient(180deg,rgba(255,255,255,0.085)_0%,rgba(255,255,255,0.025)_100%)] text-slate-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_1px_2px_rgba(0,0,0,0.5)] ring-1 ring-white/[0.08] group-hover:text-[#F8B56B] group-hover:ring-white/20"
-                      : "bg-white/5 text-slate-400 ring-1 ring-white/10 group-hover:text-[#F8B56B] group-hover:ring-white/20"
+                      : "bg-white/5 text-[color:var(--phx-pale-on-dark)] ring-1 ring-white/10 group-hover:text-[#F8B56B] group-hover:ring-white/20"
                 : active
-                  ? "bg-phx-accent text-white shadow-[0_8px_16px_rgba(249,115,22,0.28)]"
+                  ? "bg-orange-600 text-white shadow-[0_8px_16px_rgba(249,115,22,0.28)]"
                   : standalone
-                    ? "bg-orange-50 text-phx-accent ring-1 ring-orange-200 group-hover:ring-orange-300"
+                    ? "bg-orange-50 text-phx-accent-press ring-1 ring-orange-200 group-hover:ring-orange-300"
                     : "bg-white text-phx-ink-soft ring-1 ring-[#EBE4DA] group-hover:text-phx-accent group-hover:ring-phx-accent-line",
             // Last, so it wins over every state above — including `premium` and `active`. A locked
             // row must never look like a live one, whichever tab it is.
@@ -528,7 +528,7 @@ function NavRow({
           className={cn(
             "absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center transition",
             pinned ? "opacity-100" : "opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
-            dark ? "text-slate-400 hover:text-[#F8B56B]" : "text-phx-ink-faint hover:text-phx-accent",
+            dark ? "text-[color:var(--phx-pale-on-dark)] hover:text-[#F8B56B]" : "text-phx-ink-faint hover:text-phx-accent",
           )}
           onClick={(event) => {
             event.preventDefault();
@@ -588,7 +588,7 @@ function SortableNavRow({
         <button
           aria-label={`Drag to reorder ${item.label}`}
           className={cn(
-            "absolute top-1/2 z-20 flex h-8 -translate-y-1/2 cursor-grab items-center justify-center bg-[#000000] text-slate-600 opacity-0 transition hover:text-slate-300 focus-visible:opacity-100 active:cursor-grabbing group-hover/dnd-row:opacity-100",
+            "absolute top-1/2 z-20 flex h-8 -translate-y-1/2 cursor-grab items-center justify-center bg-[#000000] text-[color:var(--phx-pale-on-dark)] opacity-0 transition hover:text-slate-300 focus-visible:opacity-100 active:cursor-grabbing group-hover/dnd-row:opacity-100",
             // The grip used to overlay the icon box. With no box it would cover the first letters
             // of the label, so it narrows and moves flush to the edge.
             hideIcon ? "left-0 w-5" : tiled ? "left-[8px] w-7" : "left-[8px] w-8",
@@ -720,7 +720,7 @@ function SortableSectionBlock({
           <button
             aria-label={`Drag to reorder ${section.label} section`}
             className={cn(
-              "absolute top-1/2 z-20 flex h-8 -translate-y-1/2 cursor-grab items-center justify-center bg-[#000000] text-slate-600 opacity-0 transition hover:text-slate-300 focus-visible:opacity-100 active:cursor-grabbing group-hover/single:opacity-100",
+              "absolute top-1/2 z-20 flex h-8 -translate-y-1/2 cursor-grab items-center justify-center bg-[#000000] text-[color:var(--phx-pale-on-dark)] opacity-0 transition hover:text-slate-300 focus-visible:opacity-100 active:cursor-grabbing group-hover/single:opacity-100",
               hideIcon ? "left-0 w-5" : "left-[8px] w-8",
             )}
             type="button"
@@ -764,7 +764,7 @@ function SortableSectionBlock({
           {isAdmin && !dragDisabled && (
             <button
               aria-label={`Drag to reorder ${section.label} section`}
-              className="flex h-10 w-5 shrink-0 cursor-grab items-center justify-center pl-0.5 text-slate-700 opacity-0 transition hover:text-slate-300 focus-visible:opacity-100 active:cursor-grabbing group-hover/sec-hdr:opacity-100"
+              className="flex h-10 w-5 shrink-0 cursor-grab items-center justify-center pl-0.5 text-[color:var(--phx-pale-on-dark)] opacity-0 transition hover:text-slate-300 focus-visible:opacity-100 active:cursor-grabbing group-hover/sec-hdr:opacity-100"
               type="button"
               {...attributes}
               {...listeners}
@@ -787,7 +787,7 @@ function SortableSectionBlock({
               className={cn(
                 "h-3.5 w-3.5 shrink-0 ease-out",
                 transitionsReady && "transition-transform duration-300",
-                isAdmin ? "text-slate-400 group-hover/sec:text-slate-200" : "text-phx-ink-soft group-hover/sec:text-phx-ink-2",
+                isAdmin ? "text-[color:var(--phx-pale-on-dark)] group-hover/sec:text-slate-200" : "text-phx-ink-soft group-hover/sec:text-phx-ink-2",
                 !collapsed && "rotate-90",
               )}
             />
@@ -1236,14 +1236,14 @@ function SidebarNav({
       {isAdmin && (
         <div className="px-3 pt-3">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--phx-pale-on-dark)]" />
             <input
               ref={searchInputRef}
               aria-label="Search modules"
               // 🔴 HIS RULING, 2026-10-06: "keep the dark menus and bands out of the form
               // design too". The admin sidebar is a bare `bg-[#000000]`, so the light form token
               // made this a lit white box in the chrome of every admin page. Dark, verbatim.
-              className="h-9 w-full border border-white/10 bg-white/5 pl-9 pr-8 text-phx-md font-semibold text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-phx-accent-line focus:bg-white/[0.08] focus:ring-2 focus:ring-phx-accent/25"
+              className="h-9 w-full border border-white/10 bg-white/5 pl-9 pr-8 text-phx-md font-semibold text-slate-100 outline-none transition placeholder:text-[color:var(--phx-pale-on-dark)] focus:border-phx-accent-line focus:bg-white/[0.08] focus:ring-2 focus:ring-phx-accent/25"
               onChange={(event) => setSearchQuery(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Escape") {
@@ -1258,7 +1258,7 @@ function SidebarNav({
             {searchQuery && (
               <button
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center text-slate-500 transition hover:text-[#F8B56B]"
+                className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center text-[color:var(--phx-pale-on-dark)] transition hover:text-[#F8B56B]"
                 onClick={() => {
                   setSearchQuery("");
                   searchInputRef.current?.focus();
@@ -1398,7 +1398,7 @@ function SidebarNav({
                         "flex h-7 w-7 shrink-0 items-center justify-center border transition-colors",
                         open
                           ? "border-phx-accent/45 bg-phx-accent/[0.18] text-phx-accent"
-                          : "border-white/[0.07] bg-white/[0.04] text-slate-400 group-hover/dom:border-white/[0.16] group-hover/dom:text-slate-200",
+                          : "border-white/[0.07] bg-white/[0.04] text-[color:var(--phx-pale-on-dark)] group-hover/dom:border-white/[0.16] group-hover/dom:text-slate-200",
                         // The HR drawer rail: the same tile, bevelled like its rows. No glow — the
                         // open tile's accent fill is already the one warm mark a closed rail carries.
                         sectionDrawers && "shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_1px_2px_rgba(0,0,0,0.5)]",
@@ -1446,12 +1446,12 @@ function SidebarNav({
                         navBadges={domain.groups.flatMap((group) => group.sections.flatMap((section) => section.items.map((item) => item.navBadge)))}
                       />
                     )}
-                    <span className="shrink-0 border border-white/[0.07] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-slate-400">
+                    <span className="shrink-0 border border-white/[0.07] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-[color:var(--phx-pale-on-dark)]">
                       {domain.rowCount}
                     </span>
                     <ChevronRight
                       className={cn(
-                        "h-3.5 w-3.5 shrink-0 text-slate-500 ease-out",
+                        "h-3.5 w-3.5 shrink-0 text-[color:var(--phx-pale-on-dark)] ease-out",
                         isClientReady && "transition-transform duration-300",
                         open && "rotate-90",
                       )}
@@ -1469,7 +1469,7 @@ function SidebarNav({
                       >
                         {group.heading !== "" && (
                           <div className="flex items-center gap-2 px-1.5 pb-1 pt-3">
-                            <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">
+                            <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-[color:var(--phx-pale-on-dark)] opacity-80">
                               {group.heading}
                             </p>
                             <span aria-hidden="true" className="h-px flex-1 bg-white/[0.07]" />
@@ -1502,7 +1502,7 @@ function SidebarNav({
             </span>
             <div>
               <p className="text-phx-md font-semibold text-slate-100">No modules match</p>
-              <p className="mt-1 text-phx-xs text-slate-500">Try a different search term.</p>
+              <p className="mt-1 text-phx-xs text-[color:var(--phx-pale-on-dark)]">Try a different search term.</p>
             </div>
           </div>
         )}
@@ -1511,7 +1511,7 @@ function SidebarNav({
         {isAdmin && !query && hasCustomOrder && (
           <div className="mt-4 px-1">
             <button
-              className="flex w-full items-center gap-2 px-1.5 py-1.5 text-phx-xs font-semibold text-slate-600 transition hover:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-phx-accent/60"
+              className="flex w-full items-center gap-2 px-1.5 py-1.5 text-phx-xs font-semibold text-[color:var(--phx-pale-on-dark)] transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-phx-accent/60"
               onClick={() => clearSidebarOrder(mode)}
               title="Reset sidebar to default order"
               type="button"
@@ -1619,7 +1619,7 @@ function SidebarBrand({
           {systemIdentity.brandName.slice(0, -1).toUpperCase()}
           <span className="text-phx-accent">{systemIdentity.brandName.slice(-1).toUpperCase()}</span>
         </p>
-        <p className={cn("mt-0.5 whitespace-nowrap text-phx-2xs font-semibold uppercase tracking-[0.22em]", isAdmin ? "text-slate-400" : "text-phx-ink-soft")}>
+        <p className={cn("mt-0.5 whitespace-nowrap text-phx-2xs font-semibold uppercase tracking-[0.22em]", isAdmin ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft")}>
           {subtitle}
         </p>
       </div>

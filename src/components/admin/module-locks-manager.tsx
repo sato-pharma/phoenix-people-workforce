@@ -14,6 +14,7 @@ import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { moduleLabel } from "@/lib/navigation/module-catalog";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type Props = {
   initialAccounts: LockableAccount[];
@@ -105,7 +106,7 @@ export function ModuleLocksManager({
     setLoading(true);
     try {
       const response = await fetch("/api/admin/module-locks");
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) throw new Error(`Phoenix could not do this just now (${response.status}). Try again.`);
       const json = (await response.json()) as {
         accounts: LockableAccount[];
         active: ModuleLock[];
@@ -150,7 +151,7 @@ export function ModuleLocksManager({
         });
         if (!response.ok) {
           const json = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
-          throw new Error(json.error ?? json.message ?? `HTTP ${response.status}`);
+          throw new Error(replyMessage(json, `Phoenix could not do this just now (${response.status}). Try again.`));
         }
       }
 
@@ -178,7 +179,7 @@ export function ModuleLocksManager({
       });
       if (!response.ok) {
         const json = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
-        throw new Error(json.error ?? json.message ?? `HTTP ${response.status}`);
+        throw new Error(replyMessage(json, `Phoenix could not do this just now (${response.status}). Try again.`));
       }
       setNotice(`${moduleLabel(lock.moduleKey)} released for ${lock.loginId}.`);
       await refresh();
@@ -230,7 +231,7 @@ export function ModuleLocksManager({
 
         <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div>
-            <label className="mb-1.5 block text-phx-xs font-bold uppercase tracking-wider text-slate-400" htmlFor="module-lock-account">
+            <label className="mb-1.5 block text-phx-xs font-bold uppercase tracking-wider text-slate-500" htmlFor="module-lock-account">
               Account
             </label>
             {/* maxResults defaults to 100 and this company has more logins than that — an account
@@ -253,7 +254,7 @@ export function ModuleLocksManager({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-phx-xs font-bold uppercase tracking-wider text-slate-400" htmlFor="module-lock-duration">
+            <label className="mb-1.5 block text-phx-xs font-bold uppercase tracking-wider text-slate-500" htmlFor="module-lock-duration">
               How long
             </label>
             <select
@@ -275,7 +276,7 @@ export function ModuleLocksManager({
               render is impure besides (react-hooks/purity). "4 hours after you lock it" is exactly
               what happens, however long this form has been sitting here.
             */}
-            <p className="mt-1.5 text-phx-sm text-slate-400">
+            <p className="mt-1.5 text-phx-sm text-slate-500">
               {durationHours > 0
                 ? `Reopens on its own ${durationLabel(durationHours)} after you lock it.`
                 : "Stays locked until you release it here."}
@@ -286,7 +287,7 @@ export function ModuleLocksManager({
         {account ? (
           <div className="mt-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-phx-xs font-bold uppercase tracking-wider text-slate-400">
+              <p className="text-phx-xs font-bold uppercase tracking-wider text-slate-500">
                 {`Modules ${accountName(account)} normally opens`}
               </p>
               <div className="relative w-full sm:w-64">
@@ -295,7 +296,7 @@ export function ModuleLocksManager({
                   aria-label="Search modules"
                   className="h-8 pl-9"
                   onChange={(event) => setModuleSearch(event.target.value)}
-                  placeholder="Search modules…"
+                  placeholder="Search modules"
                   value={moduleSearch}
                 />
               </div>
@@ -338,7 +339,7 @@ export function ModuleLocksManager({
 
             <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
               <div>
-                <label className="mb-1.5 block text-phx-xs font-bold uppercase tracking-wider text-slate-400" htmlFor="module-lock-note">
+                <label className="mb-1.5 block text-phx-xs font-bold uppercase tracking-wider text-slate-500" htmlFor="module-lock-note">
                   Note shown to them (optional)
                 </label>
                 <Input

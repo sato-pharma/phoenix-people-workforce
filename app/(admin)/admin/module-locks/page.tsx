@@ -27,11 +27,14 @@ export default async function ModuleLocksPage() {
   }
 
   return (
-    <ModuleLocksManager
-      initialAccounts={accounts}
-      initialActive={active}
-      initialError={initialError}
-      initialHistory={history}
-    />
+    <>
+      <h1 className="sr-only">Module locks</h1>
+      <ModuleLocksManager
+        initialAccounts={accounts}
+        initialActive={active}
+        initialError={initialError}
+        initialHistory={history}
+      />
+    </>
   );
 }

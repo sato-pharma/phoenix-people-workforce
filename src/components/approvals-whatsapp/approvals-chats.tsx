@@ -217,7 +217,7 @@ export function ApprovalsChats({
                       <span className={cn("min-w-0 flex-1 break-words text-[13px] leading-snug", unread ? "font-black text-phx-ink" : "font-bold text-phx-ink-2")} dir="auto">
                         {conversationTitle(item)}
                       </span>
-                      <span className={cn("shrink-0 text-[11px] tabular-nums", unread ? "font-bold text-phx-accent" : "text-phx-ink-faint")}>{formatListTime(item.lastMessageAt)}</span>
+                      <span className={cn("shrink-0 text-[11px] tabular-nums", unread ? "font-bold text-phx-accent-press" : "text-phx-ink-faint")}>{formatListTime(item.lastMessageAt)}</span>
                     </span>
                     <span className="flex w-full items-start gap-2">
                       <span className={cn("min-w-0 flex-1 break-words text-[12px] leading-snug", unread ? "text-phx-ink-2" : "text-phx-ink-soft")} dir="auto">
@@ -225,7 +225,7 @@ export function ApprovalsChats({
                         {item.lastMessagePreview ?? ""}
                       </span>
                       {unread ? (
-                        <span className="min-w-[1.375rem] shrink-0 bg-phx-accent px-1.5 py-[3px] text-center text-[11px] font-black leading-none tabular-nums text-white">{item.unreadCount}</span>
+                        <span className="min-w-[1.375rem] shrink-0 bg-orange-600 px-1.5 py-[3px] text-center text-[11px] font-black leading-none tabular-nums text-white">{item.unreadCount}</span>
                       ) : null}
                     </span>
                     {item.employee && item.contactPhone ? (

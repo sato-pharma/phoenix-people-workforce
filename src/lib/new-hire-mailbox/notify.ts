@@ -29,6 +29,7 @@ import {
   newHireMailboxMessage,
   newHireMailboxTitle,
 } from "@/lib/new-hire-mailbox/messages";
+import { plural } from "@/lib/format/plural";
 
 export type NewHireMailboxNotifyResult = {
   announced: number;
@@ -64,7 +65,7 @@ export async function openAndAnnounceNewHireMailboxes(input: {
   }
   const hires = everyone.filter((row) => wanted.has(canonicalHrIdKey(row.hrId) ?? ""));
   if (hires.length < wanted.size) {
-    warnings.push(`${wanted.size - hires.length} new employee record(s) could not be read back, so no mailbox task was opened for them.`);
+    warnings.push(`${wanted.size - hires.length} new employee ${plural(wanted.size - hires.length, "record")} could not be read back, so no mailbox task was opened for them.`);
   }
 
   const opened = await openNewHireMailboxTasks({ everyone, hires, source: input.source });
@@ -74,7 +75,7 @@ export async function openAndAnnounceNewHireMailboxes(input: {
   const audience = await resolveNotificationPersonRecipients(NEW_HIRE_MAILBOX_AUDIENCE, "New hire mailbox — recipients");
   warnings.push(...audience.warnings);
   if (audience.recipients.length === 0) {
-    warnings.push(`${opened.opened.length} new hire(s) need a company email, but the new hire mailbox audience resolved to nobody.`);
+    warnings.push(`${opened.opened.length} new ${plural(opened.opened.length, "hire")} ${opened.opened.length === 1 ? "needs" : "need"} a company email, but the new hire mailbox audience resolved to nobody.`);
     logError("New hires need a mailbox but the new hire mailbox audience resolved to nobody", {
       error: new Error(`${opened.opened.length} new hires had no mailbox recipient. Warnings: ${warnings.join("; ") || "none"}`),
       labels: { event: "new_hire_mailbox_no_recipient" },

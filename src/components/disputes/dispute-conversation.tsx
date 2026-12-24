@@ -163,7 +163,7 @@ export function DisputeConversation({
                 type="file"
               />
             </label>
-            <span className="text-xs text-slate-400">Up to {DISPUTE_ATTACHMENT_MAX_FILES} pictures, 5 MB each.</span>
+            <span className="text-xs text-slate-500">Up to {DISPUTE_ATTACHMENT_MAX_FILES} pictures, 5 MB each.</span>
           </div>
         </div>
       ) : (

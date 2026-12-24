@@ -21,6 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { utcWeekdayDay } from "@/lib/format/weekday-day";
 
 
 const emptySubscribe = () => () => {};
@@ -228,7 +229,7 @@ export function CompanyCalendar({
     <div className="space-y-4">
       {!workspace.schemaReady ? (
         <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-800">
-          Calendar database migration is not applied yet — showing holidays, leave, and birthdays only.
+          Calendar entries are not available yet — showing holidays, leave and birthdays only.
         </div>
       ) : null}
 
@@ -283,7 +284,7 @@ export function CompanyCalendar({
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50">
           {WEEKDAYS.map((day) => (
-            <div className="px-1 py-2 text-center text-phx-sm font-black uppercase tracking-wide text-slate-400" key={day}>
+            <div className="px-1 py-2 text-center text-phx-sm font-black uppercase tracking-wide text-slate-500" key={day}>
               {day}
             </div>
           ))}
@@ -295,7 +296,7 @@ export function CompanyCalendar({
             const isSelected = day.date === selectedDate;
             return (
               <button
-                className={`min-h-[60px] border-b border-r border-slate-100 p-1 text-left align-top transition-colors sm:min-h-[88px] ${
+                className={`min-h-[60px] min-w-0 border-b border-r border-slate-100 p-1 text-left align-top transition-colors sm:min-h-[88px] ${
                   day.inMonth ? "bg-white" : "bg-slate-50/50"
                 } ${isSelected ? "ring-2 ring-inset ring-orange-400" : "hover:bg-orange-50/30"}`}
                 disabled={!day.date}
@@ -312,21 +313,23 @@ export function CompanyCalendar({
                     {day.date ? Number(day.date.slice(8, 10)) : ""}
                   </span>
                   {dayItems.length > 0 ? (
-                    <span className="text-phx-xs font-black text-slate-400 sm:hidden">{dayItems.length}</span>
+                    <span className="text-phx-xs font-black text-slate-500 sm:hidden">{dayItems.length}</span>
                   ) : null}
                 </div>
                 {/* Mobile: dots. Desktop: labels. */}
                 <div className="mt-1 hidden space-y-0.5 sm:block">
                   {dayItems.slice(0, 3).map((item) => (
+                    // A long title WRAPS inside its day (wrapping wins over cutting): on one line it ran past
+                    // the cell's edge and into the next day, and a seven-column grid cannot give it more room.
                     <div
-                      className={`whitespace-nowrap rounded border px-1 py-0.5 text-phx-xs font-bold ${toneFor(item).chip}`}
+                      className={`break-words rounded border px-1 py-0.5 text-phx-xs font-bold leading-tight ${toneFor(item).chip}`}
                       key={item.id}
                     >
                       {item.title}
                     </div>
                   ))}
                   {dayItems.length > 3 ? (
-                    <div className="px-1 text-phx-xs font-bold text-slate-400">+{dayItems.length - 3} more</div>
+                    <div className="px-1 text-phx-xs font-bold text-slate-500">+{dayItems.length - 3} more</div>
                   ) : null}
                 </div>
                 <div className="mt-1 flex flex-wrap gap-0.5 sm:hidden">
@@ -345,16 +348,11 @@ export function CompanyCalendar({
         <div className="mb-3 flex items-center gap-2">
           <CalendarDays className="h-4 w-4 text-orange-500" />
           <h3 className="text-sm font-black text-slate-900">
-            {new Intl.DateTimeFormat("en", {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-              timeZone: "UTC",
-            }).format(new Date(`${selectedDate}T00:00:00Z`))}
+            {utcWeekdayDay(selectedDate)}
           </h3>
         </div>
         {selectedItems.length === 0 ? (
-          <p className="text-sm font-semibold text-slate-400">Nothing scheduled for this day.</p>
+          <p className="text-sm font-semibold text-slate-500">Nothing scheduled for this day.</p>
         ) : (
           <ul className="space-y-2">
             {selectedItems.map((item) => {
@@ -365,7 +363,7 @@ export function CompanyCalendar({
                   key={item.id}
                 >
                   <div className="min-w-0">
-                    <p className="whitespace-nowrap text-sm font-black">{item.title}</p>
+                    <p className="break-words text-sm font-black">{item.title}</p>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-phx-xs font-semibold opacity-80">
                       <span className="capitalize">{item.source === "event" ? item.category : item.source}</span>
                       {item.time ? (

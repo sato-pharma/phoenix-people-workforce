@@ -54,7 +54,9 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // One colour per selected area. Chosen to stay distinguishable against Google's roadmap and the street map's tiles.
 const AREA_COLOURS = [
@@ -113,7 +115,7 @@ function FindingList({ items }: { items: Array<{ href?: string; key: string; tex
       {item.href ? (
         <>
           {" "}
-          <Link className="font-bold text-phx-accent underline" href={item.href}>Review</Link>
+          <Link className="font-bold text-phx-accent-press underline" href={item.href}>Review</Link>
         </>
       ) : null}
     </li>
@@ -273,7 +275,7 @@ export function TerritoryMapWorkspace({
       .then(async (response) => {
         const body = (await response.json().catch(() => null)) as (TerritoryHexagonView & { error?: string }) | null;
         if (!response.ok || !body || !Array.isArray(body.hexagons)) {
-          throw new Error(body?.error ?? "The hexagons could not be loaded.");
+          throw new Error(replyMessage(body, "The hexagons could not be loaded."));
         }
         return body;
       })
@@ -350,7 +352,7 @@ export function TerritoryMapWorkspace({
       });
       if (!response.ok) {
         const body = (await response.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error ?? "Failed to save pin.");
+        throw new Error(replyMessage(body, "Failed to save pin."));
       }
       setSaveState("saved");
       setError(null);
@@ -643,7 +645,8 @@ export function TerritoryMapWorkspace({
       {/* Your scope, as a hierarchy, the moment the module opens — before picking anything. */}
       <Card className="p-4">
         <button
-          className="flex w-full items-center justify-between text-left"
+          aria-expanded={scopeOpen}
+          className="flex w-full items-center justify-between gap-3 text-left"
           onClick={() => setScopeOpen((current) => !current)}
           type="button"
         >
@@ -653,12 +656,12 @@ export function TerritoryMapWorkspace({
               Every line, region and area you can see here, and how many bricks each area carries.
             </p>
           </div>
-          <span className="text-muted-foreground text-sm">{scopeOpen ? "Hide ▲" : "Show ▼"}</span>
+          <span className="text-muted-foreground shrink-0 text-sm font-semibold">{scopeOpen ? "Hide" : "Show"}</span>
         </button>
 
         {scopeOpen ? (
           scopeOverview == null ? (
-            <p className="text-muted-foreground mt-3 text-sm">Loading your scope…</p>
+            <LoadingLine className="text-muted-foreground mt-3 text-sm">Loading your scope…</LoadingLine>
           ) : scopeOverview.length === 0 ? (
             <p className="text-muted-foreground mt-3 text-sm">
               No sales territory is assigned to you yet — contact HR/your admin.
@@ -834,7 +837,7 @@ export function TerritoryMapWorkspace({
             {selectedAreas.length === 0 ? (
               <p className="text-muted-foreground">Pick one or more areas to see their hexagons.</p>
             ) : !hexagonsCurrent ? (
-              <p className="text-muted-foreground">Loading hexagons…</p>
+              <LoadingLine className="text-muted-foreground">Loading hexagons…</LoadingLine>
             ) : hexagonView?.unavailable ? (
               <p className="text-destructive">{hexagonView.note ?? "The hexagons could not be loaded."}</p>
             ) : hexagonView ? (
@@ -891,7 +894,7 @@ export function TerritoryMapWorkspace({
                 setSearchTerm(event.target.value);
                 setSaveState("idle");
               }}
-              placeholder="Search a brick by name…"
+              placeholder="Search a brick by name"
               value={searchTerm}
             />
 

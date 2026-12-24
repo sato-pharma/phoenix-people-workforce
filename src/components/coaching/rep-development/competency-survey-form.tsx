@@ -343,7 +343,7 @@ export function CompetencySurveyForm({ record, variant = "portal" }: { record: R
               <ol className="divide-y divide-slate-100">
                 {competencyHowTo.map((entry, index) => (
                   <li key={entry.who} className="flex gap-3 px-4 py-3 text-sm leading-6 text-slate-700">
-                    <span className="w-6 shrink-0 font-black tabular-nums text-slate-400">{index + 1}</span>
+                    <span className="w-6 shrink-0 font-black tabular-nums text-slate-500">{index + 1}</span>
                     <span className="min-w-0">
                       <span className="font-black text-slate-900">{entry.who}.</span> {entry.what}
                     </span>

@@ -32,7 +32,7 @@ export async function PUT(request: Request) {
     const body = (await request.json()) as { hrId?: unknown; productCodes?: unknown };
     const hrId = String(body?.hrId ?? "").trim();
     if (!hrId) {
-      return NextResponse.json({ success: false, error: "An HR_ID is required." }, { status: 400 });
+      return NextResponse.json({ success: false, error: "An HR ID is required." }, { status: 400 });
     }
     const productCodes = Array.isArray(body?.productCodes)
       ? body.productCodes.map((code) => String(code ?? "").trim()).filter(Boolean)

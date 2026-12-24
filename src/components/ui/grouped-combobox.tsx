@@ -450,7 +450,7 @@ export function GroupedComboBox({
             query owns the field, and dropped on a narrow field rather than allowed to squeeze the
             name. */}
         {!open && onlySuffix ? (
-          <span className="hidden shrink-0 whitespace-nowrap text-phx-2xs font-semibold text-slate-400 sm:inline">
+          <span className="hidden shrink-0 whitespace-nowrap text-phx-2xs font-semibold text-slate-500 sm:inline">
             {onlySuffix}
           </span>
         ) : null}
@@ -482,7 +482,7 @@ export function GroupedComboBox({
                 <span className="whitespace-nowrap text-phx-2xs font-semibold uppercase tracking-wide text-slate-500">
                   {query.trim() ? `${matchCount} of ${items.length}` : `${items.length} ${summaryNoun}`}
                 </span>
-                {hint ? <span className="ml-auto whitespace-nowrap text-phx-2xs text-slate-400">{hint}</span> : null}
+                {hint ? <span className="ml-auto whitespace-nowrap text-phx-2xs text-slate-500">{hint}</span> : null}
               </div>
 
               {/* ── Chosen, in full, and removable ───────────────────────────────────────────────
@@ -556,7 +556,7 @@ export function GroupedComboBox({
                           <span className="whitespace-nowrap text-phx-2xs font-bold uppercase tracking-wide text-orange-600/90">
                             {row.label}
                           </span>
-                          <span className="text-phx-2xs tabular-nums text-slate-400">{row.count}</span>
+                          <span className="text-phx-2xs tabular-nums text-slate-500">{row.count}</span>
                           <span className="ml-1 h-px flex-1 bg-slate-100" />
                         </div>
                       );

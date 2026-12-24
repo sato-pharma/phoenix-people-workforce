@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { TripEvidencePhotos } from "@/components/outstation/trip-evidence-photos";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
-import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { stableEnGbFormatter, cairoDate } from "@/lib/format/cairo-datetime";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { classifyPhotoFrame, measureImageFrame } from "@/lib/outstation/photo-frame";
 import { type TicketTileKind, ticketTileKind, ticketTileLabel } from "@/lib/outstation/ticket-tile";
@@ -102,7 +102,7 @@ function cairoDateTime(value: string): string {
 function TripJourney({ journey }: { journey: ApproverJourney }) {
   return (
     <div className="border border-phx-line bg-white p-3">
-      <p className="flex items-center gap-1.5 text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">
+      <p className="flex items-center gap-1.5 text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">
         <Route className="h-3.5 w-3.5" /> Journey with {journey.stops.length} added{" "}
         {journey.stops.length === 1 ? "stop" : "stops"}
       </p>
@@ -276,8 +276,8 @@ function MissedStopForm({
             value={stoppedAtCairo}
           />
           <span className={phxHintClassName}>
-            Inside the trip&apos;s own days, {offer.tripStartDate}
-            {offer.tripEndDate !== offer.tripStartDate ? ` to ${offer.tripEndDate}` : ""}.
+            Inside the trip&apos;s own days, {cairoDate(offer.tripStartDate)}
+            {offer.tripEndDate !== offer.tripStartDate ? ` to ${cairoDate(offer.tripEndDate)}` : ""}.
           </span>
         </label>
         <label>

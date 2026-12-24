@@ -26,6 +26,7 @@
 
 import { isCompanyAddress } from "@/lib/new-hire-mailbox/address";
 import type { MailboxOffboardingTask } from "@/lib/mailbox-offboarding/types";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 /**
  * The actor every robot write is recorded under.
@@ -263,7 +264,7 @@ export function evaluateRevocationSafety(input: RobotSafetyInput): RobotSafetyVe
     return {
       allowed: false,
       refusal: "too_recent",
-      detail: `${employee.displayName}'s last working date is ${employee.lastWorkingDate} on the employee master and ${task.lastWorkingDate} on this task; the robot waits ${ROBOT_MIN_DAYS_OVERDUE} full day after the later one.`,
+      detail: `${employee.displayName}'s last working date is ${cairoDate(employee.lastWorkingDate)} on the employee master and ${cairoDate(task.lastWorkingDate)} on this task; the robot waits ${ROBOT_MIN_DAYS_OVERDUE} full day after the later one.`,
     };
   }
 

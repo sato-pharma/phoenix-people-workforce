@@ -42,6 +42,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
 import { Input } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import type { ExportColumn, ExportRow } from "@/lib/export/table-workbook";
 import { countOf, formatDateTimeValue, formatDateValue } from "@/lib/i18n/format";
 import { resolveCaptureTimeliness } from "@/lib/outstation/capture-timeliness";
@@ -58,6 +60,8 @@ import {
   PortalRecordCard,
   PortalRecordFields,
 } from "@/components/employee-portal/portal-primitives";
+import { askConfirm, askText } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 
 
@@ -186,7 +190,7 @@ function Metric({
   return (
     <Card className={`${panelClassName} p-4 transition-transform duration-200 hover:-translate-y-0.5`}>
       <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-ink-soft">{label}</p>
-      <p className="mt-2 truncate text-lg font-black text-phx-ink">{value}</p>
+      <p className="mt-2 min-w-0 break-words text-lg font-black text-phx-ink">{value}</p>
     </Card>
   );
 }
@@ -257,7 +261,7 @@ function RequestActionButtons({
         </Button>
       </div>
       {isAccepted ? (
-        <p className="text-xs font-black uppercase tracking-[0.12em] text-[#047857]">Accepted - payroll import lock checked before delete</p>
+        <p className="text-xs font-black uppercase tracking-[0.12em] text-[#047857]">Accepted. The payroll lock is checked before it is deleted</p>
       ) : null}
       {request.status.includes("reject") ? (
         <p className="text-xs font-black uppercase tracking-[0.12em] text-[#B91C1C]">Rejected by admin review</p>
@@ -373,7 +377,7 @@ function RequestDetailsModal({
               it too — that screen puts facts here, and these are facts. */}
           <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
             <Fact label="Expense type" value={formatStatus(request.expenseType)} />
-            <Fact label="Trip" value={request.sameDayTrip ? "Same-day" : `${request.overnightDays} night(s)`} />
+            <Fact label="Trip" value={request.sameDayTrip ? "Same-day" : `${request.overnightDays} ${plural(request.overnightDays, "night")}`} />
             <Fact label="Start" value={formatDate(request.tripStartDate)} />
             <Fact label="End" value={formatDate(request.tripEndDate)} />
             <Fact label="Transport" value={formatStatus(request.transportationType)} />
@@ -462,7 +466,7 @@ function RequestDetailsModal({
                 <Calculator className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-xs font-black uppercase tracking-[0.16em] text-phx-accent-hover">Allowance calculation</p>
+                <p className="text-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Allowance calculation</p>
                 <h3 className="mt-1 text-lg font-black text-phx-ink">How fuel &amp; allowance are calculated</h3>
               </div>
             </div>
@@ -506,7 +510,7 @@ function RequestDetailsModal({
                   <Camera className="h-5 w-5" />
                 </span>
                 <div>
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-phx-accent-hover">Evidence</p>
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Evidence</p>
                   <h3 className="mt-1 text-lg font-black text-phx-ink">Photos and attachments</h3>
                 </div>
               </div>
@@ -532,7 +536,7 @@ function RequestDetailsModal({
                       const body = (
                         <>
                           <div className="min-w-0">
-                            <p className="truncate font-bold text-phx-ink">{attachment.name}</p>
+                            <p className="min-w-0 break-words font-bold text-phx-ink">{attachment.name}</p>
                             <p className="text-xs text-phx-ink-soft">{attachment.contentType} - {(attachment.size / 1024).toFixed(1)} KB</p>
                           </div>
                           {url ? (
@@ -748,6 +752,8 @@ export function OutstationRequestsAdmin({
       );
     });
   }, [eligibility, localRequests, month, role, search]);
+  // The filters name the list, not its rows: a decision reloads them and the reader stays on the page.
+  const [paged, markTop] = usePagedList(filtered, 25, `${eligibility}|${month}|${role}|${search}`);
 
   const exportColumns = useMemo<ExportColumn[]>(
     () => [
@@ -899,7 +905,7 @@ export function OutstationRequestsAdmin({
   }
 
   async function rejectRequest(request: OutstationExpenseRequest) {
-    const comment = window.prompt("Rejection reason");
+    const comment = await askText("Rejection reason", { title: "Reject expense", confirmLabel: "Reject", tone: "danger", multiline: true, required: true });
     if (comment === null) return;
     if (!comment.trim()) {
       setActionError("A rejection reason is required.");
@@ -976,8 +982,9 @@ export function OutstationRequestsAdmin({
   }
 
   async function deleteRequest(request: OutstationExpenseRequest) {
-    const confirmed = window.confirm(
+    const confirmed = await askConfirm(
       `Delete outstation expense ${request.id}? This permanently removes the request, stored evidence files, and any linked expense row that has not been imported into payroll.`,
+      { title: "Delete expense", confirmLabel: "Delete", tone: "danger" },
     );
     if (!confirmed) return;
 
@@ -992,10 +999,13 @@ export function OutstationRequestsAdmin({
         throw new Error(payload?.message ?? "Unable to delete outstation request.");
       }
 
-      const remaining = localRequests.filter((candidate) => candidate.id !== request.id);
-      setLocalRequests(remaining);
-      if (selectedId === request.id) setSelectedId(remaining[0]?.id ?? null);
-      if (detailRequestId === request.id) setDetailRequestId(null);
+      // From the list as it is NOW: the question and the delete both take time, and a row saved or
+      // approved meanwhile must not be put back to how it was when the button was pressed.
+      setLocalRequests((current) => current.filter((candidate) => candidate.id !== request.id));
+      setSelectedId((current) =>
+        current === request.id ? (localRequests.find((candidate) => candidate.id !== request.id)?.id ?? null) : current,
+      );
+      setDetailRequestId((current) => (current === request.id ? null : current));
       setActionMessage(payload?.message ?? "Outstation expense deleted.");
     } catch (error) {
       setActionError(saveFailureMessage(error, "Unable to delete outstation request."));
@@ -1183,12 +1193,13 @@ export function OutstationRequestsAdmin({
                 className="pointer-events-none absolute -right-16 -top-20 h-44 w-44 rounded-full bg-phx-accent/20 blur-3xl"
               />
               <div className="relative z-10 space-y-1.5">
-                <p className="inline-flex rounded-full border border-phx-accent/35 bg-phx-accent/12 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-phx-accent">Request queue</p>
+                <p className="inline-flex rounded-full border border-phx-accent/35 bg-phx-accent/12 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Request queue</p>
                 <h2 className="text-xl font-black text-white">Outstation expense queue</h2>
                 <p className="text-sm text-phx-line-strong">Open any row to inspect evidence, route metrics, location validation, and admin decisions.</p>
               </div>
             </div>
 
+            <div className="scroll-mt-28" ref={markTop}>
             {/* Below `md` the queue is a card list. The table is 1,240px wide with two sticky
                 columns, so on a phone the Actions column — View and Edit, the only things you can
                 actually DO here — sat permanently off the right edge behind a sideways scroll.
@@ -1196,11 +1207,11 @@ export function OutstationRequestsAdmin({
                 on desktop; View and Edit are real buttons, so they cannot nest inside it. */}
             <div className="divide-y divide-slate-100 md:hidden">
               {filtered.length === 0 ? (
-                <p className="px-4 py-8 text-center text-sm font-semibold text-slate-400">
+                <p className="px-4 py-8 text-center text-sm font-semibold text-slate-500">
                   No requests match these filters.
                 </p>
               ) : (
-                filtered.map((request) => (
+                paged.rows.map((request) => (
                   <PortalRecordCard
                     accent={request.id === selectedRequest?.id ? "orange" : "slate"}
                     actions={
@@ -1287,7 +1298,7 @@ export function OutstationRequestsAdmin({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-phx-line bg-white">
-                  {filtered.map((request) => {
+                  {paged.rows.map((request) => {
                     const selected = request.id === selectedRequest?.id;
                     return (
                       <tr
@@ -1368,6 +1379,8 @@ export function OutstationRequestsAdmin({
                   })}
                 </tbody>
               </table>
+            </div>
+            <PaginationControls {...paged.controls} />
             </div>
         </Card>
       </div>

@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 
 // Hand-kept copy of `emailNotificationTypes` in src/lib/notifications/email.ts — this is a client
 // component and that module is server-side. The copy is NOT free: adding `probation_milestone`
@@ -136,10 +137,7 @@ const recipientModeOptions: Array<{
 
 function formatDateTime(value: string | null) {
   if (!value) return "No successful send yet";
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+  return cairoDateTime12h(value);
 }
 
 export function EmailNotificationCenter({
@@ -260,7 +258,7 @@ export function EmailNotificationCenter({
 
       {!outboxStats.available ? (
         <div className="rounded-[16px] border border-[#FED7AA] bg-phx-accent-soft px-4 py-3 text-sm font-bold text-[#9A3412]">
-          Outbox statistics are unavailable — the notification outbox table is not deployed yet. Run the latest Supabase migration to see live counts.
+          The outbox counts are not available yet. They appear once this part of the system is switched on.
         </div>
       ) : null}
 
@@ -278,7 +276,7 @@ export function EmailNotificationCenter({
           value={outboxStats.available ? outboxStats.pending : "—"}
         />
         <AdminStatCard
-          description="Successfully accepted by the provider."
+          description="Accepted by the email provider."
           icon={<Check className="h-5 w-5" />}
           label="Sent"
           value={outboxStats.available ? outboxStats.sent : "—"}
@@ -359,7 +357,7 @@ export function EmailNotificationCenter({
                   </div>
                 </div>
                 <Button
-                  className="h-11 rounded-xl bg-phx-accent px-4 text-white hover:bg-phx-accent-hover"
+                  className="h-11 rounded-xl bg-orange-600 px-4 text-white hover:bg-orange-700"
                   disabled={savingType === policy.type}
                   onClick={() => void savePolicy(policy)}
                 >

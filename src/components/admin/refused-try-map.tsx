@@ -76,7 +76,9 @@ export function TryLocationsMap({
           </span>
         ))}
       </div>
-      <div className="min-w-0 flex-1 space-y-2">
+      {/* The 16rem basis sends the words UNDER the map on a phone: with none they shared its line at almost no
+          width and printed a letter to a line, a board 422,000 px tall (24 Dec 2026). */}
+      <div className="min-w-0 flex-1 basis-64 space-y-2">
         <PointLine
           detail={tryPoint.accuracyMeters !== null ? ` (within ${Math.round(tryPoint.accuracyMeters)} m)` : ""}
           index={1}

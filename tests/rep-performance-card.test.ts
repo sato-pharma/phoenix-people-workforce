@@ -424,7 +424,7 @@ export function runRepPerformanceCardTests() {
     `${STRIP}: the OS share sheet with the file is the real mechanism on the reps' tablets`,
   );
   assert.ok(
-    /body\?\.error \?\?|body\.error \?\?/.test(strip),
+    /replyMessage\(body, /.test(strip),
     `${STRIP}: the route's own sentence is what the rep reads, never a status code`,
   );
 }

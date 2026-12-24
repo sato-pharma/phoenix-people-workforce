@@ -354,11 +354,7 @@ export function JobAdvertPanel() {
         <div>
           <p className="font-semibold">Facebook has no way to post this for you.</p>
           <p className="mt-1">
-            Meta deleted the Groups API on 22 April 2024 and personal accounts have had no publishing
-            API since 2018, so no tool — this one, Buffer, Hootsuite — can post into a group. Pasting
-            by hand is the only way, and automating it from a logged-in account is what gets accounts
-            restricted. What this screen does instead: writes the post once, gives every group its own
-            apply link, and then tells you which groups actually produced CVs.
+            Facebook stopped letting any tool post into a group on 22 April 2024, so Phoenix, Buffer and Hootsuite all cannot. Pasting by hand is the only way, and automating it from a signed-in account is what gets accounts restricted. What this screen does instead: writes the post once, gives every group its own apply link, and then tells you which groups actually produced CVs.
           </p>
         </div>
       </AdminCallout>

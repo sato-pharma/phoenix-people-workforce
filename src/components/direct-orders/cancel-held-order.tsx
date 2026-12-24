@@ -143,7 +143,7 @@ export function CancelHeldOrder({ requestId, productName, qty, salesValue }: Pro
             Keep it
           </button>
           {!trimmed ? (
-            <span className="text-phx-xs font-semibold text-slate-400">A reason is required.</span>
+            <span className="text-phx-xs font-semibold text-slate-500">A reason is required.</span>
           ) : null}
         </div>
       </div>

@@ -54,11 +54,11 @@ function theHeadlineNeverContradictsTheStop() {
   const warned = { errorCount: 0, warningCount: 3 };
   const blocked = validationHeadline(warned, 2).text;
   assert.doesNotMatch(blocked, /can still import/, "🔴 a file held by unmapped pharmacies is never called importable");
-  assert.match(blocked, /^3 warning\(s\) to review\. Upload is blocked/);
+  assert.match(blocked, /^3 warnings to review\. Upload is blocked/);
   assert.match(validationHeadline({ errorCount: 0, warningCount: 0 }, 1).text, /^Upload is blocked/, "nor called passed");
   assert.match(validationHeadline(warned, 0).text, /you can still import/, "warnings alone never block, and it says so");
   assert.match(validationHeadline({ errorCount: 0, warningCount: 0 }, 0).text, /passed/);
-  assert.match(validationHeadline({ errorCount: 1, warningCount: 3 }, 2).text, /^1 issue\(s\) block/);
+  assert.match(validationHeadline({ errorCount: 1, warningCount: 3 }, 2).text, /^1 issue blocks/);
   const screen = readFileSync("src/components/sales/sales-upload-workspace.tsx", "utf8");
   assert.match(screen, /<ValidationPanel report=\{validation\} unmapped=\{blockerUnknowns\} \/>/, "the screen hands over the count its own stop uses");
 }

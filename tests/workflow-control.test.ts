@@ -31,6 +31,7 @@ import {
   workflowDomainKeys,
 } from "../src/lib/workflow-control/definitions.ts";
 import { simulateWorkflow } from "../src/lib/workflow-control/simulator.ts";
+import { stripComments } from "./support/comment-strip.ts";
 
 /**
  * Workflow Control Center (Phase 1) coverage: governance access, the
@@ -195,7 +196,7 @@ export function runWorkflowControlTests() {
   assert.ok((vacSubmit?.actionRequiredRecipients ?? []).some((r) => /manager/i.test(r)), "vacation submit action-required goes to the manager");
   assert.ok(sim.steps.some((s) => s.emailRecipients.length > 0), "simulator returns email recipients");
   assert.ok(sim.steps.some((s) => s.notificationRecipients.length > 0), "simulator returns in-app notification recipients");
-  assert.ok(sim.warnings.some((w) => /runtime editing is disabled in phase 1/i.test(w)), "simulator warns runtime editing is disabled in Phase 1");
+  assert.ok(sim.warnings.some((w) => /simulation only: no live workflow is changed/i.test(w)), "simulator says it changes nothing");
 
   // Expenses-outstation is fully wired, and so is the payslip publish notification — so the
   // simulator must NOT warn about a producer that exists. It warned here for as long as the
@@ -304,14 +305,9 @@ export function runWorkflowControlTests() {
   assert.match(mapSrc, /emailRecipients/, "map renders email recipients");
 
   const centerSrc = readFileSync(new URL("../src/components/workflow-control/workflow-control-center.tsx", import.meta.url), "utf8");
-  assert.match(centerSrc, /Phase 2/, "edit panel communicates Phase 2 locking");
   assert.match(centerSrc, /read-only workflow map and simulator/i, "governance warning is present");
 
-  // Phase 2 teaser content: draft/publish/rollback + runtime-safety reassurance.
-  assert.match(centerSrc, /draft.*publish.*rollback/i, "Phase 2 teaser mentions draft/publish/rollback");
-  assert.match(centerSrc, /not changed/i, "Phase 2 teaser states runtime execution is not changed in Phase 1");
-  assert.match(centerSrc, /cannot accidentally change live workflow/i, "Phase 2 teaser reassures no accidental live changes");
-  assert.match(centerSrc, /editing is coming in Phase 2/i, "Phase 2 teaser explicitly states editing is coming in Phase 2");
+  assert.match(centerSrc, /Nothing here changes a live\s+workflow/, "and says in plain words that nothing here is live");
   // Domain cards surface modules + notification/email coverage + gaps.
   assert.match(centerSrc, /domainNotificationCount|domainEmailCount/, "cards show notification/email coverage");
   assert.match(centerSrc, /modules/, "cards show modules-affected count");
@@ -399,12 +395,9 @@ export function runWorkflowControlTests() {
     assert.equal(/fetch\(|\/api\/|getSupabaseAdmin|getSupabaseUserClient|@\/lib\/supabase|enqueueInAppNotification|\.from\(["'`]/.test(src), false, "draft layer/editor must not call any API/DB/mutation");
   }
 
-  // Editor UI: Phase 2A title, runtime-safety banner, Save + Publish disabled.
-  assert.match(editorSrc, /Draft Editor — Phase 2A/, "editor titled Draft Editor — Phase 2A");
+  // Editor UI: it says it is a sketch and that nothing is saved.
   assert.match(editorSrc, /runtime workflow is unchanged/i, "editor states the runtime workflow is unchanged");
-  assert.match(editorSrc, /Phase 3 persistence required/, "Save Draft labelled Phase 3 persistence required");
-  assert.match(editorSrc, /Phase 3 versioning \+ approval required/, "Publish labelled Phase 3 versioning + approval required");
-  assert.match(editorSrc, /disabled/, "disabled controls present (Save/Publish)");
+  assert.match(editorSrc, /Nothing here is saved/, "editor states nothing is saved");
 
   // ===========================================================================
   // Phase 2B: draft comparison, change count, reset, draft-only simulation.
@@ -448,11 +441,11 @@ export function runWorkflowControlTests() {
   const vGap = validateWorkflowDraft([syntheticGapStep], { publish: { description: "edit" } });
   assert.ok(vGap.warnings.some((w) => /notification producer is not implemented/i.test(w)), "validation surfaces a notification gap warning on an edited gap step");
 
-  // Editor UX: comparison summary, Reset Draft, draft-only label, local-preview note.
+  // Editor UX: comparison summary, Reset draft, draft-only label, local-preview note.
   assert.match(editorSrc, /Current vs Draft/, "editor shows a Current vs Draft summary");
   assert.match(editorSrc, /diffDraftSteps/, "editor computes the draft diff");
   assert.match(editorSrc, /changeCount/, "editor shows a change count");
-  assert.match(editorSrc, /Reset Draft/, "editor has a Reset Draft control");
+  assert.match(editorSrc, /Reset draft/, "editor has a Reset draft control");
   assert.match(editorSrc, /function resetDraft/, "Reset clears local draft state");
   assert.match(editorSrc, /setDraft\(\{\}\)/, "Reset clears the draft to empty (local-only)");
   assert.match(editorSrc, /Draft simulation only/, "draft simulation is labelled draft-only");
@@ -460,9 +453,9 @@ export function runWorkflowControlTests() {
   // Editor must NOT expose forbidden runtime fields as editable inputs.
   assert.equal(/setField\(step\.id, "(actor|role|statusProduced)"/.test(editorSrc), false, "editor does not expose actor/role/status as editable");
 
-  // Center wiring: Edit Workflow opens the draft editor when allowed.
+  // Center wiring: "Sketch a change" opens the draft editor, and is not drawn for anyone else.
   assert.match(centerSrc, /WorkflowDraftEditor/, "center renders the draft editor");
-  assert.match(centerSrc, /canDraftEdit \? setDraftEditorOpen\(true\)/, "Edit Workflow opens the draft editor for allowed users");
+  assert.match(centerSrc, /canDraftEdit \? \(\s*<button[^>]*onClick=\{\(\) => setDraftEditorOpen\(true\)\}/, "the sketch button is drawn only for a person who may use it");
   assert.match(pageSrc, /canUseWorkflowDraftEditor/, "page passes the draft-editor access gate");
 
   // ===========================================================================
@@ -507,48 +500,20 @@ export function runWorkflowControlTests() {
   assert.match(editorSrc, /Hidden in draft map/, "impact summary lists hidden steps");
 
   // ===========================================================================
-  // Phase 3E: persistence/status panel (disabled UI, no API/DB).
+  // NO STALE CONTROL (owner, 23 Dec 2026: "the stale buttons"). The sketch window carried four
+  // buttons nobody could ever press (Save Draft, Load Draft, Publish, Rollback) and a panel of
+  // engineering status, and the page promised a "Phase 2" and a "Phase 3". A control comes back
+  // the day it does something.
   // ===========================================================================
-  const panelSrc = readFileSync(new URL("../src/components/workflow-control/persistence-status-panel.tsx", import.meta.url), "utf8");
-
-  // 1. Persistence Status Panel content + values reflect disabled flags.
-  assert.match(panelSrc, /Phase 3 persistence status/, "panel has the persistence status header");
-  for (const row of ["Persistence", "Publish", "Rollback", "Migration", "Runtime workflow execution", "Phase 3 storage"]) {
-    assert.match(panelSrc, new RegExp(`label:\\s*"${row}"`), `panel includes the "${row}" status row`);
+  for (const [name, src] of [["center", centerSrc], ["editor", editorSrc], ["page", pageSrc]] as const) {
+    assert.ok(!/Phase \d/.test(stripComments(src)), `${name}: no screen promises a phase`);
   }
-  // Migration shows "Not applied"; runtime is "Static definitions only"; storage "Not active yet".
-  assert.match(panelSrc, /Not applied/, "panel shows Migration: Not applied");
-  assert.match(panelSrc, /Static definitions only/, "panel shows Runtime workflow execution: Static definitions only");
-  assert.match(panelSrc, /Not active yet/, "panel shows Phase 3 storage: Not active yet");
-
-  // 2. Version History placeholder (locked) + persisted-drafts empty state.
-  assert.match(panelSrc, /Version History/, "panel surfaces Version History");
-  assert.match(panelSrc, /Version history will become available after Phase 3 persistence migration/, "Version History placeholder copy present");
-  assert.match(panelSrc, /Persisted Drafts/, "Persisted Drafts empty-state present");
-  assert.match(panelSrc, /Saved drafts unavailable until persistence is enabled/, "persisted-drafts empty-state copy present");
-
-  // 3-4. Safety note for publish + Save/Load/Publish/Rollback clarity in editor.
-  assert.match(panelSrc, /Publishing will never change live workflows without validation, audit log, and explicit approval/, "publish safety note present");
-  assert.match(editorSrc, /Phase 3 persistence required/, "Save Draft clarifies Phase 3 persistence required");
-  assert.match(editorSrc, /Saved drafts unavailable until persistence is enabled/, "Load Draft clarifies persistence is required");
-  assert.match(editorSrc, /Requires Phase 3 versioning \+ approval/, "Publish clarifies Phase 3 versioning + approval");
-  assert.match(editorSrc, /Rollback requires published versions/, "Rollback clarifies it requires published versions");
-  assert.match(editorSrc, /<PersistenceStatusPanel/, "editor renders the PersistenceStatusPanel");
-
-  // 5. Governance checklist items (all six).
-  for (const item of [
-    "Migration drafted",
-    "RLS planned",
-    "Service-role only",
-    "Feature flags disabled",
-    "Runtime adoption deferred to Phase 4",
-    "Audit log planned",
-  ]) {
-    assert.match(panelSrc, new RegExp(`label:\\s*"${item}"`), `governance checklist includes "${item}"`);
+  for (const gone of ["Save Draft", "Load Draft", "Publish", "Rollback"]) {
+    assert.ok(!new RegExp(`>\\s*${gone}|/> ${gone}`).test(editorSrc), `the locked "${gone}" button is gone`);
   }
 
-  // 7. Phase 3E adds no API calls: editor + panel must not call fetch / supabase / api routes.
-  for (const src of [panelSrc, editorSrc]) {
+  // The sketch makes no API call.
+  for (const src of [editorSrc]) {
     assert.equal(/fetch\s*\(/.test(src), false, "no fetch() call in Phase 3E UI");
     assert.equal(/from\s+["']@\/lib\/supabase\b/.test(src), false, "no @/lib/supabase import in Phase 3E UI");
     assert.equal(/\bgetSupabaseAdmin\s*\(/.test(src), false, "no getSupabaseAdmin() call in Phase 3E UI");

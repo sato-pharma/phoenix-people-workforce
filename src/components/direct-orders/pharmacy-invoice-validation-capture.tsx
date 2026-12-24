@@ -170,7 +170,7 @@ export function PharmacyInvoiceValidationCapture({ pharmacyId, pharmacyName, req
           rows={2}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="New pharmacy, opened recently, buys from a distributor not yet in the sheets…"
+          placeholder="New pharmacy, opened recently, buys from a distributor not yet in the sheets"
           dir="auto"
         />
       </div>
@@ -211,7 +211,7 @@ export function PharmacyInvoiceValidationCapture({ pharmacyId, pharmacyName, req
           >
             Choose file
           </button>
-          <span className="text-phx-xs font-medium text-slate-400">JPEG, PNG or PDF · up to 5 MB</span>
+          <span className="text-phx-xs font-medium text-slate-500">JPEG, PNG or PDF · up to 5 MB</span>
         </div>
         {invoice ? (
           <div className="mt-2 border border-emerald-300 bg-emerald-50 px-3 py-2">

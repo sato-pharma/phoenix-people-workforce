@@ -335,7 +335,7 @@ export const ORGANOGRAM_EXPORT_COLUMNS: ExportColumn[] = [
 
 function exportDate(value: string | null | undefined): string {
   if (!value) return "";
-  return formatDateOnly(value, "en", { day: "2-digit", month: "short", year: "numeric" });
+  return formatDateOnly(value, "en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 function titleCase(value: string | null | undefined): string {

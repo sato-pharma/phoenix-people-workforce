@@ -95,7 +95,7 @@ function PmRow({
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-sm font-bold text-slate-900">{pm.name}</div>
-          <div className="truncate text-xs text-slate-400">
+          <div className="min-w-0 break-words text-xs text-slate-500">
             {pm.jobTitle || "Product Manager"}
             {pm.line ? ` · ${pm.line}` : ""} · {pm.hrId.toUpperCase()}
           </div>
@@ -126,7 +126,7 @@ function PmRow({
           })}
         </div>
       ) : (
-        <div className="mt-2 text-xs text-slate-400">No products assigned — this manager&apos;s 360 sales fall back to their team roll-up.</div>
+        <div className="mt-2 text-xs text-slate-500">No products assigned — this manager&apos;s 360 sales fall back to their team roll-up.</div>
       )}
 
       {canEdit && open ? (
@@ -134,19 +134,19 @@ function PmRow({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search products…"
+            placeholder="Search products"
             className={`${phxFieldClassName} mb-2`}
           />
           <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
             {byLine.map(([line, opts]) => (
               <div key={line}>
-                <div className="mb-1 text-phx-sm font-black uppercase tracking-wide text-slate-400">{line}</div>
+                <div className="mb-1 text-phx-sm font-black uppercase tracking-wide text-slate-500">{line}</div>
                 <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
                   {opts.map((o) => (
                     <label key={o.code} className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-sm text-slate-600 hover:bg-slate-50">
                       <input type="checkbox" checked={selected.has(o.code)} onChange={() => toggle(o.code)} className="h-4 w-4 rounded border-slate-300" />
-                      <span className="truncate">
-                        {o.name} <span className="text-slate-400">({o.code})</span>
+                      <span className="min-w-0 break-words">
+                        {o.name} <span className="text-slate-500">({o.code})</span>
                       </span>
                     </label>
                   ))}
@@ -164,7 +164,7 @@ function PmRow({
               {saving ? "Saving…" : "Save"}
             </button>
             {saved === "ok" ? <span className="text-xs font-semibold text-emerald-600">Saved ✓</span> : null}
-            {saved === "err" ? <span className="text-xs font-semibold text-rose-600">Save failed — is the pm_product_assignments table migrated?</span> : null}
+            {saved === "err" ? <span className="text-xs font-semibold text-rose-600">The change was not saved. Try again; if it fails twice, report it.</span> : null}
           </div>
         </div>
       ) : null}

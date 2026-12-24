@@ -193,7 +193,7 @@ export function runDirectOrdersPharmacyCodeCollisionTests() {
   // decision waiting to be made, the other is a gap waiting to be filled.
   assert.match(
     service,
-    /code\(s\) are claimed by another pharmacy and the submitter says this is a different one/,
+    /claimed by another pharmacy and the submitter says this is a different one/,
     "the review reason must name the dispute specifically",
   );
 

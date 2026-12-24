@@ -38,7 +38,11 @@ import {
   formatPct,
   formatPeriod,
 } from "@/components/sales/target-visuals";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 import { cn } from "@/lib/utils";
+import { replyMessage } from "@/lib/http/reply-words";
+import { LoadingLine } from "@/components/ui/loading-line";
+import { plural } from "@/lib/format/plural";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Phase 6 Targets workspace. Set targets per (area, product) for a line + month —
@@ -201,7 +205,7 @@ function groupSource(rows: BreakdownLine[]): BrickGroup[] {
 function SourceBreakdown({ detail, selectedPeriod }: { detail: BreakdownState; selectedPeriod: string }) {
   const groups = useMemo(() => groupSource(detail.rows), [detail.rows]);
 
-  if (detail.loading) return <div className="text-xs text-slate-500">Loading source…</div>;
+  if (detail.loading) return <LoadingLine className="text-xs text-slate-500">Loading source…</LoadingLine>;
   if (detail.error) return <div className="text-xs font-semibold text-red-600">{detail.error}</div>;
   if (detail.rows.length === 0) return <div className="text-xs text-slate-500">No source rows.</div>;
 
@@ -318,7 +322,7 @@ function RollupList({
         {entries.map((entry) => (
           <li key={entry.name} className="grid grid-cols-[minmax(0,1fr)_5.5rem] items-center gap-x-3 gap-y-1.5 px-4 py-3">
             <p className="min-w-0 break-words text-phx-md font-bold text-slate-900">{entry.name}</p>
-            <span className="whitespace-nowrap text-right text-phx-md font-black tabular-nums text-sky-600">
+            <span className="whitespace-nowrap text-right text-phx-md font-black tabular-nums text-sky-700">
               {formatEgp(entry.targetValue)}
             </span>
             <ProportionBar fraction={Math.abs(entry.targetValue) / maxTarget} color={TARGET_COLOR} />
@@ -400,7 +404,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
       const res = await fetch(`/api/sales/targets/breakdown?${params.toString()}`);
       const json = await res.json();
       if (!json.success) {
-        setExpanded((current) => ({ ...current, [key]: { loading: false, rows: [], trend: [], totalUnits: 0, totalValue: 0, error: json.error ?? "Failed to load." } }));
+        setExpanded((current) => ({ ...current, [key]: { loading: false, rows: [], trend: [], totalUnits: 0, totalValue: 0, error: replyMessage(json, "Failed to load.") } }));
         return;
       }
       setExpanded((current) => ({
@@ -434,13 +438,13 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
       const res = await fetch("/api/sales/targets/upload", { method: "POST", body: form });
       const json = await res.json();
       if (!json.success) {
-        setMessage(json.error ?? "Upload failed.");
+        setMessage(replyMessage(json, "Upload failed."));
         return;
       }
       if (commit) {
         setPreview(null);
         setFile(null);
-        setMessage(`Saved ${json.upserted} target row(s).${json.errors?.length ? ` ${json.errors.length} row(s) rejected.` : ""}`);
+        setMessage(`Saved ${json.upserted} target ${plural(json.upserted, "row")}.${json.errors?.length ? ` ${json.errors.length} ${plural(json.errors.length, "row")} rejected.` : ""}`);
         router.refresh();
       } else {
         setPreview({ totalRows: json.totalRows, validRows: json.validRows, errors: json.errors ?? [] });
@@ -487,12 +491,12 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
       });
       const json = await res.json();
       if (!json.success) {
-        setMessage(json.error ?? "Save failed.");
+        setMessage(replyMessage(json, "Save failed."));
         return;
       }
       setEdits({});
       setUnitEdits({});
-      setMessage(`Saved ${json.upserted} target row(s).${json.errors?.length ? ` ${json.errors.length} rejected.` : ""}`);
+      setMessage(`Saved ${json.upserted} target ${plural(json.upserted, "row")}.${json.errors?.length ? ` ${json.errors.length} rejected.` : ""}`);
       router.refresh();
     } catch {
       setMessage("Save failed (network).");
@@ -828,7 +832,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
                           </div>
                           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                             <dt className="text-slate-500">Target value</dt>
-                            <dd className="whitespace-nowrap font-black tabular-nums text-sky-600">
+                            <dd className="whitespace-nowrap font-black tabular-nums text-sky-700">
                               {row.targetValue == null ? "—" : formatEgp(row.targetValue)}
                             </dd>
                           </div>
@@ -954,7 +958,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
                               </>
                             ) : (
                               <>
-                                <p className="font-semibold tabular-nums text-sky-600">
+                                <p className="font-semibold tabular-nums text-sky-700">
                                   {row.targetValue == null ? "—" : formatEgpFull(row.targetValue)}
                                 </p>
                                 {row.targetUnits == null ? null : (
@@ -987,7 +991,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
       {canEdit ? (
         <SectionCard
           title="Bulk upload"
-          subtitle="Preview first, then commit — a preview writes nothing"
+          subtitle="Preview first, then save — a preview changes nothing"
           icon={Upload}
           actions={
             <a
@@ -1059,7 +1063,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
       {canEdit ? (
         <SectionCard
           title="Source files this month"
-          subtitle={`${props.sourceFiles.length.toLocaleString("en-US")} validated distributor upload(s) behind these actuals`}
+          subtitle={`${props.sourceFiles.length.toLocaleString("en-US")} validated distributor ${plural(props.sourceFiles.length, "upload")} behind these actuals`}
           icon={Layers}
           actions={
             <button
@@ -1090,7 +1094,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
                       <p className="break-words text-sm font-black text-slate-900">{sourceFile.distributorName}</p>
                       <p className="break-all text-phx-xs text-slate-500" dir="auto">{sourceFile.fileName}</p>
                       <p className="mt-0.5 text-phx-xs text-slate-500">
-                        {sourceFile.uploadedBy || "—"} · {sourceFile.uploadedAt ? sourceFile.uploadedAt.slice(0, 10) : "—"}
+                        {sourceFile.uploadedBy || "—"} · {sourceFile.uploadedAt ? cairoDate(sourceFile.uploadedAt) : "—"}
                       </p>
                       <dl className="mt-2 grid grid-cols-3 gap-x-3 border-t border-slate-100 pt-2 text-phx-xs">
                         <div>
@@ -1138,7 +1142,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
                         <td className="break-words px-3 py-2.5 font-bold text-slate-900">{sourceFile.distributorName}</td>
                         <td className="break-all px-3 py-2.5 text-slate-500" dir="auto">{sourceFile.fileName}</td>
                         <td className="break-words px-3 py-2.5 text-slate-700">{sourceFile.uploadedBy || "—"}</td>
-                        <td className="px-3 py-2.5 tabular-nums text-slate-700">{sourceFile.uploadedAt ? sourceFile.uploadedAt.slice(0, 10) : "—"}</td>
+                        <td className="px-3 py-2.5 tabular-nums text-slate-700">{sourceFile.uploadedAt ? cairoDate(sourceFile.uploadedAt) : "—"}</td>
                         <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{fmtUnits(sourceFile.importableRows)}</td>
                         <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{fmtUnits(sourceFile.totalQty)}</td>
                         <td className="px-3 py-2.5 text-right font-black tabular-nums text-slate-900">{formatEgp(sourceFile.totalValue)}</td>

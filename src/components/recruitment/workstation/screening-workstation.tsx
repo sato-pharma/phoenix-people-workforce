@@ -1728,11 +1728,11 @@ function DuplicateBanner({
         title="Move this record to the Duplicates folder. It leaves the pool and can be put back."
         type="button"
       >
-        {archiving ? "Archiving..." : "Archive this one as a duplicate"}
+        {archiving ? "Archiving…" : "Archive this one as a duplicate"}
       </button>
       <span className="w-full text-[11px] leading-tight text-phx-ink-soft">
         {row.duplicateReason === "name"
-          ? "A shared name is the weakest signal there is - read both before archiving either."
+          ? "A shared name is the weakest signal there is. Read both before archiving either."
           : "It may be the same person applying twice, or two people sharing a handset. Read both first."}{" "}
         Archiving files this record under Duplicates; nothing is merged and nothing is deleted.
       </span>

@@ -121,7 +121,7 @@ function workflowLabel(status: string | null | undefined) {
 }
 
 function formatDate(value: string) {
-  return formatDateOnly(value, "en", {
+  return formatDateOnly(value, "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -316,7 +316,7 @@ export function ProbationTracker({
         ...row,
         feedbackStatus: row.workflow?.managerFeedback ? "Submitted" : "Pending",
         probationDayStatus: row.workflow?.decision
-          ? row.workflow.decision
+          ? humanizeCode(row.workflow.decision)
           : `Day ${probationDay} / ${Math.max(0, row.days_remaining)} days remaining`,
       };
     }),
@@ -433,7 +433,7 @@ export function ProbationTracker({
                 variant="secondary"
               >
                 <RefreshCw className="h-4 w-4" />
-                Reset Filters
+                Clear filters
               </Button>
               {canExport ? (
                 <>
@@ -633,19 +633,18 @@ export function ProbationTracker({
                       label: "Manager of Manager",
                       value: row.manager_manager_name ?? "—",
                     },
-                    { label: "Feedback By", value: row.workflow?.managerReviewedBy ?? "-" },
+                    // "Pending" above already says there is none yet: only what was written is listed.
+                    { label: "Feedback by", value: row.workflow?.managerReviewedBy },
                     {
-                      label: "Feedback Date",
-                      value: row.workflow?.managerReviewedAt
-                        ? formatDate(row.workflow.managerReviewedAt)
-                        : "-",
+                      label: "Feedback date",
+                      value: row.workflow?.managerReviewedAt ? formatDate(row.workflow.managerReviewedAt) : null,
                     },
                     {
                       label: "Recommendation",
-                      value: row.workflow?.decision ?? row.workflow?.hrRecommendation ?? "-",
+                      value: humanizeCode(row.workflow?.decision) || row.workflow?.hrRecommendation,
                     },
-                    { label: "Feedback Text", value: row.workflow?.managerFeedback ?? "-" },
-                  ]}
+                    { label: "Feedback", value: row.workflow?.managerFeedback },
+                  ].filter((field) => field.value)}
                 />
               </PortalRecordCard>
             )}
@@ -720,7 +719,7 @@ export function ProbationTracker({
                       </td>
                       <td className={cn(probationTableCellClassName, "break-words align-top")}>
                         <span className="block break-words">
-                          {row.workflow?.decision ?? row.workflow?.hrRecommendation ?? "-"}
+                          {humanizeCode(row.workflow?.decision) || row.workflow?.hrRecommendation || "-"}
                         </span>
                         <span className="mt-1 block">
                           <Badge variant={row.feedbackStatus === "Pending" ? "warning" : "success"}>{row.feedbackStatus}</Badge>

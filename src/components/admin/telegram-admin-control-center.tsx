@@ -10,11 +10,15 @@ import type {
   TelegramAdminSummary,
   TelegramPilotHealth,
 } from "@/lib/notifications/telegram-admin";
+import { datesInWords } from "@/lib/format/cairo-datetime";
 import type { TelegramModulePolicy } from "@/lib/notifications/telegram-governance";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { humanizeCode } from "@/lib/format/code-label";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
+import { plural } from "@/lib/format/plural";
 
 
 type TelegramAdminData = {
@@ -99,6 +103,10 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
     if (statusFilter === "all") return data.connections;
     return data.connections.filter((connection) => connection.status === statusFilter);
   }, [data.connections, statusFilter]);
+  // Each list keeps its page when an action reloads the rows.
+  const [connections, markConnections] = usePagedList(filteredConnections, 25, statusFilter);
+  const [deliveries, markDeliveries] = usePagedList(data.deliveries, 25, "deliveries");
+  const [auditLogs, markAuditLogs] = usePagedList(data.auditLogs, 25, "audit");
 
   async function request(method: "PATCH" | "POST", body: Record<string, unknown>, successMessage: string) {
     setBusy(String(body.action ?? body.type ?? "save"));
@@ -164,9 +172,9 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
         steps?: Array<{ detail: string; ok: boolean; step: string }>;
       };
       const lines = (report.steps ?? []).map((entry) => `${entry.ok ? "✓" : "✗"} ${entry.step} — ${entry.detail}`);
-      lines.unshift(report.ok ? "Bot is provisioned and the webhook matches this deployment." : "Provisioning needs attention — review the steps below.");
+      lines.unshift(report.ok ? "Bot is provisioned and the webhook matches this deployment." : "The set-up needs attention — read the steps below.");
       if (report.botUsername) lines.push(`Bot username: @${report.botUsername}`);
-      if (report.secretConfigured === false) lines.push("⚠ NOTIFICATION_WEBHOOK_SECRET is not set — the webhook is unprotected.");
+      if (report.secretConfigured === false) lines.push("The webhook has no secret, so it is unprotected: NOTIFICATION_WEBHOOK_SECRET is not set.");
       return lines;
     });
   }
@@ -303,7 +311,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
         <div className="rounded border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Pending Users</p>
           <p className="mt-2 text-2xl font-black text-slate-950">{data.summary.pendingCount}</p>
-          <p className="mt-1 text-xs font-semibold text-slate-500">Users who generated a token but did not finish linking.</p>
+          <p className="mt-1 text-xs font-semibold text-slate-500">People who started to connect but did not finish.</p>
         </div>
         <div className="rounded border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Last Telegram Test</p>
@@ -317,7 +325,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Production Pilot Health</p>
             <h2 className="mt-1 text-lg font-black text-slate-950">Admin-only readiness</h2>
-            <p className="mt-1 text-sm text-slate-600">Read-only checks for the controlled Telegram pilot. Secrets and payload bodies are never shown.</p>
+            <p className="mt-1 text-sm text-slate-600">Checks on the Telegram connection. Nothing here changes it, and no secret or message text is shown.</p>
           </div>
           {healthBadge(data.pilotHealth.safeForAdminPilot, "Pilot ready", "Review required")}
         </div>
@@ -377,8 +385,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Bot Setup &amp; Rollout</p>
             <h2 className="mt-1 text-lg font-black text-slate-950">Provision once, then invite by email</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Provisioning validates the bot token, points the Telegram webhook at this deployment (secret-protected), and publishes the bot
-              profile. Invitations email every active, not-yet-connected employee a personal one-click connect link from the Phoenix template.
+              “Set up the bot” checks the bot&apos;s key, connects Telegram to this copy of Phoenix and publishes the bot&apos;s profile. Invitations email every active employee who is not connected yet a personal one-click link.
             </p>
           </div>
         </div>
@@ -391,7 +398,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
             type="button"
           >
             <Rocket className="h-4 w-4" />
-            {busy === "provision_bot" ? "Provisioning…" : "Provision bot & webhook"}
+            {busy === "provision_bot" ? "Provisioning…" : "Set up the bot"}
           </button>
           <button
             className="inline-flex items-center gap-2 rounded border border-orange-200 bg-orange-600 px-3.5 py-2 text-sm font-bold text-white disabled:opacity-50"
@@ -474,7 +481,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
             type="button"
           >
             <Send className="h-4 w-4" />
-            Send Admin Test
+            Send admin test
           </button>
           <p className="mt-3 text-xs font-semibold text-slate-500">Tests from this page are restricted to the signed-in admin account. Employee-wide tests are not available.</p>
         </div>
@@ -490,7 +497,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-black text-slate-900">{moduleLabel(policy.module)}</p>
-                    <p className="mt-1 line-clamp-2 text-xs text-slate-500">{policy.notes ?? "Default Telegram policy."}</p>
+                    <p className="mt-1 text-xs text-slate-500">{datesInWords(policy.notes ?? "Default Telegram policy.")}</p>
                   </div>
                   <input
                     checked={policy.enabled}
@@ -517,7 +524,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
         </div>
       </section>
 
-      <section className="rounded border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="scroll-mt-28 rounded border border-slate-200 bg-white p-5 shadow-sm" ref={markConnections}>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-black text-slate-950">Connections</h2>
@@ -552,7 +559,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredConnections.map((connection) => (
+              {connections.rows.map((connection) => (
                 <tr className="align-top" key={connection.userId}>
                   <td className="min-w-0 break-words px-3 py-3">
                     <p className="font-bold text-slate-900">{connection.employeeName ?? "Unnamed employee"}</p>
@@ -581,7 +588,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
           </table>
         </div>
         <div className="space-y-3 md:hidden">
-          {filteredConnections.map((connection) => (
+          {connections.rows.map((connection) => (
             <div className="space-y-2 break-words border border-slate-200 p-3" key={connection.userId}>
               <div className="flex items-start justify-between gap-2">
                 <p className="font-bold text-slate-900">{connection.employeeName ?? "Unnamed employee"}</p>
@@ -603,9 +610,10 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
             <p className="py-4 text-center text-sm font-semibold text-slate-500">No Telegram connections match this filter.</p>
           ) : null}
         </div>
+        <PaginationControls {...connections.controls} />
       </section>
 
-      <section className="rounded border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="scroll-mt-28 rounded border border-slate-200 bg-white p-5 shadow-sm" ref={markDeliveries}>
         <h2 className="text-lg font-black text-slate-950">Delivery Monitor</h2>
         <p className="mt-1 text-sm text-slate-600">Recent Telegram deliveries. Payload bodies are intentionally hidden.</p>
         <div className="mt-4 hidden md:block">
@@ -627,7 +635,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {data.deliveries.map((delivery) => (
+              {deliveries.rows.map((delivery) => (
                 <tr className="align-top" key={delivery.id}>
                   <td className="min-w-0 break-words px-3 py-3">
                     <p className="font-bold text-slate-900">{delivery.module ? humanizeCode(delivery.module) : "Unknown"}</p>
@@ -636,7 +644,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
                   <td className="min-w-0 break-words px-3 py-3 text-xs text-slate-600">{delivery.recipient ?? "—"}</td>
                   <td className="min-w-0 break-words px-3 py-3">
                     <span className={`rounded border px-2 py-1 text-xs font-bold ${badgeClass(delivery.status)}`}>{humanizeCode(delivery.status)}</span>
-                    <p className="mt-2 text-xs font-semibold text-slate-700">{delivery.attempts} attempt(s)</p>
+                    <p className="mt-2 text-xs font-semibold text-slate-700">{delivery.attempts} {plural(delivery.attempts, "attempt")}</p>
                   </td>
                   <td className="min-w-0 break-words px-3 py-3 text-xs text-slate-600">
                     <p>Next retry {formatDate(delivery.nextAttemptAt)}</p>
@@ -662,7 +670,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
           </table>
         </div>
         <div className="mt-4 space-y-3 md:hidden">
-          {data.deliveries.map((delivery) => (
+          {deliveries.rows.map((delivery) => (
             <div className="space-y-2 break-words border border-slate-200 p-3" key={delivery.id}>
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -671,7 +679,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
                 </div>
                 <span className={`rounded border px-2 py-1 text-xs font-bold ${badgeClass(delivery.status)}`}>{humanizeCode(delivery.status)}</span>
               </div>
-              <p className="text-xs text-slate-600">To {delivery.recipient ?? "—"} · {delivery.attempts} attempt(s)</p>
+              <p className="text-xs text-slate-600">To {delivery.recipient ?? "—"} · {delivery.attempts} {plural(delivery.attempts, "attempt")}</p>
               <p className="text-xs text-slate-600">Next retry {formatDate(delivery.nextAttemptAt)}</p>
               <p className="text-xs text-slate-600">{delivery.providerError ?? "No provider error"}</p>
               <button
@@ -689,9 +697,10 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
             <p className="py-4 text-center text-sm font-semibold text-slate-500">No Telegram deliveries recorded yet.</p>
           ) : null}
         </div>
+        <PaginationControls {...deliveries.controls} />
       </section>
 
-      <section className="rounded border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="scroll-mt-28 rounded border border-slate-200 bg-white p-5 shadow-sm" ref={markAuditLogs}>
         <h2 className="text-lg font-black text-slate-950">Recent Telegram Audit Logs</h2>
         <p className="mt-1 text-sm text-slate-600">Recent governance actions for Telegram settings, connection, and test activity.</p>
         <div className="mt-4 hidden md:block">
@@ -709,7 +718,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {data.auditLogs.map((log) => (
+              {auditLogs.rows.map((log) => (
                 <tr className="align-top" key={log.id}>
                   <td className="min-w-0 break-words px-3 py-3 text-xs text-slate-600">{formatDate(log.createdAt)}</td>
                   <td className="min-w-0 break-words px-3 py-3 text-xs font-semibold text-slate-700">{log.actorLoginId ?? "system"}</td>
@@ -723,7 +732,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
           </table>
         </div>
         <div className="mt-4 space-y-3 md:hidden">
-          {data.auditLogs.map((log) => (
+          {auditLogs.rows.map((log) => (
             <div className="break-words border border-slate-200 p-3" key={log.id}>
               <p className="text-sm font-bold text-slate-900">{log.summary}</p>
               <p className="text-xs text-slate-600">{formatDate(log.createdAt)} · {log.actorLoginId ?? "system"}</p>
@@ -733,6 +742,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
             <p className="py-4 text-center text-sm font-semibold text-slate-500">No Telegram audit logs recorded yet.</p>
           ) : null}
         </div>
+        <PaginationControls {...auditLogs.controls} />
       </section>
     </div>
   );

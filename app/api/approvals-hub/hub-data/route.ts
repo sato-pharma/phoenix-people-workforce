@@ -18,7 +18,10 @@ import type { EmployeeExcuseRequest } from "@/lib/excuses/service";
 import type { OutstationExpenseRequest } from "@/lib/outstation/types";
 import type { ContractRow } from "@/lib/contracts/types";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { workflowNoteInWords } from "@/lib/format/workflow-note-words";
 import { getCrmManagerPlanActionItems } from "@/lib/approvals-hub/service";
+import { cairoDate } from "@/lib/format/cairo-datetime";
+import { planPeriodLabel } from "@/lib/weekly-planning/plan-labels";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,16 +51,16 @@ function mapLeave(row: VacationActionCenterRow): ActionHubItem {
 function mapResignation(record: ResignationRecord): ActionHubItem {
   return {
     id: record.id, module: "resignation", employeeName: record.employeeName, employeeHrId: record.employeeHrId,
-    title: `Resignation · ${record.effectiveDate}`, statusLabel: record.status.replace(/_/g, " "),
+    title: `Resignation · ${cairoDate(record.effectiveDate)}`, statusLabel: record.status.replace(/_/g, " "),
     submittedAt: record.createdAt, urgency: "high",
-    detail: { module: "resignation", status: record.status, effectiveDate: record.effectiveDate, submittedDate: record.submittedDate, reason: record.reason, workflowNotes: record.workflowNotes, rejectedReason: record.rejectedReason, jobTitle: record.jobTitle, lineName: record.lineName },
+    detail: { module: "resignation", status: record.status, effectiveDate: record.effectiveDate, submittedDate: record.submittedDate, reason: record.reason, workflowNotes: workflowNoteInWords(record.workflowNotes) || null, rejectedReason: record.rejectedReason, jobTitle: record.jobTitle, lineName: record.lineName },
   };
 }
 
 function mapExcuse(r: EmployeeExcuseRequest): ActionHubItem {
   return {
     id: r.id, module: "excuse", employeeName: r.employeeName, employeeHrId: r.employeeHrId,
-    title: `${r.excuseType === "morning" ? "Morning" : "Afternoon"} Excuse · ${r.excuseDate}`,
+    title: `${r.excuseType === "morning" ? "Morning" : "Afternoon"} Excuse · ${cairoDate(r.excuseDate)}`,
     statusLabel: "Pending review", submittedAt: r.createdAt, urgency: "normal",
     detail: { module: "excuse", excuseType: r.excuseType, excuseDate: r.excuseDate, durationHours: r.durationHours, managerName: r.managerName, departmentName: r.departmentName, lineName: r.lineName },
   };
@@ -66,7 +69,7 @@ function mapExcuse(r: EmployeeExcuseRequest): ActionHubItem {
 function mapOutstation(r: OutstationExpenseRequest): ActionHubItem {
   return {
     id: String(r.id), module: "outstation", employeeName: r.employeeName, employeeHrId: r.employeeHrId,
-    title: `Outstation · ${r.tripStartDate}`, statusLabel: "Pending approval", submittedAt: r.createdAt,
+    title: `Outstation · ${cairoDate(r.tripStartDate)}`, statusLabel: "Pending approval", submittedAt: r.createdAt,
     urgency: r.approvalRecommendation === "auto_approve" ? "low" : r.approvalRecommendation === "reject" ? "high" : "normal",
     detail: { module: "outstation", expenseType: r.expenseType, tripStartDate: r.tripStartDate, tripEndDate: r.tripEndDate, toLabel: r.toLabel, allowanceAmount: r.allowanceAmount, claimedTotalAmount: r.claimedTotalAmount, approvalRecommendation: r.approvalRecommendation, approvalReason: r.approvalReason, notes: r.notes, requestId: r.id, revision: r.updatedAt },
   };
@@ -77,7 +80,7 @@ function mapContract(row: ContractRow): ActionHubItem | null {
   const w = row.workflow;
   return {
     id: w.id, module: "contract_renewal", employeeName: w.employeeName, employeeHrId: w.employeeHrId,
-    title: `Contract Renewal · ${w.requestedRenewalDate}`, statusLabel: w.status.replace(/_/g, " "),
+    title: `Contract Renewal · ${cairoDate(w.requestedRenewalDate)}`, statusLabel: w.status.replace(/_/g, " "),
     submittedAt: w.createdAt, urgency: "high",
     detail: { module: "contract_renewal", requestedRenewalDate: w.requestedRenewalDate, proposedStartDate: w.proposedStartDate, proposedEndDate: w.proposedEndDate, jobTitle: w.jobTitle, lineName: w.lineName, areaName: w.areaName, workflowNotes: w.workflowNotes, decisionReason: w.decisionReason, currentStatus: w.status },
   };
@@ -87,7 +90,7 @@ function mapWeeklyPlan(plan: ApproverPendingPlan): ActionHubItem {
   const kindLabel = plan.planKind === "weekly" ? "Weekly" : "Monthly";
   return {
     id: plan.id, module: "weekly_plan", employeeName: plan.employeeName, employeeHrId: plan.employeeHrId,
-    title: `${kindLabel} plan · ${plan.periodKey}`,
+    title: `${kindLabel} plan · ${planPeriodLabel(plan.periodStartDate, plan.periodEndDate)}`,
     statusLabel: plan.stage === "manager" ? "Needs manager review" : "Needs CEO approval",
     submittedAt: plan.submittedAt, urgency: "normal",
     detail: { module: "weekly_plan", stage: plan.stage, planKind: plan.planKind, periodKey: plan.periodKey, periodStartDate: plan.periodStartDate, periodEndDate: plan.periodEndDate, employeeJobTitle: plan.employeeJobTitle, managerName: plan.managerName, itemCount: plan.itemCount, items: plan.items, reviewHref: `/admin/weekly-plans?plan=${plan.id}` },

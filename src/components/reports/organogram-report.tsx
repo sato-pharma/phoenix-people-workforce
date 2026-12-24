@@ -25,6 +25,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import { isOrganogramSalesStructureRole } from "@/lib/reports/organogram-safety";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   type OrganogramRow,
   filterOrganogramRows as filterSharedOrganogramRows,
@@ -77,7 +78,7 @@ function LineButtons({
                 className={cn(
                   "border px-4 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-phx-accent/40",
                   isActive
-                    ? "border-phx-accent bg-phx-accent text-white shadow-[0_10px_24px_rgba(249,115,22,0.28)]"
+                    ? "border-orange-600 bg-orange-600 text-white shadow-[0_10px_24px_rgba(249,115,22,0.28)]"
                     : "border-[#D7E0EA] bg-white/95 text-phx-ink shadow-[0_10px_28px_rgba(15,23,42,0.06)] hover:-translate-y-0.5 hover:border-phx-accent-line hover:text-phx-accent-hover hover:shadow-[0_14px_30px_rgba(15,23,42,0.1)]",
                 )}
                 key={option}
@@ -201,7 +202,7 @@ export function OrganogramReport({
       if (request !== latestRequest.current) return;
 
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "organogram_failed");
+        setError(replyMessage(payload, "The organogram could not be loaded. Try again."));
         // Put the picker back on the date the chart still shows.
         setAsOfMonth(reportAsOfRef.current);
         return;
@@ -333,7 +334,7 @@ export function OrganogramReport({
         <Card className={cn(adminSoftPanelClassName, "p-4")}>
           <div className="flex items-center gap-3 text-sm text-phx-ink-soft">
             <LoadingSpinner />
-            Loading organogram...
+            Loading organogram…
           </div>
         </Card>
       ) : null}

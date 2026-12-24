@@ -37,6 +37,7 @@ import { readFailureMessage } from "@/lib/http/connection-words";
 import { loadOpenMap } from "@/lib/maps/open-map";
 import { formatDistance } from "@/lib/phoenix-crm/geo";
 import type { VisitReportRow } from "@/lib/phoenix-crm/visit-report-fields";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 const ALL_DAYS = "all";
 const SQUARE = "M -9 -9 L 9 -9 L 9 9 L -9 9 z";
@@ -329,7 +330,7 @@ export function VisitReportMap({
           </ul>
           <div className="h-[360px] min-w-0 border border-slate-200 bg-slate-50 sm:h-[460px]" ref={mapRef} />
           {error ? <p className="mt-2 text-sm font-semibold text-amber-800">{error}</p> : null}
-          {!googleMaps && !error ? <p className="mt-2 text-sm font-medium text-slate-500">Loading Google Maps</p> : null}
+          {!googleMaps && !error ? <LoadingLine className="mt-2 text-sm font-medium text-slate-500">Loading Google Maps…</LoadingLine> : null}
           <p className="mt-2 break-words text-xs font-medium leading-5 text-slate-500">
             {routeKm === null
               ? ""

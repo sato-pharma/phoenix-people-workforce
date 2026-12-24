@@ -73,7 +73,7 @@ export function runProductionPlanningStockByStoreTests() {
   const cell = functionBody(screen, "StoreHeld");
   assert.match(cell, /if \(!held\) return <span[^>]*>\{t\.stockNothingHere\}<\/span>;/);
   assert.equal(/qty\s*===\s*"0"|\/\[1-9\]\//.test(cell), false, "a zero balance is not hidden — it is the evidence of the move");
-  assert.match(cell, /\{t\.stockAsOf\} <Num>\{held\.newestAsOfDate\}<\/Num>/, "each store says how fresh its figure is");
+  assert.match(cell, /\{t\.stockAsOf\} \{spellDate\(held\.newestAsOfDate, S\.lang\)\}/, "each store says how fresh its figure is");
 
   // 6. The PLANNER tab — the one that opens first — splits the two stores too (2026-11-19, the same
   //    request again). Its Available cell made the TOTAL the one bold figure and the phone card

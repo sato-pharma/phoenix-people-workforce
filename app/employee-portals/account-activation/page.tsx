@@ -51,7 +51,7 @@ export default async function EmployeePortalAccountActivationPage() {
 
   return (
     <EmployeePortalPageShell
-      badge="Account Activation"
+      badge="Account"
       description="Activate or deactivate regular employee accounts. Super Admin, CEO, Finance Manager and HR seat accounts are never shown here."
       errorBoundaryTitle="Account Activation unavailable"
       title="Account Activation"

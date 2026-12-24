@@ -2,6 +2,7 @@
 
 import type { OutstationTerritoryValidationStatus } from "@/lib/outstation/types";
 import { Card } from "@/components/ui/card";
+import { humanizeCode } from "@/lib/format/code-label";
 
 // 🔴 THE COLOURS RUN THE OPPOSITE WAY TO WHAT THE NAMES SUGGEST, AND THAT IS CORRECT.
 // An outstation trip is by definition outside the employee's assigned area, so
@@ -37,7 +38,7 @@ export function TerritoryValidationPanel({
             `ApprovalRecommendationBadge`. (The Card's `rounded-3xl` is deliberate and stays:
             globals.css pins --radius-3xl to 0 and keeps the name for its 33 call sites.) */}
         <span className={`inline-flex rounded-md px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] ring-1 ${tone(status)}`}>
-          {status.replace(/_/g, " ")}
+          {humanizeCode(status)}
         </span>
       </div>
       <p className="mt-3 text-sm leading-6 text-slate-600">{reason || "No territory validation notes were recorded."}</p>

@@ -8,6 +8,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { CrmCard, CrmCardsOnPhone, CrmFacts } from "@/components/phoenix-crm/ui";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 
@@ -37,7 +38,7 @@ export function WeeklyScopeManager({
         setData(payload.data);
         setEditing(null);
       } else {
-        setError(payload?.error ?? "Failed to save.");
+        setError(replyMessage(payload, "Failed to save."));
       }
     } catch (caught) {
       setError(saveFailureMessage(caught, "Failed to save."));
@@ -273,7 +274,7 @@ function EditDrawer({
             <div className="text-sm font-black text-phx-ink">{person.name}</div>
             <div className="text-phx-xs font-medium text-phx-ink-faint">{person.role}</div>
           </div>
-          <button className="text-phx-ink-faint transition hover:text-phx-ink" onClick={onClose} type="button">
+          <button aria-label="Close" title="Close" className="text-phx-ink-faint transition hover:text-phx-ink" onClick={onClose} type="button">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -284,7 +285,7 @@ function EditDrawer({
             <input
               className={cn(phxFieldClassName, "h-9 w-full")}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search products…"
+              placeholder="Search products"
               value={query}
             />
           </div>
@@ -311,7 +312,7 @@ function EditDrawer({
                 onClick={() => toggle(product.code)}
                 type="button"
               >
-                <span className={`flex h-4 w-4 items-center justify-center border ${checked ? "border-phx-accent bg-phx-accent text-white" : "border-phx-line-strong"}`}>
+                <span className={`flex h-4 w-4 items-center justify-center border ${checked ? "border-orange-600 bg-orange-600 text-white" : "border-phx-line-strong"}`}>
                   {checked && <Check className="h-3 w-3" />}
                 </span>
                 <span className="font-semibold text-phx-ink">{product.name}</span>
@@ -322,7 +323,7 @@ function EditDrawer({
 
         <div className="flex items-center gap-2 border-t border-phx-line p-3">
           <button
-            className="inline-flex h-10 items-center gap-2 bg-phx-accent px-4 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:opacity-60"
+            className="inline-flex h-10 items-center gap-2 bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-orange-700 disabled:opacity-60"
             disabled={busy}
             onClick={() => onSave([...selected])}
             type="button"

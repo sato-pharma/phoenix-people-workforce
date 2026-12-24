@@ -51,7 +51,7 @@ function renewalTone(daysUntilRenewal: number | null) {
   if (daysUntilRenewal === null) return "text-slate-600";
   if (daysUntilRenewal <= 0) return "text-rose-600";
   if (daysUntilRenewal <= 30) return "text-amber-600";
-  if (daysUntilRenewal <= 90) return "text-sky-600";
+  if (daysUntilRenewal <= 90) return "text-sky-700";
   return "text-emerald-600";
 }
 
@@ -103,7 +103,7 @@ export default async function EmployeePortalProfilePage() {
   if (!data) {
     return (
       <EmployeePortalPageShell
-        badge="My Profile"
+        badge="Account"
         description="We could not load your profile right now. Please refresh, or contact HR if the problem continues."
         title="My Profile"
       >
@@ -195,7 +195,7 @@ export default async function EmployeePortalProfilePage() {
 
   return (
     <EmployeePortalPageShell
-      badge="My Profile"
+      badge="Account"
       description="Your identity, contract, and reporting details. Reach out to HR if anything looks wrong."
       title="My Profile"
     >
@@ -218,13 +218,13 @@ export default async function EmployeePortalProfilePage() {
               <span className="inline-flex rounded border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
                 Identity
               </span>
-              <span className="text-phx-xs font-medium text-slate-400">
+              <span className="text-phx-xs font-medium text-slate-500">
                 Phoenix employee record
               </span>
             </div>
             <dl className="grid gap-3 sm:grid-cols-2">
               <div className="min-w-0">
-                <dt className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                <dt className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                   Full name
                 </dt>
                 <dd className="mt-1 break-words text-sm font-bold text-slate-900">
@@ -232,7 +232,7 @@ export default async function EmployeePortalProfilePage() {
                 </dd>
               </div>
               <div className="min-w-0">
-                <dt className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                <dt className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                   HR ID
                 </dt>
                 <dd className="mt-1 flex items-center gap-2 break-words font-mono text-sm font-bold text-slate-900">
@@ -241,7 +241,7 @@ export default async function EmployeePortalProfilePage() {
                 </dd>
               </div>
               <div className="min-w-0 sm:col-span-2">
-                <dt className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                <dt className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                   Probation
                 </dt>
                 <dd className="mt-1">
@@ -261,7 +261,7 @@ export default async function EmployeePortalProfilePage() {
               <span className="inline-flex rounded border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
                 Employment
               </span>
-              <span className="text-phx-xs font-medium text-slate-400">
+              <span className="text-phx-xs font-medium text-slate-500">
                 Contract and tenure
               </span>
             </div>
@@ -274,7 +274,7 @@ export default async function EmployeePortalProfilePage() {
                       <Icon className="h-3.5 w-3.5" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                      <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                         {row.label}
                       </p>
                       <p
@@ -294,7 +294,7 @@ export default async function EmployeePortalProfilePage() {
               <span className="inline-flex rounded border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
                 Placement
               </span>
-              <span className="text-phx-xs font-medium text-slate-400">
+              <span className="text-phx-xs font-medium text-slate-500">
                 Role, line, area, and reporting
               </span>
             </div>
@@ -303,7 +303,7 @@ export default async function EmployeePortalProfilePage() {
                 const Icon = row.icon;
                 return (
                   <div className="min-w-0" key={row.label}>
-                    <dt className="flex items-center gap-2 text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <dt className="flex items-center gap-2 text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                       <Icon className="h-3.5 w-3.5 text-slate-400" />
                       {row.label}
                     </dt>

@@ -39,6 +39,7 @@ import {
 } from "@/lib/coaching/rep-development/settings";
 import { appraisalKpis, fieldCoachingTitle, repDevelopmentTabs } from "@/lib/coaching/rep-development/vocabulary";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 import { FieldCoachingBoard } from "./field-coaching-board";
 import { RailNote, formatSignedDay } from "./rep-development-parts";
@@ -238,7 +239,7 @@ export function RepDevelopmentSettingsPanel() {
         method: "PUT",
       });
       const body = (await response.json().catch(() => ({}))) as { data?: RepDevelopmentSettingsView; error?: string };
-      if (!response.ok || !body.data) throw new Error(body.error ?? "The settings could not be saved.");
+      if (!response.ok || !body.data) throw new Error(replyMessage(body, "The settings could not be saved."));
       setView(body.data);
       setDraft(draftFrom(body.data.settings));
       setSaved(true);

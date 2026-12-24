@@ -3,7 +3,7 @@
 import { useState, useCallback } from "react";
 import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
 import { AlertTriangle, ChevronDown, ChevronUp, RefreshCw, X } from "lucide-react";
-import { cairoDate } from "@/lib/format/cairo-datetime";
+import { cairoDate, cairoDateTime, cairoDateTimeSortable } from "@/lib/format/cairo-datetime";
 import type { ReportItKpis } from "@/lib/report-it/service";
 import type { ReportItReportRow } from "@/lib/report-it/types";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -12,6 +12,7 @@ import {
   phxLabelClassName,
 } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 // ─── Premium primitives (square corners, slate + orange) ─────────────────────
@@ -47,7 +48,7 @@ function KpiCard({ label, value, highlight }: { label: string; value: number; hi
       <div className="p-4">
         <p className="text-phx-xs font-black uppercase tracking-wide text-slate-500">{label}</p>
         <p className={["mt-1 text-2xl font-black tabular-nums", hot ? "text-rose-600" : "text-slate-900"].join(" ")}>
-          {value.toLocaleString()}
+          {value.toLocaleString("en-US")}
         </p>
       </div>
     </div>
@@ -105,7 +106,7 @@ function ReportDetailDrawer({ report, onClose }: { report: ReportItReportRow; on
             <DetailRow label="Department" value={report.department} />
             <DetailRow label="Line" value={report.line} />
             <DetailRow label="Area" value={report.area} />
-            <DetailRow label="Submitted" value={new Date(report.created_at).toLocaleString()} />
+            <DetailRow label="Submitted" value={cairoDateTime(report.created_at)} />
           </div>
 
           <div className="space-y-2">
@@ -195,7 +196,7 @@ const EXPORT_COLUMNS = [
 function rowToExport(r: ReportItReportRow) {
   return {
     report_number: r.report_number,
-    submitted_at: new Date(r.created_at).toLocaleString(),
+    submitted_at: cairoDateTimeSortable(r.created_at),
     submitted_by_hr_id: r.submitted_by_hr_id ?? "",
     submitted_by_name: r.submitted_by_name ?? "",
     department: r.department ?? "",
@@ -242,7 +243,7 @@ export function ReportItAdminDashboard({ kpis, initialRows, initialTotal }: Prop
 
       const res = await fetch(`/api/report-it/list?${params.toString()}`);
       const data = (await res.json()) as { rows?: ReportItReportRow[]; total?: number; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Failed to load reports.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load reports."));
       setRows(data.rows ?? []);
       setTotal(data.total ?? 0);
       setOffset(off);
@@ -291,7 +292,7 @@ export function ReportItAdminDashboard({ kpis, initialRows, initialTotal }: Prop
               <input
                 value={filters.submittedBy}
                 onChange={(e) => setFilters((f) => ({ ...f, submittedBy: e.target.value }))}
-                placeholder="Search…"
+                placeholder="Search"
                 className={fieldClass}
               />
             </div>
@@ -348,7 +349,7 @@ export function ReportItAdminDashboard({ kpis, initialRows, initialTotal }: Prop
       {/* Table toolbar */}
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-semibold text-slate-600">
-          {loading ? "Loading…" : `${total.toLocaleString()} report${total !== 1 ? "s" : ""}`}
+          {loading ? "Loading…" : `${total.toLocaleString("en-US")} report${total !== 1 ? "s" : ""}`}
         </p>
         <ExportXlsxButton
           title="Pharmacovigilance Reports"
@@ -412,7 +413,7 @@ export function ReportItAdminDashboard({ kpis, initialRows, initialTotal }: Prop
               >
                 <td className="break-words px-3 py-2 font-mono text-xs font-bold text-orange-600">{row.report_number}</td>
                 <td className="break-words px-3 py-2 text-xs text-slate-500">
-                  {new Date(row.created_at).toLocaleDateString()}
+                  {cairoDate(row.created_at)}
                 </td>
                 <td className="break-words px-3 py-2 text-sm font-bold text-slate-900">{row.submitted_by_name ?? "—"}</td>
                 <td className="break-words px-3 py-2 text-xs text-slate-700">
@@ -444,7 +445,7 @@ export function ReportItAdminDashboard({ kpis, initialRows, initialTotal }: Prop
                 <SeriousChip serious={row.is_serious} />
               </span>
               <span className="mt-1 block text-sm font-bold text-slate-900">{row.submitted_by_name ?? "—"}</span>
-              <span className="block text-slate-500">{new Date(row.created_at).toLocaleDateString()}</span>
+              <span className="block text-slate-500">{cairoDate(row.created_at)}</span>
               <span className="block">Patient: {row.patient_initials ?? "—"}{row.patient_sex ? ` (${row.patient_sex})` : ""}</span>
               <span className="block">Reactions: {row.reactions_summary.join(", ") || "—"}</span>
               <span className="block">Outcome: {row.outcome_summary ?? "—"}</span>

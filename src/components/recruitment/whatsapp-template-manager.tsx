@@ -39,6 +39,7 @@ import {
   RecruitmentPill,
   recruitmentToolbarClassName,
 } from "@/components/recruitment/recruitment-premium";
+import { askConfirm } from "@/components/ui/ask";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type Template = {
@@ -200,7 +201,7 @@ export function WhatsAppTemplateManager({ canManage }: { canManage: boolean }) {
     async (template: Template) => {
       // A deleted template cannot be recovered from this screen, so the confirm names it rather than
       // asking "are you sure?" about nothing in particular.
-      if (!window.confirm(`Delete the template "${template.name}"? Messages already sent are kept.`)) return;
+      if (!(await askConfirm(`Delete the template "${template.name}"? Messages already sent are kept.`, { title: "Delete template", confirmLabel: "Delete", tone: "danger" }))) return;
       setBusy(true);
       setError(null);
       try {

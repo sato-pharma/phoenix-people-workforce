@@ -56,6 +56,7 @@ import { entryCountBucket, entryPeriodLabel } from "@/lib/double-visit-analytics
 import { visitLogPerDoubleVisitor } from "@/lib/double-visit-analytics/chain-visitors";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { useDetailUnderList } from "@/components/ui/use-detail-under-list";
 
 type Tab = "summary" | "managers" | "mr-status" | "trends";
 type PeriodFilter = "ALL" | "AM" | "PM" | "Pharmacies";
@@ -155,7 +156,7 @@ function figureSplit(am: number, pm: number, pharmacies: number, phoenix: number
 function pharmacyCellContent(split: VisitCountSplit): ReactNode {
   const recording = pharmacyRecordingOf(split);
   if (recording === "not-recorded") return pharmacyTileFigure(split).value;
-  const figure = split.pharmacies > 0 ? split.pharmacies : <span className="text-slate-300">—</span>;
+  const figure = split.pharmacies > 0 ? split.pharmacies : <span className="text-slate-400">—</span>;
   if (recording === "recorded") return figure;
   return (
     <>
@@ -181,7 +182,7 @@ function AmPmBar({ am, pharmacies, phoenix, pm }: { am: number; pharmacies: numb
 function StatChip({ label, value, sub, span }: { label: string; span?: boolean; sub?: string; value: string }) {
   return (
     <div className={["rounded border border-slate-200 bg-slate-50 px-4 py-3", span ? "col-span-2 sm:col-span-1" : ""].join(" ")}>
-      <p className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">{label}</p>
+      <p className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">{label}</p>
       <p className="mt-1 text-xl font-black text-slate-950">{value}</p>
       {sub ? <p className="mt-0.5 text-xs font-semibold text-slate-500">{sub}</p> : null}
     </div>
@@ -237,9 +238,9 @@ function RoleFilterBar({
           key={option}
           type="button"
           onClick={() => onChange(option)}
-          className={["px-3.5 py-2 text-xs font-black uppercase", value === option ? "bg-phx-accent text-white" : "bg-white text-slate-500 hover:bg-slate-50"].join(" ")}
+          className={["px-3.5 py-2 text-xs font-black uppercase", value === option ? "bg-orange-600 text-white" : "bg-white text-slate-500 hover:bg-slate-50"].join(" ")}
         >
-          {option === "ALL" ? "All Roles" : option}
+          {option === "ALL" ? "All roles" : option}
         </button>
       ))}
     </div>
@@ -264,7 +265,7 @@ function SortHeader({
   const active = sortKey === field;
   return (
     <th className={`px-3 py-3 ${align === "right" ? "text-right" : "text-left"}`}>
-      <button type="button" onClick={() => onSort(field)} className={`inline-flex items-center gap-1 ${active ? "text-phx-accent" : ""}`}>
+      <button type="button" onClick={() => onSort(field)} className={`inline-flex items-center gap-1 ${active ? "text-phx-accent-press" : ""}`}>
         {label}
         {active ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />) : null}
       </button>
@@ -574,7 +575,7 @@ function MrScoreCard({
       {open ? (
         <div className="mt-3 divide-y divide-slate-100 rounded border border-slate-100">
           {mrHistory.length === 0 ? (
-            <p className="px-3 py-3 text-xs font-semibold text-slate-400">
+            <p className="px-3 py-3 text-xs font-semibold text-slate-500">
               No visits recorded{periodFilter !== "ALL" ? ` in ${periodFilter}` : ""}.
             </p>
           ) : (
@@ -620,7 +621,7 @@ function RoleRollupCard({ rollup, active, onClick }: { active: boolean; onClick:
         <RoleBadge role={rollup.roleCode} />
         <span className="text-xs font-semibold text-slate-500">{rollup.activeManagerCount} {rollup.activeManagerCount === 1 ? "manager" : "managers"}</span>
       </div>
-      <p className="mt-2 text-2xl font-black text-slate-950">{fmt(rollup.totalDvs)} <span className="text-sm font-bold text-slate-400">DVs</span></p>
+      <p className="mt-2 text-2xl font-black text-slate-950">{fmt(rollup.totalDvs)} <span className="text-sm font-bold text-slate-500">DVs</span></p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         <MiniStat tone="orange" value={rollup.avgCallsPerDay != null ? fmt(rollup.avgCallsPerDay) : "—"} label="calls/day" />
         <MiniStat value={rollup.avgCoveragePct != null ? `${rollup.avgCoveragePct}%` : "—"} label="coverage" />
@@ -694,7 +695,7 @@ function LeaderboardCard({
             value: row.lastDvDate ? (
               <>
                 {fmtDate(row.lastDvDate)}
-                {row.daysSinceLastDv != null ? <span className="block text-slate-400">{row.daysSinceLastDv}d ago</span> : null}
+                {row.daysSinceLastDv != null ? <span className="block text-slate-500">{row.daysSinceLastDv}d ago</span> : null}
               </>
             ) : (
               "—"
@@ -826,7 +827,7 @@ function NeglectedMrCard({ onOpen, score }: { onOpen: (score: DoubleVisitMrScore
               ) : score.trendDirection === "declining" ? (
                 <span className="inline-flex items-center gap-1 text-rose-600"><TrendingDown className="h-3.5 w-3.5" /> Declining</span>
               ) : (
-                <span className="text-slate-400">Flat</span>
+                <span className="text-slate-500">Flat</span>
               ),
           },
         ]}
@@ -853,6 +854,11 @@ export function DoubleVisitAnalyticsWorkspace({
 }) {
   const [activeTab, setActiveTab] = useState<Tab>("summary");
   const [selectedManagerKey, setSelectedManagerKey] = useState<string>("");
+  const [profileRef, showProfile] = useDetailUnderList();
+  const chooseManager = (key: string) => {
+    setSelectedManagerKey(key);
+    if (key) showProfile();
+  };
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("ALL");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("ALL");
   const [sortKey, setSortKey] = useState<SortKey>("totalDvs");
@@ -1060,11 +1066,11 @@ export function DoubleVisitAnalyticsWorkspace({
             <Button className="min-h-10 gap-2 rounded border border-slate-200 bg-white px-3 text-slate-700 hover:bg-slate-50" onClick={() => applyDateRange(dateFrom, dateTo)} type="button">
               <RefreshCcw className="h-4 w-4" /> Apply
             </Button>
-            <a href={exportHref}>
-              <Button className="min-h-10 gap-2 rounded bg-slate-950 px-4 text-white hover:bg-slate-800" type="button">
+            <Button asChild className="min-h-10 gap-2 rounded bg-slate-950 px-4 text-white hover:bg-slate-800">
+              <a href={exportHref}>
                 <Download className="h-4 w-4" /> Excel
-              </Button>
-            </a>
+              </a>
+            </Button>
             <label className="flex items-center gap-2">
               <span className="text-phx-sm font-black uppercase tracking-wide text-slate-500">Period</span>
               <select
@@ -1079,11 +1085,11 @@ export function DoubleVisitAnalyticsWorkspace({
                 <option value="Pharmacies">Pharmacies</option>
               </select>
             </label>
-            <a href={auditExportHref}>
-              <Button className="min-h-10 gap-2 rounded border border-slate-300 bg-white px-3 text-slate-700 hover:bg-slate-50" type="button">
+            <Button asChild className="min-h-10 gap-2 rounded border border-slate-300 bg-white px-3 text-slate-700 hover:bg-slate-50">
+              <a href={auditExportHref}>
                 <Download className="h-4 w-4" /> Coaching audit
-              </Button>
-            </a>
+              </a>
+            </Button>
           </div>
         </div>
       ) : (
@@ -1110,29 +1116,29 @@ export function DoubleVisitAnalyticsWorkspace({
                 <option value="Pharmacies">Pharmacies</option>
               </select>
             </label>
-            <a href={exportHref}>
-              <Button className="min-h-11 gap-2 rounded bg-slate-950 px-4 text-white hover:bg-slate-800" type="button">
+            <Button asChild className="min-h-11 gap-2 rounded bg-slate-950 px-4 text-white hover:bg-slate-800">
+              <a href={exportHref}>
                 <Download className="h-4 w-4" /> Executive Excel
-              </Button>
-            </a>
-            <a href={auditExportHref}>
-              <Button className="min-h-11 gap-2 rounded border border-slate-300 bg-white px-4 text-slate-700 hover:bg-slate-50" type="button">
+              </a>
+            </Button>
+            <Button asChild className="min-h-11 gap-2 rounded border border-slate-300 bg-white px-4 text-slate-700 hover:bg-slate-50">
+              <a href={auditExportHref}>
                 <Download className="h-4 w-4" /> Coaching audit
-              </Button>
-            </a>
+              </a>
+            </Button>
           </div>
         </div>
       )}
 
       {/* ── Tabs ───────────────────────────────────────────────────────── */}
-      <div className="flex gap-0 overflow-x-auto rounded border border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-wrap gap-0 rounded border border-slate-200 bg-white shadow-sm">
         {TABS.map(({ id, icon: Icon, label }) => (
           <button
             key={id}
             type="button"
             onClick={() => setActiveTab(id)}
             className={[
-              "flex items-center gap-2 whitespace-nowrap px-5 py-3 text-sm font-bold transition-colors",
+              "flex grow items-center justify-center gap-2 whitespace-nowrap px-3 py-3 text-sm font-bold transition-colors sm:grow-0 sm:justify-start sm:px-5",
               activeTab === id ? "border-b-2 border-phx-accent bg-orange-50 text-slate-950" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700",
             ].join(" ")}
           >
@@ -1150,16 +1156,16 @@ export function DoubleVisitAnalyticsWorkspace({
                 key={p}
                 type="button"
                 onClick={() => setPeriodFilter(p)}
-                className={["px-4 py-2 text-xs font-black uppercase", periodFilter === p ? "bg-phx-accent text-white" : "bg-white text-slate-500 hover:bg-slate-50"].join(" ")}
+                className={["px-4 py-2 text-xs font-black uppercase", periodFilter === p ? "bg-orange-600 text-white" : "bg-white text-slate-500 hover:bg-slate-50"].join(" ")}
               >
-                {p === "ALL" ? "All Periods" : p}
+                {p === "ALL" ? "All periods" : p}
               </button>
             ))}
           </div>
           {activeTab === "mr-status" && (
             <Input
               className="min-w-[220px] flex-1"
-              placeholder="Search MR name, HR ID, or manager…"
+              placeholder="Search MR name, HR ID, or manager"
               value={mrSearch}
               onChange={(e) => setMrSearch(e.target.value)}
             />
@@ -1171,7 +1177,7 @@ export function DoubleVisitAnalyticsWorkspace({
             </label>
           )}
           {activeTab === "mr-status" && periodFilter !== "ALL" && (
-            <span className="text-xs font-semibold text-slate-400">Period applies to each MR&apos;s expanded history.</span>
+            <span className="text-xs font-semibold text-slate-500">Period applies to each MR&apos;s expanded history.</span>
           )}
           {(periodFilter !== "ALL" || mrSearch) && (
             <button type="button" onClick={() => { setPeriodFilter("ALL"); setMrSearch(""); }} className="text-xs font-bold text-slate-400 underline hover:text-slate-700">
@@ -1190,7 +1196,7 @@ export function DoubleVisitAnalyticsWorkspace({
             <Activity className="mx-auto h-12 w-12 text-slate-300" />
             <h2 className="mt-4 text-lg font-black text-slate-950">Visits Report not provisioned yet</h2>
             <p className="mx-auto mt-2 max-w-md text-sm font-medium text-slate-500">
-              Double Visit Analytics reads the field visits record (crm_visits_unified) — it isn&apos;t available in this environment yet.
+              Double Visit Analytics reads the field visits record, and that record is not available here yet.
             </p>
           </Card>
         ) : (
@@ -1338,7 +1344,7 @@ export function DoubleVisitAnalyticsWorkspace({
                     <tbody>
                       {leaderboardRows.map((row, index) => (
                         <tr key={row.managerHrId} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50" onClick={() => openManager(row.managerHrId)}>
-                          <td className="px-3 py-2.5 text-sm font-bold tabular-nums text-slate-400">{index + 1}</td>
+                          <td className="px-3 py-2.5 text-sm font-bold tabular-nums text-slate-500">{index + 1}</td>
                           <td className="px-3 py-2.5">
                             <p className="text-sm font-bold text-slate-800">{row.managerName}</p>
                           </td>
@@ -1354,7 +1360,7 @@ export function DoubleVisitAnalyticsWorkspace({
                           <td className="px-3 py-2.5 text-right text-sm tabular-nums text-slate-700">{row.activeDvDays}</td>
                           <td className="px-3 py-2.5 text-right text-sm font-bold tabular-nums text-slate-800">{fmt(row.callsPerActiveDay)}</td>
                           <td className="px-3 py-2.5 text-right text-sm tabular-nums text-slate-700">
-                            {row.distinctMrs} <span className="text-slate-400">/ {row.teamMrCount ?? "—"}</span>
+                            {row.distinctMrs} <span className="text-slate-500">/ {row.teamMrCount ?? "—"}</span>
                           </td>
                           <td className="px-3 py-2.5">
                             <span className={`rounded px-2 py-0.5 text-xs font-black ${coverageClass(row.coveragePct)}`}>{row.coveragePct != null ? `${row.coveragePct}%` : "—"}</span>
@@ -1367,7 +1373,7 @@ export function DoubleVisitAnalyticsWorkspace({
                           </td>
                           <td className="px-3 py-2.5 text-sm text-slate-600">
                             {fmtDate(row.lastDvDate)}
-                            {row.daysSinceLastDv != null && <span className="block text-xs text-slate-400">{row.daysSinceLastDv}d ago</span>}
+                            {row.daysSinceLastDv != null && <span className="block text-xs text-slate-500">{row.daysSinceLastDv}d ago</span>}
                           </td>
                         </tr>
                       ))}
@@ -1383,7 +1389,7 @@ export function DoubleVisitAnalyticsWorkspace({
                 <h2 className="flex items-center gap-2 text-lg font-black text-slate-950"><MapPinned className="h-5 w-5" /> Area heatmap</h2>
                 <p className="mt-1 text-xs text-slate-500">Coverage from active MRs in scope.</p>
                 <div className="mt-4 grid gap-2">
-                  {dashboard.heatmap.byArea.length === 0 && <p className="text-sm text-slate-400">No coverage data in range.</p>}
+                  {dashboard.heatmap.byArea.length === 0 && <p className="text-sm text-slate-500">No coverage data in range.</p>}
                   {dashboard.heatmap.byArea.slice(0, 20).map((row) => (
                     <div key={row.label} className="grid grid-cols-[1fr_100px_80px] items-center gap-3 rounded border border-slate-100 px-3 py-2">
                       <span className="min-w-0 break-words text-sm font-semibold text-slate-800">{row.label}</span>
@@ -1399,7 +1405,7 @@ export function DoubleVisitAnalyticsWorkspace({
                 <h2 className="flex items-center gap-2 text-lg font-black text-slate-950"><MapPinned className="h-5 w-5" /> Line heatmap</h2>
                 <p className="mt-1 text-xs text-slate-500">Every scoped line shown, 0% when no DV activity.</p>
                 <div className="mt-4 grid gap-2">
-                  {dashboard.heatmap.byLine.length === 0 && <p className="text-sm text-slate-400">No coverage data in range.</p>}
+                  {dashboard.heatmap.byLine.length === 0 && <p className="text-sm text-slate-500">No coverage data in range.</p>}
                   {dashboard.heatmap.byLine.slice(0, 20).map((row) => (
                     <div key={row.label} className="grid grid-cols-[1fr_100px_80px] items-center gap-3 rounded border border-slate-100 px-3 py-2">
                       <span className="min-w-0 break-words text-sm font-semibold text-slate-800">{row.label}</span>
@@ -1425,7 +1431,7 @@ export function DoubleVisitAnalyticsWorkspace({
           <Card className="rounded border border-slate-200 bg-white p-0 shadow-sm self-start max-h-[calc(100vh-220px)] overflow-auto">
             <div className="border-b border-slate-100 px-4 py-3">
               <h2 className="text-sm font-black uppercase tracking-wide text-slate-500">Managers ({managerList.length})</h2>
-              <p className="text-phx-md font-semibold text-slate-400">Ranked by total DVs (all periods)</p>
+              <p className="text-phx-md font-semibold text-slate-500">Ranked by total DVs (all periods)</p>
               {availableRoles.length > 0 && (
                 <div className="mt-2"><RoleFilterBar value={roleFilter} options={availableRoles} onChange={setRoleFilter} /></div>
               )}
@@ -1436,7 +1442,7 @@ export function DoubleVisitAnalyticsWorkspace({
                 <button
                   key={m.managerHrId}
                   type="button"
-                  onClick={() => setSelectedManagerKey(selectedManagerKey === mKey ? "" : mKey)}
+                  onClick={() => chooseManager(selectedManagerKey === mKey ? "" : mKey)}
                   className={[
                     "w-full border-t border-slate-100 px-4 py-3 text-left transition-colors hover:bg-slate-50",
                     selectedManagerKey === mKey ? "bg-orange-50 border-l-2 border-l-phx-accent" : "",
@@ -1448,11 +1454,11 @@ export function DoubleVisitAnalyticsWorkspace({
                   </div>
                   <div className="mt-1.5 flex items-center gap-3">
                     <span className="text-xs font-semibold text-slate-600">{fmt(m.actualDvs)} DVs</span>
-                    <span className="text-xs text-slate-400">·</span>
+                    <span className="text-xs text-slate-500">·</span>
                     <span className="text-xs font-semibold text-slate-600">{m.actualMrs} MRs</span>
                     {m.lastDate && (
                       <>
-                        <span className="text-xs text-slate-400">·</span>
+                        <span className="text-xs text-slate-500">·</span>
                         <span className="text-xs text-slate-500">{fmtDate(m.lastDate)}</span>
                       </>
                     )}
@@ -1461,16 +1467,16 @@ export function DoubleVisitAnalyticsWorkspace({
               );
             })}
             {managerList.length === 0 && (
-              <p className="px-4 py-6 text-sm text-slate-400">No managers{roleFilter !== "ALL" ? ` for ${roleFilter}` : ""} in range.</p>
+              <p className="px-4 py-6 text-sm text-slate-500">No managers{roleFilter !== "ALL" ? ` for ${roleFilter}` : ""} in range.</p>
             )}
           </Card>
 
           {/* Manager profile panel */}
-          <div className="space-y-4">
+          <div className="scroll-mt-24 space-y-4" ref={profileRef}>
             {!selectedManagerKey ? (
               <Card className="rounded border border-slate-200 bg-white p-8 text-center shadow-sm">
                 <Users className="mx-auto h-10 w-10 text-slate-300" />
-                <p className="mt-3 text-sm font-semibold text-slate-500">Select a manager on the left to see their full DV profile.</p>
+                <p className="mt-3 text-sm font-semibold text-slate-500">Choose a manager to see their full double-visit profile.</p>
               </Card>
             ) : managerProfile ? (
               <>
@@ -1579,7 +1585,7 @@ export function DoubleVisitAnalyticsWorkspace({
                               <tr key={row.key} className="border-t border-slate-100">
                                 <td className="px-3 py-2.5">
                                   <p className="text-sm font-semibold text-slate-800">{row.name}</p>
-                                  {row.area ? <p className="break-words text-xs text-slate-400">{row.area}</p> : null}
+                                  {row.area ? <p className="break-words text-xs text-slate-500">{row.area}</p> : null}
                                 </td>
                                 <td className="px-3 py-2.5">
                                   <div className="flex items-center gap-2">
@@ -1595,8 +1601,8 @@ export function DoubleVisitAnalyticsWorkspace({
                                 <td className="px-3 py-2.5 text-right text-sm font-bold tabular-nums text-slate-800">{row.days}</td>
                                 <td className={`px-3 py-2.5 text-right text-sm tabular-nums ${row.visitsPerDay > 4 ? "font-black text-orange-600" : "text-slate-600"}`}>{fmt(row.visitsPerDay)}</td>
                                 <td className="px-3 py-2.5 text-xs text-slate-500">{fmtDate(row.firstDate)} – {fmtDate(row.lastDate)}</td>
-                                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-orange-600">{row.am > 0 ? row.am : <span className="text-slate-300">—</span>}</td>
-                                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-slate-600">{row.pm > 0 ? row.pm : <span className="text-slate-300">—</span>}</td>
+                                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-orange-600">{row.am > 0 ? row.am : <span className="text-slate-400">—</span>}</td>
+                                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-slate-600">{row.pm > 0 ? row.pm : <span className="text-slate-400">—</span>}</td>
                                 <td className="px-3 py-2.5 text-right text-sm tabular-nums text-emerald-700">{pharmacyCellContent(figureSplit(row.am, row.pm, row.pharmacies, row.phoenix))}</td>
                                 <td className="px-3 py-2.5">
                                   {row.score ? (
@@ -1659,8 +1665,8 @@ export function DoubleVisitAnalyticsWorkspace({
                                   </td>
                                   <td className="px-3 py-2.5 text-right text-sm font-black tabular-nums text-slate-950">{row.visits}</td>
                                   <td className="px-3 py-2.5 text-right text-sm tabular-nums text-slate-700">{row.days}</td>
-                                  <td className="px-3 py-2.5 text-right text-sm tabular-nums text-orange-600">{row.am > 0 ? row.am : <span className="text-slate-300">—</span>}</td>
-                                  <td className="px-3 py-2.5 text-right text-sm tabular-nums text-slate-600">{row.pm > 0 ? row.pm : <span className="text-slate-300">—</span>}</td>
+                                  <td className="px-3 py-2.5 text-right text-sm tabular-nums text-orange-600">{row.am > 0 ? row.am : <span className="text-slate-400">—</span>}</td>
+                                  <td className="px-3 py-2.5 text-right text-sm tabular-nums text-slate-600">{row.pm > 0 ? row.pm : <span className="text-slate-400">—</span>}</td>
                                   <td className="px-3 py-2.5 text-right text-sm tabular-nums text-emerald-700">{pharmacyCellContent(figureSplit(row.am, row.pm, row.pharmacies, row.phoenix))}</td>
                                   <td className="px-3 py-2.5 text-xs text-slate-500">{fmtDate(row.firstDate)} – {fmtDate(row.lastDate)}</td>
                                 </tr>
@@ -1882,7 +1888,7 @@ export function DoubleVisitAnalyticsWorkspace({
                       <tr key={score.hrId} className="cursor-pointer border-t border-slate-100 hover:bg-slate-50" onClick={() => focusMr(score)}>
                         <td className="px-3 py-2.5">
                           <p className="font-semibold text-slate-800">{score.mrName}</p>
-                          {score.areaName ? <p className="break-words text-xs text-slate-400">{score.areaName}</p> : null}
+                          {score.areaName ? <p className="break-words text-xs text-slate-500">{score.areaName}</p> : null}
                         </td>
                         <td className="px-3 py-2.5 text-slate-600">{score.managerName ?? "—"}</td>
                         <td className="px-3 py-2.5 text-right tabular-nums font-bold text-slate-800">{score.dvsLast90Days}</td>
@@ -1893,7 +1899,7 @@ export function DoubleVisitAnalyticsWorkspace({
                           ) : score.trendDirection === "declining" ? (
                             <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-600"><TrendingDown className="h-3.5 w-3.5" /> Declining</span>
                           ) : (
-                            <span className="text-xs font-semibold text-slate-400">Flat</span>
+                            <span className="text-xs font-semibold text-slate-500">Flat</span>
                           )}
                         </td>
                         <td className="px-3 py-2.5">

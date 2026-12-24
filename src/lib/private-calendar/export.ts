@@ -11,6 +11,7 @@ import {
   privateCalendarVisitKinds,
   summarizePrivateCalendarVisits,
 } from "@/lib/private-calendar/activity-kinds";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 
 /** The finding that says a workday holds no record of work — the one a day's display-only items (a plan, an interview) must not hide. */
 const DAY_UNWORKED_CODES: ReadonlySet<string> = new Set(["no_activity_recorded"]);
@@ -87,7 +88,7 @@ function asciiSafe(v: unknown): string {
 function formatDayDate(iso: string): string {
   const d = new Date(`${iso}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat("en", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(d);
+  return formatStableEnGb(d, { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 function formatDayName(iso: string): string {

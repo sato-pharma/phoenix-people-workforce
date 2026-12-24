@@ -110,7 +110,7 @@ export function ApprovalsWhatsAppScreen({
               type="button"
             >
               {item.label}
-              {item.id === "chats" && unread > 0 ? <span className="bg-phx-accent px-1.5 py-[3px] text-[11px] font-black leading-none tabular-nums text-white">{unread}</span> : null}
+              {item.id === "chats" && unread > 0 ? <span className="bg-orange-600 px-1.5 py-[3px] text-[11px] font-black leading-none tabular-nums text-white">{unread}</span> : null}
             </button>
           ))}
         </nav>

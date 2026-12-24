@@ -175,6 +175,7 @@ export default async function RepsListPage({ searchParams }: PageProps) {
 
     return (
       <>
+        <h1 className="sr-only">Reps’ weekly plans</h1>
         {/* The strip renders even when the board below it failed, so a manager can step back to the
             contact list rather than being stranded on an error. */}
         <RepsListTabs
@@ -206,6 +207,7 @@ export default async function RepsListPage({ searchParams }: PageProps) {
 
   return (
     <>
+      <h1 className="sr-only">Reps list</h1>
       <RepsListTabs
         active="contacts"
         basePath={BASE_PATH}

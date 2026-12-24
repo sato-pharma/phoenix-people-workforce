@@ -1,6 +1,5 @@
 "use client";
 
-
 import {
   PortalDesktopTable,
   PortalRecordCard,
@@ -8,7 +7,9 @@ import {
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
 import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SortableTh, TableSearchInput } from "@/components/ui/sortable-table";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { useSortableTable } from "@/components/ui/use-sortable-table";
 import type {
   BrickCoverageBlindSpot,
@@ -117,10 +118,12 @@ export function BrickCoverageRepTable({
     unitsInTerritory: row.unitsInTerritory,
   }));
 
+  const [paged, markTop] = usePagedList(table.rows, 50);
+
   return (
-    <div className="space-y-3 p-5">
+    <div className="scroll-mt-24 space-y-3 p-5" ref={markTop}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <TableSearchInput onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search rep, line or area…" value={table.query} />
+        <TableSearchInput onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search rep, line or area" value={table.query} />
         <ExportXlsxButton
           columns={[
             { key: "repName", label: "Rep", width: 34 },
@@ -148,7 +151,7 @@ export function BrickCoverageRepTable({
           </p>
         }
         getKey={(row) => row.repKey}
-        items={table.rows}
+        items={paged.rows}
         renderCard={(row) => (
           <PortalRecordCard
             accent={toneOf(row.salesCoveragePct).accent}
@@ -160,7 +163,7 @@ export function BrickCoverageRepTable({
           >
             <PortalRecordFields
               fields={[
-                { label: "Units in territory", value: row.unitsInTerritory.toLocaleString() },
+                { label: "Units in territory", value: row.unitsInTerritory.toLocaleString("en-US") },
                 { label: "Bricks selling", value: `${row.bricksCovered} / ${row.bricksWithSales}` },
                 {
                   label: "Bricks covered",
@@ -169,12 +172,12 @@ export function BrickCoverageRepTable({
                 {
                   label: "Outside territory",
                   value: (
-                    <span className={row.offTerritoryBricks > 0 ? "text-amber-700" : "text-slate-400"}>
+                    <span className={row.offTerritoryBricks > 0 ? "text-amber-700" : "text-slate-500"}>
                       {row.offTerritoryBricks}
                     </span>
                   ),
                 },
-                { label: "Check-ins", value: row.checkins.toLocaleString() },
+                { label: "Check-ins", value: row.checkins.toLocaleString("en-US") },
               ]}
             />
           </PortalRecordCard>
@@ -208,31 +211,32 @@ export function BrickCoverageRepTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {table.rows.map((row) => (
+              {paged.rows.map((row) => (
                 <tr className="bg-white hover:bg-slate-50" key={row.repKey}>
                   <td className="break-words px-3 py-2 font-semibold text-slate-900">
                     {row.repName}
-                    <span className="ml-2 text-phx-sm font-normal text-slate-400">{row.areaNames}</span>
+                    <span className="ml-2 text-phx-sm font-normal text-slate-500">{row.areaNames}</span>
                   </td>
                   <td className="break-words px-3 py-2 text-slate-600">{row.line}</td>
                   <td className="px-3 py-2">
                     <CoverageBar value={row.salesCoveragePct} />
                   </td>
-                  <td className="px-3 py-2 text-right font-semibold text-slate-900">{row.unitsInTerritory.toLocaleString()}</td>
+                  <td className="px-3 py-2 text-right font-semibold text-slate-900">{row.unitsInTerritory.toLocaleString("en-US")}</td>
                   <td className="px-3 py-2 text-right text-slate-600">
                     {row.bricksCovered} / {row.bricksWithSales}
                   </td>
                   <td className={`px-3 py-2 text-right font-bold ${toneOf(row.brickCoveragePct).text}`}>{row.brickCoveragePct}%</td>
-                  <td className={`px-3 py-2 text-right font-bold ${row.offTerritoryBricks > 0 ? "text-amber-700" : "text-slate-400"}`}>
+                  <td className={`px-3 py-2 text-right font-bold ${row.offTerritoryBricks > 0 ? "text-amber-700" : "text-slate-500"}`}>
                     {row.offTerritoryBricks}
                   </td>
-                  <td className="px-3 py-2 text-right text-slate-600">{row.checkins.toLocaleString()}</td>
+                  <td className="px-3 py-2 text-right text-slate-600">{row.checkins.toLocaleString("en-US")}</td>
                 </tr>
               ))}
             </tbody>
           </PortalDesktopTable>
         )}
       />
+      <PaginationControls {...paged.controls} />
     </div>
   );
 }
@@ -252,10 +256,12 @@ export function BrickCoverageBlindSpotTable({ monthLabel, rows }: { monthLabel: 
     searchAccessors: [(r) => r.repName, (r) => r.brickName, (r) => r.areaName, (r) => r.line],
   });
 
+  const [paged, markTop] = usePagedList(table.rows, 50);
+
   return (
-    <div className="space-y-3 p-5">
+    <div className="scroll-mt-24 space-y-3 p-5" ref={markTop}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <TableSearchInput onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search rep, brick or area…" value={table.query} />
+        <TableSearchInput onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search rep, brick or area" value={table.query} />
         <ExportXlsxButton
           columns={[
             { key: "repName", label: "Rep", width: 34 },
@@ -278,17 +284,17 @@ export function BrickCoverageBlindSpotTable({ monthLabel, rows }: { monthLabel: 
           </p>
         }
         getKey={(row, index) => `${row.repKey}-${row.brickName}-${index}`}
-        items={table.rows}
+        items={paged.rows}
         renderCard={(row) => (
           <PortalRecordCard
             accent={row.pctOfRepSales >= 25 ? "rose" : "slate"}
             meta={`${row.repName} · ${row.line} · ${row.areaName}`}
-            status={<span className="text-sm font-black text-slate-900">{row.units.toLocaleString()}</span>}
+            status={<span className="text-sm font-black text-slate-900">{row.units.toLocaleString("en-US")}</span>}
             title={row.brickName}
           >
             <PortalRecordFields
               fields={[
-                { label: "Units sold there", value: row.units.toLocaleString() },
+                { label: "Units sold there", value: row.units.toLocaleString("en-US") },
                 {
                   label: "Of their sales",
                   value: (
@@ -324,15 +330,15 @@ export function BrickCoverageBlindSpotTable({ monthLabel, rows }: { monthLabel: 
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {table.rows.map((row, index) => (
+              {paged.rows.map((row, index) => (
                 <tr className="bg-white hover:bg-slate-50" key={`${row.repKey}-${row.brickName}-${index}`}>
                   <td className="break-words px-3 py-2 font-semibold text-slate-900">
                     {row.repName}
-                    <span className="ml-2 text-phx-sm font-normal text-slate-400">{row.line}</span>
+                    <span className="ml-2 text-phx-sm font-normal text-slate-500">{row.line}</span>
                   </td>
                   <td className="break-words px-3 py-2 font-semibold text-slate-900">{row.brickName}</td>
                   <td className="break-words px-3 py-2 text-slate-600">{row.areaName}</td>
-                  <td className="px-3 py-2 text-right font-bold text-slate-900">{row.units.toLocaleString()}</td>
+                  <td className="px-3 py-2 text-right font-bold text-slate-900">{row.units.toLocaleString("en-US")}</td>
                   <td className={`px-3 py-2 text-right font-black ${row.pctOfRepSales >= 25 ? "text-rose-700" : "text-slate-600"}`}>
                     {row.pctOfRepSales}%
                   </td>
@@ -342,6 +348,7 @@ export function BrickCoverageBlindSpotTable({ monthLabel, rows }: { monthLabel: 
           </PortalDesktopTable>
         )}
       />
+      <PaginationControls {...paged.controls} />
     </div>
   );
 }

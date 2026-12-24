@@ -311,7 +311,7 @@ export function MarketingRoiFilterEngine({ viewSalesBasePath }: { viewSalesBaseP
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="h-4 w-4 text-phx-accent" />
               <div>
-                <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent">Filter Engine</p>
+                <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Filter Engine</p>
                 <h2 className="text-phx-lg font-black tracking-tight text-phx-ink">Build your ROI report</h2>
               </div>
             </div>
@@ -447,10 +447,10 @@ export function MarketingRoiFilterEngine({ viewSalesBasePath }: { viewSalesBaseP
                     type="button"
                     onClick={() => void runReport(filters)}
                     disabled={state === "loading" || !roiFilterStateHasAny(filters)}
-                    className="inline-flex items-center gap-2 bg-phx-accent px-4 py-2 text-phx-md font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-phx-accent-hover disabled:opacity-60"
+                    className="inline-flex items-center gap-2 bg-orange-600 px-4 py-2 text-phx-md font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-orange-700 disabled:opacity-60"
                   >
                     {state === "loading" ? <LoadingSpinner /> : <Filter aria-hidden className="h-3.5 w-3.5" />}
-                    Apply Filters
+                    Apply filters
                   </button>
                   <button
                     type="button"
@@ -469,7 +469,7 @@ export function MarketingRoiFilterEngine({ viewSalesBasePath }: { viewSalesBaseP
                       type="button"
                       onClick={() => runAllInScope()}
                       disabled={state === "loading"}
-                      className="inline-flex items-center gap-2 border border-phx-accent-line bg-white px-3 py-2 text-phx-sm font-black text-phx-accent transition hover:bg-phx-accent-soft shadow-[0_1px_2px_rgba(15,23,42,0.06)] disabled:opacity-60 disabled:shadow-none"
+                      className="inline-flex items-center gap-2 border border-phx-accent-line bg-white px-3 py-2 text-phx-sm font-black text-phx-accent-press transition hover:bg-phx-accent-soft shadow-[0_1px_2px_rgba(15,23,42,0.06)] disabled:opacity-60 disabled:shadow-none"
                     >
                       {roiRunAllLabel(faceted.totalCount)}
                     </button>

@@ -69,7 +69,7 @@ export function HistoricalApprovalsList({ items }: Props) {
             <p className="text-xs text-slate-500">{item.employeeName}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <span className="text-xs text-slate-400 whitespace-nowrap">{cairoDate(item.decidedAt)}</span>
+            <span className="text-xs text-slate-500 whitespace-nowrap">{cairoDate(item.decidedAt)}</span>
             {item.href ? (
               <a
                 href={item.href}

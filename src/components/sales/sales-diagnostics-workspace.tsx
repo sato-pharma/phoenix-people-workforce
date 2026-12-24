@@ -9,9 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import { importDiagnosticsVerdict } from "@/lib/sales/import-diagnostics-verdict";
 import { cn } from "@/lib/utils";
+import { plural } from "@/lib/format/plural";
 
 type Props = { distributors: SalesDistributorEntry[] };
 
@@ -56,7 +58,7 @@ export function SalesDiagnosticsWorkspace({ distributors }: Props) {
       const fd = new FormData(); fd.append("file", file); if (override) fd.append("distributor", override);
       const res = await fetch("/api/sales/diagnostics", { method: "POST", body: fd });
       const payload = await readJson<Resp>(res);
-      if (!payload.success || !payload.data) { setError(payload.error ?? "Diagnostics failed."); return; }
+      if (!payload.success || !payload.data) { setError(replyMessage(payload, "Diagnostics failed.")); return; }
       setResult(payload.data);
     } catch (e) { setError(readFailureMessage(e, "Diagnostics failed.")); }
     finally { setBusy(false); }
@@ -89,16 +91,22 @@ export function SalesDiagnosticsWorkspace({ distributors }: Props) {
               {distributors.map((d) => <option key={d.code} value={d.code}>{d.name} ({d.code})</option>)}
             </SearchableSelect></div>
           </label>
-          <Button className="h-9 gap-2 bg-[#0B0B0B] font-black text-white hover:bg-phx-accent" onClick={() => fileRef.current?.click()} type="button">
-            <FileText className="h-4 w-4" />{file ? file.name.slice(0, 28) : "Choose file"}
+          <Button className="h-auto min-h-9 max-w-full gap-2 bg-[#0B0B0B] font-black text-white hover:bg-phx-accent" onClick={() => fileRef.current?.click()} type="button">
+            <FileText className="h-4 w-4" /><span className="min-w-0 break-all text-left">{file ? file.name : "Choose file"}</span>
           </Button>
           <input accept=".xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setResult(null); } }} ref={fileRef} type="file" />
-          <Button className="h-9 gap-2 bg-phx-accent font-black text-white hover:bg-[#EA6A0C]" disabled={!file || busy} onClick={() => void run()} type="button">
+          <Button className="h-9 gap-2 bg-orange-600 font-black text-white hover:bg-orange-700" disabled={!file || busy} onClick={() => void run()} type="button">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Stethoscope className="h-4 w-4" />}Diagnose
           </Button>
         </div>
         {error ? <AdminCallout tone="danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></AdminCallout> : null}
       </Card>
+
+      {!result && !busy && !error ? (
+        <AdminCallout tone="neutral">
+          <span>Choose a distributor&apos;s Excel file, then press Diagnose to see how Phoenix would read it. Nothing is imported.</span>
+        </AdminCallout>
+      ) : null}
 
       {result ? (
         <Card className={cn(panel, "space-y-4 p-5")}>
@@ -113,7 +121,7 @@ export function SalesDiagnosticsWorkspace({ distributors }: Props) {
             {result.detection.matches.length > 1 ? (
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
                 {result.detection.matches.slice(0, 5).map((m) => (
-                  <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-phx-ink" key={m.distributorCode}>{m.distributorCode}: {m.matchedRequired}/{m.requiredTotal} req</span>
+                  <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-phx-ink" key={m.distributorCode}>{m.distributorCode}: {m.matchedRequired} of {m.requiredTotal} needed columns</span>
                 ))}
               </div>
             ) : null}
@@ -134,17 +142,17 @@ export function SalesDiagnosticsWorkspace({ distributors }: Props) {
               <div className="flex flex-wrap gap-2 text-xs font-bold">
                 <span className="rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-1 text-[#166534]">{analyze.reconciliation.rowsRead ? Math.round((analyze.reconciliation.rowsCoded / analyze.reconciliation.rowsRead) * 100) : 0}% recognized</span>
                 <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-phx-ink">{analyze.reconciliation.rowsRead} rows</span>
-                <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-phx-ink">qty {analyze.reconciliation.totalQty.toLocaleString()}</span>
-                <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-phx-ink">value {Math.round(analyze.reconciliation.totalValue).toLocaleString()}</span>
+                <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-phx-ink">qty {analyze.reconciliation.totalQty.toLocaleString("en-US")}</span>
+                <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-phx-ink">value {Math.round(analyze.reconciliation.totalValue).toLocaleString("en-US")}</span>
                 {unknowns > 0 ? <span className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-rose-700">{unknowns} unmapped</span> : null}
               </div>
               {/* The green verdict needs BOTH clean. Strict-check errors used to be rendered only in
                   the box below and had no say here, so a file with zero unmapped items and a dozen
                   errors was told it "would import cleanly". */}
               {verdict === "danger" ? (
-                <AdminCallout tone="danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{analyze.validation?.errorCount} strict-check error(s) — this file would NOT import cleanly. See Strict checks below.</span></AdminCallout>
+                <AdminCallout tone="danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{analyze.validation?.errorCount} strict-check {plural(analyze.validation?.errorCount, "error")} — this file would NOT import cleanly. See Strict checks below.</span></AdminCallout>
               ) : verdict === "warning" ? (
-                <AdminCallout tone="warning"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{unknowns} unmapped item(s) would block import. Fix them in <Link className="font-semibold text-phx-accent-press underline" href="/sales/mapping-database">Mapping Database</Link>.</span></AdminCallout>
+                <AdminCallout tone="warning"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{unknowns} unmapped {plural(unknowns, "item")} would block import. Fix them in <Link className="font-semibold text-phx-accent-press underline" href="/sales/mapping-database">Mapping Database</Link>.</span></AdminCallout>
               ) : (
                 <AdminCallout tone="success"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /><span>Fully recognized — this file would import cleanly{analyze.needsPeriod ? " (pick a period — no date column)" : ""}.</span></AdminCallout>
               )}
@@ -153,8 +161,8 @@ export function SalesDiagnosticsWorkspace({ distributors }: Props) {
                   <div className="flex items-center gap-2 text-xs font-bold">
                     <span className="uppercase tracking-[0.12em] text-phx-ink-soft">Strict checks</span>
                     <span className="ml-auto flex gap-2">
-                      <span className={cn("rounded-full border px-2 py-0.5", analyze.validation.errorCount > 0 ? "border-rose-200 bg-rose-50 text-rose-700" : "border-phx-line bg-[#FCFDFE] text-phx-ink-soft")}>{analyze.validation.errorCount} error</span>
-                      <span className={cn("rounded-full border px-2 py-0.5", analyze.validation.warningCount > 0 ? "border-amber-200 bg-amber-50 text-amber-800" : "border-phx-line bg-[#FCFDFE] text-phx-ink-soft")}>{analyze.validation.warningCount} warning</span>
+                      <span className={cn("rounded-full border px-2 py-0.5", analyze.validation.errorCount > 0 ? "border-rose-200 bg-rose-50 text-rose-700" : "border-phx-line bg-[#FCFDFE] text-phx-ink-soft")}>{analyze.validation.errorCount} {plural(analyze.validation.errorCount, "error")}</span>
+                      <span className={cn("rounded-full border px-2 py-0.5", analyze.validation.warningCount > 0 ? "border-amber-200 bg-amber-50 text-amber-800" : "border-phx-line bg-[#FCFDFE] text-phx-ink-soft")}>{analyze.validation.warningCount} {plural(analyze.validation.warningCount, "warning")}</span>
                     </span>
                   </div>
                   {analyze.validation.findings.filter((f) => f.severity !== "info").length > 0 ? (

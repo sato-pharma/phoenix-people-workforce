@@ -11,6 +11,7 @@ import {
   type TableColumn,
 } from "@/lib/sales/sales-workbook-kit";
 import type { SalesDashboardData, SalesDashboardFilters, SalesTrendPoint } from "@/lib/sales/types";
+import { plural } from "@/lib/format/plural";
 
 // Detailed, filter-aware export of the Monthly Sales (Achievement) Dashboard. Reuses the exact
 // SalesDashboardData the on-screen dashboard renders — the workbook can never show more than the
@@ -142,7 +143,7 @@ export async function buildMonthlySalesDashboardWorkbook(input: {
       { label: "Linked employees", numFmt: UNITS_FMT, right: true, width: 15 },
     ],
     rows: trend.map((point) => [point.period, point.sales, point.target, point.achievementRate, point.linkedEmployees]),
-    note: `${trend.length} month(s) in the selected scope.`,
+    note: `${trend.length} ${plural(trend.length, "month")} in the selected scope.`,
   });
 
   // ── Channel Mix ───────────────────────────────────────────────────────────
@@ -157,7 +158,7 @@ export async function buildMonthlySalesDashboardWorkbook(input: {
       { label: "Share", numFmt: PCT_FMT, right: true, width: 11 },
     ],
     rows: channelMix.map((c) => [c.name, c.value, channelTotal > 0 ? c.value / channelTotal : 0]),
-    note: `${channelMix.length} channel(s).`,
+    note: `${channelMix.length} ${plural(channelMix.length, "channel")}.`,
   });
 
   // ── Family Performance ───────────────────────────────────────────────────
@@ -209,7 +210,7 @@ export async function buildMonthlySalesDashboardWorkbook(input: {
     rows: [...linePerformance]
       .sort((a, b) => b.sales - a.sales)
       .map((row) => [row.line, row.sales, row.target, row.achievementRate, row.linkedEmployees]),
-    note: `${linePerformance.length} line(s).`,
+    note: `${linePerformance.length} ${plural(linePerformance.length, "line")}.`,
   });
 
   // ── Manager Performance ───────────────────────────────────────────────────
@@ -230,7 +231,7 @@ export async function buildMonthlySalesDashboardWorkbook(input: {
     rows: [...managerPerformance]
       .sort((a, b) => b.sales - a.sales)
       .map((row) => [row.manager, row.line, row.topProduct, row.sales, row.target, row.achievementRate, row.retailSales, row.storesSales]),
-    note: `${managerPerformance.length} manager(s).`,
+    note: `${managerPerformance.length} ${plural(managerPerformance.length, "manager")}.`,
   });
 
   // ── Product Performance ───────────────────────────────────────────────────
@@ -248,7 +249,7 @@ export async function buildMonthlySalesDashboardWorkbook(input: {
     rows: [...productPerformance]
       .sort((a, b) => b.sales - a.sales)
       .map((row) => [row.product, row.family, row.sales, row.target, row.achievementRate]),
-    note: `${productPerformance.length} product(s).`,
+    note: `${productPerformance.length} ${plural(productPerformance.length, "product")}.`,
   });
 
   // ── Pareto ────────────────────────────────────────────────────────────────
@@ -262,7 +263,7 @@ export async function buildMonthlySalesDashboardWorkbook(input: {
       { label: "Cumulative %", numFmt: PCT_FMT, right: true, width: 14 },
     ],
     rows: pareto.map((row) => [row.name, row.sales, row.cumulativePercent]),
-    note: `${pareto.length} product(s) in the Pareto ranking.`,
+    note: `${pareto.length} ${plural(pareto.length, "product")} in the Pareto ranking.`,
   });
 
   // ── Anomalies ─────────────────────────────────────────────────────────────
@@ -310,7 +311,7 @@ export async function buildMonthlySalesDashboardWorkbook(input: {
     note:
       recentBatches.length === 0
         ? "This report reads Source of Sales Monthly Closing. Upload history is on Sales > Import."
-        : `${recentBatches.length} batch(es) shown.`,
+        : `${recentBatches.length} ${plural(recentBatches.length, "batch", "batches")} shown.`,
   });
 
   // ── Transactions (detailed rows) ─────────────────────────────────────────
@@ -360,7 +361,7 @@ export async function buildMonthlySalesDashboardWorkbook(input: {
     columns: txnColumns,
     rows: txnRows,
     totals: txnRows.length > 0 ? txnTotals : undefined,
-    note: `${transactions.length} record(s) shown${transactions.length >= 20000 ? " (capped — narrow the filters for a complete extract)" : ""}.`,
+    note: `${transactions.length} ${plural(transactions.length, "record")} shown${transactions.length >= 20000 ? " (capped — narrow the filters for a complete extract)" : ""}.`,
   });
 
   return bufferOf(workbook);

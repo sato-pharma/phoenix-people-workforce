@@ -67,6 +67,7 @@ export function SalaryReportTable({
         checked={isOnHold}
         label={isOnHold ? "Remove hold" : "Put on hold"}
         onChange={(checked) => onHoldChange(record.hrId, checked)}
+        tone="danger"
       />
       {isOnHold && <Badge variant="danger">Hold</Badge>}
     </div>
@@ -136,7 +137,7 @@ export function SalaryReportTable({
                   {headerCell(["netSalary"], "")}
                   {headerCell(["firstPart", "secondPart"], "")}
                   <th className="px-3 py-3 align-top font-semibold">
-                    <span className="text-xs uppercase tracking-[0.12em] text-text-secondary">Salary Status</span>
+                    <span className="text-xs uppercase tracking-[0.12em] text-slate-300">Salary Status</span>
                   </th>
                 </tr>
               </thead>

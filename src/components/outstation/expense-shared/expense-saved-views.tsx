@@ -28,12 +28,12 @@ export function ExpenseSavedViews({
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-[18px] border border-phx-line bg-white px-4 py-3 shadow-[0_8px_22px_rgba(15,23,42,0.04)]">
-      <span className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">
+      <span className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">
         Saved views
       </span>
 
       {views.length === 0 && !naming ? (
-        <span className="text-xs italic text-slate-400">None yet</span>
+        <span className="text-xs italic text-slate-500">None yet</span>
       ) : null}
 
       {views.map((view) => (
@@ -83,7 +83,7 @@ export function ExpenseSavedViews({
           />
           <button
             type="button"
-            className="rounded-full bg-phx-accent px-3 py-1 text-xs font-bold text-white transition-colors hover:bg-phx-accent-hover"
+            className="rounded-full bg-orange-600 px-3 py-1 text-xs font-bold text-white transition-colors hover:bg-orange-700"
             onClick={commitSave}
           >
             Save

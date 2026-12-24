@@ -3652,10 +3652,16 @@ import { runWhatsAppLiveChatGapsTests } from "./whatsapp-live-chat-gaps.test.ts"
 import { runWhatsAppTypedListAnswerTests } from "./whatsapp-typed-list-answer.test.ts";
 import { runFuelPriceCardTests, runFuelPricePagesTests, runFuelPriceWatchTests, runFuelPriceWiringTests, runFuelRateSumsTests } from "./outstation-fuel-price-watch.test.ts";
 import { runHiringScanInboxTests } from "./hiring-document-scan-inbox.test.ts";
+import { runStaleControlsRatchetTests } from "./stale-controls-ratchet.test.ts";
+import { runNativeControlsPolishTests } from "./native-controls-polish.test.ts";
+import { runInPageQuestionsTests } from "./in-page-questions.test.ts";
 import { runSosWeeklyReviewFixesTests } from "./sos-weekly-review-fixes.test.ts";
 import { runHeadOfficeAttendanceCellLinkTests, runStoredSupportNoticeRemapTests, runSupportNoticeReviewLinkTests } from "./dead-links-attendance-cell-and-support-notice.test.ts";
 import { runRecruitmentReviewFixesTests } from "./recruitment-review-fixes.test.ts";
 import { runWeeklyVanishedDepotSalesTests } from "./weekly-vanished-depot-sales.test.ts";
+import { runPagedListTests } from "./paged-list.test.ts";
+
+import { runPageNotFoundTests } from "./page-not-found.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -14241,6 +14247,9 @@ await runTest("the mailbox watch's door: the secret first, never on the robot se
 await runTest("leavers' mailboxes due for deletion (24 Dec 2026): named to the Super Admin once a week, only while they are still in Turbify, never by email", runMailboxesDueForDeletionTests);
 await runTest("the leavers' robot deletes no mailbox: one that is due is counted, never a failure, and the heartbeat stays green", runRobotLeavesDueMailboxesAloneTests);
 await runTest("the office scanner (23 Dec 2026): a scanned paper files itself only when the person and the paper are both certain, and every doubt is a question", runHiringScanInboxTests);
+await runTest("stale controls (23 Dec 2026): no button without a handler, no empty handler, no button inside a link, no dead href", runStaleControlsRatchetTests);
+await runTest("what the browser draws (23 Dec 2026): the hand over a button, one square orange tick box and radio on screen only, a real Choose File button, the portal keyboard focus, the house depth on Card and Button", runNativeControlsPolishTests);
+await runTest("the app asks its own questions (23 Dec 2026): every askConfirm and askText is awaited on the spot, so no action runs before its answer, and no browser box comes back", runInPageQuestionsTests);
 await runTest("Source of Sales and weekly sales, the 23 Dec 2026 review: a deleted upload leaves the month's totals, a row with no readable date is filed under the sheet's month and said so, a weekly cell left off one sheet is never booked twice, a weekly upload counts only once its rows are in, a dead save never makes the retry a repeat, a locked closing is refused before anything is written, one sheet of a group is still recognised, a month-cycle is the first of its month, a name alone matches nobody, a switched-off customer row is never a candidate, and a weekly database failure is said in our words", runSosWeeklyReviewFixesTests);
 await runTest("dead links: a Head Office attendance day cell opens that person's day on the Fingerprint Report, a real page, and only for a viewer who can open it", runHeadOfficeAttendanceCellLinkTests);
 await runTest("dead links: the button on a new HR support request notice opens the HR review screen, a real page", runSupportNoticeReviewLinkTests);
@@ -14257,7 +14266,9 @@ await runTest("the totals tables on Sales Upload and Bulk Import never cut a hea
 await runTest("Sales Upload suggests the brick a blocked pharmacy already has at another distributor: the same code and name in a sister list, the same name and address anywhere, never a name alone at another company, never ticked for him, and never from El Qema", runSamePharmacyBrickTests);
 await runTest("a pharmacy EGD Branch and EGD's own list share stays on one brick: a person's save in one list sets the other, by the whole name and one code, at a ruling's confidence with its history, and a machine's save never does", runEgdListsMatchTests);
 await runTest("an applicant's email address that cannot receive mail (24 Dec 2026, \"Build item 117\"): the careers form refuses it and names the likely right one, the WhatsApp bot asks for a working one and saves the answer, every doubt passes, nobody HR has closed or is writing to is asked, and only the part after the @ is looked up", runApplicantEmailTests);
-const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
+await runTest("a long list drawn a page at a time: Next leaves page 1 even when the rows arrive in a new array, a search, a sort or a filter opens at page 1, and a decision never lands on a blank page", runPagedListTests);
+await runTest("an address with no page answers in the app's own look, and never says why", runPageNotFoundTests);
+const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);
 for (const t of slowest) {

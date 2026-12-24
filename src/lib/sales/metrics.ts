@@ -1,5 +1,6 @@
 import type { SalesBatch, SalesDashboardData, SalesProductPerformanceRow } from "@/lib/sales/types";
 import { roundCurrency } from "@/lib/payroll/money";
+import { plural } from "@/lib/format/plural";
 
 export type SalesMetricRecord = Record<string, unknown> & {
   batchId?: string | null;
@@ -398,14 +399,14 @@ export function buildSalesProductAnalytics(data: SalesDashboardData, searchQuery
     }
     if (belowTargetCount > 0) {
       insights.push({
-        description: `${belowTargetCount} product(s) are below 50% of target. Review performance and support.`,
+        description: `${belowTargetCount} ${plural(belowTargetCount, "product")} ${belowTargetCount === 1 ? "is" : "are"} below 50% of target. Review performance and support.`,
         title: "Products Below 50% Achievement",
         type: "risk",
       });
     }
     if (aboveTargetCount > 0) {
       insights.push({
-        description: `${aboveTargetCount} product(s) have achieved or exceeded their target.`,
+        description: `${aboveTargetCount} ${plural(aboveTargetCount, "product")} ${aboveTargetCount === 1 ? "has" : "have"} achieved or exceeded their target.`,
         title: "Exceeding Target",
         type: "positive",
       });

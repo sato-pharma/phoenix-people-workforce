@@ -56,7 +56,7 @@ export default async function TrainingManagerFieldCoachingReportsPage() {
   if (!coachHrId) {
     return (
       <EmployeePortalEmptyState
-        message="This Training Manager account needs a linked HR_ID before field coaching reports can be loaded."
+        message="This Training Manager account needs a linked HR ID before field coaching reports can be loaded."
         title="Training Manager Profile Unlinked"
       />
     );

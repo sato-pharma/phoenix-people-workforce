@@ -2,8 +2,9 @@
 // and the `audience` differ: the admin twin passes rows that carry `metrics` and prints them; the
 // portal's rows never carry them at all (the server leaves the column out — read.ts).
 //
-// A server component with no client island: every control is a plain link, so nothing has to cross
-// the server/client boundary (the Early Birds table's own lesson, early-birds-rep-table.tsx).
+// A server component: every control is a plain link, so no handler has to cross the server/client
+// boundary (the Early Birds table's own lesson, early-birds-rep-table.tsx). The one client part is
+// `PagedCards`, which is handed cards already drawn here and turns their pages, ten at a time.
 //
 // Fits the screen at 375px and on a laptop (the fits-the-screen golden rule): phone cards come
 // first and the desktop table is `w-full table-fixed` with a colgroup, the thirteen pillars MERGED
@@ -13,6 +14,7 @@ import { Crown, FileDown, Medal, Trophy } from "lucide-react";
 
 import { rankChipClass, SectionHead, SectionMeta } from "@/components/employee-portal/portal-command-center";
 import { RankInsigniaBadge, RankInsigniaSprite, RankName, StarRow } from "@/components/rep-ranks/rank-insignia";
+import { PagedCards } from "@/components/ui/paged-rows";
 import { explainStanding, leverSentence } from "@/lib/rep-ranks/explain";
 import { rankIntegrityLine } from "@/lib/rep-ranks/integrity-line";
 import { promotionSentence, RANK_LADDER } from "@/lib/rep-ranks/ladder";
@@ -180,7 +182,7 @@ function WindowTabs({ board, context }: { board: RankBoard; context: RankLinkCon
       <div className="flex flex-wrap gap-1 p-2">
         {RANK_WINDOW_KINDS.map((kind) => (
           <a
-            className={`px-3 py-1.5 text-phx-xs font-black uppercase tracking-wider ${
+            className={`inline-flex min-h-9 items-center px-3 text-phx-xs font-black uppercase tracking-wider ${
               kind === board.kind ? "bg-[#0b1f3a] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
             href={rankHref(context, { kind })}
@@ -194,7 +196,7 @@ function WindowTabs({ board, context }: { board: RankBoard; context: RankLinkCon
         <div className="flex flex-wrap gap-1 border-t border-slate-100 p-2">
           {board.windows.slice(0, 12).map((option) => (
             <a
-              className={`px-2 py-1 text-phx-3xs font-bold ${
+              className={`inline-flex min-h-8 items-center px-2.5 text-phx-xs font-bold ${
                 option.key === board.window?.key ? "bg-[#f47b20] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"
               }`}
               href={rankHref(context, { windowKey: option.key })}
@@ -208,14 +210,14 @@ function WindowTabs({ board, context }: { board: RankBoard; context: RankLinkCon
       ) : null}
       <div className="flex flex-wrap gap-1 border-t border-slate-100 p-2">
         <a
-          className={`px-2 py-1 text-phx-3xs font-bold ${!context.line ? "bg-[#0b1f3a] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
+          className={`inline-flex min-h-8 items-center px-2.5 text-phx-xs font-bold ${!context.line ? "bg-[#0b1f3a] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
           href={rankHref(context, { line: null })}
         >
           Whole company
         </a>
         {board.lines.map((line) => (
           <a
-            className={`px-2 py-1 text-phx-3xs font-bold ${context.line === line ? "bg-[#0b1f3a] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
+            className={`inline-flex min-h-8 items-center px-2.5 text-phx-xs font-bold ${context.line === line ? "bg-[#0b1f3a] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
             href={rankHref(context, { line })}
             key={line}
           >
@@ -232,7 +234,7 @@ function StatTile({ label, value, sub, accent }: { label: string; value: string;
   return (
     <div className="relative min-w-0 bg-white px-4 py-3">
       <span className={`absolute inset-x-0 top-0 h-[3px] ${accent}`} />
-      <p className="break-words text-phx-3xs font-black uppercase tracking-[0.14em] text-slate-400">{label}</p>
+      <p className="break-words text-phx-3xs font-black uppercase tracking-[0.14em] text-slate-500">{label}</p>
       <p className="mt-1 break-words text-2xl font-black leading-none tabular-nums text-slate-900">{value}</p>
       <p className="mt-1 break-words text-phx-xs font-medium leading-snug text-slate-500">{sub}</p>
     </div>
@@ -404,7 +406,7 @@ function Podium({ rows, context, lineView, viewerKey }: { rows: RankBoardRow[]; 
                   <RankName className="text-phx-xs font-bold text-slate-600" rank={row.rank} />
                   <StarRow stars={row.stars} />
                 </div>
-                <p className="mt-1.5 break-words text-phx-3xs font-semibold uppercase tracking-wide text-slate-400" dir="auto">
+                <p className="mt-1.5 break-words text-phx-3xs font-semibold uppercase tracking-wide text-slate-500" dir="auto">
                   {[row.lineName, row.areaName].filter(Boolean).join(" · ")}
                 </p>
               </div>
@@ -448,19 +450,24 @@ function BoardTable({
       {rows.length === 0 ? (
         <p className="bg-white px-5 py-6 text-sm text-slate-500">Nobody is on this board for the period chosen.</p>
       ) : (
-        <div className="grid gap-3 bg-slate-50 p-3 sm:p-4">
-          {rows.map((row) => (
-            <RepCard
-              certificateHref={certificatesForAll && row.ranked ? certificateHref(board, row.hrIdKey) : null}
-              context={context}
-              key={row.hrIdKey}
-              lineView={lineView}
-              open={row.hrIdKey === openRepKey}
-              row={row}
-              viewer={row.hrIdKey === viewerKey}
-            />
-          ))}
-        </div>
+        <PagedCards
+          belongsTo={rankHref(context, { rep: openRepKey })}
+          cards={rows.map((row) => ({
+            card: (
+              <RepCard
+                certificateHref={certificatesForAll && row.ranked ? certificateHref(board, row.hrIdKey) : null}
+                context={context}
+                lineView={lineView}
+                open={row.hrIdKey === openRepKey}
+                row={row}
+                viewer={row.hrIdKey === viewerKey}
+              />
+            ),
+            key: row.hrIdKey,
+          }))}
+          openOn={openRepKey}
+          pageSize={10}
+        />
       )}
     </div>
   );
@@ -524,7 +531,7 @@ function RepCard({
             </div>
             <div className="mt-3 flex items-end gap-2">
               <span className="text-phx-3xl font-black leading-none tabular-nums text-slate-900">{row.total === null ? "—" : row.total.toFixed(1)}</span>
-              {row.total !== null ? <span className="pb-1 text-phx-sm font-bold text-slate-400">of 100</span> : null}
+              {row.total !== null ? <span className="pb-1 text-phx-sm font-bold text-slate-500">of 100</span> : null}
             </div>
             {row.total !== null ? (
               <div className="mt-2 h-2 w-full bg-slate-100">
@@ -609,7 +616,7 @@ export function RankRules({ currentLevel = null }: { currentLevel?: number | nul
                 >
                   <RankInsigniaBadge rank={rank} size={56} />
                   <span className="text-phx-3xs font-bold text-slate-700">
-                    <RankName rank={rank} /> <span className="tabular-nums text-slate-400">from {rank.minScore}</span>
+                    <RankName rank={rank} /> <span className="tabular-nums text-slate-500">from {rank.minScore}</span>
                   </span>
                   {mine ? <YouTag /> : null}
                 </div>

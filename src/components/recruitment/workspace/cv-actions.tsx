@@ -266,7 +266,7 @@ export function ManagerPanel({
             }}
             options={[...managers]}
             panelId={panelId}
-            placeholder="Choose the manager…"
+            placeholder="Choose the manager"
             value={chosen}
           />
           <FolderChoice folders={shelf} onChange={setFolder} value={folder} />

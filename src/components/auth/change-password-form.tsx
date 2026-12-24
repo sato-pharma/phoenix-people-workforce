@@ -88,7 +88,7 @@ export function ChangePasswordForm() {
         <div className="flex items-start gap-3">
           <CheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
           <div>
-            <p className="text-sm font-semibold text-emerald-800">Password changed successfully.</p>
+            <p className="text-sm font-semibold text-emerald-800">Password changed.</p>
             <p className="mt-0.5 text-xs text-emerald-700">
               Your new password is active. Other sessions on different devices will be signed out on their next activity.
             </p>
@@ -111,7 +111,7 @@ export function ChangePasswordForm() {
         <span className="inline-flex rounded border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
           Security
         </span>
-        <span className="text-phx-xs font-medium text-slate-400">
+        <span className="text-phx-xs font-medium text-slate-500">
           Change your password
         </span>
       </div>
@@ -197,7 +197,7 @@ function PasswordField(props: {
         />
         <button
           aria-label={props.show ? "Hide password" : "Show password"}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+          className="absolute right-0 top-0 inline-flex h-full w-10 items-center justify-center text-slate-500 hover:text-slate-700"
           onClick={props.onToggleShow}
           tabIndex={-1}
           type="button"

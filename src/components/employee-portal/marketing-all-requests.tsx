@@ -262,7 +262,7 @@ export function MarketingAllRequests() {
               />
             ) : (
               <div className="px-4 py-8 text-center text-sm font-semibold text-slate-500">
-                <span className="inline-flex items-center gap-2"><LoadingSpinner /> Loading marketing requests...</span>
+                <span className="inline-flex items-center gap-2"><LoadingSpinner /> Loading marketing requests…</span>
               </div>
             )
           }
@@ -329,7 +329,7 @@ export function MarketingAllRequests() {
         />
         <PortalPagination label={pageLabel}>
           <button
-            className={`rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
+            className={`min-h-9 rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
             disabled={safePage <= 1}
             onClick={() => setPage((current) => Math.max(1, current - 1))}
             type="button"
@@ -337,7 +337,7 @@ export function MarketingAllRequests() {
             Previous
           </button>
           <button
-            className={`rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
+            className={`min-h-9 rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
             disabled={safePage >= totalPages}
             onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
             type="button"

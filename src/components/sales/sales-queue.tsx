@@ -30,7 +30,10 @@ import type { SalesHistoryRow } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
+import { askConfirm } from "@/components/ui/ask";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 
 type Props = {
@@ -189,7 +192,7 @@ function ManagerTotalsTable({ rows }: { rows: ManagerTotalRow[] }) {
           {table.isFiltered ? `${table.visible} of ${table.total}` : formatNumber(table.total)} managers
         </span>
         <div className="w-52">
-          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search manager…" />
+          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search manager" />
         </div>
       </div>
       <div className="overflow-hidden rounded-[16px] border border-phx-line">
@@ -375,7 +378,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
   }
 
   async function handleAction(batchId: string, action: "approve" | "reject" | "delete") {
-    if (action === "delete" && !window.confirm("Delete this uploaded sales sheet?")) return;
+    if (action === "delete" && !(await askConfirm("Delete this uploaded sales sheet?", { title: "Delete sheet", confirmLabel: "Delete", tone: "danger" }))) return;
     setActionLoading(`${batchId}:${action}`);
     setActionMessage(null);
     try {
@@ -385,7 +388,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
         setActionMessage({ type: "success", text: payload.message });
         await reloadHistory();
       } else {
-        setActionMessage({ type: "error", text: payload.error ?? "Action failed." });
+        setActionMessage({ type: "error", text: replyMessage(payload, "Action failed.") });
       }
     } catch {
       setActionMessage({ type: "error", text: "Network error." });
@@ -410,7 +413,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
         setActionMessage({ type: "success", text: payload.message ?? "Replacement uploaded." });
         await reloadHistory();
       } else {
-        setActionMessage({ type: "error", text: payload.error ?? "Replacement failed." });
+        setActionMessage({ type: "error", text: replyMessage(payload, "Replacement failed.") });
       }
     } catch {
       setActionMessage({ type: "error", text: "Network error." });
@@ -430,7 +433,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
             <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950">Unable to open sales queue</h1>
             <p className="mt-1 text-sm text-slate-500">The sales queue could not be loaded.</p>
           </div>
-          <Link href="/sales"><Button>Sales Dashboard</Button></Link>
+          <Button asChild><Link href="/sales">Sales Dashboard</Link></Button>
         </div>
         <AdminCallout tone="danger">
           <AlertTriangle className="h-4 w-4" />
@@ -484,25 +487,25 @@ export function SalesQueue({ initialData, initialError }: Props) {
             </div>
           </div>
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <Link href="/sales">
-              <Button className="gap-2 rounded-xl bg-[#0B0B0B] font-black text-white shadow-[0_12px_26px_rgba(15,23,42,0.18)] transition hover:bg-phx-accent">
+            <Button asChild className="gap-2 rounded-xl bg-[#0B0B0B] font-black text-white shadow-[0_12px_26px_rgba(15,23,42,0.18)] transition hover:bg-phx-accent">
+              <Link href="/sales">
                 <BarChart3 className="h-4 w-4" />
                 Sales Dashboard
-              </Button>
-            </Link>
-            <Link href="/sales/import">
-              <Button className="gap-2" variant="secondary">
+              </Link>
+            </Button>
+            <Button asChild className="gap-2" variant="secondary">
+              <Link href="/sales/import">
                 <UploadCloud className="h-4 w-4" />
                 Source of Sales
-              </Button>
-            </Link>
+              </Link>
+            </Button>
             <Button
               className="gap-2"
               onClick={() => fileInputRef.current?.click()}
               variant="secondary"
             >
               <UploadCloud className="h-4 w-4" />
-              Upload Sheet
+              Upload sheet
             </Button>
           </div>
         </div>
@@ -510,7 +513,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
           <div className="flex flex-wrap gap-2">
             <AdminInsightChip>Active sheets: {formatNumber(reportSummary.activeCount)}</AdminInsightChip>
             <AdminInsightChip>Approved sales: {formatCurrency(reportSummary.approvedSales)}</AdminInsightChip>
-            <AdminInsightChip>Latest period: {reportSummary.latestPeriod}</AdminInsightChip>
+            <AdminInsightChip>Latest month: {periodProseLabel(reportSummary.latestPeriod)}</AdminInsightChip>
           </div>
         </div>
       </div>
@@ -526,7 +529,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
                 <span className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.16em] text-phx-ink-soft">
                   Line
                   <a
-                    className="inline-flex items-center gap-1 text-phx-xs font-bold normal-case tracking-normal text-phx-accent hover:underline"
+                    className="inline-flex items-center gap-1 text-phx-xs font-bold normal-case tracking-normal text-phx-accent-press hover:underline"
                     href="/api/sales/import/template"
                   >
                     <Download className="h-3 w-3" />
@@ -555,7 +558,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
                       <FileSpreadsheet className="h-5 w-5" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-base font-semibold text-phx-ink">
+                      <span className="block min-w-0 break-words text-base font-semibold text-phx-ink">
                         {selectedFile?.name ?? "Choose .xlsx closing sheet"}
                       </span>
                       <span className="mt-1 block text-xs leading-5 text-phx-ink-soft">
@@ -600,7 +603,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
             {uploadResult && (
               <div className="mt-3 space-y-3">
                 <StatusBanner
-                  message={uploadResult.code ? `${uploadResult.error ?? uploadResult.message} (${uploadResult.code})` : (uploadResult.error ?? uploadResult.message ?? "")}
+                  message={replyMessage(uploadResult, isUploadFailure ? "The workbook could not be checked. Try again." : "The workbook was checked.")}
                   title={isUploadFailure ? "Validation failed" : "Validation completed"}
                   tone={isUploadFailure ? "danger" : "success"}
                 />
@@ -627,7 +630,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
           {uploadResult.batchSummary?.period && (
             <div className="mb-3 flex items-center justify-end">
               <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-xs font-semibold text-phx-ink-soft">
-                {uploadResult.batchSummary.period}
+                {periodProseLabel(uploadResult.batchSummary.period)}
               </span>
             </div>
           )}
@@ -761,12 +764,12 @@ export function SalesQueue({ initialData, initialError }: Props) {
           <div className="flex items-center gap-2">
             {batches.length > 0 ? (
               <div className="w-48">
-                <TableSearchInput value={sheetTable.query} onChange={sheetTable.setQuery} onClear={sheetTable.clearQuery} placeholder="Filter sheets…" />
+                <TableSearchInput value={sheetTable.query} onChange={sheetTable.setQuery} onClear={sheetTable.clearQuery} placeholder="Filter sheets" />
               </div>
             ) : null}
             <Button className="gap-2" onClick={() => fileInputRef.current?.click()} variant="secondary">
               <UploadCloud className="h-4 w-4" />
-              New Upload
+              New upload
             </Button>
           </div>
         )}
@@ -811,8 +814,8 @@ export function SalesQueue({ initialData, initialError }: Props) {
                         <FileText className="h-5 w-5" />
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-black text-phx-ink">{batch.fileName}</p>
-                        <p className="text-sm font-medium text-phx-ink-soft">{batch.line} - {batch.period}</p>
+                        <p className="min-w-0 break-words text-sm font-black text-phx-ink">{batch.fileName}</p>
+                        <p className="text-sm font-medium text-phx-ink-soft">{batch.line} · {periodProseLabel(batch.period)}</p>
                         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
                           <span className="rounded-lg border border-phx-line bg-phx-paper px-3 py-2 text-xs font-semibold text-text-secondary">
                             {formatNumber(Number(batch.totalRecords ?? 0))} rows
@@ -874,7 +877,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
                     <div className="mt-3 rounded-lg border border-orange-200 bg-orange-50 px-4 py-2">
                       <p className="flex items-center gap-2 text-xs font-medium text-warning">
                         <UploadCloud className="h-3.5 w-3.5" />
-                        Uploading replacement sheet...
+                        Uploading replacement sheet…
                       </p>
                     </div>
                   )}

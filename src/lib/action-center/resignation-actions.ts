@@ -17,7 +17,7 @@ export function resolveResignationActions(status: string | null | undefined): Re
   const code = String(status ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   if (code === "submitted") {
     return [
-      { key: "mark_review", label: "Mark Under Review", variant: "neutral" },
+      { key: "mark_review", label: "Mark under review", variant: "neutral" },
       { key: "reject", label: "Reject", variant: "reject" },
     ];
   }

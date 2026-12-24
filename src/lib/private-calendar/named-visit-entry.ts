@@ -53,6 +53,7 @@ import {
   type NamedVisitProposal,
   type NamedVisitProposalItem,
 } from "@/lib/private-calendar/named-visits";
+import { plural } from "@/lib/format/plural";
 
 export type { NamedVisitItemState, NamedVisitOutcome, NamedVisitProposal, NamedVisitProposalItem };
 
@@ -378,7 +379,7 @@ export async function enterTickedNamedVisits(access: AccessContext, request: Nam
       needsAddress: outcome.needsAddress,
       failed: outcome.failed,
     },
-    summary: `${outcome.entered.length} ticked visit(s) entered from the calendar review request for ${outcome.date}`,
+    summary: `${outcome.entered.length} ticked ${plural(outcome.entered.length, "visit")} entered from the calendar review request for ${outcome.date}`,
   });
   if (outcome.failed.length > 0) {
     logError("Named visits: a ticked visit could not be entered", {
@@ -453,7 +454,7 @@ export async function takeBackNamedVisits(access: AccessContext, requests: reado
         entityId: request.id,
         entityType: "private_calendar_named_visits",
         newValues: { date: result.date, employeeHrId: result.employeeHrId, removed: result.removed, failed: result.failed, why: result.why },
-        summary: `${result.removed} visit(s) taken back: the calendar review request for ${result.date} was rejected`,
+        summary: `${result.removed} ${plural(result.removed, "visit")} taken back: the calendar review request for ${result.date} was rejected`,
       });
     }
     if (result.failed.length > 0 || result.why) {

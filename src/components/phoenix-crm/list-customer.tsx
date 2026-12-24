@@ -1260,7 +1260,7 @@ function PharmacyCard({
           ) : null}
         </div>
       ) : (
-        <p className="mt-2 break-words text-xs font-medium text-slate-400">No product answers recorded here yet.</p>
+        <p className="mt-2 break-words text-xs font-medium text-slate-500">No product answers recorded here yet.</p>
       )}
 
       {canEdit ? (

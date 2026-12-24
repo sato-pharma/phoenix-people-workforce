@@ -60,7 +60,7 @@ async function closedMonthTargetsTests() {
       assert.deepEqual([...(await loadClosedTargetMonths())].sort(), ["anti_infective|2026-09", "cns|2026-10"], "withdrawn and unlocked months are open");
 
       // Published, then locked: refused, and nothing reaches the write.
-      for (const [line, period, said] of [["anti_infective", "2026-09", "Anti Infective 2026-09"], ["cns", "2026-10", "CNS 2026-10"]] as const) {
+      for (const [line, period, said] of [["anti_infective", "2026-09", "Anti Infective September 2026"], ["cns", "2026-10", "CNS October 2026"]] as const) {
         const answer = (await (await save(line, period)).json()) as { errors: { code: string; message: string }[]; upserted: number };
         assert.equal(answer.upserted, 0, `${said}: nothing saved`);
         assert.equal(answer.errors[0]?.code, "closing_closed", `${said}: ${JSON.stringify(answer)}`);
@@ -96,10 +96,10 @@ async function closedMonthTargetsTests() {
     console.error = realError;
   }
 
-  assert.equal(savedTargetsMessage({ errors: [], upserted: 3 }), "Saved 3 target row(s).");
+  assert.equal(savedTargetsMessage({ errors: [], upserted: 3 }), "Saved 3 target rows.");
   assert.equal(
     savedTargetsMessage({ errors: [{ message: "CNS is closed." }, { message: "CNS is closed." }], upserted: 0 }),
-    "Saved 0 target row(s). 2 rejected: CNS is closed.",
+    "Saved 0 target rows. 2 rejected: CNS is closed.",
     "one reason is said once",
   );
   assert.match(savedTargetsMessage({ errors: ["a.", "b.", "c.", "d."].map((message) => ({ message })), upserted: 0 }), /4 rejected: a\. b\. c\. And 1 more reason\.$/);

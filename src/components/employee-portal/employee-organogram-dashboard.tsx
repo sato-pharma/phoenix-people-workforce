@@ -8,6 +8,7 @@ import { OrganogramAsOfPicker } from "@/components/organogram/organogram-as-of";
 import { Card } from "@/components/ui/card";
 import { WorkspaceErrorBoundary } from "@/components/ui/workspace-error-boundary";
 import { buildOrganogramChartCounts, formatDistrictLaneCount } from "@/lib/reports/organogram-counts";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   buildLinePickerOptions,
   buildOrganogramLanes,
@@ -97,7 +98,7 @@ export function EmployeeOrganogramDashboard({
       // A newer pick has already gone out: this answer is for a date nobody is looking at.
       if (request !== latestRequest.current) return;
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "organogram_failed");
+        setError(replyMessage(payload, "The organogram could not be loaded. Try again."));
         // Put the picker back on the date the chart still shows.
         setAsOfMonth(reportAsOfRef.current);
         return;
@@ -165,7 +166,7 @@ export function EmployeeOrganogramDashboard({
             {showHeadOfficeLine ? "Line" : "Product Line"}
           </span>
           {availableLines.length === 0 ? (
-            <p className="text-sm text-slate-400">No product lines available.</p>
+            <p className="text-sm text-slate-500">No product lines available.</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {availableLines.map((line) => {
@@ -207,7 +208,7 @@ export function EmployeeOrganogramDashboard({
               ? "Select a line to view its organogram"
               : "Select a product line to view its organogram"}
           </h3>
-          <p className="mx-auto mt-2 max-w-md text-phx-xs text-slate-400">
+          <p className="mx-auto mt-2 max-w-md text-phx-xs text-slate-500">
             Choose a line from the dropdown above. KPIs, vacancies, and the full hierarchy tree will appear for the selected line.
           </p>
         </Card>
@@ -228,7 +229,7 @@ export function EmployeeOrganogramDashboard({
         <Card className={`rounded border border-slate-100 p-6 ${cardShadow}`}>
           <div className="flex items-center gap-3 text-sm text-slate-500">
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-orange-500 border-t-transparent" />
-            Loading organogram...
+            Loading organogram…
           </div>
         </Card>
       )}
@@ -254,7 +255,7 @@ export function EmployeeOrganogramDashboard({
                 onClick={() => void loadReport(asOfMonth)}
                 type="button"
               >
-                {isLoading ? "Loading..." : "Refresh"}
+                {isLoading ? "Loading…" : "Refresh"}
               </button>
             </div>
           </div>
@@ -320,7 +321,7 @@ export function EmployeeOrganogramDashboard({
           <h3 className="text-sm font-semibold text-slate-700">
             Select a line to view the organogram
           </h3>
-          <p className="mx-auto mt-2 max-w-md text-phx-xs text-slate-400">
+          <p className="mx-auto mt-2 max-w-md text-phx-xs text-slate-500">
             The hierarchy stays hidden until a line is selected, so the chart
             only shows the exact structure you are reviewing.
           </p>

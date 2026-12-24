@@ -57,6 +57,7 @@ import {
 } from "@/lib/coaching/skills-survey/vocabulary";
 import { parseTotalExperienceYears, totalExperienceMaxYears } from "@/lib/employees/total-experience-rules";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 import { PerformanceLevelText, formatSurveyDate } from "./skills-survey-parts";
@@ -116,7 +117,7 @@ function LiveFigures({
         <dt className="text-phx-2xs font-black uppercase tracking-[0.18em] text-slate-500">Skills rated</dt>
         <dd className="mt-1 text-2xl font-black tabular-nums text-slate-900">
           {rated}
-          <span className="text-base font-bold text-slate-400"> / {total}</span>
+          <span className="text-base font-bold text-slate-500"> / {total}</span>
         </dd>
       </div>
       <div className="border-r border-slate-200 px-4 py-3">
@@ -394,7 +395,7 @@ export function SkillsSurveyForm({
         method: "POST",
       });
       const data = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(data.error ?? "The survey could not be saved.");
+      if (!response.ok) throw new Error(replyMessage(data, "The survey could not be saved."));
       setSaved(true);
       router.refresh();
     } catch (cause) {
@@ -555,7 +556,7 @@ export function SkillsSurveyForm({
                 rows={7}
                 value={priorities}
               />
-              <span className="mt-1 block text-xs leading-relaxed text-slate-400">{skillsSurveyDevelopmentPrioritiesHint}</span>
+              <span className="mt-1 block text-xs leading-relaxed text-slate-500">{skillsSurveyDevelopmentPrioritiesHint}</span>
             </div>
             <div className="min-w-0 border border-slate-200">
               <FormBlockHeader label="How the scores are worked out" />

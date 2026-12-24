@@ -28,6 +28,7 @@ import {
   effectiveSettlement,
   payrollDaysForSettledLine,
 } from "@/lib/attendance/digest-rules.ts";
+import { plural } from "@/lib/format/plural";
 
 const SYSTEM_ACTOR = "system:weekly-attendance-digest";
 
@@ -226,7 +227,7 @@ export async function applyDigestAnswersForMonth(monthKey: string): Promise<Brid
     // more. Leave it Pending and unstamped so it is raised every run until a person decides.
     if (setDays !== undefined && !editedDaysApplyToCandidate({ detectedDays: detectedDaysByLine.get(settlement.digest_line_id) ?? Number.NaN, candidateRawValue: candidateRaw })) {
       result.alerts.push(
-        `${settlement.employee_hr_id} ${settlement.work_date}: the Super Admin set ${setDays} day(s) on the weekly review, but the month-end deduction detected ${Number.isFinite(candidateRaw) ? candidateRaw : "an unreadable number of"} day(s) where the week detected ${detectedDaysByLine.get(settlement.digest_line_id) ?? "none"}. Decide it by hand.`,
+        `${settlement.employee_hr_id} ${settlement.work_date}: the Super Admin set ${setDays} ${plural(setDays, "day")} on the weekly review, but the month-end deduction detected ${Number.isFinite(candidateRaw) ? candidateRaw : "an unreadable number of"} day(s) where the week detected ${detectedDaysByLine.get(settlement.digest_line_id) ?? "none"}. Decide it by hand.`,
       );
       continue;
     }
@@ -239,7 +240,7 @@ export async function applyDigestAnswersForMonth(monthKey: string): Promise<Brid
         hrNote:
           setDays === undefined
             ? `Applied from the weekly attendance digest settlement recorded on ${settlement.work_date}.`
-            : `Applied from the weekly attendance digest settlement recorded on ${settlement.work_date}, at ${setDays} day(s) set by the Super Admin before release.`,
+            : `Applied from the weekly attendance digest settlement recorded on ${settlement.work_date}, at ${setDays} ${plural(setDays, "day")} set by the Super Admin before release.`,
         ...(setDays === undefined ? {} : { appliedValue: setDays, allowAboveDetected: true }),
       });
       // The decision is saved, but payroll did not follow it — money, so it alerts.

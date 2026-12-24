@@ -102,7 +102,7 @@ function ChartCard({ chart }: { chart: HrCommandChart }) {
         ) : (
           // Not a flat axis of zeroes: a plotted zero reads as a measurement, and the honest
           // statement here is that there is nothing to measure yet.
-          <p className="flex min-h-[200px] items-center justify-center break-words px-4 text-center text-[12px] font-semibold leading-relaxed text-slate-400">
+          <p className="flex min-h-[200px] items-center justify-center break-words px-4 text-center text-[12px] font-semibold leading-relaxed text-slate-500">
             {chart.emptyLabel}
           </p>
         )}

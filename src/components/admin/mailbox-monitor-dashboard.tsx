@@ -31,6 +31,8 @@ import type {
 import { cn } from "@/lib/utils";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { askConfirm } from "@/components/ui/ask";
+import { useDetailUnderList } from "@/components/ui/use-detail-under-list";
 
 const STATUS_STYLE: Record<MailboxMonitorStatus, { label: string; className: string }> = {
   active: { label: "Connected", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
@@ -336,7 +338,7 @@ export function MailboxMonitorDashboard({
   }
 
   async function handleRemove(monitor: MailboxMonitor) {
-    if (!window.confirm(`Stop monitoring ${monitorTitle(monitor)}? The stored app password is deleted. The access log is kept.`)) {
+    if (!(await askConfirm(`Stop monitoring ${monitorTitle(monitor)}? The stored app password is deleted. The access log is kept.`, { title: "Stop monitoring", confirmLabel: "Stop monitoring", tone: "danger" }))) {
       return;
     }
     setBusyId(monitor.id);
@@ -358,6 +360,9 @@ export function MailboxMonitorDashboard({
       clearBusyFor(monitor.id);
     }
   }
+
+  const [messagesRef, showMessages] = useDetailUnderList();
+  const [messageRef, showMessage] = useDetailUnderList();
 
   const loadMessages = useCallback(async (monitor: MailboxMonitor, folders: MailboxFolder[], folderPath: string) => {
     setMessagesLoading(true);
@@ -713,7 +718,10 @@ export function MailboxMonitorDashboard({
                           reader.selectedFolder === folder.path ? "bg-orange-50 font-semibold text-orange-700" : "text-slate-700",
                         )}
                         type="button"
-                        onClick={() => loadMessages(reader.monitor, reader.folders, folder.path)}
+                        onClick={() => {
+                          void loadMessages(reader.monitor, reader.folders, folder.path);
+                          showMessages();
+                        }}
                       >
                         <Inbox className="h-3.5 w-3.5 shrink-0" />
                         <span className="min-w-0 break-words" dir="auto">{folder.name}</span>
@@ -725,7 +733,7 @@ export function MailboxMonitorDashboard({
             </div>
 
             {/* Message list */}
-            <div className="border-b border-slate-100 lg:border-b-0 lg:border-r">
+            <div ref={messagesRef} className="scroll-mt-24 border-b border-slate-100 lg:border-b-0 lg:border-r">
               <div className="px-4 py-2 text-xs font-bold uppercase tracking-wide text-slate-400">Messages</div>
               {messagesLoading ? (
                 <div className="flex items-center gap-2 px-4 py-3 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading…</div>
@@ -741,13 +749,16 @@ export function MailboxMonitorDashboard({
                           reader.message?.uid === summary.uid && "bg-orange-50",
                         )}
                         type="button"
-                        onClick={() => handleOpenMessage(summary)}
+                        onClick={() => {
+                          void handleOpenMessage(summary);
+                          showMessage();
+                        }}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className={cn("min-w-0 break-words text-sm", summary.seen ? "text-slate-600" : "font-semibold text-slate-900")} dir="auto">
                             {summary.fromName || summary.fromAddress || "Unknown sender"}
                           </span>
-                          <span className="shrink-0 text-phx-xs text-slate-400">{formatCairo(summary.date)}</span>
+                          <span className="shrink-0 text-phx-xs text-slate-500">{formatCairo(summary.date)}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           {summary.hasAttachments ? <Paperclip className="h-3 w-3 shrink-0 text-slate-400" /> : null}
@@ -761,7 +772,7 @@ export function MailboxMonitorDashboard({
             </div>
 
             {/* Message body */}
-            <div className="min-w-0">
+            <div className="min-w-0 scroll-mt-24" ref={messageRef}>
               <div className="px-4 py-2 text-xs font-bold uppercase tracking-wide text-slate-400">Message</div>
               {messageLoading ? (
                 <div className="flex items-center gap-2 px-4 py-3 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Opening…</div>

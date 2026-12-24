@@ -25,6 +25,7 @@ import { cairoDateKey, type WhatsAppIntakeHealth } from "@/lib/recruitment/inbou
 import { candidateHiddenFrom } from "@/lib/recruitment/workspace/fence";
 import { HR_ROLE_FAMILIES } from "@/lib/recruitment/workspace/role-tabs";
 import { workspaceCandidateHref, workspaceHref } from "@/lib/recruitment/workspace/links";
+import { plural } from "@/lib/format/plural";
 
 export async function hrIdsForRoles(roles: readonly PhoenixRole[]): Promise<string[]> {
   const supabase = getSupabaseAdmin();
@@ -516,7 +517,7 @@ export async function notifyInboundIntakeSpike(
       actionUrl: "/recruitment",
       channels: ["in_app", "telegram", "push"],
       eventType: "recruitment_inbound_intake_spike",
-      message: `${input.errors} error(s) and ${input.deadLettered} dead-letter(s) in the last ${input.windowLabel} — inbound CV processing may be systematically failing.`,
+      message: `${input.errors} ${plural(input.errors, "error")} and ${input.deadLettered} ${plural(input.deadLettered, "dead-letter")} in the last ${input.windowLabel} — inbound CV processing may be systematically failing.`,
       metadata: {
         deadLettered: input.deadLettered,
         errors: input.errors,

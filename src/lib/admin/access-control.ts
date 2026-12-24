@@ -577,7 +577,7 @@ export async function provisionEmployeeAccountForRecruiting(
   }
 
   const loginId = (input.loginId || input.hrId || "").trim();
-  if (!loginId) throw new Error("HR_ID or login ID is required.");
+  if (!loginId) throw new Error("HR ID or login ID is required.");
 
   if (await supabaseUser(loginId)) {
     throw new Error(
@@ -590,7 +590,7 @@ export async function provisionEmployeeAccountForRecruiting(
 
 async function upsertAccessUserCore(input: AccessUserMutation, actor?: AccessActor | null) {
   const loginId = (input.loginId || input.hrId || "").trim();
-  if (!loginId) throw new Error("HR_ID or login ID is required.");
+  if (!loginId) throw new Error("HR ID or login ID is required.");
 
   const role = parseRoleStrict(input.role);
   // A retired seat cannot be handed to anyone (owner, 2026-10-08: "no more HR business partner").
@@ -604,7 +604,7 @@ async function upsertAccessUserCore(input: AccessUserMutation, actor?: AccessAct
   if (input.hrId?.trim()) {
     const directory = await getEmployeeDirectory();
     const exists = directory.employees.some((employee) => employee.hrId.trim().toLowerCase() === input.hrId?.trim().toLowerCase());
-    if (!exists) throw new Error(`HR_ID ${input.hrId} does not exist in employees.`);
+    if (!exists) throw new Error(`HR ID ${input.hrId} does not exist in employees.`);
   }
 
   if (input.salesScopeOverride && !salesScopeOverride) {

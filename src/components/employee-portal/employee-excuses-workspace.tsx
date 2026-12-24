@@ -35,6 +35,7 @@ import {
 import { cn } from "@/lib/utils";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { cairoDateTime12h, utcDate } from "@/lib/format/cairo-datetime";
 
 /* ═══════════════════════════════════════════════════════════════════ */
 /* ─── Types ────────────────────────────────────────────────────────── */
@@ -93,25 +94,12 @@ function todayDate() {
 // Cairo.
 function formatDate(value: string | null | undefined) {
   if (!value) return "-";
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${value}T00:00:00Z`));
+  return utcDate(value);
 }
 
 function formatDateTime(value: string | null | undefined) {
   if (!value) return "-";
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    hour: "2-digit",
-    hour12: true,
-    minute: "2-digit",
-    month: "short",
-    timeZone: "Africa/Cairo",
-    year: "numeric",
-  }).format(new Date(value));
+  return cairoDateTime12h(value);
 }
 
 /* ═══════════════════════════════════════════════════════════════════ */
@@ -230,7 +218,7 @@ function MetricCard({
     blue: {
       bg: "bg-sky-50",
       border: "border-sky-100",
-      label: "text-sky-600",
+      label: "text-sky-700",
       value: "text-sky-900",
     },
     emerald: {
@@ -299,7 +287,7 @@ function UsageDistributionBar({
     <div className="border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
       <div className="flex items-center justify-between">
         <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">Monthly usage</p>
-        <p className="text-phx-xs font-bold text-slate-400">{allowance} {allowance === 1 ? "excuse" : "excuses"} allowed this month</p>
+        <p className="text-phx-xs font-bold text-slate-500">{allowance} {allowance === 1 ? "excuse" : "excuses"} allowed this month</p>
       </div>
       <div className="mt-2.5 flex h-3 w-full overflow-hidden bg-slate-100">
         {approvedPct > 0 ? (
@@ -384,7 +372,7 @@ function MonthlyTrendSparkline({ requests }: { requests: EmployeeExcuseRequest[]
                 style={{ height: `${h}px` }}
                 title={`${b.label}: ${b.count} excuses`}
               />
-              <span className="text-phx-xs font-bold uppercase tracking-[0.06em] text-slate-400">{b.label}</span>
+              <span className="text-phx-xs font-bold uppercase tracking-[0.06em] text-slate-500">{b.label}</span>
             </div>
           );
         })}
@@ -412,7 +400,7 @@ function ExcuseHistoryCard({
           <p className="mt-0.5 text-phx-xs font-medium text-slate-500">
             {formatDate(request.excuseDate)} · {request.durationHours}h
           </p>
-          <p className="mt-0.5 font-mono text-phx-sm font-bold text-slate-400">{request.requestCode}</p>
+          <p className="mt-0.5 font-mono text-phx-sm font-bold text-slate-500">{request.requestCode}</p>
         </div>
         <Badge variant={statusBadgeVariant(request.status)}>
           {statusLabel(request.status)}
@@ -421,18 +409,18 @@ function ExcuseHistoryCard({
 
       <div className="mt-2 grid grid-cols-2 gap-2">
         <div>
-          <p className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-400">Manager</p>
+          <p className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-500">Manager</p>
           <p className="mt-0.5 text-phx-sm font-semibold text-slate-700">{request.managerName ?? "Not assigned"}</p>
         </div>
         <div>
-          <p className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-400">Submitted</p>
+          <p className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-500">Submitted</p>
           <p className="mt-0.5 text-phx-sm font-semibold text-slate-700">{formatDateTime(request.createdAt)}</p>
         </div>
       </div>
 
       {request.managerDecisionAt ? (
         <div className="mt-2 border-t border-slate-100 pt-2">
-          <p className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-400">Decision</p>
+          <p className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-500">Decision</p>
           <p className="mt-0.5 text-phx-xs font-semibold text-slate-600">{formatDateTime(request.managerDecisionAt)}</p>
           {request.managerDecisionComment ? (
             <p className="mt-0.5 text-phx-xs font-medium leading-4 text-slate-500">{request.managerDecisionComment}</p>
@@ -689,7 +677,7 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
       {submitSuccess ? (
         <div className="flex items-center gap-2.5 border border-emerald-200 bg-emerald-50 px-4 py-3 text-phx-md font-bold text-emerald-800 animate-in fade-in duration-300">
           <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-          <span>Excuse request submitted successfully. Switching to history...</span>
+          <span>Excuse request sent. Opening your history…</span>
         </div>
       ) : null}
 
@@ -731,7 +719,7 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
 
       {/* ── Tab Bar ────────────────────────────────────────────── */}
       <div
-        className={`flex w-full gap-0.5 overflow-x-auto border border-slate-200 bg-slate-50 p-0.5 ${adminSoftDepthClassName}`}
+        className={`flex w-full flex-wrap gap-0.5 border border-slate-200 bg-slate-50 p-0.5 ${adminSoftDepthClassName}`}
         role="tablist"
         aria-label="Excuse workspace tabs"
       >
@@ -740,7 +728,7 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
           return (
             <button
               aria-selected={active}
-              className={`flex h-9 shrink-0 items-center gap-2 whitespace-nowrap px-3 text-phx-md font-bold transition ${
+              className={`flex h-9 shrink-0 grow items-center justify-center gap-2 whitespace-nowrap px-3 text-phx-md font-bold transition sm:grow-0 ${
                 active ? "bg-white text-orange-600 shadow-sm" : "text-slate-500 hover:bg-white/70 hover:text-slate-700"
               }`}
               key={tab.value}
@@ -841,11 +829,11 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
                         Submitted
                       </>
                     ) : submitting ? (
-                      "Sending..."
+                      "Sending…"
                     ) : !isOnline ? (
                       <>
                         <WifiOff className="h-3.5 w-3.5" />
-                        Queue Request
+                        Queue request
                       </>
                     ) : (
                       <>
@@ -911,7 +899,7 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                     <Input
                       className="pl-9 text-phx-sm"
-                      placeholder="Search by date, type, status, manager..."
+                      placeholder="Search by date, type, status, manager"
                       value={historySearch}
                       onChange={(event) => setHistorySearch(event.target.value)}
                     />
@@ -1001,7 +989,7 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
                       <tr key={request.id} className="bg-white transition hover:bg-orange-50/30">
                         <td className="border-r border-slate-100 px-3 py-2.5 break-words font-semibold text-slate-700">
                           {formatDate(request.excuseDate)}
-                          <span className="mt-0.5 block font-mono text-phx-sm font-bold text-slate-400">{request.requestCode}</span>
+                          <span className="mt-0.5 block font-mono text-phx-sm font-bold text-slate-500">{request.requestCode}</span>
                         </td>
                         <td className="border-r border-slate-100 px-3 py-2.5 break-words font-semibold text-slate-800">{typeLabel(request.excuseType)}</td>
                         <td className="border-r border-slate-100 px-3 py-2.5 text-center font-bold text-slate-900">{request.durationHours}h</td>
@@ -1076,15 +1064,15 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
             <h3 className="mt-1.5 text-base font-extrabold text-slate-900">{workspace.employee.fullName}</h3>
             <div className="mt-3 space-y-2">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <span className="text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-400">Role</span>
+                <span className="text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-500">Role</span>
                 <span className="text-phx-sm font-semibold text-slate-700">{workspace.employee.roleLabel}</span>
               </div>
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <span className="text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-400">Line</span>
+                <span className="text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-500">Line</span>
                 <span className="text-phx-sm font-semibold text-slate-700">{workspace.employee.lineName ?? "Head Office"}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-400">Manager</span>
+                <span className="text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-500">Manager</span>
                 <span className="text-phx-sm font-semibold text-slate-700">{workspace.employee.managerName ?? "Not assigned"}</span>
               </div>
             </div>
