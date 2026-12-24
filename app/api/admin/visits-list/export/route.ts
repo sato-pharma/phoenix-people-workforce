@@ -11,7 +11,7 @@ import { writeAuditLog } from "@/lib/admin/audit";
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { buildPhoenixTableWorkbook } from "@/lib/export/table-workbook";
-import { resolveFieldActivityAccess } from "@/lib/field-activity/access";
+import { resolveVisitsReportAccess, younisGrant } from "@/lib/field-activity/access";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
@@ -19,6 +19,7 @@ import {
   countsSentence,
   resolveVisitsReportQuery,
   shortDate,
+  uncountedSentence,
   VISITS_REPORT_COLUMNS,
   visitsReportExportRows,
   visitsReportFileName,
@@ -33,9 +34,10 @@ export async function GET(request: Request) {
   try {
     const access = await resolveAccessContext(request);
     // The coarse gate, named where a reviewer looks for it; the module gate and the org-tree scope
-    // follow, and the loader asks the scope again for the one person.
-    await assertPermission(access, "double_visit_analytics", "read");
-    const resolved = await resolveFieldActivityAccess(access);
+    // follow, and the loader asks the scope again for the one person. A Medical Rep's grant is his own crm_visits
+    // read, and the only person his scope opens is himself.
+    await assertPermission(access, younisGrant(access.role), "read");
+    const resolved = await resolveVisitsReportAccess(access);
     if (!resolved) return NextResponse.json({ error: "forbidden", success: false }, { status: 403 });
     await assertExportRateLimit({ actor: access.loginId ?? access.hrId, request, scope: "export:visits-list" });
 
@@ -62,7 +64,9 @@ export async function GET(request: Request) {
       subtitle: [
         visitsReportPersonLine(report.person),
         `${shortDate(report.query.fromIso)} to ${shortDate(report.query.toIso)} · ${filters}`,
-        `${report.rows.length} visits · ${countsSentence(report.counts)}`,
+        // Three figures apart, never one total (the AM · PM · Pharmacies golden rule).
+        countsSentence(report.counts),
+        uncountedSentence(report.rows),
       ]
         .filter(Boolean)
         .join("   |   "),
@@ -73,7 +77,7 @@ export async function GET(request: Request) {
       actorLoginId: access.loginId ?? null,
       entityId: report.person.hrId,
       entityType: "visits_list_export",
-      summary: `Exported ${report.rows.length} visits of ${report.person.name}, ${report.query.fromIso} to ${report.query.toIso} (${filters})`,
+      summary: `Exported the visits of ${report.person.name}, ${report.query.fromIso} to ${report.query.toIso} (${filters}): ${countsSentence(report.counts)}`,
     });
 
     const fileName = visitsReportFileName(report.person.name, report.query, report.brickLabel);

@@ -2028,8 +2028,9 @@ const employeePortalNavigationSectionSeeds = [
       // module is invisible again.
       { href: "/employee-portals/field-activity", icon: MapPinned, label: "Field Activity", permissions: [{ resource: "double_visit_analytics", action: "read" }], roles: ["District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager"] },
       // Visits Report (owner, 6 Dec 2026: "New simple module") — one person's visits over a range, a brick and a list,
-      // as a table and as Excel. Field Activity's audience and scope, and its rail flag (showFieldActivityTab).
-      { href: "/employee-portals/visits-list", icon: ListChecks, label: "Visits Report", permissions: [{ resource: "double_visit_analytics", action: "read" }], roles: ["District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager"] },
+      // as a table and as Excel. Field Activity's audience and scope, and its own rail flag (showVisitsReportTab). The
+      // Medical Rep joined on 24 Dec 2026, on his own visits and his own crm_visits grant (younisGrant).
+      { href: "/employee-portals/visits-list", icon: ListChecks, label: "Visits Report", permissions: [{ resource: "double_visit_analytics", action: "read" }, { resource: "crm_visits", action: "read" }], roles: ["Medical Rep", "District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager"] },
       // Younis (owner, 18 Dec 2026) — one rep's month: every doctor against every day, the visits against the grade and the
       // days between them, as a sheet and as Excel. Field Activity's scope, its audience plus Marketing and Training
       // (YOUNIS_ROLES), and its own rail flag (showYounisTab). The Medical Rep joined on 24 Dec 2026 ("show Younis to

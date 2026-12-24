@@ -583,7 +583,8 @@ export const accessRegistry = [
   // (the hard boundary in permissions.ts). The page reads its own list of managers; this is the one route, an audited export of a paper about a named person.
   sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/admin/performance-record/pdf", permission: { resource: "performance_record", action: "export" } }),
   // Visits Report (owner, 6 Dec 2026): Field Activity's audience and scope, the export only — the page reads server-side.
-  sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/admin/visits-list/export", permission: { resource: "double_visit_analytics", action: "read" } }),
+  // Since 24 Dec 2026 a Medical Rep downloads his OWN visits on his crm_visits read; everyone else on theirs.
+  sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/admin/visits-list/export", permission: [{ resource: "double_visit_analytics", action: "read" }, { resource: "crm_visits", action: "read" }] }),
   // Younis (owner, 18 Dec 2026): the same audience and scope, the export only — the page reads server-side. Since
   // 24 Dec 2026 a Medical Rep downloads his OWN month on his crm_visits read (`younisGrant`); everyone else on theirs.
   sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/admin/younis/export", permission: [{ resource: "double_visit_analytics", action: "read" }, { resource: "crm_visits", action: "read" }] }),

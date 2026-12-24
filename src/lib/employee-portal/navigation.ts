@@ -281,6 +281,9 @@ export type EmployeePortalNavVisibility = {
   // The three roles absent here (SFE Manager, Super Admin, CEO) are ADMIN-mode and keep the
   // /admin/field-activity page with its own row in adminNavigationSectionSeeds.
   showFieldActivityTab?: boolean;
+  // Visits Report — Field Activity's portal seats and the Medical Rep on his own visits (owner, 24 Dec 2026): the
+  // portal half of VISITS_REPORT_ROLES.
+  showVisitsReportTab?: boolean;
   // Younis — Field Activity's portal seats, the Marketing and Training Managers (owner, 18 Dec 2026) and the Medical
   // Rep on his own month (owner, 24 Dec 2026): the portal half of YOUNIS_ROLES.
   showYounisTab?: boolean;
@@ -1262,6 +1265,16 @@ export function resolveEmployeePortalNavVisibility(
     // resolveFieldActivityAccess re-checks the role AND the grant, and canOpenSubject narrows every
     // request to the viewer's own org-tree scope.
     showFieldActivityTab:
+      resolvedRole === "District Manager" ||
+      resolvedRole === "Regional Manager" ||
+      resolvedRole === "National Sales Manager" ||
+      resolvedRole === "Product Manager" ||
+      resolvedRole === "Group Product Manager",
+    // Visits Report — the portal half of VISITS_REPORT_ROLES: Field Activity's five field seats over their own people,
+    // and the Medical Rep on his own visits only (owner, 24 Dec 2026: "show it to reps and dsms based on their
+    // scopes"). resolveVisitsReportAccess re-checks the role and the grant.
+    showVisitsReportTab:
+      isMedicalRep ||
       resolvedRole === "District Manager" ||
       resolvedRole === "Regional Manager" ||
       resolvedRole === "National Sales Manager" ||

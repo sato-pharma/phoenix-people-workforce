@@ -3,29 +3,32 @@ import { redirect } from "next/navigation";
 import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
 import { VisitsReportScreen } from "@/components/visits-list/visits-report-screen";
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
-import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
-import { resolveFieldActivityAccess } from "@/lib/field-activity/access";
+import { resolveVisitsReportAccess } from "@/lib/field-activity/access";
+import { readsOwnVisits } from "@/lib/visits-list/people";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
  * Visits Report, the PORTAL half — the National Sales, Regional, District, Product and Group Product
- * Managers. Same gate, same screen, same loader as the admin half; neither page decides anything the
- * other does not, so neither can drift into being wider.
+ * Managers over their own people, and the Medical Rep on his own visits. Same screen and same loader as the
+ * admin half. The gate is `resolveVisitsReportAccess` alone, because the grant differs by role (`younisGrant`).
  */
 export default async function VisitsReportPortalPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const access = await resolveAccessContextFromPage();
   if (!access.loginId && !access.hrId) redirect("/login");
-  if (!(await canAccess(access, "double_visit_analytics", "read"))) redirect(resolveLandingPathForRole(access.role));
-  const resolved = await resolveFieldActivityAccess(access);
+  const resolved = await resolveVisitsReportAccess(access);
   if (!resolved) redirect(resolveLandingPathForRole(access.role));
 
   return (
     <EmployeePortalPageShell
       badge="Field Work"
-      description="One person's visits over the dates you choose, optionally one brick or one list, on screen and as Excel."
+      description={
+        readsOwnVisits(resolved)
+          ? "Your visits, day by day, over the dates you choose: every customer, what you discussed and what comes next, on screen and as Excel."
+          : "One person's visits, day by day, over the dates you choose: every customer, what was discussed and what comes next, on screen and as Excel."
+      }
       errorBoundaryTitle="Visits Report unavailable"
       title="Visits Report"
     >
