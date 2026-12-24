@@ -1,4 +1,5 @@
 import { MASKED_SOURCE_DISTRIBUTORS } from "@/lib/sales/closing-source-mask";
+import { distributorCompanyCode, distributorCompanyName, distributorFileLabel, foldDistributorCodes } from "@/lib/sales/distributor-company";
 import { addressTokenOverlap, customerAddressTokens, foldCustomerNameText, normalizeCustomerNameKey } from "@/lib/sales/normalizer/customer-normalize";
 import { sisterRoot } from "@/lib/sales/normalizer/product-suggest";
 import { normalizeCodeKey } from "@/lib/sales/normalizer/resolvers";
@@ -79,7 +80,13 @@ export function bricksFromSamePharmacy(questions: readonly SamePharmacyQuestion[
       if (codes.size !== 1) return false;
       const first = rows[0]!;
       const brick = context.bricks.get(first.brickId)!;
-      const names = [...new Set(rows.map((row) => context.distributorNames.get(normalizeCodeKey(row.distributorCode)) ?? row.distributorCode))];
+      // The list it was found in; a company found in two of its lists is named once.
+      const files = [...new Set(rows.map((row) => row.distributorCode))];
+      const names = foldDistributorCodes(files).map((companyCode) => {
+        const own = files.filter((code) => distributorCompanyCode(code) === companyCode);
+        const stored = context.distributorNames.get(normalizeCodeKey(own[0]!));
+        return own.length === 1 ? distributorFileLabel(own[0], stored) : distributorCompanyName(companyCode, stored);
+      });
       const place = brick.areaName ? `${brick.brickName} (${brick.areaName})` : brick.brickName;
       answers.push({ code: first.brickId, raw: question.raw, reason: `In ${place} at ${names.join(" and ")}: ${how}.`, type: question.type });
       return true;

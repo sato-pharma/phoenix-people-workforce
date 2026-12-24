@@ -2399,7 +2399,7 @@ function writeSummarySheet(workbook: ExcelJS.Workbook, c: MonthlyClosingComparis
       ["Distributors", countDistributorCompanies(c.distributors.map((d) => d.code))],
       ["Products sold", c.national.productCount],
       ["Areas with sales", c.national.areaCount],
-      ["Customers", F(`SUM(${ref.custOnce})`, c.national.customerCount)],
+      ["Customers", F(`COUNTA(${ref.custCode})`, c.national.customerCount)],
       ["Leading distributor", leader ? `${leader.distributorName} (${(leader.valueShare * 100).toFixed(1)}%)` : "—"],
     ],
     title: "Key Metrics",

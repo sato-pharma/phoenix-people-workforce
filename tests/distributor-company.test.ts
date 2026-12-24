@@ -113,7 +113,7 @@ function runComparisonCountsCompaniesOnce() {
   const brick = (distributorCode: string, brickId: string, units: number, value: number) =>
     ({ ...area, brickId, distributorCode, units, value });
   const customer = (distributorCode: string, clientCode: string, clientName: string, units: number, value: number) =>
-    ({ ...area, clientCode, clientName, distributorCode, units, value });
+    ({ ...area, brickId: "B1", clientCode, clientName, distributorCode, units, value });
   const input: AssembleComparisonInput = {
     brickRows: [brick("IS", "B1", 1, 10), brick("IS-S", "B1", 2, 20), brick("IS-L", "B2", 3, 30), brick("EP-BK", "B1", 4, 40), brick("EP-PHS", "B1", 5, 50)],
     customerRows: [
@@ -141,11 +141,13 @@ function runComparisonCountsCompaniesOnce() {
   );
   assert.equal(comparison.national.value, 150, "the total is what the files add up to");
   assert.equal(comparison.national.units, 15);
-  assert.equal(comparison.national.customerCount, 4, "the customers line adds up to the rows above it");
-  assert.equal(
-    comparison.data.customers.reduce((sum, row) => sum + row.countsOnce, 0), comparison.national.customerCount,
-    "the workbook's formula sums this column",
-  );
+  assert.equal(comparison.national.customerCount, 5, "the closing's own customer total is the one it always printed");
+  for (const row of comparison.byDistributor) {
+    assert.equal(
+      comparison.data.customers.filter((one) => one.companyCode === row.distributorCode).reduce((sum, one) => sum + one.countsOnce, 0), row.customerCount,
+      "the workbook's formula for a company sums this column",
+    );
+  }
   assert.equal(comparison.data.customers.length, 5, "the raw rows stay one to a file");
   assert.equal(comparison.data.customers[1]?.distributorName, "Ibn Sina (Sato file)");
   assert.equal(comparison.whiteSpace.singleDistributorAreas.length, 0, "Ibn Sina and EPDA both sell there");

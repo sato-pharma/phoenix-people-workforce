@@ -716,21 +716,24 @@ function paintMasthead(
   scopeLine: string,
   headline: { big: string; notes: string[] },
   extraNote: string | null,
+  /** The same note in the longer words the sheet must stay wide enough for. */
+  roomForNote: string | null = extraNote,
 ): void {
   const widths: number[] = [];
   for (let column = 1; column <= columns; column += 1) widths.push(sheet.getColumn(column).width ?? 10);
   let total = widths.reduce((sum, value) => sum + value, 0);
 
-  const stripParts = [systemIdentity.appName.toUpperCase(), scopeLine, ...headline.notes];
-  if (extraNote) stripParts.push(extraNote);
-  const strip = stripParts.join("   ·   ");
+  const stripWith = (note: string | null) =>
+    [systemIdentity.appName.toUpperCase(), scopeLine, ...headline.notes, ...(note ? [note] : [])].join("   ·   ");
+  const strip = stripWith(extraNote);
+  const stripWidth = (size: number) => Math.max(widthOf(strip, size), widthOf(stripWith(roomForNote), size));
 
   // The strip carries the caveats, so it must stay READABLE. It shrinks only to 7.5pt; past that
   // the LAST column is widened to make room instead. A 6.5pt explanation explains nothing.
   let stripSize = 8.5;
-  while (stripSize > 7.5 && widthOf(strip, stripSize) > total) stripSize -= 0.5;
-  if (widthOf(strip, stripSize) > total) {
-    const grow = widthOf(strip, stripSize) - total;
+  while (stripSize > 7.5 && stripWidth(stripSize) > total) stripSize -= 0.5;
+  if (stripWidth(stripSize) > total) {
+    const grow = stripWidth(stripSize) - total;
     sheet.getColumn(columns).width = Math.round((widths[columns - 1] + grow) * 10) / 10;
     widths[columns - 1] += grow;
     total += grow;
@@ -1876,7 +1879,10 @@ function drawStockByBranchSheet(workbook: ExcelJS.Workbook, context: SheetContex
     if (shade) sheet.getCell(entry.row, totalColumn).fill = { type: "pattern", pattern: "solid", fgColor: { argb: shade } };
   }
 
-  const floor = new Map<number, number>();
+  // 🔒 The design is locked, and its widths were always taken from the STORED distributor names. They still are: the
+  // sheet prints each company once, in the room those names took.
+  const storedNames = [...new Set(rows.filter((row) => num(row.stockUnits) !== 0).map((row) => row.distributorName || row.distributorCode))];
+  const floor = new Map<number, number>([[2, Math.max(0, ...storedNames.map((name) => widthOf(name, 10) * 1.02))]]);
   autofit(sheet, columns, HEADER_ROW, row - 1, floor);
   // A merged band is never measured by autofit, so give a product column whatever its own name needs.
   for (const span of spans) {
@@ -1895,12 +1901,13 @@ function drawStockByBranchSheet(workbook: ExcelJS.Workbook, context: SheetContex
     }
   }
 
-  const named = [...reporting].sort();
-  const note =
-    named.length > 0
+  const noteNaming = (names: Iterable<string>) => {
+    const named = [...new Set(names)].sort();
+    return named.length > 0
       ? `branches holding stock, from the distributors that send a stock column - ${named.join(", ")}; a branch holding nothing is not listed, and distributors that report no stock at all are not on this sheet`
       : "no distributor in this scope reports stock on hand";
-  paintMasthead(sheet, columns, "Stock on hand, by branch", context.scopeLine, context.headline, note);
+  };
+  paintMasthead(sheet, columns, "Stock on hand, by branch", context.scopeLine, context.headline, noteNaming(reporting), noteNaming(storedNames));
 
   sheet.views = [{ state: "frozen", xSplit: 2, ySplit: HEADER_ROW, showGridLines: false }];
   applyPrint(sheet, columns, row - 1);

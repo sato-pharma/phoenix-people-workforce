@@ -819,7 +819,7 @@ export function assembleComparison(input: AssembleComparisonInput): MonthlyClosi
       product: computeMix([...productAgg.entries()].map(([, v]) => ({ label: v.name, value: v.value }))),
       region: computeMix([...regionAgg.entries()].map(([code, v]) => ({ label: nameOf(regionName, code), value: v.value }))),
     },
-    national: { areaCount: soldAreaCodes.size, customerCount: countedShops.size, productCount: productAgg.size, units: round(nationalUnits), value: round(nationalValue) },
+    national: { areaCount: soldAreaCodes.size, customerCount: customerAgg.size, productCount: productAgg.size, units: round(nationalUnits), value: round(nationalValue) },
     pareto: { customers: pareto([...customerAgg.values()].map((c) => ({ label: c.name, value: c.value })), 10) },
     period,
     productByDistributor,
