@@ -97,6 +97,12 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/office-spare-test.ps1` | 13882 | `78bfbd348ed7ee38` |
 | `scripts/office-spare-usb-writer.ps1` | 4460 | `f6e6a8bfa8792f46` |
 | `scripts/office-spare.ps1` | 3339 | `2b7e40583ebf767b` |
+| `scripts/payroll-law-audit/classify.mjs` | 1945 | `c25278fa4aac8e5b` |
+| `scripts/payroll-law-audit/fin.mjs` | 2805 | `20dada610bd1f732` |
+| `scripts/payroll-law-audit/ins.mjs` | 2463 | `1f5fedb1bcfcbd9d` |
+| `scripts/payroll-law-audit/more.mjs` | 2676 | `f4e97730d47a7f76` |
+| `scripts/payroll-law-audit/people.mjs` | 2011 | `a56f0a1955a02690` |
+| `scripts/payroll-law-audit/tax.mjs` | 3420 | `c8d5ab47fb5709ab` |
 | `scripts/phoenix-dev-speed.ps1` | 6500 | `65f4b74bb9051427` |
 | `scripts/phoenix-heavy-work-tuneup.ps1` | 9609 | `85e6646d2c665b38` |
 | `scripts/phoenix-primary-follow.mjs` | 4559 | `044d733d7dfff041` |
