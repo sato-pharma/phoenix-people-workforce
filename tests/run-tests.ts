@@ -2876,6 +2876,7 @@ import { runBrickListUnderItsBoxTests } from "./brick-list-under-its-box.test.ts
 import { runOnlyRealBricksTests } from "./only-real-bricks.test.ts";
 import { runUploadBlockedWordsTests } from "./upload-blocked-words.test.ts";
 import { runUploadTotalsTablesFitTests } from "./upload-totals-tables-fit.test.ts";
+import { runSamePharmacyBrickTests } from "./same-pharmacy-brick.test.ts";
 import { runSalesUploadAnalyzeMatchesCommitTests } from "./sales-upload-analyze-matches-commit.test.ts";
 import { runSalesUploadReceiptConfidentialityTests } from "./sales-upload-receipt-confidentiality.test.ts";
 import { runRetentionRiskDetectorTests } from "./retention-risk-detector.test.ts";
@@ -14220,6 +14221,7 @@ await runTest("the brick list on Sales Upload, SoS Mapping and Master Database o
 await runTest("the brick and product box accepts only a real option: part of a name, a shared name or an unlisted code is never offered for saving, and an abandoned search leaves the earlier choice alone", runOnlyRealBricksTests);
 await runTest("Sales Upload on a blocked file says only the steps that apply: no customer template without an unmapped customer, no tab the page does not have, and the real reason Confirm is not offered", runUploadBlockedWordsTests);
 await runTest("the totals tables on Sales Upload and Bulk Import never cut a heading or a figure: each figure column has a fixed width that holds it, the table turns to cards by its own box and not the window, and two stand side by side only when both fit", runUploadTotalsTablesFitTests);
+await runTest("Sales Upload suggests the brick a blocked pharmacy already has at another distributor: the same code and name in a sister list, the same name and address anywhere, never a name alone at another company, never ticked for him, and never from El Qema", runSamePharmacyBrickTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);
