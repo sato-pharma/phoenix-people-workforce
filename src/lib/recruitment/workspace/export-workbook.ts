@@ -36,6 +36,7 @@ import { candidateRegionLabels, type CandidateRegionCode } from "@/lib/recruitme
 import { candidateStatusLabels, type CandidateStatus } from "@/lib/recruitment/candidate-status";
 import { interviewOutcomeLabels, type InterviewOutcome } from "@/lib/recruitment/interview-calendar-types";
 import { decisionModeLabels, decisionModeOf, quickDatePickLabels, type WorkspaceFilters } from "@/lib/recruitment/workspace/filters";
+import { universityLabel } from "@/lib/recruitment/workspace/universities";
 import { workspaceCandidateHref } from "@/lib/recruitment/workspace/links";
 import {
   FOLDERS_TAB,
@@ -260,6 +261,7 @@ export function workspaceExportFilterLine(
   if (filters.excludeSources.length > 0) {
     parts.push(`not from ${filters.excludeSources.map((source) => candidateSourceLabels[source]).join(" or ")}`);
   }
+  if (filters.universities.length > 0) parts.push(`university ${filters.universities.map(universityLabel).join(" or ")}`);
   if (filters.datePick) parts.push(`received ${quickDatePickLabels[filters.datePick].toLowerCase()}`);
   else if (filters.fromDate || filters.toDate) {
     const from = filters.fromDate ? `${dayLabel(filters.fromDate)}${filters.fromTime ? ` ${filters.fromTime}` : ""}` : null;

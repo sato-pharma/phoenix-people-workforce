@@ -27,7 +27,7 @@ function emptyWorkspaceFunnel(): WorkspaceFunnel {
 }
 
 export function emptyWorkspaceCounts(): WorkspaceCounts {
-  return { byPlace: [], byStatus: {}, byTab: {}, funnel: emptyWorkspaceFunnel(), total: 0 };
+  return { byPlace: [], byStatus: {}, byTab: {}, byUniversity: {}, funnel: emptyWorkspaceFunnel(), total: 0 };
 }
 
 /** The `ats_workspace_counts` jsonb as `WorkspaceCounts`. PURE. A tab the viewer may not see is dropped. */
@@ -51,9 +51,12 @@ export function mapWorkspaceCounts(raw: unknown): WorkspaceCounts {
   const byStatus: WorkspaceCounts["byStatus"] = {};
   for (const [key, value] of Object.entries(record(body.by_status))) byStatus[key] = count(value);
 
+  const byUniversity: WorkspaceCounts["byUniversity"] = {};
+  for (const [key, value] of Object.entries(record(body.by_university))) byUniversity[key] = count(value);
+
   const funnelRaw = record(body.funnel);
   const funnel = emptyWorkspaceFunnel();
   for (const stage of funnelStages) funnel[stage] = count(funnelRaw[stage]);
 
-  return { byPlace, byStatus, byTab, funnel, total: count(body.total) };
+  return { byPlace, byStatus, byTab, byUniversity, funnel, total: count(body.total) };
 }
