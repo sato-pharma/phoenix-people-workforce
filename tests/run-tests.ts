@@ -3284,6 +3284,7 @@ import { runPvTrainingEvidenceTests } from "./pv-training-evidence.test.ts";
 import { runProductionPlanningFitsTheScreenTests } from "./production-planning-fits-the-screen.test.ts";
 import { runProductionPlanningWorkbookTests } from "./production-planning-workbook.test.ts";
 import { runProductionPlanningSilentUntilArmedTests } from "./production-planning-silent-until-armed.test.ts";
+import { runProductionAlarmEmailRetryTests } from "./production-alarm-email-retry.test.ts";
 import { runProductionPlanningLeafletSplitTests } from "./production-planning-leaflet-split.test.ts";
 import { runProductionPlanningStockDeliveryTests } from "./production-planning-stock-delivery.test.ts";
 import { runProductionPlanningExecutionTests } from "./production-planning-execution.test.ts";
@@ -13361,6 +13362,10 @@ await runTest(
 await runTest(
   "the Production Planner's reorder email is built and SILENT: the template ships isActive false, its recipients are the four addresses the owner named rather than any role (routing by role would reach every Manager, the QPPV included), the sweep returns skipped \"disabled\" instead of a zero when it is not armed - because \"0 sent\" and \"switched off\" were indistinguishable through a 13-day outbox freeze - the dry-run gate sits BEFORE sendTemplatedEmail and every alarm row records which mode wrote it, while the table's own CHECK refuses a dry-run row marked as sent, which is the one gate a code change cannot talk past; both crons authorise with their own job name and report a heartbeat slug that JOB_SCHEDULES declares; and the FX sweep's failure path writes fetch_ok false WITHOUT touching fetched_usd_to_egp, because overwriting a good rate with null is the only thing a failed fetch must never do - a zero, a negative, a word and a null are each refused as a rate",
   runProductionPlanningSilentUntilArmedTests,
+);
+await runTest(
+  "the two Production Planner alerts survive an email provider that does not answer (owner, 24 Dec 2026: \"Fix the alerts\"): a failed send stays in the outbox and is said to be waiting, never sent; the outbox sends it later, once, and the module's record catches up; the expiry check runs whatever the reorder check came to; an alert switched off since, or for another day, is closed unsent; a switch that cannot be read is never guessed",
+  runProductionAlarmEmailRetryTests,
 );
 await runTest(
   "a DELIVERY adds to the stock balance while every other source replaces it: the owner had 43 kg of ivy extract at EGPI, supplied 100 kg and recorded a Delivery of 100, and the planner then read 100 kg instead of 143 - because a stock report stores the BALANCE after it and the one source whose plain meaning is \"how much I sent\" was being stored as \"what there is now\", which is a silent wrong number that makes the reorder alarm under-read its cover; so delivery is now the single movement source, factory_report, own_count and adjustment still store exactly what was typed, a delivery into an empty location stores what arrived and a delivery of nothing leaves the balance alone, the writer resolves what to store through storedStockQty rather than inserting the typed figure, a delivery dated BEHIND a newer report is refused rather than folded in under it, an unknown source answers a sentence instead of the table's raw CHECK, and the form asks for the delivered amount while leaving the arithmetic to the service rather than re-adding it in floats",

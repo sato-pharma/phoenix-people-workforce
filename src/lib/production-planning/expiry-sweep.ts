@@ -27,10 +27,11 @@
  * `email_sent = true`, so a bypassed gate fails at the database rather than in his inbox.
  */
 import { renderPhoenixDataGrid, renderPhoenixDataGridText } from "@/emails/phoenix-email-layout";
-import { sendTemplatedEmail } from "@/lib/email-templates/service";
-import { logError } from "@/lib/observability/log";
+import { sendDurableEmail } from "@/lib/notifications/durable-email";
+import { logError, logWarning } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
+import { productionAlarmEmailOptions, productionAlarmEmailOutcome } from "./alarm-email-retry";
 import type { ExpiryVerdict } from "./expiry";
 import { formatQty, toDisplayQty } from "./rules";
 import {
@@ -61,6 +62,8 @@ export type ExpirySweepResult = {
   readonly lots: number;
   readonly recorded: number;
   readonly emailSent: boolean;
+  /** The provider failed and the email is waiting in the outbox, which tries it again. Not a send. */
+  readonly emailQueued: boolean;
   readonly emailSkippedReason: string | null;
   readonly warnings: string[];
 };
@@ -101,6 +104,7 @@ export async function runProductionPlanningExpirySweep(): Promise<ExpirySweepRes
 
   const base: ExpirySweepResult = {
     dryRun: data.settings.expiryAlarmDryRun,
+    emailQueued: false,
     emailSent: false,
     emailSkippedReason: null,
     evaluatedOn,
@@ -175,29 +179,44 @@ export async function runProductionPlanningExpirySweep(): Promise<ExpirySweepRes
   const soonest = verdicts[0]!;
   // Switches 3 and 4 live inside sendTemplatedEmail: an inactive template and a disabled notification
   // environment both come back as `skipped` with a reason, which is reported rather than swallowed.
-  const sent = await sendTemplatedEmail({
-    context: {
-      detailsTable: renderPhoenixDataGrid(EXPIRY_EMAIL_COLUMNS, rowsForEmail),
-      detailsTableText: renderPhoenixDataGridText(EXPIRY_EMAIL_COLUMNS, rowsForEmail),
-      status: PP_EN.expiryEmailStatus,
-      subject: PP_EN.expiryEmailSubject,
-      summary: buildExpiryEmailSummary({
-        count: formatNumberLatin(verdicts.length),
-        productName: data.products.map((product) => nameEnglish(product)).join(" and "),
-      }),
-    },
-    // The Cairo date AND what the sweep found: a repeat run the same morning reaches nobody twice,
-    // while a lot that crosses into a worse band tomorrow still gets through.
-    idempotencyKey: `prodplan-expiry:${evaluatedOn}:${verdicts.length}:${soonest.daysLeft}`,
-    origin: { eventType: "production_expiry_alarm", module: "production_planning" },
-    templateKey: "production_planning_expiry",
-  });
+  // Through the durable outbox: a provider that does not answer costs a few minutes, never the day's email.
+  const email = await productionAlarmEmailOutcome(
+    sendDurableEmail(
+      {
+        input: {
+          context: {
+            detailsTable: renderPhoenixDataGrid(EXPIRY_EMAIL_COLUMNS, rowsForEmail),
+            detailsTableText: renderPhoenixDataGridText(EXPIRY_EMAIL_COLUMNS, rowsForEmail),
+            status: PP_EN.expiryEmailStatus,
+            subject: PP_EN.expiryEmailSubject,
+            summary: buildExpiryEmailSummary({
+              count: formatNumberLatin(verdicts.length),
+              productName: data.products.map((product) => nameEnglish(product)).join(" and "),
+            }),
+          },
+          // The Cairo date AND what the sweep found: a repeat run the same morning reaches nobody twice,
+          // while a lot that crosses into a worse band tomorrow still gets through.
+          idempotencyKey: `prodplan-expiry:${evaluatedOn}:${verdicts.length}:${soonest.daysLeft}`,
+          origin: { eventType: "production_expiry_alarm", module: "production_planning" },
+          templateKey: "production_planning_expiry",
+        },
+        sender: "templated",
+      },
+      productionAlarmEmailOptions("expiry", evaluatedOn),
+    ),
+  );
 
-  if (sent.skipped) {
+  if (email.state !== "sent") {
     await stampEvaluated(evaluatedOn, null);
+    if (email.state === "queued") {
+      logWarning("Production planner expiry email did not leave and is waiting to be sent again", {
+        labels: { event: "prodplan_expiry_email_queued", job: "production-planning-reorder", reason: email.reason },
+      });
+    }
     return {
       ...base,
-      emailSkippedReason: sent.reason ?? "The email was not sent.",
+      emailQueued: email.state === "queued",
+      emailSkippedReason: email.reason,
       lots: verdicts.length,
       recorded,
       warnings,
