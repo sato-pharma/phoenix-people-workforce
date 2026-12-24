@@ -34,7 +34,10 @@ The account behind the Younis pop-up and team rules in `.claude/rules/crm-field-
 - His words: "show Younis to reps and make sure the dropped drs are not appearing".
 - **The rep.** 85 Medical Reps, one seat each, opened on their own month with no rep to pick and no team file. They read
   it on `crm_visits`, the grant their KPIs pages stand on, because `double_visit_analytics` would open the managers'
-  boards. An acting District Manager's own rep seat is still not offered to him.
+  boards.
+- **An acting District Manager who covers a rep's area** was first left out: 1 of the 86 rep seats on 24 Dec 2026. The
+  owner was asked and said to show it. The seat is now one more tab beside the team, read as the rep's copy
+  (`younisSeatFor` → `territory.own` → `repView`), and a team file holds it the same way.
 - **What his copy leaves out** (`YounisReport.repView`): the note, the amber "back inside 7 days" and its counts, and the
   red 0 on a field day with no visit. The tracking sheet has kept the same note from a rep since 2026-10-02
   (`showsSpacing`). The Excel has no Note column. Everything else is the sheet his manager reads.
