@@ -28,7 +28,7 @@ import { AdminCallout, AdminInsightChip, AdminTableShell } from "@/components/ad
 import { BrickAreaCorrection, type BrickCorrectionMoved } from "@/components/sales/brick-area-correction";
 import { BrickMoveRefreshStatus, announceBrickMoves, useBrickMoveRefresh } from "@/components/sales/brick-move-refresh";
 import { DatabaseValidationTab } from "@/components/sales/database-validation-tab";
-import { MappingCombobox } from "@/components/sales/source-of-sales-mapping-tab";
+import { MappingCombobox } from "@/components/sales/mapping-combobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

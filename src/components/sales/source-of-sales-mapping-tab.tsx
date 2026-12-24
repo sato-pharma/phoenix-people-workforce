@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 
 import { ImportPreviewModal, type PreviewResult } from "@/components/sales/import-preview-modal";
+import { MappingCombobox } from "@/components/sales/mapping-combobox";
 
 import { AdminCallout } from "@/components/admin/admin-design-system";
 import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
@@ -772,93 +773,6 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
   );
 }
 
-function MappingCombobox({
-  value,
-  onChange,
-  options,
-  placeholder,
-  disabled = false,
-}: {
-  value: string;
-  onChange: (code: string) => void;
-  options: { code: string; name: string }[];
-  placeholder: string;
-  disabled?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const inputRef = useRef<HTMLInputElement | null>(null);
-
-  // When closed: show the selected ID up front (with its name), so the operator always sees the
-  // brick/product CODE they mapped — not just the name. When open: show the live search query.
-  const selectedOption = options.find((o) => o.code === value);
-  const displayValue = open
-    ? searchQuery
-    : selectedOption
-      ? `${selectedOption.code} — ${selectedOption.name}`
-      : value;
-
-  function openDropdown() {
-    if (disabled) return;
-    if (inputRef.current) {
-      const r = inputRef.current.getBoundingClientRect();
-      setPos({ top: r.bottom + 2, left: r.left, width: r.width });
-    }
-    setOpen(true);
-  }
-
-  const q = searchQuery.toLowerCase();
-  const filtered = q
-    ? options.filter((o) => o.code.toLowerCase().includes(q) || o.name.toLowerCase().includes(q)).slice(0, 50)
-    : options.slice(0, 50);
-
-  return (
-    <div className="relative">
-      <input
-        ref={inputRef}
-        disabled={disabled}
-        className={phxFieldClassName}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
-        onChange={(e) => { setSearchQuery(e.target.value); onChange(e.target.value); openDropdown(); }}
-        onFocus={() => { setSearchQuery(""); openDropdown(); }}
-        placeholder={placeholder}
-        value={displayValue}
-      />
-      {open && filtered.length > 0 && pos && (
-        <div
-          className="z-9999 max-h-60 overflow-auto rounded-lg border border-phx-line bg-white shadow-lg"
-          style={{ position: "fixed", top: pos.top, left: pos.left, width: Math.max(pos.width, 360) }}
-        >
-          {filtered.map((o) => (
-            <button
-              className="flex w-full min-w-0 items-start gap-3 px-3 py-1.5 text-left hover:bg-phx-accent-soft"
-              key={o.code}
-              onMouseDown={() => {
-                if (disabled) return;
-                onChange(o.code);
-                setOpen(false);
-              }}
-              type="button"
-            >
-              <span className="shrink-0 font-mono text-xs font-bold text-phx-ink">{o.code}</span>
-              <span className="min-w-0 break-words text-xs text-phx-ink-2">{o.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      {open && filtered.length === 0 && pos && (
-        <div
-          className="z-9999 rounded-lg border border-phx-line bg-white p-2 text-xs text-phx-ink-soft shadow-lg"
-          style={{ position: "fixed", top: pos.top, left: pos.left, width: Math.max(pos.width, 240) }}
-        >
-          No results
-        </div>
-      )}
-    </div>
-  );
-}
-
 function UnknownTable({
   rows,
   codes,
@@ -1269,7 +1183,6 @@ export function TerritoryAddForm({
   );
 }
 
-export { MappingCombobox };
 
 // Lightweight disclosure used to fold the optional/power tools away so the default screen only shows
 // the everyday path. It's just a clickable header bar; the existing Cards render unchanged inside it.

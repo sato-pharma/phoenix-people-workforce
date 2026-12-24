@@ -11,7 +11,7 @@ import { BulkImportWorkspace } from "@/components/sales/bulk-import-workspace";
 import { AdminCallout } from "@/components/admin/admin-design-system";
 import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
 import { DistributorWorkspaceShell } from "@/components/sales/distributor-workspace-shell";
-import { MappingCombobox } from "@/components/sales/source-of-sales-mapping-tab";
+import { MappingCombobox } from "@/components/sales/mapping-combobox";
 import { UploadedSheetsPanel } from "@/components/sales/uploaded-sheets-panel";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -22,6 +22,7 @@ import type { DistributorProfileSummary, SalesDistributorEntry } from "@/lib/sal
 import type { SourceOfSalesUploadBatch } from "@/lib/sales/monthly-distributor-import";
 import { salesDistributorCode, withSecondTemplates } from "@/lib/sales/normalizer/distributor-templates";
 import { periodToAutoFill } from "@/lib/sales/upload-period-autofill";
+import { validationHeadline } from "@/lib/sales/upload-validation-headline";
 import { resolveVerificationStep } from "@/lib/sales/upload-verification-step";
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
@@ -348,18 +349,14 @@ const SEVERITY_STYLE: Record<Severity, { row: string; icon: typeof Info; iconCla
 // Warnings are advisory data-quality notes — shown so the operator can review, but they NEVER block;
 // info is advisory too. The same findings are re-checked server-side at commit, so this panel mirrors
 // the gate exactly.
-function ValidationPanel({ report }: { report: ValidationReport }) {
+function ValidationPanel({ report, unmapped }: { report: ValidationReport; unmapped: number }) {
   const order: Severity[] = ["error", "warning", "info"];
   const sorted = [...report.findings].sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
-  const headline = report.errorCount > 0
-    ? { tone: "border-rose-200 bg-rose-50 text-rose-700", text: `${report.errorCount} issue(s) block this upload — resolve below.` }
-    : report.warningCount > 0
-      ? { tone: "border-amber-200 bg-amber-50 text-amber-800", text: `${report.warningCount} warning(s) — review, but you can still import.` }
-      : { tone: "border-emerald-200 bg-emerald-50 text-emerald-700", text: "Strict validation passed — no warnings." };
+  const headline = validationHeadline(report, unmapped);
   return (
     <div className="space-y-2 rounded-xl border border-phx-line p-3">
-      <div className="flex items-center gap-2">
-        <ShieldCheck className="h-4 w-4 text-phx-ink" />
+      <div className="flex flex-wrap items-center gap-2">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-phx-ink" />
         <span className="text-xs font-black uppercase tracking-[0.12em] text-phx-ink-soft">Strict validation</span>
         <span className={cn("ml-auto rounded-full border px-2.5 py-0.5 text-phx-xs font-bold", headline.tone)}>{headline.text}</span>
       </div>
@@ -1270,7 +1267,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
             {!blockerUnknowns && !productUnknowns && analysis?.needsPeriod && !/^\d{4}-\d{2}$/.test(period) ? (
               <AdminCallout tone="neutral"><span>This sheet has no date column — pick a period above to upload.</span></AdminCallout>
             ) : null}
-            {validation ? <ValidationPanel report={validation} /> : null}
+            {validation ? <ValidationPanel report={validation} unmapped={blockerUnknowns} /> : null}
           </div>
 
           {/* Per product / region / brick / line breakdowns */}
