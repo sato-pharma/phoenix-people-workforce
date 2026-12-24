@@ -536,6 +536,7 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
       "search_console_not_indexed",
       "fuel_price_changed",
       "employee_mailbox_missing",
+      "mailboxes_due_for_deletion",
       "scheduled_job_stranded",
       "notification_drain_stranded",
       "notification_held_for_review",

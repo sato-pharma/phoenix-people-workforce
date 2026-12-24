@@ -7,22 +7,16 @@
  * app whose form is a plain `input[type=email]` + `input[type=password]` with a submit button
  * reading "Log in to My Account", and there is NO CAPTCHA on it. Those are real.
  *
- * The MAILBOX selectors are PARTLY real. The per-mailbox action LABELS were read from the live
- * Email Control Panel on 2026-09-24 — Reset password, More actions, Delete user — but the INSIDES
- * of the reset dialog and the delete-confirmation dialog were not, because reading them means
- * clicking a live admin over 288 real mailboxes. So `MAILBOX_SELECTORS` below is still a CALIBRATION
- * SURFACE, not a working set, and the driver REFUSES to run until every value is real and
- * `TURBIFY_SELECTORS_CALIBRATED` is flipped. It fails closed, loudly, with the reason.
+ * The RESET selectors were read from the live Email Control Panel on 2026-09-25 and proven by the first
+ * live run on 2026-12-24. The driver REFUSES to run while any of them is a placeholder
+ * (`TURBIFY_RESET_CALIBRATED`). It fails closed, loudly, with the reason.
  *
  * That refusal is the whole point. The alternative — plausible-looking guessed selectors — would
- * produce a driver that clicks nothing, finds nothing, and reports a clean run over live mailboxes;
- * or worse, one whose guessed delete-confirmation selector confirms the wrong thing. A robot that
- * silently does nothing is indistinguishable from one that worked, and the register would fill with
- * `revoked` rows for mailboxes that are still open. There is no API to catch it.
+ * produce a driver that clicks nothing, finds nothing, and reports a clean run over live mailboxes. A
+ * robot that silently does nothing is indistinguishable from one that worked, and the register would
+ * fill with resets of mailboxes that are still open. There is no API to catch it.
  *
- * HOW TO CALIBRATE. Capture the reset dialog and the delete-confirmation dialog (two screenshots,
- * or an inspection session that is permitted to click the live console), copy the real selectors
- * in, set TURBIFY_SELECTORS_CALIBRATED to true, and run once with PHOENIX_TURBIFY_ROBOT_DRY_RUN=true.
+ * 🔴 IT HOLDS NO CONTROL THAT DELETES A MAILBOX, and none is to be added: driver.ts says why.
  *
  * WHY puppeteer AND NOT playwright. Playwright is a devDependency here and is not in the
  * production image; `puppeteer-core` plus system Chromium is what the Dockerfile already
@@ -75,22 +69,12 @@ const LOGIN_SELECTORS = {
  */
 const TWO_STEP_CHALLENGE_PATH = "/tfavalidate";
 
-/** Whether Delete opens a confirm dialog is unknown until the first supervised live deletion. */
-export const TURBIFY_DELETE_CONFIRMATION_BEHAVIOUR = "unverified" as const;
-
 const MAILBOX_SELECTORS = {
   /** Confirmed live 2026-09-25: the account filter. Typing an address filters the list to its row. */
   searchBox: { label: "Search users...", selector: 'input[placeholder="Search users..."]' },
   /** The filtered row for the searched address. Not needed by the reset flow — it matches on the
    * OTP dialog's address instead — so it stays an uncalibrated placeholder and gates nothing. */
   mailboxRow: { label: "<the row for the searched address>", selector: "__UNCALIBRATED__" },
-  /**
-   * Confirmed live 2026-09-25: `button[aria-label="More actions"]` (aria-haspopup="menu",
-   * bi-three-dots-vertical icon) opens the row menu holding Delete. The RESET flow does NOT use it —
-   * the row has a direct reset button (below) — so this is here for the DELETE flow, which stays
-   * gated by `TURBIFY_DELETE_CALIBRATED` until that flow is observed live.
-   */
-  moreActions: { label: "More actions", selector: 'button[aria-label="More actions"]' },
   /**
    * Confirmed live 2026-09-25: the filtered row carries a DIRECT reset button
    * `button[aria-label="Reset password"]` (title "Reset password", bi-key icon) — no need to open
@@ -107,12 +91,6 @@ const MAILBOX_SELECTORS = {
   resetConfirmation: { label: "One-time password", selector: "div.modal-container" },
   /** Confirmed live 2026-09-25: `button[aria-label="Close modal"]` dismisses the OTP dialog quietly. */
   closeModal: { label: "Close modal", selector: 'button[aria-label="Close modal"]' },
-  /** Confirmed label "Delete" (inside the More actions menu, carries `text-text-error`); clicked by text. */
-  deleteUser: { label: "Delete", selector: "__TEXT__" },
-  /** UNVERIFIED — the confirm control, IF the delete flow has one. Capture on the first live delete. */
-  deleteConfirm: { label: "<delete confirm control — unverified>", selector: "__UNCALIBRATED__" },
-  /** The real success signal for a delete: the address is GONE from the list on a re-read. */
-  deleteConfirmation: { label: "<address absent from the list after delete>", selector: "__UNCALIBRATED__" },
 } as const;
 
 /** The reset-flow selectors that must ALL be real before `TURBIFY_RESET_CALIBRATED` may be true. */
@@ -124,12 +102,9 @@ const RESET_FLOW_SELECTORS: Record<string, string> = {
 };
 
 /**
- * Two flags, one per irreversibility tier, because reset can be proven and armed long before delete
- * can. Reset is reversible and its whole flow was captured live 2026-09-25 (only the "More actions"
- * trigger selector is still outstanding — see `moreActions` above); delete is permanent, has no
- * restore and no backup, and its confirmation behaviour has never once been observed.
+ * The whole reset flow was captured live on 2026-09-25.
  *
- * Booleans rather than env vars on purpose: this is a property of the CODE being correct (the
+ * A boolean rather than an env var on purpose: this is a property of the CODE being correct (the
  * selectors are real), not of the environment being configured — an env var would let a
  * misconfigured deploy arm an uncalibrated robot. The environment only decides whether the robot
  * runs at all (`PHOENIX_TURBIFY_ROBOT_ENABLED`) and whether it is live or dry
@@ -150,18 +125,6 @@ export class TurbifyConsoleNotCalibratedError extends Error {
       + "mailboxes it never touched.",
     );
     this.name = "TurbifyConsoleNotCalibratedError";
-  }
-}
-
-class TurbifyDeleteNotCalibratedError extends Error {
-  constructor() {
-    super(
-      "The Turbify console driver has not been calibrated for DELETE: the delete-confirmation "
-      + "behaviour has never been observed and TURBIFY_DELETE_CALIBRATED is false. Delete is "
-      + "permanent with no restore and no backup, so it refuses rather than guess a confirmation "
-      + "click. The task stays pending and the daily sweep keeps alerting on it — the safe failure.",
-    );
-    this.name = "TurbifyDeleteNotCalibratedError";
   }
 }
 
@@ -417,15 +380,6 @@ export async function createTurbifyConsoleDriver(): Promise<TurbifyListingDriver
     listMailboxes: () => readAllMailboxes(page),
 
     resetPassword: (address: string) => resetMailboxPassword(page, address),
-
-    async deleteMailbox(): Promise<RobotStepResult> {
-      // Reset can be armed; delete cannot until its confirmation behaviour has been observed on a
-      // supervised live deletion (no selectors are written for it yet). A delete task therefore
-      // fails loudly — a person looks — rather than guessing a confirmation click on a permanent,
-      // unbackuppable action. The flag (exported, gated separately) exists so this refusal is a
-      // deliberate, greppable state rather than a forgotten stub.
-      throw new TurbifyDeleteNotCalibratedError();
-    },
 
     async close() {
       await browser.close().catch(() => {});
