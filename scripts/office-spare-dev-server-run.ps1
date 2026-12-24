@@ -18,9 +18,9 @@ $heap = "$(Get-Content (Join-Path $root 'dev-heap-mb.txt') -ErrorAction Silently
 $env:PHOENIX_DEV_HEAP_MB = $(if ($heap -match '^\d{4}$') { $heap } else { '3072' })
 $env:UV_THREADPOOL_SIZE = "$([Math]::Max(4, [Environment]::ProcessorCount))"
 $env:PHOENIX_DEV_PAGES_KEPT = '6'
-# 1 minute, not 60 (24 Dec 2026, owner: "Fix the restarts"): at 60 every page opened in the last hour stayed in memory, so a
-# session touring the admin pages held 15 to 40 of them and filled the 3 GB heap - a memory restart every 9 minutes all day,
-# each one cutting whatever page was loading. The 6 last opened pages, and any page open in a browser, still stay.
+# 1 minute, not 60 (24 Dec 2026, owner: "Fix the restarts"): 60 was only the small part (first restart after 14 pages at 60, 19 at
+# 1). The real cause: a page the server dropped never left its memory. The fix is scripts/dev-server-unload-pages.mjs in the
+# repo. The 6 last opened pages, and any page open in a browser, still stay.
 $env:PHOENIX_DEV_PAGE_IDLE_MINUTES = '1'
 $warmLog = Join-Path $root 'warm.log'
 function W($m) { Add-Content $warmLog ('{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) }

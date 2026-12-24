@@ -87,7 +87,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/memory-fold-run.mjs` | 7031 | `66984146a7f0247f` |
 | `scripts/memory-notes-backup.mjs` | 4015 | `09ac5ec66237dc61` |
 | `scripts/mesh-failover/mesh-dns-reconciler.mjs` | 10966 | `aa80b2720aa450d4` |
-| `scripts/office-spare-dev-server-run.ps1` | 7035 | `9b632a25b1ffac05` |
+| `scripts/office-spare-dev-server-run.ps1` | 7003 | `88e077e1213e6417` |
 | `scripts/office-spare-finish.ps1` | 23603 | `ab4fe5c9b4fc1c00` |
 | `scripts/office-spare-follow-production.ps1` | 11939 | `85b5ebd80b64078f` |
 | `scripts/office-spare-offline-fetch.ps1` | 5368 | `8f77fd268c2d77eb` |
