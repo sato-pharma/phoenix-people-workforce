@@ -39,7 +39,7 @@ export function runMarketingCustomerEditTests() {
 
   // What the details form may save.
   assert.deepEqual(
-    normalizeCustomerDetailsEdit({ displayName: "  Dr  Othman   El Shewehy ", mobileNumber: " 010 1234 5678 ", speciality: "cardiology" }),
+    normalizeCustomerDetailsEdit({ displayName: "  Dr  Osman   El Sherify ", mobileNumber: " 010 1234 5678 ", speciality: "cardiology" }),
     { displayName: "Dr Osman El Sherify", mobileNumber: "010 1234 5678", speciality: "Cardiology" },
     "spacing is tidied and the speciality is matched to the list's own spelling",
   );

@@ -22,8 +22,8 @@ import type { SalaryValidationRow } from "../src/lib/payroll/salary-import.ts";
  * only check on either finished file was whether it came out completely EMPTY, so a file missing a
  * fifth of the population downloaded clean and reported nothing anywhere.
  *
- * Three people on the live August standing roster are in neither file: Medhat Makram and another
- * on "QNB", a third on "Instapay" — EGP 19,000 a month. The finance sheet's TOTALS row
+ * Three people on the live August standing roster are in neither file: Magdy Makram and Nabih Adly
+ * on "QNB", Wafaa Abdelwahab on "Instapay" — EGP 19,000 a month. The finance sheet's TOTALS row
  * still counted their money, because it filters on the amount column and never on the bank. So the
  * sheet certified a payment the bank files could not make, for two months, in silence.
  *
@@ -169,9 +169,9 @@ export function runAutomatedPayrollBankCoverageTests() {
     buildAssembledRow({ hrId: "B-5", fullName: "No Account Person", bankAccount: "", firstPart: 3000, secondPart: 500 }),
   ];
   const nonEmployees = [
-    buildNonEmployeeRow({ fullNameEn: "Medhat Makram", bankName: "QNB", totalSalary: 7000, part: "first" }),
-    buildNonEmployeeRow({ fullNameEn: "another", bankName: "QNB", totalSalary: 7000, part: "first" }),
-    buildNonEmployeeRow({ fullNameEn: "a third", bankName: "Instapay", totalSalary: 5000, part: "first" }),
+    buildNonEmployeeRow({ fullNameEn: "Magdy Makram", bankName: "QNB", totalSalary: 7000, part: "first" }),
+    buildNonEmployeeRow({ fullNameEn: "Nabih Adly", bankName: "QNB", totalSalary: 7000, part: "first" }),
+    buildNonEmployeeRow({ fullNameEn: "Wafaa Abdelwahab", bankName: "Instapay", totalSalary: 5000, part: "first" }),
     buildNonEmployeeRow({ fullNameEn: "Cib Consultant", bankName: "CIB", totalSalary: 90000, part: "second" }),
   ];
 
@@ -193,7 +193,7 @@ export function runAutomatedPayrollBankCoverageTests() {
   const namedPart1 = part1.unroutable.map((entry) => entry.name).sort();
   assert.deepEqual(
     namedPart1,
-    ["Medhat Makram", "another", "No Account Person", "a third"],
+    ["Magdy Makram", "Nabih Adly", "No Account Person", "Wafaa Abdelwahab"],
     "every payable row that reaches no bank file must be named",
   );
   assert.equal(part1.unroutableTotal, 7000 + 7000 + 5000 + 3000);
@@ -249,7 +249,7 @@ export function runAutomatedPayrollBankCoverageTests() {
 
   const dirtySummary = describeBankCoverage(part1);
   assert.match(dirtySummary, /reach NO bank file/i);
-  for (const name of ["Medhat Makram", "another", "a third"]) {
+  for (const name of ["Magdy Makram", "Nabih Adly", "Wafaa Abdelwahab"]) {
     assert.ok(dirtySummary.includes(name), `the summary must name ${name}`);
   }
 
@@ -276,7 +276,7 @@ export function runAutomatedPayrollBankCoverageTests() {
   assert.doesNotThrow(() =>
     validateNonEmployeePayrollInput({
       fullNameAr: "ا",
-      fullNameEn: "Medhat Makram",
+      fullNameEn: "Magdy Makram",
       totalSalary: 7000,
       bankName: "QNB",
       bankAccount: "1",

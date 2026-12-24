@@ -88,10 +88,10 @@ export function runAutomatedPayrollNonEmployeeCopyPreviousTests() {
     paid({ fullNameEn: "Abdelazim Merna Abdelhady Elsayed", totalSalary: 60361, bankAccount: "A1" }),
     paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 158487, bankAccount: "A2" }),
     paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 90000, bankAccount: "A2", part: "second" }),
-    paid({ fullNameEn: "Medhat Makram", bankName: "QNB", bankAccount: "A3" }),
-    paid({ fullNameEn: "another", bankName: "QNB", bankAccount: "A4" }),
+    paid({ fullNameEn: "Magdy Makram", bankName: "QNB", bankAccount: "A3" }),
+    paid({ fullNameEn: "Nabih Adly", bankName: "QNB", bankAccount: "A4" }),
     paid({ fullNameEn: "Shawky Khalifa Kamel Merna Kamel", totalSalary: 53687, bankAccount: "A5" }),
-    paid({ fullNameEn: "a third", totalSalary: 5000, bankName: "Instapay", bankAccount: "A6" }),
+    paid({ fullNameEn: "Wafaa Abdelwahab", totalSalary: 5000, bankName: "Instapay", bankAccount: "A6" }),
   ];
   const november = planPreviousRunCopy({ previous: october, roster: [], current: [], phase: "part1" });
   assert.equal(november.length, 7, "every person October paid is offered");
@@ -108,16 +108,16 @@ export function runAutomatedPayrollNonEmployeeCopyPreviousTests() {
   // ---- Never twice: someone already on this month's list, under any shared key, per part ------
   const typedByHand = planPreviousRunCopy({
     previous: [
-      paid({ fullNameEn: "Medhat Makram", bankAccount: "QNB-77" }),
-      paid({ fullNameEn: "another", bankAccount: "QNB-88" }),
+      paid({ fullNameEn: "Magdy Makram", bankAccount: "QNB-77" }),
+      paid({ fullNameEn: "Nabih Adly", bankAccount: "QNB-88" }),
       paid({ fullNameEn: "Shawky Kamel", bankAccount: "CIB-99", part: "second" }),
     ],
     roster: [],
     current: [
       // Same account, name spelt differently.
-      { part: "first", fullNameEn: "Medhat Makram Wahba", bankAccount: "QNB 77" },
+      { part: "first", fullNameEn: "Magdy Makram Wahba", bankAccount: "QNB 77" },
       // Same name, no account typed.
-      { part: "first", fullNameEn: "  nabil   ADLY ", bankAccount: null },
+      { part: "first", fullNameEn: "  nabih   ADLY ", bankAccount: null },
       // Same person, but on the OTHER part — a split salary is two payments.
       { part: "first", fullNameEn: "Shawky Kamel", bankAccount: "CIB-99" },
     ],
@@ -152,12 +152,12 @@ export function runAutomatedPayrollNonEmployeeCopyPreviousTests() {
 
   // ---- A standing entry the person still has is reused, switched off or not ------------------
   const reused = planPreviousRunCopy({
-    previous: [paid({ fullNameEn: "a third", bankAccount: "IP-1" }), paid({ fullNameEn: "a third", bankAccount: "IP-1", part: "second" })],
-    roster: [standing({ id: "walaa-p1", fullNameEn: "walaa abdelwahab", active: false })],
+    previous: [paid({ fullNameEn: "Wafaa Abdelwahab", bankAccount: "IP-1" }), paid({ fullNameEn: "Wafaa Abdelwahab", bankAccount: "IP-1", part: "second" })],
+    roster: [standing({ id: "wafaa-p1", fullNameEn: "wafaa abdelwahab", active: false })],
     current: [],
     phase: "part1",
   });
-  assert.equal(reused[0].standingEntryId, "walaa-p1", "matched by name on the same part");
+  assert.equal(reused[0].standingEntryId, "wafaa-p1", "matched by name on the same part");
   assert.equal(reused[1].standingEntryId, null, "a Part 1 entry is not the Part 2 entry");
 
   // ---- A standing-transfer line is part of an employee's salary, never the payee's own entry ----

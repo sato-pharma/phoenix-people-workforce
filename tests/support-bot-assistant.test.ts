@@ -118,7 +118,7 @@ function testTheCustomerIsFoundOnHisOwnList() {
   assert.equal(supportCustomerMatchScore("hello", "د. محمد برسي عبد الله"), 0);
 
   const list = [customer({ customerId: "a", name: "Dr. Mohamed Borsi", status: "active" }), customer({ customerId: "b", name: "Dr. Mohamed Borsy" }), customer({ customerId: "c", name: "Dr. Abdelnaser Farag" })];
-  assert.deepEqual(supportMatchCustomers("help with mohamed morsi", list).map((entry) => entry.customerId), ["b", "a"], "on a tie the customer still to validate comes first");
+  assert.deepEqual(supportMatchCustomers("help with mohamed borsi", list).map((entry) => entry.customerId), ["b", "a"], "on a tie the customer still to validate comes first");
 }
 
 function testTheStatusIsTheListsOwnWords() {

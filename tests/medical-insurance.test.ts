@@ -1094,8 +1094,8 @@ function testAnAdditionWithMissingDataIsFlaggedAndThePhotosGoNamedByStaffId() {
   assert.match(screen, /if \(missing\.length > 0\) \{\s*return \(\s*<input[\s\S]*?disabled/, "a flagged person's box cannot be ticked");
 
   // Someone on the policy with no Phoenix record is asked about until kept on as outside staff (owner, 27 Nov 2026:
-  // Medhat Makram Wahba, "keep him, outside staff"); then the row stays on the register and leaves the list.
-  const stranger = member({ hrId: null, id: "m-9", name: "Medhat Makram Wahba" });
+  // Magdy Makram Wahba, "keep him, outside staff"); then the row stays on the register and leaves the list.
+  const stranger = member({ hrId: null, id: "m-9", name: "Magdy Makram Wahba" });
   const asked = actionsFor([], [stranger]);
   assert.equal(asked[0]?.reason, "On the policy with no Phoenix employee record");
   assert.equal(asked[0]?.noRecord, true, "the row offers Keep: outside staff");

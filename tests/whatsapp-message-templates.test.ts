@@ -215,7 +215,7 @@ export function runWhatsAppMessageTemplateTests() {
   // because that is how the CV said it. Left alone, nearly one applicant in five opens an interview
   // invitation reading "Dear SHAABAN", which is shouting at somebody you are trying to hire.
   assert.equal(firstNameOf("SHAABAN ABDELHAKIM MOHAMMED ABDELHAFZ"), "Shaaban", "an ALL-CAPS name is softened");
-  assert.equal(firstNameOf("MAHA YOUSSEF SAYED"), "Mona", "the commonest shouted shape");
+  assert.equal(firstNameOf("MAHA YOUSSEF SAYED"), "Maha", "the commonest shouted shape");
   assert.equal(firstNameOf("Mr. AHMED NOUR"), "Ahmed", "the honorific goes first, then the shout is softened");
   assert.equal(
     firstNameOf("ABDEL-RAHMAN HASSAN"),
