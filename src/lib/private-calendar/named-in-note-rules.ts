@@ -16,7 +16,7 @@
  *
  * Reps write in English, in Arabic and in both at once ("ميتنج مع د فادى منصور"), so a word is compared by its
  * consonants: vowels and doubled letters are where the same name is spelled five ways. A name of one consonant ("Ali",
- * "علي") is compared whole. Pure — no database, no AI; pinned by tests/private-calendar-named-in-note.test.ts.
+ * "علي") is compared whole. Pure — no database, no AI; pinned by tests/deductions-work-evidence-gaps.test.ts.
  */
 
 const ARABIC_CONSONANTS: Readonly<Record<string, string>> = {
