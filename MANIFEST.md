@@ -66,6 +66,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/claude-scripts-backup.mjs` | 28851 | `aff7e92124caec58` |
 | `scripts/cloud-mirror-run.mjs` | 6337 | `a89f3cb0fded2524` |
 | `scripts/config-review-watch.ps1` | 8974 | `16ab81c04bda987c` |
+| `scripts/customer-returns/read-old-distributor-files.py` | 1526 | `14f7669a57d781d4` |
 | `scripts/deductions-audit/audit.mjs` | 8479 | `7068dd980d049867` |
 | `scripts/deductions-audit/book.py` | 6963 | `57e6caed62a5e34c` |
 | `scripts/deductions-audit/build1.mjs` | 3869 | `8e0271b35df869fc` |
