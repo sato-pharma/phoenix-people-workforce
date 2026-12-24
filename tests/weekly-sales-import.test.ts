@@ -1568,14 +1568,15 @@ export async function runWeeklySalesImportTests() {
   }
 
   // ════════════ the month checklist waits only for the files that come ════════════
-  // Owner, 2026-12-24: "take both off the weekly checklist" (Pharma Overseas purchasing sales, Sofico).
+  // Owner, 2026-12-24: "take both off the weekly checklist" (Pharma Overseas purchasing sales, Sofico),
+  // then "Take Ramco off too".
   {
     const codes = (uploaded: string[]) => weeklyChecklistDistributors(new Set(uploaded)).map((d) => d.code);
-    assert.deepEqual(codes([]), ["IS", "IS-S", "IS-L", "PS", "EG", "RM", "Direct"], "POS and SF are not waited for");
+    assert.deepEqual(codes([]), ["IS", "IS-S", "IS-L", "PS", "EG", "Direct"], "POS, SF and RM are not waited for");
     assert.equal(
       weeklyChecklistDistributors(new Set()).reduce((sum, d) => sum + weeklyChecklistWeeks(d).length, 0),
-      24,
-      "five weekly files and two twice a month: 24 sheets a month, where it used to be 30",
+      22,
+      "five weekly files and EGD twice a month: 22 sheets a month, where it used to be 30",
     );
     assert.ok(codes(["SF"]).includes("SF"), "a sheet that does arrive still shows");
     assert.deepEqual(weeklyChecklistWeeks(WEEKLY_DISTRIBUTORS.find((d) => d.code === "SF")!), [], "and never turns its other weeks amber");

@@ -55,11 +55,12 @@ export const WEEKLY_DISTRIBUTORS: readonly WeeklyDistributorDef[] = [
   // being rejected as an unknown channel.
   { code: "IS-L", name: "Ibn Sina Lacto", cadence: "weekly" },
   { code: "PS", name: "Overseas", cadence: "weekly", separateSalesStockFiles: true },
-  // POS and SF are off the checklist (owner, 2026-12-24: "take both off the weekly checklist"): neither
-  // had ever sent a weekly sheet, so the month could never read "All sheets in".
+  // POS, SF and RM are off the checklist (owner, 2026-12-24: "take both off the weekly checklist", then
+  // "Take Ramco off too"): the first two had never sent a weekly sheet and Ramco's last was June's, so the
+  // month could never read "All sheets in".
   { code: "POS", name: "POS Purchasing Sales", cadence: "weekly", weeklyOnly: true, offChecklist: true },
   { code: "EG", name: "EGD", cadence: "twice-monthly" },
-  { code: "RM", name: "RAMCO", cadence: "twice-monthly" },
+  { code: "RM", name: "RAMCO", cadence: "twice-monthly", offChecklist: true },
   { code: "SF", name: "Sofico", cadence: "twice-monthly", offChecklist: true },
   // Direct (company) channel — hand-coded sheet (Distrub ID / Region ID / Product ID / Qty / Invoice
   // Date / Value / Pharmacy Name), mirrors the monthly Direct template (monthly-distributor-import.ts
