@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { assertPermission, resolveEmployeeIdentityId } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { hrIdForStorage } from "@/lib/hr-id";
 import { SalesWorkflowError } from "@/lib/sales/contracts";
 import { addCustomerMapRow } from "@/lib/sales/normalizer/customer-map";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
   try {
     const access = await resolveAccessContext(request);
     await assertPermission(access, "sales", "import");
-    const actorLoginId = resolveEmployeeIdentityId(access) ?? access.loginId ?? "system";
+    const actorLoginId = hrIdForStorage(access.hrId) ?? resolveEmployeeIdentityId(access) ?? access.loginId ?? "system";
 
     const body = (await request.json().catch(() => ({}))) as { mappings?: AcceptMapping[] };
     const mappings = Array.isArray(body.mappings) ? body.mappings : [];
@@ -54,6 +55,7 @@ export async function POST(request: Request) {
     // (distributorCode|customerCode) identity — the same customerCode can appear under two distributors.
     const results: { customerCode: string; distributorCode: string; error?: string; ok: boolean }[] = [];
     let accepted = 0;
+    const egdLists: string[] = [];
     for (const mapping of mappings) {
       const distributorCode = String(mapping.distributorCode ?? "").trim();
       const customerCode = String(mapping.customerCode ?? "").trim();
@@ -63,7 +65,7 @@ export async function POST(request: Request) {
         continue;
       }
       try {
-        await addCustomerMapRow({
+        const saved = await addCustomerMapRow({
           actorLoginId,
           address: String(mapping.address ?? "").trim(),
           brickId,
@@ -72,6 +74,7 @@ export async function POST(request: Request) {
           distributorCode,
         });
         accepted += 1;
+        if (saved.egdLists) egdLists.push(saved.egdLists);
         results.push({ customerCode, distributorCode, ok: true });
       } catch (error) {
         results.push({ customerCode, distributorCode, error: clientSafeErrorMessage(error, "Failed to map this customer."), ok: false });
@@ -80,7 +83,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       data: { accepted, failed: mappings.length - accepted, results },
-      message: `${accepted} of ${mappings.length} mapping${mappings.length === 1 ? "" : "s"} added.`,
+      message: [`${accepted} of ${mappings.length} mapping${mappings.length === 1 ? "" : "s"} added.`, ...egdLists].join(" "),
       success: accepted > 0,
     });
   } catch (error) {

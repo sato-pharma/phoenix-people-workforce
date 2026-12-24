@@ -7,6 +7,7 @@ import { writeMappingAudit } from "@/lib/sales/mapping-audit";
 import { loadMovedBricks } from "@/lib/sales/master-data/moved-bricks";
 import { loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
 import { customerDetailRow, type CustomerDetailRow } from "@/lib/sales/normalizer/customer-details";
+import { egdMatchNote, matchEgdLists, type EgdSave } from "@/lib/sales/normalizer/egd-lists-match";
 import { sameStrengthMatches } from "@/lib/sales/normalizer/product-suggest";
 import { RAW_DISTRIBUTOR_PROFILES } from "@/lib/sales/normalizer/profiles";
 import { normalizeAliasKey, normalizeCodeKey } from "@/lib/sales/normalizer/resolvers";
@@ -189,6 +190,9 @@ export type SaveMappingsOptions = {
   //                         provenance. This is what "bulk-bootstrap the dictionary" already claimed
   //                         to do in three separate comments across this module.
   onExistingCustomer?: "correct" | "force" | "learn";
+  // The person whose own picks these are. Only then is a pharmacy EGD and EGD Branch share set in
+  // EGD's other list too (egd-lists-match.ts). A machine's save leaves it out.
+  matchEgdListsFor?: string;
 };
 
 // Hard cap: a bulk save larger than this skips backfill (run it separately) so one giant import
@@ -410,7 +414,7 @@ export function selectCustomerRowsToWrite<T extends Record<string, unknown>>(
   return { rows: kept, skippedExisting, skippedOwnerVerified };
 }
 
-export async function saveMappings(mappings: MappingInput[], options?: SaveMappingsOptions): Promise<{ saved: number; skipped: number; invalid: number; invalidEntries: InvalidEntry[]; backfilled: number; skippedOwnerVerified: number; detailsFilled: number }> {
+export async function saveMappings(mappings: MappingInput[], options?: SaveMappingsOptions): Promise<{ saved: number; skipped: number; invalid: number; invalidEntries: InvalidEntry[]; backfilled: number; skippedOwnerVerified: number; detailsFilled: number; egdLists: string }> {
   // Only the product + brick masters are needed to validate the mapping targets — NOT the (12k+ row)
   // customer→brick crosswalk, which loadSalesReferenceData() pages 1000-at-a-time by default. Skipping
   // it keeps a save fast + cold-start-safe (~2s → ~0.2s) instead of scaling with the customer map.
@@ -561,6 +565,9 @@ export async function saveMappings(mappings: MappingInput[], options?: SaveMappi
   }
   let customerSaved = 0;
   let detailsFilled = 0;
+  const egdSaves: EgdSave[] = options?.matchEgdListsFor
+    ? territoryRows.map((row) => ({ brickId: String(row.target_code), list: "branch", name: String(row.alias) }))
+    : [];
   if (customerWriteRows.length) {
     let { data, error } = await supabase.from("source_of_sales_customer_map").upsert(customerWriteRows, { onConflict: "distributor_code,customer_code" }).select("id,distributor_code,customer_code");
     if (error && /confidence|mapped_by/i.test(error.message ?? "")) {
@@ -580,6 +587,12 @@ export async function saveMappings(mappings: MappingInput[], options?: SaveMappi
       return detail && written.has(`${detail.distributor_code} ${detail.customer_code}`) ? [detail] : [];
     });
     if (details.length) detailsFilled = await fillBlankCustomerDetails(supabase, details);
+    if (options?.matchEgdListsFor) {
+      for (const row of customerWriteRows) {
+        if (!written.has(`${row.distributor_code} ${row.customer_code}`)) continue;
+        egdSaves.push({ brickId: String(row.brick_id), customerCode: String(row.customer_code), distributorCode: String(row.distributor_code), list: "own" });
+      }
+    }
   }
   // Safety net: if any submitted row was not reflected in the select result, count it as skipped.
   // Counts the rows actually SENT — guard-skipped rows are already in `skipped` above, and counting
@@ -595,7 +608,10 @@ export async function saveMappings(mappings: MappingInput[], options?: SaveMappi
       customerWriteRows.map((r) => ({ brick_id: r.brick_id, customer_code: r.customer_code, distributor_code: r.distributor_code })),
     );
   }
-  return { saved, skipped, invalid, invalidEntries, backfilled, skippedOwnerVerified, detailsFilled };
+  const egdLists = options?.matchEgdListsFor
+    ? egdMatchNote(await matchEgdLists(egdSaves, { actorLoginId: options.matchEgdListsFor }))
+    : "";
+  return { saved, skipped, invalid, invalidEntries, backfilled, skippedOwnerVerified, detailsFilled, egdLists };
 }
 
 // ── Single-row mapping CRUD (Mapping Database page) ──
@@ -686,7 +702,7 @@ export async function deleteProductAlias(input: { actorLoginId: string; distribu
   await writeMappingAudit({ entityType: "product_alias", distributorCode: dist, entityKey: key, action: "delete", actor: input.actorLoginId });
 }
 
-export async function upsertTerritoryAlias(input: { actorLoginId: string; raw: string; brickId: string }): Promise<void> {
+export async function upsertTerritoryAlias(input: { actorLoginId: string; raw: string; brickId: string }): Promise<{ egdLists: string }> {
   const raw = String(input.raw ?? "").trim();
   const code = normalizeCodeKey(input.brickId);
   const key = normalizeAliasKey(raw);
@@ -734,6 +750,7 @@ export async function upsertTerritoryAlias(input: { actorLoginId: string; raw: s
     summary: `Territory alias upsert — ${raw} -> ${code}.`,
   });
   await writeMappingAudit({ entityType: "territory_alias", entityKey: key, action: "edit", after: { alias: raw, target_code: code }, actor: input.actorLoginId });
+  return { egdLists: egdMatchNote(await matchEgdLists([{ brickId: code, list: "branch", name: raw }], { actorLoginId: input.actorLoginId })) };
 }
 
 export async function deleteTerritoryAlias(input: { actorLoginId: string; normalizedAlias: string; targetCode: string }): Promise<void> {
@@ -833,12 +850,12 @@ export function unmappedListRejectedRecord(entries: InvalidEntry[]): {
   return { note, values: { rejectedRows: kept, rejectedRowsKept: kept.length } };
 }
 
-export async function learnFromUploadedMappings(buffer: ArrayBuffer | Buffer, distributorCode?: string, actorLoginId = "system"): Promise<{ saved: number; skipped: number; invalid: number }> {
+export async function learnFromUploadedMappings(buffer: ArrayBuffer | Buffer, distributorCode?: string, actorLoginId = "system"): Promise<{ egdLists: string; saved: number; skipped: number; invalid: number }> {
   const mappings = await parseUnmappedWorkbook(buffer, distributorCode);
-  if (mappings.length === 0) return { saved: 0, skipped: 0, invalid: 0 };
+  if (mappings.length === 0) return { egdLists: "", saved: 0, skipped: 0, invalid: 0 };
   // Customer rows keep saveMappings' protective default: an existing crosswalk row is corrected, but
   // an owner ruling (confidence 100) is never overwritten from a file.
-  const result = await saveMappings(mappings);
+  const result = await saveMappings(mappings, { matchEgdListsFor: actorLoginId });
   // The rejected rows ride on the upload's own history record, so the list outlives the notice that
   // counted them — the record the customer map import keeps for its blocked rows.
   const rejectedRecord = unmappedListRejectedRecord(result.invalidEntries);

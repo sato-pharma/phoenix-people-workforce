@@ -1881,6 +1881,8 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
      alias can go against his ruling, as الحلمية did.
   3. Show him the brick for each and wait for his yes. Copy the existing alias rows first.
 - **Proof:** `resolveBrick` on fresh `loadCrosswalks()` gives the same brick, source `territory`, under two different branches.
+- The same call also sets the pharmacy in EGD's own list when that list has it, and answers with what it matched
+  (`egdLists`; `src/lib/sales/normalizer/egd-lists-match.ts`). Saving it in EGD's own list does the reverse.
 - It works from the next file on. A published month does not move.
 - First done 24 Dec 2026: 16 pharmacies. Backup and script in `F:/PHX backup/egd-branch-pharmacy-bricks-20261224`.
 
