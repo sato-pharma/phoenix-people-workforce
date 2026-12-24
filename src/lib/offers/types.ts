@@ -37,7 +37,7 @@ export type OfferBlockType =
  * identity, not the content, which is why either built-in design can be edited into anything and
  * still look like itself.
  *
- * `classic`   — the signed Dr Samaa letter: white sheet, blue rail, hairline rules.
+ * `classic`   — the signed district manager letter: white sheet, blue rail, hairline rules.
  * `executive` — the Ultra Premium letter: navy bands, tinted zebra table, numeral tiles.
  * `sato`      — the Sato corporate-identity letter: navy masthead band closed by a 3px brand
  *               seam, the reverse Sato mark, micro labels and the SHARP square-edge look. It is a
@@ -211,7 +211,7 @@ export type OfferFields = {
    * which is what every offer written before this field existed carries.
    */
   roleSummary: string;
-  /** How the letter addresses them — "Dr SAMAA SHALABY", not necessarily the legal name. */
+  /** How the letter addresses them — "Dr SANAA SHOKEIR", not necessarily the legal name. */
   salutationName: string;
   startDate: string;
   territory: string;

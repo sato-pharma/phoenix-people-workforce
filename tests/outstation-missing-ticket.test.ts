@@ -19,7 +19,7 @@ import { cachedReadFile } from "./support/source-corpus.ts";
 // that only REPORTS no signal no longer drops the ticket it carried (owner, 2026-10-22: "fix the
 // offline ticket gap in outstation").
 //
-// THE HOLE. Osama Mohamed El-said's 20 Oct train to Assiut arrived through the offline route with 0
+// THE HOLE. PD-0014-said's 20 Oct train to Assiut arrived through the offline route with 0
 // attachments and was held as "could not carry its ticket attachment". Two faults: the wizard stripped
 // the ticket from any submit made while the phone said "offline", even when the request then reached
 // the server; and once held, he had no control that could supply the ticket — "Add tickets" adds a

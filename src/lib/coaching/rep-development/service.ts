@@ -1,4 +1,4 @@
-// REP DEVELOPMENT — server side (owner, 9 Dec 2026, Salma Labib's three forms). Reads and writes the
+// REP DEVELOPMENT — server side (owner, 9 Dec 2026, OF-0006's three forms). Reads and writes the
 // three tables of migration 20261209021611 through the service role, after the caller's route or page
 // has passed `assertPermission(access, "rep_development", …)`; every read and write below is then
 // narrowed again by ./access.ts. Three things this file holds to:

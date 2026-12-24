@@ -18,7 +18,7 @@
 //
 //   - EMAIL, to the employee only: the full detail. The amount in EGP, the reason in words, the
 //     number of days and the exact days charged. He was asked whether to keep the silent-figure
-//     rule after the Nahed Tarek release and chose "add email, with the amount and the reason" —
+//     rule after the A-10 release and chose "add email, with the amount and the reason" —
 //     a deduction is people's money and the paper trail is the point.
 //   - IN-APP and TELEGRAM, unchanged: NO amount, NO category. A bell badge and a phone lock
 //     screen are read by whoever is holding the phone, so they still say only that a deduction
@@ -28,11 +28,11 @@
 //     email, not about widening who sees the figure.
 //
 // ONE NAMED EXCEPTION to "the manager is never emailed" — the owner, 2026-11-19: "in deduction
-// notifications to reps reporting to manager reporting to hany saad make hany saad informed with the
-// deductions emails and notifications". Hany Saad (Regional Sales Manager) is ALSO emailed the same
+// notifications to reps reporting to manager reporting to [PD-0001] make [PD-0001] informed with the
+// deductions emails and notifications". PD-0001 (Regional Sales Manager) is ALSO emailed the same
 // detail the rep's own email carries — amount, reason, days — for every Medical Rep whose territory
 // sits under him. It is a rule about WHO, kept as data (DEDUCTION_EMAIL_COPY_RECIPIENTS), never a
-// widening of the CC: every other manager, and Hany himself for anyone who is not a rep under him,
+// widening of the CC: every other manager, and PD-0001 himself for anyone who is not a rep under him,
 // still gets the bare in-app + Telegram heads-up only.
 //
 // Managers are named by NAME, never by HR code, on every channel.
@@ -129,11 +129,11 @@ export function resolveDeductionNotificationCc(input: {
 
 /**
  * The managers who are EMAILED a copy of a Medical Rep's deduction (amount, reason, days) for every
- * rep under them — the owner's 2026-11-19 instruction for Hany Saad. Data, not a title rule: adding
+ * rep under them — the owner's 2026-11-19 instruction for PD-0001. Data, not a title rule: adding
  * a second person is his decision, one row here.
  */
 export const DEDUCTION_EMAIL_COPY_RECIPIENTS: readonly { hrId: string; label: string }[] = [
-  { hrId: "PD-0001", label: "Hany Saad Mohamed Omar" },
+  { hrId: "PD-0001", label: "Regional Sales Manager" },
 ];
 
 /**
@@ -488,7 +488,7 @@ export async function notifyDeductionPushed(input: {
     logNotificationSendFailure("deductions.notifyManagers", error);
   }
 
-  // The named email copy (owner, 2026-11-19 — Hany Saad for every rep under him). EMAIL ONLY: he
+  // The named email copy (owner, 2026-11-19 — PD-0001 for every rep under him). EMAIL ONLY: he
   // already has the in-app + Telegram heads-up from the CC above, so this adds the paper trail the
   // rep's own email carries — amount, reason, days — without a second bell. No action link: the
   // Deductions page is self-only and he cannot open the rep's.

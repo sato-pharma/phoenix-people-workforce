@@ -1,14 +1,14 @@
 // Phoenix Support — the guide pages for the rest of a medical rep's menu. Pure: no I/O.
 //
 // THE OWNER'S WORDS (9 Dec 2026): train yourself on every module a medical rep has, so whatever the rep asks
-// "you either answer him, or help him, or guide him, and the last thing, make him talk to Omar Gawish". The
+// "you either answer him, or help him, or guide him, and the last thing, make him talk to the owner". The
 // pages already written covered signing in, Phoenix CRM's visit, list and plan, the map, the forecast, the
 // KPIs, Sales vs Target, the Monthly Closing, Weekly Sales, expenses, leave and the social pages. These cover
 // every other row of a medical rep's menu (read from `src/config/system-navigation.ts` for the role), each
 // written from that screen's own code and quoting its labels as the code prints them (`labels`, `screens`).
 //
 // Like every page, none reaches anybody until the owner has approved it on his Guides tab. None is about pay:
-// the Payroll and Incentive rows are left to the owner (a rep asking about them is handed to Omar Gawish).
+// the Payroll and Incentive rows are left to the owner (a rep asking about them is handed to the owner).
 
 import type { SupportGuide } from "@/lib/support-bot/guides";
 

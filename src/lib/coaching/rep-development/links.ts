@@ -5,7 +5,7 @@
 //   1. the viewer holds the destination's permission (the page resolves `grants` with canAccess);
 //   2. the destination's own navigation row names his role in this shell (system-navigation.ts);
 //   3. he is not the Medical Rep the forms are about. The Team Coaching Skills Survey is never shown
-//      to the person rated (owner and Salma Labib, 2026-10-31), so the rep is offered no door at all.
+//      to the person rated (owner and OF-0006, 2026-10-31), so the rep is offered no door at all.
 //
 // PURE: no database, no session. Pinned by tests/rep-development-links.test.ts, which also proves
 // every address here is a real page.

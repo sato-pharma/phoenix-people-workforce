@@ -1,6 +1,6 @@
 /**
  * The name an identity banner signs with: the full name, with a middle name cut to its initial once
- * there are three parts or more — "Hager Nabil Abdelmaged" → "Hager N. Abdelmaged".
+ * there are three parts or more — "First Middle Last" → "First M. Last".
  *
  * This is the portal banner's own rule (`displaySignatureName` in the design-locked
  * `identity-card.tsx`), restated here because that component exports nothing. The performance card's

@@ -3066,7 +3066,7 @@ export async function unshareInterviewCalendar(caller: InterviewCalendarCaller, 
 
 // ── Sharing one interviewer's interviews with one manager ───────────────────────────────────────
 //
-// The owner, 2026-10-26: "choose Ali Muhammad Ali and choose Zahra, the PDA Cairo district manager,
+// The owner, 2026-10-26: "choose Ali CN-0015 and choose Zahra, the PDA Cairo district manager,
 // and share. Only the interviews related to them appear." A national manager interviews for several
 // regions in one week; each district manager is shown only the ones for their own region — never the
 // whole calendar, which is what a calendar share gives. The manager's hr id is written onto each chosen

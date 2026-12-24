@@ -354,7 +354,7 @@ export type Candidate = {
    * The POSITION this candidate was sent for — "Nasr City · Medical Representative · Pedia".
    *
    * A different thing from `managerNotified` above, which is the manager's OWN seat. One manager
-   * holds several open vacancies (measured 2026-08-28: Ahmed Mohamed Nagy is named on five, across
+   * holds several open vacancies (measured 2026-08-28: PD-0006 is named on five, across
    * four areas), so grouping a manager's inbox by the manager produces one pile, and grouping it by
    * this produces the folder-per-vacancy the owner asked for.
    *

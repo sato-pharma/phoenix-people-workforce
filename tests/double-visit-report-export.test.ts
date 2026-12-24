@@ -48,7 +48,7 @@ const LOG_ROWS: DoubleVisitReportRow[] = [
     regionName: "Cairo",
     visitCount: 2,
     visitedHrId: "B-201",
-    visitedName: "Ahmed Nabil",
+    visitedName: "Abdelnaser Nosiba",
     visitKind: "Regular",
   }),
   logRow({
@@ -115,7 +115,7 @@ export async function runDoubleVisitReportExportTests() {
 
   assert.deepEqual(
     filterLogRows(LOG_ROWS, { ...NO_LOG_FILTERS, areaFilter: "North Cairo" }).map((r) => r.visitedName),
-    ["Ahmed Nabil", "Nour Hassan"],
+    ["Abdelnaser Nosiba", "Nour Hassan"],
     "areaFilter narrows to matching area only",
   );
   assert.equal(filterLogRows(LOG_ROWS, { ...NO_LOG_FILTERS, regionFilter: "Giza" }).length, 1, "regionFilter narrows to matching region");
@@ -123,7 +123,7 @@ export async function runDoubleVisitReportExportTests() {
   assert.equal(filterLogRows(LOG_ROWS, { ...NO_LOG_FILTERS, visitorFilter: "Sara.Fahmy" }).length, 2, "visitorFilter narrows to matching double-visitor");
   assert.equal(filterLogRows(LOG_ROWS, { ...NO_LOG_FILTERS, visitKindFilter: "Unplanned" }).length, 1, "visitKindFilter narrows to matching type");
   assert.equal(filterLogRows(LOG_ROWS, { ...NO_LOG_FILTERS, periodFilter: "AM" }).length, 1, "periodFilter narrows to matching period");
-  assert.equal(filterLogRows(LOG_ROWS, { ...NO_LOG_FILTERS, search: "ahmed" }).length, 1, "search is case-insensitive and matches visited name");
+  assert.equal(filterLogRows(LOG_ROWS, { ...NO_LOG_FILTERS, search: "abdelnaser" }).length, 1, "search is case-insensitive and matches visited name");
   assert.equal(filterLogRows(LOG_ROWS, { ...NO_LOG_FILTERS, search: "B-203" }).length, 1, "search matches visited HR ID");
   assert.equal(
     filterLogRows(LOG_ROWS, { ...NO_LOG_FILTERS, search: "B-100" }).length,

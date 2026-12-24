@@ -233,9 +233,9 @@ function exportPlan(items: ExportPlanItem[]): EmployeePlan {
     finalApprovedAt: null,
     id: "plan-1",
     items,
-    managerDisplayName: "Omar Gawish",
+    managerDisplayName: "Omayma Gaweesh",
     managerHrId: "B-10",
-    managerName: "Omar Gawish",
+    managerName: "Omayma Gaweesh",
     offWindowFlagged: false,
     periodEndDate: "2026-10-24",
     periodKey: "2026-W42",
@@ -473,7 +473,7 @@ async function assertPlanWordingExportsAndEmails() {
 
   // --- D3: names, never codes ---
 
-  assert.equal(decisionActorLabel({ actorName: "Omar Gawish", actorRole: "HR Manager" }), "Omar Gawish");
+  assert.equal(decisionActorLabel({ actorName: "Omayma Gaweesh", actorRole: "HR Manager" }), "Omayma Gaweesh");
   assert.equal(decisionActorLabel({ actorName: null, actorRole: "HR Manager" }), "HR Manager", "no name falls back to the role");
   assert.equal(decisionActorLabel({ actorName: "  ", actorRole: null }), "", "no name and no role prints nothing, never an id");
   const unnamedRep = buildPlanningCalendarDetailRows([

@@ -81,8 +81,7 @@ export type HiringManagerOption = {
    * Sales Manager · Delta (1)", two each on Cairo, Alex-BHR, Delta (2) and Upper Egypt, and two
    * "National Sales Manager · Egypt". The company runs one District Manager PER LINE PER REGION, so
    * the line is the ONLY thing that tells those pairs apart — and it was the one thing the label
-   * did not carry. A recruiter had to know by heart that Giza's Anti-Infective DM is Mahmoud
-   * Eldaly, its CNS DM is Sameh, and its Pedia DM is Taha.
+   * did not carry. A recruiter had to know by heart that Giza's Anti-Infective DM is AI-0007, its CNS DM is B-117, and its Pedia DM is PD-0018.
    *
    * Null for the head-office seats, and that is correct rather than missing: `au_v_org_tree` is the
    * SALES seat model, so Finance, HR, Marketing, R&D, SFE, Training and the Product Managers hold
@@ -127,7 +126,7 @@ const HEAD_OFFICE_TIER_RANK = 5;
  * sent TO. The owner caught it on sight: "Don't show medical reps."
  *
  * `ACTING_DM` IS included, and that is a judgement rather than an oversight. One person holds such a
- * seat — Nosiba Moussa, Upper Egypt 1 / Anti Infective — and her `employees.job_title` is literally
+ * seat — B-1, Upper Egypt 1 / Anti Infective — and her `employees.job_title` is literally
  * `Medical Representative`, because the owner's standing rule is that an acting district manager
  * keeps her real title and it is the REPS that move, not her title. Dropping her would leave that
  * district with no manager to send a CV to at all, so she is offered under the seat she actually
@@ -338,11 +337,11 @@ export async function listHiringManagerOptions(): Promise<HiringManagerOption[]>
        * Whether the organogram has anything to say about WHERE this seat is.
        *
        * The fallback below is all-or-nothing on purpose, and this flag is the whole reason. Falling
-       * back field by field mixes two different seats' geography into one label: Nosiba Moussa acts
+       * back field by field mixes two different seats' geography into one label: B-1 acts
        * as District Manager for **Upper Egypt 1** (the organogram's region, with no area — DM seats
        * are region-scoped) while her directory row still says **Minia 1**, the area she covers as a
        * medical representative. Per-field, the null seat area handed the label her rep's area and
-       * the picker read "Nosiba Moussa · Minia 1" under the Acting District Sales Manager heading —
+       * the picker read "B-1 · Minia 1" under the Acting District Sales Manager heading —
        * a real place, confidently wrong, and the one thing a recruiter would use to tell her seat
        * apart from somebody else's. Measured live 2026-08-31.
        *
@@ -663,9 +662,8 @@ export async function pushCandidatesToManager(input: {
   //
   // The columns stamped above hold ONE manager. Sending the same CV to a second person overwrote
   // the first, and what was overwritten was the record of the first send, so it vanished with
-  // nothing left behind to notice. Confirmed in production on 2026-08-30: Salim Salim Abdo Ibrahim
-  // Gomaa was sent Sara Osama AbdAlfattah at 01:44:22 Cairo and got the alert for her; the same CV
-  // went to Hany Saad Mohamed Omar at 01:44:53 and Salim's list dropped to zero while his alert
+  // nothing left behind to notice. Confirmed in production on 2026-08-30: B-76 was sent Sara Osama AbdAlfattah at 01:44:22 Cairo and got the alert for her; the same CV
+  // went to PD-0001 at 01:44:53 and B-76's list dropped to zero while his alert
   // still named her. Owner, asked directly: "yes a CV can go to two managers".
   //
   // Written AFTER the stamp, not instead of it. The old columns still drive the 6-hourly intake

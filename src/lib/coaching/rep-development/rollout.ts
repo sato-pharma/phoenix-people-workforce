@@ -13,7 +13,7 @@
 
 export const REP_DEVELOPMENT_OPEN_TO_REPS: boolean = false;
 
-// THE FIELD COACHING REPORT ALONE IS OPEN TO THE REPS (owner, 13 Dec 2026, Salma Labib's voice note:
+// THE FIELD COACHING REPORT ALONE IS OPEN TO THE REPS (owner, 13 Dec 2026, OF-0006's voice note:
 // "the rep acknowledges it … visible to me, the line manager, the District Manager and the rep"). The
 // rep reads the reports shared with him, comments and acknowledges them. The Competency Survey and the
 // appraisal stay closed to him until REP_DEVELOPMENT_OPEN_TO_REPS is set — the service sends him

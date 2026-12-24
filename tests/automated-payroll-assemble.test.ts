@@ -166,7 +166,7 @@ export function runAutomatedPayrollAssembleTests() {
 
   // THE LOANS COLUMN IS THE PART-1 LOAN (owner, 2026-10-09). It was `const loans = 0` with the
   // money folded into Other Deductions, so the September 2026 sheet showed zeros down the whole
-  // Loans column while Mahmoud Ibrahim Ahmed Mohamed (A-1) 1,250.00 and Muhammad AlMinshawy
+  // Loans column while A-1 1,250.00 and B-148
   // (B-148) 725.01 sat under Other Deductions with nothing to explain them.
   //
   // otherDeductions = manual(70) + p1od EXCEPT the loan(200+300=500) + special(80)

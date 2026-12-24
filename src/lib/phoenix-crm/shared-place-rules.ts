@@ -266,7 +266,7 @@ export type SeatingReading = { lat: number; lon: number; accuracyMeters: number 
 
 /**
  * 🔴 A REP SEATS A CUSTOMER ONLY WHILE STANDING IN THAT BUILDING (owner, 3 Nov 2026, chose "Refuse at
- * seating", amending his own 2026-10-09 "no location"). Hadeer Abdelnaser Osman Hassan's Dr Farid Shawky
+ * seating", amending his own 2026-10-09 "no location"). B-95's Dr Farid Shawky
  * was seated in a look-alike building 3.9 km from the door they stood at, the far-visit rule then
  * refused every visit at the real door, and only the Super Admin could undo it.
  *

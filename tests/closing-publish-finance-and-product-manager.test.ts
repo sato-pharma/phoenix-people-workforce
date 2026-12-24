@@ -8,10 +8,10 @@ import { resolveTargetLineCode } from "../src/lib/sales/monthly-targets.ts";
  *
  * Owner, 2026-12-04, before publishing November Anti Infective: "make sure all anti infective district
  * managers, national sales manager and product managers are informed when I publish the closing", then
- * naming Khaled Bedair, Dr Anwar Gaweesh, Ahmed El Maraghy, Hossam Reda and himself. Two of the people he
+ * naming A-2, the CEO, B-185, A-9 and himself. Two of the people he
  * meant were not on the notice:
  *
- *  1. AHMED EL MARAGHY, the Finance Manager. He is NAMED on the Cc (NAMED_CC_HR_IDS), not added to
+ *  1. B-185, the Finance Manager. He is NAMED on the Cc (NAMED_CC_HR_IDS), not added to
  *     FIXED_CC_ROLES: that list is pinned to roles whose email link opens a closing page, and his does not.
  *  2. ANTI INFECTIVE'S SENIOR PRODUCT MANAGER signs in with the role "Employee", so a lookup by the
  *     Product/Group Product Manager ROLE alone never found her. The line's product manager is now also
@@ -74,7 +74,7 @@ export async function runClosingPublishFinanceAndProductManagerTests() {
       employee("T-CEO", "Chief Executive", "CEO"),
       employee("T-MM", "Marketing Head", "Marketing Manager"),
       employee("T-SFE", "SFE Head", "SFE Manager"),
-      employee("B-155", "Ahmed Sharaf", "Product Manager"),
+      employee("B-155", "Abdelnaser Sharaf", "Product Manager"),
       employee("B-185", "Finance Head", "Finance and Admin Manager"),
       employee("B-10", "Owner", "HR Manager"),
       employee("T-SPM", "Senior Product Lead", "Senior Product Manager"),
@@ -96,9 +96,9 @@ export async function runClosingPublishFinanceAndProductManagerTests() {
   assert.deepEqual(result.warnings, [], "a clean line resolves with no warnings");
 
   // ── 1. The Finance Manager is on the Cc, once, by name ─────────────────────────────────────────
-  assert.ok(cc.includes("B-185"), "the Finance Manager (Ahmed El Maraghy) is Cc'd on every line's publish");
+  assert.ok(cc.includes("B-185"), "the Finance Manager (Abdelnaser El Marina) is Cc'd on every line's publish");
   assert.equal(cc.filter((hrId) => hrId === "B-185").length, 1, "and only once");
-  assert.ok(cc.includes("B-155"), "Ahmed Sharaf stays a named Cc");
+  assert.ok(cc.includes("B-155"), "Abdelnaser Sharaf stays a named Cc");
 
   // ── 2. The line's product manager by title reaches the Cc AND the in-app/Telegram team ─────────
   assert.ok(cc.includes("T-SPM"), 'a "Senior Product Manager" on the line who signs in as "Employee" is Cc\'d');

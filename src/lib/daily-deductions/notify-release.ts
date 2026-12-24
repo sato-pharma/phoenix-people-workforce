@@ -2,7 +2,7 @@
  * THE EMPLOYEE IS TOLD WHEN A DAILY DEDUCTION IS RELEASED — the notice the Release button never sent.
  *
  * Owner, 2026-10-12: *"i released a deduction the employee not recieve an email"*. He released one
- * line on production at 14:13 Cairo that day — Nahed Tarek, 11 October, `no_records_activity`,
+ * line on production at 14:13 Cairo that day — A-10, 11 October, `no_records_activity`,
  * 1,032.26 EGP — and `notification_outbox` holds nothing for her at all. The monthly Deductions page
  * has told the employee since 2026-09-22 (`src/lib/deductions/notify-deduction.ts`, last fired 9
  * October); the DAILY page's own release path wrote the snapshot and the audit log and notified

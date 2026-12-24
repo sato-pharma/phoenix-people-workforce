@@ -10,7 +10,7 @@ import type { RepsListContact } from "@/lib/crm/reps-list";
 import { ACTIVITY_LABEL, UNVISITED_STATUSES, activityStatusesFor, type RepsListActivity, type RepsListActivityStatus } from "@/lib/crm/reps-list-activity";
 import { regionManagerTitle } from "@/lib/phoenix-crm/region-manager-groups";
 
-/** A group's heading: "Delta (2) · Sahar El Gallad", or the region alone when the manager is not known. */
+/** A group's heading: "Delta (2) · PD-0028", or the region alone when the manager is not known. */
 export function teamHeading(team: TeamOfRep): string {
   return team.managerName ? regionManagerTitle(team.regionName, team.managerName) : team.regionName;
 }

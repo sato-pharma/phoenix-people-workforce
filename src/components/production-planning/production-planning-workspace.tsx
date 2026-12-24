@@ -10,8 +10,8 @@
  *
  * ── DUAL-SURFACE, and that is not a convenience ──────────────────────────────────────────────────
  *
- * Dr. Sahar Khalil, the Toll Manufacturing Manager and this module's main user, holds the `Manager` app role, and
- * Reham Elwiy holds `Employee`. Both are portal-shell roles (src/lib/auth/portal-shell-roles.ts),
+ * AB, the Toll Manufacturing Manager and this module's main user, holds the `Manager` app role, and
+ * OF-0004 holds `Employee`. Both are portal-shell roles (src/lib/auth/portal-shell-roles.ts),
  * and `app/(admin)/layout.tsx` redirects a portal-mode viewer to /employee-portals BEFORE any page
  * in that group runs. An admin-only module would therefore redirect its own main user straight back
  * out of it. So there are two thin page shells over this single component, the Visual Aids shape.
@@ -62,7 +62,7 @@
  *
  * ── READ-ONLY IS A REAL STATE ───────────────────────────────────────────────────────────────────
  *
- * Mr. Ahmed Al Maraghi and Reham Elwiy are read-only ("read only, read only", the owner's words).
+ * Mr. B-185 and OF-0004 are read-only ("read only, read only", the owner's words).
  * `canWrite` hides every form and disables every control rather than letting a save fail at the
  * API — a 403 the reader cannot act on is worse than a control that was never offered.
  *
@@ -386,7 +386,7 @@ const ProductionPlanningLanguageContext = createContext<{
 const LANGUAGE_STORAGE_KEY = "phoenix.production-planning.language";
 
 /**
- * 🔴 THE PRODUCT IS REMEMBERED, AND SHOWN ON EVERY TAB (owner, 2026-11-24, the audit for Dr. Sahar).
+ * 🔴 THE PRODUCT IS REMEMBERED, AND SHOWN ON EVERY TAB (owner, 2026-11-24, the audit for AB).
  *
  * The page always opened on the first product (Carvipradin, which she never works on) and the only
  * product picker was on the Planner tab — so the Stock tab listed whichever product the Planner had
@@ -2115,7 +2115,7 @@ export function StockTab({
 
 /**
  * Every stock entry of the selected product, newest first, with a reverse button on each entry the
- * service will accept and the reason on each it will not (owner, 2026-11-24 — Dr. Sahar asked how a
+ * service will accept and the reason on each it will not (owner, 2026-11-24 — AB asked how a
  * wrong entry could be put right without a database write). Desktop table, phone cards.
  */
 const STOCK_HISTORY_FIRST = 30;

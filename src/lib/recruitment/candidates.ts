@@ -856,8 +856,8 @@ export async function listCandidates(
   // `manager_notified_*` on the candidate row is the pre-2026-08-30 single-manager record: it holds
   // whoever was sent the CV LAST and the next send overwrites it. `ats_candidate_manager_sends` is
   // the fan-out that replaced it. Reading either ALONE has a window where it is wrong, and
-  // production has carried rows where they disagreed outright — a CV sent to Saad Salama on 31 Aug
-  // 2026 with both candidate columns NULL, and one re-sent to Dr Anwar Gaweesh on 1 Sep whose row
+  // production has carried rows where they disagreed outright — a CV sent to B-119 on 31 Aug
+  // 2026 with both candidate columns NULL, and one re-sent to the CEO on 1 Sep whose row
   // still named the earlier manager.
   //
   // IT LIVES HERE, not in one page's loader, and that is the point. The screening queue got this
@@ -2424,8 +2424,7 @@ export async function sendCandidatesToManager(
   // `hired` is the one status a send does not overwrite. Sending a hired candidate's CV on to
   // another manager is a reference request, not a re-entry into the pipeline, and it must not take
   // the person back out of the hired count.
-  // The note names the position as well as the person when there is one, because "Sent to Ahmed
-  // Mohamed Nagy" is ambiguous where one manager holds five open seats — which is the ordinary case
+  // The note names the position as well as the person when there is one, because "Sent to PD-0006" is ambiguous where one manager holds five open seats — which is the ordinary case
   // here, not the edge one.
   const positionLabel = sentForPosition ? positionFolderLabel(sentForPosition) : "";
   const note = positionLabel ? `Sent to ${manager.name} for ${positionLabel}.` : `Sent to ${manager.name}.`;

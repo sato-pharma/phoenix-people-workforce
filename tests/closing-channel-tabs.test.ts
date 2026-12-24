@@ -264,7 +264,7 @@ export async function runClosingChannelTabsTests() {
   const buffer = await buildMonthlyClosingWorkbook(master, buildComparison(), undefined, {
     channels: { directCells: DIRECT_CELLS, retail },
     storeSplitRows: [
-      directDetailRow("PH-001", "El Nile Pharmacy", "D1", 20, 7_000),
+      directDetailRow("PH-001", "El Nader Pharmacy", "D1", 20, 7_000),
       directDetailRow("PH-002", "Zamzam Hospital", "UE", 10, 5_000),
     ],
   });

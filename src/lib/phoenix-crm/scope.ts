@@ -112,7 +112,7 @@ export function seatHeldBy(seat: OrgSeat, hrId: string | null | undefined): OrgS
 export function buildOrgIndex(seats: ReadonlyArray<OrgSeat>): OrgIndex {
   // au_v_org_tree has ONE ROW PER OCCUPANT: a handover seat arrives as two rows with the same seat id.
   // Collapsing them on the seat id kept only the last, and the other person vanished from every
-  // territory read (2026-10-26: Hana Abdelaziz, serving notice, behind Aya Mamdouh on one Pedia seat).
+  // territory read (2026-10-26: B-110, serving notice, behind PD-0029 on one Pedia seat).
   const occupantsOf = new Map<string, string[]>();
   for (const seat of seats) {
     const person = personKey(seat.occupantHrId);
@@ -395,7 +395,7 @@ export function resolveVisitParticipants(input: {
       return { ok: false, error: "A visit with a product manager is entered by the territory's rep." };
     }
     // 🔴 A rep who has since left is still the seat's rep for a double or chain visit (owner, 11 Nov 2026:
-    // "make it show the visits with Omayma and highlight that she resigned"). The visit happened with her;
+    // "make it show the visits with PD-0039 and highlight that she resigned"). The visit happened with her;
     // the Visit Report marks the leaver with the date instead (departure-rules.ts `leftLabel`).
     rep = territory.occupantHrId;
     // 🔴 ON A SEAT TWO PEOPLE HOLD THE MANAGER SAYS WHICH REP HE WENT WITH. `occupantHrId` is only the last

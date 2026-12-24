@@ -1,4 +1,4 @@
-// THE FIELD COACHING REPORT'S ACKNOWLEDGEMENTS, IN ORDER (owner, 13 Dec 2026, Salma Labib's voice note:
+// THE FIELD COACHING REPORT'S ACKNOWLEDGEMENTS, IN ORDER (owner, 13 Dec 2026, OF-0006's voice note:
 // "he submits it, the rep acknowledges it, I acknowledge it, and the second line acknowledges it — it
 // passes by all of us"):
 //
@@ -109,7 +109,7 @@ export function maySecondLineAcknowledge(facts: CoachingChainFacts, isSecondLine
 }
 
 // ─── Step 1: what a report holds before the District Manager may share it ─────
-// (owner, 13 Dec 2026, part A — Salma Labib: the report is a coaching tool, never a form filled in to
+// (owner, 13 Dec 2026, part A — OF-0006: the report is a coaching tool, never a form filled in to
 // unblock a weekly plan.) Sharing is what clears his plan, so sharing is where the report must be
 // whole: every skill rated 1 to 4 or marked N/O on purpose, a low score explained, the strengths, one
 // to three priorities, at least one complete agreed action, the next visit, and every action agreed

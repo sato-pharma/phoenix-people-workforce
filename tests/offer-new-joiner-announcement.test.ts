@@ -72,8 +72,8 @@ export function runNewJoinerAnnouncementTests() {
   );
 
   // ── 1b. Plus the new joiner's OWN managers up the line — never the rest of the line ─────────
-  // His example (18 Nov 2026): a Cairo Pedia rep → his DM, … and Ali Mohamed Ali, the Pedia National
-  // Sales Manager; "if Anti Infective the same but not Ali"; "never the whole Pedia line".
+  // His example (18 Nov 2026): a Cairo Pedia rep → his DM, … and A-12, the Pedia National
+  // Sales Manager; "if Anti Infective the same but not A-12"; "never the whole Pedia line".
   const lineRows: NewJoinerDirectoryRow[] = [
     ...rows,
     person({ hrId: "A-12", jobTitle: "National Sales Manager", lineId: 2, managerHrId: "AA" }),

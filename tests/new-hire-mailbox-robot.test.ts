@@ -107,7 +107,7 @@ const TODAY = "2026-10-02";
 
 function employee(overrides: Partial<ProvisionEmployeeFacts> = {}): ProvisionEmployeeFacts {
   return {
-    displayName: "Mariam Hassan Ali",
+    displayName: "Mariam Hoseiny Ali",
     hireDate: "2026-10-05",
     hrId: "B-501",
     isActiveEmployee: true,
@@ -117,7 +117,7 @@ function employee(overrides: Partial<ProvisionEmployeeFacts> = {}): ProvisionEmp
 }
 
 function task(overrides: Partial<ProvisionTaskFacts> = {}): ProvisionTaskFacts {
-  return { emailAddress: "mariam.hassan@satopharma.com", status: "pending", ...overrides };
+  return { emailAddress: "mariam.hoseiny@satopharma.com", status: "pending", ...overrides };
 }
 
 function verdict(overrides: Partial<ProvisionSafetyInput> = {}) {
@@ -158,14 +158,14 @@ function runExistenceReadingCases(): void {
   // el.sayed@satopharma.com returns adel.sayed@satopharma.com — ONE row, a different employee. The
   // old count-based reader called that EXISTS and refused a real new hire for ever.
   assert.deepEqual(
-    readExistenceFromRows([row("adel.sayed@satopharma.com")], "el.sayed@satopharma.com"),
+    readExistenceFromRows([row("abdelazim.sayed@satopharma.com")], "el.sayed@satopharma.com"),
     { exists: false },
     "a row that merely CONTAINS the address is not that address",
   );
   // And the same relation in reverse must not hide a mailbox that really is there.
   assert.deepEqual(
     readExistenceFromRows(
-      [row("adel.sayed@satopharma.com"), row("el.sayed@satopharma.com")],
+      [row("abdelazim.sayed@satopharma.com"), row("el.sayed@satopharma.com")],
       "el.sayed@satopharma.com",
     ),
     { exists: true, status: "active" },
@@ -176,7 +176,7 @@ function runExistenceReadingCases(): void {
   // no password, is absent from the "Active mailboxes" figure and has no Reset password button —
   // which is how two real mailboxes were created and then reported as never created at all.
   assert.deepEqual(
-    readExistenceFromRows([row("ahmed.mohamed@satopharma.com", "pending")], "ahmed.mohamed@satopharma.com"),
+    readExistenceFromRows([row("abdelnaser.merna@satopharma.com", "pending")], "abdelnaser.merna@satopharma.com"),
     { exists: true, status: "pending" },
   );
 
@@ -655,7 +655,7 @@ function runRowIdentityCases(): void {
     "one row carrying the address is safe to act on",
   );
 
-  const substring = rowIdentityRefusal([row("adel.sayed@satopharma.com")], "el.sayed@satopharma.com");
+  const substring = rowIdentityRefusal([row("abdelazim.sayed@satopharma.com")], "el.sayed@satopharma.com");
   assert.ok(substring, "a substring hit must refuse — it is somebody else's mailbox");
   assert.match(substring ?? "", /no row CARRIES that address/);
   assert.match(substring ?? "", /Nothing was clicked/);
@@ -675,14 +675,14 @@ function runRowIdentityCases(): void {
     dialogNamesAddress("One-time password for el.sayed@satopharma.com", "el.sayed@satopharma.com"), true,
   );
   assert.equal(
-    dialogNamesAddress("One-time password for adel.sayed@satopharma.com", "el.sayed@satopharma.com"), false,
-    "a dialog naming adel.sayed must NOT confirm a reset of el.sayed",
+    dialogNamesAddress("One-time password for abdelazim.sayed@satopharma.com", "el.sayed@satopharma.com"), false,
+    "a dialog naming abdelazim.sayed must NOT confirm a reset of el.sayed",
   );
   assert.equal(
     dialogNamesAddress("Account: el.sayed", "el.sayed@satopharma.com"), true,
     "the local part on its own still names the mailbox",
   );
-  assert.equal(dialogNamesAddress("Account: adel.sayed", "el.sayed@satopharma.com"), false);
+  assert.equal(dialogNamesAddress("Account: abdelazim.sayed", "el.sayed@satopharma.com"), false);
   assert.equal(dialogNamesAddress("", "el.sayed@satopharma.com"), false);
   assert.equal(dialogNamesAddress("anything", ""), false);
 
@@ -705,17 +705,17 @@ function runRowIdentityCases(): void {
   // only ever break a token apart, so the near-miss pair stays refused even when glued.
   assert.equal(
     dialogNamesAddress(
-      "Email account:adel.sayed@satopharma.comOne-time password: XXXX",
+      "Email account:abdelazim.sayed@satopharma.comOne-time password: XXXX",
       "el.sayed@satopharma.com",
     ),
     false,
-    "a glued dialog for adel.sayed must still NOT confirm a reset of el.sayed",
+    "a glued dialog for abdelazim.sayed must still NOT confirm a reset of el.sayed",
   );
   // The same dialog, read for the mailbox it really belongs to, does match.
   assert.equal(
     dialogNamesAddress(
-      "Email account:adel.sayed@satopharma.comOne-time password: XXXX",
-      "adel.sayed@satopharma.com",
+      "Email account:abdelazim.sayed@satopharma.comOne-time password: XXXX",
+      "abdelazim.sayed@satopharma.com",
     ),
     true,
   );
@@ -729,22 +729,22 @@ function runRowReaderCases(): void {
   }) as unknown as Element;
 
   // The real shape: the display name runs straight into the address in the row's text, so reading
-  // from that text yields "Abd-Elnaimahmed.mohamed@satopharma.com" — an address belonging to nobody.
+  // from that text yields "Abdelnaser Merna Abd-Eisaabdelnaser.merna@satopharma.com" — an address belonging to nobody.
   const rows = readMailboxRowCells([
     makeRow(
-      ["Ahmed Mohamed Abd-Elnaim", "ahmed.mohamed@satopharma.com", "-", "Pending"],
-      "Ahmed Mohamed Abd-Elnaimahmed.mohamed@satopharma.com- Pending",
+      ["Abdelnaser Merna Abd-Eisa", "abdelnaser.merna@satopharma.com", "-", "Pending"],
+      "Abdelnaser Merna Abd-Eisaabdelnaser.merna@satopharma.com- Pending",
     ),
     makeRow(
-      ["Adel.Srour", "adel.srour@satopharma.com", "Add", "Active"],
-      "Adel.Srouradel.srour@satopharma.comAdd Active",
+      ["Abdelazim.Saiid", "abdelazim.saiid@satopharma.com", "Add", "Active"],
+      "Abdelazim.Saiidabdelazim.saiid@satopharma.comAdd Active",
     ),
     makeRow(["no address here", "neither"], "no address here neither"),
   ]);
 
   assert.deepEqual(rows, [
-    { address: "ahmed.mohamed@satopharma.com", status: "pending" },
-    { address: "adel.srour@satopharma.com", status: "active" },
+    { address: "abdelnaser.merna@satopharma.com", status: "pending" },
+    { address: "abdelazim.saiid@satopharma.com", status: "active" },
   ], "one row per address cell, with its status, and rows carrying no address dropped");
 }
 
@@ -788,7 +788,7 @@ function runCredentialReadCases(): void {
   // 🔴 THE HEADLINE ASSERTION. Reading the whole BODY put the account list behind the modal into
   // play — a column of addresses, several LONGER than the one being reset. None may ever win.
   const withList = pickOneTimePassword(
-    [dialog, "asmaa.zaghloul@satopharma.com", "ahmed.mohamed@satopharma.com", "merna.magdy@satopharma.com"].join("\n"),
+    [dialog, "asmaa.zaghloul@satopharma.com", "abdelnaser.merna@satopharma.com", "merna.magdy@satopharma.com"].join("\n"),
     address,
   );
   assert.ok("password" in withList, "the account list behind the modal must not defeat the read");
@@ -1056,7 +1056,7 @@ function runCorrectedRefusalCases(): void {
  * 🔴 THE EXPECTED "ALREADY EXISTS" SKIP IS LOGGED AT INFO, NOT ERROR — the #5453 pattern.
  *
  * In production the daily sweep re-attempted the same three mailboxes (Elsayed Rady, Ahmed Mohamed,
- * Esraa Ibrahim) every morning, each already in Turbify, and each threw from `createMailbox`. That
+ * CN-0009) every morning, each already in Turbify, and each threw from `createMailbox`. That
  * threw straight to `logError("…could not finish a mailbox", event=new_hire_robot_failed)`, which
  * persists a row to `app_error_events` on EVERY sweep — so three already-known, already-surfaced
  * mailboxes wrote nine ERROR rows a day and buried genuinely-new failures. The robot was working
@@ -1130,7 +1130,7 @@ async function runAlreadyExistsLogLevelCases(): Promise<void> {
   // ── the already-exists throw: INFO, searchable, and NOT persisted as an error ────────────────
   const exists = await runCapturing(
     new TurbifyJoinerStepError(
-      "mariam.hassan@satopharma.com already exists in Turbify as PENDING, so the robot did not "
+      "mariam.hoseiny@satopharma.com already exists in Turbify as PENDING, so the robot did not "
       + "create it again.",
       { alreadyExists: true },
     ),
@@ -1176,8 +1176,8 @@ async function runAlreadyExistsLogLevelCases(): Promise<void> {
  * 🔴 AN EXISTING MAILBOX TAKES NO CREATE SLOT — a queue headed by three existing mailboxes still
  * reaches the fourth hire on the same run.
  *
- * In production on 10 and 11 Nov 2026 the sweep looked up Esraa Ibrahim Saad, Ahmed Abd-Elnaim and
- * Norhan Samir Selim Ramla, found each already in Turbify, and stopped: the cap was a `slice(0, 3)`
+ * In production on 10 and 11 Nov 2026 the sweep looked up CN-0009, AI-0026 and
+ * PD-0021, found each already in Turbify, and stopped: the cap was a `slice(0, 3)`
  * over a stable order, so those three used the whole run every morning and the seven hires behind
  * them were never tried. This drives the real runner with a fake console in which the first three
  * addresses exist, and reads which hires the console was asked about.
@@ -1615,14 +1615,14 @@ export async function runNewHireMailboxRobotTests(): Promise<void> {
   // ── the happy path, so every refusal below is attributable to the one thing it changed ───────
   const ok = verdict();
   assert.equal(ok.allowed, true);
-  assert.equal(ok.allowed === true ? ok.address : "", "mariam.hassan@satopharma.com");
+  assert.equal(ok.allowed === true ? ok.address : "", "mariam.hoseiny@satopharma.com");
 
   // 🔴 THE HEADLINE ASSERTION. An address anybody else holds or claims is NEVER created — this is
   // what stops one employee's mail being delivered to another.
-  const taken = verdict({ addressHeldBy: "Mariam Hassan Mohamed" });
+  const taken = verdict({ addressHeldBy: "Mariam Hoseiny Merna" });
   assert.equal(taken.allowed, false, "an address held by somebody else must never be created");
   assert.equal(taken.allowed === false ? taken.refusal : "", "address_taken");
-  assert.match(taken.allowed === false ? taken.detail : "", /Mariam Hassan Mohamed/);
+  assert.match(taken.allowed === false ? taken.detail : "", /Mariam Hoseiny Merna/);
 
   // A person who has left is never handed a live mailbox, however stale the queue row.
   const gone = verdict({ employee: employee({ isActiveEmployee: false }) });
@@ -1630,12 +1630,12 @@ export async function runNewHireMailboxRobotTests(): Promise<void> {
   assert.equal(gone.allowed === false ? gone.refusal : "", "not_an_active_employee");
 
   // A second company mailbox would split their mail in two, silently. A person decides.
-  const hasOne = verdict({ employee: employee({ workEmail: "m.hassan@satopharma.com" }) });
+  const hasOne = verdict({ employee: employee({ workEmail: "m.hoseiny@satopharma.com" }) });
   assert.equal(hasOne.allowed, false);
   assert.equal(hasOne.allowed === false ? hasOne.refusal : "", "work_email_already_set");
 
   // A personal address on the record is NOT a company mailbox, so it must not block provisioning.
-  const personal = verdict({ employee: employee({ workEmail: "mariam.hassan@gmail.com" }) });
+  const personal = verdict({ employee: employee({ workEmail: "mariam.hoseiny@gmail.com" }) });
   assert.equal(personal.allowed, true, "a personal address on file must not block the company mailbox");
 
   // The robot never provisions off its own initiative, and finished/declined work is a quiet skip.
@@ -1877,15 +1877,15 @@ export async function runNewHireMailboxRobotTests(): Promise<void> {
 
   const driver = createDryRunJoinerDriver();
   await driver.signIn();
-  const made = await driver.createMailbox({ displayName: "Mariam Hassan Ali", local: "mariam.hassan" });
-  assert.equal(made.address, "mariam.hassan@satopharma.com");
+  const made = await driver.createMailbox({ displayName: "Mariam Hoseiny Ali", local: "mariam.hoseiny" });
+  assert.equal(made.address, "mariam.hoseiny@satopharma.com");
   await driver.setMailboxPassword({ address: made.address, newPassword: "x", oneTimePassword: made.oneTimePassword });
   const minted = await driver.generateAppPassword({ address: made.address, password: "x" });
   await driver.close();
   assert.equal(
     driver.calls.join(" > "),
-    "signIn > createMailbox:mariam.hassan > setMailboxPassword:mariam.hassan@satopharma.com "
-    + "> generateAppPassword:mariam.hassan@satopharma.com > close",
+    "signIn > createMailbox:mariam.hoseiny > setMailboxPassword:mariam.hoseiny@satopharma.com "
+    + "> generateAppPassword:mariam.hoseiny@satopharma.com > close",
   );
   // A dry run invents nothing that could be mistaken for a real credential.
   assert.match(made.oneTimePassword, /^DRY-RUN/);

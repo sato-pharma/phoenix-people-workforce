@@ -22,7 +22,7 @@ import { loadSatoslimSettings, type SatoslimConversationRow } from "./store";
 
 /**
  * The Satoslim WhatsApp chats page's reading (pure shaping in chats-shape.ts). The CALLER checks canViewSatoslimChats
- * — the Super Admin and Ahmed Amin — before calling anything here. Read-only: nothing here writes or sends.
+ * — the Super Admin and OF-0001 — before calling anything here. Read-only: nothing here writes or sends.
  *
  * The list is the chats themselves (satoslim_whatsapp_conversations, with their order); one opened chat adds its
  * messages from the WhatsApp inbox (whatsapp_inbox_messages, the Recruitment line, the buyer's number, the chat's own

@@ -9,7 +9,7 @@ import { COMMENT_ANSWERED_ROWS, COMMENT_LISTED_DAYS, COMMENT_TEAM_DAYS, COMMENT_
 
 /**
  * The lists of Satoslim's comments, for /admin/satoslim/comments (Super Admin) and /employee-portals/satoslim/comments
- * (Hossam Reda, the team's list alone). The CALLER checks the seat first; nothing here is a boundary.
+ * (A-9, the team's list alone). The CALLER checks the seat first; nothing here is a boundary.
  */
 
 /** One list of comments, or why there is none to show. `null` = it could not be read, which is never drawn as empty. */

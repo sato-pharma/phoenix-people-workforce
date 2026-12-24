@@ -23,7 +23,7 @@ export { isReadTimeout } from "@/lib/phoenix-crm/read-retry";
  *                  for it is the customer's LIST, exactly as the rep's own row counts it, and a pharmacy is a
  *                  third list that is never added to either.
  *   `rep`        — a visit a REP logged himself, on his own day (owner, 2026-10-21: "make everyone's visits appear
- *                  in details in the private calendar and the Phoenix CRM calendar exactly as Mina Farouk"). The
+ *                  in details in the private calendar and the Phoenix CRM calendar exactly as B-116"). The
  *                  same record, read from the same countable view, so a rep's day and a manager's are one shape;
  *                  "AM / PM" is the customer's list, as on a ride-along. `managerHrId` then holds the REP — the
  *                  person whose day it is — whatever the field is called.

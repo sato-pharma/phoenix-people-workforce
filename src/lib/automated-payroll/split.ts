@@ -178,7 +178,7 @@ export type FreezeFirstPartInput = {
   /**
    * Full master Base — the Basic anchor for the min(Basic, effNet) two_parts
    * split, for every lifecycle. A leaver already used the full base (owner
-   * Rule 2); a joiner must too (bug fixed 2026-07-26, Ahmed Nagy PD-0006
+   * Rule 2); a joiner must too (bug fixed 2026-07-26, PD-0006
    * case): anchoring on the PRORATED mid-month base instead scaled 70% down
    * twice — once from the anchor, once from effNet already being prorated —
    * so a joiner whose prorated net fell below 70% of their real monthly base
@@ -212,7 +212,7 @@ export type FreezeFirstPartInput = {
    * into the `leaverDeduction` shortfall-netting below instead of subtracted
    * here directly, because at this point in the function a two-part leaver's
    * eventual Second Part isn't known yet — it might still be large enough to
-   * absorb medical insurance normally, or (Amany/Eman's case) the whole
+   * absorb medical insurance normally, or (the B-111 and B-104 case) the whole
    * settlement collapses into First Part, leaving no Second Part to net
    * against and no next month to carry an unrecovered residual to.
    */

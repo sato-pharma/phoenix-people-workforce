@@ -20,9 +20,9 @@ import { cairoToday, monthStart, shiftDay } from "./summary-shape";
  * The Satoslim daily email, 08:30 Cairo, about yesterday (owner, 6 Dec 2026, his pick "09:00, yesterday's orders";
  * moved to 08:30 on 10 Dec 2026: "make the email be sent at 8:30 a.m.").
  *
- * To the CEO, copied to the Finance and Admin Manager, the Marketing Manager, Ahmed Amin and the HR Manager (the
- * owner) — the three people he named on 6 Dec 2026, and the two he added on 10 Dec 2026 ("put Ahmed Amin in the CC
- * and Omar.Anwar in the CC").
+ * To the CEO, copied to the Finance and Admin Manager, the Marketing Manager, OF-0001 and the HR Manager (the
+ * owner) — the three people he named on 6 Dec 2026, and the two he added on 10 Dec 2026 ("put OF-0001 in the CC
+ * and the owner in the CC").
  * They are held here by HR ID and their work emails are read live, so an address change reaches the email
  * without a code change. The wording is editable in /admin/email-templates under "Satoslim Daily Report".
  *

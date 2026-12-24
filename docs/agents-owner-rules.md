@@ -7851,7 +7851,7 @@ decision out of the window it was given in.
 
 ## Every double visitor reads the visits he was on — owner, 2026-10-07
 
-> "nada abdullah yesterday submitted double visits with ahmed sharaf those visists are not appearing
+> "[B-91] yesterday submitted double visits with [B-155] those visists are not appearing
 > in his data also check all double visists are appearing to the double visitor"
 
 Both halves of that message are answered here: why one rider could see nothing, and what the sweep
@@ -9162,7 +9162,7 @@ error inside the test, and the two caption breaks each fired their own assertion
 
 His words, across two messages the same afternoon:
 
-1. **"only stores split in kafr el sheikh 2 count her to dina fadel"**
+1. **"only stores split in kafr el sheikh 2 count her to [B-12]"**
 2. **"doinot count kafr el sheikh 2 store splitting to ragaa the rep count it to din a fadel the manager only"**
 3. **"i want this change to be starting from july 2026 counted to her"** — after reading the October
    shape back, the same afternoon.
@@ -9571,7 +9571,7 @@ the snapshot's wait, and never re-add a hover or touch prefetch to make a page "
 
 > "in pedia organogram hide sharkia 1 and 2 we wiull potpond hiring now in them so hide from organogram
 > and in salaes for sahar el galad count what should be countet to her and move the sharkia 1 and 2 to be
-> counted in hany saad totales"
+> counted in [PD-0001] totales"
 
 Asked which month it starts, he chose **October 2026**. July, August and September stay as published.
 
@@ -9626,7 +9626,7 @@ serves the merged revision.
 **To resume hiring.** Take the seats out of `REP_SEATS_HELD_OFF_THE_ORGANOGRAM` in `src/lib/org/sales-only-seats.ts` and write a dated pair back onto
 `SEAT-PED-DM-D2`. **If PD-0001 leaves,** a new Regional Manager does not inherit the seat by himself: occupy it.
 
-**Pinned by** `tests/pedia-sharkia-hany-saad-hold.test.ts`.
+**Pinned by** `tests/pedia-sharkia-regional-hold.test.ts`.
 
 ## The visit retry — owner, 3 Nov 2026
 

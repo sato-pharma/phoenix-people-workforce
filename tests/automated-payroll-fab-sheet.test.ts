@@ -153,7 +153,7 @@ export async function runAutomatedPayrollFabSheetTests() {
   const noAccountRow = buildAssembledRow({ hrId: "B-5", bankAccount: "", firstPart: 9000, secondPart: 9000 });
   const zeroSecondPartRow = buildAssembledRow({ hrId: "B-6", firstPart: 15000, secondPart: 0 });
   const lowercaseFabRow = buildAssembledRow({ hrId: "B-7", bankName: "fab", firstPart: 4000, secondPart: 4000 });
-  const normalRow = buildAssembledRow({ hrId: "B-8", fullName: "Amany Wasiem", firstPart: 5500, secondPart: 6200 });
+  const normalRow = buildAssembledRow({ hrId: "B-8", fullName: "Abdelhamid Wagdy", firstPart: 5500, secondPart: 6200 });
 
   const allRows = [heldRow, nonFabRow, nullBankRow, noAccountRow, zeroSecondPartRow, lowercaseFabRow, normalRow];
 
@@ -161,7 +161,7 @@ export async function runAutomatedPayrollFabSheetTests() {
   assert.equal(part1Rows.length, 3, "held / non-FAB / no-account rows must be excluded from Part 1 too");
   const part1HrNames = part1Rows.map((r) => r.fullName);
   assert.ok(part1HrNames.includes("Jane Doe")); // lowercaseFabRow's default fullName
-  assert.ok(part1HrNames.includes("Amany Wasiem"));
+  assert.ok(part1HrNames.includes("Abdelhamid Wagdy"));
   const zeroInPart1 = part1Rows.find((r) => r.salary === 15000);
   assert.ok(zeroInPart1, "a row with Part-1 amount > 0 stays in Part 1 even if its Part-2 amount is 0");
 
@@ -195,7 +195,7 @@ export async function runAutomatedPayrollFabSheetTests() {
 
   // ---- buildFabSheetWorkbook: exact schema, exact constants, exact values ----
   const buffer = await buildFabSheetWorkbook({
-    rows: [{ fullName: "Amany Wasiem Gamel Soliman", bankAccount: "009302940001", salary: 9800 }],
+    rows: [{ fullName: "Abdelhamid Wagdy Gamel Soliman", bankAccount: "009302940001", salary: 9800 }],
     valueDate: new Date(Date.UTC(2026, 6, 25)),
   });
   const cells = await readCells(buffer);
@@ -213,7 +213,7 @@ export async function runAutomatedPayrollFabSheetTests() {
   const [companyAccount, title, fullName, salary, currency, employeeAccount, bankLabel, , trnsDesc] = cells[1];
   assert.equal(companyAccount, FAB_COMPANY_ACCOUNT_NUMBER);
   assert.equal(title, FAB_TITLE);
-  assert.equal(fullName, "AMANY WASIEM GAMEL SOLIMAN", "Full_Name must be uppercased");
+  assert.equal(fullName, "ABDELHAMID WAGDY GAMEL SOLIMAN", "Full_Name must be uppercased");
   assert.equal(Number(salary), 9800);
   assert.equal(currency, FAB_CURRENCY);
   assert.equal(employeeAccount, "009302940001", "the account number's leading zeros must survive");

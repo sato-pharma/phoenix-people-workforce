@@ -50,7 +50,7 @@ function request(id: string, estimatedCost: number, customerName = `Customer ${i
     payDate: "2026-11-20",
     requestCode: `MKT-REQ-${id}`,
     requesterHrId: "B-154",
-    requesterName: "Nermeen Salah",
+    requesterName: "Nabil Shaaban",
     requestType: "Deal",
     status: "pending_approval",
   };
@@ -65,7 +65,7 @@ function rows(includeCarriedOver: boolean) {
       step("c", { decisionAt: "2026-11-10T08:00:00.000Z", decisionByHrId: "AA", status: "approved" }),
       step("old", { decisionAt: "2026-11-02T08:00:00.000Z", decisionByHrId: "AA", status: "approved" }),
     ],
-    deciders: new Map([["aa", { isCeo: true, name: "Dr Anwar Gaweesh" }]]),
+    deciders: new Map([["aa", { isCeo: true, name: "Dr Atta Gehad" }]]),
     includeCarriedOver,
     period: ceoApprovalsWindow(RANGE),
     requestsById: new Map(
@@ -78,7 +78,7 @@ function rows(includeCarriedOver: boolean) {
 
 function input(includeCarriedOver: boolean, picked: CeoApprovalsExportInput["picked"]): CeoApprovalsExportInput {
   return {
-    exportedByName: "Hossam Reda",
+    exportedByName: "Hamed Rowaida",
     generatedAtIso: "2026-11-15T10:00:00.000Z",
     picked,
     report: { includeCarriedOver, range: RANGE, rows: rows(includeCarriedOver) },

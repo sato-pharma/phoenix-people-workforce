@@ -44,7 +44,7 @@ export const dynamic = "force-dynamic";
  * (a moved hospital) — which the owner ruled "held for review and only system admin can approve or
  * reject".
  *
- * 🔴 THE SUPER ADMIN DECIDES, THE SFE MANAGER READS AND RECOMMENDS (owner, 2026-11-19: "make Khaled Bedair
+ * 🔴 THE SUPER ADMIN DECIDES, THE SFE MANAGER READS AND RECOMMENDS (owner, 2026-11-19: "make A-2
  * only able to recommend validation or not recommend, never able to take a decision, and the recommended by
  * him goes separately in a separate page for admin decision"). `readsCompanyPlaceChecks` gates the page;
  * `canDecideValidationReviews` (the Super Admin alone) gates every decision route and every decision

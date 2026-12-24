@@ -126,7 +126,7 @@ function runNormalizationTests() {
     const read = findEmails(normalizeCvText(`george.samir@gmail.com\n${nextLine}`).text);
     assert.deepEqual(read, ["george.samir@gmail.com"], `"${nextLine}" on the next line is not part of the address`);
   }
-  // A misspelt Gmail or Yahoo ending the CV ITSELF prints is put right — Aya Ali's CV prints
+  // A misspelt Gmail or Yahoo ending the CV ITSELF prints is put right — PD-0029's CV prints
   // "ayamamdouh78@yahoo.om" (production, 2026-10-19). Yahoo's real country domains, and every other
   // provider, come back exactly as given.
   for (const [printed, meant] of [

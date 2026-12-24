@@ -14,12 +14,12 @@ import { formatEgp } from "@/lib/satoslim-orders/whatsapp/rules";
 import { cn } from "@/lib/utils";
 
 /**
- * THE SATOSLIM WHATSAPP CHATS PAGE (owner, 8 Dec 2026: "a page for Ahmed Amin with all the WhatsApp conversations so he
+ * THE SATOSLIM WHATSAPP CHATS PAGE (owner, 8 Dec 2026: "a page for OF-0001 with all the WhatsApp conversations so he
  * can review"). Server-drawn: every chat, newest first, and the one chosen beside the list — both sides, the buttons
  * each message offered and the words each buyer tapped. No reply box, no phone number. Its one action is "Answered"
  * (satoslim-chat-answered.tsx): the team replies from its own phone, which Phoenix cannot see, so a person says it here.
  *
- * Shared by /admin/satoslim/chats (Super Admin) and /employee-portals/satoslim/chats (Ahmed Amin). The CALLER checks
+ * Shared by /admin/satoslim/chats (Super Admin) and /employee-portals/satoslim/chats (OF-0001). The CALLER checks
  * canViewSatoslimChats first; nothing here is a boundary.
  */
 

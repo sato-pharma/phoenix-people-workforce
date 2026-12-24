@@ -1,8 +1,8 @@
 /**
  * The offer's compensation formula.
  *
- * Decoded from three signed offers (Dr Samaa Shalaby — DSM Delta 3; Omar Tamer — MR Tanta;
- * Adel Srour — Senior MR Downtown) and verified to the pound against all three. One number is
+ * Decoded from three signed offers (AI-0014 — DSM Delta 3; AI-0010 — MR Tanta;
+ * CN-0006 — Senior MR Downtown) and verified to the pound against all three. One number is
  * typed by the person making the offer — the total monthly package. Everything else is derived:
  *
  *   cost of living  = a flat monthly amount fixed by JOB TITLE, not by person

@@ -89,7 +89,7 @@ function candidate(overrides: {
 
 export function runPayrollFractionalDeductionDayScalingTests() {
   // ---- THE HEADLINE ROW ----------------------------------------------------
-  // Ali Mohamed Ali Elsayed, July 2026: 0.13 of a day late, 377.42 EGP.
+  // A-12, July 2026: 0.13 of a day late, 377.42 EGP.
   // The bug turned this into 2,903.23 EGP — a 7.7x charge on one employee for
   // being thirteen-hundredths of a day late.
   const lateArrival = candidate({
@@ -116,7 +116,7 @@ export function runPayrollFractionalDeductionDayScalingTests() {
   );
 
   // ---- ONE EMPLOYEE'S REAL JULY SHEET --------------------------------------
-  // Ali's five fingerprint candidates: 2.13 real days / 6,183.86 EGP, which the
+  // A-12's five fingerprint candidates: 2.13 real days / 6,183.86 EGP, which the
   // bug reported as 5 days / 14,516.11 EGP.
   const ali = buildDeductionBuckets([
     candidate({ rawValue: 0.13, estimatedAmount: 377.42, dates: ["2026-07-06"] }),

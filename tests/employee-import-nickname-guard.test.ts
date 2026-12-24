@@ -38,8 +38,7 @@ function issueCodesFor(
 // Regression test for the 2026-08-05 incident: a master import whose Nickname column was shifted
 // by a row wrote four NEW HIRES' names onto six existing employees. Because
 // resolveEmployeeDisplayName returns nickname in preference to full_name, each of those six
-// silently became a different person on every screen — Dina Fadel (B-12) rendered as "Magdy El
-// Senosey" (AI-0008), so a District Manager's direct order showed the National Sales Manager as
+// silently became a different person on every screen — B-12 rendered as "AI-0008" (AI-0008), so a District Manager's direct order showed the National Sales Manager as
 // its requester. Nothing failed, nothing warned; it was found only by reading the row by hand.
 //
 // The guard refuses the WHOLE row, not just the nickname cell, because a shifted column is a
@@ -50,18 +49,18 @@ export function runEmployeeImportNicknameGuardTests() {
   // reach, so its name-keying was the uncovered half of the change. Testing the shared helper
   // covers BOTH sides and pins the property the whole guard rests on: the file side and the
   // directory side must agree on what "same name" means.
-  assert.equal(personNameKey("  Magdy   El  Senosey "), "magdy el senosey");
-  assert.equal(personNameKey("MAGDY EL SENOSEY"), "magdy el senosey");
+  assert.equal(personNameKey("  Maged   El  Sally "), "maged el sally");
+  assert.equal(personNameKey("MAGED EL SALLY"), "maged el sally");
   assert.equal(personNameKey("   "), null, "a blank name collides with nobody");
   assert.equal(personNameKey(null), null);
 
   const directoryIndex = new Map<string, string[]>();
-  addFullNameHolder(directoryIndex, "Gannatallah  Amer", "PD-0008");
-  addFullNameHolder(directoryIndex, "gannatallah amer", "B-165");
+  addFullNameHolder(directoryIndex, "Gadelkareem  Amgad", "PD-0008");
+  addFullNameHolder(directoryIndex, "gadelkareem amgad", "B-165");
   addFullNameHolder(directoryIndex, "", "B-999");
   addFullNameHolder(directoryIndex, "Nobody", null);
   assert.deepEqual(
-    directoryIndex.get("gannatallah amer"),
+    directoryIndex.get("gadelkareem amgad"),
     ["PD-0008", "B-165"],
     "a shared full name must accumulate holders — collapsing them makes whichever row loaded second look like an impostor",
   );
@@ -70,32 +69,32 @@ export function runEmployeeImportNicknameGuardTests() {
   const index = buildPersonNameIndex({
     existingHrIdsByFullNameKey: directoryIndex,
     records: [
-      { fullName: "Magdy El Senosey", hrId: "AI-0008", rowType: "employee" },
+      { fullName: "Maged El Sally", hrId: "AI-0008", rowType: "employee" },
       // A vacancy placeholder is not a person and must not claim a name.
       { fullName: "Vacant Seat", hrId: "VAC-1", rowType: "vacant_position" },
     ],
   });
-  assert.deepEqual(Array.from(index.get("magdy el senosey") ?? []), ["ai-0008"]);
+  assert.deepEqual(Array.from(index.get("maged el sally") ?? []), ["ai-0008"]);
   assert.equal(index.has("vacant seat"), false, "a vacant-position row must not register as a name holder");
 
   assert.deepEqual(
-    findNicknameOwners({ hrId: "B-12", index, nickname: "magdy   EL senosey" }),
+    findNicknameOwners({ hrId: "B-12", index, nickname: "maged   EL sally" }),
     ["AI-0008"],
     "the owner must be reported regardless of the uploaded casing or spacing",
   );
   assert.equal(
-    findNicknameOwners({ hrId: "AI-0008", index, nickname: "Magdy El Senosey" }),
+    findNicknameOwners({ hrId: "AI-0008", index, nickname: "Maged El Sally" }),
     null,
     "an employee's own name is not a rename",
   );
   assert.equal(
-    findNicknameOwners({ hrId: "B-12", index, nickname: "Dina Fadel" }),
+    findNicknameOwners({ hrId: "B-12", index, nickname: "Diaa Fikry" }),
     null,
     "a short form nobody is named is not a rename",
   );
   assert.equal(findNicknameOwners({ hrId: "B-12", index, nickname: null }), null);
   assert.deepEqual(
-    findNicknameOwners({ hrId: "B-141", index, nickname: "Gannatallah Amer" }),
+    findNicknameOwners({ hrId: "B-141", index, nickname: "Gadelkareem Amgad" }),
     ["B-165", "PD-0008"],
     "every owner of a shared name is named in the error, sorted for a stable message",
   );
@@ -113,11 +112,11 @@ export function runEmployeeImportNicknameGuardTests() {
   // ── The incident itself: both people are rows in the same uploaded file. ────────────────────
   const shiftedColumn = validateEmployeeImportRows(
     [
-      employeeRow({ HR_ID: "AI-0008", "Full Name": "Magdy El Senosey", Nickname: "Magdy El Senosey" }),
+      employeeRow({ HR_ID: "AI-0008", "Full Name": "Maged El Sally", Nickname: "Maged El Sally" }),
       employeeRow({
         HR_ID: "B-12",
-        "Full Name": "Dina Hamdy Fadel Mohamed Bdair",
-        Nickname: "Magdy El Senosey",
+        "Full Name": "Diaa Hayam Fikry Merna Bassem",
+        Nickname: "Maged El Sally",
       }),
     ],
     { existingState },
@@ -131,7 +130,7 @@ export function runEmployeeImportNicknameGuardTests() {
     !shiftedColumn.rowsToUpdate.some((record) => record.hrId === "B-12"),
     "the offending row must be excluded from rowsToUpdate entirely: the same shifted file also carries manager_hr_id, so importing 'the rest' of the row is what flattened the organogram",
   );
-  // Magdy's own row is untouched — his nickname genuinely is his own name.
+  // AI-0008's own row is untouched — his nickname genuinely is his own name.
   assert.ok(
     shiftedColumn.rowsToUpdate.some((record) => record.hrId === "AI-0008"),
     "the row whose nickname matches its OWN full name must still import",
@@ -139,11 +138,11 @@ export function runEmployeeImportNicknameGuardTests() {
 
   // ── The collision is against someone who is NOT in the file (partial upload). ───────────────
   const againstDirectoryOnly = validateEmployeeImportRows(
-    [employeeRow({ HR_ID: "B-12", "Full Name": "Dina Hamdy Fadel Mohamed Bdair", Nickname: "magdy  el senosey" })],
+    [employeeRow({ HR_ID: "B-12", "Full Name": "Diaa Hayam Fikry Merna Bassem", Nickname: "maged  el sally" })],
     {
       existingState: {
         ...existingState,
-        employeeHrIdsByFullNameKey: new Map([["magdy el senosey", ["AI-0008"]]]),
+        employeeHrIdsByFullNameKey: new Map([["maged el sally", ["AI-0008"]]]),
       },
     },
   );
@@ -155,7 +154,7 @@ export function runEmployeeImportNicknameGuardTests() {
 
   // ── Legitimate nicknames must still import. ─────────────────────────────────────────────────
   const shortForm = validateEmployeeImportRows(
-    [employeeRow({ HR_ID: "B-12", "Full Name": "Dina Hamdy Fadel Mohamed Bdair", Nickname: "Dina Fadel" })],
+    [employeeRow({ HR_ID: "B-12", "Full Name": "Diaa Hayam Fikry Merna Bassem", Nickname: "Diaa Fikry" })],
     { existingState },
   );
 
@@ -167,7 +166,7 @@ export function runEmployeeImportNicknameGuardTests() {
   assert.equal(shortForm.rowsToUpdate.length, 1);
 
   const ownFullName = validateEmployeeImportRows(
-    [employeeRow({ HR_ID: "B-12", "Full Name": "Dina Hamdy Fadel Mohamed Bdair", Nickname: "Dina Hamdy Fadel Mohamed Bdair" })],
+    [employeeRow({ HR_ID: "B-12", "Full Name": "Diaa Hayam Fikry Merna Bassem", Nickname: "Diaa Hayam Fikry Merna Bassem" })],
     { existingState },
   );
 
@@ -179,7 +178,7 @@ export function runEmployeeImportNicknameGuardTests() {
 
   // ── Two people genuinely share a name: the row that owns it is not being renamed. ───────────
   const sharedName = validateEmployeeImportRows(
-    [employeeRow({ HR_ID: "PD-0008", "Full Name": "Gannatallah Amer", Nickname: "Gannatallah Amer" })],
+    [employeeRow({ HR_ID: "PD-0008", "Full Name": "Gadelkareem Amgad", Nickname: "Gadelkareem Amgad" })],
     {
       existingState: {
         ...existingState,
@@ -189,7 +188,7 @@ export function runEmployeeImportNicknameGuardTests() {
           ["b-165", { hrId: "B-165" }],
         ]),
         // The live directory really does carry this name twice.
-        employeeHrIdsByFullNameKey: new Map([["gannatallah amer", ["PD-0008", "B-165"]]]),
+        employeeHrIdsByFullNameKey: new Map([["gadelkareem amgad", ["PD-0008", "B-165"]]]),
       },
     },
   );
@@ -202,13 +201,13 @@ export function runEmployeeImportNicknameGuardTests() {
 
   // ...but a third person wearing that shared name still is.
   const impostor = validateEmployeeImportRows(
-    [employeeRow({ HR_ID: "B-141", "Full Name": "Bishoy Bahaa Fathy Mahna", Nickname: "Gannatallah Amer" })],
+    [employeeRow({ HR_ID: "B-141", "Full Name": "Basel Boshra Farag Mansour", Nickname: "Gadelkareem Amgad" })],
     {
       existingState: {
         ...existingState,
         employeeHrIds: new Set(["B-141"]),
         employeeHrIdByCanonicalKey: new Map([["b-141", { hrId: "B-141" }]]),
-        employeeHrIdsByFullNameKey: new Map([["gannatallah amer", ["PD-0008", "B-165"]]]),
+        employeeHrIdsByFullNameKey: new Map([["gadelkareem amgad", ["PD-0008", "B-165"]]]),
       },
     },
   );

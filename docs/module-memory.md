@@ -286,7 +286,7 @@ fold splits off is in its parent's group by itself.
 | `report-it` — Report It (pharmacovigilance — patient data) | `src/lib/report-it/**` and 3 more |
 | `clinical-trials` — Clinical Trials — competitor trials from ClinicalTrials.gov | `src/lib/clinical-trials/**` and 4 more |
 | `market-watch` — Market Watch — Drug Authority notices and medicine news | `src/lib/market-watch/**` and 4 more |
-| `aegis-in-phoenix` — AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password | `src/lib/aegis/**` and 7 more |
+| `aegis-in-phoenix` — AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password | `src/lib/aegis/**` and 10 more |
 | `production-planning` — Production Planner (toll manufacturing — Ivyronc and Guamusin) | `src/lib/production-planning/**` and 5 more |
 | `production-planning-products` — Production Planner — Guamusin and Royanoxicam | `src/lib/production-planning/**` and 5 more |
 | `production-planning-later-products` — Production Planner — Carvibradine, Saginkgo and Royafloxacin | `src/lib/production-planning/**` and 5 more |

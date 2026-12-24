@@ -4525,12 +4525,12 @@ function runDashboardTests() {
   assert.equal(summarizeFleet(setupFleet, now).fullySetUp, 1, "summarizeFleet counts only the fully provisioned tablet");
 
   // The fleet map: one point per tablet that has a position, labelled with its tag/holder.
-  const held = repRow({ assetTag: "PHX-TAB-0007", deviceNumber: "E", holderName: "Gannatullah Amer", latitude: 30.1, longitude: 31.2 });
+  const held = repRow({ assetTag: "PHX-TAB-0007", deviceNumber: "E", holderName: "Ganat Amgad", latitude: 30.1, longitude: 31.2 });
   const unregisteredRow = repRow({ assetTag: null, deviceNumber: "F", latitude: 30.2, longitude: 31.3, unregistered: true });
   const points = fleetRowsToPoints([held, unregisteredRow, repRow({ deviceNumber: "G" })], now);
   assert.equal(points.length, 2, "a tablet with no coordinates is left off the map, never plotted at (0,0)");
   assert.equal(points[0].label, "PHX-TAB-0007", "a placed tablet is labelled with its asset tag");
-  assert.equal(points[0].sublabel, "Gannatullah Amer", "and the holder rides in the tooltip — a name, never an id");
+  assert.equal(points[0].sublabel, "Ganat Amgad", "and the holder rides in the tooltip — a name, never an id");
   assert.equal(points[0].order, null, "a fleet marker has no trail number");
   assert.equal(points[1].sublabel, "Not in the custody register", "a tablet nobody holds says which it is rather than reading blank");
   // 🔴 A PIN CARRIES ITS AGE. A position with no time, or older than the no-fix limit, is marked stale.

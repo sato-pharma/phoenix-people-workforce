@@ -478,7 +478,7 @@ Migration `20261017213000` (staging and production, 17 Oct). Pinned in section 1
 
 ## A product manager's title comes from the HR record (2026-11-01)
 
-His words: *"in phoenix crm plan the title shown for rasha sabry is produyctr manager and she is group productr
+His words: *"in phoenix crm plan the title shown for [A-8] is produyctr manager and she is group productr
 manager fixn trhis and update her title everywhere in system"*.
 
 Every stored title was already right when this was read on production: `employees.job_title`, her login and access

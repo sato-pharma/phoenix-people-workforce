@@ -138,7 +138,7 @@ export async function loadFieldAbsenceRoster(input: {
   const nameOf = (key: string | null) => {
     if (!key) return null;
     const employee = employeeByKey.get(key);
-    // "SAHAR EL GALLAD" and "Aya Mamdouh sdeek Ali" are stored that way; the calendar shows title case.
+    // "PD-0028" and "PD-0029 sdeek Ali" are stored that way; the calendar shows title case.
     return employee ? tidyAllCapitalsName(employee.displayName || employee.fullName) : null;
   };
 

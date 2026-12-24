@@ -132,7 +132,7 @@ function hitsFixture() {
     email: "a.candidate@example.com",
     governorate: "Kafr El-Sheikh",
     matchedOn: "clinical pharmacist · cardiology",
-    name: "Ahmed Samir Mohamed",
+    name: "Akram Samih Mounir",
     phone: "01000000000",
     status: "new",
     statusLabel: "New",

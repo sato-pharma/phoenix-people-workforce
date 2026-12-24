@@ -445,7 +445,7 @@ function mixCells({ mix }: { mix: DistrictCustomerMix }) {
 }
 
 /**
- * Whom they will visit (owner, 2026-11-08, Dr. Hany Saad's sixth need): the customers each district manager ticked on
+ * Whom they will visit (owner, 2026-11-08, PD-0001's sixth need): the customers each district manager ticked on
  * the sent week, by grade and by speciality, and the ones ticked on more than one half-day. Customers are counted once
  * however many half-days name them; the ticks are counted apart. Sent weeks only — a draft is never read.
  */

@@ -67,7 +67,7 @@ type HoldRow = {
 const ROWS: HoldRow[] = [
   {
     hrId: "AI-0011",
-    name: "Mohamed Khaled",
+    name: "AI-0011",
     jobTitle: "Medical Representative",
     status: "ACTIVE — still employed",
     lastWorkingDate: null,
@@ -78,7 +78,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "B-156",
-    name: "Sara Samir Jacoub Yohana",
+    name: "B-156",
     jobTitle: "District Sales Manager",
     status: "ACTIVE — still employed",
     lastWorkingDate: null,
@@ -89,7 +89,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "CN-0005",
-    name: "Amira Samy",
+    name: "CN-0005",
     jobTitle: "Medical Representative",
     status: "Resigned",
     lastWorkingDate: "2026-08-08",
@@ -100,7 +100,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "B-3",
-    name: "Ahmed Helal Eliwa Hussenin",
+    name: "B-3",
     jobTitle: "Medical Representative",
     status: "Resigned",
     lastWorkingDate: "2026-08-09",
@@ -111,7 +111,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "B-144",
-    name: "Mariam Mohamed Abdelhalim Hamed Farahat",
+    name: "B-144",
     jobTitle: "Medical Representative",
     status: "Resigned",
     lastWorkingDate: "2026-08-09",
@@ -122,7 +122,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "B-167",
-    name: "Mahmoud Mohamed Hassan Eltanany",
+    name: "B-167",
     jobTitle: "Medical Representative",
     status: "Resigned",
     lastWorkingDate: "2026-08-10",
@@ -133,7 +133,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "B-164",
-    name: "Essam Mohamed Youssef Elsayed",
+    name: "B-176 Youssef Elsayed",
     jobTitle: "Medical Representative",
     status: "Resigned",
     lastWorkingDate: "2026-08-17",
@@ -144,7 +144,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "PD-0006",
-    name: "Ahmed Mohamed Nagy",
+    name: "PD-0006",
     jobTitle: "District Sales Manager",
     status: "Resigned",
     lastWorkingDate: "2026-08-20",
@@ -155,7 +155,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "CN-0004",
-    name: "Engy Said Mohamed Elsayed",
+    name: "CN-0004",
     jobTitle: "Medical Representative",
     status: "Resigned",
     lastWorkingDate: "2026-08-26",
@@ -166,7 +166,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "B-25",
-    name: "Hayam Mohamed Eladl FaragAllah Hefnawy",
+    name: "B-25",
     jobTitle: "Medical Representative",
     status: "Resigned",
     lastWorkingDate: "2026-08-31",
@@ -177,7 +177,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "B-82",
-    name: "Mostafa Mamdouh Mohamed Ibrahim Kasem",
+    name: "B-82",
     jobTitle: "Medical Representative",
     status: "Resigned",
     lastWorkingDate: "2026-08-31",
@@ -188,7 +188,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "B-23",
-    name: "Yehya Mohamed Kamal eldeen Saad Mohamed",
+    name: "B-23",
     jobTitle: "District Sales Manager",
     status: "Resigned",
     lastWorkingDate: "2026-08-31",
@@ -199,7 +199,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "A-16",
-    name: "Youmna Mohamed Salaheldeen Ahmed Kotb",
+    name: "A-16",
     jobTitle: "Talent Acquisition",
     status: "Resigned",
     lastWorkingDate: "2026-08-31",
@@ -279,7 +279,7 @@ function buildReadMe(workbook: ExcelJS.Workbook): void {
     [
       "The two active people",
       "Eleven of the thirteen resigned during August, which is the ordinary reason for a hold. Two "
-        + "are STILL EMPLOYED — Mohamed Khaled (AI-0011) and Sara Samir (B-156) — and they are at "
+        + "are STILL EMPLOYED — AI-0011 (AI-0011) and Sara Samir (B-156) — and they are at "
         + "the top of the list rather than in date order, because a hold on somebody still working "
         + "is a different question from a leaver's final settlement.",
     ],

@@ -9,7 +9,7 @@ import {
  * (2026-09-22, "make a new job offer template that takes Sato corporate identity and style").
  *
  * ── What this is, and what it is NOT ──
- * It is a THIRD skin sitting BESIDE the two frozen designs — the classic Dr Samaa letter and the
+ * It is a THIRD skin sitting BESIDE the two frozen designs — the classic district manager letter and the
  * "Ultra Premium" executive one. Neither of those is touched: the freeze on `src/lib/offers/`
  * (AGENTS.md §4) protects them exactly as they are, and adding a design next to them is the
  * additive move the module was built for — one entry in `OFFER_BUILTIN_TEMPLATES` plus this file.
@@ -108,8 +108,8 @@ export function satoOfferBlocks(): OfferBlock[] {
     {
       id: id("text"),
       props: {
-        // Derived from the candidate's name — the square tile beside the salutation reads "SS" for
-        // Samaa Shalaby. Clear this field and the tile disappears.
+        // Derived from the candidate's name — the square tile beside the salutation reads the first letters of
+        // the name. Clear this field and the tile disappears.
         avatar: "{{initials}}",
         html:
           "<p class='lead'>Dear <strong>{{salutationName}}</strong>,</p>" +

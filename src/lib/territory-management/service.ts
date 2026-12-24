@@ -941,19 +941,29 @@ async function loadBrickCentroids(): Promise<Map<string, BrickPin>> {
   return centroids;
 }
 
-/**
- * The trusted pins of every area's bricks in force, whatever the line — "Others" areas included, which
- * {@link loadTerritoryMap} leaves out because nobody is hired to cover them. Egypt Live draws an area's
- * sales at the median of these, so a pin is judged exactly as the territory map judges it: the bricks in
- * force today, a moved brick's pin inherited, and no pin two bricks share.
- */
-export async function loadAreaBrickPins(): Promise<Map<string, LatLng[]>> {
+/** Where a brick in force stands: its trusted point, or why it has none. */
+export type BrickPlace = LatLng | { reason: UnlocatedBrick["reason"] };
+
+/** ONE verdict on a brick's pin, for every reader of this module: only a `success` pin no other brick shares is a place. */
+export function brickPlaceOf(pin: BrickPin | undefined, shared: ReadonlySet<string>): BrickPlace {
+  if (!pin) return { reason: "missing" };
+  if (pin.status !== "success") return { reason: pin.status === "shared_fallback" ? "shared-fallback" : "wrong-region" };
+  // Same verdict as the geocoder's own `shared_fallback`, reached a step later: the pin is real
+  // but it is not THIS brick's. Reported, never drawn and never fed to a distance.
+  if (shared.has(coordinateKey(pin.lat, pin.lng))) return { reason: "shared-fallback" };
+  return { lat: pin.lat, lng: pin.lng };
+}
+
+export type PlacedBrick = { areaCode: string; brickId: string; brickName: string; place: BrickPlace };
+
+/** Every brick in force today, whatever the line — "Others" areas included — with its place or the reason it has none. */
+export async function loadBricksInForce(): Promise<PlacedBrick[]> {
   const today = todayInCairo();
   const [brickRows, centroids, history] = await Promise.all([
     pageAll<Row>(async (from, to) => {
       const { data, error } = await getSupabaseAdmin()
         .from("source_of_sales_bricks")
-        .select("brick_id, area_code")
+        .select("brick_id, brick_name, area_code")
         .eq("active", true)
         .is("superseded_by_brick_id", null)
         .or(brickInForceFilter(today))
@@ -968,14 +978,30 @@ export async function loadAreaBrickPins(): Promise<Map<string, LatLng[]>> {
   ]);
   const pins = currentBrickPins(centroids, history);
   const shared = sharedCoordinateKeys(pins.values());
+  return brickRows.map((row) => {
+    const brickId = str(row.brick_id);
+    return {
+      areaCode: str(row.area_code).trim().toUpperCase(),
+      brickId,
+      brickName: str(row.brick_name) || brickId,
+      place: brickPlaceOf(pins.get(brickId), shared),
+    };
+  });
+}
+
+/**
+ * The trusted pins of every area's bricks in force, whatever the line — "Others" areas included, which
+ * {@link loadTerritoryMap} leaves out because nobody is hired to cover them. Egypt Live draws an area's
+ * sales at the median of these, so a pin is judged exactly as the territory map judges it: the bricks in
+ * force today, a moved brick's pin inherited, and no pin two bricks share.
+ */
+export async function loadAreaBrickPins(): Promise<Map<string, LatLng[]>> {
   const byArea = new Map<string, LatLng[]>();
-  for (const row of brickRows) {
-    const areaCode = str(row.area_code).trim().toUpperCase();
-    const pin = pins.get(str(row.brick_id));
-    if (!areaCode || !pin || pin.status !== "success" || shared.has(coordinateKey(pin.lat, pin.lng))) continue;
+  for (const { areaCode, place } of await loadBricksInForce()) {
+    if (!areaCode || "reason" in place) continue;
     const list = byArea.get(areaCode);
-    if (list) list.push({ lat: pin.lat, lng: pin.lng });
-    else byArea.set(areaCode, [{ lat: pin.lat, lng: pin.lng }]);
+    if (list) list.push(place);
+    else byArea.set(areaCode, [place]);
   }
   return byArea;
 }
@@ -1071,20 +1097,15 @@ export async function loadTerritoryMap(params: {
       brickName: str(row.brick_name) || brickId,
     };
     const centroid = pins.get(brickId);
-    if (!centroid) {
-      lineUnlocated.push({ ...base, reason: "missing" });
-    } else if (centroid.status !== "success") {
-      lineUnlocated.push({ ...base, reason: centroid.status === "shared_fallback" ? "shared-fallback" : "wrong-region" });
-    } else if (shared.has(coordinateKey(centroid.lat, centroid.lng))) {
-      // Same verdict as the geocoder's own `shared_fallback`, reached a step later: the pin is real
-      // but it is not THIS brick's. Reported, never drawn and never fed to the residence search.
-      lineUnlocated.push({ ...base, reason: "shared-fallback" });
+    const place = brickPlaceOf(centroid, shared);
+    if (!centroid || "reason" in place) {
+      lineUnlocated.push({ ...base, reason: "reason" in place ? place.reason : "missing" });
     } else {
       lineBricks.push({
         ...base,
         confidence: pinConfidence(centroid.provider, centroid.status),
-        lat: centroid.lat,
-        lng: centroid.lng,
+        lat: place.lat,
+        lng: place.lng,
         regionCode: areaRegions.get(areaCode) ?? "",
         regionName: regionNameByCode.get((areaRegions.get(areaCode) ?? "").toUpperCase()) || (areaRegions.get(areaCode) ?? ""),
       });

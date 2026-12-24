@@ -1,4 +1,4 @@
-// REP DEVELOPMENT — THE WORDS OF THE THREE FORMS (owner, 9 Dec 2026, for Salma Labib, Training
+// REP DEVELOPMENT — THE WORDS OF THE THREE FORMS (owner, 9 Dec 2026, for OF-0006, Training
 // Manager: "these are the application's forms"). Every label below is copied from her three papers —
 // "Field Coaching Report", "MR Competency Survey" and "MR Performance Appraisal Form" — and this
 // file is the only place a screen takes them from. Three deliberate changes, each because a paper
@@ -176,7 +176,7 @@ export const fieldCoachingLabels = {
 } as const;
 
 /**
- * THE FOLLOW-UP OF THE LAST VISIT (owner, 13 Dec 2026, Salma Labib: the agreed actions are followed up
+ * THE FOLLOW-UP OF THE LAST VISIT (owner, 13 Dec 2026, OF-0006: the agreed actions are followed up
  * at the next visit). Every report after the first opens with what was agreed last time, and each
  * action is marked before the report is shared.
  */
@@ -224,7 +224,7 @@ export function fieldCoachingSkillOwner(skillKey: string): string {
 }
 
 /**
- * THE TRAINING MANAGER'S ACTION UNDER EACH SKILL (Salma Labib, 15 Dec 2026: "I don't only want to
+ * THE TRAINING MANAGER'S ACTION UNDER EACH SKILL (OF-0006, 15 Dec 2026: "I don't only want to
  * acknowledge, I want to tell him what to do with it at the next visit"). One short text per skill,
  * read by the Medical Rep and the District Manager on the report, and shown to the District Manager
  * again beside the same skill when the next report is written.

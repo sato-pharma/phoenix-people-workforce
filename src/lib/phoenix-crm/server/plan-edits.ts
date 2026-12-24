@@ -7,7 +7,7 @@
  *     rule on the server: every save and every send of a week goes through it;
  *   - a SENT week is no longer taken back by the rep. He asks to edit it — one button, no reason, and
  *     TWICE A WEEK AT MOST (owner, 2026-10-20; `raisePlanEdit` counts every request raised on the week) —
- *     and the request runs: his district manager approves, then SFE approves, then HR (Omar Gawish)
+ *     and the request runs: his district manager approves, then SFE approves, then HR (the owner)
  *     acknowledges; only then does the week open again (`phoenix_crm_decide_plan_edit_request`
  *     reopens it inside the same transaction). One refusal ends it;
  *   - two other weeks open for him, both by somebody else's act: one his manager RETURNED, and one an

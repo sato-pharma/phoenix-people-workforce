@@ -10,8 +10,8 @@ import { stripSqlComments } from "./support/comment-strip.ts";
 // ue 1 and ue 2 ... based on areas she minia 1 - 2 & banisuef he sohag assuit qena", recorded in
 // the attribution layer rather than by rewriting invoice rows.
 //
-//   UE-1  Nosiba Salah       Minia 1, Minia 2, Fayoum-Beni Suef     3 areas -> weight 3
-//   UE-2  Ahmed Nashaat Ali  Assuit 1/2, Sohag 1/2, Qena 1/2        6 areas -> weight 6
+//   UE-1  B-1       Minia 1, Minia 2, Fayoum-Beni Suef     3 areas -> weight 3
+//   UE-2  B-175  Assuit 1/2, Sohag 1/2, Qena 1/2        6 areas -> weight 6
 //
 // Verified on staging 2026-06: 51,640.00 of UE Direct split to 17,213.33 / 34,426.67 — exactly
 // 1/3 and 2/3, summing back to the cent, with every other region and every line total unchanged.

@@ -65,9 +65,9 @@ function placeName(areaName: string, regionName: string, leadWithRegion: boolean
 }
 
 /**
- * `Behira 1 (Alex-BHR) - District Sales Manager - Manager: Hany Saad Mohamed Omar`,
- * or `Behira 1 (Alex-BHR) - Manager: Hany Saad Mohamed Omar` under
- * `omitPositionTitle`, or `Alex-BHR (Behira 1) - Manager: Hany Saad Mohamed Omar`
+ * `Behira 1 (Alex-BHR) - District Sales Manager - Manager: PD-0001`,
+ * or `Behira 1 (Alex-BHR) - Manager: PD-0001` under
+ * `omitPositionTitle`, or `Alex-BHR (Behira 1) - Manager: PD-0001`
  * under `leadWithRegion` as well.
  *
  * The region is printed only when it says something the area does not. Every

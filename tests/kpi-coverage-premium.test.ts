@@ -115,18 +115,18 @@ function brick(brickKey: string, planned: number, covered: number, label = brick
 function checkGrouping() {
   // The board's own order (here, as if sorted by coverage): the teams must not reorder the reps inside them.
   const rows = [
-    row({ name: "Hassan", region: "Delta (1)", manager: "Nermeen Salah", planned: 113, visited: 74 }),
-    row({ name: "Momen", region: "Alex-BHR", manager: "Mohamed Eleiwa", planned: 105, visited: 30 }),
-    row({ name: "Nada", region: "Delta (1)", manager: "Nermeen Salah", planned: 96, visited: 55 }),
-    row({ name: "Floater", region: null, manager: "Hany Saad", planned: 10, visited: 5 }),
-    row({ name: "Mostafa", region: "alex-bhr", manager: "mohamed eleiwa", planned: 115, visited: 44 }),
+    row({ name: "Hassan", region: "Delta (1)", manager: "Nabil Shaaban", planned: 113, visited: 74 }),
+    row({ name: "Momen", region: "Alex-BHR", manager: "Merna Elall", planned: 105, visited: 30 }),
+    row({ name: "Nada", region: "Delta (1)", manager: "Nabil Shaaban", planned: 96, visited: 55 }),
+    row({ name: "Floater", region: null, manager: "Hafez Shehata", planned: 10, visited: 5 }),
+    row({ name: "Mostafa", region: "alex-bhr", manager: "merna elall", planned: 115, visited: 44 }),
     row({ name: "Orphan", region: "Alex-BHR", manager: null, planned: 20, visited: 10 }),
   ];
   const teams = groupKpiRepsByTeam(rows);
 
   assert.deepEqual(
     teams.map((team) => kpiTeamHeading(team)),
-    ["Alex-BHR · Mohamed Eleiwa", `Alex-BHR · ${KPI_TEAM_NO_MANAGER}`, "Delta (1) · Nermeen Salah", `${KPI_TEAM_NO_REGION} · Hany Saad`],
+    ["Alex-BHR · Merna Elall", `Alex-BHR · ${KPI_TEAM_NO_MANAGER}`, "Delta (1) · Nabil Shaaban", `${KPI_TEAM_NO_REGION} · Hafez Shehata`],
     "teams read by region then manager, a missing manager last in its region and a missing region last of all",
   );
   assert.deepEqual(
@@ -440,9 +440,9 @@ async function checkWorkbook() {
     scope: { basis: "company", kind: "company", label: "Whole company" },
     workingDays: 5,
     directory: [
-      directoryEntry("P-1", "Hassan", "Delta (1)", "Nermeen Salah"),
-      directoryEntry("P-2", "Momen", "Alex-BHR", "Mohamed Eleiwa"),
-      directoryEntry("P-3", "Nada", "Delta (1)", "Nermeen Salah"),
+      directoryEntry("P-1", "Hassan", "Delta (1)", "Nabil Shaaban"),
+      directoryEntry("P-2", "Momen", "Alex-BHR", "Merna Elall"),
+      directoryEntry("P-3", "Nada", "Delta (1)", "Nabil Shaaban"),
     ],
   });
   assert.equal(reps.length, 3, "the three reps are on the board");
@@ -459,7 +459,7 @@ async function checkWorkbook() {
   const teams = tableOf(teamsSheet, "Region");
   assert.deepEqual(
     teams.rows.map((sheetRow) => `${cellText(sheetRow.getCell(1))} · ${String(teams.value(sheetRow, "Manager"))}`),
-    ["Alex-BHR · Mohamed Eleiwa", "Delta (1) · Nermeen Salah"],
+    ["Alex-BHR · Merna Elall", "Delta (1) · Nabil Shaaban"],
     "one line per region and manager, in the screen's own order",
   );
   const delta = teams.rows[1];

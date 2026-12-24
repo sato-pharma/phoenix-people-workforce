@@ -305,7 +305,7 @@ export function chargedDeductionDays(candidate: DeductionsCandidateWithDecision)
  * saved it, changed or not: `applied_value` was stamped with the raw date count and this function
  * then honoured it as a human's figure. Measured on production, August 2026: five approved CRM
  * candidates carrying a Thursday were stamped at the flagged count — a half-day too much each on
- * the day columns. Ayman El Salhy's two days, one of them a Thursday, read 2 where the module
+ * the day columns. B-96's two days, one of them a Thursday, read 2 where the module
  * priced 1.5.
  *
  * THE MONEY SURVIVED IT, AND THAT IS LUCK RATHER THAN DESIGN. `candidateAmount` prefers the

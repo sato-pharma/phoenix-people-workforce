@@ -15,9 +15,9 @@
 //      script must never re-touch it.
 //
 // Known-affected accounts at authoring time (2026-08-15, verified against production):
-//   - CN-0006 (Adel Srour) — ACTIVE Medical Rep, auth_user_id is NULL, no profile. Needs
+//   - CN-0006 — ACTIVE Medical Rep, auth_user_id is NULL, no profile. Needs
 //     a real GoTrue identity provisioned, then gets a normal working login + profile.
-//   - PD-0007 (Bahaa Gamal) — RESIGNED/INACTIVE Medical Rep, auth_user_id is NULL, no
+//   - PD-0007 — RESIGNED/INACTIVE Medical Rep, auth_user_id is NULL, no
 //     profile. Needs a profile that mirrors is_active=false, but MUST NOT receive a
 //     usable login — see "Leaver safety" below.
 //   - admin-HR / AI-0007 — already fully synced in production as of 2026-08-15; not

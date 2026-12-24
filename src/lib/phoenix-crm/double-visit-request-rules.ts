@@ -202,7 +202,7 @@ export function parseDoubleVisitAnswer(value: unknown): DoubleVisitAnswer {
 // ── How it reads ────────────────────────────────────────────────────────────────────────────────
 
 /**
- * How the rep reads one person's answer — the owner's words: "Waiting for Dina Hamdy", "Accepted, Tue 6
+ * How the rep reads one person's answer — the owner's words: "Waiting for B-12", "Accepted, Tue 6
  * Oct", "Declined". `visitOnText` is the screen's own day label for the day picked.
  */
 export function doubleVisitPersonStatusText(input: {

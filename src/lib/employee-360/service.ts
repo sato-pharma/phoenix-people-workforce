@@ -140,7 +140,7 @@ export function campaignMixVerdictOf(campaignVisits: number, productiveVisits: n
 
 /**
  * The fewest productive visits a month needs to stand at either end of the trend — under two days' field work is a
- * fragment, not a month. Ragaa Mosaad's October held ONE campaign visit, so her page printed "Campaign rising, regular
+ * fragment, not a month. B-107's October held ONE campaign visit, so her page printed "Campaign rising, regular
  * falling (55% → 100%)" in amber while her real path was 55% in January to 6% in September (2026-10-27).
  */
 const CAMPAIGN_TREND_MIN_MONTH_VISITS = 10;
@@ -300,7 +300,7 @@ export type VisitSummary = {
   workingDaysInWindow: number;
   /**
    * The active days that fall on a working day — utilization's numerator. The hint prints THIS, never `activeDays`
-   * (which keeps Thursdays, Fridays and holidays): Ragaa Mosaad's hint read 183 over a percentage worked on 170.
+   * (which keeps Thursdays, Fridays and holidays): B-107's hint read 183 over a percentage worked on 170.
    * Optional: a profile cached before it existed reads as unknown.
    */
   workingActiveDays?: number;

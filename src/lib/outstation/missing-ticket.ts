@@ -7,7 +7,7 @@
  * replay cannot carry files — so it lands with no ticket, held as "Ticket-based trips require
  * attachment evidence". Until now the employee had no way to supply it: his only ticket tool was
  * "Add tickets", which adds MONEY (a new leg at a new cost), never proof for the ticket he already
- * claimed. Osama Mohamed El-said's 20 Oct train to Assiut (EGP 90 ticket) sat exactly there.
+ * claimed. PD-0014-said's 20 Oct train to Assiut (EGP 90 ticket) sat exactly there.
  *
  * Attaching the missing ticket is EVIDENCE ONLY: no amount moves, so the claim's `updated_at` (its
  * approval revision, claim-revision.ts) is left alone, exactly as a workload grab leaves it.

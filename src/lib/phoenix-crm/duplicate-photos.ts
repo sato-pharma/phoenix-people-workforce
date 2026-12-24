@@ -236,7 +236,7 @@ export function judgePhotoDuplicate(
   // 🔴 THE ADMINISTRATOR FILES EVIDENCE, HE DOES NOT CAPTURE IT (sweep, 11 Nov 2026). When the owner validates
   // a customer for a rep he attaches a picture already on file — the rep's own earlier photo of that door, or
   // another line's photo of the same doctor — so its bytes match by construction. Six such validations on
-  // Nada Saied's list (10 Nov) reached the SFE Manager's board as exact duplicates. His captures are neither
+  // B-129's list (10 Nov) reached the SFE Manager's board as exact duplicates. His captures are neither
   // judged nor matched against; a rep's re-used photo still matches the ORIGINAL it was copied from.
   if (isAdministratorCapture(subject)) return { ...EMPTY, signals: { administratorCapture: true } };
   // A retried upload of the SAME capture, and the photo comparing with itself. Both are the same

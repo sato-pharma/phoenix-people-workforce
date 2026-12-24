@@ -80943,6 +80943,38 @@ ALTER TABLE public.whatsapp_inbox_messages OWNER TO postgres;
 COMMENT ON TABLE public.whatsapp_inbox_messages IS 'Every WhatsApp message on both company lines, in and out, from 2026-09-15 on. wamid UNIQUE is the idempotency. media_storage_path filled = the bytes are safe in whatsapp-inbox-media. Super Admin only.';
 
 --
+-- Name: whatsapp_number_health; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.whatsapp_number_health (
+    phone_number_id text NOT NULL,
+    told jsonb NOT NULL,
+    read_at timestamp with time zone NOT NULL,
+    told_at timestamp with time zone,
+    CONSTRAINT whatsapp_number_health_phone_number_id_check CHECK (((length(phone_number_id) >= 1) AND (length(phone_number_id) <= 64)))
+);
+
+ALTER TABLE public.whatsapp_number_health OWNER TO postgres;
+
+--
+-- Name: TABLE whatsapp_number_health; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.whatsapp_number_health IS 'What the Super Admin was last told about the company''s WhatsApp numbers, so the ten-minute check tells each change once. One row per number (quality, sending) and one per company account (the daily limit its numbers share). Holds no token and no message.';
+
+--
+-- Name: COLUMN whatsapp_number_health.phone_number_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.whatsapp_number_health.phone_number_id IS 'Meta''s id of the number (src/lib/whatsapp-inbox/lines.ts), not the phone number itself; or account:<id> for a company account.';
+
+--
+-- Name: COLUMN whatsapp_number_health.told; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.whatsapp_number_health.told IS 'A number: {quality, sending, reason, accountId}. An account: {limit, near}. Moves only after Telegram took the news, so a failed send is told again.';
+
+--
 -- Name: workflow_registry_modules; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -87576,6 +87608,13 @@ ALTER TABLE ONLY public.whatsapp_inbox_messages
 
 ALTER TABLE ONLY public.whatsapp_inbox_messages
     ADD CONSTRAINT whatsapp_inbox_messages_wamid_key UNIQUE (wamid);
+
+--
+-- Name: whatsapp_number_health whatsapp_number_health_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.whatsapp_number_health
+    ADD CONSTRAINT whatsapp_number_health_pkey PRIMARY KEY (phone_number_id);
 
 --
 -- Name: workflow_registry_modules workflow_registry_modules_key_unique; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -109521,6 +109560,12 @@ ALTER TABLE public.whatsapp_inbox_conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.whatsapp_inbox_messages ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: whatsapp_number_health; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.whatsapp_number_health ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: workflow_registry_modules; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -120018,6 +120063,12 @@ GRANT ALL ON TABLE public.whatsapp_inbox_conversations TO service_role;
 --
 
 GRANT ALL ON TABLE public.whatsapp_inbox_messages TO service_role;
+
+--
+-- Name: TABLE whatsapp_number_health; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.whatsapp_number_health TO service_role;
 
 --
 -- Name: TABLE workflow_registry_modules; Type: ACL; Schema: public; Owner: postgres

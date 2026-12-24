@@ -80,7 +80,7 @@ channel and no `email` block at all, so it cannot carry a colleague's figure eve
 added later. His decision widened what the EMPLOYEE's own copy says, not who sees the figure.
 
 **The one named exception — PD-0001 (owner, 2026-11-19).** His words: *"in deduction notifications
-to reps reporting to manager reporting to hany saad make hany saad informed with the deductions emails
+to reps reporting to manager reporting to [PD-0001] make [PD-0001] informed with the deductions emails
 and notifications"*. PD-0001 (Regional Sales Manager, over three District Managers) already had the
 in-app and Telegram heads-up through the manager chain — production shows five `deduction_pushed_cc`
 notices to him in the 30 days before. What he lacked was the email. So a third, **email-only** send

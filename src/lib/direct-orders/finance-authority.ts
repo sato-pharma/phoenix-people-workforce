@@ -20,7 +20,7 @@ import { canonicalHrIdKey } from "@/lib/hr-id";
 import type { AccessContext } from "@/lib/auth/permissions";
 
 /**
- * The one person the owner named for Finance's direct-order duties (2026-08-03): Ahmed El Maraghy.
+ * The one person the owner named for Finance's direct-order duties (2026-08-03): B-185.
  * An HR_ID and not the "Finance Manager" ROLE, deliberately — see the module header. This is the
  * ONLY place the literal appears; `collection-rules.ts` and `service.ts` both re-export from here.
  */
@@ -111,7 +111,7 @@ export function canReviewDirectOrderHandEntry(
 
 /**
  * Who decides whether an approved direct order may stand WITHOUT a delivery receipt: the CEO alone
- * (owner, 27 Nov 2026: "صلاحيه عمل اى اوردر بدون ايصال هى صلاحيه انور فقط لاغير" — Dr Anwar's
+ * (owner, 27 Nov 2026: "صلاحيه عمل اى اوردر بدون ايصال هى صلاحيه انور فقط لاغير" — the CEO's
  * authority only). By ROLE, like the CEO rung of the approval chain, and deliberately NOT the Super
  * Admin: the owner named the CEO alone, so no override reaches this decision. Finance asks
  * (`canManageDirectOrderReceiptBooks`); this predicate only answers.

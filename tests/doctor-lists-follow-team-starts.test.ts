@@ -362,7 +362,7 @@ export function runDoctorListsFollowTeamStartsTests() {
   );
 
   // ── 9. A REP WITH NO IREPORTS360 ACCOUNT GETS HIS PHOENIX LIST (owner, 2026-10-15) ────────────
-  // Shahd Mohamed Elsayed Ghoneim (PD-0026) had an EMPTY droplist: 112 real Phoenix customers on her
+  // PD-0026 had an EMPTY droplist: 112 real Phoenix customers on her
   // seat since 11 October, no iReports360 account at all, and a team that has not started — so the four
   // vendor passes could not key on her and the fifth pass did not cover her. Nine more October hires
   // were in the same state, 1,223 built list rows between them, invisible on every list screen. The

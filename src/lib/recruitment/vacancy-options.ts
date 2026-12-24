@@ -239,10 +239,9 @@ export async function listOpenVacancyOptions(): Promise<VacancyOption[]> {
     );
 
   // The manager has to read the same way here as in the manager picker one row below it on the
-  // screening page. `position_vacancies.manager_name` is a full legal name — "Hany Saad Mohamed
-  // Omar", "Sameh Shabaan El Hoseiny El Hoseiny" — while every other surface in the app shows the
-  // name the company actually uses him by, through `resolveEmployeeDisplayName`: "Hany Saad",
-  // "Sameh El Hoseiny". Picking a vacancy PRE-SELECTS that manager, so the two fields sit an inch
+  // screening page. `position_vacancies.manager_name` is a full legal name — "PD-0001", "B-117" — while every other surface in the app shows the
+  // name the company actually uses him by, through `resolveEmployeeDisplayName`: "PD-0001",
+  // "B-117". Picking a vacancy PRE-SELECTS that manager, so the two fields sit an inch
   // apart and used to name the same person two different ways at the moment a recruiter is checking
   // the CV is going to the right place.
   //

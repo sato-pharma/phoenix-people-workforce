@@ -24,6 +24,10 @@
  * own line, but nothing adds them to, or subtracts them from, AM, PM or Pharmacies. The open map knows only a
  * small share of Egypt's pharmacies, so the screen calls it "on the open map", never a market total.
  *
+ * 🔴 NEW BUILDINGS ARE A THIRD MARKET FACT, HELD TO THE SAME RULE (owner, 24 Dec 2026). `newBuildings` is the
+ * hexagon's rise from June 2016 to June 2023 on ground that was open or nearly open in 2016
+ * (`building-growth-rules.ts`): a net figure, so it can be below zero. It is read apart from the two facts above and has its own flag, so one can fail without the other.
+ *
  * 🔴 EMPTY HEXAGONS ARE THE POINT. Every cell whose centre lies inside a selected area's outline is returned,
  * nobody in it or not; a hexagon with a customer or a brick outside every outline is returned too, so nothing
  * counted is dropped.
@@ -31,6 +35,14 @@
 
 import { MY_MAP_LAYER_COLOUR, MY_MAP_LAYER_LABEL, type MyMapLayer, type PerList } from "@/lib/phoenix-crm/my-map-rules";
 import { TERRITORY_TIER, type OrgSeat } from "@/lib/phoenix-crm/scope";
+import {
+  BUILDING_FIRST_YEAR,
+  BUILDING_LAST_YEAR,
+  BUILDING_SOURCE,
+  type BuildingFigures,
+  buildingGain,
+  buildingGainText,
+} from "@/lib/territory-management/building-growth-rules";
 
 /** About 5 km² a hexagon — a few streets in a city, a village and its fields in the delta. */
 export const TERRITORY_HEX_RESOLUTION = 7;
@@ -50,13 +62,16 @@ export type TerritoryHexagon = {
   population: number;
   /** Pharmacies the Overture open map knows in the hexagon (release 2026-11-18.0) — a market fact, never a customer count. */
   openPharmacies: number;
+  /** Buildings gained from June 2016 to June 2023 on ground open or nearly open in 2016 (Google Open Buildings) — a market fact too. */
+  newBuildings: number;
 };
 
-/** A hexagon's whole allow-list. Three customer counts, the bricks and the two open-data facts — no total of any of them. */
-export const TERRITORY_HEXAGON_KEYS = ["cell", "boundary", "am", "pm", "pharmacy", "bricks", "population", "openPharmacies"] as const;
+/** A hexagon's whole allow-list. Three customer counts, the bricks and the three open-data facts — no total of any of them. */
+export const TERRITORY_HEXAGON_KEYS = ["cell", "boundary", "am", "pm", "pharmacy", "bricks", "population", "openPharmacies", "newBuildings"] as const;
 
-/** What the map can be coloured by: one customer list, or one of the two open-data facts — always ONE. */
-export type HexagonColourBy = MyMapLayer | "Population" | "OpenPharmacies";
+/** What the map can be coloured by: one customer list, or one of the three open-data facts — always ONE. */
+export type HexagonColourBy = MyMapLayer | HexagonOpenFact;
+export type HexagonOpenFact = "Population" | "OpenPharmacies" | "NewBuildings";
 
 export const HEXAGON_OPEN_DATA: readonly ("Population" | "OpenPharmacies")[] = ["Population", "OpenPharmacies"];
 
@@ -64,25 +79,38 @@ export const HEXAGON_COLOUR_BY_LABEL: Record<HexagonColourBy, string> = {
   ...MY_MAP_LAYER_LABEL,
   Population: "Population",
   OpenPharmacies: "Pharmacies on the open map",
+  NewBuildings: "New buildings",
 };
 
-/** Flat colours: the three lists keep My map's own; the two open-data facts get their own, unlike any list's. */
+/** Flat colours: the three lists keep My map's own; the three open-data facts get their own, unlike any list's. */
 export const HEXAGON_COLOUR: Record<HexagonColourBy, string> = {
   ...MY_MAP_LAYER_COLOUR,
   Population: "#9f1239",
   OpenPharmacies: "#4d7c0f",
+  NewBuildings: "#0369a1",
 };
 
 /** Where each open-data fact comes from, printed under the legend when the map is coloured by it. */
-export const HEXAGON_OPEN_DATA_SOURCE: Record<"Population" | "OpenPharmacies", string> = {
+export const HEXAGON_OPEN_DATA_SOURCE: Record<HexagonOpenFact, string> = {
   Population: "People per hexagon from Kontur Population (1 Dec 2026, CC BY 4.0).",
   OpenPharmacies:
     "Pharmacies from Overture Maps Places (18 Nov 2026). The open map knows only part of Egypt's pharmacies, so a low number is not proof that a hexagon has few.",
+  NewBuildings: `Built from June ${BUILDING_FIRST_YEAR} to June ${BUILDING_LAST_YEAR} on ground that was open or nearly open in ${BUILDING_FIRST_YEAR}. ${BUILDING_SOURCE}`,
+};
+
+/** What the legend's steps count. */
+export const HEXAGON_OPEN_DATA_LEGEND: Record<HexagonOpenFact, string> = {
+  Population: "People in a hexagon:",
+  OpenPharmacies: "Pharmacies on the open map in a hexagon:",
+  NewBuildings: `New buildings in a hexagon, ${BUILDING_FIRST_YEAR} to ${BUILDING_LAST_YEAR}:`,
 };
 
 function isList(by: HexagonColourBy): by is MyMapLayer {
   return by === "AM" || by === "PM" || by === "Pharmacy";
 }
+
+/** Fewer new buildings than this in five square kilometres is not worth a hexagon of its own outside the outline. */
+export const GROWTH_HEXAGON_MIN = 10;
 
 export type TerritoryHexagonView = {
   /** A source could not be read: the screen says so in words and draws no hexagon as if nobody were there. */
@@ -91,12 +119,20 @@ export type TerritoryHexagonView = {
   note: string | null;
   resolution: number;
   hexagons: TerritoryHexagon[];
+  /**
+   * Hexagons OUTSIDE the areas' outlines where buildings went up nearest to one of their bricks: a new city grows
+   * past the outermost pin, so the outline alone would leave out the growth itself. Drawn only when the map is
+   * coloured by new buildings; no customer of these areas is in one, or it would be among `hexagons`.
+   */
+  growthAround: TerritoryHexagon[];
   /** The Phoenix CRM territories whose customers were counted. */
   territories: number;
   /** Validated customers of those territories with no usable pin, per list — never one total. */
   withoutPin: PerList;
   /** False when the population and open-map pharmacy facts could not be read: the customers still draw. */
   openData: boolean;
+  /** False when the building counts could not be read: everything else still draws. */
+  buildings: boolean;
 };
 
 export type HexagonPin = { lat: number; lon: number; layer: MyMapLayer; customer: number };
@@ -109,24 +145,59 @@ export function hexagonCount(hexagon: Pick<TerritoryHexagon, "am" | "pm" | "phar
   return hexagon[LIST_FIELD[list]];
 }
 
-type HexagonFigures = Pick<TerritoryHexagon, "am" | "pm" | "pharmacy" | "population" | "openPharmacies">;
+type HexagonFigures = Pick<TerritoryHexagon, "am" | "pm" | "pharmacy" | "population" | "openPharmacies" | "newBuildings">;
+
+/** The open-data choices this answer can be coloured by: only the ones that were read. */
+export function hexagonOpenChoices(view: Pick<TerritoryHexagonView, "openData" | "buildings">): HexagonOpenFact[] {
+  return [...(view.openData ? HEXAGON_OPEN_DATA : []), ...(view.buildings ? (["NewBuildings"] as const) : [])];
+}
 
 /** The ONE figure the map is coloured by — a list's count or one open-data fact, never a sum of two. */
 export function hexagonValue(hexagon: HexagonFigures, by: HexagonColourBy): number {
   if (isList(by)) return hexagonCount(hexagon, by);
+  if (by === "NewBuildings") return hexagon.newBuildings;
   return by === "Population" ? hexagon.population : hexagon.openPharmacies;
 }
 
 export type OpenHexagonFacts = { population: number; pharmacies: number };
 
 /** Puts the open-data facts on the hexagons; a cell with no row reads 0 for both. */
-export function withOpenHexagonFacts<T extends Omit<TerritoryHexagon, "population" | "openPharmacies">>(
+export function withOpenHexagonFacts<T extends Omit<TerritoryHexagon, "population" | "openPharmacies" | "newBuildings">>(
   hexagons: ReadonlyArray<T>,
   facts: ReadonlyMap<string, OpenHexagonFacts>,
 ): Array<T & Pick<TerritoryHexagon, "population" | "openPharmacies">> {
   return hexagons.map((hexagon) => {
     const fact = facts.get(hexagon.cell);
     return { ...hexagon, population: fact?.population ?? 0, openPharmacies: fact?.pharmacies ?? 0 };
+  });
+}
+
+/** The hexagons to draw for the chosen colour. */
+export function hexagonsDrawn(view: Pick<TerritoryHexagonView, "growthAround" | "hexagons">, by: HexagonColourBy): TerritoryHexagon[] {
+  return by === "NewBuildings" ? [...view.hexagons, ...view.growthAround] : view.hexagons;
+}
+
+/** The cells outside the ones already drawn where enough was built nearest to one of these bricks. */
+export function growthCellsAround(input: {
+  brickIds: ReadonlySet<string>;
+  brickOfHexagon: ReadonlyMap<string, string>;
+  byHexagon: ReadonlyMap<string, BuildingFigures>;
+  drawn: ReadonlySet<string>;
+}): string[] {
+  const cells: string[] = [];
+  for (const [cell, brickId] of input.brickOfHexagon) {
+    if (!input.brickIds.has(brickId) || input.drawn.has(cell)) continue;
+    const figures = input.byHexagon.get(cell);
+    if (figures && buildingGain(figures.counts, "all") >= GROWTH_HEXAGON_MIN) cells.push(cell);
+  }
+  return cells.sort();
+}
+
+/** Puts the buildings gained on the hexagons; a cell where the satellite saw no building reads 0. */
+export function withNewBuildings<T extends { cell: string }>(hexagons: ReadonlyArray<T>, byHexagon: ReadonlyMap<string, BuildingFigures>): Array<T & Pick<TerritoryHexagon, "newBuildings">> {
+  return hexagons.map((hexagon) => {
+    const figures = byHexagon.get(hexagon.cell);
+    return { ...hexagon, newBuildings: figures ? buildingGain(figures.counts, "all") : 0 };
   });
 }
 
@@ -176,6 +247,7 @@ export function countTerritoryHexagons(input: {
       bricks: bricks.get(cell) ?? 0,
       population: 0,
       openPharmacies: 0,
+      newBuildings: 0,
     }));
   return { hexagons, coverDropped };
 }
@@ -283,17 +355,25 @@ export function territoryHexagonOpenDataText(hexagon: Pick<TerritoryHexagon, "po
 function hexagonHeadline(hexagon: HexagonFigures, by: HexagonColourBy): string {
   const value = hexagonValue(hexagon, by);
   if (isList(by)) return value === 0 ? `No ${hexagonCustomerWord(by, true)} customer here` : `${MY_MAP_LAYER_LABEL[by]}: ${COUNT.format(value)}`;
+  if (by === "NewBuildings") {
+    const years = `${BUILDING_FIRST_YEAR} to ${BUILDING_LAST_YEAR}`;
+    return value > 0 ? `New buildings, ${years}: ${COUNT.format(value)}` : `No new building here, ${years}`;
+  }
   if (by === "Population") return value === 0 ? "Nobody lives here on the population map" : `${COUNT.format(value)} people live here`;
   return value === 0 ? "No pharmacy here on the open map" : `Pharmacies on the open map: ${COUNT.format(value)}`;
 }
 
 /**
  * The popup a tap on a hexagon opens: the chosen figure first in its own colour, then the line of four
- * customer and brick counts, then — on its own line, never mixed in — the two open-data facts.
+ * customer and brick counts, then — on its own line, never mixed in — the open-data facts that were read.
  */
-export function territoryHexagonPopupHtml(hexagon: Pick<TerritoryHexagon, "am" | "pm" | "pharmacy" | "bricks" | "population" | "openPharmacies">, by: HexagonColourBy, openData = true): string {
-  const market = openData
-    ? `\n    <div style="margin-top:3px;color:#475569;font-size:12px">${escapeHtml(territoryHexagonOpenDataText(hexagon))}</div>`
+export function territoryHexagonPopupHtml(hexagon: Pick<TerritoryHexagon, "am" | "pm" | "pharmacy" | "bricks" | "population" | "openPharmacies" | "newBuildings">, by: HexagonColourBy, openData = true, buildings = false): string {
+  const facts = [
+    openData ? territoryHexagonOpenDataText(hexagon) : null,
+    buildings ? `${HEXAGON_COLOUR_BY_LABEL.NewBuildings} ${buildingGainText(hexagon.newBuildings)}` : null,
+  ].filter((fact): fact is string => fact !== null);
+  const market = facts.length > 0
+    ? `\n    <div style="margin-top:3px;color:#475569;font-size:12px">${escapeHtml(facts.join(" · "))}</div>`
     : "";
   return `<div style="min-width:160px;font-family:system-ui,-apple-system,sans-serif">
     <div style="font-weight:800;color:${HEXAGON_COLOUR[by]};font-size:13px">${escapeHtml(hexagonHeadline(hexagon, by))}</div>
@@ -302,5 +382,5 @@ export function territoryHexagonPopupHtml(hexagon: Pick<TerritoryHexagon, "am" |
 }
 
 export function emptyTerritoryHexagonView(unavailable: boolean, note: string | null): TerritoryHexagonView {
-  return { unavailable, note, resolution: TERRITORY_HEX_RESOLUTION, hexagons: [], territories: 0, withoutPin: { AM: 0, PM: 0, Pharmacy: 0 }, openData: false };
+  return { unavailable, note, resolution: TERRITORY_HEX_RESOLUTION, hexagons: [], growthAround: [], territories: 0, withoutPin: { AM: 0, PM: 0, Pharmacy: 0 }, openData: false, buildings: false };
 }

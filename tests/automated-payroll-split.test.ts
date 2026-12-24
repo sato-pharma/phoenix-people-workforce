@@ -195,7 +195,7 @@ export function runAutomatedPayrollSplitTests() {
   );
 
   // ---- freezeFirstPart: joiner Basic anchor uses the FULL base, not the -----
-  // prorated one (bug fixed 2026-07-26, Ahmed Nagy PD-0006 case). Before the
+  // prorated one (bug fixed 2026-07-26, PD-0006 case). Before the
   // fix, anchorBase used effective.base (already prorated), so a joiner's
   // Basic got scaled down TWICE — once from the anchor, once from effNet
   // already being prorated — silently shrinking First Part below what 70% of

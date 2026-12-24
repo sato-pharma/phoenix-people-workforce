@@ -70,7 +70,11 @@ export function runIncentiveRepOwnMonthsTests() {
   const note = String(describeOwnMonths({ held: joined.held, lines, windowPeriods: MONTHS }));
   assert.match(note, /September 2026, October 2026, November 2026/, "the own months are named");
   assert.match(note, /target of the whole semester, and reaching it earns the whole incentive/, "with his rule in words");
-  assert.match(String(describeOwnMonths({ held: [], lines, windowPeriods: MONTHS })), /No month you worked is published yet/);
+  assert.equal(
+    describeOwnMonths({ held: [], lines, windowPeriods: MONTHS }),
+    "No month you worked is published yet, so no sales are counted for you so far. Your sales are measured against the target of the whole semester, and reaching it earns the whole incentive.",
+    "with no month yet, the second sentence names the sales instead of pointing at nothing",
+  );
   assert.equal(describeOwnMonths({ held: MONTHS, lines, windowPeriods: MONTHS }), null, "a rep who worked them all reads nothing extra");
   const twoLines = new Map(MONTHS.map((period, index) => [period, index < 3 ? "Anti Infective" : "Pedia"]));
   assert.equal(describeOwnMonths({ held: MONTHS, lines: twoLines, windowPeriods: MONTHS }), "Each month counts on the line you worked that month.");

@@ -1722,7 +1722,7 @@ export async function createTurbifyJoinerDriver(
       // FRESH LOAD. Three measured defects sit behind that one sentence, each found after fixing the
       // one before it. A text scan read the residue of the robot's own previous attempt and refused
       // real new hires for ever. A row count then passed a SUBSTRING hit as the mailbox itself:
-      // `adel.sayed@satopharma.com` answers a search for `el.sayed@satopharma.com`, so El Sayed Rady
+      // `adel.sayed@satopharma.com` answers a search for `el.sayed@satopharma.com`, so PD-0023
       // was refused while Phoenix's record was right. And the reload matters as much as either —
       // only the FIRST search after a page load actually filters, so a second search on the same
       // page answers about the address before it. See `readExistenceFromRows`.

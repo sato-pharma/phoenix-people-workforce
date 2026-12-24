@@ -148,10 +148,10 @@ function dryRunIsTheDefault() {
   refused(["sync-insurance-master", "--employee", "B-10"], "and it is never aimed at one person");
   assert.deepEqual(plan(["end-insurance-cover", "--employee", "PD-0042, OF-0005,PD-0042"]), { apply: false, hrIds: ["PD-0042", "OF-0005"], job: "end-insurance-cover" }, "ending cover names the people, each once, and is a dry run until --apply");
   refused(["end-insurance-cover"], "ending cover is never aimed at everyone");
-  refused(["end-insurance-cover", "--employee", "Aya Tarek"], "an HR id, never a name");
+  refused(["end-insurance-cover", "--employee", "Amir Tawfik"], "an HR id, never a name");
   assert.deepEqual(plan(["reinstate-insurance-cover", "--employee", "B-76,OF-0005, B-76"]), { apply: false, hrIds: ["B-76", "OF-0005"], job: "reinstate-insurance-cover" }, "putting cover back names the people, each once, and is a dry run until --apply");
   refused(["reinstate-insurance-cover"], "putting cover back is never aimed at everyone");
-  refused(["reinstate-insurance-cover", "--employee", "Salim Gomaa"], "an HR id, never a name");
+  refused(["reinstate-insurance-cover", "--employee", "Sadek Gamal"], "an HR id, never a name");
   const why = "Rejected: the same train ticket was uploaded three times.";
   assert.deepEqual(plan(["reject-expense", "--claim", "399", "--reason", why]), { apply: false, job: "reject-expense", reason: why, requestId: 399 }, "rejecting a claim names one claim and the reason she reads, and is a dry run until --apply");
   assert.equal((plan(["reject-expense", "--claim", "399", "--reason", why, "--apply"]) as { apply: boolean }).apply, true);
@@ -320,7 +320,7 @@ function theHiringJobsAreNarrow() {
     assert.deepEqual(plan([job, "--employee", "pd-0043", "--body", "b.json"]), { apply: false, bodyPath: "b.json", hrId: "PD-0043", job }, `${job} names one employee and is a dry run until --apply`);
     refused([job, "--body", "b.json"], "never aimed at nobody");
     refused([job, "--employee", "PD-0043,PD-0042", "--body", "b.json"], "one employee per run");
-    refused([job, "--employee", "Yara Youssef", "--body", "b.json"], "an HR id, never a name");
+    refused([job, "--employee", "Yasmeen Yacob", "--body", "b.json"], "an HR id, never a name");
     refused([job, "--employee", "PD-0043"], "the body says what is filed or saved");
   }
   const ok = parseHiringFactsBody({ facts: { socialInsuranceNumber: " 90392716 " }, master: { kaabElamaalIssueDate: "2026-06-29" }, profile: { nationality: "مصرية", addressBuilding: "" } });
@@ -422,7 +422,7 @@ function theDeskDecisionJobsArePlaceChecksOwnPresses() {
   assert.ok(source.includes('plan.job === "approve-offplan-visit") outcome = await'), "approve-offplan-visit is dispatched");
 }
 
-// A validated place moved to a map point (owner, 17 Dec 2026: Ahmed Farag's Dr Ismail El-Wakil, pinned in Basyoun
+// A validated place moved to a map point (owner, 17 Dec 2026: AI-0020's Dr Ismail El-Wakil, pinned in Basyoun
 // while his clinic is in El-Delgamoun): the place-move screen's own movePlace, on --apply alone.
 function theMovePlaceJobIsTheScreensOwnMove() {
   const base = ["move-crm-place", "--customer", PHARMACY, "--lat", "30.8087711", "--lng", "30.8313789", "--reason", "the rep sent the clinic's real pin"];
@@ -442,7 +442,7 @@ function theMovePlaceJobIsTheScreensOwnMove() {
   assert.ok(source.includes('plan.job === "move-crm-place") outcome = await'), "it is dispatched");
 }
 
-// A pharmacy linked to a PM doctor taken off (owner, 17 Dec 2026: Rania Alaa's five Desouk pharmacies, typed by hand as
+// A pharmacy linked to a PM doctor taken off (owner, 17 Dec 2026: CN-0016's five Desouk pharmacies, typed by hand as
 // "direct order" the day before the picker offered the distributors' shops): the potential section's own Super Admin
 // remove, on --apply alone, and the proof is the doctor's picker opened as the rep who linked it.
 function theRemoveCrmPharmacyJobIsTheSectionsOwnRemove() {
@@ -511,7 +511,7 @@ function theFilmJobsUseTheConnectorsOwnTools() {
   for (const [name, run] of [["make-film", "runMakeFilm"], ["film-file", "runFilmFile"]]) assert.ok(source.includes(`plan.job === "${name}") outcome = await ${run}(plan, owner.access)`), `${name} is dispatched`);
 }
 
-// "Same customer" on the other-line card (owner, 5 Dec 2026: "Approve the 3", Ibrahim Hawas's Pedia doctors in
+// "Same customer" on the other-line card (owner, 5 Dec 2026: "Approve the 3", PD-0038's Pedia doctors in
 // Port Said - Domiat): the card's own answerLineLookalike, one pair a run — the runner writes no row itself.
 function theSameCustomerJobIsTheCardsOwnAnswer() {
   const other = "11111111-2222-4333-8444-555555555555";
@@ -530,7 +530,7 @@ function theSameCustomerJobIsTheCardsOwnAnswer() {
   assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
 }
 
-// "Approve" on a held full name (owner, 8 Dec 2026: "approve the full name" on Nada Abdullah's list): the
+// "Approve" on a held full name (owner, 8 Dec 2026: "approve the full name" on B-91's list): the
 // screen's own decideHeldFullName, the name exactly as held — the runner never sends a spelling of its own, never
 // refuses a name and writes no row itself.
 function theFullNameJobApprovesTheHeldNameAsItStands() {
@@ -591,7 +591,7 @@ function theRenameJobIsTheSuperAdminsOwnNameEdit() {
   assert.match(job, /if \(plan\.apply\) \{\s+const renamed = await editCustomerName/, "and a dry run never sends the edit");
 }
 
-// A rep's paper sheet (owner, 30 Nov 2026: Ghoneim Mohamed's visits of 14, 15 and 17 Nov): one territory,
+// A rep's paper sheet (owner, 30 Nov 2026: PD-0035's visits of 14, 15 and 17 Nov): one territory,
 // a body file, a dry run until --apply. 🔴 "planned" is the owner's answer and is never defaulted; the job
 // goes through the Super Admin's own "Enter a missed record" door and never writes a visit by hand.
 function theMissedVisitsJobIsTheOwnersPanel() {
@@ -644,7 +644,7 @@ function theRequestVisitsJobListsAndEntersOnlyTheTicked() {
   refused(["enter-request-visits", "--request", PHARMACY, "--customers", `x:${DOCTOR}`], "only c: and m: prefixes");
   refused(["enter-request-visits", "--request", PHARMACY, "--customers", `${DOCTOR},${DOCTOR.toUpperCase()}`], "a customer once");
   refused(["enter-request-visits", "--request", "6c600f43"], "a request id is a whole uuid");
-  refused(["enter-request-visits", "--employee", "Yara Yusuf"], "an HR id, never a name");
+  refused(["enter-request-visits", "--employee", "Yasmeen Yusuf"], "an HR id, never a name");
   refused(["enter-request-visits", "--seat", "SEAT-PED-REP-AB1"], "the request names the person, never a seat");
 
   const source = stripComments(readFileSync(RUNNER, "utf8"));
@@ -663,7 +663,7 @@ function theRequestVisitsJobListsAndEntersOnlyTheTicked() {
   assert.match(source, /plan\.job === "enter-request-visits"\) outcome = await runEnterRequestVisits\(plan, owner\.access\)/, "dispatched");
 }
 
-// A Direct Orders venue's codes (owner, 6 Dec 2026: "exchange the EGD code with 1559824" on Dina Fadel's
+// A Direct Orders venue's codes (owner, 6 Dec 2026: "exchange the EGD code with 1559824" on B-12's
 // حمزة السيد اللبودي): the registry's own replaceDirectOrderPharmacyCodes, the WHOLE set, codes kept as
 // written. 🔴 The app deletes before it inserts, and one venue may hold a code — so a code another venue
 // holds is refused BEFORE the app is called, and "none" frees a code only on a switched-off copy.
@@ -705,7 +705,7 @@ function theRemovePushedDayJobIsTheAppsOwnRetire() {
   );
   assert.equal((plan(["remove-pushed-day", "--employee", "B-189", "--date", "2026-11-07", "--apply"]) as { apply: boolean }).apply, true);
   refused(["remove-pushed-day", "--date", "2026-11-07"], "a removal is never aimed at everyone");
-  refused(["remove-pushed-day", "--employee", "Ghada Mohamed", "--date", "2026-11-07"], "an HR id, never a name");
+  refused(["remove-pushed-day", "--employee", "Ghoneim Merna", "--date", "2026-11-07"], "an HR id, never a name");
   refused(["remove-pushed-day", "--employee", "B-189"], "the day is named");
   refused(["remove-pushed-day", "--employee", "B-189", "--date", "7 Nov 2026"], "the day as YYYY-MM-DD");
   refused(["remove-pushed-day", "--employee", "B-189", "--date", "2026-13-07"], "a month that does not exist");
@@ -743,7 +743,7 @@ function thePayrollDeductionJobIsTheGridsOwnSave() {
   const swapped = (flag: string, value: string) => flags.map((token, index) => (flags[index - 1] === flag ? value : token));
   refused(swapped("--month", "11-2026"), "the month as YYYY-MM");
   refused(swapped("--month", "2026-13"), "a month that does not exist");
-  refused(swapped("--employee", "Ghada Mohamed"), "an HR id, never a name");
+  refused(swapped("--employee", "Ghoneim Merna"), "an HR id, never a name");
   refused(swapped("--employee", "PD-0043,PD-0044"), "one person a run");
   refused(swapped("--amount", "1,750"), "a thousands comma would be read as 1");
   refused(swapped("--amount", "0"), "zero is no deduction");
@@ -777,7 +777,7 @@ function thePayrollDeductionJobIsTheGridsOwnSave() {
   assert.match(source, /plan\.job === "payroll-deduction"\) outcome = await runPayrollDeduction\(plan, owner\.access\)/, "dispatched");
 }
 
-// "Validate with my photo" from the runner (owner, 12 Dec 2026: "validate him for shahd mohamed" — a doctor whose
+// "Validate with my photo" from the runner (owner, 12 Dec 2026: "validate him for [PD-0026]" — a doctor whose
 // clinic has no readable sign): the screen's own armAdminPhotoValidation on a photo the territory's OWN rep took in
 // the app, then its own applyAdminPhotoValidation once her live reading is in. The watch validates nobody by
 // itself, the photo is never one the Super Admin took, and the runner writes no row itself.
@@ -908,7 +908,7 @@ async function thePartTimeJobWritesTheTwoContractColumns() {
   refused(["part-time", "--half", "pm"], "never aimed at nobody");
   refused(half("afternoon"), "only pm, am or full");
   refused(half("pm,am"), "one half");
-  refused(["part-time", "--hr-id", "Mohamed Gamal", "--half", "pm"], "an HR id, never a name");
+  refused(["part-time", "--hr-id", "Merna Goda", "--half", "pm"], "an HR id, never a name");
   refused(["part-time", "--hr-id", "CN-0017,AI-0020", "--half", "pm"], "one employee a run");
   refused([...flags, "--manager", "AA"], "a flag of another job is refused");
   refused(["change-manager", "--hr-id", "A-3", "--manager", "AA", "--half", "pm"], "and --half is no flag of another job");

@@ -76,7 +76,7 @@ export function runSalesNotificationExclusionsTests() {
       `the ${label} recipients must filter through the shared exclusion helper`,
     );
     // Scoped to the EXCLUDED ids specifically, never "any HR_ID that looks like one": the closing
-    // module legitimately names B-155 (Ahmed Sharaf) as a standing Cc, and a pattern broad enough to
+    // module legitimately names B-155 as a standing Cc, and a pattern broad enough to
     // catch that is a test that false-fails and then gets deleted.
     for (const excluded of salesNotificationExclusions()) {
       assert.ok(

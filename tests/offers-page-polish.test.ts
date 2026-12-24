@@ -11,25 +11,25 @@ import { OFFER_LIST_PAGE, OFFER_LIST_STATUSES, filterOffers, offerStatusCounts }
  */
 export function runOffersPagePolishTests() {
   const offers = [
-    { candidateEmail: "samaa@example.com", candidateName: "Samaa Shalaby", reference: "SP-HR-MR-2026-001", status: "sent" as const, title: "Medical Representative" },
-    { candidateEmail: "ahmed@example.com", candidateName: "Ahmed El Sayed", reference: "SP-HR-DSM-2026-002", status: "accepted" as const, title: "District Sales Manager" },
+    { candidateEmail: "sanaa@example.com", candidateName: "Sanaa Shokeir", reference: "SP-HR-MR-2026-001", status: "sent" as const, title: "Medical Representative" },
+    { candidateEmail: "abdelnaser@example.com", candidateName: "Abdelnaser El Sadiq", reference: "SP-HR-DSM-2026-002", status: "accepted" as const, title: "District Sales Manager" },
     { candidateEmail: "mona@example.com", candidateName: "Mona Fathy", reference: "SP-HR-MR-2026-003", status: "accepted" as const, title: "Medical Representative" },
     { candidateEmail: "rana@example.com", candidateName: "Ranà Adel", reference: "SP-HR-MR-2026-004", status: "pending_approval" as const, title: "Medical Representative" },
   ];
 
   // ── Search: every word, anywhere in name, email, title or reference; case, accents and spacing folded ──
   assert.deepEqual(filterOffers(offers, { query: "", status: "all" }).length, 4);
-  assert.deepEqual(filterOffers(offers, { query: "  SAMAA   shalaby ", status: "all" }).map((o) => o.candidateName), ["Samaa Shalaby"]);
+  assert.deepEqual(filterOffers(offers, { query: "  SANAA   shokeir ", status: "all" }).map((o) => o.candidateName), ["Sanaa Shokeir"]);
   assert.deepEqual(filterOffers(offers, { query: "rana", status: "all" }).map((o) => o.candidateName), ["Ranà Adel"], "an accent never hides a name");
-  assert.deepEqual(filterOffers(offers, { query: "district", status: "all" }).map((o) => o.candidateName), ["Ahmed El Sayed"]);
+  assert.deepEqual(filterOffers(offers, { query: "district", status: "all" }).map((o) => o.candidateName), ["Abdelnaser El Sadiq"]);
   assert.deepEqual(filterOffers(offers, { query: "2026-003", status: "all" }).map((o) => o.candidateName), ["Mona Fathy"]);
   assert.deepEqual(filterOffers(offers, { query: "mona representative", status: "all" }).length, 1, "every word must match");
   assert.deepEqual(filterOffers(offers, { query: "nobody", status: "all" }), []);
 
   // ── Status filter, and search inside it, in the order given (newest first) ──
-  assert.deepEqual(filterOffers(offers, { query: "", status: "accepted" }).map((o) => o.candidateName), ["Ahmed El Sayed", "Mona Fathy"]);
+  assert.deepEqual(filterOffers(offers, { query: "", status: "accepted" }).map((o) => o.candidateName), ["Abdelnaser El Sadiq", "Mona Fathy"]);
   assert.deepEqual(filterOffers(offers, { query: "mona", status: "accepted" }).map((o) => o.candidateName), ["Mona Fathy"]);
-  assert.deepEqual(filterOffers(offers, { query: "samaa", status: "accepted" }), []);
+  assert.deepEqual(filterOffers(offers, { query: "sanaa", status: "accepted" }), []);
 
   // ── Counts: every status present, zero included, and All is the whole list ──
   const counts = offerStatusCounts(offers);

@@ -33,7 +33,7 @@ export function runEmployeeImportHrIdAliasResolutionTests() {
   };
 
   const aliasReupload = validateEmployeeImportRows(
-    [employeeRow({ HR_ID: "AAA", "Full Name": "Dr Anwar" })],
+    [employeeRow({ HR_ID: "AAA", "Full Name": "Dr Atta" })],
     { existingState },
   );
 

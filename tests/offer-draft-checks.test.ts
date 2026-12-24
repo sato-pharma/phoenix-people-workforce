@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { offerDraftWarnings, offerWarningsFor } from "@/lib/offers/draft-checks";
 
 const CLEAN = {
-  candidateEmail: "samaa@example.com",
+  candidateEmail: "sanaa@example.com",
   dateOfIssue: "2026-08-27",
   existingEmails: [] as string[],
   startDate: "2026-09-01",
@@ -77,14 +77,14 @@ export function runOfferDraftCheckTests() {
   assert.equal(offerWarningsFor(offerDraftWarnings({ ...CLEAN, candidateEmail: "" }), "candidateEmail").length, 0,
     "an address not yet typed is not a malformed address");
 
-  for (const bad of ["samaa", "samaa@", "@example.com", "samaa@example", "a b@example.com"]) {
+  for (const bad of ["sanaa", "sanaa@", "@example.com", "sanaa@example", "a b@example.com"]) {
     assert.equal(
       offerWarningsFor(offerDraftWarnings({ ...CLEAN, candidateEmail: bad }), "candidateEmail").length,
       1,
       `"${bad}" cannot receive an offer and must be flagged`,
     );
   }
-  for (const good of ["samaa@example.com", "s.shalaby+hr@sub.example.co.uk", "SAMAA@EXAMPLE.COM"]) {
+  for (const good of ["sanaa@example.com", "s.shokeir+hr@sub.example.co.uk", "SANAA@EXAMPLE.COM"]) {
     assert.equal(
       offerWarningsFor(offerDraftWarnings({ ...CLEAN, candidateEmail: good }), "candidateEmail").length,
       0,
@@ -95,10 +95,10 @@ export function runOfferDraftCheckTests() {
   // ── A second offer to the same address ──
   //
   // Sometimes right (a revised package) and sometimes somebody forgetting. Said, never blocked.
-  const repeat = offerDraftWarnings({ ...CLEAN, existingEmails: ["samaa@example.com"] });
+  const repeat = offerDraftWarnings({ ...CLEAN, existingEmails: ["sanaa@example.com"] });
   assert.equal(offerWarningsFor(repeat, "candidateEmail").length, 1, "a repeat offer to one address is worth a look");
 
-  const repeatDifferentCase = offerDraftWarnings({ ...CLEAN, existingEmails: ["  SAMAA@Example.COM "] });
+  const repeatDifferentCase = offerDraftWarnings({ ...CLEAN, existingEmails: ["  SANAA@Example.COM "] });
   assert.equal(
     offerWarningsFor(repeatDifferentCase, "candidateEmail").length,
     1,
@@ -114,8 +114,8 @@ export function runOfferDraftCheckTests() {
   // A malformed address must not ALSO be reported as a duplicate — one problem, one note.
   const malformedAndListed = offerDraftWarnings({
     ...CLEAN,
-    candidateEmail: "samaa",
-    existingEmails: ["samaa"],
+    candidateEmail: "sanaa",
+    existingEmails: ["sanaa"],
   });
   assert.equal(
     offerWarningsFor(malformedAndListed, "candidateEmail").length,
@@ -128,7 +128,7 @@ export function runOfferDraftCheckTests() {
     ...offerDraftWarnings({ ...CLEAN, validUntil: "2026-08-20" }),
     ...offerDraftWarnings({ ...CLEAN, startDate: "2026-08-01" }),
     ...offerDraftWarnings({ ...CLEAN, candidateEmail: "nope" }),
-    ...offerDraftWarnings({ ...CLEAN, existingEmails: ["samaa@example.com"] }),
+    ...offerDraftWarnings({ ...CLEAN, existingEmails: ["sanaa@example.com"] }),
   ];
   assert.ok(all.length >= 4, "the cases above must actually produce warnings");
   for (const warning of all) {

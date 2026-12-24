@@ -35,7 +35,7 @@ import {
 import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 
 /**
- * Managers' plans (owner, 2026-12-13: "implement this", on Hossam Reda's email "Plan alignment"): the senior
+ * Managers' plans (owner, 2026-12-13: "implement this", on A-9's email "Plan alignment"): the senior
  * managers see one another's APPROVED weeks and send a Conflict Request when they have the same person on the same
  * day; the sales manager's plan comes first. Pure rules first, then the source pins that keep the doors shut.
  */
@@ -204,17 +204,17 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
     "one manager's halves never meet each other, however his HR ID is spelled",
   );
 
-  // Preview of PR 1090 (2026-12-13): Salma Labib's morning read "Same person that day: Ali Mohamed" twice, once per
+  // Preview of PR 1090 (2026-12-13): OF-0006's morning read "Same person that day: Ali Mohamed" twice, once per
   // half of his — one line per manager and plan, naming both halves.
   assert.deepEqual(
     overlapLines([
       { name: "Ali Mohamed", half: "AM", text: "With Osama Mohamed (district manager) · Assuit 2" },
       { name: "Ali Mohamed", half: "PM", text: "With Osama Mohamed (district manager) · Assuit 2" },
-      { name: "Hany Saad", half: "PM", text: "With Yara Youssef · Dakahlia 3" },
+      { name: "Hafez Shehata", half: "PM", text: "With Yasmeen Yacob · Dakahlia 3" },
     ]),
     [
       { name: "Ali Mohamed", halves: "AM and PM", text: "With Osama Mohamed (district manager) · Assuit 2" },
-      { name: "Hany Saad", halves: "PM", text: "With Yara Youssef · Dakahlia 3" },
+      { name: "Hafez Shehata", halves: "PM", text: "With Yasmeen Yacob · Dakahlia 3" },
     ],
     "one manager's two halves with the same person are ONE line naming both, never the same line twice",
   );
@@ -271,8 +271,8 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
   assert.doesNotMatch(screen, /rose-|red-|amber-|AlertTriangle|rounded/, "never a warning colour, never a round corner");
 
   // An area half-day names the rep on that area (owner, 13 Dec 2026: "show the rep name, not an area … رنا عادل أسيوط 2").
-  assert.equal(withAreaText("Assuit 2", ["Rana Adel"]), "With Rana Adel · Assuit 2");
-  assert.equal(withAreaText("Gharbia 1 (Tanta)", ["Rana Adel", "Omar Ali"]), "With Rana Adel and Omar Ali · Gharbia 1 (Tanta)");
+  assert.equal(withAreaText("Assuit 2", ["Rabo Abdelazim"]), "With Rabo Abdelazim · Assuit 2");
+  assert.equal(withAreaText("Gharbia 1 (Tanta)", ["Rabo Abdelazim", "Omar Ali"]), "With Rabo Abdelazim and Omar Ali · Gharbia 1 (Tanta)");
   assert.equal(withAreaText("Assuit 2", []), "An area · Assuit 2", "a vacant area keeps \"An area\"");
   assert.match(service, /seat\?\.tier === TERRITORY_TIER \? seatOccupants\(seat\) : \[\]/, "only a rep's own area names its rep");
   assert.match(service, /slot\.areaSeatId \? seatOccupants\(/, "the area's rep is in the one names read");

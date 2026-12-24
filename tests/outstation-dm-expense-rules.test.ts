@@ -412,7 +412,7 @@ function capByDirection() {
 }
 
 function roughConfirmation() {
-  // Sahar Al-Jallad's phone, 8 Dec 2026: the same point at 12:09, 12:12 and 19:11, accuracy 2000 m exactly.
+  // PD-0028's phone, 8 Dec 2026: the same point at 12:09, 12:12 and 19:11, accuracy 2000 m exactly.
   const [gridLat, gridLon] = [31.207207207207208, 31.346707943179386];
   // A precise reading from the same town, the same day.
   const [realLat, realLon] = [31.2175323, 31.3532657];

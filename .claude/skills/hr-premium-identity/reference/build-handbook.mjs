@@ -150,7 +150,7 @@ const asset = (f, mime = "image/png") => dataUri(join(dir, "assets", f), mime);
 const logo = dataUri(join(repo, "public/brand/sato-pharma-logo-on-light.svg"), "image/svg+xml");
 const arabic = asset("sato-pharma-arabic-on-light.png");
 const phoenix = asset("phoenix-login-emblem.png");
-const portrait = asset("yomna-portrait.jpg", "image/jpeg");
+const portrait = asset("new-starter-portrait.jpg", "image/jpeg");
 const logoReverse = asset("sato-pharma-reverse.png");
 const arabicGold = asset("sato-pharma-arabic-gold.png");
 // The signature joins the closing page once its clean vector exists; until then the name is set as type.
@@ -613,7 +613,7 @@ const pageWelcome = `
   <div class="hero">
     <div>
       <div class="chapter"><span class="num">01</span><span class="lbl micro eyebrow">Welcome aboard</span></div>
-      <h1>Welcome to<br>Sato&nbsp;Pharma, <b>Yomna.</b></h1>
+      <h1>Welcome to<br>Sato&nbsp;Pharma, <b>First Name.</b></h1>
       <div class="tick"><i></i><i></i><i></i></div>
       <p class="lead">We put this handbook together so your first weeks feel clear and calm.
         It’s yours to keep, and you can come back to it whenever you need it.</p>
@@ -627,12 +627,12 @@ const pageWelcome = `
     <figure class="portrait">
       <div class="engrave"></div>
       <div class="photo">
-        <img src="${portrait}" alt="Dr. Yomna Gamal">
+        <img src="${portrait}" alt="Dr. Person Seventeen">
         <i class="c tl"></i><i class="c br"></i>
       </div>
       <figcaption class="cap micro">
         <i class="bar"></i>
-        <span><span class="name">Dr. Yomna Gamal</span><span class="role">Talent Acquisition Specialist</span></span>
+        <span><span class="name">Dr. Person Seventeen</span><span class="role">Talent Acquisition Specialist</span></span>
       </figcaption>
     </figure>
   </div>
@@ -641,7 +641,7 @@ const pageWelcome = `
     <div class="head micro">A note from your manager</div>
     <span class="quote">&ldquo;</span>
     <div class="body">
-      <p>Dear Yomna,</p>
+      <p>Dear First Name,</p>
       <p>We’re really glad to have you with us.</p>
       <p>You’re joining at a busy and exciting time. Sato Pharma is growing, and new seats keep
         opening, in the field and here at Head Office. Every one of them starts with your work:
@@ -829,7 +829,7 @@ const hiring = [
   ["HR interview", "HR", "Once the field says yes"],
   ["Final interview", "National Sales Manager", "The last interview before an offer"],
   ["Offer", "HR department", "Approves and sets the salary, then you send the offer"],
-  ["Onboarding", "You", "Paperwork with Yasmeena Elsafory"],
+  ["Onboarding", "You", "Paperwork with Person Eleven"],
 ];
 
 const kpis = [
@@ -887,6 +887,7 @@ const pageJob = `
   ${foot(6, "Your job description")}
 </section>`;
 
+// The names here are placeholders: this repository is public. The real ones are typed in at build time.
 // The Head Office team. Photos are cropped to one 3:4 frame by crop-team.mjs; a person with
 // no photo yet gets an outlined initials tile.
 const teamPhoto = (f) => (f ? asset(`team/crop/${f}.jpg`, "image/jpeg") : null);
@@ -896,35 +897,35 @@ const teamRows = [
   [
     ["The leadership team", [
       ["anwar", "Dr Anwar Gaweesh", "Chief Executive Officer"],
-      ["maraghy", "Ahmed El Maraghy", "Finance and Admin Manager"],
+      ["person-01", "Person One", "Finance and Admin Manager"],
       ["omar", "Omar Gawish", "HR Manager"],
-      ["hossam", "Hossam AboElftouh", "Marketing Manager"],
-      ["sahar", "Sahar Khalil", "Toll Manufacturing Manager"],
-      ["khaled", "Khaled Bedair", "SFE Manager"],
+      ["person-02", "Person Two", "Marketing Manager"],
+      ["person-03", "Person Three", "Toll Manufacturing Manager"],
+      ["person-04", "Person Four", "SFE Manager"],
     ]],
   ],
   [
     ["Sales", [
-      ["magdy", "Magdy El Senosey", "National Sales Manager"],
-      ["ali", "Ali Mohamed", "National Sales Manager"],
-      ["amr", "Amr Naguib", "National Sales Manager"],
+      ["person-05", "Person Five", "National Sales Manager"],
+      ["person-06", "Person Six", "National Sales Manager"],
+      ["person-07", "Person Seven", "National Sales Manager"],
     ]],
     ["Marketing", [
-      ["rasha", "Rasha Sabry", "Group Product Manager"],
-      ["sharaf", "Ahmed SharafEldeen", "Product Manager"],
+      ["person-08", "Person Eight", "Group Product Manager"],
+      ["person-09", "Person Nine", "Product Manager"],
     ]],
-    ["Finance", [["adel", "Adel El Sayed", "Financial Advisor"]]],
+    ["Finance", [["person-10", "Person Ten", "Financial Advisor"]]],
   ],
   [
-    ["Human Resources", [["yasmeena", "Yasmeena Elsafory", "HR Generalist"]]],
+    ["Human Resources", [["person-11", "Person Eleven", "HR Generalist"]]],
     ["R&amp;D and Regulatory", [
-      [null, "Reham Mahmoud", "Regulatory Affairs Supervisor"],
-      ["samaa", "Samaa Mosaad", "QPPV"],
+      [null, "Person Twelve", "Regulatory Affairs Supervisor"],
+      ["person-13", "Person Thirteen", "QPPV"],
     ]],
     ["Administration", [
-      ["ahmedamin", "Ahmed Amin", "Admin Assistant"],
-      ["mahmoud", "Mahmoud Ibrahim", "Admin Assistant"],
-      ["zain", "Mohamed Zain", "Buffet"],
+      ["person-14", "Person Fourteen", "Admin Assistant"],
+      ["person-15", "Person Fifteen", "Admin Assistant"],
+      ["person-16", "Person Sixteen", "Buffet"],
     ]],
   ],
 ];
@@ -967,33 +968,33 @@ const pageTeam = `
 // three of its districts.
 const DSM = "District Sales Manager";
 const orgLines = [
-  ["Pedia", ["ali", "Ali Mohamed"], [
+  ["Pedia", ["person-06", "Person Six"], [
     ["Cairo", null, DSM, ["Cairo East 1", "Cairo East 2", "Cairo West", "Heliopolis", "Nasr City"]],
-    ["Giza", "Taha Mohamed", "Senior District Manager", ["Dokki – Mohandseen – Bolak", "Giza – Giza Centers", "Haram – Faisal", "Helwan – Maadi", "Imbaba – Imbaba Centers", "October – Zayed"]],
-    ["Upper Egypt 1", "Osama Mohamed", DSM, ["Assuit 1", "Assuit 2", "Beni Suef", "Fayoum", "Minia 1", "Minia 2"]],
-    ["Upper Egypt 2", "Mohamed Ramadan", DSM, ["Qena 1", "Qena 2", "Sohag 1", "Sohag 2"]],
-  ], ["Hany Saad", "Regional Sales Manager", [
-    ["Alex-BHR", "Mohamed Eleiwa", DSM, ["Alex Center", "Alex East", "Alex West", "Behira 1", "Behira 2"]],
-    ["Delta (1)", "Nermeen Salah", DSM, ["Gharbia 1 (Tanta)", "Gharbia 2 (Mahalla)", "Kafr El-Sheikh 1", "Menoufia 1", "Menoufia 2", "Qalubeya"]],
-    ["Delta (2)", "Sahar El Gallad", DSM, ["Dakahlia 1", "Dakahlia 2", "Dakahlia 3", "Port Said – Domiat", "Sharkia 1", "Sharkia 2"]],
+    ["Giza", "Person Eighteen", "Senior District Manager", ["Dokki – Mohandseen – Bolak", "Giza – Giza Centers", "Haram – Faisal", "Helwan – Maadi", "Imbaba – Imbaba Centers", "October – Zayed"]],
+    ["Upper Egypt 1", "Person Nineteen", DSM, ["Assuit 1", "Assuit 2", "Beni Suef", "Fayoum", "Minia 1", "Minia 2"]],
+    ["Upper Egypt 2", "Person Twenty", DSM, ["Qena 1", "Qena 2", "Sohag 1", "Sohag 2"]],
+  ], ["Person TwentyOne", "Regional Sales Manager", [
+    ["Alex-BHR", "Person TwentyTwo", DSM, ["Alex Center", "Alex East", "Alex West", "Behira 1", "Behira 2"]],
+    ["Delta (1)", "Person TwentyThree", DSM, ["Gharbia 1 (Tanta)", "Gharbia 2 (Mahalla)", "Kafr El-Sheikh 1", "Menoufia 1", "Menoufia 2", "Qalubeya"]],
+    ["Delta (2)", "Person TwentyFour", DSM, ["Dakahlia 1", "Dakahlia 2", "Dakahlia 3", "Port Said – Domiat", "Sharkia 1", "Sharkia 2"]],
   ]]],
-  ["CNS", ["amr", "Amr Naguib"], [
-    ["Cairo", "Mina Farouk", DSM, ["Cairo East 1", "Cairo East 2", "Cairo West", "Heliopolis", "Nasr City"]],
-    ["Giza", "Sameh El Hoseiny", DSM, ["Dokki – Mohandseen – Bolak", "Down town", "Giza – Giza Centers", "Haram – Faisal", "Helwan – Maadi", "October – Zayed"]],
-    ["Alex-BHR", "Saad Salama", DSM, ["Alex Center", "Alex East", "Alex West", "Behira 1", "Behira 2", "Kafr El-Sheikh 1"]],
-    ["Delta (1)", "Mahmoud ElHassanin", DSM, ["Gharbia 1 (Tanta)", "Gharbia 2 (Mahalla)", "Menoufia 1", "Menoufia 2", "Qalubeya"]],
-    ["Delta (2)", "Sally Saied", DSM, ["Dakahlia 1", "Dakahlia 2", "Dakahlia 3", "Port Said – Domiat", "Sharkia 1", "Sharkia 2"]],
-    ["Upper Egypt", "Amgad Ibrahim", DSM, ["Assuit 1", "Assuit 2", "Minia 1", "Minia 2", "Qena 1", "Sohag 1", "Sohag 2"]],
+  ["CNS", ["person-07", "Person Seven"], [
+    ["Cairo", "Person TwentyFive", DSM, ["Cairo East 1", "Cairo East 2", "Cairo West", "Heliopolis", "Nasr City"]],
+    ["Giza", "Person TwentySix", DSM, ["Dokki – Mohandseen – Bolak", "Down town", "Giza – Giza Centers", "Haram – Faisal", "Helwan – Maadi", "October – Zayed"]],
+    ["Alex-BHR", "Person TwentySeven", DSM, ["Alex Center", "Alex East", "Alex West", "Behira 1", "Behira 2", "Kafr El-Sheikh 1"]],
+    ["Delta (1)", "Person TwentyEight", DSM, ["Gharbia 1 (Tanta)", "Gharbia 2 (Mahalla)", "Menoufia 1", "Menoufia 2", "Qalubeya"]],
+    ["Delta (2)", "Person TwentyNine", DSM, ["Dakahlia 1", "Dakahlia 2", "Dakahlia 3", "Port Said – Domiat", "Sharkia 1", "Sharkia 2"]],
+    ["Upper Egypt", "Person Thirty", DSM, ["Assuit 1", "Assuit 2", "Minia 1", "Minia 2", "Qena 1", "Sohag 1", "Sohag 2"]],
   ]],
-  ["Anti Infective", ["magdy", "Magdy El Senosey"], [
-    ["Cairo", "Momen Abdelhady", DSM, ["Cairo East 1", "Cairo East 2", "Cairo West", "Heliopolis", "Nasr City"]],
-    ["Giza", "Mahmoud Eldaly", DSM, ["Dokki – Mohandseen – Bolak", "Fayoum", "Giza – Giza Centers", "Haram – Faisal", "Helwan – Maadi", "Imbaba – Imbaba Centers"]],
-    ["Alex-BHR", "Sara Yohana", DSM, ["Alex Center", "Alex East", "Alex West", "Behira 1", "Behira 2"]],
-    ["Delta (1)", "Dina Hamdy", DSM, ["Gharbia 1 (Tanta)", "Gharbia 2 (Mahalla)", "Kafr El-Sheikh 1", "Menoufia 1", "Menoufia 2"]],
-    ["Delta (2)", "Salim Gomaa", DSM, ["Dakahlia 1", "Dakahlia 2", "Dakahlia 3", "Port Said – Domiat"]],
-    ["Delta (3)", "Samaa AbdelRahman", DSM, ["Qalubeya", "Sharkia 1", "Sharkia 2", "Suez"]],
-    ["Upper Egypt 1", "Nosiba Salah", DSM, ["Beni Suef", "Minia 1", "Minia 2"]],
-    ["Upper Egypt 2", "Weaam Gweed", DSM, ["Assuit 1", "Assuit 2", "Qena 1", "Qena 2", "Sohag 1", "Sohag 2"]],
+  ["Anti Infective", ["person-05", "Person Five"], [
+    ["Cairo", "Person ThirtyOne", DSM, ["Cairo East 1", "Cairo East 2", "Cairo West", "Heliopolis", "Nasr City"]],
+    ["Giza", "Person ThirtyTwo", DSM, ["Dokki – Mohandseen – Bolak", "Fayoum", "Giza – Giza Centers", "Haram – Faisal", "Helwan – Maadi", "Imbaba – Imbaba Centers"]],
+    ["Alex-BHR", "Person ThirtyThree", DSM, ["Alex Center", "Alex East", "Alex West", "Behira 1", "Behira 2"]],
+    ["Delta (1)", "Person ThirtyFour", DSM, ["Gharbia 1 (Tanta)", "Gharbia 2 (Mahalla)", "Kafr El-Sheikh 1", "Menoufia 1", "Menoufia 2"]],
+    ["Delta (2)", "Person ThirtyFive", DSM, ["Dakahlia 1", "Dakahlia 2", "Dakahlia 3", "Port Said – Domiat"]],
+    ["Delta (3)", "Person ThirtySix", DSM, ["Qalubeya", "Sharkia 1", "Sharkia 2", "Suez"]],
+    ["Upper Egypt 1", "Person ThirtySeven", DSM, ["Beni Suef", "Minia 1", "Minia 2"]],
+    ["Upper Egypt 2", "Person ThirtyEight", DSM, ["Assuit 1", "Assuit 2", "Qena 1", "Qena 2", "Sohag 1", "Sohag 2"]],
   ]],
 ];
 const ph = (f, name) => `<div class="ph"><img src="${teamPhoto(f)}" alt="${name}"></div>`;

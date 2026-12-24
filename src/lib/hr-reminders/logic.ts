@@ -470,7 +470,7 @@ export function filterByOwner<T extends Pick<ReminderRecord, "ownerHrId">>(
   return items.filter((item) => canonicalHrIdKey(item.ownerHrId) === key);
 }
 
-/** "YG" from "Yomna Gamal" — two letters at most, for the owner's mark on a card. */
+/** "YG" from "HR-011" — two letters at most, for the owner's mark on a card. */
 export function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return "?";

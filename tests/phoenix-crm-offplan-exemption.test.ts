@@ -13,7 +13,7 @@ const MIGRATION = "supabase/migrations/20261017150000_phoenix_crm_offplan_exempt
 const HOSPITAL = "مستشفي الجوي التخصصي";
 
 /**
- * Owner, 2026-10-17: Mostafa Mahmoud Mohamed Ali may visit as many customers out of plan as he needs at the
+ * Owner, 2026-10-17: CN-0001 may visit as many customers out of plan as he needs at the
  * Air Force Specialised Hospital — five, six — and the approval stays the normal one (district manager, then SFE).
  * Asked whether those visits should use up his numbers elsewhere: "everything as it is today, the exception is
  * only for الجوي التخصصي". So the exception is a named, seat-scoped row, never a raised cap.
@@ -61,7 +61,7 @@ export function runPhoenixCrmOffplanExemptionTests(): void {
   );
   assert.ok(migration.includes("e.seat_id = p_seat"), "🔴 the exception is per SEAT — no other rep is touched");
   assert.ok(migration.includes("sp.seat_id = p_seat"), "and a venue counts only if it belongs to that same seat");
-  assert.ok(migration.includes("'SEAT-CNS-REP-CA2'"), "the seed names Mostafa Mahmoud Mohamed Ali's seat");
+  assert.ok(migration.includes("'SEAT-CNS-REP-CA2'"), "the seed names Mutawali Mosheer Merna Abdelhady's seat");
   assert.ok(migration.includes("01850dd5-8346-40fc-86ab-211825063ee6"), "and the hospital account on his list");
   assert.ok(!migration.includes("update public.phoenix_crm_settings"), "🔴 the settings (2 a day, 8 a week) are never raised");
   assert.ok(migration.includes("revoke execute on function public.phoenix_crm_offplan_exempt(text, uuid, uuid) from public, anon, authenticated"), "closed to the browser roles");
@@ -91,7 +91,7 @@ const LIFTED_MIGRATION = "supabase/migrations/20261031170001_phoenix_crm_alex_ho
 const AL_RAEE_MIGRATION = "supabase/migrations/20261101162433_phoenix_crm_al_raee_polyclinic_no_cap.sql";
 
 /**
- * Owner, 2026-10-31, of four hospitals in Saad Salama's district: "make them normally add in their plans any count
+ * Owner, 2026-10-31, of four hospitals in B-119's district: "make them normally add in their plans any count
  * in these hospitals and make them log visits planned/unplanned in those hospitals without cap". A row carrying
  * lifts_venue_cap lifts the venue's own daily number for planned visits too — on the plan's save and send and at
  * the door — besides the out-of-plan cap every venue row already lifts. The Air Force hospital's row keeps false.
@@ -118,7 +118,7 @@ function runLiftedVenueTests(): void {
     "the door lets a planned visit in a lifted venue through, before it counts",
   );
   assert.ok(migration.includes("and e.lifts_venue_cap") && migration.includes("join public.phoenix_crm_shared_places sp on sp.seat_id = e.seat_id"), "🔴 per seat, and only rows that lift it");
-  assert.ok(migration.includes("'SEAT-CNS-REP-AB3'") && migration.includes("'SEAT-CNS-REP-AB1'"), "Ahmed Ashraf's and Hager Abdelmaged's seats");
+  assert.ok(migration.includes("'SEAT-CNS-REP-AB3'") && migration.includes("'SEAT-CNS-REP-AB1'"), "Abdelnaser Abdelaziz's and Hana Alaaeldin's seats");
   assert.ok(!migration.includes("'SEAT-CNS-REP-CA2'"), "the Air Force hospital's row is not touched");
   assert.ok(!migration.includes("update public.phoenix_crm_settings"), "🔴 the settings are never raised");
   assert.ok(migration.includes("revoke execute on function public.phoenix_crm_venue_cap_lifted(text) from public, anon, authenticated"), "closed to the browser roles");
@@ -144,7 +144,7 @@ function runLiftedVenueTests(): void {
 const NEW_HIRE_MIGRATION = "supabase/migrations/20261026230001_phoenix_crm_new_hire_offplan_month.sql";
 
 /**
- * Owner, 2026-10-26: "Aya Mamdouh is a new hire — make her able to submit unplanned visits during her first
+ * Owner, 2026-10-26: "PD-0029 is a new hire — make her able to submit unplanned visits during her first
  * hiring month with no cap, only during the first month, then automatic return normal." A dated row over all of
  * one rep's out-of-plan visits; the day after it ends, the door and the picker are back to 2 and 8 by themselves.
  */
@@ -174,7 +174,7 @@ function runNewHireWindowTests(caps: { offPlanDailyCap: number; offPlanWeeklyCap
   );
   assert.ok(migration.indexOf("if new.capture_source = 'admin' then") < migration.indexOf("phoenix_crm_offplan_rep_exempt(new.seat_id"), "the admin entry skip still comes first");
   assert.ok(migration.includes("valid_from is not null\n      and valid_until is not null"),"🔴 a whole-rep row can never be open-ended");
-  assert.ok(migration.includes("'SEAT-PED-REP-GZ4'") && migration.includes("'PD-0029'"), "the row names Aya Mamdouh's seat and her");
+  assert.ok(migration.includes("'SEAT-PED-REP-GZ4'") && migration.includes("'PD-0029'"), "the row names Amir Magdy's seat and her");
   assert.ok(migration.includes("date '2026-10-24'") && migration.includes("date '2026-11-23'"), "her hire date to the day before the month comes round");
   assert.ok(!migration.includes("update public.phoenix_crm_settings"), "🔴 the settings (2 a day, 8 a week) are never raised");
   assert.ok(!migration.includes("function public.phoenix_crm_shared_place_day_cap"), "the venue's own daily number is not lifted for her");

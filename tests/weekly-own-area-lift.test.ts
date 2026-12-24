@@ -124,7 +124,7 @@ const SEATS: FieldForceSeatRow[] = [
 const NAMES: Record<string, string> = {
   "a-101": "Hany Lotfy",
   "a-102": "Mona Saber",
-  "a-103": "Tarek Hassan",
+  "a-103": "Tawfik Hoseiny",
   "a-104": "Dina Farouk",
   "a-105": "Samir Nabil",
   "a-106": "Rania Fawzy",

@@ -20,9 +20,9 @@ import type { OrganogramReportRow } from "../src/lib/reports/vacancies.ts";
  * Membership in the branch was `line_id = 4` and nothing else. Measured on production that
  * morning, exactly three active people held NO AU seat and were not line 4 —
  *
- *     Nahed Tarek Hattab (A-10)      Product Manager        line 1, reports to A-9
- *     Rasha Sabry Khalifa (A-8)      Group Product Manager  line 2, reports to A-9
- *     Ahmed Sharaf Eldeen (B-155)    Product Manager        line 2, reports to A-8
+ *     A-10      Product Manager        line 1, reports to A-9
+ *     A-8      Group Product Manager  line 2, reports to A-9
+ *     B-155    Product Manager        line 2, reports to A-8
  *
  * — and all three were on no chart in the system. Not hidden by a permission: absent. The
  * Marketing Manager rendered with one report (the Training Manager) instead of four, and the
@@ -74,12 +74,12 @@ const byHrId = (rows: OrganogramReportRow[], hrId: string): OrganogramReportRow 
 
 /** The real shape: the marketing chain hanging off a Head Office Marketing Manager. */
 const MARKETING = [
-  employee({ full_name: "Hossam AboElftouh", hr_id: "A-9", job_title: "Marketing Manager", manager_hr_id: "AA" }),
-  employee({ full_name: "Ahmed Elkawas", hr_id: "A-7", job_title: "Training Manager", manager_hr_id: "A-9" }),
+  employee({ full_name: "Hamed AboElftouh", hr_id: "A-9", job_title: "Marketing Manager", manager_hr_id: "AA" }),
+  employee({ full_name: "Abdelnaser Elsebaey", hr_id: "A-7", job_title: "Training Manager", manager_hr_id: "A-9" }),
   // The three that were invisible. Note the sales line_ids — that is the whole point.
-  employee({ full_name: "Nahed Hattab", hr_id: "A-10", job_title: "Product Manager", line_id: 1, manager_hr_id: "A-9" }),
-  employee({ full_name: "Rasha Khalifa", hr_id: "A-8", job_title: "Group Product Manager", line_id: 2, manager_hr_id: "A-9" }),
-  employee({ full_name: "Ahmed Sharaf", hr_id: "B-155", job_title: "Product Manager", line_id: 2, manager_hr_id: "A-8" }),
+  employee({ full_name: "Nermeen Hawas", hr_id: "A-10", job_title: "Product Manager", line_id: 1, manager_hr_id: "A-9" }),
+  employee({ full_name: "Ragab Khalaf", hr_id: "A-8", job_title: "Group Product Manager", line_id: 2, manager_hr_id: "A-9" }),
+  employee({ full_name: "Abdelnaser Sharaf", hr_id: "B-155", job_title: "Product Manager", line_id: 2, manager_hr_id: "A-8" }),
 ];
 
 export function runOrganogramHeadOfficeMarketingAndOpenSeatsTests() {
@@ -91,9 +91,9 @@ export function runOrganogramHeadOfficeMarketingAndOpenSeatsTests() {
     occupiedHrIds: new Set<string>(),
   });
   for (const [hrId, who] of [
-    ["A-10", "Nahed Hattab, Product Manager on the Anti Infective line"],
-    ["A-8", "Rasha Khalifa, Group Product Manager on the Pedia line"],
-    ["B-155", "Ahmed Sharaf, Product Manager on the Pedia line"],
+    ["A-10", "Nermeen Hawas, Product Manager on the Anti Infective line"],
+    ["A-8", "Ragab Khalaf, Group Product Manager on the Pedia line"],
+    ["B-155", "Abdelnaser Sharaf, Product Manager on the Pedia line"],
   ] as const) {
     assert.ok(
       byHrId(marketing, hrId),
@@ -102,15 +102,15 @@ export function runOrganogramHeadOfficeMarketingAndOpenSeatsTests() {
   }
 
   // ── 2. …under the RIGHT manager, and transitively ────────────────────────────────────
-  // Ahmed Sharaf is two hops from Head Office: he reports to the Group Product Manager, who
-  // reports to the Marketing Manager. A single non-repeating pass would find Rasha and stop,
+  // B-155 is two hops from Head Office: he reports to the Group Product Manager, who
+  // reports to the Marketing Manager. A single non-repeating pass would find A-8 and stop,
   // leaving him off — so this asserts the chain is walked to a fixed point, not once.
-  assert.equal(byHrId(marketing, "A-10")?.managerHrId, "A-9", "Nahed reports to the Marketing Manager");
-  assert.equal(byHrId(marketing, "A-8")?.managerHrId, "A-9", "Rasha reports to the Marketing Manager");
+  assert.equal(byHrId(marketing, "A-10")?.managerHrId, "A-9", "Nermeen reports to the Marketing Manager");
+  assert.equal(byHrId(marketing, "A-8")?.managerHrId, "A-9", "Ragab reports to the Marketing Manager");
   assert.equal(
     byHrId(marketing, "B-155")?.managerHrId,
     "A-8",
-    "Ahmed Sharaf reports to Rasha, NOT re-homed to the CEO — a two-hop chain must resolve",
+    "Abdelnaser Sharaf reports to Ragab, NOT re-homed to the CEO — a two-hop chain must resolve",
   );
 
   // ── 3. The AU seat is what keeps this from swallowing the sales force ────────────────
@@ -147,13 +147,13 @@ export function runOrganogramHeadOfficeMarketingAndOpenSeatsTests() {
   );
 
   // ── 5. A marketer is stamped Head Office, so line mode never orphans her ─────────────
-  // Tempting to stamp Nahed "Anti Infective" — it is her real line. But her manager is a Head
+  // Tempting to stamp A-10 "Anti Infective" — it is her real line. But her manager is a Head
   // Office row: stamped with her line, she would survive onto an Anti Infective chart hanging off
   // a parent that had been removed. So `lineId`/`lineName` stay Head Office for the gates…
-  const nahed = byHrId(marketing, "A-10")!;
-  assert.equal(nahed.lineId, HEAD_OFFICE_LINE_ID, "stamped Head Office, not her product line");
-  assert.equal(nahed.lineName, HEAD_OFFICE_LINE_NAME, "both fields — isHeadOfficeRow keys off either");
-  assert.equal(nahed.ownLineName ?? null, null, "with no line resolver passed, no row claims an own line");
+  const nermeen = byHrId(marketing, "A-10")!;
+  assert.equal(nermeen.lineId, HEAD_OFFICE_LINE_ID, "stamped Head Office, not her product line");
+  assert.equal(nermeen.lineName, HEAD_OFFICE_LINE_NAME, "both fields — isHeadOfficeRow keys off either");
+  assert.equal(nermeen.ownLineName ?? null, null, "with no line resolver passed, no row claims an own line");
   assert.equal(
     scopeAuOrganogramRows(marketing, { mode: "line", lineName: "Anti Infective" }).length,
     0,
@@ -222,7 +222,7 @@ export function runOrganogramHeadOfficeMarketingAndOpenSeatsTests() {
   // 31 August 2026, so the department rendered as a manager with nobody under him.
   const hr = buildHeadOfficeOrganogramRows(
     [
-      employee({ full_name: "Omar Gawish", hr_id: "B-10", job_title: "Hr Manager", manager_hr_id: "AA" }),
+      employee({ full_name: "Omayma Gaweesh", hr_id: "B-10", job_title: "Hr Manager", manager_hr_id: "AA" }),
     ],
     {
       ceoNodeKey: "AA",
@@ -295,7 +295,7 @@ export function runOrganogramHeadOfficeMarketingAndOpenSeatsTests() {
   // Same rule the people path uses. Dropping it would hide a real open role, which is the
   // failure this whole change exists to end.
   const orphanSeat = buildHeadOfficeOrganogramRows(
-    [employee({ full_name: "Omar Gawish", hr_id: "B-10", manager_hr_id: "AA" })],
+    [employee({ full_name: "Omayma Gaweesh", hr_id: "B-10", manager_hr_id: "AA" })],
     {
       ceoNodeKey: "AA",
       occupiedHrIds: new Set<string>(),

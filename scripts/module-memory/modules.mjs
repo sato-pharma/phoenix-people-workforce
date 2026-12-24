@@ -1001,7 +1001,7 @@ const HAND_MODULES = [
     tables: [],
   },
   // 🔴 SPLIT AT BIRTH, 2026-12-13: Managers' plans — the sales, product and training managers' approved weeks side by side and the Conflict
-  // Request (Hossam Reda's "Plan alignment") — kept out of `phoenix-crm-manager-plan`, whose pointer sits at its margin.
+  // Request (A-9's "Plan alignment") — kept out of `phoenix-crm-manager-plan`, whose pointer sits at its margin.
   // Its server file and screen still match that module's globs, so a file here loads the pair.
   {
     id: "phoenix-crm-manager-plan-sharing",
@@ -1714,7 +1714,7 @@ const HAND_MODULES = [
     keywords: ["edit customer", "edit the customer", "add pharmacy to customer", "remove pharmacy from customer", "find before create", "duplicate customer on save", "saved twice"],
     tables: [],
   },
-  // Dr. Rasha's two sheets (owner, 2026-11-10), their own module rather than more globs on `marketing`,
+  // A-8's two sheets (owner, 2026-11-10), their own module rather than more globs on `marketing`,
   // whose pointer sits near its 4,000-byte margin. The migration and tests also match `marketing`'s
   // own globs, so those files load the pair.
   {
@@ -2165,13 +2165,16 @@ const HAND_MODULES = [
   {
     id: "aegis-in-phoenix",
     title: "AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password",
-    scope: "What Phoenix does for AEGIS, the separate quality system: its messages in the bell and on the phone, telling its administrators when it is down, the page /aegis, the signed ticket a person chooses an AEGIS password with, and the nightly staff list AEGIS reads.",
+    scope: "What Phoenix does for AEGIS, the separate quality system: its messages in the bell and on the phone, telling its administrators when it is down, the page /aegis, the signed ticket a person chooses an AEGIS password with, the nightly staff list AEGIS reads, what a leaver still holds in AEGIS, and its audit and training days on the HR Calendar and on a leave request.",
     globs: [
       "src/lib/aegis/**",
       "app/aegis/**",
       "app/api/aegis/**",
       "app/api/integrations/aegis/**",
       "src/lib/employees/aegis-staff-feed.ts",
+      "src/lib/vacation/aegis-days.ts",
+      "src/lib/hr-calendar/quality-days.ts",
+      "src/components/approvals-hub/aegis-days-notice.tsx",
       "tests/aegis-*",
       "docs/aegis-*",
       "supabase/migrations/*aegis*",

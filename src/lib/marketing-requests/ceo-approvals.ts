@@ -15,7 +15,7 @@ import { EXECUTION_STEP_CODE } from "@/lib/marketing-requests/request-status-lab
 //
 // The period FOLLOWS THE DATES (owner, 2026-11-15: "the filter is not following the periods I chose"):
 // by default it lists only what the CEO approved between From and To. The carried-over rows — every
-// earlier CEO approval Finance has not paid yet, which Hossam Reda's weekly email carries (2026-11-08:
+// earlier CEO approval Finance has not paid yet, which A-9's weekly email carries (2026-11-08:
 // 12 rows, only 3 approved in those dates) — come back with one switch, `carry=1`, and the "Listed as"
 // column says which is which, so the two are never confused.
 //

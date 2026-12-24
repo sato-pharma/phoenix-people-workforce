@@ -35,8 +35,8 @@ export function runOfferCopyRecipientsTests() {
     "commas, semicolons, new lines and plain spaces all separate addresses",
   );
   assert.deepEqual(
-    splitOfferCopyAddresses("Omar Anwar <omar.anwar@satopharma.com>, Hany Saad <hany@satopharma.com>"),
-    ["omar.anwar@satopharma.com", "hany@satopharma.com"],
+    splitOfferCopyAddresses("Omayma Atta <omayma.atta@satopharma.com>, Hafez Shehata <hafez@satopharma.com>"),
+    ["omayma.atta@satopharma.com", "hafez@satopharma.com"],
     "a line pasted from a mail client means the address inside the angle brackets, not the name",
   );
   assert.deepEqual(splitOfferCopyAddresses(["a@x.com", "b@x.com, c@x.com"]), ["a@x.com", "b@x.com", "c@x.com"]);

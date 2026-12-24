@@ -45,14 +45,14 @@ export function runAcceptedOfferAlertTests() {
 
   // 3 · The notice names the candidate, the role, the start date, and what to do.
   const offer = {
-    candidateName: "El Sayed Rady",
+    candidateName: "El Sadiq Rafik",
     reference: "SP-HR-MR-2026-031",
     startDate: "01 October 2026",
     title: "Medical Representative",
   };
-  assert.equal(acceptedOfferTitle(offer), "Offer accepted — ready to hire: El Sayed Rady");
+  assert.equal(acceptedOfferTitle(offer), "Offer accepted — ready to hire: El Sadiq Rafik");
   const message = acceptedOfferMessage(offer);
-  assert.ok(message.includes("El Sayed Rady"), "the body names the candidate");
+  assert.ok(message.includes("El Sadiq Rafik"), "the body names the candidate");
   assert.ok(message.includes("Medical Representative"), "and the role");
   assert.ok(message.includes("01 October 2026"), "and the start date");
   assert.ok(message.includes("organogram"), "and says where to seat them");

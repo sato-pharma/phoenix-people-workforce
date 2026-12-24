@@ -11,7 +11,7 @@ import {
 
 /**
  * The SATO offer as the owner designed it — the factory default, transcribed block for block
- * from the signed template (Dr Samaa Shalaby, DSM Delta 3, ref SP-HR-DSM-2026-019).
+ * from the signed template (AI-0014, DSM Delta 3, ref SP-HR-DSM-2026-019).
  *
  * This is DATA, not layout code, which is the whole point: the same structure is edited in the
  * admin UI, stored as JSON, and rendered by two different renderers. Nothing here is hard-coded
@@ -64,7 +64,7 @@ export const OFFER_SEED_JOB_TITLES: OfferJobTitleInput[] = [
     title: "National Sales Manager",
   },
   {
-    // Corroborated: Dr Samaa Shalaby, SP-HR-DSM-2026-019 (30,000 total → 18,550 / 7,950 / 3,500).
+    // Corroborated: AI-0014, SP-HR-DSM-2026-019 (30,000 total → 18,550 / 7,950 / 3,500).
     // Her signed letter is where this paragraph was transcribed from in the first place.
     contractTerm: "One year, renewable",
     costOfLiving: 3500,
@@ -73,7 +73,7 @@ export const OFFER_SEED_JOB_TITLES: OfferJobTitleInput[] = [
     title: "District Sales Manager",
   },
   {
-    // Corroborated: Omar Tamer (17,000 → 10,150 / 4,350) and Adel Srour (19,000 → 11,550 / 4,950).
+    // Corroborated: AI-0010 (17,000 → 10,150 / 4,350) and CN-0006 (19,000 → 11,550 / 4,950).
     contractTerm: "One year, renewable",
     costOfLiving: 2500,
     reportsTo: "District Sales Manager",

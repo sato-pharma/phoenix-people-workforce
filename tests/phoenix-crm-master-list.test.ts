@@ -173,7 +173,7 @@ function decisionTests() {
     anchorPlaceId,
     verdict,
     note: null,
-    decidedByName: "Omar Gawish",
+    decidedByName: "Omayma Gaweesh",
     decidedAt: "2026-10-26T14:00:00.000Z",
   });
   const subjects = [subject({ placeId: "a" }), subject({ placeId: "b", point: north(60) })];
@@ -181,7 +181,7 @@ function decisionTests() {
   const [rejected] = buildMasterProfiles({ subjects, visits: [], decisions: [decision("a", "rejected")] });
   assert.equal(rejected.status, "rejected", "his Not confirmed wins over the photographs");
   assert.equal(rejected.statusSource, "owner");
-  assert.equal(rejected.reason, "Not confirmed by Omar Gawish");
+  assert.equal(rejected.reason, "Not confirmed by Omayma Gaweesh");
 
   const automatic = automaticAnchor(subjects).placeId;
   const other = automatic === "a" ? "b" : "a";
@@ -239,7 +239,7 @@ function brickTests() {
       subject({ placeId: "ph", listType: "Pharmacy", title: "El Ezaby", nameWords: ["el", "ezaby"], brickName: "Zahraa" }),
       subject({ placeId: "dr", title: "Mona Adel Samir", nameWords: ["mona", "adel", "samir"], speciality: null, brickName: "Zahraa" }),
       subject({ placeId: "nb", title: "Karim Nabil Fawzy", nameWords: ["karim", "nabil", "fawzy"], brickName: null }),
-      subject({ placeId: "ab", title: "Hany Saad Ali", nameWords: ["hany", "saad", "ali"], brickName: "Abbas" }),
+      subject({ placeId: "ab", title: "Hafez Shehata Ali", nameWords: ["hafez", "shehata", "ali"], brickName: "Abbas" }),
     ],
     visits: [],
     decisions: [],

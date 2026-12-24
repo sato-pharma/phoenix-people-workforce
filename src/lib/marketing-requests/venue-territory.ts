@@ -12,7 +12,7 @@ import { logWarning } from "@/lib/observability/log";
 // venue filed under a nationwide bucket is not a cosmetic mapping gap — it is a customer nobody in
 // the field can see, sitting in a report that looks complete.
 //
-// Measured on production 2026-08-23: Nahed Hattab (`A-10`, Product Manager, area `egypt`) captured
+// Measured on production 2026-08-23: A-10 (`A-10`, Product Manager, area `egypt`) captured
 // pharmacy هاني ابو العزم and two doctors in Kafr El Dawwar. All three were filed under "Egypt"
 // while the registered distributor code resolved EXACTLY to `AB5` — Behira 2 — and the matched
 // brick was `B114-87`, كفر الدوار. Three independent sources said Beheira; the row said Egypt.

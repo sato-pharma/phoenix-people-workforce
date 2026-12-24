@@ -66,7 +66,7 @@ import { stripComments } from "./support/comment-strip.ts";
  * What would go wrong, each without an error anyone could see:
  *
  *   1. a sent week whose Thursday passed undecided still reading "Waiting for approval" — the Regional Sales Manager
- *      opens it to approve and finds no button (Hany Saad, 8 Nov 2026, five times);
+ *      opens it to approve and finds no button (PD-0001, 8 Nov 2026, five times);
  *   2. a vacant district manager seat counted as a manager who did not send;
  *   3. the tiles and bars not adding up to the seats and the half-days, or a bar ending short of 100%;
  *   4. a chain visit turning into a warning, or a draft's half-days shown;
@@ -151,9 +151,9 @@ const GONE: DistrictPlanCustomer = { gone: true, grade: null, name: "A customer 
  * The team, by hand:
  *   - Alexandria: a VACANT district manager seat; under it a vacant rep seat, Yara (the Regional Sales Manager goes
  *     with her) and Ali (nobody).
- *   - Cairo (1), Mohamed Eleiwa: sent LATE, waiting; one half with Sara (old CRM plan); Hoda on leave all week.
+ *   - Cairo (1), PD-0012: sent LATE, waiting; one half with Sara (old CRM plan); Hoda on leave all week.
  *   - Cairo (2), Karim Samir: a DRAFT — never shown; Ola, nobody with her.
- *   - Delta (1), Sahar El Gallad: APPROVED. Sat AM with Ahmed (chain visit; Dr. Mona Saleh A and Dr. Adel Fawzy B, both
+ *   - Delta (1), PD-0028: APPROVED. Sat AM with Ahmed (chain visit; Dr. Mona Saleh A and Dr. Adel Fawzy B, both
  *     Paediatrics), Sat PM Office, Sun AM with Mai (on leave; Dr. Mona Saleh again), Mon AM with Tamer (the rep's own
  *     week not sent), Mon PM a single visit (1 customer from the manager's own list, gone, no grade); on leave
  *     herself on Wednesday. Nour has nobody; one vacant rep seat. So 4 ticks, 3 different customers.
@@ -165,18 +165,18 @@ function sampleReport(weekStart = THIS_WEEK, cairoToday = TODAY, options: { ende
     managerHrId: null,
     managerName: "Seat is vacant",
     regionName: "Alexandria",
-    reps: [vacantRep("R8", "Alexandria Rep 1"), rep("R9", "Yara Fathy", { managers: ["Hany Saad"] }), rep("R10", "Ali Nabil")],
+    reps: [vacantRep("R8", "Alexandria Rep 1"), rep("R9", "Yara Fathy", { managers: ["Hafez Shehata"] }), rep("R10", "Ali Nabil")],
   });
   const cairoOne = week({
     days: weekDays(weekStart, { 3: [withRep("AM", "R5", "Sara Kamal", { repDay: "Old CRM plan", repWeekState: "old_crm" })], ...(options.fridayB ? { 6: [half({ half: "AM", kind: "admin", text: "Office" })] } : {}) }),
     districtSeatId: "DM-B",
     dueOn: d(-2),
     endedUndecided: options.endedB === true,
-    managerName: "Mohamed Eleiwa",
+    managerName: "Merna Elall",
     planHref: "/employee-portals/approvals/plan/PLAN-B",
     planId: "PLAN-B",
     regionName: "Cairo (1)",
-    reps: [rep("R5", "Sara Kamal", { managers: ["Mohamed Eleiwa"], weekState: "old_crm" }), rep("R6", "Hoda Sami", { leaveDays: [0, 1, 2, 3, 4, 5].map(d) })],
+    reps: [rep("R5", "Sara Kamal", { managers: ["Merna Elall"], weekState: "old_crm" }), rep("R6", "Hoda Sami", { leaveDays: [0, 1, 2, 3, 4, 5].map(d) })],
     sent: true,
     status: "submitted",
     statusText: options.endedB ? MANAGER_WEEK_ENDED_LABEL : "Waiting for approval",
@@ -200,7 +200,7 @@ function sampleReport(weekStart = THIS_WEEK, cairoToday = TODAY, options: { ende
       weekStart,
       {
         0: [
-          withRep("AM", "R1", "Ahmed Ali", { chainVisits: ["Chain visit — Hany Saad (Regional sales manager) is also with Ahmed Ali this day"], customerDetails: [MONA, ADEL], customers: ["Dr. Mona Saleh", "Dr. Adel Fawzy"] }),
+          withRep("AM", "R1", "Ahmed Ali", { chainVisits: ["Chain visit — Hafez Shehata (Regional sales manager) is also with Ahmed Ali this day"], customerDetails: [MONA, ADEL], customers: ["Dr. Mona Saleh", "Dr. Adel Fawzy"] }),
           half({ half: "PM", kind: "admin", text: "Office" }),
         ],
         1: [withRep("AM", "R2", "Mai Hassan", { customerDetails: [MONA], customers: ["Dr. Mona Saleh"], repDay: "On leave", repOnLeave: true })],
@@ -214,14 +214,14 @@ function sampleReport(weekStart = THIS_WEEK, cairoToday = TODAY, options: { ende
     districtSeatId: "DM-A",
     dueOn: d(-2),
     managerLeaveDays: [d(4)],
-    managerName: "Sahar El Gallad",
+    managerName: "Shawky El Gawish",
     planHref: "/employee-portals/approvals/plan/PLAN-A",
     planId: "PLAN-A",
     regionName: "Delta (1)",
     reps: [
-      rep("R1", "Ahmed Ali", { managers: ["Sahar El Gallad", "Hany Saad"] }),
-      rep("R2", "Mai Hassan", { leaveDays: [d(1)], managers: ["Sahar El Gallad"] }),
-      rep("R3", "Tamer Fouad", { managers: ["Sahar El Gallad"], weekState: "not_sent" }),
+      rep("R1", "Ahmed Ali", { managers: ["Shawky El Gawish", "Hafez Shehata"] }),
+      rep("R2", "Mai Hassan", { leaveDays: [d(1)], managers: ["Shawky El Gawish"] }),
+      rep("R3", "Tamer Fouad", { managers: ["Shawky El Gawish"], weekState: "not_sent" }),
       rep("R4", "Nour Adel"),
       vacantRep("V1", "Delta (1) Rep 5"),
     ],
@@ -247,7 +247,7 @@ function theEndedRuleAndTheStates() {
   assert.ok(!/managerPlanStatusLabel\(plan\.status\)/.test(body), "never the bare status, which cannot know the week has ended");
   assert.ok(body.includes("isManagerWeekEndedUndecided(plan.status, weekStart, cairoToday)"), "the week carries its own ended flag");
   assert.ok(body.includes("const cairoToday = cairoTodayIso();"), "today is the Cairo day");
-  // The rule itself, on the week of 31 October that Hany Saad opened on 8 November.
+  // The rule itself, on the week of 31 October that PD-0001 opened on 8 November.
   assert.equal(managerPlanStatusLabel("submitted", { cairoToday: "2026-11-08", weekStart: "2026-10-31" }), MANAGER_WEEK_ENDED_LABEL);
   assert.equal(managerPlanStatusLabel("first_approved", { cairoToday: "2026-11-06", weekStart: "2026-10-31" }), MANAGER_WEEK_ENDED_LABEL);
   assert.equal(managerPlanStatusLabel("submitted", { cairoToday: "2026-11-05", weekStart: "2026-10-31" }), "Waiting for approval", "its Thursday has not passed yet");
@@ -273,7 +273,7 @@ function theEndedRuleAndTheStates() {
 
 function oneManagersWeek() {
   const report = sampleReport();
-  const delta = districtPlanWeekFigures(byName(report, "Sahar El Gallad"), report.weekStart);
+  const delta = districtPlanWeekFigures(byName(report, "Shawky El Gawish"), report.weekStart);
   assert.equal(delta.state, "approved");
   assert.equal(delta.halves, 5);
   assert.deepEqual(delta.byKind, { admin: 1, single_visit: 1, with_area: 0, with_dm: 0, with_rep: 3, with_senior: 0 });
@@ -330,7 +330,7 @@ function theWholeTeamAddsUp() {
   assert.equal(kinds.reduce((sum, part) => sum + part.count, 0), totals.halves, "every planned half once");
   assert.equal(kinds.reduce((sum, part) => sum + part.percent, 0), 100);
   assert.ok(kinds.every((part) => part.count > 0), "an empty kind is left off the bar");
-  // The same week a fortnight on: Mohamed's week ended undecided, so it is ended — never waiting.
+  // The same week a fortnight on: PD-0012's week ended undecided, so it is ended — never waiting.
   const past = districtPlansTeamTotals(sampleReport("2026-10-31", TODAY, { endedB: true }));
   assert.equal(past.byState.ended, 1);
   assert.equal(past.byState.waiting, 0);
@@ -356,14 +356,14 @@ function theWeekAtAGlance() {
   const grid = districtPlansGrid(report);
   assert.deepEqual(grid.days, districtPlanWorkingDays(THIS_WEEK), "Saturday to Thursday when nobody planned Friday");
   assert.equal(grid.days.length, 6);
-  assert.deepEqual(grid.rows.map((row) => row.week.managerName), ["Mohamed Eleiwa", "Karim Samir", "Sahar El Gallad"], "the vacant seat has no row");
+  assert.deepEqual(grid.rows.map((row) => row.week.managerName), ["Merna Elall", "Karim Samir", "Shawky El Gawish"], "the vacant seat has no row");
   const cell = (name: string, date: string, halfOf: "AM" | "PM") => grid.rows.find((row) => row.week.managerName === name)!.cells.find((entry) => entry.date === date && entry.half === halfOf)!.cell;
-  assert.deepEqual(cell("Sahar El Gallad", THIS_WEEK, "AM"), { chainVisit: true, kind: "with_rep", repOnLeave: false, state: "planned", text: "Ahmed Ali" }, "a half with a rep shows the rep's name");
-  assert.deepEqual(cell("Sahar El Gallad", THIS_WEEK, "PM"), { chainVisit: false, kind: "admin", repOnLeave: false, state: "planned", text: "Office" }, "admin work shows instead of a visit");
-  assert.equal((cell("Sahar El Gallad", addDaysIso(THIS_WEEK, 1), "AM") as { repOnLeave: boolean }).repOnLeave, true);
-  assert.deepEqual(cell("Sahar El Gallad", addDaysIso(THIS_WEEK, 4), "AM"), { state: "leave" }, "her own leave day reads On leave");
-  assert.deepEqual(cell("Sahar El Gallad", addDaysIso(THIS_WEEK, 4), "PM"), { state: "leave" });
-  assert.deepEqual(cell("Sahar El Gallad", addDaysIso(THIS_WEEK, 5), "AM"), { state: "open" });
+  assert.deepEqual(cell("Shawky El Gawish", THIS_WEEK, "AM"), { chainVisit: true, kind: "with_rep", repOnLeave: false, state: "planned", text: "Ahmed Ali" }, "a half with a rep shows the rep's name");
+  assert.deepEqual(cell("Shawky El Gawish", THIS_WEEK, "PM"), { chainVisit: false, kind: "admin", repOnLeave: false, state: "planned", text: "Office" }, "admin work shows instead of a visit");
+  assert.equal((cell("Shawky El Gawish", addDaysIso(THIS_WEEK, 1), "AM") as { repOnLeave: boolean }).repOnLeave, true);
+  assert.deepEqual(cell("Shawky El Gawish", addDaysIso(THIS_WEEK, 4), "AM"), { state: "leave" }, "her own leave day reads On leave");
+  assert.deepEqual(cell("Shawky El Gawish", addDaysIso(THIS_WEEK, 4), "PM"), { state: "leave" });
+  assert.deepEqual(cell("Shawky El Gawish", addDaysIso(THIS_WEEK, 5), "AM"), { state: "open" });
   assert.ok(grid.rows.find((row) => row.week.managerName === "Karim Samir")!.cells.every((entry) => entry.cell.state === "unsent"), "a draft row says Not sent in every cell");
   for (const row of grid.rows) assert.equal(row.cells.length, grid.days.length * 2, "AM and PM for every day");
   // Friday joins only when a SENT week planned it.
@@ -376,7 +376,7 @@ function toLookAt() {
   const items = districtPlansAttention(report);
   assert.deepEqual(
     items.map((item) => `${item.reason}:${item.week.managerName}`),
-    ["not_sent:Karim Samir", "late:Mohamed Eleiwa", "rep_on_leave:Sahar El Gallad", "rep_week_missing:Sahar El Gallad", "gone_customers:Sahar El Gallad"],
+    ["not_sent:Karim Samir", "late:Merna Elall", "rep_on_leave:Shawky El Gawish", "rep_week_missing:Shawky El Gawish", "gone_customers:Shawky El Gawish"],
     "the reasons in their order; the vacant seat is never on it",
   );
   const line = (reason: string) => items.find((item) => item.reason === reason)!.line;
@@ -389,7 +389,7 @@ function toLookAt() {
   for (const item of items) assert.ok(!/\b(he|his|him)\b/i.test(item.line), `neutral words: ${item.line}`);
   assert.deepEqual(districtPlanAttentionCounts(items), { ended: 0, gone_customers: 1, late: 1, not_sent: 1, rep_on_leave: 1, rep_week_missing: 1 });
   const past = districtPlansAttention(sampleReport("2026-10-31", TODAY, { endedB: true }));
-  assert.equal(past.find((item) => item.reason === "ended")?.week.managerName, "Mohamed Eleiwa", "an ended week is named as ended");
+  assert.equal(past.find((item) => item.reason === "ended")?.week.managerName, "Merna Elall", "an ended week is named as ended");
   // Returned reads its own words.
   const returned = sampleReport();
   byName(returned, "Karim Samir").status = "returned";
@@ -400,16 +400,16 @@ function repsNoManagerIsWith() {
   const alone = districtPlansRepsAlone(sampleReport());
   assert.deepEqual(
     alone.map((entry) => `${entry.week.managerName}:${entry.reps.map((entry2) => entry2.name).join(",")}`),
-    ["Seat is vacant:Ali Nabil", "Karim Samir:Ola Reda", "Sahar El Gallad:Nour Adel"],
+    ["Seat is vacant:Ali Nabil", "Karim Samir:Ola Reda", "Shawky El Gawish:Nour Adel"],
     "Yara is with the Regional Sales Manager; Hoda is on leave all week; vacant seats are never reps",
   );
   const report = sampleReport();
-  assert.equal(districtRepLeaveLine(byName(report, "Sahar El Gallad").reps[1], THIS_WEEK), "On leave Sun 8");
-  assert.equal(districtRepLeaveLine(byName(report, "Mohamed Eleiwa").reps[1], THIS_WEEK), "On leave all week");
-  assert.equal(districtRepLeaveLine(byName(report, "Sahar El Gallad").reps[0], THIS_WEEK), null);
-  assert.equal(districtRepManagersLine(byName(report, "Sahar El Gallad").reps[0]), "With Sahar El Gallad, Hany Saad");
-  assert.equal(districtRepManagersLine(byName(report, "Sahar El Gallad").reps[3]), "No manager this week");
-  assert.equal(districtRepManagersLine(byName(report, "Sahar El Gallad").reps[4]), "Seat is vacant");
+  assert.equal(districtRepLeaveLine(byName(report, "Shawky El Gawish").reps[1], THIS_WEEK), "On leave Sun 8");
+  assert.equal(districtRepLeaveLine(byName(report, "Merna Elall").reps[1], THIS_WEEK), "On leave all week");
+  assert.equal(districtRepLeaveLine(byName(report, "Shawky El Gawish").reps[0], THIS_WEEK), null);
+  assert.equal(districtRepManagersLine(byName(report, "Shawky El Gawish").reps[0]), "With Shawky El Gawish, Hafez Shehata");
+  assert.equal(districtRepManagersLine(byName(report, "Shawky El Gawish").reps[3]), "No manager this week");
+  assert.equal(districtRepManagersLine(byName(report, "Shawky El Gawish").reps[4]), "Seat is vacant");
 }
 
 function chainVisitsAreNeutral() {
@@ -435,7 +435,7 @@ function theFilterNarrowsSectionsOnly() {
   assert.equal(parseDistrictPlanShow(undefined), "all");
   assert.deepEqual(districtPlanShowCounts(report.weeks), { all: 4, not_sent: 1, sent: 2, waiting: 1 });
   assert.deepEqual(filterDistrictPlanWeeks(report.weeks, "not_sent").map((entry) => entry.managerName), ["Karim Samir"], "a vacant seat is never 'not sent'");
-  assert.deepEqual(filterDistrictPlanWeeks(report.weeks, "waiting").map((entry) => entry.managerName), ["Mohamed Eleiwa"]);
+  assert.deepEqual(filterDistrictPlanWeeks(report.weeks, "waiting").map((entry) => entry.managerName), ["Merna Elall"]);
   assert.deepEqual(filterDistrictPlanWeeks(sampleReport("2026-10-31", TODAY, { endedB: true }).weeks, "waiting"), [], "an ended week is not waiting");
   assert.deepEqual([...districtPlanListedSeats(report.weeks, "sent")].sort(), ["DM-A", "DM-B"]);
   // The figures are the whole team's whatever the filter: the totals read report.weeks, never the filtered list.
@@ -454,11 +454,11 @@ function wordsAndTheWeek() {
   assert.deepEqual(districtPlanWorkingDays(THIS_WEEK), ["2026-11-07", "2026-11-08", "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12"]);
   const report = sampleReport();
   const format = (iso: string) => iso.slice(0, 10);
-  assert.equal(districtPlanSentLine(byName(report, "Sahar El Gallad"), format), "Sent 2026-11-04 · approved 2026-11-06.");
-  assert.equal(districtPlanSentLine(byName(report, "Mohamed Eleiwa"), format), `Sent 2026-11-06 · late, due ${districtPlanDayLabel("2026-11-05")}.`);
+  assert.equal(districtPlanSentLine(byName(report, "Shawky El Gawish"), format), "Sent 2026-11-04 · approved 2026-11-06.");
+  assert.equal(districtPlanSentLine(byName(report, "Merna Elall"), format), `Sent 2026-11-06 · late, due ${districtPlanDayLabel("2026-11-05")}.`);
   assert.equal(districtPlanSentLine(byName(report, "Karim Samir"), format), `Not sent yet · due ${districtPlanDayLabel("2026-11-05")}.`);
   assert.equal(districtPlanSentLine(byName(report, "Seat is vacant"), format), "Nobody is in this district manager seat.");
-  const ended = byName(sampleReport("2026-10-31", TODAY, { endedB: true }), "Mohamed Eleiwa");
+  const ended = byName(sampleReport("2026-10-31", TODAY, { endedB: true }), "Merna Elall");
   assert.ok(districtPlanSentLine(ended, format).endsWith("the week ended before anyone approved it."));
   assert.equal(districtPlanWeekPosition(report), "current");
   assert.equal(districtPlanWeekPositionLine(report), `This week is running. Today is ${districtPlanDayLabel(TODAY)}.`);
@@ -495,7 +495,7 @@ async function theWorkbook() {
     if (value === "AM" || value === "PM") halves += 1;
   });
   assert.equal(halves, districtPlansTeamTotals(report).halves, "the file holds every planned half once");
-  assert.ok(text("Half-days").some((value) => value.startsWith("Chain visit — Hany Saad")), "the chain visit is a neutral column");
+  assert.ok(text("Half-days").some((value) => value.startsWith("Chain visit — Hafez Shehata")), "the chain visit is a neutral column");
   assert.ok(text("Half-days").includes("On leave"), "the rep's leave is on the half");
   const look = text("To look at");
   for (const expected of ["Not sent", "Sent late", "With a rep on leave", "Ola Reda", "Chain visits · 1", "Reps no manager is with this week · 3"]) assert.ok(look.includes(expected), expected);
@@ -573,9 +573,9 @@ function whomTheyWillVisit() {
   const draft = report.weeks.find((week) => week.districtSeatId === "DM-C")!;
   const leaked = { ...draft, days: draft.days.map((day, index) => (index === 0 ? { ...day, halves: [half({ customerDetails: [MONA], customers: ["Dr. Mona Saleh"], half: "AM", kind: "single_visit", text: "Single visit" })] } : day)) };
   assert.equal(districtCustomerMix([leaked]).ticked, 0, "a draft adds no customer");
-  // One row per sent week; the team adds them, and Mohamed's sent week has none.
+  // One row per sent week; the team adds them, and PD-0012's sent week has none.
   const { rows, team } = districtPlansCustomerRows(report);
-  assert.deepEqual(rows.map((row) => row.week.managerName).sort(), ["Mohamed Eleiwa", "Sahar El Gallad"], "sent weeks only: no draft, no vacant seat");
+  assert.deepEqual(rows.map((row) => row.week.managerName).sort(), ["Merna Elall", "Shawky El Gawish"], "sent weeks only: no draft, no vacant seat");
   assert.equal(team.ticked, 4);
   assert.equal(team.distinct, 3);
   assert.equal(districtPlansCustomerTicks(report).length, team.ticked, "the file's rows are the ticks");

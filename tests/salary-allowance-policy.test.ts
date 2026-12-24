@@ -69,7 +69,7 @@ export function runSalaryAllowancePolicyTests() {
   assert.equal(a14Allowances.extraCostOfLiving, 0);
   assert.equal(calculateNetSalary({ baseSalary: 10000, ...a14Allowances }), 10000);
 
-  // Owner, 2026-10-14: Norhan Samir (PD-0021) and Shahd Mohamed (PD-0026) get no extra cost of living
+  // Owner, 2026-10-14: PD-0021 and PD-0026 get no extra cost of living
   // and no fuel allowance, in any spelling of the HR id and in any month.
   for (const [hrId, base] of [["PD-0021", 18500], ["PD-0026", 15500]] as const) {
     for (const spelling of [hrId, hrId.toLowerCase(), hrId.replace("-", ""), hrId.replace("-", " ")]) {

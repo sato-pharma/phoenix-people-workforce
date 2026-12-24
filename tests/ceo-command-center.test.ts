@@ -482,7 +482,7 @@ export function runCeoCommandCenterTests() {
       `SFE attention rows must exclude "${denied}" — that page redirects the SFE Manager to /employee-portals`,
     );
   }
-  // `getCeoGreeting()` returns "Good morning, Dr. Anwar" and pairs with CeoHiddenNote — a greeting
+  // `getCeoGreeting()` returns "Good morning, the CEO" and pairs with CeoHiddenNote — a greeting
   // and a note written for one named person. It belonged to the CEO variant and to no other, and
   // this pinned exactly that gate: first `personal={!isSfe}` (wrong the moment a third variant
   // arrived), then `personal={variant === "ceo"}` by name.
@@ -497,7 +497,7 @@ export function runCeoCommandCenterTests() {
   // "not mounted" against a mounted component is a test that has to be deleted to ship, which is
   // how a real guard gets thrown away with the stale one.
   //
-  // The leak being prevented: `getCeoGreeting()` returns "Good morning, Dr. Anwar" and pairs with
+  // The leak being prevented: `getCeoGreeting()` returns "Good morning, the CEO" and pairs with
   // CeoHiddenNote — a greeting and a note written for one named person. `personal={!isSfe}` handed
   // both to the Super Admin the moment the admin variant existed. `variant === "ceo"` cannot,
   // whatever fourth variant arrives later.
@@ -511,7 +511,7 @@ export function runCeoCommandCenterTests() {
     ceoComponentSource,
     /personal=\{variant === "ceo"\}/,
     "the CEO's personal greeting must be gated on the CEO variant BY NAME — never on !isSfe, or "
-      + "the Super Admin inherits 'Good morning, Dr. Anwar' and a note addressed to the Chief "
+      + "the Super Admin inherits 'Good morning, Dr. Atta' and a note addressed to the Chief "
       + "Executive",
   );
   assert.match(
@@ -758,7 +758,7 @@ export function runCeoCommandCenterTests() {
 function assertCeoManagerCoverage() {
   const active = {
     managerHrId: "b-10",
-    managerName: "Saad Salama",
+    managerName: "Shehata Samaa",
     role: "District Sales Manager",
     roleCode: "DSM",
     lineName: "CNS",
@@ -778,10 +778,10 @@ function assertCeoManagerCoverage() {
     roleCode: "DSM",
     teamMrCount,
   });
-  const dvRows = ceoDvManagerRows([active], [idle("b-99", "Idle Boss", 4), idle("b-10", "Saad Salama", 5), idle("b-98", "No Team", 0)]);
+  const dvRows = ceoDvManagerRows([active], [idle("b-99", "Idle Boss", 4), idle("b-10", "Shehata Samaa", 5), idle("b-98", "No Team", 0)]);
   assert.deepEqual(
     dvRows.map((row) => row.managerName),
-    ["Saad Salama", "Idle Boss", "No Team"],
+    ["Shehata Samaa", "Idle Boss", "No Team"],
     "a manager with zero double visits must appear in the CEO table, and a manager already listed must not appear twice",
   );
   const idleRow = dvRows.find((row) => row.managerHrId === "b-99");
@@ -794,7 +794,7 @@ function assertCeoManagerCoverage() {
   assert.equal(dvRows[0].neglectIndex, 0.4, "an active manager's row is unchanged");
 
   const directory = [
-    { hrId: "AA", managerHrId: null, displayName: "Anwar Gaweesh", fullName: "Anwar Gaweesh", jobTitle: "Chief Executive Officer" },
+    { hrId: "AA", managerHrId: null, displayName: "Atta Gehad", fullName: "Atta Gehad", jobTitle: "Chief Executive Officer" },
     { hrId: "B-20", managerHrId: "AA", displayName: "Head Office Lead", fullName: "Head Office Lead", jobTitle: "Finance Manager" },
     { hrId: "B-21", managerHrId: "B-20", displayName: "Accountant", fullName: "Accountant", jobTitle: "Accountant" },
     { hrId: "D-1", managerHrId: "AA", displayName: "Field Manager", fullName: "Field Manager", jobTitle: "District Sales Manager" },

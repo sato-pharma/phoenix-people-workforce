@@ -80,9 +80,9 @@ const SEAT: OrgSeat = {
 };
 
 const NAMES = new Map([
-  ["B-7", "Aya Ibrahim"],
-  ["B-158", "Dina Hamdy"],
-  ["B-159", "Hany Saad"],
+  ["B-7", "Amir Ismaiel"],
+  ["B-158", "Diaa Hayam"],
+  ["B-159", "Hafez Shehata"],
 ]);
 
 function viewer(over: Record<string, unknown>): never {
@@ -192,19 +192,19 @@ export function runPhoenixCrmDoubleVisitRequestsTests(): void {
   assert.deepEqual(parseDoubleVisitAnswer({ wanted: true, hrIds: ["B-158"], days: [TODAY] }), { wanted: true, hrIds: ["B-158"], days: [TODAY] });
 
   // ── How it reads ───────────────────────────────────────────────────────────────────────────────
-  assert.equal(doubleVisitPersonStatusText({ status: "waiting", name: "Dina Hamdy", visitOnText: null }), "Waiting for Dina Hamdy");
-  assert.equal(doubleVisitPersonStatusText({ status: "accepted", name: "Dina Hamdy", visitOnText: "Tue 20 Oct" }), "Dina Hamdy: accepted, Tue 20 Oct");
-  assert.equal(doubleVisitPersonStatusText({ status: "declined", name: "Dina Hamdy", visitOnText: null }), "Dina Hamdy: declined");
+  assert.equal(doubleVisitPersonStatusText({ status: "waiting", name: "Diaa Hayam", visitOnText: null }), "Waiting for Diaa Hayam");
+  assert.equal(doubleVisitPersonStatusText({ status: "accepted", name: "Diaa Hayam", visitOnText: "Tue 20 Oct" }), "Diaa Hayam: accepted, Tue 20 Oct");
+  assert.equal(doubleVisitPersonStatusText({ status: "declined", name: "Diaa Hayam", visitOnText: null }), "Diaa Hayam: declined");
   assert.deepEqual(doubleVisitTally([{ status: "waiting" }, { status: "accepted" }, { status: "declined" }, { status: "accepted" }]), { waiting: 1, accepted: 2, declined: 1 });
   assert.equal(doubleVisitSavedNote(null), null);
   const nothingLost = { allDays: false, someDays: false, allPeople: false, somePeople: false };
   assert.equal(doubleVisitSavedNote(null, nothingLost), null);
   assert.match(doubleVisitSavedNote(null, { ...nothingLost, allDays: true, someDays: true }) ?? "", /was not sent: every day you chose had passed\. Ask again/, "🔴 a request that could not be sent is said");
   assert.match(doubleVisitSavedNote(null, { ...nothingLost, allPeople: true, somePeople: true }) ?? "", /was not sent: nobody you chose can be asked any more\. Ask again/);
-  assert.match(doubleVisitSavedNote({ created: true, names: ["Dina Hamdy"] }, { ...nothingLost, someDays: true }) ?? "", /^Dina Hamdy is asked .* A day that had passed was left out\.$/);
+  assert.match(doubleVisitSavedNote({ created: true, names: ["Diaa Hayam"] }, { ...nothingLost, someDays: true }) ?? "", /^Diaa Hayam is asked .* A day that had passed was left out\.$/);
   assert.deepEqual(withoutDoubleVisitPeopleNotOffered(["b-158", "B-999"], OFFERS), ["b-158"], "🔴 a person moved off the line is dropped, never a reason to refuse the visit");
   assert.deepEqual(withoutDoubleVisitPeopleNotOffered([7], OFFERS), [7], "a pick that names nobody is left to be refused");
-  assert.match(doubleVisitSavedNote({ created: true, names: ["Dina Hamdy", "Hany Saad"] }) ?? "", /^Dina Hamdy and Hany Saad are asked for a double visit/);
+  assert.match(doubleVisitSavedNote({ created: true, names: ["Diaa Hayam", "Hafez Shehata"] }) ?? "", /^Diaa Hayam and Hafez Shehata are asked for a double visit/);
 
   // ── 3. Who is told, what, and under which key ──────────────────────────────────────────────────
   const raised = doubleVisitRequestDeliveries(
@@ -214,7 +214,7 @@ export function runPhoenixCrmDoubleVisitRequestsTests(): void {
   assert.deepEqual(raised.map((delivery) => delivery.recipients), [["B-158"], ["B-159"]], "each person asked is told on his own");
   assert.equal(raised.every((delivery) => delivery.eventType === "double_visit_waiting"), true);
   assert.equal(new Set(raised.map((delivery) => delivery.idempotencyKey)).size, 2, "and each notice has a key of its own");
-  assert.match(raised[0].message, /Aya Ibrahim asks for a double visit with you/);
+  assert.match(raised[0].message, /Amir Ismaiel asks for a double visit with you/);
 
   const changed = doubleVisitRequestDeliveries(
     { kind: "double_visit_request", seat: SEAT, requestId: "req-1", step: "days_changed", repHrId: "B-7", askedHrIds: ["B-159"], customerName: "Mona Adel", listType: "PM", days: ["2026-10-20"], visitOn: null, version: 1 },
@@ -234,13 +234,13 @@ export function runPhoenixCrmDoubleVisitRequestsTests(): void {
   );
   assert.deepEqual(accepted.map((delivery) => delivery.recipients), [["B-7"]], "an answer goes to the rep alone");
   assert.equal(accepted[0].eventType, "double_visit_accepted");
-  assert.match(accepted[0].message, /Dina Hamdy accepted your double visit/);
+  assert.match(accepted[0].message, /Diaa Hayam accepted your double visit/);
   const declined = doubleVisitRequestDeliveries(
     { kind: "double_visit_request", seat: SEAT, requestId: "req-1", step: "declined", repHrId: "B-7", askedHrIds: ["B-158"], customerName: "Mona Adel", listType: "PM", days: ["2026-10-18"], visitOn: null, version: 0 },
     NAMES,
   );
   assert.equal(declined[0].eventType, "double_visit_declined");
-  assert.match(declined[0].message, /Dina Hamdy declined your double visit/);
+  assert.match(declined[0].message, /Diaa Hayam declined your double visit/);
 
   for (const eventType of ["double_visit_waiting", "double_visit_days_changed", "double_visit_accepted", "double_visit_declined"]) {
     const policy = resolveNotificationPolicy({ module: "phoenix_crm", eventType });

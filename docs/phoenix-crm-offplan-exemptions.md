@@ -200,7 +200,7 @@ reads logins and the audit trail and the module may not.
 
 ## Amendment, 19 Nov 2026 — the two pages are the Super Admin's alone
 
-Owner, 19 Nov 2026: *"i want khaled bedair when try to access them he is not and page show to him server error"*, then
+Owner, 19 Nov 2026: *"i want [A-2] when try to access them he is not and page show to him server error"*, then
 *"i know they are fine but i want to make him when he goes to those pages the screen tell him server down"*.
 
 - **Rep Exceptions and Polyclinic Caps admit the Super Admin only** — `canManageRepExceptions` and `canManageVenueCaps`

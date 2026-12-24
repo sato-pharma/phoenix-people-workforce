@@ -5,7 +5,7 @@
 // Owner, 2026-09-26: "I want everyone to be able to export as he is filtered or as his scope … if a
 // district manager wants to export for only one area, he can filter on the area and export, or
 // export for his total region. Super Admin … CNS line only, or Pedia line only for the region of
-// Dr. Hany Saad only."
+// PD-0001 only."
 //
 // And the reason it matters beyond export, in his words the same day: the portal page "is not
 // structured at all … the pages are very long and impossible for anyone to be able to extract

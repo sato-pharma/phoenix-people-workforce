@@ -2,7 +2,7 @@
 //
 // Owner, 2026-10-19 ("Stop broken emails at intake"). PR 6143 fixed the CV reader gluing the next
 // word onto an address (gmail.comp, gmail.comi); what that cannot catch is an address that ARRIVED
-// wrong — Aya Ali's "ayamamdouh78@yahoo.om", the applicant's own slip. Nothing is corrected
+// wrong — PD-0029's "ayamamdouh78@yahoo.om", the applicant's own slip. Nothing is corrected
 // automatically here: an address is somebody's identity and the duplicate-check key, and a guess
 // that is wrong merges two people. The pool says "Check email" and names the likely address; a
 // person confirms it.
