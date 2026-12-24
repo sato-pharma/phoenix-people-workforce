@@ -11,7 +11,7 @@ import { BulkImportWorkspace } from "@/components/sales/bulk-import-workspace";
 import { AdminCallout } from "@/components/admin/admin-design-system";
 import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
 import { DistributorWorkspaceShell } from "@/components/sales/distributor-workspace-shell";
-import { MappingCombobox } from "@/components/sales/source-of-sales-mapping-tab";
+import { MappingCombobox } from "@/components/sales/mapping-combobox";
 import { UploadedSheetsPanel } from "@/components/sales/uploaded-sheets-panel";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

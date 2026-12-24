@@ -44,10 +44,9 @@ function theListSitsAgainstItsBoxInsideTheScreen() {
 }
 
 function theListIsDrawnOutsideTheScaledPage() {
-  const code = stripComments(readFileSync("src/components/sales/source-of-sales-mapping-tab.tsx", "utf8"));
-  const box = code.slice(code.indexOf("function MappingCombobox("), code.indexOf("function UnknownTable("));
-  assert.ok(box.length > 500, "MappingCombobox moved; re-check where its list is drawn");
+  const box = stripComments(readFileSync("src/components/sales/mapping-combobox.tsx", "utf8"));
   assert.match(box, /createPortal\([\s\S]*style=\{pos\}[\s\S]*document\.body,\s*\)/, "🔴 the list is drawn on document.body: inside `main` the display scale moves it off its box");
+  assert.doesNotMatch(box, /\brounded-/, "out there no shell squares a corner");
   assert.doesNotMatch(box, /position: "fixed"/, "and no second copy of it is drawn beside the input");
 }
 

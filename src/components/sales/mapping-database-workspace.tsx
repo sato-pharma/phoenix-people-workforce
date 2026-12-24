@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Download, Loader2, Plus, Save, Trash2, Upload } from "lucide-react";
 
 import { AdminCallout } from "@/components/admin/admin-design-system";
-import { MappingCombobox } from "@/components/sales/source-of-sales-mapping-tab";
+import { MappingCombobox } from "@/components/sales/mapping-combobox";
 import { DistributorWorkspaceShell } from "@/components/sales/distributor-workspace-shell";
 import { MappingLookupPanel } from "@/components/sales/mapping-lookup-panel";
 import { WeeklyBranchMappingManager } from "@/components/sales/weekly/weekly-branch-mapping-manager";
