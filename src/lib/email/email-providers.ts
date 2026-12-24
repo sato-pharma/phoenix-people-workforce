@@ -36,6 +36,7 @@
 import { RetryableEmailError, parseRetryAfter } from "@/lib/email/email-errors";
 import { ADMIN_STANDING_EMAIL } from "@/lib/email/admin-telegram-mirror";
 import { splitAddressList } from "@/lib/email/receivable-address";
+import { findEarlierResendCopy, keyAfterFailedCopy, type ResendSentPage } from "@/lib/email/resend-earlier-copy";
 import { JOB_OFFER_SENDER_ADDRESSES, isJobOfferSender, jobOfferSenderOnDomainOf, senderAddressOf } from "@/lib/email/job-offer-sender";
 
 export type PreparedEmailAttachment = {
@@ -309,9 +310,20 @@ function createResendProvider(): EmailProvider {
   };
 }
 
+/** A page of the emails this Resend account was given, newest first — `null` when it does not answer. */
+async function readResendSentPage(apiKey: string, after: string): Promise<ResendSentPage> {
+  const response = await fetch(`${resendEndpoint}?limit=100${after ? `&after=${encodeURIComponent(after)}` : ""}`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+    method: "GET",
+    signal: AbortSignal.timeout(providerTimeoutMs),
+  });
+  return response.ok ? ((await response.json().catch(() => null)) as ResendSentPage) : null;
+}
+
 async function sendViaResend(
   email: PreparedEmail,
   account: AccountLabel & { apiKey: string; from: string },
+  afterFailedCopy = false,
 ): Promise<ProviderSendResult> {
   const { apiKey } = account;
   if (!apiKey) return { outcome: "failover", reason: `${account.keyEnv} is missing.` };
@@ -353,11 +365,27 @@ async function sendViaResend(
     };
   }
 
-  const payload = (await response.json().catch(() => null)) as { error?: string; id?: string; message?: string } | null;
+  const payload = (await response.json().catch(() => null)) as { error?: string; id?: string; message?: string; name?: string } | null;
 
   if (response.ok) {
     if (!payload?.id) return { outcome: "error", reason: `${account.label} accepted the request without returning a message id.` };
     return { outcome: "sent", id: payload.id };
+  }
+
+  // 🔴 The key was already used, in the last 24 hours, for a different body — a job offer pressed twice is
+  // always one. It is sent again only when Resend itself says every earlier copy FAILED; when one may have
+  // reached the person, it is not (resend-earlier-copy.ts). Asked once: a second refusal stands.
+  if (response.status === 409 && payload?.name === "invalid_idempotent_request" && !afterFailedCopy) {
+    const earlier = await findEarlierResendCopy({ from: account.from, subject: email.subject, to: email.to }, (after) => readResendSentPage(apiKey, after));
+    if (earlier.state === "all_failed") {
+      return sendViaResend({ ...email, idempotencyKey: keyAfterFailedCopy(email.idempotencyKey, earlier.lastId) }, account, true);
+    }
+    if (earlier.state === "may_have_gone") {
+      return {
+        outcome: "error",
+        reason: `${account.label} already took a copy of this email in the last 24 hours and has not marked it failed, so it was not sent a second time.`,
+      };
+    }
   }
 
   const reason = response.status === 429 ? `${account.label} rate limited (429).` : payload?.message ?? payload?.error ?? `${account.label} request failed with ${response.status}.`;

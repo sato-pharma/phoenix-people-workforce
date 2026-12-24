@@ -14,6 +14,7 @@ import {
   type PreparedEmail,
   type ProviderSendResult,
 } from "../src/lib/email/email-providers.ts";
+import { findEarlierResendCopy, keyAfterFailedCopy, parseResendTimestamp } from "../src/lib/email/resend-earlier-copy.ts";
 import { parseResendWebhookEvent } from "../src/lib/email/resend-webhook-events.ts";
 
 const sampleEmail: PreparedEmail = {
@@ -467,5 +468,129 @@ export async function runEmailProviderFailoverTests() {
     assert.equal(applySenderOverride("Phoenix HR <hr@send.satopharma.com>", "hr@send2.satopharma.com"), "Phoenix HR <hr@send2.satopharma.com>");
     assert.equal(applySenderOverride("Phoenix HR <hr@send.satopharma.com>", "Other <x@y.com>"), "Phoenix HR <x@y.com>", "a full override lends its address, never its name");
     assert.equal(applySenderOverride("hr@send.satopharma.com", "Other <x@y.com>"), "Other <x@y.com>", "a message with no name of its own takes the override's");
+  }
+
+  // 16) A SECOND PRESS AFTER A FAILED COPY (24 Dec 2026). Resend keeps a key for 24 hours even for a letter
+  //     it failed, and a job offer pressed twice never has the same body, so the second press was refused
+  //     409 as a hard error and Brevo was never tried. The fake below keeps keys the way Resend does.
+  {
+    const names = ["RESEND_API_KEY", "BREVO_API_KEY", "BREVO_EMAIL_FROM", "EMAIL_FAILOVER_ENABLED"];
+    const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+    const realFetch = globalThis.fetch;
+    const offer: PreparedEmail = {
+      ...sampleEmail,
+      from: "Sato Pharma HR <hr@satopharma.com>",
+      idempotencyKey: "offer-letter:OFFER-1",
+      subject: "Offer of Employment — District Sales Manager",
+      to: ["Candidate@example.com"],
+    };
+    const world = () => {
+      const state = { brevoStatus: 200, brevoCalls: 0, fate: "failed", keys: [] as string[], listStatus: 200 };
+      const byKey = new Map<string, { body: string; id: string }>();
+      const emails: Array<{ created_at: string; from: string; id: string; last_event: string; subject: string; to: string[] }> = [];
+      globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+        if (url.includes("brevo")) {
+          state.brevoCalls += 1;
+          return state.brevoStatus === 200 ? answer(200, { messageId: "<B>" }) : answer(state.brevoStatus, { message: "brevo is down" });
+        }
+        if (init?.method === "POST") {
+          const key = (init.headers as Record<string, string>)["Idempotency-Key"];
+          const body = String(init.body);
+          state.keys.push(key);
+          const known = byKey.get(key);
+          if (known && known.body !== body) return answer(409, { message: "This idempotency key was used with another payload.", name: "invalid_idempotent_request" });
+          if (known) return answer(200, { id: known.id });
+          const sent = JSON.parse(body) as { from: string; subject: string; to: string[] };
+          const id = `R${emails.length + 1}`;
+          byKey.set(key, { body, id });
+          emails.unshift({ created_at: new Date().toISOString().replace("T", " ").replace("Z", "+00"), from: sent.from, id, last_event: state.fate, subject: sent.subject, to: sent.to });
+          return answer(200, { id });
+        }
+        if (url.includes("?limit=")) return state.listStatus === 200 ? answer(200, { data: emails, has_more: false }) : answer(state.listStatus, {});
+        return answer(200, { last_event: emails.find((email) => url.endsWith(`/${email.id}`))?.last_event });
+      }) as typeof fetch;
+      return { emails, state };
+    };
+    try {
+      process.env.RESEND_API_KEY = "re_one";
+      process.env.BREVO_API_KEY = "brevo_one";
+      process.env.BREVO_EMAIL_FROM = "Phoenix Workforce <phoenix@send.satopharma.com>";
+      delete process.env.EMAIL_FAILOVER_ENABLED;
+
+      // Resend full and Brevo down: the first press fails. Brevo back: the second press must go out.
+      const stuck = world();
+      stuck.state.brevoStatus = 503;
+      await assert.rejects(sendPreparedEmailWithFailover(offer), "the first press fails at both providers");
+      stuck.state.brevoStatus = 200;
+      const second = await sendPreparedEmailWithFailover({ ...offer, cc: ["manager@satopharma.com"], html: "<p>a fresh accept link</p>" });
+      assert.deepEqual(second, { id: "<B>", provider: "brevo" }, "a second press after a failed copy reaches the backup, never a 409 dead end");
+      assert.equal(stuck.state.brevoCalls, 2, "Brevo is asked once per press");
+      assert.deepEqual(stuck.state.keys, ["offer-letter:OFFER-1", "offer-letter:OFFER-1", keyAfterFailedCopy("offer-letter:OFFER-1", "R1")], "the new key is built from the failed copy");
+
+      // The earlier copy was delivered, or is still on its way: never a second letter, from either provider.
+      for (const fate of ["delivered", "sent"]) {
+        const gone = world();
+        gone.state.fate = fate;
+        gone.state.keys.length = 0;
+        await resendProvider.send(offer);
+        await assert.rejects(sendPreparedEmailWithFailover({ ...offer, html: "<p>again</p>" }), /not sent a second time/, `an earlier copy marked ${fate} blocks the second`);
+        assert.equal(gone.emails.length, 1, "Resend holds one letter only");
+        assert.equal(gone.state.brevoCalls, 0, "and the backup is never handed a copy that may be a second letter");
+      }
+
+      // One delivered copy behind a failed one still blocks it.
+      const mixed = world();
+      mixed.state.fate = "delivered";
+      await resendProvider.send({ ...offer, idempotencyKey: "another-key" });
+      mixed.state.fate = "failed";
+      await resendProvider.send(offer);
+      assert.equal((await resendProvider.send({ ...offer, html: "<p>again</p>" })).outcome, "error", "every copy must have failed, not only the last one");
+
+      // Resend cannot be asked: the refusal stands exactly as before.
+      const silent = world();
+      await resendProvider.send(offer);
+      silent.state.listStatus = 401;
+      const refused = await resendProvider.send({ ...offer, html: "<p>again</p>" });
+      assert.equal(refused.outcome, "error", "with no answer from Resend nothing is sent again");
+      assert.equal(refused.outcome === "error" ? refused.reason : "", "This idempotency key was used with another payload.", "and HR reads Resend's own refusal");
+      assert.equal(silent.emails.length, 1, "Resend holds one letter only");
+    } finally {
+      globalThis.fetch = realFetch;
+      for (const name of names) {
+        if (saved[name] === undefined) delete process.env[name];
+        else process.env[name] = saved[name];
+      }
+    }
+
+    // The search itself: other people's emails are ignored, a copy past 24 hours ends it, and a day longer
+    // than it reads is "unknown", never "all failed".
+    const nowMs = Date.parse("2026-12-24T10:00:00Z");
+    const row = (id: string, created_at: string, last_event: string, to = "candidate@example.com") => ({ created_at, from: offer.from, id, last_event, subject: offer.subject, to: [to] });
+    const listing = (pages: Array<ReturnType<typeof row>[]>, endless = false) => {
+      let page = 0;
+      return async (after: string) => {
+        assert.equal(after, page === 0 ? "" : pages[Math.min(page, pages.length) - 1].at(-1)?.id, "each page starts after the last email read");
+        const data = pages[Math.min(page, pages.length - 1)];
+        page += 1;
+        return { data, has_more: endless || page < pages.length };
+      };
+    };
+    const find = (readPage: ReturnType<typeof listing>) => findEarlierResendCopy(offer, readPage, nowMs);
+    assert.deepEqual(
+      await findEarlierResendCopy(offer, async () => { throw new Error("offline"); }, nowMs),
+      { state: "unknown" },
+      "a read that throws is unknown, and never reaches the caller",
+    );
+    assert.equal(parseResendTimestamp("2026-12-24 08:20:50.972000+00"), Date.parse("2026-12-24T08:20:50.972Z"), "Resend's own timestamp shape is read");
+    assert.deepEqual(
+      await find(listing([[row("X", "2026-12-24 09:00:00+00", "delivered", "other@example.com"), row("R2", "2026-12-24 08:00:00+00", "failed")], [row("R1", "2026-12-23 08:00:00+00", "delivered")]])),
+      { lastId: "R2", state: "all_failed" },
+      "another person's email and a copy older than the key do not count",
+    );
+    assert.deepEqual(await find(listing([[row("R2", "2026-12-24 08:00:00+00", "failed")], [row("R1", "2026-12-24 07:00:00+00", "delivered")]])), { state: "may_have_gone" }, "the second page is read too");
+    assert.deepEqual(await find(listing([[row("X", "2026-12-24 09:00:00+00", "failed", "other@example.com")]])), { state: "unknown" }, "no copy found is not a failed copy");
+    assert.deepEqual(await find(listing([[row("R2", "2026-12-24 08:00:00+00", "failed")]], true)), { state: "unknown" }, "a day too long to read whole is never called all failed");
   }
 }
