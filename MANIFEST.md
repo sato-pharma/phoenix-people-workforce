@@ -95,7 +95,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/memory-fold-run.mjs` | 7031 | `66984146a7f0247f` |
 | `scripts/memory-notes-backup.mjs` | 4015 | `09ac5ec66237dc61` |
 | `scripts/mesh-failover/mesh-dns-reconciler.mjs` | 10966 | `aa80b2720aa450d4` |
-| `scripts/office-spare-dev-server-run.ps1` | 7003 | `88e077e1213e6417` |
+| `scripts/office-spare-dev-server-run.ps1` | 7011 | `2f0ae6b1a433901e` |
 | `scripts/office-spare-finish.ps1` | 23603 | `ab4fe5c9b4fc1c00` |
 | `scripts/office-spare-follow-production.ps1` | 11939 | `85b5ebd80b64078f` |
 | `scripts/office-spare-offline-fetch.ps1` | 5368 | `8f77fd268c2d77eb` |
@@ -129,6 +129,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/phx-memory-health.ps1` | 9252 | `42a06c3eb1d87266` |
 | `scripts/portal-home-speed/measure.mjs` | 4373 | `839f2fbb28046402` |
 | `scripts/potential-accuracy/build.mjs` | 18268 | `e552866cbdddf5dd` |
+| `scripts/potential-accuracy/clear-potentials/clear-job.sh` | 5864 | `6ce060b4249dab2a` |
 | `scripts/potential-accuracy/every-customer-a-pharmacy/book.py` | 5634 | `3ae90578d1f5058b` |
 | `scripts/potential-accuracy/every-customer-a-pharmacy/choose5.py` | 3398 | `4b5695b58fbefcb4` |
 | `scripts/potential-accuracy/every-customer-a-pharmacy/grab.js` | 1118 | `06fc1cc07fe86c73` |
@@ -140,6 +141,11 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/potential-accuracy/every-customer-a-pharmacy/run.sh` | 182 | `01203fef8995bdac` |
 | `scripts/potential-accuracy/every-customer-a-pharmacy/saverun.sh` | 274 | `1952179b66285da7` |
 | `scripts/potential-accuracy/fix-link-codes/diff.mjs` | 2691 | `a6dc1039664c483d` |
+| `scripts/potential-accuracy/fix-link-codes/maher-code-finish.sh` | 1835 | `5a12c707f3316b42` |
+| `scripts/potential-accuracy/fix-link-codes/maher-code-job.sh` | 3745 | `6e572b37685892bc` |
+| `scripts/potential-accuracy/fix-link-codes/place-id-to-point.mjs` | 2106 | `dfa74c574b7e64a4` |
+| `scripts/potential-accuracy/fix-link-codes/what-would-change.sh` | 4042 | `d13f7544a79e0364` |
+| `scripts/potential-accuracy/fix-link-codes/zero-codes-job.sh` | 4234 | `1c8fbdb39429d63f` |
 | `scripts/potential-accuracy/make.mjs` | 1436 | `a8184efb3f853950` |
 | `scripts/potential-accuracy/pedia-buyers/book.py` | 9968 | `b9bce33df7764ab9` |
 | `scripts/potential-accuracy/pedia-buyers/check.py` | 2124 | `bb87dc1ea7d7d436` |
