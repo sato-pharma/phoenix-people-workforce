@@ -2,64 +2,19 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import css from "@/components/admin/command-center/command-center.module.css";
+import { Arrow, egpShort, n, plural } from "@/components/admin/command-center/command-center-words";
 import { PhoenixOfSeats, type WingLine } from "@/components/admin/command-center/phoenix-of-seats";
-import { financeActionTotal } from "@/components/admin/finance-command-center";
 import {
   monthName,
-  placesToGo,
-  seatGroupTotal,
   type AdminCommandCenterBoard,
+  type Seat,
   type SeatBoard,
   type SeatLine,
 } from "@/lib/admin/command-center-board";
-import { featherRowOf, layoutSeatWings } from "@/lib/admin/seat-wings";
+import { layoutSeatWings, splitWingLines } from "@/lib/admin/seat-wings";
 import type { CeoCommandCenterData } from "@/lib/ceo/command-center";
 import type { PublishedClosingSales } from "@/lib/ceo/published-closing-sales";
-import { marketingSpendToPay, netPayrollTile, type FinanceCommandCenterView } from "@/lib/finance/command-center";
 import { cairoDate, cairoDateTime12h } from "@/lib/format/cairo-datetime";
-
-const n = (value: number) => Math.round(value).toLocaleString("en-US");
-
-/** "EGP 15.4M", "EGP 425K", "EGP 89,700" — the figure as a person says it, never rounded away under 100K. */
-export function egpShort(value: number, digits = 1): string {
-  const safe = Number.isFinite(value) ? value : 0;
-  if (Math.abs(safe) >= 1_000_000) return `${(safe / 1_000_000).toFixed(digits)}M`;
-  if (Math.abs(safe) >= 100_000) return `${Math.round(safe / 1_000)}K`;
-  return n(safe);
-}
-
-export const percent = (part: number, whole: number) => (whole > 0 ? `${Math.round((100 * part) / whole)}%` : null);
-
-const plural = (count: number, one: string, many = `${one}s`) => (count === 1 ? one : many);
-
-function Arrow() {
-  return (
-    <svg aria-hidden="true" className={css.arrow} viewBox="0 0 16 16">
-      <path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeLinecap="square" strokeWidth="1.8" />
-    </svg>
-  );
-}
-
-export function GoLink({ children, href }: { children: ReactNode; href: string }) {
-  return (
-    <Link className={css.go} href={href}>
-      {children}
-      <Arrow />
-    </Link>
-  );
-}
-
-export function PaneHead({ action, sub, title }: { action?: ReactNode; sub?: string; title: string }) {
-  return (
-    <div className={css.head}>
-      <div>
-        <h2>{title}</h2>
-        {sub ? <p>{sub}</p> : null}
-      </div>
-      {action}
-    </div>
-  );
-}
 
 // ── Waiting for you ─────────────────────────────────────────────────────────
 
@@ -221,38 +176,14 @@ export function WaitingBand({ board, data }: { board: AdminCommandCenterBoard; d
 
 // ── The company, one feather a seat ──────────────────────────────────────────
 
-/** A row of small feathers, one for each rep: solid is visited, an outline is not yet. */
-export function VisitFeathers({ notYet, visited }: { notYet: number; visited: number }) {
-  return (
-    <div aria-label={`${visited} visited, ${notYet} not yet`} className={css.flock} role="img">
-      {[...Array(visited + notYet).keys()].map((index) => (
-        <svg aria-hidden="true" data-state={index < visited ? "filled" : "open"} key={index} viewBox="0 0 8 26">
-          <path d="M3.6 25.4C2 19 .9 13 1.2 8 1.5 4 2.9 1.5 5 .6 6.7 2 7.4 5 7.1 9.2 6.7 14.8 5.5 20.2 3.6 25.4Z" />
-        </svg>
-      ))}
-    </div>
-  );
-}
-
-function TargetBar({ max, target, value }: { max: number; target: number; value: number }) {
-  const width = (part: number) => `${max > 0 ? Math.max(0, Math.min(100, (100 * part) / max)) : 0}%`;
-  return (
-    <div aria-hidden="true" className={css.bar}>
-      {target > 0 ? <i className={css.target} style={{ width: width(target) }} /> : null}
-      <i className={css.sold} style={{ width: width(value) }} />
-      {target > 0 ? <i className={css.goal} style={{ left: width(target) }} /> : null}
-    </div>
-  );
-}
-
-function wingLine(row: SeatLine, lines: readonly SeatLine[], month: string | null): WingLine {
-  const open = row.others.open + (row.reps?.open ?? 0);
-  const total = seatGroupTotal(row.others) + (row.reps ? seatGroupTotal(row.reps) : 0);
+function wingLine(row: SeatLine, wing: WingLine["row"], month: string | null): WingLine {
+  const total = row.seats.length;
+  const open = row.seats.filter((seat) => seat.state === "open").length;
   const { sales } = row;
   const target = sales?.target ?? 0;
   return {
     line: row.line,
-    row: featherRowOf(lines, row.line),
+    row: wing,
     filled: total - open,
     total,
     rate: sales && target > 0 ? Math.round((100 * sales.value) / target) : null,
@@ -272,234 +203,28 @@ export function CompanyAsPhoenix({
 }) {
   if (!seats) {
     return (
-      <section className={css.pane}>
-        <PaneHead title="The company, seat by seat" />
+      <section className={css.closing}>
+        <h2>The three lines, seat by seat</h2>
         <p className={css.unread}>The staff list could not be read just now. It fills in on the next refresh.</p>
       </section>
     );
   }
   const movement = data.trends.hireExit[data.trends.hireExit.length - 1];
   const month = published ? monthName(published.period) : null;
-  const feathers = layoutSeatWings(seats.lines);
+  const { beside, wings } = splitWingLines(seats.lines);
+  const feathers = layoutSeatWings(wings);
+  const count = (state: Seat["state"]) => feathers.filter((feather) => feather.state === state).length;
   return (
     <PhoenixOfSeats
-      due={feathers.filter((feather) => feather.state === "due").length}
+      beside={beside.map((row) => ({ line: row.line, filled: row.seats.filter((seat) => seat.state !== "open").length, total: row.seats.length }))}
+      due={count("due")}
       feathers={feathers}
-      filled={seats.filled}
-      lines={seats.lines.map((row) => wingLine(row, seats.lines, month))}
+      filled={feathers.length - count("open")}
+      lines={wings.map((row, index) => wingLine(row, index as WingLine["row"], month))}
       movement={movement ? `${n(movement.hires)} joined and ${n(movement.exits)} left in the last 30 days` : null}
-      open={seats.total - seats.filled}
-      total={seats.total}
+      open={count("open")}
+      total={feathers.length}
     />
-  );
-}
-
-// ── The closed month, and money ──────────────────────────────────────────────
-
-const TREND_MONTHS = 6;
-
-function ClosingPane({ published }: { published: PublishedClosingSales | null }) {
-  const action = <GoLink href="/sales/monthly-closing">Monthly closing</GoLink>;
-  if (!published) {
-    return (
-      <section className={css.pane}>
-        <PaneHead action={action} title="No published closing yet" />
-        <p className={css.unread}>Sales appear here once a month is published on every line.</p>
-      </section>
-    );
-  }
-  const target = published.byLine.reduce((sum, row) => sum + row.target, 0);
-  const rate = percent(published.totalValue, target);
-  const regionMax = Math.max(...published.byRegion.map((row) => Math.max(row.value, row.target)), 1);
-  const months = published.monthly.slice(-TREND_MONTHS);
-  const monthMax = Math.max(...months.map((row) => Math.max(row.value, row.target)), 1);
-  const height = (part: number) => `${Math.max(0, Math.min(100, (100 * part) / monthMax))}%`;
-  return (
-    <section className={css.pane}>
-      <PaneHead
-        action={action}
-        sub={`${rate ? `${rate} of target. ` : ""}The orange mark is the target.`}
-        title={`${monthName(published.period)} closed at EGP ${egpShort(published.totalValue)}`}
-      />
-      <div className={css.closing}>
-        <ul className={css.regions}>
-          <li aria-hidden="true" className={css.regionHead}>
-            <span>Region</span>
-            <span />
-            <span>EGP</span>
-            <span>Of target</span>
-          </li>
-          {published.byRegion.map((row) => (
-            <li key={row.name}>
-              <span>{row.name}</span>
-              <TargetBar max={regionMax} target={row.target} value={row.value} />
-              <b>{egpShort(row.value)}</b>
-              <span>{percent(row.value, row.target) ?? "no target"}</span>
-            </li>
-          ))}
-        </ul>
-        {months.length > 1 ? (
-          <div className={css.months}>
-            <p>{n(months.length)} months against target</p>
-            <ol className={css.chart}>
-              {months.map((row, index) => (
-                <li data-now={index === months.length - 1} key={row.period}>
-                  <b>{percent(row.value, row.target) ?? egpShort(row.value)}</b>
-                  <span aria-hidden="true">
-                    {row.target > 0 ? <i className={css.target} style={{ height: height(row.target) }} /> : null}
-                    <i className={css.sold} style={{ height: height(row.value) }} />
-                    {row.target > 0 ? <i className={css.goal} style={{ bottom: height(row.target) }} /> : null}
-                  </span>
-                  <em>{monthName(row.period).slice(0, 3)}</em>
-                </li>
-              ))}
-            </ol>
-          </div>
-        ) : null}
-      </div>
-    </section>
-  );
-}
-
-export type LedgerRow = { href: string; hot?: boolean; label: string; note?: string; value: string };
-
-export function Ledger({ rows }: { rows: readonly LedgerRow[] }) {
-  return (
-    <ul className={css.ledger}>
-      {rows.map((row) => (
-        <li data-hot={row.hot ?? false} key={row.label}>
-          <Link href={row.href}>
-            <span>
-              {row.label}
-              {row.note ? <small>{row.note}</small> : null}
-            </span>
-            <b>{row.value}</b>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function daysOld(iso: string | null, now: number): number | null {
-  const then = iso ? Date.parse(iso) : Number.NaN;
-  return Number.isFinite(then) ? Math.max(0, Math.floor((now - then) / 86_400_000)) : null;
-}
-
-/** An unbooked direct order older than this is marked, the same week the Finance page allows. */
-const UNBOOKED_LATE_DAYS = 7;
-
-function MoneyPane({ finance, now }: { finance: FinanceCommandCenterView | null; now: number }) {
-  const action = <GoLink href="/admin/m-payroll">Payroll</GoLink>;
-  // `unavailable` names a finance read that failed; its zeros are placeholders and never shown as money.
-  if (!finance || finance.unavailable.length > 0) {
-    return (
-      <section className={css.pane}>
-        <PaneHead action={action} title="Money" />
-        <p className={css.unread}>The Finance figures could not be read just now. They fill in on the next refresh.</p>
-      </section>
-    );
-  }
-  const { data } = finance;
-  const months = data.payroll.committed.slice(-TREND_MONTHS);
-  const latest = months[months.length - 1] ?? null;
-  const max = Math.max(...months.map((row) => row.net), 1);
-  const run = latest ? data.payroll.runs.find((row) => row.month_key.slice(0, 7) === latest.period.slice(0, 7)) : undefined;
-  const toPay = marketingSpendToPay(data.marketing);
-  const queue = financeActionTotal(data);
-  const orders = data.directOrders;
-  const oldest = daysOld(orders.awaitingOldest, now);
-  const held = run?.on_hold_count ?? 0;
-  return (
-    <section className={css.pane}>
-      <PaneHead
-        action={action}
-        sub={latest ? `${monthName(latest.period)}.${held > 0 ? ` ${n(held)} ${plural(held, "person is", "people are")} on hold.` : ""}` : "Not paid yet."}
-        title={`EGP ${egpShort(netPayrollTile(data).net, 2)} net payroll`}
-      />
-      {months.length > 1 ? (
-        <ol className={`${css.chart} ${css.pay}`}>
-          {months.map((row, index) => (
-            <li data-now={index === months.length - 1} key={row.period}>
-              <b>{egpShort(row.net, 2)}</b>
-              <span aria-hidden="true">
-                <i className={css.sold} style={{ height: `${Math.max(0, (100 * row.net) / max)}%` }} />
-              </span>
-              <em>{monthName(row.period).slice(0, 3)}</em>
-              <small>{n(row.employees)} paid</small>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      <Ledger
-        rows={[
-          {
-            href: "/admin/finance-command-center",
-            hot: orders.awaitingCount > 0 && oldest !== null && oldest > UNBOOKED_LATE_DAYS,
-            label: "Direct orders not booked",
-            note: orders.awaitingCount === 0 ? "all booked" : oldest === null ? undefined : `the oldest has waited ${n(oldest)} ${plural(oldest, "day")}`,
-            value: `EGP ${egpShort(orders.awaitingValue)}`,
-          },
-          {
-            href: "/admin/finance-command-center",
-            label: "Marketing to pay",
-            note: toPay.count > 0 ? `${n(toPay.count)} waiting on Finance` : "nothing due",
-            value: `EGP ${egpShort(toPay.value)}`,
-          },
-          { href: "/admin/finance-command-center", label: "In the Finance queue", note: "waiting on the Finance Manager", value: n(queue) },
-          {
-            href: "/resignations",
-            label: "Final settlements to prepare",
-            note: `${n(data.headcount.leavingThisMonth)} with a last working day this month`,
-            value: n(data.headcount.resignedThisMonth),
-          },
-          {
-            href: "/admin/m-payroll",
-            label: "Cost to company",
-            note: `gross, ${n(data.headcount.payrollEligible)} people on payroll`,
-            value: `EGP ${egpShort(data.headcount.standingGross, 2)}`,
-          },
-        ]}
-      />
-    </section>
-  );
-}
-
-export function ClosingAndMoney({
-  finance,
-  now,
-  published,
-}: {
-  finance: FinanceCommandCenterView | null;
-  now: number;
-  published: PublishedClosingSales | null;
-}) {
-  return (
-    <div className={css.pair}>
-      <ClosingPane published={published} />
-      <MoneyPane finance={finance} now={now} />
-    </div>
-  );
-}
-
-// ── Where to go ──────────────────────────────────────────────────────────────
-
-export function PlacesToGo({ todayIso }: { todayIso: string }) {
-  return (
-    <nav aria-label="Go to" className={css.places}>
-      {placesToGo(todayIso).map((group) => (
-        <div key={group.title}>
-          <h2>{group.title}</h2>
-          <ul>
-            {group.places.map((place) => (
-              <li key={place.href}>
-                <Link href={place.href}>{place.label}</Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </nav>
   );
 }
 

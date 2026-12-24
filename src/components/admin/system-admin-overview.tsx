@@ -1,13 +1,11 @@
 import { Suspense } from "react";
 
+import css from "@/components/admin/command-center/command-center.module.css";
+import { ClosingSection } from "@/components/admin/command-center/closing-section";
 import { CommandCenterLater, CommandCenterLaterSkeleton } from "@/components/admin/command-center/command-center-later";
-import {
-  ClosingAndMoney,
-  CommandCenterFrame,
-  CompanyAsPhoenix,
-  PlacesToGo,
-  WaitingBand,
-} from "@/components/admin/command-center/command-center-page";
+import { CommandCenterFrame, CompanyAsPhoenix, WaitingBand } from "@/components/admin/command-center/command-center-page";
+import { MoneySection } from "@/components/admin/command-center/money-section";
+import { PlacesToGo } from "@/components/admin/command-center/module-groups";
 import { PushOptInNudge } from "@/components/notifications/push-opt-in-nudge";
 import { TelegramHomeCard } from "@/components/notifications/telegram-home-card";
 import { PhoenixIdentityStrip } from "@/components/phoenix-signature-card/PhoenixIdentityStrip";
@@ -79,10 +77,13 @@ export async function SystemAdminOverview({
       <CommandCenterFrame>
         <WaitingBand board={board} data={ceo} />
         <CompanyAsPhoenix data={ceo} published={published} seats={board.seats} />
-        <ClosingAndMoney finance={finance} now={Date.parse(ceo.generatedAt)} published={published} />
-        <Suspense fallback={<CommandCenterLaterSkeleton />}>
-          <CommandCenterLater access={access} data={ceo} />
-        </Suspense>
+        <ClosingSection published={published} />
+        <div className={css.sheets}>
+          <MoneySection finance={finance} now={Date.parse(ceo.generatedAt)} />
+          <Suspense fallback={<CommandCenterLaterSkeleton />}>
+            <CommandCenterLater access={access} data={ceo} />
+          </Suspense>
+        </div>
         <PlacesToGo todayIso={cairoTodayIso()} />
       </CommandCenterFrame>
     </>

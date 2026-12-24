@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type CSSProperties, type PointerEvent } from "react";
 
 import css from "@/components/admin/command-center/command-center.module.css";
-import { WINGS_VIEW_BOX, type Feather, type FeatherRow } from "@/lib/admin/seat-wings";
+import { featherPath, WINGS_VIEW_BOX, type Feather, type FeatherRow } from "@/lib/admin/seat-wings";
 
 /** One line under the wings: its name in its row's colour, its seats, and the closed month against target. */
 export type WingLine = {
@@ -23,13 +23,6 @@ export type WingLine = {
 
 const round = (value: number) => Math.round(value * 10) / 10;
 
-/** A feather lying along x from its quill, `length` long and `width` across, a little fuller below the shaft. */
-function featherPath(length: number, width: number) {
-  const x = (part: number) => round(length * part);
-  const y = (part: number) => round(width * part);
-  return `M0 0C${x(0.22)} ${y(-0.34)} ${x(0.62)} ${y(-0.56)} ${x(0.86)} ${y(-0.42)}C${x(0.97)} ${y(-0.34)} ${length} ${y(-0.1)} ${length} 0C${x(0.99)} ${y(0.3)} ${x(0.8)} ${y(0.5)} ${x(0.6)} ${y(0.48)}C${x(0.36)} ${y(0.44)} ${x(0.14)} ${y(0.2)} 0 0Z`;
-}
-
 /** The small feather beside a word, so the key and the line names speak in the same shape as the wings. */
 function FeatherMark({ row, state = "filled" }: { row?: FeatherRow; state?: Feather["state"] }) {
   return (
@@ -40,7 +33,12 @@ function FeatherMark({ row, state = "filled" }: { row?: FeatherRow; state?: Feat
   );
 }
 
+export type BesideLine = { line: string; filled: number; total: number };
+
+const openWords = (filled: number, total: number) => (filled < total ? `${total - filled} open` : "full");
+
 export function PhoenixOfSeats({
+  beside,
   due,
   feathers,
   filled,
@@ -49,6 +47,8 @@ export function PhoenixOfSeats({
   open,
   total,
 }: {
+  /** Head Office: named at the top right, never a part of the bird. */
+  beside: readonly BesideLine[];
   due: number;
   feathers: readonly Feather[];
   filled: number;
@@ -70,9 +70,17 @@ export function PhoenixOfSeats({
 
   return (
     <section aria-labelledby="cc-seats" className={css.phoenix}>
+      <div className={css.beside}>
+        <p>{movement}</p>
+        {beside.map((entry) => (
+          <p key={entry.line}>
+            <b>{entry.line}</b> {entry.filled} of {entry.total} seats filled, {openWords(entry.filled, entry.total)}
+          </p>
+        ))}
+      </div>
       <div className={css.wings}>
         <svg
-          aria-label={`The company as a phoenix, one feather for each of ${total} seats: ${filled} filled, ${open} open. Each line is listed below.`}
+          aria-label={`The three lines as a phoenix, one feather for each of ${total} seats: ${filled} filled, ${open} open. Each line is listed below.`}
           className={css.bird}
           data-row={row ?? undefined}
           data-seat={seat ?? undefined}
@@ -133,7 +141,6 @@ export function PhoenixOfSeats({
             {open === 0 ? "No open seat" : `${open} open ${open === 1 ? "seat" : "seats"}`}
           </li>
         </ul>
-        {movement ? <p className={css.movement}>{movement}</p> : null}
       </div>
       <ul className={css.lines} data-count={lines.length}>
         {lines.map((entry) => (
@@ -144,7 +151,7 @@ export function PhoenixOfSeats({
             </h3>
             <p>
               {entry.filled} of {entry.total} seats filled
-              <b>{entry.filled < entry.total ? `${entry.total - entry.filled} open` : "full"}</b>
+              <b>{openWords(entry.filled, entry.total)}</b>
             </p>
             {entry.rate !== null ? (
               <div aria-hidden="true" className={css.meter}>

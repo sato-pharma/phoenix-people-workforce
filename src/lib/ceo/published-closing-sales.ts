@@ -69,6 +69,9 @@ import {
   regionName as fixedRegionName,
   type AchievementRow,
 } from "@/lib/sales/monthly-targets";
+import { packSpelling } from "@/lib/sales/closing-film/film";
+import { productOwnerOf, type ProductOwner } from "@/lib/sales/product-owner";
+import { loadProductMasterRows } from "@/lib/sales/product-period-price";
 import { isSalesPeriodReleasedCompanyWide, loadSalesReleaseKeys } from "@/lib/sales/unpublished-sales-access";
 import {
   SALES_VS_TARGET_FLOOR,
@@ -79,6 +82,21 @@ import {
 } from "@/lib/sales/vs-target";
 import { resolveVsTargetBound } from "@/lib/sales/vs-target-scope";
 
+/** One side of the product split: Sato's own products, another company's, or the ones no side is recorded for. */
+export type ClosingSide = {
+  owner: ProductOwner | null;
+  /** EGP, the headline month. */
+  value: number;
+  target: number;
+  /** The product families of the headline month, sorted by value, largest first. */
+  products: Array<{ name: string; value: number; target: number }>;
+  /** The same months as `monthly`, so a side can be read beside the company. */
+  monthly: Array<{ period: string; value: number; target: number }>;
+};
+
+/** What the product master says about one product code. */
+export type ClosingProduct = { family: string; owner: ProductOwner | null };
+
 export type PublishedClosingSales = {
   /** Newest month published on EVERY tracked line, "YYYY-MM". */
   period: string;
@@ -87,7 +105,13 @@ export type PublishedClosingSales = {
   /** Share 0..1 of totalValue, sorted by value, largest first. `target` is the same month's, 0 when none is set. */
   byLine: Array<{ name: string; value: number; share: number; target: number }>;
   /** Sorted by value, largest first; region names as the closing shows them. */
-  byRegion: Array<{ name: string; value: number; share: number; target: number }>;
+  byRegion: Array<{ name: string; value: number; share: number; target: number; /** The part of value that is Sato's own products. */ sato?: number }>;
+  /**
+   * Sato's own products and the outsource ones, apart (owner, 24 Dec 2026). The sides add up to
+   * `totalValue`: a product whose master names neither gets a third side, owner null, and is never
+   * put on one of the two. Null when the product master could not be read.
+   */
+  bySide?: ClosingSide[] | null;
   /** Every month of the headline month's year published on every tracked line, ascending. */
   monthly: Array<{ period: string; value: number; target: number }>;
   /** Over the published months that carry a target, graded per line; rate null when target 0. */
@@ -153,6 +177,48 @@ function shareRows(
       target: toPiastre(targets.get(name) ?? 0),
     }))
     .sort((left, right) => right.value - left.value || left.name.localeCompare(right.name));
+}
+
+/** The published rows split by whose product each one is. The sides always add up to the rows' own total. */
+function sidesOf(
+  rows: readonly AchievementRow[],
+  products: ReadonlyMap<string, ClosingProduct>,
+  period: string,
+  months: readonly string[],
+): ClosingSide[] {
+  const productOf = (row: AchievementRow) => products.get(row.productCode.trim().toUpperCase());
+  return (["sato", "outsource", null] as const).flatMap((owner) => {
+    const own = rows.filter((row) => (productOf(row)?.owner ?? null) === owner);
+    if (own.length === 0) return [];
+    const month = (key: string) => own.filter((row) => row.period === key);
+    const sum = (some: readonly AchievementRow[]) => ({
+      value: toPiastre(some.reduce((total, row) => total + row.actualValue, 0)),
+      target: toPiastre(some.reduce((total, row) => total + (row.targetValue ?? 0), 0)),
+    });
+    const families = new Map<string, AchievementRow[]>();
+    for (const row of month(period)) {
+      const name = packSpelling(productOf(row)?.family || row.productCode);
+      families.set(name, [...(families.get(name) ?? []), row]);
+    }
+    return [{
+      owner,
+      ...sum(month(period)),
+      products: [...families].map(([name, some]) => ({ name, ...sum(some) }))
+        .filter((one) => one.value !== 0 || one.target !== 0)
+        .sort((left, right) => right.value - left.value || left.name.localeCompare(right.name)),
+      monthly: months.map((key) => ({ period: key, ...sum(month(key)) })),
+    }];
+  });
+}
+
+/** The product master as the split reads it. */
+export function closingProducts(
+  rows: ReadonlyArray<{ product_code: unknown; family: unknown; source: unknown }>,
+): Map<string, ClosingProduct> {
+  return new Map(rows.map((row) => [
+    String(row.product_code ?? "").trim().toUpperCase(),
+    { family: String(row.family ?? "").trim(), owner: productOwnerOf(row.source) },
+  ]));
 }
 
 /** The rows the overview counts: a tracked line, a month of the headline year, published. */
@@ -301,6 +367,8 @@ export function aggregatePublishedClosingSales(input: {
   publishedKeys: ReadonlySet<string>;
   /** Region code → the closing's display name. Falls back to the fixed table, then the code. */
   regionNameOf?: (regionCode: string) => string | undefined;
+  /** Product code (upper case) → its family and whose it is. Left out, the result carries no split. */
+  products?: ReadonlyMap<string, ClosingProduct> | null;
   now?: Date;
 }): PublishedClosingSales | null {
   const now = input.now ?? new Date();
@@ -320,6 +388,7 @@ export function aggregatePublishedClosingSales(input: {
   const regionSums = new Map<string, number>();
   const lineTargets = new Map<string, number>();
   const regionTargets = new Map<string, number>();
+  const regionSato = new Map<string, number>();
   for (const row of headline) {
     total += row.actualValue;
     const line = lineName(row.lineCode);
@@ -329,6 +398,9 @@ export function aggregatePublishedClosingSales(input: {
     regionSums.set(region, (regionSums.get(region) ?? 0) + row.actualValue);
     lineTargets.set(line, (lineTargets.get(line) ?? 0) + (row.targetValue ?? 0));
     regionTargets.set(region, (regionTargets.get(region) ?? 0) + (row.targetValue ?? 0));
+    if (input.products?.get(row.productCode.trim().toUpperCase())?.owner === "sato") {
+      regionSato.set(region, (regionSato.get(region) ?? 0) + row.actualValue);
+    }
   }
 
   // ── The year, one point per fully published month ───────────────────────────
@@ -373,7 +445,9 @@ export function aggregatePublishedClosingSales(input: {
     period,
     totalValue: toPiastre(total),
     byLine: shareRows(lineSums, lineTargets, total),
-    byRegion: shareRows(regionSums, regionTargets, total),
+    byRegion: shareRows(regionSums, regionTargets, total)
+      .map((region) => (input.products ? { ...region, sato: toPiastre(regionSato.get(region.name) ?? 0) } : region)),
+    bySide: input.products ? sidesOf(rows, input.products, period, monthly.map((month) => month.period)) : null,
     monthly,
     achievement,
   };
@@ -398,12 +472,14 @@ export async function loadPublishedClosingSales(access: AccessContext): Promise<
 
   const yearStart = `${period.slice(0, 4)}-01`;
   const from = yearStart > SALES_VS_TARGET_FLOOR ? yearStart : SALES_VS_TARGET_FLOOR;
-  const [rows, regions] = await Promise.all([
+  const [rows, regions, products] = await Promise.all([
     loadVsTargetRange(from, period),
     loadOperationalRegionResolver(),
+    // An unreadable product master leaves the split out (null) rather than failing the sales figures.
+    loadProductMasterRows().then(closingProducts).catch(() => null),
   ]);
 
-  const published = aggregatePublishedClosingSales({ rows, publishedKeys, regionNameOf: regions.regionName });
+  const published = aggregatePublishedClosingSales({ rows, products, publishedKeys, regionNameOf: regions.regionName });
   if (!published) return null;
   // An unreadable directory leaves the bar uncomputed (null) rather than failing the sales figures.
   // includeInactive: a manager who has since left is judged against the months he held the seat.

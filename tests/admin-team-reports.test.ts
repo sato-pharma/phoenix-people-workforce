@@ -98,7 +98,7 @@ function tiles() {
 
   // On the new Command Center they are links in the Field column (24 Dec 2026), from the one list and dated today.
   const field = placesToGo("2026-01-15").find((group) => group.title === "Field")?.places ?? [];
-  assert.deepEqual(field.slice(0, links.length), links.map(({ href, label }) => ({ href, label })), "/admin offers every team report, in order");
+  assert.deepEqual(field.slice(0, links.length).map(({ href, label }) => ({ href, label })), links.map(({ href, label }) => ({ href, label })), "/admin offers every team report, in order");
   const overview = stripComments(readFileSync("src/components/admin/system-admin-overview.tsx", "utf8"));
   assert.ok(overview.includes("<PlacesToGo todayIso={cairoTodayIso()} />"), "and dates them today, in Cairo");
 }

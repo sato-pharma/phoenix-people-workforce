@@ -1,13 +1,15 @@
-// The company drawn as the Phoenix: ONE FEATHER IS ONE SEAT.
+// The three sales lines drawn as the Phoenix: ONE FEATHER IS ONE SEAT.
 //
-// Each line that has reps is one row of feathers across both wings (the largest line is the outer row), and
-// every other seat, Head Office's, is the tail. Inside a row the filled seats start at the body, then the
-// people whose probation decision is due, then the open seats, so the wing tips are bare exactly as long as
-// seats are open. This file only places feathers; who sits where is `buildSeatBoard`'s answer.
+// Each line is one row across both wings, its reps, and one fan of the tail, its managers, in the same colour;
+// the largest line is the outer row. Head Office is not in the bird (owner, 24 Dec 2026: "remove from it the
+// head office ... we are now talking about closing"); its seats are named at the top right instead. In a row
+// the filled seats start at the body, then the people whose probation decision is due, then the open seats, so
+// the wing tips are bare exactly as long as seats are open. This file only places feathers; who sits where is
+// `buildSeatBoard`'s answer.
 import type { Seat, SeatLine } from "@/lib/admin/command-center-board";
 
-/** 0, 1 and 2 are the wing's rows from the longest feathers to the shortest; 3 is the tail. */
-export type FeatherRow = 0 | 1 | 2 | 3;
+/** Which line a feather belongs to, from the outer row of the wings to the inner one. */
+export type FeatherRow = 0 | 1 | 2;
 
 export type Feather = Seat & {
   row: FeatherRow;
@@ -21,9 +23,8 @@ export type Feather = Seat & {
   width: number;
 };
 
-export const WINGS_VIEW_BOX = "24 20 1072 488";
+export const WINGS_VIEW_BOX = "24 20 1072 514";
 const CENTRE = 560;
-const TAIL_ROW = 3;
 
 type Point = readonly [number, number];
 
@@ -42,10 +43,26 @@ const WING_ROWS = [
   { length: [52, 88, 78], angle: [70, -38], width: 16 },
 ] as const;
 
+/** The tail's three fans: how long, how wide a feather, and how far each side opens when the fan is full. */
+const TAIL_ROWS = [
+  { length: 158, width: 29, opens: 37 },
+  { length: 122, width: 23, opens: 44 },
+  { length: 82, width: 18, opens: 51 },
+] as const;
+const TAIL_ROOT = 372;
+const FULL_FAN = 7;
+
 const LONGEST_AT = 0.72;
 
 const mix = (from: number, to: number, at: number) => from + (to - from) * at;
 const tenth = (value: number) => Math.round(value * 10) / 10;
+
+/** A feather lying along x from its quill, `length` long and `width` across, a little fuller below the shaft. */
+export function featherPath(length: number, width: number): string {
+  const x = (part: number) => tenth(length * part);
+  const y = (part: number) => tenth(width * part);
+  return `M0 0C${x(0.22)} ${y(-0.34)} ${x(0.62)} ${y(-0.56)} ${x(0.86)} ${y(-0.42)}C${x(0.97)} ${y(-0.34)} ${length} ${y(-0.1)} ${length} 0C${x(0.99)} ${y(0.3)} ${x(0.8)} ${y(0.5)} ${x(0.6)} ${y(0.48)}C${x(0.36)} ${y(0.44)} ${x(0.14)} ${y(0.2)} 0 0Z`;
+}
 
 function onArm(at: number): [number, number] {
   const rest = 1 - at;
@@ -55,7 +72,7 @@ function onArm(at: number): [number, number] {
 }
 
 /** A row is shared between the two wings, one seat to each in turn, so both sides open to the same width. */
-function wingRow(seats: readonly Seat[], row: 0 | 1 | 2): Feather[] {
+function wingRow(seats: readonly Seat[], row: FeatherRow): Feather[] {
   const shape = WING_ROWS[row];
   const each = [Math.ceil(seats.length / 2), Math.floor(seats.length / 2)];
   return seats.map((seat, index) => {
@@ -80,41 +97,43 @@ function wingRow(seats: readonly Seat[], row: 0 | 1 | 2): Feather[] {
   });
 }
 
-function tailRow(seats: readonly Seat[]): Feather[] {
-  const perSide = Math.max(1, Math.ceil(seats.length / 2));
+/** A fan opens from its middle feather outward, left and right in turn. */
+function tailFan(seats: readonly Seat[], row: FeatherRow): Feather[] {
+  const shape = TAIL_ROWS[row];
+  const half = (seats.length - 1) / 2;
+  const opens = shape.opens * Math.min(1, half / ((FULL_FAN - 1) / 2));
+  const middle = seats.length % 2 === 0 ? 0.5 : 0;
   return seats.map((seat, index) => {
-    const rank = Math.floor(index / 2);
-    const at = (rank + 0.5) / perSide;
-    const side = index % 2 === 0 ? 1 : -1;
+    const step = Math.ceil(index / 2) * (index % 2 === 0 ? 1 : -1) + middle;
+    const at = half > 0 ? step / half : 0;
     return {
       ...seat,
-      row: TAIL_ROW,
-      rank,
-      side,
-      x: CENTRE + side * 4,
-      y: 372,
-      angle: tenth(90 - at * 58),
-      length: tenth(128 - at * 18),
-      width: 17,
+      row,
+      rank: Math.ceil(index / 2),
+      side: 1,
+      x: CENTRE,
+      y: TAIL_ROOT,
+      angle: tenth(90 - at * opens),
+      length: tenth(shape.length * (1 - 0.14 * Math.abs(at))),
+      width: shape.width,
     };
   });
 }
 
-/** Which row a line is drawn on, so its name can carry the same colour. */
-export function featherRowOf(lines: readonly SeatLine[], line: string): FeatherRow {
-  const index = lines.filter((entry) => entry.reps).findIndex((entry) => entry.line === line);
-  return index >= 0 && index < WING_ROWS.length ? (index as 0 | 1 | 2) : TAIL_ROW;
+/** The lines the bird is made of, and the rest, which are named beside it. */
+export function splitWingLines(lines: readonly SeatLine[]): { wings: SeatLine[]; beside: SeatLine[] } {
+  const wings = lines.filter((line) => line.reps).slice(0, WING_ROWS.length);
+  return { wings, beside: lines.filter((line) => !wings.includes(line)) };
 }
 
 /**
- * Every seat as a feather, in the order they are painted: the long row first, each row from its tip to the
- * body so a feather lies over the one outside it, the tail last. Pure.
+ * Every seat of the lines as a feather, in the order they are painted: the long row first, each row from its
+ * tip to the body so a feather lies over the one outside it, the tail last. Pure.
  */
-export function layoutSeatWings(lines: readonly SeatLine[]): Feather[] {
-  const rows: Seat[][] = [[], [], [], []];
-  for (const line of lines) rows[featherRowOf(lines, line.line)].push(...line.seats);
+export function layoutSeatWings(wings: readonly SeatLine[]): Feather[] {
+  const rows = wings.slice(0, WING_ROWS.length).map((line, index) => ({ row: index as FeatherRow, seats: line.seats }));
   return [
-    ...([0, 1, 2] as const).flatMap((row) => wingRow(rows[row], row).reverse()),
-    ...tailRow(rows[TAIL_ROW]).reverse(),
+    ...rows.flatMap(({ row, seats }) => wingRow(seats.filter((seat) => seat.rep), row).reverse()),
+    ...rows.flatMap(({ row, seats }) => tailFan(seats.filter((seat) => !seat.rep), row).reverse()),
   ];
 }

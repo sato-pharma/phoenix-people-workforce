@@ -3,7 +3,8 @@
 // ONE FEATHER IS ONE SEAT. The board draws the company's whole structure, the same two populations the
 // "Total structure" figure adds: every active employee (`getEmployeeDirectory`, active and on leave) and
 // every open seat (`listUnoccupiedWorkforceSeats`, the deduped rule behind the "Vacancies" figure). It is
-// read from those two functions and never from a second count, so the feathers always add to the tiles.
+// read from those two functions and never from a second count, so the feathers of the three lines and the
+// seats named beside them always add to the tiles.
 //
 // A seat is "due" when the person on it is in the probation queue the Needs You board counts
 // (`probationDecisionsDue`), so the black feathers and the "probation decisions" number agree.
@@ -29,6 +30,8 @@ export type SeatState = keyof SeatGroup;
 /** One seat of the company: who sits on it, or the job that is open. */
 export type Seat = {
   state: SeatState;
+  /** A medical rep's seat; every other seat of a line is one of its managers. */
+  rep: boolean;
   /** The person's name, or the open job's title. */
   who: string;
   /** The job and place of a person, or the line and area of an open seat. */
@@ -80,9 +83,8 @@ export function buildSeatBoard(input: {
   byLine: PublishedClosingSales["byLine"];
 }): SeatBoard {
   const due = new Set([...input.probationDueHrIds].map((hrId) => canonicalHrIdKey(hrId)));
-  type Placed = Seat & { rep: boolean };
-  const lines = new Map<string, { reps: SeatGroup; others: SeatGroup; seats: Placed[] }>();
-  const place = (lineName: string | null | undefined, jobTitle: string | null | undefined, seat: Seat) => {
+  const lines = new Map<string, { reps: SeatGroup; others: SeatGroup; seats: Seat[] }>();
+  const place = (lineName: string | null | undefined, jobTitle: string | null | undefined, seat: Omit<Seat, "rep">) => {
     const line = String(lineName ?? "").trim() || NO_LINE;
     const entry = lines.get(line) ?? { reps: emptyGroup(), others: emptyGroup(), seats: [] };
     lines.set(line, entry);
@@ -110,10 +112,8 @@ export function buildSeatBoard(input: {
     });
   }
   const order: Record<SeatState, number> = { filled: 0, due: 1, open: 2 };
-  const seatsInOrder = (placed: readonly Placed[]): Seat[] =>
-    [...placed]
-      .sort((left, right) => order[left.state] - order[right.state] || Number(left.rep) - Number(right.rep) || left.who.localeCompare(right.who))
-      .map(({ state, who, what, href }) => ({ state, who, what, href }));
+  const seatsInOrder = (seats: readonly Seat[]): Seat[] =>
+    [...seats].sort((left, right) => order[left.state] - order[right.state] || Number(left.rep) - Number(right.rep) || left.who.localeCompare(right.who));
 
   const salesOf = new Map(input.byLine.map((row) => [row.name, { value: row.value, target: row.target }]));
   const rows: SeatLine[] = [...lines.entries()].map(([line, groups]) => ({
@@ -159,6 +159,9 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 /** "2026-11" as "November". The stored key when it is not a month. */
 export const monthName = (period: string) => MONTHS[Number(period.slice(5, 7)) - 1] ?? period;
 
+/** The one row that stands for all the district managers together, so it has no face of its own. */
+export const DISTRICTS_KEY = "districts";
+
 export type VisitedRow = { key: string; name: string; note: string; visited: number; notYet: number };
 
 /**
@@ -186,7 +189,7 @@ export function visitedByManager(rows: readonly CeoDvManagerRow[]): VisitedRow[]
   return [
     ...upper,
     {
-      key: "districts",
+      key: DISTRICTS_KEY,
       name: `${districts.length} district ${districts.length === 1 ? "manager" : "managers"}`,
       note: "all lines, together",
       visited: sum((row) => row.distinctMrs),
@@ -195,61 +198,75 @@ export function visitedByManager(rows: readonly CeoDvManagerRow[]): VisitedRow[]
   ];
 }
 
-type Place = { href: string; label: string };
+/** `key` names a report whose address carries a query, so its icon does not hang on the query. */
+export type Place = { href: string; key?: string; label: string; note: string };
+export type PlaceGroupKey = "sales" | "field" | "people" | "money" | "system";
+export type PlaceGroup = { key: PlaceGroupKey; title: string; note: string; places: Place[] };
 
 /**
- * Every door the old page's cards opened, once each. The field column is `adminTeamReportLinks`, the
- * Regional Sales Manager's reports over the whole company (owner, 11 Nov 2026), from its one list.
+ * Every door the old page's cards opened, once each, with what it opens in a few words. The field group is
+ * `adminTeamReportLinks`, the Regional Sales Manager's reports over the whole company (owner, 11 Nov 2026),
+ * from its one list and in its own words.
  */
-export function placesToGo(todayIso: string): Array<{ title: string; places: Place[] }> {
+export function placesToGo(todayIso: string): PlaceGroup[] {
   return [
     {
+      key: "sales",
       title: "Sales",
+      note: "What was sold, and against which target",
       places: [
-        { href: "/admin/field-sales/weekly-sales", label: "Weekly sales" },
-        { href: "/sales/weekly/dashboard", label: "Weekly sales dashboard" },
-        { href: "/sales/monthly-closing", label: "Monthly closing" },
-        { href: "/admin/field-sales/source-of-sales", label: "Source of sales" },
-        { href: "/admin/field-sales/dsm-performance", label: "District managers against target" },
-        { href: "/admin/field-sales/med-reps-performance", label: "Reps against target" },
-        { href: "/admin/marketing-roi", label: "Marketing and ROI" },
+        { href: "/admin/field-sales/weekly-sales", label: "Weekly sales", note: "The whole company, week by week" },
+        { href: "/sales/weekly/dashboard", label: "Weekly sales dashboard", note: "Weekly trends and targets" },
+        { href: "/sales/monthly-closing", label: "Monthly closing", note: "Each month, line by line" },
+        { href: "/admin/field-sales/source-of-sales", label: "Source of sales", note: "The whole company, month by month" },
+        { href: "/admin/field-sales/dsm-performance", label: "District managers", note: "Each one against target" },
+        { href: "/admin/field-sales/med-reps-performance", label: "Reps", note: "Each one against target" },
+        { href: "/admin/marketing-roi", label: "Marketing and ROI", note: "Requests, and what they returned" },
       ],
     },
     {
+      key: "field",
       title: "Field",
+      note: "Who was planned, who was visited, and who was missed",
       places: [
-        ...adminTeamReportLinks(todayIso).map((link) => ({ href: link.href, label: link.label })),
-        { href: "/admin/double-visit-analytics", label: "Double visits" },
-        { href: "/coaching/analytics", label: "Coaching" },
+        ...adminTeamReportLinks(todayIso).map((link) => ({ href: link.href, key: link.key, label: link.label, note: link.headline })),
+        { href: "/admin/double-visit-analytics", label: "Double visits", note: "Managers beside their reps" },
+        { href: "/coaching/analytics", label: "Coaching", note: "How each rep is developing" },
       ],
     },
     {
+      key: "people",
       title: "People",
+      note: "Who works here, and what they ask for",
       places: [
-        { href: "/employees", label: "Employees" },
-        { href: "/organogram", label: "Organogram" },
-        { href: "/admin/approvals-hub", label: "Approvals hub" },
-        { href: "/attendance", label: "Attendance" },
-        { href: "/admin/people-management", label: "People management" },
+        { href: "/employees", label: "Employees", note: "Every record, from hiring to leaving" },
+        { href: "/organogram", label: "Organogram", note: "Who reports to whom" },
+        { href: "/admin/approvals-hub", label: "Approvals hub", note: "Everything waiting for a decision" },
+        { href: "/attendance", label: "Attendance", note: "The office, day by day" },
+        { href: "/admin/people-management", label: "People management", note: "All the people pages in one place" },
       ],
     },
     {
+      key: "money",
       title: "Money",
+      note: "What was paid, and what waits to be paid",
       places: [
-        { href: "/admin/m-payroll", label: "Payroll" },
-        { href: "/admin/automated-payroll/finance", label: "Payroll cycle" },
-        { href: "/admin/finance-command-center", label: "Finance overview" },
-        { href: "/admin/outstation/expense-command", label: "Outstation expenses" },
+        { href: "/admin/m-payroll", label: "Payroll", note: "Salaries and their flags" },
+        { href: "/admin/automated-payroll/finance", label: "Payroll cycle", note: "The month, step by step" },
+        { href: "/admin/finance-command-center", label: "Finance overview", note: "The Finance Manager's queues" },
+        { href: "/admin/outstation/expense-command", label: "Outstation expenses", note: "Trips, across the company" },
       ],
     },
     {
+      key: "system",
       title: "System",
+      note: "How Phoenix itself is running",
       places: [
-        { href: "/admin/needs-you", label: "Needs You" },
-        { href: "/admin/admin-tools", label: "Admin tools" },
-        { href: "/admin/access-communication", label: "Access and messages" },
-        { href: "/admin/master-data", label: "Master data" },
-        { href: "/admin/system-audit", label: "System audit" },
+        { href: "/admin/needs-you", label: "Needs You", note: "Every signal in one list" },
+        { href: "/admin/admin-tools", label: "Admin tools", note: "Monitoring and settings" },
+        { href: "/admin/access-communication", label: "Access and messages", note: "Accounts, email and Telegram" },
+        { href: "/admin/master-data", label: "Master data", note: "Customers and pharmacies" },
+        { href: "/admin/system-audit", label: "System audit", note: "Errors and integrity checks" },
       ],
     },
   ];
