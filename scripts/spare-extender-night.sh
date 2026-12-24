@@ -1,13 +1,15 @@
 #!/bin/bash
 # ONE NIGHT'S TEST of the home extender's link to the router, run ON THE SPARE as root (owner, 2026-12-24: "Test it overnight").
 # Started once by phoenix-extender-night.timer (Fri 25 Dec 2026, 05:00 Cairo). It joins the extender, asks the router for a
-# reply every second until 08:00, goes back to the network it was on, then measures the router directly for 10 minutes to compare.
+# reply every second until 08:00, joins the router's own Wi-Fi for 10 minutes to compare, then goes back to the network it was on.
+# It may START on either one: at 22:30 on the 24th the spare was moved onto the extender, and the first version would then have
+# measured the extender twice and called the second one "straight from the router".
 # Raw: /var/log/phoenix-extender-night/   Report: .../report.txt (its last line is "DONE").
-# Rehearsal, moves nothing: X="<the network it is on>" SECS=40 CONTROL=20 D=/tmp/ext-rehearsal bash phoenix-extender-night.sh
+# Rehearsal, moves nothing, both parts on the network it is on: SECS=40 CONTROL=20 D=/tmp/ext-rehearsal bash phoenix-extender-night.sh
 set -u
-X="${X:-WE05FB65_5G_EXT}"; CONTROL="${CONTROL:-600}"; D="${D:-/var/log/phoenix-extender-night}"
+X="${X:-WE05FB65_5G_EXT}"; DIRECT="${DIRECT:-WE05FB65}"; CONTROL="${CONTROL:-600}"; D="${D:-/var/log/phoenix-extender-night}"
 END=$([ -n "${SECS:-}" ] && echo $(( $(date +%s) + SECS )) || date -d '08:00' +%s)
-mkdir -p "$D"; chmod 755 "$D"; R="$D/report.txt"; : > "$R"; rm -f "$D"/ping.*.txt "$D/link.txt"
+mkdir -p "$D"; chmod 755 "$D"; R="$D/report.txt"; : > "$R"; rm -f "$D"/ping.*.txt "$D"/link.*.txt
 W=$(ls /sys/class/net | grep '^wl' | head -n1)
 T() { printf '%s %s\n' "$(date '+%H:%M:%S')" "$*" >> "$R"; }
 on() { wpa_cli -i "$W" status | sed -n 's/^ssid=//p'; }
@@ -31,7 +33,7 @@ watch_router() {   # watch_router <until epoch> <tag>
   wait $side
 }
 
-if [ "$WAS" != "$X" ]; then
+if [ -z "${SECS:-}" ]; then
   # Not under a test run, nor while pages are being opened on the spare (at most until 06:30).
   while :; do
     [ "$(date +%s)" -lt "$(date -d '06:30' +%s)" ] || { T "NOT RUN: the spare was in use until 06:30"; T DONE; exit 0; }
@@ -43,7 +45,7 @@ if [ "$WAS" != "$X" ]; then
   done
   systemctl stop phoenix-wifi-follow.timer phoenix-wifi-rejoin.timer   # both would pull it off the extender; finish() starts them
   MOVED=1
-  while [ "$(date +%s)" -lt "$END" ]; do
+  while [ "$(on)" != "$X" ] && [ "$(date +%s)" -lt "$END" ]; do
     /usr/local/lib/phoenix-wifi-switch.sh "$X"; [ "$(on)" = "$X" ] && break
     T "could not reach the router through \"$X\"; trying again in 5 minutes"; sleep 300
   done
@@ -51,8 +53,12 @@ if [ "$WAS" != "$X" ]; then
 fi
 T "watching the router through \"$(on)\" until $(date -d "@$END" +%H:%M:%S)"
 watch_router "$END" extender
-if [ -n "$MOVED" ]; then /usr/local/lib/phoenix-wifi-switch.sh "$WAS"; T "back on \"$(on)\""; MOVED=; systemctl start phoenix-wifi-follow.timer phoenix-wifi-rejoin.timer; fi
-watch_router $(( $(date +%s) + CONTROL )) direct
+[ -z "$MOVED" ] || /usr/local/lib/phoenix-wifi-switch.sh "$DIRECT"
+if [ -z "$MOVED" ] || [ "$(on)" = "$DIRECT" ]; then
+  T "watching the router through \"$(on)\" for $CONTROL seconds"
+  watch_router $(( $(date +%s) + CONTROL )) direct
+else T "could not join \"$DIRECT\": no comparison"; fi
+[ -z "$MOVED" ] || { [ "$(on)" = "$WAS" ] || /usr/local/lib/phoenix-wifi-switch.sh "$WAS"; T "back on \"$(on)\""; }
 
 python3 - "$D" >> "$R" <<'PY'
 import re, sys, time, os
@@ -60,6 +66,7 @@ D = sys.argv[1]
 hm = lambda t: time.strftime("%H:%M:%S", time.localtime(t))
 for tag, name in (("extender", "THROUGH THE EXTENDER"), ("direct", "STRAIGHT FROM THE ROUTER")):
     ok, miss, dup = [], [], 0
+    if not os.path.exists(f"{D}/ping.{tag}.txt"): print(name, ": not measured"); continue
     for l in open(f"{D}/ping.{tag}.txt", errors="replace"):
         m = re.match(r"\[(\d+\.\d+)\]", l)
         if not m: continue

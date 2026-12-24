@@ -200,7 +200,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-e2e-run.sh` | 5323 | `d0a3a315303eec54` |
 | `scripts/spare-e2e.ps1` | 4575 | `b4152c82b18c9da6` |
 | `scripts/spare-extender-check.sh` | 2020 | `e7536fcd5897d7d1` |
-| `scripts/spare-extender-night.sh` | 5133 | `f9708c9b69215bbf` |
+| `scripts/spare-extender-night.sh` | 5682 | `300a84cc03cb5bb9` |
 | `scripts/spare-five-minute-log.sh` | 2743 | `e9a006ddb43a098b` |
 | `scripts/spare-follow-production.ps1` | 12662 | `1f2a6275f09aa190` |
 | `scripts/spare-laptop-ssh-setup.ps1` | 3560 | `c701f0d120aa2857` |
