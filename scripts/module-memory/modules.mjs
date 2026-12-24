@@ -1437,6 +1437,7 @@ const HAND_MODULES = [
       "tests/phoenix-crm-{potential-sales,same-shop}.test.ts",
       "src/lib/sales/same-shop-codes.ts",
       "supabase/migrations/*phx_same_shop_codes*",
+      "supabase/migrations/*pharmacy_register*",
       "src/lib/phoenix-crm/approval-potential-rules.ts",
       "src/lib/approvals-hub/customer-potential.ts",
       "src/components/approvals-hub/customer-potential-approval-panel.tsx",
@@ -1677,6 +1678,22 @@ const HAND_MODULES = [
     ],
     keywords: ["marketing request", "marketing requests", "venue", "venues", "pharmacy code", "distributor code", "makhzan", "wholesaler", "marketing roi", "verified capture", "صيدلية"],
     tables: ["marketing_", "venue", "pharmacy", "customer_pharmacy"],
+  },
+  {
+    id: "pharmacy-register",
+    title: "Pharmacy register — one pharmacy across every distributor, and its Sato code",
+    scope: "Which codes of the distributors' lists are one pharmacy, the Sato code that pharmacy gets, the nightly run that adds new codes, the pairs that wait for the Super Admin, and the Pharmacy Master screen that shows it.",
+    globs: [
+      "src/lib/pharmacy-register/**",
+      "src/components/pharmacy-master/pharmacy-register-*",
+      "app/(admin)/admin/pharmacy-master/**",
+      "app/api/pharmacy-register/**",
+      "app/api/cron/pharmacy-register/**",
+      "supabase/migrations/*pharmacy_register*",
+      "tests/pharmacy-register*",
+    ],
+    keywords: ["pharmacy register", "pharmacy master", "sato code", "same pharmacy", "distributor codes of a pharmacy", "link the pharmacies"],
+    tables: ["pharmacy_register"],
   },
   // 🔴 SPLIT 2026-11-03, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: the nightly pharmacy-code
   // sync's rule took `marketing` to 4,074 bytes of pointer, over the 4,000-byte margin. How a distributor

@@ -1,8 +1,8 @@
 /**
  * Every group of distributor codes Phoenix holds as one shop, for the codes asked — the read behind Potential vs sales'
- * "everything the pharmacy bought" (owner, 24 Dec 2026). `phx_same_shop_codes` gathers them from the direct-order
- * pharmacies, the marketing pharmacies, the Phoenix CRM pharmacies' distributor links, the shops placed on the map and
- * the distributors' own customer lists; `src/lib/phoenix-crm/same-shop-rules.ts` decides which are one shop.
+ * "everything the pharmacy bought" (owner, 24 Dec 2026). `phx_pharmacy_record_codes` gathers them from the direct-order
+ * pharmacies, the marketing pharmacies, the pharmacy register, the Phoenix CRM pharmacies' distributor links and the
+ * shops placed on the map; `src/lib/phoenix-crm/same-shop-rules.ts` decides which are one shop.
  *
  * It lives in the sales layer beside `closing-customer-products.ts`, because Phoenix CRM's own server code calls only
  * its own `phoenix_crm_*` functions (`tests/phoenix-crm-boundary.test.ts`).
@@ -44,7 +44,7 @@ export function sameShopGroupsOf(rows: unknown): SameShopGroup[] {
 export async function loadSameShopGroups(pairs: ReadonlyArray<{ distributorCode: string; codeKey: string }>): Promise<SameShopGroup[]> {
   const asked = [...new Set(pairs.map((pair) => `${pair.distributorCode}|${pair.codeKey}`))];
   if (asked.length === 0) return [];
-  const { data, error } = await getSupabaseAdmin().rpc("phx_same_shop_codes", { p_pairs: asked });
+  const { data, error } = await getSupabaseAdmin().rpc("phx_pharmacy_record_codes", { p_pairs: asked });
   if (error) throw toQueryError(error);
   return sameShopGroupsOf(data);
 }

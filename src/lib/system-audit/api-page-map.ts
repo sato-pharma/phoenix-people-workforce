@@ -248,6 +248,7 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
   "/api/customer-identity": { admin: "/admin/customer-links" },
   "/api/customer-pharmacy-mapping": { admin: "/admin/customer-pharmacy-mapping" },
   "/api/pharmacy-master": { admin: "/admin/pharmacy-master" },
+  "/api/pharmacy-register": { admin: "/admin/pharmacy-master" },
   "/api/territory-management": { admin: "/sales/territory-management", portal: "/employee-portals/territory-management" },
   "/api/egypt-live": { admin: "/sales/egypt-live", portal: "/employee-portals/egypt-live" },
   "/api/territory-management/area-consolidation": { admin: "/admin/master-data/area-consolidation" },
