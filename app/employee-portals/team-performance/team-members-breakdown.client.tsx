@@ -280,7 +280,7 @@ export function TeamSalesVsTargetChart({
               height={68}
               interval={0}
               minTickGap={0}
-              tick={{ fontSize: 9, fill: "#475569" }}
+              tick={{ fontSize: 10, fill: "#475569" }}
               tickLine={false}
               tickMargin={10}
               textAnchor="end"
@@ -288,7 +288,7 @@ export function TeamSalesVsTargetChart({
             <YAxis
               tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`}
               width={34}
-              tick={{ fontSize: 9, fill: "#94a3b8" }}
+              tick={{ fontSize: 10, fill: "#64748b" }}
               axisLine={false}
               tickLine={false}
             />

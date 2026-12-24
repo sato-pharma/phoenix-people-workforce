@@ -313,7 +313,7 @@ function ModuleTag({
   if (!module) return null;
   return (
     <span
-      className={`whitespace-nowrap text-[9px] font-black uppercase tracking-[0.18em] ${TAG_FROM[from]}`}
+      className={`whitespace-nowrap text-[10px] font-black uppercase tracking-[0.18em] ${TAG_FROM[from]}`}
       style={{ color: FAINT }}
     >
       {moduleLabel(module)}
@@ -766,7 +766,7 @@ export function PhoenixIdentityNotices({
               >
                 {payloadAtCap && unreadCount >= FETCH_LIMIT ? `${unreadCount}+` : unreadCount}
               </span>
-              <span className="whitespace-nowrap text-[9px] font-black uppercase tracking-[0.18em] text-[#9a9087]">
+              <span className="whitespace-nowrap text-[10px] font-black uppercase tracking-[0.18em] text-[#9a9087]">
                 unread
               </span>
             </>

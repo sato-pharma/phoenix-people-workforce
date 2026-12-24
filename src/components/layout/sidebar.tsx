@@ -1469,7 +1469,7 @@ function SidebarNav({
                       >
                         {group.heading !== "" && (
                           <div className="flex items-center gap-2 px-1.5 pb-1 pt-3">
-                            <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-[color:var(--phx-pale-on-dark)]">
+                            <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-[color:var(--phx-pale-on-dark)] opacity-80">
                               {group.heading}
                             </p>
                             <span aria-hidden="true" className="h-px flex-1 bg-white/[0.07]" />

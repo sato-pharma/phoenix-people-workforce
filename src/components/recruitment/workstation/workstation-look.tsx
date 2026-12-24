@@ -365,7 +365,7 @@ export function Medallion({
       title={title}
     >
       <span className="text-[15px] font-black leading-none tabular-nums">{value === null ? "—" : value}</span>
-      <span className="text-[9px] font-bold uppercase leading-none tracking-[0.06em]">{caption}</span>
+      <span className="text-[10px] font-bold uppercase leading-none tracking-[0.04em]">{caption}</span>
     </span>
   );
 }

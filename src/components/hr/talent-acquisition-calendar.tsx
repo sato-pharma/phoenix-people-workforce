@@ -215,7 +215,7 @@ function MonthCell({
       <div className="mt-1 hidden space-y-0.5 sm:block">
         {ordered.slice(0, 3).map((mark, index) => (
           <p
-            className={`break-words text-[9px] font-bold leading-tight ${MARK_STYLES[mark.kind].text}`}
+            className={`break-words text-[10px] font-bold leading-tight ${MARK_STYLES[mark.kind].text}`}
             key={`${mark.kind}-${index}-${mark.title}`}
           >
             {mark.title}
@@ -223,7 +223,7 @@ function MonthCell({
         ))}
         {/* A count, never an ellipsis. "+2 more" says there are two; "…" says nothing at all. */}
         {ordered.length > 3 ? (
-          <p className="text-[9px] font-black uppercase tracking-[0.1em] text-slate-500">
+          <p className="text-[10px] font-black uppercase tracking-[0.1em] text-slate-500">
             +{ordered.length - 3} more
           </p>
         ) : null}
@@ -380,13 +380,13 @@ export function TalentAcquisitionCalendar({
                       >
                         <span
                           aria-hidden={sameDayAsAbove ? "true" : undefined}
-                          className="w-[72px] shrink-0 whitespace-nowrap text-[9px] font-black uppercase tracking-[0.14em] text-slate-500 tabular-nums"
+                          className="w-[84px] shrink-0 whitespace-nowrap text-[10px] font-black uppercase tracking-[0.1em] text-slate-500 tabular-nums"
                         >
                           {sameDayAsAbove
                             ? ""
                             : `${weekdayShort(interview.dateKey)} ${formatShortDate(interview.dateKey)}`}
                         </span>
-                        <span className="whitespace-nowrap text-[9.5px] font-black uppercase tracking-[0.1em] text-orange-700 tabular-nums">
+                        <span className="whitespace-nowrap text-[10px] font-black uppercase tracking-[0.1em] text-orange-700 tabular-nums">
                           {interview.timeLabel}
                         </span>
                         {/* `grow basis-40`, not `flex-1`: a zero basis never drops to its own line, so
@@ -395,7 +395,7 @@ export function TalentAcquisitionCalendar({
                         <span className="min-w-0 grow basis-40 break-words text-[12px] font-black text-slate-900" dir="auto">
                           {interview.candidateName}
                         </span>
-                        <span className="break-words text-[9px] font-black uppercase tracking-[0.16em] text-slate-500">
+                        <span className="break-words text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">
                           {interview.platformLabel}
                         </span>
                       </Link>
@@ -444,7 +444,7 @@ export function TalentAcquisitionCalendar({
                         aria-hidden="true"
                         className={`h-2 w-2 shrink-0 ${style.dot}`}
                       />
-                      <span className="whitespace-nowrap text-[9px] font-black uppercase tracking-[0.12em] text-slate-500">
+                      <span className="whitespace-nowrap text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">
                         {style.label}
                       </span>
                     </span>
@@ -465,7 +465,7 @@ export function TalentAcquisitionCalendar({
             <div className="grid grid-cols-7 gap-px border border-slate-200 bg-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.045)]">
               {MONTH_COLUMN_LABELS.map((label) => (
                 <div
-                  className="min-w-0 bg-white px-1 py-1.5 text-center text-[8.5px] font-black uppercase tracking-[0.18em] text-slate-500"
+                  className="min-w-0 bg-white px-1 py-1.5 text-center text-[10px] font-black uppercase tracking-[0.1em] text-slate-500"
                   key={label}
                 >
                   {label}

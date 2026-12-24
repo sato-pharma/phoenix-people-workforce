@@ -249,7 +249,7 @@ export function MetricTile({ tile }: { tile: HrCommandTile }) {
       />
       {/* The label sits in a box two lines tall, so a one-line label and a wrapped one put their
           figures on the SAME line across the row. */}
-      <span className="flex min-h-[34px] items-center break-words text-[9px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500 @min-[480px]:min-h-[23px]">
+      <span className="flex min-h-[34px] items-center break-words text-[10px] font-black uppercase leading-tight tracking-[0.1em] text-slate-500 @min-[480px]:min-h-[23px]">
         {tile.label}
       </span>
       <span className={`mt-3 break-words text-3xl font-black leading-none tabular-nums ${toneClass}`}>
@@ -337,7 +337,7 @@ function KpiCard({ icon, kpi }: { icon?: LucideIcon; kpi: TalentKpi }) {
               </span>
             ) : null}
             {/* The two halves, named. A ratio nobody can check is a ratio nobody should trust. */}
-            <span className="relative mt-1 break-words text-[9px] font-bold uppercase leading-snug tracking-[0.08em] text-slate-400">
+            <span className="relative mt-1 break-words text-[10px] font-bold uppercase leading-snug tracking-[0.08em] text-slate-400">
               <span className="tabular-nums text-white">{kpi.numerator.toLocaleString("en-US")}</span>{" "}
               {kpi.numeratorLabel} of{" "}
               <span className="tabular-nums text-white">{kpi.denominator.toLocaleString("en-US")}</span>{" "}
