@@ -13,6 +13,7 @@ import {
   phxFormErrorClassName,
   phxLabelClassName,
 } from "@/components/ui/form-tokens";
+import { cn } from "@/lib/utils";
 
 export function BackRow({ disabled, onBack, title }: { disabled?: boolean; onBack: () => void; title: string }) {
   return (
@@ -76,7 +77,7 @@ export function SendRow({ busy, disabled, error, label, onSend }: { busy: string
           {error}
         </p>
       ) : null}
-      <button className={`${phxButtonAccentClassName} h-12 w-full justify-center`} disabled={disabled || Boolean(busy)} onClick={onSend} type="button">
+      <button className={cn(phxButtonAccentClassName, "h-12 w-full justify-center")} disabled={disabled || Boolean(busy)} onClick={onSend} type="button">
         {busy ?? label}
       </button>
     </div>
@@ -100,10 +101,10 @@ export function Receipt({ onMore, rows, title }: { onMore: () => void; rows: Arr
       </dl>
       <p className="px-4 pb-4 text-sm text-slate-600">The answer comes to you here in Telegram.</p>
       <div className="grid grid-cols-2 gap-2 border-t border-slate-200 px-4 py-3">
-        <button className={`${phxButtonGhostClassName} h-11 justify-center`} onClick={onMore} type="button">
+        <button className={cn(phxButtonGhostClassName, "h-11 justify-center")} onClick={onMore} type="button">
           My requests
         </button>
-        <button className={`${phxButtonAccentClassName} h-11 justify-center`} onClick={() => tellTelegram("web_app_close")} type="button">
+        <button className={cn(phxButtonAccentClassName, "h-11 justify-center")} onClick={() => tellTelegram("web_app_close")} type="button">
           Close
         </button>
       </div>

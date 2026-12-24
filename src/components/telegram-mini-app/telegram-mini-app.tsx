@@ -20,6 +20,7 @@ import { messageOf, postJson, readAskedForm, readInitData, tellTelegram, type As
 import { phxButtonAccentClassName, phxButtonGhostClassName, phxLabelClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import type { AskHome, AskLatestRequest, AskLatestTone } from "@/lib/notifications/telegram-mini-app/ask";
 import type { MiniAppItem } from "@/lib/notifications/telegram-mini-app/service";
+import { cn } from "@/lib/utils";
 
 type Load<T> = { kind: "loading" } | { kind: "refused"; message: string } | { kind: "ready"; value: T };
 
@@ -193,11 +194,11 @@ function OwnRequests({ home, onAsk }: { home: AskHome; onAsk: (form: AskForm) =>
           )
         ) : null}
         <div className="grid gap-2">
-          <button className={`${phxButtonAccentClassName} h-12 w-full justify-center`} disabled={!leave.ok} onClick={() => onAsk("leave")} type="button">
+          <button className={cn(phxButtonAccentClassName, "h-12 w-full justify-center")} disabled={!leave.ok} onClick={() => onAsk("leave")} type="button">
             Ask for leave
           </button>
           {excuse ? (
-            <button className={`${phxButtonGhostClassName} h-12 w-full justify-center`} disabled={!excuse.ok} onClick={() => onAsk("excuse")} type="button">
+            <button className={cn(phxButtonGhostClassName, "h-12 w-full justify-center")} disabled={!excuse.ok} onClick={() => onAsk("excuse")} type="button">
               Ask for an excuse
             </button>
           ) : null}
