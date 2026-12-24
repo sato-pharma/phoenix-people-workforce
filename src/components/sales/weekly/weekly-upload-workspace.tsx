@@ -486,7 +486,7 @@ export function WeeklyUploadWorkspace({
       {retagId === batch.id ? (
         <>
           <button
-            className="inline-flex h-8 items-center gap-1 bg-orange-600 px-2.5 text-xs font-black text-white transition hover:bg-[#EA6A0C] disabled:opacity-60"
+            className="inline-flex h-8 items-center gap-1 bg-orange-600 px-2.5 text-xs font-black text-white transition hover:bg-orange-700 disabled:opacity-60"
             disabled={retagBusy}
             onClick={handleRetag}
             type="button"
@@ -1814,7 +1814,7 @@ function ValidationResultPanel({
               </div>
             )}
             <button
-              className="inline-flex h-10 items-center gap-2 bg-orange-600 px-5 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:cursor-not-allowed disabled:bg-phx-line-strong disabled:hover:bg-phx-line-strong"
+              className="inline-flex h-10 items-center gap-2 bg-orange-600 px-5 text-sm font-black text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:bg-phx-line-strong disabled:hover:bg-phx-line-strong"
               disabled={uploadBusy}
               onClick={onUpload}
               type="button"
@@ -1991,7 +1991,7 @@ function VerifyPanel({ result, verified, onConfirm }: { result: WeeklyVerifyResu
         ) : (
           <>
             <button
-              className="inline-flex h-10 items-center gap-2 bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-[#EA6A0C]"
+              className="inline-flex h-10 items-center gap-2 bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-orange-700"
               onClick={onConfirm}
               type="button"
             >

@@ -692,7 +692,7 @@ function MasterTab({
               </Field>
             ))}
             <Button
-              className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-[#EA6A0C]"
+              className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-orange-700"
               disabled={adding}
               onClick={() => void handleAddRow()}
               type="button"

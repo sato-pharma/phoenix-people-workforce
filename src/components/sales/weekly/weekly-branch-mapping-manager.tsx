@@ -403,7 +403,7 @@ export function WeeklyBranchMappingManager({
           Exclude
         </label>
         <button
-          className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:opacity-60"
+          className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-orange-700 disabled:opacity-60"
           disabled={busy}
           onClick={addDraft}
           type="button"

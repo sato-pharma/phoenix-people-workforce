@@ -22,6 +22,7 @@ import type { DistributorProfileSummary, SalesDistributorEntry } from "@/lib/sal
 import type { SourceOfSalesUploadBatch } from "@/lib/sales/monthly-distributor-import";
 import { salesDistributorCode, withSecondTemplates } from "@/lib/sales/normalizer/distributor-templates";
 import { periodToAutoFill } from "@/lib/sales/upload-period-autofill";
+import { blockedFileWords, CUSTOMER_FIX_IMPORT, notReadyWords } from "@/lib/sales/upload-blocked-words";
 import { validationHeadline } from "@/lib/sales/upload-validation-headline";
 import { resolveVerificationStep } from "@/lib/sales/upload-verification-step";
 import { cn } from "@/lib/utils";
@@ -118,7 +119,7 @@ const IGNORE_PRODUCT_CODE = "IGNORE";
 
 // The ONE offline fix-list for unmapped customers. Header names for Distrub ID / Customer code /
 // Brick ID exactly match the HEADER_ALIASES in importCustomerMap(), so after filling the Brick ID
-// column the SAME file uploads straight back via Mapping tab → Customer/Brick Mapping. The extra
+// column the SAME file goes straight back in at CUSTOMER_FIX_IMPORT (SoS Mapping). The extra
 // helper columns (name / address / area) are IGNORED by the importer but give the operator every
 // piece of context the distributor sheet carries to pick the right brick. No numeric column → no
 // SUM/TOTAL row → the file round-trips cleanly with no stray rows on re-upload.
@@ -700,7 +701,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
   // The single customer fix-list: one row per distinct unmapped customer, carrying everything the
   // distributor sheet knows (name / address / area) so the operator can pick the brick offline. Headers
   // match HEADER_ALIASES in importCustomerMap() exactly, so once Brick ID is filled the SAME file
-  // uploads back via Mapping tab → Customer/Brick template slot. Blank Brick ID = leave for later.
+  // goes back in at CUSTOMER_FIX_IMPORT (SoS Mapping). Blank Brick ID = leave for later.
   const customerFixRows: ExportRow[] = customers.map((u) => ({
     distCode: distributorCode,
     customerCode: u.raw,
@@ -733,7 +734,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
     ? `Map ${mapCount}, exclude ${exclCount}`
     : mapCount > 0
       ? `Save ${mapCount} mapping${mapCount === 1 ? "" : "s"}`
-      : `Exclude ${exclCount}`;
+      : exclCount > 0 ? `Exclude ${exclCount}` : "Save mappings";
 
   async function save() {
     if (ready.length === 0) return;
@@ -757,7 +758,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
   return (
     <div className="space-y-2 rounded-[6px] border border-amber-200 bg-amber-50/40 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-amber-800">Map these here, then re-validate</p>
+        <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-amber-800">Map these here, then save</p>
         <div className="flex items-center gap-2">
           {msg ? <span className="text-xs font-semibold text-emerald-700">{msg}</span> : null}
           {err ? <span className="text-xs font-semibold text-rose-700">{err}</span> : null}
@@ -768,7 +769,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
               label="Customer fix template (XLSX)"
               rows={customerFixRows}
               sheetName="Customer Mapping"
-              subtitle={`${distributorCode} · ${customerFixRows.length} ${plural(customerFixRows.length, "customer")} · fill the Brick ID column (name / address / area are there to help), then upload via Mapping tab → Customer/Brick Mapping`}
+              subtitle={`${distributorCode} · ${customerFixRows.length} ${plural(customerFixRows.length, "customer")} · fill the Brick ID column (name / address / area are there to help), then import it at ${CUSTOMER_FIX_IMPORT}`}
               title={`Customer Fix Template — ${distributorCode}`}
             />
           ) : null}
@@ -962,6 +963,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
 
   const productUnknowns = analysis?.data ? analysis.data.unknownProducts.length : 0;
   const blockerUnknowns = analysis?.data ? analysis.data.unknownTerritories.length + analysis.data.unknownCustomers.length : 0;
+  const blockedWords = blockedFileWords(analysis?.data?.unknownCustomers.length ?? 0, analysis?.data?.unknownTerritories.length ?? 0);
   const ignoredItems = analysis?.data?.ignoredItems ?? [];
   // Gate: every ignore_mapped item must be explicitly reviewed (either confirmed-ignore or mapped-include).
   const ignoredUnreviewed = ignoredItems.some((item) => !confirmedIgnoreRaws.has(item.raw));
@@ -970,7 +972,8 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
   // block (mirrors the server gate exactly). Unmapped customers/bricks block; unmapped products warn
   // only (auto-excluded on commit — those rows are already absent from the coded set).
   const validationBlocks = validation ? !validation.ok : false;
-  const canImport = Boolean(analysis?.success) && blockerUnknowns === 0 && !ignoredUnreviewed && (!analysis?.needsPeriod || /^\d{4}-\d{2}$/.test(period)) && !validationBlocks;
+  const monthMissing = Boolean(analysis?.needsPeriod) && !/^\d{4}-\d{2}$/.test(period);
+  const canImport = Boolean(analysis?.success) && blockerUnknowns === 0 && !ignoredUnreviewed && !monthMissing && !validationBlocks;
   const breakdowns = analysis?.breakdowns ?? null;
 
   // Step-1 panel decision (pure, regression-tested): guarantees a Confirm path for EVERY finished
@@ -981,7 +984,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
     ? "border border-amber-300 bg-white text-amber-800 hover:bg-amber-50"
     : verifyStep.panel === "unrecognized"
       ? "bg-phx-ink text-white hover:bg-[#1E293B]"
-      : "bg-orange-600 text-white hover:bg-[#EA6A0C]";
+      : "bg-orange-600 text-white hover:bg-orange-700";
   const confirmLabel = verifyStep.panel === "mismatch"
     ? `Yes, this is the ${distributorCode} sheet — continue`
     : verifyStep.panel === "unrecognized"
@@ -1251,9 +1254,8 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
             {blockerUnknowns > 0 ? (
               <div className="space-y-2">
                 <AdminCallout tone="warning"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><div>
-                  <p className="font-semibold">{blockerUnknowns} unmapped {plural(blockerUnknowns, "customer or territory", "customers or territories")} — upload is blocked.</p>
-                  <p className="text-xs">For customers: click <b>Customer fix template</b> below, fill in the Brick ID column in Excel, then upload the file via <b>Mapping tab → Customer/Brick Mapping</b>. Come back here and re-validate.</p>
-                  <p className="text-xs">For territories: use the inline mapping or the Territory Mapping template on the Mapping tab.</p>
+                  <p className="font-semibold">{blockedWords.headline}</p>
+                  {blockedWords.steps.map((step) => <p className="text-xs" key={step}>{step}</p>)}
                 </div></AdminCallout>
                 <UnmappedList aiEnabled={aiEnabled} brickOptions={brickOptions} customers={analysis.data?.unknownCustomers ?? []} distributorCode={distributorCode} onSaved={() => void analyze()} productOptions={productOptions} products={[]} territories={analysis.data?.unknownTerritories ?? []} />
               </div>
@@ -1297,14 +1299,14 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
               </div>
             ) : canImport ? (
               <div className="flex flex-wrap items-center gap-3">
-                <button className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-orange-600 px-5 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:cursor-not-allowed disabled:bg-phx-line-strong" disabled={busy !== null} onClick={() => void commit()} type="button">
+                <button className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-orange-600 px-5 text-sm font-black text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:bg-phx-line-strong" disabled={busy !== null} onClick={() => void commit()} type="button">
                   {busy === "commit" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                   {busy === "commit" ? "Uploading…" : "Confirm and upload"}
                 </button>
                 <span className="text-xs font-medium text-phx-ink-soft">{productUnknowns > 0 ? `${num(rec.rowsBlocked)} unmapped product ${plural(rec.rowsBlocked, "row")} will be excluded — the rest will be stored.` : "Review the totals above, then confirm to store the data."}</span>
               </div>
             ) : (
-              <p className="text-xs font-semibold text-amber-700">Fix unmapped customers / territories above, then re-validate before uploading.</p>
+              <p className="text-xs font-semibold text-amber-700">{notReadyWords({ errorsInValidation: validationBlocks, ignoredToReview: ignoredUnreviewed, monthMissing, unmapped: blockerUnknowns })}</p>
             )}
           </div>}
         </div>

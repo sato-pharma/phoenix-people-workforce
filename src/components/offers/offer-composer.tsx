@@ -859,8 +859,22 @@ export function OfferComposer({
    * Only for a SENT offer. A draft has not been answered because it has not been asked, and
    * re-answering an offer already marked accepted or declined would overwrite a recorded fact with
    * a mis-click - which is why this is not offered on those rows either.
+   *
+   * Declined asks first (owner, 2026-12-24: an offer was marked declined by one mistaken press). It
+   * closes the candidate's link and moves the CV behind the letter to Rejected, and no button on the
+   * row puts it back to Sent.
    */
   async function recordAnswer(offer: OfferRecord, status: "accepted" | "declined") {
+    if (
+      status === "declined" &&
+      !window.confirm(
+        `Mark offer ${offer.reference} to ${offer.candidateName} as declined?\n\n` +
+          "Press OK only if the candidate said no. Their offer link stops working, a CV linked to this " +
+          "offer moves to Rejected, and they are sent nothing.",
+      )
+    ) {
+      return;
+    }
     setBusy(offer.id);
     try {
       const payload = (await call(`/api/offers/${offer.id}`, "PATCH", { status })) as { offer?: OfferRecord };

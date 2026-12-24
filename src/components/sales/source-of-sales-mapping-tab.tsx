@@ -651,7 +651,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
                 <p className="text-sm font-semibold">
                   {[productsMapped > 0 ? `${productsMapped} product${productsMapped === 1 ? "" : "s"}` : "", territoriesMapped > 0 ? `${territoriesMapped} area${territoriesMapped === 1 ? "" : "s"}` : "", customersMapped > 0 ? `${customersMapped} customer${customersMapped === 1 ? "" : "s"}` : ""].filter(Boolean).join(" + ")} ready — save now
                 </p>
-                <Button className="h-8 shrink-0 gap-1.5 rounded-xl bg-orange-600 font-black text-white hover:bg-[#EA6A0C]" disabled={saving} onClick={() => void save()} type="button">
+                <Button className="h-8 shrink-0 gap-1.5 rounded-xl bg-orange-600 font-black text-white hover:bg-orange-700" disabled={saving} onClick={() => void save()} type="button">
                   {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                   Save all
                 </Button>
@@ -695,7 +695,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
 
           {hasUnknowns ? (
             <Button
-              className="h-10 w-fit gap-2 rounded-xl bg-orange-600 font-black text-white transition hover:bg-[#EA6A0C]"
+              className="h-10 w-fit gap-2 rounded-xl bg-orange-600 font-black text-white transition hover:bg-orange-700"
               disabled={saving}
               onClick={() => void save()}
               type="button"
@@ -986,7 +986,7 @@ export function ProductAddForm({
         </Field>
         <AiSuggestButton busy={aiBusy} disabled={aiBusy || busy || !alias.trim()} onClick={() => void aiSuggestOne()} />
         {aiConfidence != null ? <AiConfidenceBadge confidence={aiConfidence} /> : null}
-        <Button className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-[#EA6A0C]" disabled={busy || !distributorCode} onClick={() => void add()} type="button">
+        <Button className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-orange-700" disabled={busy || !distributorCode} onClick={() => void add()} type="button">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add
         </Button>
       </div>
@@ -1085,7 +1085,7 @@ export function CustomerBrickAddForm({
         </Field>
         <AiSuggestButton busy={aiBusy} disabled={aiBusy || busy || !(customerName.trim() || customerCode.trim())} onClick={() => void aiSuggestOne()} />
         {aiConfidence != null ? <AiConfidenceBadge confidence={aiConfidence} /> : null}
-        <Button className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-[#EA6A0C]" disabled={busy || !distributorCode} onClick={() => void add()} type="button">
+        <Button className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-orange-700" disabled={busy || !distributorCode} onClick={() => void add()} type="button">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add
         </Button>
       </div>
@@ -1174,7 +1174,7 @@ export function TerritoryAddForm({
         </Field>
         <AiSuggestButton busy={aiBusy} disabled={aiBusy || busy || !raw.trim()} onClick={() => void aiSuggestOne()} />
         {aiConfidence != null ? <AiConfidenceBadge confidence={aiConfidence} /> : null}
-        <Button className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-[#EA6A0C]" disabled={busy} onClick={() => void add()} type="button">
+        <Button className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-orange-700" disabled={busy} onClick={() => void add()} type="button">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add
         </Button>
       </div>

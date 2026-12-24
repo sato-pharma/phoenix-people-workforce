@@ -184,7 +184,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
   const addNameInput = <input className={phxFieldClassName} onChange={(e) => setAddName(e.target.value)} placeholder="name (optional)" value={addName} />;
   const addBrickPicker = <MappingCombobox onChange={setAddBrick} options={brickOptions} placeholder="brick (B10…)" value={addBrick} />;
   const addButton = (
-    <Button className="h-8 w-full gap-1 bg-orange-600 font-black text-white hover:bg-[#EA6A0C] md:w-auto" disabled={busyKey === "add" || !addCode.trim() || !addBrick}
+    <Button className="h-8 w-full gap-1 bg-orange-600 font-black text-white hover:bg-orange-700 md:w-auto" disabled={busyKey === "add" || !addCode.trim() || !addBrick}
       onClick={async () => { if (await post({ action: "upsert", distributorCode, customerCode: addCode.trim(), customerName: addName.trim(), brickId: addBrick }, "add")) { setAddCode(""); setAddName(""); setAddBrick(""); void load(offset, search, sourceFilter); } }}
       type="button">{busyKey === "add" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}Add</Button>
   );
@@ -331,7 +331,7 @@ function AliasTab({ distributorCode, kind, options, codeLabel }: { distributorCo
   const addRawInput = <input className={phxFieldClassName} onChange={(e) => setAddRaw(e.target.value)} placeholder={kind === "product" ? "item code or name" : "area text"} value={addRaw} />;
   const addCodePicker = <MappingCombobox onChange={setAddCode} options={options} placeholder={codeLabel} value={addCode} />;
   const addButton = (
-    <Button className="h-8 w-full gap-1 bg-orange-600 font-black text-white hover:bg-[#EA6A0C] md:w-auto" disabled={busyKey === "add" || !addRaw.trim() || !addCode}
+    <Button className="h-8 w-full gap-1 bg-orange-600 font-black text-white hover:bg-orange-700 md:w-auto" disabled={busyKey === "add" || !addRaw.trim() || !addCode}
       onClick={async () => { if (await post({ action: "upsert", distributorCode, raw: addRaw.trim(), code: addCode }, "add")) { setAddRaw(""); setAddCode(""); void load(); } }}
       type="button">{busyKey === "add" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}Add</Button>
   );

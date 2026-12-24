@@ -323,7 +323,7 @@ function EditDrawer({
 
         <div className="flex items-center gap-2 border-t border-phx-line p-3">
           <button
-            className="inline-flex h-10 items-center gap-2 bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:opacity-60"
+            className="inline-flex h-10 items-center gap-2 bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-orange-700 disabled:opacity-60"
             disabled={busy}
             onClick={() => onSave([...selected])}
             type="button"
