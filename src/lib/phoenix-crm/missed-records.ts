@@ -20,6 +20,7 @@
  * Pure: no I/O. `server/missed-records.ts` does the reading and the saving.
  */
 
+import { cairoWallClock } from "@/lib/format/cairo-zone";
 import { isIsoDay } from "@/lib/phoenix-crm/calendar";
 import { parseDayActivityDraft, type DayActivityDraft } from "@/lib/phoenix-crm/day-activities";
 import { VISIT_COMMENT_MAX, VISIT_PRODUCTS_MAX } from "@/lib/phoenix-crm/entry-rules";
@@ -31,6 +32,17 @@ export const MISSED_RECORD_MARK = "Entered by the Super Admin";
 
 /** Noon, in minutes past midnight: the time a visit is filed at when the Super Admin gives none. */
 const MISSED_VISIT_DEFAULT_MINUTE = 12 * 60;
+
+/**
+ * Whether a saved instant is that stand-in: noon in Cairo to the millisecond. A phone's own reading carries its
+ * seconds, so it never lands there, and a sheet that prints clocks prints none for this one. Read from the
+ * instant alone, because `capture_source` is one of the rep-blind columns (above).
+ */
+export function isNoonStandIn(instant: string | null): boolean {
+  const at = instant ? new Date(instant) : null;
+  if (!at || Number.isNaN(at.getTime())) return false;
+  return cairoWallClock(at).getTime() % 86_400_000 === MISSED_VISIT_DEFAULT_MINUTE * 60_000;
+}
 
 /**
  * Before 02:00 is the small hours AFTER the chosen day, which still belong to it — the visit day ends
