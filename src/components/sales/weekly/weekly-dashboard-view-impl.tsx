@@ -909,8 +909,8 @@ function ChartPanel({
   return (
     <div className="overflow-hidden border border-phx-line bg-white shadow-sm">
       <div className="flex items-center justify-between gap-3 border-b border-phx-line bg-phx-paper px-3 py-2">
-        <span className="text-xs font-black uppercase tracking-wide text-phx-ink-soft">{title}</span>
-        {meta ? <span className="text-phx-sm font-black uppercase tracking-wide text-phx-ink-faint">{meta}</span> : null}
+        <span className="min-w-0 break-words text-xs font-black uppercase tracking-wide text-phx-ink-soft">{title}</span>
+        {meta ? <span className="shrink-0 whitespace-nowrap text-phx-sm font-black uppercase tracking-wide text-phx-ink-faint">{meta}</span> : null}
       </div>
       {children}
     </div>
