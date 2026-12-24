@@ -21,6 +21,7 @@
 
 import { scaleDeductionAmountToKeptDates } from "./calculations.ts";
 import { compactDeductionsHrId } from "./candidate-key.ts";
+import { dayNotesOf, reasonWithDayNotes, reasonWithoutDayNotes } from "./day-notes.ts";
 import type { DeductionsCandidateDraft } from "./types.ts";
 
 export type DeductionCycle = "calendar" | "office";
@@ -334,8 +335,15 @@ export function mergeCycleDrafts(drafts: readonly DeductionsCandidateDraft[]): {
           `${existing.category} day(s) ${overlap.join(", ")} — the row is held for review with no amount, never charged twice.`,
       );
     }
+    // Both halves' remarks about their days (day-notes.ts): keeping the first half's alone marked the row for review
+    // and never said why, when the day that also held work fell in the second month.
+    const existingNotes = dayNotesOf(existing.evidence);
+    const dayNotes = [...existingNotes, ...dayNotesOf(draft.evidence)];
     byIdentity.set(identity, {
       ...existing,
+      ...(dayNotes.length > 0
+        ? { reason: reasonWithDayNotes(reasonWithoutDayNotes(existing.reason, existingNotes) ?? "", dayNotes.map((entry) => entry.note)) }
+        : {}),
       dates,
       rawValue: overlap.length > 0 ? dates.length : round2(Number(existing.rawValue) + Number(draft.rawValue)),
       estimatedAmount: amountKnown
@@ -347,6 +355,7 @@ export function mergeCycleDrafts(drafts: readonly DeductionsCandidateDraft[]): {
           : "requires_review",
       evidence: {
         ...(existing.evidence ?? {}),
+        ...(dayNotes.length > 0 ? { dayNotes } : {}),
         mergedCalendarParts: [
           ...((existing.evidence?.mergedCalendarParts as unknown[] | undefined) ?? [existing.evidence ?? {}]),
           draft.evidence ?? {},

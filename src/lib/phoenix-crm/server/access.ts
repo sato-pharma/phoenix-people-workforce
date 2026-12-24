@@ -637,13 +637,20 @@ export function canWriteAsRep(viewer: PhoenixCrmViewer, seat: OrgSeat, isTest: b
  * District and regional tiers (`DM`, `ACTING_DM`, `RSM`): the owner's word was the District Sales
  * Manager, widened the same night to the regional manager ("let regional managers record their own day
  * too"). A national manager is not widened by either.
+ *
+ * 🔴 A REGIONAL MANAGER NEEDS NO `create` GRANT FOR IT (24 Dec 2026). His role reads and approves Phoenix CRM and
+ * creates nothing in it, so the 20 October ruling never reached him: every day he worked without a rep's or a
+ * manager's visit naming him left no record, and three such Thursdays were proposed as deductions. His seat is the
+ * whole permission here, as it is for his weekly plan (`writerCanWrite`) — never answer this by granting
+ * `create`, which would also open visits, lists and validation to him. A district manager is as he was.
  */
 export function ownDaySeat(viewer: PhoenixCrmViewer, seat: OrgSeat): OrgSeat | null {
-  if (viewer.isSuperAdmin || !viewer.canCreate) return null;
+  if (viewer.isSuperAdmin) return null;
   if (viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId)) return null;
   if (!viewer.scopeTerritories.some((entry) => entry.seatId === seat.seatId)) return null;
   const member = managerChain(viewer.org, seat.seatId).find((entry) => entry.hrId === viewer.hrId);
-  return member && OWN_DAY_MANAGER_TIERS.has(member.seat.tier) ? member.seat : null;
+  if (!member || !OWN_DAY_MANAGER_TIERS.has(member.seat.tier)) return null;
+  return viewer.canCreate || member.seat.tier === "RSM" ? member.seat : null;
 }
 
 const OWN_DAY_MANAGER_TIERS = new Set(["DM", "ACTING_DM", "RSM"]);
@@ -667,7 +674,7 @@ export function territoryForDayWrite(
   test: boolean,
 ): TerritoryAccess & { own: "rep" | "manager" } {
   const seat = territory(viewer, seatId);
-  if (viewer.canCreate && !viewer.isSuperAdmin) {
+  if (!viewer.isSuperAdmin) {
     const mine = ownDaySeat(viewer, seat);
     if (mine) return { seat: seatHeldBy(mine, viewer.hrId), isTest: viewer.isTestPersona, own: "manager" };
   }

@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // GET  = a territory's day activities over a span, for anyone who reads the territory.
-// POST = write or clear TODAY's, for the territory's own rep.
+// POST = write or clear TODAY's: the territory's own rep, or a district or regional manager on his own seat.
 //
 // A manager enters a VISIT on a rep's territory — he was there, with him — but never a day activity,
 // which is a statement about how the rep spent his own day. The date is the server's Cairo today and
@@ -39,7 +39,9 @@ export async function POST(request: Request) {
     const csrf = assertSameOriginMutation(request);
     if (csrf) return csrf;
     const access = await resolveAccessContext(request);
-    await assertPermission(access, "phoenix_crm", "create");
+    // `read` opens the door and the writer rule decides (territoryForDayWrite), as on every manager-plan route: a
+    // regional manager records his own day and holds no `create`. Anyone else without it is refused there.
+    await assertPermission(access, "phoenix_crm", "read");
     const viewer = await resolvePhoenixCrmViewer(access);
     const body = (await request.json()) as Parameters<typeof saveDayActivity>[1];
     const saved = await saveDayActivity(viewer, body);

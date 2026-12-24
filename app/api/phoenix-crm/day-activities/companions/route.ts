@@ -15,7 +15,9 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   try {
     const access = await resolveAccessContext(request);
-    await assertPermission(access, "phoenix_crm", "create");
+    // `read` opens the door and the writer rule decides (territoryForDayWrite), as on every manager-plan route: a
+    // regional manager records his own day and holds no `create`. Anyone else without it is refused there.
+    await assertPermission(access, "phoenix_crm", "read");
     const viewer = await resolvePhoenixCrmViewer(access);
     const search = searchOf(request);
     const { seat, isTest } = territoryForDayWrite(viewer, search.get("seatId"), readTestFlag(search.get("test")));

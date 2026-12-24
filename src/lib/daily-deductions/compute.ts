@@ -10,6 +10,7 @@
 import { scaleDeductionAmountToKeptDates } from "@/lib/deductions/calculations.ts";
 import { sumDetectedDeductionDayWeights } from "@/lib/field-workforce-compliance/weekend-policy.ts";
 import { compactDeductionsHrId } from "@/lib/deductions/candidate-key.ts";
+import { dayNotesOf, reasonWithDayNotes, reasonWithoutDayNotes, type DeductionDayNote } from "@/lib/deductions/day-notes.ts";
 import type { DeductionsCandidateDraft } from "@/lib/deductions/types.ts";
 import { clipDatesToRange } from "./range.ts";
 import type { DailyDeductionCategory, DailyDeductionDayFigure, DailyDeductionTallyLine } from "./types.ts";
@@ -33,7 +34,10 @@ export type ClippedDraftLine = {
   /** Each kept day priced alone; empty when the money is unknown or a day could not be priced. */
   days?: DailyDeductionDayFigure[];
   sourceSystem: string;
+  /** The connector's reason, without its remarks about single days: those are `dayNotes`. */
   reason: string | null;
+  /** What the connector said about the kept days, one remark each. */
+  dayNotes?: DeductionDayNote[];
   /** True when the connector could not compute an amount (usually a missing base salary). */
   amountUnknown: boolean;
 };
@@ -83,6 +87,10 @@ export function clipDraftToRange(
   }
 
   const compact = compactDeductionsHrId(draft.employeeHrId) ?? "";
+  // What the row says about one of its days travels apart from the reason, so adding a person's drafts up keeps every
+  // remark — and only the kept days' (day-notes.ts).
+  const notes = dayNotesOf(draft.evidence);
+  const dayNotes = notes.filter((entry) => keptDates.includes(entry.date));
 
   return {
     category: draft.category as DailyDeductionCategory,
@@ -95,7 +103,8 @@ export function clipDraftToRange(
     dates: keptDates,
     days,
     sourceSystem: draft.sourceSystem,
-    reason: draft.reason ?? null,
+    reason: reasonWithoutDayNotes(draft.reason, notes),
+    ...(dayNotes.length > 0 ? { dayNotes } : {}),
     amountUnknown,
   };
 }
@@ -145,7 +154,7 @@ export function aggregateClippedLines(lines: readonly ClippedDraftLine[]): {
 } {
   const byKey = new Map<
     string,
-    DailyDeductionTallyLine & { _dateSet: Set<string>; _days: Map<string, DailyDeductionDayFigure> | null }
+    DailyDeductionTallyLine & { _dateSet: Set<string>; _dayNotes: DeductionDayNote[]; _days: Map<string, DailyDeductionDayFigure> | null }
   >();
   const amountUnknown = new Set<string>();
   let droppedUnidentified = 0;
@@ -162,6 +171,7 @@ export function aggregateClippedLines(lines: readonly ClippedDraftLine[]): {
       existing.daysCount = round2(existing.daysCount + line.daysCount);
       existing.amount = round2(existing.amount + line.amount);
       for (const date of line.dates) existing._dateSet.add(date);
+      existing._dayNotes.push(...(line.dayNotes ?? []));
       existing._days = mergeDayFigures(existing._days, line);
       if (!existing.employeeName && line.employeeName) existing.employeeName = line.employeeName;
       if (line.amountUnknown) existing.amountUnknown = true;
@@ -180,6 +190,7 @@ export function aggregateClippedLines(lines: readonly ClippedDraftLine[]): {
         reason: line.reason,
         amountUnknown: line.amountUnknown,
         _dateSet: new Set<string>(line.dates),
+        _dayNotes: [...(line.dayNotes ?? [])],
         _days: mergeDayFigures(new Map(), line),
       });
     }
@@ -188,12 +199,13 @@ export function aggregateClippedLines(lines: readonly ClippedDraftLine[]): {
 
   const out: DailyDeductionTallyLine[] = [];
   for (const row of byKey.values()) {
-    const { _dateSet, _days, ...rest } = row;
+    const { _dateSet, _dayNotes, _days, ...rest } = row;
     const dates = [..._dateSet].sort();
     // A per-day breakdown ships only when it covers every day of the line; otherwise the line can
     // still be released whole, never split on a guess.
     const days = _days && dates.every((date) => _days.has(date)) ? dates.map((date) => _days.get(date)!) : undefined;
-    out.push({ ...rest, dates, ...(days ? { days } : {}) });
+    const reason = _dayNotes.length > 0 ? reasonWithDayNotes(rest.reason ?? "", _dayNotes.map((entry) => entry.note)) : rest.reason;
+    out.push({ ...rest, dates, reason, ...(_dayNotes.length > 0 ? { dayNotes: _dayNotes } : {}), ...(days ? { days } : {}) });
   }
   // Stable, name-first ordering (a person is shown by name, never a code).
   out.sort((a, b) => {
