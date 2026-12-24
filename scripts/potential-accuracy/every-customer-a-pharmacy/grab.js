@@ -1,0 +1,5 @@
+const fs=require('fs');const t=fs.readFileSync('C:/Users/satoh/.claude/projects/F--Phoenix-Workforce-phoenix-workforce/f6cb849d-9889-4ad1-939e-191fecfac0ee.jsonl','utf8').split('\n');
+let best='';for(let i=t.length-1;i>=0&&!best;i--){if(t[i].includes('@@31.241405,30.943468|')&&t[i].includes('@@29.940235,30.924998|')){const o=JSON.parse(t[i]);const c=o.message?.content;if(!Array.isArray(c))continue;for(const b of c){const s=typeof b.content==='string'?b.content:(b.content||[]).map(x=>x.text||'').join('\n');if(s.includes('@@31.241405'))best=s;}}}
+const out=[];const seen=new Set();for(const m of best.matchAll(/@@([\d.]+),([\d.]+)\|(.*?)\|(0x[0-9a-f]+:0x[0-9a-f]+)\|(\d+)(?=\\n|\n|")/g)){out.push({at:[+m[1],+m[2]],name:m[3].replace(/\\\\/g,'\\'),fid:m[4],m:+m[5]});}
+const pid=f=>{const [a,b]=f.split(':').map(BigInt);const y=Buffer.alloc(20);y.set([0x0a,0x12,0x09],0);y.writeBigUInt64LE(a,3);y[11]=0x11;y.writeBigUInt64LE(b,12);return y.toString('base64url')};
+for(const o of out)o.placeId=pid(o.fid);fs.writeFileSync('maps.json',JSON.stringify(out));console.log(out.length,new Set(out.map(o=>o.placeId)).size);
