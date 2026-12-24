@@ -13,11 +13,17 @@
  * Next itself must not notice: it builds `request.url` from the port it listens on, so scripts/dev-server-door-child.mjs
  * moves the listener inside its process while Next goes on seeing the public port.
  *
+ * An open page is not reloaded by a restart either, nor by another tab opening: scripts/dev-server-open-pages.mjs. For
+ * that the door gives every page an id, of which the first half names the run of the server it came from.
+ *
  * PHOENIX_DEV_DOOR=0 turns it off. Pinned by tests/dev-server-door.test.ts.
  */
+import { randomBytes } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
+
+import { PAGE_HEADER } from "./dev-server-open-pages.mjs";
 
 export const DOOR_PATH = "/__phoenix-dev-door";
 /** The longest a request waits for a server that is away; a restart takes seconds. */
@@ -27,6 +33,9 @@ export const MAX_HOLD_MS = 20_000;
 /** A page that takes the server down each time is not asked for without end. */
 export const MAX_REPEATS = 2;
 const RETRY_MS = 200;
+/** Next's names: the id a page is given (at most 8 hex digits), and the page a request comes from. */
+const REQUEST_ID = "x-nextjs-request-id";
+const FROM_PAGE = "x-nextjs-html-request-id";
 const HOP_BY_HOP = new Set(["connection", "keep-alive", "proxy-connection", "expect"]);
 
 /** The port Next was asked for: --port / -p, then PORT, then Next's own 3000. */
@@ -54,6 +63,40 @@ const keepHeaders = (raw, drop) => {
   return kept;
 };
 
+const pathOf = (url) => {
+  try {
+    return new URL(url ?? "", "http://n").pathname;
+  } catch {
+    return null;
+  }
+};
+
+/** The page ids of one run of the server, and what a page that connects is to that run. */
+export function pageIds() {
+  let run = randomBytes(2).toString("hex");
+  let count = randomBytes(2).readUInt16BE();
+  /** @type {Set<string>} */
+  const connected = new Set();
+  const ofThisRun = (id) => typeof id === "string" && id.length === 8 && id.startsWith(run);
+  return {
+    /** The server started again: every id given so far is from an earlier run. */
+    startRun() {
+      const last = run;
+      while (run === last) run = randomBytes(2).toString("hex");
+      connected.clear();
+    },
+    next: () => run + (count = (count + 1) % 0x1_00_00).toString(16).padStart(4, "0"),
+    ofThisRun,
+    /** @returns {"new" | "again" | "earlier"} */
+    connect(id) {
+      if (!ofThisRun(id)) return "earlier";
+      if (connected.has(id)) return "again";
+      connected.add(id);
+      return "new";
+    },
+  };
+}
+
 /**
  * Listens on the public port. Rejects when that port is taken.
  * @param {{ port: number, serverPort: number, token: string, host?: string, log?: (line: string) => unknown, maxAwayMs?: number, maxHoldMs?: number }} options
@@ -61,6 +104,7 @@ const keepHeaders = (raw, drop) => {
 export async function startDoor({ port, serverPort, token, host = "127.0.0.1", log = console.warn, maxAwayMs = MAX_AWAY_MS, maxHoldMs = MAX_HOLD_MS }) {
   /** @type {{ heldUntilMs: number, awaySinceMs: number | null, waited: number }} */
   const state = { heldUntilMs: 0, awaySinceMs: null, waited: 0 };
+  const ids = pageIds();
 
   /** @returns {Promise<import("node:net").Socket | null>} */
   const connect = () =>
@@ -102,11 +146,15 @@ export async function startDoor({ port, serverPort, token, host = "127.0.0.1", l
   const pass = (req, res, socket, hasBody) =>
     new Promise((done) => {
       let answered = false;
+      const headers = keepHeaders(req.rawHeaders, HOP_BY_HOP);
+      // Named here, once the server that will answer is known: a page held through a restart belongs to the new run.
+      const isPage = !req.headers[REQUEST_ID] && req.method === "GET" && String(req.headers.accept).includes("text/html");
+      if (isPage) headers.push(REQUEST_ID, ids.next());
       const upstream = http.request({
         createConnection: () => socket,
         method: req.method,
         path: req.url,
-        headers: keepHeaders(req.rawHeaders, HOP_BY_HOP),
+        headers,
         setHost: false,
       });
       const clientGone = () => upstream.destroy();
@@ -137,8 +185,16 @@ export async function startDoor({ port, serverPort, token, host = "127.0.0.1", l
   const server = http.createServer(async (req, res) => {
     if (req.url?.startsWith(`${DOOR_PATH}/`)) {
       if (req.headers["x-phoenix-door"] !== token) return void res.writeHead(404).end();
+      if (req.url === `${DOOR_PATH}/started`) ids.startRun();
       state.heldUntilMs = req.url === `${DOOR_PATH}/hold` ? Date.now() + maxHoldMs : 0;
       return void res.writeHead(204).end();
+    }
+    // A page from an earlier run moves to another page. It cannot load that page's parts, so it is told to open it in full:
+    // Next's router does that for any answer that is not its own format.
+    const from = req.headers[FROM_PAGE];
+    if (req.headers.rsc && from && !ids.ofThisRun(from) && pathOf(req.headers.referer) !== pathOf(req.url)) {
+      res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+      return void res.end();
     }
     let gone = false;
     res.once("close", () => (gone = true));
@@ -163,7 +219,9 @@ export async function startDoor({ port, serverPort, token, host = "127.0.0.1", l
     socket.on("close", () => client.destroy());
     client.on("close", () => socket.destroy());
     const lines = [`${req.method} ${req.url} HTTP/${req.httpVersion}`];
-    for (let i = 0; i < req.rawHeaders.length; i += 2) lines.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
+    const kept = keepHeaders(req.rawHeaders, new Set([PAGE_HEADER]));
+    for (let i = 0; i < kept.length; i += 2) lines.push(`${kept[i]}: ${kept[i + 1]}`);
+    lines.push(`${PAGE_HEADER}: ${ids.connect(new URL(req.url ?? "", "http://n").searchParams.get("id"))}`);
     socket.write(`${lines.join("\r\n")}\r\n\r\n`, "latin1");
     if (head.length > 0) socket.write(head);
     socket.pipe(client).pipe(socket);
