@@ -11,8 +11,48 @@ import {
   type CustomerDirectoryRow,
   type CustomerSalesLine,
 } from "../src/lib/sales/customer-directory.ts";
+import { currencyParts, formatCurrency } from "../src/lib/sales/format.ts";
+import { stripComments } from "./support/comment-strip.ts";
+
+/** The two Customer Directory screens. Read inside the check, so a break test sees the broken file. */
+const DIRECTORY_SCREENS = [
+  "src/components/sales/customer-directory-workspace.tsx",
+  "app/(admin)/sales/customer-directory/[distributor]/[clientCode]/page.tsx",
+];
+
+/**
+ * A figure never splits across two lines. Measured on 24 Dec 2026: at 375, 768 and 1024px all of the
+ * hundred largest amounts read "EGP 12,3" over "45,678", and a customer's total units ran down four
+ * lines. Only a browser proves a column is wide enough; this refuses the cell that lets digits split.
+ */
+function figuresNeverSplit() {
+  for (const value of [12345678, 1234.6, 0, -168]) {
+    const { digits, unit } = currencyParts(value);
+    assert.match(digits, /^[\d,]+$/, `the digits of ${value} come back whole and alone`);
+    assert.equal(`${unit} ${digits}`, formatCurrency(value).replace(/\s/g, " "), "the halves are the same amount");
+  }
+  assert.equal(currencyParts(12345678).digits, "12,345,678");
+
+  const amount = stripComments(readFileSync("src/components/sales/whole-currency.tsx", "utf8"));
+  assert.match(amount, /<span className="whitespace-nowrap">\{digits\}<\/span>/, "the digits are held on one line");
+
+  for (const file of DIRECTORY_SCREENS) {
+    const source = stripComments(readFileSync(file, "utf8").replace(/\r\n/g, "\n"));
+    const classOf = (expression: string) =>
+      expression.startsWith('"') ? expression : (source.match(new RegExp(`const ${expression.slice(1, -1)} = "([^"]*)"`))?.[1] ?? "");
+    const cells = [...source.matchAll(/<td className=("[^"]*"|\{\w+\})>([^\n]*)<\/td>/g)];
+    const units = cells.filter((cell) => cell[2].startsWith("{formatNumber("));
+    const amounts = cells.filter((cell) => cell[2].startsWith("<WholeCurrency "));
+    assert.ok(units.length >= 1 && units.length === amounts.length, `${file}: every units cell sits beside its amount`);
+    for (const cell of units) assert.match(classOf(cell[1]), /(?:^|[\s"])whitespace-nowrap(?:[\s"]|$)/, `${file}: units stay on one line`);
+    for (const cell of [...units, ...amounts]) assert.doesNotMatch(classOf(cell[1]), /\bbreak-(?:words|all)\b/, `${file}: a figure may not break`);
+    assert.doesNotMatch(source, /<td[^>]*>\{formatCurrency\(/, `${file}: an amount in a cell goes through WholeCurrency`);
+  }
+}
 
 export function runCustomerDirectoryTests() {
+  figuresNeverSplit();
+
   // El Qema leaves the directory for everyone but Super Admin (owner, 2026-11-01): its rows and its
   // filter option go, and its detail page answers as if the customer did not exist.
   for (const code of ["QM", "qm", " QM "]) {
