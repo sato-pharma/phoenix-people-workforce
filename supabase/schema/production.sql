@@ -2655,6 +2655,34 @@ ALTER FUNCTION public.ats_bulk_set_candidate_status(p_candidate_ids uuid[], p_st
 COMMENT ON FUNCTION public.ats_bulk_set_candidate_status(p_candidate_ids uuid[], p_status text, p_note text, p_actor_hr_id text) IS 'One screening decision across many candidates, atomically: moves each candidate and writes its status-history row in the same transaction, returning one row per candidate actually moved with the status it came from. Capped at 200 per call as a blast-radius limit. Does not validate the status vocabulary (TypeScript is the single authority) and runs as its caller rather than as the table owner. EXECUTE is service_role only. Added 2026-09-05 to make clearing a 238-CV backlog one press instead of 238.';
 
 --
+-- Name: ats_candidate_university_keys(text, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_candidate_university_keys(p_university text, p_fields jsonb) RETURNS text[]
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    SET search_path TO ''
+    AS $$
+  -- The university the reading put on the record; when it put none, the ones its education history names. A course or
+  -- a secondary school in that history is not where somebody graduated.
+  select public.ats_university_keys(coalesce(
+    nullif(btrim(p_university), ''),
+    (select string_agg(e.item->>'institution', ' ; ')
+       from jsonb_array_elements(case when jsonb_typeof(p_fields->'educationHistory') = 'array'
+                                      then p_fields->'educationHistory' else '[]'::jsonb end) as e(item)
+      where nullif(btrim(coalesce(e.item->>'institution', '')), '') is not null
+        and e.item->>'institution' !~* '(track|course|training|certificat|secondary|high school|language school|experimental)')
+  ))
+$$;
+
+ALTER FUNCTION public.ats_candidate_university_keys(p_university text, p_fields jsonb) OWNER TO postgres;
+
+--
+-- Name: FUNCTION ats_candidate_university_keys(p_university text, p_fields jsonb); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.ats_candidate_university_keys(p_university text, p_fields jsonb) IS 'ats_university_keys for one candidate: the university on the record, or the education history when the record has none. The column ats_candidates.university_keys is this.';
+
+--
 -- Name: ats_candidates; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -2749,6 +2777,7 @@ CREATE TABLE public.ats_candidates (
     missing_answer_keys text[],
     followup_sent_at timestamp with time zone,
     followup_sent_by text,
+    university_keys text[] GENERATED ALWAYS AS (public.ats_candidate_university_keys(university, position_specific_fields)) STORED,
     CONSTRAINT ats_candidates_answer_marks_is_object CHECK ((jsonb_typeof(answer_marks) = 'object'::text)),
     CONSTRAINT ats_candidates_background_confirmation_complete CHECK ((((background_confirmed_outcome IS NULL) AND (background_confirmed_at IS NULL)) OR ((background_confirmed_outcome IS NOT NULL) AND (background_confirmed_at IS NOT NULL)))),
     CONSTRAINT ats_candidates_background_confirmed_outcome_known CHECK (((background_confirmed_outcome IS NULL) OR (background_confirmed_outcome = ANY (ARRAY['eligible'::text, 'paramedical'::text])))),
@@ -3017,6 +3046,12 @@ COMMENT ON COLUMN public.ats_candidates.answer_marks IS '{answer key: {by: "hr",
 --
 
 COMMENT ON COLUMN public.ats_candidates.followup_sent_at IS 'When HR last pressed "Ask again on WhatsApp" (the phx_application_followup template). Sent only on that press.';
+
+--
+-- Name: COLUMN ats_candidates.university_keys; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.ats_candidates.university_keys IS 'Computed, never written: the universities the CV names, whatever the spelling (src/lib/recruitment/workspace/universities.ts holds their names). Read by ats_workspace_filter and ats_workspace_counts.';
 
 --
 -- Name: CONSTRAINT ats_candidates_folder_kind_known ON ats_candidates; Type: COMMENT; Schema: public; Owner: postgres
@@ -3483,6 +3518,193 @@ $$;
 ALTER FUNCTION public.ats_set_answer_mark(p_candidate_id uuid, p_key text, p_marked_by_hr_id text) OWNER TO postgres;
 
 --
+-- Name: ats_university_keys(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_university_keys(p_text text) RETURNS text[]
+    LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE
+    SET search_path TO ''
+    AS $_$
+declare
+  -- [spelling, university key], letters and digits only, the LONGEST FIRST: a spelling that was found is taken out of
+  -- the text, so "New Mansoura University" is never Mansoura University too. An empty key is somebody else's name.
+  c_anywhere constant text[] := array[
+    ['الاكاديميهالعربيهللعلوموالتكنولوجيا','arab_academy'],
+    ['6thofoctoberuniversityoftechno','october_technological'], ['modernuniversityforinformation','mti'],
+    ['الجامعهالمصريهللتعلمالالكتروني','egyptian_elearning'], ['modernuniversityfortechnology','mti'],
+    ['6thofoctobertechnologicaluni','october_technological'], ['canadianinternationalcollege','canadian_college'],
+    ['highertechnologicalinstitute','higher_technological'], ['modernuniversityoftechnology','mti'],
+    ['capitaluniversityofscience',''], ['kingsalmaninternationaluni','king_salman'],
+    ['americanuniversityincairo','american_cairo'], ['americanuniversityofcairo','american_cairo'],
+    ['arabacademygraduateschool','arab_academy'], ['الجامعهالحديثهللتكنولوجيا','mti'],
+    ['6octobertechnologicaluni','october_technological'], ['administrativecapitaluni',''],
+    ['britishuniversityinegypt','british'], ['britishuniversityofegypt','british'],
+    ['misruniversityforscience','misr_science'], ['universityofkafrelsheikh','kafrelsheikh'],
+    ['الجامعهالالمانيهبالقاهره','german'], ['alameininternationaluni','alamein'],
+    ['americanuniversitycairo','american_cairo'], ['frenchuniversityinegypt','french'],
+    ['frenchuniversityofegypt','french'], ['germanuniversityincairo','german'], ['germanuniversityofcairo','german'],
+    ['misruniversityofscience','misr_science'], ['octobertechnologicaluni','october_technological'],
+    ['universityofsouthvalley','qena'], ['الجامعهالالمانيهالدوليه','german_international'],
+    ['الجامعهالمصريهاليابانيه','egypt_japan'], ['arabacademyformaritime','arab_academy'],
+    ['badruniversityinassiut','badr_assiut'], ['britishuniversityegypt','british'],
+    ['germaninternationaluni','german_international'], ['hayahuniversityincairo','al_hayah'],
+    ['southvalleynationaluni','qena_national'], ['universityofalexandria','alexandria'],
+    ['اكاديميهالقاهرهالجديده','new_cairo_academy'], ['الجامعهالعربيهالمفتوحه','arab_open'],
+    ['المعهدالتكنولوجيالعالي','higher_technological'], ['جامعهالاسكندريهالاهليه','alexandria_national'],
+    ['جامعهجنوبالواديالاهليه','qena_national'], ['alexandrianationaluni','alexandria_national'],
+    ['arabacademyforscience','arab_academy'], ['germanuniversitycairo','german'], ['modernsciencesandarts','msa'],
+    ['universityofdamanhour','damanhour'], ['universityofsuezcanal','suez_canal'],
+    ['الجامعهالمصريهالروسيه','egyptian_russian'], ['الجامعهالمصريهالصينيه','egyptian_chinese'],
+    ['arabacademyofscience','arab_academy'], ['badruniversityassiut','badr_assiut'],
+    ['egyptianelearninguni','egyptian_elearning'], ['misrinternationaluni','misr_international'],
+    ['modernscienceandarts','msa'], ['obourhigherinstitute','obour'], ['universityofainshams','ain_shams'],
+    ['universityofbenisuef','beni_suef'], ['universityofdamietta','damietta'], ['universityofmansoura','mansoura'],
+    ['universityofmenoufia','menoufia'], ['universityofportsaid','port_said'],
+    ['الكليهالكنديهالدوليه','canadian_college'], ['جامعهالمنصورهالاهليه','mansoura_national'],
+    ['جامعهالمنصورهالجديده','mansoura_new'], ['benisuefnationaluni','beni_suef_national'],
+    ['mansouranationaluni','mansoura_national'], ['universityofalazhar','al_azhar'],
+    ['universityofzagazig','zagazig'], ['اكتوبرللعلومالحديثه','msa'], ['جامعهالسادسمناكتوبر','october_6'],
+    ['جامعهبنيسويفالاهليه','beni_suef_national'], ['egyptianchineseuni','egyptian_chinese'],
+    ['egyptianrussianuni','egyptian_russian'], ['modernsciencesarts','msa'], ['obourhighinstitute','obour'],
+    ['russianegyptianuni','egyptian_russian'], ['universityofassiut','assiut'], ['universityoffayoum','fayoum'],
+    ['universityofhelwan','capital'], ['اكاديميهاخباراليوم','akhbar_el_yom'], ['جامعهالجيزهالجديده','new_giza'],
+    ['modernsciencearts','msa'], ['sixthofoctoberuni','october_6'], ['universityofarish','arish'],
+    ['universityofaswan','aswan'], ['universityofbanha','benha'], ['universityofbenha','benha'],
+    ['universityofcairo','cairo'], ['universityofminia','minia'], ['universityofminya','minia'],
+    ['universityofsadat','sadat_city'], ['universityofsohag','sohag'], ['universityoftanta','tanta'],
+    ['الاكاديميهالحديثه','modern_academy'], ['الجامعهالبريطانيه','british'], ['جامعهالواديالجديد','new_valley'],
+    ['جامعهمدينهالسادات','sadat_city'], ['ahramcanadianuni','ahram_canadian'], ['banhanationaluni','benha_national'],
+    ['benhanationaluni','benha_national'], ['kaferelsheikhuni','kafrelsheikh'], ['الجامعهالامريكيه','american_cairo'],
+    ['جامعهبنهاالاهليه','benha_national'], ['6thofoctoberuni','october_6'], ['kafralsheikhuni','kafrelsheikh'],
+    ['kafrelshaikhuni','kafrelsheikh'], ['kafrelsheihkuni','kafrelsheikh'], ['kafrelsheikhuni','kafrelsheikh'],
+    ['kafrelshiekhuni','kafrelsheikh'], ['knowledgehubuni','knowledge_hub'], ['newcairoacademy','new_cairo_academy'],
+    ['qenanationaluni','qena_national'], ['shebinelkoumuni','menoufia'], ['sixofoctoberuni','october_6'],
+    ['اكاديميهالسادات','sadat_academy'], ['الجامعهالفرنسيه','french'], ['جامعهالاسكندريه','alexandria'],
+    ['جامعهالملكسلمان','king_salman'], ['جامعهجنوبالوادي','qena'], ['جامعهقناالاهليه','qena_national'],
+    ['جامعهقناهالسويس','suez_canal'], ['جامعهمصرالدوليه','misr_international'], ['azharassiutuni','al_azhar'],
+    ['azharassuituni','al_azhar'], ['kafrelsheikuni','kafrelsheikh'], ['kafrelshikhuni','kafrelsheikh'],
+    ['newmansourauni','mansoura_new'], ['obourinstitute','obour'], ['shebinelkomuni','menoufia'],
+    ['shibinelkomuni','menoufia'], ['shoroukacademy','shorouk'], ['shorouqacademy','shorouk'],
+    ['southvalleyuni','qena'], ['اكاديميهالشروق','shorouk'], ['الاهرامالكنديه','ahram_canadian'],
+    ['الجامعهالروسيه','egyptian_russian'], ['جامعهبدرباسيوط','badr_assiut'], ['جامعهمصرللعلوم','misr_science'],
+    ['جامعههليوبوليس','heliopolis'], ['6thoctoberuni','october_6'], ['alexandreauni','alexandria'],
+    ['alexandriauni','alexandria'], ['azharasyutuni','al_azhar'], ['egyptjapanuni','egypt_japan'],
+    ['heliopolisuni','heliopolis'], ['kafrsheikhuni','kafrelsheikh'], ['kingsalmanuni','king_salman'],
+    ['modernacademy','modern_academy'], ['newmansorauni','mansoura_new'], ['newmansurauni','mansoura_new'],
+    ['october6thuni','october_6'], ['shroukacademy','shorouk'], ['thebesacademy','thebes'],
+    ['جامعاتالمعرفه','knowledge_hub'], ['جامعهاسكندريه','alexandria'], ['جامعهالزقازيق','zagazig'],
+    ['جامعهالمستقبل','future'], ['جامعهالمنصوره','mansoura'], ['جامعهالمنوفيه','menoufia'],
+    ['جامعهكفرالشيخ','kafrelsheikh'], ['akhbaralyoum','akhbar_el_yom'], ['akhbarelyoum','akhbar_el_yom'],
+    ['banisweifuni','beni_suef'], ['benisouefuni','beni_suef'], ['benisweefuni','beni_suef'],
+    ['benisweifuni','beni_suef'], ['damanhouruni','damanhour'], ['menoufiyauni','menoufia'],
+    ['newvalleyuni','new_valley'], ['portsaeeduni','port_said'], ['sadatacademy','sadat_academy'],
+    ['sadatcityuni','sadat_city'], ['suezcanaluni','suez_canal'], ['whitenileuni',''], ['اكاديميهطيبه','thebes'],
+    ['جامعه6اكتوبر','october_6'], ['جامعهالجلاله','galala'], ['جامعهالسادات','sadat_city'],
+    ['جامعهالسويدي','elsewedy'], ['جامعهالعاصمه','capital'], ['جامعهالعلمين','alamein'], ['جامعهالقاهره','cairo'],
+    ['جامعهبنيسويف','beni_suef'], ['جامعهبورسعيد','port_said'], ['جامعهنيوجيزه','new_giza'],
+    ['6octoberuni','october_6'], ['ainchamsuni','ain_shams'], ['ainshamsuni','ain_shams'],
+    ['akhbarelyom','akhbar_el_yom'], ['arabopenuni','arab_open'], ['aynshamsuni','ain_shams'],
+    ['banisuefuni','beni_suef'], ['baniswefuni','beni_suef'], ['beniseufuni','beni_suef'],
+    ['benisuefuni','beni_suef'], ['beniswefuni','beni_suef'], ['bluenileuni',''], ['damanhoruni','damanhour'],
+    ['damanhuruni','damanhour'], ['damiettauni','damietta'], ['damnhouruni','damanhour'], ['dmanhouruni','damanhour'],
+    ['einshamsuni','ain_shams'], ['elsewedyuni','elsewedy'], ['mansourauni','mansoura'], ['menoufiauni','menoufia'],
+    ['menoufyauni','menoufia'], ['minoufiauni','menoufia'], ['minufiyauni','menoufia'], ['october6uni','october_6'],
+    ['portsaeduni','port_said'], ['portsaiduni','port_said'], ['zagzaziguni','zagazig'], ['جامعهاكتوبر','october_6'],
+    ['جامعهالازهر','al_azhar'], ['جامعهالاقصر','luxor'], ['جامعهالحياه','al_hayah'], ['جامعهالدلتا','delta'],
+    ['جامعهالسلام','al_salam'], ['جامعهالسويس','suez'], ['جامعهالعريش','arish'], ['جامعهالفيوم','fayoum'],
+    ['جامعهالمنيا','minia'], ['جامعهالنهضه','nahda'], ['جامعهدمنهور','damanhour'], ['جامعهعينشمس','ain_shams'],
+    ['معاهدالعبور','obour'], ['ainshamuni','ain_shams'], ['ainshmsuni','ain_shams'], ['alameinuni','alamein'],
+    ['alhayahuni','al_hayah'], ['alsalamuni','al_salam'], ['capitaluni','capital'], ['damittauni','damietta'],
+    ['damnhuruni','damanhour'], ['elsalamuni','al_salam'], ['elswedyuni','elsewedy'], ['fayyoumuni','fayoum'],
+    ['mansorauni','mansoura'], ['mansurauni','mansoura'], ['matrouhuni','matrouh'], ['menofiauni','menoufia'],
+    ['menofyauni','menoufia'], ['mnoufiauni','menoufia'], ['monofiauni','menoufia'], ['monufiauni','menoufia'],
+    ['munofiauni','menoufia'], ['newgizauni','new_giza'], ['zagaziguni','zagazig'], ['zakazikuni','zagazig'],
+    ['zaqaziguni','zagazig'], ['zaqaziquni','zagazig'], ['zewailcity','zewail'], ['جامعهاسوان','aswan'],
+    ['جامعهاسيوط','assiut'], ['جامعهالنيل','nile'], ['جامعهحلوان','capital'], ['جامعهدرايه','deraya'],
+    ['جامعهدمياط','damietta'], ['جامعهسفنكس','sphinx'], ['جامعهسوهاج','sohag'], ['جامعهسيناء','sinai'],
+    ['جامعهفاروس','pharos'], ['جامعهمطروح','matrouh'], ['assiotuni','assiut'], ['assiutuni','assiut'],
+    ['assuituni','assiut'], ['assyutuni','assiut'], ['derayauni','deraya'], ['dirayauni','deraya'],
+    ['dumyatuni','damietta'], ['faiyumuni','fayoum'], ['fayoumuni','fayoum'], ['futureuni','future'],
+    ['galalauni','galala'], ['halwanuni','capital'], ['helwanuni','capital'], ['hilwanuni','capital'],
+    ['matruhuni','matrouh'], ['nahdahuni','nahda'], ['pharosuni','pharos'], ['sohageuni','sohag'],
+    ['souhaguni','sohag'], ['sphinxuni','sphinx'], ['zagziguni','zagazig'], ['zewailuni','zewail'],
+    ['جامعهبنها','benha'], ['جامعهحورس','horus'], ['جامعهطنطا','tanta'], ['مدينهزويل','zewail'], ['arishuni','arish'],
+    ['asiutuni','assiut'], ['asuituni','assiut'], ['aswanuni','aswan'], ['asyutuni','assiut'],
+    ['azharuni','al_azhar'], ['banhauni','benha'], ['benhauni','benha'], ['cairouni','cairo'], ['deltauni','delta'],
+    ['fayomuni','fayoum'], ['fayumuni','fayoum'], ['helwnuni','capital'], ['horusuni','horus'], ['luxoruni','luxor'],
+    ['meniauni','minia'], ['menyauni','minia'], ['miniauni','minia'], ['minyauni','minia'], ['nahdauni','nahda'],
+    ['sadatuni','sadat_city'], ['sinaiuni','sinai'], ['sohaguni','sohag'], ['suhaguni','sohag'], ['tantauni','tanta'],
+    ['جامعهبدر','badr_cairo'], ['جامعهقنا','qena'], ['alexuni','alexandria'], ['badruni','badr_cairo'],
+    ['nileuni','nile'], ['qenauni','qena'], ['suezuni','suez']
+  ];
+  -- initials, matched only as a word of their own
+  c_initials constant text[] := array[
+    ['aast','arab_academy'], ['aastmt','arab_academy'], ['acu','ahram_canadian'], ['aou','arab_open'],
+    ['auc','american_cairo'], ['bua','badr_assiut'], ['buc','badr_cairo'], ['bue','british'],
+    ['cic','canadian_college'], ['ecu','egyptian_chinese'], ['eelu','egyptian_elearning'], ['ejust','egypt_japan'],
+    ['eru','egyptian_russian'], ['fue','future'], ['giu','german_international'], ['guc','german'],
+    ['hti','higher_technological'], ['hue','horus'], ['ksiu','king_salman'], ['miu','misr_international'],
+    ['msa','msa'], ['mti','mti'], ['must','misr_science'], ['ngu','new_giza'], ['nmu','mansoura_new'],
+    ['nub','nahda'], ['o6u','october_6'], ['pua','pharos'], ['svu','qena'], ['tkh','knowledge_hub'], ['ufe','french']
+  ];
+  -- a city, only when the CV writes nothing else as the university
+  c_alone constant text[] := array[
+    ['ainshams','ain_shams'], ['alazhar','al_azhar'], ['alexandria','alexandria'], ['assiut','assiut'],
+    ['assuit','assiut'], ['aswan','aswan'], ['asyut','assiut'], ['azhar','al_azhar'], ['banha','benha'],
+    ['benha','benha'], ['benisuef','beni_suef'], ['damanhour','damanhour'], ['damanhur','damanhour'],
+    ['damietta','damietta'], ['damnhour','damanhour'], ['ejust','egypt_japan'], ['elazhar','al_azhar'],
+    ['elminia','minia'], ['elminya','minia'], ['fayoum','fayoum'], ['helwan','capital'],
+    ['kafrelsheikh','kafrelsheikh'], ['kafrelshiekh','kafrelsheikh'], ['mansoura','mansoura'], ['menofia','menoufia'],
+    ['menoufia','menoufia'], ['minia','minia'], ['minya','minia'], ['monufia','menoufia'], ['portsaid','port_said'],
+    ['sohag','sohag'], ['tanta','tanta'], ['zagazig','zagazig']
+  ];
+  v_parts text := regexp_replace(regexp_replace(public.phx_arabic_fold(p_text), '[;,،/()•]+', '|', 'g'), ' [-–—]+ ', '|', 'g');
+  v_tight text := btrim(regexp_replace(regexp_replace(v_parts, '[^a-z0-9ء-ي|]+', '', 'g'), '[|]+', '|', 'g'), '|');
+  v_words text;
+  v_whole text;
+  v_pair text[];
+  v_keys text[] := '{}';
+begin
+  if v_tight = '' then
+    return array['__missing__'];
+  end if;
+  v_whole := regexp_replace(regexp_replace(v_tight, '^(facultyof|collegeof)[^|]*[|]', ''), '[|]egypt$', '');
+  foreach v_pair slice 1 in array c_anywhere loop
+    if strpos(v_tight, v_pair[1]) > 0 then
+      if v_pair[2] <> '' and v_pair[2] <> all (v_keys) then
+        v_keys := v_keys || v_pair[2];
+      end if;
+      v_tight := replace(v_tight, v_pair[1], '|');
+    end if;
+  end loop;
+  if cardinality(v_keys) = 0 then
+    v_words := ' ' || btrim(regexp_replace(v_parts, '[^a-z0-9ء-ي]+', ' ', 'g')) || ' ';
+    foreach v_pair slice 1 in array c_initials loop
+      if strpos(v_words, ' ' || v_pair[1] || ' ') > 0 and v_pair[2] <> all (v_keys) then
+        v_keys := v_keys || v_pair[2];
+      end if;
+    end loop;
+  end if;
+  if cardinality(v_keys) = 0 then
+    foreach v_pair slice 1 in array c_alone loop
+      if v_whole = v_pair[1] then
+        v_keys := v_keys || v_pair[2];
+      end if;
+    end loop;
+  end if;
+  return case when cardinality(v_keys) = 0 then array['other'] else v_keys end;
+end;
+$_$;
+
+ALTER FUNCTION public.ats_university_keys(p_text text) OWNER TO postgres;
+
+--
+-- Name: FUNCTION ats_university_keys(p_text text); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.ats_university_keys(p_text text) IS 'The universities a CV''s own words name, as the keys of src/lib/recruitment/workspace/universities.ts. ''other'' when it names a place not on that list, ''__missing__'' when it names none. ats_candidates.university_keys is computed from it when a row is written, so a new spelling needs this function replaced AND that column recomputed with alter column ... set expression.';
+
+--
 -- Name: ats_whatsapp_screening_questions_immutable_key(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -3548,6 +3770,13 @@ CREATE FUNCTION public.ats_workspace_counts(p jsonb) RETURNS jsonb
     from public.ats_candidates c join base_status b on b.id = c.id
     group by 1
   ),
+  base_university as (select id from public.ats_workspace_filter(p - 'universities') as f(id)),
+  university_rows as (
+    select u.k, count(*) as n
+    from public.ats_candidates c join base_university b on b.id = c.id
+    cross join lateral unnest(c.university_keys) as u(k)
+    group by u.k
+  ),
   funnel as (
     select
       count(*) as received,
@@ -3565,6 +3794,7 @@ CREATE FUNCTION public.ats_workspace_counts(p jsonb) RETURNS jsonb
     'by_tab', coalesce((select jsonb_object_agg(k, n) from tab_rows), '{}'::jsonb),
     'by_place', coalesce((select jsonb_agg(jsonb_build_object('region', region_key, 'area', area_key, 'n', n)) from place_rows), '[]'::jsonb),
     'by_status', coalesce((select jsonb_object_agg(k, n) from status_rows), '{}'::jsonb),
+    'by_university', coalesce((select jsonb_object_agg(k, n) from university_rows), '{}'::jsonb),
     'funnel', (select to_jsonb(funnel) from funnel)
   )
 $$;
@@ -3590,6 +3820,7 @@ CREATE FUNCTION public.ats_workspace_filter(p jsonb) RETURNS SETOF uuid
       case when jsonb_typeof(p->'exclude_statuses') = 'array' and jsonb_array_length(p->'exclude_statuses') > 0 then array(select jsonb_array_elements_text(p->'exclude_statuses')) end as exclude_statuses,
       case when jsonb_typeof(p->'sources') = 'array' and jsonb_array_length(p->'sources') > 0 then array(select jsonb_array_elements_text(p->'sources')) end as sources,
       case when jsonb_typeof(p->'exclude_sources') = 'array' and jsonb_array_length(p->'exclude_sources') > 0 then array(select jsonb_array_elements_text(p->'exclude_sources')) end as exclude_sources,
+      case when jsonb_typeof(p->'universities') = 'array' and jsonb_array_length(p->'universities') > 0 then array(select jsonb_array_elements_text(p->'universities')) end as universities,
       nullif(p->>'from', '')::timestamptz as from_at,
       nullif(p->>'to', '')::timestamptz as to_at,
       case when p ? 'answers' and jsonb_typeof(p->'answers') = 'object' then p->'answers' end as answers,
@@ -3676,6 +3907,8 @@ CREATE FUNCTION public.ats_workspace_filter(p jsonb) RETURNS SETOF uuid
         else 'other'
       end
     ) <> all(pr.exclude_sources))
+    -- the university the CV names, whatever its spelling (24 Dec 2026)
+    and (pr.universities is null or c.university_keys && pr.universities)
     and (pr.from_at is null or c.created_at >= pr.from_at)
     and (pr.to_at is null or c.created_at < pr.to_at)
     -- an answer matches a ticked value however it was capitalised, spaced or quoted, and a salary
@@ -45439,6 +45672,133 @@ CREATE FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) RETURNS
 ALTER FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) OWNER TO postgres;
 
 --
+-- Name: phx_same_shop_codes(text[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_same_shop_codes(p_pairs text[]) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    SET statement_timeout TO '60s'
+    AS $$
+  with asked as materialized (
+    -- "DIST|code"; a code is matched without its spaces, case and leading zeros, as pharmacyCodeKey files it.
+    select distinct upper(btrim(split_part(x, '|', 1))) as distributor_code,
+           regexp_replace(lower(regexp_replace(split_part(x, '|', 2), '\s+', '', 'g')), '^0+(?=.)', '') as code_key
+    from unnest(coalesce(p_pairs, array[]::text[])) as x
+    where split_part(x, '|', 1) <> '' and split_part(x, '|', 2) ~ '[1-9]'
+  ),
+  -- A venue merged into another belongs to the survivor, however long the chain (bounded).
+  venue_root as materialized (
+    with recursive chain(id, root, depth) as (
+      select p.id, p.id, 0 from public.direct_order_pharmacies p where p.merged_into_pharmacy_id is null
+      union all
+      select p.id, c.root, c.depth + 1
+      from public.direct_order_pharmacies p
+      join chain c on p.merged_into_pharmacy_id = c.id
+      where c.depth < 5
+    )
+    select id, root from chain
+  ),
+  venues as materialized (
+    select v.id, v.phoenix_pharmacy_code, v.pharmacy_name, v.pharmacy_address, v.brick_id
+    from public.direct_order_pharmacies v
+    where v.merged_into_pharmacy_id is null
+      and v.verification_status = 'verified'
+      and v.venue_type = 'pharmacy'
+  ),
+  records as materialized (
+    select 'venue' as kind, v.id::text as group_id, c.distributor_code, c.customer_code, c.mapped_brick_id as brick_id,
+           v.pharmacy_name as shop_name, v.pharmacy_address as address
+    from venues v
+    join venue_root r on r.root = v.id
+    join public.direct_order_pharmacy_distributor_codes c on c.pharmacy_id = r.id
+    union all
+    select 'venue', v.id::text, 'DIRECTREQ', p.phoenix_pharmacy_code, null, v.pharmacy_name, v.pharmacy_address
+    from venues v
+    join venue_root r on r.root = v.id
+    join public.direct_order_pharmacies p on p.id = r.id
+    union all
+    select 'marketing', c.pharmacy_id::text, c.mapped_distributor_code, c.mapped_customer_code, c.mapped_brick_id,
+           p.display_name, p.captured_address
+    from public.marketing_pharmacy_distributor_codes c
+    join public.marketing_pharmacies p on p.id = c.pharmacy_id
+    where c.active and c.mapped_distributor_code is not null and c.mapped_customer_code is not null
+      and p.venue_type = 'pharmacy'
+    union all
+    -- As the distributor's own sheet writes the shop, so the place each one names can be compared.
+    select 'crm', l.crm_customer_id::text, l.distributor_code, l.customer_code, m.brick_id, l.distributor_customer_name, m.address
+    from public.phoenix_crm_pharmacy_distributor_links l
+    left join public.source_of_sales_customer_map m
+      on m.distributor_code = l.distributor_code and m.customer_code = l.customer_code and m.active
+    where l.active
+    union all
+    select 'place', l.google_place_id, l.distributor_code, l.customer_code, l.brick_id, l.sheet_name, l.sheet_address
+    from public.distributor_shop_locations l
+    where l.verdict = 'located' and l.google_place_id is not null
+  ),
+  record_keys as materialized (
+    select r.*, upper(btrim(r.distributor_code)) as dist,
+           regexp_replace(lower(regexp_replace(r.customer_code, '\s+', '', 'g')), '^0+(?=.)', '') as code_key
+    from records r
+  ),
+  -- The customer-map row of each asked code. The three forms a sheet writes a code in, so the unique index answers.
+  anchors as materialized (
+    select distinct m.brick_id, public.phx_shop_name_key(m.customer_name) as name_key
+    from asked a
+    join public.source_of_sales_customer_map m
+      on m.distributor_code = a.distributor_code
+     and m.customer_code = any (array[a.code_key, upper(a.code_key), lpad(a.code_key, 10, '0')])
+     and m.active
+    where m.brick_id is not null
+  ),
+  names as (
+    select 'name' as kind, a.brick_id || '|' || a.name_key as group_id, m.distributor_code, m.customer_code, m.brick_id,
+           m.customer_name as shop_name, m.address
+    from anchors a
+    join public.source_of_sales_customer_map m
+      on m.brick_id = a.brick_id and public.phx_shop_name_key(m.customer_name) = a.name_key and m.active
+    where a.name_key <> ''
+    union all
+    select 'name', a.brick_id || '|' || a.name_key, 'DIRECTREQ', v.phoenix_pharmacy_code, v.brick_id, v.pharmacy_name, v.pharmacy_address
+    from venues v
+    join anchors a on a.brick_id = v.brick_id and a.name_key = public.phx_shop_name_key(v.pharmacy_name)
+    where a.name_key <> ''
+  ),
+  gathered as (
+    select k.kind, k.group_id, k.dist as distributor_code, k.customer_code, k.brick_id, k.shop_name, k.address
+    from record_keys k
+    where (k.kind, k.group_id) in (
+      select h.kind, h.group_id from record_keys h join asked a on a.distributor_code = h.dist and a.code_key = h.code_key
+    )
+    union all
+    select n.kind, n.group_id, upper(btrim(n.distributor_code)), n.customer_code, n.brick_id, n.shop_name, n.address
+    from names n
+  ),
+  told as (
+    select g.*, count(*) over (partition by g.kind, g.group_id) as members,
+           min(ltrim(g.customer_code, '0')) over (partition by g.kind, g.group_id) as first_code,
+           max(ltrim(g.customer_code, '0')) over (partition by g.kind, g.group_id) as last_code
+    from gathered g
+    where g.distributor_code <> 'QM'
+  )
+  -- A group of one code, on however many channels, says nothing new.
+  select coalesce(jsonb_agg(jsonb_build_array(
+           t.kind, t.group_id, t.distributor_code, t.customer_code, t.brick_id, t.shop_name, t.address, b.brick_name
+         ) order by t.kind, t.group_id, t.distributor_code, t.customer_code), '[]'::jsonb)
+  from told t
+  left join public.source_of_sales_bricks b on b.brick_id = t.brick_id
+  where t.members > 1 and t.first_code is distinct from t.last_code;
+$$;
+
+ALTER FUNCTION public.phx_same_shop_codes(p_pairs text[]) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_same_shop_codes(p_pairs text[]); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_same_shop_codes(p_pairs text[]) IS 'Potential vs sales: for the distributor codes in p_pairs ("DIST|code"), every group of codes Phoenix holds as one shop, as [kind, group, distributor_code, customer_code, brick_id, shop_name, address, brick_name] rows in one jsonb array. It gathers only; src/lib/phoenix-crm/same-shop-rules.ts decides.';
+
+--
 -- Name: phx_satoslim_ad_compare(text[]); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -46417,6 +46777,49 @@ ALTER FUNCTION public.phx_sent_in_app_delivery_categories() OWNER TO postgres;
 --
 
 COMMENT ON FUNCTION public.phx_sent_in_app_delivery_categories() IS 'Sent in-app deliveries counted by notice category, with the newest notice per category. Read by the reconciliation check in-app-sent-must-be-bell-renderable (src/lib/reconciliation/checks/notifications-integrity.ts) in place of downloading every delivery.';
+
+--
+-- Name: phx_shop_name_key(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_shop_name_key(p_name text) RETURNS text
+    LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_part text;
+  v_key text;
+begin
+  -- The parts of the name in order, then the whole of it; the first that says anything names the shop.
+  foreach v_part in array regexp_split_to_array(coalesce(p_name, ''), '[-–—_/\\(ـ]') || array[coalesce(p_name, '')] loop
+    -- phoenix_crm_fold_name's own steps, in its order: NFKC and lower case, the letter folds, the marks, everything that
+    -- is not a letter or a number as a space, the titles out. Written out here because it is called for every row of a
+    -- brick, and unnesting each name into words cost half a millisecond a name.
+    v_key := translate(lower(normalize(v_part, NFKC)), 'أإآٱىة', 'اااايه');
+    v_key := regexp_replace(v_key, '[ًٌٍَُِّْٰـ]', '', 'g');
+    v_key := ' ' || btrim(regexp_replace(v_key, '[^[:alnum:]]+', ' ', 'g')) || ' ';
+    v_key := regexp_replace(v_key, ' (?:د|دكتور|دكتوره|الدكتور|الدكتوره|دكتره|dr|drs|doctor|prof|professor|mr|mrs|ms)(?= )', '', 'g');
+    -- "عبد" joined to its name, then the article off every word long enough to carry one.
+    v_key := regexp_replace(v_key, ' عبد (?=[^ ])', ' عبد', 'g');
+    v_key := regexp_replace(v_key, ' عبدال(?=[^ ]{2})', ' عبد', 'g');
+    v_key := regexp_replace(v_key, ' ال(?=[^ ]{2})', ' ', 'g');
+    v_key := regexp_replace(v_key, ' (?:صيدليه|صيدليات|اجزخانه|ص|ل|ه|pharmacy|pharmacies|pharma|ph|phcy)(?= )', '', 'g');
+    v_key := replace(v_key, ' ', '');
+    if length(v_key) >= 3 then
+      return v_key;
+    end if;
+  end loop;
+  return '';
+end;
+$$;
+
+ALTER FUNCTION public.phx_shop_name_key(p_name text) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_shop_name_key(p_name text); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_shop_name_key(p_name text) IS 'A shop''s name as one key: the first part of the name that says anything, folded, without the article and the words every pharmacy carries. Empty for a name under three letters, which is never a key. The same steps as shopNameKey in src/lib/phoenix-crm/same-shop-rules.ts.';
 
 --
 -- Name: phx_sos_distinct_distributors(text[], text[]); Type: FUNCTION; Schema: public; Owner: postgres
@@ -95617,6 +96020,12 @@ CREATE INDEX sos_customer_map_active_updated_idx ON public.source_of_sales_custo
 CREATE INDEX sos_customer_map_scope_search_idx ON public.source_of_sales_customer_map USING btree (distributor_code, region_code, area_code) INCLUDE (customer_code, customer_name, brick_id, address) WHERE active;
 
 --
+-- Name: sos_customer_map_shop_key_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX sos_customer_map_shop_key_idx ON public.source_of_sales_customer_map USING btree (brick_id, public.phx_shop_name_key(customer_name)) WHERE active;
+
+--
 -- Name: sos_customer_presence_batch_period_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -110247,6 +110656,13 @@ REVOKE ALL ON FUNCTION public.ats_bulk_set_candidate_status(p_candidate_ids uuid
 GRANT ALL ON FUNCTION public.ats_bulk_set_candidate_status(p_candidate_ids uuid[], p_status text, p_note text, p_actor_hr_id text) TO service_role;
 
 --
+-- Name: FUNCTION ats_candidate_university_keys(p_university text, p_fields jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_candidate_university_keys(p_university text, p_fields jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_candidate_university_keys(p_university text, p_fields jsonb) TO service_role;
+
+--
 -- Name: TABLE ats_candidates; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -110349,6 +110765,13 @@ GRANT ALL ON FUNCTION public.ats_search_candidate_names_folded(p_query text, p_l
 
 REVOKE ALL ON FUNCTION public.ats_set_answer_mark(p_candidate_id uuid, p_key text, p_marked_by_hr_id text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.ats_set_answer_mark(p_candidate_id uuid, p_key text, p_marked_by_hr_id text) TO service_role;
+
+--
+-- Name: FUNCTION ats_university_keys(p_text text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_university_keys(p_text text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_university_keys(p_text text) TO service_role;
 
 --
 -- Name: FUNCTION ats_whatsapp_screening_questions_immutable_key(); Type: ACL; Schema: public; Owner: postgres
@@ -114203,6 +114626,13 @@ REVOKE ALL ON FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) 
 GRANT ALL ON FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) TO service_role;
 
 --
+-- Name: FUNCTION phx_same_shop_codes(p_pairs text[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_same_shop_codes(p_pairs text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_same_shop_codes(p_pairs text[]) TO service_role;
+
+--
 -- Name: FUNCTION phx_satoslim_ad_compare(p_accounts text[]); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -114292,6 +114722,13 @@ GRANT ALL ON FUNCTION public.phx_seat_start_follows_hire_date() TO service_role;
 
 REVOKE ALL ON FUNCTION public.phx_sent_in_app_delivery_categories() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_sent_in_app_delivery_categories() TO service_role;
+
+--
+-- Name: FUNCTION phx_shop_name_key(p_name text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_shop_name_key(p_name text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_shop_name_key(p_name text) TO service_role;
 
 --
 -- Name: FUNCTION phx_sos_distinct_distributors(p_lines text[], p_regions text[]); Type: ACL; Schema: public; Owner: postgres
