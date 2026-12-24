@@ -24,6 +24,8 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   "fuel_price_changed",
   // Built for him on 24 Dec 2026: a current employee whose mailbox is gone from Turbify.
   "employee_mailbox_missing",
+  // Built for him on 24 Dec 2026: the leavers' mailboxes that are due for deletion.
+  "mailboxes_due_for_deletion",
   "tablet_fleet_watch",
   "whatsapp_handset_echoes_off",
   "whatsapp_handset_open_reminder",

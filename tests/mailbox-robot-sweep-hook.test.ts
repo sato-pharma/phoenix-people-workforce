@@ -33,12 +33,11 @@ function runResult(overrides: Partial<RobotRunResult> = {}): RobotRunResult {
     enabled: true,
     considered: 0,
     resetDue: 0,
-    deleteDue: 0,
+    dueForDeletion: 0,
     deferred: 0,
     awaitingGrace: 0,
     reset: 0,
     nothingToReset: 0,
-    deleted: 0,
     refused: 0,
     failed: 0,
     outcomes: [],
@@ -51,9 +50,6 @@ type SeenOptions = { enabled: boolean; dryRun: boolean; driver?: TurbifyConsoleD
 const neverDriver: TurbifyConsoleDriver = {
   async signIn() {},
   async resetPassword() {
-    return "done";
-  },
-  async deleteMailbox() {
     return "done";
   },
   async close() {},

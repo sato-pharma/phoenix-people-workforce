@@ -206,6 +206,13 @@ export function runPortalGodmodeChromeTests() {
   assert.equal(initialsFor("Snagik Mai Said Khalifa"), "SK");
   assert.equal(initialsFor("dev.preview"), "D");
   assert.equal(initialsFor("   "), "?");
+  // The identity banner hands its photo box "First M. Last". The box took the first TWO words, so it read
+  // the middle initial while the top bar beside it read the last name (24 Dec 2026).
+  assert.equal(initialsFor("Sara M. Wells"), "SW", "the banner's short name gives the same letters as the full one");
+  assert.equal(initialsFor("Sara Mohamed Wells"), "SW");
+  const portrait = stripComments(readFileSync("src/components/phoenix-signature-card/EmployeePortrait.tsx", "utf8"));
+  assert.match(portrait, /import \{ initialsFor \} from "@\/lib\/employee-portal\/portal-chrome"/, "the photo box and the top bar share one initials rule");
+  assert.doesNotMatch(portrait, /function initialsFor/, "never a second copy of the rule in the photo box");
   // Cairo is UTC+3 in September: 22:06 UTC on the 28th is 01:06 on the 29th in Cairo.
   assert.equal(cairoHour(new Date("2026-09-28T22:06:00Z")), 1);
   assert.equal(cairoHour(new Date("2026-09-29T06:00:00Z")), 9);

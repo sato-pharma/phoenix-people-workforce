@@ -873,7 +873,7 @@ function EmployeePortalGreeting({ firstName }: { firstName: string }) {
 
   if (!online) {
     return (
-      <p className="flex items-center gap-1 text-phx-xs font-black uppercase tracking-[0.14em] text-red-600 sm:text-phx-xs" role="status">
+      <p className="flex items-center gap-1 text-phx-xs font-black uppercase leading-tight tracking-[0.04em] text-red-600 sm:tracking-[0.14em]" data-offline="" role="status">
         <WifiOff className="h-3 w-3 shrink-0" />
         {/* 🔴 Never "nothing will save" above "Saved on this phone": the press on staging showed the two together, and a rep who reads this line may not press at all. */}
         {visitsCanBeHeld ? "Offline — only visits will save" : "Offline — nothing will save"}
@@ -1063,6 +1063,9 @@ function EmployeePortalInbox({ mailboxConnected }: { mailboxConnected: boolean }
  * already offers, surfaced as one tap so a field user never needs the keyboard to start them. Each
  * action is gated by the same visibility flag its sidebar row is, so this can never offer something
  * the person cannot do. Renders nothing when the viewer has no action at all.
+ *
+ * From `sm` up only (24 Dec 2026). A phone already has this exact list on the floating button above its
+ * bottom bar, so it showed two orange "+" at once, and this one took the 44px the role label needed.
  */
 function PortalQuickActions({
   onNavigate,
@@ -1083,7 +1086,7 @@ function PortalQuickActions({
   if (actions.length === 0) return null;
 
   return (
-    <div className="relative shrink-0" ref={ref}>
+    <div className="relative hidden shrink-0 sm:block" ref={ref}>
       <button
         aria-expanded={open}
         aria-haspopup="menu"
@@ -1637,9 +1640,10 @@ export function EmployeePortalTopNav({
               title ever arrives it must WRAP (hence `leading-tight`, which keeps two lines inside the
               56px bar), never clip. */}
           <div className="flex min-w-0 flex-1 items-center md:flex-none">
-            <div className="min-w-0">
+            {/* Offline on a phone the warning takes the bar's whole height, so the role steps aside for it. */}
+            <div className="group/identity min-w-0">
               <EmployeePortalGreeting firstName={firstName} />
-              <p className="text-phx-sm font-bold leading-tight text-slate-500 sm:text-phx-xs">{data.employee.roleLabel}</p>
+              <p className="text-phx-sm font-bold leading-tight text-slate-500 max-sm:group-has-[[data-offline]]/identity:hidden sm:text-phx-xs">{data.employee.roleLabel}</p>
             </div>
           </div>
 
