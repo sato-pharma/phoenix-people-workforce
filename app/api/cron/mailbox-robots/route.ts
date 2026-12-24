@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { describeThrown } from "@/lib/error-monitor/describe-thrown";
 import { answerNowThenFinish } from "@/lib/http/answer-now";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
-import { runRobotSweepPass } from "@/lib/mailbox-offboarding/robot/sweep-hook";
+import { resolveRobotSweepConfig, runRobotSweepPass } from "@/lib/mailbox-offboarding/robot/sweep-hook";
+import { createTurbifyConsoleDriver } from "@/lib/mailbox-offboarding/robot/turbify-console";
 import { defaultJoinerSweepDeps } from "@/lib/new-hire-mailbox/robot/sweep-deps";
 import { mailboxRobotsRunFailure } from "@/lib/new-hire-mailbox/robot/robots-run-verdict";
 import { runJoinerSweepPass } from "@/lib/new-hire-mailbox/robot/sweep-hook";
@@ -13,6 +14,7 @@ import { claimJobLease, newJobLeaseHolderId, type JobLeaseRpcClient } from "@/li
 import { refuseUnlessRobot } from "@/lib/platform/worker-only-route";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { runMailboxWatchPass, shareConsoleSession } from "@/lib/turbify/mailbox-watch-pass";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,6 +45,10 @@ const LEASE_TTL_SECONDS = 3600;
  * failed a mailbox turns it red (`mailboxRobotsRunFailure`). The sweep-hook files' "must not turn
  * that switch red" is about the LEAVER SWEEP's switch; this heartbeat belongs to the robots alone.
  *
+ * Between them, on one shared sign-in, the mailbox watch reads the whole mailbox list and
+ * posts it to the website, which tells the Super Admin about a current employee who has none (24 Dec
+ * 2026). It only reads, so it runs live even while that robot is on a dry run.
+ *
  * The heartbeat `phoenix-mailbox-robots` has been declared in JOB_SCHEDULES since 14 Nov 2026, the
  * change that armed this job. It was left out until then on purpose: a declared job that cannot
  * report is paged as stranded, and this one could not report before the service existed.
@@ -69,18 +75,18 @@ async function runRobots(): Promise<Response> {
       return NextResponse.json({ ran: false, reason: "held_elsewhere", success: true });
     }
     try {
-      const robot = await runRobotSweepPass();
+      const { robot, watch } = await runOnOneSignIn();
       const joiner = await runJoinerSweepPass(defaultJoinerSweepDeps());
       // 🔴 THE PASSES NEVER THROW, SO THEIR REPORTS ARE THE ONLY PLACE A FAILURE SHOWS. Until 4 Dec
       // 2026 this pinged "success" unconditionally, and the heartbeat read green on all 23 mornings
       // the new-hire robot could not sign in to Turbify (robots-run-verdict.ts).
-      const failure = mailboxRobotsRunFailure(robot, joiner);
+      const failure = mailboxRobotsRunFailure(robot, joiner, watch);
       if (failure) {
         await pingDeadMansSwitch(JOB_SLUG, "fail", failure);
-        return NextResponse.json({ failure, joiner, ran: true, robot, success: false });
+        return NextResponse.json({ failure, joiner, ran: true, robot, success: false, watch });
       }
       await pingDeadMansSwitch(JOB_SLUG, "success");
-      return NextResponse.json({ joiner, ran: true, robot, success: true });
+      return NextResponse.json({ joiner, ran: true, robot, success: true, watch });
     } finally {
       // Released by re-claiming for one second, so the next run is never held back by an hour-long
       // lease this finished run no longer needs. Best-effort: an unreleased lease simply expires.
@@ -94,5 +100,17 @@ async function runRobots(): Promise<Response> {
     });
     const message = clientSafeErrorMessage(error, "The mailbox robots could not be run.");
     return NextResponse.json({ error: "mailbox_robots_failed", message }, { status: 500 });
+  }
+}
+
+/** The leavers' robot, then the watch. The browser is closed before the new-hire robot opens its own. */
+async function runOnOneSignIn() {
+  const session = shareConsoleSession(createTurbifyConsoleDriver);
+  try {
+    const robot = await runRobotSweepPass({ createDriver: session.borrow });
+    const watch = await runMailboxWatchPass({ enabled: resolveRobotSweepConfig().enabled, openConsole: session.borrow });
+    return { robot, watch };
+  } finally {
+    await session.end();
   }
 }
