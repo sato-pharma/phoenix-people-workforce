@@ -19,4 +19,7 @@ export function runPagedListTests() {
   );
   assert.equal(pageToShow({ belongsTo: "pending|", page: 2 }, "ready|", 120, 50), 0, "another filter opens at page 1");
   assert.equal(pageToShow({ belongsTo: rows, page: 0 }, [], 0, 50), 0, "an empty list has one page");
+  assert.equal(pageToShow({ belongsTo: "all", page: 0 }, "cns", 86, 10, 43), 4, "a link that names one rep opens on that rep's page");
+  assert.equal(pageToShow({ belongsTo: "all", page: 0 }, "cns", 86, 10, -1), 0, "a rep who is not on this list opens it at page 1");
+  assert.equal(pageToShow({ belongsTo: "cns", page: 6 }, "cns", 86, 10, 43), 6, "and the reader can still turn away from it");
 }

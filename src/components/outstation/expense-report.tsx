@@ -1646,7 +1646,7 @@ export function ExpenseReport({
                       ))}
                       <th className="border-b border-phx-line bg-phx-paper px-3 py-3 text-left align-top font-semibold">
                         HR Decision
-                        <span className="mt-1 block text-phx-sm font-medium normal-case tracking-normal text-text-secondary">
+                        <span className="mt-1 block text-phx-sm font-medium normal-case tracking-normal text-slate-300">
                           Approve · adjust amount · add reason
                         </span>
                       </th>

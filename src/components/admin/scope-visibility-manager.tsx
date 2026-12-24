@@ -318,7 +318,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
           </div>
           <select
             aria-label="Filter by line"
-            className={phxSelectClassName}
+            className={cn(phxSelectClassName, "sm:w-auto")}
             onChange={(e) => setFilterLine(e.target.value)}
             value={filterLine}
           >
@@ -331,7 +331,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
           </select>
           <select
             aria-label="Filter by role"
-            className={phxSelectClassName}
+            className={cn(phxSelectClassName, "sm:w-auto")}
             onChange={(e) => setFilterRole(e.target.value)}
             value={filterRole}
           >

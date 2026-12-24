@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { periodProseLabel } from "@/lib/sales/periods";
+import { cn } from "@/lib/utils";
 
 /**
  * Finance's sales-month control.
@@ -85,7 +86,7 @@ export function DirectOrderSalesMonthControl({
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="month"
-              className={phxFieldClassName}
+              className={cn(phxFieldClassName, "sm:w-44")}
               value={value}
               onChange={(event) => setValue(event.target.value)}
               disabled={busy}

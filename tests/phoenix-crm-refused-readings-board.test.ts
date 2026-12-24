@@ -301,10 +301,15 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
     assert.ok(code.includes("readsMockAnswer(viewer)"), "the mock-location line is drawn only on the strength of the service's own predicate");
     assert.doesNotMatch(code, /<(?:button|form|input)\b|onClick|fetch\(|"use server"/, "nothing on this page acts");
 
-    assert.equal((code.match(/table-fixed/g) ?? []).length, 2, "both tables are fixed-layout");
+    // The latest refusals come 20 at a time through the shared list, whose own table is the fixed one.
+    assert.equal((code.match(/table-fixed/g) ?? []).length, 1, "the reps' table is fixed-layout");
+    assert.match(code, /<PagedRows[\s\S]*?rows=\{board\.latest\.map\(/, "every latest refusal goes to the paged list");
+    const list = stripComments(read("src/components/ui/paged-rows.tsx"));
+    assert.match(list, /hidden lg:block">\s*<table className="w-full table-fixed/, "the paged list's own table is fixed too, and hidden on a phone");
+    assert.match(list, /lg:hidden">\s*\{shown\.rows\.map/, "with its phone cards beside it");
     assert.equal((code.match(/<colgroup>/g) ?? []).length, 2, "each with its colgroup");
-    assert.equal((code.match(/hidden lg:block/g) ?? []).length, 2, "each desktop table is hidden on a phone");
-    assert.equal((code.match(/lg:hidden/g) ?? []).length, 2, "and each has its phone cards beside it");
+    assert.equal((code.match(/hidden lg:block/g) ?? []).length, 1, "the reps' table is hidden on a phone");
+    assert.equal((code.match(/lg:hidden/g) ?? []).length, 1, "and has its phone cards beside it");
     assert.doesNotMatch(code, /overflow-x|min-w-\[|rounded/, "no horizontal scroll, no fixed floor, and square edges");
     assert.equal((code.match(/<Readings entry=\{entry\} showMock=\{showMock\} \/>/g) ?? []).length, 2, "the refusal's facts come from one component, so the table and the card cannot print different ones");
     assert.equal((code.match(/<RepSummary entry=\{entry\} \/>/g) ?? []).length, 2, "and so does a rep's line");

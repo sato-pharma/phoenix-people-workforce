@@ -1160,7 +1160,7 @@ function SummaryTable({ context, rows }: { context: ViewContext; rows: KpiRepRow
               still a ranking on something real. */}
           <th className={TH} scope="col">
             Overall
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
               Average of 4
             </span>
           </th>
@@ -1933,7 +1933,7 @@ function CoverageTable({
               board ranks anybody on. A sort control on it would imply otherwise. */}
           <th className={TH} scope="col">
             Off plan
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
               Not on the list
             </span>
           </th>
@@ -2071,7 +2071,7 @@ function FrequencyTable({
           {phoenix ? (
             <th className={TH} scope="col">
               Ungraded
-              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
+              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
                 Left out
               </span>
             </th>
@@ -3077,7 +3077,7 @@ function CallRateSessionTable({
           />
           <th className={TH} scope="col">
             Calls
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
               {phoenix ? "Visits made" : "Verified"}
             </span>
           </th>
@@ -3090,13 +3090,13 @@ function CallRateSessionTable({
           />
           <th className={TH} scope="col">
             Score
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
               Of target
             </span>
           </th>
           <th className={TH} scope="col">
             Short
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
               Calls owed
             </span>
           </th>

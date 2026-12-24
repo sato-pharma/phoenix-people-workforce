@@ -37,6 +37,15 @@ import { periodProseLabel } from "@/lib/sales/periods";
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 
 /**
+ * "11/2026" read as "November 2026". Only here: the payroll reconciliation check parses the stored label
+ * (src/lib/reconciliation/checks/payroll.ts), so the label itself keeps its shape.
+ */
+function payrollMonthWords(label: string): string {
+  const match = /^(\d{1,2})\/(\d{4})$/.exec(label);
+  return match ? periodProseLabel(`${match[2]}-${match[1].padStart(2, "0")}`) : label;
+}
+
+/**
  * The identity band's data. Back, and it is the ORIGINAL band, not the thin strip.
  *
  * THE HISTORY, because four instructions now sit on this one block and a session holding any
@@ -675,7 +684,7 @@ export function CeoCommandCenter({
             icon={<BarChart3 className="h-3.5 w-3.5" />}
             label="Lines"
             value={workforceWasRead ? n(headcount.uniqueLines) : "—"}
-            sub="Lookup-backed count"
+            sub="Lines with an active employee"
           />}
           {/* NOT the region count: regions cannot be filtered to his lines (see
               applySfeSalesLineScope), so that tile would read a flat "0" and assert nobody is
@@ -696,7 +705,7 @@ export function CeoCommandCenter({
             icon={<Wallet className="h-3.5 w-3.5" />}
             label="Net payroll"
             value={egp(payroll.net)}
-            sub={payroll.batchLabel}
+            sub={payrollMonthWords(payroll.batchLabel)}
             tone={payroll.available ? "slate" : "amber"}
           /> : null}
           {!isSfe ? <MetricTile

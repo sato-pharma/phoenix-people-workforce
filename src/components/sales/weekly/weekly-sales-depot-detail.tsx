@@ -1048,7 +1048,7 @@ function GroupTable({
               <th className={TH_NUM}>Avg weekly sales</th>
               <th className={TH_NUM}>
                 <span className="block">Units</span>
-                <span className="block break-words font-bold normal-case tracking-normal text-slate-500">{units.productName}</span>
+                <span className="block break-words font-bold normal-case tracking-normal text-slate-300">{units.productName}</span>
               </th>
               <th className={TH}>Products</th>
             </tr>

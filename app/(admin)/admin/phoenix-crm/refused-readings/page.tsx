@@ -4,6 +4,7 @@ import { CheckCircle2, MapPinOff, Users } from "lucide-react";
 import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
 import { CrmPhotoThumb } from "@/components/phoenix-crm/photo";
 import { TryLocationsMap } from "@/components/admin/refused-try-map";
+import { PagedRows } from "@/components/ui/paged-rows";
 import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import {
@@ -248,80 +249,80 @@ export default async function PhoenixCrmRefusedReadingsPage() {
           title="Latest refusals"
           description="Newest first. A retry resends the same photo, so several refusals in a row with the same photo reading mean the photo itself could not improve. Tap a photo to open it. Each try with a position carries a small map: where the phone was beside the customer's saved place, with the distance between them."
         >
-          {/* Desktop: the full table. `table-fixed` with a colgroup, never a min-width in a scroller. */}
-          <div className="hidden lg:block">
-            <table className="w-full table-fixed border-collapse">
-              <colgroup>
-                <col className="w-[12%]" />
-                <col className="w-[18%]" />
-                <col className="w-[11%]" />
-                <col className="w-[43%]" />
-                <col className="w-[16%]" />
-              </colgroup>
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                  <th className="px-5 py-3">When</th>
-                  <th className="px-5 py-3">Rep and customer</th>
-                  <th className="px-3 py-3">Photo</th>
-                  <th className="px-5 py-3">What happened</th>
-                  <th className="px-5 py-3">After that</th>
-                </tr>
-              </thead>
-              <tbody>
-                {board.latest.map((entry) => (
-                  <tr key={entry.id} className="border-b border-slate-100 align-top even:bg-slate-50/60">
-                    <td className="px-5 py-4 text-sm text-slate-700">
-                      <div className="font-semibold text-slate-900">{cairo(entry.refusedAt)}</div>
-                      <div className="text-xs text-slate-500">{refusedSubjectLabel(entry.subjectKind)}</div>
-                    </td>
-                    <td className="px-5 py-4 text-sm">
-                      <div className="font-semibold text-slate-900">{entry.repName}</div>
-                      <div className="text-slate-700">{entry.customerName ?? "—"}</div>
-                    </td>
-                    <td className="px-3 py-4">
-                      <SentPhoto entry={entry} size="h-16 w-16" />
-                    </td>
-                    <td className="px-5 py-4">
-                      <Readings entry={entry} showMock={showMock} />
-                      <div className="mt-3">
-                        <TryLocations entry={entry} />
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <Outcome outcome={entry.outcome} />
-                    </td>
+          <PagedRows
+            belongsTo="latest"
+            head={
+              <>
+                <colgroup>
+                  <col className="w-[12%]" />
+                  <col className="w-[18%]" />
+                  <col className="w-[11%]" />
+                  <col className="w-[43%]" />
+                  <col className="w-[16%]" />
+                </colgroup>
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
+                    <th className="px-5 py-3">When</th>
+                    <th className="px-5 py-3">Rep and customer</th>
+                    <th className="px-3 py-3">Photo</th>
+                    <th className="px-5 py-3">What happened</th>
+                    <th className="px-5 py-3">After that</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile: the same refusals as cards. */}
-          <div className="space-y-3 px-5 py-4 lg:hidden sm:px-6">
-            {board.latest.map((entry) => (
-              <div key={entry.id} className="border border-slate-200 bg-white p-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <span className="text-sm font-bold text-slate-900">{entry.repName}</span>
-                  <span className="text-xs text-slate-500">{cairo(entry.refusedAt)}</span>
-                </div>
-                <p className="mt-1 text-sm text-slate-700">
-                  {entry.customerName ?? "No customer chosen yet"} · {refusedSubjectLabel(entry.subjectKind).toLowerCase()}
-                </p>
-                <div className="mt-3">
-                  <Readings entry={entry} showMock={showMock} />
-                </div>
-                <div className="mt-3">
-                  <SentPhoto entry={entry} size="h-20 w-20" />
-                </div>
-                <div className="mt-3">
-                  <TryLocations entry={entry} />
-                </div>
-                <div className="mt-3 border-t border-slate-100 pt-3">
-                  <Outcome outcome={entry.outcome} />
-                </div>
-              </div>
-            ))}
-          </div>
+                </thead>
+              </>
+            }
+            pageSize={20}
+            rows={board.latest.map((entry) => ({
+              card: (
+                <>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <span className="text-sm font-bold text-slate-900">{entry.repName}</span>
+                    <span className="text-xs text-slate-500">{cairo(entry.refusedAt)}</span>
+                  </div>
+                  <p className="mt-1 text-sm text-slate-700">
+                    {entry.customerName ?? "No customer chosen yet"} · {refusedSubjectLabel(entry.subjectKind).toLowerCase()}
+                  </p>
+                  <div className="mt-3">
+                    <Readings entry={entry} showMock={showMock} />
+                  </div>
+                  <div className="mt-3">
+                    <SentPhoto entry={entry} size="h-20 w-20" />
+                  </div>
+                  <div className="mt-3">
+                    <TryLocations entry={entry} />
+                  </div>
+                  <div className="mt-3 border-t border-slate-100 pt-3">
+                    <Outcome outcome={entry.outcome} />
+                  </div>
+                </>
+              ),
+              cells: (
+                <>
+                  <td className="px-5 py-4 text-sm text-slate-700">
+                    <div className="font-semibold text-slate-900">{cairo(entry.refusedAt)}</div>
+                    <div className="text-xs text-slate-500">{refusedSubjectLabel(entry.subjectKind)}</div>
+                  </td>
+                  <td className="px-5 py-4 text-sm">
+                    <div className="font-semibold text-slate-900">{entry.repName}</div>
+                    <div className="text-slate-700">{entry.customerName ?? "—"}</div>
+                  </td>
+                  <td className="px-3 py-4">
+                    <SentPhoto entry={entry} size="h-16 w-16" />
+                  </td>
+                  <td className="px-5 py-4">
+                    <Readings entry={entry} showMock={showMock} />
+                    <div className="mt-3">
+                      <TryLocations entry={entry} />
+                    </div>
+                  </td>
+                  <td className="px-5 py-4">
+                    <Outcome outcome={entry.outcome} />
+                  </td>
+                </>
+              ),
+              key: entry.id,
+            }))}
+          />
         </AdminTableShell>
       ) : null}
     </div>

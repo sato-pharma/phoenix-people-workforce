@@ -284,7 +284,7 @@ export function CustomerPharmacyMappingWorkspace() {
             value={bucketFilter}
             onChange={(event) => setBucketFilter(event.target.value as BucketFilter)}
             aria-label="Filter by readiness bucket"
-            className={phxSelectClassName}
+            className={cn(phxSelectClassName, "sm:w-auto")}
           >
             <option value="all">All readiness</option>
             <option value="ready">Ready</option>
@@ -295,7 +295,7 @@ export function CustomerPharmacyMappingWorkspace() {
             value={typeFilter}
             onChange={(event) => setTypeFilter(event.target.value as TypeFilter)}
             aria-label="Filter by customer type"
-            className={phxSelectClassName}
+            className={cn(phxSelectClassName, "sm:w-auto")}
           >
             <option value="all">All types</option>
             {CUSTOMER_TYPES.map((type) => (
@@ -308,7 +308,7 @@ export function CustomerPharmacyMappingWorkspace() {
             value={linkFlagFilter}
             onChange={(event) => setLinkFlagFilter(event.target.value as LinkFlagFilter)}
             aria-label="Filter by link flags"
-            className={phxSelectClassName}
+            className={cn(phxSelectClassName, "sm:w-auto")}
           >
             <option value="all">All links</option>
             <option value="inferred">Inferred historical links</option>

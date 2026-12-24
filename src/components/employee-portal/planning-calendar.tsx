@@ -28,7 +28,9 @@ import {
   type PlanningCalendarPlanItem,
   type PlanningCalendarWorkspace,
 } from "@/lib/weekly-planning/calendar";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
@@ -633,7 +635,7 @@ export function PlanningCalendar({
 
       <section className="space-y-5">
         {viewMode === "list" ? (
-          <PlanningCalendarAgenda agendaDays={agendaDays} onSelectDate={setSelectedDate} />
+          <PlanningCalendarAgenda agendaDays={agendaDays} onSelectDate={setSelectedDate} selectedDate={selectedDate} />
         ) : viewMode === "week" ? (
           <div className="space-y-3">
             <div className={`flex flex-wrap items-center justify-between gap-2 rounded-sm border border-slate-200 bg-slate-50 px-4 py-2.5 ${adminSoftDepthClassName}`}>
@@ -784,13 +786,25 @@ export function PlanningCalendar({
   );
 }
 
+// Seven days at a time, opening on the ones around the chosen day: a whole month ran to 55,000 pixels
+// on a phone.
+const AGENDA_DAYS_SHOWN = 7;
+
 function PlanningCalendarAgenda({
   agendaDays,
   onSelectDate,
+  selectedDate,
 }: {
   agendaDays: { date: string; dayItems: PlanningCalendarItem[] }[];
   onSelectDate: (date: string) => void;
+  selectedDate: string;
 }) {
+  const [paged, markTop] = usePagedList(
+    agendaDays,
+    AGENDA_DAYS_SHOWN,
+    agendaDays[0]?.date.slice(0, 7) ?? "",
+    agendaDays.findIndex((day) => day.date >= selectedDate),
+  );
   if (agendaDays.length === 0) {
     return (
       <div className="overflow-hidden rounded-sm bg-white shadow-sm ring-1 ring-slate-200/60">
@@ -799,10 +813,11 @@ function PlanningCalendarAgenda({
     );
   }
   return (
-    <div className="space-y-3">
-      {agendaDays.map(({ date, dayItems }) => (
+    <div className="scroll-mt-28 space-y-3" ref={markTop}>
+      {paged.rows.map(({ date, dayItems }) => (
         <AgendaDayBlock date={date} dayItems={dayItems} key={date} onSelectDate={onSelectDate} />
       ))}
+      <PaginationControls {...paged.controls} />
     </div>
   );
 }
@@ -846,8 +861,8 @@ function AgendaDayBlock({
               return (
                 <div className="flex flex-wrap items-center gap-2 px-4 py-3" key={item.id}>
                   <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" />
-                  <span className="min-w-0 flex-1 break-words text-sm font-black text-slate-900">{item.title}</span>
-                  <span className="ml-auto inline-flex items-center whitespace-nowrap rounded-full bg-phx-ok-bg px-2 py-0.5 text-phx-sm font-black uppercase tracking-wide text-phx-ok">
+                  <span className="min-w-0 flex-1 basis-40 break-words text-sm font-black text-slate-900">{item.title}</span>
+                  <span className="ml-auto min-w-0 break-words rounded-full bg-phx-ok-bg px-2 py-0.5 text-phx-sm font-black uppercase tracking-wide text-phx-ok">
                     National vacation
                   </span>
                 </div>
@@ -862,8 +877,8 @@ function AgendaDayBlock({
                   <span
                     className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${employeeHueFor(dayHues, item.employeeHrId).dot}`}
                   />
-                  <span className="min-w-0 flex-1 break-words text-sm font-black text-slate-900">{item.title}</span>
-                  <span className="ml-auto inline-flex items-center whitespace-nowrap rounded-full bg-phx-paper px-2 py-0.5 text-phx-sm font-black uppercase tracking-wide text-phx-ink-soft">
+                  <span className="min-w-0 flex-1 basis-40 break-words text-sm font-black text-slate-900">{item.title}</span>
+                  <span className="ml-auto min-w-0 break-words rounded-full bg-phx-paper px-2 py-0.5 text-phx-sm font-black uppercase tracking-wide text-phx-ink-soft">
                     {planStatusLabels[item.status] ?? item.status}
                   </span>
                 </div>
@@ -871,7 +886,7 @@ function AgendaDayBlock({
                   <div className="mt-1.5 flex flex-wrap gap-1.5 pl-[18px]">
                     {meta.map((value, index) => (
                       <span
-                        className="inline-flex items-center whitespace-nowrap rounded-sm bg-slate-50 px-1.5 py-0.5 text-phx-xs font-semibold text-slate-600"
+                        className="min-w-0 break-words rounded-sm bg-slate-50 px-1.5 py-0.5 text-phx-xs font-semibold text-slate-600"
                         key={`${item.id}-meta-${index}`}
                       >
                         {value}

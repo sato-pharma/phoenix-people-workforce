@@ -37,6 +37,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { LoadingSpinner } from "@/components/ui/loading-state";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { formatDateOnly } from "@/lib/date-only";
 import { buildSeatHireHref } from "@/lib/employees/vacancy-hire-link";
 import { CSV_BOM, csvLine } from "@/lib/export/spreadsheet-safe";
@@ -194,10 +196,10 @@ function SelectFilter({
         onChange={(event) => onChange(event.target.value)}
         value={value}
       >
-        <option value="">All {label}s</option>
+        <option value="">{label === "Status" ? "All statuses" : `All ${label.toLowerCase()}s`}</option>
         {options.map((option) => (
           <option key={option} value={option}>
-            {option}
+            {label === "Status" ? humanizeCode(option) : option}
           </option>
         ))}
       </SearchableSelect>
@@ -321,6 +323,7 @@ export function VacanciesReport({
     report,
     statusFilter,
   ]);
+  const [paged, markTop] = usePagedList(filteredRows, 25);
 
   const filteredSummary = React.useMemo(() => {
     const openRows = filteredRows.filter((row) => row.status === "open");
@@ -620,6 +623,7 @@ export function VacanciesReport({
             {/* Nine columns at px-4 spend 288px on padding alone, so this never fitted a 375px
                 screen even with no declared minimum width — Region, Area, Manager, Source and
                 Status all sat past the right edge. Desktop keeps the table. */}
+            <div className="scroll-mt-28" ref={markTop} />
             <PortalResponsiveDataList
               empty={
                 <PortalEmptyState
@@ -628,7 +632,7 @@ export function VacanciesReport({
                 />
               }
               getKey={(row) => String(row.id)}
-              items={filteredRows}
+              items={paged.rows}
               renderCard={(row) => (
                 <PortalRecordCard
                   accent={row.status === "open" ? "amber" : "slate"}
@@ -683,7 +687,7 @@ export function VacanciesReport({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-phx-line">
-                      {filteredRows.map((row) => (
+                      {paged.rows.map((row) => (
                         <tr className="transition-colors hover:bg-phx-accent-soft/65" key={row.id}>
                           <td className="min-w-0 break-words px-3 py-3 align-top">
                             <p className="font-mono text-xs font-bold text-phx-ink">{vacancyLabel(row.vacancyCode)}</p>
@@ -726,6 +730,7 @@ export function VacanciesReport({
                 </div>
               )}
             />
+            <PaginationControls {...paged.controls} />
           </Card>
         </>
       ) : (

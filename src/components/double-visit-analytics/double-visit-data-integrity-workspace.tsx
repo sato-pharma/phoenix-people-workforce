@@ -250,7 +250,7 @@ export function DoubleVisitDataIntegrityWorkspace({ report }: { report: DoubleVi
             <select
               value={issueTypeFilter}
               onChange={(event) => setIssueTypeFilter(event.target.value as DoubleVisitIntegrityIssueType | typeof ALL)}
-              className={phxSelectClassName}
+              className={cn(phxSelectClassName, "sm:w-auto")}
             >
               <option value={ALL}>All issue types</option>
               {(Object.keys(ISSUE_TYPE_LABELS) as DoubleVisitIntegrityIssueType[]).map((type) => (

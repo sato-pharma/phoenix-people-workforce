@@ -5,6 +5,7 @@ import { MapPinned, Users, XCircle } from "lucide-react";
 import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
 import { PlaceRecheckActions } from "@/components/admin/place-recheck-actions";
 import { TryLocationsMap } from "@/components/admin/refused-try-map";
+import { PagedRows } from "@/components/ui/paged-rows";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
@@ -127,6 +128,27 @@ function Recheck({ entry }: { entry: PlaceToRecheckRow }) {
           <TryLocationsMap map={entry.map} savedPlace={entry.place} tryPoint={entry.candidate} />
         </div>
       ) : null}
+    </>
+  );
+}
+
+function HeldHead({ labels }: { labels: readonly [string, string, string] }) {
+  return (
+    <>
+      <colgroup>
+        <col className="w-[20%]" />
+        <col className="w-[52%]" />
+        <col className="w-[28%]" />
+      </colgroup>
+      <thead>
+        <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
+          {labels.map((label) => (
+            <th className="px-5 py-3" key={label}>
+              {label}
+            </th>
+          ))}
+        </tr>
+      </thead>
     </>
   );
 }
@@ -265,64 +287,49 @@ export default async function PhoenixCrmFarVisitHoldsPage({
           title={narrowed ? `Far visits kept · ${shown.length} of ${holds.length}` : `Far visits kept · ${holds.length}`}
           description={`${HOLD_SORT_LABELS[filter.sort]}. Each row's map shows where the rep stood beside the customer's saved place. Nothing here is decided.`}
         >
-          {/* Desktop: the full table. `table-fixed` with a colgroup, never a min-width in a scroller. */}
-          <div className="hidden lg:block">
-            <table className="w-full table-fixed border-collapse">
-              <colgroup>
-                <col className="w-[20%]" />
-                <col className="w-[52%]" />
-                <col className="w-[28%]" />
-              </colgroup>
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                  <th className="px-5 py-3">Rep and customer</th>
-                  <th className="px-5 py-3">What happened</th>
-                  <th className="px-5 py-3">Outcome</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((entry) => (
-                  <tr key={entry.visitId} className="border-b border-slate-100 align-top even:bg-slate-50/60">
-                    <td className="px-5 py-4 text-sm">
-                      <div className="font-semibold text-slate-900">{entry.repName}</div>
-                      <div className="text-slate-700">{entry.customerName}</div>
-                      <div className="text-xs text-slate-500">{entry.territory}</div>
-                      <div className="mt-1 text-xs text-slate-500">
-                        Visit of {cairoDay(entry.visitDate)} · held {cairo(entry.heldAt)}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <What entry={entry} />
-                    </td>
-                    <td className="px-5 py-4">
-                      <Outcome entry={entry} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile: the same visits as cards. */}
-          <div className="space-y-3 px-5 py-4 lg:hidden sm:px-6">
-            {shown.map((entry) => (
-              <div key={entry.visitId} className="border border-slate-200 bg-white p-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <span className="text-sm font-bold text-slate-900">{entry.repName}</span>
-                  <span className="text-xs text-slate-500">held {cairo(entry.heldAt)}</span>
-                </div>
-                <p className="mt-1 text-sm text-slate-700">
-                  {entry.customerName} · {entry.territory}
-                </p>
-                <div className="mt-3">
-                  <What entry={entry} />
-                </div>
-                <div className="mt-3 border-t border-slate-100 pt-3">
-                  <Outcome entry={entry} />
-                </div>
-              </div>
-            ))}
-          </div>
+          <PagedRows
+            belongsTo={JSON.stringify(filter)}
+            head={<HeldHead labels={["Rep and customer", "What happened", "Outcome"]} />}
+            pageSize={20}
+            rows={shown.map((entry) => ({
+              card: (
+                <>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <span className="text-sm font-bold text-slate-900">{entry.repName}</span>
+                    <span className="text-xs text-slate-500">held {cairo(entry.heldAt)}</span>
+                  </div>
+                  <p className="mt-1 text-sm text-slate-700">
+                    {entry.customerName} · {entry.territory}
+                  </p>
+                  <div className="mt-3">
+                    <What entry={entry} />
+                  </div>
+                  <div className="mt-3 border-t border-slate-100 pt-3">
+                    <Outcome entry={entry} />
+                  </div>
+                </>
+              ),
+              cells: (
+                <>
+                  <td className="px-5 py-4 text-sm">
+                    <div className="font-semibold text-slate-900">{entry.repName}</div>
+                    <div className="text-slate-700">{entry.customerName}</div>
+                    <div className="text-xs text-slate-500">{entry.territory}</div>
+                    <div className="mt-1 text-xs text-slate-500">
+                      Visit of {cairoDay(entry.visitDate)} · held {cairo(entry.heldAt)}
+                    </div>
+                  </td>
+                  <td className="px-5 py-4">
+                    <What entry={entry} />
+                  </td>
+                  <td className="px-5 py-4">
+                    <Outcome entry={entry} />
+                  </td>
+                </>
+              ),
+              key: entry.visitId,
+            }))}
+          />
         </AdminTableShell>
       ) : null}
 
@@ -336,56 +343,43 @@ export default async function PhoenixCrmFarVisitHoldsPage({
             title={`Places to re-check (${recheck.total})`}
             description={`A saved place whose own readings disagree, or that reps were refused at from one spot, or that was visited and never once inside its line, in the last ${RECHECK_LOOKBACK_DAYS} days. Nothing here is held or changed. Marker 1 is where the readings say the place may belong.${recheck.total > recheck.rows.length ? ` The first ${PLACES_TO_RECHECK_SHOWN} are shown, most refused first.` : ""}`}
           >
-            <div className="hidden lg:block">
-              <table className="w-full table-fixed border-collapse">
-                <colgroup>
-                  <col className="w-[20%]" />
-                  <col className="w-[52%]" />
-                  <col className="w-[28%]" />
-                </colgroup>
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                    <th className="px-5 py-3">Customer</th>
-                    <th className="px-5 py-3">What the readings show</th>
-                    <th className="px-5 py-3">Move</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recheck.rows.map((entry) => (
-                    <tr key={entry.placeId} className="border-b border-slate-100 align-top even:bg-slate-50/60">
-                      <td className="px-5 py-4 text-sm">
-                        <div className="font-semibold text-slate-900">{entry.customerName}</div>
-                        <div className="text-slate-700">{entry.repName ?? "No rep on this territory"}</div>
-                        <div className="text-xs text-slate-500">{entry.territory}</div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <Recheck entry={entry} />
-                      </td>
-                      <td className="px-5 py-4">
-                        <PlaceRecheckActions placeId={entry.placeId} seatId={entry.seatId} spot={entry.candidate} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="space-y-3 px-5 py-4 lg:hidden sm:px-6">
-              {recheck.rows.map((entry) => (
-                <div key={entry.placeId} className="border border-slate-200 bg-white p-4">
-                  <p className="text-sm font-bold text-slate-900">{entry.customerName}</p>
-                  <p className="mt-1 text-sm text-slate-700">
-                    {entry.repName ?? "No rep on this territory"} · {entry.territory}
-                  </p>
-                  <div className="mt-3">
-                    <Recheck entry={entry} />
-                  </div>
-                  <div className="mt-3 border-t border-slate-100 pt-3">
-                    <PlaceRecheckActions placeId={entry.placeId} seatId={entry.seatId} spot={entry.candidate} />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <PagedRows
+              belongsTo="recheck"
+              head={<HeldHead labels={["Customer", "What the readings show", "Move"]} />}
+              pageSize={20}
+              rows={recheck.rows.map((entry) => ({
+                card: (
+                  <>
+                    <p className="text-sm font-bold text-slate-900">{entry.customerName}</p>
+                    <p className="mt-1 text-sm text-slate-700">
+                      {entry.repName ?? "No rep on this territory"} · {entry.territory}
+                    </p>
+                    <div className="mt-3">
+                      <Recheck entry={entry} />
+                    </div>
+                    <div className="mt-3 border-t border-slate-100 pt-3">
+                      <PlaceRecheckActions placeId={entry.placeId} seatId={entry.seatId} spot={entry.candidate} />
+                    </div>
+                  </>
+                ),
+                cells: (
+                  <>
+                    <td className="px-5 py-4 text-sm">
+                      <div className="font-semibold text-slate-900">{entry.customerName}</div>
+                      <div className="text-slate-700">{entry.repName ?? "No rep on this territory"}</div>
+                      <div className="text-xs text-slate-500">{entry.territory}</div>
+                    </td>
+                    <td className="px-5 py-4">
+                      <Recheck entry={entry} />
+                    </td>
+                    <td className="px-5 py-4">
+                      <PlaceRecheckActions placeId={entry.placeId} seatId={entry.seatId} spot={entry.candidate} />
+                    </td>
+                  </>
+                ),
+                key: entry.placeId,
+              }))}
+            />
           </AdminTableShell>
         </div>
       )}

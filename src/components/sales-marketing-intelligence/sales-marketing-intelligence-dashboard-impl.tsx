@@ -65,6 +65,8 @@ import {
 } from "@/components/ui/form-tokens";
 import { roiMonthWords } from "@/lib/marketing-requests/roi-tracking-summary";
 import { chartLegendLabel } from "@/components/ui/chart-legend-label";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 
 const moneyFormatter = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 0,
@@ -447,6 +449,9 @@ function RoiComparisonRowCard({
   );
 }
 
+/** Rows of one report on screen at a time. The totals above and the exports read them all. */
+const REPORT_PAGE_SIZE = 25;
+
 function RoiComparisonTable({
   description,
   kind,
@@ -458,85 +463,89 @@ function RoiComparisonTable({
   rows: SalesMarketingRoiComparisonRow[];
   title: string;
 }) {
+  const [shown, markTop] = usePagedList(rows, REPORT_PAGE_SIZE);
   return (
-    <AdminTableShell description={description} title={title}>
-      <PortalResponsiveDataList
-        breakpoint="lg"
-        empty={<PortalEmptyState message="No ROI comparison rows for the current filters." title="No ROI comparison rows" />}
-        getKey={(row) => `${title}-${row.value}`}
-        items={rows}
-        renderCard={(row) => <RoiComparisonRowCard kind={kind} row={row} />}
-        renderTable={() => (
-          <PortalDesktopTable
-            breakpoint="lg"
-            className="text-phx-md"
-            cols={
-              kind === "product" ? (
-                <colgroup>
-                  <col className="w-[15%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[11%]" />
-                </colgroup>
-              ) : (
-                <colgroup>
-                  <col className="w-[18%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[11%]" />
-                </colgroup>
-              )
-            }
-          >
-            <thead className="bg-slate-50 text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">
-              <tr>
-                <th className="border-r border-slate-100 px-3 py-2.5">{kind === "product" ? "Product" : kind === "line" ? "Line" : "Segment"}</th>
-                {kind === "product" ? <th className="border-r border-slate-100 px-3 py-2.5">Line</th> : null}
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Requests</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Customers</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Pharmacies</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Cost</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Required</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Attributed sales</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Gap</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Coverage</th>
-                <th className="px-3 py-2.5 text-right">Behind / No data</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr className="border-t border-slate-100" key={`${title}-${row.value}`}>
-                  <td className="border-r border-slate-100 px-3 py-2.5 font-bold text-slate-900">{row.label}</td>
-                  {kind === "product" ? <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{row.line ?? "—"}</td> : null}
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.requestCount)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.customerCount)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.pharmacyCount)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{money(row.marketingCost)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-700">{money(row.requiredRoiValue)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-emerald-700">{money(row.actualSalesValue)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-amber-700">{money(row.coverageGap)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-slate-900">{percent(row.actualRoiCoverage)}</td>
-                  <td className="px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.behindRequests)} / {number(row.noDataRequests)}</td>
+    <div className="scroll-mt-28" ref={markTop}>
+      <AdminTableShell description={description} title={title}>
+        <PortalResponsiveDataList
+          breakpoint="lg"
+          empty={<PortalEmptyState message="No ROI comparison rows for the current filters." title="No ROI comparison rows" />}
+          getKey={(row) => `${title}-${row.value}`}
+          items={shown.rows}
+          renderCard={(row) => <RoiComparisonRowCard kind={kind} row={row} />}
+          renderTable={() => (
+            <PortalDesktopTable
+              breakpoint="lg"
+              className="text-phx-md"
+              cols={
+                kind === "product" ? (
+                  <colgroup>
+                    <col className="w-[15%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[7%]" />
+                    <col className="w-[7%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[11%]" />
+                  </colgroup>
+                ) : (
+                  <colgroup>
+                    <col className="w-[18%]" />
+                    <col className="w-[7%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[11%]" />
+                  </colgroup>
+                )
+              }
+            >
+              <thead className="bg-slate-50 text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">
+                <tr>
+                  <th className="border-r border-slate-100 px-3 py-2.5">{kind === "product" ? "Product" : kind === "line" ? "Line" : "Segment"}</th>
+                  {kind === "product" ? <th className="border-r border-slate-100 px-3 py-2.5">Line</th> : null}
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Requests</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Customers</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Pharmacies</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Cost</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Required</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Attributed sales</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Gap</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Coverage</th>
+                  <th className="px-3 py-2.5 text-right">Behind / No data</th>
                 </tr>
-              ))}
-            </tbody>
-          </PortalDesktopTable>
-        )}
-      />
-    </AdminTableShell>
+              </thead>
+              <tbody>
+                {shown.rows.map((row) => (
+                  <tr className="border-t border-slate-100" key={`${title}-${row.value}`}>
+                    <td className="border-r border-slate-100 px-3 py-2.5 font-bold text-slate-900">{row.label}</td>
+                    {kind === "product" ? <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{row.line ?? "—"}</td> : null}
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.requestCount)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.customerCount)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.pharmacyCount)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{money(row.marketingCost)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-700">{money(row.requiredRoiValue)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-emerald-700">{money(row.actualSalesValue)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-amber-700">{money(row.coverageGap)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-slate-900">{percent(row.actualRoiCoverage)}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.behindRequests)} / {number(row.noDataRequests)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </PortalDesktopTable>
+          )}
+        />
+        <PaginationControls {...shown.controls} />
+      </AdminTableShell>
+    </div>
   );
 }
 
@@ -573,87 +582,91 @@ function RequestRowCard({ row }: { row: SalesMarketingRequestRow }) {
 }
 
 function RequestReportTable({ rows }: { rows: SalesMarketingRequestRow[] }) {
+  const [shown, markTop] = usePagedList(rows, REPORT_PAGE_SIZE);
   return (
-    <AdminTableShell
-      description="Priority rows are sorted by no-data risk, coverage gap, and spend. Exact customer attribution is preferred before brick fallback."
-      title="Request ROI decision report"
-    >
-      <PortalResponsiveDataList
-        breakpoint="lg"
-        empty={<PortalEmptyState message="No approved paid requests for the current filters." title="No requests to report" />}
-        getKey={(row) => row.id}
-        items={rows}
-        renderCard={(row) => <RequestRowCard row={row} />}
-        renderTable={() => (
-          <PortalDesktopTable
-            breakpoint="lg"
-            className="text-phx-md"
-            cols={
-              <colgroup>
-                <col className="w-[20%]" />
-                <col className="w-[7%]" />
-                <col className="w-[8%]" />
-                <col className="w-[7%]" />
-                <col className="w-[7%]" />
-                <col className="w-[7%]" />
-                <col className="w-[7%]" />
-                <col className="w-[7%]" />
-                <col className="w-[7%]" />
-                <col className="w-[8%]" />
-                <col className="w-[8%]" />
-                <col className="w-[7%]" />
-              </colgroup>
-            }
-          >
-            <thead className="bg-slate-50 text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">
-              <tr>
-                <th className="border-r border-slate-100 px-3 py-2.5">Customer</th>
-                <th className="border-r border-slate-100 px-3 py-2.5">Line</th>
-                <th className="border-r border-slate-100 px-3 py-2.5">Pay date</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Cost</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Required</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Expected</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Attributed sales</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Gap</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Coverage</th>
-                <th className="border-r border-slate-100 px-3 py-2.5">Attribution</th>
-                <th className="border-r border-slate-100 px-3 py-2.5">Status</th>
-                <th className="px-3 py-2.5">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr className="border-t border-slate-100" key={row.id}>
-                  <td className="border-r border-slate-100 px-3 py-2.5">
-                    <p className="break-words font-bold text-slate-900">{row.customerName}</p>
-                    <p className="break-words font-mono text-phx-2xs font-semibold text-slate-400">
-                      {row.requestCode}
-                    </p>
-                  </td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{row.line ?? "—"}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{payDateLabel(row)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{money(row.estimatedCost)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-700">{money(row.requiredRoiValue)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{money(row.expectedRoiValue)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-emerald-700">{money(row.actualSalesValue)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-amber-700">{money(row.coverageGap)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-slate-900">{percent(row.actualRoiCoverage)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5">
-                    <AttributionBadge quality={row.attributionQuality} />
-                  </td>
-                  <td className="border-r border-slate-100 px-3 py-2.5">
-                    <RoiStatusBadge status={row.actualRoiStatus} />
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <ActionBadge action={row.recommendedAction} />
-                  </td>
+    <div className="scroll-mt-28" ref={markTop}>
+      <AdminTableShell
+        description="Priority rows are sorted by no-data risk, coverage gap, and spend. Exact customer attribution is preferred before brick fallback."
+        title="Request ROI decision report"
+      >
+        <PortalResponsiveDataList
+          breakpoint="lg"
+          empty={<PortalEmptyState message="No approved paid requests for the current filters." title="No requests to report" />}
+          getKey={(row) => row.id}
+          items={shown.rows}
+          renderCard={(row) => <RequestRowCard row={row} />}
+          renderTable={() => (
+            <PortalDesktopTable
+              breakpoint="lg"
+              className="text-phx-md"
+              cols={
+                <colgroup>
+                  <col className="w-[20%]" />
+                  <col className="w-[7%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[7%]" />
+                  <col className="w-[7%]" />
+                  <col className="w-[7%]" />
+                  <col className="w-[7%]" />
+                  <col className="w-[7%]" />
+                  <col className="w-[7%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[7%]" />
+                </colgroup>
+              }
+            >
+              <thead className="bg-slate-50 text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">
+                <tr>
+                  <th className="border-r border-slate-100 px-3 py-2.5">Customer</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5">Line</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5">Pay date</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Cost</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Required</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Expected</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Attributed sales</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Gap</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Coverage</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5">Attribution</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5">Status</th>
+                  <th className="px-3 py-2.5">Action</th>
                 </tr>
-              ))}
-            </tbody>
-          </PortalDesktopTable>
-        )}
-      />
-    </AdminTableShell>
+              </thead>
+              <tbody>
+                {shown.rows.map((row) => (
+                  <tr className="border-t border-slate-100" key={row.id}>
+                    <td className="border-r border-slate-100 px-3 py-2.5">
+                      <p className="break-words font-bold text-slate-900">{row.customerName}</p>
+                      <p className="break-words font-mono text-phx-2xs font-semibold text-slate-400">
+                        {row.requestCode}
+                      </p>
+                    </td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{row.line ?? "—"}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{payDateLabel(row)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{money(row.estimatedCost)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-700">{money(row.requiredRoiValue)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{money(row.expectedRoiValue)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-emerald-700">{money(row.actualSalesValue)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-amber-700">{money(row.coverageGap)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-slate-900">{percent(row.actualRoiCoverage)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5">
+                      <AttributionBadge quality={row.attributionQuality} />
+                    </td>
+                    <td className="border-r border-slate-100 px-3 py-2.5">
+                      <RoiStatusBadge status={row.actualRoiStatus} />
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <ActionBadge action={row.recommendedAction} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </PortalDesktopTable>
+          )}
+        />
+        <PaginationControls {...shown.controls} />
+      </AdminTableShell>
+    </div>
   );
 }
 
@@ -686,73 +699,77 @@ function CustomerImpactRowCard({ row }: { row: SalesMarketingCustomerImpactRow }
 }
 
 function CustomerImpactTable({ rows }: { rows: SalesMarketingCustomerImpactRow[] }) {
+  const [shown, markTop] = usePagedList(rows, REPORT_PAGE_SIZE);
   return (
-    <AdminTableShell
-      description="Customers and pharmacies ranked by ROI decision impact. Fallback rows remain visible so leadership can judge attribution trust."
-      title="Customer and pharmacy impact report"
-    >
-      <PortalResponsiveDataList
-        breakpoint="lg"
-        empty={<PortalEmptyState message="No customer impact rows for the current filters." title="No customer impact rows" />}
-        getKey={(row) => row.value}
-        items={rows}
-        renderCard={(row) => <CustomerImpactRowCard row={row} />}
-        renderTable={() => (
-          <PortalDesktopTable
-            breakpoint="lg"
-            className="text-phx-md"
-            cols={
-              <colgroup>
-                <col className="w-[15%]" />
-                <col className="w-[11%]" />
-                <col className="w-[10%]" />
-                <col className="w-[8%]" />
-                <col className="w-[8%]" />
-                <col className="w-[8%]" />
-                <col className="w-[8%]" />
-                <col className="w-[8%]" />
-                <col className="w-[8%]" />
-                <col className="w-[8%]" />
-                <col className="w-[8%]" />
-              </colgroup>
-            }
-          >
-            <thead className="bg-slate-50 text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">
-              <tr>
-                <th className="border-r border-slate-100 px-3 py-2.5">Customer / Pharmacy</th>
-                <th className="border-r border-slate-100 px-3 py-2.5">Distributor</th>
-                <th className="border-r border-slate-100 px-3 py-2.5">Region</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Requests</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Cost</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Required</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Attributed sales</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Gap</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Coverage</th>
-                <th className="border-r border-slate-100 px-3 py-2.5 text-right">Exact Rows</th>
-                <th className="px-3 py-2.5 text-right">Fallback Rows</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr className="border-t border-slate-100" key={row.value}>
-                  <td className="border-r border-slate-100 px-3 py-2.5 font-bold text-slate-900">{row.label}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{row.distributorName ?? "—"}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{row.regionName ?? "Unmapped pharmacy"}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.requestCount)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{money(row.marketingCost)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-700">{money(row.requiredRoiValue)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-emerald-700">{money(row.actualSalesValue)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-amber-700">{money(row.coverageGap)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-slate-900">{percent(row.actualRoiCoverage)}</td>
-                  <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-emerald-700">{number(row.exactSalesRows)}</td>
-                  <td className="px-3 py-2.5 text-right font-semibold text-amber-700">{number(row.fallbackSalesRows)}</td>
+    <div className="scroll-mt-28" ref={markTop}>
+      <AdminTableShell
+        description="Customers and pharmacies ranked by ROI decision impact. Fallback rows remain visible so leadership can judge attribution trust."
+        title="Customer and pharmacy impact report"
+      >
+        <PortalResponsiveDataList
+          breakpoint="lg"
+          empty={<PortalEmptyState message="No customer impact rows for the current filters." title="No customer impact rows" />}
+          getKey={(row) => row.value}
+          items={shown.rows}
+          renderCard={(row) => <CustomerImpactRowCard row={row} />}
+          renderTable={() => (
+            <PortalDesktopTable
+              breakpoint="lg"
+              className="text-phx-md"
+              cols={
+                <colgroup>
+                  <col className="w-[15%]" />
+                  <col className="w-[11%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[8%]" />
+                </colgroup>
+              }
+            >
+              <thead className="bg-slate-50 text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">
+                <tr>
+                  <th className="border-r border-slate-100 px-3 py-2.5">Customer / Pharmacy</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5">Distributor</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5">Region</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Requests</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Cost</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Required</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Attributed sales</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Gap</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Coverage</th>
+                  <th className="border-r border-slate-100 px-3 py-2.5 text-right">Exact Rows</th>
+                  <th className="px-3 py-2.5 text-right">Fallback Rows</th>
                 </tr>
-              ))}
-            </tbody>
-          </PortalDesktopTable>
-        )}
-      />
-    </AdminTableShell>
+              </thead>
+              <tbody>
+                {shown.rows.map((row) => (
+                  <tr className="border-t border-slate-100" key={row.value}>
+                    <td className="border-r border-slate-100 px-3 py-2.5 font-bold text-slate-900">{row.label}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{row.distributorName ?? "—"}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 font-semibold text-slate-600">{row.regionName ?? "Unmapped pharmacy"}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{number(row.requestCount)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-600">{money(row.marketingCost)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-slate-700">{money(row.requiredRoiValue)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-emerald-700">{money(row.actualSalesValue)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-amber-700">{money(row.coverageGap)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-black text-slate-900">{percent(row.actualRoiCoverage)}</td>
+                    <td className="border-r border-slate-100 px-3 py-2.5 text-right font-semibold text-emerald-700">{number(row.exactSalesRows)}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold text-amber-700">{number(row.fallbackSalesRows)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </PortalDesktopTable>
+          )}
+        />
+        <PaginationControls {...shown.controls} />
+      </AdminTableShell>
+    </div>
   );
 }
 

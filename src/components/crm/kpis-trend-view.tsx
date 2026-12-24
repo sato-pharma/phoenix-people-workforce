@@ -269,7 +269,7 @@ function RepMatrix({ metric, trend }: { metric: KpiTrendMetric; trend: KpiTrend 
             <tr>
               <th className={TH} scope="col">
                 Medical rep
-                <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
+                <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-300">
                   Line · area
                 </span>
               </th>

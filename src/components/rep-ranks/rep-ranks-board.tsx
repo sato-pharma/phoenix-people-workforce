@@ -2,8 +2,9 @@
 // and the `audience` differ: the admin twin passes rows that carry `metrics` and prints them; the
 // portal's rows never carry them at all (the server leaves the column out — read.ts).
 //
-// A server component with no client island: every control is a plain link, so nothing has to cross
-// the server/client boundary (the Early Birds table's own lesson, early-birds-rep-table.tsx).
+// A server component: every control is a plain link, so no handler has to cross the server/client
+// boundary (the Early Birds table's own lesson, early-birds-rep-table.tsx). The one client part is
+// `PagedCards`, which is handed cards already drawn here and turns their pages, ten at a time.
 //
 // Fits the screen at 375px and on a laptop (the fits-the-screen golden rule): phone cards come
 // first and the desktop table is `w-full table-fixed` with a colgroup, the thirteen pillars MERGED
@@ -13,6 +14,7 @@ import { Crown, FileDown, Medal, Trophy } from "lucide-react";
 
 import { rankChipClass, SectionHead, SectionMeta } from "@/components/employee-portal/portal-command-center";
 import { RankInsigniaBadge, RankInsigniaSprite, RankName, StarRow } from "@/components/rep-ranks/rank-insignia";
+import { PagedCards } from "@/components/ui/paged-rows";
 import { explainStanding, leverSentence } from "@/lib/rep-ranks/explain";
 import { rankIntegrityLine } from "@/lib/rep-ranks/integrity-line";
 import { promotionSentence, RANK_LADDER } from "@/lib/rep-ranks/ladder";
@@ -448,19 +450,24 @@ function BoardTable({
       {rows.length === 0 ? (
         <p className="bg-white px-5 py-6 text-sm text-slate-500">Nobody is on this board for the period chosen.</p>
       ) : (
-        <div className="grid gap-3 bg-slate-50 p-3 sm:p-4">
-          {rows.map((row) => (
-            <RepCard
-              certificateHref={certificatesForAll && row.ranked ? certificateHref(board, row.hrIdKey) : null}
-              context={context}
-              key={row.hrIdKey}
-              lineView={lineView}
-              open={row.hrIdKey === openRepKey}
-              row={row}
-              viewer={row.hrIdKey === viewerKey}
-            />
-          ))}
-        </div>
+        <PagedCards
+          belongsTo={rankHref(context, { rep: openRepKey })}
+          cards={rows.map((row) => ({
+            card: (
+              <RepCard
+                certificateHref={certificatesForAll && row.ranked ? certificateHref(board, row.hrIdKey) : null}
+                context={context}
+                lineView={lineView}
+                open={row.hrIdKey === openRepKey}
+                row={row}
+                viewer={row.hrIdKey === viewerKey}
+              />
+            ),
+            key: row.hrIdKey,
+          }))}
+          openOn={openRepKey}
+          pageSize={10}
+        />
       )}
     </div>
   );

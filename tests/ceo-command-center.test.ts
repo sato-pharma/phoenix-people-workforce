@@ -320,7 +320,7 @@ export function runCeoCommandCenterTests() {
   assert.match(ceoComponentSource, /const \{ attention, approvals, dataUnavailable, headcount, health, payroll, publishedSales, sos \} = data/);
   assert.match(ceoComponentSource, /Active employees/);
   assert.match(ceoComponentSource, /Total structure/);
-  assert.match(ceoComponentSource, /Lookup-backed count/);
+  assert.match(ceoComponentSource, /Lines with an active employee/);
   assert.match(
     ceoCommandCenterSource,
     /const plansPending = plansBadge\?\.available \? plansBadge\.count : null/,

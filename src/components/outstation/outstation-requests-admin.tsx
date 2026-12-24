@@ -42,6 +42,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
 import { Input } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import type { ExportColumn, ExportRow } from "@/lib/export/table-workbook";
 import { countOf, formatDateTimeValue, formatDateValue } from "@/lib/i18n/format";
 import { resolveCaptureTimeliness } from "@/lib/outstation/capture-timeliness";
@@ -750,6 +752,8 @@ export function OutstationRequestsAdmin({
       );
     });
   }, [eligibility, localRequests, month, role, search]);
+  // The filters name the list, not its rows: a decision reloads them and the reader stays on the page.
+  const [paged, markTop] = usePagedList(filtered, 25, `${eligibility}|${month}|${role}|${search}`);
 
   const exportColumns = useMemo<ExportColumn[]>(
     () => [
@@ -1195,6 +1199,7 @@ export function OutstationRequestsAdmin({
               </div>
             </div>
 
+            <div className="scroll-mt-28" ref={markTop}>
             {/* Below `md` the queue is a card list. The table is 1,240px wide with two sticky
                 columns, so on a phone the Actions column — View and Edit, the only things you can
                 actually DO here — sat permanently off the right edge behind a sideways scroll.
@@ -1206,7 +1211,7 @@ export function OutstationRequestsAdmin({
                   No requests match these filters.
                 </p>
               ) : (
-                filtered.map((request) => (
+                paged.rows.map((request) => (
                   <PortalRecordCard
                     accent={request.id === selectedRequest?.id ? "orange" : "slate"}
                     actions={
@@ -1293,7 +1298,7 @@ export function OutstationRequestsAdmin({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-phx-line bg-white">
-                  {filtered.map((request) => {
+                  {paged.rows.map((request) => {
                     const selected = request.id === selectedRequest?.id;
                     return (
                       <tr
@@ -1374,6 +1379,8 @@ export function OutstationRequestsAdmin({
                   })}
                 </tbody>
               </table>
+            </div>
+            <PaginationControls {...paged.controls} />
             </div>
         </Card>
       </div>

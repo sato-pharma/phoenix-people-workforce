@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { plural } from "@/lib/format/plural";
+import { cn } from "@/lib/utils";
 
 // CEO exception dashboard: exception-first table of active probation cases with filters, search,
 // and sorting. Risk is shown as colour + TEXT LABEL (accessibility). Each row links to the live
@@ -139,7 +140,7 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
           placeholder="Search employee, line, manager"
           className={`${phxFieldClassName} min-w-[220px] flex-1`}
         />
-        <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={phxSelectClassName}>
+        <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={cn(phxSelectClassName, "sm:w-auto")}>
           <option value="risk">Sort: Risk</option>
           <option value="daysRemaining">Sort: Days remaining</option>
           <option value="score">Sort: Score</option>

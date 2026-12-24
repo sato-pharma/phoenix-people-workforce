@@ -3658,6 +3658,7 @@ import { runRecruitmentReviewFixesTests } from "./recruitment-review-fixes.test.
 import { runWeeklyVanishedDepotSalesTests } from "./weekly-vanished-depot-sales.test.ts";
 import { runPagedListTests } from "./paged-list.test.ts";
 
+import { runPageNotFoundTests } from "./page-not-found.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -14259,6 +14260,7 @@ await runTest("Sales Upload suggests the brick a blocked pharmacy already has at
 await runTest("a pharmacy EGD Branch and EGD's own list share stays on one brick: a person's save in one list sets the other, by the whole name and one code, at a ruling's confidence with its history, and a machine's save never does", runEgdListsMatchTests);
 await runTest("an applicant's email address that cannot receive mail (24 Dec 2026, \"Build item 117\"): the careers form refuses it and names the likely right one, the WhatsApp bot asks for a working one and saves the answer, every doubt passes, nobody HR has closed or is writing to is asked, and only the part after the @ is looked up", runApplicantEmailTests);
 await runTest("a long list drawn a page at a time: Next leaves page 1 even when the rows arrive in a new array, a search, a sort or a filter opens at page 1, and a decision never lands on a blank page", runPagedListTests);
+await runTest("an address with no page answers in the app's own look, and never says why", runPageNotFoundTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

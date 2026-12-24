@@ -303,7 +303,7 @@ const selectClassName =
   phxSelectClassName;
 
 /** One page of the list. The whole pool on one screen was a page 185,000 pixels tall. */
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 50;
 
 export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
   const [query, setQuery] = React.useState("");
@@ -503,18 +503,20 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
         title="Find someone"
       >
         <div className="p-4">
-        <div className={cn(recruitmentToolbarClassName, "grid lg:grid-cols-[1.4fr_auto] lg:items-center")}>
-          <label className="relative block">
-            <span className="sr-only">Search the CV database</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-phx-ink-soft" />
-            <Input
-              className="pl-9"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search name, role, employer, university, area"
-              value={query}
-            />
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
+        {/* The search and the experience tray share a line; the seven choices are a grid under them. They used to sit in
+            an `auto` column beside the search: seven full-width selects took all of it and left the search box 40px. */}
+        <div className={cn(recruitmentToolbarClassName, "grid gap-3")}>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="relative block min-w-0 flex-1 basis-72">
+              <span className="sr-only">Search the CV database</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-phx-ink-soft" />
+              <Input
+                className="pl-9"
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search name, role, employer, university, area"
+                value={query}
+              />
+            </label>
             <div
               aria-label="Medical sales experience"
               className={cn("flex flex-wrap gap-1 border border-slate-200 bg-slate-100/80 p-1", adminRecessedDepthClassName)}
@@ -539,6 +541,8 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
                 </button>
               ))}
             </div>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             <label className="sr-only" htmlFor="cv-database-role">
               Role
             </label>
@@ -711,6 +715,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
               }
               title={emptyText(row.name)}
             >
+              {/* A phone card names only what the CV holds: a box for every fact it lacks doubled its height. */}
               <PortalRecordFields
                 fields={[
                   { label: "Current role", value: emptyText(row.currentJobTitle) },
@@ -724,7 +729,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
                   { label: "Governorate", value: emptyText(row.governorate) },
                   { label: "CV file", value: emptyText(row.cvFileName) },
                   ...row.screeningAnswers.map((entry) => ({ label: entry.label, value: entry.answer })),
-                ]}
+                ].filter((field) => field.value !== CV_LIBRARY_BLANK)}
               />
             </PortalRecordCard>
           )}

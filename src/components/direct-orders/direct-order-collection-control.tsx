@@ -233,7 +233,7 @@ export function DirectOrderCollectionControl({
                   <input
                     type="date"
                     aria-label="Date this payment was received"
-                    className={phxFieldClassName}
+                    className={cn(phxFieldClassName, "sm:w-44")}
                     value={paymentOn}
                     onChange={(event) => setPaymentOn(event.target.value)}
                     disabled={busy}
@@ -285,7 +285,7 @@ export function DirectOrderCollectionControl({
                   <input
                     type="date"
                     aria-label="Date the money was collected"
-                    className={phxFieldClassName}
+                    className={cn(phxFieldClassName, "sm:w-44")}
                     value={date}
                     onChange={(event) => setDate(event.target.value)}
                     disabled={busy}
