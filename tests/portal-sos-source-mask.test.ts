@@ -8,7 +8,9 @@ import {
   maskCodeKeyedDistributorMap,
   maskPortalSosDashboard,
 } from "../src/lib/sales/closing-source-mask.ts";
-import type { AccessContext } from "../src/lib/auth/permissions.ts";
+import { createAccessContext, type AccessContext } from "../src/lib/auth/permissions.ts";
+import { getPortalSosDashboard, toPortalSosScopeView } from "../src/lib/sales/portal-sos-dashboard.ts";
+import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 const ROOT = process.cwd();
 
@@ -16,7 +18,10 @@ function ctx(role: string, scope = "self"): Pick<AccessContext, "role" | "scope"
   return { role, scope } as Pick<AccessContext, "role" | "scope">;
 }
 
-/** A portal payload carrying El Qema in all three of its shapes. */
+/**
+ * A portal payload carrying El Qema in each of its structural shapes, as `getSosDashboard` builds them: a row's
+ * label is the distributor's stored NAME, a customer row's `distributor` too, and only the code says who it is.
+ */
 function payload() {
   return {
     summary: { totalValue: 1_000_000 },
@@ -30,10 +35,89 @@ function payload() {
       products: [{ code: "P1" }],
     },
     topCustomers: [
-      { code: "C1", name: "Pharmacy One", distributor: "QM", value: 50_000 },
-      { code: "C2", name: "Pharmacy Two", distributor: "IS-S", value: 40_000 },
+      { code: "C1", name: "Pharmacy One", distributorCode: "QM", distributor: "El Qema", value: 50_000 },
+      { code: "C2", name: "Pharmacy Two", distributorCode: "IS-S", distributor: "Ibn Sina", value: 40_000 },
     ],
   };
+}
+
+const LEADER = "QM";
+/** Made up, so nothing can pass by knowing the real name: the mask has only the code to go by. */
+const LEADER_NAME = "Unnamed Trading Co";
+const MONTHS = ["2026-05", "2026-06"];
+
+/** Pedia in two months: the masked distributor sells the most, and holds the largest customer. */
+function database(): StandIn {
+  const sold = (distributor_code: string, value: number) => ({
+    area_code: "CA1", distributor_code, official_line: "Pedia", product_code: "P1", product_name: "P1", region_code: "CA", units: 1, value,
+  });
+  const customer = (client_code: string, client_name: string, distributor_code: string, value: number) => ({
+    area_code: "CA1", client_code, client_name, distributor_code, region_code: "CA", units: 1, value,
+  });
+  return {
+    rpc: {
+      phx_exec_customers: () => [customer("C1", "Pharmacy One", LEADER, 500), customer("C2", "Pharmacy Two", "IS", 200)],
+      phx_exec_distributor_product: () => [sold(LEADER, 700), sold("IS", 300)],
+    },
+    tables: {
+      source_of_sales_areas: [{ active: true, area_code: "CA1", area_name: "Nasr City", region_code: "CA" }],
+      source_of_sales_distributors: [
+        { active: true, distributor_code: "IS", distributor_name: "Ibn Sina" },
+        { active: true, distributor_code: LEADER, distributor_name: LEADER_NAME },
+      ],
+      source_of_sales_import_batches: MONTHS.flatMap((period) =>
+        ["IS", LEADER].map((distributor_code) => ({ distributor_code, id: `${period}-${distributor_code}`, period, status: "validated" }))),
+      source_of_sales_products: [{ active: true, factory_price: 1, line: "Pedia", product_code: "P1", product_name: "P1" }],
+      source_of_sales_regions: [{ active: true, region_code: "CA", region_name: "Cairo" }],
+    },
+    unknownRpc: () => ({ body: [], status: 200 }),
+  };
+}
+
+/** Everything the portal route and page hand the browser. */
+async function browserReceives(role: "CEO" | "Super Admin") {
+  const viewer = createAccessContext({ hrId: "TEST-1", loginId: "TEST-1", role });
+  const { data, scope, comparison, uploadStatus } = await getPortalSosDashboard({ period: "2026-06" }, viewer);
+  return { data, scope: toPortalSosScopeView(scope), comparison, uploadStatus };
+}
+
+/** The real loader, end to end: a mask that is right on a fixture and wrong on the payload is how the name got out. */
+async function theRealPayloadNamesItToSuperAdminOnly() {
+  await withPostgrestStandIn(database(), async () => {
+    const shown = await browserReceives("Super Admin");
+    const masked = await browserReceives("CEO");
+
+    // It is really there to hide: leading, in the customers, the filter, the month before and the sentence.
+    assert.equal(shown.data.byDistributor[0].label, LEADER_NAME);
+    assert.equal(shown.data.topCustomers[0].distributor, LEADER_NAME, "a customer row carries the stored NAME");
+    assert.equal(shown.data.topCustomers[0].distributorCode, LEADER, "and the code beside it, which is what a rule keys on");
+    assert.ok(shown.data.filters.distributors.some((option) => option.code === LEADER));
+    assert.equal(shown.comparison?.prevValueByCode.distributor[LEADER], 700);
+    assert.ok(shown.data.insights.some((insight) => insight.text.startsWith(`${LEADER_NAME} leads distribution`)), "Super Admin still reads the name");
+
+    // 🔴 The whole answer, not a list of fields: a new field that carries it fails here.
+    const sent = JSON.stringify(masked);
+    assert.ok(!sent.includes(LEADER_NAME), "the name is nowhere in what a masked viewer's browser receives");
+    assert.ok(!sent.includes(`"${LEADER}"`), "nor is the code, as a value or as a key");
+    assert.deepEqual(masked.data.topCustomers.map((row) => row.name), ["Pharmacy Two"], "its customers go with it: a customer says whose book it is");
+
+    // No figure moves for anyone.
+    for (const field of ["summary", "trend", "channelMix", "byRegion", "byArea", "byProduct", "byLine", "customerTop10Share"] as const) {
+      assert.deepEqual(masked.data[field], shown.data[field], `${field} is the same for both`);
+    }
+    const figures = (rows: typeof shown.data.byDistributor) => rows.map(({ areas, products, regions, share, units, value }) => ({ areas, products, regions, share, units, value }));
+    assert.deepEqual(figures(masked.data.byDistributor), figures(shown.data.byDistributor));
+    assert.deepEqual(
+      masked.data.insights,
+      shown.data.insights.map((insight) => ({ ...insight, text: insight.text.replace(LEADER_NAME, MASKED_SOURCE_LABEL) })),
+      "every sentence keeps its figures and loses only the name",
+    );
+
+    // The admin and workbook fields that hold distributors are never part of a portal answer.
+    for (const { data } of [shown, masked]) {
+      assert.deepEqual([data.momComparison, data.yoyComparison, data.detailRows], [undefined, undefined, undefined]);
+    }
+  });
 }
 
 /**
@@ -48,10 +132,10 @@ function payload() {
  * production, `phx_sos_distinct_distributors` returns `QM` for Pedia, so the identity really was
  * reaching the one sales screen almost everybody can open.
  *
- * FOUR FIELDS CARRY IT and masking a subset is the same defect in a smaller place. Each rule below
- * is one of them.
+ * FIVE FIELDS CARRY IT and masking a subset is the same defect in a smaller place. Each rule below
+ * is one of them, and `theRealPayloadNamesItToSuperAdminOnly` reads the whole answer.
  */
-export function runPortalSosSourceMaskTests() {
+export async function runPortalSosSourceMaskTests() {
   const viewer = ctx("Medical Rep");
 
   // ── 1. the totals are UNTOUCHED — the owner's explicit constraint ─────────────────────────
@@ -79,9 +163,8 @@ export function runPortalSosSourceMaskTests() {
   );
   assert.deepEqual(masked.filters.products, [{ code: "P1" }], "other filters are untouched");
 
-  // ── 4. a customer row must not name its supplier ─────────────────────────────────────────
-  assert.equal(masked.topCustomers[0].distributor, MASKED_SOURCE_LABEL);
-  assert.equal(masked.topCustomers[1].distributor, "IS-S", "and an unmasked one is left alone");
+  // ── 4. a customer row is a detail row, so it is REMOVED ──────────────────────────────────
+  assert.deepEqual(masked.topCustomers, [payload().topCustomers[1]], "its customer goes, and the other row is left alone");
 
   // ── 5. the comparison map is keyed BY CODE, so the key itself leaks ──────────────────────
   const prior = { "IS-S": 500_000, QM: 250_000, EP: 90_000 };
@@ -132,4 +215,7 @@ export function runPortalSosSourceMaskTests() {
     /prevValueByCode\.distributor, ctx\)/,
     "the comparison mask must reach the NESTED prevValueByCode.distributor map",
   );
+
+  // ── 8. and the real payload, read whole ──────────────────────────────────────────────────
+  await theRealPayloadNamesItToSuperAdminOnly();
 }

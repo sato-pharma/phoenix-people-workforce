@@ -97,7 +97,7 @@ function fixture(): SosDashboardData {
     topBricks: [groupRow("BR1", "Brick 1", 5_000)],
     bottomBricks: [groupRow("BR2", "Brick 2", 100)],
     topCustomers: [
-      { code: "C1", name: "Pharmacy One", distributor: "Ibn Sina", region: "Delta 1", area: "Area 1", value: 4_000, units: 400, share: 0.5 },
+      { code: "C1", name: "Pharmacy One", distributorCode: "IS", distributor: "Ibn Sina", region: "Delta 1", area: "Area 1", value: 4_000, units: 400, share: 0.5 },
     ],
     customerTop10Share: 0.8,
     whiteSpaceAreas: [{ code: "A3", label: "Area 3", region: "Delta 2" }],
