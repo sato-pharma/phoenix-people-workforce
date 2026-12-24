@@ -63,6 +63,11 @@ email names the email it is (`supersedeKey`, e.g. the offer and its revision); a
 older row for it that is still waiting (`pending` or `failed`, never `processing`) as superseded, so the
 first attempt is never retried behind the second.
 
+**The Production Planner's two morning alerts** (24 Dec 2026) use the same path, with nobody pressing: the
+06:11 sweep writes the row and sends. `followUp.kind` is `production_alarm`. Before a retry the alert must
+still be switched on and still be today's; after a late send its rows and its last-sent date are marked
+(`src/lib/production-planning/alarm-email-retry.ts`). The next morning's alert closes one still waiting.
+
 Proof: `tests/durable-button-emails.test.ts` runs the real outbox code against an in-memory stand-in for
 the database. A forced provider failure at the press leaves a `failed` row with one attempt spent and
 the drain's five-minute backoff; the drain's own due-row query picks it up once due, claims it, asks the

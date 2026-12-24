@@ -36,47 +36,53 @@ export const maxDuration = 120;
  * cron-job.org job because adding one is the owner's own click in a console, and this pass already
  * happens; the two verdicts also belong together — "order more of this" and "use THIS batch first"
  * are different answers about the same morning's stock. Each reports separately below, and a
- * failure in either is caught on its own so one cannot silence the other.
+ * failure in either is caught on its own so one cannot silence the other: until 24 Dec 2026 a failed
+ * reorder sweep answered 500 before the expiry sweep was ever asked, and that morning it was not.
  */
 export async function GET(request: Request) {
   const denied = assertCronAuthorized(request, "cron/production-planning-reorder");
   if (denied) return denied;
+
+  let reorder: Awaited<ReturnType<typeof runProductionPlanningReorderSweep>> | { error: string };
   try {
-    const result = await withDeadMansSwitch("phoenix-production-planning-reorder", () =>
-      runProductionPlanningReorderSweep(),
-    );
-    // Separately caught: a red reorder sweep must not hide the expiry verdict, and an expiry failure
-    // must not turn a reorder email that already went out into a 500 the scheduler will retry.
-    let expiry: Awaited<ReturnType<typeof runProductionPlanningExpirySweep>> | { error: string };
-    try {
-      expiry = await runProductionPlanningExpirySweep();
-    } catch (error) {
-      logError("Production planner expiry sweep failed", {
-        labels: { event: "cron_partial_failed", job: "production-planning-reorder" },
-        error,
-      });
-      expiry = { error: clientSafeErrorMessage(error, "Production planner expiry sweep failed.") };
-    }
-    return NextResponse.json({
-      success: true,
-      alarms: result.alarms,
-      dryRun: result.dryRun,
-      emailSent: result.emailSent,
-      emailSkippedReason: result.emailSkippedReason,
-      evaluatedOn: result.evaluatedOn,
-      recorded: result.recorded,
-      skipped: result.skipped,
-      warnings: result.warnings,
-      expiry,
-    });
+    reorder = await withDeadMansSwitch("phoenix-production-planning-reorder", () => runProductionPlanningReorderSweep());
   } catch (error) {
     logError("Production planner reorder sweep failed", {
       labels: { event: "cron_failed", job: "production-planning-reorder" },
       error,
     });
-    const message = clientSafeErrorMessage(error, "Production planner reorder sweep failed.");
-    return NextResponse.json({ error: "production_planning_reorder_failed", message }, { status: 500 });
+    reorder = { error: clientSafeErrorMessage(error, "Production planner reorder sweep failed.") };
   }
+
+  // Asked whatever the reorder sweep came to. An expiry failure is reported and never a 500: the
+  // reorder email may already have gone, and a 500 is what a scheduler tries again.
+  let expiry: Awaited<ReturnType<typeof runProductionPlanningExpirySweep>> | { error: string };
+  try {
+    expiry = await runProductionPlanningExpirySweep();
+  } catch (error) {
+    logError("Production planner expiry sweep failed", {
+      labels: { event: "cron_partial_failed", job: "production-planning-reorder" },
+      error,
+    });
+    expiry = { error: clientSafeErrorMessage(error, "Production planner expiry sweep failed.") };
+  }
+
+  if ("error" in reorder) {
+    return NextResponse.json({ error: "production_planning_reorder_failed", expiry, message: reorder.error }, { status: 500 });
+  }
+  return NextResponse.json({
+    success: true,
+    alarms: reorder.alarms,
+    dryRun: reorder.dryRun,
+    emailQueued: reorder.emailQueued,
+    emailSent: reorder.emailSent,
+    emailSkippedReason: reorder.emailSkippedReason,
+    evaluatedOn: reorder.evaluatedOn,
+    recorded: reorder.recorded,
+    skipped: reorder.skipped,
+    warnings: reorder.warnings,
+    expiry,
+  });
 }
 
 export async function POST(request: Request) {
