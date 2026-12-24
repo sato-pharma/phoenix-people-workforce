@@ -11,14 +11,14 @@
  * 🔴 ONLY A NAME THAT CAN BE FOUND ON THE PERSON'S OWN LIST, AND ONLY WHEN IT FINDS EXACTLY ONE. A line is
  * read as a name when it is short (at most {@link NAMED_VISIT_MAX_WORDS} words): a sentence is never
  * mined for names. A line matches a customer when the two names agree on the FIRST and the LAST word and
- * the shorter is the longer with words left out ("محمود فرعون" is "محمود السيد فرعون"), with at least two
+ * the shorter is the longer with words left out ("محمود قرعون" is "محمود السيد قرعون"), with at least two
  * words on each side — or when the two are the same name word for word. A one-word name matches only a
  * pharmacy line against a pharmacy of the same one-word name. Two candidates is nobody: a namesake is
  * real, and a wrong doctor credited is worse than one left for the owner.
  *
  * Spelling is folded as the database folds a customer's name (`customerNameKey`: hamza forms, ى/ي, ة/ه,
- * marks, honorifics such as د and Dr), and a space is a spelling too: "عبد الله" is "عبدالله", "ابو النجا"
- * is "ابوالنجا" (owner walk, 26 Nov 2026, on the same rule in `foldedWordsMatch`).
+ * marks, honorifics such as د and Dr), and a space is a spelling too: "عبد الله" is "عبدالله", "ابو الرجا"
+ * is "ابوالرجا" (owner walk, 26 Nov 2026, on the same rule in `foldedWordsMatch`).
  *
  * A trailing speciality ("ent", "chest", "بيديا") is a hint, never a name word: a customer whose own
  * speciality is a different one is not the doctor meant ("احمد الجواد chest" is not a Pediatrics doctor).
@@ -118,7 +118,7 @@ const PHARMACY_WORDS: ReadonlySet<string> = new Set(["ص", "صيدليه", "صي
 /** A line's own label, never part of a name: "Am: مستشفى الصدر". */
 const LABEL_WORDS: ReadonlySet<string> = new Set(["am", "pm"]);
 
-/** Written with or without the space, one name: عبد الله / عبدالله, ابو النجا / ابوالنجا. */
+/** Written with or without the space, one name: عبد الله / عبدالله, ابو الرجا / ابوالرجا. */
 const JOINED_WITH_NEXT: ReadonlySet<string> = new Set(["عبد", "ابو"]);
 
 const ARABIC_LETTER = /[ء-ي]/;

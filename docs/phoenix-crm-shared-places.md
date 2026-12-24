@@ -658,7 +658,7 @@ Measured on production that evening before the change: Needs you 9,965 px, Not c
 
 ## A polyclinic with no timetable — owner, 2026-10-18
 
-City clinic (Giza, captured by the Pedia seat of B-95) is the polyclinic itself and has no timetable on its wall. Six customers were seated in it — Ahmed Abdelazim, Sherif El-Segini, Mohamed El-Ghandour, Radwa Shama, Ahmed Samir Abdelsalam and Ahmed Nasr — and every one had been rejected, because a polyclinic's customers are validated by the building's timetable and there was none.
+City clinic (Giza, captured by the Pedia seat of B-95) is the polyclinic itself and has no timetable on its wall. Six customers were seated in it — Ahmed Abdelazim, Sherif El-Masry, Mohamed El-Sayed, Radwa Samir, Ahmed Samir Kamal and Ahmed Nasr — and every one had been rejected, because a polyclinic's customers are validated by the building's timetable and there was none.
 
 His ruling, in his words: *"the city clinic is the polyclinic itself … this polyclinic does not have a timetable. So you will make the place verified, and make those doctors validated by the admin as an exception for this polyclinic and show this."*
 
@@ -684,7 +684,7 @@ Pinned by `tests/phoenix-crm-shared-place-groups.test.ts` and `tests/phoenix-crm
 
 This amends his 2026-10-09 "no location when a customer is seated". The point on the row is still the building's, and nothing he seats stores a reading of its own.
 
-**What happened.** A-2 rejected عيادات الحصرى ١٢ (29.9561373, 30.9076283) on 29 Oct, 12:35 Cairo, "No Table". At 15:09:54 on 3 Nov, B-95 seated Dr Farid Shawky in the look-alike عيادات الحصري at Hossary Station (29.9732, 30.9437), 3.9 km away, and replaced that building's timetable with a photo. A seating asked for no location, so nothing could see it. The far-visit rule then refused seven visits at the real door between 15:11:11 and 15:12:52, at 3,919 to 3,970 m. The wrong tap is an inference; nothing suggests cheating. Asked the same afternoon, over the 14 days before: 419 far refusals, 60 on seated places, 11 customers and 6 reps; the wrong-building cause is proven only for this one.
+**What happened.** A-2 rejected عيادات الحصرى ١٢ (29.9561373, 30.9076283) on 29 Oct, 12:35 Cairo, "No Table". At 15:09:54 on 3 Nov, B-95 seated Dr Fouad Shakir in the look-alike عيادات الحصري at Hossary Station (29.9732, 30.9437), 3.9 km away, and replaced that building's timetable with a photo. A seating asked for no location, so nothing could see it. The far-visit rule then refused seven visits at the real door between 15:11:11 and 15:12:52, at 3,919 to 3,970 m. The wrong tap is an inference; nothing suggests cheating. Asked the same afternoon, over the 14 days before: 419 far refusals, 60 on seated places, 11 customers and 6 reps; the wrong-building cause is proven only for this one.
 
 **His two answers, 3 Nov, about 15:3x Cairo.** "Move him (Recommended)" and "Refuse at seating (Recommended)".
 

@@ -279,7 +279,7 @@ function buildReadMe(workbook: ExcelJS.Workbook): void {
     [
       "The two active people",
       "Eleven of the thirteen resigned during August, which is the ordinary reason for a hold. Two "
-        + "are STILL EMPLOYED — AI-0011 (AI-0011) and Sara Samir (B-156) — and they are at "
+        + "are STILL EMPLOYED — AI-0011 (AI-0011) and Sawsan Samir (B-156) — and they are at "
         + "the top of the list rather than in date order, because a hold on somebody still working "
         + "is a different question from a leaver's final settlement.",
     ],

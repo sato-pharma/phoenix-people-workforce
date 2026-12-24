@@ -74,7 +74,7 @@ export async function decideValidationReview(
   // 🔴 A SEND-BACK KEEPS EVERY VISIT'S EARLIER DISTANCE (owner, 19 Nov 2026: "Keep earlier distances").
   // A reject used to measure all of the customer's visits again against whatever places he had left, so
   // a doctor with a second clinic had every visit he was seen at in the first one turned "far" from the
-  // second: 4 of ماريان مدحت كرم's and 10 of اسامة سعيد عبدالوهاب's that night, put back from a backup
+  // second: 4 of مارلين مدحت كرم's and 10 of اسامة سعيد عبدالوهاب's that night, put back from a backup
   // by hand. The visits stay exactly as they were measured; taking the rejection back
   // (`restoreValidation`) is what measures them again, against the place that came back.
   // An approved doctor is validated on the other two lines of his area too (owner, 2026-11-12;

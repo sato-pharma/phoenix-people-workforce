@@ -13,7 +13,7 @@ import { mergeStandingTransferLinesForExport } from "./merge-standing-transfers.
  * audit table, not in a log.
  *
  * That is not hypothetical. Three people on the August standing roster are paid every month and
- * appear in neither file: one leaver and Nabil Adly are recorded on "QNB", Walaa Abdelwahab on
+ * appear in neither file: one leaver and another are recorded on "QNB", a third on
  * "Instapay". EGP 19,000 a month. The finance sheet's TOTALS row still counts their money, because
  * it filters on the amount column and never on the bank — so the sheet certifies a payment the bank
  * files cannot make, and has done for two months with nothing anywhere saying so.

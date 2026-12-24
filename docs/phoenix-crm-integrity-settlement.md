@@ -209,7 +209,7 @@ the page says it is showing.
 
 **What it cost, read from production.** Of 106 signboard cases, 5 were withdrawn and **2 of those 5
 were this defect**: مستشفى المنشاوى العام — a STRONG case, filed 9 Oct, withdrawn by the 12 Oct 03:36
-pass — and رضوان محمد. Two things made it worse than a mislabelled section:
+pass — and رشدان محمد. Two things made it worse than a mislabelled section:
 
 - A withdrawn case renders **no settle button** (§1, "Withdrawn is not settled"), so nobody could
   ever decide those two. The evidence had not given way; the camera had.
@@ -496,7 +496,7 @@ only one of the eight is unambiguous, which is why neither fix was allowed to wi
 | B-130 | Photo and pin **2,768 m apart** — the one case that is not in question |
 | AI-0005 | Both readings at accuracy **exactly 100.0 m**, as are **27 of his 30** place captures over his first three days — a network fix, not a position case |
 | B-129 | Two rows are one fact: a second doctor's place pinned at the identical 13-decimal point 31 minutes after the first |
-| PD-0013 | معتز الصاوي vs معتز المحلاوي — a real name conflict |
+| PD-0013 | معتز الضاوي vs معتز المحلاوي — a real name conflict |
 | Two signboard cases | Name only a department (قسم الاستقبال, عيادة الأطفال), so there is no person's name to conflict with |
 | B-170 | Tanta General vs El Menshawy — two hospitals |
 
@@ -609,10 +609,10 @@ later reading has since withdrawn — every one of them in the 3 October cluster
 | Rep | Customer | Filed | Re-read `match` |
 | --- | --- | --- | --- |
 | AI-0020 | محمد فرج | 9 Oct 03:35 | 9 Oct 18:34 |
-| AI-0021 | احمد صباح الشعراوي | 9 Oct 03:35 | 9 Oct 18:35 |
-| B-129 | ابراهيم عبدالشافى | 11 Oct 03:37 | **12 Oct 13:24** |
+| AI-0021 | احمد سماح الشعلاوي | 9 Oct 03:35 | 9 Oct 18:35 |
+| B-129 | ابراهيم عبدالوافى | 11 Oct 03:37 | **12 Oct 13:24** |
 
-The last is the sharpest: the sign reads `إبراهيم عبد الشافى` — **the customer's own name**, written
+The last is the sharpest: the sign reads `إبراهيم عبد الوافى` — **the customer's own name**, written
 with a hamza and a space the matcher could not see until the compound-name fix shipped at 12:46 that
 day (#5756). The place was re-read 38 minutes later and read `match`. The case stayed.
 
@@ -781,8 +781,8 @@ He opened the new board the night it shipped, pasted one capture-trust case back
 
 **1 — the customer's name printed twice.** A `place` case with no venue name of its own builds its
 subject as "the place saved for <customer>", and the opening sentence then appended "for <customer>"
-a second time. The first line he read was *"B-130 captured the place saved for ليندا اسكندر
-for ليندا اسكندر (Internal Medicine) on the PM list."* `openingSentence` now appends that clause
+a second time. The first line he read was *"B-130 captured the place saved for روندا اسكندر
+for روندا اسكندر (Internal Medicine) on the PM list."* `openingSentence` now appends that clause
 only when the subject phrase does not already carry the name.
 
 **2 — "Filed by: Pin and photograph".** `Filed by` reads as a person, and the value is the detector.
@@ -920,7 +920,7 @@ judgement call.
 `visitsAgainstThePhotographSentence` in `src/lib/crm-integrity/integrity-case-story.ts` finds the
 photograph among the case's readings, measures every visit of that customer against it, and says:
 
-> The one visit saved for ليندا اسكندر sits about 2.8 km from the photograph and about 56 m from the
+> The one visit saved for روندا اسكندر sits about 2.8 km from the photograph and about 56 m from the
 > pin saved for the place — so what the rep saved later sits with the pin, not with the photograph.
 > A visit is saved where the phone is when the box is filled in, which is not always the door.
 
@@ -1017,7 +1017,7 @@ shorter ones can still be seen for what they are.
 
 The story, the photograph and the live coordinates, which is what he asked for by name:
 
-> B-65 saved a visit to ليندا اسكندر (Pediatrics) on the PM list.
+> B-65 saved a visit to روندا اسكندر (Pediatrics) on the PM list.
 > The visit was saved 5.9 km from the photograph taken at the place — past the 300 m the settings
 > call far. That is 5.9 km — more than a kilometre from the door the picture was taken at.
 > The place on the list and the photograph saved for the place are one and the same reading — the
@@ -1208,7 +1208,7 @@ headline, 7 of 7 breaks reported and the suite green again after every restore.*
 
 ## 16 · The photograph that read 10 km from the door (2026-10-22)
 
-Dr Tharwat Milad's clinic in Dishna was validated on 20 October at 15:36 Cairo. The live photo's own
+Dr Raouf Halim's clinic in Dishna was validated on 20 October at 15:36 Cairo. The live photo's own
 reading put the signboard in **Faw Bahari** (26.0839274, 32.3733084) at ±65.1 m, taken at 15:36:34; the
 **Capture location** pin the same phone took at 15:36:39 read **Dishna** (26.1208047, 32.465416) at
 ±20.1 m. That is **10,070 m in five seconds**. The board filed a strong `photo_pin_disagrees` case. The

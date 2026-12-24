@@ -11,7 +11,7 @@ Owner (Super Admin), 10 November 2026:
 
 He chose to build it as **his** validation, with the customer's visits measured from that point.
 
-The case that started it: Dr Bahaa Kamal (Pedia, Giza). His clinic has no signboard, so no rep can validate him at
+The case that started it: Dr Bahgat Karim (Pedia, Giza). His clinic has no signboard, so no rep can validate him at
 the door. He therefore had no place, and none of his visits was ever measured. Yet the reps who call on him have
 stood at the same door for months, both in Phoenix and in the old CRM. Their readings are the evidence.
 

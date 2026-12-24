@@ -275,7 +275,7 @@ async function readIntegrityFlags(seatIds: readonly string[], from: string, to: 
  * his own evidence has overturned, with no click anywhere that could ever clear it: the settlement
  * the pillar honours is unreachable for exactly these cases. Measured on production 2026-10-12, the
  * night the pillar first counted place cases at all: three live cases, three reps, all three already
- * withdrawn on the board (`ابراهيم عبدالشافى` re-read `match` at 13:24 Cairo, 38 minutes after the
+ * withdrawn on the board (`ابراهيم عبدالوافى` re-read `match` at 13:24 Cairo, 38 minutes after the
  * compound-name fix shipped). `judgeLaterSignboardReading` is the board's own rule, unchanged and
  * pure — an `unjudged` re-read still withdraws nothing, and a case with no later reading stands.
  */
