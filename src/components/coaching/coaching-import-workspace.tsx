@@ -18,7 +18,7 @@ import type {
 } from "@/lib/coaching/import";
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
-import { dateOnly } from "@/lib/format/date-only";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type ApiResponse<T> = {
   data?: T;
@@ -233,7 +233,7 @@ function PreviewTable({ rows, tab }: { rows: CoachingImportClassifiedRow[]; tab:
           : row.issues.join("; ");
   const dateCell = (row: CoachingImportClassifiedRow) => (
     <>
-      {row.coachingDate ? dateOnly(row.coachingDate) : <span className="text-rose-600">{row.coachingDateRaw || "missing"}</span>}
+      {row.coachingDate ? cairoDate(row.coachingDate) : <span className="text-rose-600">{row.coachingDateRaw || "missing"}</span>}
       {row.dateCorrected ? (
         <span className="ml-1.5 inline-flex items-center bg-phx-accent-soft px-1.5 py-0.5 text-phx-2xs font-bold text-phx-accent-press" title={`Auto-adjusted from ${row.coachingDateRaw} (day/month swapped to day-first)`}>
           adjusted

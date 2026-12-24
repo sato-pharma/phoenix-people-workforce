@@ -17,7 +17,7 @@ import {
 } from "@/lib/marketing-requests/roi-explain";
 import { cn } from "@/lib/utils";
 import { adminPanelClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
-import { dateOnly } from "@/lib/format/date-only";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 const moneyFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 function money(value: number) {
@@ -133,7 +133,7 @@ export function MarketingRoiExplainPanel({ requestId }: { requestId: string }) {
             <p className="mb-1.5 text-phx-xs font-black uppercase tracking-[0.12em] text-phx-ink-faint">Request summary</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
               <SummaryStat label="Request" value={data.summary.requestCode} hint={data.summary.customerName} />
-              <SummaryStat label="Pay date" value={dateOnly(data.summary.payDate) || "—"} hint={data.summary.roiWindowLabel ?? "no window"} />
+              <SummaryStat label="Pay date" value={cairoDate(data.summary.payDate)} hint={data.summary.roiWindowLabel ?? "no window"} />
               <SummaryStat label="Required ROI" value={money(data.summary.requiredRoiValue)} />
               <SummaryStat label="Forecast ROI" value={money(data.summary.expectedRoiValue)} />
               <SummaryStat label="Actual sales" value={money(data.summary.actualSalesValue)} />

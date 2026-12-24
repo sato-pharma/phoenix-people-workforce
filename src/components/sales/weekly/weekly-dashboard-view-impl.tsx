@@ -57,7 +57,7 @@ import {
   weeklyWeekRowsWithUnits,
   weeklyWeekUnits,
 } from "@/lib/sales/weekly/unit-totals";
-import { dateOnly } from "@/lib/format/date-only";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 // THE FITS-THE-SCREEN AND SQUARE-EDGE GOLDEN RULES (AGENTS.md §4). Every table here is `w-full
 // table-fixed` with its column widths declared in weekly-table-widths.ts, so none can grow past the
@@ -680,7 +680,7 @@ function WeekComparisonTable({
                 <td className="px-2 py-2">
                   <WeekMarks row={row} />
                 </td>
-                <td className="break-words px-2 py-2 text-phx-ink-soft tabular-nums">{dateOnly(row.weekStart) || "—"}</td>
+                <td className="break-words px-2 py-2 text-phx-ink-soft tabular-nums">{cairoDate(row.weekStart)}</td>
                 <td className="break-words px-2 py-2 text-right font-bold tabular-nums text-phx-ink">
                   {row.salesValue == null ? <span className="text-phx-ink-faint">—</span> : money(row.salesValue)}
                 </td>
@@ -709,7 +709,7 @@ function WeekComparisonTable({
               <WeekMarks row={row} />
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <CardStat label="Period date" value={dateOnly(row.weekStart) || "—"} />
+              <CardStat label="Period date" value={cairoDate(row.weekStart)} />
               <CardStat label="Sales value" value={row.salesValue == null ? "—" : money(row.salesValue)} />
               {showUnits ? <CardStat label="Sales units" value={row.salesUnits == null ? "—" : num(row.salesUnits)} /> : null}
               {showUnits ? <CardStat label="Stock units" value={num(row.stockUnits)} /> : null}

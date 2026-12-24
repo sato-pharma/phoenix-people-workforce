@@ -1,6 +1,5 @@
 import { hrIdsMatch, resolveNavigationMode, type AccessContext } from "@/lib/auth/permissions";
 import { humanizeCode } from "@/lib/format/code-label";
-import { dateOnly } from "@/lib/format/date-only";
 import { workflowNoteInWords } from "@/lib/format/workflow-note-words";
 import { otherApprovalsInboxIsAlwaysEmptyFor } from "@/lib/action-center/inbox-reach";
 import { isSamePerson, sharedIdentityKeys } from "@/lib/auth/identity-aliases";
@@ -44,6 +43,7 @@ import type { VacationRequestRecord } from "@/lib/vacation/types";
 import type { OutstationExpenseRequest } from "@/lib/outstation/types";
 import type { ResignationRecord } from "@/lib/resignations/types";
 import type { ContractRow } from "@/lib/contracts/types";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 // Normalize any module's raw status token into a small set of display tones.
 function toTone(status: string): MyRequestStatusTone {
@@ -83,8 +83,8 @@ function mapVacation(row: VacationRequestRecord): MyRequestItem {
     href: `/employee-portals/excuses?requestId=${encodeURIComponent(row.id)}`,
     lines: [
       { label: "Type", value: type },
-      { label: "From", value: dateOnly(row.startDate) },
-      { label: "To", value: dateOnly(row.endDate) },
+      { label: "From", value: cairoDate(row.startDate) },
+      { label: "To", value: cairoDate(row.endDate) },
     ],
     decisionNote: row.hrDecisionComment ?? row.managerDecisionComment ?? null,
   };
@@ -94,13 +94,13 @@ function mapExcuse(row: EmployeeExcuseRequest): MyRequestItem {
   return {
     id: `excuse:${row.id}`,
     module: "excuse",
-    title: `${row.excuseType === "morning" ? "Morning" : "Afternoon"} excuse · ${dateOnly(row.excuseDate)}`,
+    title: `${row.excuseType === "morning" ? "Morning" : "Afternoon"} excuse · ${cairoDate(row.excuseDate)}`,
     statusLabel: humanize(row.status),
     statusTone: toTone(row.status),
     submittedAt: row.createdAt,
     href: null,
     lines: [
-      { label: "Date", value: dateOnly(row.excuseDate) },
+      { label: "Date", value: cairoDate(row.excuseDate) },
       { label: "Duration", value: `${row.durationHours} hours` },
     ],
     decisionNote: row.managerDecisionComment,
@@ -112,14 +112,14 @@ function mapOutstation(row: OutstationExpenseRequest): MyRequestItem {
   return {
     id: `outstation:${row.id}`,
     module: "outstation",
-    title: `Outstation · ${dateOnly(row.tripStartDate)}`,
+    title: `Outstation · ${cairoDate(row.tripStartDate)}`,
     statusLabel: humanize(status),
     statusTone: toTone(status),
     submittedAt: row.createdAt,
     href: null,
     lines: [
       { label: "Type", value: String(row.expenseType) },
-      { label: "Trip start", value: dateOnly(row.tripStartDate) },
+      { label: "Trip start", value: cairoDate(row.tripStartDate) },
       { label: "Claimed", value: `${Number(row.claimedTotalAmount || 0).toLocaleString("en-EG", { maximumFractionDigits: 2 })} EGP` },
     ],
     decisionNote: null,
@@ -136,7 +136,7 @@ function mapPlan(row: OwnPlanSummary): MyRequestItem {
     submittedAt: row.submittedAt ?? row.updatedAt,
     href: null,
     lines: [
-      { label: "Period", value: dateOnly(row.periodStartDate) },
+      { label: "Period", value: cairoDate(row.periodStartDate) },
       ...(row.managerName ? [{ label: "Manager", value: row.managerName }] : []),
     ],
     decisionNote: null,
@@ -147,14 +147,14 @@ function mapResignationRecord(row: ResignationRecord): MyRequestItem {
   return {
     id: `resignation:${row.id}`,
     module: "resignation",
-    title: `Resignation · effective ${dateOnly(row.effectiveDate)}`,
+    title: `Resignation · effective ${cairoDate(row.effectiveDate)}`,
     statusLabel: humanize(row.status),
     statusTone: toTone(row.status),
     submittedAt: row.createdAt,
     href: null,
     lines: [
-      { label: "Effective", value: dateOnly(row.effectiveDate) },
-      { label: "Submitted", value: dateOnly(row.submittedDate) },
+      { label: "Effective", value: cairoDate(row.effectiveDate) },
+      { label: "Submitted", value: cairoDate(row.submittedDate) },
     ],
     decisionNote: row.rejectedReason ?? (workflowNoteInWords(row.workflowNotes) || null),
   };
@@ -307,7 +307,7 @@ function mapResignationItem(
     module: "resignation",
     employeeName: liveEmployeeName(employees, record.employeeHrId, record.employeeName),
     employeeHrId: record.employeeHrId,
-    title: `Resignation · ${dateOnly(record.effectiveDate)}`,
+    title: `Resignation · ${cairoDate(record.effectiveDate)}`,
     statusLabel: humanizeCode(record.status),
     submittedAt: record.createdAt,
     urgency: "high",
@@ -335,7 +335,7 @@ function mapExcuseItem(
     module: "excuse",
     employeeName: liveEmployeeName(employees, request.employeeHrId, request.employeeName),
     employeeHrId: request.employeeHrId,
-    title: `${request.excuseType === "morning" ? "Morning" : "Afternoon"} Excuse · ${dateOnly(request.excuseDate)}`,
+    title: `${request.excuseType === "morning" ? "Morning" : "Afternoon"} Excuse · ${cairoDate(request.excuseDate)}`,
     statusLabel: humanize(request.status),
     submittedAt: request.createdAt,
     urgency: "normal",
@@ -361,7 +361,7 @@ function mapOutstationItem(
     module: "outstation",
     employeeName: liveEmployeeName(employees, request.employeeHrId, request.employeeName),
     employeeHrId: request.employeeHrId,
-    title: `Outstation · ${dateOnly(request.tripStartDate)}`,
+    title: `Outstation · ${cairoDate(request.tripStartDate)}`,
     statusLabel: "Pending approval",
     submittedAt: request.createdAt,
     urgency: request.approvalRecommendation === "auto_approve" ? "low" : request.approvalRecommendation === "reject" ? "high" : "normal",
@@ -393,7 +393,7 @@ function mapContractRenewalItem(
     module: "contract_renewal",
     employeeName: liveEmployeeName(employees, w.employeeHrId, w.employeeName),
     employeeHrId: w.employeeHrId,
-    title: `Contract Renewal · ${dateOnly(w.requestedRenewalDate)}`,
+    title: `Contract Renewal · ${cairoDate(w.requestedRenewalDate)}`,
     statusLabel: humanizeCode(w.status),
     submittedAt: w.createdAt,
     urgency: "high",

@@ -14,7 +14,7 @@ import { WhoElseIsOffPanel } from "@/components/approvals-hub/who-else-is-off-pa
 import { EarlierWaitingNotice } from "@/components/approvals-hub/earlier-waiting-notice";
 import { requestStatusLabel } from "@/lib/approvals-hub/request-status-label";
 import type { WhoElseIsOff } from "@/lib/vacation/who-else-is-off";
-import { dateOnly } from "@/lib/format/date-only";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type Props = {
   detail: VacationApprovalDetail;
@@ -81,8 +81,8 @@ export function VacationRequestDetail({ detail, backHref, whoElseIsOff, earlierW
             <h3 className="text-phx-xs font-black uppercase tracking-[0.14em] text-white">Request details</h3>
           </header>
           <dl className="px-4 py-2">
-            <Row label="From" value={dateOnly(r.startDate)} />
-            <Row label="To" value={dateOnly(r.endDate)} />
+            <Row label="From" value={cairoDate(r.startDate)} />
+            <Row label="To" value={cairoDate(r.endDate)} />
             <Row label="Payment" value={r.paymentStatus} />
             <Row label="Balance before" value={`${Number(r.balanceBeforeDays)} days`} />
             <Row label="Line" value={r.lineName} />

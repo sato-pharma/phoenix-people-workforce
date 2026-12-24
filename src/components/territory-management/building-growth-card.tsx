@@ -25,6 +25,7 @@ import {
   UNRANKED_REASON_TEXT,
 } from "@/lib/territory-management/building-growth-rules";
 import { cn } from "@/lib/utils";
+import { replyMessage } from "@/lib/http/reply-words";
 
 /**
  * "New buildings by brick" (owner, 24 Dec 2026: "which bricks gained the most buildings each year from 2016 to
@@ -123,7 +124,7 @@ export function BuildingGrowthCard({ areaCodes, lineCode, regionCode }: Props) {
       .then(async (response) => {
         const body = (await response.json().catch(() => null)) as (BuildingGrowthView & { error?: string }) | null;
         if (!response.ok || !body || !Array.isArray(body.bricks)) {
-          throw new Error(body?.error ?? "The new buildings could not be loaded.");
+          throw new Error(replyMessage(body, "The new buildings could not be loaded."));
         }
         return body;
       })

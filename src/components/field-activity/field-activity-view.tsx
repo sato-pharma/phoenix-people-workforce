@@ -24,7 +24,7 @@ import { legDistanceLabel, loggingWindowNote, stopLogNote } from "@/lib/field-ac
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage } from "@/lib/http/connection-words";
-import { dateOnly } from "@/lib/format/date-only";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type Subject = {
   areaName: string | null;
@@ -345,7 +345,7 @@ function DayCard({ day, subjectName }: { day: Day; subjectName: string }) {
                       {clock12(stop.savedAt)}
                       <span className="block text-phx-2xs text-slate-500">
                         {stopLogNote(stop)}
-                        {stop.savedOn ? ` (${dateOnly(stop.savedOn)})` : ""}
+                        {stop.savedOn ? ` (${cairoDate(stop.savedOn)})` : ""}
                       </span>
                     </td>
                     <td className="px-3 py-2 text-right">{stop.legMetres == null ? "—" : legDistanceLabel(stop.legMetres)}</td>
@@ -393,7 +393,7 @@ function DayCard({ day, subjectName }: { day: Day; subjectName: string }) {
             {day.unlocated.map((item, index) => (
               <li key={`u-${index}`}>
                 <strong>{clock12(item.savedAt)}</strong>
-                {item.savedOn ? ` (${dateOnly(item.savedOn)})` : ""} · {item.ampm ?? "—"} · {item.label}
+                {item.savedOn ? ` (${cairoDate(item.savedOn)})` : ""} · {item.ampm ?? "—"} · {item.label}
                 {item.counts ? "" : " — not a customer call, counted in nothing"}
                 {phoenixLine(item.phoenix) ? (
                   <span className="mt-0.5 block text-phx-2xs font-semibold leading-4 text-slate-500">
@@ -724,7 +724,7 @@ export function FieldActivityView({
                 <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-rose-900">
                   {report.flags.map((flag) => (
                     <li key={flag.dateIso}>
-                      <strong>{dateOnly(flag.dateIso)}</strong> — {flag.message}
+                      <strong>{cairoDate(flag.dateIso)}</strong> — {flag.message}
                     </li>
                   ))}
                 </ul>

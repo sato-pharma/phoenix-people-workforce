@@ -25,7 +25,6 @@ import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
 import { cairoDate } from "@/lib/format/cairo-datetime";
-import { dateOnly } from "@/lib/format/date-only";
 
 const moneyFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 function money(value: number) {
@@ -225,7 +224,7 @@ function RequestDetailPanel({ row }: { row: RoiBusinessRow }) {
       <div className="space-y-4 p-4">
         {/* 1) Request summary — business wording, forecast vs actual side by side. */}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-          <SummaryStat label="Pay date" value={dateOnly(row.payDate) || "—"} hint={row.roiWindow ?? "no window"} />
+          <SummaryStat label="Pay date" value={cairoDate(row.payDate)} hint={row.roiWindow ?? "no window"} />
           <SummaryStat label="Required ROI" value={money(row.requiredRoiValue)} />
           <SummaryStat label="Forecast ROI" value={money(row.expectedRoiValue)} />
           <SummaryStat label="Actual sales" value={money(row.actualSalesValue)} />

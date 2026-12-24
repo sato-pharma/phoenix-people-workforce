@@ -6,6 +6,7 @@ import { Eye, Loader2, ShieldCheck } from "lucide-react";
 import { phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import type { MailboxEditFormField, MailboxEditFormReading } from "@/lib/new-hire-mailbox/robot/driver";
 import { plural } from "@/lib/format/plural";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 /**
  * Read one leaver's mailbox Edit form — the System Administrator's card on the leaver register.
@@ -132,7 +133,7 @@ export function MailboxEditFormProbeCard({ leavers }: { leavers: MailboxEditForm
             <option value="">Choose a leaver</option>
             {leavers.map((candidate) => (
               <option key={candidate.taskId} value={candidate.taskId}>
-                {candidate.name} — {candidate.lastDay}
+                {candidate.name} — {cairoDate(candidate.lastDay)}
               </option>
             ))}
           </select>

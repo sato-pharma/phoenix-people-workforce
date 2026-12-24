@@ -14,7 +14,7 @@ import type {
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
-import { dateOnly } from "@/lib/format/date-only";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type ApiResponse = {
   /** Whether this viewer can open the Fingerprint Report a day cell links to — the route decides. */
@@ -91,7 +91,7 @@ function HeadOfficeDayCellView({ canOpenFingerprintReport, cell, hrId }: { canOp
   if (opensReport) {
     return (
       <Link
-        aria-label={`${hrId} ${dateOnly(cell.dateIso)}: ${tooltip}`}
+        aria-label={`${hrId} ${cairoDate(cell.dateIso)}: ${tooltip}`}
         className={cn(baseClass, "transition hover:ring-2 hover:ring-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-300")}
         href={fingerprintReportDayHref({ dateIso: cell.dateIso, hrId })}
         title={tooltip}
@@ -101,7 +101,7 @@ function HeadOfficeDayCellView({ canOpenFingerprintReport, cell, hrId }: { canOp
     );
   }
   return (
-    <div aria-label={`${hrId} ${dateOnly(cell.dateIso)}: ${tooltip}`} className={baseClass} title={tooltip}>
+    <div aria-label={`${hrId} ${cairoDate(cell.dateIso)}: ${tooltip}`} className={baseClass} title={tooltip}>
       {STATUS_LETTER[cell.status]}
     </div>
   );
