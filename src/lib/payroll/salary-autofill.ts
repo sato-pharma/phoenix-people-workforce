@@ -138,10 +138,14 @@ export type StatutoryBreakdown = {
   grossSalary: number;
 };
 
-function netFromGross(gross: number, config: StatutoryConfig) {
+function netFromGross(gross: number, config: StatutoryConfig, keptInsuranceWage: number | null) {
   // The insured wage IS the gross (clamped inside computeStatutory), per Law
-  // 148/2019 - not gross / 1.3, which is the pre-2020 split this replaces.
-  const statutory = computeStatutory({ insuranceWage: gross, monthlyGross: gross }, config);
+  // 148/2019 - not gross / 1.3, which is the pre-2020 split this replaces. Unless
+  // the person already has one on record: that one is registered, and it stays.
+  const statutory = computeStatutory(
+    { insuranceWage: keptInsuranceWage ?? gross, monthlyGross: gross },
+    config,
+  );
   return {
     net: gross - statutory.socialInsurance - statutory.incomeTax,
     statutory,
@@ -158,6 +162,7 @@ function netFromGross(gross: number, config: StatutoryConfig) {
 export function grossUpFromBase(
   baseSalary: number,
   config: StatutoryConfig,
+  keptInsuranceWage: number | null = null,
 ): StatutoryBreakdown {
   const base = Number.isFinite(baseSalary) && baseSalary > 0 ? baseSalary : 0;
   if (base <= 0) {
@@ -174,18 +179,18 @@ export function grossUpFromBase(
   let high = base * 2;
   // Grow the bracket rather than assuming one: a future rate change must not
   // silently push the answer outside a hardcoded ceiling.
-  for (let i = 0; i < 60 && netFromGross(high, config).net < base; i += 1) {
+  for (let i = 0; i < 60 && netFromGross(high, config, keptInsuranceWage).net < base; i += 1) {
     low = high;
     high *= 2;
   }
 
   for (let i = 0; i < 200; i += 1) {
     const mid = (low + high) / 2;
-    if (netFromGross(mid, config).net < base) low = mid;
+    if (netFromGross(mid, config, keptInsuranceWage).net < base) low = mid;
     else high = mid;
   }
 
-  const { statutory } = netFromGross((low + high) / 2, config);
+  const { statutory } = netFromGross((low + high) / 2, config, keptInsuranceWage);
 
   return {
     insuranceWage: statutory.subjectWage,
@@ -209,6 +214,12 @@ export type SalaryAutofillInput = {
    */
   extraCostOfLiving?: number | null;
   fuelAllowance?: number | null;
+  /**
+   * The insurance wage already on an existing employee's record. It is the one registered with the
+   * insurance office, so a change of net or title leaves it alone and works the shares and the gross
+   * out from it. null or absent means a new person, or a box HR has cleared.
+   */
+  keptInsuranceWage?: number | null;
 };
 
 export type SalaryAutofillResult = StatutoryBreakdown & {
@@ -220,12 +231,12 @@ export type SalaryAutofillResult = StatutoryBreakdown & {
 };
 
 /**
- * A typed allowance, or null when the box was left to auto-fill. The form sends
+ * A typed amount, or null when the box was left to auto-fill. The form sends
  * null for a box nobody typed in, and Number(null) is 0, so null has to be caught
  * before the conversion: read as a typed zero, it emptied both allowances on every
  * edit of the net or the title, and the base swallowed them.
  */
-function typedAllowance(value: number | null | undefined): number | null {
+function typedAmount(value: number | null | undefined): number | null {
   if (value === null || value === undefined) return null;
   const amount = Number(value);
   return Number.isFinite(amount) ? amount : null;
@@ -240,15 +251,15 @@ export function deriveSalaryFromNet(
   if (!Number.isFinite(netSalary) || netSalary <= 0) return null;
 
   const defaults = resolveTitleAllowances(input.jobTitle, input.employeeHrId);
-  const extraCostOfLiving = typedAllowance(input.extraCostOfLiving) ?? defaults.extraCostOfLiving;
-  const fuelAllowance = typedAllowance(input.fuelAllowance) ?? defaults.fuelAllowance;
+  const extraCostOfLiving = typedAmount(input.extraCostOfLiving) ?? defaults.extraCostOfLiving;
+  const fuelAllowance = typedAmount(input.fuelAllowance) ?? defaults.fuelAllowance;
 
   // policy.ts owns base and basic - this file must never restate those formulas.
   const baseSalary = calculateBaseSalary({ extraCostOfLiving, fuelAllowance, netSalary });
   const basicSalary = calculateBasicSalary({ baseSalary });
 
   return {
-    ...grossUpFromBase(baseSalary, config),
+    ...grossUpFromBase(baseSalary, config, typedAmount(input.keptInsuranceWage) || null),
     baseSalary,
     basicSalary,
     extraCostOfLiving: roundCurrency(extraCostOfLiving),

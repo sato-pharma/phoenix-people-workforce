@@ -99,7 +99,7 @@ export function runOfferOutOnSeatsTests() {
   // through the form's own salary chain, and the RESULT of that is what setForm receives.
   assert.match(
     employees,
-    /const filled = withSalaryAutofill\(\{ \.\.\.emptyForm, \.\.\.payload\.draft \}, new Set\(\)\);/,
+    /const filled = withSalaryAutofill\(\{ \.\.\.emptyForm, \.\.\.payload\.draft \}, new Set\(\), false\);/,
     "arriving from an offer fills every derived salary box, exactly as typing the net by hand would",
   );
   assert.match(employees, /setForm\(filled\);/, "and that filled form is the one the boxes render from");

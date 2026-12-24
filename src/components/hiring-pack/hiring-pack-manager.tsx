@@ -2082,8 +2082,8 @@ export function HiringPackManager({
                       />
                       <p className="mt-1 text-phx-xs font-semibold text-phx-ink-faint">
                         Base ÷ {INSURANCE_WAGE_DIVISOR}, up to the{" "}
-                        {insuranceWageCeilingOn(insuranceWageDate).toLocaleString("en-US")} ceiling. Change the base
-                        salary and this follows.
+                        {insuranceWageCeilingOn(insuranceWageDate).toLocaleString("en-US")} ceiling of the
+                        contract&apos;s first day. Change the base salary and this follows.
                       </p>
                     </div>
                     <div>

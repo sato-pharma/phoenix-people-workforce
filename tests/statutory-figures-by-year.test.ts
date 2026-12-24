@@ -90,6 +90,28 @@ export async function runStatutoryFiguresByYearTests() {
     },
   );
 
+  // With the table there, each month reads the newest row on or before its first day.
+  const row = (config: typeof STATUTORY_CONFIG_2026) => ({
+    disabled_exemption_annual: config.disabledExemptionAnnual,
+    effective_from: config.effectiveFrom,
+    personal_exemption_annual: config.personalExemptionAnnual,
+    si_employee_rate: config.siEmployeeRate,
+    si_employer_rate: config.siEmployerRate,
+    si_max_monthly_wage: config.siMaxMonthlyWage + 1,
+    si_min_monthly_wage: config.siMinMonthlyWage,
+    tax_brackets: config.taxBrackets.map((bracket) => ({ rate: bracket.rate, up_to: bracket.upTo })),
+    taxable_rounding_step: config.taxableRoundingStep,
+  });
+  await withPostgrestStandIn(
+    { tables: { payroll_statutory_config: [row(STATUTORY_CONFIG_2026), row(STATUTORY_CONFIG_2027)] } },
+    async () => {
+      const december = await getStatutoryConfigForPeriod({ month: 12, year: 2026 });
+      const january = await getStatutoryConfigForPeriod({ month: 1, year: 2027 });
+      assert.equal(december.siMaxMonthlyWage, 16_701, "December reads the table's 2026 row, not the newest one");
+      assert.equal(january.siMaxMonthlyWage, 19_301, "January reads the table's 2027 row");
+    },
+  );
+
   // ── 4 · A paper prints the ceiling of the day it takes effect ───────────────────────────────
   assert.equal(insuranceWageCeilingOn("2026-12-31"), 16_700);
   assert.equal(insuranceWageCeilingOn("2027-01-01"), 19_300);
@@ -109,20 +131,45 @@ export async function runStatutoryFiguresByYearTests() {
   assert.ok(!wageDigits(december).includes("19300"), "and never January's figure");
   assert.ok(wageDigits(january).includes("19300"), "Form 1 of a January joiner declares 19,300");
 
+  const laterContract = renderForm1Html(paper("2027-01-01", { "employee.hireDate": "2026-12-20" }), 1);
+  assert.ok(wageDigits(laterContract).includes("19300"), "the contract's own first day decides, not the hire date");
+
   // ── 5 · A salary typed in December for someone who starts in January ────────────────────────
   assert.equal(statutoryConfigForSalary("2027-01-03", "2026-12-24"), STATUTORY_CONFIG_2027, "the first day decides when it is ahead");
   assert.equal(statutoryConfigForSalary("2025-03-01", "2026-12-24"), STATUTORY_CONFIG_2026, "an employee already here is on today's figures");
   assert.equal(statutoryConfigForSalary("2025-03-01", "2027-01-05"), STATUTORY_CONFIG_2027, "and moves with them in January");
   assert.equal(statutoryConfigForSalary("", "2026-12-24"), STATUTORY_CONFIG_2026, "no date yet means today");
 
+  // Someone already here keeps the insurance wage on record; the shares and the gross follow it.
+  const kept = deriveSalaryFromNet(
+    { jobTitle: "Medical Representative", keptInsuranceWage: 13_462, netSalary: 30_000 },
+    STATUTORY_CONFIG_2027,
+  );
+  assert.ok(kept);
+  assert.equal(kept.insuranceWage, 13_462, "a registered wage is never moved by a change of net or title");
+  assert.equal(kept.socialInsurance, 1_548.13, "11.5% of the wage on record");
+  assert.ok(
+    Math.abs(kept.grossSalary - kept.socialInsurance - kept.taxes - kept.baseSalary) < 0.005,
+    "gross - insurance - tax still returns the base",
+  );
+  for (const blank of [null, 0, Number.NaN]) {
+    const cleared = deriveSalaryFromNet(
+      { jobTitle: "Medical Representative", keptInsuranceWage: blank, netSalary: 30_000 },
+      STATUTORY_CONFIG_2027,
+    );
+    assert.equal(cleared?.insuranceWage, 19_300, "an empty box is worked out, never kept as zero");
+  }
+
   // The two doors that write a new person's salary hand over that person's own first day. Neither
   // function is exported, so the wiring is read from the source.
   const doors = [
     ["src/components/employees/employee-management.tsx", /\}, statutoryConfigForSalary\(form\.hireDate\)\);/],
+    ["src/components/employees/employee-management.tsx", /keptInsuranceWage: isExistingRecord \? Number\(form\.socialInsuranceWage\) : null,/],
+    ["app/api/payroll/[id]/statutory-summary/route.ts", /buildStatutorySummaryWorkbook\(\{ rows, totals, rates: config,/],
     ["src/lib/offers/joining-form-service.ts", /\}, statutoryConfigForSalary\(hireDate\)\);/],
   ] as const;
   for (const [file, wiring] of doors) {
-    assert.match(readFileSync(file, "utf8"), wiring, `${file} must use the figures of the person's first day`);
+    assert.match(readFileSync(file, "utf8"), wiring, `${file} lost its wiring to the dated figures`);
   }
 
   const typed = { jobTitle: "Medical Representative", netSalary: 30_000 };
