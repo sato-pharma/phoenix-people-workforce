@@ -2900,6 +2900,8 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/territory-management/scope", permission: { resource: "territory", action: "read" } }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/territory-management/map", permission: { resource: "territory", action: "read" } }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/territory-management/hexagons", permission: { resource: "territory", action: "read" } }),
+  // New buildings by brick (owner, 2026-12-24) — the hexagons' own two gates: territory:read, then the admin shell.
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/territory-management/building-growth", permission: { resource: "territory", action: "read" } }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/territory-management/search", permission: { resource: "territory", action: "read" } }),
   // Talent Acquisition's hiring map (owner, 2026-12-17): the empty seats placed on the territory map. The route asks
   // vacancies:read as well, so the seats are exactly the Vacancies Report's for the same caller.

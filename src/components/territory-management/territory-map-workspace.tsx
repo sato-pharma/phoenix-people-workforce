@@ -6,6 +6,7 @@ import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
 import { brickCorrectionHref } from "@/lib/sales/normalizer/brick-area";
+import { BuildingGrowthCard } from "@/components/territory-management/building-growth-card";
 import { TerritoryPreviewLinksPanel } from "@/components/territory-management/preview-links-panel";
 import {
   importGoogleLibrary,
@@ -25,15 +26,18 @@ import {
 } from "@/lib/phoenix-crm/my-map-rules";
 import {
   EMPTY_HEXAGON_STROKE,
+  GROWTH_HEXAGON_MIN,
   HEXAGON_COLOUR,
   HEXAGON_COLOUR_BY_LABEL,
-  HEXAGON_OPEN_DATA,
+  HEXAGON_OPEN_DATA_LEGEND,
   HEXAGON_OPEN_DATA_SOURCE,
   type HexagonColourBy,
   hexagonCustomerWord,
   hexagonLegend,
   hexagonMax,
+  hexagonOpenChoices,
   hexagonPaint,
+  hexagonsDrawn,
   hexagonValue,
   territoryHexagonPopupHtml,
   type TerritoryHexagonView,
@@ -279,6 +283,7 @@ export function TerritoryMapWorkspace({
         if (cancelled) return;
         // Said in words, never drawn as an empty map.
         setHexagonView({
+          growthAround: [],
           hexagons: [],
           note: readFailureMessage(cause, "The hexagons could not be loaded."),
           resolution: 0,
@@ -286,6 +291,7 @@ export function TerritoryMapWorkspace({
           unavailable: true,
           withoutPin: { AM: 0, PM: 0, Pharmacy: 0 },
           openData: false,
+          buildings: false,
         });
       })
       .finally(() => {
@@ -479,11 +485,13 @@ export function TerritoryMapWorkspace({
 
   const hexagonsCurrent = hexagonKey === `${lineCode}|${selectedAreas.join(",")}`;
   // An open-data choice falls back to AM when those figures could not be read.
+  const hexagonOpenList = hexagonView ? hexagonOpenChoices(hexagonView) : [];
   const hexagonColourBy: HexagonColourBy =
-    hexagonView && !hexagonView.openData && (HEXAGON_OPEN_DATA as readonly string[]).includes(hexagonList) ? "AM" : hexagonList;
-  const hexagonOpenChoice = hexagonColourBy === "Population" || hexagonColourBy === "OpenPharmacies" ? hexagonColourBy : null;
+    hexagonView && ![...MY_MAP_LAYERS, ...hexagonOpenList].includes(hexagonList) ? "AM" : hexagonList;
+  const hexagonOpenChoice =
+    hexagonColourBy === "AM" || hexagonColourBy === "PM" || hexagonColourBy === "Pharmacy" ? null : hexagonColourBy;
   const hexagonScaleMax = useMemo(
-    () => (hexagonView ? hexagonMax(hexagonView.hexagons, hexagonColourBy) : 0),
+    () => (hexagonView ? hexagonMax(hexagonsDrawn(hexagonView, hexagonColourBy), hexagonColourBy) : 0),
     [hexagonColourBy, hexagonView],
   );
 
@@ -495,10 +503,10 @@ export function TerritoryMapWorkspace({
       hexLayer.current?.setMap(null);
       return;
     }
-    const shapes = hexagonView.hexagons.map((hexagon) => ({
+    const shapes = hexagonsDrawn(hexagonView, hexagonColourBy).map((hexagon) => ({
       ...hexagonPaint(hexagonValue(hexagon, hexagonColourBy), hexagonScaleMax, hexagonColourBy),
       boundary: hexagon.boundary,
-      html: territoryHexagonPopupHtml(hexagon, hexagonColourBy, hexagonView.openData),
+      html: territoryHexagonPopupHtml(hexagon, hexagonColourBy, hexagonView.openData, hexagonView.buildings),
       id: hexagon.cell,
     }));
     if (hexLayer.current) {
@@ -793,7 +801,7 @@ export function TerritoryMapWorkspace({
           <div className="space-y-2 border-b px-3 py-2 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">Colour by</span>
-              {[...MY_MAP_LAYERS, ...(hexagonView?.openData ? HEXAGON_OPEN_DATA : [])].map((by) => {
+              {[...MY_MAP_LAYERS, ...hexagonOpenList].map((by) => {
                 const active = hexagonColourBy === by;
                 return (
                   <button
@@ -819,11 +827,9 @@ export function TerritoryMapWorkspace({
               <>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="text-muted-foreground">
-                    {hexagonColourBy === "Population"
-                      ? "People in a hexagon:"
-                      : hexagonColourBy === "OpenPharmacies"
-                        ? "Pharmacies on the open map in a hexagon:"
-                        : `${hexagonCustomerWord(hexagonColourBy)} customers in a hexagon:`}
+                    {hexagonColourBy === "AM" || hexagonColourBy === "PM" || hexagonColourBy === "Pharmacy"
+                      ? `${hexagonCustomerWord(hexagonColourBy)} customers in a hexagon:`
+                      : HEXAGON_OPEN_DATA_LEGEND[hexagonColourBy]}
                   </span>
                   <span className="flex items-center gap-1">
                     <span
@@ -831,7 +837,7 @@ export function TerritoryMapWorkspace({
                       className="inline-block size-3 border"
                       style={{ borderColor: EMPTY_HEXAGON_STROKE }}
                     />
-                    0
+                    {hexagonColourBy === "NewBuildings" ? "0 or fewer" : "0"}
                   </span>
                   {hexagonLegend(hexagonScaleMax).map((step) => (
                     <span className="flex items-center gap-1" key={step.label}>
@@ -846,8 +852,11 @@ export function TerritoryMapWorkspace({
                 </div>
                 <p className="text-muted-foreground">
                   Each hexagon is about 5 km². Tap one for its AM, PM and pharmacy counts side by side
-                  {hexagonView.openData ? ", with its population and the pharmacies on the open map on a line of their own." : "."}
+                  {hexagonOpenList.length > 0 ? ", with the open-data figures on a line of their own." : "."}
                   {hexagonOpenChoice ? ` ${HEXAGON_OPEN_DATA_SOURCE[hexagonOpenChoice]}` : ""}
+                  {hexagonOpenChoice === "NewBuildings" && hexagonView.growthAround.length > 0
+                    ? ` Past the outline, a hexagon is drawn where ${GROWTH_HEXAGON_MIN} buildings or more went up nearest to a brick of these areas.`
+                    : ""}
                   {myMapPerListText(hexagonView.withoutPin) !== "None"
                     ? ` Not on the map, with no pin yet: ${myMapPerListText(hexagonView.withoutPin)}.`
                     : ""}
@@ -955,6 +964,11 @@ export function TerritoryMapWorkspace({
           </button>
         ) : null}
       </Card>
+
+      {/* Open data, on the hexagons' own terms: the admin screen alone, and its route refuses anyone else. */}
+      {canSeeHexagons && lineCode ? (
+        <BuildingGrowthCard areaCodes={selectedAreas} key={lineCode} lineCode={lineCode} regionCode={regionCode} />
+      ) : null}
 
       {data?.areas.map((area) => (
         <Card className="space-y-2 p-4" key={area.areaCode}>

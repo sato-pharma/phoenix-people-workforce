@@ -24,6 +24,8 @@ export type H3Cells = {
   cellOf(lat: number, lng: number, resolution: number): string;
   /** The cell's outline as a closed [lng, lat] ring. */
   boundaryOf(cell: string): LngLatRing;
+  /** The cell's middle point, whatever its resolution. */
+  centreOf(cell: string): { lat: number; lng: number };
   /** Every cell whose centre lies inside this [lng, lat] ring, at this resolution. */
   cellsInside(ring: LngLatRing, resolution: number): string[];
 };
@@ -33,10 +35,14 @@ function roundDegrees(value: number): number {
   return Math.round(value * 1e5) / 1e5;
 }
 
-export function h3CellsFrom(h3: Pick<H3Module, "cellToBoundary" | "latLngToCell" | "polygonToCells">): H3Cells {
+export function h3CellsFrom(h3: Pick<H3Module, "cellToBoundary" | "cellToLatLng" | "latLngToCell" | "polygonToCells">): H3Cells {
   return {
     cellOf: (lat, lng, resolution) => h3.latLngToCell(lat, lng, resolution),
     boundaryOf: (cell) => h3.cellToBoundary(cell, true).map(([lng, lat]) => [roundDegrees(lng), roundDegrees(lat)] as [number, number]),
+    centreOf: (cell) => {
+      const [lat, lng] = h3.cellToLatLng(cell);
+      return { lat, lng };
+    },
     cellsInside: (ring, resolution) => {
       const closed = closeRing(ring);
       // Three corners and the closing point at least; a line or a single point has no inside.
