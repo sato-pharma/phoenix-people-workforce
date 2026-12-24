@@ -62,7 +62,12 @@ import {
   describeSosCoverageGaps,
   type SosCoverageReport,
 } from "@/lib/sales/sos-coverage";
-import { maskDistributorBreakdown, maskSosCoverageReport } from "@/lib/sales/closing-source-mask";
+import {
+  distributorFilterForEngine,
+  maskDistributorBreakdown,
+  maskSosCoverageReport,
+  type SourceMaskViewer,
+} from "@/lib/sales/closing-source-mask";
 import {
   computeContribution,
   computeDelta,
@@ -93,6 +98,8 @@ export type {
 
 const TREND_WINDOW = 6; // most-recent months shown in the trend
 const RESTRICTED_SET = new Set(RESTRICTED_PRODUCT_CODES.map((code) => code.toUpperCase()));
+/** Everyone who may not see the masked distributor reads the same words, so one of them stands for all. */
+const ANY_MASKED_READER: SourceMaskViewer = { role: "CEO", scope: "company" };
 
 /** Hard cap on how many months a single dashboard load may aggregate (each month is one extra
  *  pushed-down detail RPC). Keeps a "select everything" click bounded; newest months win. */
@@ -179,6 +186,8 @@ export type SosDashboardData = {
   customerTop10Share: number;
   whiteSpaceAreas: SosWhiteSpaceRow[];
   insights: { tone: "neutral" | "success" | "warning" | "danger"; text: string }[];
+  /** The same sentences without the masked distributor's name. Only with `includeMaskedInsights`; the mask swaps them in. */
+  maskedInsights?: { tone: "neutral" | "success" | "warning" | "danger"; text: string }[];
   /**
    * Month-over-month intelligence vs the prior validated period. Present only when the caller
    * passes `options.includeMomComparison` (admin dashboard + BI export); `null` means it was
@@ -658,6 +667,12 @@ export type SosDashboardOptions = SosScopeOverrides & {
    * month it is compared with, so both sides are split into the same areas.
    */
   areaMergePeriod?: string;
+  /**
+   * Also write the Insights for a reader who may not see the masked distributor's name (`maskedInsights`). For a caller
+   * that reads once as the system and hands the answer to several people: the monthly report. One read, so no two of
+   * them can be sent different figures.
+   */
+  includeMaskedInsights?: boolean;
 };
 
 /**
@@ -672,11 +687,21 @@ export function loadSosCoverageFor(
   return load().catch(() => null);
 }
 
+/**
+ * 🔴 THE ANSWER NAMES EVERY DISTRIBUTOR. It must, for the comparisons and for the portal's own; so whoever hands it to
+ * a person masks it on the way out: `maskAdminSosDashboard` here, `maskPortalSosDashboard` in the portal wrapper.
+ * `tests/admin-sos-source-mask.test.ts` lists every caller and fails on a new one that does neither.
+ */
 export async function getSosDashboard(
-  filters: SosDashboardFilters,
+  requestedFilters: SosDashboardFilters,
   accessContext: AccessContext,
   options?: SosDashboardOptions,
 ): Promise<SosDashboardData> {
+  const filters: SosDashboardFilters = {
+    ...requestedFilters,
+    distributors: distributorFilterForEngine(requestedFilters.distributors, accessContext),
+  };
+
   // Confidential products are excluded by default even for CEO/Super Admin — revealing them
   // requires an explicit per-request opt-in (the UI toggle), re-validated here against the
   // caller's role so a tampered request can never widen visibility past what the role allows.
@@ -1509,6 +1534,31 @@ export async function getSosDashboard(
       }))
     : undefined;
 
+  const insightsFor = (viewer: SourceMaskViewer) =>
+    buildInsights({
+      // 🔴 MASKED HERE, BEFORE THE SENTENCE IS WRITTEN. The coverage banner names the costliest gap
+      // by estimated value, and `maskPortalSosDashboard` cannot reach it — it masks structural
+      // fields, while this is free text inside `insights`. El Qema is the costliest remaining gap on
+      // Pedia, so without this the dashboard would name it to every role holding `sales:read`.
+      coverage: coverage ? maskSosCoverageReport(coverage, viewer) : coverage,
+      // Same array that fills `incompleteReason` below. It is surfaced here because that field is
+      // read by no component, so a failed aggregate had no way to reach the screen.
+      incompleteReason: failedRpcs,
+      // Masked for the same reason: the first row's name opens "<name> leads distribution with …".
+      byDistributor: maskDistributorBreakdown(byDistributor, viewer),
+      byRegion,
+      byArea,
+      byProduct,
+      summary,
+      customerTop10Share,
+      whiteSpaceAreas,
+      // A viewer locked to exactly one region (DSM) gets a useless "top region = 100%" line, so swap
+      // it for a "top area" insight. Derived from the engine's own region lockdown so it holds for
+      // any caller, not just the portal wrapper.
+      singleRegion: scopeRegionCodes !== null && scopeRegionCodes.size === 1,
+      mom: momComparison ?? null,
+    });
+
   return {
     period: selectedPeriod,
     selectedPeriods,
@@ -1528,29 +1578,8 @@ export async function getSosDashboard(
     topCustomers,
     customerTop10Share,
     whiteSpaceAreas,
-    insights: buildInsights({
-      // 🔴 MASKED HERE, BEFORE THE SENTENCE IS WRITTEN. The coverage banner names the costliest gap
-      // by estimated value, and `maskPortalSosDashboard` cannot reach it — it masks structural
-      // fields, while this is free text inside `insights`. El Qema is the costliest remaining gap on
-      // Pedia, so without this the dashboard would name it to every role holding `sales:read`.
-      coverage: coverage ? maskSosCoverageReport(coverage, accessContext) : coverage,
-      // Same array that fills `incompleteReason` above. It is surfaced here because that field is
-      // read by no component, so a failed aggregate had no way to reach the screen.
-      incompleteReason: failedRpcs,
-      // Masked for the same reason: the first row's name opens "<name> leads distribution with …".
-      byDistributor: maskDistributorBreakdown(byDistributor, accessContext),
-      byRegion,
-      byArea,
-      byProduct,
-      summary,
-      customerTop10Share,
-      whiteSpaceAreas,
-      // A viewer locked to exactly one region (DSM) gets a useless "top region = 100%" line, so swap
-      // it for a "top area" insight. Derived from the engine's own region lockdown so it holds for
-      // any caller, not just the portal wrapper.
-      singleRegion: scopeRegionCodes !== null && scopeRegionCodes.size === 1,
-      mom: momComparison ?? null,
-    }),
+    insights: insightsFor(accessContext),
+    ...(options?.includeMaskedInsights ? { maskedInsights: insightsFor(ANY_MASKED_READER) } : {}),
     momComparison,
     yoyComparison,
     paretoProducts,

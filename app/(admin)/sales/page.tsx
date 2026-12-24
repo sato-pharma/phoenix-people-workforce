@@ -6,6 +6,7 @@ import { AppRouteLoadingState } from "@/components/ui/loading-state";
 import { assertPermission, resolveNavigationMode, type AccessContext } from "@/lib/auth/permissions";
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
 import { canExportSosDashboard, canViewRestrictedProducts } from "@/lib/sales/access-scope";
+import { maskAdminSosDashboard } from "@/lib/sales/closing-source-mask";
 import { getSosDashboard, type SosDashboardData } from "@/lib/sales/sos-dashboard";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +41,10 @@ async function SosDashboardContent({ accessContext }: { accessContext: AccessCon
   try {
     // Confidential products stay excluded on the initial load even for CEO/Super Admin —
     // omitting revealRestrictedProducts here is what makes the dashboard default-off.
-    initialData = await getSosDashboard({}, accessContext, { includeMomComparison: true, includeYoY: true });
+    initialData = maskAdminSosDashboard(
+      await getSosDashboard({}, accessContext, { includeMomComparison: true, includeYoY: true }),
+      accessContext,
+    );
   } catch (error) {
     initialError = error instanceof Error ? error.message : "Failed to load Source of Sales dashboard.";
   }

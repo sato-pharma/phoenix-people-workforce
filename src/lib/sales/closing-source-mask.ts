@@ -1,4 +1,7 @@
 import type { AccessContext } from "@/lib/auth/permissions";
+import { MASKED_SOURCE_LABEL } from "@/lib/sales/masked-source-label";
+
+export { MASKED_SOURCE_LABEL };
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -141,8 +144,9 @@ export function maskedClosingClientCodes(
 // was not masked at all, and it printed the name on the portal in every month that distributor led.
 //
 // The other distributor-bearing fields on the payload type (`momComparison`, `yoyComparison`,
-// `detailRows`) are admin/BI only and the portal never requests them, so they are out of scope
-// here rather than forgotten — `tests/portal-sos-source-mask.test.ts` reads the real payload for them.
+// `detailRows`) are admin/BI only and the portal never requests them —
+// `tests/portal-sos-source-mask.test.ts` reads the real payload for them. The admin side's own mask,
+// which covers them, is `maskAdminSosDashboard` below.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -154,10 +158,10 @@ export function maskedClosingClientCodes(
  * stop reconciling with the total tile above it, which is its own kind of trace.
  */
 const MASKED_SOURCE_CODE = "" as const;
-export const MASKED_SOURCE_LABEL = "—" as const;
 
+/** The marketing desk files a distributor it copied from Source of Sales as "SOS_<code>": the same distributor. */
 function isMaskedCode(value: string | null | undefined): boolean {
-  return MASKED_SOURCE_DISTRIBUTORS.has(String(value ?? "").trim().toUpperCase());
+  return MASKED_SOURCE_DISTRIBUTORS.has(String(value ?? "").trim().toUpperCase().replace(/^SOS_/, ""));
 }
 
 /**
@@ -234,6 +238,109 @@ export function maskCodeKeyedDistributorMap<V>(
 
 /** Who is reading. Every loader that can put a distributor's identity on a page takes one. */
 export type SourceMaskViewer = Pick<AccessContext, "role" | "scope">;
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// The ADMIN Source of Sales — the /sales screen, its API, its BI workbook and the monthly report
+//
+// 🔴 THE PORTAL WAS MASKED AND ITS ADMIN TWIN WAS NOT, UNTIL 24 DEC 2026. The same engine answers both, and the admin
+// answer carries more: the movers and the per-code changes against last month and last year, and the leaf rows under
+// the workbook. Read on production that day as the CEO, the name or the code sat in eleven places of it.
+//
+// KEEP THE MONEY, DROP THE NAME, as he chose for the closing workbook on 2026-09-14, and `—` for the CODE too, not the
+// portal's empty string: the workbook's formulas are SUMIFS on that code over its hidden Data sheet, and an empty
+// criterion matches every blank cell. So the leaf rows are relabelled and never removed. A top customer is a detail
+// row that nothing adds up, so it goes, like every other one.
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+
+type AdminSosComparisonLike = {
+  movers: { distributors: { gainers: { code: string; label: string }[]; decliners: { code: string; label: string }[] } };
+  deltaPctByCode: { distributors: Record<string, number> };
+};
+
+type AdminSosDashboardLike = {
+  byDistributor: { code: string; label: string }[];
+  filters: { distributors: { code: string }[] };
+  topCustomers: { distributorCode: string }[];
+  momComparison?: AdminSosComparisonLike | null;
+  yoyComparison?: AdminSosComparisonLike | null;
+  detailRows?: { distributorCode: string; distributorName: string }[];
+  insights: { text: string }[];
+  maskedInsights?: { text: string }[];
+};
+
+/**
+ * Take a masked distributor's name and code off an admin Source of Sales answer, unless this viewer may reveal them.
+ * Every figure stays where it was.
+ *
+ * 🔴 ON THE WAY OUT, once the comparisons are computed: they match this month's rows to an earlier month's by the real
+ * code. The Insights are sentences, so the engine writes them without the name: for the caller, or, when the caller
+ * reads as the system for somebody else, in `maskedInsights`, which this swaps in.
+ */
+export function maskAdminSosDashboard<T extends AdminSosDashboardLike>(data: T, viewer: SourceMaskViewer): T {
+  if (canRevealClosingSource(viewer)) return data;
+  const unnamed = <R extends { code: string; label: string }>(row: R): R =>
+    isMaskedCode(row.code) ? { ...row, code: MASKED_SOURCE_LABEL, label: MASKED_SOURCE_LABEL } : row;
+  const comparison = <C extends AdminSosComparisonLike>(value: C): C => ({
+    ...value,
+    movers: {
+      ...value.movers,
+      distributors: {
+        gainers: value.movers.distributors.gainers.map(unnamed),
+        decliners: value.movers.distributors.decliners.map(unnamed),
+      },
+    },
+    deltaPctByCode: {
+      ...value.deltaPctByCode,
+      distributors: Object.fromEntries(
+        Object.entries(value.deltaPctByCode.distributors).map(([code, pct]) => [isMaskedCode(code) ? MASKED_SOURCE_LABEL : code, pct]),
+      ),
+    },
+  });
+  return {
+    ...data,
+    ...(data.maskedInsights ? { insights: data.maskedInsights } : {}),
+    byDistributor: data.byDistributor.map(unnamed),
+    filters: { ...data.filters, distributors: data.filters.distributors.filter((option) => !isMaskedCode(option.code)) },
+    topCustomers: withoutMaskedSourceRows(data.topCustomers, viewer),
+    ...(data.momComparison ? { momComparison: comparison(data.momComparison) } : {}),
+    ...(data.yoyComparison ? { yoyComparison: comparison(data.yoyComparison) } : {}),
+    ...(data.detailRows
+      ? {
+          detailRows: data.detailRows.map((row) =>
+            isMaskedCode(row.distributorCode)
+              ? { ...row, distributorCode: MASKED_SOURCE_LABEL, distributorName: MASKED_SOURCE_LABEL }
+              : row,
+          ),
+        }
+      : {}),
+  };
+}
+
+/**
+ * A reader's distributor filter, as the codes the engine matches its rows on.
+ *
+ * 🔴 `—` IS HOW AN EXCLUSION KEEPS THE MASKED MONEY. The filter's "Exclude" sends every option left over, and a masked
+ * reader's options no longer hold the masked distributor, so leaving out one company would quietly leave out two. The
+ * screen adds `—` to every exclusion: here it means the masked distributors, and nothing to a reader whose own list
+ * already names them.
+ *
+ * A masked reader who types the real code gets what any unknown code gets, no rows: its figures alone would say
+ * whose they are.
+ */
+export function distributorFilterForEngine(codes: string[] | undefined, viewer: SourceMaskViewer): string[] | undefined {
+  if (!codes) return codes;
+  if (canRevealClosingSource(viewer)) return codes.filter((code) => code !== MASKED_SOURCE_LABEL);
+  return codes.flatMap((code) =>
+    code === MASKED_SOURCE_LABEL ? [...MASKED_SOURCE_DISTRIBUTORS] : isMaskedCode(code) ? [MASKED_SOURCE_LABEL] : [code],
+  );
+}
+
+/** The same filter as it may be PRINTED on a file: a masked reader's own typed code is not echoed back to him. */
+export function distributorFilterForPrint(codes: string[] | undefined, viewer: SourceMaskViewer): string[] | undefined {
+  if (!codes) return codes;
+  if (canRevealClosingSource(viewer)) return codes.filter((code) => code !== MASKED_SOURCE_LABEL);
+  return codes.map((code) => (isMaskedCode(code) ? MASKED_SOURCE_LABEL : code));
+}
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // The standard closing workbook's DISTRIBUTOR sheets — owner, 2026-09-14

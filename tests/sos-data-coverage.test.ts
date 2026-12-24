@@ -329,9 +329,10 @@ export function runSosDataCoverageTests() {
       "utf8",
     );
     assert.ok(
-      dashboard.includes("coverage: coverage ? maskSosCoverageReport(coverage, accessContext) : coverage"),
+      dashboard.includes("coverage: coverage ? maskSosCoverageReport(coverage, viewer) : coverage"),
       "buildInsights must receive the MASKED coverage report",
     );
+    assert.ok(dashboard.includes("insights: insightsFor(accessContext),"), "and the sentences handed back are the ones written for the caller");
     assert.ok(
       dashboard.includes('.select("period,distributor_code,distributor_name,total_value")'),
       "the batch NAME must be in the select itself, or the banner falls back to raw codes",
