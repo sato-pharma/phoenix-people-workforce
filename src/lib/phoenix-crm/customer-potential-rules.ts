@@ -40,8 +40,12 @@ import { distanceMeters, isUsableFix } from "@/lib/phoenix-crm/geo";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { PHARMACY_CODE_LINK_FAMILY } from "@/lib/phoenix-crm/pharmacy-details-rules";
 
-/** At most four pharmacies on one customer. The table's trigger holds the same number. */
-export const PHARMACY_LINKS_MAX = 4;
+/**
+ * At most five pharmacies on one customer; the table's trigger (`phoenix_crm_pharmacy_links_cap`) holds the same number.
+ * Four until 24 Dec 2026, when the owner chose "Allow a fifth": 19 customers held four, every one farther than 500 m,
+ * while a pharmacy stood within 500 m of the clinic.
+ */
+export const PHARMACY_LINKS_MAX = 5;
 
 /**
  * At least two pharmacies on a PM customer before the rep may fill its potential (owner, 13 Dec 2026, from the

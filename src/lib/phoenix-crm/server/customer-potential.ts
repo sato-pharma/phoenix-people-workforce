@@ -1014,7 +1014,7 @@ export async function administerCustomerPotential(
  * Where each validated PM customer of a territory stands on his potential, for the rep's own List (owner, 17 Dec
  * 2026, "Potential not filled"). The SAME rows and the SAME calculation as the Customer potential dashboard
  * (`readPotentialRows`, `customerStates`, `potentialStage`), so the count the rep sees is the count his manager reads.
- * Paged: a territory of 200 doctors carries several figures and up to four pharmacies each, past PostgREST's 1,000.
+ * Paged: a territory of 200 doctors carries several figures and up to five pharmacies each, past PostgREST's 1,000.
  * A customer the potential does not apply to is not asked for (`customerIds`, the caller's PM and active only).
  */
 export async function loadListPotentialStages(seatId: string, isTest: boolean, customerIds: ReadonlyArray<string>): Promise<Map<string, PotentialStage>> {

@@ -273,6 +273,35 @@ function sevenPediaVillagesAreSearchedFromTheirOwnCentre() {
   assert.equal(kafrSaad("محمد العباسي"), "كفر سعد", "a pharmacist called العباسي is not the village العباسية");
 }
 
+/**
+ * The towns behind the last PM customers with no pharmacy near them (owner, 24 Dec 2026). The rows, the brick centres
+ * and Google's points are the real ones of that evening; الرياض in its own brick is read by the town's own streets.
+ */
+function theTownsOfTheLastCustomersAreSearchedFromTheirOwnCentre() {
+  const cases: Array<{ address: string; brick: [string, string, number, number]; google: [number, number]; name: string; town: string }> = [
+    { address: "الطريق السياحي سنهور القبلية س", brick: ["B125-10", "سنورس - فيوم", 29.4055739, 30.8660436], google: [29.4087214, 30.7704092], name: "عبد التواب معيوف-سنهور", town: "سنهور" },
+    { address: "ش 23 يوليو مبنى الجمعية الزراع", brick: ["B200-1", "مركز الرياض", 31.286529, 30.964687], google: [31.2405469, 30.9429313], name: "هبة الله محمود عبد العظيم-الري", town: "الرياض" },
+    { address: "الشراقوه - الرياض - كفر الشيخ", brick: ["B200-1", "مركز الرياض", 31.286529, 30.964687], google: [31.2448472, 30.941726], name: "محمد عبد الله شيحة", town: "الرياض" },
+    { address: "ش البحر ابوشعيشع الرياض", brick: ["B200-1", "مركز الرياض", 31.286529, 30.964687], google: [31.2424846, 30.9461032], name: "سميرةنزيه", town: "الرياض" },
+    { address: "الرياض الرياض", brick: ["B199-8", "دسوق", 31.134096, 30.646038], google: [31.2398632, 30.9466496], name: "المدينة", town: "الرياض" },
+    { address: "محل 10 السنتر التجاري ح الاهرا", brick: ["B195-7", "الهرم", 30.0024864, 31.1826935], google: [29.9796901, 31.0972838], name: "شيري وشريف /ح الاهرام    ن", town: "حدائق الأهرام" },
+    { address: "صفط ترابالمحلة الكبرىبم محمد", brick: ["B192-1", "المحله الكبرى", 30.96967, 31.16808], google: [30.8960788, 31.1194839], name: "محمد خالد ليمون", town: "صفط تراب" },
+    { address: "بنى محمدالشهابيةابنوب اسيوط", brick: ["B181-1", "مدينة أسيوط", 27.1801994, 31.1898782], google: [27.2834067, 31.083015], name: "محمد عبدالمحسن مصطفى الجديدة", town: "بني محمديات" },
+  ];
+  for (const c of cases) {
+    const shop = sheet({ address: c.address, brickCentre: { latitude: c.brick[2], longitude: c.brick[3] }, brickId: c.brick[0], brickName: c.brick[1], name: c.name });
+    const point = { lat: c.google[0], lng: c.google[1] };
+    assert.equal(verdictFromThePoint(shop, "g", point).verdict, "far_from_brick", `from the ${c.brick[1]} centre, ${c.name} is refused`);
+    assert.equal(searchedFromItsTown(shop).brickName, c.town, `🔴 ${c.name} is searched around ${c.town}`);
+    assert.equal(verdictFromThePoint(searchedFromItsTown(shop), "g", point).verdict, "located", `🔴 and Google's listing in ${c.town} is placed`);
+  }
+  const riyad = (address: string, name: string) => searchedFromItsTown(sheet({ address, brickCentre: { latitude: 31.286529, longitude: 30.964687 }, brickId: "B200-1", brickName: "مركز الرياض", name })).brickName;
+  assert.equal(riyad("عزبة السياح الرغامة الرياض", "أسماء مصطفي محمد"), "مركز الرياض", "🔴 a village of the markaz keeps the brick's centre");
+  assert.equal(riyad("الرياض خلف مركز الشرطة بملك مح", "محمد جمال الدين ن م – الرياض"), "الرياض", "an address that opens with the town is in the town");
+  const haram = (address: string) => searchedFromItsTown(sheet({ address, brickCentre: { latitude: 30.0024864, longitude: 31.1826935 }, brickId: "B195-7", brickName: "الهرم", name: "محمد" })).brickName;
+  assert.equal(haram("ش الهرم محطة المريوطية"), "الهرم", "El Haram street is not Hadayek El Ahram");
+}
+
 async function theSearchAsksForTheIdAlone() {
   const key = process.env.GOOGLE_MAPS_SERVER_KEY;
   process.env.GOOGLE_MAPS_SERVER_KEY = "test-key";
@@ -786,6 +815,7 @@ export async function runDistributorShopLocationTests(): Promise<void> {
   await aDamanhourShopIsSearchedFromDamanhour();
   twoVillagesAreSearchedFromTheirOwnCentre();
   sevenPediaVillagesAreSearchedFromTheirOwnCentre();
+  theTownsOfTheLastCustomersAreSearchedFromTheirOwnCentre();
   await everyShopIsSearchedAndItsPlaceChecked();
   await theMonthsFreeAllowanceIsNeverPassed();
   await aFailedLookupIsKeptNowhere();
