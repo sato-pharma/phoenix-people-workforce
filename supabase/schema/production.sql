@@ -40072,6 +40072,319 @@ ALTER FUNCTION public.phx_period_paid_by_automated_payroll(p_year integer, p_mon
 COMMENT ON FUNCTION public.phx_period_paid_by_automated_payroll(p_year integer, p_month integer) IS 'True when the salary batch for this month was produced by the Automated Payroll wizard. Used by phx_import_approved_expenses_to_payroll to refuse a month whose outstation trips the wizard already settled but never stamped.';
 
 --
+-- Name: phx_pharmacy_record_codes(text[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_pharmacy_record_codes(p_pairs text[]) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    SET statement_timeout TO '60s'
+    AS $$
+  with asked as materialized (
+    -- "DIST|code"; a code is matched without its spaces, case and leading zeros, as pharmacyCodeKey files it.
+    select distinct upper(btrim(split_part(x, '|', 1))) as distributor_code,
+           regexp_replace(lower(regexp_replace(split_part(x, '|', 2), '\s+', '', 'g')), '^0+(?=.)', '') as code_key
+    from unnest(coalesce(p_pairs, array[]::text[])) as x
+    where split_part(x, '|', 1) <> '' and split_part(x, '|', 2) ~ '[1-9]'
+  ),
+  -- A venue merged into another belongs to the survivor, however long the chain (bounded).
+  venue_root as materialized (
+    with recursive chain(id, root, depth) as (
+      select p.id, p.id, 0 from public.direct_order_pharmacies p where p.merged_into_pharmacy_id is null
+      union all
+      select p.id, c.root, c.depth + 1
+      from public.direct_order_pharmacies p
+      join chain c on p.merged_into_pharmacy_id = c.id
+      where c.depth < 5
+    )
+    select id, root from chain
+  ),
+  venues as materialized (
+    select v.id, v.pharmacy_name, v.pharmacy_address
+    from public.direct_order_pharmacies v
+    where v.merged_into_pharmacy_id is null
+      and v.verification_status = 'verified'
+      and v.venue_type = 'pharmacy'
+  ),
+  records as materialized (
+    select 'venue' as kind, v.id::text as group_id, c.distributor_code, c.customer_code, c.mapped_brick_id as brick_id,
+           v.pharmacy_name as shop_name, v.pharmacy_address as address
+    from venues v
+    join venue_root r on r.root = v.id
+    join public.direct_order_pharmacy_distributor_codes c on c.pharmacy_id = r.id
+    union all
+    select 'venue', v.id::text, 'DIRECTREQ', p.phoenix_pharmacy_code, null, v.pharmacy_name, v.pharmacy_address
+    from venues v
+    join venue_root r on r.root = v.id
+    join public.direct_order_pharmacies p on p.id = r.id
+    union all
+    select 'marketing', c.pharmacy_id::text, c.mapped_distributor_code, c.mapped_customer_code, c.mapped_brick_id,
+           p.display_name, p.captured_address
+    from public.marketing_pharmacy_distributor_codes c
+    join public.marketing_pharmacies p on p.id = c.pharmacy_id
+    where c.active and c.mapped_distributor_code is not null and c.mapped_customer_code is not null
+      and p.venue_type = 'pharmacy'
+    union all
+    select 'register', c.pharmacy_id::text, c.distributor_code, c.customer_code, c.brick_id, c.sheet_name, c.sheet_address
+    from public.pharmacy_register_codes c
+    union all
+    -- As the distributor's own sheet writes the shop, so the place each one names can be compared.
+    select 'crm', l.crm_customer_id::text, l.distributor_code, l.customer_code, m.brick_id, l.distributor_customer_name, m.address
+    from public.phoenix_crm_pharmacy_distributor_links l
+    left join public.source_of_sales_customer_map m
+      on m.distributor_code = l.distributor_code and m.customer_code = l.customer_code and m.active
+    where l.active
+    union all
+    select 'place', l.google_place_id, l.distributor_code, l.customer_code, l.brick_id, l.sheet_name, l.sheet_address
+    from public.distributor_shop_locations l
+    where l.verdict = 'located' and l.google_place_id is not null
+  ),
+  -- The company whose list a distributor code is on: Ibn Sina's channels, and a tender or branch copy, number once.
+  record_keys as materialized (
+    select r.kind, r.group_id, upper(btrim(r.distributor_code)) as dist, r.customer_code, r.brick_id, r.shop_name, r.address,
+           case upper(btrim(r.distributor_code))
+             when 'IS-S' then 'IS' when 'IS-L' then 'IS' when 'IS-T' then 'IS' when 'PS-T' then 'PS' when 'RM-T' then 'RM'
+             when 'SF-T' then 'SF' when 'EG-HOS' then 'EG' when 'EG-BR' then 'EG' when 'EP-BK' then 'EP'
+             else upper(btrim(r.distributor_code)) end as company,
+           regexp_replace(lower(regexp_replace(r.customer_code, '\s+', '', 'g')), '^0+(?=.)', '') as code_key
+    from records r
+  ),
+  asked_companies as materialized (
+    select distinct
+           case a.distributor_code
+             when 'IS-S' then 'IS' when 'IS-L' then 'IS' when 'IS-T' then 'IS' when 'PS-T' then 'PS' when 'RM-T' then 'RM'
+             when 'SF-T' then 'SF' when 'EG-HOS' then 'EG' when 'EG-BR' then 'EG' when 'EP-BK' then 'EP'
+             else a.distributor_code end as company,
+           a.code_key
+    from asked a
+  ),
+  wanted as materialized (
+    select distinct k.kind, k.group_id from record_keys k join asked_companies a on a.company = k.company and a.code_key = k.code_key
+  ),
+  told as (
+    select k.kind, k.group_id, k.dist, k.customer_code, k.brick_id, k.shop_name, k.address,
+           min(k.company || '|' || k.code_key) over (partition by k.kind, k.group_id) as first_code,
+           max(k.company || '|' || k.code_key) over (partition by k.kind, k.group_id) as last_code
+    from record_keys k
+    join wanted w on w.kind = k.kind and w.group_id = k.group_id
+    where k.dist <> 'QM'
+  )
+  -- A group of one company's one code, on however many channels, says nothing new.
+  select coalesce(jsonb_agg(jsonb_build_array(t.kind, t.group_id, t.dist, t.customer_code, t.brick_id, t.shop_name, t.address, b.brick_name)
+           order by t.kind, t.group_id, t.dist, t.customer_code), '[]'::jsonb)
+  from told t
+  left join public.source_of_sales_bricks b on b.brick_id = t.brick_id
+  where t.first_code is distinct from t.last_code;
+$$;
+
+ALTER FUNCTION public.phx_pharmacy_record_codes(p_pairs text[]) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_pharmacy_record_codes(p_pairs text[]); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_pharmacy_record_codes(p_pairs text[]) IS 'Potential vs sales: for the distributor codes in p_pairs ("DIST|code"), every group of codes Phoenix holds as one pharmacy, as [kind, group, distributor_code, customer_code, brick_id, shop_name, address, brick_name] rows in one jsonb array. It gathers only; src/lib/phoenix-crm/same-shop-rules.ts decides.';
+
+--
+-- Name: phx_pharmacy_register_answer(bigint, boolean, text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_pharmacy_register_answer(p_question bigint, p_same boolean, p_actor_hr_id text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_q public.pharmacy_register_questions%rowtype;
+  v_left public.pharmacy_register%rowtype;
+  v_right public.pharmacy_register%rowtype;
+  v_keep uuid;
+  v_drop uuid;
+  v_side jsonb;
+  v_sato text;
+begin
+  if coalesce(btrim(p_actor_hr_id), '') = '' then
+    raise exception 'pharmacy_register_answer_needs_a_person';
+  end if;
+  select * into v_q from public.pharmacy_register_questions where id = p_question for update;
+  if not found then
+    raise exception 'pharmacy_register_question_not_found';
+  end if;
+  if v_q.answer is not null then
+    raise exception 'pharmacy_register_question_already_answered';
+  end if;
+  update public.pharmacy_register_questions
+     set answer = case when p_same then 'same' else 'different' end, answered_at = now(), answered_by_hr_id = p_actor_hr_id
+   where id = p_question;
+  if not p_same then
+    return jsonb_build_object('answer', 'different');
+  end if;
+
+  select p.* into v_left from public.pharmacy_register_codes c join public.pharmacy_register p on p.id = c.pharmacy_id
+   where c.company = v_q.left_shop->>'company' and c.code_key = v_q.left_shop->>'codeKey';
+  select p.* into v_right from public.pharmacy_register_codes c join public.pharmacy_register p on p.id = c.pharmacy_id
+   where c.company = v_q.right_shop->>'company' and c.code_key = v_q.right_shop->>'codeKey';
+
+  if v_left.id is null and v_right.id is null then
+    v_sato := (select upper(side->>'customerCode') from unnest(array[v_q.left_shop, v_q.right_shop]) side where side->>'company' = 'DIRECTREQ' limit 1);
+    insert into public.pharmacy_register (sato_code, pharmacy_name, brick_id)
+    values (coalesce(v_sato, 'SATO-' || lpad(nextval('public.pharmacy_register_sato_code_seq')::text, 6, '0')), coalesce(v_q.left_shop->>'title', v_q.left_shop->>'name'), v_q.left_shop->>'brickId')
+    returning id into v_keep;
+  elsif v_left.id is null or v_right.id is null or v_left.id = v_right.id then
+    v_keep := coalesce(v_left.id, v_right.id);
+  else
+    if (v_left.created_at, v_left.sato_code) <= (v_right.created_at, v_right.sato_code) then
+      v_keep := v_left.id; v_drop := v_right.id;
+    else
+      v_keep := v_right.id; v_drop := v_left.id;
+    end if;
+    update public.pharmacy_register_codes set pharmacy_id = v_keep where pharmacy_id = v_drop;
+    update public.pharmacy_register set merged_into_pharmacy_id = v_keep, distributor_count = 0, code_count = 0, brick_count = 0, updated_at = now()
+     where id = v_drop;
+    update public.pharmacy_register set merged_into_pharmacy_id = v_keep, updated_at = now() where merged_into_pharmacy_id = v_drop;
+  end if;
+
+  foreach v_side in array array[v_q.left_shop, v_q.right_shop] loop
+    insert into public.pharmacy_register_codes
+      (pharmacy_id, company, code_key, distributor_code, customer_code, brick_id, sheet_name, sheet_address, tied_by, likelihood, linked_by_hr_id)
+    values (v_keep, v_side->>'company', v_side->>'codeKey', v_side->>'distributorCode', v_side->>'customerCode', v_side->>'brickId',
+            v_side->>'name', v_side->>'address', 'confirmed by a person', 1, p_actor_hr_id)
+    on conflict (company, code_key) do nothing;
+  end loop;
+  perform public.phx_pharmacy_register_recount(array[v_keep]);
+  return (select jsonb_build_object('answer', 'same', 'pharmacyId', p.id, 'satoCode', p.sato_code, 'codes', p.code_count) from public.pharmacy_register p where p.id = v_keep);
+end;
+$$;
+
+ALTER FUNCTION public.phx_pharmacy_register_answer(p_question bigint, p_same boolean, p_actor_hr_id text) OWNER TO postgres;
+
+--
+-- Name: phx_pharmacy_register_ask(uuid, jsonb, boolean); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    SET statement_timeout TO '120s'
+    AS $$
+declare
+  v_asked integer;
+  v_closed integer := 0;
+begin
+  insert into public.pharmacy_register_questions as q (pair_key, left_shop, right_shop, brick_id, likelihood, reason, last_run_id)
+  select value->>'pairKey', value->'left', value->'right', value->>'brickId', (value->>'likelihood')::numeric, value->>'reason', p_run
+  from jsonb_array_elements(coalesce(p_questions, '[]'::jsonb))
+  on conflict (pair_key) do update
+    set left_shop = excluded.left_shop, right_shop = excluded.right_shop, brick_id = excluded.brick_id,
+        likelihood = excluded.likelihood, reason = excluded.reason, last_run_id = excluded.last_run_id, closed_at = null
+    where q.answer is null;
+  get diagnostics v_asked = row_count;
+  if p_last then
+    update public.pharmacy_register_questions
+       set closed_at = now()
+     where answer is null and closed_at is null and last_run_id is distinct from p_run;
+    get diagnostics v_closed = row_count;
+  end if;
+  return jsonb_build_object('asked', v_asked, 'closed', v_closed);
+end;
+$$;
+
+ALTER FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean) OWNER TO postgres;
+
+--
+-- Name: phx_pharmacy_register_recount(uuid[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_pharmacy_register_recount(p_pharmacies uuid[]) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  update public.pharmacy_register p
+     set distributor_count = t.companies, code_count = t.codes, brick_count = t.bricks, updated_at = now()
+    from (
+      select c.pharmacy_id, count(distinct c.company) as companies, count(*) as codes, count(distinct c.brick_id) as bricks
+      from public.pharmacy_register_codes c
+      where c.pharmacy_id = any (p_pharmacies)
+      group by c.pharmacy_id
+    ) t
+   where p.id = t.pharmacy_id
+     and (p.distributor_count, p.code_count, p.brick_count) is distinct from (t.companies::smallint, t.codes::smallint, t.bricks::smallint);
+$$;
+
+ALTER FUNCTION public.phx_pharmacy_register_recount(p_pharmacies uuid[]) OWNER TO postgres;
+
+--
+-- Name: phx_pharmacy_register_save(jsonb, jsonb, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_pharmacy_register_save(p_create jsonb, p_add jsonb, p_refresh jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    SET statement_timeout TO '120s'
+    AS $$
+declare
+  v_item jsonb;
+  v_id uuid;
+  v_code text;
+  v_created integer := 0;
+  v_linked integer := 0;
+  v_rows integer;
+  v_touched uuid[] := array[]::uuid[];
+  v_codes jsonb := '[]'::jsonb;
+begin
+  for v_item in select value from jsonb_array_elements(coalesce(p_create, '[]'::jsonb)) loop
+    v_code := nullif(v_item->>'satoCode', '');
+    if v_code is null then
+      v_code := 'SATO-' || lpad(nextval('public.pharmacy_register_sato_code_seq')::text, 6, '0');
+    end if;
+    insert into public.pharmacy_register (sato_code, pharmacy_name, brick_id)
+    values (v_code, v_item->>'name', v_item->>'brickId')
+    returning id into v_id;
+    v_created := v_created + 1;
+    v_touched := v_touched || v_id;
+    v_codes := v_codes || jsonb_build_array(jsonb_build_object('pharmacyId', v_id, 'codes', v_item->'codes'));
+  end loop;
+  v_codes := v_codes || coalesce(p_add, '[]'::jsonb);
+
+  insert into public.pharmacy_register_codes as held
+    (pharmacy_id, company, code_key, distributor_code, customer_code, brick_id, sheet_name, sheet_address, tied_by, likelihood)
+  select (p.value->>'pharmacyId')::uuid, c->>'company', c->>'codeKey', c->>'distributorCode', c->>'customerCode', c->>'brickId',
+         c->>'name', c->>'address', c->>'reason', (c->>'likelihood')::numeric
+  from jsonb_array_elements(v_codes) p, jsonb_array_elements(p.value->'codes') c
+  on conflict (company, code_key) do update
+    set sheet_name = excluded.sheet_name, sheet_address = excluded.sheet_address, brick_id = excluded.brick_id
+    where (held.sheet_name, held.sheet_address, held.brick_id) is distinct from (excluded.sheet_name, excluded.sheet_address, excluded.brick_id);
+  get diagnostics v_linked = row_count;
+
+  -- A pharmacy created for codes that another run had already filed would stand empty: refuse the whole save instead.
+  if exists (
+    select 1 from public.pharmacy_register p
+    where p.id = any (v_touched) and not exists (select 1 from public.pharmacy_register_codes c where c.pharmacy_id = p.id)
+  ) then
+    raise exception 'pharmacy_register_changed_meanwhile';
+  end if;
+
+  update public.pharmacy_register p
+     set pharmacy_name = r.name, brick_id = r.brick, updated_at = now()
+    from (select (value->>'pharmacyId')::uuid as id, value->>'name' as name, value->>'brickId' as brick from jsonb_array_elements(coalesce(p_refresh, '[]'::jsonb))) r
+   where p.id = r.id and (p.pharmacy_name, p.brick_id) is distinct from (r.name, r.brick);
+  get diagnostics v_rows = row_count;
+
+  select v_touched || coalesce(array_agg((value->>'pharmacyId')::uuid), array[]::uuid[]) into v_touched
+  from jsonb_array_elements(coalesce(p_add, '[]'::jsonb));
+  perform public.phx_pharmacy_register_recount(v_touched);
+  return jsonb_build_object('created', v_created, 'codes', v_linked, 'refreshed', v_rows);
+end;
+$$;
+
+ALTER FUNCTION public.phx_pharmacy_register_save(p_create jsonb, p_add jsonb, p_refresh jsonb) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_save(p_create jsonb, p_add jsonb, p_refresh jsonb); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_pharmacy_register_save(p_create jsonb, p_add jsonb, p_refresh jsonb) IS 'Writes one part of a pharmacy register run: new pharmacies with their next Sato code, codes added to pharmacies already registered, and names or bricks brought up to date. It never moves a code from one pharmacy to another.';
+
+--
 -- Name: phx_prevent_closed_salary_batch_delete(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -71887,6 +72200,135 @@ ALTER TABLE public.pg_stat_statements_snapshots ALTER COLUMN id ADD GENERATED AL
 );
 
 --
+-- Name: pharmacy_register; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.pharmacy_register (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    sato_code text NOT NULL,
+    pharmacy_name text NOT NULL,
+    brick_id text NOT NULL,
+    distributor_count smallint DEFAULT 0 NOT NULL,
+    code_count smallint DEFAULT 0 NOT NULL,
+    brick_count smallint DEFAULT 0 NOT NULL,
+    merged_into_pharmacy_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT pharmacy_register_not_merged_into_itself CHECK ((merged_into_pharmacy_id IS DISTINCT FROM id)),
+    CONSTRAINT pharmacy_register_pharmacy_name_check CHECK ((btrim(pharmacy_name) <> ''::text)),
+    CONSTRAINT pharmacy_register_sato_code_check CHECK ((sato_code ~ '^(SATO-[0-9]{6}|DOP-[0-9]{6}|PHX-M[PT]-[A-Z0-9]{1,10}(-[2-9])?)$'::text))
+);
+
+ALTER TABLE public.pharmacy_register OWNER TO postgres;
+
+--
+-- Name: TABLE pharmacy_register; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.pharmacy_register IS 'One pharmacy to a row, for every pharmacy two or more distributors sell to, with its Sato code (owner, 24 Dec 2026). Written by phx_pharmacy_register_save and phx_pharmacy_register_answer only; the rules are in src/lib/pharmacy-register.';
+
+--
+-- Name: pharmacy_register_codes; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.pharmacy_register_codes (
+    id bigint NOT NULL,
+    pharmacy_id uuid NOT NULL,
+    company text NOT NULL,
+    code_key text NOT NULL,
+    distributor_code text NOT NULL,
+    customer_code text NOT NULL,
+    brick_id text NOT NULL,
+    sheet_name text,
+    sheet_address text,
+    tied_by text NOT NULL,
+    likelihood numeric(5,4) NOT NULL,
+    linked_at timestamp with time zone DEFAULT now() NOT NULL,
+    linked_by_hr_id text,
+    CONSTRAINT pharmacy_register_codes_code_key_check CHECK ((code_key <> ''::text)),
+    CONSTRAINT pharmacy_register_codes_company_check CHECK ((company = ANY (ARRAY['DIRECTREQ'::text, 'IS'::text, 'PS'::text, 'RM'::text, 'SF'::text, 'EG'::text, 'EP'::text, 'EPPHS'::text, 'MC'::text, 'EZB'::text]))),
+    CONSTRAINT pharmacy_register_codes_likelihood_check CHECK (((likelihood > (0)::numeric) AND (likelihood <= (1)::numeric)))
+);
+
+ALTER TABLE public.pharmacy_register_codes OWNER TO postgres;
+
+--
+-- Name: TABLE pharmacy_register_codes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.pharmacy_register_codes IS 'The distributor codes of each registered pharmacy and why each was tied. A code belongs to one pharmacy.';
+
+--
+-- Name: pharmacy_register_codes_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register_codes ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.pharmacy_register_codes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
+-- Name: pharmacy_register_questions; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.pharmacy_register_questions (
+    id bigint NOT NULL,
+    pair_key text NOT NULL,
+    left_shop jsonb NOT NULL,
+    right_shop jsonb NOT NULL,
+    brick_id text NOT NULL,
+    likelihood numeric(5,4) NOT NULL,
+    reason text NOT NULL,
+    last_run_id uuid NOT NULL,
+    closed_at timestamp with time zone,
+    answer text,
+    answered_at timestamp with time zone,
+    answered_by_hr_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT pharmacy_register_questions_answer_check CHECK ((answer = ANY (ARRAY['same'::text, 'different'::text]))),
+    CONSTRAINT pharmacy_register_questions_answer_is_signed CHECK ((((answer IS NULL) AND (answered_at IS NULL) AND (answered_by_hr_id IS NULL)) OR ((answer IS NOT NULL) AND (answered_at IS NOT NULL) AND (answered_by_hr_id IS NOT NULL)))),
+    CONSTRAINT pharmacy_register_questions_likelihood_check CHECK (((likelihood > (0)::numeric) AND (likelihood <= (1)::numeric)))
+);
+
+ALTER TABLE public.pharmacy_register_questions OWNER TO postgres;
+
+--
+-- Name: TABLE pharmacy_register_questions; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.pharmacy_register_questions IS 'Pairs of distributor codes Phoenix is not certain are one pharmacy, and the Super Admin''s answers, which are final.';
+
+--
+-- Name: pharmacy_register_questions_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register_questions ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.pharmacy_register_questions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
+-- Name: pharmacy_register_sato_code_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+CREATE SEQUENCE public.pharmacy_register_sato_code_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE public.pharmacy_register_sato_code_seq OWNER TO postgres;
+
+--
 -- Name: pharmacy_search_discoveries; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -85720,6 +86162,48 @@ ALTER TABLE ONLY public.pg_stat_statements_snapshots
     ADD CONSTRAINT pg_stat_statements_snapshots_pkey PRIMARY KEY (id);
 
 --
+-- Name: pharmacy_register_codes pharmacy_register_codes_one_pharmacy; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_codes
+    ADD CONSTRAINT pharmacy_register_codes_one_pharmacy UNIQUE (company, code_key);
+
+--
+-- Name: pharmacy_register_codes pharmacy_register_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_codes
+    ADD CONSTRAINT pharmacy_register_codes_pkey PRIMARY KEY (id);
+
+--
+-- Name: pharmacy_register pharmacy_register_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register
+    ADD CONSTRAINT pharmacy_register_pkey PRIMARY KEY (id);
+
+--
+-- Name: pharmacy_register_questions pharmacy_register_questions_pair_key_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_questions
+    ADD CONSTRAINT pharmacy_register_questions_pair_key_key UNIQUE (pair_key);
+
+--
+-- Name: pharmacy_register_questions pharmacy_register_questions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_questions
+    ADD CONSTRAINT pharmacy_register_questions_pkey PRIMARY KEY (id);
+
+--
+-- Name: pharmacy_register pharmacy_register_sato_code_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register
+    ADD CONSTRAINT pharmacy_register_sato_code_key UNIQUE (sato_code);
+
+--
 -- Name: pharmacy_search_discoveries pharmacy_search_discoveries_google_place_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -94034,6 +94518,48 @@ CREATE INDEX pg_stat_statements_snapshots_captured_idx ON public.pg_stat_stateme
 CREATE INDEX pg_stat_statements_snapshots_query_idx ON public.pg_stat_statements_snapshots USING btree (queryid, captured_at DESC);
 
 --
+-- Name: pharmacy_register_brick_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pharmacy_register_brick_idx ON public.pharmacy_register USING btree (brick_id);
+
+--
+-- Name: pharmacy_register_codes_brick_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pharmacy_register_codes_brick_idx ON public.pharmacy_register_codes USING btree (brick_id);
+
+--
+-- Name: pharmacy_register_codes_key_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pharmacy_register_codes_key_idx ON public.pharmacy_register_codes USING btree (code_key);
+
+--
+-- Name: pharmacy_register_codes_pharmacy_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pharmacy_register_codes_pharmacy_idx ON public.pharmacy_register_codes USING btree (pharmacy_id);
+
+--
+-- Name: pharmacy_register_merged_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pharmacy_register_merged_idx ON public.pharmacy_register USING btree (merged_into_pharmacy_id);
+
+--
+-- Name: pharmacy_register_questions_brick_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pharmacy_register_questions_brick_idx ON public.pharmacy_register_questions USING btree (brick_id);
+
+--
+-- Name: pharmacy_register_questions_open_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pharmacy_register_questions_open_idx ON public.pharmacy_register_questions USING btree (likelihood DESC, id) WHERE ((answer IS NULL) AND (closed_at IS NULL));
+
+--
 -- Name: pharmacy_search_discoveries_brick_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -101346,6 +101872,41 @@ ALTER TABLE ONLY public.payroll_resignation_candidates
     ADD CONSTRAINT payroll_resignation_candidates_phx_employee_fkey FOREIGN KEY (hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE ON DELETE RESTRICT;
 
 --
+-- Name: pharmacy_register pharmacy_register_brick_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register
+    ADD CONSTRAINT pharmacy_register_brick_id_fkey FOREIGN KEY (brick_id) REFERENCES public.source_of_sales_bricks(brick_id) ON UPDATE CASCADE;
+
+--
+-- Name: pharmacy_register_codes pharmacy_register_codes_brick_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_codes
+    ADD CONSTRAINT pharmacy_register_codes_brick_id_fkey FOREIGN KEY (brick_id) REFERENCES public.source_of_sales_bricks(brick_id) ON UPDATE CASCADE;
+
+--
+-- Name: pharmacy_register_codes pharmacy_register_codes_pharmacy_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_codes
+    ADD CONSTRAINT pharmacy_register_codes_pharmacy_id_fkey FOREIGN KEY (pharmacy_id) REFERENCES public.pharmacy_register(id);
+
+--
+-- Name: pharmacy_register pharmacy_register_merged_into_pharmacy_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register
+    ADD CONSTRAINT pharmacy_register_merged_into_pharmacy_id_fkey FOREIGN KEY (merged_into_pharmacy_id) REFERENCES public.pharmacy_register(id);
+
+--
+-- Name: pharmacy_register_questions pharmacy_register_questions_brick_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pharmacy_register_questions
+    ADD CONSTRAINT pharmacy_register_questions_brick_id_fkey FOREIGN KEY (brick_id) REFERENCES public.source_of_sales_bricks(brick_id) ON UPDATE CASCADE;
+
+--
 -- Name: phoenix_crm_admin_photo_validations phoenix_crm_admin_photo_validations_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -106753,6 +107314,24 @@ ALTER TABLE public.pg_index_advice ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.pg_stat_statements_snapshots ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: pharmacy_register; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: pharmacy_register_codes; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register_codes ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: pharmacy_register_questions; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pharmacy_register_questions ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: pharmacy_search_discoveries; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -114085,6 +114664,41 @@ GRANT ALL ON FUNCTION public.phx_period_paid_by_automated_payroll(p_year integer
 GRANT ALL ON FUNCTION public.phx_period_paid_by_automated_payroll(p_year integer, p_month integer) TO authenticated;
 
 --
+-- Name: FUNCTION phx_pharmacy_record_codes(p_pairs text[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_pharmacy_record_codes(p_pairs text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_pharmacy_record_codes(p_pairs text[]) TO service_role;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_answer(p_question bigint, p_same boolean, p_actor_hr_id text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_pharmacy_register_answer(p_question bigint, p_same boolean, p_actor_hr_id text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_pharmacy_register_answer(p_question bigint, p_same boolean, p_actor_hr_id text) TO service_role;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_pharmacy_register_ask(p_run uuid, p_questions jsonb, p_last boolean) TO service_role;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_recount(p_pharmacies uuid[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_pharmacy_register_recount(p_pharmacies uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_pharmacy_register_recount(p_pharmacies uuid[]) TO service_role;
+
+--
+-- Name: FUNCTION phx_pharmacy_register_save(p_create jsonb, p_add jsonb, p_refresh jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_pharmacy_register_save(p_create jsonb, p_add jsonb, p_refresh jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_pharmacy_register_save(p_create jsonb, p_add jsonb, p_refresh jsonb) TO service_role;
+
+--
 -- Name: FUNCTION phx_prevent_closed_salary_batch_delete(); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -118935,6 +119549,42 @@ GRANT ALL ON TABLE public.pg_stat_statements_snapshots TO service_role;
 --
 
 GRANT ALL ON SEQUENCE public.pg_stat_statements_snapshots_id_seq TO service_role;
+
+--
+-- Name: TABLE pharmacy_register; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.pharmacy_register TO service_role;
+
+--
+-- Name: TABLE pharmacy_register_codes; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.pharmacy_register_codes TO service_role;
+
+--
+-- Name: SEQUENCE pharmacy_register_codes_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.pharmacy_register_codes_id_seq TO service_role;
+
+--
+-- Name: TABLE pharmacy_register_questions; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.pharmacy_register_questions TO service_role;
+
+--
+-- Name: SEQUENCE pharmacy_register_questions_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.pharmacy_register_questions_id_seq TO service_role;
+
+--
+-- Name: SEQUENCE pharmacy_register_sato_code_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.pharmacy_register_sato_code_seq TO service_role;
 
 --
 -- Name: TABLE pharmacy_search_discoveries; Type: ACL; Schema: public; Owner: postgres
