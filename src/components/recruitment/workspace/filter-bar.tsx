@@ -61,6 +61,7 @@ import {
   type WorkspaceFilters,
 } from "@/lib/recruitment/workspace/filters";
 import type { WorkspaceAnswerFilter } from "@/lib/recruitment/workspace/types";
+import { universityArabicName, universityChoices, universityLabel } from "@/lib/recruitment/workspace/universities";
 import {
   callResultLabels,
   callResults,
@@ -74,6 +75,8 @@ import { cairoDate } from "@/lib/format/cairo-datetime";
 
 const NUMBER = new Intl.NumberFormat("en-US");
 const SEARCH_DELAY_MS = 350;
+/** A tab's people come from about thirty universities; the rest wait behind "Show all". */
+const UNIVERSITIES_FIRST = 8;
 
 const denseButton =
   "inline-flex h-9 items-center gap-1.5 border px-3 text-xs font-bold transition disabled:pointer-events-none disabled:opacity-50";
@@ -109,9 +112,9 @@ function FilterGroup({ children, hint, legend }: { children: ReactNode; hint?: s
   );
 }
 
-function CheckTile({ checked, children, onChange }: { checked: boolean; children: ReactNode; onChange: () => void }) {
+function CheckTile({ checked, children, onChange, title }: { checked: boolean; children: ReactNode; onChange: () => void; title?: string }) {
   return (
-    <label className={cn(phxCheckTileClassName(checked), "gap-1.5 px-2 py-1.5 text-xs")}>
+    <label className={cn(phxCheckTileClassName(checked), "gap-1.5 px-2 py-1.5 text-xs")} title={title}>
       <input checked={checked} className={phxCheckInputClassName} onChange={onChange} type="checkbox" />
       <span className="break-words" dir="auto">
         {children}
@@ -228,6 +231,33 @@ function FlagLine({ children, label }: { children: ReactNode; label: string }) {
   );
 }
 
+/** One university whatever the CV called it. Ticking two shows the people of either. */
+function UniversityFilter({ chosen, counts, onChange }: { chosen: readonly string[]; counts: Partial<Record<string, number>> | undefined; onChange: (next: string[]) => void }) {
+  const [all, setAll] = useState(false);
+  const choices = universityChoices(counts ?? {}, chosen);
+  const shown = all ? choices : choices.filter((choice, index) => index < UNIVERSITIES_FIRST || chosen.includes(choice.key));
+  return (
+    <FilterGroup hint="Read from the CV" legend="University">
+      {shown.map(({ key, n }) => (
+        <CheckTile checked={chosen.includes(key)} key={key} onChange={() => onChange(toggle(chosen, key))} title={universityArabicName(key)}>
+          {universityLabel(key)} <span className="font-semibold tabular-nums text-slate-400">{NUMBER.format(n)}</span>
+        </CheckTile>
+      ))}
+      {choices.length > UNIVERSITIES_FIRST ? (
+        <button
+          aria-expanded={all}
+          className={cn(denseButton, "h-auto border-slate-300 bg-white px-2 py-1.5 text-slate-700 hover:bg-slate-100", adminControlDepthClassName)}
+          onClick={() => setAll((open) => !open)}
+          type="button"
+        >
+          {all ? "Show fewer" : `Show all ${NUMBER.format(choices.length)}`}
+        </button>
+      ) : null}
+      {choices.length === 0 ? <p className="text-xs font-semibold text-slate-500">{counts ? "No CVs in this list." : "The universities could not be counted."}</p> : null}
+    </FilterGroup>
+  );
+}
+
 type Tri = "any" | "yes" | "no";
 function triOf(value: boolean | null): Tri {
   return value === null ? "any" : value ? "yes" : "no";
@@ -267,6 +297,7 @@ function AppliedChip({ chip }: { chip: Applied }) {
 export function FilterBar({
   answerFilters,
   byStatus,
+  byUniversity,
   exportHref,
   filters,
   folders,
@@ -278,6 +309,7 @@ export function FilterBar({
 }: {
   answerFilters: readonly WorkspaceAnswerFilter[] | null;
   byStatus: Partial<Record<string, number>> | undefined;
+  byUniversity: Partial<Record<string, number>> | undefined;
   exportHref: string | null;
   filters: WorkspaceFilters;
   folders: readonly CvFolderNode[];
@@ -370,6 +402,9 @@ export function FilterBar({
   for (const source of filters.excludeSources) {
     applied.push({ hiding: true, key: `not-source-${source}`, label: `Hiding ${candidateSourceLabels[source]}`, remove: () => hideSource(source) });
   }
+  for (const key of filters.universities) {
+    applied.push({ key: `uni-${key}`, label: `University: ${universityLabel(key)}`, remove: () => set({ universities: filters.universities.filter((item) => item !== key) }) });
+  }
   if (filters.datePick) applied.push({ key: "date", label: `Received: ${quickDatePickLabels[filters.datePick]}`, remove: () => set({ datePick: null }) });
   if (!filters.datePick && (filters.fromDate || filters.toDate)) {
     const from = filters.fromDate ? `${cairoDate(filters.fromDate)}${filters.fromTime ? ` ${filters.fromTime}` : ""}` : "the start";
@@ -420,6 +455,7 @@ export function FilterBar({
     (filters.returned !== null ? 1 : 0) +
     (filters.overdue !== null ? 1 : 0) +
     (filters.folderIds.length ? 1 : 0) +
+    (filters.universities.length ? 1 : 0) +
     (filters.archived !== "exclude" ? 1 : 0);
 
   return (
@@ -705,6 +741,7 @@ export function FilterBar({
               ))}
             </select>
           </FilterGroup>
+          <UniversityFilter chosen={filters.universities} counts={byUniversity} onChange={(next) => set({ universities: next })} />
           {(answerFilters ?? []).map((filter) => {
             const chosen = filters.answers[filter.key] ?? [];
             const flip = (value: string) => {

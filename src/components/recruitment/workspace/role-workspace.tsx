@@ -780,6 +780,7 @@ export function RoleWorkspace(props: RoleWorkspaceProps) {
             <FilterBar
               answerFilters={meta.tab === tab ? meta.answerFilters : []}
               byStatus={counts.counts?.byStatus}
+              byUniversity={counts.counts?.byUniversity}
               exportHref={exportHref}
               filters={filters}
               folders={folderTree}

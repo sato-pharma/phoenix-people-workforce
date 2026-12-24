@@ -250,6 +250,7 @@ import { runRecruitmentAnswerPlaceOptionsTests } from "./recruitment-answer-plac
 import { runRecruitmentRoleTabsTests } from "./recruitment-role-tabs.test.ts";
 import { runRecruitmentWorkspaceFiltersTests } from "./recruitment-workspace-filters.test.ts";
 import { runRecruitmentWorkspaceExcludeFiltersTests } from "./recruitment-workspace-exclude-filters.test.ts";
+import { runRecruitmentUniversityFilterTests } from "./recruitment-workspace-university-filter.test.ts";
 import { runRecruitmentRejectionReasonsTests } from "./recruitment-rejection-reasons.test.ts";
 import { runRecruitmentTaFenceTests } from "./recruitment-ta-fence.test.ts";
 import { runRecruitmentWorkspaceScreenTests } from "./recruitment-workspace-screen.test.ts";
@@ -4307,6 +4308,7 @@ await runTest("recruitment role tabs", runRecruitmentRoleTabsTests);
 await runTest("recruitment answer place options", runRecruitmentAnswerPlaceOptionsTests);
 await runTest("recruitment workspace filters", runRecruitmentWorkspaceFiltersTests);
 await runTest("recruitment workspace hide filters (status, source, call result) and the page sweep", runRecruitmentWorkspaceExcludeFiltersTests);
+await runTest("recruitment workspace university filter: every spelling is one university", runRecruitmentUniversityFilterTests);
 await runTest("recruitment rejection reasons", runRecruitmentRejectionReasonsTests);
 await runTest("recruitment ta fence", runRecruitmentTaFenceTests);
 await runTest("recruitment workspace screen", runRecruitmentWorkspaceScreenTests);
