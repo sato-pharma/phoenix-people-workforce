@@ -360,7 +360,7 @@ function checkANameWrittenTwiceIsRefused(): void {
 
   // The server takes the same answer, from the three boxes and from a caller one release behind.
   assert.equal(parseDoctorFullName({ first: "مصطفى", middle: "مصطفى", last: "شلبي" }, null).ok, false, "the boxes are refused on the server");
-  assert.equal(parseDoctorFullName(null, "مصطفى زغبي شلبي").ok, false, "and a whole name too");
+  assert.equal(parseDoctorFullName(null, "مصطفى شلبي شلبي").ok, false, "and a whole name too");
   assert.equal(parseDoctorFullName(null, "محمد محمد عيسى").ok, true, "محمد محمد still saves");
 
   // A doctor already on the list under a doubled name is asked for the three names at his next

@@ -610,13 +610,13 @@ function checkNameSpelling(): void {
   assert.equal(pm("مي احمد", ["د/ مي احمد"]), true, "her own plate still reads her");
 
   // 8 · 🔴 ONE ALEF WHERE A NAME ENDING IN ا MEETS ITS TAIL (B-95, 23 Nov 2026): El Kholafaa's
-  // board wrote "د. صبحي جاد الله", the list holds صبحي جادالله محمد, and both photos were refused.
-  assert.equal(pm("صبحي جادالله محمد", ["د. صبحي جاد الله"]), true, "🔴 جاد الله on the board is جادالله on the list");
-  assert.equal(pm("صبحي جاد الله محمد", ["د. صبحي جادالله"]), true, "and the other way round");
-  assert.equal(pm("صبحي عطاالله محمد", ["د. صبحي جادالله"]), true, "and a list row written with both alefs");
-  assert.deepEqual(personNameWords("صبحي جاد الله").map((word) => word.word), ["صبحي", "جادالله"], "the compound is one word, one alef");
+  // board wrote "د. فتحي عطا الله", the list holds فتحي عطالله محمد, and both photos were refused.
+  assert.equal(pm("فتحي عطالله محمد", ["د. فتحي عطا الله"]), true, "🔴 عطا الله on the board is عطالله on the list");
+  assert.equal(pm("فتحي عطا الله محمد", ["د. فتحي عطالله"]), true, "and the other way round");
+  assert.equal(pm("فتحي عطاالله محمد", ["د. فتحي عطالله"]), true, "and a list row written with both alefs");
+  assert.deepEqual(personNameWords("فتحي عطا الله").map((word) => word.word), ["فتحي", "عطالله"], "the compound is one word, one alef");
   assert.deepEqual(personNameWords("وئام عبد الله").map((word) => word.word), ["وئام", "عبدالله"], "a head's compound is unchanged");
-  assert.equal(pm("صبحي جادالله محمد", ["د. صبحي جاد الله"]), false, "another family's compound is still another man");
+  assert.equal(pm("فتحي عطالله محمد", ["د. فتحي جاد الله"]), false, "another family's compound is still another man");
 
   // 5 · A facility name is untouched: its quorum is the stemmed distinctive words, as before.
   assert.equal(
@@ -1328,7 +1328,7 @@ function checkOwnersSpellingRulings(): void {
   assert.equal(pm("باشى نبيل", ["باشئ نبيل"]), true, "باشئ and باشي are one name");
   assert.equal(pm("احمد دكى", ["أحمد ذكي"]), true, "🔴 ذ, ز and د are one letter");
   assert.equal(pm("اسامة ذكي", ["أسامه زكى"]), true, "ذكي and زكى are one name");
-  assert.equal(pm("شريف مصطفي ابوخضره", ["شريف أبو حشبة"]), true, "ح and خ are one letter");
+  assert.equal(pm("شريف مصطفي ابوخطبه", ["شريف أبو حطبة"]), true, "ح and خ are one letter");
   assert.equal(pm("محمود السيد", ["محمد السيد"]), false, "🔴 a long vowel is never forgiven: محمود is not محمد");
   assert.equal(pm("سعيد علي حسن", ["سعد علي"]), false, "nor سعيد سعد");
   assert.equal(pm("محمد ابو العنيين", ["مجدي أبو العينين"]), false, "and another given name is still another person");
@@ -1383,7 +1383,7 @@ function checkNamesWrittenTwoWays(): void {
     ["Elsayed Abd Elatey", "السيد عبد العاطى"],
     ["Ehab Elkhotly", "إيهاب الخطلي"],
     ["Mostafa Mohamed Elsayed", "مصطفى محمد السيد"],
-    ["Khaled Agaweya", "خالد عبدالمنعم عجمية"],
+    ["Khaled Agaweya", "خالد عبدالمنعم عجوية"],
     ["Osama Abd Elhamed", "اسامه عبدالحميد سالم"],
     ["Ahmed Ismael Neuro", "أحمد إسماعيل"],
     ["Samy Danial Danial", "سامي دانيال"],
@@ -1436,7 +1436,7 @@ function checkNamesWrittenTwoWays(): void {
     assert.equal(pm(listed, plate), false, `🔴 the list is closed: ${listed} is not ${plate}`);
   }
 
-  assert.equal(pm("عزت محمد ابو الخمايل", "عزت أبوحمايل"), true, "🔴 ابو الخمايل is ابوحمايل");
+  assert.equal(pm("عزت محمد ابو الخمايل", "عزت أبوخمايل"), true, "🔴 ابو الخمايل is ابوخمايل");
   assert.equal(pm("هشام ابو الورد", "هشام ابو الوفا"), false);
   assert.equal(pm("طه الحفناوي محمد", "طه الحفناوي"), true, "🔴 a two-letter name is a word of the name");
   assert.equal(pm("سناء طه عوض", "سناء طه"), true);
@@ -1520,7 +1520,7 @@ function checkNamesWrittenTwoWays(): void {
   assert.equal(pm("محمد مأمون الربعي", "مأمون عمر الربعي"), false, "🔴 a plate that opens on his father's name and adds another is not his");
   assert.equal(pm("محمد مأمون الربعي", "مأمون الربعي"), true, "a given name the plate's damage took still matches");
   assert.equal(pm("أحمد حسن الشنشيني", "احمد محمد الشنشيني"), true, "🔴 a family name that says who he is outweighs a wrong middle name");
-  assert.equal(pm("محمد احمد الطنطاوي", "محمد أحمد شبراوي"), true);
+  assert.equal(pm("محمد احمد الطنطاوي", "محمد أحمد طنطاوي"), true);
   assert.equal(pm("محمد السيد العزازي", "محمد السيد العزيز"), true, "🔴 his own family name misread by two letters is still his");
   assert.equal(pm("محمد احمد عبد الحليم", "محمد أحمد"), true, "and nothing in the gap is no other name");
   assert.equal(pm("محمد احمد سالم", "محمد أحمد محمود"), false, "🔴 a common name is never his own misread");

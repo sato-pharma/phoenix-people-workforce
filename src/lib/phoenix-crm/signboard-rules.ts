@@ -377,8 +377,8 @@ export function personNameWords(text: string): NameWord[] {
 
 /**
  * 🔴 ONE ALEF WHERE A NAME ENDING IN ا MEETS ITS TAIL (B-95, 23 Nov 2026). El Kholafaa's
- * timetable read "د. صبحي جاد الله" twice, close and straight, and both photos were refused because the
- * list holds صبحي جادالله محمد: joined as written, عطا + الله is عطاالله, which never equals جادالله, so his
+ * timetable read "د. فتحي عطا الله" twice, close and straight, and both photos were refused because the
+ * list holds فتحي عطالله محمد: joined as written, عطا + الله is عطاالله, which never equals عطالله, so his
  * family name was "missing" from a board that carried it. Arabic writes the compound with the two
  * alefs merged, so the join keeps one — on either side, and on a list row already written as one word
  * with both (عطاالله). Only before a tail (الله, الدين); a head never ends in ا.
@@ -405,7 +405,7 @@ function withoutArticle(word: string): string {
 // 🔴 THE OWNER'S SPELLING RULINGS, 18 Oct 2026, asked one by one after measuring each on the stored
 // readings against 20 other customers' names per confirmed place (about 32,000 tries):
 //   · ؤ is و and ئ is ي — فؤاد and فواد, ناشئ and ناشي are one name (2 more confirms, 1 more stranger).
-//   · ذ, ز and د are one letter, and ح and خ are one — "أحمد ذكي" for احمد دكى, "أبو حشبة" for ابوخشبه
+//   · ذ, ز and د are one letter, and ح and خ are one — "أحمد ذكي" for احمد دكى, "أبو حطبة" for ابوخشبه
 //     (6 more confirms, no new stranger).
 // Compared word against word, Arabic on both sides: the cross-script compiler never sees it. 🔴 LONG
 // VOWELS ARE NOT FORGIVEN — dropping them merged محمود with محمد and سعيد with سعد, and stranger matches

@@ -168,7 +168,7 @@ export function doctorFullNameProblem(parts: DoctorNameParts): string | null {
  * the same first and middle name, 56 of them محمد محمد. 🔴 محمد محمد AS FIRST AND MIDDLE NAME IS STILL A
  * NAME — a son named after his father is common, and the owner chose "Block all but محمد محمد". Any other
  * name beside itself, in any two neighbouring places, is refused, and one name written with and without
- * its ال (زغبي الشلبي) is the same name. Returns the doubled name, or null.
+ * its ال (شلبي الشلبي) is the same name. Returns the doubled name, or null.
  */
 function doubledNamePart(name: string | null | undefined): string | null {
   const words = personNameWords(name ?? "").map((entry) => entry.word);
