@@ -22,6 +22,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { LEAN_FLAG, LEAN_HEAP_CAP_MB, resolveLeanMode } from "../scripts/dev-server-lean.mjs";
+import { UnloadDroppedPagesPlugin } from "../scripts/dev-server-unload-pages.mjs";
 
 const SWITCHES = ["PHOENIX_DEV_LEAN", "PHOENIX_DEV_LEAN_SERVER_MAPS", "PHOENIX_DEV_NO_DISK_CACHE", "PHOENIX_DEV_HEAP_MB"] as const;
 
@@ -127,7 +128,7 @@ function loadTheHookFromNextConfig(): WebpackHook {
   // that string and the hook was "not a function" (#659). Naming the hook and returning the name reads the same
   // under both: where the prologue appears it is simply the function body's own directive.
   const js = ts.transpile(`const leanHook = (${hook});`, { target: 9 /* ES2022 */ });
-  return new Function("process", `${js}\nreturn leanHook;`)(process) as WebpackHook;
+  return new Function("process", "UnloadDroppedPagesPlugin", `${js}\nreturn leanHook;`)(process, UnloadDroppedPagesPlugin) as WebpackHook;
 }
 
 function testTheConfigHook() {
@@ -155,13 +156,13 @@ function testTheConfigHook() {
   try {
     for (const key of SWITCHES) delete process.env[key];
     const off = hook(fresh(), { dev: true, isServer: true });
-    assert.deepEqual(names(off), ["EvalSourceMapDevToolPlugin", "OtherPlugin"], "with no switch set the hook changes nothing");
+    assert.deepEqual(names(off), ["EvalSourceMapDevToolPlugin", "OtherPlugin", "UnloadDroppedPagesPlugin"], "with no switch set the hook only adds the page unloading, on the dev server alone");
     assert.deepEqual(off.cache, { type: "filesystem" });
 
     process.env.PHOENIX_DEV_LEAN_SERVER_MAPS = "1";
     process.env.PHOENIX_DEV_NO_DISK_CACHE = "1";
     const server = hook(fresh(), { dev: true, isServer: true });
-    assert.deepEqual(names(server), ["OtherPlugin"], "the dev SERVER compiler drops Next's source-map plugin, and only it");
+    assert.deepEqual(names(server), ["OtherPlugin", "UnloadDroppedPagesPlugin"], "the dev SERVER compiler drops Next's source-map plugin, and only it");
     assert.equal(server.cache, false, "the dev compiler keeps no disk cache");
 
     const client = hook(fresh(), { dev: true, isServer: false });
