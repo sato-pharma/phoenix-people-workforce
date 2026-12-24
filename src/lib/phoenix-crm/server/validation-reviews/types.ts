@@ -8,6 +8,7 @@ import type { EarlierDecision } from "@/lib/phoenix-crm/earlier-decision";
 import type { GoogleListing } from "@/lib/phoenix-crm/google-place-rules";
 import type { ScheduleHeldBecause, ScheduleLegibility, ScheduleProblem } from "@/lib/phoenix-crm/schedule-rules";
 import type { SignboardPhotoProblem } from "@/lib/phoenix-crm/signboard-rules";
+import type { OtherTimetablePhoto } from "@/lib/phoenix-crm/timetable-other-photos";
 import type { ValidationPhotoKind } from "@/lib/phoenix-crm/validation-feedback";
 
 // ── The Super Admin's page ──────────────────────────────────────────────────────────────────────
@@ -109,6 +110,8 @@ export type ValidationReviewRow = {
     legibility: ScheduleLegibility | null;
     problem: ScheduleProblem | null;
     uploaded?: boolean;
+    /** Another photo of the building's timetable that names him: a waiting row on a decider's board alone. */
+    otherPhoto?: OtherTimetablePhoto | null;
     signboard: {
       verdict: "match" | "other_name" | "no_name" | "unjudged";
       reason: string | null;

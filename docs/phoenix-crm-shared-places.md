@@ -852,3 +852,25 @@ other hospital was waiting behind an approved building; the two that looked it h
 
 Migration `20261223214024`. Rehearsed on staging in a rolled-back block: approve, approve again, reject, take back, and
 four of the cases left alone.
+
+## Every photo of a building's timetable is looked at — owner, 24 Dec 2026
+
+Asked whether the system should check a customer against all of a building's photos, he said: *"Check all photos."*
+
+**The gap.** A timetable is one first photo and at most four pages. A sixth photo, or "Replace the timetable", starts a
+new board with no pages, and everybody seated after it is judged on the new board alone. The older photos' readings stay
+stored: a first photo's on every place seated against it (`schedule_check`), a page's on the page.
+
+**Measured on production that day, read only.** 1,314 customers seated; 698 not named by their own board; 124 of those,
+in 41 buildings, are named on another stored photo of the same building. For most of them the photo that names them was
+taken after they were seated. In a count that also took the records merged from several photos, 30 of 139 had it before.
+Of those 30 he had approved 17 and rejected 11. So it is worth showing, and it is not strong enough to decide with.
+
+**What happens now.** For a customer waiting for his decision, Place checks looks through the stored readings of the
+same building. When another board's photo names the customer, the recommendation keeps what the customer's own photo showed, adds
+that another photo names them and the day it was taken, and draws that photo beside theirs. It always reads "Check it
+yourself" and a Reject opens on no reason. The advice kept with the decision is the same one (`timetable_other_photo`).
+
+**What it does not do.** It approves nobody and changes no stored verdict, and neither the rep nor a manager's board
+sees it: an older timetable may have changed. A photo of a screen names nobody, as at the door. A name the reader
+misread on every photo is still not found. No photo is read again, so it costs no reading.

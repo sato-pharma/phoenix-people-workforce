@@ -116,6 +116,7 @@ function Timetable({
   // empty must be seen with his own eyes, and it can be the very photograph the building shows above.
   const own = customer.photoPath;
   const sameAsBuilding = own !== null && own === venueTimetablePath;
+  const other = customer.timetable?.otherPhoto ?? null;
   if (noTimetable && customer.state !== "sent_back") {
     // The administrator's exception (owner, 2026-10-18): this building has no timetable, so there is no
     // verdict to draw and no photograph to show as one — the door photo on file is not a timetable.
@@ -171,6 +172,13 @@ function Timetable({
       {own ? <CrmPhotoThumb alt={`Timetable photo for ${customer.customerName}`} className="h-32 w-32" lazy path={own} rotatable /> : null}
       {own ? <TimetablePages firstPath={own} name={customer.customerName} rotatable thumbClassName="h-32 w-32" /> : null}
       {sameAsBuilding ? <p className="break-words text-xs text-slate-500">The same photograph as the building&apos;s timetable.</p> : null}
+      {/* Another photo of this building's timetable names him (owner, 24 Dec 2026): the photo the advice is about. */}
+      {other && mode !== "team" ? (
+        <div className="min-w-0 space-y-0.5">
+          <p className="break-words text-xs font-semibold text-slate-700">The other photo, which names this customer{other.takenOn ? ` (${other.takenOn})` : ""}:</p>
+          <CrmPhotoThumb alt={`Another timetable photo naming ${customer.customerName}`} className="h-32 w-32" lazy path={other.path} rotatable />
+        </div>
+      ) : null}
     </div>
   );
 }

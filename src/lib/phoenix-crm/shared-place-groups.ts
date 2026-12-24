@@ -31,6 +31,7 @@ import {
 import type { EarlierDecision } from "@/lib/phoenix-crm/earlier-decision";
 import { compareNamesInArabicOrder } from "@/lib/phoenix-crm/name-order";
 import type { ScheduleHeldBecause, ScheduleLegibility, ScheduleProblem } from "@/lib/phoenix-crm/schedule-rules";
+import type { OtherTimetablePhoto } from "@/lib/phoenix-crm/timetable-other-photos";
 import type { ReopenedCustomerRow, SharedPlaceBoardRow, ValidatedPlaceRow, ValidationReviewRow } from "@/lib/phoenix-crm/view-types";
 import { compareOldestFirst } from "@/lib/phoenix-crm/waiting-rules";
 
@@ -56,6 +57,8 @@ export type SeatedTimetable = {
   heldBecause?: ScheduleHeldBecause | null;
   /** The photo was uploaded on the last try, not taken live. */
   uploaded?: boolean;
+  /** Another photo of the same building's timetable that names him: a WAITING customer's alone. */
+  otherPhoto?: OtherTimetablePhoto | null;
 };
 
 export type SeatedCustomer = ValidationReviewFilterable & {
@@ -122,6 +125,7 @@ function timetableOfReview(row: ValidationReviewRow): SeatedTimetable | null {
     problem: row.evidence.problem,
     heldBecause: row.evidence.heldBecause,
     ...(row.evidence.uploaded ? { uploaded: true } : {}),
+    ...(row.evidence.otherPhoto ? { otherPhoto: row.evidence.otherPhoto } : {}),
   };
   if (row.reason === "schedule_other_name") return { verdict: "other_name", scheduleText: row.signText, hoursRead: row.hoursRead, ...evidence };
   if (row.reason === "schedule_missing") return { verdict: "no_schedule", scheduleText: row.signText, hoursRead: row.hoursRead, ...evidence };

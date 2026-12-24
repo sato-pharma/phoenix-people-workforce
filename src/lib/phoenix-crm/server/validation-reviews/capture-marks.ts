@@ -10,6 +10,7 @@ import { doorCapturedAgain, type DoorPlace } from "@/lib/phoenix-crm/door-captur
 import { earlierDecisionOf, type EarlierDecisionSource } from "@/lib/phoenix-crm/earlier-decision";
 import { numberOrNull, selectByIds } from "@/lib/phoenix-crm/server/db";
 import { loadPeopleNames } from "@/lib/phoenix-crm/server/people";
+import { otherTimetablePhotosFor } from "@/lib/phoenix-crm/server/timetable-other-photos";
 import { validationRefusalLabel } from "@/lib/phoenix-crm/validation-feedback";
 import { deciderLabel, type Row, text } from "@/lib/phoenix-crm/server/validation-reviews/shared";
 import type { ValidationReviewRow } from "@/lib/phoenix-crm/server/validation-reviews/types";
@@ -64,6 +65,25 @@ export async function markDoorsCapturedAgain(rows: ValidationReviewRow[], review
     if (doorCapturedAgain(doorOf({ ...place, id: row.placeId, customer_id: customerId }), activeByCustomer.get(customerId) ?? [])) {
       row.capturedAgain = true;
     }
+  }
+}
+
+/**
+ * Every customer WAITING on a timetable that does not name him learns whether another photo of the same
+ * building's timetable does (owner, 24 Dec 2026: "Check all photos"; `timetable-other-photos.ts`).
+ *
+ * 🔴 A DECIDER'S BOARD ALONE (`decides`): it feeds the recommendation, which a manager's board never draws.
+ * A failed read changes nothing.
+ */
+export async function markOtherTimetablePhotos(rows: ValidationReviewRow[], decides: boolean): Promise<void> {
+  if (!decides) return;
+  const waiting = rows.filter((row) => row.status === "pending" && row.photoKind === "schedule");
+  const found = await otherTimetablePhotosFor(
+    waiting.map((row) => ({ customerName: row.customerName, key: row.reviewId, photoPath: row.photoPath, sharedPlaceId: row.sharedPlaceId })),
+  );
+  for (const row of waiting) {
+    const other = found.get(row.reviewId);
+    if (other) row.evidence.otherPhoto = other;
   }
 }
 

@@ -5,6 +5,7 @@
  */
 
 import type { ScheduleHeldBecause, ScheduleLegibility, ScheduleProblem } from "@/lib/phoenix-crm/schedule-rules";
+import type { OtherTimetablePhoto } from "@/lib/phoenix-crm/timetable-other-photos";
 import type { ValidationRefusalReason } from "@/lib/phoenix-crm/validation-feedback";
 
 export type PlaceCheckAdviceKind = "approve" | "reject" | "look";
@@ -54,6 +55,8 @@ export type TimetableEvidence = {
   heldBecause?: ScheduleHeldBecause | null;
   /** The photo was uploaded from the phone on the last try, not taken live. */
   uploaded?: boolean;
+  /** Another photo of the same building's timetable that names him (`timetable-other-photos.ts`). */
+  otherPhoto?: OtherTimetablePhoto | null;
 } | null;
 
 /**
@@ -80,6 +83,7 @@ const ADVICE_KIND_LABEL = {
   timetable_unread: "Timetable not read yet",
   timetable_match: "Timetable names the customer",
   timetable_other_name: "Name not found on the timetable",
+  timetable_other_photo: "Named on another photo of the building's timetable",
   timetable_on_screen: "Timetable on a screen",
   timetable_not_found: "No timetable found, no reason kept",
   timetable_missing: "Not a timetable",
