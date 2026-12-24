@@ -4,10 +4,10 @@
  * WHO MAY READ WHICH TERRITORY IS BORROWED, NEVER REWRITTEN. The audience and the scope are Field Activity's
  * (`resolveFieldActivityAccess` + `canOpenSubject`) — the National Sales, Regional, District, Product and Group
  * Product Managers, the SFE Manager, the CEO and the Super Admin, over the people their org tree gives them. A
- * territory is offered when one of the people on it is in the viewer's scope — and never when the only person on it is
- * the viewer himself: an acting District Manager's own rep seat is HIS month, and the notes judge it (Phoenix CRM
- * golden rule #1). A MEDICAL REP is the mirror of that (owner, 24 Dec 2026: "show Younis to reps"): the seats he sits
- * on and no other, in his own name, and a report without the notes (`repView`).
+ * territory is offered when one of the people on it is in the viewer's scope. The seat a viewer works HIMSELF is his own
+ * month, and the notes judge it (Phoenix CRM golden rule #1), so it is offered in his own name with a report without them
+ * (`repView`): a MEDICAL REP is offered those seats and no other (owner, 24 Dec 2026: "show Younis to reps"), and an
+ * acting District Manager his beside his team's (same day). `younisSeatFor` decides it.
  *
  * WHAT IT COUNTS. `listedCustomers` and `visitDaysByCustomer` are the Frequency / Tracking sheet reports' own
  * reads (`phoenix-crm/server/reports.ts`), imported rather than copied, so a doctor's number here is the number
@@ -53,6 +53,7 @@ import {
   type YounisQuery,
   type YounisSummary,
   younisRowForRep,
+  younisSeatFor,
   younisVisitKind,
   type YounisVisitDetail,
 } from "@/lib/younis/rules";
@@ -68,6 +69,8 @@ export type YounisTerritory = {
   lineName: string | null;
   areaName: string | null;
   regionName: string | null;
+  /** The viewer works this seat himself, so what he reads of it is the rep's copy. */
+  own: boolean;
 };
 
 type Row = Record<string, unknown>;
@@ -76,7 +79,7 @@ function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-/** A Medical Rep reading his own month — never a manager, whose own rep seat is not offered to him at all. */
+/** A Medical Rep: his own month is all he reads, so the page has nobody to pick. A manager's own seat is one tab of many. */
 export function readsOwnYounis(access: Pick<FieldActivityAccess, "role">): boolean {
   return access.role === "Medical Rep";
 }
@@ -87,26 +90,24 @@ export async function loadYounisTerritories(access: FieldActivityAccess): Promis
   const viewerKey = canonicalHrIdKey(access.viewerHrId ?? null);
   const ownOnly = readsOwnYounis(access);
   if (ownOnly && !viewerKey) return [];
-  const open: Array<{ seat: OrgSeat; people: string[] }> = [];
+  const viewer = {
+    canOpen: (hrId: string) => canOpenSubject(access, hrId),
+    is: (hrId: string) => Boolean(viewerKey) && canonicalHrIdKey(hrId) === viewerKey,
+    ownOnly,
+  };
+  const open: Array<{ seat: OrgSeat; people: string[]; own: boolean }> = [];
   for (const seat of index.territories) {
     if (seat.isOtherPseudoDm) continue;
-    const people = seatOccupants(seat);
-    if (ownOnly) {
-      // The seats he sits on and no other — named with him alone, even while a handover has two people on one.
-      const self = people.filter((hrId) => canonicalHrIdKey(hrId) === viewerKey && canOpenSubject(access, hrId));
-      if (self.length > 0) open.push({ people: self, seat });
-      continue;
-    }
-    // Never the viewer's own rep seat — and a seat whose people are all outside his scope is not his to read.
-    const others = people.filter((hrId) => canonicalHrIdKey(hrId) !== viewerKey);
-    if (others.length === 0 || !others.some((hrId) => canOpenSubject(access, hrId))) continue;
-    open.push({ people: others, seat });
+    // A seat whose people are all outside his scope, and none of them him, is not his to read.
+    const reading = younisSeatFor(seatOccupants(seat), viewer);
+    if (reading) open.push({ ...reading, seat });
   }
   const names = await loadPeopleNames(open.flatMap((entry) => entry.people));
   return open
-    .map(({ people, seat }) => ({
+    .map(({ own, people, seat }) => ({
       areaName: seat.areaName,
       lineName: seat.lineName,
+      own,
       regionName: seat.regionName,
       repHrIds: people,
       repNames: people.map((hrId) => nameOf(names, hrId, "Name not on record")).join(" & "),
@@ -261,7 +262,7 @@ export async function loadYounisReport(
 
   // Where the month has got to: today on a running month, so no note judges a day nobody has lived.
   const through = month.monthEnd > cairoToday ? cairoToday : month.monthEnd;
-  const repView = readsOwnYounis(access);
+  const repView = territory.own;
   const dropped: Record<YounisList, YounisDropped> = { AM: { doctors: 0, visitDays: [] }, PM: { doctors: 0, visitDays: [] } };
   const rows = sortYounisRows(
     listed.flatMap((row) => {

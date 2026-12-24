@@ -29,6 +29,7 @@ import {
   younisKeyCards,
   younisKeyText,
   younisRowForRep,
+  younisSeatFor,
   younisSummaryLine,
   type YounisCallRate,
   younisResult,
@@ -127,6 +128,16 @@ export async function runYounisTests() {
   assert.ok(!/repeat inside/.test(younisSummaryLine("PM", summarizeYounis([hisOwn], "PM"), true)));
   assert.ok(!/amber|the rep/.test(younisKeyText(true)), "his key names no amber and speaks to him");
   assert.match(younisKeyText(), /amber is a visit back inside/);
+
+  // ── Whose month a viewer reads: his team's as their manager, the seat he works himself as its rep (24 Dec 2026) ──
+  const seatViewer = (me: string, team: string[], ownOnly = false) => ({ canOpen: (hrId: string) => hrId === me || team.includes(hrId), is: (hrId: string) => hrId === me, ownOnly });
+  assert.deepEqual(younisSeatFor(["REP-1"], seatViewer("DM-1", ["REP-1"])), { own: false, people: ["REP-1"] }, "a manager reads his rep's month as the manager");
+  assert.deepEqual(younisSeatFor(["DM-1"], seatViewer("DM-1", ["REP-1"])), { own: true, people: ["DM-1"] }, "the area an acting manager covers is his own month");
+  assert.equal(younisSeatFor(["REP-9"], seatViewer("DM-1", ["REP-1"])), null, "somebody else's team is still not his to open");
+  assert.equal(younisSeatFor([], seatViewer("DM-1", ["REP-1"])), null, "nor a vacant seat");
+  assert.deepEqual(younisSeatFor(["DM-1", "REP-1"], seatViewer("DM-1", ["REP-1"])), { own: false, people: ["REP-1"] }, "a handover seat he shares with his rep is the rep's month");
+  assert.deepEqual(younisSeatFor(["REP-1", "REP-2"], seatViewer("REP-1", [], true)), { own: true, people: ["REP-1"] }, "a rep reads his own seat, in his name alone");
+  assert.equal(younisSeatFor(["REP-2"], seatViewer("REP-1", ["REP-2"], true)), null, "and no other rep's, whatever his scope says");
 
   // ── The query: a territory, and a month that has started ───────────────────────────────────────────
   assert.deepEqual(resolveYounisQuery({ month: "2026-12" }, "2026-12-18"), { ok: false, reason: "Choose a rep." });
@@ -309,7 +320,7 @@ export async function runYounisTests() {
     repView: false,
     rows,
     summaries: { AM: am, PM: pm },
-    territory: { areaName: "Menoufia", lineName: "Anti Infective", regionName: "Delta", repHrIds: ["PD-0001"], repNames: "Amir Magdy", seatId: "SEAT-TEST", territory: "Menoufia · Anti Infective" },
+    territory: { areaName: "Menoufia", lineName: "Anti Infective", own: false, regionName: "Delta", repHrIds: ["PD-0001"], repNames: "Amir Magdy", seatId: "SEAT-TEST", territory: "Menoufia · Anti Infective" },
     waitingForValidation: { AM: 0, PM: 4 },
   };
   const book = new ExcelJS.Workbook();
@@ -466,9 +477,9 @@ export async function runYounisTests() {
   assert.match(reports, /\.select\("id, customer_id, visit_date, customer_validated" \+ \(options\.details \? `, \$\{VISIT_DETAIL_COLUMNS\}` : ""\)\)/, "on the same select as the days, its literal naming customer_validated");
   assert.ok(!/loadCallRateReport|computeCallRate/.test(server), "Younis computes no call rate of its own");
   assert.match(server, /canOpenSubject\(access, hrId\)/, "a territory is offered only through Field Activity's scope");
-  assert.match(server, /canonicalHrIdKey\(hrId\) !== viewerKey/, "and never a manager's own rep seat (golden rule #1)");
-  // The rep's list is the seats he sits on, and his rows are stripped before they are counted — by the loader, not the screen.
-  assert.match(server, /canonicalHrIdKey\(hrId\) === viewerKey && canOpenSubject\(access, hrId\)/, "a rep is offered his own seat and no other");
+  assert.match(server, /const reading = younisSeatFor\(seatOccupants\(seat\), viewer\);/, "through the one rule above");
+  // His own rows are stripped before they are counted — by the loader, not the screen — and the SEAT decides it, not the role.
+  assert.match(server, /const repView = territory\.own;/, "an acting manager's own seat is read as its rep");
   assert.match(server, /repView \? younisRowForRep\(shaped\) : shaped/, "the judging lines leave a rep's rows in the loader");
   assert.match(server, /if \(droppedByMonthEnd\(text\(row\.status\)[^\n]*month\.monthEnd\)\) \{/, "and a dropped doctor becomes no row at all");
 
