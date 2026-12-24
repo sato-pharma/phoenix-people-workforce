@@ -89,6 +89,16 @@ export function runOffersPagePolishTests() {
     // Owner, 2026-11-30: "add a button withdraw job offer" — Withdraw is its own button, never folded.
     assert.ok(!inside.includes("withdrawOffer(offer)"), "Withdraw stays in view, never folded under More");
   }
+  // Owner, 2026-12-24: one mistaken press marked a live offer declined. Declined asks first, and a
+  // "no" leaves before anything is written; both surfaces go through this one function.
+  const answerStart = composer.indexOf("async function recordAnswer(");
+  const answer = composer.slice(answerStart, composer.indexOf("\n  }\n", answerStart));
+  const asks = answer.search(/status === "declined" &&\s+!window\.confirm\(/);
+  const leaves = answer.indexOf("return;", asks);
+  const writes = answer.indexOf('"PATCH", { status }');
+  assert.ok(answerStart > -1 && asks > -1, "Declined asks for a confirmation before it is recorded");
+  assert.ok(leaves > asks && writes > leaves, "and Cancel leaves before the status is written");
+  assert.match(answer, /as declined\?/, "the question names what is about to be recorded");
   assert.match(composer, /event\.key === "Escape" && listQuery/, "Esc empties the search");
   assert.match(composer, /listQuery\.trim\(\) \|\| listStatus !== "all" \? \(/, "Clear shows only while the list is narrowed");
   assert.match(manager, /offer\.status === "pending_approval"\)\.length/, "awaiting approval is its own count, never a draft");
