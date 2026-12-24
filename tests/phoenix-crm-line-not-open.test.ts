@@ -12,7 +12,7 @@ import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
  *
  * ## The hour this cost, 2026-09-26
  *
- * The owner opened a District Manager's account — Amgad Ibrahim, CNS Upper Egypt, seven reps beneath
+ * The owner opened a District Manager's account — B-118, CNS Upper Egypt, seven reps beneath
  * him — and Phoenix CRM was not in the sidebar. Nothing was broken. CNS was simply not open on the
  * environment he was looking at, and `scopeTerritories` is already filtered to open lines, so a
  * manager whose whole district is waiting came out of `phoenixCrmEntryAvailable` looking exactly like

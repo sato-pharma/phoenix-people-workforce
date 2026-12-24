@@ -388,7 +388,7 @@ const ROUTE_GATES: RouteGate[] = [
   // A manager writes up a single visit he already logged (owner, 2026-10-23).
   patch("manager-plans/visits", "read"),
   get("manager-plans/report"),
-  // Managers' plans (owner, 2026-12-13, Hossam Reda's "Plan alignment"): `read` at the door; the service lets the
+  // Managers' plans (owner, 2026-12-13, A-9's "Plan alignment"): `read` at the door; the service lets the
   // circle read (sharedPlansAccess), a planner of it send a Conflict Request, and only its sender or recipient answer it.
   get("manager-plans/shared"),
   post("manager-plans/conflicts", "read"),

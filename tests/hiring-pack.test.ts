@@ -970,8 +970,8 @@ function testFactsSaveCarriesEveryEmployeeMasterField() {
   } as unknown as EmployeeDirectoryRow;
 
   const merged = hiringFactsEmployeeMutation(current, {
-    fullName: "Yara Youssef Mohamed",
-    nameAr: "يارا يوسف محمد عمر عبدالعزيز",
+    fullName: "Yasmeen Yacob Merna",
+    nameAr: "يمنى ياسر كريم عادل عبدالعزيز",
     socialInsuranceNumber: "90392716",
   });
 
@@ -982,7 +982,7 @@ function testFactsSaveCarriesEveryEmployeeMasterField() {
       `a facts save must carry ${field} through, or upsertEmployee writes it as NULL`,
     );
   }
-  assert.equal(merged.nameAr, "يارا يوسف محمد عمر عبدالعزيز", "the edited Arabic name is what is saved");
+  assert.equal(merged.nameAr, "يمنى ياسر كريم عادل عبدالعزيز", "the edited Arabic name is what is saved");
   assert.equal(merged.socialInsuranceNumber, "90392716");
   assert.equal(merged.healthCardNumber, "H-1");
   assert.equal(merged.socialInsuranceWage, 13077);

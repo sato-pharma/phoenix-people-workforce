@@ -65,8 +65,8 @@ const read = (relative: string) => readFileSync(path.join(ROOT, relative), "utf8
 
 // The people the module was asked for, by their real seats (HR-009 and HR-011 are the live ones).
 const OMAR: ReminderAudience = { hrId: "B-10", isOverseer: true };
-const YASMEENA: ReminderAudience = { hrId: "HR-009", isOverseer: false };
-const YOMNA: ReminderAudience = { hrId: "HR-011", isOverseer: false };
+const YOUHANNA: ReminderAudience = { hrId: "HR-009", isOverseer: false };
+const YATHREB: ReminderAudience = { hrId: "HR-011", isOverseer: false };
 const COORDINATOR: ReminderAudience = { hrId: "HR-014", isOverseer: false };
 
 function note(overrides: Partial<ReminderRecord> = {}): ReminderRecord {
@@ -91,7 +91,7 @@ function note(overrides: Partial<ReminderRecord> = {}): ReminderRecord {
 }
 
 function view(overrides: Partial<ReminderView> = {}): ReminderView {
-  return { ...note(), canChange: false, commentCount: 0, lastCommentAt: null, ownerName: "Yasmeena", ...overrides };
+  return { ...note(), canChange: false, commentCount: 0, lastCommentAt: null, ownerName: "Youhanna", ...overrides };
 }
 
 export function runHrRemindersTests() {
@@ -139,35 +139,35 @@ export function runHrRemindersTests() {
   // ── 2. Who sees, who changes ─────────────────────────────────────────────────────────────────
   {
     const privateNote = note({ ownerHrId: "HR-009" });
-    assert.equal(canSeeReminder(YASMEENA, privateNote), true, "an author always sees their own note");
-    assert.equal(canSeeReminder(YOMNA, privateNote), false, "a private note is invisible to a teammate");
+    assert.equal(canSeeReminder(YOUHANNA, privateNote), true, "an author always sees their own note");
+    assert.equal(canSeeReminder(YATHREB, privateNote), false, "a private note is invisible to a teammate");
     assert.equal(canSeeReminder(COORDINATOR, privateNote), false);
     assert.equal(canSeeReminder(OMAR, privateNote), true, "the HR Manager sees every note, however private");
 
-    const toYomna = note({ ownerHrId: "HR-009", sharedWithHrIds: ["HR-011"] });
-    assert.equal(canSeeReminder(YOMNA, toYomna), true, "named teammate sees it");
-    assert.equal(canSeeReminder(COORDINATOR, toYomna), false, "a teammate who was not named does not");
-    assert.equal(canSeeReminder({ hrId: "hr-011", isOverseer: false }, toYomna), true, "ids match in any casing");
+    const toYathreb = note({ ownerHrId: "HR-009", sharedWithHrIds: ["HR-011"] });
+    assert.equal(canSeeReminder(YATHREB, toYathreb), true, "named teammate sees it");
+    assert.equal(canSeeReminder(COORDINATOR, toYathreb), false, "a teammate who was not named does not");
+    assert.equal(canSeeReminder({ hrId: "hr-011", isOverseer: false }, toYathreb), true, "ids match in any casing");
 
     const toTeam = note({ ownerHrId: "HR-009", shareWithTeam: true });
-    for (const viewer of [OMAR, YASMEENA, YOMNA, COORDINATOR]) {
+    for (const viewer of [OMAR, YOUHANNA, YATHREB, COORDINATOR]) {
       assert.equal(canSeeReminder(viewer, toTeam), true, `${viewer.hrId} sees a note shared with the whole team`);
     }
     assert.equal(canSeeReminder({ hrId: "", isOverseer: false }, toTeam), false, "a viewer with no id sees nothing, even a team note");
 
-    // The brief, both directions at once: Yasmeena <-> Talent Acquisition choose independently, and the
+    // The brief, both directions at once: HR-009 <-> Talent Acquisition choose independently, and the
     // HR Manager sees both whichever way they chose.
-    const fromYasmeena = note({ ownerHrId: "HR-009", sharedWithHrIds: [] });
-    const fromYomna = note({ ownerHrId: "HR-011", sharedWithHrIds: ["HR-009"] });
-    assert.equal(canSeeReminder(YOMNA, fromYasmeena), false, "Yasmeena chose not to share with Talent Acquisition");
-    assert.equal(canSeeReminder(YASMEENA, fromYomna), true, "Talent Acquisition chose to share with Yasmeena");
-    assert.equal(canSeeReminder(OMAR, fromYasmeena) && canSeeReminder(OMAR, fromYomna), true, "and he sees both in every case");
+    const fromYouhanna = note({ ownerHrId: "HR-009", sharedWithHrIds: [] });
+    const fromYathreb = note({ ownerHrId: "HR-011", sharedWithHrIds: ["HR-009"] });
+    assert.equal(canSeeReminder(YATHREB, fromYouhanna), false, "Youhanna chose not to share with Talent Acquisition");
+    assert.equal(canSeeReminder(YOUHANNA, fromYathreb), true, "Talent Acquisition chose to share with Youhanna");
+    assert.equal(canSeeReminder(OMAR, fromYouhanna) && canSeeReminder(OMAR, fromYathreb), true, "and he sees both in every case");
 
     // Only the author changes a note — not the overseer, not a named teammate.
-    assert.equal(canChangeReminder(YASMEENA, privateNote), true);
+    assert.equal(canChangeReminder(YOUHANNA, privateNote), true);
     assert.equal(canChangeReminder({ hrId: "hr-009", isOverseer: false }, privateNote), true, "author match ignores casing");
     assert.equal(canChangeReminder(OMAR, privateNote), false, "the HR Manager reads and comments; the note stays in its author's words");
-    assert.equal(canChangeReminder(YOMNA, toYomna), false, "being shared a note does not make it yours");
+    assert.equal(canChangeReminder(YATHREB, toYathreb), false, "being shared a note does not make it yours");
     assert.equal(canChangeReminder({ hrId: "", isOverseer: false }, privateNote), false);
 
     assert.equal(sharingKind(note()), "private");
@@ -175,12 +175,12 @@ export function runHrRemindersTests() {
     assert.equal(sharingKind(note({ shareWithTeam: true, sharedWithHrIds: ["HR-011"] })), "team", "the team flag wins over a named list");
 
     const team = [
-      { hrId: "HR-009", name: "Yasmeena Khaled" },
-      { hrId: "HR-011", name: "Yomna Gamal" },
+      { hrId: "HR-009", name: "Youhanna Kareem" },
+      { hrId: "HR-011", name: "Yathreb Goda" },
     ];
-    assert.equal(describeSharing(note(), team, "Yasmeena Khaled"), "Private to Yasmeena Khaled");
-    assert.equal(describeSharing(note({ shareWithTeam: true }), team, "Yasmeena Khaled"), "Shared with the whole team");
-    assert.equal(describeSharing(note({ sharedWithHrIds: ["hr-011"] }), team, "Yasmeena Khaled"), "Shared with Yomna Gamal");
+    assert.equal(describeSharing(note(), team, "Youhanna Kareem"), "Private to Youhanna Kareem");
+    assert.equal(describeSharing(note({ shareWithTeam: true }), team, "Youhanna Kareem"), "Shared with the whole team");
+    assert.equal(describeSharing(note({ sharedWithHrIds: ["hr-011"] }), team, "Youhanna Kareem"), "Shared with Yathreb Goda");
   }
 
   // ── 3. What an author may type ───────────────────────────────────────────────────────────────
@@ -273,12 +273,12 @@ export function runHrRemindersTests() {
     assert.ok(fine.ok);
     if (fine.ok) assert.equal(fine.body, "Thanks, done.\nSee you at 9.");
 
-    // Omar comments on Yasmeena's note that she shared with Yomna: both hear about it, he does not.
+    // Omar comments on HR-009's note that she shared with HR-011: both hear about it, he does not.
     assert.deepEqual(
       commentAudience({ authorHrId: "B-10", ownerHrId: "HR-009", priorCommenterHrIds: [], sharedWithHrIds: ["HR-011"] }),
       ["HR-009", "HR-011"],
     );
-    // Yasmeena replies to him: he is a prior commenter now, so he is told; she is not told of her own words.
+    // HR-009 replies to him: he is a prior commenter now, so he is told; she is not told of her own words.
     assert.deepEqual(
       commentAudience({ authorHrId: "HR-009", ownerHrId: "HR-009", priorCommenterHrIds: ["B-10"], sharedWithHrIds: [] }),
       ["B-10"],
@@ -303,7 +303,7 @@ export function runHrRemindersTests() {
 
   // ── 6. Calendar arithmetic and the lists ─────────────────────────────────────────────────────
   {
-    // 18 October 2026 is the Sunday Yomna starts; the company week begins on Sunday.
+    // 18 October 2026 is the Sunday HR-011 starts; the company week begins on Sunday.
     assert.equal(weekdayName("2026-10-18"), "Sunday");
     assert.equal(startOfWeek("2026-10-24"), "2026-10-18", "a Saturday belongs to the week that began the Sunday before");
     assert.equal(startOfWeek("2026-10-18"), "2026-10-18");
@@ -379,8 +379,8 @@ export function runHrRemindersTests() {
     assert.equal(filterByOwner(owned, "all").length, 3);
     assert.equal(filterByOwner(owned, "HR-011").length, 1, "the owner filter ignores casing");
 
-    assert.equal(initialsOf("Yomna Gamal"), "YG");
-    assert.equal(initialsOf("Yasmeena Khaled Ahmed Hussein Elsafory"), "YE");
+    assert.equal(initialsOf("Yathreb Goda"), "YG");
+    assert.equal(initialsOf("Youhanna Kareem Abdelnaser Hosny Elkawas"), "YE");
     assert.equal(initialsOf("omar"), "O");
     assert.equal(initialsOf("   "), "?");
   }

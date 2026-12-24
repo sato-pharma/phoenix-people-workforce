@@ -503,7 +503,7 @@ function runPanelTests(): void {
     .filter((row): row is PhoenixTeamStart => row !== null);
   assert.equal(starts.length, 5, "a row with no id or an unknown cause is never shown");
 
-  const names: Record<string, string> = { "B-12": "Dina Hamdy", "B-10": "Omar Gawish", "B-300": "Pedia Alex Manager", "B-400": "Pedia Qena Manager", "B-500": "CNS Cairo Manager", "B-901": "Ahmed Ali" };
+  const names: Record<string, string> = { "B-12": "Diaa Hayam", "B-10": "Omayma Gaweesh", "B-300": "Pedia Alex Manager", "B-400": "Pedia Qena Manager", "B-500": "CNS Cairo Manager", "B-901": "Ahmed Ali" };
   const rows = buildPhoenixTeamRows({
     org,
     starts,
@@ -516,7 +516,7 @@ function runPanelTests(): void {
     rows.map((row) => [row.state, row.team]),
     [
       ["running", "A team no longer in the organogram"],
-      ["running", "Dina Hamdy · Anti Infective · Delta (1)"],
+      ["running", "Diaa Hayam · Anti Infective · Delta (1)"],
       ["stopping", "Pedia Qena Manager · Pedia · Upper Egypt"],
       ["starts", "District manager seat vacant · CNS · Giza"],
       ["stopped", "Pedia Alex Manager · Pedia · Alexandria"],
@@ -535,7 +535,7 @@ function runPanelTests(): void {
   assert.equal(delta.stopOptions[0], "2026-10-03", "and a Stop from its own Saturday on");
 
   const giza = byTeam.get("SEAT-CNS-DM-GZ")!;
-  assert.equal(giza.stateLine, "Counted from Phoenix CRM from Saturday 17 Oct 2026 · started by Omar Gawish");
+  assert.equal(giza.stateLine, "Counted from Phoenix CRM from Saturday 17 Oct 2026 · started by Omayma Gaweesh");
   assert.deepEqual(giza.stopOptions, [], "a start not reached yet offers only to take it back");
   assert.equal(giza.runningStartsOn, "2026-10-17");
 
@@ -1341,7 +1341,7 @@ function runRowShapeTests(code: string): void {
     agent_hr_id: "coalesce(p.rep_hr_id, p.manager_hr_id)",
     // SLOT 1 — the manager who rode along, else the product manager, else the senior. Reading
     // manager_hr_id alone is what made a 'product_manager' visit carry nobody: that column is null on
-    // all 18 live ones, so 18 of Ahmed SharafEldeen's visits read as a day he did not work.
+    // all 18 live ones, so 18 of B-155's visits read as a day he did not work.
     double_hr_id: "case when p.rep_hr_id is not null then coalesce(p.manager_hr_id, p.product_manager_hr_id, p.senior_hr_id) end",
     // A doctor born in Phoenix CRM has no vendor id and answers to his own, out of the reserved
     // positive range — so no per-doctor report drops him. 923 of 12,574 customers, and growing daily.

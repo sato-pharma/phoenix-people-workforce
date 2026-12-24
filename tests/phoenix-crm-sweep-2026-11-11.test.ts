@@ -155,7 +155,7 @@ export function runPhoenixCrmSweepTests(): void {
     assert.doesNotMatch(source("src/lib/phoenix-crm/scope.ts"), /occupantLeft/, "the participant check never refuses a double visit for a leaver");
 
     const omaima = { statusEnded: true, lastWorkingDate: "2026-10-31", employmentStatus: "resigned" };
-    assert.equal(leftLabel(omaima, "2026-11-03"), "Resigned on 31 Oct 2026", "Omaima Wael on Mahmoud Badawy's double visit of 3 Nov");
+    assert.equal(leftLabel(omaima, "2026-11-03"), "Resigned on 31 Oct 2026", "one rep on another's double visit of 3 Nov");
     assert.equal(leftLabel(omaima, "2026-10-31"), null, "on her last working day she carries no mark");
     assert.equal(leftLabel({ statusEnded: true, lastWorkingDate: "2026-09-30", employmentStatus: "terminated" }, "2026-10-03"), "Left on 30 Sep 2026");
     assert.equal(leftLabel({ statusEnded: true, lastWorkingDate: null, employmentStatus: "Resigned" }, "2026-10-03"), "Resigned", "no date on the record: the word alone");

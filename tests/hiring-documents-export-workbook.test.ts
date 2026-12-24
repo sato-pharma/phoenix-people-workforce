@@ -102,7 +102,7 @@ const TICKED_NO_FILE = employee({ fullName: "Basma Nabil", hrId: "A-12", lineNam
   entry({ documentId: "doc-insurance", dueDate: "2026-10-15", status: "missing" }),
 ]);
 
-const OVERDUE = employee({ fullName: "Karim Adel", hrId: "A-13", lineName: "CNS", managerName: "Hany Saad" }, [
+const OVERDUE = employee({ fullName: "Karim Adel", hrId: "A-13", lineName: "CNS", managerName: "Hafez Shehata" }, [
   entry({ documentId: "doc-id", dueDate: "2026-09-01", status: "missing" }),
   entry({ documentId: "doc-contract", dueDate: "2026-09-20", status: "pending" }),
   entry({ documentId: "doc-degree", status: "missing" }),
@@ -278,7 +278,7 @@ export async function runHiringDocumentsExportWorkbookTests() {
     documents: DOCUMENTS,
     employees: EMPLOYEES,
     exportedByHrId: "B-10",
-    exportedByName: "Omar Gawish",
+    exportedByName: "Omayma Gaweesh",
     filters: { ...EMPTY_HIRING_DOCUMENT_FILTERS, line: "CNS" },
     generatedAtIso: "2026-09-29T09:00:00.000Z",
     role: "Super Admin",
@@ -480,7 +480,7 @@ export async function runHiringDocumentsExportWorkbookTests() {
     for (let row = 1; row <= cover.rowCount; row += 1) lines.push(rowValues(cover, row).join(" | "));
     return lines.join("\n");
   })();
-  assert.ok(coverText.includes("Omar Gawish (B-10)"), "the cover names the exporter, never only an HR code");
+  assert.ok(coverText.includes("Omayma Gaweesh (B-10)"), "the cover names the exporter, never only an HR code");
   assert.ok(coverText.includes("Line: CNS"), "the cover says which filters produced these rows");
   assert.ok(
     coverText.includes("12:00 PM") && !coverText.includes("09:00:00.000Z"),

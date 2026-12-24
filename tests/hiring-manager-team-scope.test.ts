@@ -56,15 +56,15 @@ function person(
 
 const ROSTER: TeamRosterEntry[] = [
   person("aa", { title: "Chief Executive Officer" }),
-  person("a-12", { manager: "aa", title: "National Sales Manager", name: "Ali Mohamed Ali Elsayed" }),
-  person("ai-0008", { manager: "aa", title: "National Sales Manager", name: "Magdy El Senosey" }),
-  person("b-94", { manager: "a-12", name: "Taha Mohamed Taha Elsayed AboElftouh" }),
-  person("b-23", { manager: "a-12", name: "Yehya Mohamed Kamal eldeen Saad Mohamed" }),
-  person("pd-0001", { manager: "a-12", title: "Regional Sales Manager", name: "Hany Saad Mohamed Omar" }),
-  person("pd-0010", { manager: "pd-0001", name: "Ahmed Elsayed Ahmed" }),
-  person("b-154", { manager: "pd-0001", name: "Nermeen Salah Abdelaty Abohussien" }),
-  person("b-12", { manager: "ai-0008", name: "Dina Hamdy Fadel Mohamed Bdair" }),
-  person("ai-0001", { manager: "ai-0008", name: "Momen Abdelhady Mohamed Shehata" }),
+  person("a-12", { manager: "aa", title: "National Sales Manager", name: "Abdelhady Merna Abdelhady Elhaddad" }),
+  person("ai-0008", { manager: "aa", title: "National Sales Manager", name: "Maged El Sally" }),
+  person("b-94", { manager: "a-12", name: "Tayseer Merna Tayseer Elhaddad AboElftouh" }),
+  person("b-23", { manager: "a-12", name: "Youns Merna Khalil eldeen Shehata Merna" }),
+  person("pd-0001", { manager: "a-12", title: "Regional Sales Manager", name: "Hafez Shehata Merna Omayma" }),
+  person("pd-0010", { manager: "pd-0001", name: "Abdelnaser Elhaddad Abdelnaser" }),
+  person("b-154", { manager: "pd-0001", name: "Nabil Shaaban Abdelmaaboud Aliwa" }),
+  person("b-12", { manager: "ai-0008", name: "Diaa Hayam Fikry Merna Bassem" }),
+  person("ai-0001", { manager: "ai-0008", name: "Mustafa Abdelhalim Merna Shoukry" }),
   // Medical reps. They give their managers somebody to manage — which is what makes those managers
   // managers at all — and must never appear in a picker themselves.
   person("r-1", { manager: "b-94", title: "Medical Representative" }),
@@ -79,32 +79,32 @@ const ids = (list: Array<{ hrId: string }>) => list.map((row) => row.hrId).sort(
 
 export async function runHiringManagerTeamScopeTests() {
   // ── 1 · THE WHOLE CHAIN, not just direct reports ──────────────────────────
-  const ali = managersWithinViewerTeam({ roster: ROSTER, viewerHrId: "a-12" });
+  const abdelhady = managersWithinViewerTeam({ roster: ROSTER, viewerHrId: "a-12" });
 
   assert.deepEqual(
-    ids(ali),
+    ids(abdelhady),
     ["b-154", "b-23", "b-94", "pd-0001", "pd-0010"],
     "an NSM sees every manager beneath him, including the two sitting under his regional manager",
   );
   assert.ok(
-    ali.some((manager) => manager.hrId === "pd-0010"),
+    abdelhady.some((manager) => manager.hrId === "pd-0010"),
     "pd-0010 is a real production row: a DSM two levels down. Direct-reports-only would hide their CV entirely",
   );
 
   // Direct and indirect are distinguished, because the screen says which is which.
   assert.deepEqual(
-    ids(ali.filter((manager) => manager.direct)),
+    ids(abdelhady.filter((manager) => manager.direct)),
     ["b-23", "b-94", "pd-0001"],
     "direct reports are marked as such",
   );
   assert.equal(
-    ali.find((manager) => manager.hrId === "pd-0010")?.direct,
+    abdelhady.find((manager) => manager.hrId === "pd-0010")?.direct,
     false,
     "and somebody under a regional manager is not",
   );
   // Direct reports sort first — an NSM reads his own districts before the ones one level further.
   assert.ok(
-    ali.findIndex((manager) => manager.hrId === "pd-0010") > ali.findIndex((manager) => manager.direct),
+    abdelhady.findIndex((manager) => manager.hrId === "pd-0010") > abdelhady.findIndex((manager) => manager.direct),
     "direct reports come first in the picker",
   );
 
@@ -113,7 +113,7 @@ export async function runHiringManagerTeamScopeTests() {
   // to the same CEO, and neither may read the other's candidates.
   for (const forbidden of ["b-12", "ai-0001", "ai-0008"]) {
     assert.ok(
-      !ali.some((manager) => manager.hrId === forbidden),
+      !abdelhady.some((manager) => manager.hrId === forbidden),
       `a-12 must never see ${forbidden} — that is the other National Sales Manager's line`,
     );
     assert.equal(
@@ -148,9 +148,9 @@ export async function runHiringManagerTeamScopeTests() {
   }
 
   // ── 4 · Never yourself, never a rep ───────────────────────────────────────
-  assert.ok(!ali.some((manager) => manager.hrId === "a-12"), "the viewer is not in their own picker");
+  assert.ok(!abdelhady.some((manager) => manager.hrId === "a-12"), "the viewer is not in their own picker");
   assert.ok(
-    !ali.some((manager) => manager.hrId.startsWith("r-")),
+    !abdelhady.some((manager) => manager.hrId.startsWith("r-")),
     "medical reps hold no CVs and must never be offered as a filter",
   );
   assert.deepEqual(

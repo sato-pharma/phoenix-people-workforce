@@ -114,7 +114,7 @@ export function runSosTeamPerformanceTests() {
   runGradedActualTests();
 
   // Chart axis labels are first + last name; a region row's label is not a person and stays whole.
-  assert.equal(chartPersonName("Hany Mohamed Ali Saad"), "Hany Saad");
+  assert.equal(chartPersonName("Hafez Merna Ali Shokry"), "Hafez Shokry");
   assert.equal(chartPersonName("  Dina   Delta "), "Dina Delta");
   assert.equal(chartPersonName("Madonna"), "Madonna");
   assert.equal(chartPersonName("Giza — no regional manager"), "Giza — no regional manager");
@@ -364,7 +364,7 @@ function runVacantDistrictAndRegionalManagerTests() {
 /**
  * 2026-11-17: the boards divide the GRADED actual — every sale in a month that carried a target — by
  * the target, the Monthly Closing's own Ach %. CNS Qena 2 carries no target of its own (its target sits
- * on Qena 1, owner 2026-10-13), and dividing only the target-carrying rows read Amgad Ibrahim's district
+ * on Qena 1, owner 2026-10-13), and dividing only the target-carrying rows read B-118's district
  * at 83.23% on the landing against 91.35% on the Business Review and the closing.
  */
 function runGradedActualTests() {

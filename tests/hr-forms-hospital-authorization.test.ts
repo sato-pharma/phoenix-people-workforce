@@ -22,7 +22,7 @@ import type {
  * THE HOSPITAL AUTHORISATION LETTER (owner, 2026-11-24).
  *
  * A medical rep visits a hospital only with a letter from the company naming that ONE hospital —
- * the first was for Dr Rania Alaa at Kafr El Sheikh University Hospital. HR Forms now carries it for
+ * the first was for CN-0016 at Kafr El Sheikh University Hospital. HR Forms now carries it for
  * every rep, with the hospital typed on the paper and kept on the person's hiring profile.
  *
  *   - the hospital fills all three places the letter names it (addressee, the visit, the limit);

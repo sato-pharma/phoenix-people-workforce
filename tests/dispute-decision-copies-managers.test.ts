@@ -38,17 +38,17 @@ const notice = {
   title: "Deduction dispute decided — November 2026",
 };
 
-const employee = { hrId: "B-132", name: "Yassin Khalifa", title: "Medical Representative" };
+const employee = { hrId: "B-132", name: "Yehya Khalaf", title: "Medical Representative" };
 const managers = [
-  { hrId: "B-119", name: "Saad Salama", title: "District Sales Manager" },
-  { hrId: "B-122", name: "Amr Naguib", title: "National Sales Manager" },
+  { hrId: "B-119", name: "Shehata Samaa", title: "District Sales Manager" },
+  { hrId: "B-122", name: "Alhammed Nazmi", title: "National Sales Manager" },
 ];
 // Keyed exactly as loadWorkEmails keys them: by canonicalHrIdKey.
 const emails = new Map(
   [
-    ["B-132", "yassin@example.test"],
-    ["B-119", "saad@example.test"],
-    ["B-122", "amr@example.test"],
+    ["B-132", "yehya@example.test"],
+    ["B-119", "shehata@example.test"],
+    ["B-122", "alhammed@example.test"],
   ].map(([hrId, email]) => [canonicalHrIdKey(hrId) as string, email]),
 );
 
@@ -61,10 +61,10 @@ export async function runDisputeDecisionCopiesManagersTests() {
     assert.ok(toEmployee.channels?.includes("in_app") && toEmployee.channels?.includes("push"), "the bell and the phone keep it too");
     assert.deepEqual([...DECISION_EMPLOYEE_CHANNELS].sort(), ["email", "in_app", "push", "telegram"]);
     assert.equal(toEmployee.recipientHrId, "B-132", "addressed to the employee");
-    assert.deepEqual(toEmployee.email?.recipients, ["yassin@example.test"], "To: the employee's work email");
+    assert.deepEqual(toEmployee.email?.recipients, ["yehya@example.test"], "To: the employee's work email");
     assert.deepEqual(
       [...(toEmployee.email?.cc ?? [])].sort(),
-      ["amr@example.test", "saad@example.test"],
+      ["alhammed@example.test", "shehata@example.test"],
       "CC: the manager and the national sales manager",
     );
     assert.equal(toEmployee.email?.summary, notice.message, "the email says what the bell says");
@@ -78,8 +78,8 @@ export async function runDisputeDecisionCopiesManagersTests() {
       assert.ok(!send.channels?.includes("email"), `${send.recipientHrId} gets the email as the cc, never a second one`);
       assert.equal(send.metadata?.authorizedRecipient, true, "a manager is not the subject — without this the engine refuses him");
       assert.equal(send.subjectHrId, "B-132", "the notice is about the employee");
-      assert.match(send.message, /Yassin Khalifa's dispute was accepted/, "the manager's copy names the employee");
-      assert.match(send.title, /Yassin Khalifa/);
+      assert.match(send.message, /Yehya Khalaf's dispute was accepted/, "the manager's copy names the employee");
+      assert.match(send.title, /Yehya Khalaf/);
     }
     assert.deepEqual([...DECISION_MANAGER_CHANNELS].sort(), ["in_app", "telegram"]);
     assert.notEqual(

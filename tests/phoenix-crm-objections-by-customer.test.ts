@@ -186,7 +186,7 @@ function runAllowListTests(): void {
 
 function runSortTests(): void {
   // The rep and the customer with the most objections come LAST by name: a count-sort would flip them.
-  const busy = Array.from({ length: 5 }, (_, index) => visit({ repKey: "R-Z", repName: "Ziad Omar", customerId: "C-Z", customerName: "Dr Zein", visitDate: `2026-10-0${index + 1}` }));
+  const busy = Array.from({ length: 5 }, (_, index) => visit({ repKey: "R-Z", repName: "Ziad Omayma", customerId: "C-Z", customerName: "Dr Zein", visitDate: `2026-10-0${index + 1}` }));
   const result = buildObjectionsByCustomer([
     ...busy,
     visit({ repKey: "R-A", repName: "Amal Fathy", customerId: "C-Y", customerName: "Dr Yara" }),
@@ -194,7 +194,7 @@ function runSortTests(): void {
     visit({ repKey: "R-A", repName: "Amal Fathy", customerId: "C-Y", customerName: "Dr Yara", objection: "efficacy" }),
     visit({ repKey: "R-A", repName: "Amal Fathy", customerId: "C-B", customerName: "Dr Bassem" }),
   ]);
-  assert.deepEqual(result.reps.map((rep) => rep.repName), ["Amal Fathy", "Ziad Omar"], "reps by name: five objections do not float a rep up");
+  assert.deepEqual(result.reps.map((rep) => rep.repName), ["Amal Fathy", "Ziad Omayma"], "reps by name: five objections do not float a rep up");
   assert.deepEqual(result.reps[0]!.customers.map((customer) => customer.customerName), ["Dr Bassem", "Dr Yara"], "customers by name: three objections do not float a customer up");
 
   // The arrival order changes nothing, and two people of one name stay two rows in a steady order.
@@ -223,7 +223,7 @@ function runReadMappingTests(): void {
     customers: new Map([["C-1", { name: "Dr Salma", speciality: "Pediatrics" }]]),
     people: new Map([
       ["R-1", "Mona Adel"],
-      ["D-1", "Hany Saad"],
+      ["D-1", "Hafez Shehata"],
     ]),
     seats: new Map([["S-1", seat]]),
   };
@@ -240,7 +240,7 @@ function runReadMappingTests(): void {
   assert.equal(own!.customerName, "Dr Salma");
   assert.equal(own!.speciality, "Pediatrics");
   assert.ok(own!.territoryName, "the territory by its name");
-  assert.match(managers!.repName, /Hany Saad \(own visits\)/, "a manager's own visit is said in his name");
+  assert.match(managers!.repName, /Hafez Shehata \(own visits\)/, "a manager's own visit is said in his name");
   assert.deepEqual(managers!.products, [], "a visit with no products list is an empty list");
   assert.equal(nameless!.customerName, "Unnamed customer", "a customer who cannot be read is never a raw id");
   assert.notEqual(nameless!.repName, "X-1", "and a person who cannot be read is never printed as an HR id");
@@ -386,7 +386,7 @@ const VIEW: ObjectionsByCustomerView = {
 
 function workbookInput(patch: Partial<ReportsPackInput>): ReportsPackInput {
   return {
-    viewerName: "Omar Gawish",
+    viewerName: "Omayma Gaweesh",
     periodText: "2026-10-01 to 2026-10-07",
     scopeText: "4 territories in scope",
     includeTest: false,

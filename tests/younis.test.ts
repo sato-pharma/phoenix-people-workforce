@@ -85,7 +85,7 @@ const CALL_RATE: YounisCallRate = {
   justStarted: false,
   pm: { attainmentPct: 72, notAsked: false, perDay: 7.166, target: 10 },
   readable: true,
-  repName: "Aya Mamdouh",
+  repName: "Amir Magdy",
   through: "2026-11-30",
   workingDays: 21,
 };
@@ -200,10 +200,10 @@ export async function runYounisTests() {
   assert.deepEqual(visitsPerDay(rows, "PM"), { "2026-11-02": 2, "2026-11-20": 1, "2026-11-28": 1 });
   assert.deepEqual(visitsPerDay(rows, "AM"), { "2026-11-02": 1, "2026-11-03": 1 }, "never one row for both lists");
 
-  assert.equal(younisFileName("Aya Mamdouh", "Giza 4 · Pedia", "2026-12"), "Younis - Aya Mamdouh - Giza 4 · Pedia - 2026-12.xlsx");
+  assert.equal(younisFileName("Amir Magdy", "Giza 4 · Pedia", "2026-12"), "Younis - Amir Magdy - Giza 4 · Pedia - 2026-12.xlsx");
 
   // ── The key cards: three measures side by side, PM and AM apart; only the call rate has a target ───────
-  const CLOSED_RATE: YounisCallRate = { am: { attainmentPct: 110, notAsked: false, perDay: 2.2, target: 2 }, justStarted: false, pm: { attainmentPct: 72, notAsked: false, perDay: 7.166, target: 10 }, readable: true, repName: "Aya Mamdouh", through: "2026-11-30", workingDays: 21 };
+  const CLOSED_RATE: YounisCallRate = { am: { attainmentPct: 110, notAsked: false, perDay: 2.2, target: 2 }, justStarted: false, pm: { attainmentPct: 72, notAsked: false, perDay: 7.166, target: 10 }, readable: true, repName: "Amir Magdy", through: "2026-11-30", workingDays: 21 };
   const cards = younisKeyCards({ AM: am, PM: pm }, CLOSED_RATE, false);
   assert.deepEqual(cards.map((card) => card.label), ["PM coverage", "AM coverage", "PM frequency", "AM frequency", "PM call rate", "AM call rate"]);
   assert.deepEqual(cards.map((card) => card.value), ["66.7%", "100%", "33.3%", "0%", "7.2 a day", "2.2 a day"]);
@@ -270,13 +270,13 @@ export async function runYounisTests() {
     query: { month: "2026-11", seatId: "SEAT-TEST" },
     rows,
     summaries: { AM: am, PM: pm },
-    territory: { areaName: "Menoufia", lineName: "Anti Infective", regionName: "Delta", repHrIds: ["PD-0001"], repNames: "Aya Mamdouh", seatId: "SEAT-TEST", territory: "Menoufia · Anti Infective" },
+    territory: { areaName: "Menoufia", lineName: "Anti Infective", regionName: "Delta", repHrIds: ["PD-0001"], repNames: "Amir Magdy", seatId: "SEAT-TEST", territory: "Menoufia · Anti Infective" },
     waitingForValidation: { AM: 0, PM: 4 },
   };
   const book = new ExcelJS.Workbook();
   const buffer = await buildYounisWorkbook(report, "2026-12-18T10:00:00Z");
   await book.xlsx.load(buffer as unknown as Parameters<typeof book.xlsx.load>[0]);
-  const sheet = book.getWorksheet("Aya Mamdouh");
+  const sheet = book.getWorksheet("Amir Magdy");
   assert.ok(sheet, "one sheet, its tab named with the rep");
   assert.equal(book.worksheets.length, 1, "and only one");
   const values: string[][] = [];
@@ -410,25 +410,25 @@ export async function runYounisTests() {
     areaName, lineName, regionName, repNames, seatId, territory: `${areaName} · ${lineName}`,
   });
   const scope = [
-    seat("S1", "Aya Mohamed", "Alex-BHR", "Alex West", "Anti Infective"),
-    seat("S2", "Basma Saiid", "Alex-BHR", "Alex East", "Anti Infective"),
-    seat("S3", "Momen Fathy", "Alex-BHR", "Alex East"),
-    seat("S4", "Aya Mohamed", "Upper Egypt 2", "Sohag2"),
-    seat("S5", "Mariam Younan", "Upper Egypt 2", "Sohag2", "Anti Infective"),
+    seat("S1", "Amir Merna", "Alex-BHR", "Alex West", "Anti Infective"),
+    seat("S2", "Bahaeldin Samy", "Alex-BHR", "Alex East", "Anti Infective"),
+    seat("S3", "Mustafa Farag", "Alex-BHR", "Alex East"),
+    seat("S4", "Amir Merna", "Upper Egypt 2", "Sohag2"),
+    seat("S5", "Mossad Yasmina", "Upper Egypt 2", "Sohag2", "Anti Infective"),
   ];
   // A District Manager's tabs are his team, every rep of his region, with no area step.
   const dm = younisTeamTabs(scope.slice(0, 3), {}, { flatTeam: true });
   assert.deepEqual(dm.regions, [], "one region: no region tabs");
   assert.deepEqual(dm.areas, [], "and a District Manager never walks the areas");
   assert.deepEqual(dm.reps.map((tab) => tab.key), ["S2", "S3", "S1"], "his whole team, area by area");
-  assert.equal(dm.reps.find((tab) => tab.key === "S3")?.label, "Momen Fathy · Pedia", "the line shows when his team mixes lines");
+  assert.equal(dm.reps.find((tab) => tab.key === "S3")?.label, "Mustafa Farag · Pedia", "the line shows when his team mixes lines");
   // A wider viewer walks line → region → area → rep: the regions are only the chosen line's (owner, 18 Dec 2026:
   // "make a line filter based on the chosen line. Cascadingly, you will show the regions of the line chosen").
   const wide = younisTeamTabs(scope, {}, { flatTeam: false });
   assert.deepEqual(wide.lines.map((tab) => [tab.label, tab.count, tab.selected]), [["Anti Infective", 3, true], ["Pedia", 2, false]]);
   assert.deepEqual(wide.regions.map((tab) => [tab.label, tab.count, tab.selected]), [["Alex-BHR", 2, true], ["Upper Egypt 2", 1, false]], "the first line's regions, counted in that line");
   assert.deepEqual(wide.areas.map((tab) => tab.label), ["Alex East", "Alex West"], "the first region's areas");
-  assert.deepEqual(wide.reps.map((tab) => tab.key), ["S2"], "the first area's reps of that line — Momen Fathy is Pedia");
+  assert.deepEqual(wide.reps.map((tab) => tab.key), ["S2"], "the first area's reps of that line — Mustafa Farag is Pedia");
   assert.deepEqual(wide.team.map((entry) => entry.seatId), ["S2", "S1"], "the Excel picker offers the whole region, that line only");
   const pedia = younisTeamTabs(scope, { line: "Pedia" }, { flatTeam: false });
   assert.deepEqual(pedia.regions.map((tab) => [tab.label, tab.count]), [["Alex-BHR", 1], ["Upper Egypt 2", 1]], "choosing a line redraws the regions as that line's");
@@ -444,11 +444,11 @@ export async function runYounisTests() {
   assert.deepEqual(oneLine.lines, [], "one line: no line tabs");
   // Each tab of the team file is named with the rep; two of one name take their area; Excel's limits hold.
   assert.deepEqual(younisSheetNames([
-    { areaName: "Alex West", repNames: "Aya Mohamed" },
-    { areaName: "Sohag2", repNames: "Aya Mohamed" },
-    { areaName: "Qena 2", repNames: "Ghada Mohamed" },
+    { areaName: "Alex West", repNames: "Amir Merna" },
+    { areaName: "Sohag2", repNames: "Amir Merna" },
+    { areaName: "Qena 2", repNames: "Ghoneim Merna" },
     { areaName: "X", repNames: "A very long name: with [brackets] and a slash / here" },
-  ]), ["Aya Mohamed (Alex West)", "Aya Mohamed (Sohag2)", "Ghada Mohamed", "A very long name with brackets"]);
+  ]), ["Amir Merna (Alex West)", "Amir Merna (Sohag2)", "Ghoneim Merna", "A very long name with brackets"]);
   assert.deepEqual(younisSheetNames([{ areaName: null, repNames: "Same" }, { areaName: null, repNames: "same" }]), ["Same", "same 2"], "never two tabs alike");
   assert.equal(younisTeamFileName("Upper Egypt 2", 3, "2026-12"), "Younis - Upper Egypt 2 - 3 reps - 2026-12.xlsx");
   assert.deepEqual(resolveYounisTeamQuery({ month: "2026-12", seats: "S1, S2,S1" }, "2026-12-18"), { month: "2026-12", ok: true, seatIds: ["S1", "S2"] });
@@ -457,11 +457,11 @@ export async function runYounisTests() {
   assert.equal(resolveYounisTeamQuery({ seats: "S1,bad seat" }, "2026-12-18").ok, false, "every seat is checked");
   assert.equal(resolveYounisTeamQuery({ seats: Array.from({ length: YOUNIS_TEAM_MAX + 1 }, (_, n) => `S${n}`).join(",") }, "2026-12-18").ok, false, "a file too big is refused, never cut");
   // Her doctors in another order, so her long day sits on another row than the first sheet's.
-  const second: YounisReport = { ...report, rows: [...report.rows].reverse(), territory: { ...report.territory, areaName: "Qena 2", repHrIds: ["AI-0001"], repNames: "Ghada Mohamed", seatId: "SEAT-TWO" } };
+  const second: YounisReport = { ...report, rows: [...report.rows].reverse(), territory: { ...report.territory, areaName: "Qena 2", repHrIds: ["AI-0001"], repNames: "Ghoneim Merna", seatId: "SEAT-TWO" } };
   const teamBuffer = await buildYounisTeamWorkbook([report, second], "2026-12-18T10:00:00Z");
   const teamBook = new ExcelJS.Workbook();
   await teamBook.xlsx.load(teamBuffer as unknown as Parameters<typeof teamBook.xlsx.load>[0]);
-  assert.deepEqual(teamBook.worksheets.map((one) => one.name), ["Aya Mamdouh", "Ghada Mohamed"], "one tab per rep, in the order chosen, named with the rep");
+  assert.deepEqual(teamBook.worksheets.map((one) => one.name), ["Amir Magdy", "Ghoneim Merna"], "one tab per rep, in the order chosen, named with the rep");
   const titles = teamBook.worksheets.map((one) => {
     let found = "";
     one.eachRow((row) => row.eachCell((cell) => {
@@ -469,7 +469,7 @@ export async function runYounisTests() {
     }));
     return found;
   });
-  assert.deepEqual(titles, ["Aya Mamdouh — November 2026", "Ghada Mohamed — November 2026"], "each tab carries its own rep's sheet");
+  assert.deepEqual(titles, ["Amir Magdy — November 2026", "Ghoneim Merna — November 2026"], "each tab carries its own rep's sheet");
   const teamZip = await JSZip.loadAsync(teamBuffer);
   for (const n of [1, 2]) {
     const teamVml = await teamZip.file(`xl/drawings/vmlDrawing${n}.vml`)?.async("string");

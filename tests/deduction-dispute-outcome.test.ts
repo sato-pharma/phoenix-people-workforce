@@ -40,7 +40,7 @@ function candidate(over: Partial<UnpublishedDisputeCandidate> = {}): Unpublished
     dates: ["2026-10-12", "2026-10-13"],
     employee_hr_id: "B-204",
     employee_hr_id_compact: "b204",
-    employee_name: "Dina Fadel",
+    employee_name: "Diaa Fikry",
     estimated_amount: 900,
     id: "cand-1",
     month_key: "2026-10",
@@ -92,7 +92,7 @@ export async function runDeductionDisputeOutcomeTests(): Promise<void> {
     assert.ok(pending);
     assert.equal(pending.pending, true);
     assert.equal(pending.line.appliedAmount, 0, "an undecided deduction charges nothing yet");
-    assert.equal(pending.line.employeeName, "Dina Fadel");
+    assert.equal(pending.line.employeeName, "Diaa Fikry");
 
     const approved = unpublishedDisputeLine({
       candidate: candidate(),
@@ -158,8 +158,8 @@ export async function runDeductionDisputeOutcomeTests(): Promise<void> {
     const corrections = selectAcceptedDeductionCorrections({
       acceptedRefs: new Set(["acc", "back"]),
       candidates: [
-        { category: "crm", dates: ["2026-10-12", "2026-10-13", "2026-09-30"], employee_hr_id: "B-204", employee_name: "Dina Fadel", id: "acc" },
-        { category: "crm", dates: ["2026-10-14"], employee_hr_id: "B-204", employee_name: "Dina Fadel", id: "back" },
+        { category: "crm", dates: ["2026-10-12", "2026-10-13", "2026-09-30"], employee_hr_id: "B-204", employee_name: "Diaa Fikry", id: "acc" },
+        { category: "crm", dates: ["2026-10-14"], employee_hr_id: "B-204", employee_name: "Diaa Fikry", id: "back" },
       ],
       categoryLabel: () => "CRM",
       decisions,

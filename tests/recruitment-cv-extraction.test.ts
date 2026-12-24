@@ -976,7 +976,7 @@ export function runRecruitmentCvExtractionTests() {
 
   // --- a misspelt Gmail or Yahoo ending is put right at the ONE exit ------------
   //
-  // Aya Ali's CV prints "ayamamdouh78@yahoo.om" and the reader copied it at high confidence
+  // PD-0029's CV prints "ayamamdouh78@yahoo.om" and the reader copied it at high confidence
   // (production, 2026-10-19; owner: "make the CV reader correct a misspelt Yahoo or Gmail ending").
   // The rules, the model, OCR and the merge each return from their own place inside the engine, so
   // the correction sits on the exported entry that every one of them leaves through.
@@ -995,7 +995,7 @@ export function runRecruitmentCvExtractionTests() {
   const ayasRead = {
     fields: {
       email: { confidence: "high" as const, value: "ayamamdouh78@yahoo.om" },
-      fullName: { confidence: "high" as const, value: "Aya Ali" },
+      fullName: { confidence: "high" as const, value: "Amir Abdelhady" },
     },
     isCv: true,
     model: "gpt-5.4-nano+rules",

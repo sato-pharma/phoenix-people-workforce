@@ -17,19 +17,19 @@ export function runCrmMappingPickerTests() {
     lastWorkingDate: null,
   });
   const roster = [
-    person("AI-0020", "Ahmed Farag Soliman Elakraa"),
-    person("B-97", "Nada Mohamed Abdelmoaty Mohamed Elsharkawy"),
+    person("AI-0020", "Abdelnaser Fadel Sayed Emad"),
+    person("B-97", "Naeem Merna Abdelmoly Merna Elshahat"),
     person("B-9", "Someone Else"),
     person("B-970", "Another Person"),
-    person("AI-0006", "Mohamed Yasser"),
+    person("AI-0006", "Merna Yassin"),
   ];
   const ids = (query: string) => filterCrmMappingEmployeeOptions(roster, query).map((option) => option.hrId);
 
   // ── (A) By NAME — any words, any order, any case ────────────────────────────────────────────
-  assert.deepEqual(ids("nada"), ["B-97"], "a first name finds the person");
-  assert.deepEqual(ids("farag ahmed"), ["AI-0020"], "words match in any order");
-  assert.deepEqual(ids("ELSHARKAWY"), ["B-97"], "case does not matter");
-  assert.deepEqual(ids("mohamed"), ["B-97", "AI-0006"], "a shared word lists everyone who has it");
+  assert.deepEqual(ids("naeem"), ["B-97"], "a first name finds the person");
+  assert.deepEqual(ids("fadel abdelnaser"), ["AI-0020"], "words match in any order");
+  assert.deepEqual(ids("ELSHAHAT"), ["B-97"], "case does not matter");
+  assert.deepEqual(ids("merna"), ["B-97", "AI-0006"], "a shared word lists everyone who has it");
 
   // ── (B) By HR ID — dashes and case do not matter, the exact id comes first ──────────────────
   assert.deepEqual(ids("B-97")[0], "B-97", "the exact HR ID is listed first");
@@ -45,6 +45,6 @@ export function runCrmMappingPickerTests() {
 
   // ── (D) Nothing typed, nothing shown; the list is capped ────────────────────────────────────
   assert.deepEqual(ids("   "), [], "blank input shows nothing");
-  const many = Array.from({ length: 20 }, (_unused, index) => person(`X-${index}`, `Mohamed ${index}`));
-  assert.equal(filterCrmMappingEmployeeOptions(many, "mohamed").length, 8, "at most eight suggestions");
+  const many = Array.from({ length: 20 }, (_unused, index) => person(`X-${index}`, `Merna ${index}`));
+  assert.equal(filterCrmMappingEmployeeOptions(many, "merna").length, 8, "at most eight suggestions");
 }

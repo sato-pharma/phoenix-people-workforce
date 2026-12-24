@@ -26,8 +26,8 @@ import { resolveCeilingOverride } from "../src/lib/notifications/confidence-gate
 
 // The "Approved requests" email from CEO Approvals (owner, 2026-11-08): the Marketing Manager ticks
 // rows, writes a note beside any of them, marks a row red or "Finance hold", and sends ONE email —
-// To Finance, Cc the requesters, each one's managers up to the National Sales Manager, Dr Anwar and
-// Omar Anwar — with the same notice in the app and on Telegram.
+// To Finance, Cc the requesters, each one's managers up to the National Sales Manager, the CEO and
+// The owner — with the same notice in the app and on Telegram.
 
 function person(hrId: string, name: string, jobTitle: string, managerHrId: string | null, overrides: Partial<ApprovedRequestsPerson> = {}): ApprovedRequestsPerson {
   return {
@@ -43,28 +43,28 @@ function person(hrId: string, name: string, jobTitle: string, managerHrId: strin
 
 // A directory shaped like the real one, measured 2026-11-08 (codes are fixtures, names are roles).
 const directory = [
-  person("AA", "Dr Anwar Gaweesh", "CEO", null),
-  person("B-10", "Omar Anwar", "HR Manager", "AA"),
-  person("B-185", "Ahmed El Maraghy", "Finance Manager", "AA"),
-  person("OF-0002", "Adel El Sayed", "Accountant", "B-185"),
-  person("A-9", "Hossam Reda", "Marketing Manager", "AA"),
-  person("A-2", "Khaled Bedair", "SFE Manager", "AA"),
-  person("A-8", "Rasha Sabry", "Group Product Manager", "AA"),
-  person("B-155", "Ahmed Sharaf", "Product Manager", "A-8"),
+  person("AA", "Dr Atta Gehad", "CEO", null),
+  person("B-10", "Omayma Atta", "HR Manager", "AA"),
+  person("B-185", "Abdelnaser El Marina", "Finance Manager", "AA"),
+  person("OF-0002", "Abdelazim El Sadiq", "Accountant", "B-185"),
+  person("A-9", "Hamed Rowaida", "Marketing Manager", "AA"),
+  person("A-2", "Kareem Bahaa", "SFE Manager", "AA"),
+  person("A-8", "Ragab Sheeba", "Group Product Manager", "AA"),
+  person("B-155", "Abdelnaser Sharaf", "Product Manager", "A-8"),
   // Pedia: DSM → RSM → NSM → CEO.
   // A director above the National Sales Manager proves the walk stops AT the NSM, not at the CEO.
   person("SD", "Sales Director", "Commercial Director", "AA"),
   person("P-NSM", "Ali Mohamed", "Pedia National Sales Manager", "SD"),
-  person("P-RSM", "Hany Saad", "Pedia Regional Sales Manager", "P-NSM"),
+  person("P-RSM", "Hafez Shehata", "Pedia Regional Sales Manager", "P-NSM"),
   person("P-DSM", "Akram Khamis", "Pedia District Sales Manager", "P-RSM"),
   // Anti Infective: DSM → NSM → CEO.
-  person("AI-NSM", "Magdy El Senosey", "Anti Infective National Sales Manager", "AA"),
+  person("AI-NSM", "Maged El Sally", "Anti Infective National Sales Manager", "AA"),
   person("AI-DSM", "Amir El Khouly", "Anti Infective District Sales Manager", "AI-NSM"),
   // Someone reporting straight to the CEO: the walk stops without adding him.
   person("PM-1", "Mona Fathy", "Brand Manager", "AA"),
   // A requester whose manager has left, and one with no email.
   person("GONE", "Left Manager", "District Sales Manager", "AI-NSM", { isActive: false }),
-  person("R-ORPHAN", "Nour Adel", "Medical Rep", "GONE"),
+  person("R-ORPHAN", "Nour Abdelazim", "Medical Rep", "GONE"),
   person("R-NOMAIL", "Sara Ali", "Medical Rep", "P-DSM", { email: null }),
 ];
 const people = new Map(directory.map((entry) => [entry.hrId.toLowerCase(), entry]));
@@ -129,12 +129,12 @@ export function runMarketingCeoApprovalsEmailTests() {
   // ── The manager chain stops after the National Sales Manager ────────────────────────────────────
   assert.deepEqual(
     managersUpToNationalSalesManager("P-DSM", people).map((entry) => entry.name),
-    ["Hany Saad", "Ali Mohamed"],
+    ["Hafez Shehata", "Ali Mohamed"],
     "a Pedia District Manager copies the Regional AND the National Sales Manager",
   );
   assert.deepEqual(
     managersUpToNationalSalesManager("AI-DSM", people).map((entry) => entry.name),
-    ["Magdy El Senosey"],
+    ["Maged El Sally"],
     "an Anti Infective District Manager copies the National Sales Manager",
   );
   assert.deepEqual(managersUpToNationalSalesManager("PM-1", people), [], "the CEO ends the walk and is never added by it");
@@ -151,11 +151,11 @@ export function runMarketingCeoApprovalsEmailTests() {
     requesterHrIds: ["P-DSM", "AI-DSM", "R-ORPHAN", "R-NOMAIL", "B-185", "P-DSM"],
     senderHrId: "A-9",
   });
-  assert.deepEqual(recipients.to.map((entry) => entry.name), ["Ahmed El Maraghy", "Adel El Sayed"]);
+  assert.deepEqual(recipients.to.map((entry) => entry.name), ["Abdelnaser El Marina", "Abdelazim El Sadiq"]);
   assert.deepEqual(
     recipients.cc.map((entry) => entry.name),
-    ["Akram Khamis", "Hany Saad", "Ali Mohamed", "Amir El Khouly", "Magdy El Senosey", "Nour Adel", "Dr Anwar Gaweesh", "Omar Anwar", "Khaled Bedair", "Rasha Sabry", "Ahmed Sharaf", "Hossam Reda"],
-    "requesters with their chains, then Dr Anwar, Omar Anwar, Khaled Bedair, Rasha Sabry and Ahmed Sharaf, then the sender — nobody twice, To wins over Cc",
+    ["Akram Khamis", "Hafez Shehata", "Ali Mohamed", "Amir El Khouly", "Maged El Sally", "Nour Abdelazim", "Dr Atta Gehad", "Omayma Atta", "Kareem Bahaa", "Ragab Sheeba", "Abdelnaser Sharaf", "Hamed Rowaida"],
+    "requesters with their chains, then Dr Atta, Omayma Atta, Kareem Bahaa, Ragab Sheeba and Abdelnaser Sharaf, then the sender — nobody twice, To wins over Cc",
   );
   assert.ok(!recipients.cc.some((entry) => entry.hrId === "B-185"), "a Finance person who also requested stays on To only");
   assert.ok(recipients.warnings.some((line) => line.includes("Left Manager") && line.includes("no longer active")));
@@ -196,11 +196,11 @@ export function runMarketingCeoApprovalsEmailTests() {
   ];
   assert.deepEqual(financeHoldNames(rows), ["Amir El Khouly"]);
   const content = {
-    financeContactName: "Ahmed El Maraghy",
+    financeContactName: "Abdelnaser El Marina",
     holdNames: financeHoldNames(rows),
     range: { from: "2026-11-08", to: "2026-11-15" },
     rows,
-    senderName: "Hossam Reda",
+    senderName: "Hamed Rowaida",
     senderTitle: "Marketing Manager",
   };
   const { html, text } = renderApprovedRequestsEmail(content);
@@ -209,12 +209,12 @@ export function runMarketingCeoApprovalsEmailTests() {
   assert.match(html, /background-color:#F8FAFC/, "zebra rows");
   assert.equal((html.match(/color:#B91C1C/g) ?? []).length >= 6, true, "every cell of the executed row is red");
   assert.match(html, /<td dir="rtl" style="[^"]*text-align:right/, "an Arabic customer reads right to left");
-  assert.match(html, /@Ahmed El Maraghy<\/strong>, thanks for executing the items in/);
-  assert.match(html, /@Amir El Khouly<\/strong><br \/>Thanks to contact Mr\. Ahmed El Maraghy to clear your Finance Hold\./);
+  assert.match(html, /@Abdelnaser El Marina<\/strong>, thanks for executing the items in/);
+  assert.match(html, /@Amir El Khouly<\/strong><br \/>Thanks to contact Mr\. Abdelnaser El Marina to clear your Finance Hold\./);
   assert.match(html, /Total · 3 requests/);
   assert.match(html, />60,000</, "the total row");
   assert.match(html, /Best Regards,/);
-  assert.match(html, /<strong>Hossam Reda<\/strong><br \/>Marketing Manager<br \/>Sato Pharma/);
+  assert.match(html, /<strong>Hamed Rowaida<\/strong><br \/>Marketing Manager<br \/>Sato Pharma/);
   assert.ok(!html.includes("<script>"), "a customer name is escaped");
   assert.ok(html.includes("&lt;script&gt;") && html.includes("Tom &amp; Jerry") && html.includes("&lt;b&gt;x&lt;/b&gt;"));
   assert.match(text, /Paid in cash \| \(executed, in red\)/);
@@ -226,7 +226,7 @@ export function runMarketingCeoApprovalsEmailTests() {
   assert.ok(!plain.html.includes("#B91C1C;"), "no red row, no red cell");
 
   const notice = approvedRequestsNoticeMessage(content);
-  assert.match(notice, /^Hossam Reda sent the approved requests for 8th Nov to 15th Nov: 3 requests, EGP 60,000\./);
+  assert.match(notice, /^Hamed Rowaida sent the approved requests for 8th Nov to 15th Nov: 3 requests, EGP 60,000\./);
   assert.match(notice, /· executed · Paid in cash/);
   const longNotice = approvedRequestsNoticeMessage({ ...content, rows: Array.from({ length: 20 }, () => emailRow()) });
   assert.match(longNotice, /and 5 more in the email\.$/);

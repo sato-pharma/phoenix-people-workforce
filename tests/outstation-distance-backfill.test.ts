@@ -11,7 +11,7 @@ import {
 /**
  * "Fill the distance without touching amounts" — owner instruction, 2026-09-28.
  *
- * Eight of Weaam Mahmoud's requests (AI-0013, EGP 5,277) render "Route lookup failed" because the
+ * Eight of AI-0013's requests (AI-0013, EGP 5,277) render "Route lookup failed" because the
  * `Number(null)` bug ran their route lookup from (0, 0). The only control that recomputed a distance
  * was the admin Edit modal, and `updateManagerExpenseAsAdmin` reprices the whole claim from it:
  * `fuelAmount = distanceKm * 2 * policy.fuelRatePerKm`, with ticket, travel cost, allowance and

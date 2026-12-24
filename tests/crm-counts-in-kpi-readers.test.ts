@@ -57,7 +57,7 @@ const KPI_READERS: Record<string, number> = {
   "src/lib/employee-360/service.ts": 2,
   // The coaching impact's productive visits, and the double visits a leader conducted.
   "src/lib/employee-360/deep-service.ts": 2,
-  // Four screens that counted every row until the sweep of 11 Nov 2026 (Marian Samir read 36 on the KPIs board
+  // Four screens that counted every row until the sweep of 11 Nov 2026 (B-142 read 36 on the KPIs board
   // and up to 250 on these): SFE Doctor Coverage (its regular read; its campaign read is a separate question),
   // SFE Field Analytics, Early Birds, and the rep visits drill-down the call rate links to.
   "src/lib/crm/sfe-doctor-coverage.ts": 1,

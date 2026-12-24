@@ -25,7 +25,7 @@ import { fakeSupabaseClient } from "./fixtures/fake-supabase-table.ts";
  * the two provenances have never yet met on one run — which is exactly the arrangement that would
  * have paid somebody twice.
  *
- * ONE PERSON LEGITIMATELY APPEARS IN BOTH PARTS. Anwar Ibrahim Ahmed Ibrahim Gaweesh is on both
+ * ONE PERSON LEGITIMATELY APPEARS IN BOTH PARTS. The owner Ibrahim Gaweesh is on both
  * months as a first entry and a second entry, because his salary is split across the instalments.
  * Duplicate detection is therefore scoped to the part; a rule that ignored the part would refuse
  * to seed half his pay.
@@ -132,8 +132,8 @@ export async function runAutomatedPayrollNonEmployeeSeedingTests() {
   // Production carries exactly this: one person split across the two instalments.
   const split = world(
     [
-      rosterEntry({ full_name_en: "Anwar Gaweesh", part: "first", total_salary: 41535 }),
-      rosterEntry({ full_name_en: "Anwar Gaweesh", part: "second", total_salary: 90000 }),
+      rosterEntry({ full_name_en: "Atta Gehad", part: "first", total_salary: 41535 }),
+      rosterEntry({ full_name_en: "Atta Gehad", part: "second", total_salary: 90000 }),
     ],
     [],
   );
@@ -145,7 +145,7 @@ export async function runAutomatedPayrollNonEmployeeSeedingTests() {
   });
   assert.equal(afterSplit.inserted, 2, "a salary split across both instalments is two entries, not a duplicate");
   assert.deepEqual(afterSplit.skippedAsDuplicate, []);
-  assert.deepEqual(rowsOn(split), ["Anwar Gaweesh|first", "Anwar Gaweesh|second"]);
+  assert.deepEqual(rowsOn(split), ["Atta Gehad|first", "Atta Gehad|second"]);
 
   // ---- THE AUDIT ROW GOES TO THE CLIENT THE SEED WAS GIVEN -----------------------------------------
   // Found in the fake, not sent to the real database: before 2026-10-01 this row always went to the

@@ -188,13 +188,13 @@ export function runDoctorCoverageDistrictTests() {
     }),
     planRows: [plan({ contact_crm_id: 501 })],
     repNameByHrId: new Map([
-      ["b-1", "Nosiba Salah"],
+      ["b-1", "Nofal Shaaban"],
       ["m-1", "Rep One"],
     ]),
   });
   assert.equal(
     acting.managers[0]?.managerName,
-    "Nosiba Salah",
+    "Nofal Shaaban",
     "a MEDICAL REP with reps beneath her gets a district row — membership is 'does anyone report to me', never the job title",
   );
   assert.equal(acting.managers[0]?.title, "Medical Representative", "and her title is reported unchanged, because the owner said to move the reps and not her title");
@@ -223,7 +223,7 @@ export function runDoctorCoverageDistrictTests() {
         plan({ agent_crm_id: 200, agent_hr_id: "M-2", contact_crm_id: 601 }),
       ],
       repNameByHrId: new Map([
-        ["aa", "Anwar Gaweesh"],
+        ["aa", "Atta Gehad"],
         ["d-1", "District One"],
         ["d-2", "District Two"],
         ["m-1", "Rep One"],
@@ -402,7 +402,7 @@ export function runDoctorCoverageDistrictTests() {
 
   // ── A manager whose recorded report produced no row this month still gets his district ──────────
   //
-  // Ahmed Nagy (PD-0006), production, 2026-08: one direct report on paper (Bahaa Gamal, PD-0007),
+  // PD-0006, production, 2026-08: one direct report on paper (PD-0007, PD-0007),
   // resigned, and therefore absent from repRows entirely — resigned agents are filtered out
   // upstream, the same door that keeps a leaver's visits off every other rep's board. The upward
   // walk above only discovers a manager by climbing FROM a rep who has a row, so a manager whose
@@ -477,7 +477,7 @@ export function runDoctorCoverageDistrictTests() {
       plan({ agent_crm_id: 200, agent_hr_id: "M-2", contact_crm_id: 601 }),
     ],
     repNameByHrId: new Map([
-      ["aa", "Anwar Gaweesh"],
+      ["aa", "Atta Gehad"],
       ["n-1", "Nabil National"],
       ["d-1", "Dalia District"],
       ["m-1", "Rep One"],

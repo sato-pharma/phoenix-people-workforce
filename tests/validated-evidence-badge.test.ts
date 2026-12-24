@@ -88,7 +88,7 @@ export function runValidatedEvidenceBadgeTests() {
 
   const adminApproved = resolveMarketingCustomerValidationBadge({
     status: "admin_approved",
-    validatedByName: "Omar Gawish",
+    validatedByName: "Omayma Gaweesh",
     validatedAt: "2026-09-03T10:00:00Z",
     capturedAt: null,
   });

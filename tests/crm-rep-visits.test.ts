@@ -26,7 +26,7 @@ function visit(overrides: Partial<VisitForRepDrilldown> = {}): VisitForRepDrilld
   return {
     agent_crm_id: AGENT,
     agent_hr_id: "hr-1",
-    agent_name: "Adel.Srour ( Down-town / C )",
+    agent_name: "Abdelazim.Saiid ( Down-town / C )",
     ampm: "PM",
     comment: null,
     contact_crm_id: DOCTOR,

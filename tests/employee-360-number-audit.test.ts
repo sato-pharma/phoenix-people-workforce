@@ -151,7 +151,7 @@ export function runEmployee360NumberAuditTests(): void {
 
   // ── 3. Double-visit history counts a partner with no HR id, and accounts for every visitor ──
   const visits: VisitRow[] = [
-    visit({ double_crm_id: 501, double_hr_id: "A-1", double_name: "Dina Hamdy" }),
+    visit({ double_crm_id: 501, double_hr_id: "A-1", double_name: "Diaa Hayam" }),
     visit({ double_crm_id: 777, double_hr_id: null, double_name: "Unmatched Manager", visit_date: "2026-10-13" }),
     visit({ double_crm_id: 777, double_hr_id: null, double_name: "Unmatched Manager", visit_date: "2026-10-14" }),
   ];

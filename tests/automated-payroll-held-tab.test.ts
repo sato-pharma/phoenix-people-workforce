@@ -249,7 +249,7 @@ export async function runAutomatedPayrollHeldTabTests() {
       year: 2026,
       hrId: "B-157",
       compact: "b-157",
-      name: "Sameh Ahmed Ezzat",
+      name: "Sedhom Abdelnaser Elnezamy",
       reason: "Awaiting settlement",
       firstPartAlreadyPaid: 55500,
       secondPartWithheld: 12000,
@@ -290,7 +290,7 @@ export async function runAutomatedPayrollHeldTabTests() {
     "the Held tab must carry a section for earlier months that were never recorded as transferred",
   );
   assert.ok(
-    priorText.includes("Sameh Ahmed Ezzat"),
+    priorText.includes("Sedhom Abdelnaser Elnezamy"),
     "an earlier month's UNSETTLED held person must be named on this month's sheet — this is what " +
       "stops the same amount being worked up and paid a second time",
   );

@@ -669,7 +669,7 @@ export function runWeeklyPlanRegionAreasTests() {
   // All THREE district authorities have to reach the client, in order. Each is pinned
   // separately: the seat code is the one that resolves for 15 people the others miss, the area
   // is second, and the region code is the ONLY route for the 8 field-force employees whose area
-  // is blank or unknown to the seat map — Hanan Safwat (AI-0012, Beni Suef) among them, which
+  // is blank or unknown to the seat map — AI-0012 (Beni Suef) among them, which
   // is the rep the original empty-picker bug was about.
   assert.match(serviceSrc, /seatRegionCode: ownSeatRegionCode/, "the payload must carry the owner's seat district");
   assert.match(serviceSrc, /areaName: employee\.areaName/, "the payload must carry the owner's area");

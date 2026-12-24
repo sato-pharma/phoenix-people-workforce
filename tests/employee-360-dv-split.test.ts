@@ -12,7 +12,7 @@ import type { ManagerDayVisit } from "../src/lib/phoenix-crm/manager-visit-detai
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
- * A leader's "Double-visits conducted" tile adds up (2026-10-27). Dina Hamdy's year to date read 712 over a split of
+ * A leader's "Double-visits conducted" tile adds up (2026-10-27). B-12's year to date read 712 over a split of
  * AM 76 · PM 419 · Pharmacies 1 (496), and her reps list summed to 705. Measured on production: the 216 were 209
  * campaign double visits (the headline counted them, the split did not) and 7 Phoenix ride-alongs whose customer
  * awaits validation; the 7 were visits of 2 to 5 August on a Tanta account before its holder's hire date (no HR id).

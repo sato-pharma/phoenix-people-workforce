@@ -271,7 +271,7 @@ export function runBusinessReviewCrmKpisTests() {
       boardRows: [
         kpiRow({ agentHrId: "rep-1", repName: "Rep One" }),
         // The board stamps the canonical key: "aa" for the legacy "AAA" upload id.
-        kpiRow({ agentHrId: "aa", managerName: "Manager Two", repName: "Dr Anwar" }),
+        kpiRow({ agentHrId: "aa", managerName: "Manager Two", repName: "Dr Atta" }),
         kpiRow({ agentHrId: "rep-9", repName: "Somebody Else" }),
         kpiRow({ agentHrId: "rep-3", managerName: null, repName: "Rep Three" }),
       ],
@@ -283,7 +283,7 @@ export function runBusinessReviewCrmKpisTests() {
     });
     assert.deepEqual(
       month.rows.map((row) => row.repName),
-      ["Rep One", "Dr Anwar", "Rep Three"],
+      ["Rep One", "Dr Atta", "Rep Three"],
       "mixed case and the alias table both still match — and a rep outside the pack is cut",
     );
     assert.deepEqual(
@@ -300,8 +300,8 @@ export function runBusinessReviewCrmKpisTests() {
   {
     const month = reviewKpiMonthOf({
       boardRows: [
-        kpiRow({ agentHrId: "rep-1", managerName: "SAHAR EL GALLAD", repName: "Rep One" }),
-        kpiRow({ agentHrId: "rep-2", managerName: "Sahar El Gallad", repName: "Rep Two" }),
+        kpiRow({ agentHrId: "rep-1", managerName: "SHAWKY EL GAWISH", repName: "Rep One" }),
+        kpiRow({ agentHrId: "rep-2", managerName: "Shawky El Gawish", repName: "Rep Two" }),
         kpiRow({ agentHrId: "rep-3", managerName: "Manager Two", repName: "Rep Three" }),
       ],
       holidaysComplete: true,
@@ -312,10 +312,10 @@ export function runBusinessReviewCrmKpisTests() {
     });
     assert.deepEqual(
       month.teams.map((team) => team.managerName).sort(),
-      ["Manager Two", "Sahar El Gallad"],
+      ["Manager Two", "Shawky El Gawish"],
       "an all-capitals manager reads in title case, and the same person in two spellings is ONE team card",
     );
-    assert.equal(month.teams.find((team) => team.managerName === "Sahar El Gallad")?.figures.reps, 2);
+    assert.equal(month.teams.find((team) => team.managerName === "Shawky El Gawish")?.figures.reps, 2);
   }
 
   // ------------------------------------------------------------------ 3. a rep's own months, in plain lines

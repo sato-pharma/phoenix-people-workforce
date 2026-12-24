@@ -26,7 +26,7 @@ function row(overrides: Partial<DirectOrderReportRow> = {}): DirectOrderReportRo
   return {
     id: "req-1",
     requesterHrId: "HR1",
-    requesterName: "Dina Hamdy",
+    requesterName: "Diaa Hayam",
     requesterRole: "District Manager",
     status: "approved",
     line: "Anti Infective",
@@ -147,8 +147,8 @@ export function runDirectOrderReportColumnsTests() {
     "(system)",
   );
   assert.equal(
-    directOrderReportRowCells(row({ decidedByName: "Anwar Gaweesh" }))[directOrderReportColumnIndex("Decided by")],
-    "Anwar Gaweesh",
+    directOrderReportRowCells(row({ decidedByName: "Atta Gehad" }))[directOrderReportColumnIndex("Decided by")],
+    "Atta Gehad",
   );
   // No decision at all stays blank — not "(system)", which would claim a decision was made.
   assert.equal(directOrderReportRowCells(row())[directOrderReportColumnIndex("Decided by")], "");

@@ -103,7 +103,7 @@ export function runPhoenixCrmDoctorOnceTests(): void {
   // 5. A PHOENIX_CRM ASSIGNMENT WITH NO CUSTOMER OF THE SEAT BEHIND IT IS NOT A LIST ENTRY (23 Nov 2026).
   //    Down town's list was moved to three reps and moved back; the hourly refresh had opened a phoenix_crm
   //    assignment for each customer while he sat on the receiving seat, the move back left them open, and
-  //    the mint read them here with no customer and put 818 pending copies on 12 seats - Ali Hassan (Cairo
+  //    the mint read them here with no customer and put 818 pending copies on 12 seats - B-146 (Cairo
   //    East 1) got 73 doctors and 24 pharmacies of Down town. The key set is every customer of the seat,
   //    test or real, so the test reading keeps every mirror row a real customer stands behind.
   assert.match(

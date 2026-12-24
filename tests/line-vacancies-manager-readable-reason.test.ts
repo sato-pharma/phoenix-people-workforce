@@ -165,11 +165,11 @@ export async function runLineVacanciesManagerReadableReasonTests() {
 
   assert.equal(
     describeVacancyReason({
-      displayName: "Bahaa Gamal",
+      displayName: "Boshra Goda",
       effectiveDate: "2026-08-09",
       employmentStatus: "resigned",
     }),
-    "Replacing Bahaa Gamal, who resigned. Last working day 9 Aug 2026.",
+    "Replacing Boshra Goda, who resigned. Last working day 9 Aug 2026.",
     "a plain-English reason: the NAME, why, and the date in his form",
   );
   assert.equal(
@@ -207,7 +207,7 @@ export async function runLineVacanciesManagerReadableReasonTests() {
     employees: [
       {
         employment_status: "resigned",
-        full_name: "BAHAA GAMAL ALI",
+        full_name: "BOSHRA GODA ALI",
         hr_id: "PD-0101",
         last_working_date: "2026-08-09",
         nickname: null,
@@ -234,7 +234,7 @@ export async function runLineVacanciesManagerReadableReasonTests() {
   assert.equal(predecessors.size, 2, "both predecessors are found in one chunked read");
   assert.equal(
     describeVacancyReason(predecessors.get("PD-0101")),
-    "Replacing Bahaa Gamal Ali, who resigned. Last working day 9 Aug 2026.",
+    "Replacing Boshra Goda Ali, who resigned. Last working day 9 Aug 2026.",
     "an ALL-CAPITALS stored name is tidied before a manager reads it",
   );
   assert.equal(

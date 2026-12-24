@@ -12,8 +12,7 @@ import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directo
 /**
  * Guards the population diff — the safety net for silent-disappearance bugs.
  *
- * The headline case is the REAL 2026-07-25 incident: B-157 (Sameh Ahmed Ezzat
- * Mohamed Hussien) had `employment_status='resigned'` with a last working date
+ * The headline case is the REAL 2026-07-25 incident: B-157 had `employment_status='resigned'` with a last working date
  * a full month in the FUTURE, so he was dropped from the entire payroll
  * population while still actively employed. Nothing surfaced it — no error, no
  * empty state. He must land in `disappeared`, never quietly in `left`.
@@ -35,17 +34,17 @@ function rosterEntry(hrId: string, fullName: string, wasLeaver = false): Previou
 
 export function runAutomatedPayrollPopulationDiffTests() {
   // ---- THE REAL BUG: paid last month, gone now, no resignation on file ------
-  const samehGone = diffPopulation({
+  const sedhomGone = diffPopulation({
     current: [member("B-1", "Stays Employed"), member("B-2", "Also Stays")],
     previous: [
       rosterEntry("B-1", "Stays Employed"),
       rosterEntry("B-2", "Also Stays"),
-      rosterEntry("B-157", "Sameh Ahmed Ezzat Mohamed Hussien"), // NOT a leaver
+      rosterEntry("B-157", "Sedhom Abdelnaser Elnezamy Merna Hamouda"), // NOT a leaver
     ],
   });
-  assert.equal(samehGone.disappeared.length, 1, "an unexplained absence must be flagged, not swallowed");
-  assert.equal(samehGone.disappeared[0]?.hrId, "B-157");
-  assert.equal(samehGone.left.length, 0, "an employee with no resignation must never be reported as 'left'");
+  assert.equal(sedhomGone.disappeared.length, 1, "an unexplained absence must be flagged, not swallowed");
+  assert.equal(sedhomGone.disappeared[0]?.hrId, "B-157");
+  assert.equal(sedhomGone.left.length, 0, "an employee with no resignation must never be reported as 'left'");
 
   // ---- a genuine leaver is expected, not an alarm ---------------------------
   const realLeaver = diffPopulation({

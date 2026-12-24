@@ -55,7 +55,7 @@ const employee: PrivateCalendarEmployeeOption = {
   jobTitle: "District Manager",
   lineName: "CNS",
   managerHrId: "AI-0001",
-  managerName: "Magdy El Senosey",
+  managerName: "Maged El Sally",
 };
 
 function planItem(date: string, activityType: string, overrides: Partial<PrivateCalendarItem> = {}) {
@@ -194,7 +194,7 @@ export function runPrivateCalendarPlanSourceTests() {
 
   // ── 3 · The exception engine ────────────────────────────────────────────────────────────────────
   (function anApprovedTravelDayStillReadsNoActivityAndSaysWhatWasPlanned() {
-    // Weaam Mahmoud's actual 4 October 2026: hr_acknowledged weekly plan 2026-W40, Travel · Upper
+    // AI-0013's actual 4 October 2026: hr_acknowledged weekly plan 2026-W40, Travel · Upper
     // Egypt 2, approved by her National Sales Manager — and nothing else on the calendar.
     const travel = planItem("2026-10-04", "Travel");
     assert.equal(travel.plannedActivityIsRecordedNowhereElse, true, "the mapper carries the display fact onto the item");

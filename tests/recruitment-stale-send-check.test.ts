@@ -70,7 +70,7 @@ export async function runRecruitmentStaleSendCheckTests(): Promise<void> {
   // an answer and only a human other than that manager can act.
   {
     const plan = classifyStaleSends(
-      [sent({ id: "c1", managerHrId: "PD-0006", managerName: "Ahmed Nagy", sentAt: daysAgo(0) })],
+      [sent({ id: "c1", managerHrId: "PD-0006", managerName: "Abdelnaser Nabi", sentAt: daysAgo(0) })],
       REACHABLE,
       NOW,
     );
@@ -112,7 +112,7 @@ export async function runRecruitmentStaleSendCheckTests(): Promise<void> {
         sent({ id: "c1", sentAt: daysAgo(4) }),
         sent({ id: "c2", fullName: "Mona Adel", sentAt: daysAgo(9) }),
         sent({ id: "c3", fullName: "Kareem Fouad", sentAt: daysAgo(3) }),
-        sent({ id: "c4", fullName: "Sara Hany", managerHrId: "B-94", managerName: "Taha Mohamed Taha", sentAt: daysAgo(5) }),
+        sent({ id: "c4", fullName: "Sara Hany", managerHrId: "B-94", managerName: "Tayseer Merna Tayseer", sentAt: daysAgo(5) }),
       ],
       REACHABLE,
       NOW,
@@ -198,7 +198,7 @@ export async function runRecruitmentStaleSendCheckTests(): Promise<void> {
   {
     const plan = classifyStaleSends(
       [
-        sent({ id: "c1", managerHrId: "PD-0006", managerName: "Ahmed Nagy", sentAt: daysAgo(1) }),
+        sent({ id: "c1", managerHrId: "PD-0006", managerName: "Abdelnaser Nabi", sentAt: daysAgo(1) }),
         sent({ id: "c2", fullName: "Mona Adel", sentAt: daysAgo(9) }),
       ],
       REACHABLE,
@@ -206,7 +206,7 @@ export async function runRecruitmentStaleSendCheckTests(): Promise<void> {
     );
     const message = buildStrandedEscalationMessage(plan.stranded);
     assert.ok(message.includes("cannot answer"), "the unreachable case is named as such");
-    assert.ok(message.includes("Ahmed Nagy"), "and names the manager who cannot act");
+    assert.ok(message.includes("Abdelnaser Nabi"), "and names the manager who cannot act");
     assert.ok(message.includes("no answer for 7 days"), "the silent case reports the threshold it crossed");
     assert.ok(message.includes("Mona Adel"), "and names that candidate");
     assert.ok(!message.includes("…"), "no ellipsis here either");

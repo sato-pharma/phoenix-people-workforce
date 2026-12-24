@@ -20,7 +20,7 @@ import {
 // THE TEAM COACHING SKILLS SURVEY SPEAKS THE WORKBOOK'S WORDS (owner, 2026-10-31: "use the vocab and
 // expressions in the attached excel sheet 100%"). Every string below is copied from "Team Skills
 // Survey 2026 (1).xlsx" — its Skills, Instructions, Survey, Ranking and Analysis sheets. Two changes
-// are Salma Labib's (Training Manager), on the call: the last column is "Development priorities",
+// are OF-0006's (Training Manager), on the call: the last column is "Development priorities",
 // never "Comments", and the steps about sending a file to the Training Manager are gone. A third is
 // what a web form is: "Leave a cell empty" became "Leave a skill on Not observed". Change a word here
 // only when the workbook changes.

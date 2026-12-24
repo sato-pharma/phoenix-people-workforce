@@ -34,7 +34,7 @@ import {
  * chart opened, in COMPANY mode, and looked complete. `canAccessHeadOffice` did not name him,
  * so `stripHeadOfficeRows` quietly removed line_id 4 before it rendered.
  *
- * Measured on production the day of the change: A-7 Ahmed Elkawas is himself line_id 4, manager
+ * Measured on production the day of the change: A-7 is himself line_id 4, manager
  * A-9. His "company" chart therefore omitted HIMSELF, his own manager (A-9, Marketing Manager)
  * and both peers reporting to that manager (A-8 GPM, A-10 PM). This is the third instance of one
  * defect — the Finance Manager (2026-08-10) and A-3 (2026-09-02) are the other two, and both

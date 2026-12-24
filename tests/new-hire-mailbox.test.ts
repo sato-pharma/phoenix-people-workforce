@@ -30,7 +30,7 @@ export async function runNewHireMailboxTests() {
 
   // 1. 🔴 NOTHING DERIVES AN ADDRESS FROM A NAME ANY MORE (owner, 2026-10-03). The robot creates
   //    what it is given on a LIVE mail domain, and the generator that used to fill this in turned
-  //    "El Sayed Rady" into `el.sayed@satopharma.com` — his first name is "Elsayed", one word — so a
+  //    "PD-0023" into `el.sayed@satopharma.com` — his first name is "Elsayed", one word — so a
   //    real mailbox existed at the wrong address before anyone read the register.
   assert.equal(
     "mailboxAddressCandidates" in address, false,
@@ -65,7 +65,7 @@ export async function runNewHireMailboxTests() {
     address.joiningFormMailboxAddress("Mona Adel", new Set(["mona.adel@satopharma.com"])).address, null,
     "a two-word name whose only shape is taken goes to HR — never a numbered guess",
   );
-  for (const compound of ["El Sayed Rady", "Ahmed Abdel Rahman", "Abu Bakr Ali", "Mohamed El Shafei"]) {
+  for (const compound of ["El Sayed Fouad", "Ahmed Abdel Rahman", "Abu Bakr Ali", "Mohamed El Shafei"]) {
     const result = address.joiningFormMailboxAddress(compound, none);
     assert.equal(result.address, null, `${compound} is a compound name — the generator must refuse it`);
     assert.ok(result.reason, "and say why, so the page can tell him HR will send it");

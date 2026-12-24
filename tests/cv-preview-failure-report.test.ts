@@ -18,7 +18,7 @@ import {
  * manager may not see, a legacy .doc) stay out of it.
  */
 export function runCvPreviewFailureReportTests() {
-  const fileName = "Ahmed Mohamed Hassan CV.pdf";
+  const fileName = "Abdelnaser Merna Hoseiny CV.pdf";
   const candidateId = "3f2c4a1e-9b7d-4c2e-8a11-0d5e6f7a8b9c";
   const route = `/employee-portals/hiring/candidates/${candidateId}/cv`;
 
