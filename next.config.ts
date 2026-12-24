@@ -353,12 +353,13 @@ const nextConfig: NextConfig = {
       // Same reasoning as the signature: the owner's card artwork is read by the server, never served.
       "./assets/business-cards/*.pdf",
       "./assets/business-cards/*.ttf",
-      "./node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js/src/worker-script/**",
-      // What that worker script require()s, named at the path it looks in: its own sibling folder. The
-      // tracer follows none of it, and the core's own store path (the entry here until 24 Dec 2026) shipped
-      // the bytes without the link, so on production the worker died on start-up and every free read of a
-      // photographed CV waited out its 60 s deadline. tests/pdf-canvas-trace.test.ts derives this list from
-      // the script itself.
+      // The free OCR worker is started by file path, so the tracer never follows what it require()s: its own
+      // library's files (the WHOLE src folder — worker-script/** alone left out src/constants/imageType.js)
+      // and five packages, each named at the path the worker looks in, its own sibling folder. The core's own
+      // store path (the entry here until 24 Dec 2026) shipped the bytes without the link. With any one of
+      // them missing the worker dies on start-up and every free read of a photographed CV waits out its 60 s
+      // deadline. tests/pdf-canvas-trace.test.ts follows every require() from the worker script.
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js/src/**",
       "./node_modules/.pnpm/tesseract.js@*/node_modules/bmp-js/**",
       "./node_modules/.pnpm/tesseract.js@*/node_modules/is-url/**",
       "./node_modules/.pnpm/tesseract.js@*/node_modules/regenerator-runtime/**",
