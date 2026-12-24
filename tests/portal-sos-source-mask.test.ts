@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import ExcelJS from "exceljs";
+
+import { GET as portalExportRoute } from "../app/api/employee-portals/source-of-sales/export/route.ts";
+import { GET as portalFeedRoute } from "../app/api/employee-portals/source-of-sales/route.ts";
 import {
   MASKED_SOURCE_DISTRIBUTORS,
   MASKED_SOURCE_LABEL,
@@ -9,8 +13,11 @@ import {
   maskPortalSosDashboard,
 } from "../src/lib/sales/closing-source-mask.ts";
 import { createAccessContext, type AccessContext } from "../src/lib/auth/permissions.ts";
-import { getPortalSosDashboard, toPortalSosScopeView } from "../src/lib/sales/portal-sos-dashboard.ts";
-import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
+import { DIRECT_CHANNEL_CODE } from "../src/lib/sales/direct-channel.ts";
+import { getPortalSosDashboard, toPortalSosScopeView, type PortalSosScopeView } from "../src/lib/sales/portal-sos-dashboard.ts";
+import { portalSosQuery } from "../src/lib/sales/sos-portal-query.ts";
+import { stripComments } from "./support/comment-strip.ts";
+import { DEV_AUTH_ENV, withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 const ROOT = process.cwd();
 
@@ -121,6 +128,66 @@ async function theRealPayloadNamesItToSuperAdminOnly() {
 }
 
 /**
+ * "Exclude" is sent as the options left over, and a masked reader's options do not hold the masked distributor. So
+ * leaving out one company left out two, and the figures fell with nothing on screen to say why.
+ *
+ * The screen's own query, built from the options that reader was really sent, through the real feed and workbook routes.
+ */
+async function excludingOneDistributorLeavesOutThatOneAlone() {
+  const path = "/api/employee-portals/source-of-sales";
+  const as = (role: string, url: string) =>
+    new Request(`http://localhost:3000${url}`, { headers: { host: "localhost:3000", "x-phoenix-hr-id": "TEST-1", "x-phoenix-role": role } });
+  type Answer = Pick<Awaited<ReturnType<typeof getPortalSosDashboard>>, "comparison" | "data"> & { scope: PortalSosScopeView };
+  const feed = async (role: string, query: string): Promise<Answer> => {
+    const response = await portalFeedRoute(as(role, `${path}?${query}`));
+    const text = await response.text();
+    assert.equal(response.status, 200, `${role}: ${text.slice(0, 300)}`);
+    return JSON.parse(text) as Answer;
+  };
+  const workbookTotal = async (role: string, query: string): Promise<number> => {
+    const response = await portalExportRoute(as(role, `${path}/export?${query}`));
+    assert.equal(response.status, 200, `${role} gets the workbook`);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await response.arrayBuffer());
+    const totals: number[] = [];
+    workbook.eachSheet((sheet) => sheet.eachRow((row) => row.eachCell((cell, column) => {
+      if (cell.value === "Total value (EGP)") totals.push(Number(row.getCell(column + 1).value));
+    })));
+    assert.equal(totals.length, 1, "the workbook states its total once");
+    return totals[0];
+  };
+
+  await withPostgrestStandIn(database(), async () => {
+    for (const role of ["Super Admin", "CEO"]) {
+      const opened = await feed(role, "period=2026-06");
+      const query = (mode: "exclude" | "include", distributors: string[]) =>
+        portalSosQuery({
+          modes: { areas: "include", distributors: mode, lines: "include", products: "include", regions: "include" },
+          options: opened.data.filters,
+          period: "2026-06",
+          selection: { areas: [], distributors, lines: [], products: [], regions: [] },
+          visibility: opened.scope.visibility,
+        });
+      // Nothing of the direct channel was sold, so leaving it out moves nothing; leaving out Ibn Sina takes its 300.
+      for (const [excluded, left] of [[DIRECT_CHANNEL_CODE, 1000], ["IS", 700]] as const) {
+        const asked = query("exclude", [excluded]);
+        const answer = await feed(role, asked);
+        assert.equal(answer.data.summary.totalValue, left, `${role} leaves out ${excluded} and nothing else`);
+        assert.equal(answer.comparison?.previousTotalValue, left, `${role}: the month before leaves out the same one`);
+        assert.equal(await workbookTotal(role, asked), left, `${role}: and so does the workbook`);
+      }
+      assert.equal((await feed(role, query("include", ["IS"]))).data.summary.totalValue, 300, "a picked distributor is still that one alone");
+      assert.equal(query("exclude", []), "period=2026-06", "and an exclusion of nothing sends nothing");
+    }
+  }, { env: DEV_AUTH_ENV });
+
+  const screen = stripComments(readFileSync(join(ROOT, "src/components/sales/portal/portal-sos-dashboard-impl.tsx"), "utf8"));
+  const asked = stripComments(readFileSync(join(ROOT, "src/lib/sales/sos-portal-query.ts"), "utf8"));
+  assert.match(screen, /portalSosQuery\(/, "the screen asks through the query this test ran");
+  assert.doesNotMatch(screen + asked, /closing-source-mask/, "the browser is handed the label, never the module that says who is hidden");
+}
+
+/**
  * El Qema must leave no trace on the Source of Sales DASHBOARD either — owner 2026-09-09,
  * *"never anyone know that these sales are from Al Qimma, but they appear in their total and
  * achievements"*.
@@ -218,4 +285,7 @@ export async function runPortalSosSourceMaskTests() {
 
   // ── 8. and the real payload, read whole ──────────────────────────────────────────────────
   await theRealPayloadNamesItToSuperAdminOnly();
+
+  // ── 9. and the filter that names it to nobody still counts its money ─────────────────────
+  await excludingOneDistributorLeavesOutThatOneAlone();
 }
