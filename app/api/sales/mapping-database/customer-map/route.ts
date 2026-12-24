@@ -109,7 +109,7 @@ export async function POST(request: Request) {
         result,
       });
     }
-    const { backfilled } = await addCustomerMapRow({
+    const { backfilled, egdLists } = await addCustomerMapRow({
       actorLoginId: actor(access),
       distributorCode,
       customerCode,
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
       brickId: String(body.brickId ?? "").trim(),
       backfill: true,
     });
-    return NextResponse.json({ success: true, message: backfilled > 0 ? `Mapping saved — ${backfilled} historical row(s) healed.` : "Mapping saved." });
+    return NextResponse.json({ success: true, egdLists, message: backfilled > 0 ? `Mapping saved — ${backfilled} historical row(s) healed.` : "Mapping saved." });
   } catch (error) {
     return fail(error, "Failed to save customer mapping.");
   }

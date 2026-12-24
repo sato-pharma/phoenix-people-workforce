@@ -113,6 +113,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
   const [sourceFilter, setSourceFilter] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [egdNote, setEgdNote] = useState(""); // what the save also set in EGD's other list
   const [edits, setEdits] = useState<Record<string, string>>({}); // customerCode -> new brickId
   const [busyKey, setBusyKey] = useState<string | null>(null);
   // add form
@@ -135,11 +136,12 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
   useEffect(() => { void load(0, ""); setSearch(""); }, [load]);
 
   async function post(body: Record<string, unknown>, key: string) {
-    setBusyKey(key); setError(null);
+    setBusyKey(key); setError(null); setEgdNote("");
     try {
       const res = await fetch("/api/sales/mapping-database/customer-map", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      const payload = await readJson<{ success: boolean; error?: string }>(res);
+      const payload = await readJson<{ success: boolean; egdLists?: string; error?: string }>(res);
       if (!payload.success) { setError(payload.error ?? "Save failed."); return false; }
+      setEgdNote(payload.egdLists ?? "");
       return true;
     } catch (e) { setError(saveFailureMessage(e, "Save failed.")); return false; }
     finally { setBusyKey(null); }
@@ -224,6 +226,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
       />
 
       {error ? <AdminCallout tone="danger"><span>{error}</span></AdminCallout> : null}
+      {egdNote ? <AdminCallout tone="success"><span>{egdNote}</span></AdminCallout> : null}
 
       {/* A phone gets cards, a desktop gets the table (the admin-shell rule) — three editable
           columns cannot hold a code input, a brick combobox and two buttons inside 283px, and
@@ -291,6 +294,7 @@ function AliasTab({ distributorCode, kind, options, codeLabel }: { distributorCo
   const [rows, setRows] = useState<AliasRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [egdNote, setEgdNote] = useState(""); // what the save also set in EGD's other list
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [addRaw, setAddRaw] = useState(""); const [addCode, setAddCode] = useState("");
 
@@ -310,11 +314,12 @@ function AliasTab({ distributorCode, kind, options, codeLabel }: { distributorCo
   useEffect(() => { void load(); }, [load]);
 
   async function post(body: Record<string, unknown>, key: string) {
-    setBusyKey(key); setError(null);
+    setBusyKey(key); setError(null); setEgdNote("");
     try {
       const res = await fetch("/api/sales/mapping-database/aliases", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: kind, ...body }) });
-      const payload = await readJson<{ success: boolean; error?: string }>(res);
+      const payload = await readJson<{ success: boolean; egdLists?: string; error?: string }>(res);
       if (!payload.success) { setError(payload.error ?? "Save failed."); return false; }
+      setEgdNote(payload.egdLists ?? "");
       return true;
     } catch (e) { setError(saveFailureMessage(e, "Save failed.")); return false; }
     finally { setBusyKey(null); }
@@ -352,6 +357,7 @@ function AliasTab({ distributorCode, kind, options, codeLabel }: { distributorCo
         uploadUrl={kind === "product" ? "/api/sales/monthly-import/product-mapping" : "/api/sales/monthly-import/territory-mapping"}
       />
       {error ? <AdminCallout tone="danger"><span>{error}</span></AdminCallout> : null}
+      {egdNote ? <AdminCallout tone="success"><span>{egdNote}</span></AdminCallout> : null}
       {/* Cards on a phone, the table from `md` up — the admin-shell rule. An alias is raw
           distributor text, so every cell wraps with `break-words`: a single unspaced item name is
           wider than a fixed column, and nothing scrolls to reveal what a fixed column cuts. */}

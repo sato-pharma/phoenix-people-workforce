@@ -72,12 +72,13 @@ export function WrongTownFinder({ distributors }: { distributors: SalesDistribut
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ decision, expectedBrickId: row.current.brickId, expectedTargetBrickId: row.suggested.brickId, expectedUpdatedAt: row.updatedAt, id: row.id }),
       });
-      const payload = await readJson<{ success: boolean; backfilled?: number; brickName?: string; error?: string }>(res);
+      const payload = await readJson<{ success: boolean; backfilled?: number; brickName?: string; egdLists?: string; error?: string }>(res);
       if (!payload.success) { setError(payload.error ?? "The ruling was not saved."); return; }
       setRows((list) => list.filter((r) => r.id !== row.id));
+      const egdNote = payload.egdLists ? ` ${payload.egdLists}` : "";
       setNotice(decision === "move"
-        ? `${row.customerName || row.customerCode} moved to ${payload.brickName ?? row.suggested.brickName}.`
-        : `${row.customerName || row.customerCode} stays on ${row.current.brickName}.`);
+        ? `${row.customerName || row.customerCode} moved to ${payload.brickName ?? row.suggested.brickName}.${egdNote}`
+        : `${row.customerName || row.customerCode} stays on ${row.current.brickName}.${egdNote}`);
     } catch (e) {
       setError(saveFailureMessage(e, "The ruling was not saved."));
     } finally {

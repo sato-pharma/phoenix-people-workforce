@@ -27,6 +27,8 @@ export type SosMappingImportResult = {
   saved: number;
   skipped: number;
   blockedRows: { rowNumber: number; reason: string; values: string }[];
+  /** What was set in EGD's other list, in words (territory sheet only). */
+  egdLists?: string;
 };
 
 function headerStyle(sheet: ExcelJS.Worksheet, argb: string) {
@@ -384,7 +386,7 @@ export async function importSosTerritoryMappingWorkbook(input: { file: File; act
     mappings.push({ type: "territory", raw: alias, code: brickRaw.trim() });
   }
 
-  const result = await saveMappings(mappings);
+  const result = await saveMappings(mappings, { matchEgdListsFor: input.actorId ?? "system" });
   await writeAuditLog({
     actorLoginId: input.actorId ?? "system",
     entityId: "source_of_sales_territory_aliases",
@@ -392,7 +394,7 @@ export async function importSosTerritoryMappingWorkbook(input: { file: File; act
     newValues: { blocked: blockedRows.length, saved: result.saved, skipped: skipped + result.skipped, source: "territory_mapping_import" },
     summary: `Territory mapping import — ${result.saved} saved, ${skipped + result.skipped} skipped, ${blockedRows.length} blocked.`,
   });
-  return { saved: result.saved, skipped: skipped + result.skipped, blockedRows };
+  return { saved: result.saved, skipped: skipped + result.skipped, blockedRows, egdLists: result.egdLists };
 }
 
 export const SOS_MAPPING_XLSX_CONTENT_TYPE = XLSX_CONTENT_TYPE;

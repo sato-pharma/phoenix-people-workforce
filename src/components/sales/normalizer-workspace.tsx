@@ -523,10 +523,11 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
       let saved = 0; let skipped = 0; let invalid = 0; let backfilled = 0;
       let failedMappings = 0; let failureReason = ""; let unconfirmed = false;
       let doneChunks = 0;
+      const egdLists: string[] = [];
       await inPool(chunks, 2, async (chunk) => {
         try {
           const res = await fetch("/api/sales/normalizer/mappings/save", { body: JSON.stringify({ backfill: backfillHistory, mappings: chunk }), headers: { "Content-Type": "application/json" }, method: "POST" });
-          const json = await res.json().catch(() => null) as { data?: { backfilled?: number; invalid?: number; saved?: number; skipped?: number }; error?: string; success?: boolean } | null;
+          const json = await res.json().catch(() => null) as { data?: { backfilled?: number; egdLists?: string; invalid?: number; saved?: number; skipped?: number }; error?: string; success?: boolean } | null;
           if (!res.ok || !json?.success || !json.data) {
             failedMappings += chunk.length;
             failureReason = json?.error ?? failedStatusReason(res.status);
@@ -536,6 +537,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
           skipped += Number(json.data.skipped ?? 0);
           invalid += Number(json.data.invalid ?? 0);
           backfilled += Number(json.data.backfilled ?? 0);
+          if (json.data.egdLists) egdLists.push(json.data.egdLists);
         } catch (e) {
           failedMappings += chunk.length;
           // A dropped connection leaves this chunk unknown, so the sentences below never call it "failed".
@@ -561,6 +563,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
           : "",
         skipped || invalid ? ` ${skipped} skipped, ${invalid} invalid.` : "",
         backfilled ? ` ${backfilled} historical row(s) healed.` : "",
+        ...egdLists.map((note) => ` ${note}`),
       ].join("");
       setNotice(`Saved ${saved} mapping(s). Refreshing coverage...`);
       const p = await analyze(true, { quietFailure: true });
@@ -792,7 +795,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
       const res = await fetch("/api/sales/normalizer/mappings/learn", { body: form, method: "POST" });
       const json = await res.json();
       if (!json.success) { setError(json.error ?? "Learn failed."); return; }
-      setNotice(`Learned ${json.data.saved} mapping(s) from Excel (${json.data.skipped} already known, ${json.data.invalid} invalid). Re-analyzing…`);
+      setNotice(`Learned ${json.data.saved} mapping(s) from Excel (${json.data.skipped} already known, ${json.data.invalid} invalid).${json.data.egdLists ? ` ${json.data.egdLists}` : ""} Re-analyzing…`);
       await analyze(true);
     } catch (e) { setError(saveFailureMessage(e, "Learn failed.")); }
     finally { setBusy(null); if (mapFileRef.current) mapFileRef.current.value = ""; }

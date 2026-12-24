@@ -39,6 +39,7 @@ export async function POST(request: Request) {
     const actorId = hrIdForStorage(access.hrId) ?? resolveEmployeeIdentityId(access) ?? access.loginId ?? "system";
     const result = await importSosTerritoryMappingWorkbook({ file, actorId });
     const blocked = result.blockedRows.length > 0;
+    const egdNote = result.egdLists ? ` ${result.egdLists}` : "";
     const hardFail = blocked && result.saved === 0;
 
     return NextResponse.json(
@@ -47,8 +48,8 @@ export async function POST(request: Request) {
         result,
         error: hardFail ? "No rows could be imported. Fix the listed rows and re-upload." : undefined,
         message: blocked
-          ? `${result.saved} mapping(s) saved — ${result.blockedRows.length} row(s) need fixing (see below).`
-          : `${result.saved} mappings saved, ${result.skipped} skipped.`,
+          ? `${result.saved} mapping(s) saved — ${result.blockedRows.length} row(s) need fixing (see below).${egdNote}`
+          : `${result.saved} mappings saved, ${result.skipped} skipped.${egdNote}`,
       },
       { status: hardFail ? 400 : 200 },
     );

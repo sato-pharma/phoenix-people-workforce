@@ -222,7 +222,7 @@ export async function ruleOnAddressFinding(input: {
   expectedTargetBrickId?: string | null;
   expectedUpdatedAt: string | null;
   id: number;
-}): Promise<{ backfilled: number; brickName: string }> {
+}): Promise<{ backfilled: number; brickName: string; egdLists: string }> {
   const { data, error } = await getSupabaseAdmin()
     .from(TABLE)
     .select(`${COLUMNS},active,area_code,region_code,mapped_by`)
@@ -243,7 +243,7 @@ export async function ruleOnAddressFinding(input: {
     brickId = finding.brick.brickId;
   }
   const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
-  const { backfilled } = await addCustomerMapRow({
+  const { backfilled, egdLists } = await addCustomerMapRow({
     actorLoginId: input.actorLoginId,
     address: row.address ?? undefined,
     backfill: input.decision === "move",
@@ -256,5 +256,5 @@ export async function ruleOnAddressFinding(input: {
       source: `owner-finder-ruling-${date}`,
     },
   });
-  return { backfilled, brickName: maps.brickById.get(brickId)?.brickName ?? brickId };
+  return { backfilled, brickName: maps.brickById.get(brickId)?.brickName ?? brickId, egdLists };
 }
