@@ -53,7 +53,7 @@ export type IgnoredItem = { raw: string; displayName: string; count: number; tot
 type Preview = { summary: { totalRows: number; fullyCoded: number }; unknownProducts: UnknownItem[]; unknownTerritories: UnknownItem[]; unknownCustomers: UnknownItem[]; ignoredItems?: IgnoredItem[]; period: string | null; periods?: { period: string; rows: number }[] };
 type Severity = "error" | "warning" | "info";
 // sampleRowLabels: with several files, each cited row named by its file ("branch-2.xlsx row 14").
-type Finding = { code: string; severity: Severity; title: string; detail: string; count: number; sampleRows: number[]; sampleRowLabels?: string[]; sampleProducts?: string[]; fixHint?: string };
+type Finding = { code: string; severity: Severity; title: string; detail: string; count: number; sampleRows: number[]; sampleRowLabels?: string[]; sampleProducts?: string[]; entries?: { who: string; what: string }[]; fixHint?: string };
 export type ValidationReport = { ok: boolean; errorCount: number; warningCount: number; infoCount: number; findings: Finding[] };
 export type BreakdownRow = { code: string; label: string; parent: string | null; rowCount: number; totalQty: number; totalBonusQty: number; totalValue: number };
 export type Breakdowns = { byProduct: BreakdownRow[]; byRegion: BreakdownRow[]; byBrick: BreakdownRow[]; byLine: BreakdownRow[] };
@@ -393,6 +393,14 @@ function ValidationPanel({ report, unmapped }: { report: ValidationReport; unmap
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-phx-ink">{f.title}{f.count > 1 ? <span className="ml-1 font-mono text-xs text-phx-ink-soft">×{f.count.toLocaleString("en-US")}</span> : null}</p>
                   <p className="text-xs text-phx-ink-2">{f.detail}</p>
+                  {f.entries?.length ? (
+                    <ul className="my-1.5 space-y-1 border-l border-amber-300 pl-2.5">
+                      {f.entries.map((entry) => (
+                        // The name is its own direction, or the numbers after an Arabic name change places.
+                        <li className="break-words text-xs text-phx-ink-2" key={`${entry.who}·${entry.what}`}><bdi className="font-bold text-phx-ink">{entry.who}</bdi> {entry.what}</li>
+                      ))}
+                    </ul>
+                  ) : null}
                   {f.fixHint ? <p className="mt-0.5 text-xs italic text-phx-ink-soft">{f.fixHint}</p> : null}
                   {f.sampleRows.length > 0 ? <p className="mt-0.5 break-words font-mono text-phx-xs text-phx-ink-faint">rows: {f.sampleRows.map((row, i) => { const where = f.sampleRowLabels?.[i] ?? String(row); return f.sampleProducts?.[i] ? `${where} (${f.sampleProducts[i]})` : where; }).join(", ")}{f.count > f.sampleRows.length ? ` and ${(f.count - f.sampleRows.length).toLocaleString("en-US")} more` : ""}</p> : null}
                 </div>

@@ -937,6 +937,7 @@ import { runSalesUploadValidationTests } from "./sales-upload-validation.test.ts
 import { runSalesUploadRefusedRowsTests } from "./sales-upload-refused-rows.test.ts";
 import { runSosNumberCellsAutoFixTests } from "./sos-number-cells-auto-fix.test.ts";
 import { runSalesUploadRedatedRowsTests } from "./sales-upload-redated-rows.test.ts";
+import { runSalesUploadLargeReturnsTests } from "./sales-upload-large-returns.test.ts";
 import { runSalesUploadMultiFileTests } from "./sales-upload-multi-file.test.ts";
 import { runNormalizerMultiFileTests } from "./normalizer-multi-file.test.ts";
 import { runNormalizerEgdOldLayoutsTests } from "./normalizer-egd-old-layouts.test.ts";
@@ -5672,6 +5673,10 @@ await runTest(
 await runTest(
   "sales upload names every row a picked month re-dates, and never fills in a multi-month sheet's majority month for the operator",
   runSalesUploadRedatedRowsTests,
+);
+await runTest(
+  "a large return is named with its customer on the monthly upload, beside what it bought the month before, and never blocks",
+  runSalesUploadLargeReturnsTests,
 );
 await runTest(
   "several sheets of one distributor validate and upload as one: every row kept and named by its file, one batch per month, the same sheet twice refused",
