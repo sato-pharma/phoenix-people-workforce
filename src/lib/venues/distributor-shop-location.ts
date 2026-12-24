@@ -129,6 +129,15 @@ function pharmacyCalled(name: string): string {
  * school stand 140 m and 70 m from the shop. Yellow Pages lists none of these village shops. New Damietta takes a
  * narrow pattern, because "الجديد" alone is old Damietta's new bridge; a shop whose name alone says دمياط الجديدة
  * stands in one of its districts.
+ *
+ * Six more (owner, 24 Dec 2026: every PM customer has a pharmacy within 500 m). Ten sheet shops were read off Google
+ * Maps under their own name in the town their address names, 5.1 to 30.9 km from their brick's one centre: سنهور القبلية
+ * in سنورس; the town of الرياض, both in its own brick, whose centre stands in the markaz 5 km north, and in دسوق, where
+ * Ibn Sina filed some of its shops; حدائق الأهرام in الهرم; صفط تراب in المحله الكبرى; and بني محمديات again, because
+ * Ibn Sina files some of its shops in the city of أسيوط. سنهور and حدائق الأهرام stand at their OpenStreetMap place
+ * points. OpenStreetMap has none for الرياض or صفط تراب, so each stands at the middle of its own pharmacies there (four
+ * and two, within 700 m). In its own brick الرياض takes the words of the town's streets and quarters: nearly every
+ * village shop of the markaz writes الرياض too, and keeps the brick's centre.
  */
 const TOWNS_OF_ONE_BRICK: Readonly<Record<string, ReadonlyArray<{ town: string; named: RegExp; centre: { latitude: number; longitude: number } }>>> = {
   "B182-1": [
@@ -143,7 +152,15 @@ const TOWNS_OF_ONE_BRICK: Readonly<Record<string, ReadonlyArray<{ town: string; 
   "B161-M1": [{ town: "بني محمديات", named: /بن[ىي] ?محمد/, centre: { latitude: 27.28152, longitude: 31.07689 } }],
   "B191-2": [{ town: "إبشنا", named: /[اإأ]بشنا/, centre: { latitude: 29.145, longitude: 31.05008 } }],
   "B155-1": [{ town: "كوم الفرج", named: /كوم ?الفرج/, centre: { latitude: 30.97778, longitude: 30.05278 } }],
-  "B192-1": [{ town: "منية شنتنا عياش", named: /شنتنا/, centre: { latitude: 30.93042, longitude: 31.13342 } }],
+  "B192-1": [
+    { town: "منية شنتنا عياش", named: /شنتنا/, centre: { latitude: 30.93042, longitude: 31.13342 } },
+    { town: "صفط تراب", named: /صفط ?تراب/, centre: { latitude: 30.8958, longitude: 31.11775 } },
+  ],
+  "B125-10": [{ town: "سنهور", named: /سنهور/, centre: { latitude: 29.4100107, longitude: 30.7614382 } }],
+  "B200-1": [{ town: "الرياض", named: /^الرياض|يوليو|ش البحر|الشراقو/, centre: { latitude: 31.24194, longitude: 30.94435 } }],
+  "B199-8": [{ town: "الرياض", named: /الرياض/, centre: { latitude: 31.24194, longitude: 30.94435 } }],
+  "B195-7": [{ town: "حدائق الأهرام", named: /(?:حدائق|حدايق|(?:^|[\s/])ح) ?ال[اأ]هرا/, centre: { latitude: 29.9693117, longitude: 31.1011113 } }],
+  "B181-1": [{ town: "بني محمديات", named: /بن[ىي] ?محمد/, centre: { latitude: 27.28152, longitude: 31.07689 } }],
 };
 
 /** The shop as it is searched: from the one town of its brick its address (else its name) names, else from the brick. */

@@ -139,10 +139,11 @@ function theRules() {
   assert.equal(normalizeSatoCode("ABC-12"), null);
   assert.equal(normalizeSatoCode(""), null);
 
-  assert.equal(PHARMACY_LINKS_MAX, 4, "up to four pharmacies a customer");
+  assert.equal(PHARMACY_LINKS_MAX, 5, "up to five pharmacies a customer (owner, 24 Dec 2026: \"Allow a fifth\")");
   assert.equal(PHARMACY_LINK_RADIUS_METERS, 1500, "within 1,500 m of the customer");
-  assert.equal(slotsLeft(0), 4);
-  assert.equal(slotsLeft(3), 1);
+  assert.equal(slotsLeft(0), 5);
+  assert.equal(slotsLeft(4), 1, "🔴 a customer with four can take the near one");
+  assert.equal(slotsLeft(5), 0);
   assert.equal(slotsLeft(6), 0);
 
   const clinic = { lat: 30.0444, lon: 31.2357 };
@@ -657,7 +658,7 @@ function atLeastTwoPharmaciesBeforeThePotential() {
     2,
     "once its Sato code lands it counts",
   );
-  assert.match(PHARMACIES_HINT, /^At least 2 and up to 4 pharmacies/);
+  assert.match(PHARMACIES_HINT, /^At least 2 and up to 5 pharmacies/);
   assert.match(POTENTIAL_LOCKED, /at least 2 pharmacies/);
 
   // The server is the boundary: the rep's save reads the links and refuses below the minimum, BEFORE it writes.
