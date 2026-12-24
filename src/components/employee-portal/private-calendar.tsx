@@ -1360,7 +1360,7 @@ export function PrivateCalendar({
                 <button
                   aria-pressed={!hidden}
                   className={[
-                    "inline-flex items-center gap-1.5 border px-2.5 py-1 text-phx-xs font-black transition",
+                    "inline-flex min-h-8 items-center gap-1.5 border px-2.5 py-1 text-phx-xs font-black transition",
                     controlRadiusClass,
                     hidden
                       ? "border-slate-200 bg-slate-50 text-slate-400 line-through"

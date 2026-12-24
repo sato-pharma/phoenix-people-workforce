@@ -675,7 +675,7 @@ function ManagerLane({
               aria-expanded={!laneCollapsed}
               aria-label={laneCollapsed ? "Expand team" : "Collapse team"}
               className={cn(
-                "inline-flex items-center rounded-md px-1 py-1 transition",
+                "-my-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center transition",
                 isVacantManagerSeat
                   ? "text-orange-500 hover:bg-orange-100"
                   : "text-white/70 hover:bg-white/10 hover:text-white",
@@ -1287,7 +1287,7 @@ function OrgChartTreeBody({
             </button>
             <button
               aria-label="Reset zoom to 100%"
-              className="min-w-[3.5rem] px-1 text-center text-xs font-bold tabular-nums text-slate-500 transition hover:text-phx-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-phx-accent/40"
+              className="h-7 min-w-[3.5rem] px-1 text-center text-xs font-bold tabular-nums text-slate-500 transition hover:text-phx-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-phx-accent/40"
               onClick={resetZoom}
               type="button"
             >
