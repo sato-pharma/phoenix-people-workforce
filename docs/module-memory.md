@@ -136,7 +136,7 @@ fold splits off is in its parent's group by itself.
 | --- | --- |
 | `recruitment` — Recruitment, CVs and offers | `src/lib/{recruitment,cv,offers,whatsapp-inbox,mailbox-monitor,zoom}/**` and 4 more |
 | `recruitment-workspace` — Recruitment — the /recruitment workspace, its tabs and Needs placing | `src/lib/recruitment/workspace/**` and 4 more |
-| `recruitment-inbound` — Recruitment — the WhatsApp bot, the screening questions and the careers form | `src/lib/recruitment/inbound/**` and 5 more |
+| `recruitment-inbound` — Recruitment — the WhatsApp bot, the screening questions and the careers form | `src/lib/recruitment/inbound/**` and 6 more |
 | `recruitment-cv-reading` — Recruitment — reading a CV file: its text, OCR, the rule pass and the model read | `src/lib/recruitment/cv-*` and 2 more |
 | `recruitment-interviews` — Recruitment — the interview calendar and interview outcomes | `src/lib/recruitment/interview*` and 3 more |
 | `recruitment-job-posts` — Job Posts and the careers page — the picture, the Publish press and the guard | `src/lib/recruitment/job-posts/**` and 4 more |

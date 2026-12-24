@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 
 import { logError, logInfo } from "@/lib/observability/log";
+import { applicantEmailProblem, applicantEmailRefusal } from "@/lib/recruitment/applicant-email";
 import {
   resolveWebsiteApplyRole,
   submitWebsiteApplication,
@@ -161,6 +162,12 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const validation = validateWebsiteApplication(role, schema, raw);
   if (!validation.ok) return json(request, { errors: validation.errors }, 400);
+  // Told while they are still on the page (owner, 24 Dec 2026): every reply to them goes to this address.
+  const emailProblem = await applicantEmailProblem(validation.applicant.email);
+  if (emailProblem) {
+    logInfo("Website application asked for a working email address", { labels: { event: "website_apply_email_refused", role: role.key } });
+    return json(request, { errors: [applicantEmailRefusal(validation.applicant.email, emailProblem)] }, 400);
+  }
 
   const bytes = Buffer.from(await (cv as File).arrayBuffer());
   const outcome = await submitWebsiteApplication({

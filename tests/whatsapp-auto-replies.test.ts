@@ -367,9 +367,11 @@ export async function runWhatsAppAutoRepliesTests(): Promise<void> {
     migration.includes("ats_whatsapp_auto_replies_key_check"),
     "and the table refuses a key the code does not know",
   );
-  for (const key of AUTO_REPLY_KEYS) {
-    assert.ok(migration.includes(`'${key}'`), `${key} is in the table's CHECK constraint`);
-  }
+  // The list the database holds today is the LAST migration that wrote it: 24 Dec 2026 added the two email replies.
+  const latest = source("../supabase/migrations/20261224145820_ats_whatsapp_email_checks.sql");
+  assert.ok(!/insert\s+into/i.test(latest), "nor does the migration that added two replies seed any wording");
+  const allowed = [...(latest.match(/reply_key in \(([^)]*)\)/)?.[1] ?? "").matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+  assert.deepEqual([...allowed].sort(), [...AUTO_REPLY_KEYS].sort(), "the table's CHECK constraint allows exactly the replies the code knows");
 
   // The route is gated like its two siblings on the same screen. CI's own registry check would also
   // catch an unregistered route, but not that it was registered with the wrong permission.
