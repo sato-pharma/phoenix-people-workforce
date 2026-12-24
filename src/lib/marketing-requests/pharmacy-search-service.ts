@@ -4,10 +4,10 @@
  * Owner, 24 Dec 2026: "also make him able to search by name or code of the pharmacy and if the location of the ph is
  * here and the code then its validated no need to validate it again".
  *
- * Read from the pharmacy lists of the area he chose, whatever the line, and from the distributors' own sheets, the
- * area's first (`phx_search_area_pharmacies`). The ones already in Marketing are not read here: the form holds the
- * pharmacies he may attach and looks through them itself (`searchVenuesOnFile`). Each answer carries the save's own
- * standing (`withSaveStandings`), measured from the doctor when one is picked.
+ * Read from the Marketing pharmacies he may attach, the pharmacy lists of the area he chose, whatever the line, and the
+ * distributors' own sheets, the area's first (`phx_search_area_pharmacies`). Each answer carries the save's own standing
+ * (`withSaveStandings`), measured from the doctor when one is picked: 🔴 a pharmacy on file is judged here too, because
+ * the form knows its name and codes but not where it stands.
  *
  * The books searched are the ones a doctor's pharmacies are sold through: never El Qema, which every sales read masks,
  * and never EPDA-Pharmacies, whose codes repeat across bricks (`shop-books.ts`). A wholesaler is never an answer.
@@ -26,7 +26,7 @@ import {
   PHARMACY_SEARCH_MIN,
   type PharmacySearchPayload,
 } from "@/lib/marketing-requests/nearby-pharmacies";
-import { withSaveStandings } from "@/lib/marketing-requests/nearby-pharmacies-service";
+import { loadPharmaciesOnFile, withSaveStandings } from "@/lib/marketing-requests/nearby-pharmacies-service";
 import { codeLinesOf, oneOfEachCode } from "@/lib/marketing-requests/potential-pharmacies-service";
 import type { OrgSeat } from "@/lib/phoenix-crm/scope";
 import { pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
@@ -151,11 +151,14 @@ export async function searchPharmacies(
   const query = (textOrNull(input.query) ?? "").slice(0, 80);
   if (query.length < PHARMACY_SEARCH_MIN) return { hasMore: false, pharmacies: [] };
   const chosen = seats.find((seat) => seat.seatId === textOrNull(input.areaSeatId)) ?? seats[0];
-  const [lists, sheets] = await Promise.all([onTheRepsLists(query, seats), onTheSheets(query, chosen)]);
+  const [onFile, lists, sheets] = await Promise.all([loadPharmaciesOnFile(access), onTheRepsLists(query, seats), onTheSheets(query, chosen)]);
+  const filed = onFile.pharmacies
+    .filter((row) => pharmacyAnswersSearch({ codes: row.codes.map((line) => line.code), name: row.name }, query))
+    .sort((left, right) => Number(right.validated) - Number(left.validated) || left.name.localeCompare(right.name));
   // A shop on a rep's list and on a sheet under one code is one answer: the list's, which carries its own place.
-  const shops = oneRowACode([...lists, ...sheets.pharmacies]);
+  const shops = onFile.asRecords([...filed, ...oneRowACode([...lists, ...sheets.pharmacies])]);
   return {
     hasMore: sheets.hasMore || shops.length > PHARMACY_SEARCH_LIMIT,
-    pharmacies: await withSaveStandings(shops.slice(0, PHARMACY_SEARCH_LIMIT), doctorPlaces),
+    pharmacies: await withSaveStandings(shops.slice(0, PHARMACY_SEARCH_LIMIT), doctorPlaces, onFile),
   };
 }

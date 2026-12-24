@@ -178,21 +178,18 @@ export async function loadDistributorAddressPins(
   return { asked, pins };
 }
 
-/** Where the copies of a sheet's point go: its fresh reading, or the place a person stood at, which says whose it is. */
-export type NextSheetPoint = { latitude: number; locatedAt: string; longitude: number; source?: "direct_orders" | "distributor_address" | "marketing" | "phoenix_crm" };
-
 /**
- * The two places a sheet's point is copied to: a Direct Orders venue's record, and a Marketing pharmacy with no
- * photo. A pin's copies and a Customer potential shop's (`refreshDistributorShopLocations`) alike. A place the desk
- * itself holds stands on its own claim, so a venue's record of it is emptied, never labelled somebody else's.
+ * The two places a pin is copied to: a Direct Orders venue's record, and a Marketing pharmacy with no photo. Only its
+ * copies: a location a person put on the same spot is his. A Marketing copy says so in `location_source`, or, made
+ * before that column (24 Dec 2026), by carrying no capture time.
  */
-export async function moveSheetPointCopies(old: { latitude: number; longitude: number }, next: NextSheetPoint | null): Promise<void> {
+async function moveCopies(old: { latitude: number; longitude: number }, next: { latitude: number; locatedAt: string; longitude: number } | null): Promise<void> {
   const supabase = getSupabaseAdmin();
   const now = new Date().toISOString();
   const venues = await supabase
     .from("direct_order_pharmacies")
-    .update(next && next.source !== "direct_orders"
-      ? { record_latitude: next.latitude, record_located_at: next.locatedAt, record_longitude: next.longitude, ...(next.source ? { record_location_source: next.source } : {}) }
+    .update(next
+      ? { record_latitude: next.latitude, record_located_at: next.locatedAt, record_longitude: next.longitude }
       : { record_address: null, record_latitude: null, record_located_at: null, record_location_source: null, record_longitude: null })
     .eq("record_location_source", "distributor_address")
     .eq("record_latitude", old.latitude)
@@ -202,6 +199,7 @@ export async function moveSheetPointCopies(old: { latitude: number; longitude: n
     .from("marketing_pharmacies")
     .update({ captured_latitude: next?.latitude ?? null, captured_longitude: next?.longitude ?? null, updated_at: now })
     .neq("evidence_status", "complete")
+    .or("location_source.eq.distributor_address,and(location_source.is.null,captured_at.is.null)")
     .eq("captured_latitude", old.latitude)
     .eq("captured_longitude", old.longitude);
   if (marketing.error) throw marketing.error;
@@ -229,7 +227,7 @@ export async function refreshDistributorAddressPins(options: { limit: number; lo
       if (answer.status === "found") {
         const locatedAt = new Date().toISOString();
         // The copies first: a pin still holding the old point is found again next hour, its copies with it.
-        await moveSheetPointCopies(old, { latitude: answer.lat, locatedAt, longitude: answer.lng });
+        await moveCopies(old, { latitude: answer.lat, locatedAt, longitude: answer.lng });
         const write = await supabase.from("distributor_address_pins").update({ latitude: answer.lat, located_at: locatedAt, longitude: answer.lng })
           .eq("distributor_code", customer.distributorCode).eq("customer_code", customer.customerCode);
         if (write.error) throw write.error;
@@ -242,7 +240,7 @@ export async function refreshDistributorAddressPins(options: { limit: number; lo
       const next = fresh?.verdict === "pinned"
         ? { latitude: Number(fresh.latitude), locatedAt: String(fresh.located_at), longitude: Number(fresh.longitude) }
         : null;
-      await moveSheetPointCopies(old, next);
+      await moveCopies(old, next);
       if (!sheet) {
         const removed = await supabase.from("distributor_address_pins").delete()
           .eq("distributor_code", customer.distributorCode).eq("customer_code", customer.customerCode);

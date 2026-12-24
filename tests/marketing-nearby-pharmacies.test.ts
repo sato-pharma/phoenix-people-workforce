@@ -258,7 +258,7 @@ export function runMarketingNearbyPharmaciesTests() {
     const service = read("src/lib/marketing-requests/nearby-pharmacies-service.ts");
     const guarded = service.slice(service.indexOf("async function phoenixCrmOrUnread("), service.indexOf("/** GET:"));
     assert.ok(guarded.includes("return null;") && !guarded.includes("return [];"), "a failed read is never handed on as an empty list");
-    assert.ok(service.includes("phoenixCrmUnread: perBox.some(([, crm]) => crm === null)"), "one square's failed read is enough to say so");
+    assert.ok(service.includes("phoenixCrmUnread: perBox.some((crm) => crm === null)"), "one square's failed read is enough to say so");
     assert.ok(service.slice(service.indexOf("export async function countPharmaciesNearDoctors(")).includes("if (phoenixCrmUnread || !potential) throw"),
       "and a short count is never sent as the number");
     const panel = read("src/components/marketing-requests/nearby-pharmacies-panel.tsx");

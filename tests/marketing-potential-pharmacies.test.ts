@@ -7,11 +7,11 @@ import {
   type NearbyPharmacy,
   type NearbyPharmacyCandidate,
   oneRowACode,
+  onFileRecords,
   pharmacyAnswersSearch,
   rankNearbyPharmacies,
-  searchVenuesOnFile,
   settleStanding,
-  type VenueOnFile,
+  type StandingFacts,
 } from "../src/lib/marketing-requests/nearby-pharmacies.ts";
 import { countPharmaciesNearDoctors, loadPharmaciesNearDoctor } from "../src/lib/marketing-requests/nearby-pharmacies-service.ts";
 import { codesRecognisedBy } from "../src/lib/marketing-requests/pharmacy-code-recognition.ts";
@@ -86,7 +86,20 @@ function whatEachPharmacyIsCalled() {
   assert.deepEqual(said({ codes: [{ code: "8070110", distributorId: 20 }] }, true, 300), ["Needs its live photo", false, 900, false], "another distributor's code never stood in for the photo");
   assert.deepEqual(said({ codes: [] }, false, null), ["Needs its distributor code", false, 900, false]);
   assert.deepEqual(said({ codes: [], metres: null }, false, null), ["Needs its location and code", false, null, false]);
-  assert.deepEqual(said({ source: "on_file", standing: "Validated", validated: true }, false, null), ["Validated", true, 900, false], "one on file keeps its own verdict");
+  // One on file brings its own record's word, and is held back where the save would hold it.
+  const onFile = (over: Partial<NearbyPharmacy>, facts: Partial<StandingFacts>) => {
+    const settled = settleStanding({ ...row, metres: null, source: "on_file", standing: "Validated", validated: true, ...over }, { isRecognised: true, location: at(300), ...facts }, [CLINIC]);
+    return [settled.standing, settled.validated, settled.metres, settled.isTooFar === true];
+  };
+  assert.deepEqual(onFile({}, {}), ["Validated", true, 300, false]);
+  assert.deepEqual(onFile({}, { location: at(30_000) }), ["More than 4 km from this doctor", false, 30_000, true], "🔴 a validated pharmacy across the country is not this doctor's");
+  assert.deepEqual(onFile({}, { hasOwnPhoto: true, location: at(30_000) }), ["Validated", true, 30_000, false], "with its own live photo the save does not ask the 4 km");
+  assert.deepEqual(onFile({ standing: "Pharmacy has no location", validated: false }, { location: null }), ["Pharmacy has no location", false, null, false]);
+  assert.deepEqual(onFile({ standing: "Pharmacy has no location", validated: false }, {}), ["Validated", true, 300, false], "the save gives it the location Phoenix holds, and validates it");
+  assert.deepEqual(onFile({ standing: "Pharmacy code not recognised", validated: false }, { isRecognised: false }), ["Pharmacy code not recognised", false, 300, false]);
+  const elsewhere = settleStanding(row, { isElsewhere: true, isRecognised: true, location: at(300) }, [CLINIC]);
+  assert.deepEqual([elsewhere.standing, elsewhere.validated, elsewhere.isTooFar === true], ["Code registered in another governorate", false, false], "🔴 the save holds that link for a person, so it is not called validated; he may still add it");
+  assert.equal(onFile({}, { isElsewhere: true })[0], "Code registered in another governorate");
   assert.equal(settleStanding(row, { isRecognised: true, location: at(300) }, []).metres, null, "a doctor typed by hand has no place to measure from");
 }
 
@@ -109,10 +122,14 @@ function theSearch() {
   for (const typed of ["الشفاء", "شفاء احمد", "صيدلية الشفاء", "1572095", "0001572095", "57209"]) assert.ok(pharmacyAnswersSearch(shop, typed), typed);
   for (const typed of ["", "ا", "النور", "الشفاء النور", "999", "صيدلية"]) assert.ok(!pharmacyAnswersSearch(shop, typed), `"${typed}" does not name it`);
 
-  const record = { code: "recognised", hasLocation: true, onRecord: true } as const;
-  const venue = (id: string, over: Partial<VenueOnFile> = {}): VenueOnFile => ({ capturedAddress: null, displayName: "الشفاء", evidenceStatus: "missing", id, pharmacyRecord: record, vendorCodes: [{ distributorId: IBN_SINA, distributorPharmacyCode: "4471" }], ...over });
-  const found = searchVenuesOnFile([venue("waiting", { pharmacyRecord: { code: "recognised", hasLocation: false, onRecord: false } }), venue("other", { displayName: "النور", vendorCodes: [] }), venue("ready")], "شفاء");
-  assert.deepEqual(found.map((row) => [row.id, row.standing, row.source]), [["ready", "Validated", "on_file"], ["waiting", "Pharmacy has no location", "on_file"]]);
+  // 🔴 A shop whose code one Marketing record holds IS that record: Add attaches it, so its own place and word are told.
+  const row = (id: string, code: string, over: Partial<NearbyPharmacy> = {}): NearbyPharmacy => ({ address: null, codes: [{ code, distributorId: IBN_SINA }], id, metres: 100, name: id, place: null, source: "customer_potential", standing: "", validated: false, ...over });
+  const asRecords = onFileRecords([row("filed", "0044", { codes: [{ code: "0044", distributorId: IBN_SINA }, { code: "9", distributorId: POS }], source: "on_file" }), row("twin-1", "55", { source: "on_file" }), row("twin-2", "55", { source: "on_file" })]);
+  assert.deepEqual(
+    asRecords([row("near", "44", { isLinked: true }), row("same", "x", { codes: [{ code: "9", distributorId: POS }] }), row("unclear", "55"), row("other", "66")]).map((entry) => [entry.id, entry.source, entry.isLinked === true]),
+    [["filed", "on_file", true], ["unclear", "customer_potential", false], ["other", "customer_potential", false]],
+    "one record is one row and stays his; a code two records hold names neither",
+  );
 
   const hit = (book: SheetHit["book"], code: string, placeId: string | null = null): SheetHit => ({ address: null, book, code, name: "الشفاء", placeId });
   assert.deepEqual(shopsOfHits([hit("ibn_sina", "0044"), hit("ibn_sina", "44")]).length, 1, "a code two copies of one book print is one shop");
@@ -231,6 +248,41 @@ async function theDoctorsListFromTheDatabase() {
   });
 }
 
+/** One on file: the form knows its name and codes, never where it stands, so the server judges it. */
+async function theOnesOnFileFromTheDatabase() {
+  const filed = (id: string, metres: number | null, over: Row = {}): Row => ({
+    active: true, area_id: null, captured_address: null, captured_latitude: metres === null ? null : north(metres), captured_longitude: metres === null ? null : CLINIC.longitude, display_name: `النصر ${id}`,
+    evidence_status: "pending", id, manager_hr_id: "DM-1", owner_hr_id: "REP-1", validation_status: "system_validated", venue_type: "pharmacy", ...over,
+  });
+  const code = (pharmacyId: string, value: string): Row => ({ active: true, distributor_id: IBN_SINA, distributor_pharmacy_code: value, id: `code-${value}`, normalized_pharmacy_code: value, pharmacy_id: pharmacyId, reference_status: "matched" });
+  const tables = {
+    marketing_pharmacies: [filed("near", 300), filed("far", 30_000), filed("photographed", 30_000, { evidence_status: "complete" }), filed("unplaced", null), filed("elsewhere", 200, { captured_address: "شارع الهرم، الجيزة" }), filed("by-its-code", 250, { captured_address: "ش الجيزة", location_source: "shop_point" }), filed("strangers", 100, { manager_hr_id: "DM-7", owner_hr_id: "REP-7" })],
+    // 7001 stands 500 m from the doctor on the distributor's sheet, and the record that holds the code 30 km away.
+    marketing_pharmacy_distributor_codes: [code("near", "8001"), code("far", "7001"), code("photographed", "8003"), code("unplaced", "6001"), code("elsewhere", "8005"), code("by-its-code", "8007"), code("strangers", "8006")],
+    marketing_pharmacy_code_references: [
+      { compact_pharmacy_code: "8005", distributor_id: IBN_SINA, id: 8005, normalized_pharmacy_code: "8005", raw_region: "الاسكندرية" },
+      { compact_pharmacy_code: "8007", distributor_id: IBN_SINA, id: 8007, normalized_pharmacy_code: "8007", raw_region: "الاسكندرية" },
+      { compact_pharmacy_code: "6001", distributor_id: IBN_SINA, id: 6001, normalized_pharmacy_code: "6001" },
+    ],
+  };
+  await withPostgrestStandIn(world(tables), async () => {
+    const found = (await searchPharmacies(DM, { areaSeatId: "S-REP", crmCustomerId: DOCTOR, query: "النصر" })).pharmacies.filter((row) => row.source === "on_file");
+    assert.deepEqual(found.map((row) => [row.id, row.standing, row.metres]), [
+      ["by-its-code", "Validated", 250],
+      ["near", "Validated", 300],
+      ["unplaced", "Validated", 400],
+      ["photographed", "Validated", 30_000],
+      ["elsewhere", "Code registered in another governorate", 200],
+      ["far", "More than 4 km from this doctor", 30_000],
+    ], "🔴 each in the save's own words, and none that is not his to attach");
+    const byCode = (await searchPharmacies(DM, { areaSeatId: "S-REP", crmCustomerId: DOCTOR, query: "الشفاء" })).pharmacies.find((row) => row.codes.some((line) => line.code === "7001"));
+    assert.deepEqual([byCode?.id, byCode?.isTooFar], ["far", true], "🔴 the sheet's shop is the record that holds its code, far as that record stands");
+    const list = await loadPharmaciesNearDoctor(DM, { areaSeatId: "S-REP", crmCustomerId: DOCTOR });
+    assert.deepEqual(list.pharmacies.filter((row) => row.source === "on_file").map((row) => row.id).sort(), ["by-its-code", "elsewhere", "near", "unplaced"], "around him, and the one whose shop the sheet has beside him");
+    assert.equal((await countPharmaciesNearDoctors(DM, { areaSeatId: "S-REP" })).counts[DOCTOR], list.pharmacies.length, "and the number beside the doctor still is the list, counted");
+  });
+}
+
 async function theSearchFromTheDatabase() {
   const search = (query: string, over: Record<string, unknown> = {}) => searchPharmacies(DM, { areaSeatId: "S-REP", crmCustomerId: DOCTOR, query, ...over });
   await withPostgrestStandIn(world({ marketing_pharmacies: [] }), async (seen: Seen[]) => {
@@ -253,14 +305,14 @@ async function theSearchFromTheDatabase() {
 function theForm() {
   const form = read("src/components/employee-portal/marketing-validation-workspace.tsx");
   const add = form.slice(form.indexOf("function addNearbyPharmacy("), form.indexOf("function applyLivePhoto("));
-  assert.ok(add.includes("const onRecord = nearby.validated;") && add.match(/onRecord, source: "(new|existing)"/g)?.length === 2, "one the save validates asks for nothing more, on file or not");
+  assert.ok(add.includes('const onRecord = nearby.validated && (nearby.source === "on_file" || !onFileId);') && add.match(/onRecord, source: "(new|existing)"/g)?.length === 2, "one the save validates asks for nothing more, on file or not");
   assert.ok(form.includes('pharmacy.onRecord && pharmacy.source === "new" ? (') && form.includes("<PharmacyOnRecordCard"), "it shows as a finished card, without the camera");
   assert.ok(form.includes("onEdit={() => updatePharmacy(customer.key, pharmacy.key, { onRecord: false })}"), "and opens in full when he wants to change it");
   const payload = form.slice(form.indexOf("function buildSubmissionPayload("), form.indexOf("function buildSubmissionPayload(") + 5_000);
   assert.ok(!payload.includes("onRecord"), "🔴 the server is never told a pharmacy is validated: it decides from its own records");
   assert.ok(form.includes("(customer.crmCustomerId || customer.notOnCrmList) ? ("), "a doctor typed by hand has the search too");
   const panel = read("src/components/marketing-requests/nearby-pharmacies-panel.tsx");
-  assert.ok(panel.includes("pharmacy.isTooFar ? null : (") && panel.includes("searchVenuesOnFile(venuesOnFile, typed)"));
+  assert.ok(panel.includes("pharmacy.isTooFar ? null : ("), "one past 4 km has no Add");
   assert.ok(!panel.includes(".slice("), "every pharmacy is listed, none behind a second press");
 }
 
@@ -272,6 +324,7 @@ export async function runMarketingPotentialPharmaciesTests(): Promise<void> {
   theSearch();
   linkedOnesComeFirst();
   await theDoctorsListFromTheDatabase();
+  await theOnesOnFileFromTheDatabase();
   await theSearchFromTheDatabase();
   theForm();
   console.log("marketing-potential-pharmacies: PASS");

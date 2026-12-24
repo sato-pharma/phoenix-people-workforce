@@ -3013,7 +3013,8 @@ export function MarketingValidationWorkspace() {
       ...newVendorCodeLine(String(code.distributorId)),
       distributorCode: code.code,
     }));
-    const onRecord = nearby.validated;
+    // 🔴 Attached to a record on file, it stands on that record's own location and code, not on another list's.
+    const onRecord = nearby.validated && (nearby.source === "on_file" || !onFileId);
     const filled: PharmacyLine = onFileId
       ? { ...line, existingPharmacyId: onFileId, onRecord, source: "existing" }
       : { ...line, name: nearby.name, onRecord, source: "new", vendorCodes: codeLines.length > 0 ? codeLines : line.vendorCodes };
@@ -3899,8 +3900,6 @@ export function MarketingValidationWorkspace() {
                             mayAttach={(nearby) =>
                               nearby.source !== "on_file" || workspace.reusablePharmacies.some((option) => option.id === nearby.id)}
                             onAdd={(nearby) => addNearbyPharmacy(customer, nearby)}
-                            onFileIdOf={nearbyOnFileId}
-                            venuesOnFile={workspace.reusablePharmacies}
                           />
                         </div>
                       ) : null}

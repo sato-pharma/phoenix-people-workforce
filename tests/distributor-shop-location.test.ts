@@ -436,33 +436,45 @@ async function aShopAPersonStoodAtIsNeverAskedAgain() {
   assert.deepEqual([rows.get("70")!.verdict, rows.get("71")!.latitude], ["located", north(150)]);
 }
 
-/** Owner, 24 Dec 2026: Customer Validation validates a pharmacy at this point, so its copies keep Google's 30 days too. */
+/** Owner, 24 Dec 2026: Customer Validation validates a pharmacy at this point, so its copies keep Google's 30 days too. 🔴 Only its copies. */
 async function theCopiesOfAPointMoveWithIt() {
   const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
-  const copy = (id: string, metres: number, extra: Row = {}): Row => ({ captured_latitude: north(metres), captured_longitude: BRICK.longitude, evidence_status: "pending", id, ...extra });
-  const venue = (id: string, metres: number): Row => ({ id, record_address: "x", record_latitude: north(metres), record_located_at: daysAgo(29), record_location_source: "distributor_address", record_longitude: BRICK.longitude });
+  const copy = (id: string, metres: number, extra: Row = {}): Row => ({ captured_latitude: north(metres), captured_longitude: BRICK.longitude, captured_at: null, evidence_status: "pending", id, location_source: "shop_point", ...extra });
   const world = database([], {
-    direct_order_pharmacies: [venue("v-10", 100), venue("v-50", 500)],
-    marketing_pharmacies: [copy("m-10", 100), copy("m-20", 200), copy("m-50", 500), copy("photographed", 100, { evidence_status: "complete" })],
+    marketing_pharmacies: [copy("m-10", 100), copy("m-11", 130), copy("m-20", 200), copy("m-50", 500), copy("desk", 100, { captured_at: daysAgo(9), location_source: null }), copy("desk-20", 200, { captured_at: daysAgo(9), location_source: null })],
     phoenix_crm_customers: [{ id: "c-ph", is_test: false, pharmacy_pin_address: "x", pharmacy_pin_lat: north(520), pharmacy_pin_lon: BRICK.longitude, status: "active" }],
     phoenix_crm_pharmacy_codes: [{ code_key: "50", crm_customer_id: "c-ph", distributor: "ibn_sina" }],
-    [TABLE]: [located("10", 100, { located_at: daysAgo(29) }), located("20", 200, { located_at: daysAgo(29) }), located("50", 500, { located_at: daysAgo(29) })],
+    // One listing read on two days: its two books hold two points, and each point has its own copy.
+    [TABLE]: [located("10", 100, { located_at: daysAgo(29) }), located("11", 130, { book: "pharma_overseas", google_place_id: "g-10", located_at: daysAgo(3) }), located("20", 200, { located_at: daysAgo(29) }), located("50", 500, { located_at: daysAgo(29) })],
   });
   const { lookups } = google({ point: async (placeId) => (placeId === "g-20" ? { status: "none" } : { lat: north(150), lng: BRICK.longitude, status: "found" }) });
   await withPostgrestStandIn(world, async () => {
     await refreshDistributorShopLocations({ limit: 15, lookups, now: NOW });
   });
-  const at = (id: string) => world.tables.marketing_pharmacies.find((row) => row.id === id)!.captured_latitude;
+  const row = (id: string) => world.tables.marketing_pharmacies.find((entry) => entry.id === id)!;
+  const at = (id: string) => row(id).captured_latitude;
   assert.equal(at("m-10"), north(150), "🔴 a pharmacy validated at the shop's point takes the fresh reading with it");
-  assert.equal(at("m-20"), null, "🔴 and loses it with a listing Google dropped");
-  assert.equal(at("m-50"), north(520), "where a rep stood there since, his own place is kept");
-  assert.equal(at("photographed"), north(100), "a pharmacy with its own photo is never moved");
-  const venues = new Map(world.tables.direct_order_pharmacies.map((row) => [row.id, row]));
-  assert.deepEqual([venues.get("v-10")!.record_latitude, venues.get("v-50")!.record_location_source], [north(150), "phoenix_crm"], "the Direct Orders venue it became moves too, and says whose place it is");
+  assert.equal(at("m-11"), north(150), "🔴 so does the copy of the place's other point, or it would outlive its 30 days");
+  assert.deepEqual([at("m-20"), row("m-20").location_source], [null, "shop_point"], "🔴 and loses it with a listing Google dropped, marked so the hourly pass places it again");
+  assert.deepEqual([at("m-50"), row("m-50").location_source], [north(520), "phoenix_crm"], "where a rep stood there since, his own place is kept, and says it is his");
+  assert.deepEqual([at("desk"), at("desk-20")], [north(100), north(200)], "🔴 a pin a person put on Google's own spot is never moved and never emptied");
+
+  // 🔴 A shop asked about again, because its sheet row changed, lets its old point go: the copies go with it, unless
+  // another book still holds that very point and renews it for them.
+  const again = database([], {
+    [CANDIDATES]: [candidate("12345", "g1"), candidate("60", "g1"), candidate("70", null)],
+    marketing_pharmacies: [copy("old", 900), copy("shared", 800)],
+    [TABLE]: [located("12345", 900), located("60", 800), located("61", 800, { book: "pharma_overseas", google_place_id: "g-60" })],
+  });
+  await withPostgrestStandIn(again, async () => {
+    await checkSearchedPlaces("suggestions", { limit: 5, lookups: google({ point: async () => ({ lat: north(150), lng: BRICK.longitude, status: "found" }), suggestions: async () => [SHOP] }).lookups, now: NOW });
+  });
+  assert.deepEqual(again.tables[TABLE].map((entry) => [entry.code_key, entry.latitude]), [["12345", north(150)], ["60", north(150)], ["61", north(800)]]);
+  assert.deepEqual(again.tables.marketing_pharmacies.map((entry) => entry.captured_latitude), [north(150), north(800)]);
 
   // A copy that could not be moved holds its point back: the two never part.
-  const stuck = database([], { direct_order_pharmacies: [venue("v-10", 100)], marketing_pharmacies: [], [TABLE]: [located("10", 100, { located_at: daysAgo(29) })] });
-  await withPostgrestStandIn({ ...stuck, failWrites: { direct_order_pharmacies: { body: { code: "XX000", message: "down" }, status: 500 } } }, async () => {
+  const stuck = database([], { marketing_pharmacies: [copy("m-10", 100)], [TABLE]: [located("10", 100, { located_at: daysAgo(29) })] });
+  await withPostgrestStandIn({ ...stuck, failWrites: { marketing_pharmacies: { body: { code: "XX000", message: "down" }, status: 500 } } }, async () => {
     assert.equal((await refreshDistributorShopLocations({ limit: 15, lookups, now: NOW })).refreshed, 0);
   });
   assert.equal(stuck.tables[TABLE][0].latitude, north(100), "🔴 the point waits for the next hour with its copy");
@@ -565,17 +577,17 @@ async function aPlaceAPersonRecordedWins() {
     assert.deepEqual(recommendPharmacies([recorded(200, { validated: false }), sighting], CLINICS).map((candidate) => candidate.kind), ["distributor_address"], "a record nobody validated hides nothing");
   });
 
-  // 🔴 A Marketing pharmacy validated at the shop's own point is that shop, not somebody who stood there (24 Dec 2026).
-  const copied: Row = { active: true, captured_latitude: north(400), captured_longitude: BRICK.longitude, display_name: "ص يوسف سمير", evidence_status: "pending", id: "m-1", merged_into_pharmacy_id: null, validation_status: "system_validated", venue_type: "pharmacy" };
+  // 🔴 A Marketing pharmacy placed at the shop's own point is that shop, not somebody who stood there (24 Dec 2026).
+  const copied: Row = { active: true, captured_latitude: north(400), captured_longitude: BRICK.longitude, display_name: "ص يوسف سمير", evidence_status: "pending", id: "m-1", location_source: "shop_point", merged_into_pharmacy_id: null, validation_status: "system_validated", venue_type: "pharmacy" };
   const codeOnIt = { active: true, distributor_id: 17, id: "mc-1", normalized_pharmacy_code: "12345", pharmacy_id: "m-1", reference_status: "matched" };
   const here = { located_at: new Date().toISOString() };
   await withPostgrestStandIn({ tables: { [LINKS]: [], [TABLE]: [located("12345", 400, here)], marketing_pharmacies: [copied], marketing_pharmacy_distributor_codes: [codeOnIt] } }, async () => {
     const offered = recommendPharmacies(await loadPharmacySightings(CLINICS), CLINICS);
     assert.deepEqual(offered.map((candidate) => candidate.kind), ["distributor_address"], "🔴 the sheet's shop stays the one offered, so no link ever keeps Google's point");
   });
-  await withPostgrestStandIn({ tables: { [LINKS]: [], [TABLE]: [located("12345", 400, here)], marketing_pharmacies: [{ ...copied, captured_latitude: north(420) }], marketing_pharmacy_distributor_codes: [codeOnIt] } }, async () => {
+  await withPostgrestStandIn({ tables: { [LINKS]: [], [TABLE]: [located("12345", 400, here)], marketing_pharmacies: [{ ...copied, location_source: null }], marketing_pharmacy_distributor_codes: [codeOnIt] } }, async () => {
     const offered = recommendPharmacies(await loadPharmacySightings(CLINICS), CLINICS);
-    assert.deepEqual(offered.map((candidate) => candidate.kind), ["marketing_pharmacy"], "one somebody stood at is Marketing's, as before");
+    assert.deepEqual(offered.map((candidate) => candidate.kind), ["marketing_pharmacy"], "one a person placed is Marketing's, as before, on the very same spot too");
   });
 
   // Chosen from the sheet for another customer, then recorded by a rep: it stays one pharmacy, under the first key.

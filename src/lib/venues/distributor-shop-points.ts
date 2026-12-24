@@ -5,9 +5,9 @@
  * and the code then its validated no need to validate it again". So Customer Validation takes this point for a
  * pharmacy nobody stood at, after every place a person gave (`pharmacy-location-on-file.ts`).
  *
- * 🔴 THE POINT IS GOOGLE'S, AND GOOGLE LETS AN APP KEEP ONE FOR 30 DAYS. A copy of it on a Marketing pharmacy or a
- * Direct Orders venue is therefore read again or removed together with it (`moveSheetPointCopies`, called by
- * `refreshDistributorShopLocations`), and it is never reported as a place somebody stood at.
+ * 🔴 THE POINT IS GOOGLE'S, AND GOOGLE LETS AN APP KEEP ONE FOR 30 DAYS. A copy of it on a Marketing pharmacy says so
+ * (`location_source = 'shop_point'`) and is read again or removed together with it (`refreshDistributorShopLocations`).
+ * It is never handed on as a place somebody stood at, and never copied into Direct Orders.
  *
  * It only READS, and it stands alone so that both the location lookup and the shop service may import it.
  */
@@ -31,10 +31,7 @@ export function isLiveShopPoint(point: Pick<SheetShopPoint, "locatedAt">, now: D
   return now.getTime() - new Date(point.locatedAt).getTime() <= SHOP_POINT_MAX_DAYS * DAY_MS;
 }
 
-/**
- * The point of each of these codes that has one, whatever its age: a copy of an old point is still a copy, so whoever
- * tells copies from visits needs them all. Whoever GIVES a point asks `isLiveShopPoint` first.
- */
+/** The point of each of these codes that has one, whatever its age. Whoever GIVES a point asks `isLiveShopPoint` first. */
 export async function readSheetShopPoints(
   codes: ReadonlyArray<{ distributor: PharmacyCodeDistributor; key: string }>,
 ): Promise<Map<string, SheetShopPoint>> {

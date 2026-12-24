@@ -12,8 +12,7 @@ import {
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { loadDistributorAddressPins } from "@/lib/venues/distributor-address-pin-service";
-import { readSheetShopPoints } from "@/lib/venues/distributor-shop-points";
-import { pharmacyCodeFamily } from "@/lib/venues/pharmacy-location-on-file";
+import { isLocationOfAVisit, pharmacyCodeFamily } from "@/lib/venues/pharmacy-location-on-file";
 import { normalizeVenueType, venueRequiresDistributorCode, type VenueType } from "@/lib/venues/venue-type";
 import { isCertainWholesalerVenue } from "@/lib/venues/wholesaler-venue-guard";
 
@@ -370,7 +369,7 @@ export async function syncMarketingCustomersToDirectOrders(input: {
         mergedIntoPharmacyId: text(pharmacy, "merged_into_pharmacy_id"),
         displayName: pharmacyName,
         hasPhoto: Boolean(photo),
-        hasGps: num(pharmacy, "captured_latitude") !== null && num(pharmacy, "captured_longitude") !== null,
+        hasGps: num(pharmacy, "captured_latitude") !== null && num(pharmacy, "captured_longitude") !== null && mayCrossWithItsLocation(pharmacy),
         customerCode: pair?.customerCode ?? null,
         distributorCode: pair?.distributorCode ?? null,
         hasDistributorCode: (linksByPharmacy.get(pharmacyId) ?? []).some((link) => Boolean(text(link, "distributor_code_id"))),
@@ -476,24 +475,29 @@ async function fileByPhoto(input: { codeRow: Row | null; latitude: number | null
 }
 
 /**
+ * 🔴 A location Marketing alone reads (24 Dec 2026: Google's point of the distributor's shop, or a place whose code
+ * nobody typed on the pharmacy's own record) makes no Direct Orders venue: a direct order counts at its pharmacy's own
+ * brick, and nobody stood there. The pharmacy crosses when somebody does. The sheet-address pin crosses as before.
+ */
+function mayCrossWithItsLocation(pharmacy: Row): boolean {
+  const source = text(pharmacy, "location_source");
+  return isLocationOfAVisit(source) || source === "distributor_address";
+}
+
+/**
  * The columns that keep a location nobody photographed. One that IS the point its sheet address led to says
- * so, and is then read again with it; any other came from Marketing.
+ * so, whichever of its codes the pin was made under, and is then read again with it; any other came from Marketing.
  */
 async function recordLocationColumns(pharmacy: Row, pair: { customerCode: string; distributorCode: string }, now: string): Promise<Row> {
   const latitude = num(pharmacy, "captured_latitude");
   const longitude = num(pharmacy, "captured_longitude");
-  const book = pharmacyCodeFamily(pair.distributorCode);
-  const [pins, shops] = await Promise.all([
-    loadDistributorAddressPins([pair], { maxLookups: 0 }),
-    readSheetShopPoints(book ? [{ distributor: book, key: pair.customerCode }] : []),
-  ]);
-  const pin = [...pins.pins.values(), ...shops.values()]
+  const pin = [...(await loadDistributorAddressPins([pair], { maxLookups: 0 })).pins.values()]
     .find((point) => point.latitude === latitude && point.longitude === longitude);
   return {
     record_address: text(pharmacy, "captured_address"),
     record_latitude: latitude,
     record_located_at: pin?.locatedAt ?? text(pharmacy, "captured_at") ?? now,
-    record_location_source: pin ? "distributor_address" : "marketing",
+    record_location_source: pin || text(pharmacy, "location_source") === "distributor_address" ? "distributor_address" : "marketing",
     record_longitude: longitude,
   };
 }

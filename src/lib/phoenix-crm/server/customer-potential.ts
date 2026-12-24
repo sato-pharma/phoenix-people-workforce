@@ -251,7 +251,7 @@ async function readPotentials(customerId: string): Promise<Row[]> {
  * pharmacy's captured location, and a direct-order pharmacy's validation photo (its captured reading when
  * the photo carries none). A marketing pharmacy linked to a direct-order pharmacy carries that pharmacy's
  * Sato code. Each one says whether it is VALIDATED: `recommendPharmacies` offers only those, while
- * `matchDirectOrderPharmacy` still reads them all. A box about 3 km across holds tens of pharmacies, so the reads are not paged.
+ * `matchDirectOrderPharmacy` still reads them all. The reads are paged: a doctor's box holds tens, a whole area's hundreds.
  *
  * The marketing and direct-order reads are Direct Orders' own (`@/lib/direct-orders/pharmacy-sightings`), and the
  * shops placed from a distributor's sheet are `@/lib/venues`': outside its tables Phoenix CRM reads only the
@@ -266,16 +266,18 @@ export async function loadPharmacySightings(
   return box ? loadPharmacySightingsInBox(box, options) : [];
 }
 
+const byId = { cursorColumn: "id", cursorOf: (row: Row) => String(row.id) };
+
 /** The same inside a box the caller drew: Customer Validation reads a whole area's at once (owner, 24 Dec 2026). */
 export async function loadPharmacySightingsInBox(box: ShopSearchBox, options: { anyDistributor?: boolean } = {}): Promise<PharmacySighting[]> {
   const supabase = getSupabaseAdmin();
-  const [sheetShops, crm, everyMarketingRow, validationRows, linked] = await Promise.all([
+  const [sheetShops, crm, marketingRows, validationRows, linked] = await Promise.all([
     // 🔴 Another distributor's shop is the CNS line's alone (owner, 18 Dec 2026: "CNS only"): for any other line only
     // Ibn Sina's and Pharma Overseas' are read on, and the few shops he named for every line (22 Dec 2026).
     readSheetShopSightingsInBox(box, readDistributorShopsInBox, (shops) =>
       sheetShopSightings(options.anyDistributor ? shops : shops.filter((shop) => isOfferedToEveryLine(shop))),
     ),
-    supabase
+    fetchAllRowsKeyset<Row>(() => supabase
       .from("phoenix_crm_customers")
       .select("id, name, pharmacy_pin_lat, pharmacy_pin_lon")
       .eq("list_type", "Pharmacy")
@@ -283,11 +285,11 @@ export async function loadPharmacySightingsInBox(box: ShopSearchBox, options: { 
       .gte("pharmacy_pin_lat", box.minLat)
       .lte("pharmacy_pin_lat", box.maxLat)
       .gte("pharmacy_pin_lon", box.minLon)
-      .lte("pharmacy_pin_lon", box.maxLon),
+      .lte("pharmacy_pin_lon", box.maxLon), byId),
     readMarketingPharmaciesInBox(box),
     readDirectOrderValidationsInBox(box),
     // Pharmacies already linked to another customer — a pharmacy added by hand stands only here.
-    supabase
+    fetchAllRowsKeyset<Row>(() => supabase
       .from(LINKS)
       .select(`${LINK_COLUMNS}, lat, lon, accuracy_meters, captured_at`)
       .is("removed_at", null)
@@ -295,15 +297,8 @@ export async function loadPharmacySightingsInBox(box: ShopSearchBox, options: { 
       .gte("lat", box.minLat)
       .lte("lat", box.maxLat)
       .gte("lon", box.minLon)
-      .lte("lon", box.maxLon),
+      .lte("lon", box.maxLon), byId),
   ]);
-  throwIfError(crm.error);
-  throwIfError(linked.error);
-
-  // 🔴 A marketing pharmacy validated at the shop's own Google point is that shop, not a second sighting of it: offered
-  // as Marketing's, the link would keep Google's point past its 30 days. The sheet's shop speaks for both.
-  const sheetSpots = new Set(sheetShops.map((shop) => `${shop.lat}|${shop.lon}`));
-  const marketingRows = everyMarketingRow.filter((row) => !sheetSpots.has(`${row.lat}|${row.lon}`));
 
   // The marketing pharmacies that ARE a direct-order pharmacy, through the venue link the transfer saved.
   const venueByMarketing = await readMarketingDirectOrderVenues(marketingRows.map((row) => row.id));
@@ -312,16 +307,16 @@ export async function loadPharmacySightingsInBox(box: ShopSearchBox, options: { 
     ...venueByMarketing.values(),
     ...validationRows.map((row) => row.pharmacyId).filter(Boolean),
     // A nursery linked to another customer is still a nursery: its own record says so.
-    ...((linked.data ?? []) as Row[]).map((row) => textOrNull(row.direct_order_pharmacy_id)).filter((id): id is string => Boolean(id)),
+    ...linked.map((row) => textOrNull(row.direct_order_pharmacy_id)).filter((id): id is string => Boolean(id)),
   ]);
   const [directOrders, codesOnFile] = await Promise.all([
     loadDirectOrderPharmacyRefs([...directOrderIds]),
     // A CRM pharmacy is validated by its location and a distributor code; its pin alone is not enough.
-    loadCodesOnFile(((crm.data ?? []) as Row[]).map((row) => String(row.id))),
+    loadCodesOnFile(crm.map((row) => String(row.id))),
   ]);
 
   const sightings: PharmacySighting[] = [];
-  for (const row of (crm.data ?? []) as Row[]) {
+  for (const row of crm) {
     sightings.push({
       kind: "crm_pharmacy",
       id: String(row.id),
@@ -349,7 +344,7 @@ export async function loadPharmacySightingsInBox(box: ShopSearchBox, options: { 
     });
   }
   const seenLinks = new Set<string>();
-  for (const row of (linked.data ?? []) as Row[]) {
+  for (const row of linked) {
     const key = String(row.pharmacy_key ?? "");
     if (!key || seenLinks.has(key) || !isUsableFix(row.lat, row.lon)) continue;
     seenLinks.add(key);

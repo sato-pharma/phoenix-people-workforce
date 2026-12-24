@@ -11,8 +11,6 @@ import {
   type NearbyPharmacy,
   PHARMACY_SEARCH_MIN,
   type PharmacySearchPayload,
-  searchVenuesOnFile,
-  type VenueOnFile,
 } from "@/lib/marketing-requests/nearby-pharmacies";
 import { formatDistance } from "@/lib/phoenix-crm/geo";
 
@@ -41,8 +39,6 @@ export function NearbyPharmaciesPanel({
   isOnForm,
   mayAttach,
   onAdd,
-  onFileIdOf,
-  venuesOnFile,
 }: {
   areaSeatId: string;
   /** Null for a doctor typed by hand. */
@@ -52,9 +48,6 @@ export function NearbyPharmaciesPanel({
   /** False for a pharmacy on file the form's own list does not hold yet, so it could not show it. */
   mayAttach: (pharmacy: NearbyPharmacy) => boolean;
   onAdd: (pharmacy: NearbyPharmacy) => void;
-  /** The record a pharmacy already has in Marketing, or "". */
-  onFileIdOf: (pharmacy: NearbyPharmacy) => string;
-  venuesOnFile: readonly VenueOnFile[];
 }) {
   const [answer, setAnswer] = useState<Answer>(null);
   const [attempt, setAttempt] = useState(0);
@@ -92,12 +85,8 @@ export function NearbyPharmaciesPanel({
   }, [areaSeatId, attempt, crmCustomerId, isSearching, typed]);
 
   const searched = found.query === typed ? found.answer : null;
-  const onFile = isSearching ? searchVenuesOnFile(venuesOnFile, typed) : [];
-  const onFileIds = new Set(onFile.map((pharmacy) => pharmacy.id));
   const suggested = answer && answer !== "failed" ? answer.pharmacies.filter(mayAttach) : [];
-  const pharmacies = isSearching
-    ? [...onFile, ...(searched && searched !== "failed" ? searched.pharmacies.filter((pharmacy) => !onFileIds.has(onFileIdOf(pharmacy))) : [])]
-    : suggested;
+  const pharmacies = isSearching ? (searched && searched !== "failed" ? searched.pharmacies.filter(mayAttach) : []) : suggested;
   const isLoading = isSearching ? searched === null : crmCustomerId !== null && answer === null;
   const notice = isSearching
     ? searched === "failed"
@@ -116,8 +105,8 @@ export function NearbyPharmaciesPanel({
       <p className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-phx-md font-bold text-slate-800">
         <MapPin aria-hidden className="h-4 w-4 shrink-0 text-orange-600" />
         <span className="min-w-0 break-words">
-          {crmCustomerId ? "Pharmacies for this doctor" : "Find a pharmacy"}
-          {crmCustomerId && suggested.length > 0 ? ` (${suggested.length})` : ""}
+          {isSearching ? "Search results" : crmCustomerId ? "Pharmacies for this doctor" : "Find a pharmacy"}
+          {!isSearching && crmCustomerId && suggested.length > 0 ? ` (${suggested.length})` : ""}
         </span>
       </p>
       <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">

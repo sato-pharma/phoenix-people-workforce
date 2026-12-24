@@ -28,8 +28,9 @@
  * `distributor-address-pin.ts`, whose rule is stricter (two separate answers must agree), and whose table is
  * another. Until 24 Dec 2026 a point here validated no venue; that day the owner said of the pharmacies Customer
  * potential recommends: "if the location of the ph is here and the code then its validated no need to validate it
- * again". So a Marketing pharmacy nobody placed takes it (`pharmacy-location-on-file.ts`), and the copy is moved or
- * removed with it before Google's 30 days are up (`refreshDistributorShopLocations`).
+ * again". So a Marketing pharmacy nobody placed takes it (`pharmacy-location-on-file.ts`), marked as a copy, and the
+ * copy is moved or removed with it before Google's 30 days are up (`refreshDistributorShopLocations`). It stops there:
+ * a pharmacy placed by it is not carried into Direct Orders until somebody stands at it (`direct-order-venue-sync.ts`).
  *
  * Google lets an app keep a place id for good and its point for 30 days, so a point is read again by its
  * place id (`SHOP_POINT_REFRESH_DAYS`), and Google's name for a shop is compared and never kept. Pure: the

@@ -18,12 +18,14 @@
  *                           what he wants to link", then "not only what the reps linked but show all phs within
  *                           1500 m of the dr"): the ones already linked to him, always shown and first, then every
  *                           one within 1,500 m of him, the distributors' own shops included.
- * And he may look for any other by its name or its code (same message): `searchVenuesOnFile` here for the ones on
- * file, `pharmacy-search-service.ts` for the distributors' sheets and the reps' lists.
+ * And he may look for any other by its name or its code (same message): `pharmacy-search-service.ts`, through the ones
+ * on file, the reps' lists and the distributors' sheets.
  *
  * 🔴 ONE WITH ITS LOCATION AND ITS CODE ON FILE IS VALIDATED AS IT STANDS (same message: "if the location of the ph is
  * here and the code then its validated no need to validate it again"). That word is said only where the save would
- * say it: `settleStanding` is given the save's own answer, never the look of a row.
+ * say it: `settleStanding` is given the save's own answer, never the look of a row. And a pharmacy whose code a
+ * Marketing record holds IS that record, wherever the shop was found: Add attaches the record, so the row tells the
+ * record's own standing (`onFileRecords`).
  *
  * 🔴 IT SUGGESTS AND NEVER DECIDES. Nothing is attached until he taps, nothing here says how far away is
  * too far (that is the 4 km link rule, `customer-pharmacy-distance.ts`, which 2,000 m never touches), and
@@ -36,12 +38,7 @@ import { foldCustomerName, removeCustomerStopWords } from "@/lib/customer-master
 import { distanceBetweenFixesMeters } from "@/lib/evidence/capture-trust";
 import type { CrmCopiedPlace, CrmDoctorOption } from "@/lib/marketing-requests/crm-doctor-pick";
 import { distributorCodeMatchKey } from "@/lib/marketing-requests/pharmacy-code-first";
-import {
-  type PharmacyRecordCheck,
-  pharmacyRecordDistributor,
-  pharmacyRecordGapLabel,
-  pharmacyStands,
-} from "@/lib/marketing-requests/pharmacy-on-record";
+import { pharmacyRecordDistributor } from "@/lib/marketing-requests/pharmacy-on-record";
 import { pharmacyNameKey } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { foldArabic } from "@/lib/text/arabic-fold";
 import { VENUE_LINK_MAX_METRES } from "@/lib/venues/customer-pharmacy-distance";
@@ -239,16 +236,29 @@ export function rankNearbyPharmacies(
     })));
 }
 
-/** What the save would find for a pharmacy not on file: whether Phoenix knows one of its codes, and where it stands. */
-export type StandingFacts = { isRecognised: boolean; location: NearbyPoint | null };
+/** What the save would find: whether Phoenix knows one of its codes, and where it stands (its own place, or the one Phoenix holds). */
+export type StandingFacts = {
+  /** On file with its own live photo: somebody stood in front of it, so the save does not ask the 4 km of it. */
+  hasOwnPhoto?: boolean;
+  /** A code of it is registered in another governorate than its location: the save holds that link for a person. */
+  isElsewhere?: boolean;
+  isRecognised: boolean;
+  location: NearbyPoint | null;
+};
 
 /**
- * A pharmacy not on file, in the words of the save: "Validated" is said only when its code is one Phoenix knows AND
- * its location is on file, which is exactly what validates it without a photo (`pharmacy-on-record.ts`). Its distance
- * is then that location's, and one past the 4 km rule says so instead, because the save would hold the link.
+ * A pharmacy in the words of the save. One not on file is "Validated" only when its code is one Phoenix knows AND its
+ * location is on file, which is exactly what validates it without a photo (`pharmacy-on-record.ts`); one on file
+ * brings its own record's word. Its distance is that location's. 🔴 And neither is called validated where the save
+ * would hold the link all the same: past the 4 km rule, or with a code registered in another governorate.
  */
 export function settleStanding(pharmacy: NearbyPharmacy, facts: StandingFacts, doctorPlaces: readonly NearbyPoint[]): NearbyPharmacy {
-  if (pharmacy.source === "on_file") return pharmacy;
+  if (pharmacy.source === "on_file") {
+    if (!facts.location) return pharmacy;
+    // A record that waits for its location alone gets it from Phoenix at the save, and is validated by it.
+    const isCompletedBySave = !pharmacy.validated && facts.isRecognised;
+    return settlePlaced(isCompletedBySave ? { ...pharmacy, standing: "Validated", validated: true } : pharmacy, facts.location, facts, doctorPlaces);
+  }
   if (pharmacy.codes.length === 0) {
     // A distance is told only from a location on file, so one with neither place nor distance has none.
     const isPlaced = pharmacy.place !== null || pharmacy.metres !== null;
@@ -260,14 +270,51 @@ export function settleStanding(pharmacy: NearbyPharmacy, facts: StandingFacts, d
   }
   if (!facts.isRecognised) return { ...pharmacy, standing: "Pharmacy code not recognised", validated: false };
   if (!facts.location) return { ...pharmacy, standing: "Needs its location", validated: false };
-  const { location } = facts;
+  return settlePlaced({ ...pharmacy, standing: "Validated", validated: true }, facts.location, facts, doctorPlaces);
+}
+
+function settlePlaced(pharmacy: NearbyPharmacy, location: NearbyPoint, facts: StandingFacts, doctorPlaces: readonly NearbyPoint[]): NearbyPharmacy {
   const distances = doctorPlaces
     .map((place) => distanceBetweenFixesMeters(place, location))
     .filter((metres): metres is number => metres !== null);
   const metres = distances.length > 0 ? Math.round(Math.min(...distances)) : null;
-  return metres !== null && metres > VENUE_LINK_MAX_METRES
-    ? { ...pharmacy, isTooFar: true, metres, standing: "More than 4 km from this doctor", validated: false }
-    : { ...pharmacy, metres, standing: "Validated", validated: true };
+  if (metres !== null && metres > VENUE_LINK_MAX_METRES && !facts.hasOwnPhoto) {
+    return { ...pharmacy, isTooFar: true, metres, standing: "More than 4 km from this doctor", validated: false };
+  }
+  return pharmacy.validated && facts.isElsewhere
+    ? { ...pharmacy, metres, standing: "Code registered in another governorate", validated: false }
+    : { ...pharmacy, metres };
+}
+
+/**
+ * Each pharmacy as the Marketing record it already is: the one record that holds its code, wherever the shop was found.
+ * Add attaches that record, so its own place and standing are told, not the ones another list has for the shop. A code
+ * two records hold names neither (`findVenueOnFileByCode`), and one record is one row.
+ */
+export function onFileRecords(onFile: readonly NearbyPharmacy[]): (pharmacies: readonly NearbyPharmacy[]) => NearbyPharmacy[] {
+  const holders = new Map<string, Map<string, NearbyPharmacy>>();
+  for (const record of onFile) {
+    for (const line of record.codes) {
+      const key = distributorCodeMatchKey(line.distributorId, line.code);
+      holders.set(key, (holders.get(key) ?? new Map<string, NearbyPharmacy>()).set(record.id, record));
+    }
+  }
+  const recordOf = (pharmacy: NearbyPharmacy): NearbyPharmacy | undefined =>
+    pharmacy.source === "on_file"
+      ? undefined
+      : pharmacy.codes
+        .map((line) => holders.get(distributorCodeMatchKey(line.distributorId, line.code)))
+        .flatMap((held) => (held?.size === 1 ? [...held.values()] : []))[0];
+  return (pharmacies) => {
+    const rows = new Map<string, NearbyPharmacy>();
+    for (const pharmacy of pharmacies) {
+      const row = recordOf(pharmacy) ?? pharmacy;
+      const key = `${row.source}:${row.id}`;
+      const isLinked = pharmacy.isLinked || rows.get(key)?.isLinked;
+      rows.set(key, { ...(rows.get(key) ?? row), ...(isLinked ? { isLinked: true } : {}) });
+    }
+    return [...rows.values()];
+  };
 }
 
 /**
@@ -279,9 +326,11 @@ export function countNearbyPharmacies(
   candidates: readonly NearbyPharmacyCandidate[],
   /** What Customer potential holds for each doctor himself. */
   own: ReadonlyMap<string, readonly NearbyPharmacyCandidate[]> = new Map(),
+  /** `onFileRecords`: two shops of the list that are one record in Marketing are one row, and count once. */
+  asRecords: (pharmacies: readonly NearbyPharmacy[]) => readonly NearbyPharmacy[] = (pharmacies) => pharmacies,
 ): Record<string, number> {
   return Object.fromEntries([...doctorPlaces].map(([id, places]) =>
-    [id, rankNearbyPharmacies(places, [...candidates, ...(own.get(id) ?? [])]).length]));
+    [id, asRecords(rankNearbyPharmacies(places, [...candidates, ...(own.get(id) ?? [])])).length]));
 }
 
 /** The count in words, or null while it is not known: an unread count never shows as 0. */
@@ -342,37 +391,6 @@ export function pharmacyAnswersSearch(pharmacy: { codes: readonly string[]; name
   const words = searchWords(query);
   const name = foldArabic(pharmacy.name);
   return words.length > 0 && words.every((word) => name.includes(word));
-}
-
-/** A pharmacy he may attach, as My Venues holds it. */
-export type VenueOnFile = {
-  capturedAddress: string | null;
-  displayName: string;
-  evidenceStatus: string;
-  id: string;
-  pharmacyRecord: PharmacyRecordCheck;
-  vendorCodes: ReadonlyArray<{ distributorId: number; distributorPharmacyCode: string }>;
-};
-
-/** The pharmacies already on file that a typed name or code finds, validated first. No distance: My Venues sends none. */
-export function searchVenuesOnFile(venues: readonly VenueOnFile[], query: string): NearbyPharmacy[] {
-  return orderNearbyPharmacies(venues
-    .filter((venue) => pharmacyAnswersSearch({ codes: venue.vendorCodes.map((line) => line.distributorPharmacyCode), name: venue.displayName }, query))
-    .map((venue): NearbyPharmacy => {
-      const validated = pharmacyStands(venue.evidenceStatus, venue.pharmacyRecord);
-      return {
-        address: venue.capturedAddress,
-        codes: venue.vendorCodes.map((line) => ({ code: line.distributorPharmacyCode, distributorId: line.distributorId })),
-        id: venue.id,
-        metres: null,
-        name: venue.displayName,
-        place: null,
-        source: "on_file",
-        standing: validated ? "Validated" : pharmacyRecordGapLabel(venue.pharmacyRecord) ?? "Not validated yet",
-        validated,
-      };
-    })
-    .sort((left, right) => left.name.localeCompare(right.name)));
 }
 
 /** Rows that hold one code are one shop: the first keeps its row and takes the codes of the others. */

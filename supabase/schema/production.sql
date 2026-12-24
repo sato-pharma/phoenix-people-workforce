@@ -46117,7 +46117,9 @@ CREATE FUNCTION public.phx_search_area_pharmacies(p_query text, p_area_code text
         ) t
         where t.word is not null
           and t.word <> all (array['صيدليه', 'الصيدليه', 'صيدليات', 'ص', 'د', 'دكتور', 'دكتوره', 'pharmacy', 'dr'])
-      ) as patterns
+      ) as patterns,
+      -- The sheets keep the region an area had: Delta (3) and the two halves of Upper Egypt are the organogram's alone.
+      (select array_agg(distinct b.region_code) from public.source_of_sales_bricks b where b.area_code = p_area_code) as regions
   ),
   hits as (
     select m.id, m.distributor_code, m.customer_code, m.customer_name, m.address, m.brick_id, m.area_code,
@@ -46140,7 +46142,7 @@ CREATE FUNCTION public.phx_search_area_pharmacies(p_query text, p_area_code text
       and public.phx_normalize_arabic(m.customer_name) ilike p.patterns[1]
       and (cardinality(p.patterns) = 1 or public.phx_normalize_arabic(m.customer_name) ilike all (p.patterns))
       and m.distributor_code = any (p_distributor_codes)
-      and (p_region_code is null or m.region_code = p_region_code)
+      and ((p.regions is null and p_region_code is null) or m.region_code = p_region_code or m.region_code = any (p.regions))
   )
   select h.distributor_code, h.customer_code, h.customer_name, h.address, h.brick_id, h.area_code
   from (select distinct on (id) * from hits order by id, exact_code desc) h
@@ -68476,11 +68478,13 @@ CREATE TABLE public.marketing_pharmacies (
     license_name_matches_sign boolean,
     license_name_checked_by_hr_id text,
     license_name_checked_at timestamp with time zone,
+    location_source text,
     CONSTRAINT marketing_pharmacies_accuracy_check CHECK (((captured_accuracy_meters IS NULL) OR (captured_accuracy_meters >= (0)::double precision))),
     CONSTRAINT marketing_pharmacies_code_not_blank CHECK ((btrim(pharmacy_code) <> ''::text)),
     CONSTRAINT marketing_pharmacies_evidence_status_check CHECK ((evidence_status = ANY (ARRAY['missing'::text, 'pending'::text, 'complete'::text]))),
     CONSTRAINT marketing_pharmacies_latitude_check CHECK (((captured_latitude IS NULL) OR ((captured_latitude >= ('-90'::integer)::double precision) AND (captured_latitude <= (90)::double precision)))),
     CONSTRAINT marketing_pharmacies_license_verdict_check CHECK ((((license_name_matches_sign IS NULL) AND (license_name_checked_by_hr_id IS NULL) AND (license_name_checked_at IS NULL)) OR ((license_name_matches_sign IS NOT NULL) AND (license_name_checked_by_hr_id IS NOT NULL) AND (license_name_checked_at IS NOT NULL)))),
+    CONSTRAINT marketing_pharmacies_location_source_check CHECK (((location_source IS NULL) OR (location_source = ANY (ARRAY['direct_orders'::text, 'phoenix_crm'::text, 'marketing'::text, 'customer_potential'::text, 'distributor_address'::text, 'shop_point'::text])))),
     CONSTRAINT marketing_pharmacies_longitude_check CHECK (((captured_longitude IS NULL) OR ((captured_longitude >= ('-180'::integer)::double precision) AND (captured_longitude <= (180)::double precision)))),
     CONSTRAINT marketing_pharmacies_merged_not_self_check CHECK (((merged_into_pharmacy_id IS NULL) OR (merged_into_pharmacy_id <> id))),
     CONSTRAINT marketing_pharmacies_name_not_blank CHECK ((btrim(display_name) <> ''::text)),
@@ -68532,6 +68536,12 @@ COMMENT ON COLUMN public.marketing_pharmacies.license_name_checked_by_hr_id IS '
 --
 
 COMMENT ON COLUMN public.marketing_pharmacies.license_name_checked_at IS 'When the comparison was recorded. NULL whenever the verdict is NULL.';
+
+--
+-- Name: COLUMN marketing_pharmacies.location_source; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.marketing_pharmacies.location_source IS 'Where a location nobody captured for this pharmacy was copied from: direct_orders, phoenix_crm or marketing (a person stood there), customer_potential (read by Marketing alone), distributor_address (the pin of its sheet address) or shop_point (Google''s point of the distributor''s shop, renewed or removed within 30 days). Null: captured or pinned for this pharmacy. Kept when a copied point is removed, so the pharmacy is placed again.';
 
 --
 -- Name: marketing_pharmacy_code_references; Type: TABLE; Schema: public; Owner: postgres
