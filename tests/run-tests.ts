@@ -3592,6 +3592,7 @@ import { runHouseAccentContrastTests } from "./house-accent-contrast.test.ts";
 import { runArabicFoldTests } from "./arabic-fold.test.ts";
 import { runOptionSearchTests } from "./option-search.test.ts";
 import { runTelegramMiniAppTests } from "./telegram-mini-app.test.ts";
+import { runTelegramAskTests } from "./telegram-ask.test.ts";
 import { runRecruitmentIndexnowTests } from "./recruitment-indexnow.test.ts";
 import { runCvDoclingTests } from "./cv-docling.test.ts";
 import { runSearchConsoleIndexWatchTests } from "./search-console-index-watch.test.ts";
@@ -14156,6 +14157,7 @@ await runTest("the house accents pass contrast (owner, 15 Dec 2026): white on or
 await runTest("Arabic name fold (alef, yaa, taa marbuta, diacritics; the SQL fold matches the TS fold)", runArabicFoldTests);
 await runTest("Dropdown search finds a name whatever its spaces and hamza, and never calls a listed doctor not on the list", runOptionSearchTests);
 await runTest("Telegram Mini App (signed init data, freshness, linked approver, money stays on its screen)", runTelegramMiniAppTests);
+await runTest("Asking for leave and excuses from Telegram (filed as the website files it, only for the person whose Telegram it is, own uploads only, /leave and /excuse)", runTelegramAskTests);
 await runTest("IndexNow ping after a careers card is published or closed (satopharma.com addresses only, after the website answered, never fails the press)", runRecruitmentIndexnowTests);
 await runTest("Docling CV reader (dormant until DOCLING_URL; https only off this machine; any failure falls back to the local reader)", runCvDoclingTests);
 await runTest("Search Console: every open careers page is checked on Google weekly, never by email", runSearchConsoleIndexWatchTests);

@@ -1,81 +1,28 @@
 "use client";
 
 /**
- * The Approvals screen inside Telegram (src/lib/notifications/telegram-mini-app/service.ts holds the
+ * The Requests screen inside Telegram: ask for leave or an excuse, see where the last ones stand, and
+ * decide what is waiting for you (src/lib/notifications/telegram-mini-app/: ask.ts and service.ts hold the
  * rules). Telegram opens /telegram-app with its signed initData in the address's #fragment
  * (`tgWebAppData`); the fragment never reaches a server log, and it is taken out of the address once
  * read. Every call sends it back in the body: there is no Phoenix session here.
  *
- * No Telegram script is loaded — the page reads the fragment itself and tells Telegram it is ready
- * through the two documented bridges (the phone apps' TelegramWebviewProxy, the web client's
- * postMessage), so the site policy gains no third-party script for it.
+ * The two halves are read apart, so a slow or failed one never holds up the other, and whoever has
+ * something waiting sees it first.
  */
 import { useCallback, useEffect, useState } from "react";
 
 import { adminPanelClassName, adminPanelHeaderClassName } from "@/components/admin/admin-design-tokens";
 import { APPROVAL_ACTION_LABEL, approvalActionClassName } from "@/components/approvals-hub/approval-action-kit";
-import { phxLabelClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
+import { AskExcuse, excusesLeft } from "@/components/telegram-mini-app/ask-excuse";
+import { AskLeave, dayCount } from "@/components/telegram-mini-app/ask-leave";
+import { messageOf, postJson, readAskedForm, readInitData, tellTelegram, type AskForm } from "@/components/telegram-mini-app/mini-app-client";
+import { phxButtonAccentClassName, phxButtonGhostClassName, phxLabelClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
+import type { AskHome, AskLatestRequest, AskLatestTone } from "@/lib/notifications/telegram-mini-app/ask";
 import type { MiniAppItem } from "@/lib/notifications/telegram-mini-app/service";
+import { cn } from "@/lib/utils";
 
-const STORAGE_KEY = "phx-telegram-mini-app-init";
-const TELEGRAM_WEB_ORIGIN = "https://web.telegram.org";
-
-type TelegramWindow = Window & {
-  Telegram?: { WebApp?: { initData?: string } };
-  TelegramWebviewProxy?: { postEvent?: (event: string, data: string) => void };
-};
-
-function readInitData(): string {
-  const fromHash = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("tgWebAppData") ?? "";
-  if (fromHash) {
-    try {
-      window.sessionStorage.setItem(STORAGE_KEY, fromHash);
-    } catch {
-      // A webview without storage still works until it is reloaded.
-    }
-    window.history.replaceState(null, "", window.location.pathname);
-    return fromHash;
-  }
-  const fromSdk = (window as TelegramWindow).Telegram?.WebApp?.initData ?? "";
-  if (fromSdk) return fromSdk;
-  try {
-    return window.sessionStorage.getItem(STORAGE_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function tellTelegram(event: "web_app_ready" | "web_app_expand") {
-  const win = window as TelegramWindow;
-  try {
-    win.TelegramWebviewProxy?.postEvent?.(event, "");
-    if (window.parent && window.parent !== window) {
-      window.parent.postMessage(JSON.stringify({ eventData: {}, eventType: event }), TELEGRAM_WEB_ORIGIN);
-    }
-  } catch {
-    // Outside Telegram there is nobody to tell.
-  }
-}
-
-type LoadState =
-  | { kind: "loading" }
-  | { kind: "refused"; message: string }
-  | { kind: "ready"; items: MiniAppItem[] };
-
-async function postJson(path: string, body: Record<string, unknown>): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
-  const response = await fetch(path, {
-    body: JSON.stringify(body),
-    cache: "no-store",
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  });
-  const data = ((await response.json().catch(() => null)) ?? {}) as Record<string, unknown>;
-  return { data, ok: response.ok && data.ok === true, status: response.status };
-}
-
-function messageOf(data: Record<string, unknown>, fallback: string): string {
-  return typeof data.message === "string" && data.message.trim() ? data.message : fallback;
-}
+type Load<T> = { kind: "loading" } | { kind: "refused"; message: string } | { kind: "ready"; value: T };
 
 const LABEL = "text-xs font-bold uppercase tracking-[0.1em] text-slate-500";
 
@@ -211,54 +158,215 @@ function RequestCard({ initData, item, onDecided }: { initData: string; item: Mi
   );
 }
 
+const STATUS_LOOK: Record<AskLatestTone, string> = {
+  approved: "border-emerald-600 text-emerald-700",
+  closed: "border-slate-400 text-slate-600",
+  refused: "border-rose-600 text-rose-700",
+  returned: "border-amber-500 text-amber-800",
+  waiting: "border-orange-500 text-orange-700",
+};
+
+function OwnRequests({ home, onAsk }: { home: AskHome; onAsk: (form: AskForm) => void }) {
+  const { excuse, leave } = home;
+  return (
+    <section className={adminPanelClassName}>
+      <header className={`px-4 py-2.5 ${adminPanelHeaderClassName}`}>
+        <h2 className="text-sm font-black text-white">Your leave</h2>
+      </header>
+      <div className="grid gap-4 px-4 py-4">
+        {leave.ok ? (
+          <div>
+            <p className={LABEL}>Annual leave you can ask for</p>
+            <p className="mt-1 text-3xl font-black text-slate-900">{leave.details.availableDays === 0 ? "0 days" : dayCount(leave.details.availableDays)}</p>
+            {leave.details.waitingDays > 0 ? (
+              <p className="mt-1 text-sm text-slate-600">{dayCount(leave.details.waitingDays)} more already asked for and waiting.</p>
+            ) : null}
+            {leave.details.note ? <p className="mt-1 text-sm text-slate-600">{leave.details.note}</p> : null}
+          </div>
+        ) : (
+          <p className="border-l-4 border-rose-500 bg-rose-50 px-3 py-2 text-sm text-rose-900">{leave.message}</p>
+        )}
+        {excuse ? (
+          excuse.ok ? (
+            <p className="text-sm text-slate-600">{excusesLeft(excuse.details)}</p>
+          ) : (
+            <p className="border-l-4 border-rose-500 bg-rose-50 px-3 py-2 text-sm text-rose-900">{excuse.message}</p>
+          )
+        ) : null}
+        <div className="grid gap-2">
+          <button className={cn(phxButtonAccentClassName, "h-12 w-full justify-center")} disabled={!leave.ok} onClick={() => onAsk("leave")} type="button">
+            Ask for leave
+          </button>
+          {excuse ? (
+            <button className={cn(phxButtonGhostClassName, "h-12 w-full justify-center")} disabled={!excuse.ok} onClick={() => onAsk("excuse")} type="button">
+              Ask for an excuse
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function LatestRow({ row }: { row: AskLatestRequest }) {
+  return (
+    <li className="px-4 py-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="break-words text-sm font-bold text-slate-900">{row.title}</p>
+          <p className="text-sm text-slate-600">{row.when}</p>
+          <p className="text-xs text-slate-500">{row.code}</p>
+        </div>
+        <span className={`max-w-[45%] shrink-0 border-l-4 pl-2 text-xs font-bold ${STATUS_LOOK[row.tone]}`}>{row.status}</span>
+      </div>
+      {row.openUrl ? (
+        <a className="mt-2 inline-block text-sm font-bold text-orange-700 underline" href={row.openUrl} rel="noreferrer" target="_blank">
+          Sent back to you. Change it in Phoenix
+        </a>
+      ) : null}
+    </li>
+  );
+}
+
+function LatestRequests({ latest }: { latest: AskLatestRequest[] | null }) {
+  return (
+    <section className={adminPanelClassName}>
+      <header className={`px-4 py-2.5 ${adminPanelHeaderClassName}`}>
+        <h2 className="text-sm font-black text-white">Your last requests</h2>
+      </header>
+      {latest === null ? (
+        <p className="px-4 py-3 text-sm text-rose-800">Your last requests could not be read just now. They are in Phoenix.</p>
+      ) : latest.length === 0 ? (
+        <p className="px-4 py-3 text-sm text-slate-600">You have not asked for anything yet.</p>
+      ) : (
+        <ul className="divide-y divide-slate-200">
+          {latest.map((row) => (
+            <LatestRow key={`${row.kind}-${row.id}`} row={row} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function TelegramMiniApp() {
   const [initData, setInitData] = useState("");
-  const [state, setState] = useState<LoadState>({ kind: "loading" });
+  const [home, setHome] = useState<Load<AskHome>>({ kind: "loading" });
+  const [waiting, setWaiting] = useState<Load<MiniAppItem[]>>({ kind: "loading" });
   const [decided, setDecided] = useState<Array<{ id: string; words: string; name: string }>>([]);
+  const [form, setForm] = useState<AskForm | null>(null);
 
-  const load = useCallback(async (data: string) => {
-    if (!data) {
-      setState({ kind: "refused", message: "Open this from the Approvals button in your chat with the Phoenix bot." });
-      return;
-    }
+  const loadHome = useCallback(async (data: string) => {
     try {
-      const result = await postJson("/api/telegram/mini-app/approvals", { initData: data });
-      if (!result.ok) {
-        setState({ kind: "refused", message: messageOf(result.data, "Your requests could not be read. Open Phoenix to see them.") });
-        return;
-      }
-      setState({ items: (result.data.items as MiniAppItem[]) ?? [], kind: "ready" });
+      const answer = await postJson("/api/telegram/mini-app/home", { initData: data });
+      setHome(
+        answer.ok
+          ? { kind: "ready", value: answer.data.home as AskHome }
+          : { kind: "refused", message: messageOf(answer.data, "Your requests could not be read. Open Phoenix to see them.") },
+      );
     } catch {
-      setState({ kind: "refused", message: "Phoenix did not answer. Check the connection, then close and reopen Approvals." });
+      setHome({ kind: "refused", message: "Phoenix did not answer. Check the connection, then close this and press Requests again." });
+    }
+  }, []);
+
+  const loadWaiting = useCallback(async (data: string) => {
+    try {
+      const answer = await postJson("/api/telegram/mini-app/approvals", { initData: data });
+      setWaiting(
+        answer.ok
+          ? { kind: "ready", value: (answer.data.items as MiniAppItem[]) ?? [] }
+          : { kind: "refused", message: messageOf(answer.data, "What is waiting for you could not be read. Open Phoenix to see it.") },
+      );
+    } catch {
+      setWaiting({ kind: "refused", message: "What is waiting for you could not be read. Check the connection, then press Requests again." });
     }
   }, []);
 
   useEffect(() => {
+    const asked = readAskedForm();
     const data = readInitData();
     tellTelegram("web_app_ready");
     tellTelegram("web_app_expand");
     // The read happens after mount because the fragment exists only in the browser; the timer keeps
     // the state updates out of the effect's own body.
     const timer = window.setTimeout(() => {
+      if (!data) {
+        setHome({ kind: "refused", message: "Open this from the Requests button in your chat with the Phoenix bot." });
+        return;
+      }
       setInitData(data);
-      void load(data);
+      setForm(asked);
+      void loadHome(data);
+      void loadWaiting(data);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [load]);
+  }, [loadHome, loadWaiting]);
 
-  const onDecided = (id: string, words: string) => {
-    if (state.kind !== "ready") return;
-    const item = state.items.find((candidate) => candidate.id === id);
-    setDecided((previous) => [...previous, { id, name: item?.employeeName ?? "", words }]);
-    setState({ items: state.items.filter((candidate) => candidate.id !== id), kind: "ready" });
+  const openForm = (next: AskForm | null) => {
+    setForm(next);
+    window.scrollTo(0, 0);
   };
 
-  return (
-    <main className="mx-auto w-full max-w-xl px-3 py-4 text-slate-900">
-      <h1 className="text-lg font-black">Approvals</h1>
-      <p className="mb-4 text-sm text-slate-600">Leave and excuse requests waiting for you. Expenses and orders stay in Phoenix.</p>
+  const onSent = () => {
+    openForm(null);
+    setHome({ kind: "loading" });
+    void loadHome(initData);
+  };
+
+  const onDecided = (id: string, words: string) => {
+    if (waiting.kind !== "ready") return;
+    const item = waiting.value.find((candidate) => candidate.id === id);
+    setDecided((previous) => [...previous, { id, name: item?.employeeName ?? "", words }]);
+    setWaiting({ kind: "ready", value: waiting.value.filter((candidate) => candidate.id !== id) });
+  };
+
+  const shell = "mx-auto w-full max-w-xl px-3 py-4 text-slate-900";
+
+  if (home.kind === "loading") {
+    return (
+      <main className={shell}>
+        <h1 className="mb-4 text-lg font-black">{form === "leave" ? "Ask for leave" : form === "excuse" ? "Ask for an excuse" : "Requests"}</h1>
+        <p className="text-sm text-slate-600">Reading your leave and requests.</p>
+      </main>
+    );
+  }
+  if (home.kind === "refused") {
+    return (
+      <main className={shell}>
+        <h1 className="mb-4 text-lg font-black">Requests</h1>
+        <p className="border-l-4 border-rose-500 bg-white px-3 py-2 text-sm text-slate-800">{home.message}</p>
+      </main>
+    );
+  }
+
+  const { excuse, leave } = home.value;
+  if (form === "leave" && leave.ok) {
+    return (
+      <main className={shell}>
+        <AskLeave initData={initData} leave={leave.details} onBack={() => openForm(null)} onSent={onSent} />
+      </main>
+    );
+  }
+  if (form === "excuse" && excuse?.ok) {
+    return (
+      <main className={shell}>
+        <AskExcuse excuse={excuse.details} initData={initData} onBack={() => openForm(null)} onSent={onSent} />
+      </main>
+    );
+  }
+
+  const items = waiting.kind === "ready" ? waiting.value : [];
+  const own = (
+    <>
+      <OwnRequests home={home.value} onAsk={openForm} />
+      <LatestRequests latest={home.value.latest} />
+    </>
+  );
+  const others = (
+    <>
+      {items.length > 0 ? <h2 className="text-base font-black">Waiting for you ({items.length})</h2> : null}
       {decided.length > 0 ? (
-        <ul className="mb-4 grid gap-1 text-sm">
+        <ul className="grid gap-1 text-sm">
           {decided.map((entry) => (
             <li className="border-l-4 border-emerald-600 bg-white px-3 py-2" key={entry.id}>
               {entry.words}: {entry.name}
@@ -266,18 +374,30 @@ export function TelegramMiniApp() {
           ))}
         </ul>
       ) : null}
-      {state.kind === "loading" ? <p className="text-sm text-slate-600">Reading your requests.</p> : null}
-      {state.kind === "refused" ? <p className="border-l-4 border-rose-500 bg-white px-3 py-2 text-sm text-slate-800">{state.message}</p> : null}
-      {state.kind === "ready" && state.items.length === 0 ? (
-        <p className="border-l-4 border-slate-400 bg-white px-3 py-2 text-sm text-slate-700">Nothing is waiting for you.</p>
+      {waiting.kind === "refused" ? <p className="border-l-4 border-rose-500 bg-white px-3 py-2 text-sm text-slate-800">{waiting.message}</p> : null}
+      {home.value.decides && waiting.kind === "ready" && items.length === 0 ? (
+        <p className="border-l-4 border-slate-400 bg-white px-3 py-2 text-sm text-slate-700">Nothing is waiting for your decision.</p>
       ) : null}
-      {state.kind === "ready" ? (
-        <div className="grid gap-4">
-          {state.items.map((item) => (
-            <RequestCard initData={initData} item={item} key={item.id} onDecided={onDecided} />
-          ))}
-        </div>
+      {items.map((item) => (
+        <RequestCard initData={initData} item={item} key={item.id} onDecided={onDecided} />
+      ))}
+      {items.length > 0 ? <p className="text-sm text-slate-600">Expenses and orders are decided in Phoenix.</p> : null}
+    </>
+  );
+  // Whoever has something to decide opened this for that, and it stays on top while they work through it.
+  const decidesFirst = items.length > 0 || decided.length > 0;
+
+  return (
+    <main className={shell}>
+      <h1 className="text-lg font-black">Requests</h1>
+      {home.value.name ? <p className="text-sm text-slate-600">{home.value.name}</p> : null}
+      {form === "excuse" && !excuse ? (
+        <p className="mt-3 border-l-4 border-slate-400 bg-white px-3 py-2 text-sm text-slate-700">Excuses are not part of your job in Phoenix. You can ask for half a day of leave.</p>
       ) : null}
+      <div className="mt-4 grid gap-4">
+        {decidesFirst ? others : own}
+        {decidesFirst ? own : others}
+      </div>
     </main>
   );
 }

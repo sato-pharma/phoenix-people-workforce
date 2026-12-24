@@ -144,7 +144,7 @@ const managedPlayCsp = contentSecurityPolicy
   )
   .concat("; frame-src 'self' https://play.google.com https://apis.google.com");
 
-// A CSP for the Telegram Mini App ONLY — /telegram-app, the Approvals screen the Phoenix bot's menu button
+// A CSP for the Telegram Mini App ONLY — /telegram-app, the Requests screen the Phoenix bot's menu button
 // opens (15 Dec 2026). Telegram's WEB client (web.telegram.org) shows a Mini App inside an <iframe>, which
 // the site-wide `frame-ancestors 'none'` refuses; the phone and desktop apps use their own webview and need
 // nothing. So exactly one directive changes, for one page: Telegram Web may frame it, nobody else (not even

@@ -4,11 +4,11 @@ import { TelegramMiniApp } from "@/components/telegram-mini-app/telegram-mini-ap
 
 export const metadata: Metadata = {
   robots: { follow: false, index: false },
-  title: "Approvals | Phoenix",
+  title: "Requests | Phoenix",
 };
 
 /**
- * The Telegram Mini App (15 Dec 2026): the page the Phoenix bot's "Approvals" menu button opens. Public
+ * The Telegram Mini App (15 Dec 2026): the page the Phoenix bot's "Requests" menu button opens. Public
  * by address, like /privacy, because Telegram opens it without a Phoenix session; everything it shows is
  * answered by /api/telegram/mini-app/*, which checks Telegram's signature on every call.
  */
