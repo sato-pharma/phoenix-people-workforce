@@ -16,6 +16,8 @@
  * a person looks at it. That is the safe failure.
  */
 
+import type { MailboxList } from "@/lib/turbify/mailbox-list";
+
 /** What one console action did. `already` means the console reported nothing left to do. */
 export type RobotStepResult = "done" | "already";
 
@@ -68,8 +70,8 @@ export type TurbifyConsoleDriver = {
 
 /** The real console driver, which can also read the whole list. Only the mailbox watch asks it to. */
 export type TurbifyListingDriver = TurbifyConsoleDriver & {
-  /** The address of every mailbox in the console, or a throw. It presses nothing but "next page". */
-  listMailboxes(): Promise<string[]>;
+  /** Every mailbox in the console, or a throw. It presses nothing but "next page". */
+  listMailboxes(): Promise<MailboxList>;
 };
 
 /**

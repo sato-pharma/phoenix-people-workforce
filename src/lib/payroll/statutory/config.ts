@@ -1,15 +1,11 @@
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
-import { DEFAULT_STATUTORY_CONFIG } from "./defaults.ts";
+import { builtInStatutoryConfigOn } from "./defaults.ts";
 import type { StatutoryConfig, TaxBracket } from "./types.ts";
 
-/** Re-exported so existing importers keep working; defined in defaults.ts. */
-export { DEFAULT_STATUTORY_CONFIG };
-
-
-function parseBrackets(value: unknown): TaxBracket[] {
-  if (!Array.isArray(value)) return DEFAULT_STATUTORY_CONFIG.taxBrackets;
+function parseBrackets(value: unknown, fallback: TaxBracket[]): TaxBracket[] {
+  if (!Array.isArray(value)) return fallback;
   const brackets: TaxBracket[] = [];
   for (const raw of value) {
     if (!raw || typeof raw !== "object") continue;
@@ -21,20 +17,21 @@ function parseBrackets(value: unknown): TaxBracket[] {
     if (upTo !== null && !Number.isFinite(upTo)) continue;
     brackets.push({ upTo, rate });
   }
-  return brackets.length > 0 ? brackets : DEFAULT_STATUTORY_CONFIG.taxBrackets;
+  return brackets.length > 0 ? brackets : fallback;
 }
 
-function mapConfigRow(row: Record<string, unknown>): StatutoryConfig {
+/** A row's own figures; a blank one is filled from the built-in figures of the same period. */
+function mapConfigRow(row: Record<string, unknown>, fallback: StatutoryConfig): StatutoryConfig {
   return {
-    effectiveFrom: String(row.effective_from ?? DEFAULT_STATUTORY_CONFIG.effectiveFrom).slice(0, 10),
-    personalExemptionAnnual: Number(row.personal_exemption_annual ?? DEFAULT_STATUTORY_CONFIG.personalExemptionAnnual),
-    disabledExemptionAnnual: Number(row.disabled_exemption_annual ?? DEFAULT_STATUTORY_CONFIG.disabledExemptionAnnual),
-    taxBrackets: parseBrackets(row.tax_brackets),
-    taxableRoundingStep: Number(row.taxable_rounding_step ?? DEFAULT_STATUTORY_CONFIG.taxableRoundingStep),
-    siEmployeeRate: Number(row.si_employee_rate ?? DEFAULT_STATUTORY_CONFIG.siEmployeeRate),
-    siEmployerRate: Number(row.si_employer_rate ?? DEFAULT_STATUTORY_CONFIG.siEmployerRate),
-    siMinMonthlyWage: Number(row.si_min_monthly_wage ?? DEFAULT_STATUTORY_CONFIG.siMinMonthlyWage),
-    siMaxMonthlyWage: Number(row.si_max_monthly_wage ?? DEFAULT_STATUTORY_CONFIG.siMaxMonthlyWage),
+    effectiveFrom: String(row.effective_from ?? fallback.effectiveFrom).slice(0, 10),
+    personalExemptionAnnual: Number(row.personal_exemption_annual ?? fallback.personalExemptionAnnual),
+    disabledExemptionAnnual: Number(row.disabled_exemption_annual ?? fallback.disabledExemptionAnnual),
+    taxBrackets: parseBrackets(row.tax_brackets, fallback.taxBrackets),
+    taxableRoundingStep: Number(row.taxable_rounding_step ?? fallback.taxableRoundingStep),
+    siEmployeeRate: Number(row.si_employee_rate ?? fallback.siEmployeeRate),
+    siEmployerRate: Number(row.si_employer_rate ?? fallback.siEmployerRate),
+    siMinMonthlyWage: Number(row.si_min_monthly_wage ?? fallback.siMinMonthlyWage),
+    siMaxMonthlyWage: Number(row.si_max_monthly_wage ?? fallback.siMaxMonthlyWage),
   };
 }
 
@@ -45,7 +42,7 @@ const cache = new Map<string, CacheEntry>();
 /**
  * Resolve the statutory config in force for a payroll period: the row with the
  * latest effective_from on or before the first day of the period. Falls back to
- * DEFAULT_STATUTORY_CONFIG when the table is empty/unavailable.
+ * the built-in figures of the same period (defaults.ts) when the table is empty/unavailable.
  *
  * Only an answer the table actually gave is remembered (2026-10-26 cache audit, P3). A failed read
  * still falls back to the default for THIS call, but is not cached — otherwise a one-second blip
@@ -60,7 +57,8 @@ export async function getStatutoryConfigForPeriod(period: {
   const cached = cache.get(periodStart);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.config;
 
-  let config = DEFAULT_STATUTORY_CONFIG;
+  const builtIn = builtInStatutoryConfigOn(periodStart);
+  let config = builtIn;
   let answered = false;
   try {
     const supabase = getSupabaseAdmin();
@@ -78,7 +76,7 @@ export async function getStatutoryConfigForPeriod(period: {
       });
     } else {
       answered = true;
-      if (data) config = mapConfigRow(data as Record<string, unknown>);
+      if (data) config = mapConfigRow(data as Record<string, unknown>, builtIn);
     }
   } catch (error) {
     logError("Statutory config load threw an exception, using default configuration", {

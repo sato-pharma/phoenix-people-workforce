@@ -20,7 +20,7 @@ import { daysBetween } from "@/lib/offers/dates";
 
 export type OfferDraftWarning = {
   /** Which input the note belongs beside. Matches the composer's field keys. */
-  field: "candidateEmail" | "startDate" | "validUntil";
+  field: "candidateEmail" | "reportsTo" | "startDate" | "validUntil";
   message: string;
 };
 
@@ -39,6 +39,10 @@ export function offerDraftWarnings(input: {
   existingEmails: readonly string[];
   /** ISO `yyyy-mm-dd`. Empty or unparseable values are simply not checked. */
   dateOfIssue: string;
+  /** What the "Reports to" box holds. */
+  reportsTo?: string;
+  /** The line the chosen seat sits under (`reportsToForSeat`); null when the seat does not decide it. */
+  seatReportsTo?: string | null;
   startDate: string;
   validUntil: string;
 }): OfferDraftWarning[] {
@@ -71,6 +75,16 @@ export function offerDraftWarnings(input: {
   // valid a week, start on the first of next month. A note that fires on the default settings is
   // the note that teaches people to ignore the amber triangle, and the two real problems above are
   // then ignored with it. Caught by this module's own test on the first run.
+
+  // A District Manager's letter naming a manager his seat does not sit under (owner, 24 Dec 2026):
+  // an older draft reopened, or the box retyped. Said, not forced — the box stays HR's.
+  const seatLine = (input.seatReportsTo ?? "").trim();
+  if (seatLine && (input.reportsTo ?? "").trim().toLowerCase() !== seatLine.toLowerCase()) {
+    warnings.push({
+      field: "reportsTo",
+      message: `On the organogram this seat reports to the ${seatLine}. Check the reporting line before sending.`,
+    });
+  }
 
   const email = candidateEmail.trim();
   if (email && !EMAIL_SHAPE.test(email)) {

@@ -6,9 +6,9 @@ import {
 } from "../src/lib/hiring-pack/company-details.ts";
 import { arabicDepartmentName } from "../src/lib/hiring-pack/department-names.ts";
 import {
-  INSURANCE_WAGE_CEILING,
   INSURANCE_WAGE_DIVISOR,
-  insuranceWageFromBase,
+  insuranceWageCeilingOn,
+  insuranceWageFromBase as insuranceWageFromBaseOn,
 } from "../src/lib/hiring-pack/insurance-wage.ts";
 import { EDITOR_CSS } from "../src/lib/hiring-pack/paper-editor-css.ts";
 import {
@@ -791,6 +791,9 @@ export function runHiringPackPaperEditorTests() {
   // the pack printed a NEIGHBOURING fact rather than the one the box asks for.
   {
     // (a) The insurance wage is the base salary divided by 1.3, stopping at the legal ceiling.
+    const IN_2026 = "2026-09-01";
+    const INSURANCE_WAGE_CEILING = insuranceWageCeilingOn(IN_2026);
+    const insuranceWageFromBase = (base: number | null) => insuranceWageFromBaseOn(base, IN_2026);
     assert.equal(INSURANCE_WAGE_DIVISOR, 1.3);
     assert.equal(insuranceWageFromBase(13_000), 10_000, "13,000 ÷ 1.3 is exactly 10,000");
     assert.equal(insuranceWageFromBase(11_000), 8_462, "rounded to whole pounds, not 8,461.54");

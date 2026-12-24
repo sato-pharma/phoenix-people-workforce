@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 
 import {
-  INSURANCE_WAGE_CEILING,
   INSURANCE_WAGE_DIVISOR,
   STATUTORY_BASIC_WAGE,
-  insuranceWageFromBase,
+  insuranceWageCeilingOn,
+  insuranceWageFromBase as insuranceWageFromBaseOn,
 } from "../src/lib/hiring-pack/insurance-wage.ts";
 
 // The Form 1 insurance-wage rule, pinned to the owner's own worked example.
@@ -18,6 +18,12 @@ import {
 // locks the rule down so a later "tidy" of the divisor, the ceiling, the flat basic, or the rounding
 // cannot move a figure the insurance office files without turning a registered test red. It is a
 // PRINTING rule: nothing here reads or writes `employees.social_insurance_wage`.
+
+// A contract that begins in 2026. The 2027 figures have their own test.
+const IN_2026 = "2026-09-01";
+const INSURANCE_WAGE_CEILING = insuranceWageCeilingOn(IN_2026);
+const insuranceWageFromBase = (base: number | null) => insuranceWageFromBaseOn(base, IN_2026);
+
 export function runHiringPackInsuranceWageTests() {
   // The three constants the owner named, verbatim.
   assert.equal(INSURANCE_WAGE_DIVISOR, 1.3, "insurance-wage divisor is 1.3");

@@ -35,6 +35,7 @@ const seat = (vacancyId: number): OfferVacancyOption => ({
   lineName: "CNS",
   managerHrId: null,
   managerName: null,
+  managerTitle: null,
   positionId: null,
   positionTitle: "Medical Representative",
   regionName: "Cairo",

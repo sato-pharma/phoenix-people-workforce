@@ -8,7 +8,7 @@ import {
   parseInsuranceWageWorkbook,
   wageHrKey,
 } from "../src/lib/payroll/statutory/insurance-wage-import.ts";
-import { DEFAULT_STATUTORY_CONFIG } from "../src/lib/payroll/statutory/defaults.ts";
+import { STATUTORY_CONFIG_2026 } from "../src/lib/payroll/statutory/defaults.ts";
 
 const ROUTE_SOURCE = readFileSync(
   fileURLToPath(new URL("../app/api/payroll/statutory/insurance-wages/import/route.ts", import.meta.url)),
@@ -23,7 +23,7 @@ export async function runPayrollInsuranceWageImportTests() {
 
   // The band comes from the statutory config, never from this test's own idea of the law, so the
   // rows below are written relative to it and survive the yearly change in the figures.
-  const band = DEFAULT_STATUTORY_CONFIG;
+  const band = STATUTORY_CONFIG_2026;
   const floor = band.siMinMonthlyWage;
   const ceiling = band.siMaxMonthlyWage;
 

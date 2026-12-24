@@ -185,7 +185,7 @@ export function renderForm1Html(
       case "comprehensiveWage":
         return base;
       case "subscriptionWage":
-        return insuranceWageFromBase(base);
+        return insuranceWageFromBase(base, data.terms.contractStartDate ?? data.employee.hireDate);
       case "basicWage":
         return STATUTORY_BASIC_WAGE;
     }

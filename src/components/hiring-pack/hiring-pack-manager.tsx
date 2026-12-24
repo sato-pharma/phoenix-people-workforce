@@ -95,8 +95,8 @@ import {
 } from "@/lib/hiring-pack/letter-options";
 import { documentTakesSigner, type PaperSignerKey } from "@/lib/hiring-pack/paper-signer";
 import {
-  INSURANCE_WAGE_CEILING,
   INSURANCE_WAGE_DIVISOR,
+  insuranceWageCeilingOn,
   insuranceWageFromBase,
 } from "@/lib/hiring-pack/insurance-wage";
 import { todayInCairo } from "@/lib/date-only";
@@ -1078,7 +1078,12 @@ export function HiringPackManager({
   // What the papers will print as the insurance wage, off the base salary AS TYPED — not off the
   // saved record. Someone correcting a base salary should see the insurance wage move with it
   // before they press Save, because that figure goes on Form 1 and they cannot edit it directly.
-  const typedInsuranceWage = insuranceWageFromBase(Number.parseFloat(factsForm.baseSalary ?? ""));
+  // The legal ceiling is the one in force when the contract starts, as on the papers.
+  const insuranceWageDate = form.contractStartDate?.trim() || factsForm.hireDate?.trim() || null;
+  const typedInsuranceWage = insuranceWageFromBase(
+    Number.parseFloat(factsForm.baseSalary ?? ""),
+    insuranceWageDate,
+  );
   // KEYED BY STRING, SEEDED EXHAUSTIVELY. The seed is still the explicit ten-key literal, so the
   // compiler still refuses a built-in document with no starting value — that check is the whole
   // reason `signDatesShape` is written as a literal. What the wider key type buys is a company
@@ -2077,8 +2082,8 @@ export function HiringPackManager({
                       />
                       <p className="mt-1 text-phx-xs font-semibold text-phx-ink-faint">
                         Base ÷ {INSURANCE_WAGE_DIVISOR}, up to the{" "}
-                        {INSURANCE_WAGE_CEILING.toLocaleString("en-US")} ceiling. Change the base
-                        salary and this follows.
+                        {insuranceWageCeilingOn(insuranceWageDate).toLocaleString("en-US")} ceiling of the
+                        contract&apos;s first day. Change the base salary and this follows.
                       </p>
                     </div>
                     <div>

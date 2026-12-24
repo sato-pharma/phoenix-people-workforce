@@ -178,7 +178,10 @@ export function buildManualHiringPack(
     nationalId: text(values, "employee.nationalId"),
     gender: text(values, "employee.gender"),
     socialInsuranceNumber: text(values, "employee.socialInsuranceNumber"),
-    socialInsuranceWage: insuranceWageFromBase(baseSalary),
+    socialInsuranceWage: insuranceWageFromBase(
+      baseSalary,
+      date(values, "profile.contractStartDate") ?? date(values, "employee.hireDate"),
+    ),
     baseSalary,
     grossSalary: null,
     birthDate: date(values, "employee.birthDate"),
