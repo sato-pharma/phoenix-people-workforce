@@ -16,6 +16,7 @@ import {
   type PrivateCalendarVisitRecord,
   type PrivateCalendarVisitSummary,
 } from "@/lib/private-calendar/activity-kinds";
+import { plural } from "@/lib/format/plural";
 
 export type PrivateCalendarSource = "attendance" | "correction" | "day_record" | "double_visit" | "excuse" | "field_visit" | "holiday" | "interview" | "outstation" | "plan" | "vacation";
 export type PrivateCalendarSeverity = "danger" | "info" | "success" | "warning";
@@ -639,8 +640,8 @@ export function mapVacationRowToPrivateCalendarItem(
       : "Approved vacation appears on the employee private calendar and explains the covered attendance day.",
     description: nullableText(row.notes),
     detailLines: [
-      duration ? `Duration: ${duration} day(s)` : null,
-      paid && paid !== duration ? `Paid: ${paid} day(s)` : null,
+      duration ? `Duration: ${duration} ${plural(duration, "day")}` : null,
+      paid && paid !== duration ? `Paid: ${paid} ${plural(paid, "day")}` : null,
       row.payment_status ? `Payment: ${displayEnum(row.payment_status)}` : null,
     ].filter((value): value is string => Boolean(value)),
     employeeDepartmentName: null,

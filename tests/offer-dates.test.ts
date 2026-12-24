@@ -5,6 +5,7 @@ import {
   daysBetween,
   firstOfNextMonth,
   isIsoDate,
+  offerDayInWords,
   parseLetterDate,
   todayInCairo,
   toLetterDate,
@@ -101,4 +102,10 @@ export function runOfferDatesTests() {
   );
   assert.match(todayInCairo(), /^\d{4}-\d{2}-\d{2}$/, "today must come back in the format the picker accepts");
   assert.ok(isIsoDate(todayInCairo()), "today must be a date the rest of this module can read");
+
+  // A stored start day is letter text, and an older one was typed by hand: a screen shows a date one way and
+  // never turns words it cannot read into a dash.
+  assert.equal(offerDayInWords("01 October 2026"), "01 Oct 2026");
+  assert.equal(offerDayInWords("2026-10-01"), "01 Oct 2026");
+  assert.equal(offerDayInWords("As soon as possible"), "As soon as possible");
 }

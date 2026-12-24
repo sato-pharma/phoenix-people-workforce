@@ -529,7 +529,7 @@ function Header({
               {contextSource && <span>From {contextSource}</span>}
               {contextSource && contextMonth && <span>-</span>}
               {contextMonth && <span>{contextMonth}</span>}
-              <button onClick={onClearContext} className="ml-1 hover:text-slate-900">
+              <button aria-label="Clear this filter" title="Clear this filter" onClick={onClearContext} className="ml-1 hover:text-slate-900">
                 <XCircle className="h-3 w-3" />
               </button>
             </span>
@@ -543,7 +543,7 @@ function Header({
             className="flex items-center gap-2 rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 transition-colors hover:border-orange-200 hover:bg-orange-50/60 hover:text-orange-700"
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            Reset Filters
+            Clear filters
           </button>
         )}
       </div>
@@ -611,14 +611,14 @@ function FilterBar({
       {/* Period pills — horizontally scrollable on mobile */}
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <span className="text-phx-sm font-bold uppercase tracking-widest text-slate-400">Period</span>
+          <span className="text-phx-sm font-bold uppercase tracking-widest text-slate-500">Period</span>
           {!allPeriodsSelected && (
             <button
               type="button"
               onClick={() => onPeriodsChange([])}
               className="text-phx-sm font-bold uppercase tracking-wide text-orange-600 hover:text-orange-700"
             >
-              All Periods
+              All periods
             </button>
           )}
         </div>
@@ -647,7 +647,7 @@ function FilterBar({
       <div className="grid gap-3 sm:grid-cols-3">
         {/* Comparison */}
         <div>
-          <label className="mb-1 block text-phx-sm font-bold uppercase tracking-widest text-slate-400">Compare</label>
+          <label className="mb-1 block text-phx-sm font-bold uppercase tracking-widest text-slate-500">Compare</label>
           <div className="relative">
             <SearchableSelect
               value={comparisonPeriod}
@@ -664,7 +664,7 @@ function FilterBar({
 
         {/* Family */}
         <div>
-          <label className="mb-1 block text-phx-sm font-bold uppercase tracking-widest text-slate-400">Family</label>
+          <label className="mb-1 block text-phx-sm font-bold uppercase tracking-widest text-slate-500">Family</label>
           <div className="relative">
             <SearchableSelect
               value={selectedFamily}
@@ -687,7 +687,7 @@ function FilterBar({
             className="flex h-10 w-full items-center justify-center gap-2 rounded border border-slate-200 bg-white text-sm font-bold text-slate-700 transition-colors hover:border-orange-300 hover:bg-orange-50"
           >
             <Filter className="h-3.5 w-3.5" />
-            More Filters
+            More filters
           </button>
         </div>
       </div>
@@ -695,7 +695,7 @@ function FilterBar({
       {/* Expanded product chips */}
       {showMoreFilters && (
         <div className="border-t border-slate-100 pt-3">
-          <span className="mb-2 block text-phx-sm font-bold uppercase tracking-widest text-slate-400">Products</span>
+          <span className="mb-2 block text-phx-sm font-bold uppercase tracking-widest text-slate-500">Products</span>
           <div className="flex flex-wrap gap-1.5">
             {availableProducts.map((product) => (
               <button
@@ -729,7 +729,7 @@ function FilterBar({
               className="flex items-center gap-1 rounded border border-orange-200 bg-orange-50/60 px-2 py-0.5 text-phx-xs font-semibold text-orange-700"
             >
               {formatPeriodLabel(period)}
-              <button onClick={() => onPeriodsChange(selectedPeriods.filter((p) => p !== period))} type="button" className="hover:text-orange-900">
+              <button aria-label="Remove this month" title="Remove this month" onClick={() => onPeriodsChange(selectedPeriods.filter((p) => p !== period))} type="button" className="hover:text-orange-900">
                 <X className="h-3 w-3" />
               </button>
             </div>
@@ -740,7 +740,7 @@ function FilterBar({
               className="flex items-center gap-1 rounded border border-orange-200 bg-orange-50/60 px-2 py-0.5 text-phx-xs font-semibold text-orange-700"
             >
               {product}
-              <button onClick={() => onProductsChange(selectedProducts.filter((p) => p !== product))} type="button" className="hover:text-orange-900">
+              <button aria-label="Remove this product" title="Remove this product" onClick={() => onProductsChange(selectedProducts.filter((p) => p !== product))} type="button" className="hover:text-orange-900">
                 <X className="h-3 w-3" />
               </button>
             </div>
@@ -815,7 +815,7 @@ function KPICards({
           style={{ animationDelay: `${index * 60}ms` }}
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="text-phx-sm font-bold uppercase tracking-widest text-slate-400">{card.title}</p>
+            <p className="text-phx-sm font-bold uppercase tracking-widest text-slate-500">{card.title}</p>
             {card.delta !== null && (
               <span
                 className={`inline-flex items-center gap-0.5 text-phx-sm font-bold ${
@@ -853,7 +853,7 @@ function TrendTooltip({
 
   return (
     <div className="min-w-48 rounded border border-slate-200 bg-white p-3 shadow-lg">
-      <p className="text-phx-sm font-bold uppercase tracking-widest text-slate-400">{row.label}</p>
+      <p className="text-phx-sm font-bold uppercase tracking-widest text-slate-500">{row.label}</p>
       <div className="mt-2 space-y-1.5 text-xs">
         <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 font-medium text-slate-600">
@@ -923,17 +923,17 @@ const TrendChart = memo(function TrendChart({
         </div>
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="rounded border border-slate-100 bg-slate-50 px-2 py-1.5 sm:px-3">
-            <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-400">Sales</p>
+            <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-500">Sales</p>
             <p className="mt-0.5 text-xs font-black text-slate-900 sm:text-sm">{formatCompactCurrency(totalSales)}</p>
           </div>
           <div className="rounded border border-slate-100 bg-slate-50 px-2 py-1.5 sm:px-3">
-            <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-400">Ach.</p>
+            <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-500">Ach.</p>
             <p className="mt-0.5 text-xs font-black sm:text-sm" style={{ color: achievementColor(blendedAchievement / 100) }}>
               {blendedAchievement.toFixed(1)}%
             </p>
           </div>
           <div className="rounded border border-slate-100 bg-slate-50 px-2 py-1.5 sm:px-3">
-            <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-400">Best</p>
+            <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-500">Best</p>
             <p className="mt-0.5 text-xs font-black text-slate-900 sm:text-sm">{best ? best.label : "-"}</p>
           </div>
         </div>
@@ -967,7 +967,7 @@ const TrendChart = memo(function TrendChart({
                   />
                   <YAxis
                     axisLine={false}
-                    tick={{ fill: "#94a3b8", fontSize: 10, fontWeight: 600 }}
+                    tick={{ fill: "#64748B", fontSize: 10, fontWeight: 600 }}
                     tickFormatter={(value) => formatCompactCurrency(Number(value)).replace("EGP ", "")}
                     tickLine={false}
                     width={44}
@@ -986,7 +986,7 @@ const TrendChart = memo(function TrendChart({
                   <Tooltip content={<TrendTooltip />} cursor={{ fill: "rgba(15,23,42,0.03)" }} />
                   <ReferenceLine
                     ifOverflow="extendDomain"
-                    label={{ value: "100%", fill: "#10b981", fontSize: 9, fontWeight: 700, position: "insideTopRight" }}
+                    label={{ value: "100%", fill: "#10b981", fontSize: 10, fontWeight: 700, position: "insideTopRight" }}
                     stroke="#10b981"
                     strokeDasharray="4 4"
                     y={100}
@@ -1030,14 +1030,14 @@ const TrendChart = memo(function TrendChart({
         {/* Sidebar stats */}
         <div className="grid grid-cols-2 gap-2 xl:grid-cols-1 xl:gap-3">
           <div className="rounded border border-slate-100 bg-slate-50 p-3">
-            <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-400">Latest</p>
+            <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-500">Latest</p>
             <p className="mt-1 text-sm font-black text-slate-900">{latest ? latest.label : "-"}</p>
             <p className="text-xs font-semibold text-slate-500">
               {latest ? `${latest.achievement.toFixed(1)}%` : "-"}
             </p>
           </div>
           <div className="rounded border border-slate-100 bg-slate-50 p-3">
-            <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-400">Gap</p>
+            <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-500">Gap</p>
             <p className={`mt-1 text-sm font-black ${totalSales - totalTarget >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
               {formatCompactCurrency(totalSales - totalTarget)}
             </p>
@@ -1180,7 +1180,7 @@ const ProductTable = memo(function ProductTable({
             <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 rtl:left-auto rtl:right-3" />
             <input
               type="text"
-              placeholder="Search products..."
+              placeholder="Search products"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               className={cn(phxFieldClassName, "pl-9 rtl:pl-3 rtl:pr-9")}
@@ -1195,7 +1195,7 @@ const ProductTable = memo(function ProductTable({
           <div className="p-3">
             {/* Mobile sort control */}
             <div className="mb-3 flex items-center gap-2">
-              <span className="text-phx-sm font-bold uppercase tracking-widest text-slate-400">Sort by</span>
+              <span className="text-phx-sm font-bold uppercase tracking-widest text-slate-500">Sort by</span>
               <SearchableSelect
                 value={sortConfig.key}
                 onChange={(e) => onSort(e.target.value)}
@@ -1257,15 +1257,15 @@ const ProductTable = memo(function ProductTable({
                     {/* Compact metrics row */}
                     <div className="mt-2 grid grid-cols-3 gap-1 text-center">
                       <div>
-                        <p className="text-phx-xs font-bold uppercase text-slate-400">Sales</p>
+                        <p className="text-phx-xs font-bold uppercase text-slate-500">Sales</p>
                         <p className="text-phx-xs font-black text-slate-900">{formatCompactCurrency(product.sales)}</p>
                       </div>
                       <div>
-                        <p className="text-phx-xs font-bold uppercase text-slate-400">Target</p>
+                        <p className="text-phx-xs font-bold uppercase text-slate-500">Target</p>
                         <p className="text-phx-xs font-semibold text-slate-500">{formatCompactCurrency(product.target)}</p>
                       </div>
                       <div>
-                        <p className="text-phx-xs font-bold uppercase text-slate-400">Mix</p>
+                        <p className="text-phx-xs font-bold uppercase text-slate-500">Mix</p>
                         <p className="text-phx-xs font-semibold text-slate-600">{contribution}%</p>
                       </div>
                     </div>
@@ -1495,18 +1495,18 @@ function ProductMixChart({
         <div>
           <div className="flex items-center gap-2">
             <Layers className="h-4 w-4 text-sky-500" />
-            <p className="text-phx-sm font-bold uppercase tracking-widest text-sky-600">Product mix</p>
+            <p className="text-phx-sm font-bold uppercase tracking-widest text-sky-700">Product mix</p>
           </div>
           <h2 className="mt-1 text-base font-black text-slate-900 sm:text-lg">Revenue concentration</h2>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded border border-slate-100 bg-slate-50 px-2.5 py-1.5">
-            <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-400">Leader</p>
+            <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-500">Leader</p>
             <p className="mt-0.5 text-xs font-bold text-slate-900">{leading?.name ?? "-"}</p>
           </div>
           <div className="rounded border border-slate-100 bg-slate-50 px-2.5 py-1.5">
-            <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-400">Top 3</p>
-            <p className="mt-0.5 text-xs font-bold text-sky-600">{concentration.toFixed(1)}%</p>
+            <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-500">Top 3</p>
+            <p className="mt-0.5 text-xs font-bold text-sky-700">{concentration.toFixed(1)}%</p>
           </div>
         </div>
       </div>
@@ -1545,7 +1545,7 @@ function ProductMixChart({
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-[1]">
                 <div className="rounded border border-slate-100 bg-white/95 px-3 py-2 text-center shadow-sm">
                   <p className="text-lg font-black text-slate-900">{formatCompactCurrency(total).replace("EGP ", "")}</p>
-                  <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-400">EGP total</p>
+                  <p className="text-phx-xs font-bold uppercase tracking-widest text-slate-500">EGP total</p>
                 </div>
               </div>
             </div>

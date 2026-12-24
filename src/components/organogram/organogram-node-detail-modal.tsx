@@ -60,7 +60,7 @@ function initials(name: string | null | undefined) {
 }
 
 function formatHireDate(value: string | null | undefined) {
-  return formatDateOnly(value, "en", { day: "2-digit", month: "short", year: "numeric" });
+  return formatDateOnly(value, "en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 function SectionGrid({ section }: { section: OrganogramDetailSection }) {
@@ -371,7 +371,7 @@ export function OrganogramNodeDetailModal({ row, onClose, canAddEmployee = false
                 <SectionGrid key={section.title} section={section} />
               ))}
               {!detail.canViewSensitive ? (
-                <p className="flex items-center gap-1.5 border-t border-slate-100 pt-3 text-phx-xs font-medium text-slate-400">
+                <p className="flex items-center gap-1.5 border-t border-slate-100 pt-3 text-phx-xs font-medium text-slate-500">
                   <Lock className="h-3 w-3" />
                   Compensation and personal details are limited to HR, Finance, and executive roles.
                 </p>

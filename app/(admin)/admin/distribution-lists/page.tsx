@@ -70,7 +70,7 @@ export default async function DistributionListsPage() {
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm font-semibold text-amber-900">
             Distribution lists are not readable yet: {loadError}
             <span className="mt-1 block font-normal">
-              If this deploy landed before its migration, the tables appear once the migration is applied.
+              If this page was updated a moment ago, the lists appear within a few minutes.
             </span>
           </div>
         ) : (

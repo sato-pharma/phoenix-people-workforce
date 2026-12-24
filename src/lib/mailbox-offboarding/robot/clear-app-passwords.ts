@@ -1,6 +1,18 @@
 /**
  * Clearing a leaver's app passwords — closing the half-revoked hole.
  *
+ * 🔴 NO ROBOT CAN FINISH THIS STEP. NEVER WRITE ITS DRIVER, AND NEVER OFFER IT TO THE OWNER (24 Dec 2026).
+ * It needs a sign-in AS the leaver, and the first sign-in after a reset is the "Set up your mailbox
+ * password" page, where continuing IS the acceptance of Yahoo's Terms of Service. Only a person may give
+ * that (docs/mailbox-robot-calibration.md, "The setup page is Yahoo's Terms of Service"). The controls
+ * below are real and the gates are right, but nothing may drive them. It was offered to the owner once from
+ * the paragraphs below, and had to be taken back.
+ *
+ * WHAT ENDS A CONNECTED PHONE INSTEAD: deleting the mailbox, or a person signing in and removing the app
+ * passwords by hand. Turbify's help pages offer no suspend, and say outright that changing a password "does
+ * not invalidate previously created app passwords". So the owner is told which mailboxes to delete 7 days
+ * after the reset: src/lib/turbify/mailboxes-due-for-deletion.ts.
+ *
  * ─────────────────────────────────────────────────────────────────────────────────────────────────
  * THE HOLE. A Turbify app password SURVIVES a password change. So resetting a leaver's password
  * blocks webmail and any NEW device, and changes nothing about the phone and the Outlook already
@@ -13,9 +25,9 @@
  * clears app passwords — that was confirmed against the live console on 2026-09-24 and it is still
  * true. App passwords live in the MAILBOX OWNER's own account security pages, which an admin cannot
  * reach. The conclusion drawn at the time was that the robot therefore could not clear them and that
- * only `deleteMailbox` could close the door.
+ * only deleting the mailbox could close the door.
  *
- * 🔴 WHAT CHANGED IS THAT THE ROBOT NO LONGER HAS TO BE AN ADMIN — IT CAN BECOME THE USER. The joiner
+ * WHAT SEEMED TO CHANGE IT, before the terms page was read: the robot can sign in AS the user. The joiner
  * robot already signs in AS a mailbox and is built to reach `Manage App Passwords` and mint one
  * (`APP_PASSWORD_PAGE` — 🔴 NOT proven: as of 2026-10-03 no run has ever got past the mailbox
  * sign-in, so nothing in Phoenix has stood on that page). The same page lists the existing ones.
@@ -52,9 +64,9 @@ import { randomInt } from "node:crypto";
  * and nothing outstanding. Each control is its attribute-only path from that reading
  * (docs/mailbox-robot-calibration.md, "Calibrated from the live rehearsal").
  *
- * 🔴 WHAT THIS DOES NOT SWITCH ON. It lifts the refusal and nothing more: `runAppPasswordClear` still
- * needs a live console driver and a caller, and neither exists yet. A leaver's app passwords are
- * cleared by hand until they do, and the register's "App passwords live" list is what tracks them.
+ * 🔴 WHAT THIS DOES NOT SWITCH ON. It lifts the refusal and nothing more: `runAppPasswordClear` has no
+ * live console driver and no caller, and may not be given one (the top of this file). A leaver's app
+ * passwords are cleared by hand, and the register's "App passwords live" list is what tracks them.
  */
 export const APP_PASSWORD_CLEAR_CALIBRATED = true;
 

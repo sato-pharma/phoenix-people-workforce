@@ -101,11 +101,11 @@ function MetricTile({
 
   return (
     <div className="min-h-32 border border-slate-200 bg-white px-4 py-4 text-center">
-      <div className="text-[9px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500">
+      <div className="text-[10px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500">
         {label}
       </div>
       <p className={`mt-4 text-3xl font-black leading-none tabular-nums ${toneClass}`}>{value}</p>
-      <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{sub}</p>
+      <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">{sub}</p>
     </div>
   );
 }
@@ -282,8 +282,8 @@ export function RetentionWorkspace({
         <div className="mt-5 flex items-start gap-3 border border-amber-200 bg-amber-50 px-4 py-3">
           <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <p className="text-[11px] font-semibold leading-relaxed text-amber-900">
-            The retention tables have not reached this environment yet, so nothing is shown below.
-            This is not an empty register — it is a database that has not been migrated.
+            This register is not ready yet, so nothing is shown below. No conversation is missing;
+            the system administrator has to finish setting it up.
           </p>
         </div>
       ) : null}
@@ -660,7 +660,7 @@ export function RetentionWorkspace({
       {conversations.length === 0 ? (
         <p className="mt-5 border border-slate-200 bg-white px-4 py-8 text-center text-[12px] font-semibold text-slate-500">
           {data?.schemaReady === false
-            ? "Nothing to show until the migration reaches this environment."
+            ? "Nothing to show yet. This page fills once this part of the system is switched on."
             : "No conversations match this filter."}
         </p>
       ) : null}
@@ -707,7 +707,7 @@ export function RetentionWorkspace({
                     <p className="break-words text-[13px] font-black text-slate-900">
                       {conversation.employeeName}
                     </p>
-                    <p className="break-words text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                    <p className="break-words text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
                       {conversation.jobTitle ?? "—"}
                     </p>
                   </td>
@@ -749,7 +749,7 @@ export function RetentionWorkspace({
                         </span>
                       ))}
                       {conversation.themes.length === 0 ? (
-                        <span className="text-[11px] font-semibold text-slate-400">None</span>
+                        <span className="text-[11px] font-semibold text-slate-500">None</span>
                       ) : null}
                     </div>
                   </td>
@@ -825,7 +825,7 @@ function ConversationCard({
           <p className="text-[14px] font-black leading-tight text-slate-900">
             {conversation.employeeName}
           </p>
-          <p className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+          <p className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
             {conversation.jobTitle ?? "—"}
           </p>
         </div>

@@ -37,6 +37,8 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { askConfirm } from "@/components/ui/ask";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 
 
 type WorkflowRegistryManagerProps = {
@@ -165,12 +167,7 @@ function textToList(value: string) {
 }
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-  }).format(new Date(value));
+  return cairoDayMonthTime12h(value);
 }
 
 function displayStatusLabel(statuses: WorkflowRegistryStatus[], key: string) {
@@ -466,7 +463,7 @@ export function WorkflowRegistryManager({
 
   async function deleteModule() {
     if (!editingKey || !canManage) return;
-    const confirmed = window.confirm(`Delete workflow "${editingKey}" from Workflow Control?`);
+    const confirmed = await askConfirm(`Delete workflow "${editingKey}" from Workflow Control?`, { title: "Delete workflow", confirmLabel: "Delete", tone: "danger" });
     if (!confirmed) return;
 
     setIsDeleting(true);
@@ -684,6 +681,8 @@ export function WorkflowRegistryManager({
                     </label>
                   </div>
                   <Button
+                    aria-label="Remove this status"
+                    title="Remove this status"
                     className="h-9 w-9 rounded-md p-0"
                     disabled={!canManage || form.statuses.length <= 1}
                     onClick={() => removeStatus(index)}
@@ -851,6 +850,8 @@ export function WorkflowRegistryManager({
                   </div>
 
                   <Button
+                    aria-label="Remove this action"
+                    title="Remove this action"
                     className="h-9 w-9 rounded-md p-0"
                     disabled={!canManage}
                     onClick={() => removeAction(index)}

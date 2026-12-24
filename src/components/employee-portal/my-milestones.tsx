@@ -11,6 +11,7 @@ import { milestoneShareCaption } from "@/lib/share/social-share";
 import type { MyMilestoneEntry } from "@/lib/milestones/service";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type Props = {
   entries: MyMilestoneEntry[];
@@ -283,7 +284,7 @@ export function MyMilestones({ entries, photoUrl }: Props) {
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error || "The card could not be produced. Please try again.");
+        throw new Error(replyMessage(payload, "The card could not be produced. Please try again."));
       }
       const disposition = response.headers.get("Content-Disposition") ?? "";
       const match = /filename="([^"]+)"/.exec(disposition);

@@ -28,6 +28,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { normalizeCeoClosing, resolveCeoSignature } from "./identity";
 import { renderCeoEmail } from "./render";
+import { plural } from "@/lib/format/plural";
 
 /**
  * The CEO Email Composer's server half: its own templates, its own send log, and a letter that goes
@@ -563,7 +564,7 @@ async function recordCeoEmailSend(input: {
       templateKey: draft.templateKey,
       typedEmails: draft.emails,
     },
-    summary: `Sent a CEO letter "${draft.subject}" to ${result.recipientCount} recipient(s) in ${result.emailCount} email(s)`,
+    summary: `Sent a CEO letter "${draft.subject}" to ${result.recipientCount} ${plural(result.recipientCount, "recipient")} in ${result.emailCount} ${plural(result.emailCount, "email")}`,
   });
 }
 

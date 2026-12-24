@@ -1048,7 +1048,7 @@ function MetricCard({
   const iconStyles = {
     green: "text-emerald-600",
     amber: "text-amber-600",
-    blue: "text-sky-600",
+    blue: "text-sky-700",
     red: "text-rose-600",
   };
 
@@ -1423,7 +1423,7 @@ function PharmacyLicensePanel({
           <Paperclip className="h-3.5 w-3.5" />
           Choose file
         </Button>
-        <span className="text-phx-xs font-medium text-slate-400">JPEG, PNG or PDF · up to 5 MB</span>
+        <span className="text-phx-xs font-medium text-slate-500">JPEG, PNG or PDF · up to 5 MB</span>
       </div>
       {license ? (
         <div className="mt-2 rounded-none border border-emerald-200 bg-emerald-50 px-3 py-2">
@@ -1930,7 +1930,7 @@ function LiveCameraModal({
     setIsStarting(true);
     setCameraReady(false);
     setPendingPhoto(null);
-    setMessage("Waiting for camera permission...");
+    setMessage("Waiting for camera permission…");
     try {
       streamRef.current?.getTracks().forEach((track) => track.stop());
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -2118,7 +2118,7 @@ function LiveCameraModal({
                   onClick={confirmPhoto}
                   type="button"
                 >
-                  Confirm Photo
+                  Confirm photo
                 </Button>
               </>
             ) : (
@@ -2130,7 +2130,7 @@ function LiveCameraModal({
                   type="button"
                 >
                   {isStarting ? <LoadingSpinner /> : <Camera className="h-3.5 w-3.5" />}
-                  {cameraReady ? "Restart" : "Start Camera"}
+                  {cameraReady ? "Restart" : "Start camera"}
                 </Button>
                 <Button
                   className={`${CAPTURE_BUTTON_SIZE} gap-1.5 rounded-none bg-orange-500 px-3 text-phx-sm font-bold text-white hover:bg-orange-600`}
@@ -3886,7 +3886,7 @@ export function MarketingValidationWorkspace() {
                           type="button"
                         >
                           <Plus className="h-3.5 w-3.5" />
-                          Add Venue
+                          Add venue
                         </Button>
                       </div>
                       {customer.crmAreaSeatId && !customer.existingCustomerId && (customer.crmCustomerId || customer.notOnCrmList) ? (
@@ -4177,7 +4177,7 @@ export function MarketingValidationWorkspace() {
                                                   ? "text-emerald-700"
                                                   : suggestion.proximity === "same_governorate"
                                                     ? "text-slate-600"
-                                                    : "text-slate-400"
+                                                    : "text-slate-500"
                                               }`}
                                             >
                                               {proximityLabel(suggestion.proximity)}
@@ -4367,7 +4367,7 @@ export function MarketingValidationWorkspace() {
                 type="button"
               >
                 <Plus className="h-4 w-4" />
-                Add Another Customer
+                Add another customer
               </Button>
 
               {duplicateCustomerName ? (
@@ -4395,7 +4395,7 @@ export function MarketingValidationWorkspace() {
                   type="submit"
                 >
                   {isSaving ? <LoadingSpinner className="text-white" /> : <Save className="h-3.5 w-3.5" />}
-                  Save Validation
+                  Save validation
                 </Button>
               </div>
             </div>
@@ -4423,7 +4423,7 @@ export function MarketingValidationWorkspace() {
                   is about the CODE. Same split the save-path message already makes. */}
               {hasGovernorateHold(pendingGroups.flatMap((group) => group.rows))
                 ? "Saved, but not yet usable in marketing requests. Check the distributor code is the right one for that shop, then ask a Super Admin or the CEO to release it."
-                : "Saved, but not yet usable in marketing requests. Blocked By says what is missing. Tap Capture Evidence to add it."}
+                : "Saved, but not yet usable in marketing requests. Blocked By says what is missing. Tap Capture evidence to add it."}
             </p>
           </div>
 
@@ -4474,8 +4474,8 @@ export function MarketingValidationWorkspace() {
                             type="button"
                           >
                             {pendingNeedsOnlySave(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))
-                              ? <><ShieldCheck className="h-3.5 w-3.5" />Open and Save</>
-                              : <><Camera className="h-3.5 w-3.5" />Capture Evidence</>}
+                              ? <><ShieldCheck className="h-3.5 w-3.5" />Open and save</>
+                              : <><Camera className="h-3.5 w-3.5" />Capture evidence</>}
                           </button>
                         ) : null}
                       </div>
@@ -4545,11 +4545,11 @@ export function MarketingValidationWorkspace() {
                                   type="button"
                                 >
                                   {pendingNeedsOnlySave(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))
-                                    ? <><ShieldCheck className="h-3.5 w-3.5" />Open and Save</>
-                                    : <><Camera className="h-3.5 w-3.5" />Capture Evidence</>}
+                                    ? <><ShieldCheck className="h-3.5 w-3.5" />Open and save</>
+                                    : <><Camera className="h-3.5 w-3.5" />Capture evidence</>}
                                 </button>
                               ) : (
-                                <span className="text-phx-sm font-medium text-slate-400">Awaiting release</span>
+                                <span className="text-phx-sm font-medium text-slate-500">Awaiting release</span>
                               )}
                             </td>
                           </tr>

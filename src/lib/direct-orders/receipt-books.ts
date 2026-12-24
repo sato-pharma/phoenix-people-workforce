@@ -66,6 +66,7 @@ import type { CreateSystemNotificationInput } from "@/lib/notifications/system";
 import { logError, logWarning } from "@/lib/observability/log";
 import { resolveLineId } from "@/lib/direct-orders/campaign-link";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The delivery-receipt books — reads and writes. Every decision is in receipt-rules.ts.
@@ -958,7 +959,7 @@ export async function recordDirectOrderWarehouseExit(
   const previousDate = previous ? String(previous.exit_date).slice(0, 10) : null;
   const due = receiptDueDates(exitDate);
   if (previousDate === exitDate) {
-    return { message: `The warehouse exit is already recorded as ${exitDate}. Original 1 is due by ${due.custodyDue} and Original 2 by ${due.deliveryDue}.` };
+    return { message: `The warehouse exit is already recorded as ${cairoDate(exitDate)}. Original 1 is due by ${cairoDate(due.custodyDue)} and Original 2 by ${cairoDate(due.deliveryDue)}.` };
   }
   const actor = hrIdForStorage(access.hrId) ?? access.loginId ?? "system";
   const now = new Date().toISOString();
@@ -984,7 +985,7 @@ export async function recordDirectOrderWarehouseExit(
     { exitDate, previousDate, custodyDue: due.custodyDue, deliveryDue: due.deliveryDue },
   );
   return {
-    message: `Warehouse exit recorded as ${exitDate}. Original 1 is due by ${due.custodyDue} and Original 2 by ${due.deliveryDue}.`,
+    message: `Warehouse exit recorded as ${cairoDate(exitDate)}. Original 1 is due by ${cairoDate(due.custodyDue)} and Original 2 by ${cairoDate(due.deliveryDue)}.`,
   };
 }
 

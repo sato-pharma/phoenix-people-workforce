@@ -691,7 +691,7 @@ export function FieldTable({
             </span>
           ) : (
             <>
-              <span className="font-semibold text-phx-accent">
+              <span className="font-semibold text-phx-accent-press">
                 {rewritten} rule{rewritten === 1 ? "" : "s"} rewritten
               </span>
               {added.length > 0 ? (
@@ -846,7 +846,7 @@ export function FieldTable({
                     </p>
                   )}
                   {saved !== null && !editing ? (
-                    <p className="text-phx-2xs font-semibold text-phx-accent">
+                    <p className="text-phx-2xs font-semibold text-phx-accent-press">
                       Set by you for everyone
                     </p>
                   ) : null}

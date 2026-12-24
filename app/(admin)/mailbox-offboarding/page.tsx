@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 function mailboxPageError(error: unknown) {
   if (isMailboxOffboardingSchemaMissing(error)) {
-    return "The mailbox offboarding register is not ready. Run the Supabase migration for mailbox_offboarding_tasks.";
+    return "This page is not set up yet. Tell the system administrator.";
   }
   return mailboxOffboardingErrorMessage(error);
 }

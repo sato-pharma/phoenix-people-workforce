@@ -3,6 +3,7 @@ import type { SalaryValidationRow } from "@/lib/payroll/salary-import";
 
 import { calendarDaysInMonth } from "./proration.ts";
 import type { CopilotFlag, CopilotPeriod, PriorRecordSnapshot, ProposedAction } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 /**
  * The recommendation engine — the "AI" the CEO actually feels.
@@ -87,10 +88,10 @@ export function recommendResolution(input: {
         kind: "prorate",
         hrId,
         workedDays,
-        reason: `${unpaidLeaveDays} unpaid leave day(s) — prorate to ${workedDays} worked days`,
+        reason: `${unpaidLeaveDays} unpaid leave ${plural(unpaidLeaveDays, "day")} — prorate to ${workedDays} worked days`,
       },
       actionLabel: "Prorate",
-      why: `${unpaidLeaveDays} unpaid leave day(s) this month. Recommended: prorate to ${workedDays} of ${calendarDays} days (Base-only day rate). Accept to apply.`,
+      why: `${unpaidLeaveDays} unpaid leave ${plural(unpaidLeaveDays, "day")} this month. Recommended: prorate to ${workedDays} of ${calendarDays} days (Base-only day rate). Accept to apply.`,
       confidence: "high",
     };
   }

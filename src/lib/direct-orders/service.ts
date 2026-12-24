@@ -253,6 +253,8 @@ import {
   isDirectOrderSuperAdmin,
 } from "@/lib/direct-orders/super-admin-decision";
 import { assertSuperAdminDecisionStands } from "@/lib/phoenix-crm/server/super-admin-approval";
+import { cairoDate } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
 
 const NOTIFY_CHANNELS: SystemNotificationChannel[] = ["in_app", "email", "telegram"];
 const CHAIN_DEPTH_CAP = 6;
@@ -1402,11 +1404,11 @@ export async function createDirectOrderPharmacy(
   // That is a decision waiting to be made, not a gap waiting to be filled.
   const reviewReason =
     contestedCodeClaims.length > 0
-      ? `${contestedCodeClaims.length} code(s) are claimed by another pharmacy and the submitter says this is a different one`
+      ? `${contestedCodeClaims.length} ${plural(contestedCodeClaims.length, "code")} ${contestedCodeClaims.length === 1 ? "is" : "are"} claimed by another pharmacy and the submitter says this is a different one`
       : claimablePairs.size === 0
         ? "no distributor or customer code was given"
         : unresolved.length > 0
-          ? `${unresolved.length} customer code(s) are not in the distributor's own list`
+          ? `${unresolved.length} customer ${plural(unresolved.length, "code")} ${unresolved.length === 1 ? "is" : "are"} not in the distributor's own list`
           : "the venue was typed in by hand rather than picked from Phoenix";
 
   await writeRequiredAuditLog({
@@ -1827,9 +1829,9 @@ export async function rejectDirectOrderPharmacy(
     },
     summary:
       `Direct-order pharmacy ${String((before as { phoenix_pharmacy_code?: string }).phoenix_pharmacy_code ?? "")} ` +
-      `rejected as FALSE by ${access.hrId ?? "unknown"} — ${reason}. ${affected.length} order(s) refused with it.` +
+      `rejected as FALSE by ${access.hrId ?? "unknown"} — ${reason}. ${affected.length} ${plural(affected.length, "order")} refused with it.` +
       (approvedKept.length > 0
-        ? ` ${approvedKept.length} APPROVED order(s) worth ${approvedValueKept.toFixed(2)} EGP were NOT refused ` +
+        ? ` ${approvedKept.length} APPROVED ${plural(approvedKept.length, "order")} worth ${approvedValueKept.toFixed(2)} EGP were NOT refused ` +
           "and are still standing — approved money is reversed by a person, never by rejecting the venue."
         : ""),
   });
@@ -2071,7 +2073,7 @@ async function moveHeldDirectOrdersIntoChain(
   // still held, or a rep would be told their pharmacy is confirmed while their order sits frozen.
   if (failures.length > 0) {
     throw new Error(
-      `${failures.length} of ${requests.length} held order(s) could not be revived and remain held: ` +
+      `${failures.length} of ${requests.length} held ${plural(requests.length, "order")} could not be revived and remain held: ` +
         failures.map((f) => f.requestId).join(", "),
     );
   }
@@ -2221,7 +2223,7 @@ export async function keepDirectOrderHeld(
     entityType: "direct_order_request",
     entityId: `pharmacy:${input.pharmacyId}`,
     newValues: { holdReleaseGround: "kept_held", reason, ordersHeld: requests.length },
-    summary: `${requests.length} held order(s) deliberately kept held by a System Admin. Reason: ${reason}`,
+    summary: `${requests.length} held ${plural(requests.length, "order")} deliberately kept held by a System Admin. Reason: ${reason}`,
   });
   return { pharmacyId: input.pharmacyId, ordersHeld: requests.length };
 }
@@ -5380,7 +5382,7 @@ export async function rebuildDirectOrderApprovalChain(
   );
   if (decided.length > 0) {
     badRequest(
-      `This chain already has ${decided.length} decided step(s); rebuilding would erase a real approval. ` +
+      `This chain already has ${decided.length} decided ${plural(decided.length, "step")}; rebuilding would erase a real approval. ` +
         "Return the request to the requester and have them resubmit instead.",
     );
   }
@@ -8296,14 +8298,14 @@ export async function recordDirectOrderCollection(
       ? {
           summary: `Direct order payment of ${addedPayment} EGP recorded by ${actorKey}; ${rpcArgs.p_paid_amount} EGP collected in total.`,
           eventType: "collection_recorded",
-          message: `Payment of ${addedPayment} EGP received on ${rpcArgs.p_payment_date}; ${rpcArgs.p_paid_amount} EGP collected in total — paid in full.`,
-          messageOutstanding: `Payment of ${addedPayment} EGP received on ${rpcArgs.p_payment_date}; ${rpcArgs.p_paid_amount} EGP collected in total, {remaining} EGP still outstanding.`,
+          message: `Payment of ${addedPayment} EGP received on ${cairoDate(rpcArgs.p_payment_date)}; ${rpcArgs.p_paid_amount} EGP collected in total — paid in full.`,
+          messageOutstanding: `Payment of ${addedPayment} EGP received on ${cairoDate(rpcArgs.p_payment_date)}; ${rpcArgs.p_paid_amount} EGP collected in total, {remaining} EGP still outstanding.`,
         }
       : {
           summary: `Direct order collection of ${rpcArgs.p_paid_amount} EGP recorded by ${actorKey}.`,
           eventType: "collection_recorded",
-          message: `Collected ${rpcArgs.p_paid_amount} EGP on ${rpcArgs.p_payment_date} — paid in full.`,
-          messageOutstanding: `Collected ${rpcArgs.p_paid_amount} EGP on ${rpcArgs.p_payment_date}; {remaining} EGP still outstanding.`,
+          message: `Collected ${rpcArgs.p_paid_amount} EGP on ${cairoDate(rpcArgs.p_payment_date)} — paid in full.`,
+          messageOutstanding: `Collected ${rpcArgs.p_paid_amount} EGP on ${cairoDate(rpcArgs.p_payment_date)}; {remaining} EGP still outstanding.`,
         };
 
   // ONE locked write (F-MKT-005), WITH ITS RECORDS (REC-038 close-out, 19 Nov 2026; owner: "fix the direct-order

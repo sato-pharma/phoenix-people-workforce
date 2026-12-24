@@ -22,6 +22,7 @@ import type {
   MarketingRoiViewSales,
   RoiFilterState,
 } from "@/lib/marketing-requests/roi-report-types";
+import { plural } from "@/lib/format/plural";
 
 const STATUS_LABELS: Record<string, string> = {
   draft: "Draft",
@@ -200,7 +201,7 @@ export async function buildMarketingRoiReportWorkbook(input: {
       { label: "Value share", numFmt: PCT_FMT, right: true, width: 11 },
     ],
     rows: detail.products.map((p) => [p.requestCode, p.productCode, p.productName, p.line ?? "—", p.factoryPrice, p.forecastQty, p.expectedValue, p.valueShare]),
-    note: `${detail.products.length} product line(s).`,
+    note: `${detail.products.length} product ${plural(detail.products.length, "line")}.`,
   });
 
   // ── Target Pharmacies ─────────────────────────────────────────────────────
@@ -215,7 +216,7 @@ export async function buildMarketingRoiReportWorkbook(input: {
       { label: "Tracking status", width: 18 },
     ],
     rows: detail.pharmacies.map((p) => [p.requestCode, p.pharmacyName, p.customerCode, p.distributorCode ?? "—", p.trackingStatus ?? "—"]),
-    note: `${detail.pharmacies.length} target pharmacy code(s).`,
+    note: `${detail.pharmacies.length} target pharmacy ${plural(detail.pharmacies.length, "code")}.`,
   });
 
   // ── Approvals ─────────────────────────────────────────────────────────────
@@ -235,7 +236,7 @@ export async function buildMarketingRoiReportWorkbook(input: {
       { label: "Note", width: 40 },
     ],
     rows: detail.approvals.map((a) => [a.requestCode, a.sequence, a.stepName, a.assignedRole, a.assignedHrId ?? "—", a.status, a.decisionByHrId ?? "—", a.decisionAt ?? "—", a.isCc ? "Yes" : "No", a.decisionNote ?? ""]),
-    note: `${detail.approvals.length} approval step(s).`,
+    note: `${detail.approvals.length} approval ${plural(detail.approvals.length, "step")}.`,
   });
 
   // ── Matched Sales (all requests) ─────────────────────────────────────────────
@@ -263,7 +264,7 @@ export async function buildMarketingRoiReportWorkbook(input: {
       ],
       rows: matchedSales.map((r) => [r.requestCode, r.invoicePeriod, r.distributorName, r.productName, r.customerCode, r.customerName ?? "—", r.regionName ?? "—", r.qty, r.value]),
       totals: ["TOTAL", null, null, null, null, null, null, totalUnits, totalValue],
-      note: `${matchedSales.length} matched line(s) across ${countOf(requestCount, "request")}.`,
+      note: `${matchedSales.length} matched ${plural(matchedSales.length, "line")} across ${countOf(requestCount, "request")}.`,
     });
   }
 
@@ -316,7 +317,7 @@ export async function buildMarketingRoiViewSalesWorkbook(input: {
     ],
     rows: data.rows.map((r) => [r.invoicePeriod, r.distributorName, r.productName, r.customerCode, r.customerName ?? "—", r.regionName ?? "—", r.qty, r.value]),
     totals: ["TOTAL", null, null, null, null, null, data.totals.units, data.totals.value],
-    note: `${data.rows.length} matched row(s).`,
+    note: `${data.rows.length} matched ${plural(data.rows.length, "row")}.`,
   });
 
   const byProductSheet = workbook.addWorksheet(sanitizeSheetName("By Product"));

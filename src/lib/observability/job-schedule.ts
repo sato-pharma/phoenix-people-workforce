@@ -173,6 +173,9 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // by hand. A minute no other job holds. Must match scripts/cronjob-sync.mjs exactly, in the SAME sitting.
   // NO watchingSince: a new declaration.
   { slug: "phoenix-marketing-pharmacy-code-sync", kind: "cron", schedule: "47 2 * * *", graceSeconds: 2 * HOUR },
+  // 03:17 Cairo, every night, on the worker (owner, 24 Dec 2026: the pharmacy register). A minute no other job holds.
+  // NO watchingSince: a new declaration.
+  { slug: "phoenix-pharmacy-register", kind: "cron", schedule: "17 3 * * *", graceSeconds: 2 * HOUR },
   // 10:57 Cairo, every day (owner, 2026-11-03: the nightly code backup, read from Drive). Under the period.
   { slug: "phoenix-code-backup-verify", kind: "cron", schedule: "57 10 * * *", graceSeconds: 2 * HOUR },
   // The same 10:57 call (integration audit, 13 Nov 2026): /api/cron/code-backup-verify reads the database

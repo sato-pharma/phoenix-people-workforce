@@ -13,6 +13,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // The editor edits an in-memory copy of the resolved contract. Only column indices and the header-row
 // number are editable; sheet role / file slot / field set / field semantics / the PS matrix blocks are
@@ -83,7 +84,7 @@ export function WeeklyDistributorColumnEditor({ initialContracts }: { initialCon
       }
       const res = await fetch("/api/sales/database-mapping/weekly-profile/preview", { method: "POST", body: fd });
       const payload = (await res.json()) as { success?: boolean; error?: string; columns?: { sheetRole: string; field: string; observedHeader: string; status: "filled" | "empty" }[]; missingFiles?: string[]; missingSheets?: string[] };
-      if (!payload.success) { setPreviewError(payload.error ?? "Preview failed."); return; }
+      if (!payload.success) { setPreviewError(replyMessage(payload, "Preview failed.")); return; }
       const map: Record<string, { observedHeader: string; status: "filled" | "empty" }> = {};
       for (const c of payload.columns ?? []) map[`${c.sheetRole}|${c.field}`] = { observedHeader: c.observedHeader, status: c.status };
       setPreview(map);
@@ -130,7 +131,7 @@ export function WeeklyDistributorColumnEditor({ initialContracts }: { initialCon
       const profile = { distributorCode: draft.code, distributorName: draft.name, splitFiles: draft.splitFiles, sheets: draft.sheets };
       const res = await fetch("/api/sales/database-mapping/weekly-profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "save", profile }) });
       const payload = (await res.json()) as { success?: boolean; message?: string; error?: string };
-      if (!payload.success) { setError(payload.error ?? "Save failed."); return; }
+      if (!payload.success) { setError(replyMessage(payload, "Save failed.")); return; }
       setMsg(payload.message ?? "Saved.");
       await refetch();
       setSelected(draft.code);
@@ -144,7 +145,7 @@ export function WeeklyDistributorColumnEditor({ initialContracts }: { initialCon
     try {
       const res = await fetch("/api/sales/database-mapping/weekly-profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reset", distributorCode: draft.code }) });
       const payload = (await res.json()) as { success?: boolean; message?: string; error?: string };
-      if (!payload.success) { setError(payload.error ?? "Reset failed."); return; }
+      if (!payload.success) { setError(replyMessage(payload, "Reset failed.")); return; }
       setMsg(payload.message ?? "Reset to built-in.");
       await refetch();
       const fresh = (await (await fetch("/api/sales/database-mapping/weekly-profile")).json()) as { contracts?: EditableContract[] };
@@ -157,7 +158,7 @@ export function WeeklyDistributorColumnEditor({ initialContracts }: { initialCon
   return (
     <div className="space-y-5">
       <AdminPageHero
-        description="Adjust which spreadsheet column the weekly importer reads for each field — for example when a distributor moves a column. Saving changes how files are actually imported (and the pre-upload verification), with no code deploy. Only column numbers and the header row are editable; the sheet layout and the Overseas (PS) branch/location blocks are fixed in code."
+        description="Adjust which spreadsheet column the weekly import reads for each field — for example when a distributor moves a column. Saving changes how files are really imported, and how they are checked before the upload. Only the column numbers and the header row can be changed; the sheet layout and the Overseas (PS) branch and location blocks are fixed."
         eyebrow="Weekly Sales · Column mapping"
         icon={<Save className="h-4 w-4" />}
         title="Weekly Distributor Column Editor"
@@ -179,7 +180,7 @@ export function WeeklyDistributorColumnEditor({ initialContracts }: { initialCon
 
         <AdminCallout tone="neutral">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>Column numbers are 1-based (column A = 1, B = 2, …). A change here applies to the next upload — there is no need to re-deploy. To undo, use <strong>Reset to built-in</strong>.</span>
+          <span>Columns are numbered from 1 (column A = 1, B = 2, …). A change here applies to the next upload. To undo, use <strong>Reset to built-in</strong>.</span>
         </AdminCallout>
 
         {draft ? (
@@ -232,7 +233,7 @@ export function WeeklyDistributorColumnEditor({ initialContracts }: { initialCon
         {msg ? <AdminCallout tone="success"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /><span>{msg}</span></AdminCallout> : null}
 
         <div className="flex flex-wrap items-center gap-3">
-          <button className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-phx-accent px-5 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:bg-phx-line-strong" disabled={busy !== null || !draft} onClick={() => void save()} type="button">
+          <button className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-orange-600 px-5 text-sm font-black text-white transition hover:bg-orange-700 disabled:bg-phx-line-strong" disabled={busy !== null || !draft} onClick={() => void save()} type="button">
             {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             Save mapping
           </button>
@@ -288,7 +289,7 @@ function SheetEditor({
               <div className="break-words text-phx-sm text-phx-ink-faint">{field.expectedHeaderHint || field.field}{field.role === "key" ? " · required" : field.role === "value" ? " · measure" : ""}</div>
               {obs ? (
                 obs.status === "empty"
-                  ? <div className="mt-0.5 break-words text-phx-sm font-bold text-amber-700">⚠ column {field.columnIndex} is blank in your file</div>
+                  ? <div className="mt-0.5 break-words text-phx-sm font-bold text-amber-700">Column {field.columnIndex} is blank in your file</div>
                   : <div className="mt-0.5 break-words text-phx-sm font-semibold text-emerald-700" title={obs.observedHeader}>your file: &ldquo;{obs.observedHeader}&rdquo;</div>
               ) : null}
             </div>

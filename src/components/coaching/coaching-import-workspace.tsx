@@ -16,7 +16,9 @@ import type {
   CoachingImportCommitResult,
   CoachingImportPreview,
 } from "@/lib/coaching/import";
+import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type ApiResponse<T> = {
   data?: T;
@@ -167,7 +169,7 @@ export function CoachingImportWorkspace() {
           <AdminSectionHeader
             action={
               <button
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-phx-accent px-5 py-2.5 text-sm font-black text-white shadow-[0_18px_42px_rgba(249,115,22,0.22)] transition hover:bg-phx-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-orange-600 px-5 py-2.5 text-sm font-black text-white shadow-[0_18px_42px_rgba(249,115,22,0.22)] transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={busy !== "idle" || totals.matched + totals.archived === 0 || Boolean(result)}
                 onClick={() => void runCommit()}
                 type="button"
@@ -192,7 +194,7 @@ export function CoachingImportWorkspace() {
                 className={cn(
                   "rounded-full border px-4 py-1.5 text-xs font-black transition",
                   tab === key
-                    ? "border-phx-accent bg-phx-accent text-white"
+                    ? "border-orange-600 bg-orange-600 text-white"
                     : "border-phx-line bg-white text-phx-ink-2 hover:border-phx-accent-line",
                 )}
                 key={key}
@@ -231,7 +233,7 @@ function PreviewTable({ rows, tab }: { rows: CoachingImportClassifiedRow[]; tab:
           : row.issues.join("; ");
   const dateCell = (row: CoachingImportClassifiedRow) => (
     <>
-      {row.coachingDate ?? <span className="text-rose-600">{row.coachingDateRaw || "missing"}</span>}
+      {row.coachingDate ? cairoDate(row.coachingDate) : <span className="text-rose-600">{row.coachingDateRaw || "missing"}</span>}
       {row.dateCorrected ? (
         <span className="ml-1.5 inline-flex items-center bg-phx-accent-soft px-1.5 py-0.5 text-phx-2xs font-bold text-phx-accent-press" title={`Auto-adjusted from ${row.coachingDateRaw} (day/month swapped to day-first)`}>
           adjusted
@@ -320,19 +322,19 @@ function CommitSummary({ result }: { result: CoachingImportCommitResult }) {
         {result.duplicates.length > 0 ? (
           <AdminCallout tone="neutral">
             <FileSpreadsheet className="mt-0.5 h-4 w-4 shrink-0" />
-            <span><strong>{result.duplicates.length}</strong> row(s) skipped as duplicates (already present).</span>
+            <span><strong>{result.duplicates.length}</strong> {plural(result.duplicates.length, "row")} skipped as duplicates (already present).</span>
           </AdminCallout>
         ) : null}
         {result.skipped.length > 0 ? (
           <AdminCallout tone="neutral">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span><strong>{result.skipped.length}</strong> row(s) need fixing in the sheet and were not imported.</span>
+            <span><strong>{result.skipped.length}</strong> {plural(result.skipped.length, "row needs", "rows need")} fixing in the sheet and were not imported.</span>
           </AdminCallout>
         ) : null}
         {result.errors.length > 0 ? (
           <AdminCallout tone="danger">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span><strong>{result.errors.length}</strong> row(s) failed: {result.errors.map((e) => `#${e.rowNumber} ${e.error}`).join(" · ")}</span>
+            <span><strong>{result.errors.length}</strong> {plural(result.errors.length, "row")} failed: {result.errors.map((e) => `#${e.rowNumber} ${e.error}`).join(" · ")}</span>
           </AdminCallout>
         ) : null}
       </div>

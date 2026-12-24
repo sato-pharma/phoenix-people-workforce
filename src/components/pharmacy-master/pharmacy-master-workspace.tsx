@@ -4,7 +4,10 @@ import * as React from "react";
 import { AlertTriangle, MapPin, Search } from "lucide-react";
 
 import { LoadingSpinner } from "@/components/ui/loading-state";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { WorkspaceErrorBoundary } from "@/components/ui/workspace-error-boundary";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import {
   PHARMACY_MATCH_CONFIDENCE_LABEL,
   PHARMACY_MATCH_REASON_LABEL,
@@ -44,7 +47,7 @@ function MemberCard({ member }: { member: PharmacyMatchMember }) {
   const geo = [member.areaName, member.regionName, member.governorateName].filter(Boolean).join(" · ");
   return (
     <div className="min-w-0 flex-1 rounded-[6px] border border-phx-line bg-phx-paper p-3">
-      <p className="truncate text-phx-md font-black text-phx-ink" title={member.displayName}>{member.displayName}</p>
+      <p className="min-w-0 break-words text-left text-phx-md font-black text-phx-ink" dir="auto">{member.displayName}</p>
       <p className="mt-1 font-mono text-phx-xs font-bold text-phx-ink-soft">{member.pharmacyCode}</p>
       <div className="mt-2 space-y-1 text-phx-xs font-semibold text-phx-ink-2">
         <p>Distributor: <span className="text-phx-ink">{member.distributorName}</span></p>
@@ -92,6 +95,13 @@ async function fetchJson<T>(url: string): Promise<{ data: T | null; error: strin
     return { data: null, error: "Request failed." };
   }
 }
+
+/** Pairs on one page: all of them at once was a page 62,000 pixels tall. */
+const PAGE_SIZE = 50;
+
+/** The same two pharmacies can be paired through two distributor links, so the pair alone is no key. */
+const candidateKey = (group: PharmacyMatchCandidateGroup) =>
+  [group.groupKey, ...group.members.map((member) => `${member.distributorId}:${member.distributorPharmacyCode}`)].join("|");
 
 export function PharmacyMasterWorkspace() {
   const [data, setData] = React.useState<CandidatesResponse | null>(null);
@@ -143,6 +153,8 @@ export function PharmacyMasterWorkspace() {
       return true;
     });
   }, [data, search, confidenceFilter, distributorFilter, highConfidenceOnly, showAmbiguous]);
+
+  const [paged, markTop] = usePagedList(filteredGroups, PAGE_SIZE);
 
   const counts = React.useMemo(() => {
     const all = data?.candidates ?? [];
@@ -209,7 +221,7 @@ export function PharmacyMasterWorkspace() {
                     type="text"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Pharmacy name or code…"
+                    placeholder="Pharmacy name or code"
                     className={cn(phxFieldClassName, "pl-7")}
                   />
                 </span>
@@ -225,18 +237,19 @@ export function PharmacyMasterWorkspace() {
             </section>
 
             {/* Candidate list */}
-            <section className="space-y-2">
+            <section className="scroll-mt-28 space-y-2" ref={markTop}>
               {filteredGroups.length === 0 ? (
                 <div className="rounded-[6px] border border-phx-line bg-white px-4 py-8 text-center text-phx-md font-medium text-phx-ink-soft shadow-sm">
                   No candidates match these filters.
                 </div>
               ) : (
-                filteredGroups.map((group) => <CandidateCard key={group.groupKey} group={group} />)
+                paged.rows.map((group) => <CandidateCard group={group} key={candidateKey(group)} />)
               )}
             </section>
+            <PaginationControls {...paged.controls} />
             <p className="text-phx-2xs font-medium text-phx-ink-faint">
               Read-only, suggestion-only report — nothing on this page merges, creates, or changes any pharmacy record.
-              Generated {data.generatedAtIso}.
+              Read {cairoDateTime(data.generatedAtIso)}, Cairo time.
             </p>
           </>
         ) : null}

@@ -10,6 +10,7 @@ import type { HeaderGrid } from "@/lib/sales/normalizer/profile-grid";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 type CustomerRow = {
@@ -141,7 +142,7 @@ export function DatabaseValidationTab({
         const json = await res.json();
         if (cancelled) return;
         if (json.success) setCustomers(json.data as CustomerRow[]);
-        else { setCustError(json.error ?? "Failed to load customers."); setCustomers([]); }
+        else { setCustError(replyMessage(json, "Failed to load customers.")); setCustomers([]); }
       } catch (e) {
         if (!cancelled) { setCustError(readFailureMessage(e, "Failed to load customers.")); setCustomers([]); }
       } finally {
@@ -179,7 +180,7 @@ export function DatabaseValidationTab({
         setImportMsg(json.message ?? "Import complete.");
         setRefreshTick((tick) => tick + 1);
       } else {
-        setCustError(json.error ?? "Import failed.");
+        setCustError(replyMessage(json, "Import failed."));
       }
     } catch (e) {
       setCustError(saveFailureMessage(e, "Import failed."));
@@ -252,7 +253,7 @@ export function DatabaseValidationTab({
             {headerRows.map((r) => (
               <div className="border border-phx-line bg-white p-3" key={r.distributorCode}>
                 <p className="break-words text-sm font-bold text-[#0B0B0B]">{r.distributorName}</p>
-                <p className="break-words text-phx-sm font-semibold text-slate-400">{distrubLabel} {r.cells.distrub ?? r.distributorCode}</p>
+                <p className="break-words text-phx-sm font-semibold text-slate-500">{distrubLabel} {r.cells.distrub ?? r.distributorCode}</p>
                 <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
                   {headerGroups.map((g) => (
                     <div className="min-w-0" key={g.title}>
@@ -378,12 +379,12 @@ export function DatabaseValidationTab({
                 })}
               </div>
               <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
-                <span>{customers.length.toLocaleString()} customer{customers.length === 1 ? "" : "s"}</span>
+                <span>{customers.length.toLocaleString("en-US")} customer{customers.length === 1 ? "" : "s"}</span>
                 {pages > 1 ? (
                   <div className="flex items-center gap-2">
-                    <button className="border border-phx-line px-2 py-1 font-semibold disabled:opacity-40" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))} type="button">Prev</button>
+                    <button className="min-h-9 border border-phx-line px-3 py-1 font-semibold disabled:opacity-40" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))} type="button">Previous</button>
                     <span>Page {page + 1} / {pages}</span>
-                    <button className="border border-phx-line px-2 py-1 font-semibold disabled:opacity-40" disabled={page >= pages - 1} onClick={() => setPage((p) => Math.min(pages - 1, p + 1))} type="button">Next</button>
+                    <button className="min-h-9 border border-phx-line px-3 py-1 font-semibold disabled:opacity-40" disabled={page >= pages - 1} onClick={() => setPage((p) => Math.min(pages - 1, p + 1))} type="button">Next</button>
                   </div>
                 ) : null}
               </div>

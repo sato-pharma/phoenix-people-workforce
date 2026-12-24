@@ -120,6 +120,7 @@ import type {
   ReviewDataset,
   Slice,
 } from "./types";
+import { plural } from "@/lib/format/plural";
 
 export type ReviewLine = "pedia" | "cns" | "anti";
 
@@ -1435,7 +1436,7 @@ export function buildCoverage(input: {
       unattributedRows: input.unplaced.outstationRows,
       unattributedNote:
         input.unplaced.outstationRows > 0
-          ? `${input.unplaced.outstationRows} claim(s) could not be placed on a district. They are in the company total and in no district's.`
+          ? `${input.unplaced.outstationRows} ${plural(input.unplaced.outstationRows, "claim")} could not be placed on a district. They are in the company total and in no district's.`
           : null,
     }),
     buildSourceCoverage({
@@ -1449,7 +1450,7 @@ export function buildCoverage(input: {
       unattributedRows: input.visits.unattributableRows,
       unattributedNote:
         input.visits.unattributableRows > 0
-          ? `${input.visits.unattributableRows} visit row(s) carry no HR id at all, so they reach no rep, area or district. They are counted here and in no territory total.`
+          ? `${input.visits.unattributableRows} visit ${plural(input.visits.unattributableRows, "row")} ${input.visits.unattributableRows === 1 ? "carries" : "carry"} no HR id at all, so they reach no rep, area or district. They are counted here and in no territory total.`
           : null,
     }),
     buildSourceCoverage({

@@ -58,7 +58,7 @@ export function AttendancePolicyCard({ explainer }: { explainer: AttendancePolic
             <Fingerprint className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <p className="text-phx-2xs font-black uppercase tracking-[0.18em] text-slate-400">
+            <p className="text-phx-2xs font-black uppercase tracking-[0.18em] text-slate-500">
               How your attendance is judged
             </p>
             <h2 className="mt-0.5 text-base font-black tracking-tight text-slate-900">{explainer.title}</h2>
@@ -103,15 +103,15 @@ export function AttendancePolicyCard({ explainer }: { explainer: AttendancePolic
             </div>
             <dl className="mt-2.5 grid grid-cols-3 gap-2 text-center">
               <div className="min-w-0">
-                <dt className="text-phx-3xs font-black uppercase tracking-[0.12em] text-slate-400">Late</dt>
+                <dt className="text-phx-3xs font-black uppercase tracking-[0.12em] text-slate-500">Late</dt>
                 <dd className="mt-0.5 text-xs font-semibold text-slate-700">{row.late}</dd>
               </div>
               <div className="min-w-0">
-                <dt className="text-phx-3xs font-black uppercase tracking-[0.12em] text-slate-400">Short</dt>
+                <dt className="text-phx-3xs font-black uppercase tracking-[0.12em] text-slate-500">Short</dt>
                 <dd className="mt-0.5 text-xs font-semibold text-slate-700">{row.short}</dd>
               </div>
               <div className="min-w-0">
-                <dt className="text-phx-3xs font-black uppercase tracking-[0.12em] text-slate-400">Deduction</dt>
+                <dt className="text-phx-3xs font-black uppercase tracking-[0.12em] text-slate-500">Deduction</dt>
                 <dd className="mt-0.5 text-xs">
                   <DeductionText note={row.deductionNote} value={row.deduction} />
                 </dd>

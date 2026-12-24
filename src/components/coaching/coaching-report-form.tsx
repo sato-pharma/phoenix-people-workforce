@@ -45,7 +45,9 @@ import {
   phxFieldClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { humanizeCode } from "@/lib/format/code-label";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 type CoachingEmployeeOption = {
@@ -166,10 +168,10 @@ function completeScorePayload(
 async function parseApiResponse<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => ({})) as ApiResponse<T>;
   if (!response.ok) {
-    throw new Error(payload.message || payload.error || "Coaching request failed.");
+    throw new Error(replyMessage(payload, "Coaching request failed."));
   }
   if (!payload.data) {
-    throw new Error("Coaching API returned no data.");
+    throw new Error("The report came back empty. Try again.");
   }
   return payload.data;
 }
@@ -192,7 +194,7 @@ function DetailPill({ label, value }: { label: string; value: React.ReactNode })
   return (
     <div className={cn(adminInsetPanelClassName, "px-3 py-2.5")}>
       <p className="text-phx-2xs font-black uppercase tracking-[0.15em] text-phx-ink-faint">{label}</p>
-      <p className="mt-1 truncate text-sm font-bold text-phx-ink">{value || "-"}</p>
+      <p className="mt-1 min-w-0 break-words text-sm font-bold text-phx-ink">{value || "-"}</p>
     </div>
   );
 }
@@ -375,7 +377,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
       <div className="space-y-6">
         <Card className={`${adminPanelClassName} overflow-hidden p-0`}>
           <AdminSectionHeader
-            description="Coach identity is locked to the active session. Medical Rep selection uses HR_ID as the submitted value."
+            description="Coach identity is locked to the active session. Medical Rep selection uses HR ID as the submitted value."
             title="Coaching Context"
           />
           <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-2">
@@ -402,7 +404,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
                   onChange={(event) => setSelectedHrId(event.target.value)}
                   value={selectedHrId}
                 >
-                  <option value="">Select Medical Rep by HR_ID...</option>
+                  <option value="">Select Medical Rep by HR_ID…</option>
                   {employees.map((employee) => (
                     <option key={employee.hrId} value={employee.hrId}>
                       {formatEmployeeDisplayName(employee.fullName)} - {employee.hrId}
@@ -456,7 +458,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
               <div className={`${adminSoftPanelClassName} overflow-hidden`} key={group.category}>
                 <div className="flex flex-col gap-2 border-b border-phx-line bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="text-phx-2xs font-black uppercase tracking-[0.18em] text-phx-accent">
+                    <p className="text-phx-2xs font-black uppercase tracking-[0.18em] text-phx-accent-press">
                       {categoryLetters[group.category]}) Parameter
                     </p>
                     <h3 className="mt-1 text-base font-black tracking-[-0.02em] text-phx-ink">{group.label}</h3>
@@ -483,7 +485,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
                                 className={cn(
                                   "h-10 w-full border text-sm font-black transition lg:w-10",
                                   selected
-                                    ? "border-phx-accent bg-phx-accent text-white shadow-[0_10px_20px_rgba(249,115,22,0.22)]"
+                                    ? "border-orange-600 bg-orange-600 text-white shadow-[0_10px_20px_rgba(249,115,22,0.22)]"
                                     : "border-phx-line bg-white text-phx-ink-2 hover:border-phx-accent-line hover:bg-phx-accent-soft",
                                 )}
                                 key={rating}
@@ -638,7 +640,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
               <div className={`${adminInsetPanelClassName} p-4`}>
                 <p className="text-phx-2xs font-black uppercase tracking-[0.16em] text-phx-ink-soft">Latest Result</p>
                 <p className="mt-1 text-sm font-black text-phx-ink">{result.report.report_number}</p>
-                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-phx-accent">{result.report.status.replace(/_/g, " ")}</p>
+                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-phx-accent-press">{humanizeCode(result.report.status)}</p>
               </div>
             ) : null}
 
@@ -647,7 +649,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
               left={
                 <button className={phxButtonGhostClassName} disabled={isBusy} onClick={handleSaveDraft} type="button">
                   {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  Save Draft
+                  Save draft
                 </button>
               }
               right={

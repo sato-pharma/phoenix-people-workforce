@@ -12,6 +12,7 @@ import {
 } from "@/lib/share/social-share";
 import type { RepRankStanding } from "@/lib/employee-portal/rep-rank";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 /**
  * ONE STRIP: where he ranks, and the buttons that take it with him.
@@ -108,7 +109,7 @@ export function RepHonourStrip({ standing }: { standing: RepRankStanding | null 
     if (!response.ok) {
       // The route answers its refusals in plain words — show HIS sentence, never a status code.
       const body = (await response.json().catch(() => null)) as { error?: string } | null;
-      throw new Error(body?.error ?? "Your card could not be rendered.");
+      throw new Error(replyMessage(body, "Your card could not be rendered."));
     }
     return response.blob();
   }, []);

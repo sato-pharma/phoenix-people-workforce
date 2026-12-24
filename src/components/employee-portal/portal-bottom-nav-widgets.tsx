@@ -254,7 +254,7 @@ export function PortalBottomNavQuickActions({
       <button
         aria-expanded={open}
         aria-label="Start something"
-        className={`fixed right-3 z-[45] flex h-12 w-12 items-center justify-center bg-[#F05A1A] text-white shadow-[0_10px_26px_rgba(240,90,26,0.45)] transition-[scale,rotate,opacity] duration-200 ease-out active:scale-95 motion-reduce:transition-none lg:hidden [body:has([data-portal-action-bar])_&]:hidden ${
+        className={`fixed right-3 z-[45] flex h-12 w-12 items-center justify-center bg-[#F05A1A] text-white shadow-[0_6px_16px_rgba(15,23,42,0.24)] transition-[scale,rotate,opacity] duration-200 ease-out active:scale-95 motion-reduce:transition-none lg:hidden [body:has([data-portal-action-bar])_&]:hidden ${
           open ? "rotate-45" : ""
         } ${
           // It goes away with the bar it sits above — but never while its own sheet is open, which

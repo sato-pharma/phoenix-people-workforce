@@ -94,6 +94,7 @@ import { candidateStatusLabel } from "@/lib/recruitment/candidate-status";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { ilikeAnyFilter } from "@/lib/supabase/search-filter";
 import { containsArabicLetter } from "@/lib/text/arabic-fold";
+import { plural } from "@/lib/format/plural";
 
 /**
  * The shortest query that runs at all.
@@ -434,6 +435,6 @@ export async function recordCvLookupSearch(input: {
       resultCount: input.resultCount,
       truncated: input.truncated,
     },
-    summary: `CV Lookup ${input.mode === "meaning" ? "meaning " : ""}search "${input.query}" returned ${input.resultCount} candidate(s)`,
+    summary: `CV Lookup ${input.mode === "meaning" ? "meaning " : ""}search "${input.query}" returned ${input.resultCount} ${plural(input.resultCount, "candidate")}`,
   });
 }

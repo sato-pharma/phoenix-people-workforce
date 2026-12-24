@@ -68,7 +68,11 @@ import type { MappingReferences } from "@/lib/sales/normalizer/service";
 import { cn } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 
 type Props = {
@@ -184,7 +188,7 @@ function TotalsGrid({ result }: { result: DistributorSalesValidationResult }) {
       <Metric label="Rows Read" value={formatNumber(result.rowCount)} />
       <Metric label="Importable Rows" tone={result.failedRows > 0 ? "warn" : "good"} value={formatNumber(result.importableRows)} />
       <Metric label="Failed Rows" tone={result.failedRows > 0 ? "bad" : "good"} value={formatNumber(result.failedRows)} />
-      <Metric label="Period" value={result.period ?? "Multiple / Missing"} />
+      <Metric label="Period" value={result.period ? periodShortLabel(result.period) : "Several, or missing"} />
       <Metric label="Total Qty" value={numberWithDecimals(result.totals.totalQty)} />
       <Metric label="Total B. Qty" value={numberWithDecimals(result.totals.totalBonusQty)} />
       <Metric label="Total Value" value={formatCurrency(result.totals.totalValue)} />
@@ -446,7 +450,7 @@ function SummaryTable({
             value={table.query}
             onChange={table.setQuery}
             onClear={table.clearQuery}
-            placeholder="Filter rows..."
+            placeholder="Filter rows"
             size="sm"
           />
         </div>
@@ -493,7 +497,7 @@ function SummaryTable({
         </div>
         {table.rows.length === 0 ? (
           <p className="px-3 py-6 text-center text-sm text-phx-ink-faint">
-            {table.isFiltered ? "No rows match the filter." : "No data."}
+            {table.isFiltered ? "No rows match the filter." : "No rows yet."}
           </p>
         ) : (
           <div className="divide-y divide-phx-line">
@@ -519,7 +523,7 @@ function SummaryTable({
             {hiddenCount > 0 && (
               <div className="px-3 py-3 text-center">
                 <button
-                  className="text-sm font-semibold text-phx-accent hover:underline"
+                  className="text-sm font-semibold text-phx-accent-press hover:underline"
                   onClick={() => setShowAll(true)}
                   type="button"
                 >
@@ -557,7 +561,7 @@ function SummaryTable({
               {table.rows.length === 0 ? (
                 <tr>
                   <td className="px-4 py-6 text-center text-sm text-phx-ink-faint" colSpan={columns.length}>
-                    {table.isFiltered ? "No rows match the filter." : "No data."}
+                    {table.isFiltered ? "No rows match the filter." : "No rows yet."}
                   </td>
                 </tr>
               ) : (
@@ -581,7 +585,7 @@ function SummaryTable({
                     <tr>
                       <td className="px-4 py-3 text-center" colSpan={columns.length}>
                         <button
-                          className="text-sm font-semibold text-phx-accent hover:underline"
+                          className="text-sm font-semibold text-phx-accent-press hover:underline"
                           onClick={() => setShowAll(true)}
                           type="button"
                         >
@@ -751,14 +755,14 @@ function UploadedSheetsTable({
                       className={cn(
                         "h-7 rounded-full border px-2.5 text-xs font-bold transition",
                         active
-                          ? "border-phx-accent bg-phx-accent text-white"
+                          ? "border-orange-600 bg-orange-600 text-white"
                           : "border-phx-line bg-white text-phx-ink hover:border-phx-accent",
                       )}
                       key={period}
                       onClick={() => togglePeriod(period)}
                       type="button"
                     >
-                      {period}
+                      {periodShortLabel(period)}
                     </button>
                   );
                 })}
@@ -822,16 +826,16 @@ function UploadedSheetsTable({
                             <p className="break-words font-semibold text-phx-ink">{batch.fileName}</p>
                             <p className="mt-1 break-words text-xs text-phx-ink-soft">{batch.uploadedBy}</p>
                             <p className="mt-1 break-words text-xs text-phx-ink-soft lg:hidden">
-                              {batch.distributorName} · {batch.period ?? "—"}
+                              {batch.distributorName} · {batch.period ? periodShortLabel(batch.period) : "—"}
                             </p>
                             <p className="mt-0.5 text-xs tabular-nums text-phx-ink-soft lg:hidden">
                               {formatNumber(batch.rowCount)} rows · {numberWithDecimals(batch.totalQty)} qty
                               {" · "}{numberWithDecimals(batch.totalBonusQty)} bonus
                             </p>
-                            <p className="mt-0.5 text-xs text-phx-ink-soft lg:hidden">{new Date(batch.createdAt).toLocaleString()}</p>
+                            <p className="mt-0.5 text-xs text-phx-ink-soft lg:hidden">{cairoDateTime(batch.createdAt)}</p>
                           </td>
                           <td className="hidden break-words px-4 py-3 align-top lg:table-cell">{batch.distributorName}</td>
-                          <td className="hidden px-4 py-3 align-top lg:table-cell">{batch.period ?? "—"}</td>
+                          <td className="hidden px-4 py-3 align-top lg:table-cell">{batch.period ? periodShortLabel(batch.period) : "—"}</td>
                           <td className="px-4 py-3 align-top">
                             <Badge variant={batch.status === "validated" ? "success" : "danger"}>
                               {humanizeCode(batch.status)}
@@ -843,7 +847,7 @@ function UploadedSheetsTable({
                             <span className="block text-xs text-phx-ink-soft">bonus {numberWithDecimals(batch.totalBonusQty)}</span>
                           </td>
                           <td className="break-words px-4 py-3 align-top tabular-nums">{formatCurrency(batch.totalValue)}</td>
-                          <td className="hidden break-words px-4 py-3 align-top lg:table-cell">{new Date(batch.createdAt).toLocaleString()}</td>
+                          <td className="hidden break-words px-4 py-3 align-top lg:table-cell">{cairoDateTime(batch.createdAt)}</td>
                           <td className="px-4 py-3 align-top">
                             <Button
                               className="gap-1"
@@ -913,7 +917,7 @@ function SourceOfSalesDashboardPanel({
               {dashboard.availablePeriods.length === 0 ? (
                 <option value="">No validated month</option>
               ) : dashboard.availablePeriods.map((period) => (
-                <option key={period} value={period}>{period}</option>
+                <option key={period} value={period}>{periodShortLabel(period)}</option>
               ))}
             </SearchableSelect>
             <Button className="gap-2" disabled={refreshing} onClick={onRefresh} variant="secondary">
@@ -927,7 +931,7 @@ function SourceOfSalesDashboardPanel({
       >
         <div className="space-y-5 p-4 md:p-5">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Metric label="Period" value={dashboard.period ?? "No validated data"} />
+            <Metric label="Period" value={dashboard.period ? periodShortLabel(dashboard.period) : "No validated data"} />
             <Metric label="Validated Sheets" value={formatNumber(dashboard.sheetCount)} />
             <Metric label="Total Qty" value={numberWithDecimals(dashboard.totals.totalQty)} />
             <Metric label="Total B. Qty" value={numberWithDecimals(dashboard.totals.totalBonusQty)} />
@@ -1012,7 +1016,7 @@ function UploadStatusPanel({
             {periodOptions.length === 0
               ? "No uploads yet"
               : `${validatedCount} of ${distributors.length} distributors validated`}
-            {selectedPeriod ? ` — ${selectedPeriod}` : ""}
+            {selectedPeriod ? ` — ${periodShortLabel(selectedPeriod)}` : ""}
           </p>
         </div>
         {periodOptions.length > 0 ? (
@@ -1042,14 +1046,14 @@ function UploadStatusPanel({
                   )}
                   key={d.code}
                   onClick={() => { if (!done) onSelectDistributor(d.code); }}
-                  title={done ? `${d.name} validated for ${selectedPeriod}` : `Click to select ${d.name} for upload`}
+                  title={done ? `${d.name} validated for ${periodShortLabel(selectedPeriod)}` : `Click to select ${d.name} for upload`}
                   type="button"
                 >
                   {done
                     ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
                     : <Clock className="h-4 w-4 shrink-0 text-phx-ink-faint" />}
                   <div className="min-w-0">
-                    <p className={cn("truncate text-xs font-black", done ? "text-emerald-800" : "text-phx-ink")}>{d.name}</p>
+                    <p className={cn("min-w-0 break-words text-xs font-black", done ? "text-emerald-800" : "text-phx-ink")}>{d.name}</p>
                     <p className={cn("text-phx-xs font-semibold", done ? "text-emerald-600" : "text-phx-ink-soft")}>{d.code} · {done ? "Validated ✓" : "Pending"}</p>
                   </div>
                 </button>
@@ -1130,7 +1134,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
       if (payload.success && payload.data) {
         setDashboard(payload.data);
       } else {
-        setActionMessage({ type: "error", text: payload.error ?? "Failed to refresh Source of Sales dashboard." });
+        setActionMessage({ type: "error", text: replyMessage(payload, "Failed to refresh Source of Sales dashboard.") });
       }
     } catch (caught) {
       setActionMessage({
@@ -1150,7 +1154,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
       if (payload.success) {
         setBatches(payload.data ?? []);
       } else {
-        setActionMessage({ type: "error", text: payload.error ?? "Failed to refresh uploaded sheets." });
+        setActionMessage({ type: "error", text: replyMessage(payload, "Failed to refresh uploaded sheets.") });
       }
     } catch (caught) {
       setActionMessage({
@@ -1164,7 +1168,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
 
   async function handleDeleteBatch(batchId: string) {
     const target = batches.find((batch) => batch.batchId === batchId);
-    if (!window.confirm(`Delete uploaded sheet${target ? ` "${target.fileName}"` : ""}?`)) return;
+    if (!(await askConfirm(`Delete uploaded sheet${target ? ` "${target.fileName}"` : ""}?`, { title: "Delete sheet", confirmLabel: "Delete", tone: "danger" }))) return;
 
     setDeleteLoadingId(batchId);
     setActionMessage(null);
@@ -1177,7 +1181,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
         if (result?.batchId === batchId) setResult(null);
         await reloadDashboard(dashboard?.period);
       } else {
-        setActionMessage({ type: "error", text: payload.error ?? "Delete failed." });
+        setActionMessage({ type: "error", text: replyMessage(payload, "Delete failed.") });
       }
     } catch (caught) {
       setActionMessage({ type: "error", text: saveFailureMessage(caught, "Delete failed.") });
@@ -1308,7 +1312,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
       setResult(data);
       setPendingStoragePath(storagePath);
       if (!payload.success && !data) {
-        setError(payload.error ?? "Preview failed.");
+        setError(replyMessage(payload, "Preview failed."));
       }
     } catch (caught) {
       setError(readFailureMessage(caught, "Preview failed."));
@@ -1365,7 +1369,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
         setActiveTab("dashboard");
       } else {
         if (data) setResult(data);
-        setError(payload.error ?? "Import failed.");
+        setError(replyMessage(payload, "Import failed."));
       }
     } catch (caught) {
       setError(saveFailureMessage(caught, "Import failed."));
@@ -1412,25 +1416,25 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
               </div>
             </div>
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <Link href="/sales">
-                <Button className="gap-2 rounded-xl bg-[#0B0B0B] font-black text-white shadow-[0_12px_26px_rgba(15,23,42,0.18)] transition hover:bg-phx-accent">
+              <Button asChild className="gap-2 rounded-xl bg-[#0B0B0B] font-black text-white shadow-[0_12px_26px_rgba(15,23,42,0.18)] transition hover:bg-phx-accent">
+                <Link href="/sales">
                   <Table2 className="h-4 w-4" />
                   Dashboard
-                </Button>
-              </Link>
-              <Link href="/sales/import?tab=approvals">
-                <Button className="gap-2" variant="secondary">
+                </Link>
+              </Button>
+              <Button asChild className="gap-2" variant="secondary">
+                <Link href="/sales/import?tab=approvals">
                   <Package className="h-4 w-4" />
                   Old Queue
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
           </div>
           <div className="relative mt-5 flex flex-wrap gap-2 border-t border-phx-line pt-4">
             <AdminInsightChip>Distributors: {formatNumber(distributors.length)}</AdminInsightChip>
             <AdminInsightChip>Uploaded sheets: {formatNumber(batches.length)}</AdminInsightChip>
             <AdminInsightChip>Products: {formatNumber(productsCount)}</AdminInsightChip>
-            <AdminInsightChip>Dashboard month: {dashboard?.period ?? "No validated data"}</AdminInsightChip>
+            <AdminInsightChip>Dashboard month: {dashboard?.period ? periodShortLabel(dashboard.period) : "No validated data"}</AdminInsightChip>
             {selectedDistributor ? <AdminInsightChip tone="orange">{selectedDistributor.name} / {selectedDistributor.code}</AdminInsightChip> : null}
             <AdminInsightChip tone="slate">New source tables</AdminInsightChip>
           </div>
@@ -1628,12 +1632,12 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
                       <span className="flex min-w-0 items-center gap-3">
                         <span className={cn(
                           "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border shadow-[0_8px_20px_rgba(249,115,22,0.10)]",
-                          selectedFile ? "border-emerald-200 bg-emerald-50 text-emerald-600" : "border-[#FED7AA] bg-phx-accent-soft text-phx-accent",
+                          selectedFile ? "border-emerald-200 bg-emerald-50 text-emerald-600" : "border-[#FED7AA] bg-phx-accent-soft text-phx-accent-press",
                         )}>
                           {selectedFile ? <CheckCircle2 className="h-5 w-5" /> : <FileSpreadsheet className="h-5 w-5" />}
                         </span>
                         <span className="min-w-0">
-                          <span className="block truncate text-sm font-semibold text-phx-ink">
+                          <span className="block min-w-0 break-words text-sm font-semibold text-phx-ink">
                             {selectedFile?.name ?? "Choose monthly distributor sheet"}
                           </span>
                           <span className="mt-1 block text-xs leading-5 text-phx-ink-soft">
@@ -1707,13 +1711,13 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
                   </p>
                 ) : (
                   <Button
-                    className="h-11 gap-2 bg-phx-accent font-black text-white shadow-[0_8px_20px_rgba(249,115,22,0.25)] transition hover:bg-phx-accent-hover"
+                    className="h-11 gap-2 bg-orange-600 font-black text-white shadow-[0_8px_20px_rgba(249,115,22,0.25)] transition hover:bg-orange-700"
                     disabled={isCommitting}
                     onClick={() => void handleConfirmImport()}
                     type="button"
                   >
                     {isCommitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
-                    Confirm &amp; Upload
+                    Confirm and upload
                   </Button>
                 )}
               </div>

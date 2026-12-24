@@ -9,6 +9,7 @@ import { removeSalesUploadObjects, resolveUploadedSpreadsheet } from "@/lib/sale
 import { commitMonthlyUploadFiles } from "@/lib/sales/sales-upload";
 import { spreadsheetTooLargeMessage, spreadsheetUploadLimitBytes, validateSpreadsheetFile, xlsxSpreadsheetValidation } from "@/lib/uploads/spreadsheets";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { plural } from "@/lib/format/plural";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
       // sending that person to Mapping Database was the wrong fix. Any unmapped places are still counted.
       const refused = result.refused;
       const unmapped = result.blockingRows - (refused?.count ?? 0);
-      const mapLine = unmapped > 0 ? `${unmapped} row(s) could not be imported — map them in Mapping Database, then re-upload.` : "";
+      const mapLine = unmapped > 0 ? `${unmapped} ${plural(unmapped, "row")} could not be imported — map them in Mapping Database, then re-upload.` : "";
       return NextResponse.json({
         success: false,
         code: refused ? "blocked_refused_rows" : "blocked_unmapped",

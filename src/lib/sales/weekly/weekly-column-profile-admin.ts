@@ -11,6 +11,7 @@ import { writeMappingAudit } from "@/lib/sales/mapping-audit";
 import { weeklyContractByCode, type WeeklyContractSheet, type WeeklyDistributorContract } from "@/lib/sales/weekly/column-contract";
 import { invalidateWeeklyColumnProfileCache } from "@/lib/sales/weekly/weekly-column-profile-store";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 const PROFILE_TABLE = "weekly_sales_distributor_column_profile";
 
@@ -46,7 +47,7 @@ export function validateWeeklyColumnProfileInput(input: WeeklyColumnProfileInput
 
   const sheets = Array.isArray(input.sheets) ? input.sheets : [];
   if (sheets.length !== codeContract.sheets.length) {
-    errors.push(`Expected ${codeContract.sheets.length} sheet block(s) for ${code}, got ${sheets.length}. Sheets cannot be added or removed.`);
+    errors.push(`Expected ${codeContract.sheets.length} sheet ${plural(codeContract.sheets.length, "block")} for ${code}, got ${sheets.length}. Sheets cannot be added or removed.`);
     return { ok: false, errors };
   }
 

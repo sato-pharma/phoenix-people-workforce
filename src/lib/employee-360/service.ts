@@ -43,6 +43,7 @@ import {
   EMPLOYEE_360_BENCHMARKS,
   LATE_NIGHT_HOURS,
 } from "./benchmarks";
+import { plural } from "@/lib/format/plural";
 
 // The iReports360 visit-type codes, and the classifier that turns one into a label
 // + counting bucket, now live in the CRM domain (src/lib/crm/visit-types.ts) so the
@@ -866,7 +867,7 @@ export function summarizeCheckins(checkins: CheckinRow[], visits: VisitRow[], vi
       ? "No GPS check-ins were logged — timing and authenticity cannot be assessed (usually the mobile app GPS is off)."
       : `${checkinCount.toLocaleString()} GPS check-ins across ${distinctCheckinDays} days (${Math.round((coverage ?? 0) * 100)}% of active days corroborated). ` +
         `Typical field window ${fmtHour(avgFirstHour)}–${fmtHour(avgLastHour)} (~${avgSpanHours?.toFixed(1)}h). ` +
-        `${uncorroboratedDays} visit day(s) had no GPS. ${locations.size} distinct locations; ` +
+        `${uncorroboratedDays} visit ${plural(uncorroboratedDays, "day")} had no GPS. ${locations.size} distinct locations; ` +
         `${Math.round((lateNight / checkinCount) * 100)}% of check-ins fall between 22:00 and 02:00.`;
 
   return {

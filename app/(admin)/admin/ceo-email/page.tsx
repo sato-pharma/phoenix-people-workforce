@@ -74,7 +74,7 @@ export default async function CeoEmailPage() {
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm font-semibold text-amber-900">
             The composer is not ready yet: {loadError}
             <span className="mt-1 block font-normal">
-              If this deploy landed before its migration, the letter templates appear once the migration is applied.
+              If this page was updated a moment ago, the letter templates appear within a few minutes.
             </span>
           </div>
         ) : (

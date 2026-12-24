@@ -54,27 +54,30 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 /** How often one page is read again while it is still drawing. */
 const PAGE_WAIT = { everyMs: 1_000, reads: 20 } as const;
 
-/** The addresses of every mailbox, whatever its status, on a page already signed in. */
+/** The whole list. `neverOpened` is the part of `addresses` Turbify shows as Pending: made, and taking no mail. */
+export type MailboxList = { addresses: readonly string[]; neverOpened: readonly string[] };
+
+/** Every mailbox in the console, on a page already signed in. */
 export async function readAllMailboxes(
   page: MailboxListPage,
   pause: (ms: number) => Promise<void> = wait,
-): Promise<string[]> {
+): Promise<MailboxList> {
   await page.goto(MAILBOX_LIST_URL, { timeout: 60_000, waitUntil: "networkidle2" });
 
-  const found = new Set<string>();
+  const found = new Map<string, ConsoleMailboxRow>();
   let total: number | null = null;
   const stop = (why: string) =>
     new Error(`Turbify's mailbox list could not be read in full (${found.size} of ${total ?? "?"}): ${why}. Nobody was compared.`);
 
   for (;;) {
     let at: MailboxPager | null = null;
-    let addresses: string[] = [];
+    let fresh: ConsoleMailboxRow[] = [];
     for (let read = 0; read < PAGE_WAIT.reads; read += 1) {
       if (read > 0) await pause(PAGE_WAIT.everyMs);
       const pager = await page.evaluate(mailboxPagerInPage, null).catch(() => null);
       const rows = await page.$$eval<ConsoleMailboxRow[]>(MAILBOX_ROW_QUERY, readMailboxRowCells).catch(() => []);
-      addresses = [...new Set(rows.map((row) => row.address))].filter((address) => !found.has(address));
-      if (pager && pager.from === found.size + 1 && addresses.length === pager.to - pager.from + 1) {
+      fresh = [...new Map(rows.map((row) => [row.address, row])).values()].filter((row) => !found.has(row.address));
+      if (pager && pager.from === found.size + 1 && fresh.length === pager.to - pager.from + 1) {
         at = pager;
         break;
       }
@@ -83,8 +86,11 @@ export async function readAllMailboxes(
     if (total !== null && at.total !== total) throw stop(`the console's own count changed to ${at.total} while it was being read`);
 
     total = at.total;
-    for (const address of addresses) found.add(address);
-    if (found.size === total) return [...found];
+    for (const row of fresh) found.set(row.address, row);
+    if (found.size === total) {
+      const neverOpened = [...found.values()].filter((row) => row.status === "pending").map((row) => row.address);
+      return { addresses: [...found.keys()], neverOpened };
+    }
 
     const moved = await page.evaluate(mailboxPagerInPage, at.from).catch(() => null);
     if (!moved?.pressed) throw stop("the next-page button could not be pressed");

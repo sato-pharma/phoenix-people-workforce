@@ -15,7 +15,9 @@ import { Card } from "@/components/ui/card";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type Props = {
   distributors: SalesDistributorEntry[];
@@ -68,7 +70,7 @@ function MappingBulkBar({ templateHref, templateLabel, uploadUrl, uploadFields, 
           ok: false,
           text: blocked.length
             ? `${payload.error ?? "Import blocked."} First issue — row ${blocked[0].rowNumber}: ${blocked[0].reason}`
-            : payload.error ?? "Import failed.",
+            : replyMessage(payload, "Import failed."),
         });
       }
     } catch (caught) {
@@ -125,7 +127,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
       const url = `/api/sales/mapping-database/customer-map?distributor=${encodeURIComponent(distributorCode)}&search=${encodeURIComponent(q)}&limit=${PAGE}&offset=${nextOffset}&source=${encodeURIComponent(src ?? "")}`;
       const res = await fetch(url);
       const payload = await readJson<{ success: boolean; rows?: CustomerRow[]; total?: number; error?: string }>(res);
-      if (!payload.success) { setError(payload.error ?? "Failed to load."); return; }
+      if (!payload.success) { setError(replyMessage(payload, "Failed to load.")); return; }
       setRows(payload.rows ?? []); setTotal(payload.total ?? 0); setOffset(nextOffset);
       setEdits({});
     } catch (e) { setError(readFailureMessage(e, "Failed to load.")); }
@@ -140,7 +142,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
     try {
       const res = await fetch("/api/sales/mapping-database/customer-map", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const payload = await readJson<{ success: boolean; egdLists?: string; error?: string }>(res);
-      if (!payload.success) { setError(payload.error ?? "Save failed."); return false; }
+      if (!payload.success) { setError(replyMessage(payload, "Save failed.")); return false; }
       setEgdNote(payload.egdLists ?? "");
       return true;
     } catch (e) { setError(saveFailureMessage(e, "Save failed.")); return false; }
@@ -175,8 +177,8 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
       type="button">{busyKey === r.customerCode ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}Save</Button>
   ));
   const deleteButton = (r: CustomerRow) => (
-    <Button className="h-8 gap-1 border border-rose-200 text-rose-600 hover:bg-rose-50" disabled={busyKey === r.customerCode}
-      onClick={async () => { if (confirm(`Delete mapping for ${r.customerCode}?`) && await post({ action: "delete", distributorCode, customerCode: r.customerCode }, r.customerCode)) void load(offset, search, sourceFilter); }}
+    <Button aria-label={`Delete the mapping of ${r.customerCode}`} title={`Delete the mapping of ${r.customerCode}`} className="h-8 gap-1 border border-rose-200 text-rose-600 hover:bg-rose-50" disabled={busyKey === r.customerCode}
+      onClick={async () => { if ((await askConfirm(`Delete mapping for ${r.customerCode}?`, { title: "Delete mapping", confirmLabel: "Delete", tone: "danger" })) && await post({ action: "delete", distributorCode, customerCode: r.customerCode }, r.customerCode)) void load(offset, search, sourceFilter); }}
       type="button" variant="secondary"><Trash2 className="h-3.5 w-3.5" /></Button>
   );
 
@@ -184,7 +186,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
   const addNameInput = <input className={phxFieldClassName} onChange={(e) => setAddName(e.target.value)} placeholder="name (optional)" value={addName} />;
   const addBrickPicker = <MappingCombobox onChange={setAddBrick} options={brickOptions} placeholder="brick (B10…)" value={addBrick} />;
   const addButton = (
-    <Button className="h-8 w-full gap-1 bg-phx-accent font-black text-white hover:bg-[#EA6A0C] md:w-auto" disabled={busyKey === "add" || !addCode.trim() || !addBrick}
+    <Button className="h-8 w-full gap-1 bg-orange-600 font-black text-white hover:bg-orange-700 md:w-auto" disabled={busyKey === "add" || !addCode.trim() || !addBrick}
       onClick={async () => { if (await post({ action: "upsert", distributorCode, customerCode: addCode.trim(), customerName: addName.trim(), brickId: addBrick }, "add")) { setAddCode(""); setAddName(""); setAddBrick(""); void load(offset, search, sourceFilter); } }}
       type="button">{busyKey === "add" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}Add</Button>
   );
@@ -200,7 +202,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
           value={search}
         />
         <Button className="h-9" onClick={() => void load(0, search, sourceFilter)} type="button" variant="secondary">Search</Button>
-        <span className="text-xs text-phx-ink-soft">{total.toLocaleString()} mapped</span>
+        <span className="text-xs text-phx-ink-soft">{total.toLocaleString("en-US")} mapped</span>
         <span className="ml-2 inline-flex items-center gap-1">
           {SOURCE_FILTERS.map((f) => (
             <button
@@ -277,7 +279,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
       </div>
 
       <div className="flex items-center justify-between text-xs text-phx-ink-soft">
-        <span>Showing {rows.length ? offset + 1 : 0}–{offset + rows.length} of {total.toLocaleString()}</span>
+        <span>Showing {rows.length ? offset + 1 : 0}–{offset + rows.length} of {total.toLocaleString("en-US")}</span>
         <div className="flex gap-2">
           <Button className="h-8" disabled={offset === 0 || loading} onClick={() => void load(Math.max(0, offset - PAGE), search, sourceFilter)} type="button" variant="secondary">Prev</Button>
           <Button className="h-8" disabled={offset + PAGE >= total || loading} onClick={() => void load(offset + PAGE, search, sourceFilter)} type="button" variant="secondary">Next</Button>
@@ -303,7 +305,7 @@ function AliasTab({ distributorCode, kind, options, codeLabel }: { distributorCo
     try {
       const res = await fetch(`/api/sales/mapping-database/aliases?distributor=${encodeURIComponent(distributorCode)}`);
       const payload = await readJson<{ success: boolean; products?: { alias: string; normalizedAlias: string; productCode: string }[]; territories?: { alias: string; normalizedAlias: string; targetCode: string }[]; error?: string }>(res);
-      if (!payload.success) { setError(payload.error ?? "Failed to load."); return; }
+      if (!payload.success) { setError(replyMessage(payload, "Failed to load.")); return; }
       if (kind === "product") setRows((payload.products ?? []).map((p) => ({ alias: p.alias, normalizedAlias: p.normalizedAlias, code: p.productCode, kind })));
       else setRows((payload.territories ?? []).map((t) => ({ alias: t.alias, normalizedAlias: t.normalizedAlias, code: t.targetCode, kind })));
     } catch (e) { setError(readFailureMessage(e, "Failed to load.")); }
@@ -318,7 +320,7 @@ function AliasTab({ distributorCode, kind, options, codeLabel }: { distributorCo
     try {
       const res = await fetch("/api/sales/mapping-database/aliases", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: kind, ...body }) });
       const payload = await readJson<{ success: boolean; egdLists?: string; error?: string }>(res);
-      if (!payload.success) { setError(payload.error ?? "Save failed."); return false; }
+      if (!payload.success) { setError(replyMessage(payload, "Save failed.")); return false; }
       setEgdNote(payload.egdLists ?? "");
       return true;
     } catch (e) { setError(saveFailureMessage(e, "Save failed.")); return false; }
@@ -334,13 +336,13 @@ function AliasTab({ distributorCode, kind, options, codeLabel }: { distributorCo
   const addRawInput = <input className={phxFieldClassName} onChange={(e) => setAddRaw(e.target.value)} placeholder={kind === "product" ? "item code or name" : "area text"} value={addRaw} />;
   const addCodePicker = <MappingCombobox onChange={setAddCode} options={options} placeholder={codeLabel} value={addCode} />;
   const addButton = (
-    <Button className="h-8 w-full gap-1 bg-phx-accent font-black text-white hover:bg-[#EA6A0C] md:w-auto" disabled={busyKey === "add" || !addRaw.trim() || !addCode}
+    <Button className="h-8 w-full gap-1 bg-orange-600 font-black text-white hover:bg-orange-700 md:w-auto" disabled={busyKey === "add" || !addRaw.trim() || !addCode}
       onClick={async () => { if (await post({ action: "upsert", distributorCode, raw: addRaw.trim(), code: addCode }, "add")) { setAddRaw(""); setAddCode(""); void load(); } }}
       type="button">{busyKey === "add" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}Add</Button>
   );
   const deleteButton = (r: AliasRow) => (
-    <Button className="h-8 gap-1 border border-rose-200 text-rose-600 hover:bg-rose-50" disabled={busyKey === r.normalizedAlias}
-      onClick={async () => { if (confirm(`Delete mapping "${r.alias || r.normalizedAlias}"?`) && await post({ action: "delete", distributorCode, normalizedAlias: r.normalizedAlias, code: r.code }, r.normalizedAlias)) void load(); }}
+    <Button aria-label={`Delete the mapping of ${r.alias || r.normalizedAlias}`} title={`Delete the mapping of ${r.alias || r.normalizedAlias}`} className="h-8 gap-1 border border-rose-200 text-rose-600 hover:bg-rose-50" disabled={busyKey === r.normalizedAlias}
+      onClick={async () => { if ((await askConfirm(`Delete mapping "${r.alias || r.normalizedAlias}"?`, { title: "Delete mapping", confirmLabel: "Delete", tone: "danger" })) && await post({ action: "delete", distributorCode, normalizedAlias: r.normalizedAlias, code: r.code }, r.normalizedAlias)) void load(); }}
       type="button" variant="secondary"><Trash2 className="h-3.5 w-3.5" /></Button>
   );
 
@@ -473,7 +475,7 @@ export function MappingDatabaseWorkspace({ distributors, products, bricks }: Pro
       <header>
         <div className="flex items-center gap-2">
           <span aria-hidden className="h-2 w-2 rounded-full bg-phx-accent" />
-          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent">Sales · One connected module</span>
+          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Sales · One connected module</span>
         </div>
         <h1 className="mt-1 text-xl font-black text-phx-ink">Mapping Database</h1>
         <p className="mt-1 text-sm font-medium text-phx-ink-soft">

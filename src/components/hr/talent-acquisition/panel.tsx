@@ -51,7 +51,7 @@ export function TaChip({
   }[tone];
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap border px-1.5 py-0.5 text-[9px] font-black uppercase tracking-[0.12em] tabular-nums ${toneClass} ${adminChipDepthClassName}`}
+      className={`inline-flex items-center whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.12em] tabular-nums ${toneClass} ${adminChipDepthClassName}`}
     >
       {children}
     </span>

@@ -30,6 +30,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 /**
  * The six questions the WhatsApp CV bot has always asked — the question itself, the answers the
@@ -340,7 +341,7 @@ export function BuiltInQuestionsEditor({ initialPrompts }: Props) {
       });
       if (!response.ok) {
         const json = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
-        throw new Error(json.message ?? json.error ?? `HTTP ${response.status}`);
+        throw new Error(replyMessage(json, `Phoenix could not do this just now (${response.status}). Try again.`));
       }
       const json = (await response.json()) as { prompts: BuiltInPromptRow[] };
       applyServerPrompts(json.prompts ?? []);
@@ -571,7 +572,7 @@ export function BuiltInQuestionsEditor({ initialPrompts }: Props) {
                   />
                 ) : (
                   <>
-                    <span className="text-phx-xs font-bold uppercase tracking-wider text-slate-400">
+                    <span className="text-phx-xs font-bold uppercase tracking-wider text-slate-500">
                       Who is asked
                     </span>
                     <p className="mt-1 text-phx-xs text-slate-500">
@@ -615,7 +616,7 @@ export function BuiltInQuestionsEditor({ initialPrompts }: Props) {
                               Answer {index + 1}
                             </span>
                             <span className="flex items-center gap-1.5">
-                              <span className="text-phx-xs text-slate-400">sends back</span>
+                              <span className="text-phx-xs text-slate-500">sends back</span>
                               <span className="break-all bg-slate-100 px-1.5 py-0.5 font-mono text-phx-xs text-slate-500">
                                 {value}
                               </span>

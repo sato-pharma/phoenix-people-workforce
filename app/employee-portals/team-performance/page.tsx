@@ -106,7 +106,7 @@ export default async function EmployeePortalTeamPerformancePage({
 
   return (
     <EmployeePortalPageShell
-      badge="Team Performance"
+      badge="Team"
       description={`${validPeriod ? `Period: ${toPeriodLabel(validPeriod)}` : "All periods"} across ${
         teamMemberCount > 0 ? medicalRepCountLabel(teamMemberCount) : "no available team data"
       }.`}
@@ -168,34 +168,34 @@ export default async function EmployeePortalTeamPerformancePage({
             </div>
             {/* No "Avg" line under it (owner, 2026-10-23): a plain mean of the reps' own percentages
                 read as a second, contradicting team figure — 28.2% beside 59.5% for Upper Egypt 2. */}
-            <p className="text-2xl font-black text-slate-900">{pct(teamAchievementPercent)}</p>
+            <p className="text-lg font-black tabular-nums text-slate-900 sm:text-2xl">{pct(teamAchievementPercent)}</p>
           </div>
-          <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-4">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 sm:px-4 sm:py-4">
             <div className="flex items-center gap-2 mb-1">
               <TrendingUp className="h-4 w-4 text-slate-400" />
               <p className="text-xs font-medium text-slate-500">Total Sales</p>
             </div>
-            <p className="text-2xl font-black text-slate-900">{egp(teamTotalSales)}</p>
-            <p className="text-xs text-slate-400 mt-0.5">Combined team</p>
+            <p className="text-lg font-black tabular-nums text-slate-900 sm:text-2xl">{egp(teamTotalSales)}</p>
+            <p className="text-xs text-slate-500 mt-0.5">Combined team</p>
           </div>
-          <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-4">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 sm:px-4 sm:py-4">
             <div className="flex items-center gap-2 mb-1">
               <Target className="h-4 w-4 text-slate-400" />
               <p className="text-xs font-medium text-slate-500">Total Target</p>
             </div>
-            <p className="text-2xl font-black text-slate-900">{egp(teamTotalTarget)}</p>
-            <p className="text-xs text-slate-400 mt-0.5">Combined target</p>
+            <p className="text-lg font-black tabular-nums text-slate-900 sm:text-2xl">{egp(teamTotalTarget)}</p>
+            <p className="text-xs text-slate-500 mt-0.5">Combined target</p>
           </div>
-          <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-4">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 sm:px-4 sm:py-4">
             <div className="flex items-center gap-2 mb-1">
               <Users className="h-4 w-4 text-slate-400" />
               <p className="text-xs font-medium text-slate-500">Incentive Eligible</p>
             </div>
-            <p className="text-2xl font-black text-slate-900">
+            <p className="text-lg font-black tabular-nums text-slate-900 sm:text-2xl">
               {eligibleCount}
-              <span className="text-base font-medium text-slate-400"> / {teamMemberCount}</span>
+              <span className="text-base font-medium text-slate-500"> / {teamMemberCount}</span>
             </p>
-            <p className="text-xs text-slate-400 mt-0.5">≥ {INCENTIVE_ELIGIBILITY_THRESHOLD_PERCENT}% achievement</p>
+            <p className="text-xs text-slate-500 mt-0.5">≥ {INCENTIVE_ELIGIBILITY_THRESHOLD_PERCENT}% achievement</p>
           </div>
         </div>
 

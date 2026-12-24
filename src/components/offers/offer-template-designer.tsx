@@ -758,10 +758,12 @@ export function OfferTemplateDesigner({
                       {index + 1} of {blocks.length}
                     </span>
                   </button>
-                  <Button disabled={!canManage || index === 0} onClick={() => move(block.id, -1)} size="icon-sm" type="button" variant="ghost">
+                  <Button aria-label="Move this block up" title="Move this block up" disabled={!canManage || index === 0} onClick={() => move(block.id, -1)} size="icon-sm" type="button" variant="ghost">
                     <ArrowUp className="h-3.5 w-3.5" />
                   </Button>
                   <Button
+                    aria-label="Move this block down"
+                    title="Move this block down"
                     disabled={!canManage || index === blocks.length - 1}
                     onClick={() => move(block.id, 1)}
                     size="icon-sm"
@@ -771,6 +773,8 @@ export function OfferTemplateDesigner({
                     <ArrowDown className="h-3.5 w-3.5" />
                   </Button>
                   <Button
+                    aria-label="Remove this block"
+                    title="Remove this block"
                     disabled={!canManage}
                     onClick={() => {
                       setBlocks((current) => current.filter((b) => b.id !== block.id));
@@ -853,6 +857,8 @@ export function OfferTemplateDesigner({
                             </span>
                             <div className="flex gap-1">
                               <Button
+                                aria-label="Move this row up"
+                                title="Move this row up"
                                 disabled={!canManage || rowIndex === 0}
                                 onClick={() => {
                                   const next = [...rows];
@@ -866,6 +872,8 @@ export function OfferTemplateDesigner({
                                 <ArrowUp className="h-3 w-3" />
                               </Button>
                               <Button
+                                aria-label="Move this row down"
+                                title="Move this row down"
                                 disabled={!canManage || rowIndex === rows.length - 1}
                                 onClick={() => {
                                   const next = [...rows];
@@ -879,6 +887,8 @@ export function OfferTemplateDesigner({
                                 <ArrowDown className="h-3 w-3" />
                               </Button>
                               <Button
+                                aria-label="Remove this row"
+                                title="Remove this row"
                                 disabled={!canManage}
                                 onClick={() => write(rows.filter((_, i) => i !== rowIndex))}
                                 size="icon-xs"

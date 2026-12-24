@@ -44,6 +44,7 @@ import { loadActivePushedLineIdByCandidate } from "./pushed-lines.ts";
 import { assertDeductionsDecisionActor } from "./permissions.ts";
 import { recordDecision } from "./service.ts";
 import { isLeaveBalanceCategory as categoryTakesLeaveBalance, type DeductionsDecision } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 /**
  * The categories this button exists for live in `types.ts` — the one module here the admin workspace
@@ -602,11 +603,11 @@ export async function chargeDeductionToLeaveBalance(input: {
       if (stillCharged === false) throw decisionError;
       if (stillCharged === null) {
         throw new Error(
-          `Conflict: the deduction could not be updated, and it could not be confirmed that the ${plan.chargeDays} day(s) taken from the leave balance were given back. Reload: if this deduction still shows "Return to salary", use it before trying again.`,
+          `Conflict: the deduction could not be updated, and it could not be confirmed that the ${plan.chargeDays} ${plural(plan.chargeDays, "day")} taken from the leave balance were given back. Reload: if this deduction still shows "Return to salary", use it before trying again.`,
         );
       }
       throw new Error(
-        `Conflict: the deduction could not be updated, and the ${plan.chargeDays} day(s) taken from the leave balance could not be given back — they are still charged to the balance. Reload, then use "Return to salary" on this deduction before trying again.`,
+        `Conflict: the deduction could not be updated, and the ${plan.chargeDays} ${plural(plan.chargeDays, "day")} taken from the leave balance could not be given back — they are still charged to the balance. Reload, then use "Return to salary" on this deduction before trying again.`,
       );
     }
     throw decisionError;
@@ -627,8 +628,8 @@ export async function chargeDeductionToLeaveBalance(input: {
     } as unknown as Record<string, unknown>,
     summary:
       plan.overdrawnDays > DAYS_EPSILON
-        ? `Deduction taken from the annual leave balance: ${plan.chargeDays} day(s), ${plan.overdrawnDays} of them below zero`
-        : `Deduction taken from the annual leave balance: ${plan.chargeDays} day(s)`,
+        ? `Deduction taken from the annual leave balance: ${plan.chargeDays} ${plural(plan.chargeDays, "day")}, ${plan.overdrawnDays} of them below zero`
+        : `Deduction taken from the annual leave balance: ${plan.chargeDays} ${plural(plan.chargeDays, "day")}`,
   });
   const overdraw = { overdrawnDays: plan.overdrawnDays, balanceAfterDays: plan.balanceAfterDays };
   return { chargedDays: plan.chargeDays, salaryDays: after.appliedValue ?? 0, ...overdraw, decisionStatus: after.status, decision };
@@ -674,7 +675,7 @@ export async function returnDeductionToSalary(input: {
     entityId: candidate.id,
     entityType: "deductions_decision",
     newValues: { returnedDays } as unknown as Record<string, unknown>,
-    summary: `Deduction returned to salary: ${returnedDays} day(s) given back to the annual leave balance`,
+    summary: `Deduction returned to salary: ${returnedDays} ${plural(returnedDays, "day")} given back to the annual leave balance`,
   });
   return { returnedDays, decision };
 }

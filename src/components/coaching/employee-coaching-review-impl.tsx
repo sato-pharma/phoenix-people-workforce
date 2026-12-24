@@ -38,6 +38,8 @@ import type {
 } from "@/lib/coaching/types";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn, formatEmployeeDisplayName } from "@/lib/utils";
+import { humanizeCode } from "@/lib/format/code-label";
+import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 
 /* ━━━━━━━━━━━━━━━━━━ Types ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
@@ -116,7 +118,7 @@ const printStyles = `
 function formatDate(value: string | null | undefined) {
   // Parse + format both in local time via the shared helper so the literal
   // date-only value never shifts a day on non-UTC clients (e.g. Cairo browsers).
-  return formatDateOnly(value, "en-US", { day: "2-digit", month: "short", year: "numeric" }, "Not set");
+  return formatDateOnly(value, "en-GB", { day: "2-digit", month: "short", year: "numeric" }, "Not set");
 }
 
 function formatDateTime(value: string | null | undefined) {
@@ -124,18 +126,11 @@ function formatDateTime(value: string | null | undefined) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   // Cairo time, whatever the phone's own zone is set to (the owner reads every time in Cairo).
-  return new Intl.DateTimeFormat("en-US", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-    timeZone: "Africa/Cairo",
-    year: "numeric",
-  }).format(date);
+  return cairoDateTime12h(value);
 }
 
 function statusLabel(status: string) {
-  return statusLabels[status] ?? status.replace(/_/g, " ");
+  return statusLabels[status] ?? humanizeCode(status);
 }
 
 function formatScore(value: number | string | null | undefined) {
@@ -597,7 +592,7 @@ export function EmployeeCoachingReview({ allowAcknowledgment = true, initialDeta
                         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                           <div className="min-w-0">
                             <p className="break-words text-sm font-semibold text-slate-800">{item.label}</p>
-                            <p className="mt-0.5 text-phx-xs font-medium text-slate-400">Point {item.displayOrder}</p>
+                            <p className="mt-0.5 text-phx-xs font-medium text-slate-500">Point {item.displayOrder}</p>
                           </div>
                           <span className={cn(
                             "inline-flex h-8 min-w-12 items-center justify-center whitespace-nowrap rounded px-3 text-sm font-bold tabular-nums ring-1",
@@ -672,7 +667,7 @@ export function EmployeeCoachingReview({ allowAcknowledgment = true, initialDeta
               type="button"
             >
               {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ClipboardCheck className="mr-2 h-4 w-4" />}
-              Submit Acknowledgment
+              Submit acknowledgment
             </Button>
           </div>
         ) : (

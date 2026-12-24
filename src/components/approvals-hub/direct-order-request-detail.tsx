@@ -48,6 +48,7 @@ import { ValidatedEvidenceLink } from "@/components/validation/validated-evidenc
 import { NotFieldValidatedLine } from "@/components/validation/not-field-validated-line";
 import { directOrderInvoiceSlotLabel } from "@/lib/direct-orders/invoice-evidence";
 import { pharmacyLicenseVerdictLabel } from "@/lib/venues/pharmacy-license";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 const money = (value: number) => `${Math.round(value).toLocaleString("en-US")} EGP`;
 
@@ -1062,7 +1063,7 @@ export function DirectOrderRequestDetail({
                   <th className="bg-slate-50 px-3 py-2">Product</th>
                   {salesMatrix.months.map((month) => (
                     <th key={month} className="break-words px-3 py-2 text-right">
-                      {month}
+                      {periodShortLabel(month)}
                     </th>
                   ))}
                   <th className="break-words px-3 py-2 text-right">Total units</th>
@@ -1094,7 +1095,7 @@ export function DirectOrderRequestDetail({
                         ) : (
                           // A month with no purchase is a real fact about the relationship, so it
                           // reads as an explicit nothing rather than an empty cell.
-                          <span className="text-slate-300">—</span>
+                          <span className="text-slate-400">—</span>
                         )}
                       </td>
                     ))}
@@ -1218,7 +1219,7 @@ export function DirectOrderRequestDetail({
                 {pharmacyHistory.map((row) => (
                   <tr key={`${row.month}-${row.productCode}`} className="border-b border-[#eef1f3]">
                     <td className="break-words px-3 py-1.5 font-semibold text-slate-900">
-                      {row.month}
+                      {periodShortLabel(row.month)}
                       {row.monthIsProvisional ? (
                         <span className="ml-1.5 text-phx-2xs font-bold uppercase tracking-wide text-amber-700">
                           not final
@@ -1270,7 +1271,7 @@ export function DirectOrderRequestDetail({
             {pharmacyHistory.map((row) => (
               <article key={`${row.month}-${row.productCode}`} className="block border border-phx-line p-3">
                 <p className="text-sm font-black text-slate-900">
-                  {row.month}
+                  {periodShortLabel(row.month)}
                   {row.monthIsProvisional ? (
                     <span className="ml-1.5 text-phx-2xs font-bold uppercase tracking-wide text-amber-700">
                       not final

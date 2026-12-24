@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { LateExpensesOverview } from "@/lib/automated-payroll/late-expenses";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 import { formatPayrollDay, formatPayrollMoney } from "./format";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type Props = {
   month: number;
@@ -70,7 +72,7 @@ export function LateExpensesPanel({ month, year, stepDirty, onChanged }: Props) 
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}).`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to load the approved expenses not yet in a run.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load the approved expenses not yet in a run."));
       setOn(data.setting?.carryLateExpenses === true);
       setTrips((data.trips ?? []) as LateTrip[]);
     } catch (loadError) {
@@ -99,7 +101,7 @@ export function LateExpensesPanel({ month, year, stepDirty, onChanged }: Props) 
         throw new Error(`The server did not answer properly (${res.status}). Reload to see where the switch stands.`);
       });
       // A refusal (409 while a run is in Part 2 or confirmed) says why, in its own words.
-      if (!res.ok) throw new Error(data.error ?? "Failed to change the switch.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to change the switch."));
       setOn(data.setting?.carryLateExpenses === true);
       onChanged();
     } catch (flipError) {
@@ -199,7 +201,7 @@ export function LateExpensesPanel({ month, year, stepDirty, onChanged }: Props) 
       ) : null}
 
       {loading ? (
-        <div className="text-sm text-slate-500">Loading approved expenses…</div>
+        <LoadingLine className="text-sm text-slate-500">Loading approved expenses…</LoadingLine>
       ) : trips.length > 0 ? (
         <>
           {/* Desktop: a fixed table that fits its width — names and routes wrap, never scroll. */}
@@ -287,7 +289,7 @@ export function LateExpensesPanel({ month, year, stepDirty, onChanged }: Props) 
           </div>
         </>
       ) : error ? null : (
-        <div className="text-sm text-slate-400">No approved trip is waiting from a month already paid.</div>
+        <div className="text-sm text-slate-500">No approved trip is waiting from a month already paid.</div>
       )}
     </div>
   );

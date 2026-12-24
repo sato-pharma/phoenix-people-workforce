@@ -77,7 +77,7 @@ export function MarketingCaseFileGoDeeper({
         if (!section.available) {
           return (
             <p
-              className="border border-slate-200 bg-slate-50 px-3 py-2 text-phx-sm font-medium text-slate-400"
+              className="border border-slate-200 bg-slate-50 px-3 py-2 text-phx-sm font-medium text-slate-500"
               key={section.key}
             >
               {section.label} — {section.reason}
@@ -97,7 +97,7 @@ export function MarketingCaseFileGoDeeper({
               <span>{section.label}</span>
               {/* A chevron in place of the old arrow: points right when closed, down when open, so
                   the control reads as expand-in-place rather than navigate-away. */}
-              <span aria-hidden className={`ml-2 text-slate-400 transition-transform ${isOpen ? "rotate-90" : ""}`}>
+              <span aria-hidden className={`ml-2 text-slate-500 transition-transform ${isOpen ? "rotate-90" : ""}`}>
                 &rsaquo;
               </span>
             </button>

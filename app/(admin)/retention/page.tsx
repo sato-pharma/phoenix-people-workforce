@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 function retentionPageError(error: unknown) {
   if (isRetentionSchemaMissing(error)) {
-    return "Retention schema is not ready. Run the Supabase migration for hr_retention_conversations.";
+    return "This page is not set up yet. Tell the system administrator.";
   }
   return retentionErrorMessage(error);
 }

@@ -250,7 +250,7 @@ export function KpisFilterBar({
           </label>
         ))}
       </div>
-      <p className="mt-1 text-phx-xs leading-4 text-slate-400">{KPI_RANGE_UNIT[field]}</p>
+      <p className="mt-1 text-phx-xs leading-4 text-slate-500">{KPI_RANGE_UNIT[field]}</p>
     </div>
   );
 
@@ -344,7 +344,7 @@ export function KpisFilterBar({
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className={LABEL}>Ranges</p>
-              <p className="text-phx-xs leading-4 text-slate-400">
+              <p className="text-phx-xs leading-4 text-slate-500">
                 Leave an end blank for open. A rep with nothing to measure on a column never matches a bound on it.
               </p>
             </div>
@@ -392,7 +392,7 @@ export function KpisFilterBar({
               return (
                 <fieldset className="min-w-0 border border-slate-200 bg-white px-3 py-3" key={group.key}>
                   <legend className={`px-1 ${LABEL}`}>{group.title}</legend>
-                  <p className="text-phx-xs leading-4 text-slate-400">
+                  <p className="text-phx-xs leading-4 text-slate-500">
                     {(kpiRules === "phoenix" ? GROUP_HINT_PHOENIX[group.key] : undefined) ?? group.hint}
                   </p>
                   {/* Vertical scroll on a long list is fine; horizontal never is. */}
@@ -417,7 +417,7 @@ export function KpisFilterBar({
                             type="checkbox"
                           />
                           <span dir="auto">{option.label}</span>
-                          <span className="tabular-nums text-slate-400">{option.count}</span>
+                          <span className="tabular-nums text-slate-500">{option.count}</span>
                         </label>
                       );
                     })}

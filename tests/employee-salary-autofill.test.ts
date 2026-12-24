@@ -4,13 +4,19 @@ import { readFileSync } from "node:fs";
 import {
   DEFAULT_EXTRA_COST_OF_LIVING,
   DEFAULT_FUEL_ALLOWANCE,
-  deriveSalaryFromNet,
+  deriveSalaryFromNet as deriveSalaryFromNetOn,
   grossUpFromBase,
   resolveTitleAllowances,
 } from "../src/lib/payroll/salary-autofill.ts";
-import { DEFAULT_STATUTORY_CONFIG } from "../src/lib/payroll/statutory/defaults.ts";
+import { STATUTORY_CONFIG_2026 } from "../src/lib/payroll/statutory/defaults.ts";
 
-const CONFIG = DEFAULT_STATUTORY_CONFIG;
+const CONFIG = STATUTORY_CONFIG_2026;
+
+/** Every worked example here is on the 2026 figures, whatever day the suite runs. */
+const deriveSalaryFromNet = (
+  input: Parameters<typeof deriveSalaryFromNetOn>[0],
+  config: Parameters<typeof deriveSalaryFromNetOn>[1] = CONFIG,
+) => deriveSalaryFromNetOn(input, config);
 
 /**
  * Employee Master salary auto-fill: type the NET, everything else follows.
@@ -33,11 +39,13 @@ export function runEmployeeSalaryAutofillTests() {
   assert.equal(owner.basicSalary, 10500, "basic = base x 70%");
   assert.equal(
     owner.insuranceWage,
-    16700,
-    "insured wage is the WHOLE wage clamped to the 2026 ceiling, not gross/1.3",
+    11538,
+    "the owner's rule: insurance wage = base / 1.3, never the whole gross",
   );
-  assert.equal(owner.socialInsurance, 1837, "employee share is 11% of the insured wage");
-  assert.equal(owner.employerSocialInsurance, 3131.25, "employer share is 18.75%, a company cost");
+  assert.equal(owner.socialInsurance, 1269.18, "employee share is 11% of the insured wage");
+  assert.equal(owner.employerSocialInsurance, 2163.38, "employer share is 18.75%, a company cost");
+  assert.equal(owner.taxes, 2265.5, "the income tax does not depend on the insured wage");
+  assert.equal(owner.grossSalary, 18534.68, "gross = base + insurance + tax");
 
   // --- THE HEADLINE: the deductions must return the typed base exactly ------
   // If this drifts, the Employee Master is showing a gross that does not
@@ -88,12 +96,10 @@ export function runEmployeeSalaryAutofillTests() {
     assert.equal(a.taxes, b.taxes, `income tax must not move with the insurance ceiling at base ${base}`);
     assert.ok(a.grossSalary <= b.grossSalary, `a higher insured wage cannot lower the gross at base ${base}`);
   }
-  // ...and above the ceiling the two conventions agree entirely, which is why
-  // 33 of the 105 active employees see no change at all.
-  assert.equal(
-    grossUpFromBase(21500, capped).grossSalary,
-    grossUpFromBase(21500, { ...CONFIG, siMaxMonthlyWage: 16700 }).grossSalary,
-  );
+  // The ceiling is reached at 16,700 x 1.3 = 21,710 of base, and holds from there.
+  assert.equal(grossUpFromBase(21500, capped).insuranceWage, 16538, "just under it, base / 1.3 still decides");
+  assert.equal(grossUpFromBase(21710, capped).insuranceWage, 16700);
+  assert.equal(grossUpFromBase(64500, capped).insuranceWage, 16700);
 
   // --- allowances by job title ---------------------------------------------
   assert.equal(resolveTitleAllowances("Medical Representative").extraCostOfLiving, 2000);
@@ -232,7 +238,7 @@ export function runEmployeeSalaryAutofillTests() {
   assert.ok(allowancesExceedNet);
   assert.equal(allowancesExceedNet.baseSalary, 0, "allowances larger than the net leave no base");
   assert.equal(allowancesExceedNet.grossSalary, 0, "and therefore no gross to report");
-  for (const value of Object.values(grossUpFromBase(Number.NaN))) {
+  for (const value of Object.values(grossUpFromBase(Number.NaN, CONFIG))) {
     assert.ok(Number.isFinite(value), "a non-finite base must not leak NaN into the form");
   }
 }

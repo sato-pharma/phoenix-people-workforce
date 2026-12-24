@@ -92,7 +92,7 @@ test.describe("Vacation Report Page", () => {
     await filterBtn.click();
 
     // Should show filter inputs
-    const searchInput = page.getByPlaceholder("Name, HR ID, department...");
+    const searchInput = page.getByPlaceholder("Name, HR ID, department");
     await expect(searchInput).toBeVisible();
 
     // Click to collapse
@@ -105,11 +105,11 @@ test.describe("Vacation Report Page", () => {
     const filterBtn = page.getByText("Filters").first();
     await filterBtn.click();
 
-    const searchInput = page.getByPlaceholder("Name, HR ID, department...");
+    const searchInput = page.getByPlaceholder("Name, HR ID, department");
     await searchInput.fill("test");
 
     // Apply filters
-    const applyBtn = page.getByRole("button", { name: /Apply Filters/i });
+    const applyBtn = page.getByRole("button", { name: /Apply filters/i });
     await applyBtn.click();
 
     // Page should reload with filter param
@@ -121,7 +121,7 @@ test.describe("Vacation Report Page", () => {
     await filterBtn.click();
 
     // Should show search input
-    const searchInput = page.getByPlaceholder("Name, HR ID, department...");
+    const searchInput = page.getByPlaceholder("Name, HR ID, department");
     await expect(searchInput).toBeVisible();
 
     // Press Escape to close

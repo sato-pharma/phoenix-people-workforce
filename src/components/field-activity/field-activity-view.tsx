@@ -22,7 +22,9 @@ import { Card } from "@/components/ui/card";
 import { formatVisitCountSplit, type VisitCountSplit } from "@/lib/crm/visit-count-buckets";
 import { legDistanceLabel, loggingWindowNote, stopLogNote } from "@/lib/field-activity/format";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { plural } from "@/lib/format/plural";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type Subject = {
   areaName: string | null;
@@ -343,7 +345,7 @@ function DayCard({ day, subjectName }: { day: Day; subjectName: string }) {
                       {clock12(stop.savedAt)}
                       <span className="block text-phx-2xs text-slate-500">
                         {stopLogNote(stop)}
-                        {stop.savedOn ? ` (${stop.savedOn})` : ""}
+                        {stop.savedOn ? ` (${cairoDate(stop.savedOn)})` : ""}
                       </span>
                     </td>
                     <td className="px-3 py-2 text-right">{stop.legMetres == null ? "—" : legDistanceLabel(stop.legMetres)}</td>
@@ -391,7 +393,7 @@ function DayCard({ day, subjectName }: { day: Day; subjectName: string }) {
             {day.unlocated.map((item, index) => (
               <li key={`u-${index}`}>
                 <strong>{clock12(item.savedAt)}</strong>
-                {item.savedOn ? ` (${item.savedOn})` : ""} · {item.ampm ?? "—"} · {item.label}
+                {item.savedOn ? ` (${cairoDate(item.savedOn)})` : ""} · {item.ampm ?? "—"} · {item.label}
                 {item.counts ? "" : " — not a customer call, counted in nothing"}
                 {phoenixLine(item.phoenix) ? (
                   <span className="mt-0.5 block text-phx-2xs font-semibold leading-4 text-slate-500">
@@ -482,6 +484,8 @@ export function FieldActivityView({
   defaultTo: string;
 }) {
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  // "0 people in your scope" is a claim, so it waits for the answer.
+  const [subjectsRead, setSubjectsRead] = useState(false);
   const [scopeLabel, setScopeLabel] = useState("");
   const [search, setSearch] = useState("");
   const [hrId, setHrId] = useState("");
@@ -501,6 +505,7 @@ export function FieldActivityView({
         if (!active) return;
         if (payload.success) {
           setSubjects(payload.data.subjects ?? []);
+          setSubjectsRead(true);
           setScopeLabel(payload.data.scopeLabel ?? "");
         } else {
           setError(payload.message ?? "Could not load the people you can report on.");
@@ -638,7 +643,7 @@ export function FieldActivityView({
               className={`${phxFieldClassName} mt-1`}
               list="field-activity-people"
               onChange={(event) => pick(event.target.value)}
-              placeholder={`Type a name, job title, line or area — ${subjects.length} in your scope`}
+              placeholder="Name, job title, line or area"
               value={search}
             />
             {/* The browser's own combo list: it opens on focus and narrows as he types. */}
@@ -652,7 +657,11 @@ export function FieldActivityView({
                 ? `Selected: ${picked.name}${picked.lineName ? ` · ${picked.lineName}` : ""}${picked.regionName ? ` · ${picked.regionName}` : ""}`
                 : search.trim()
                   ? `${filtered.length} match${filtered.length === 1 ? "" : "es"} — keep typing or pick one from the list`
-                  : `${subjects.length} people in your scope`}
+                  : subjectsRead
+                    ? `${subjects.length} ${plural(subjects.length, "person", "people")} in your scope`
+                    : error
+                      ? "The people in your scope could not be read."
+                      : "Reading the people in your scope…"}
             </span>
           </label>
           <label className="block">
@@ -695,6 +704,16 @@ export function FieldActivityView({
         {error ? <p className="mt-3 text-sm font-semibold text-rose-700">{error}</p> : null}
       </Card>
 
+      {!report && !loading && !error ? (
+        <Card className="border border-slate-200 bg-white p-8 text-center shadow-sm">
+          <MapPin aria-hidden className="mx-auto h-6 w-6 text-orange-600" />
+          <p className="mt-3 text-sm font-black text-slate-950">{hrId ? "Ready to build" : "Pick a person to begin"}</p>
+          <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
+            Choose the days and press Build the report. The visits, stops, movement and expenses show here, day by day.
+          </p>
+        </Card>
+      ) : null}
+
       {report ? (
         <>
           <Card className="border border-slate-200 bg-white p-4 shadow-sm">
@@ -715,7 +734,7 @@ export function FieldActivityView({
                 <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-rose-900">
                   {report.flags.map((flag) => (
                     <li key={flag.dateIso}>
-                      <strong>{flag.dateIso}</strong> — {flag.message}
+                      <strong>{cairoDate(flag.dateIso)}</strong> — {flag.message}
                     </li>
                   ))}
                 </ul>

@@ -5,6 +5,7 @@ import { Eye, Loader2, ShieldCheck } from "lucide-react";
 
 import { phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import type { MailboxEditFormField, MailboxEditFormReading } from "@/lib/new-hire-mailbox/robot/driver";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Read one leaver's mailbox Edit form — the System Administrator's card on the leaver register.
@@ -48,7 +49,7 @@ function fieldState(field: MailboxEditFormField): string[] {
   if (field.checked === true) notes.push("On / ticked");
   if (field.checked === false) notes.push("Off / unticked");
   if (field.selected !== null) notes.push(`Chosen: ${field.selected.length > 0 ? field.selected : "nothing"}`);
-  if (field.filled !== null) notes.push(field.filled === 0 ? "Empty" : `Holds ${field.filled} character(s)`);
+  if (field.filled !== null) notes.push(field.filled === 0 ? "Empty" : `Holds ${field.filled} ${plural(field.filled, "character")}`);
   if (field.required) notes.push("Required");
   if (field.disabled) notes.push("Disabled");
   if (field.hidden) notes.push("Hidden");
@@ -157,7 +158,7 @@ export function MailboxEditFormProbeCard({ leavers }: { leavers: MailboxEditForm
         <div className="mt-3 border border-slate-200 bg-slate-50 px-3 py-2">
           <p className="break-words text-xs font-semibold leading-5 text-slate-900">
             {result.reached
-              ? `Read ${result.fields.length} control(s) on the Edit form of ${who}.`
+              ? `Read ${result.fields.length} ${plural(result.fields.length, "control")} on the Edit form of ${who}.`
               : `The Edit form of ${who} was not read.`}
           </p>
           {result.reached ? (

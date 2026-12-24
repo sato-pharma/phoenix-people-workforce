@@ -244,7 +244,7 @@ function IntelField({
     <div className={`flex min-w-0 flex-col gap-1 bg-white px-3 py-3 sm:px-7 sm:py-4 ${className}`}>
       <div className="flex items-center gap-1.5">
         <Icon className="h-3 w-3 shrink-0 text-orange-600" />
-        <span className="text-phx-xs font-black uppercase tracking-[0.18em] text-slate-400">{label}</span>
+        <span className="text-phx-xs font-black uppercase tracking-[0.18em] text-slate-500">{label}</span>
       </div>
       {/* Wraps rather than clips. The old value carried `whitespace-nowrap` inside an
           `overflow-hidden` band, which is the blindness the golden rule names: a long manager name
@@ -537,11 +537,11 @@ export function SectionMeta({ items }: { items: readonly (string | null | undefi
   const shown = items.filter((item): item is string => Boolean(item && item.trim()));
   if (shown.length === 0) return null;
   return (
-    <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-0.5 text-phx-xs font-bold uppercase tracking-widest text-slate-400">
+    <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-0.5 text-phx-xs font-bold uppercase tracking-widest text-slate-300">
       {shown.map((item, index) => (
         <span key={item} className="flex items-center gap-2">
           {index > 0 ? (
-            <span aria-hidden className="text-slate-600">
+            <span aria-hidden className="text-slate-400">
               ·
             </span>
           ) : null}
@@ -573,7 +573,7 @@ export function KeycardGrid({ cards }: { cards: Keycard[] }) {
             <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-slate-900 text-white">
               <card.icon className="h-3.5 w-3.5" />
             </span>
-            <p className="min-w-0 break-words text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+            <p className="min-w-0 break-words text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
               {card.label}
             </p>
           </div>
@@ -717,7 +717,7 @@ export function RankingPanel({
                         and the old ellipsis cut most of them off on a phone. */}
                     <p className="break-words text-sm font-semibold leading-snug text-slate-800">{row.name}</p>
                     {showManager && row.managerName ? (
-                      <p className="break-words text-phx-xs font-medium uppercase leading-snug tracking-wide text-slate-400">
+                      <p className="break-words text-phx-xs font-medium uppercase leading-snug tracking-wide text-slate-500">
                         {row.managerName}
                       </p>
                     ) : null}
@@ -732,7 +732,7 @@ export function RankingPanel({
                       </div>
                     </>
                   ) : (
-                    <p className="break-words text-right text-phx-xs font-bold uppercase leading-snug tracking-wide text-slate-400">
+                    <p className="break-words text-right text-phx-xs font-bold uppercase leading-snug tracking-wide text-slate-500">
                       No target
                     </p>
                   )}
@@ -753,13 +753,13 @@ export function RankingPanel({
                 <div className="min-w-0">
                   <p className="break-words text-sm font-semibold leading-snug text-slate-800">{person.name}</p>
                   {person.note ? (
-                    <p className="break-words text-phx-xs font-medium uppercase leading-snug tracking-wide text-slate-400">
+                    <p className="break-words text-phx-xs font-medium uppercase leading-snug tracking-wide text-slate-500">
                       {person.note}
                     </p>
                   ) : null}
                 </div>
               </div>
-              <p className="w-24 shrink-0 break-words text-right text-phx-xs font-bold uppercase leading-snug tracking-wide text-slate-400">
+              <p className="w-24 shrink-0 break-words text-right text-phx-xs font-bold uppercase leading-snug tracking-wide text-slate-500">
                 {NO_PUBLISHED_MONTH}
               </p>
             </div>
@@ -986,10 +986,15 @@ function RepTile({
       <div aria-hidden="true" className={`h-0.5 w-full ${rail ?? "bg-slate-300"}`} />
       {/* A container, so what fits in the tile is decided by the TILE's width, not the window's. */}
       <div className="@container flex flex-1 flex-col p-3">
-        <div className="flex items-baseline gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-phx-sm font-bold uppercase tracking-[0.1em] text-slate-500">{label}</span>
+          {/* "ACHIEVEMENT" beside "NOV 2026" ran 6px past the card's own edge on a 375px phone (measured
+              24 Dec 2026). The month always stands; its year waits for a tile wide enough to hold both. */}
           {meta && (
-            <span className="ml-auto whitespace-nowrap text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-400">{meta}</span>
+            <span className="ml-auto whitespace-nowrap text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-500">
+              {meta.replace(/ \d{4}$/, "")}
+              <span className="hidden @[172px]:inline">{/ \d{4}$/.exec(meta)?.[0]}</span>
+            </span>
           )}
         </div>
         <div className="mt-2">{children}</div>
@@ -1030,6 +1035,9 @@ function RepPercent({ pct, note }: { pct: number; note?: React.ReactNode }) {
  *   - Below  (yellow) — seen at least once but FEWER times than planned (`underDoctors`).
  * The colours are the house emerald / rose / amber, the same scale every other tone on this page
  * uses, so a red here means the same as a red anywhere else.
+ *
+ * The count LEADS its row. This tile is the right-hand one on a phone, and a count at its right edge
+ * sat under the floating "+" button, so a rep could read "EXACT" but not how many (24 Dec 2026).
  */
 function RepFrequencyBreakdown({ exact, above, below }: { exact: number; above: number; below: number }) {
   const rows: { label: string; value: number; tone: string }[] = [
@@ -1040,9 +1048,9 @@ function RepFrequencyBreakdown({ exact, above, below }: { exact: number; above: 
   return (
     <dl className="mt-2.5 space-y-1 border-t border-slate-100 pt-2">
       {rows.map((r) => (
-        <div className="flex items-baseline justify-between gap-2" key={r.label}>
+        <div className="flex flex-row-reverse items-baseline justify-end gap-2" key={r.label}>
           <dt className={`text-phx-xs font-bold uppercase tracking-[0.08em] ${r.tone}`}>{r.label}</dt>
-          <dd className={`text-phx-base font-bold tabular-nums ${r.tone}`}>{r.value}</dd>
+          <dd className={`min-w-6 text-phx-base font-bold tabular-nums ${r.tone}`}>{r.value}</dd>
         </div>
       ))}
     </dl>
@@ -1076,12 +1084,12 @@ function RepCallHalf({
   return (
     <div className="relative min-w-0 pl-3">
       <div aria-hidden="true" className={`absolute inset-y-0 left-0 w-0.5 ${tone?.rail ?? "bg-slate-300"}`} />
-      <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="w-7 shrink-0 text-phx-sm font-black tracking-[0.06em] text-slate-900">{code}</span>
+      <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 @[13rem]:gap-x-2">
+        <span className="w-6 shrink-0 text-phx-sm font-black tracking-[0.06em] text-slate-900">{code}</span>
         <span className={`text-[26px] font-bold leading-none tracking-[-0.02em] tabular-nums ${tone?.text ?? "text-slate-700"}`}>
           {rate.toFixed(1)}
         </span>
-        <span className="text-phx-sm font-semibold tabular-nums text-slate-500">
+        <span className="whitespace-nowrap text-phx-xs font-semibold tabular-nums text-slate-500 @[13rem]:text-phx-sm">
           {target != null ? `of ${target}` : "no target"}
         </span>
         {/* Only where the tile itself has room for it (a container query on RepTile's body): the
@@ -1157,7 +1165,7 @@ function RepFact({ label, value, tone }: { label: string; value: string; tone?: 
   // and on a fixed grid an odd count left a solid grey cell — the "empty square" the owner banned.
   return (
     <div className="min-w-0 grow basis-[calc(50%-1px)] bg-white px-3 py-2 sm:basis-[calc(33.333%-1px)]">
-      <dt className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-400">{label}</dt>
+      <dt className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-500">{label}</dt>
       <dd className={`mt-0.5 break-words text-phx-md font-bold tabular-nums ${tone ?? "text-slate-900"}`}>{value}</dd>
     </div>
   );

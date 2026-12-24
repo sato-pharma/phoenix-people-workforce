@@ -5,7 +5,7 @@ import { requestStatusLabel } from "@/lib/approvals-hub/request-status-label";
 import { vacationTypeLabel } from "@/lib/vacation/calculations";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Inbox } from "lucide-react";
+import { CheckCircle2, Inbox, Clock } from "lucide-react";
 
 import { AdminInsightChip, AdminPageHero, adminPanelClassName } from "@/components/admin/admin-design-system";
 import type {
@@ -36,6 +36,9 @@ import {
   phxButtonApproveDenseClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
+import { LoadingSpinner } from "@/components/ui/loading-state";
+import { cairoDate, formatStableEnGb } from "@/lib/format/cairo-datetime";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 
 
@@ -204,8 +207,8 @@ function ApprovalTimeline({ steps }: { steps: LeaveDetail["approvalSteps"] }) {
                 {step.status === "approved" ? "✓ approved" : step.status === "rejected" ? "✗ rejected" : step.status}
               </span>
               {step.decidedAt && (
-                <span className="text-phx-2xs text-slate-400">
-                  {new Date(step.decidedAt).toLocaleDateString("en", { day: "2-digit", month: "short" })}
+                <span className="text-phx-2xs text-slate-500">
+                  {formatStableEnGb(new Date(step.decidedAt), { day: "2-digit", month: "short", timeZone: "Africa/Cairo" })}
                 </span>
               )}
             </div>
@@ -227,8 +230,8 @@ function LeaveDetailView({ detail }: { detail: LeaveDetail }) {
       <dl className="grid grid-cols-2 gap-4">
         <DetailRow label="Type" value={detail.vacationType} />
         <DetailRow label="Duration" value={`${Number(detail.durationDays.toFixed(2))} day${detail.durationDays === 1 ? "" : "s"}`} />
-        <DetailRow label="Start date" value={detail.startDate} />
-        <DetailRow label="End date" value={detail.endDate} />
+        <DetailRow label="Start date" value={detail.startDate ? cairoDate(detail.startDate) : null} />
+        <DetailRow label="End date" value={detail.endDate ? cairoDate(detail.endDate) : null} />
         <DetailRow label="Payment" value={detail.paymentStatus} />
         <DetailRow label="Balance before" value={`${Number(detail.balanceBeforeDays.toFixed(2))} days`} />
         {detail.slaAgeDays > 0 && (
@@ -247,8 +250,8 @@ function LeaveDetailView({ detail }: { detail: LeaveDetail }) {
 function ResignationDetailView({ detail }: { detail: ResignationDetail }) {
   return (
     <dl className="grid grid-cols-2 gap-4">
-      <DetailRow label="Effective date" value={detail.effectiveDate} />
-      <DetailRow label="Submitted" value={detail.submittedDate} />
+      <DetailRow label="Effective date" value={detail.effectiveDate ? cairoDate(detail.effectiveDate) : null} />
+      <DetailRow label="Submitted" value={detail.submittedDate ? cairoDate(detail.submittedDate) : null} />
       <DetailRow label="Job title" value={detail.jobTitle} />
       <DetailRow label="Line" value={detail.lineName} />
       {detail.reason && (
@@ -260,7 +263,7 @@ function ResignationDetailView({ detail }: { detail: ResignationDetail }) {
       {detail.workflowNotes && (
         <div className="col-span-2">
           <dt className="mb-1 text-phx-xs font-bold uppercase tracking-wide text-slate-500">Notes</dt>
-          <dd className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{detail.workflowNotes}</dd>
+          <dd className="rounded-lg border border-slate-200 bg-slate-50 whitespace-pre-line break-words px-3 py-2 text-sm text-slate-700">{detail.workflowNotes}</dd>
         </div>
       )}
       {detail.rejectedReason && (
@@ -277,7 +280,7 @@ function ExcuseDetailView({ detail }: { detail: ExcuseDetail }) {
   return (
     <dl className="grid grid-cols-2 gap-4">
       <DetailRow label="Type" value={detail.excuseType === "morning" ? "Morning excuse" : "Afternoon excuse"} />
-      <DetailRow label="Date" value={detail.excuseDate} />
+      <DetailRow label="Date" value={detail.excuseDate ? cairoDate(detail.excuseDate) : null} />
       <DetailRow label="Duration" value={`${detail.durationHours} hours`} />
       <DetailRow label="Department" value={detail.departmentName} />
       <DetailRow label="Line" value={detail.lineName} />
@@ -298,8 +301,8 @@ function OutstationDetailView({ detail }: { detail: OutstationDetail }) {
     <dl className="grid grid-cols-2 gap-4">
       <DetailRow label="Expense type" value={detail.expenseType} />
       <DetailRow label="Destination" value={detail.toLabel} />
-      <DetailRow label="Trip start" value={detail.tripStartDate} />
-      <DetailRow label="Trip end" value={detail.tripEndDate} />
+      <DetailRow label="Trip start" value={detail.tripStartDate ? cairoDate(detail.tripStartDate) : null} />
+      <DetailRow label="Trip end" value={detail.tripEndDate ? cairoDate(detail.tripEndDate) : null} />
       <DetailRow label="Claimed amount" value={`${Number(detail.claimedTotalAmount || 0).toLocaleString("en-EG", { maximumFractionDigits: 2 })} EGP`} />
       <DetailRow label="Allowance" value={`${Number(detail.allowanceAmount || 0).toLocaleString("en-EG", { maximumFractionDigits: 2 })} EGP`} />
       <div className="col-span-2 flex items-center gap-2">
@@ -328,7 +331,7 @@ function MarketingDetailView({ detail }: { detail: MarketingDetail }) {
       {detail.estimatedCost !== null && (
         <DetailRow label="Est. cost" value={`${Number(detail.estimatedCost || 0).toLocaleString("en-EG", { maximumFractionDigits: 2 })} EGP`} />
       )}
-      <DetailRow label="Pay date" value={detail.payDate} />
+      <DetailRow label="Pay date" value={detail.payDate ? cairoDate(detail.payDate) : null} />
     </dl>
   );
 }
@@ -336,17 +339,17 @@ function MarketingDetailView({ detail }: { detail: MarketingDetail }) {
 function ContractRenewalDetailView({ detail }: { detail: ContractRenewalDetail }) {
   return (
     <dl className="grid grid-cols-2 gap-4">
-      <DetailRow label="Renewal date" value={detail.requestedRenewalDate} />
+      <DetailRow label="Renewal date" value={detail.requestedRenewalDate ? cairoDate(detail.requestedRenewalDate) : null} />
       <DetailRow label="Status" value={requestStatusLabel(detail.currentStatus)} />
       <DetailRow label="Job title" value={detail.jobTitle} />
       <DetailRow label="Line" value={detail.lineName} />
       <DetailRow label="Area" value={detail.areaName} />
-      {detail.proposedStartDate && <DetailRow label="Proposed start" value={detail.proposedStartDate} />}
-      {detail.proposedEndDate && <DetailRow label="Proposed end" value={detail.proposedEndDate} />}
+      {detail.proposedStartDate && <DetailRow label="Proposed start" value={cairoDate(detail.proposedStartDate)} />}
+      {detail.proposedEndDate && <DetailRow label="Proposed end" value={cairoDate(detail.proposedEndDate)} />}
       {detail.workflowNotes && (
         <div className="col-span-2">
           <dt className="mb-1 text-phx-xs font-bold uppercase tracking-wide text-slate-500">Notes</dt>
-          <dd className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{detail.workflowNotes}</dd>
+          <dd className="rounded-lg border border-slate-200 bg-slate-50 whitespace-pre-line break-words px-3 py-2 text-sm text-slate-700">{detail.workflowNotes}</dd>
         </div>
       )}
       {detail.decisionReason && (
@@ -364,7 +367,7 @@ function ContractRenewalDetailView({ detail }: { detail: ContractRenewalDetail }
 // one source. Imported above.
 
 function EmployeeContextPanel({ data, loading }: { data: ContextData | null; loading: boolean }) {
-  if (loading) return <p className="text-sm text-slate-400">Loading context…</p>;
+  if (loading) return <LoadingLine className="text-sm text-slate-400">Loading context…</LoadingLine>;
   if (!data) return <p className="text-sm text-slate-400">Context unavailable.</p>;
 
   const priorLeaveDecisions = (data.recentLeave ?? []).map((r) => r.hrDecision ?? r.managerDecision);
@@ -408,7 +411,7 @@ function EmployeeContextPanel({ data, loading }: { data: ContextData | null; loa
                   <span className={d === "approved" ? "font-bold text-emerald-600" : d === "rejected" ? "font-bold text-rose-600" : "text-slate-400"}>
                     {d === "approved" ? "✓" : d === "rejected" ? "✗" : "–"}
                   </span>
-                  <span>{vacationTypeLabel(r.vacationType)} · {r.startDate} – {r.endDate}</span>
+                  <span>{vacationTypeLabel(r.vacationType)} · {cairoDate(r.startDate)} – {cairoDate(r.endDate)}</span>
                 </div>
               );
             })}
@@ -425,7 +428,7 @@ function EmployeeContextPanel({ data, loading }: { data: ContextData | null; loa
                 <span className={e.status === "approved" ? "font-bold text-emerald-600" : "font-bold text-rose-600"}>
                   {e.status === "approved" ? "✓" : "✗"}
                 </span>
-                <span>{humanizeCode(e.excuseType)} · {e.excuseDate}</span>
+                <span>{humanizeCode(e.excuseType)} · {cairoDate(e.excuseDate)}</span>
               </div>
             ))}
           </div>
@@ -979,7 +982,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
             {canViewAs && managers && managers.length > 0 && (
               <div className="border-b border-[#E5EAF1] bg-slate-50/70 px-4 py-2.5">
                 {viewAsLoading ? (
-                  <p className="text-phx-xs text-slate-400">Loading queue…</p>
+                  <LoadingLine className="text-phx-xs text-slate-400">Loading queue…</LoadingLine>
                 ) : (
                   <SearchableSelect
                     value={viewAsHrId ?? ""}
@@ -1022,7 +1025,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
             </div>
 
             {/* Module filter tabs */}
-            <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#E5EAF1] bg-white px-2.5 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex shrink-0 flex-wrap gap-1 border-b border-[#E5EAF1] bg-white px-2.5 py-2.5">
               {modules.map((mod) => {
                 const count = moduleCounts[mod] ?? 0;
                 if (mod !== "all" && count === 0) return null;
@@ -1063,7 +1066,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                   <button
                     key={f}
                     onClick={() => setActiveFilter(f)}
-                    className={`rounded-full border px-3 py-1 text-phx-xs font-bold transition-colors ${
+                    className={`rounded-full border px-3 py-1.5 text-phx-xs font-bold transition-colors ${
                       activeFilter === f
                         ? f === "overdue"
                           ? "border-rose-200 bg-rose-50 text-rose-700"
@@ -1082,7 +1085,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
             {/* Item list */}
             <div className="flex-1 overflow-y-auto">
               {filteredItems.length === 0 ? (
-                <p className="p-6 text-center text-sm text-slate-400">No items match this filter.</p>
+                <p className="p-6 text-center text-sm text-slate-500">No items match this filter.</p>
               ) : (
                 <ul className="divide-y divide-[#EEF2F7]">
                   {filteredItems.map((item) => {
@@ -1134,11 +1137,11 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                               className="shrink-0 rounded p-0.5 text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 hover:text-slate-500"
                               aria-label="Snooze 24h"
                             >
-                              ⏱
+                              <Clock aria-hidden className="h-4 w-4" />
                             </button>
                           </div>
                           <p className="text-xs text-slate-500">{item.title}</p>
-                          <p className="mt-0.5 text-phx-xs text-slate-400">
+                          <p className="mt-0.5 text-phx-xs text-slate-500">
                             {item.statusLabel}
                           </p>
                         </div>
@@ -1204,7 +1207,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                   <Inbox className="h-6 w-6" />
                 </div>
                 <p className="text-sm font-bold text-slate-500">{notice ?? "Select an item to review it"}</p>
-                <p className="text-xs text-slate-400">press <kbd className="rounded bg-slate-100 px-1 font-mono text-phx-2xs text-slate-500">j</kbd> / <kbd className="rounded bg-slate-100 px-1 font-mono text-phx-2xs text-slate-500">k</kbd> to navigate · <kbd className="rounded bg-slate-100 px-1 font-mono text-phx-2xs text-slate-500">?</kbd> for shortcuts</p>
+                <p className="text-xs text-slate-500">press <kbd className="rounded bg-slate-100 px-1 font-mono text-phx-2xs text-slate-500">j</kbd> / <kbd className="rounded bg-slate-100 px-1 font-mono text-phx-2xs text-slate-500">k</kbd> to navigate · <kbd className="rounded bg-slate-100 px-1 font-mono text-phx-2xs text-slate-500">?</kbd> for shortcuts</p>
               </div>
             ) : (
               <div>
@@ -1217,15 +1220,15 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                     <SlaBadge item={selected} />
                   </div>
                   <h2 className="text-lg font-black text-white">{selected.employeeName}</h2>
-                  <p className="text-sm text-slate-400">{selected.title}</p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
+                  <p className="text-sm text-slate-300">{selected.title}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-300">
                     <span>Status: <span className="font-semibold text-slate-300">{selected.statusLabel}</span></span>
-                    <span>Submitted {new Date(selected.submittedAt).toLocaleDateString("en", { day: "2-digit", month: "short", year: "numeric" })}</span>
+                    <span>Submitted {cairoDate(selected.submittedAt)}</span>
                     {priorLeaveHint && priorLeaveHint.length > 0 && (
                       <span>
                         Prior:{" "}
                         {priorLeaveHint.map((d, i) => (
-                          <span key={i} className={d === "approved" ? "font-bold text-emerald-400" : d === "rejected" ? "font-bold text-rose-400" : "text-slate-500"}>
+                          <span key={i} className={d === "approved" ? "font-bold text-emerald-400" : d === "rejected" ? "font-bold text-rose-400" : "text-slate-300"}>
                             {d === "approved" ? "✓" : d === "rejected" ? "✗" : "–"}{" "}
                           </span>
                         ))}
@@ -1247,7 +1250,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                             : "text-slate-400 hover:text-slate-600"
                         }`}
                       >
-                        {tab === "details" ? "Details" : "Employee Context"}
+                        {tab === "details" ? "Details" : "Employee context"}
                       </button>
                     ))}
                   </div>
@@ -1311,7 +1314,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                               ref={textareaRef}
                               value={comment}
                               onChange={(e) => setComment(e.target.value)}
-                              placeholder="Add a comment or rejection reason…"
+                              placeholder="Add a comment or rejection reason"
                               rows={3}
                               disabled={busy}
                               className={phxTextareaClassName}
@@ -1335,10 +1338,10 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                       onClick={() => handleLeaveAction(action.key)}
                                       className={approvalActionClassName(hubActionTone(action.key, action.variant))}
                                     >
-                                      {busy ? "…" : action.label}
+                                      {action.label}
                                     </button>
                                   ))
-                                  : <p className="text-sm text-slate-400">No actions available for you on this request.</p>;
+                                  : <p className="text-sm text-slate-500">No actions available for you on this request.</p>;
                               })()}
 
                               {selected.module === "resignation" && selected.detail.module === "resignation" && (() => {
@@ -1351,25 +1354,25 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                       onClick={() => handleResignationAction(action.key)}
                                       className={approvalActionClassName(hubActionTone(action.key, action.variant))}
                                     >
-                                      {busy ? "…" : action.label}
+                                      {action.label}
                                     </button>
                                   ))
-                                  : <p className="text-sm text-slate-400">No workflow actions available.</p>;
+                                  : <p className="text-sm text-slate-500">No workflow actions available.</p>;
                               })()}
 
                               {selected.module === "excuse" && (
                                 <>
                                   <button disabled={busy} onClick={() => handleExcuseAction("approve")}
                                     className={approvalActionClassName("approve")}>
-                                    {busy ? "…" : "Approve"}
+                                    Approve
                                   </button>
                                   <button disabled={busy} onClick={() => handleExcuseAction("return")}
                                     className={approvalActionClassName("return")}>
-                                    {busy ? "…" : "Return with reply"}
+                                    Return with reply
                                   </button>
                                   <button disabled={busy} onClick={() => handleExcuseAction("reject")}
                                     className={approvalActionClassName("reject")}>
-                                    {busy ? "…" : "Reject"}
+                                    Reject
                                   </button>
                                 </>
                               )}
@@ -1378,11 +1381,11 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                 <>
                                   <button disabled={busy} onClick={() => handleOutstationAction("approve")}
                                     className={approvalActionClassName("approve")}>
-                                    {busy ? "…" : "Approve for Payroll"}
+                                    Approve for payroll
                                   </button>
                                   <button disabled={busy} onClick={() => handleOutstationAction("reject")}
                                     className={approvalActionClassName("reject")}>
-                                    {busy ? "…" : "Reject"}
+                                    Reject
                                   </button>
                                 </>
                               )}
@@ -1393,17 +1396,17 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                   <>
                                     <button disabled={busy} onClick={() => handleMarketingAction("approve")}
                                       className={approvalActionClassName("approve")}>
-                                      {busy ? "…" : (labels?.approve ?? "Approve")}
+                                      {labels?.approve ?? "Approve"}
                                     </button>
                                     {labels?.return && (
                                       <button disabled={busy} onClick={() => handleMarketingAction("return")}
                                         className={approvalActionClassName("return")}>
-                                        {busy ? "…" : labels.return}
+                                        {labels.return}
                                       </button>
                                     )}
                                     <button disabled={busy} onClick={() => handleMarketingAction("reject")}
                                       className={approvalActionClassName("reject")}>
-                                      {busy ? "…" : (labels?.reject ?? "Reject")}
+                                      {labels?.reject ?? "Reject"}
                                     </button>
                                   </>
                                 );
@@ -1416,22 +1419,22 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                     {status === "requested" && (
                                       <button disabled={busy} onClick={() => handleContractRenewalAction("manager_review")}
                                         className={approvalActionClassName("neutral")}>
-                                        {busy ? "…" : "Mark Under Review"}
+                                        Mark under review
                                       </button>
                                     )}
                                     {status === "manager_review" && (
                                       <button disabled={busy} onClick={() => handleContractRenewalAction("hr_review")}
                                         className={approvalActionClassName("neutral")}>
-                                        {busy ? "…" : "Send to HR Review"}
+                                        Send to HR review
                                       </button>
                                     )}
                                     <button disabled={busy} onClick={() => handleContractRenewalAction("renew")}
                                       className={approvalActionClassName("approve")}>
-                                      {busy ? "…" : "Renew Contract"}
+                                      Renew contract
                                     </button>
                                     <button disabled={busy} onClick={() => handleContractRenewalAction("not_renew")}
                                       className={approvalActionClassName("reject")}>
-                                      {busy ? "…" : "Do Not Renew"}
+                                      Do not renew
                                     </button>
                                   </>
                                 );
@@ -1441,24 +1444,31 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                 <>
                                   <button disabled={busy} onClick={() => handleWeeklyPlanAction("approve")}
                                     className={approvalActionClassName("approve")}>
-                                    {busy ? "…" : selected.detail.stage === "manager" ? "Approve → CEO" : "Approve (final)"}
+                                    {selected.detail.stage === "manager" ? "Approve → CEO" : "Approve (final)"}
                                   </button>
                                   {selected.detail.stage === "manager" && selected.detail.items.some((i) => i.activityType === "Field") && (
                                     <button disabled={busy} onClick={() => handleRequestVisitDetails()}
                                       className={approvalActionClassName("neutral")}>
-                                      {busy ? "…" : "Request Visit Details"}
+                                      Request visit details
                                     </button>
                                   )}
                                   <button disabled={busy} onClick={() => handleWeeklyPlanAction("return")}
                                     className={approvalActionClassName("return")}>
-                                    {busy ? "…" : "Return for edit"}
+                                    Return for edit
                                   </button>
                                   <button disabled={busy} onClick={() => handleWeeklyPlanAction("reject")}
                                     className={approvalActionClassName("reject")}>
-                                    {busy ? "…" : "Reject"}
+                                    Reject
                                   </button>
                                 </>
                               )}
+                              {/* The buttons keep their words while a decision is being saved: they used to
+                                  turn into "…" together, so nobody could tell which one had been pressed. */}
+                              {busy ? (
+                                <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600" role="status">
+                                  <LoadingSpinner /> Saving your decision
+                                </span>
+                              ) : null}
                             </div>
                           </div>
                         )}

@@ -344,7 +344,7 @@ export function WeeklyStockDashboard({ initial, feedPath, exportPath }: Props) {
         <div className="flex min-w-0 items-center gap-3">
           <span className="h-9 w-[3px] shrink-0 bg-orange-500" />
           <div className="min-w-0">
-            <p className="text-phx-sm font-black uppercase tracking-[0.18em] text-slate-400">Your scope</p>
+            <p className="text-phx-sm font-black uppercase tracking-[0.18em] text-slate-500">Your scope</p>
             <p className="break-words text-sm font-black text-slate-900">{scope.summary}</p>
           </div>
         </div>
@@ -570,7 +570,7 @@ export function WeeklyStockDashboard({ initial, feedPath, exportPath }: Props) {
               />
             ) : null}
             {rowCount === 0 ? (
-              <div className="p-8 text-center text-sm font-semibold text-slate-400">No stock rows for this selection.</div>
+              <div className="p-8 text-center text-sm font-semibold text-slate-500">No stock rows for this selection.</div>
             ) : activeTab === "cells" ? (
               <CellsTable rows={view.cells.slice(0, limit)} />
             ) : activeTab === "products" ? (
@@ -707,7 +707,7 @@ function StatusBadge({ status }: { status: WeeklyStockStatus }) {
 function CardStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-sm border border-slate-100 bg-slate-50 px-2 py-1.5">
-      <p className="break-words text-phx-sm font-black uppercase tracking-wide text-slate-400">{label}</p>
+      <p className="break-words text-phx-sm font-black uppercase tracking-wide text-slate-500">{label}</p>
       <p className="text-xs font-black tabular-nums text-slate-900">{value}</p>
     </div>
   );
@@ -949,7 +949,7 @@ function GroupTable({
               <th className={TH_NUM}>Avg weekly sales</th>
               <th className={TH_NUM}>
                 <span className="block">Stock units</span>
-                <span className="block break-words font-bold normal-case tracking-normal text-slate-400">{units.productName}</span>
+                <span className="block break-words font-bold normal-case tracking-normal text-slate-300">{units.productName}</span>
               </th>
               <th className={TH}>Products</th>
             </tr>

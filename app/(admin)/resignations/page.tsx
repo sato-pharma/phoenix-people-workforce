@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 function resignationsPageError(error: unknown) {
   if (isResignationsSchemaMissing(error)) {
-    return "Resignations schema is not ready. Run the Supabase migration for employee_resignations.";
+    return "This page is not set up yet. Tell the system administrator.";
   }
   return resignationErrorMessage(error);
 }

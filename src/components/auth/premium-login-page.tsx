@@ -374,7 +374,7 @@ export function PremiumLoginPage({ returnUrl }: { returnUrl?: string }) {
 
         showLoginError(
           payload?.message ??
-            "Credentials not recognized. Please check your HR_ID or login ID and password.",
+            "Credentials not recognized. Please check your HR ID or login ID and password.",
         );
         return;
       }
@@ -774,7 +774,7 @@ function AccessPanel({
           ) : (
             <Lock className="h-6 w-6" />
           )}
-          {isSubmitting ? "Signing in..." : onPasswordStep ? "Sign in" : "Check the code and sign in"}
+          {isSubmitting ? "Signing in…" : onPasswordStep ? "Sign in" : "Check the code and sign in"}
         </button>
         )}
 
@@ -797,7 +797,7 @@ function AccessPanel({
               ) : (
                 <Fingerprint className="h-6 w-6 text-[#ff9a2f]" />
               )}
-              {isBiometricSubmitting ? "Waiting for you..." : "Sign in with biometrics"}
+              {isBiometricSubmitting ? "Waiting for you…" : "Sign in with biometrics"}
             </button>
           </>
         )}

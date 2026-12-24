@@ -235,6 +235,7 @@ import {
 import { loadSamePharmacyFlagForMarketingRequest } from "@/lib/direct-orders/same-pharmacy-cross-use-loader";
 import type { SamePharmacyCrossUseFlag } from "@/lib/direct-orders/same-pharmacy-cross-use";
 import { distributorCodeMatchKey } from "@/lib/marketing-requests/pharmacy-code-first";
+import { plural } from "@/lib/format/plural";
 
 type MarketingProductDbRow = {
   active?: boolean | null;
@@ -731,10 +732,10 @@ export type MarketingRequestRejection = {
   /**
    * Africa/Cairo, display-ready — formatted HERE rather than in the component.
    *
-   * The existing approval timeline hands the client a raw ISO string
+   * The approval timeline hands the client a raw ISO string
    * ({@link MarketingRequestTimelineStep.decisionAt}, commented "render in Africa/Cairo") and
-   * `marketing-approval-timeline.tsx` renders it verbatim, so it shows UTC on screen against the
-   * standing rule. Pre-formatting removes the chance to repeat that.
+   * `marketing-approval-timeline.tsx` printed it verbatim, in UTC, until 23 Dec 2026; it formats it
+   * now. Pre-formatting removes the chance to repeat that.
    */
   decidedAtLabel: string | null;
   decidedByName: string;
@@ -4055,7 +4056,7 @@ export async function runMarketingSlaDaily(): Promise<{
           payDateEvent !== null && mostUrgentMarketingSla(payDateEvent, waitingEvent) === payDateEvent;
         const message = drivenByPayDate
           ? `Marketing request ${request.requestCode} ${copy.verb} (pay date ${request.payDate}).`
-          : `Marketing request ${request.requestCode} has been waiting ${daysWaiting} day(s) for a decision${
+          : `Marketing request ${request.requestCode} has been waiting ${daysWaiting} ${plural(daysWaiting, "day")} for a decision${
               request.payDate ? ` (pay date ${request.payDate})` : ""
             }.`;
         await notifyMarketingWorkflow({
@@ -11613,11 +11614,11 @@ export async function mergeMarketingVenue(
     oldValues: { active: loser.active, mergedIntoPharmacyId: null },
     summary:
       `Marketing venue "${loser.displayName}" (${loser.pharmacyCode}) merged into `
-      + `"${survivor.displayName}" (${survivor.pharmacyCode}). Moved ${result.customerLinksMoved} customer link(s), `
-      + `${result.requestTargetsMoved} request target(s), ${result.codesMoved} distributor code(s), `
-      + `${result.transfersMoved} transfer(s); ${result.alreadyOnSurvivor} already on the survivor. `
-      + `Switched off ${result.duplicateCodesRetired} duplicate distributor code(s) the survivor already held, `
-      + `repointing ${result.customerLinksRepointed} customer link(s) and ${result.requestTargetsRepointed} request target(s) `
+      + `"${survivor.displayName}" (${survivor.pharmacyCode}). Moved ${result.customerLinksMoved} customer ${plural(result.customerLinksMoved, "link")}, `
+      + `${result.requestTargetsMoved} request ${plural(result.requestTargetsMoved, "target")}, ${result.codesMoved} distributor ${plural(result.codesMoved, "code")}, `
+      + `${result.transfersMoved} ${plural(result.transfersMoved, "transfer")}; ${result.alreadyOnSurvivor} already on the survivor. `
+      + `Switched off ${result.duplicateCodesRetired} duplicate distributor ${plural(result.duplicateCodesRetired, "code")} the survivor already held, `
+      + `repointing ${result.customerLinksRepointed} customer ${plural(result.customerLinksRepointed, "link")} and ${result.requestTargetsRepointed} request ${plural(result.requestTargetsRepointed, "target")} `
       + `to the survivor's copy; ${result.repointsAlreadyOnSurvivorCode} already held it. `
       + `Reason: ${reason}`,
   });

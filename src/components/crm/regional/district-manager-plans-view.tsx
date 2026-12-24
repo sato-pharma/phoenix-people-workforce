@@ -207,7 +207,7 @@ function ManagerSection({ week, weekStart }: { week: DistrictManagerWeek; weekSt
                   day.managerOnLeave ? (
                     <p className="text-phx-sm font-black uppercase tracking-[0.1em] text-sky-800">On leave</p>
                   ) : (
-                    <p className="text-phx-sm text-slate-400">Nothing planned</p>
+                    <p className="text-phx-sm text-slate-500">Nothing planned</p>
                   )
                 ) : null}
                 {day.halves.length > 0 && day.managerOnLeave ? <p className="text-phx-sm font-semibold text-sky-800">The district manager is on approved leave this day</p> : null}

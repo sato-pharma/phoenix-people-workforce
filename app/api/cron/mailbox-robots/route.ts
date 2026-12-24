@@ -46,8 +46,9 @@ const LEASE_TTL_SECONDS = 3600;
  * that switch red" is about the LEAVER SWEEP's switch; this heartbeat belongs to the robots alone.
  *
  * Between them, on one shared sign-in, the mailbox watch reads the whole mailbox list and
- * posts it to the website, which tells the Super Admin about a current employee who has none (24 Dec
- * 2026). It only reads, so it runs live even while that robot is on a dry run.
+ * posts it to the website, which tells the Super Admin about a current employee who has none, and which
+ * leavers' mailboxes are due for deletion (24 Dec 2026). Nothing here deletes a mailbox. The watch only
+ * reads, so it runs live even while that robot is on a dry run.
  *
  * The heartbeat `phoenix-mailbox-robots` has been declared in JOB_SCHEDULES since 14 Nov 2026, the
  * change that armed this job. It was left out until then on purpose: a declared job that cannot

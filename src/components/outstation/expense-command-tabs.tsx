@@ -84,7 +84,7 @@ export function ExpenseCommandTabs({
             >
               <Icon className="h-4 w-4" />
               <span>{tab.label}</span>
-              <span className="hidden text-phx-xs font-medium text-slate-400 sm:inline">{tab.description}</span>
+              <span className={cn("hidden text-phx-xs font-medium sm:inline", isActive ? "text-slate-300" : "text-slate-500")}>{tab.description}</span>
             </button>
           );
         })}

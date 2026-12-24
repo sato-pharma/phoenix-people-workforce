@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { describeOwnMonths, repOwnMonths } from "@/lib/incentives/rep-own-months";
+import { describeOpenTargets, describeOwnMonths, measureRepSemester, repOwnMonths, targetsOfOpenMonths } from "@/lib/incentives/rep-own-months";
 import type { AchievementRow } from "@/lib/sales/monthly-targets";
 import type { SeatTenure } from "@/lib/sales/seat-tenure-credit";
 
@@ -79,10 +79,29 @@ export function runIncentiveRepOwnMonthsTests() {
   const twoLines = new Map(MONTHS.map((period, index) => [period, index < 3 ? "Anti Infective" : "Pedia"]));
   assert.equal(describeOwnMonths({ held: MONTHS, lines: twoLines, windowPeriods: MONTHS }), "Each month counts on the line you worked that month.");
 
+  // ── A month still to be published: its target counts, its sales never leave the server ────────
+  const december = targetsOfOpenMonths(
+    [row("2026-11", "SEAT-A", "CN-0007", 100, 200), row("2026-12", "SEAT-A", "CN-0007", 77, 400), row("2026-12", "SEAT-A", "CN-0007", 33, 0)],
+    (item) => item.period !== "2026-12",
+  );
+  assert.deepEqual(december.map((item) => [item.period, item.actualValue, item.actualUnits, item.targetValue, item.hasActual]), [["2026-12", 0, 0, 400, false]], "HEADLINE: December arrives as its target alone, the 77 already sold is not in it");
+  const shaped = (rows: readonly AchievementRow[]) => rows.map((item) => ({ hrId: item.repHrId, period: item.period, productCode: item.productCode, salesValue: item.actualValue, targetValue: item.targetValue ?? 0, territory: item.areaCode }));
+  const openMine = repOwnMonths({ hrId: "CN-0007", rows: december, tenure }).rows;
+  const semester = measureRepSemester({ openTargets: shaped(openMine), rows: shaped(joined.rows), semester: "2026-S2" });
+  assert.deepEqual([semester.totalSales, semester.totalTarget], [300, 1400], "HEADLINE: the sales so far over the target of all six months");
+  assert.equal(measureRepSemester({ openTargets: shaped(openMine), rows: shaped(joined.rows), semester: "2027-S1" }).totalTarget, 0, "never another semester's target");
+  assert.equal(
+    describeOpenTargets({ openTargets: shaped(openMine), unpublished: ["2026-12"] }),
+    "Your achievement is measured on the whole semester's target, December included. The sales of December are added when the closing is published.",
+  );
+  assert.match(String(describeOpenTargets({ openTargets: shaped(openMine), unpublished: ["2026-11", "2026-12"] })), /No target is set yet for November\.$/, "a month with no target is named");
+  assert.equal(describeOpenTargets({ openTargets: [], unpublished: ["2026-12"] }), null);
+
   // ── The wiring ────────────────────────────────────────────────────────────────────────────────
   const service = readFileSync("src/lib/employee-portal/service.ts", "utf8").replace(/\s+/g, " ");
-  assert.ok(service.includes("? measurePediaAchievement({ rows: repIncentive.rows, windowPeriods: incentiveWindow?.present ?? [] })"), "the payout is scored on the own months");
-  assert.ok(service.includes("? measurePediaAchievement({ rows: repIncentive.rows, windowPeriods: runningWindow.present })"), "and so is the running semester");
+  assert.ok(service.includes("? measureRepSemester({ openTargets: own.openTargets, rows: own.rows, semester: span.semester })"), "the payout is scored on the own months over the whole semester's target");
+  assert.ok(service.includes("? measureOwnSemester(repIncentive, incentiveWindow)"), "on the semester shown");
+  assert.ok(service.includes("? measureOwnSemester(repIncentive, runningWindow)"), "and so is the running semester");
   assert.ok(service.includes("(isRep && repIncentive === null)"), "a failed read shows no figure, never the seat's");
   const dashboard = readFileSync("src/components/employee-portal/employee-portal-dashboard.tsx", "utf8");
   assert.equal(dashboard.split("<OwnMonthsNote data={data} />").length - 1, 2, "both tabs say which months count");

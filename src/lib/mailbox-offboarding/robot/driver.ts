@@ -5,7 +5,7 @@
  * one. First, the runner's logic is then testable without a browser. Second, and this is what the
  * interface is really for: the real driver depends on the DOM of a third party's admin console,
  * which can change without notice and which no test in this repository can pin. Keeping that
- * dependency behind one small surface means a Turbify redesign breaks ONE file with four methods,
+ * dependency behind one small surface means a Turbify redesign breaks ONE file with three methods,
  * not the revocation pipeline.
  *
  * 🔴 THE RULE EVERY IMPLEMENTATION MUST OBEY: never resolve as success without having positively
@@ -15,6 +15,8 @@
  * When in doubt, THROW. A thrown step leaves the task pending, the daily sweep keeps alerting, and
  * a person looks at it. That is the safe failure.
  */
+
+import type { MailboxList } from "@/lib/turbify/mailbox-list";
 
 /** What one console action did. `already` means the console reported nothing left to do. */
 export type RobotStepResult = "done" | "already";
@@ -38,26 +40,21 @@ export class NothingToResetError extends Error {
 }
 
 /**
- * The two actions the Turbify console actually offers per mailbox, and nothing else.
+ * What the leavers' robot can do in the Turbify console: sign in, reset one password, close.
  *
- * 🔴 WHY `clearAppPasswords` IS NOT HERE — AND WHY IT IS NO LONGER IMPOSSIBLE. Yahoo app passwords
- * survive a password change, so a reset alone leaves the phone and the Outlook already configured
- * syncing mail. The admin console has NO control that clears them: they live in the MAILBOX OWNER's
- * own account security pages, and its only per-mailbox actions are Reset password, Edit, Transfer
- * account and Delete user (confirmed against the live console, 2026-09-24). All of that is still
- * true, and it is why this ADMIN driver has no such step.
+ * 🔴 THERE IS NO DELETE HERE, AND NONE IS TO BE ADDED (owner, 23 Dec 2026: no automated deletion). A mailbox
+ * due for deletion is named to him and he deletes it himself
+ * (src/lib/turbify/mailboxes-due-for-deletion.ts). Until 24 Dec 2026 this type carried a `deleteMailbox`
+ * that only ever threw, which would have turned the robots' heartbeat red every morning from 23 Jan 2027.
  *
- * What has changed is that the robot no longer has to be an admin to reach them — it can sign in AS
- * the mailbox, which the joiner robot already does to mint one, and the console's own Reset hands
- * back a one-time password for any mailbox whatever the employee had set. So reset-then-clear does
- * reach the register's `revoked` state, and it lives in its own narrow driver beside this one:
- * `robot/clear-app-passwords.ts`. It is gated by `APP_PASSWORD_CLEAR_CALIBRATED`, because the
- * controls that LIST and REMOVE an existing app password have never been read off the live page.
- * Until that is observed, `deleteMailbox` is still the only step that closes the door for good —
- * which is the reasoning behind the owner's "reset now, delete after N days".
+ * 🔴 AND NOTHING HERE DISCONNECTS A PHONE, BECAUSE NO ROBOT CAN. Yahoo app passwords survive a password
+ * change, so a reset alone leaves the phone and the Outlook already configured syncing mail. The admin
+ * console has NO control that clears them: its only per-mailbox actions are Reset password, Edit,
+ * Transfer account and Delete user (confirmed against the live console, 2026-09-24). They live in the
+ * mailbox owner's own pages, and signing in as the leaver after a reset stops on Yahoo's terms, which
+ * only a person may accept: `robot/clear-app-passwords.ts` says it in full.
  *
- * `resetPassword` blocks web login and any NEW device immediately (the reversible, done-now step);
- * `deleteMailbox` is the permanent one, gated hard and only run after the grace period.
+ * `resetPassword` blocks web login and any NEW device immediately, and it is reversible.
  */
 export type TurbifyConsoleDriver = {
   /**
@@ -67,23 +64,14 @@ export type TurbifyConsoleDriver = {
   signIn(): Promise<void>;
   /** Reset the mailbox password to something nobody holds. Reversible; the immediate step. */
   resetPassword(address: string): Promise<RobotStepResult>;
-  /**
-   * Delete the mailbox.
-   *
-   * 🔴 PERMANENT AND UNDOABLE. Turbify offers no restore and this company keeps no mail backup, so
-   * an implementation must be certain it has the right mailbox and must positively observe the
-   * console confirm the deletion before returning `done`. Only ever called after the grace period,
-   * on a mailbox the robot itself already reset, past every gate in safety.ts re-run live.
-   */
-  deleteMailbox(address: string): Promise<RobotStepResult>;
   /** Release the browser. Must never throw — a failed close must not fail a completed run. */
   close(): Promise<void>;
 };
 
 /** The real console driver, which can also read the whole list. Only the mailbox watch asks it to. */
 export type TurbifyListingDriver = TurbifyConsoleDriver & {
-  /** The address of every mailbox in the console, or a throw. It presses nothing but "next page". */
-  listMailboxes(): Promise<string[]>;
+  /** Every mailbox in the console, or a throw. It presses nothing but "next page". */
+  listMailboxes(): Promise<MailboxList>;
 };
 
 /**
@@ -98,9 +86,6 @@ export function createDryRunDriver(): TurbifyConsoleDriver {
   return {
     async signIn() {},
     async resetPassword() {
-      return "done";
-    },
-    async deleteMailbox() {
       return "done";
     },
     async close() {},

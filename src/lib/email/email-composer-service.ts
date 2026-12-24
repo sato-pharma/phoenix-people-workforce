@@ -18,6 +18,7 @@ import { getEmailDesignerMetadata } from "@/lib/email/email-designer";
 import { getEmailTemplateCatalog } from "@/lib/email-templates/service";
 import { getEmployeeDirectory, type EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 export type ComposerRecipientSelection =
   | { email: string; label?: string | null; type: "email" }
@@ -400,7 +401,7 @@ export async function resolveComposerRecipients(input: ComposerPayload) {
   const context = composerContextFromEmployee(firstSelectedEmployee(input, employees));
 
   if (invalidRecipients.length > 0) warnings.push(`Invalid recipient address: ${invalidRecipients[0]}.`);
-  if (channels.duplicateRecipientsRemoved > 0) warnings.push(`${channels.duplicateRecipientsRemoved} duplicate recipient(s) were removed.`);
+  if (channels.duplicateRecipientsRemoved > 0) warnings.push(`${channels.duplicateRecipientsRemoved} duplicate ${plural(channels.duplicateRecipientsRemoved, "recipient")} ${channels.duplicateRecipientsRemoved === 1 ? "was" : "were"} removed.`);
 
   return {
     ...channels,

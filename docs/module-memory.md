@@ -124,7 +124,7 @@ fold splits off is in its parent's group by itself.
 | `payroll-automated` — Payroll — the automated payroll run | `src/lib/automated-payroll/**` and 3 more |
 | `payroll-disputes` — Payroll — disputes and the Dispute Center | `src/lib/dispute-center/**` and 3 more |
 | `payroll-files` — Payroll — the files that leave, and their download record | `src/lib/automated-payroll/{download-log,bank-file-downloads}.ts` and 3 more |
-| `incentives` — Incentives and targets payout | `src/lib/incentives/**` and 2 more |
+| `incentives` — Incentives and targets payout | `src/lib/incentives/**` and 3 more |
 | `expenses` — Expenses and outstation trips | `src/lib/outstation/**` and 5 more |
 | `expenses-approvals` — Expenses — the Expense Approvals desk | `src/lib/outstation/approvals/**` and 5 more |
 | `expenses-capture` — Expenses — a trip's photos, odometer and journey stops | `src/lib/outstation/{journey-stop-location,journey-stop-rules,admin-stop-notice,blank-frame,blank-frame-server,photo-frame,evidence-photo-inspection,evidence-waiver,departure-evidence,departure-location-refusals,departure-photo-location,capture-timeliness,captured-location,captured-coordinates,odometer-refusal-memory,odometer-scan,odometer-scan-rules,car-evidence,car-evidence-storage,dm-confirm-location}.ts` and 7 more |
@@ -166,7 +166,7 @@ fold splits off is in its parent's group by itself.
 | --- | --- |
 | `phoenix-crm-visits` — Phoenix CRM — the visit a rep records: the form, the day, the pharmacy call | `src/lib/phoenix-crm/{best-order-rules,call-prep,day-activities,day-detail,day-start-rules,double-visit-request-rules,last-visit-products,pharmacy-call-rules,pharmacy-details-rules,today-rules,visit-ask-rules,visit-company,visit-detail-edit-rules,visit-edit-rules,visit-kind-labels,visit-location-words,visit-outbox,visit-outcome,visit-resend-rules,visit-rollup-rules}.ts` and 14 more |
 | `phoenix-crm-visit-company` — Phoenix CRM — who goes on a visit: the companions, the managers offered, the double-visit request | `src/lib/phoenix-crm/{visit-company,visit-ask-rules,double-visit-request-rules}.ts` and 8 more |
-| `phoenix-crm-visit-pharmacy` — Phoenix CRM — the pharmacy on a visit: its visit, adding one, its details | `src/lib/phoenix-crm/{pharmacy-call-rules,pharmacy-details-rules}.ts` and 34 more |
+| `phoenix-crm-visit-pharmacy` — Phoenix CRM — the pharmacy on a visit: its visit, adding one, its details | `src/lib/phoenix-crm/{pharmacy-call-rules,pharmacy-details-rules}.ts` and 35 more |
 | `phoenix-crm-visit-report` — Phoenix CRM — the Visit Report generator | `src/lib/phoenix-crm/{visit-report-*,server/visit-report*}.ts` and 4 more |
 | `phoenix-crm-call-prep` — Phoenix CRM — the call prep, the next steps that come back, Best order | `src/lib/phoenix-crm/{call-prep,commitments,best-order-rules}.ts` and 7 more |
 | `phoenix-crm-first-visit-notice` — Phoenix CRM — the rep's first-visit notice | `src/lib/phoenix-crm/server/{notifications,visits}.ts` and 2 more |
@@ -266,7 +266,7 @@ fold splits off is in its parent's group by itself.
 | `direct-orders-venue-proof` — Direct orders — the venue validated from what Phoenix already holds | `src/lib/direct-orders/{venue-record-validation,pharmacy-validation,venue-validation-photos,field-evidence-gap}*` and 4 more |
 | `satoslim-orders` — Satoslim online orders | `src/lib/satoslim-orders/**` and 4 more |
 
-### 15. Marketing (8)
+### 15. Marketing (9)
 
 | Module | Loads when a session touches |
 | --- | --- |
@@ -278,6 +278,7 @@ fold splits off is in its parent's group by itself.
 | `marketing-list-check` — Marketing doctor-list check and Finance Ageing | `src/lib/marketing-requests/{crm-list-check,crm-doctor,finance-ageing,pharmacy-on-record,customer-photo,nearby-pharmacies,potential-pharmacies,pharmacy-search,pharmacy-code-recognition}*` and 5 more |
 | `marketing-pharmacy-codes` — Marketing pharmacy codes — the resolver, not-found codes and the nightly sync | `src/lib/marketing-requests/sales-code-sync*` and 7 more |
 | `marketing-roi` — Marketing ROI — the fact rebuild, the verdict, the Tracker, the Coverage Report and the Scorecard | `src/lib/marketing-requests/{roi,coverage-report,manager-scorecard}*` and 4 more |
+| `pharmacy-register` — Pharmacy register — one pharmacy across every distributor, and its Sato code | `src/lib/pharmacy-register/**` and 6 more |
 
 ### 16. Medical, quality and production (8)
 
@@ -324,7 +325,7 @@ fold splits off is in its parent's group by itself.
 | `platform-access` — Platform — passwords and access control | `src/lib/auth/{permissions,password-strength,leaked-password,change-password,password-setup,password-setup-no-script,password-setup-whatsapp,password-reset-code,temporary-password,seat-page-fences,seat-page-guard,signed-out-refusal}.ts` and 7 more |
 | `platform-sessions` — Platform — the login check, the session copy, the heartbeat and the open tab's pulse | `src/lib/auth/{server,session,session-bundle-cache,session-heartbeat,session-lifecycle,session-token,app-sessions,client-session}.ts` and 13 more |
 | `platform-ai` — Platform — the one door to an AI provider, the second provider and where an AI address comes from | `src/lib/ai/**` and 5 more |
-| `platform-design-tokens` — Platform — design tokens, the form kit and the square-edge look | `src/components/ui/{form-kit,form-tokens,brand-tokens}*` and 3 more |
+| `platform-design-tokens` — Platform — design tokens, the form kit and the square-edge look | `src/components/ui/{form-kit,form-tokens,brand-tokens,ask,switch}*` and 3 more |
 | `platform-observability` — Platform — structured logging, the error log and the audit trail's own persistence | `src/lib/observability/**` and 17 more |
 | `platform-system-audit` — Platform — the System Audit board, its daily message and the error screenshots | `src/lib/system-audit/**` and 7 more |
 | `platform-page-files` — Platform — a page file that does not arrive (the retry, the previous release's files, the reload) | `src/lib/error-monitor/page-file-retry.ts` and 5 more |

@@ -34,7 +34,7 @@ function filtersFromSearchParams(searchParams: Record<string, string | string[] 
 
 function vacationReportPageError(error: unknown) {
   if (isVacationSchemaMissing(error)) {
-    return "Vacation schema is not ready. Apply the new v2 vacation migration before using this module.";
+    return "This page is not set up yet. Tell the system administrator.";
   }
   if (isForbiddenError(error)) {
     return vacationErrorMessage(error);

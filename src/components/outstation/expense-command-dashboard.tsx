@@ -150,7 +150,7 @@ export function ExpenseCommandDashboard({
             <div className="flex flex-wrap gap-2">
               <AdminInsightChip tone="slate">Window: {data.windowLabel}</AdminInsightChip>
               <AdminInsightChip tone="orange">Spend: {egp(data.kpis.totalAmount)}</AdminInsightChip>
-              <AdminInsightChip tone="emerald">{data.kpis.totalRows.toLocaleString()} trips</AdminInsightChip>
+              <AdminInsightChip tone="emerald">{data.kpis.totalRows.toLocaleString("en-US")} trips</AdminInsightChip>
             </div>
           ) : null
         }

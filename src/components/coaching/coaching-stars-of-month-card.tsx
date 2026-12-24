@@ -53,14 +53,14 @@ export function CoachingStarsOfMonthCard({
                 {index + 1}
               </span>
             </div>
-            <p className="whitespace-nowrap text-xs font-bold text-slate-900">{star.name}</p>
+            <p className="break-words text-xs font-bold text-slate-900">{star.name}</p>
             <p
               className="whitespace-nowrap text-sm font-black tabular-nums"
               style={{ color: getCoachingScoreColor(star.scorePercent) }}
             >
               {star.scorePercent.toFixed(1)}%
             </p>
-            <p className="whitespace-nowrap text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">
+            <p className="whitespace-nowrap text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">
               {coachingZoneLabel(star.zone)}
             </p>
           </div>

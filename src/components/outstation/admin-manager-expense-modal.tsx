@@ -632,7 +632,7 @@ export function AdminManagerExpenseModal({
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-phx-line bg-white/98 px-6 py-5">
           <div>
-            <span className="inline-flex rounded-full border border-[#FED7AA] bg-phx-accent-soft px-3 py-1 text-xs font-black uppercase tracking-[0.14em] text-phx-accent-hover">
+            <span className="inline-flex rounded-full border border-[#FED7AA] bg-phx-accent-soft px-3 py-1 text-xs font-black uppercase tracking-[0.14em] text-phx-accent-press">
               Manual outstation expense - Admin
             </span>
             <h2 className="mt-2 text-xl font-black text-phx-ink">
@@ -645,6 +645,8 @@ export function AdminManagerExpenseModal({
             ) : null}
           </div>
           <button
+            aria-label="Close"
+            title="Close"
             className="shrink-0 rounded-xl border border-phx-line bg-white p-2 text-phx-ink-soft hover:bg-phx-paper"
             onClick={onClose}
             type="button"
@@ -698,7 +700,7 @@ export function AdminManagerExpenseModal({
                       <span className="shrink-0 font-black uppercase tracking-[0.08em] text-phx-ink-soft">
                         {match.hrId}
                         {!match.isActive ? (
-                          <span className="ml-1.5 rounded-full bg-phx-accent-soft px-1.5 py-0.5 text-phx-sm text-phx-accent-hover">
+                          <span className="ml-1.5 rounded-full bg-phx-accent-soft px-1.5 py-0.5 text-phx-sm text-phx-accent-press">
                             inactive
                           </span>
                         ) : null}
@@ -710,7 +712,7 @@ export function AdminManagerExpenseModal({
               {employeeLookup.status === "loading" ? (
                 <div className="mt-2 flex items-center gap-2 text-xs font-semibold text-phx-ink-soft">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-phx-accent" />
-                  Looking up employee...
+                  Looking up employee…
                 </div>
               ) : employeeLookup.status === "found" && employeeLookup.isActive ? (
                 <div className="mt-2 flex items-center gap-2 rounded-md bg-[#F0FDF4] px-3 py-2 text-xs font-black text-[#047857]">
@@ -757,7 +759,7 @@ export function AdminManagerExpenseModal({
             <PlacesAutocompleteInput
               disabled={resolvingPlace || calculatingDistance}
               onSelect={(prediction) => void resolveAndCalculate(prediction)}
-              placeholder="Search city or location..."
+              placeholder="Search city or location"
               value={destination?.label}
             />
 
@@ -771,7 +773,7 @@ export function AdminManagerExpenseModal({
             {resolvingPlace ? (
               <div className="mt-2 flex items-center gap-2 text-xs font-semibold text-phx-ink-soft">
                 <Loader2 className="h-4 w-4 animate-spin text-phx-accent" />
-                Resolving place details...
+                Resolving place details…
               </div>
             ) : destination ? (
               <div className="mt-2 space-y-1">
@@ -806,8 +808,8 @@ export function AdminManagerExpenseModal({
             <div className={`${panelClassName} flex items-center gap-3 p-4`}>
               <Loader2 className="h-5 w-5 animate-spin text-phx-accent" />
               <div>
-                <p className="text-sm font-black text-phx-ink">Calculating road distance...</p>
-                <p className="text-xs text-phx-ink-soft">Using Google Maps Routes API</p>
+                <p className="text-sm font-black text-phx-ink">Calculating road distance…</p>
+                <p className="text-xs text-phx-ink-soft">Measured with Google Maps</p>
               </div>
             </div>
           ) : (
@@ -830,7 +832,7 @@ export function AdminManagerExpenseModal({
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="rounded-xl bg-phx-accent-soft px-4 py-3 text-center">
-                      <p className="text-2xl font-black text-phx-accent-hover">
+                      <p className="text-2xl font-black text-phx-accent-press">
                         {distanceResult.distanceKm.toFixed(1)} km
                       </p>
                       <p className="text-phx-xs font-black uppercase tracking-[0.12em] text-phx-accent-hover/70">
@@ -1194,10 +1196,10 @@ export function AdminManagerExpenseModal({
                 ) : null}
               </div>
               <div className="mt-3 flex items-center justify-between gap-2 rounded-md bg-phx-accent-soft px-3 py-2.5">
-                <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-phx-accent-hover">
+                <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-phx-accent-press">
                   Total
                 </p>
-                <p className="text-sm font-black text-phx-accent-hover">
+                <p className="text-sm font-black text-phx-accent-press">
                   {formatEgp(calcPreview.expectedTotalAmount)}
                 </p>
               </div>

@@ -13,6 +13,7 @@ import {
   stepsWhereModuleMoved,
 } from "./module-sourced-steps.ts";
 import type { DraftRow, StepKey, StepRow } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Has the Deductions module changed its mind since this step was confirmed?
@@ -532,7 +533,7 @@ export function describeModuleDriftBlock(report: ModuleDriftReport): string {
       ? ` (${report.overriddenButMoved} more moved too, but carry a figure different from the one confirmed — those still stand and are not blocking.)`
       : "";
   return (
-    `${stale.length} figure(s) on this run no longer match the Deductions module, so confirming now ` +
+    `${stale.length} ${plural(stale.length, "figure")} on this run no longer match the Deductions module, so confirming now ` +
     `would pay the wrong amount. ${sample.join("; ")}${more} ` +
     `Re-confirm ${steps.join(" and ")} to take the module's current figures, then confirm Part 2.${overridden}` +
     describeUnbacked(report)
@@ -580,7 +581,7 @@ export function describeModuleDrift(report: ModuleDriftReport): string {
       : "";
   if (stale.length === 0) return `No confirmed figure is stale.${overridden}${describeUnbacked(report)}`;
   return (
-    `${stale.length} confirmed figure(s) no longer match the Deductions module. ` +
+    `${stale.length} confirmed ${plural(stale.length, "figure")} no longer match the Deductions module. ` +
     `${sample.join(" | ")}${more}${overridden}${describeUnbacked(report)}`
   );
 }

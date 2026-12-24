@@ -24,6 +24,7 @@ import {
   ClipboardList,
   CircleQuestionMark,
   Clock,
+  Coins,
   CopyCheck,
   Download,
   Columns3,
@@ -1514,6 +1515,10 @@ export const adminNavigationSectionSeeds = [
       // including the months before the rep was hired (owner, 2026-11-28). Same gate and roles as
       // Rankings; the page also requires a company-wide sales bound.
       { href: "/sales/dm-assessment", icon: ClipboardCheck, label: "DM Assessment", permissions: [{ action: "read", resource: "sales" }], roles: ["Super Admin", "SFE Manager", "CEO"] },
+      // Incentives — every rep's sales, target and achievement month by month, the semester so far and the
+      // incentive in EGP (owner, 24 Dec 2026). The EGP comes from the salary, so it is the Super Admin's
+      // alone: the page and buildIncentiveBoard both refuse every other role.
+      { href: "/sales/incentives", icon: Coins, label: "Incentives", permissions: [{ action: "read", resource: "incentive" }], roles: ["Super Admin"] },
       // Make It Happen — the forecast planner (owner 2026-09-13). Of the admin-shell roles only SFE
       // Manager and Super Admin were named; the CEO was not. Enforced by canUseMakeItHappen in
       // src/lib/sales/make-it-happen/scope.ts; portal roles are redirected to their own twin.
@@ -3671,7 +3676,7 @@ export const customersDatabasePageItems: readonly AdminToolsPageItem[] = [
     href: "/admin/pharmacy-master",
     icon: Building2,
     label: "Pharmacy Master",
-    description: "Review pharmacies possibly duplicated across distributors under different names.",
+    description: "Every pharmacy once, with its Sato code and every distributor's code of it.",
     roles: ["Super Admin", "CEO"],
   },
   {

@@ -165,6 +165,7 @@ import { useBottomNavPreference } from "@/components/employee-portal/use-bottom-
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminChipDepthClassName, adminControlDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 
 /** The default fold set: EMPTY — every section opens expanded (owner, 2026-10-03). Module-level so
  *  its identity is stable across renders, exactly as the useMemo it replaced was. */
@@ -817,12 +818,7 @@ function EmployeePortalHeaderDate() {
     const tick = () => {
       const now = new Date();
       setLabel(
-        now.toLocaleDateString("en-US", {
-          day: "numeric",
-          month: "short",
-          timeZone: "Africa/Cairo",
-          weekday: "short",
-        }),
+        formatStableEnGb(now, { day: "numeric", month: "short", timeZone: "Africa/Cairo", weekday: "short" }),
       );
       setTime(
         now.toLocaleTimeString("en-US", {
@@ -856,8 +852,9 @@ function EmployeePortalHeaderDate() {
  * because a rep in the field needs to know BEFORE he taps Save. Before mount it reads "Employee
  * Portal" exactly as the server rendered it, so the first client pass matches the HTML.
  *
- * On a phone the greeting stays "Employee Portal": the header's identity column has ~126px at 320px
- * wide, and a name that long would push the role label to three lines inside a 56px bar.
+ * On a phone the line is the one word "Phoenix". The five buttons leave this column ~85px on a 360px
+ * phone, where "Employee Portal" broke in two and "District Sales Manager" in two more: four lines in
+ * a 56px bar, the first and the last cut off (seen on the live page, 23 Dec 2026).
  */
 function EmployeePortalGreeting({ firstName }: { firstName: string }) {
   const online = useIsOnline();
@@ -876,7 +873,7 @@ function EmployeePortalGreeting({ firstName }: { firstName: string }) {
 
   if (!online) {
     return (
-      <p className="flex items-center gap-1 text-phx-xs font-black uppercase tracking-[0.14em] text-red-600 sm:text-phx-xs" role="status">
+      <p className="flex items-center gap-1 text-phx-xs font-black uppercase leading-tight tracking-[0.04em] text-red-600 sm:tracking-[0.14em]" data-offline="" role="status">
         <WifiOff className="h-3 w-3 shrink-0" />
         {/* 🔴 Never "nothing will save" above "Saved on this phone": the press on staging showed the two together, and a rep who reads this line may not press at all. */}
         {visitsCanBeHeld ? "Offline — only visits will save" : "Offline — nothing will save"}
@@ -885,13 +882,15 @@ function EmployeePortalGreeting({ firstName }: { firstName: string }) {
   }
 
   return (
-    <p className="text-phx-xs font-black uppercase tracking-[0.22em] text-orange-600 sm:text-phx-xs sm:tracking-[0.26em]">
-      <span className={greeting ? "sm:hidden" : undefined}>Employee Portal</span>
+    <p className="text-phx-xs font-black uppercase leading-tight tracking-[0.14em] text-orange-600 sm:tracking-[0.26em]">
+      <span className="hidden min-[360px]:inline sm:hidden">Phoenix</span>
       {greeting ? (
         <span className="hidden normal-case tracking-[0.02em] sm:inline">
           {greeting}, {firstName}
         </span>
-      ) : null}
+      ) : (
+        <span className="hidden sm:inline">Employee Portal</span>
+      )}
     </p>
   );
 }
@@ -1006,7 +1005,7 @@ function EmployeePortalInbox({ mailboxConnected }: { mailboxConnected: boolean }
         {total > 0 ? (
           <span
             aria-hidden="true"
-            className="nav-badge-alarm absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center bg-phx-accent px-1 text-phx-xs font-black text-white"
+            className="nav-badge-alarm absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center bg-orange-600 px-1 text-phx-xs font-black text-white"
             ref={alarmGlowRef}
           >
             {total > 99 ? "99+" : total}
@@ -1064,6 +1063,9 @@ function EmployeePortalInbox({ mailboxConnected }: { mailboxConnected: boolean }
  * already offers, surfaced as one tap so a field user never needs the keyboard to start them. Each
  * action is gated by the same visibility flag its sidebar row is, so this can never offer something
  * the person cannot do. Renders nothing when the viewer has no action at all.
+ *
+ * From `sm` up only (24 Dec 2026). A phone already has this exact list on the floating button above its
+ * bottom bar, so it showed two orange "+" at once, and this one took the 44px the role label needed.
  */
 function PortalQuickActions({
   onNavigate,
@@ -1084,7 +1086,7 @@ function PortalQuickActions({
   if (actions.length === 0) return null;
 
   return (
-    <div className="relative shrink-0" ref={ref}>
+    <div className="relative hidden shrink-0 sm:block" ref={ref}>
       <button
         aria-expanded={open}
         aria-haspopup="menu"
@@ -1098,7 +1100,7 @@ function PortalQuickActions({
       </button>
       {open ? (
         <div className="absolute right-0 top-full z-50 mt-1.5 w-60 border border-slate-200 bg-white shadow-[0_18px_46px_rgba(15,23,42,0.16)]" role="menu">
-          <p className="border-b border-slate-100 px-3.5 py-2 text-phx-xs font-black uppercase tracking-[0.18em] text-slate-400">Start something</p>
+          <p className="border-b border-slate-100 px-3.5 py-2 text-phx-xs font-black uppercase tracking-[0.18em] text-slate-500">Start something</p>
           {actions.map((action) => {
             const ActionIcon = PORTAL_QUICK_ACTION_ICONS[action.id];
             return (
@@ -1397,7 +1399,7 @@ function EmployeePortalMenu({
                           isMobile ? "text-phx-md font-semibold duration-200" : "text-phx-sm font-bold duration-150"
                         } transition ${
                           pending
-                            ? "bg-phx-accent-soft text-phx-accent-hover ring-1 ring-orange-200/80"
+                            ? "bg-phx-accent-soft text-phx-accent-press ring-1 ring-orange-200/80"
                             : highlighted && !active
                               ? NAV_HIGHLIGHT_CLASS
                               : navItemClass(active)
@@ -1638,9 +1640,10 @@ export function EmployeePortalTopNav({
               title ever arrives it must WRAP (hence `leading-tight`, which keeps two lines inside the
               56px bar), never clip. */}
           <div className="flex min-w-0 flex-1 items-center md:flex-none">
-            <div className="min-w-0">
+            {/* Offline on a phone the warning takes the bar's whole height, so the role steps aside for it. */}
+            <div className="group/identity min-w-0">
               <EmployeePortalGreeting firstName={firstName} />
-              <p className="text-phx-sm font-bold leading-tight text-slate-500 sm:text-phx-xs">{data.employee.roleLabel}</p>
+              <p className="text-phx-sm font-bold leading-tight text-slate-500 max-sm:group-has-[[data-offline]]/identity:hidden sm:text-phx-xs">{data.employee.roleLabel}</p>
             </div>
           </div>
 
@@ -1649,7 +1652,7 @@ export function EmployeePortalTopNav({
           {crumb ? (
             <p
               aria-label={`You are here: ${crumb.section}, ${crumb.label}`}
-              className="hidden max-w-[260px] shrink-0 border-l border-slate-200 pl-3 text-phx-xs font-bold leading-tight text-slate-400 xl:block"
+              className="hidden max-w-[260px] shrink-0 border-l border-slate-200 pl-3 text-phx-xs font-bold leading-tight text-slate-500 xl:block"
             >
               {crumb.section}
               <ChevronRight className="mx-1 inline h-3 w-3 align-[-2px] text-orange-500" />
@@ -1697,7 +1700,7 @@ export function EmployeePortalTopNav({
                   navigateToSearchResult(chosen.href);
                 }
               }}
-              placeholder="Search portal pages..."
+              placeholder="Search portal pages"
               role="combobox"
               value={searchQuery}
               type="text"
@@ -1754,7 +1757,7 @@ export function EmployeePortalTopNav({
                           ellipsis to show it. */}
                       <span className={`min-w-0 ${locked ? "opacity-70" : ""}`}>
                         <span className="block text-sm font-bold text-slate-800">{item.label}</span>
-                        <span className="block text-phx-xs font-semibold uppercase tracking-[0.12em] text-slate-400">{item.section}</span>
+                        <span className="block text-phx-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{item.section}</span>
                       </span>
                     </button>
                     );
@@ -1867,7 +1870,7 @@ export function EmployeePortalTopNav({
                   type="button"
                 >
                   <LogOut className="h-4 w-4" />
-                  Log Out
+                  Log out
                 </button>
               </div>
             ) : null}
@@ -1997,7 +2000,7 @@ export function EmployeePortalTopNav({
               type="button"
             >
               <LogOut className="h-4 w-4" />
-              <span>Log Out</span>
+              <span>Log out</span>
             </button>
           </div>
         </nav>
@@ -2293,7 +2296,7 @@ export function EmployeePortalSidebar({
               type="button"
             >
               <LogOut className="h-[15px] w-[15px] shrink-0" />
-              <span>Log Out</span>
+              <span>Log out</span>
             </button>
           </div>
         </div>
@@ -2311,7 +2314,7 @@ export function EmployeePortalSidebar({
         >
           <p className="flex items-center justify-between gap-2 px-4 pb-1.5 pt-1 text-phx-xs font-black uppercase tracking-[0.18em] text-[#344073]">
             {flyoutSection.title}
-            <span className="tabular-nums text-slate-400">{flyoutSection.items.length}</span>
+            <span className="tabular-nums text-slate-500">{flyoutSection.items.length}</span>
           </p>
           {flyoutSection.items.map((item) => {
             const active = item.href.split("#")[0] === shellActiveHref;

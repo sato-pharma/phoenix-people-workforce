@@ -263,7 +263,7 @@ export function simulateWorkflow(input: WorkflowSimulationInput): WorkflowSimula
   if (domain.beta) {
     warnings.push("This domain is Beta — some declared steps are not fully wired up.");
   }
-  warnings.push("Runtime editing is disabled in Phase 1 (no live workflow behavior is changed).");
+  warnings.push("This is a simulation only: no live workflow is changed.");
 
   const routePath = steps.map((s) => s.routesTo);
   const finalStatus = steps.length > 0 ? steps[steps.length - 1].statusProduced : "unknown";

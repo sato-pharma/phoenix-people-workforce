@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { WorkflowRegistryManager } from "@/components/admin/workflow-registry-manager";
 import { WorkflowControlCenter } from "@/components/workflow-control/workflow-control-center";
-import { canAccess, canAccessWorkflowControlCenter, canEditWorkflowControlCenter, canUseWorkflowDraftEditor } from "@/lib/auth/permissions";
+import { canAccess, canAccessWorkflowControlCenter, canUseWorkflowDraftEditor } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { getWorkflowRegistryDashboard } from "@/lib/workflow-registry/service";
 
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminWorkflowControlPage() {
   const access = await resolveAccessContextFromPage();
 
-  // Phase 1 governance gate: Super Admin / HR Manager governance only.
+  // Governance gate: Super Admin / HR Manager governance only.
   if (!canAccessWorkflowControlCenter(access)) {
     redirect("/employee-portals");
   }
@@ -29,7 +29,6 @@ export default async function AdminWorkflowControlPage() {
 
   return (
     <WorkflowControlCenter
-      canEdit={canEditWorkflowControlCenter(access)}
       canDraftEdit={canUseWorkflowDraftEditor(access)}
       registrySlot={
         <WorkflowRegistryManager

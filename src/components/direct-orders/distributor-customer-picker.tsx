@@ -180,7 +180,7 @@ export function DistributorCustomerPicker({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onFocus={() => setOpen(true)}
-                placeholder="Search the pharmacy by name…"
+                placeholder="Search the pharmacy by name"
               />
               {searching ? <p className="mt-0.5 text-phx-xs text-slate-400">Searching…</p> : null}
               {searchError ? <p className="mt-0.5 text-phx-xs font-semibold text-rose-600">{searchError}</p> : null}
@@ -234,7 +234,7 @@ export function DistributorCustomerPicker({
       {halfFilled ? (
         <p className="text-phx-xs font-bold text-amber-700">
           You picked a distributor but no customer yet. Pick one from the search, enter the code
-          manually, or remove this row with ✕ — a half-filled row cannot be saved.
+          manually, or remove this row — a half-filled row cannot be saved.
         </p>
       ) : null}
 

@@ -1,4 +1,5 @@
 import { buildFleetWatchMessage, type FleetWatchVerdict } from "@/lib/devices/headwind/fleet-watch";
+import { plural } from "@/lib/format/plural";
 import { createSystemNotificationForRecipients } from "@/lib/notifications/system";
 import { logError } from "@/lib/observability/log";
 import { hrIdsForRoles } from "@/lib/recruitment/inbound/recruitment-notify";
@@ -64,8 +65,8 @@ export async function notifyTabletFleet(verdict: FleetWatchVerdict): Promise<Fle
         telegram: { ctaLabel: "Open the Tablet Dashboard", ctaUrl: ACTION_URL },
         title:
           verdict.faults.length > 0
-            ? `${fleetWatchTabletCount(verdict)} tablet(s) to look at`
-            : `${verdict.unregistered + verdict.awaitingHardwareReport} tablet(s) not in the register`,
+            ? `${fleetWatchTabletCount(verdict)} ${plural(fleetWatchTabletCount(verdict), "tablet")} to look at`
+            : `${verdict.unregistered + verdict.awaitingHardwareReport} ${plural(verdict.unregistered + verdict.awaitingHardwareReport, "tablet")} not in the register`,
       },
       recipients,
     );

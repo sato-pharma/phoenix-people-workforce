@@ -172,7 +172,7 @@ export function HeldRequestsPanel() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-bold text-slate-900">
-                  {request.employeeName} ({request.employeeHrId}) · {request.employeeRole}
+                  {request.employeeName} · {request.employeeRole}
                 </p>
                 <p className="mt-0.5 text-xs font-semibold text-slate-500">
                   {request.destination} · {formatDateValue(request.tripStartDate)} –{" "}

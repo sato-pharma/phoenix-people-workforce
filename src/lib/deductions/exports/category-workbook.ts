@@ -34,6 +34,7 @@ import {
   resolvePublishedAppliedValue,
 } from "../calculations.ts";
 import { awaitsReviewerDays, type DeductionsCandidateWithDecision, type DeductionsCategory } from "../types.ts";
+import { plural } from "@/lib/format/plural";
 
 function money(value: number | null): CellValue {
   return value == null ? null : Math.round(value * 100) / 100;
@@ -190,7 +191,7 @@ export function buildDeductionsCategoryWorkbook(input: {
     rows: candidates.map(candidateRow),
     title: `${label} — ${meta.monthKey}`,
     totals,
-    note: `${candidates.length} candidate(s), ${employeeCount} employee(s). Amounts in EGP.`,
+    note: `${candidates.length} ${plural(candidates.length, "candidate")}, ${employeeCount} ${plural(employeeCount, "employee")}. Amounts in EGP.`,
   });
 
   return workbook;

@@ -29,6 +29,7 @@ import {
   type OpenSessionRow,
 } from "@/lib/recruitment/inbound/whatsapp-classify-session";
 import { isWhatsAppReaskEnabled } from "@/lib/recruitment/recruitment-settings-db";
+import { plural } from "@/lib/format/plural";
 
 const SESSIONS_TABLE = "ats_whatsapp_classification_sessions";
 const HOUR_MS = 60 * 60 * 1000;
@@ -71,7 +72,7 @@ export type WhatsAppReaskResult = {
  */
 export function assertReaskReachedSomeone(result: Pick<WhatsAppReaskResult, "failed" | "reasked">): void {
   if (result.failed > 0 && result.reasked === 0) {
-    throw new Error(`The WhatsApp re-ask could not send any of its ${result.failed} due question(s).`);
+    throw new Error(`The WhatsApp re-ask could not send any of its ${result.failed} due ${plural(result.failed, "question")}.`);
   }
 }
 

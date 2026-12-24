@@ -95,7 +95,7 @@ export function ClosingPeriodSelect({
               "h-8 border text-xs font-bold transition",
               multi
                 ? "border-phx-line bg-white text-slate-600 hover:border-phx-accent-line"
-                : "border-phx-accent bg-phx-accent text-white",
+                : "border-orange-600 bg-orange-600 text-white",
             )}
             onClick={() => {
               setMultiChosen(false);
@@ -111,7 +111,7 @@ export function ClosingPeriodSelect({
             className={cn(
               "h-8 border text-xs font-bold transition",
               multi
-                ? "border-phx-accent bg-phx-accent text-white"
+                ? "border-orange-600 bg-orange-600 text-white"
                 : "border-phx-line bg-white text-slate-600 hover:border-phx-accent-line",
             )}
             onClick={() => setMultiChosen(true)}
@@ -122,7 +122,7 @@ export function ClosingPeriodSelect({
         </div>
 
         {ordered.length === 0 ? (
-          <p className="px-2 py-3 text-xs text-slate-400">No closed month has been validated yet.</p>
+          <p className="px-2 py-3 text-xs text-slate-500">No closed month has been validated yet.</p>
         ) : (
           <>
             {multi ? (
@@ -132,7 +132,7 @@ export function ClosingPeriodSelect({
                 </span>
                 <span className="flex gap-3">
                   <button
-                    className="text-xs font-bold text-phx-accent hover:underline"
+                    className="text-xs font-bold text-phx-accent-press hover:underline"
                     onClick={() => onChange([...ordered].sort())}
                     type="button"
                   >

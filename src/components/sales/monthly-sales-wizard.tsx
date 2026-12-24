@@ -20,11 +20,15 @@ import { Card } from "@/components/ui/card";
 import type { PreviewResult } from "@/components/sales/import-preview-modal";
 import { ProductAddForm, CustomerBrickAddForm, TerritoryAddForm } from "@/components/sales/source-of-sales-mapping-tab";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
+import { replyMessage } from "@/lib/http/reply-words";
 import type { DistributorSalesValidationIssue, DistributorSalesValidationResult } from "@/lib/sales/monthly-distributor-import";
 import type { MonthlySalesRun, MonthlySalesStep } from "@/lib/sales/monthly-sales-run";
 import { officeCommitMessage, type StepConfirmation } from "@/lib/sales/step-confirmation";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { askText } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
+import { periodProseLabel, periodShortLabel } from "@/lib/sales/periods";
 
 type RunResponse = { success: boolean; data?: MonthlySalesRun; error?: string; code?: string };
 type ValidateResponse = {
@@ -93,6 +97,8 @@ function MapNowModal({ children, onClose, title }: { children: React.ReactNode; 
         <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-phx-line bg-white px-5 py-3">
           <h2 className="text-sm font-black text-phx-ink">{title}</h2>
           <button
+            aria-label="Close"
+            title="Close"
             className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-phx-line text-phx-ink-soft transition hover:border-phx-accent-line"
             onClick={onClose}
             type="button"
@@ -168,7 +174,7 @@ export function MonthlySalesWizard({
       });
       const payload = await readJson<RunResponse>(res, { success: false });
       if (payload.success && payload.data) { applyRun(payload.data); setActiveCode(null); }
-      else setMessage({ type: "error", text: payload.error ?? "Could not start the monthly run." });
+      else setMessage({ type: "error", text: replyMessage(payload, "Could not start the monthly run.") });
     } finally { setBusy(false); }
   }
 
@@ -189,7 +195,7 @@ export function MonthlySalesWizard({
         previewFileRef.current = fileRef.current?.files?.[0] ?? null;
       }
       if (!payload.data) {
-        setMessage({ type: "error", text: payload.error ?? "Preview failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Preview failed.") });
       } else if (payload.data.status === "validated") {
         setMessage({ type: "success", text: "Preview ready — review below, then confirm to import." });
       } else {
@@ -225,7 +231,7 @@ export function MonthlySalesWizard({
       const res = await fetch("/api/sales/monthly-import/commit", { method: "POST", body: form });
       const payload = await readJson<PreviewResponse>(res, { success: false });
       if (!payload.success || !payload.data?.batchId) {
-        setMessage({ type: "error", text: payload.error ?? "Import failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Import failed.") });
         return;
       }
       await confirmStep(activeStep.distributorCode, payload.data.batchId ?? null);
@@ -244,12 +250,12 @@ export function MonthlySalesWizard({
     });
     const payload = await readJson<RunResponse>(res, { success: false });
     if (payload.success && payload.data) { applyRun(payload.data); setActiveCode(null); }
-    else setMessage({ type: "error", text: payload.error ?? "Could not confirm the step." });
+    else setMessage({ type: "error", text: replyMessage(payload, "Could not confirm the step.") });
   }
 
   async function skipStep() {
     if (!activeStep) return;
-    const reason = window.prompt(`Why is ${activeStep.distributorName} skipped this month?`)?.trim();
+    const reason = (await askText(`Why is ${activeStep.distributorName} skipped this month?`, { title: "Skip distributor", confirmLabel: "Skip", multiline: true, required: true }))?.trim();
     if (!reason) return;
     setBusy(true); setMessage(null);
     try {
@@ -258,7 +264,7 @@ export function MonthlySalesWizard({
       });
       const payload = await readJson<RunResponse>(res, { success: false });
       if (payload.success && payload.data) { applyRun(payload.data); setActiveCode(null); }
-      else setMessage({ type: "error", text: payload.error ?? "Could not skip the step." });
+      else setMessage({ type: "error", text: replyMessage(payload, "Could not skip the step.") });
     } finally { setBusy(false); }
   }
 
@@ -270,7 +276,7 @@ export function MonthlySalesWizard({
       });
       const payload = await readJson<RunResponse>(res, { success: false });
       if (payload.success && payload.data) { applyRun(payload.data); setActiveCode(code); }
-      else setMessage({ type: "error", text: payload.error ?? "Could not re-open the step." });
+      else setMessage({ type: "error", text: replyMessage(payload, "Could not re-open the step.") });
     } finally { setBusy(false); }
   }
 
@@ -285,7 +291,7 @@ export function MonthlySalesWizard({
       const payload = await readJson<ValidateResponse>(res, { success: false });
       if (!payload.success || !payload.data) {
         setPreview(payload.data ?? null);
-        setMessage({ type: "error", text: payload.error ?? "Office allocation blocked. Map the missing product names." });
+        setMessage({ type: "error", text: replyMessage(payload, "Office allocation blocked. Map the missing product names.") });
         return;
       }
       setPreview(payload.data);
@@ -319,8 +325,8 @@ export function MonthlySalesWizard({
       const payload = await readJson<RunResponse>(res, { success: false });
       if (payload.success && payload.data) {
         applyRun(payload.data);
-        setMessage({ type: "success", text: action === "lock" ? `${period} locked.` : `${period} re-opened.` });
-      } else setMessage({ type: "error", text: payload.error ?? "Lock action failed." });
+        setMessage({ type: "success", text: action === "lock" ? `${periodProseLabel(period)} locked.` : `${periodProseLabel(period)} re-opened.` });
+      } else setMessage({ type: "error", text: replyMessage(payload, "Lock action failed.") });
     } finally { setBusy(false); }
   }
 
@@ -402,7 +408,7 @@ export function MonthlySalesWizard({
           <Card className="rounded-2xl border-phx-line p-5">
             {run.locked ? (
               <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                <p className="flex items-center gap-2 text-sm font-bold text-amber-900"><Lock className="h-4 w-4" /> {period} is locked. Uploads are frozen.</p>
+                <p className="flex items-center gap-2 text-sm font-bold text-amber-900"><Lock className="h-4 w-4" /> {periodProseLabel(period)} is locked. Uploads are frozen.</p>
                 <Button className="gap-2 rounded-xl font-black" disabled={busy} onClick={() => void lockAction("reopen")} variant="secondary">
                   <LockOpen className="h-4 w-4" /> Re-open
                 </Button>
@@ -577,13 +583,13 @@ export function MonthlySalesWizard({
                     {preview.status === "validated" ? (
                       <AdminCallout tone="success"><CheckCircle2 className="mt-0.5 h-4 w-4" /><p>Validation passed — review the totals, then confirm to import.</p></AdminCallout>
                     ) : (
-                      <AdminCallout tone="danger"><AlertTriangle className="mt-0.5 h-4 w-4" /><p>{preview.failedRows} row(s) must be fixed before this sheet can import.</p></AdminCallout>
+                      <AdminCallout tone="danger"><AlertTriangle className="mt-0.5 h-4 w-4" /><p>{preview.failedRows} {plural(preview.failedRows, "row")} must be fixed before this sheet can import.</p></AdminCallout>
                     )}
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                       <div className="rounded-xl border border-phx-line bg-slate-50 p-3"><p className="text-xs font-black uppercase text-slate-500">Importable</p><p className="text-sm font-bold text-slate-800">{formatNumber(preview.importableRows)}</p></div>
                       <div className="rounded-xl border border-phx-line bg-slate-50 p-3"><p className="text-xs font-black uppercase text-slate-500">Failed</p><p className={cn("text-sm font-bold", preview.failedRows > 0 ? "text-red-600" : "text-slate-800")}>{formatNumber(preview.failedRows)}</p></div>
                       <div className="rounded-xl border border-phx-line bg-slate-50 p-3"><p className="text-xs font-black uppercase text-slate-500">Total value</p><p className="text-sm font-bold text-slate-800">{formatCurrency(preview.totals.totalValue)}</p></div>
-                      <div className="rounded-xl border border-phx-line bg-slate-50 p-3"><p className="text-xs font-black uppercase text-slate-500">Period</p><p className="text-sm font-bold text-slate-800">{preview.period ?? "—"}</p></div>
+                      <div className="rounded-xl border border-phx-line bg-slate-50 p-3"><p className="text-xs font-black uppercase text-slate-500">Period</p><p className="text-sm font-bold text-slate-800">{preview.period ? periodShortLabel(preview.period) : "—"}</p></div>
                     </div>
                     {mapNowGroups.length > 0 ? (
                       <div className="flex flex-col gap-2 rounded-xl border border-phx-line bg-white p-3">
@@ -644,7 +650,7 @@ export function MonthlySalesWizard({
               <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
                 <p className="flex items-center gap-2 text-sm font-bold text-emerald-900"><CheckCircle2 className="h-4 w-4" /> Every distributor is confirmed or skipped. Lock the month to freeze it.</p>
                 <Button className="gap-2 rounded-xl font-black" disabled={busy} onClick={() => void lockAction("lock")}>
-                  <Lock className="h-4 w-4" /> Lock {period}
+                  <Lock className="h-4 w-4" /> Lock {periodProseLabel(period)}
                 </Button>
               </div>
             ) : null}

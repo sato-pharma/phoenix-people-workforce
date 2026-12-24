@@ -192,7 +192,7 @@ function StatCard({
         </span>
         <div className="min-w-0">
           <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">{label}</p>
-          <p className="mt-1 truncate text-2xl font-black text-phx-ink">{value}</p>
+          <p className="mt-1 min-w-0 break-words text-2xl font-black text-phx-ink">{value}</p>
           <p className="mt-1 text-xs font-medium text-phx-ink-soft">{sub}</p>
         </div>
       </div>
@@ -244,7 +244,7 @@ function BarRows({ rows, title }: { rows: GroupRow[]; title: string }) {
             </span>
             <div className="min-w-0">
               <div className="flex items-center justify-between gap-3">
-                <p className="truncate text-sm font-bold text-phx-ink">{row.key}</p>
+                <p className="min-w-0 break-words text-sm font-bold text-phx-ink">{row.key}</p>
                 <p className="shrink-0 text-phx-xs font-semibold text-phx-ink-soft">{formatNumber(row.count)} rows</p>
               </div>
               <div className="mt-1.5 h-2 bg-phx-paper-2">
@@ -273,14 +273,14 @@ function MonthlyComparison({ rows }: { rows: GroupRow[] }) {
       <div className="mt-4 overflow-hidden rounded-2xl border border-phx-line bg-white shadow-[0_12px_30px_rgba(15,23,42,0.05)]">
         <PortalResponsiveDataList
           breakpoint="lg"
-          empty={<p className="px-3 py-8 text-center text-sm font-semibold text-slate-400">No months in range.</p>}
+          empty={<p className="px-3 py-8 text-center text-sm font-semibold text-slate-500">No months in range.</p>}
           getKey={(row) => row.key}
           items={rows}
           renderCard={(row) => (
             <PortalRecordCard
               accent="orange"
               meta={`${formatNumber(row.count)} trips · ${formatNumber(row.km)} km`}
-              status={<span className="text-sm font-black tabular-nums text-phx-accent-hover">{formatEGP(row.total)}</span>}
+              status={<span className="text-sm font-black tabular-nums text-phx-accent-press">{formatEGP(row.total)}</span>}
               title={compactMonth(row.key)}
             >
               <PortalRecordFields
@@ -335,7 +335,7 @@ function MonthlyComparison({ rows }: { rows: GroupRow[] }) {
                   <td className="px-3 py-2 text-phx-ink-soft">{formatEGP(row.meeting)}</td>
                   <td className="px-3 py-2 text-phx-ink-soft">{formatEGP(row.allowance)}</td>
                   <td className="px-3 py-2 text-phx-ink-soft">{formatEGP(row.other)}</td>
-                  <td className="px-3 py-2 font-black text-phx-accent-hover">{formatEGP(row.total)}</td>
+                  <td className="px-3 py-2 font-black text-phx-accent-press">{formatEGP(row.total)}</td>
                   <td className="px-3 py-2 text-phx-ink-soft">{formatNumber(row.km)}</td>
                   <td className="px-3 py-2">
                     <div className="h-2 w-full bg-phx-paper-2">
@@ -361,14 +361,14 @@ function SpecialistComparison({ rows }: { rows: GroupRow[] }) {
       <div className="mt-4 overflow-hidden rounded-2xl border border-phx-line bg-white shadow-[0_12px_30px_rgba(15,23,42,0.05)]">
         <PortalResponsiveDataList
           breakpoint="lg"
-          empty={<p className="px-3 py-8 text-center text-sm font-semibold text-slate-400">No specialists in range.</p>}
+          empty={<p className="px-3 py-8 text-center text-sm font-semibold text-slate-500">No specialists in range.</p>}
           getKey={(row) => row.key}
           items={rows.slice(0, 50)}
           renderCard={(row) => (
             <PortalRecordCard
               accent="orange"
               meta={`${formatNumber(row.count)} trips · ${formatNumber(row.km)} km`}
-              status={<span className="text-sm font-black tabular-nums text-phx-accent-hover">{formatEGP(row.total)}</span>}
+              status={<span className="text-sm font-black tabular-nums text-phx-accent-press">{formatEGP(row.total)}</span>}
               title={row.key}
             >
               <PortalRecordFields
@@ -420,7 +420,7 @@ function SpecialistComparison({ rows }: { rows: GroupRow[] }) {
                 <tr className="transition-colors hover:bg-phx-accent-soft/70" key={row.key}>
                   <td className="break-words px-3 py-2 font-bold text-phx-ink">{row.key}</td>
                   <td className="px-3 py-2 text-phx-ink-soft">{formatNumber(row.count)}</td>
-                  <td className="px-3 py-2 font-black text-phx-accent-hover">{formatEGP(row.total)}</td>
+                  <td className="px-3 py-2 font-black text-phx-accent-press">{formatEGP(row.total)}</td>
                   <td className="px-3 py-2 text-phx-ink-soft">{formatEGP(row.travel)}</td>
                   <td className="px-3 py-2 text-phx-ink-soft">{formatEGP(row.meeting)}</td>
                   <td className="px-3 py-2 text-phx-ink-soft">{formatEGP(row.allowance)}</td>
@@ -463,17 +463,17 @@ function DestinationChart({ rows }: { rows: GroupRow[] }) {
             return (
               <div className="grid gap-2" key={row.key}>
                 <div className="grid grid-cols-[28px_minmax(0,1fr)_120px] items-center gap-3">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-phx-accent-soft text-xs font-black text-phx-accent-hover">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-phx-accent-soft text-xs font-black text-phx-accent-press">
                     {index + 1}
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-black text-phx-ink">{row.key}</p>
+                    <p className="min-w-0 break-words text-sm font-black text-phx-ink">{row.key}</p>
                     <p className="text-phx-xs font-semibold text-phx-ink-soft">
                       {formatNumber(row.count)} visits - {formatNumber(row.km)} KM
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm font-black text-phx-accent-hover">{formatEGP(row.total)}</p>
+                    <p className="text-sm font-black text-phx-accent-press">{formatEGP(row.total)}</p>
                     <p className="text-phx-xs font-semibold text-phx-ink-soft">{formatEGP(costPerVisit)} / visit</p>
                   </div>
                 </div>
@@ -651,24 +651,24 @@ export function ExpensesDashboard({
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             {!portalMode && (
               <>
-                <Link href="/admin/outstation/expense-command?tab=queue">
-                  <Button className="gap-2 rounded-xl">
+                <Button asChild className="gap-2 rounded-xl">
+                  <Link href="/admin/outstation/expense-command?tab=queue">
                     <MapPinned className="h-4 w-4" />
-                    Review Requests
-                  </Button>
-                </Link>
-                <Link href="/admin/outstation/expense-command?tab=queue&action=create-manager-expense">
-                  <Button className="gap-2 rounded-xl" variant="secondary">
+                    Review requests
+                  </Link>
+                </Button>
+                <Button asChild className="gap-2 rounded-xl" variant="secondary">
+                  <Link href="/admin/outstation/expense-command?tab=queue&action=create-manager-expense">
                     <ReceiptText className="h-4 w-4" />
-                    Add Manual
-                  </Button>
-                </Link>
-                <Link href="/admin/outstation/expenses">
-                  <Button className="gap-2 rounded-xl" variant="secondary">
+                    Add by hand
+                  </Link>
+                </Button>
+                <Button asChild className="gap-2 rounded-xl" variant="secondary">
+                  <Link href="/admin/outstation/expenses">
                     <FileSpreadsheet className="h-4 w-4" />
-                    Historical Upload
-                  </Button>
-                </Link>
+                    Historical upload
+                  </Link>
+                </Button>
               </>
             )}
             <Button
@@ -677,7 +677,7 @@ export function ExpensesDashboard({
               variant="secondary"
             >
               <BarChart3 className="h-4 w-4" />
-              Reset Filters {activeFilterCount ? `(${activeFilterCount})` : ""}
+              Clear filters {activeFilterCount ? `(${activeFilterCount})` : ""}
             </Button>
           </div>
         }
@@ -701,7 +701,7 @@ export function ExpensesDashboard({
       <AdminTableShell
         action={activeFilterCount > 0 ? (
           <Button onClick={clearFilters} variant="secondary">
-            Reset Filters ({activeFilterCount})
+            Clear filters ({activeFilterCount})
           </Button>
         ) : null}
         description="Use filters to compare exact months, payout periods, specialists, report files, statuses, and expense types."
@@ -723,7 +723,7 @@ export function ExpensesDashboard({
             <SelectFilter label="Request Type" onChange={(requestType) => setFilters((current) => ({ ...current, requestType }))} options={options.requestTypes} value={filters.requestType} />
             <SelectFilter label="Transportation" onChange={(transportationType) => setFilters((current) => ({ ...current, transportationType }))} options={options.transportationTypes} value={filters.transportationType} />
             <SelectFilter
-              label="Historical Upload"
+              label="Historical upload"
               onChange={(reportId) => setFilters((current) => ({ ...current, reportId }))}
               options={initialReports.map((report) => report.id)}
               value={filters.reportId}

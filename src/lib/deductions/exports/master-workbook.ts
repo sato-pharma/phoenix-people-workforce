@@ -49,6 +49,7 @@ import {
 } from "../org-filter.ts";
 import { summarizeEmployeeMonthCandidates, type EmployeeMonthDeductionSummary } from "../service.ts";
 import { awaitsReviewerDays, deductionsCategories, type DeductionsCandidateWithDecision } from "../types.ts";
+import { plural } from "@/lib/format/plural";
 
 /** The per-employee org enrichment the Detailed sheet's extra columns need.
  *  Shared with the filter module so the columns and the narrowing can never
@@ -292,7 +293,7 @@ function buildSummarySheet(
     title: `Deductions Summary — ${monthKey}${filterSuffix(filter)}`,
     totals,
     note:
-      `${employees.length} employee(s) with a deduction this month` +
+      `${employees.length} ${plural(employees.length, "employee")} with a deduction this month` +
       (description ? ` in ${description}` : "") +
       ". Final Deduction is what publishing takes; Pending is detected but not yet approved. Amounts in EGP." +
       (description ? " This is a FILTERED extract — these totals are not the company's totals for the month." : ""),
@@ -421,7 +422,7 @@ function buildDetailedSheet(
     title: `All Deductions — ${monthKey}${filterSuffix(filter)}`,
     totals,
     note:
-      `${ordered.length} candidate(s), ${employeeCount} employee(s), every category. Amounts in EGP.` +
+      `${ordered.length} ${plural(ordered.length, "candidate")}, ${employeeCount} ${plural(employeeCount, "employee")}, every category. Amounts in EGP.` +
       (description ? ` Filtered to ${description} — not the whole company.` : ""),
   });
 }

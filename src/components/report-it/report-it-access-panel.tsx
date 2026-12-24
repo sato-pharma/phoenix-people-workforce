@@ -13,6 +13,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
+import { replyMessage } from "@/lib/http/reply-words";
 import type { ReportItAccessGrant, ReportItAuditEntry } from "@/lib/report-it/service";
 
 type Overview = { grants: ReportItAccessGrant[]; log: ReportItAuditEntry[] };
@@ -59,7 +60,7 @@ export function ReportItAccessPanel({
       });
       const payload = (await response.json().catch(() => ({}))) as Partial<Overview> & { error?: string };
       if (!response.ok) {
-        setError(payload.error ?? "The change was not saved.");
+        setError(replyMessage(payload, "The change was not saved."));
         return;
       }
       setOverview({ grants: payload.grants ?? [], log: payload.log ?? [] });

@@ -23,6 +23,7 @@ import { createSign } from "node:crypto";
 
 import { careersApplyUrl, readOpenCareersCards } from "@/lib/recruitment/job-posts/website";
 import type { OpenCareersCard } from "@/lib/recruitment/job-posts/website-cards";
+import { plural } from "@/lib/format/plural";
 
 export const SEARCH_CONSOLE_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
 export const SEARCH_CONSOLE_INSPECT_ENDPOINT = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
@@ -333,7 +334,7 @@ export function assessSearchConsoleIndex(input: SearchConsoleAssessInput): Searc
       url: read.url,
     }));
   const skipped = input.reads.length - answered.length + Math.max(0, input.total - input.pages.length);
-  const skippedNote = skipped > 0 ? ` ${skipped} page(s) were not checked this week.` : "";
+  const skippedNote = skipped > 0 ? ` ${skipped} ${plural(skipped, "page")} ${skipped === 1 ? "was" : "were"} not checked this week.` : "";
 
   if (notIndexed.length > 0) {
     return {
@@ -392,7 +393,7 @@ export function buildSearchConsoleMessage(verdict: SearchConsoleVerdict): string
     "A job put up in the last few days is often not listed yet. That is normal: Google usually catches up within one to two weeks.",
     "To ask Google to hurry, open Search Console, paste the address into the search bar at the top and press Request indexing.",
   );
-  if (verdict.skipped > 0) lines.push("", `${verdict.skipped} page(s) could not be checked this week and will be checked next week.`);
+  if (verdict.skipped > 0) lines.push("", `${verdict.skipped} ${plural(verdict.skipped, "page")} could not be checked this week and will be checked next week.`);
   return lines.join("\n");
 }
 

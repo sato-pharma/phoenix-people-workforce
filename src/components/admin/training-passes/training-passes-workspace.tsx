@@ -23,6 +23,8 @@ import { LoadingSpinner } from "@/components/ui/loading-state";
 import { badgeDayLabel } from "@/lib/badges/badge-day";
 import { TRAINING_PASS_MAX_PEOPLE, TRAINING_TITLE_MAX } from "@/lib/badges/training-pass-rules";
 import type { RecordTrainingPassesResult, TrainingPassesView, TrainingPassRow } from "@/lib/badges/training-passes";
+import { askText } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 /**
  * HR records who passed a training; each person earns the Open Badge "Training passed" (owner,
@@ -38,7 +40,7 @@ function cairoToday(): string {
 function resultLine(result: RecordTrainingPassesResult): string {
   const parts = [`${result.recorded} pass(es) recorded`];
   if (result.alreadyRecorded > 0) parts.push(`${result.alreadyRecorded} were already recorded`);
-  if (result.badgesIssued > 0) parts.push(`${result.badgesIssued} badge(s) issued`);
+  if (result.badgesIssued > 0) parts.push(`${result.badgesIssued} ${plural(result.badgesIssued, "badge")} issued`);
   return `${parts.join(", ")}.`;
 }
 
@@ -63,7 +65,7 @@ function BadgeLink({ row }: { row: TrainingPassRow }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.prompt("Copy the badge link", `${window.location.origin}${href}`);
+      await askText("Copy the badge link", { title: "Badge link", confirmLabel: "Done", defaultValue: `${window.location.origin}${href}` });
     }
   }
   return (
@@ -170,7 +172,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
       const result = payload.result as RecordTrainingPassesResult;
       let line = resultLine(result);
       if (result.noSigningKey) line += " The badges wait for the signing key; saving again later issues them.";
-      if (result.badgeFailures > 0) line += ` ${result.badgeFailures} badge(s) could not be issued; saving the same training again retries them.`;
+      if (result.badgeFailures > 0) line += ` ${result.badgeFailures} ${plural(result.badgeFailures, "badge")} could not be issued; saving the same training again retries them.`;
       setNotice(line);
       setChosen(new Set());
       setSearch("");
@@ -235,7 +237,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
               <div className="max-h-80 overflow-y-auto border border-slate-200 bg-slate-50 p-2">
                 {view === null ? (
                   <span className="inline-flex items-center gap-2 p-2 text-xs font-bold text-slate-500">
-                    <LoadingSpinner /> Loading people...
+                    <LoadingSpinner /> Loading people…
                   </span>
                 ) : shownPeople.length === 0 ? (
                   <p className="p-2 text-sm font-semibold text-slate-600">Nobody matches that search.</p>
@@ -261,7 +263,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
               right={(
                 <button className={phxButtonAccentClassName} disabled={saving || chosen.size === 0} type="submit">
                   {saving ? <LoadingSpinner /> : null}
-                  {saving ? "Recording..." : `Record ${chosen.size} pass(es)`}
+                  {saving ? "Recording…" : `Record ${chosen.size} pass(es)`}
                 </button>
               )}
             />
@@ -279,7 +281,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
           <FormError>{loadError}</FormError>
           {view === null && !loadError ? (
             <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-500">
-              <LoadingSpinner /> Loading training passes...
+              <LoadingSpinner /> Loading training passes…
             </span>
           ) : null}
           {view ? (

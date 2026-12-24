@@ -55,7 +55,7 @@ export default async function PlansPage({
   if (workspace.plansInPhoenixCrm && !reviewsSomeoneElse) {
     return (
       <EmployeePortalPageShell
-        badge="Weekly / Monthly Plan"
+        badge="Planning"
         description="The plans you filed here before weekly plans moved to Phoenix CRM. They are kept to read only."
         title="Weekly / Monthly Plan history"
       >
@@ -66,7 +66,7 @@ export default async function PlansPage({
 
   return (
     <EmployeePortalPageShell
-      badge="Weekly / Monthly Plan"
+      badge="Planning"
       description="Submit structured weekly and monthly plans and route approvals through your manager, CEO, and HR."
       title="Weekly / Monthly Plan"
     >

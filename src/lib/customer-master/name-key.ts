@@ -81,6 +81,12 @@ export type CustomerNameFoldThatDiffers = {
 
 export const CUSTOMER_NAME_FOLDS_THAT_DIFFER: readonly CustomerNameFoldThatDiffers[] = [
   {
+    name: "foldSheetText",
+    file: "src/lib/pharmacy-register/sheet-text.ts",
+    usedBy: "The pharmacy register: two distributors' sheet rows compared to say whether they are one pharmacy",
+    why: "Reads a sheet's name AND address: Arabic digits to Latin, ة→ه, ؤ→و, ئ→ي, ء dropped, punctuation kept because it parts the name from the place. Its keys are compared and never shown or stored.",
+  },
+  {
     name: "pharmacyNameKey",
     file: "src/lib/phoenix-crm/pharmacy-call-rules.ts",
     usedBy: "Phoenix CRM's Add a pharmacy and pharmacy-visit matching; Customer 360's pharmacy matcher",

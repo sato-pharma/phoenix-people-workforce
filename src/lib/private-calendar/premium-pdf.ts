@@ -39,6 +39,7 @@ import type {
   PrivateCalendarWorkspace,
 } from "@/lib/private-calendar/logic";
 import { privateCalendarItemOccursOn } from "@/lib/private-calendar/logic";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 
 /**
  * THE SCREEN'S COLOUR RULE, ON PAPER (owner, 2026-11-13: "take the same colors rule"). One colour per
@@ -105,7 +106,7 @@ function weekdayOf(date: string, style: "long" | "short"): string {
 }
 
 function dayLabelOf(date: string): string {
-  return new Intl.DateTimeFormat("en", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+  return formatStableEnGb(new Date(`${date}T00:00:00Z`), { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
 function stampOf(date: Date): string {

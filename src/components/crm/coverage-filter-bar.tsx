@@ -151,7 +151,7 @@ export function CoverageFilterBar({
           </button>
         ) : null}
         {coverageSelectionIsActive(selection) ? (
-          <span className="whitespace-nowrap text-phx-xs font-semibold text-amber-700">
+          <span className="text-phx-xs font-semibold text-amber-700">
             Filtered — every figure below counts only the matching rows.
           </span>
         ) : null}

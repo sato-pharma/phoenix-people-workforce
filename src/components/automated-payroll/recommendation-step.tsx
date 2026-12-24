@@ -39,7 +39,10 @@ import { CardSection, SectionHeading } from "./section-shell";
 import { CellHistorySection } from "./cell-history";
 import { formatPayrollDay, formatPayrollMoney, isPlaceholderReason, peopleCount } from "./format";
 import { phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { datesInWords } from "@/lib/format/cairo-datetime";
+import { humanizeCode } from "@/lib/format/code-label";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type Props = {
   runId: string;
@@ -268,13 +271,13 @@ function AddEmployeePanel({
     }
   };
   const statusLabel = (candidate: ManualRowCandidate) =>
-    candidate.status && !/^active$/i.test(candidate.status) ? ` (${candidate.status.replace(/_/g, " ")})` : "";
+    candidate.status && !/^active$/i.test(candidate.status) ? ` (${humanizeCode(candidate.status)})` : "";
 
   if (!open) {
     return (
       <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="self-start gap-1.5">
         <Plus className="size-4" />
-        Add employee
+        Add Employee
       </Button>
     );
   }
@@ -303,7 +306,7 @@ function AddEmployeePanel({
           <span className="text-phx-xs font-bold uppercase tracking-wide text-slate-500">Employee</span>
           <Input
             value={picked ? `${picked.fullName}${statusLabel(picked)}` : query}
-            placeholder="Search by name or HR_ID…"
+            placeholder="Search by name or HR ID"
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             onChange={(event) => {
@@ -315,7 +318,7 @@ function AddEmployeePanel({
           {!picked && focused ? (
             <div className="absolute left-0 right-0 top-full z-10 max-h-64 overflow-y-auto border border-slate-200 bg-white shadow-lg">
               {matches.length === 0 ? (
-                <div className="px-3 py-2 text-xs text-slate-400">
+                <div className="px-3 py-2 text-xs text-slate-500">
                   {candidates.length === 0
                     ? "Every employee on payroll is already listed on this step."
                     : "No employee matches that."}
@@ -527,7 +530,7 @@ export function RecommendationStep({
     try {
       const res = await fetch(`/api/automated-payroll/runs/${runId}/steps/${stepKey}`);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to load step.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load step."));
       setRows(data.rows as StepRow[]);
       // The server's revision also names the run's cell watermark (F-PAY-017), so a figure that changed under
       // this screen refuses the save; an older server answer without it falls back to the step's own stamp.
@@ -573,7 +576,7 @@ export function RecommendationStep({
       body: JSON.stringify({ heldRunId, hrId: candidate.hrId, amount, note }),
     });
     const data = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) throw new Error(data.error ?? "Failed to record the held amount.");
+    if (!res.ok) throw new Error(replyMessage(data, "Failed to record the held amount."));
     if (onHeldEntered) onHeldEntered();
     else await load();
   };
@@ -828,7 +831,7 @@ export function RecommendationStep({
         body: JSON.stringify({ edits: toEdits(), inputMode: "inline", revision: revisionRef.current }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to save.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to save."));
       // This save is now the latest; the next one is judged against it.
       revisionRef.current = typeof data.revision === "string" ? data.revision : null;
       setDirty(false);
@@ -857,7 +860,7 @@ export function RecommendationStep({
         method: "POST",
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to confirm.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to confirm."));
       onConfirmed();
     } catch (confirmError) {
       setError(saveFailureMessage(confirmError, "Failed to confirm."));
@@ -881,7 +884,7 @@ export function RecommendationStep({
         { method: "POST", body: form },
       );
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Upload failed.");
+      if (!res.ok) throw new Error(replyMessage(data, "Upload failed."));
       if (commit) {
         setPreview(null);
         setPendingUpload(null);
@@ -1058,7 +1061,7 @@ export function RecommendationStep({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-black tracking-tight text-slate-900">{definition.title}</h3>
-          <p className="mt-0.5 text-sm text-slate-500">{definition.subtitle}</p>
+          <p className="mt-0.5 text-sm text-slate-500">{datesInWords(definition.subtitle)}</p>
           {/* The three Part-2 feeder steps cover DIFFERENT date ranges and used to
               say nothing about it, which makes a correct figure look wrong. */}
           {windowLabel ? (
@@ -1146,7 +1149,7 @@ export function RecommendationStep({
           <ul className="mt-2 flex flex-col gap-0.5 text-xs">
             {conflictRows.map((row) => (
               <li key={row.hrId}>
-                <span className="font-semibold">{row.fullName}</span> ({row.hrId}) — already settled{" "}
+                <span className="font-semibold">{row.fullName}</span> ({row.hrId}): already settled{" "}
                 {money(Number(row.context[conflictKey] ?? 0))}, entered here{" "}
                 {money(enteredOnThisStepAmount(definition, row))}
               </li>
@@ -1247,7 +1250,7 @@ export function RecommendationStep({
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by HR_ID or name…"
+            placeholder="Search by HR ID or name"
             aria-label="Search employees on this step"
             className={cn(fieldClassName, "w-full sm:max-w-xs")}
           />
@@ -1275,11 +1278,11 @@ export function RecommendationStep({
       ) : null}
 
       {rows.length === 0 ? (
-        <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+        <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
           No employees for this step.
         </div>
       ) : filteredRows.length === 0 ? (
-        <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+        <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
           {search.trim() ? (
             <>No employees match &ldquo;{search}&rdquo;{filter !== "all" ? ` under “${ROW_FILTER_LABELS[filter]}”` : ""}.</>
           ) : (
@@ -1398,11 +1401,11 @@ export function RecommendationStep({
                           <div className="flex items-center justify-between gap-3 text-sm">
                             <span className="text-slate-500">Hold</span>
                             {locked ? (
-                              <span className={row.onHold ? "font-semibold text-rose-700" : "text-slate-400"}>
+                              <span className={row.onHold ? "font-semibold text-rose-700" : "text-slate-500"}>
                                 {row.onHold ? "Held" : "—"}
                               </span>
                             ) : (
-                              <Switch checked={row.onHold} onChange={(value) => setHold(row.hrId, value)} />
+                              <Switch checked={row.onHold} onChange={(value) => setHold(row.hrId, value)} tone="danger" />
                             )}
                           </div>
 

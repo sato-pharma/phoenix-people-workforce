@@ -10,8 +10,9 @@ import {
   resolveIncentiveWindow,
   resolveSemesterKey,
   semesterPayPeriod,
+  type IncentiveWindow,
 } from "@/lib/incentives/semester";
-import { describeOwnMonths } from "@/lib/incentives/rep-own-months";
+import { describeOpenTargets, describeOwnMonths, measureRepSemester } from "@/lib/incentives/rep-own-months";
 import { resolveIncentiveSalary } from "@/lib/incentives/salary-month";
 import { getIncentiveSalaryMonths } from "@/lib/incentives/salary-month-store";
 import { measurePediaAchievement } from "@/lib/incentives/pedia-achievement";
@@ -1257,6 +1258,84 @@ async function fetchPortalPayslips(hrId: string, onUnread?: () => void): Promise
   const lists = await Promise.all(hrIds.map((value) => fetchPortalPayslipsForOneRecord(value, onUnread)));
   const period = (record: PortalPayrollRecord) => (record.year ?? 0) * 100 + (record.month ?? 0);
   return lists.flat().sort((left, right) => period(right) - period(left));
+}
+
+export type IncentiveSalaryInputs = {
+  fixedSalary: FixedSalaryReference;
+  /** The payslips of the asked month, newest first. Empty when no month was asked for. */
+  payslips: PortalPayrollRecord[];
+};
+
+/**
+ * The salary the Incentive tab works one person's figure out on, for MANY people in two reads: today's fixed
+ * salary through `resolveFixedSalaryReference`, and the payslips of one month through the payslip mapper.
+ * The Incentives board (src/lib/incentives/incentive-board-page.ts) reads it, so its EGP cannot follow a
+ * second rule. Keyed by HR id as given. A failed read THROWS: a salary is never guessed for a whole board.
+ */
+export async function loadIncentiveSalaryInputs(input: {
+  employees: readonly EmployeeDirectoryRow[];
+  payslipMonth: string | null;
+}): Promise<Map<string, IncentiveSalaryInputs>> {
+  const supabase = getSupabaseAdmin();
+  const [year, month] = (input.payslipMonth ?? "").split("-").map(Number);
+  const [structures, payslips] = await Promise.all([
+    supabase
+      .from("employee_salary_structure")
+      .select("employee_hr_id,base_salary,cost_of_living,fuel_allowance,social_insurance,income_taxes")
+      .order("effective_from", { ascending: false }),
+    input.payslipMonth
+      ? supabase
+          .from("salary_records")
+          .select("*, salary_batches!inner(year, month, status)")
+          .in("salary_batches.status", ["approved", "locked"])
+          .eq("salary_batches.year", year)
+          .eq("salary_batches.month", month)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] as Array<Record<string, unknown>>, error: null }),
+  ]);
+  if (structures.error) throw structures.error;
+  if (payslips.error) throw payslips.error;
+
+  const structureByHrId = new Map<string, NonNullable<EmployeeSalaryStructureRead>>();
+  for (const row of toSafeArray(structures.data) as Array<Record<string, unknown>>) {
+    const hrId = String(row.employee_hr_id ?? "");
+    if (!hrId || structureByHrId.has(hrId)) continue;
+    structureByHrId.set(hrId, {
+      baseSalary: Number(row.base_salary),
+      costOfLiving: Number(row.cost_of_living ?? 0),
+      fuelAllowance: Number(row.fuel_allowance ?? 0),
+      incomeTaxes: Number(row.income_taxes ?? 0),
+      socialInsurance: Number(row.social_insurance ?? 0),
+    });
+  }
+  const payslipRows = (toSafeArray(payslips.data) as Array<Record<string, unknown>>).map((row) => ({
+    ...row,
+    month,
+    status: (row.salary_batches as Record<string, unknown> | undefined)?.status,
+    year,
+  })) as unknown as PortalPayrollSourceRow[];
+
+  return new Map(
+    input.employees.map((employee): [string, IncentiveSalaryInputs] => [
+      employee.hrId,
+      {
+        fixedSalary: resolveFixedSalaryReference({
+          employee,
+          fallbackAllowances: resolveStandardSalaryAllowances({
+            departmentName: employee.departmentName,
+            employeeHrId: employee.hrId,
+            jobTitle: employee.jobTitle,
+            lineName: employee.lineName,
+            positionTitle: employee.positionTitle,
+          }),
+          salaryStructure: structureByHrId.get(canonicalHrIdForDisplay(employee.hrId) ?? employee.hrId.toUpperCase()) ?? null,
+        }),
+        payslips: payslipRows
+          .filter((row) => isPayrollRowForCurrentEmployee(row, normalizeHrId(employee.hrId)))
+          .map(mapPayrollRecordFromPayslipView),
+      },
+    ]),
+  );
 }
 
 function resolvePortalBatchLabel(row: {
@@ -3876,12 +3955,18 @@ export async function getMedicalRepPortalData(
       (closingIncentive === null || closingIncentive.boundKind === "none")) ||
     // A rep whose own months could not be read is never shown the seat's figure instead.
     (isRep && repIncentive === null);
+  // A rep is measured over the WHOLE semester's target: a month whose closing is not published brings its target
+  // and no sales (owner, 24 Dec 2026). A manager stays on the published months of the closing.
+  const measureOwnSemester = (own: NonNullable<typeof repIncentive>, span: IncentiveWindow | null) =>
+    span
+      ? measureRepSemester({ openTargets: own.openTargets, rows: own.rows, semester: span.semester })
+      : measurePediaAchievement({ rows: [], windowPeriods: [] });
   const closingSemester = closingRows
     ? measureClosingSemesterAchievement({ rows: closingRows, windowPeriods: incentiveWindow?.present ?? [] })
     : closingUnavailable
       ? measureClosingSemesterAchievement({ rows: [], windowPeriods: [] })
       : repIncentive
-        ? measurePediaAchievement({ rows: repIncentive.rows, windowPeriods: incentiveWindow?.present ?? [] })
+        ? measureOwnSemester(repIncentive, incentiveWindow)
         : null;
   // While a finished semester waits for its pay month, the running one is shown apart (owner, 23 Dec 2026).
   const runningWindow =
@@ -3893,8 +3978,13 @@ export async function getMedicalRepPortalData(
     : closingRows
       ? measureClosingSemesterAchievement({ rows: closingRows, windowPeriods: runningWindow.present })
       : repIncentive
-        ? measurePediaAchievement({ rows: repIncentive.rows, windowPeriods: runningWindow.present })
+        ? measureOwnSemester(repIncentive, runningWindow)
         : null;
+  // Which months' targets are counted before their closing is published (owner, 24 Dec 2026).
+  const openTargetsNote = (span: IncentiveWindow | null) =>
+    repIncentive && span
+      ? describeOpenTargets({ openTargets: repIncentive.openTargets, unpublished: [...span.missing, ...span.remaining] })
+      : null;
   const ownMonthsNote = (periods: readonly string[]) =>
     repIncentive
       ? describeOwnMonths({
@@ -3919,7 +4009,8 @@ export async function getMedicalRepPortalData(
             : 0,
         label: runningWindow.semesterLabel,
         months: runningWindow.present.map(periodMonthLabel),
-        notice: [describeIncompleteWindow(runningWindow), ownMonthsNote(runningWindow.present)].filter(Boolean).join(" ") || null,
+        notice:
+          [describeIncompleteWindow(runningWindow), openTargetsNote(runningWindow), ownMonthsNote(runningWindow.present)].filter(Boolean).join(" ") || null,
         sales: runningSales,
         sato: runningPedia ? { achievementPercent: runningPedia.satoAchievementPercent, target: runningPedia.satoTarget } : null,
         target: runningTarget,
@@ -4432,7 +4523,7 @@ export async function getMedicalRepPortalData(
         ? isRep
           ? "The months you worked could not be read just now, so no incentive figure is shown. Reload the page to try again."
           : "The published closing could not be read for your reach, so no incentive figure is shown."
-        : describeIncompleteWindow(incentiveWindow),
+        : [describeIncompleteWindow(incentiveWindow), openTargetsNote(incentiveWindow)].filter(Boolean).join(" ") || null,
       incentiveClosingUnread: closingUnavailable,
       incentiveOwnMonthsNote: ownMonthsNote(incentiveWindow?.present ?? []),
       // The Pedia split, or null on every other line and in a closed semester. Null is what tells

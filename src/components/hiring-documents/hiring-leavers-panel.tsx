@@ -300,7 +300,7 @@ export function HiringLeaversPanel({ canManage, documents, onReceivePapers, onRe
           ))}
         </ul>
         {read.data?.aegisLinked ? renderAegis(leaver) : null}
-        <a className="inline-block text-phx-xs font-bold text-phx-accent hover:underline" href={leaverHrFormsHref(pathname, leaver.hrId)}>
+        <a className="inline-block text-phx-xs font-bold text-phx-accent-press hover:underline" href={leaverHrFormsHref(pathname, leaver.hrId)}>
           Print their papers in HR Forms
         </a>
       </div>

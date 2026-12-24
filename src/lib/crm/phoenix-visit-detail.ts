@@ -31,6 +31,7 @@
 // 🔴 FROM THE CLIENT-SAFE MODULE, never `server/visits.ts`. That file reaches `getSupabaseAdmin`, and
 // this shaper is reachable from an admin report whose renderer is a client component — importing it
 // there would put the service-role client in a browser bundle. The wording is the same one copy.
+import { sampleItemLabel } from "@/lib/phoenix-crm/samples";
 import { visitLocationFor, type VisitLocationFlag } from "@/lib/phoenix-crm/visit-location-words";
 import { isUnplannedKind, unplannedKindLabel } from "@/lib/phoenix-crm/unplanned-rules";
 import { phoenixVisitKindLabel } from "@/lib/phoenix-crm/visit-kind-labels";
@@ -265,7 +266,7 @@ export function phoenixVisitDetail(row: PhoenixVisitDetailRow, sight: PhoenixDet
   const samples = stringMap(row.samples_given)
     .map(([product, given]) => {
       const many = count(given);
-      return many && many > 0 ? `${product} ×${many}` : null;
+      return many && many > 0 ? `${sampleItemLabel(product)} ×${many}` : null;
     })
     .filter((part): part is string => Boolean(part));
 
