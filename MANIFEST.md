@@ -116,6 +116,12 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/portal-home-speed/measure.mjs` | 4373 | `839f2fbb28046402` |
 | `scripts/potential-accuracy/build.mjs` | 18268 | `e552866cbdddf5dd` |
 | `scripts/potential-accuracy/make.mjs` | 1436 | `a8184efb3f853950` |
+| `scripts/potential-accuracy/range-60-66/book.py` | 11963 | `de239872f162bfe4` |
+| `scripts/potential-accuracy/range-60-66/check.py` | 1950 | `3010a0f1b7a57179` |
+| `scripts/potential-accuracy/range-60-66/more.py` | 2603 | `df6f236bce740578` |
+| `scripts/potential-accuracy/range-60-66/residual.py` | 1217 | `d588e0bb5336e031` |
+| `scripts/potential-accuracy/range-60-66/solve.py` | 6386 | `1190a68fef14fbde` |
+| `scripts/potential-accuracy/range-60-66/spread.mjs` | 1854 | `41109ff808d9f74f` |
 | `scripts/potential-accuracy/read-job.sh` | 4513 | `296f0c7c1441335c` |
 | `scripts/potential-accuracy/shell.mjs` | 11259 | `48bba3a5c8f8796a` |
 | `scripts/potential-daily/build.mjs` | 28589 | `39029ae6ae98c7a8` |
@@ -163,6 +169,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-disk-health.sh` | 5229 | `4a42ea75288a1b23` |
 | `scripts/spare-e2e-run.sh` | 5323 | `d0a3a315303eec54` |
 | `scripts/spare-e2e.ps1` | 4575 | `b4152c82b18c9da6` |
+| `scripts/spare-extender-check.sh` | 2020 | `e7536fcd5897d7d1` |
+| `scripts/spare-extender-night.sh` | 5133 | `f9708c9b69215bbf` |
 | `scripts/spare-five-minute-log.sh` | 2743 | `e9a006ddb43a098b` |
 | `scripts/spare-follow-production.ps1` | 12662 | `1f2a6275f09aa190` |
 | `scripts/spare-laptop-ssh-setup.ps1` | 3560 | `c701f0d120aa2857` |
@@ -189,6 +197,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-test.ps1` | 15059 | `50f900c0ccbb8f48` |
 | `scripts/spare-transcribe.ps1` | 3852 | `b850ce1a4b527454` |
 | `scripts/spare-tunnel.ps1` | 13047 | `7f4f360991a663b7` |
+| `scripts/spare-wifi-follow-test.sh` | 2782 | `5fb67aaca27075c1` |
+| `scripts/spare-wifi-follow.sh` | 7843 | `1782ba745fe54a0d` |
 | `scripts/spare-wifi-join.sh` | 4630 | `23e6b69f39ec8975` |
 | `scripts/spare-wifi-rejoin.sh` | 5266 | `5a6a6736e2cd1647` |
 | `scripts/spare-wifi-switch.ps1` | 12005 | `34cb56ae726f20fe` |
