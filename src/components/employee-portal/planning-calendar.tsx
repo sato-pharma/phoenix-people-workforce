@@ -869,7 +869,8 @@ function AgendaDayBlock({
               );
             }
             const meta = [item.employeeDisplayName || item.employeeName, item.region, item.area, item.medicalRepDisplayName || item.medicalRepName, item.time].filter(
-              (value) => value && value !== "-",
+              // The title already names the manager, the region and the area: a tag says only what it does not.
+              (value, index, all) => value && value !== "-" && !item.title.includes(value) && all.indexOf(value) === index,
             ) as string[];
             return (
               <div className="px-4 py-3" key={item.id}>

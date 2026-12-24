@@ -537,11 +537,11 @@ export function SectionMeta({ items }: { items: readonly (string | null | undefi
   const shown = items.filter((item): item is string => Boolean(item && item.trim()));
   if (shown.length === 0) return null;
   return (
-    <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-0.5 text-phx-xs font-bold uppercase tracking-widest text-slate-400">
+    <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-0.5 text-phx-xs font-bold uppercase tracking-widest text-slate-300">
       {shown.map((item, index) => (
         <span key={item} className="flex items-center gap-2">
           {index > 0 ? (
-            <span aria-hidden className="text-slate-600">
+            <span aria-hidden className="text-slate-400">
               ·
             </span>
           ) : null}

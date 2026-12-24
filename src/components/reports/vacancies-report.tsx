@@ -473,15 +473,17 @@ export function VacanciesReport({
         title="Filters"
       >
         <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))]">
-          <label className="relative block">
-            <span className="sr-only">Search vacancies</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-phx-ink-soft" />
-            <Input
-              className="pl-9"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search vacancy, area, line, position"
-              value={query}
-            />
+          <label className="block">
+            <span className="mb-1.5 block text-phx-xs font-black uppercase tracking-[0.16em] text-phx-ink-soft">Search</span>
+            <span className="relative block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-phx-ink-soft" />
+              <Input
+                className="pl-9"
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Vacancy, area, line, position"
+                value={query}
+              />
+            </span>
           </label>
           <SelectFilter
             label="Department"
