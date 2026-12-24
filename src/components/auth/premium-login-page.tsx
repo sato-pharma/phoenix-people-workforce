@@ -374,7 +374,7 @@ export function PremiumLoginPage({ returnUrl }: { returnUrl?: string }) {
 
         showLoginError(
           payload?.message ??
-            "Credentials not recognized. Please check your HR_ID or login ID and password.",
+            "Credentials not recognized. Please check your HR ID or login ID and password.",
         );
         return;
       }

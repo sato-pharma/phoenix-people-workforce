@@ -223,7 +223,7 @@ function MoverList({ rows, direction }: { rows: SosMoverRow[]; direction: "up" |
     <div className="space-y-2.5">
       {rows.map((row) => (
         <div key={row.code} className="flex items-center gap-3">
-          <span className="w-32 shrink-0 text-xs font-bold text-slate-700 whitespace-nowrap" title={row.label}>{row.label}</span>
+          <span className="w-32 shrink-0 text-xs font-bold text-slate-700 break-words" title={row.label}>{row.label}</span>
           <div className="flex-1"><Bar2 value={Math.abs(row.delta)} max={max} color={direction === "up" ? "#10B981" : "#F43F5E"} /></div>
           <span className="w-20 shrink-0 text-right text-xs font-black text-slate-900 whitespace-nowrap">{compactEGP(row.value)}</span>
           <span className={`w-16 shrink-0 text-right text-phx-xs font-black tabular-nums whitespace-nowrap ${direction === "up" ? "text-emerald-600" : "text-rose-600"}`}>
@@ -539,7 +539,7 @@ export function SosDashboard({
             </div>
             <div className="rounded-[6px] border border-phx-line bg-white px-4 py-3">
               <p className="text-phx-sm font-black uppercase tracking-[0.15em] text-slate-500">Top Distributor</p>
-              <p className="mt-1 text-sm font-black text-phx-ink whitespace-nowrap">{topDistributor?.label ?? "—"}</p>
+              <p className="mt-1 text-sm font-black text-phx-ink break-words">{topDistributor?.label ?? "—"}</p>
               {topDistributor ? (
                 <p className="mt-0.5 text-phx-xs font-bold text-slate-600">{formatPercent(topDistributor.share, { digits: 1 })} of value</p>
               ) : null}
@@ -909,7 +909,7 @@ export function SosDashboard({
                       className={`flex cursor-pointer items-center gap-3 rounded-[4px] px-1 py-0.5 transition hover:bg-orange-50 ${filters.regions.includes(row.code) ? "bg-orange-100" : ""}`}
                       title={`Click to filter to ${row.label}`}
                     >
-                      <span className="w-28 shrink-0 text-xs font-bold text-slate-700 whitespace-nowrap" title={row.label}>{row.label}</span>
+                      <span className="w-28 shrink-0 text-xs font-bold text-slate-700 break-words" title={row.label}>{row.label}</span>
                       <div className="flex-1"><Bar2 value={row.value} max={regionMax} color="#0EA5E9" /></div>
                       <span className="w-24 shrink-0 text-right text-xs font-black text-slate-900">{compactEGP(row.value)}</span>
                       <span className="w-12 shrink-0 text-right text-phx-xs font-bold text-slate-500">{formatPercent(row.share, { digits: 0 })}</span>
@@ -931,7 +931,7 @@ export function SosDashboard({
                       className={`flex cursor-pointer items-center gap-3 rounded-[4px] px-1 py-0.5 transition hover:bg-orange-50 ${filters.areas.includes(row.code) ? "bg-orange-100" : ""}`}
                       title={`Click to filter to ${row.label}`}
                     >
-                      <span className="w-28 shrink-0 text-xs font-bold text-slate-700 whitespace-nowrap" title={row.label}>{row.label}</span>
+                      <span className="w-28 shrink-0 text-xs font-bold text-slate-700 break-words" title={row.label}>{row.label}</span>
                       <div className="flex-1"><Bar2 value={row.value} max={areaMax} color="#8B5CF6" /></div>
                       <span className="w-24 shrink-0 text-right text-xs font-black text-slate-900">{compactEGP(row.value)}</span>
                       <span className="w-12 shrink-0 text-right text-phx-xs font-bold text-slate-500">{formatPercent(row.share, { digits: 0 })}</span>
@@ -1192,7 +1192,7 @@ export function SosDashboard({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {topBricks.map((row) => (
                   <div key={row.code} className="flex items-center gap-3">
-                    <span className="w-32 shrink-0 text-xs font-bold text-slate-700 whitespace-nowrap" title={row.label}>{row.label}</span>
+                    <span className="w-32 shrink-0 text-xs font-bold text-slate-700 break-words" title={row.label}>{row.label}</span>
                     <div className="flex-1"><Bar2 value={row.value} max={brickMax} color="#10B981" /></div>
                     <span className="w-24 shrink-0 text-right text-xs font-black text-slate-900">{compactEGP(row.value)}</span>
                   </div>
@@ -1207,7 +1207,7 @@ export function SosDashboard({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {bottomBricks.map((row) => (
                   <div key={row.code} className="flex items-center gap-3">
-                    <span className="w-32 shrink-0 text-xs font-bold text-slate-700 whitespace-nowrap" title={row.label}>{row.label}</span>
+                    <span className="w-32 shrink-0 text-xs font-bold text-slate-700 break-words" title={row.label}>{row.label}</span>
                     <div className="flex-1"><Bar2 value={row.value} max={brickBottomMax} color="#F97316" /></div>
                     <span className="w-24 shrink-0 text-right text-xs font-black text-slate-900">{compactEGP(row.value)}</span>
                   </div>

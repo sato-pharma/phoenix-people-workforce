@@ -126,10 +126,10 @@ export function MmInboxClient({ rows, now }: { rows: MarketingApproverInboxRow[]
                 {/* Summary row */}
                 <div className={`flex items-center gap-3 px-5 py-3 ${isBusy ? "opacity-60" : ""}`}>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-slate-900 whitespace-nowrap">
+                    <p className="break-words text-sm font-semibold text-slate-900">
                       {row.requestCode} · {row.requesterName}
                     </p>
-                    <p className="text-phx-xs text-slate-500 whitespace-nowrap">
+                    <p className="break-words text-phx-xs text-slate-500">
                       {row.requestType} — {row.currentStepName}
                     </p>
                   </div>

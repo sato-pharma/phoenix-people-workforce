@@ -363,7 +363,7 @@ export function CompanyCalendar({
                   key={item.id}
                 >
                   <div className="min-w-0">
-                    <p className="whitespace-nowrap text-sm font-black">{item.title}</p>
+                    <p className="break-words text-sm font-black">{item.title}</p>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-phx-xs font-semibold opacity-80">
                       <span className="capitalize">{item.source === "event" ? item.category : item.source}</span>
                       {item.time ? (

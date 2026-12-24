@@ -241,11 +241,11 @@ export function WorkflowDraftEditor({
         {/* Draft simulation inputs */}
         <div className="grid grid-cols-1 gap-3 px-5 pt-3 sm:grid-cols-2">
           <label className="block">
-            <span className={label}>Employee HR_ID (for draft simulation)</span>
+            <span className={label}>Employee HR ID (for draft simulation)</span>
             <input className={cn(inputBase, "")} value={employeeHrId} onChange={(e) => setEmployeeHrId(e.target.value)} placeholder="e.g. B-52" />
           </label>
           <label className="block">
-            <span className={label}>Direct manager HR_ID</span>
+            <span className={label}>Direct manager HR ID</span>
             <input className={cn(inputBase, "")} value={managerHrId} onChange={(e) => setManagerHrId(e.target.value)} placeholder="blank = test missing manager" />
           </label>
         </div>

@@ -364,7 +364,7 @@ export function SalesPerformanceSection({ data }: { data: MedicalRepPortalData }
                     <div key={p.name} className="flex items-center justify-between rounded border border-slate-100 bg-white px-3 py-2 text-xs shadow-[0_5px_14px_rgba(15,23,42,0.03)]">
                       <div className="flex items-center gap-2">
                         <div className="h-2.5 w-2.5 rounded-full ring-2 ring-white" style={{ backgroundColor: chartColors[i % chartColors.length] }} />
-                        <span className="max-w-[120px] whitespace-nowrap font-bold text-slate-700" title={p.name}>{p.name}</span>
+                        <span className="max-w-[120px] break-words font-bold text-slate-700" title={p.name}>{p.name}</span>
                       </div>
                       <div className="flex gap-3">
                         <span className="font-mono font-black text-slate-900 tabular-nums">{getContributionPercentage(p, productMetric).toFixed(1)}%</span>

@@ -1861,7 +1861,7 @@ function PipelineTab({
                   <p className="text-xs text-slate-500">
                     The employee record is created by the normal HR &quot;Add Employee&quot; flow (it also closes the
                     matching vacancy). Opening it from here carries the candidate&apos;s details and the offer
-                    across, and brings you back with their HR_ID already filled in.
+                    across, and brings you back with their HR ID already filled in.
                   </p>
                   <a
                     className={cn(phxButtonGhostClassName, "w-full justify-center")}
@@ -1869,7 +1869,7 @@ function PipelineTab({
                   >
                     Open Add Employee with these details
                   </a>
-                  <Input placeholder="Employee HR_ID" value={employeeHrId} onChange={(e) => setEmployeeHrId(e.target.value)} />
+                  <Input placeholder="Employee HR ID" value={employeeHrId} onChange={(e) => setEmployeeHrId(e.target.value)} />
                   <Input placeholder="Start date (optional)" type="date" value={hireStartDate} onChange={(e) => setHireStartDate(e.target.value)} />
                   <Input
                     placeholder="Probation (months, optional)"
@@ -6087,7 +6087,7 @@ function CandidatesTab({
               ) : (
                 profile.interviews.map((entry) => (
                   <p key={entry.interview.id} className="text-xs text-slate-600">
-                    {humanizeRecruitmentTerm(entry.interview.interviewType)} · {entry.summary.average ?? "—"} · {entry.interview.outcome ?? "—"}
+                    {humanizeRecruitmentTerm(entry.interview.interviewType)} · {entry.summary.average ?? "—"} · {humanizeRecruitmentTerm(entry.interview.outcome) || "—"}
                   </p>
                 ))
               )}

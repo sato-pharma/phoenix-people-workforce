@@ -377,7 +377,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
       <div className="space-y-6">
         <Card className={`${adminPanelClassName} overflow-hidden p-0`}>
           <AdminSectionHeader
-            description="Coach identity is locked to the active session. Medical Rep selection uses HR_ID as the submitted value."
+            description="Coach identity is locked to the active session. Medical Rep selection uses HR ID as the submitted value."
             title="Coaching Context"
           />
           <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-2">

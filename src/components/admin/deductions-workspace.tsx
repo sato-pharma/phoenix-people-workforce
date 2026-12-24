@@ -3230,7 +3230,7 @@ function ByEmployeeTab({ monthKey }: { monthKey: string }) {
   return (
     <div className={cn("border border-slate-200 bg-white p-5", adminPanelDepthClassName)}>
       <label className="flex max-w-sm items-center gap-2 text-xs font-black uppercase tracking-[0.1em] text-slate-500">
-        Employee HR_ID
+        Employee HR ID
         <input
           className={phxFieldClassName}
           onChange={(event) => setEmployeeHrId(event.target.value)}
@@ -3460,7 +3460,7 @@ function LeaverSettlementPanel({ monthKey }: { monthKey: string }) {
                     }}
                     type="button"
                   >
-                    <span className="whitespace-nowrap text-xs font-bold text-slate-900">{match.name}</span>
+                    <span className="break-words text-xs font-bold text-slate-900">{match.name}</span>
                     <span className="whitespace-nowrap text-phx-sm font-bold text-amber-700">
                       {`Left ${readableDate(match.lastWorkingDate) ?? "this month"}`}
                     </span>

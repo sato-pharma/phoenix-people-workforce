@@ -451,7 +451,7 @@ export function VacanciesReport({
             </Button>
           </div>
         }
-        description="Open positions sourced from employee master records without HR_ID. Inspect vacancies by area, line, manager, and status, then export filtered extracts."
+        description="Open positions sourced from employee master records without HR ID. Inspect vacancies by area, line, manager, and status, then export filtered extracts."
         eyebrow="Workforce Reports"
         icon={<Building2 className="h-3.5 w-3.5" />}
         title="Vacancies Report"

@@ -730,7 +730,7 @@ export function PlanningCalendar({
                   <span className="mt-1.5 hidden space-y-1 sm:block">
                     {dayHolidays.map((holiday) => (
                       <span
-                        className="block whitespace-nowrap rounded bg-emerald-100 px-1.5 py-0.5 text-phx-sm font-normal text-emerald-700"
+                        className="block break-words rounded bg-emerald-100 px-1.5 py-0.5 text-phx-sm font-normal text-emerald-700"
                         key={holiday.id}
                       >
                         {holiday.title}

@@ -341,7 +341,7 @@ export function ChannelsByRepTab() {
                   <AlertTriangle className="h-4 w-4 shrink-0 text-[#9A3412]" />
                 ) : null}
               </div>
-              <p className="mt-0.5 whitespace-nowrap text-xs text-slate-500">
+              <p className="mt-0.5 break-words text-xs text-slate-500">
                 {(row.lineName ?? "—") + " · " + (row.areaName ?? row.areaCode ?? "—")}
               </p>
               <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">

@@ -462,7 +462,7 @@ export function DeviceUserMappingManager({
             <AdminInsightChip tone="slate">{data?.summary.active ?? 0} active mappings</AdminInsightChip>
           </>
         )}
-        description="Map numeric fingerprint device users to Phoenix employee HR_IDs. Only active mappings are used during raw punch ingestion."
+        description="Map numeric fingerprint device users to Phoenix employee HR IDs. Only active mappings are used during raw punch ingestion."
         eyebrow="Attendance"
         icon={<Fingerprint className="h-3.5 w-3.5" />}
         title="Device User Mapping"

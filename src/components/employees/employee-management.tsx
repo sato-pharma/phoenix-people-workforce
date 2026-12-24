@@ -3493,7 +3493,7 @@ export function EmployeeManagement({
                     ["Title", masterDetailsEmployee.jobTitle],
                     ["Position", masterDetailsEmployee.positionTitle],
                     ["Direct Manager", masterDetailsEmployee.managerName],
-                    ["Manager HR_ID", masterDetailsEmployee.managerHrId],
+                    ["Manager HR ID", masterDetailsEmployee.managerHrId],
                     ["Hiring Date", dateText(masterDetailsEmployee.hireDate)],
                     ["Probation End Date", dateText(masterDetailsEmployee.probationEndDate)],
                     ["Employment Status", optionName(masterDetailsEmployee.employmentStatus ?? "active")],

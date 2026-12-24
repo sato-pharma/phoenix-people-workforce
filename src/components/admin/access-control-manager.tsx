@@ -501,7 +501,7 @@ export function AccessControlManager({
     setSetupLinkMessage(null);
     const loginId = form.hrId.trim() || form.loginId.trim();
     if (!loginId) {
-      setError("HR_ID is required.");
+      setError("HR ID is required.");
       setIsSaving(false);
       return;
     }
@@ -1013,7 +1013,7 @@ export function AccessControlManager({
         <p className="mt-5 text-base font-semibold text-slate-900">{filtered ? "No matching users" : "No users added yet"}</p>
         <p className="mt-2 text-sm leading-6 text-slate-500">
           {filtered
-            ? "Clear a filter or search for HR_ID, name, role, email, or line."
+            ? "Clear a filter or search for HR ID, name, role, email, or line."
             : canManageUsers
               ? "Create a governed user profile or import a validated workbook."
               : "No visible user records are available for your current access."}
@@ -1157,8 +1157,8 @@ export function AccessControlManager({
               {bulkResults.deliveryMode === "copy" && (
                 <p className="text-xs leading-5">
                   {bulkResults.clipboardCopied
-                    ? "Links copied to your clipboard as HR_ID + URL rows — paste into a sheet or message to distribute."
-                    : "Copy the links below (HR_ID + URL) to distribute manually."}
+                    ? "Links copied to your clipboard as HR ID + URL rows — paste into a sheet or message to distribute."
+                    : "Copy the links below (HR ID + URL) to distribute manually."}
                 </p>
               )}
               {bulkResults.failed > 0 && (
@@ -1198,7 +1198,7 @@ export function AccessControlManager({
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Bulk upload</p>
             <p className="mt-1 text-sm leading-6 text-slate-600">
-              Use the template for HR_ID, name, role, line, email, manager HR_ID, active state, and scope override. Rows are validated before mutation.
+              Use the template for HR ID, name, role, line, email, manager HR ID, active state, and scope override. Rows are validated before mutation.
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
@@ -1405,7 +1405,7 @@ export function AccessControlManager({
                           loginId: hrId,
                         }));
                       }}
-                      placeholder="HR_ID"
+                      placeholder="HR ID"
                       value={form.hrId}
                     />
                     <Input
@@ -1457,7 +1457,7 @@ export function AccessControlManager({
                         className="h-9 px-3"
                         disabled={!canManageUsers}
                         onChange={(e) => setForm((p) => ({ ...p, managerHrId: e.target.value }))}
-                        placeholder="Manager HR_ID"
+                        placeholder="Manager HR ID"
                         value={form.managerHrId}
                       />
                     </div>
@@ -1574,7 +1574,7 @@ export function AccessControlManager({
                         setQuery(e.target.value);
                         setPage(1);
                       }}
-                      placeholder="Search name, HR_ID, role, line"
+                      placeholder="Search name, HR ID, role, line"
                       value={query}
                     />
                   </div>

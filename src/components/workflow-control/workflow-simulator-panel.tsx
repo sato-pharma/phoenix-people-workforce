@@ -82,11 +82,11 @@ export function WorkflowSimulatorPanel({
           </SearchableSelect>
         </label>
         <label className="block">
-          <span className={labelClass}>Employee HR_ID</span>
+          <span className={labelClass}>Employee HR ID</span>
           <input className={inputClass} value={employeeHrId} onChange={(e) => setEmployeeHrId(e.target.value)} placeholder="e.g. B-52" />
         </label>
         <label className="block">
-          <span className={labelClass}>Direct manager HR_ID</span>
+          <span className={labelClass}>Direct manager HR ID</span>
           <input className={inputClass} value={managerHrId} onChange={(e) => setManagerHrId(e.target.value)} placeholder="blank = test missing manager" />
         </label>
         <label className="block">

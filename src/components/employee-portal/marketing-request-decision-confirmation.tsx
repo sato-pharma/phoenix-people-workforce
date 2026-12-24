@@ -258,7 +258,7 @@ export function MarketingRequestDecisionConfirmation({
             </div>
             <div className="bg-slate-50 px-3 py-2.5">
               <p className="text-phx-sm uppercase tracking-wide text-slate-500">Customer{summary.pharmacyCount ? ` · ${summary.pharmacyCount} pharmacy` : ""}</p>
-              <p className="whitespace-nowrap text-phx-md font-medium text-slate-950">{summary.customerName ?? "—"}</p>
+              <p className="break-words text-phx-md font-medium text-slate-950">{summary.customerName ?? "—"}</p>
               <NotOnCrmListFlag compact flag={summary.customerCrmListFlag} />
             </div>
             <div className="bg-slate-50 px-3 py-2.5">

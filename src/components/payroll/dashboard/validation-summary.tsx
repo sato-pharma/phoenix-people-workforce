@@ -267,7 +267,7 @@ export function ValidationSummary({ result }: { result: SalaryValidationResult }
 
       {result.duplicateHrIds.length > 0 && (
         <div className="mt-4 rounded-[20px] border border-[#FCA5A5] bg-[#FEF2F2] p-4 text-sm text-[#B91C1C]">
-          Duplicate HR_IDs: {result.duplicateHrIds.join(", ")}
+          Duplicate HR IDs: {result.duplicateHrIds.join(", ")}
         </div>
       )}
 

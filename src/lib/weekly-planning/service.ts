@@ -4201,7 +4201,7 @@ export async function reassignWeeklyPlanManager(
 
   const newManagerHrId = cleanText(input.newManagerHrId);
   if (!newManagerHrId) {
-    throw new Error("A new manager HR_ID is required.");
+    throw new Error("A new manager HR ID is required.");
   }
 
   const plan = await loadPlanRow(input.planId);

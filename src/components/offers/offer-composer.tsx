@@ -1315,7 +1315,7 @@ export function OfferComposer({
       <p className="mt-1 whitespace-nowrap text-lg font-black tabular-nums text-slate-900">
         {value > 0 ? `EGP ${offerMoney(value)}` : "—"}
       </p>
-      {note && value > 0 ? <p className="mt-0.5 whitespace-nowrap text-phx-xs text-phx-ink-faint">{note}</p> : null}
+      {note && value > 0 ? <p className="mt-0.5 break-words text-phx-xs text-phx-ink-faint">{note}</p> : null}
     </div>
   );
 
