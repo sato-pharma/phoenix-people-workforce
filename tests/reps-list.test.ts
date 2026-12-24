@@ -115,7 +115,7 @@ function cascadeTree() {
       ["UE", "Upper Egypt"],
     ]),
     seats: [
-      { fullName: "Ahmed Fathy", hrId: "A-1", seatId: "SEAT-1", seatTier: "REP" },
+      { fullName: "Abdelnaser Farag", hrId: "A-1", seatId: "SEAT-1", seatTier: "REP" },
       { fullName: "Mohamed Adel", hrId: "A-2", seatId: "SEAT-2", seatTier: "REP" },
       { fullName: "Omar Nabil", hrId: "A-3", seatId: "SEAT-3", seatTier: "REP" },
       { fullName: "Hassan Sami", hrId: "A-4", seatId: "SEAT-4", seatTier: "REP" },
@@ -186,7 +186,7 @@ export function runRepsListTests() {
   // perfectly normal — one heading, the right number of doctors under it, the wrong brick.
   {
     const grouped = groupContactsByBrick(
-      [row(1, "Ahmed", "Smouha"), row(2, "Mohamed", "Smouha")],
+      [row(1, "Abdelnaser", "Smouha"), row(2, "Mohamed", "Smouha")],
       index({
         brickByContactId: new Map([[1, "B-PRECISE"]]),
         brickByRegionName: new Map([["smouha", "B-REGION"]]),
@@ -201,7 +201,7 @@ export function runRepsListTests() {
       grouped.groups.map((group) => [group.heading, group.rows.map((contact) => contact.name)]),
       [
         ["Smouha", ["Mohamed"]],
-        ["Smouha East", ["Ahmed"]],
+        ["Smouha East", ["Abdelnaser"]],
       ],
       "a contact's OWN brick mapping must win over the one its CRM region supplies — the region is a rough locality holding many customers, the contact mapping is the finest thing Phoenix can resolve",
     );
@@ -216,7 +216,7 @@ export function runRepsListTests() {
   // locality with its own hyphen. Shahd's whole list sat under "No CRM region recorded" before this.
   {
     const grouped = groupContactsByBrick(
-      [row(1, "Ahmed", "Smouha"), row(2, "Mohamed", null), row(3, "Omar", null), row(4, "Hassan", null)],
+      [row(1, "Abdelnaser", "Smouha"), row(2, "Mohamed", null), row(3, "Omar", null), row(4, "Hassan", null)],
       index({
         brickByContactId: new Map([[1, "B-PRECISE"]]),
         brickByRegionName: new Map([
@@ -248,7 +248,7 @@ export function runRepsListTests() {
       grouped.groups.map((group) => [group.heading, group.rows.map((contact) => contact.name)]),
       [
         ["Damanhor", ["Mohamed", "Omar"]],
-        ["Damanhor West", ["Ahmed"]],
+        ["Damanhor West", ["Abdelnaser"]],
         ["Maadi", ["Hassan"]],
       ],
       "the validated place's brick beats every iReports360 route; a doctor still waiting sits under the brick of the locality the SFE wrote; a stale place brick falls through to that locality; a hyphenated locality is matched whole",
@@ -264,7 +264,7 @@ export function runRepsListTests() {
   // ── The SFE's own words head an unmapped group; "No location yet" is the last resort, last ───
   {
     const grouped = groupContactsByBrick(
-      [row(1, "Ahmed", null), row(2, "Mohamed", null), row(3, "Omar", null), row(4, "Hassan", "Qena")],
+      [row(1, "Abdelnaser", null), row(2, "Mohamed", null), row(3, "Omar", null), row(4, "Hassan", "Qena")],
       index({ intakeByContactId: new Map([[4, "Nag Hammadi-Qena I-Upper Egypt"]]) }),
     );
 
@@ -325,7 +325,7 @@ export function runRepsListTests() {
   // ── An unmapped contact is SHOWN, under its own region name ─────────────────────────────────
   {
     const grouped = groupContactsByBrick(
-      [row(1, "Ahmed", "Qena"), row(2, "Mohamed", "Qena"), row(3, "Omar", "Smouha")],
+      [row(1, "Abdelnaser", "Qena"), row(2, "Mohamed", "Qena"), row(3, "Omar", "Smouha")],
       index({
         brickByRegionName: new Map([["smouha", "B1"]]),
         metaByBrickId: new Map([["B1", { areaCode: "AL1", areaName: "Alexandria 1", name: "Smouha" }]]),
@@ -351,7 +351,7 @@ export function runRepsListTests() {
   // a heading would break the owner's standing rule that a screen never prints a raw code.
   {
     const grouped = groupContactsByBrick(
-      [row(1, "Ahmed", "Qena")],
+      [row(1, "Abdelnaser", "Qena")],
       index({ brickByContactId: new Map([[1, "B198-5"]]) }),
     );
 
@@ -365,7 +365,7 @@ export function runRepsListTests() {
   // Exactly one contact in production is in this state. It is one row, and it must not be the row
   // that crashes a rep's board or vanishes from it.
   {
-    const grouped = groupContactsByBrick([row(1, "Ahmed", null), row(2, "Mohamed", "  ")], index());
+    const grouped = groupContactsByBrick([row(1, "Abdelnaser", null), row(2, "Mohamed", "  ")], index());
 
     assert.equal(grouped.counts.total, 2);
     assert.deepEqual(
@@ -382,7 +382,7 @@ export function runRepsListTests() {
   {
     const grouped = groupContactsByBrick(
       [
-        row(1, "Ahmed", "Qena"),
+        row(1, "Abdelnaser", "Qena"),
         row(2, "Mohamed", "Qena"),
         row(3, "Omar", "Qena"),
         row(4, "Hassan", "Smouha"),
@@ -419,7 +419,7 @@ export function runRepsListTests() {
   {
     const grouped = groupContactsByBrick(
       [
-        row(1, "Ahmed", "Smouha", "PM"),
+        row(1, "Abdelnaser", "Smouha", "PM"),
         row(2, "Mohamed", "Smouha", "AM"),
         row(3, "El Ezaby", "Smouha", "Pharmacy"),
         row(4, "Omar", "Smouha", "PM"),
@@ -606,7 +606,7 @@ export function runRepsListTests() {
   // from one that never was.
   {
     const grouped = groupContactsByBrick(
-      [row(1, "Ahmed", "  SMOUHA  ")],
+      [row(1, "Abdelnaser", "  SMOUHA  ")],
       index({
         brickByRegionName: new Map([["smouha", "B1"]]),
         metaByBrickId: new Map([["B1", { areaCode: "AL1", areaName: "Alexandria 1", name: "Smouha" }]]),
@@ -790,7 +790,7 @@ export function runRepsListTests() {
         { repKey: "2", at: daysAgo(7), lat: 30, lon: 31 },
       ],
       now,
-      { count: 1, repNames: ["Sara Mohy Eldeen"] },
+      { count: 1, repNames: ["Samih Mousa Eldeen"] },
     );
     assert.ok(lone && withPartner, "both shapes must score");
     assert.equal(lone.observers, 1, "our rep alone is one observer");
@@ -809,7 +809,7 @@ export function runRepsListTests() {
       "folding another rep's visits in rests on an identity JUDGEMENT, so the popup must carry a line saying it happened — a wrong match has to be legible instead of silently lifting the percentage",
     );
     assert.ok(
-      foldedLine.detail.includes("Sara Mohy Eldeen"),
+      foldedLine.detail.includes("Samih Mousa Eldeen"),
       "the line names the rep whose record was counted, so the reader can judge the match themselves",
     );
     assert.ok(
@@ -904,7 +904,7 @@ export function runRepsListTests() {
   // blocks at once and the page would paint it one colour while listing it under another.
   {
     const rows = [
-      { contactCrmId: 1, lat: 30, lon: 31, name: "Ahmed Fouad" },
+      { contactCrmId: 1, lat: 30, lon: 31, name: "Abdelnaser Fouad" },
       { contactCrmId: 2, lat: 30.0001, lon: 31, name: "Basma Nabil" },
       { contactCrmId: 3, lat: 30.0002, lon: 31, name: "Carim Adel" },
       { contactCrmId: 4, lat: 30.05, lon: 31, name: "Dalia Sherif" },
@@ -972,10 +972,10 @@ export function runRepsListTests() {
       [
         // Two validated doctors 11 m apart with no check-in at all — a new rep's list.
         { ...row(1, "Amal", "Kom Hamada"), place: validated(30.76), seenAt: null },
-        { ...row(2, "Ahmed", "Kom Hamada"), place: validated(30.7601), seenAt: null },
+        { ...row(2, "Abdelnaser", "Kom Hamada"), place: validated(30.7601), seenAt: null },
         // An old check-in beside them, but the validated photo is 5 km away: the photo wins.
         { ...row(3, "Basem", "Kom Hamada"), place: validated(30.805), seenAt: checkedIn(30.76005) },
-        // Not validated yet: the check-in still places him, 5 m from Ahmed.
+        // Not validated yet: the check-in still places him, 5 m from B-104.
         { ...row(4, "Dina", "Kom Hamada"), place: null, seenAt: checkedIn(30.76015) },
       ],
       index(),
@@ -1004,7 +1004,7 @@ export function runRepsListTests() {
   // that unrelated doctors who happen to share a common Egyptian name are the same customer.
   {
     const repNames = new Map([
-      ["10", "Mahmoud Alslamony"],
+      ["10", "Mosheer Abdullah"],
       ["20", "Omnia Ismael"],
     ]);
     const entry = (agentCrmId: number, contactCrmId: number, name: string, phone: string | null): RosterEntry => ({
@@ -1018,8 +1018,8 @@ export function runRepsListTests() {
     });
     const mine = [{ repKey: "10", contactCrmId: 101 }];
     const roster = [
-      entry(10, 101, "Ahmed Fouad", "0100 123 4567"),
-      entry(20, 201, "Ahmed Fouad", "0100 999 8888"),
+      entry(10, 101, "Abdelnaser Fouad", "0100 123 4567"),
+      entry(20, 201, "Abdelnaser Fouad", "0100 999 8888"),
     ];
 
     const together = findSharedCustomers(
@@ -1068,10 +1068,10 @@ export function runRepsListTests() {
     // One number carried by five contacts is a hospital switchboard, not a person's phone. The
     // biggest real one covers 53 contacts; left ungated it would join dozens of unrelated doctors.
     const switchboard = [
-      entry(10, 101, "Ahmed Fouad", "0223 456 789"),
+      entry(10, 101, "Abdelnaser Fouad", "0223 456 789"),
       entry(20, 201, "Mona Sami", "0223 456 789"),
       entry(20, 202, "Hany Adel", "0223 456 789"),
-      entry(20, 203, "Sara Nabil", "0223 456 789"),
+      entry(20, 203, "Samih Nabil", "0223 456 789"),
       entry(20, 204, "Karim Zaki", "0223 456 789"),
     ];
     assert.equal(
@@ -1080,7 +1080,7 @@ export function runRepsListTests() {
       "a number on more than three contacts is a switchboard, and joining people by it would invent sharing that does not exist",
     );
 
-    const pair = [entry(10, 101, "Ahmed Fouad", "0100 123 4567"), entry(20, 201, "Ahmed F.", "0100 123 4567")];
+    const pair = [entry(10, 101, "Abdelnaser Fouad", "0100 123 4567"), entry(20, 201, "Abdelnaser F.", "0100 123 4567")];
     assert.equal(
       findSharedCustomers(mine, pair, new Map(), repNames).get(101)?.[0]?.basis,
       "shared phone",
@@ -1088,7 +1088,7 @@ export function runRepsListTests() {
     );
 
     // ── A LABEL AND A VOTE ON THE SCORE ARE NOT THE SAME CLAIM ────────────────────────────────
-    // Saying "also on Sara's list" describes two records. Counting her VISITS into this pin says
+    // Saying "also on B-126's list" describes two records. Counting her VISITS into this pin says
     // they are the same physical place, which is a far stronger claim and needs the proximity test
     // the name path has always had. Measured 2026-09-01: 42 of 72 cross-rep phone pairs are over
     // 200 m apart and 26 are over 5 km — clinic switchboards and doctors working in two cities.
@@ -1158,7 +1158,7 @@ export function runRepsListTests() {
       [22, { lat: 30, lon: 31 }],
     ]);
     const names = new Map([
-      ["1001", "Ahmed Fathy"],
+      ["1001", "Abdelnaser Farag"],
       ["hr:b-40", "Mona Samir"],
     ]);
 
@@ -1173,7 +1173,7 @@ export function runRepsListTests() {
     const fromHerSide = findSharedCustomers([{ contactCrmId: 22, repKey: "hr:b-40" }], roster, pins, names).get(22) ?? [];
     assert.deepEqual(
       fromHerSide.map((shared) => shared.repName),
-      ["Ahmed Fathy"],
+      ["Abdelnaser Farag"],
       "from her own list the shared customer is found too, and her own row is her, not a stranger",
     );
 
@@ -1251,7 +1251,7 @@ export function runRepsListTests() {
   // identifier is read — it cannot show that reading the wrong one costs a real row.
   {
     const company = cascadeTree();
-    // A District Manager whose team is Ahmed Fathy alone. Mohamed Adel is another manager's rep.
+    // A District Manager whose team is B-104 alone. Mohamed Adel is another manager's rep.
     const scopedToOwnTeam = restrictCoverageFilterTree(company, ["A-1"]);
 
     const agentByHrId = new Map([
@@ -1416,15 +1416,15 @@ export function runRepsListTests() {
     });
     const reps = new Map([
       ["10", "Mina Adel"],
-      ["20", "Sara Ali"],
+      ["20", "Samih Ali"],
       ["30", "Karim Fouad"],
     ]);
 
     // THE OWNER'S OWN EXAMPLE: one distinctive name, two reps, forty kilometres apart.
     {
       const roster = [
-        entry(1, 10, "Ahmed Fathy Nour", null, "Internal Medicine"),
-        entry(2, 20, "Ahmed Fathy Nour", null, "Internal Medicine"),
+        entry(1, 10, "Abdelnaser Farag Nour", null, "Internal Medicine"),
+        entry(2, 20, "Abdelnaser Farag Nour", null, "Internal Medicine"),
       ];
       const pins = new Map([
         [1, at(30)],
@@ -1439,7 +1439,7 @@ export function runRepsListTests() {
         `the owner asked the insight to say WHICH other field agrees, so he can tell a fraud from a coincidence: ${insights[0].detail}`,
       );
       assert.ok(
-        insights[0].detail.includes("Sara Ali"),
+        insights[0].detail.includes("Samih Ali"),
         "the insight has to name the rep whose list the twin is on — a finding a reader cannot act on is not a finding",
       );
       assert.ok(
@@ -1450,7 +1450,7 @@ export function runRepsListTests() {
       // that starts with a strong RTL character flips an English sentence wholly right-to-left —
       // the bilingual trap in AGENTS.md 2.1, which has shipped through green checks twice.
       assert.ok(
-        !insights[0].detail.startsWith("Sara Ali") && /^[A-Za-z]/.test(insights[0].detail),
+        !insights[0].detail.startsWith("Samih Ali") && /^[A-Za-z]/.test(insights[0].detail),
         `every insight must open in English so an Arabic rep name cannot flip the line: ${insights[0].detail}`,
       );
     }
@@ -1462,8 +1462,8 @@ export function runRepsListTests() {
     // Tanta who happen to be namesakes. 266 of the 585 flagged contacts are this shape.
     {
       const roster = [
-        entry(1, 10, "Ahmed Fathy Nour", "01001234567", "Pediatrics", "cairo"),
-        entry(2, 20, "Ahmed Fathy Nour", "01009998888", "Urology", "tanta"),
+        entry(1, 10, "Abdelnaser Farag Nour", "01001234567", "Pediatrics", "cairo"),
+        entry(2, 20, "Abdelnaser Farag Nour", "01009998888", "Urology", "tanta"),
       ];
       const pins = new Map([
         [1, at(30)],
@@ -1481,8 +1481,8 @@ export function runRepsListTests() {
     // no longer who these people are but which pin is wrong — and the sentence has to say so.
     {
       const roster = [
-        entry(1, 10, "Ahmed Fathy Nour", "01001234567", "Pediatrics", "cairo"),
-        entry(2, 20, "Ahmed Fathy Nour", "01001234567", "Urology", "tanta"),
+        entry(1, 10, "Abdelnaser Farag Nour", "01001234567", "Pediatrics", "cairo"),
+        entry(2, 20, "Abdelnaser Farag Nour", "01001234567", "Urology", "tanta"),
       ];
       const pins = new Map([
         [1, at(30)],
@@ -1505,8 +1505,8 @@ export function runRepsListTests() {
     // wide — and it must count even when the speciality disagrees.
     {
       const roster = [
-        entry(1, 10, "Ahmed Fathy Nour", null, "Pediatrics", "mahalla"),
-        entry(2, 20, "Ahmed Fathy Nour", null, "Urology", "mahalla"),
+        entry(1, 10, "Abdelnaser Farag Nour", null, "Pediatrics", "mahalla"),
+        entry(2, 20, "Abdelnaser Farag Nour", null, "Urology", "mahalla"),
       ];
       const pins = new Map([
         [1, at(30)],
@@ -1524,8 +1524,8 @@ export function runRepsListTests() {
     // ALL THREE AGREEING READS AS ONE ENGLISH LIST, not three clauses.
     {
       const roster = [
-        entry(1, 10, "Ahmed Fathy Nour", "01001234567", "Pediatrics", "mahalla"),
-        entry(2, 20, "Ahmed Fathy Nour", "01001234567", "Pediatrics", "mahalla"),
+        entry(1, 10, "Abdelnaser Farag Nour", "01001234567", "Pediatrics", "mahalla"),
+        entry(2, 20, "Abdelnaser Farag Nour", "01001234567", "Pediatrics", "mahalla"),
       ];
       const pins = new Map([
         [1, at(30)],
@@ -1546,11 +1546,11 @@ export function runRepsListTests() {
       // Every one of them agrees on speciality, so ONLY the rare-name gate can be what silences
       // this — a fixture that would also be caught by the corroboration gate proves nothing.
       const roster = [
-        entry(1, 10, "Mohamed Ahmed", null, "Internal Medicine"),
-        entry(2, 20, "Mohamed Ahmed", null, "Internal Medicine"),
-        entry(3, 30, "Mohamed Ahmed", null, "Internal Medicine"),
-        entry(4, 30, "Mohamed Ahmed", null, "Internal Medicine"),
-        entry(5, 20, "Mohamed Ahmed", null, "Internal Medicine"),
+        entry(1, 10, "Mohamed Abdelnaser", null, "Internal Medicine"),
+        entry(2, 20, "Mohamed Abdelnaser", null, "Internal Medicine"),
+        entry(3, 30, "Mohamed Abdelnaser", null, "Internal Medicine"),
+        entry(4, 30, "Mohamed Abdelnaser", null, "Internal Medicine"),
+        entry(5, 20, "Mohamed Abdelnaser", null, "Internal Medicine"),
       ];
       const pins = new Map([
         [1, at(30)],
@@ -1569,12 +1569,12 @@ export function runRepsListTests() {
 
     // A NEAR MATCH IS THE SHARED-CUSTOMER HIGHLIGHT'S JOB, NOT THIS ONE. The two rules meet at the
     // 200 m identity threshold and must never both fire on one pair: a row cannot be both "the same
-    // customer as Sara's" and "suspiciously far from Sara's".
+    // customer as B-126's" and "suspiciously far from B-126's".
     {
       // Corroborated, so only the DISTANCE can be what silences it.
       const roster = [
-        entry(1, 10, "Ahmed Fathy Nour", null, "Internal Medicine"),
-        entry(2, 20, "Ahmed Fathy Nour", null, "Internal Medicine"),
+        entry(1, 10, "Abdelnaser Farag Nour", null, "Internal Medicine"),
+        entry(2, 20, "Abdelnaser Farag Nour", null, "Internal Medicine"),
       ];
       const pins = new Map([
         [1, at(30)],
@@ -1589,8 +1589,8 @@ export function runRepsListTests() {
     {
       // Corroborated and far enough, so only the UNREADABLE REP NAME can be what silences it.
       const roster = [
-        entry(1, 10, "Ahmed Fathy Nour", null, "Internal Medicine"),
-        entry(2, 99, "Ahmed Fathy Nour", null, "Internal Medicine"),
+        entry(1, 10, "Abdelnaser Farag Nour", null, "Internal Medicine"),
+        entry(2, 99, "Abdelnaser Farag Nour", null, "Internal Medicine"),
       ];
       const pins = new Map([
         [1, at(30)],
@@ -1603,7 +1603,7 @@ export function runRepsListTests() {
     // THE SAME NAME TWICE ON ONE REP'S OWN LIST. findSharedCustomers skips this by design — it is a
     // duplicate, not sharing — so nothing else on the board can see it.
     {
-      const roster = [entry(1, 10, "Ahmed Fathy Nour", null), entry(2, 10, "Ahmed Fathy Nour", null)];
+      const roster = [entry(1, 10, "Abdelnaser Farag Nour", null), entry(2, 10, "Abdelnaser Farag Nour", null)];
       const pins = new Map([
         [1, at(30)],
         [2, northOf(12)],

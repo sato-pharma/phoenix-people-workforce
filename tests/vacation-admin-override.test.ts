@@ -289,7 +289,7 @@ export function runVacationAdminOverrideTests() {
     "an override must be findable by event type, not by parsing a comment",
   );
   // ── The owner's wording, 2026-09-10 ───────────────────────────────────────
-  // He rejected the first draft ("X overrode Rasha Sabry"): no blame, no naming the approver who
+  // He rejected the first draft ("X overrode A-8"): no blame, no naming the approver who
   // did not reply, and the System Administrator must be shown as the one who responded.
   assert.ok(
     SERVICE.includes("so its approval was transferred to the System Administrator"),

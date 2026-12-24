@@ -141,7 +141,7 @@ function fullCandidate(overrides: Record<string, unknown> = {}): Candidate {
   } as unknown as Candidate;
 }
 
-const PEOPLE = { "H-1": "Omar Gawish", "H-2": "Nour Hassan" };
+const PEOPLE = { "H-1": "Omayma Gaweesh", "H-2": "Nour Hassan" };
 
 function fullRecord(candidate: Candidate = fullCandidate(), overrides: Record<string, unknown> = {}): CandidateRecord {
   return {
@@ -200,7 +200,7 @@ function fullRecord(candidate: Candidate = fullCandidate(), overrides: Record<st
     ],
     unavailable: [],
     viewers: [
-      { firstSeenAt: "2026-09-14T10:00:00.000Z", lastSeenAt: "2026-09-17T11:00:00.000Z", name: "Omar Gawish", viewCount: 3 },
+      { firstSeenAt: "2026-09-14T10:00:00.000Z", lastSeenAt: "2026-09-17T11:00:00.000Z", name: "Omayma Gaweesh", viewCount: 3 },
       { firstSeenAt: "2026-09-15T10:00:00.000Z", lastSeenAt: "2026-09-15T10:00:00.000Z", name: null, viewCount: 1 },
     ],
     ...overrides,
@@ -244,7 +244,7 @@ const TIMELINE = [
 ];
 
 const NOTES = [
-  { authorHrId: "H-1", authorJobTitle: "HR Section Head", authorName: "Omar Gawish", body: "Called her — available from the 1st.\nمتاحة من أول الشهر", candidateId: "c", createdAt: "2026-09-17T09:00:00.000Z", id: "n1" },
+  { authorHrId: "H-1", authorJobTitle: "HR Section Head", authorName: "Omayma Gaweesh", body: "Called her — available from the 1st.\nمتاحة من أول الشهر", candidateId: "c", createdAt: "2026-09-17T09:00:00.000Z", id: "n1" },
   { authorHrId: null, authorJobTitle: null, authorName: null, body: "Second note, no named author.", candidateId: "c", createdAt: "2026-09-16T09:00:00.000Z", id: "n2" },
 ];
 
@@ -465,7 +465,7 @@ function runEscapingAndNamesTests() {
   // Names, never codes: every HR id resolves to a person, or to "Unnamed user".
   for (const code of ["H-1", "H-2", "H-9"]) assert.ok(!full.includes(code), `${code} is not printed`);
   assert.ok(full.includes("Nour Hassan"), "the person who added the CV is named");
-  assert.ok(full.includes("Omar Gawish"));
+  assert.ok(full.includes("Omayma Gaweesh"));
   assert.ok(full.includes("Unnamed user"), "a viewer with no name is 'Unnamed user'");
   assert.ok(full.includes("Unnamed author"), "a note with no author is 'Unnamed author'");
   const strangers = htmlOf(build(fullRecord(fullCandidate({ createdBy: "H-77" }))));

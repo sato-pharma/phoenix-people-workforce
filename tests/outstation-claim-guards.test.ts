@@ -2,8 +2,8 @@
  * The October expense audit's guards (owner, 23 Nov 2026: "Build the guards"), pinned.
  *
  *   1. One ticket, one parking cost and one receipt photo are claimed once. Three real copies passed
- *      the same-trip guard because their destinations were worded differently: Ali Elsayed's
- *      OUTSTATION-318/320 (same 130 + 220 train and 200 parking, one day), Mohamed Ramadan's
+ *      the same-trip guard because their destinations were worded differently: A-12's
+ *      OUTSTATION-318/320 (same 130 + 220 train and 200 parking, one day), PD-0015's
  *      401/402 (same 230 + 230 fare, overlapping days) and Nahed's 164/175 (the same bus-ticket
  *      photo, IMG_1649.jpg, 361,687 bytes). Submission refuses the copy naming the earlier claim;
  *      the approvals screen flags every stored pair. A refused claim never blocks.
@@ -201,7 +201,7 @@ export async function runOutstationClaimGuardsTests() {
   assert.equal(flags.has("321"), false, "a rejected row is no copy and is not flagged");
 
   // ── A READ ticket is claimed once: the same train or bus number on the same day (owner, 2026-11-28, zero
-  // leniency, "مفيش فيها تهاون"). Weaam Gweed's two claims, as stored: claim 368 carried Superjet 2244150 twice
+  // leniency, "مفيش فيها تهاون"). AI-0013's two claims, as stored: claim 368 carried Superjet 2244150 twice
   // (two photos of one ticket — different files, so the receipt print never saw it), claim 399 train 976
   // three times (one file, sent again on 23, 24 and 25 Nov).
   const superjet = { fromStation: "سوهاج", matchedTo: "arrival", toStation: "الغردقة", trainNumber: "2244150", travelDate: "2026-11-11" };

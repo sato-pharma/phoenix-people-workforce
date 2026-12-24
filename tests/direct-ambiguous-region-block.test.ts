@@ -5,8 +5,7 @@ import { ambiguousDirectRegion } from "../src/lib/sales/monthly-distributor-impo
 // Blocking an ambiguous Direct region at UPLOAD.
 //
 // A Direct row carries a region but never an area, so its District Manager is resolved from the
-// region alone. Anti Infective splits Upper Egypt into UE-1 (Nosiba Salah) and UE-2 (Ahmed
-// Nashaat), so a Direct row tagged plain "UE" belongs to two managers and reaches neither.
+// region alone. Anti Infective splits Upper Egypt into UE-1 (B-1) and UE-2 (B-175), so a Direct row tagged plain "UE" belongs to two managers and reaches neither.
 //
 // 3,110 units / 208,652.40 EGP accumulated that way over six months before anyone noticed. 19
 // rows were recoverable from a place name buried in the customer text; the other 16 — five with

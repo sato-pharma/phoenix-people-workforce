@@ -8,7 +8,7 @@ import { stripComments } from "./support/comment-strip.ts";
  * ## The incident this pins
  *
  * 2026-09-18, a screenshot from the owner: the Hall of Fame band printing four winners' names ON
- * TOP OF one another. "Hassan Mohamed Raffat Mohamed Elsherbiny" overlapped its neighbours twice
+ * TOP OF one another. "B-158" overlapped its neighbours twice
  * over, and the band was unreadable — on a DESKTOP screen, not a phone.
  *
  * The mechanism was two classes a line apart in early-birds-hall-of-fame.tsx: each winner sat in a

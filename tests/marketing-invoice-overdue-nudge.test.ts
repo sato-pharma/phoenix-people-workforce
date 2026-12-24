@@ -38,7 +38,7 @@ function realOverdueInvoice(): OverdueMarketingInvoice {
     requestCode: "MR-0001",
     requestId: "11111111-1111-1111-1111-111111111111",
     requesterHrId: "B-184",
-    requesterName: "Sally Saied Sedhom Mankrios Sedhom",
+    requesterName: "Sahar Sobeih Sara Mounir Sara",
   };
 }
 
@@ -146,11 +146,11 @@ export async function runMarketingInvoiceOverdueNudgeTests() {
     invoice({ daysOverdue: 1, requestId: "d", requesterHrId: "A-10", requesterName: "Nahed" }),
   ]);
   assert.equal(grouped.length, 2, "B-184 and b-184 are one person — an exact-case key would have made two");
-  const sally = grouped.find((entry) => entry.hrId.toUpperCase() === "B-184");
-  assert.ok(sally);
-  assert.equal(sally.invoices.length, 3, "all three of that person's overdue invoices arrive in one message");
+  const sahar = grouped.find((entry) => entry.hrId.toUpperCase() === "B-184");
+  assert.ok(sahar);
+  assert.equal(sahar.invoices.length, 3, "all three of that person's overdue invoices arrive in one message");
   assert.deepEqual(
-    sally.invoices.map((entry) => entry.daysOverdue),
+    sahar.invoices.map((entry) => entry.daysOverdue),
     [18, 9, 3],
     "worst first — the oldest debt is the one that needs reading",
   );
@@ -187,7 +187,7 @@ export async function runMarketingInvoiceOverdueNudgeTests() {
     "worst first, whatever order the caller passed them in",
   );
   assert.ok(
-    digest.includes("Sally Saied Sedhom Mankrios Sedhom"),
+    digest.includes("Sahar Sobeih Sara Mounir Sara"),
     "finance chases a PERSON — a digest of customers without owners forces a lookup on a screen he cannot open",
   );
   assert.ok(

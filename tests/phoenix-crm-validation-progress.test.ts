@@ -14,9 +14,9 @@ import {
 import { buildValidationProgressWorkbook, excelDaySerial, VALIDATION_PROGRESS_SHEETS, validationProgressFileName } from "../src/lib/phoenix-crm/server/validation-progress-workbook.ts";
 
 const seats = new Map<string, ValidationSeat>([
-  ["SEAT-A", { seatId: "SEAT-A", people: [{ hrId: "B-1", name: "Rana Adel", hireDate: "2026-03-01" }], lineName: "CNS", areaName: "Assuit 2", managerName: "Weaam Mahmoud" }],
+  ["SEAT-A", { seatId: "SEAT-A", people: [{ hrId: "B-1", name: "Rabo Abdelazim", hireDate: "2026-03-01" }], lineName: "CNS", areaName: "Assuit 2", managerName: "Wael Mosheer" }],
   ["SEAT-B", { seatId: "SEAT-B", people: [], lineName: "Pedia", areaName: "Cairo", managerName: "No district manager" }],
-  ["SEAT-C", { seatId: "SEAT-C", people: [{ hrId: "B-2", name: "Nour Samy", hireDate: "2026-10-01" }], lineName: "CNS", areaName: "Assuit 1", managerName: "Weaam Mahmoud" }],
+  ["SEAT-C", { seatId: "SEAT-C", people: [{ hrId: "B-2", name: "Nour Samy", hireDate: "2026-10-01" }], lineName: "CNS", areaName: "Assuit 1", managerName: "Wael Mosheer" }],
 ]);
 
 function report(line: string | null = null) {
@@ -43,25 +43,25 @@ function report(line: string | null = null) {
       { customerId: null, repHrId: "B-1", reason: "rough", visitDate: "2026-11-05" },
     ],
     seats,
-    peopleNames: new Map([["B-1", "Rana Adel"]]),
+    peopleNames: new Map([["B-1", "Rabo Abdelazim"]]),
   });
 }
 
 export async function runPhoenixCrmValidationProgressTests(): Promise<void> {
   const built = report();
-  const rana = built.reps.find((rep) => rep.seatId === "SEAT-A");
-  assert.ok(rana);
-  assert.equal(rana.total, 3, "the list is every AM and PM doctor on the seat");
-  assert.equal(rana.validated, 1);
-  assert.equal(rana.notValidated, 2);
-  assert.equal(rana.triedBlocked, 1, "only a not-validated doctor with a refused try is tried and blocked");
-  assert.equal(rana.neverTried, 1);
-  assert.equal(rana.triedBlocked + rana.neverTried, rana.notValidated, "the two halves add up to the not validated");
-  assert.equal(rana.unlinkedBlockedDays, 1, "refusals with no doctor named count each day once, whatever the HR id's case");
-  assert.equal(rana.hireDate, "2026-03-01");
-  assert.equal(rana.daysSinceHire, 270, "1 March to 26 November is 270 days");
-  assert.equal(rana.newStarter, false);
-  assert.equal(rana.lastValidatedDay, "2026-11-10", "the last validation is the latest validated doctor's day");
+  const rabo = built.reps.find((rep) => rep.seatId === "SEAT-A");
+  assert.ok(rabo);
+  assert.equal(rabo.total, 3, "the list is every AM and PM doctor on the seat");
+  assert.equal(rabo.validated, 1);
+  assert.equal(rabo.notValidated, 2);
+  assert.equal(rabo.triedBlocked, 1, "only a not-validated doctor with a refused try is tried and blocked");
+  assert.equal(rabo.neverTried, 1);
+  assert.equal(rabo.triedBlocked + rabo.neverTried, rabo.notValidated, "the two halves add up to the not validated");
+  assert.equal(rabo.unlinkedBlockedDays, 1, "refusals with no doctor named count each day once, whatever the HR id's case");
+  assert.equal(rabo.hireDate, "2026-03-01");
+  assert.equal(rabo.daysSinceHire, 270, "1 March to 26 November is 270 days");
+  assert.equal(rabo.newStarter, false);
+  assert.equal(rabo.lastValidatedDay, "2026-11-10", "the last validation is the latest validated doctor's day");
   const nour = built.reps.find((rep) => rep.seatId === "SEAT-C");
   assert.ok(nour);
   assert.equal(nour.daysSinceHire, 56);
@@ -79,7 +79,7 @@ export async function runPhoenixCrmValidationProgressTests(): Promise<void> {
   assert.equal(two.firstBlockedDay, "2026-11-20");
   assert.equal(two.lastBlockedDay, "2026-11-24");
   assert.equal(two.reasons, `${validationRefusalLabel("timetable_missing")} (2); ${validationRefusalLabel("signboard_unreadable")} (1)`);
-  assert.equal(two.triedBy, "Rana Adel");
+  assert.equal(two.triedBy, "Rabo Abdelazim");
   assert.equal(built.waiting.length, 3, "the second sheet lists every doctor not validated, tried or not, and no validated one");
   assert.ok(!built.waiting.some((row) => row.customer === "Dr. One"));
 
@@ -94,10 +94,10 @@ export async function runPhoenixCrmValidationProgressTests(): Promise<void> {
   assert.deepEqual(built.totals, { total: 6, validated: 3, notValidated: 3, triedBlocked: 1, neverTried: 2, reps: 2, vacantSeats: 1 });
 
   // The district manager summary: each manager's seats together, the same counts as the reps' rows.
-  const weaam = built.managers.find((manager) => manager.managerName === "Weaam Mahmoud");
-  assert.ok(weaam);
+  const wael = built.managers.find((manager) => manager.managerName === "Wael Mosheer");
+  assert.ok(wael);
   assert.deepEqual(
-    { reps: weaam.reps, newStarters: weaam.newStarters, total: weaam.total, validated: weaam.validated, triedBlocked: weaam.triedBlocked, last: weaam.lastValidatedDay },
+    { reps: wael.reps, newStarters: wael.newStarters, total: wael.total, validated: wael.validated, triedBlocked: wael.triedBlocked, last: wael.lastValidatedDay },
     { reps: 2, newStarters: 1, total: 5, validated: 3, triedBlocked: 1, last: "2026-11-25" },
   );
   assert.equal(built.managers.reduce((all, manager) => all + manager.total, 0), built.totals.total, "the managers add up to the company");
@@ -127,7 +127,7 @@ export async function runPhoenixCrmValidationProgressTests(): Promise<void> {
   };
   const repCells = cells(repsSheet);
   assert.ok(repCells.includes("Hiring date"), "the Reps sheet carries the hiring date");
-  assert.ok(repCells.includes("Rana Adel"));
+  assert.ok(repCells.includes("Rabo Abdelazim"));
   let hiredCell: ExcelJS.Cell | null = null;
   repsSheet.eachRow((row) => row.eachCell((cell) => {
     // Excel stores a date as its day number; ExcelJS hands a date-formatted day number back as a Date.
@@ -142,7 +142,7 @@ export async function runPhoenixCrmValidationProgressTests(): Promise<void> {
   assert.equal(validationProgressFileName("2026-11-25T22:30:00.000Z"), "list-validation-2026-11-26.xlsx", "the file is named by the Cairo day");
   assert.equal(validationProgressFileName("2026-11-25T22:30:00.000Z", "Anti Infective"), "list-validation-anti-infective-2026-11-26.xlsx", "and by the line when narrowed");
   const managerCells = cells(workbook.getWorksheet("District managers")!);
-  assert.ok(managerCells.includes("Weaam Mahmoud"), "the District managers sheet names each manager");
+  assert.ok(managerCells.includes("Wael Mosheer"), "the District managers sheet names each manager");
   assert.ok(repCells.includes("Days since hire") && repCells.includes("New starter") && repCells.includes("Last validation"));
 
   // The gates: the page and the route ask phoenix_crm:read, then the reader predicate; the loader asks it again.

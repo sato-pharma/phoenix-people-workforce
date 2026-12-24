@@ -9626,7 +9626,7 @@ serves the merged revision.
 **To resume hiring.** Take the seats out of `REP_SEATS_HELD_OFF_THE_ORGANOGRAM` in `src/lib/org/sales-only-seats.ts` and write a dated pair back onto
 `SEAT-PED-DM-D2`. **If PD-0001 leaves,** a new Regional Manager does not inherit the seat by himself: occupy it.
 
-**Pinned by** `tests/pedia-sharkia-hany-saad-hold.test.ts`.
+**Pinned by** `tests/pedia-sharkia-regional-hold.test.ts`.
 
 ## The visit retry — owner, 3 Nov 2026
 

@@ -12,7 +12,7 @@ import type { AchievementRow } from "../src/lib/sales/monthly-targets.ts";
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
 // THE MR OVERVIEW ACHIEVEMENT KEYCARD SHOWS THE LATEST PUBLISHED CLOSING — NEVER AN UNFINISHED MONTH.
 //
-// Owner ruling, 2026-08-13, restated 2026-09-29 (on B-158 Hassan Elsherbiny, a Pedia rep whose card
+// Owner ruling, 2026-08-13, restated 2026-09-29 (on B-158, a Pedia rep whose card
 // read "No sales uploaded" while his August closing was long published): the keycard changes ONLY
 // when the next month's Monthly Closing is PUBLISHED. Until then the current month is not considered.
 //

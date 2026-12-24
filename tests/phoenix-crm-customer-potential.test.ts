@@ -614,7 +614,7 @@ function theScreensHoldTheirGates() {
 
 // 🔴 THE PHARMACIES COME FIRST (owner, 13 Dec 2026, from the manager's briefing: "minimum 2, maximum 4", and "make him
 // blocked to pass next step"): the rep fills no potential while the customer has fewer than two pharmacies.
-// 🔴 ONE CUSTOMER THE OWNER NAMED NEEDS ONE PHARMACY, NOT TWO (owner, 22 Dec 2026, of Dr بهاء محمد الشيخ, Samir Saad's
+// 🔴 ONE CUSTOMER THE OWNER NAMED NEEDS ONE PHARMACY, NOT TWO (owner, 22 Dec 2026, of Dr بهاء محمد الشيخ, B-137's
 // CNS October-Zayed doctor, who holds Bloom and has no second coded shop within 1,500 m: "make exception for him for
 // this dr to be 1 ph only"). Only that customer; every other customer still needs two.
 function oneNamedCustomerNeedsOnePharmacy() {
@@ -731,7 +731,7 @@ function onlyValidatedPharmaciesAreRecommended() {
 }
 
 /**
- * 🔴 ONE SHOP SPELLED TWO WAYS IS ONE SHOP (owner, 21 Dec 2026, "Fix the double pharmacy"). Sherif Medhat's
+ * 🔴 ONE SHOP SPELLED TWO WAYS IS ONE SHOP (owner, 21 Dec 2026, "Fix the double pharmacy"). B-161's
  * "السلام خيري" and "السلام الخيري" were two Phoenix CRM records 2 m apart; the one was linked to three of his doctors
  * and the other was still offered to the same three, so a doctor could hold one shop twice.
  */

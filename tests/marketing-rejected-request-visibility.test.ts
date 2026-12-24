@@ -51,7 +51,7 @@ function step(overrides: Partial<MarketingRequestApprovalStep>): MarketingReques
 }
 
 const employees = [
-  { displayName: "Omar Gawish", hrId: "AA", jobTitle: "CEO" },
+  { displayName: "Omayma Gaweesh", hrId: "AA", jobTitle: "CEO" },
   { displayName: "Mona Said", hrId: "A-2", jobTitle: "SFE Manager" },
 ] as unknown as EmployeeDirectoryRow[];
 
@@ -124,7 +124,7 @@ export async function runMarketingRejectedRequestVisibilityTests() {
   assert.equal(rejection.stepName, "CEO Approval", "the summary must name the rung that rejected, not the last rung in the chain");
   assert.equal(rejection.sequence, 1, "the summary must report the rejecting rung's own sequence");
   assert.equal(rejection.reason, "no request for conviban", "the rejection note must survive to the summary verbatim");
-  assert.equal(rejection.decidedByName, "Omar Gawish", "the summary must name the human who decided, not their HR_ID");
+  assert.equal(rejection.decidedByName, "Omayma Gaweesh", "the summary must name the human who decided, not their HR_ID");
 
   // Cairo, never raw UTC (standing rule). 11:23 UTC is 14:23 in Cairo.
   assert.ok(rejection.decidedAtLabel, "the summary must carry a display-ready timestamp");
@@ -140,7 +140,7 @@ export async function runMarketingRejectedRequestVisibilityTests() {
     [step({ assignedHrId: "A-2", decisionAt: "2026-08-11T11:23:19.799Z", decisionByHrId: "AA", decisionNote: "no", status: "rejected" })],
     employees,
   );
-  assert.equal(standIn?.decidedByName, "Omar Gawish", "decisionByHrId must win over assignedHrId — credit who decided, not who it was addressed to");
+  assert.equal(standIn?.decidedByName, "Omayma Gaweesh", "decisionByHrId must win over assignedHrId — credit who decided, not who it was addressed to");
 
   // A blank note is null, never "". "No reason recorded" and an empty string must not render alike.
   const blank = buildMarketingRejectionSummary(

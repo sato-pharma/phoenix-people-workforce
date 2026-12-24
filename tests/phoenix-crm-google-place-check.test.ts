@@ -83,12 +83,12 @@ export function runPhoenixCrmGooglePlaceCheckTests() {
 
   // ── Step 2: did he stand at it? ───────────────────────────────────────────────
   const sadrMahalla = listing("مستشفى صدر المحلة الكبرى", 30.95253, 31.150634);
-  // Hassan Mohamed at the door, 3.6 m accurate — 118 m from Google's pin.
+  // B-158 at the door, 3.6 m accurate — 118 m from Google's pin.
   const hassan = judgeGooglePlace({ customerName: "مستشفي صدر المحلة", point: { lat: 30.9524180656755, lon: 31.1518645740707 }, listings: [sadrMahalla] });
   assert.equal(hassan.kind, "match", "the honest door validation of 3 Oct matches");
   assert.ok(hassan.kind === "match" && hassan.distanceMeters <= GOOGLE_MATCH_METERS);
 
-  // Yasmeen Samy's frozen Benha point — 434 m from the Chest Hospital's own pin.
+  // B-130's frozen Benha point — 434 m from the Chest Hospital's own pin.
   const yasmeen = judgeGooglePlace({
     customerName: "مستشفي الصدر",
     point: { lat: 30.4684684684685, lon: 31.1899555209043 },
@@ -368,7 +368,7 @@ export function runPhoenixCrmGooglePlaceCheckTests() {
 
   // ── §11b. A NEW customer has no row, so his refusals are found by where the rep stood ──
   //
-  // 9 Dec 2026: Aya Ibrahim Mohamed Salam stood under El Araby Hospital's own signboard (Abu Raqaba,
+  // 9 Dec 2026: B-7 stood under El Araby Hospital's own signboard (Abu Raqaba,
   // Ashmoun) at ±4 m and was refused FOUR times in 36 seconds — Google's pin sits 211 m inside the
   // grounds, and the count above keyed on customer_id, which an "Add new customer" never has, so it
   // read 0 for ever and the second-try hold never fired. About eleven reps had hit the same wall.

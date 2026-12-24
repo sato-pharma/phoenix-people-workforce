@@ -66,7 +66,7 @@ export async function runAutomatedPayrollLeaverBasisTests() {
   assert.equal(fresh.confirmed, false);
 
   // ---- THE REPORTED BUG: a confirmed figure must WIN, everywhere ------------
-  // B-34 Sherouk Wael, live August run: last working date the 28th, but HR
+  // B-34, live August run: last working date the 28th, but HR
   // confirmed 12 days worked. Before the fix the Resignations tab showed 12 and
   // the Resignations CRM tab showed 28.
   const confirmed = resolveLeaverBasis({
@@ -95,7 +95,7 @@ export async function runAutomatedPayrollLeaverBasisTests() {
   );
 
   // ---- a fractional confirmation survives intact ---------------------------
-  // B-179 Ashraf Maged, live August run: confirmed at half a day.
+  // B-179, live August run: confirmed at half a day.
   const halfDay = resolveLeaverBasis({
     source: source({ baseSalary: 15500, netSalary: 18000 }),
     lastWorkingDate: "2026-08-09",

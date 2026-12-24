@@ -287,18 +287,18 @@ export function runOutstationClaimValidationTests() {
   // ── Multiple partners ────────────────────────────────────────────────────────
 
   {
-    // Real case: Dina Bdair 2026-08-05 was tagged by two reps, only one of whom had check-ins.
+    // Real case: B-12 2026-08-05 was tagged by two reps, only one of whom had check-ins.
     const twoPartners = checkDoubleVisitPartner(
       baseInput({
         partners: [
           { hrId: "B-107", name: "Ragaa.Mosad", source: "visit_partner" },
-          { hrId: "AI-0006", name: "Mohamed.Yasser", source: "visit_partner" },
+          { hrId: "AI-0006", name: "Merna.Yassin", source: "visit_partner" },
         ],
       }),
     );
     assert.equal(twoPartners.verdict, "clean", "being with two reps in a day is normal, not a finding");
     assert.ok(
-      twoPartners.detail.includes("Ragaa.Mosad") && twoPartners.detail.includes("Mohamed.Yasser"),
+      twoPartners.detail.includes("Ragaa.Mosad") && twoPartners.detail.includes("Merna.Yassin"),
       "both reps must be named — a reviewer needs to know who the day is being corroborated against",
     );
   }

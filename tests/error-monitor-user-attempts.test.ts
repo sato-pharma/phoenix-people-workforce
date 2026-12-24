@@ -14,7 +14,7 @@ export function runErrorMonitorUserAttemptsTests() {
   // one dropped the other's rows. Both ids must resolve to the same identity.
   const directory = buildAccountDirectory([
     { login_id: "admin-HR", hr_id: "PHX-1", name: "Owner", role: "Super Admin" }, // login != hr
-    { login_id: "a-8", hr_id: "a-8", name: "Rasha Sabry", role: "Medical Rep" }, // login == hr
+    { login_id: "a-8", hr_id: "a-8", name: "Ragab Sheeba", role: "Medical Rep" }, // login == hr
     { login_id: "b-10", hr_id: null, name: "Omar", role: "Super Admin" }, // hr missing
   ]);
   const lookup = (id: string) => directory.get(canonicalHrIdKey(id) ?? "");
@@ -25,7 +25,7 @@ export function runErrorMonitorUserAttemptsTests() {
   // The real-account predicate (directory presence) is now true for the hr_id form.
   assert.ok(lookup("PHX-1") != null, "PHX-1 must be recognized as a real account");
   // Normal accounts (login == hr) and hr-less rows still resolve.
-  assert.equal(lookup("a-8")?.name, "Rasha Sabry");
+  assert.equal(lookup("a-8")?.name, "Ragab Sheeba");
   assert.equal(lookup("b-10")?.name, "Omar");
   // A genuinely unknown id stays unresolved (still filtered as noise).
   assert.equal(lookup("invalid-user"), undefined);

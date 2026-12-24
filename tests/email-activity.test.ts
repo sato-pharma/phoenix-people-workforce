@@ -18,7 +18,7 @@ export function runEmailActivityTests() {
   assert.equal(providerFor(""), "unknown");
 
   // Recipient comes from the payload; falls back to recipientHrId then a "(routed)" placeholder.
-  assert.equal(firstRecipient({ recipients: ["anwar.gaweesh@satopharma.com"] }), "anwar.gaweesh@satopharma.com");
+  assert.equal(firstRecipient({ recipients: ["atta.gehad@satopharma.com"] }), "atta.gehad@satopharma.com");
   assert.equal(firstRecipient({ recipients: ["a@b.com", "c@d.com"] }), "a@b.com");
   assert.equal(firstRecipient({ recipients: [], recipientHrId: "B-10" }), "B-10");
   assert.equal(firstRecipient({ recipientHrId: "AA" }), "AA");
@@ -81,7 +81,7 @@ export function runEmailActivityTests() {
     opened: true,
     provider: "brevo",
     recipientEmail: "a@satopharma.com",
-    recipientName: "Anwar Gaweesh",
+    recipientName: "Atta Gehad",
     sendStatus: "sent",
     sentAt: "2026-09-14T20:08:28.348Z",
     subject: "Future Talents 2026 | Closing Session Invitation",
@@ -92,6 +92,6 @@ export function runEmailActivityTests() {
   assert.equal(matchesEmailActivityFilters(row, { activity: "clicked" }), false);
   assert.equal(matchesEmailActivityFilters(row, { activity: "not_sent" }), false);
   assert.equal(matchesEmailActivityFilters(row, { search: "closing session" }), true);
-  assert.equal(matchesEmailActivityFilters(row, { search: "GAWEESH" }), true);
+  assert.equal(matchesEmailActivityFilters(row, { search: "GEHAD" }), true);
   assert.equal(matchesEmailActivityFilters(row, { search: "nobody" }), false);
 }

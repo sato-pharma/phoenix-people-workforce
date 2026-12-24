@@ -66,7 +66,7 @@ function target(period: string, lineCode: string, areaCode: string, productCode:
 }
 
 /**
- * CNS: NSM -> two DMs. Team A (Cairo DM) holds Omar and Esraa; team B (Alex DM) holds Mona.
+ * CNS: NSM -> two DMs. Team A (Cairo DM) holds the owner and Esraa; team B (Alex DM) holds Mona.
  * Pedia: NSM -> RSM -> DM -> a rep, so the "if applicable" branch is exercised.
  * Giza has a rep seat with nobody in it.
  */
@@ -77,7 +77,7 @@ function fixture(): TargetDirectory {
       seat("NSM-CNS", "NSM", "CEO", "B-20"),
       seat("DM-CAIRO", "DM", "NSM-CNS", "B-30"),
       seat("DM-ALEX", "DM", "NSM-CNS", "B-31"),
-      seat("REP-OMAR", "REP", "DM-CAIRO", "B-100"),
+      seat("REP-OMAYMA", "REP", "DM-CAIRO", "B-100"),
       seat("REP-ESRAA", "REP", "DM-CAIRO", "B-101"),
       seat("REP-GIZA", "REP", "DM-CAIRO", null),
       seat("REP-MONA", "REP", "DM-ALEX", "B-102"),
@@ -87,21 +87,21 @@ function fixture(): TargetDirectory {
       seat("REP-PEDIA", "REP", "DM-PEDIA", "B-103"),
     ],
     areaMap: [
-      mapRow("cns", "ZZ1", "Nasr City", "DM-CAIRO", "REP-OMAR"),
+      mapRow("cns", "ZZ1", "Nasr City", "DM-CAIRO", "REP-OMAYMA"),
       mapRow("cns", "ZZ2", "Heliopolis", "DM-CAIRO", "REP-ESRAA"),
       mapRow("cns", "ZZ3", "Giza", "DM-CAIRO", "REP-GIZA"),
       mapRow("cns", "ZZ4", "Alexandria", "DM-ALEX", "REP-MONA"),
       mapRow("pedia", "ZZ5", "Tanta", "DM-PEDIA", "REP-PEDIA"),
     ],
     people: [
-      person("B-10", "Omar Anwar"),
+      person("B-10", "Omayma Atta"),
       person("B-20", "Nadia Nsm"),
       person("B-21", "Nabil Nsm"),
       person("B-22", "Rania Rsm"),
       person("B-30", "Dina Dm"),
       person("B-31", "Dawood Dm"),
       person("B-32", "Dalia Dm"),
-      person("B-100", "Omar"),
+      person("B-100", "Omayma"),
       person("B-101", "Esraa"),
       person("B-102", "Mona"),
       person("B-103", "Peter"),
@@ -133,15 +133,15 @@ export function runTargetsUploadedNotificationTests() {
     cairo.rows.map((row) => [row.repName, row.productName, row.units, row.value]),
     [
       ["Esraa", "Lacto Advanced", 600, 60000],
-      ["Omar", "Lacto Advanced", 500, 50000],
+      ["Omayma", "Lacto Advanced", 500, 50000],
     ],
-    "his own example: Omar 500 Lacto and Esraa 600 Lacto are ONE team and ONE table",
+    "his own example: Omayma 500 Lacto and Esraa 600 Lacto are ONE team and ONE table",
   );
   const alex = built.teams.find((team) => team.managerSeatId === "DM-ALEX");
   assert.ok(alex);
   assert.deepEqual(alex.rows.map((row) => row.repName), ["Mona"]);
   assert.ok(
-    !alex.rows.some((row) => row.repName === "Omar" || row.repName === "Esraa"),
+    !alex.rows.some((row) => row.repName === "Omayma" || row.repName === "Esraa"),
     "a rep in another team is never shown the Cairo team's targets",
   );
 
@@ -159,19 +159,19 @@ export function runTargetsUploadedNotificationTests() {
 
   // ── 3. Recipients: reps in To, the chain in Cc, the list the owner excluded honoured ─────────
   const recipients = resolveTeamRecipients(cairo, directory.people);
-  assert.deepEqual(recipients.to.map((r) => r.name).sort(), ["Esraa", "Omar"]);
+  assert.deepEqual(recipients.to.map((r) => r.name).sort(), ["Esraa", "Omayma"]);
   assert.deepEqual(
     recipients.cc.map((r) => r.name),
-    ["Dina Dm", "Nadia Nsm", "Omar Anwar"],
-    "the chain is copied, and Omar Anwar (B-10) is named on every team's email (owner, 2026-10-14)",
+    ["Dina Dm", "Nadia Nsm", "Omayma Atta"],
+    "the chain is copied, and Omayma Atta (B-10) is named on every team's email (owner, 2026-10-14)",
   );
   assert.ok(!recipients.to.some((r) => recipients.cc.some((c) => c.hrId === r.hrId)), "nobody is both To and Cc");
 
   const inactive = resolveTeamRecipients(cairo, directory.people.map((p) => (p.hrId === "B-100" ? { ...p, active: false } : p)));
   assert.deepEqual(inactive.to.map((r) => r.name), ["Esraa"]);
-  assert.ok(inactive.warnings.some((w) => /Omar is not active/.test(w)), "a skipped leaver is named in the warnings");
+  assert.ok(inactive.warnings.some((w) => /Omayma is not active/.test(w)), "a skipped leaver is named in the warnings");
   const noEmail = resolveTeamRecipients(cairo, directory.people.map((p) => (p.hrId === "B-101" ? { ...p, email: null } : p)));
-  assert.deepEqual(noEmail.to.map((r) => r.name), ["Omar"]);
+  assert.deepEqual(noEmail.to.map((r) => r.name), ["Omayma"]);
 
   const excluded = resolveTeamRecipients(
     { ...cairo, repHrIds: ["B-156", "B-100"] },
@@ -188,10 +188,10 @@ export function runTargetsUploadedNotificationTests() {
     ["Dina Dm", "Nadia Nsm"],
     "a team whose reps have no address still reaches its managers, as the To",
   );
-  assert.deepEqual(repsAllUnreachable.cc.map((r) => r.name), ["Omar Anwar"], "the named Cc survives the fallback");
+  assert.deepEqual(repsAllUnreachable.cc.map((r) => r.name), ["Omayma Atta"], "the named Cc survives the fallback");
 
   const pediaRecipients = resolveTeamRecipients(pedia, directory.people);
-  assert.deepEqual(pediaRecipients.cc.map((r) => r.name), ["Dalia Dm", "Rania Rsm", "Nabil Nsm", "Omar Anwar"]);
+  assert.deepEqual(pediaRecipients.cc.map((r) => r.name), ["Dalia Dm", "Rania Rsm", "Nabil Nsm", "Omayma Atta"]);
 
   // ── 4. A vacant rep seat is shown, never mailed ──────────────────────────────────────────────
   const withVacant = buildTargetTeams({ rows: [target("2026-10", "cns", "ZZ3", "LA001", 400, 40000)], directory });
@@ -241,7 +241,7 @@ export function runTargetsUploadedNotificationTests() {
   // ── 9. Which area-map row is in force ────────────────────────────────────────────────────────
   const moved = [
     mapRow("cns", "ZZ1", "Old", "DM-ALEX", "REP-MONA", "2026-01-01", "2026-10-01"),
-    mapRow("cns", "ZZ1", "New", "DM-CAIRO", "REP-OMAR", "2026-10-01", null),
+    mapRow("cns", "ZZ1", "New", "DM-CAIRO", "REP-OMAYMA", "2026-10-01", null),
   ];
   assert.equal(pickAreaMapRow(moved, "2026-09")!.areaName, "Old", "a September target is routed to the seat that held the area in September");
   assert.equal(pickAreaMapRow(moved, "2026-10")!.areaName, "New");

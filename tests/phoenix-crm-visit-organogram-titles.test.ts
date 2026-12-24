@@ -12,9 +12,9 @@ import { stripComments } from "./support/comment-strip.ts";
  * Owner, 2026-10-01, looking at a chain visit on his own Phoenix CRM Visits tab: *"put actual titles
  * from the organogram"*. The card read
  *
- *     Aya Ibrahim · Rep
- *     Dina Hamdy · Manager
- *     Magdy El Senosey · Senior manager
+ *     B-7 · Rep
+ *     B-12 · Manager
+ *     AI-0008 · Senior manager
  *
  * and those three words are the SLOTS a visit has — the rep, a manager on a double visit, a senior
  * manager on a chain visit. They are the shape of the visit, not anybody's job, and the organogram

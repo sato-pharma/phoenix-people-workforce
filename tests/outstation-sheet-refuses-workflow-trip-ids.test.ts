@@ -62,7 +62,7 @@ export function exportRow(overrides: Record<string, string | number>) {
     other: 0,
     reportId: "report-1",
     sourceFileName: "outstation-request-72.workflow",
-    specialist: "Dina Hamdy Fadel Mohamed Bdair",
+    specialist: "Diaa Hayam Fikry Merna Bassem",
     status: "Approved",
     transportationType: "Car",
     travelCost: 323.14,
@@ -102,9 +102,9 @@ export async function runOutstationSheetRefusesWorkflowTripIdsTests() {
 
   // -- The refusal names people and rows, never trip ids, and says DELETE ----------------------
   const rows = findRowsCarryingWorkflowTripIds([
-    { row: 4, specialist: "Dina Hamdy Fadel Mohamed Bdair", tripId: "OUTSTATION-72" },
+    { row: 4, specialist: "Diaa Hayam Fikry Merna Bassem", tripId: "OUTSTATION-72" },
     { row: 5, specialist: "Ahmed Sharaf", tripId: "T-1001" },
-    { row: 9, specialist: "Dina Hamdy Fadel Mohamed Bdair", tripId: "OUTSTATION-99" },
+    { row: 9, specialist: "Diaa Hayam Fikry Merna Bassem", tripId: "OUTSTATION-99" },
     { row: 7, specialist: "Unassigned", tripId: "outstation-52" },
   ]);
   assert.deepEqual(
@@ -113,7 +113,7 @@ export async function runOutstationSheetRefusesWorkflowTripIdsTests() {
     "every reserved row is found, and only those",
   );
   const message = describeWorkflowTripIdRefusal(rows);
-  assert.match(message, /Dina Hamdy Fadel Mohamed Bdair \(rows 4, 9\)/, "one entry per person, every row listed");
+  assert.match(message, /Diaa Hayam Fikry Merna Bassem \(rows 4, 9\)/, "one entry per person, every row listed");
   assert.match(message, /No employee name \(row 7\)/, "a nameless row is still listed by its row");
   assert.match(message, /\b3 rows belong\b/);
   assert.match(message, /Delete those rows/, "the fix offered is deleting the rows");
@@ -134,7 +134,7 @@ export async function runOutstationSheetRefusesWorkflowTripIdsTests() {
   // wording ("This sheet was not imported… Delete those rows… row 0") is wrong there, so the helper
   // takes a context: it names people only — there is no sheet, no row to delete, and no "row 0".
   const approvalsRows = findRowsCarryingWorkflowTripIds([
-    { row: 0, specialist: "Dina Hamdy Fadel Mohamed Bdair", tripId: "OUTSTATION-72" },
+    { row: 0, specialist: "Diaa Hayam Fikry Merna Bassem", tripId: "OUTSTATION-72" },
     { specialist: "Ahmed Sharaf", tripId: "outstation-52" },
   ]);
   const approvalsMessage = describeWorkflowTripIdRefusal(approvalsRows, "approvals");
@@ -153,11 +153,11 @@ export async function runOutstationSheetRefusesWorkflowTripIdsTests() {
     /decided on the Outstation queue, never on this screen/,
     "it points HR at the Outstation queue instead",
   );
-  assert.match(approvalsMessage, /Dina Hamdy Fadel Mohamed Bdair; Ahmed Sharaf/, "and names every person, once each");
+  assert.match(approvalsMessage, /Diaa Hayam Fikry Merna Bassem; Ahmed Sharaf/, "and names every person, once each");
   assert.doesNotMatch(approvalsMessage, /OUTSTATION\s*-|\b(72|52)\b/i, "still names, never the trip id");
   // Both count branches, and the default context stays the sheet-upload wording.
   const oneApproval = describeWorkflowTripIdRefusal(
-    findRowsCarryingWorkflowTripIds([{ specialist: "Dina Hamdy Fadel Mohamed Bdair", tripId: "OUTSTATION-72" }]),
+    findRowsCarryingWorkflowTripIds([{ specialist: "Diaa Hayam Fikry Merna Bassem", tripId: "OUTSTATION-72" }]),
     "approvals",
   );
   assert.match(oneApproval, /This approval was not saved: it is a trip submitted in the Phoenix app/);
@@ -169,7 +169,7 @@ export async function runOutstationSheetRefusesWorkflowTripIdsTests() {
   );
 
   assert.throws(
-    () => assertNoWorkflowTripIds([{ row: 4, specialist: "Dina Hamdy Fadel Mohamed Bdair", tripId: "OUTSTATION-72" }]),
+    () => assertNoWorkflowTripIds([{ row: 4, specialist: "Diaa Hayam Fikry Merna Bassem", tripId: "OUTSTATION-72" }]),
     (error: unknown) => error instanceof WorkflowTripIdRefusedError && error.rows.length === 1,
     "the write-side assertion refuses a reserved id",
   );
@@ -203,7 +203,7 @@ export async function runOutstationSheetRefusesWorkflowTripIdsTests() {
     refusal,
     "HEADLINE: a sheet row carrying an app trip's id is refused at analysis, before either upload route writes or clears anything",
   );
-  assert.match(refusal, /Dina Hamdy Fadel Mohamed Bdair \(row \d+\)/, "the uploader is told whose row, by name");
+  assert.match(refusal, /Diaa Hayam Fikry Merna Bassem \(row \d+\)/, "the uploader is told whose row, by name");
   assert.doesNotMatch(refusal, /Ahmed Sharaf/, "the ordinary row is not named");
   assert.equal(exported.validation.status, "failed");
 

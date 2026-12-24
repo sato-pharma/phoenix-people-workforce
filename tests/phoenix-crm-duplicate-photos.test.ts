@@ -160,7 +160,7 @@ export function runPhoenixCrmDuplicatePhotosTests(): void {
 
   // ── 3b. 🔴 The administrator files evidence, he does not capture it (sweep, 11 Nov 2026) ─────────
   //
-  // Six validations the owner made for Nada Saied on 10 Nov attached pictures already on file, and reached the
+  // Six validations the owner made for B-129 on 10 Nov attached pictures already on file, and reached the
   // SFE Manager's board as exact duplicates. His captures are neither judged nor matched against — and a rep who
   // re-uses the original photograph is still caught by the original.
   {

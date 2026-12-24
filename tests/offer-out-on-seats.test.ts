@@ -33,7 +33,7 @@ export function runOfferOutOnSeatsTests() {
     lineId: 2,
     lineName: "Pedia",
     managerHrId: "PD-0012",
-    managerName: "Mohamed Alaa Eleiwa Abozaid",
+    managerName: "Merna Abohussien Elall Akram",
     positionId: 2,
     positionTitle: "Medical Representative",
     regionName: "Alex-BHR",
@@ -42,7 +42,7 @@ export function runOfferOutOnSeatsTests() {
   };
   const draft = buildOfferHireDraft({
     offer: {
-      candidateName: "Mariam Younan Gaber",
+      candidateName: "Mossad Yasmina Gannatallah",
       startDate: "01 October 2026",
       title: "Medical Representative",
       totalMonthly: 17500,
@@ -63,10 +63,10 @@ export function runOfferOutOnSeatsTests() {
   // basic to the owner-locked policy.ts — and checks the answer against what HR actually saved for
   // these people. If this ever disagrees, the prefill is putting wrong money on a real screen.
   const realHires = [
-    { name: "Mariam Younan Gaber", net: 17500, base: 15000, basic: 10500, gross: 19102.5 },
-    { name: "Farah Mossad Elshikh", net: 18000, base: 15500, basic: 10850, gross: 19727.5 },
-    { name: "Marina Osama", net: 17000, base: 14500, basic: 10150, gross: 18477.5 },
-    { name: "Taha Sheeba", net: 17500, base: 15000, basic: 10500, gross: 19102.5 },
+    { name: "Mossad Yasmina Gannatallah", net: 17500, base: 15000, basic: 10500, gross: 19102.5 },
+    { name: "Faragallah Mostafa Elshikh", net: 18000, base: 15500, basic: 10850, gross: 19727.5 },
+    { name: "Morsy Omran", net: 17000, base: 14500, basic: 10150, gross: 18477.5 },
+    { name: "Tayseer Shimaa", net: 17500, base: 15000, basic: 10500, gross: 19102.5 },
   ];
   for (const hire of realHires) {
     const derived = deriveSalaryFromNet({
@@ -105,17 +105,17 @@ export function runOfferOutOnSeatsTests() {
 
   // ── 4 · The seat's own line ─────────────────────────────────────────────────────────────────
   assert.equal(
-    formatSeatOfferOut({ candidateName: "Norhan Gamal", offerId: "offer-norhan", reference: "SP-HR-MR-2026-030", startDate: "01 October 2026", status: "sent" }),
-    "Offer out — Norhan Gamal, starts 01 October 2026",
+    formatSeatOfferOut({ candidateName: "Nawar Goda", offerId: "offer-nawar", reference: "SP-HR-MR-2026-030", startDate: "01 October 2026", status: "sent" }),
+    "Offer out — Nawar Goda, starts 01 October 2026",
   );
   assert.equal(
-    formatSeatOfferOut({ candidateName: "Norhan Gamal", offerId: "offer-norhan", reference: null, startDate: "01 October 2026", status: "accepted" }),
-    "Offer accepted — Norhan Gamal, starts 01 October 2026",
+    formatSeatOfferOut({ candidateName: "Nawar Goda", offerId: "offer-nawar", reference: null, startDate: "01 October 2026", status: "accepted" }),
+    "Offer accepted — Nawar Goda, starts 01 October 2026",
     "an accepted letter reads differently from one still waiting — planning a line, those are different facts",
   );
   assert.equal(
-    formatSeatOfferOut({ candidateName: "Norhan Gamal", offerId: "offer-norhan", reference: null, startDate: null, status: "sent" }),
-    "Offer out — Norhan Gamal",
+    formatSeatOfferOut({ candidateName: "Nawar Goda", offerId: "offer-nawar", reference: null, startDate: null, status: "sent" }),
+    "Offer out — Nawar Goda",
     "no start date, no trailing comma",
   );
   assert.equal(offerSeatKeyForVacancy(385), "vacancy:385", "a Head Office vacancy has no AU seat, so it is keyed by its row id");

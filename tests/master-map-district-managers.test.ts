@@ -76,7 +76,7 @@ function tree(areaManagers: AreaManagerInput[]) {
 }
 
 const MANAGERS: AreaManagerInput[] = [
-  { areaCode: "UE1", lineName: "Anti Infective", manager: "Nosiba Salah Hussenin Moussa" },
+  { areaCode: "UE1", lineName: "Anti Infective", manager: "Nofal Shaaban Hussenin Moussa" },
   { areaCode: "UE1", lineName: "CNS", manager: "Vacant" },
   { areaCode: "UE1", lineName: "Pedia", manager: "Sales only, no manager" },
 ];
@@ -110,7 +110,7 @@ export function runMasterMapDistrictManagersTests() {
   assert.ok(minia, "expected Minia 1");
   assert.deepEqual(
     areaManagerCells(minia),
-    ["Nosiba Salah Hussenin Moussa", "Vacant", "Sales only, no manager"],
+    ["Nofal Shaaban Hussenin Moussa", "Vacant", "Sales only, no manager"],
     "a person, an empty district and an Others bucket are three different facts and each says which it is",
   );
 
@@ -141,7 +141,7 @@ export function runMasterMapDistrictManagersTests() {
   const miniaRow = flat.find((row) => row[6] === "1001");
   assert.deepEqual(
     miniaRow?.slice(-6, -3),
-    ["Nosiba Salah Hussenin Moussa", "Vacant", "Sales only, no manager"],
+    ["Nofal Shaaban Hussenin Moussa", "Vacant", "Sales only, no manager"],
     "the shop's three managers are the three managers of its area, in Anti Infective, CNS, Pedia order",
   );
 
@@ -250,7 +250,7 @@ export function runMasterMapDistrictManagersTests() {
   assert.ok(
     band.kind === "managers" &&
       MASTER_MAP_MANAGER_LINES.every((line) => band.label.includes(line)) &&
-      band.label.includes("Nosiba Salah Hussenin Moussa"),
+      band.label.includes("Nofal Shaaban Hussenin Moussa"),
     "the band names all three lines and their managers in words, because the grouped tabs have no room for three more columns",
   );
   assert.equal(

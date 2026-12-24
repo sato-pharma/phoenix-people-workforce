@@ -282,7 +282,7 @@ function runLaneTests() {
     "only the WAITING customers are read: one already in use decides nothing",
   );
   assert.equal(
-    laneOfVenueGroup(group(venue({ timetableExempt: { byName: "Omar", atText: "1 Nov 2026" } as SharedPlaceBoardRow["timetableExempt"] }), [seated({})]), promoted).lane,
+    laneOfVenueGroup(group(venue({ timetableExempt: { byName: "Omayma", atText: "1 Nov 2026" } as SharedPlaceBoardRow["timetableExempt"] }), [seated({})]), promoted).lane,
     "your_call",
     "🔴 a building declared to have no timetable is his own exception: never Ready",
   );
@@ -290,8 +290,8 @@ function runLaneTests() {
   // 🔴 NOTHING WITH AN UNSETTLED INTEGRITY CASE IS READY (the CRM review of pull request 700, 23 Nov 2026).
   // The sign-wins rule leaves such a place to him; the lane's one press must not approve it for him.
   const openCases = openCaseSubjects({
-    [placeNoteSubjectKey("place", "place-1")]: [{ settledText: "Settled by Omar Gawish, 1 Nov 2026" }, { settledText: null }],
-    [placeNoteSubjectKey("place", "place-2")]: [{ settledText: "Settled by Omar Gawish, 1 Nov 2026" }],
+    [placeNoteSubjectKey("place", "place-1")]: [{ settledText: "Settled by Omayma Gaweesh, 1 Nov 2026" }, { settledText: null }],
+    [placeNoteSubjectKey("place", "place-2")]: [{ settledText: "Settled by Omayma Gaweesh, 1 Nov 2026" }],
     [placeNoteSubjectKey("place", "place-3")]: [],
     [placeNoteSubjectKey("shared_place", "v-case")]: [{ settledText: null }],
     [placeNoteSubjectKey("place", "place-seat-case")]: [{ settledText: null }],
@@ -503,7 +503,7 @@ function runAddressTests() {
     [...PLACE_CHECK_ADDRESS_FILTERS, ...PLACE_CHECK_PRIVATE_FILTERS].sort(),
     "🔴 every filter the board has is in exactly one of the two lists: a new filter must choose",
   );
-  const written = placeCheckAddressSearch("?review=1&rep=Hassan+Adel&decider=Omar&text=Mona&campaign=x&tab=needs", asked);
+  const written = placeCheckAddressSearch("?review=1&rep=Hassan+Adel&decider=Omayma&text=Mona&campaign=x&tab=needs", asked);
   const params = new URLSearchParams(written);
   for (const name of PLACE_CHECK_PRIVATE_FILTERS) assert.equal(params.has(name), false, `🔴 ${name} is taken OFF an address that carried it`);
   assert.equal(params.get("review"), "1", "🔴 the one-by-one review's own parameter is left alone");

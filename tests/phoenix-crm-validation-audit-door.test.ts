@@ -154,7 +154,7 @@ export async function runPhoenixCrmValidationAuditDoorTests(): Promise<void> {
       assert.equal(action.message.split(" Try ").length - 1, 1, "and the try is said once");
     }
 
-    // 🔴 Hadeer Abdelnaser, Sobhy Atallah at El Kholafaa, 23 Nov 2026: two of her photos refused, then a
+    // 🔴 B-95, Sobhy Atallah at El Kholafaa, 23 Nov 2026: two of her photos refused, then a
     // save with none. The board on file must not become the third photograph that "still fails".
     const ownThird = scheduleDoorAction(unreadable, 2);
     assert.equal(ownThird.kind, "hold", "his OWN third photograph still fails into a hold, as the owner ruled");

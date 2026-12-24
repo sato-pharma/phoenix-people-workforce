@@ -337,7 +337,7 @@ async function noticeTests(): Promise<void> {
   assert.equal(ccSends[0].input.metadata?.idempotencyKey, "deduction-pushed-cc:day-review:cand-1");
 
   const copies = sends.filter((sent) => sent.eventType === "deduction_pushed_manager_copy");
-  assert.equal(copies.length, 1, "the one named email copy (Hany Saad, for a rep under him) still goes");
+  assert.equal(copies.length, 1, "the one named email copy (Hafez Shehata, for a rep under him) still goes");
   assert.equal(copies[0].recipientHrId, personKey("PD-0001"));
   assert.deepEqual(copies[0].channels, ["email"]);
   assert.equal(copies[0].email?.subject, "Deduction under review — Test Rep — November 2026");

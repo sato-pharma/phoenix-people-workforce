@@ -42,14 +42,14 @@ export async function runLegacyDocCvPreviewTests() {
   // boundary into a tab (its filters.js). What is left is making that readable.
 
   assert.deepEqual(
-    legacyDocLines("Ahmed Fathy\nMedical Rep\n\n\n\nCairo University"),
-    ["Ahmed Fathy", "Medical Rep", "", "Cairo University"],
+    legacyDocLines("Abdelnaser Farag\nMedical Rep\n\n\n\nCairo University"),
+    ["Abdelnaser Farag", "Medical Rep", "", "Cairo University"],
     "a run of blank lines collapses to ONE — an old CV is full of them, and printing every one puts the candidate's degree three screens down",
   );
 
   assert.deepEqual(
-    legacyDocLines("\n\n\nAhmed Fathy\n\n\n"),
-    ["Ahmed Fathy"],
+    legacyDocLines("\n\n\nAbdelnaser Farag\n\n\n"),
+    ["Abdelnaser Farag"],
     "blank lines at either end are dropped, so the page does not open on empty paper",
   );
 
@@ -66,8 +66,8 @@ export async function runLegacyDocCvPreviewTests() {
   );
 
   assert.deepEqual(
-    legacyDocLines("Ahmed\u0001 Fathy\u0007\nCairo\u001f"),
-    ["Ahmed Fathy", "Cairo"],
+    legacyDocLines("Abdelnaser\u0001 Farag\u0007\nCairo\u001f"),
+    ["Abdelnaser Farag", "Cairo"],
     "control characters that survive in an old file are dropped, not printed as boxes",
   );
 
@@ -109,9 +109,9 @@ export async function runLegacyDocCvPreviewTests() {
   // e-mail can arrive with neither a useful mime nor an extension the router knew. Before this, a
   // file called "CV.doc" with no mime answered "unsupported" — a reader was shown "no preview for
   // this file type" for a document that can now be read.
-  assert.equal(detectCvFileKind("", "Ahmed Fathy CV.doc"), "docx", "a .doc name alone is a Word file");
+  assert.equal(detectCvFileKind("", "Abdelnaser Farag CV.doc"), "docx", "a .doc name alone is a Word file");
   assert.equal(
-    detectCvFileKind("application/octet-stream", "Ahmed Fathy CV.DOC"),
+    detectCvFileKind("application/octet-stream", "Abdelnaser Farag CV.DOC"),
     "docx",
     "a generic mime with a .doc name is a Word file, whatever the case of the extension",
   );

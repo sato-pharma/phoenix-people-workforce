@@ -127,7 +127,7 @@ export function runSeatViewTests(): void {
   const portalToken = createSeatViewToken({
     role: "Medical Rep",
     hrId: "B-7",
-    personName: "Aya Ibrahim",
+    personName: "Amir Ismaiel",
     ownerLoginId: "B-10",
     ownerSid: "SID-OWNER",
   }).token;
@@ -190,7 +190,7 @@ export function runSeatViewTests(): void {
     assert.ok(portal, "a portal seat opens as the person");
     assert.equal(portal.role, "Medical Rep");
     assert.equal(portal.hrId, normalizeHrId("B-7"), "the person's HR id, in the same form every session carries");
-    assert.equal(portal.seatView?.personName, "Aya Ibrahim");
+    assert.equal(portal.seatView?.personName, "Amir Ismaiel");
 
     assert.equal(applySeatView(owner, sessionToken, null), null, "no cookie, no view");
     assert.equal(applySeatView(owner, sessionToken, "sv1.garbage.sig"), null, "a broken cookie is ignored");
@@ -380,7 +380,7 @@ export function runSeatViewTests(): void {
     assert.equal(isReadOnlyViewer(viewer), true);
     assert.equal(isReadOnlyViewer(owner), false);
     assert.equal(
-      isReadOnlyViewer(createAccessContext({ hrId: "B-7", loginId: "TEST-AYA", role: "Medical Rep", source: "session", testPersona: { loginId: "TEST-AYA", mirrorsHrId: "B-7" } })),
+      isReadOnlyViewer(createAccessContext({ hrId: "B-7", loginId: "TEST-AMIR", role: "Medical Rep", source: "session", testPersona: { loginId: "TEST-AMIR", mirrorsHrId: "B-7" } })),
       true,
       "a test account is a read-only viewer too",
     );

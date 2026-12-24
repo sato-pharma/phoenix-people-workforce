@@ -363,7 +363,7 @@ function runJulyDirectAreaTests() {
     { dimension: "area", direct_unnamed: DIRECT, hospital: 0, key: "__DIRECT__", label: "", pharmacy: 0, store: 0, total: DIRECT },
     { dimension: "area", hospital: 0, key: "CA4", label: "", pharmacy: 100, store: 0, total: 100 },
     { dimension: "rep", direct_unnamed: DIRECT, hospital: 0, key: "__DIRECT__", label: "", pharmacy: 0, store: 0, total: DIRECT },
-    { dimension: "rep", hospital: 0, key: "B-161", label: "Sherif Medhat", pharmacy: 100, store: 0, total: 100 },
+    { dimension: "rep", hospital: 0, key: "B-161", label: "Saad Mariam", pharmacy: 100, store: 0, total: 100 },
     { dimension: "brick", direct_unnamed: DIRECT, hospital: 0, key: "__DIRECT__", label: "", pharmacy: 100, store: 0, total: DIRECT + 100 },
     { dimension: "population", hospital: 0, key: "TOTAL", label: "", pharmacy: 0, store: 0, total: DIRECT + 100 },
   ];

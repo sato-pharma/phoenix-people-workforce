@@ -372,10 +372,10 @@ export function runSalesRankingsTests() {
       row({ repHrId: "B-1", actualValue: 300, targetValue: 100 }),
       row({ repHrId: "B-2", actualValue: 150, targetValue: 100 }),
     ],
-    people: peopleOf(["B-1", { name: "Aya Ibrahim" }], ["B-2", { name: "Mohamed Ali" }]),
-    filters: { query: "aya" },
+    people: peopleOf(["B-1", { name: "Amir Ismaiel" }], ["B-2", { name: "Mohamed Ali" }]),
+    filters: { query: "amir" },
   });
-  assert.deepEqual(byName.overall.map((entry) => entry.name), ["Aya Ibrahim"], "one person can be looked up by name");
+  assert.deepEqual(byName.overall.map((entry) => entry.name), ["Amir Ismaiel"], "one person can be looked up by name");
   assert.equal(byName.seats, null, "a search is a slice too — the seat denominator switches off with it");
 
   // ── 7b. A manager's reps, found by his NAME (owner, 2026-10-20) ───────────────────────────────

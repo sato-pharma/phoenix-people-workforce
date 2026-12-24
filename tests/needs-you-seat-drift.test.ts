@@ -23,15 +23,15 @@ import type { EmployeeSeatDrift } from "../src/lib/org/employee-seat-drift.ts";
  */
 export function runNeedsYouSeatDriftTests() {
   /** The 2026-10-15 case, as the loader hands it over. */
-  const shahd: EmployeeSeatDrift = {
+  const sabry: EmployeeSeatDrift = {
     hrId: "B-204",
-    name: "Shahd Mohamed Elsayed Ghoneim",
+    name: "Sabry Merna Elhaddad Ghada",
     seat: "the Behira 1 Medical Representative seat",
     facts: [{ kind: "area", employeeValue: "Behira 2", seatValue: "Behira 1" }],
   };
 
   // ── 1. A DRIFTED ROW PRODUCES AN ITEM.
-  const items = employeeSeatDriftItems([shahd]);
+  const items = employeeSeatDriftItems([sabry]);
   assert.equal(items.length, 1, "one drifted person produces exactly one row");
   const row = items[0]!;
   assert.equal(row.sourceId, "organogram-seat-drift");
@@ -49,7 +49,7 @@ export function runNeedsYouSeatDriftTests() {
   assert.equal(row.externalUrl, null);
 
   // The label says WHO, WHICH SEAT and WHICH FACT — the three things that make it actionable.
-  assert.match(row.label, /^Shahd Mohamed Elsayed Ghoneim: /, `the row opens with the person: ${row.label}`);
+  assert.match(row.label, /^Sabry Merna Elhaddad Ghada: /, `the row opens with the person: ${row.label}`);
   assert.match(row.label, /Behira 1 Medical Representative seat/, `it names the seat: ${row.label}`);
   assert.match(row.label, /disagree about the area$/, `it names the fact that disagrees: ${row.label}`);
   assert.ok(!row.label.includes("…") && !row.label.includes("..."), "no ellipsis — the owner's standing rule");
@@ -84,14 +84,14 @@ export function runNeedsYouSeatDriftTests() {
   // row saying everything is fine.
   assert.deepEqual(employeeSeatDriftItems([]), [], "a clean view produces no rows at all");
   assert.deepEqual(
-    employeeSeatDriftItems([{ ...shahd, facts: [] }]),
+    employeeSeatDriftItems([{ ...sabry, facts: [] }]),
     [],
     "and a person with nothing disagreeing produces none either",
   );
 
   // ── 3. THE ROW NAMES THE PERSON, NEVER AN ID. The owner's standing rule, and the reason
   // `NeedsYouItem` has no `hrId` field at all. The id travels in the href and nowhere else.
-  assert.deepEqual(row.people, ["Shahd Mohamed Elsayed Ghoneim"], "the person is named in `people`");
+  assert.deepEqual(row.people, ["Sabry Merna Elhaddad Ghada"], "the person is named in `people`");
   for (const [field, text] of [["label", row.label], ["note", row.note ?? ""], ["people", row.people.join(" ")]] as const) {
     assert.ok(
       !/\bB-204\b/i.test(text),
@@ -105,12 +105,12 @@ export function runNeedsYouSeatDriftTests() {
   const many = employeeSeatDriftItems([
     {
       hrId: "B-77",
-      name: "Norhan Samir Selim Ramla",
+      name: "Nawar Soad Saghir Rageb",
       seat: "the Assuit 2 Medical Representative seat",
       facts: [
         { kind: "area", employeeValue: null, seatValue: "Assuit 2" },
         { kind: "region", employeeValue: "Delta (1)", seatValue: "Upper Egypt (2)" },
-        { kind: "manager", employeeValue: "Hany Saad Mohamed Omar", seatValue: "Sameh Shabaan El Hoseiny El Hoseiny" },
+        { kind: "manager", employeeValue: "Hafez Shehata Merna Omayma", seatValue: "Sedhom Sobhy El Hadeer El Hadeer" },
       ],
     },
   ]);
@@ -126,7 +126,7 @@ export function runNeedsYouSeatDriftTests() {
     /the record holds no area and the seat says Assuit 2/,
     `an absent value says so rather than printing a blank: ${wide.note}`,
   );
-  assert.match(wide.note!, /the seat says Sameh Shabaan El Hoseiny El Hoseiny/, "the manager is a NAME, not an HR id");
+  assert.match(wide.note!, /the seat says Sedhom Sobhy El Hadeer El Hadeer/, "the manager is a NAME, not an HR id");
 
   // ── THE WIRING. Read as TEXT, never imported: `needs-you/sources.ts` reaches ~30 service modules
   // and one of them heads to `getSupabaseAdmin`, which is what would take this gate offline.

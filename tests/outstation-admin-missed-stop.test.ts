@@ -30,7 +30,7 @@ import { stripComments } from "./support/comment-strip.ts";
 //   4. the form's Cairo time becomes the right instant in winter and in summer;
 //   5. Expense Approvals offers it only where the service would take it, under the cap;
 //   6. without a car HR adds the leg's ticket with the stop — on a National Sales Manager's claim the
-//      system accepted too (owner, 2026-11-19: Amr Naguib, Cairo to Sohag, Sohag to Assiut, home);
+//      system accepted too (owner, 2026-11-19: B-122, Cairo to Sohag, Sohag to Assiut, home);
 //   7. the employee is TOLD - in-app, Telegram and email - after the stop is saved (owner, 2026-11-19:
 //      "AMR IS NOT INFORMED WHY ?"), and a ticket stop reads back as a ticket stop.
 
@@ -100,14 +100,14 @@ export function runOutstationAdminMissedStopTests(): void {
     photoPath: ADMIN_ADDED_STOP_PHOTO_PATH,
     stopNumber: 2,
   };
-  const [kept] = readJourneyStops([{ ...base, addedByAdmin: { by: "Omar Gawish", reason: "CRM visits in Assiut" } }]);
-  assert.deepEqual(kept.addedByAdmin, { by: "Omar Gawish", reason: "CRM visits in Assiut" });
-  const [half] = readJourneyStops([{ ...base, addedByAdmin: { by: "Omar Gawish" } }]);
+  const [kept] = readJourneyStops([{ ...base, addedByAdmin: { by: "Omayma Gaweesh", reason: "CRM visits in Assiut" } }]);
+  assert.deepEqual(kept.addedByAdmin, { by: "Omayma Gaweesh", reason: "CRM visits in Assiut" });
+  const [half] = readJourneyStops([{ ...base, addedByAdmin: { by: "Omayma Gaweesh" } }]);
   assert.equal(half.addedByAdmin, undefined, "a mark with no reason is dropped, never half-kept");
   const [employees] = readJourneyStops([{ ...base, photoPath: "outstation/stop.jpg" }]);
   assert.equal(employees.addedByAdmin, undefined, "an employee's stop carries no mark");
   assert.deepEqual(adminAddedStopNotes([kept, employees]), [
-    "Stop 2 was added by a system administrator (Omar Gawish), with no photo: CRM visits in Assiut",
+    "Stop 2 was added by a system administrator (Omayma Gaweesh), with no photo: CRM visits in Assiut",
   ]);
 
   // ── 4. The form's Cairo wall clock becomes the right instant ────────────────────────────────────
@@ -130,7 +130,7 @@ export function runOutstationAdminMissedStopTests(): void {
   const nsm = "National Sales Manager";
   const nsmTrain = adminMissedStopRule({ employeeRole: nsm, transportationType: "train" });
   assert.deepEqual(nsmTrain, { paysFuel: false, photo: false, ticket: "optional" }, "an NSM owes no evidence: the ticket is optional");
-  assert.equal(isJourneyStopOpen("accepted_by_system", nsm), true, "HEADLINE: Amr Naguib's accepted train trip takes HR's stop");
+  assert.equal(isJourneyStopOpen("accepted_by_system", nsm), true, "HEADLINE: Alhammed Nazmi's accepted train trip takes HR's stop");
   assert.equal(isJourneyStopOpen("accepted_by_admin", nsm), false, "a person's acceptance still closes it");
   assert.equal(isJourneyStopOpen("accepted_by_system", "District Manager"), false, "never widened to another role");
   assert.equal(
@@ -179,7 +179,7 @@ export function runOutstationAdminMissedStopTests(): void {
   const message = adminJourneyStopNoticeMessage({
     claimedTotal: 1974,
     stop: {
-      addedByAdmin: { by: "Omar Gawish", reason: "Sohag to Assiut, then the 16:50 train to Cairo." },
+      addedByAdmin: { by: "Omayma Gaweesh", reason: "Sohag to Assiut, then the 16:50 train to Cairo." },
       capturedAt: "2026-11-04T12:00:00.000Z",
       governorate: "Assiut",
       locationLabel: "55JM+896, Asyut 1, Assiut Governorate",
@@ -209,7 +209,7 @@ export function runOutstationAdminMissedStopTests(): void {
   // A stop HR added with its ticket reads back as a ticket stop, so both screens show the 250.
   const [ticketStop] = readJourneyStops([
     {
-      addedByAdmin: { by: "Omar Gawish", reason: "Sohag to Assiut." },
+      addedByAdmin: { by: "Omayma Gaweesh", reason: "Sohag to Assiut." },
       capturedAt: "2026-11-04T12:00:00.000Z",
       evidence: "location_ticket",
       latitude: 27.1809,

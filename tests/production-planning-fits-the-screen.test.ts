@@ -370,7 +370,7 @@ export function runProductionPlanningFitsTheScreenTests() {
   // 14. Read-only is a real state, not a failed save. Two of the five named people are read-only.
   assert.ok(
     /canWrite/.test(code),
-    `${WORKSPACE}: nothing reads canWrite. Mr. Ahmed Al Maraghi and Reham Elwiy are read-only — ` +
+    `${WORKSPACE}: nothing reads canWrite. Mr. Abdelnaser Al Marghany and Rady Elaraby are read-only — ` +
       `"read only, read only" — and a 403 they cannot act on is worse than a control never offered.`,
   );
 

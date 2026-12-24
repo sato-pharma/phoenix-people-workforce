@@ -66,8 +66,7 @@ function septemberVacation(
 
 export function runDeductionsApprovedNotPushedFeedbackTests() {
   // ---- 1. Approved reaches payroll; pushed-but-not-approved does not ---------------------------
-  // The exact September 2026 shapes: Batool Rafiq approved and never pushed (500.00), and Mostafa
-  // Saied's line pushed and then decided "Do Not Take Action" sixteen seconds later.
+  // The exact September 2026 shapes: CN-0002 approved and never pushed (500.00), and B-177's line pushed and then decided "Do Not Take Action" sixteen seconds later.
   const approvedUnpushed = buildDeductionBuckets([septemberVacation("c1", PAYROLL_APPROVED_STATUS, null)]).get("b1");
   assert.equal(
     approvedUnpushed?.buckets.unpaidVacation,

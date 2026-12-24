@@ -43,8 +43,8 @@ export function runVacationApprovalFlowTests() {
   // A District Manager's chain never includes the CEO, and never skips the National Sales
   // Manager. #2149 got only the first half: it dropped the second step for EVERY District
   // Manager, which silently removed the NSM from the chain of every DM who reports through a
-  // Regional Sales Manager (live: B-74 Ahmed Mohamed Abdallah -> RSM Hany Saad -> HR, with NSM
-  // Ali Mohamed Ali Elsayed skipped on his 16 and 19 Aug 2026 requests).
+  // Regional Sales Manager (live: B-74 -> RSM PD-0001 -> HR, with NSM
+  // A-12 skipped on his 16 and 19 Aug 2026 requests).
   const approver = (jobTitle: string | null, hrId = "X-1") => ({ hrId, jobTitle, positionTitle: null });
   const nsm = approver("National Sales Manager", "A-12");
   const ceo = approver("Ceo", "AA");
@@ -353,7 +353,7 @@ export function runVacationApprovalFlowTests() {
   );
 
   // ---- The HR team has ONE approval: the HR Manager, first and final (owner, 2026-11-08) ----
-  // Their chain was HR Manager -> CEO -> HR Manager again (Yasmeena Elsafory's request of 8 Nov 2026).
+  // Their chain was HR Manager -> CEO -> HR Manager again (HR-009's request of 8 Nov 2026).
   assert.equal(
     isHrApproverDirectReport({ directManagerHrId: "b-10", hrApproverHrIds: ["B-10", null] }),
     true,

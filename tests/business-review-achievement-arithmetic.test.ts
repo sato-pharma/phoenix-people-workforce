@@ -299,7 +299,7 @@ export async function runBusinessReviewAchievementArithmeticTests(): Promise<voi
   //   area-level rule    26,501,019 / 37,791,711 = 70.12%   <- the portal, which sums areas
   //
   // 1,598,667 EGP of sales, 4.2 points, and two screens of one module disagreeing about the same
-  // window. Momen Abdelhady Mohamed Shehata's own page read 24.1% against the 31.3% in the DSM
+  // window. AI-0001's own page read 24.1% against the 31.3% in the DSM
   // league table his review was run from.
   //
   // The fixture below separates the two rules deliberately, for the reason the header already

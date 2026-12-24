@@ -32,21 +32,21 @@ export function runApprovalsHubResolvesTheEmployeeRecordNameTests() {
   // ── The rule ──────────────────────────────────────────────────────────────
   assert.equal(
     employeeRecordName({
-      fullName: "Khaled Mohamed Ali Bedair",
-      displayName: "Khaled Bedair",
+      fullName: "Kareem Merna Abdelhady Bahaa",
+      displayName: "Kareem Bahaa",
       hrId: "A-2",
     }),
-    "Khaled Mohamed Ali Bedair",
+    "Kareem Merna Abdelhady Bahaa",
     "the record name is full_name, never the nickname-first display name",
   );
   assert.equal(
-    employeeRecordName({ fullName: "  Dina   Hamdy  Fadel ", displayName: null, hrId: "B-12" }),
-    "Dina Hamdy Fadel",
+    employeeRecordName({ fullName: "  Diaa   Hayam  Fikry ", displayName: null, hrId: "B-12" }),
+    "Diaa Hayam Fikry",
     "whitespace in the stored full name is collapsed, not rendered as typed",
   );
   assert.equal(
-    employeeRecordName({ fullName: "", displayName: "Rana Adel", hrId: "B-13" }),
-    "Rana Adel",
+    employeeRecordName({ fullName: "", displayName: "Rabo Abdelazim", hrId: "B-13" }),
+    "Rabo Abdelazim",
     "a record with a blank full name falls back to the display name, never to a blank",
   );
   assert.equal(
@@ -58,16 +58,16 @@ export function runApprovalsHubResolvesTheEmployeeRecordNameTests() {
   // ── The read side: what a screen prints (owner, 2026-11-03) ───────────────
   assert.equal(
     employeeShownName({
-      fullName: "Khaled Mohamed Ali Bedair",
-      displayName: "Khaled Bedair",
+      fullName: "Kareem Merna Abdelhady Bahaa",
+      displayName: "Kareem Bahaa",
       hrId: "A-2",
     }),
-    "Khaled Bedair",
+    "Kareem Bahaa",
     "a read shows the nickname-first display name, not the full name a row was stamped with",
   );
   assert.equal(
-    employeeShownName({ fullName: "  Dina   Hamdy  Fadel ", displayName: "  ", hrId: "B-12" }),
-    "Dina Hamdy Fadel",
+    employeeShownName({ fullName: "  Diaa   Hayam  Fikry ", displayName: "  ", hrId: "B-12" }),
+    "Diaa Hayam Fikry",
     "a blank display name falls back to the full name, trimmed the same way",
   );
   assert.equal(
@@ -78,8 +78,8 @@ export function runApprovalsHubResolvesTheEmployeeRecordNameTests() {
 
   // ── The guards, all of which land on the stored snapshot ──────────────────
   assert.equal(
-    resolveEmployeeRecordName("Khaled Mohamed Ali Bedair", "A-2", "Khaled Bedair"),
-    "Khaled Mohamed Ali Bedair",
+    resolveEmployeeRecordName("Kareem Merna Abdelhady Bahaa", "A-2", "Kareem Bahaa"),
+    "Kareem Merna Abdelhady Bahaa",
     "a resolved name replaces the snapshot the row was written with",
   );
   assert.equal(
@@ -93,8 +93,8 @@ export function runApprovalsHubResolvesTheEmployeeRecordNameTests() {
     "an HR id the directory cannot answer for keeps the stored name rather than blanking",
   );
   assert.equal(
-    resolveEmployeeRecordName("B-122", "B-122", "Amr Naguib"),
-    "Amr Naguib",
+    resolveEmployeeRecordName("B-122", "B-122", "Alhammed Nazmi"),
+    "Alhammed Nazmi",
     "a record that resolved to its own HR id has no usable name — the stored name beats a code",
   );
   assert.equal(

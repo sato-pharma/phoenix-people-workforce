@@ -16,8 +16,7 @@ import { stripComments } from "./support/comment-strip.ts";
 // app/api/auth/login/route.ts called it to DECIDE whether to repair the Supabase bridge, then
 // repaired the bridge and signed the person in — so a successful login still left "Failed to
 // create Supabase auth session" in the error table. Measured on production 2026-10-23: seven such
-// rows between 11:20 and 12:58 Cairo, six real people (Mariam Younan, Hassan Elsherbiny, Mohamed
-// Ahmed Hafez, Samir Saad, Maria Sobhy, Dina Hamdy), every matching login recorded success 68–242
+// rows between 11:20 and 12:58 Cairo, six real people (AI-0023, B-158, PD-0027, B-137, B-151, B-12), every matching login recorded success 68–242
 // ms later. Not one person was kept out, and three of the rows cost an investigation apiece —
 // in the one table used to judge whether production is healthy.
 //
@@ -115,7 +114,7 @@ export function runLoginBridgeRepairLogsOnlyWhenItFailsTests() {
   // person is already authenticated by Phoenix and is signed in regardless; the refusal simply
   // repeats on every login until the password changes. Measured on production 2026-10-23: three
   // "Failed to repair Supabase auth bridge." rows at 15:50:35, 15:50:45 and 15:51:03 Cairo, all
-  // three the SAME Medical Representative (PD-0004, Aya Mohamed Abdelhamid Abdullah), and all
+  // three the SAME Medical Representative (PD-0004, PD-0004), and all
   // three logins recorded success. Left alone it is an error row per login, for ever.
   for (const weak of [
     Object.assign(new Error("Password is known to be weak and easy to guess, please choose a different one."), {

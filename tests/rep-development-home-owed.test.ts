@@ -220,12 +220,12 @@ export function runRepDevelopmentHomeRepAwaitingTests() {
 
   const one = homeRepAwaitingCoachingCard({
     repHrId: "CN-0013",
-    reports: [{ coachName: "Salma Labib", reportId: "r-1", visitDate: "2026-12-19" }],
+    reports: [{ coachName: "Shabaan Lobna", reportId: "r-1", visitDate: "2026-12-19" }],
   });
   assert.ok(one, "one shared report waiting is a card");
   assert.equal(one.headline, "1 report waits for you to read and acknowledge.");
   assert.deepEqual(one.rows, [
-    { coachName: "Salma Labib", dayLabel: "Sat 19 Dec", href: `${REP_DEVELOPMENT_PORTAL_PATH}/CN-0013?report=r-1`, key: "r-1" },
+    { coachName: "Shabaan Lobna", dayLabel: "Sat 19 Dec", href: `${REP_DEVELOPMENT_PORTAL_PATH}/CN-0013?report=r-1`, key: "r-1" },
   ]);
   assert.equal(one.listHref, `${REP_DEVELOPMENT_PORTAL_PATH}/CN-0013`, "the list opens his own record, on the Field Coaching Report tab");
   assert.equal(one.moreCount, 0);

@@ -45,7 +45,7 @@ function event(eventType: DisputeCaseEvent["eventType"], createdAt: string, over
   eventSeq += 1;
   return {
     actorHrId: "B-10",
-    actorName: "Omar Gawish",
+    actorName: "Omayma Gaweesh",
     actorRole: "Super Admin",
     createdAt,
     details: {},
@@ -95,7 +95,7 @@ export function runDeductionRowDisputeStateTests(): void {
     assert.equal(accepted?.standing, "accepted");
     assert.equal(accepted?.label, "Dispute accepted");
     assert.equal(accepted?.decidedAt, "2026-11-22T20:58:27Z", "the decision's own time, not the thread's");
-    assert.equal(accepted?.decidedByName, "Omar Gawish");
+    assert.equal(accepted?.decidedByName, "Omayma Gaweesh");
     assert.equal(accepted?.note, "He was on a double visit.");
     assert.equal(accepted?.reopenRequested, false);
 
@@ -189,7 +189,7 @@ export function runDeductionRowDisputeStateTests(): void {
 
     const accepted = dailyRowDispute({
       candidate: candidate({ dates: ["2026-11-18", "2026-11-19", "2026-11-25"] }),
-      decidedByName: "Omar Gawish",
+      decidedByName: "Omayma Gaweesh",
       events: [],
       row: dailyRow({
         dates: ["2026-11-19", "2026-11-25", "2026-11-30"],
@@ -201,7 +201,7 @@ export function runDeductionRowDisputeStateTests(): void {
     assert.equal(accepted?.standing, "accepted");
     assert.deepEqual(accepted?.dates, ["2026-11-19", "2026-11-25"], "only the days this row holds are named");
     assert.equal(accepted?.decidedAt, "2026-11-26T12:00:00Z");
-    assert.equal(accepted?.decidedByName, "Omar Gawish");
+    assert.equal(accepted?.decidedByName, "Omayma Gaweesh");
     assert.equal(accepted?.note, "Meeting confirmed.");
 
     const rejected = dailyRowDispute({
@@ -222,7 +222,7 @@ export function runDeductionRowDisputeStateTests(): void {
     const rows = [candidate(), candidate({ employeeHrId: "PD-0010", id: "cand-2" }), candidate({ dates: ["2026-11-12"], id: "cand-3" })];
     const picked = selectRowDisputes({
       candidates: rows,
-      dailyDecidedByNames: new Map([["daily-1", "Omar Gawish"]]),
+      dailyDecidedByNames: new Map([["daily-1", "Omayma Gaweesh"]]),
       dailyDisputes: [dailyRow({ decided_at: "2026-11-26T12:00:00Z", status: "rejected" })],
       dailyEvents: new Map(),
       monthEvents: new Map([["cand-1", [event("decided", "2026-11-22T20:58:27Z", { details: { outcome: "accept" } })]]]),
@@ -233,7 +233,7 @@ export function runDeductionRowDisputeStateTests(): void {
       ["deduction:accepted", "daily:rejected"],
       "a row shows its own dispute and the daily one for the same day",
     );
-    assert.equal(picked.get("cand-1")?.[1]?.decidedByName, "Omar Gawish");
+    assert.equal(picked.get("cand-1")?.[1]?.decidedByName, "Omayma Gaweesh");
     assert.equal(picked.has("cand-2"), false, "another person's row carries nothing");
     assert.equal(picked.has("cand-3"), false, "the same person's row for another day carries nothing");
   }

@@ -22,7 +22,7 @@ import type { Candidate, SentForPosition } from "../src/lib/recruitment/types.ts
  * The owner, 2026-08-28. Until then a send recorded who the CV went to and — since the night before
  * — that manager's own seat. Neither answers the question a manager actually asks, because a
  * manager's seat is not the seat he is hiring for and one manager holds several of the second.
- * Measured in production that morning: 35 open vacancies across 34 areas, and Ahmed Mohamed Nagy is
+ * Measured in production that morning: 35 open vacancies across 34 areas, and PD-0006 is
  * the named manager on five of them.
  *
  * Three properties this file holds still.

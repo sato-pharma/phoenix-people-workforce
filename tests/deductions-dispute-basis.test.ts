@@ -29,7 +29,7 @@ function line(overrides: Partial<DeductionsPortalLine> = {}): DeductionsPortalLi
     decisionId: "dec-1",
     employeeCode: "B-76",
     employeeHrIdCompact: "b76",
-    employeeName: "Salim Salim Abdo Ibrahim Gomaa",
+    employeeName: "Sadek Sadek Abdelghafar Ismaiel Gamal",
     monthKey: "2026-09",
     sourceModule: "DEDUCTIONS_MODULE",
     deductionType: "crm",
@@ -79,7 +79,7 @@ const approved: DisputeDecisionRow = {
   decided_at: "2026-10-06T01:00:00.000Z",
 };
 
-const names = new Map([["b-10", "Omar Gawish"]]);
+const names = new Map([["b-10", "Omayma Gaweesh"]]);
 const nameFor = (hrId: string | null | undefined) => names.get(String(hrId ?? "").toLowerCase()) ?? null;
 
 export function runDeductionsDisputeBasisTests() {
@@ -110,8 +110,8 @@ export function runDeductionsDisputeBasisTests() {
       "empty lists (no holidays, no suspect days) add no row",
     );
     assert.equal(basis.decision?.status, "Approved for Payroll");
-    assert.equal(basis.decision?.decidedByName, "Omar Gawish", "the decider is a NAME, never an HR id");
-    assert.equal(basis.pushedByName, "Omar Gawish");
+    assert.equal(basis.decision?.decidedByName, "Omayma Gaweesh", "the decider is a NAME, never an HR id");
+    assert.equal(basis.pushedByName, "Omayma Gaweesh");
     assert.equal(basis.decision?.appliedDates, null, "null = HR never narrowed the days");
   }
 
@@ -145,7 +145,7 @@ export function runDeductionsDisputeBasisTests() {
     const basis = buildDisputeBasis({
       candidate,
       decision: { ...approved, candidate_id: "cand-2" },
-      line: line({ appliedAmount: 466.67, employeeName: "Mohamed Khaled Abdullah Ahmed" }),
+      line: line({ appliedAmount: 466.67, employeeName: "Merna Kareem Aisha Abdelnaser" }),
       lineExtra: null,
       nameFor,
     });

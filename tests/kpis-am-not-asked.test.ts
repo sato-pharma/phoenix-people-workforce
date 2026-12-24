@@ -21,7 +21,7 @@ import { factsForWindow, type RankRawData, type RankRosterRep } from "../src/lib
 import { pillarScores, scoredPillarCount, totalOf } from "../src/lib/rep-ranks/scoring.ts";
 import { ownVisitsOf } from "../src/lib/sales/dm-assessment/compute.ts";
 
-// OWNER, 2026-12-17: "leave Ahmed Farag and Mohamed Gamal out of the morning visit KPI". Both are part
+// OWNER, 2026-12-17: "leave AI-0020 and CN-0017 out of the morning visit KPI". Both are part
 // time, afternoons only (`employees.work_half` = `pm_only`), had never logged a morning visit, and read a
 // red 0% against 2 a day. The rule is the contract's, never a list of names: the AM rate is ABSENT, his
 // days and his AM visits leave the team's AM figure together, and every other measure keeps scoring him.

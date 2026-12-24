@@ -21,7 +21,7 @@ import { cachedReadFile } from "./support/source-corpus.ts";
 // he do in this step and the next", then "I want the submit expense and the expense submissions to be
 // in one page … in the same form").
 //
-// THE CASE BEHIND IT. Osama Mohamed El-said (District Sales Manager, Pedia line) took his arrival
+// THE CASE BEHIND IT. PD-0014-said (District Sales Manager, Pedia line) took his arrival
 // photo on a train trip to Assiut and submitted. The form reset in silence, the departure photo it
 // now owed lived only on the Expense Dashboard and inside a collapsed row of Expense Submissions, and
 // he did not know what to do when the trip ended. The claim had also arrived with no ticket, and
@@ -122,7 +122,7 @@ export function runOutstationSubmitExpenseStepsTests() {
   );
   assert.equal(firstOpenSubmitExpenseStep(steps, facts()), null);
 
-  // ── 3. What is still owed after Submit — Osama's train to Assiut ─────────────
+  // ── 3. What is still owed after Submit — PD-0014's train to Assiut ─────────────
   const osama = afterSubmitGuidance({
     arrivalPhotoOwed: true,
     destination: "Assiut",

@@ -33,7 +33,7 @@ import {
 function candidate(over: Partial<ManagerCvEngagementCandidate> = {}): ManagerCvEngagementCandidate {
   return {
     candidateId: over.candidateId ?? "c-1",
-    candidateName: over.candidateName === undefined ? "Nour Ahmed" : over.candidateName,
+    candidateName: over.candidateName === undefined ? "Nahla Abdelnaser" : over.candidateName,
     area: over.area === undefined ? "Nasr City" : over.area,
     arrivedAt: over.arrivedAt === undefined ? "2026-09-01T08:00:00.000Z" : over.arrivedAt,
     opened: over.opened ?? false,
@@ -62,7 +62,7 @@ function managerRow(over: Partial<ManagerCvEngagementRow> & { managerHrId: strin
 }
 
 const META = {
-  exportedBy: "Omar Gawish",
+  exportedBy: "Omayma Gaweesh",
   filterQuery: "",
   generatedAtIso: "2026-09-05T09:30:00.000Z",
   role: "Super Admin",
@@ -168,8 +168,8 @@ export async function runRecruitmentManagerEngagementExportTests() {
     managerHrId: "A-12",
     managerName: "Dina Kamal",
     candidates: [
-      candidate({ candidateId: "c-1", candidateName: "Nour Ahmed", area: "Nasr City", arrivedAt: lateNight, opened: true, answered: true, status: "shortlisted" }),
-      candidate({ candidateId: "c-2", candidateName: "Mostafa Ali", area: null, arrivedAt: "2026-08-20T06:00:00.000Z" }),
+      candidate({ candidateId: "c-1", candidateName: "Nahla Abdelnaser", area: "Nasr City", arrivedAt: lateNight, opened: true, answered: true, status: "shortlisted" }),
+      candidate({ candidateId: "c-2", candidateName: "Mutawali Abdelhady", area: null, arrivedAt: "2026-08-20T06:00:00.000Z" }),
       candidate({ candidateId: "c-3", candidateName: null, area: "Agouza", arrivedAt: "2026-08-10T06:00:00.000Z" }),
     ],
   });
@@ -205,7 +205,7 @@ export async function runRecruitmentManagerEngagementExportTests() {
     /\["","Generated","05 \w+ 2026, 12:30 \(Cairo\)"\]/,
     "generated-at is the CAIRO wall clock (09:30Z + 3), labelled as such — never a raw UTC string",
   );
-  assert.match(coverText, /Omar Gawish · Super Admin/, "the exporter is named, not reduced to an HR_ID");
+  assert.match(coverText, /Omayma Gaweesh · Super Admin/, "the exporter is named, not reduced to an HR_ID");
   assert.match(coverText, /"","Scope","All lines"/, "the scope the numbers were produced under is stated");
   assert.match(coverText, /None — every manager in scope/, "an unfiltered export says so rather than staying silent");
   assert.match(
@@ -252,8 +252,8 @@ export async function runRecruitmentManagerEngagementExportTests() {
     [6, 7, 8, 9].map((rowNumber) => rowText(cvs, rowNumber, 3)),
     [
       ["Dina Kamal", "Agouza", "Unnamed candidate"],
-      ["Dina Kamal", "Nasr City", "Nour Ahmed"],
-      ["Dina Kamal", "Sent directly", "Mostafa Ali"],
+      ["Dina Kamal", "Nasr City", "Nahla Abdelnaser"],
+      ["Dina Kamal", "Sent directly", "Mutawali Abdelhady"],
       ["Sara Fouad", "Tanta", "Hala Sayed"],
     ],
     "manager order, then the screen's area order, and an unnamed CV still gets a line",

@@ -125,9 +125,9 @@ export async function runOutstationDuplicateTripGuardTests() {
     assert.equal(displayPlaceName("Upper Egypt 1"), "Upper Egypt 1");
     assert.equal(displayPlaceName("Gharbia 1 (Tanta)"), "Gharbia 1 (Tanta)");
 
-    assert.equal(tidyAllCapitalsName("SAHAR EL GALLAD"), "Sahar El Gallad");
-    assert.equal(tidyAllCapitalsName("Aya Mamdouh sdeek Ali"), "Aya Mamdouh Sdeek Ali");
-    assert.equal(tidyAllCapitalsName("Hossam Mohamed Reda AboElftouh"), "Hossam Mohamed Reda AboElftouh");
+    assert.equal(tidyAllCapitalsName("SHAWKY EL GAWISH"), "Shawky El Gawish");
+    assert.equal(tidyAllCapitalsName("Amir Magdy salah Abdelhady"), "Amir Magdy Salah Abdelhady");
+    assert.equal(tidyAllCapitalsName("Hamed Merna Rowaida AboElftouh"), "Hamed Merna Rowaida AboElftouh");
     assert.equal(tidyAllCapitalsName("محمد علي"), "محمد علي");
 
     assert.equal(crmRepDisplayName("( Alex Center 2 / P )"), "Alex Center 2 rep");

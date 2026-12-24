@@ -155,14 +155,14 @@ export function runAutomatedPayrollModuleDriftTests() {
   // compare and returned early — hiding real money from this report, from the Part 2 gate, and from
   // takeCurrentModuleFigures, whose remedy a `pick(draft, recommended)` re-confirm makes a no-op.
   //
-  // Measured on the live September 2026 run, 2026-10-09: Nahed Tarek Hassan Omar Hattab (A-10) was
+  // Measured on the live September 2026 run, 2026-10-09: A-10 was
   // charged 2,931.00 in Part 1 Other Deductions → Other with no `other` candidate in that month at
   // all, beside a CORRECT 2,933.32 in the Fingerprint column for the same six approved late days —
-  // the same lateness charged twice. Hossam Mohamed Reda AboElftouh Abdelghafar (A-9) carried 400.00
+  // the same lateness charged twice. A-9 carried 400.00
   // the same way against a correct 400.00 of fingerprint. 3,331.00 EGP, every existing check silent.
   const unbacked = detectModuleDrift({
     stepKey: "p1_other_deductions",
-    rows: [row({ hrId: "A-10", fullName: "Nahed", recommended: { p1odOtherValue: 0 } })],
+    rows: [row({ hrId: "A-10", fullName: "Nermeen", recommended: { p1odOtherValue: 0 } })],
     snapshot: {},
     chargedByCompact: { a10: { p1odOtherValue: 2931, fingerprintValue: 2933.32 } },
   });
@@ -191,13 +191,12 @@ export function runAutomatedPayrollModuleDriftTests() {
   assert.match(describeModuleDrift(unbacked), /2931\.00/, "the sentence names the money, not a count");
 
   // AN UNBACKED CHARGE NOTHING ELSE ON THE ROW REPEATS IS NOT REPORTED (owner, 2026-11-24: "make
-  // this not block this", then "Hide it when no repeat"). Live November 2026: Esraa Ahmed Elshahat
-  // Mohamed (B-40), 1,133.33 typed on Resignations CRM, every other deduction column on her row 0 or
+  // this not block this", then "Hide it when no repeat"). Live November 2026: B-40, 1,133.33 typed on Resignations CRM, every other deduction column on her row 0 or
   // empty — the warning's own remedy ("clear it only where the same money is charged in another
   // column") had nothing to check. Day counts and additions on the row are not "another column".
   const alone = detectModuleDrift({
     stepKey: "p1_resignation_crm",
-    rows: [row({ hrId: "B-40", fullName: "Esraa Ahmed", recommended: { crm: 0, resignationCrmDays: 0 } })],
+    rows: [row({ hrId: "B-40", fullName: "Elawadi Abdelnaser", recommended: { crm: 0, resignationCrmDays: 0 } })],
     snapshot: { b40: { crm: 0, resignationCrmDays: 0 } },
     chargedByCompact: {
       b40: { crm: 1133.33, resignationCrmDays: 2, p1odOtherValue: 0, unpaidVacations: 0, ecolPaid: 133.33 },
@@ -207,7 +206,7 @@ export function runAutomatedPayrollModuleDriftTests() {
   assert.deepEqual(alone.rows, [], "and leaves no row in the Show-who list");
   const repeated = detectModuleDrift({
     stepKey: "p1_resignation_crm",
-    rows: [row({ hrId: "B-40", fullName: "Esraa Ahmed", recommended: { crm: 0, resignationCrmDays: 0 } })],
+    rows: [row({ hrId: "B-40", fullName: "Elawadi Abdelnaser", recommended: { crm: 0, resignationCrmDays: 0 } })],
     snapshot: { b40: { crm: 0, resignationCrmDays: 0 } },
     chargedByCompact: { b40: { crm: 1133.33, resignationCrmDays: 2, p1odNoRecordValue: 566.67 } },
   });
@@ -230,7 +229,7 @@ export function runAutomatedPayrollModuleDriftTests() {
   );
 
   // A LOAN typed on Part 1 is already inside the frozen first part once Part 1 is confirmed — paid,
-  // nothing left to clear (owner, 2026-11-09: Mahmoud Ibrahim Ahmed Mohamed (A-1), 1,250.00 loan,
+  // nothing left to clear (owner, 2026-11-09: A-1, 1,250.00 loan,
   // "already deducted from him first part"). Hidden then; still shown before; "Other" never hidden.
   const typedLoan = (part1Confirmed: boolean, field: string) =>
     detectModuleDrift({
@@ -251,7 +250,7 @@ export function runAutomatedPayrollModuleDriftTests() {
   // Reported, never REWRITTEN. Zeroing it would silently delete a hand-entered manual deduction —
   // the mirror of the bug this whole file opens with.
   const unbackedRows = [
-    row({ hrId: "A-10", fullName: "Nahed", values: { p1odOtherValue: 2931 }, recommended: { p1odOtherValue: 0 } }),
+    row({ hrId: "A-10", fullName: "Nermeen", values: { p1odOtherValue: 2931 }, recommended: { p1odOtherValue: 0 } }),
   ];
   assert.equal(
     takeCurrentModuleFigures({
@@ -379,7 +378,7 @@ export function runAutomatedPayrollModuleDriftTests() {
   const blocking = detectModuleDrift({
     stepKey: "p1_fingerprint",
     rows: [
-      row({ hrId: "A-9", fullName: "Nahed", recommended: { fingerprintValue: 2133.33 } }),
+      row({ hrId: "A-9", fullName: "Nermeen", recommended: { fingerprintValue: 2133.33 } }),
       // A human's own figure moved too — reported, never blocking.
       row({ hrId: "B-2", fullName: "Second", recommended: { crm: 500 }, values: { crm: 700 } }),
     ],
@@ -389,7 +388,7 @@ export function runAutomatedPayrollModuleDriftTests() {
   assert.equal(blocking.staleCharges, 1);
   assert.equal(blocking.overriddenButMoved, 1);
   const refusal = describeModuleDriftBlock(blocking);
-  assert.ok(refusal.includes("Nahed"), "the refusal names who, not a count");
+  assert.ok(refusal.includes("Nermeen"), "the refusal names who, not a count");
   assert.ok(refusal.includes("2133.33"), "and what the module says now");
   assert.ok(
     refusal.includes("Fingerprint"),
@@ -542,7 +541,7 @@ export function runAutomatedPayrollModuleDriftTests() {
     rows: [
       row({
         hrId: "AI-0008",
-        fullName: "Magdy El Senosey",
+        fullName: "Maged El Sally",
         recommended: { p1odCrmWorkingDays: 30, p1odCrmDays: 0, p1odCrmValue: 0 },
         values: { p1odCrmWorkingDays: 30, p1odCrmDays: 0, p1odCrmValue: 0 },
       }),
@@ -603,13 +602,13 @@ export function runAutomatedPayrollModuleDriftTests() {
     rows: [
       row({
         hrId: "A-12",
-        fullName: "Ali Mohamed Ali Elsayed",
+        fullName: "Abdelhady Merna Abdelhady Elhaddad",
         recommended: { incentive: 0, bonus: 0, overtime: 0, otherAdditions: 0 },
         values: { incentive: 60000, bonus: 0, overtime: 0, otherAdditions: 0 },
       }),
       row({
         hrId: "AI-0012",
-        fullName: "Hanan Safwat SalahEldeen Hassan",
+        fullName: "Hemida Samar SalahEldeen Hoseiny",
         recommended: { incentive: 0, bonus: 0, overtime: 0, otherAdditions: 0 },
         values: { incentive: 0, bonus: 0, overtime: 2133, otherAdditions: 0 },
       }),
@@ -646,7 +645,7 @@ export function runAutomatedPayrollModuleDriftTests() {
     rows: [
       row({
         hrId: "A-10",
-        fullName: "Nahed Tarek Hassan Omar Hattab",
+        fullName: "Nermeen Tawfik Hoseiny Omayma Hawas",
         recommended: { p1odOtherDays: 0, p1odOtherValue: 0 },
         values: { p1odOtherDays: 2, p1odOtherValue: 2931 },
       }),
@@ -669,8 +668,8 @@ export function runAutomatedPayrollModuleDriftTests() {
 
   // ---- A DAY COUNT NEVER BLOCKS THE PART 2 CONFIRM ON ITS OWN (2026-10-09) --------------------
   // Measured on the live September 2026 run minutes after the display-field fix shipped: the only two
-  // rows still blocking were both `resignationCrmDays` — Aisha Ehab Mamdouh Hussein (B-79) 2.50 days
-  // and Ahmed Elsayed Ahmed Ibrahim (PD-0010) 1.00 day, each with a NULL day column — while the MONEY
+  // rows still blocking were both `resignationCrmDays` — B-79 2.50 days
+  // and PD-0010 1.00 day, each with a NULL day column — while the MONEY
   // beside each was a figure somebody chose that the same panel declared "still stands" (1,250.00
   // against the module's 1,458.33; 1,050.00 against 1,166.67). So the month was held up over a number
   // that pays nothing, attached to a figure already decided, and the only way out was a re-confirm
@@ -681,7 +680,7 @@ export function runAutomatedPayrollModuleDriftTests() {
     rows: [
       row({
         hrId: "B-79",
-        fullName: "Aisha Ehab Mamdouh Hussein",
+        fullName: "Aml Eladl Magdy Hosny",
         recommended: { resigCrmWorkingDays: 27.5, resignationCrmDays: 2.5, crm: 1458.33 },
         // What the run really carries: the chosen 1,250.00 and a day column nobody filled.
         values: { resigCrmWorkingDays: 30, resignationCrmDays: 0, crm: 1250 },
@@ -733,7 +732,7 @@ export function runAutomatedPayrollModuleDriftTests() {
     rows: [
       row({
         hrId: "B-58",
-        fullName: "Ahmed Abdallah",
+        fullName: "Abdelnaser Abdallah",
         recommended: { resigCrmWorkingDays: 28, resignationCrmDays: 2, crm: 733.33 },
         values: { resigCrmWorkingDays: 30, resignationCrmDays: 0, crm: 0 },
       }),
@@ -791,8 +790,7 @@ export function runAutomatedPayrollModuleDriftTests() {
 
   // ---- A LEAVER'S UNPAID VACATION IS CHARGED FROM unpaidVacations (live October 2026, 14 Nov) -----
   // Part 1 Unpaid Vacation keeps a leaver's figure in `unpaidVacations`, so `p1odVacationValue` is
-  // empty however much is charged. Reading the empty column said 0.00 and blocked Part 2 on Esraa
-  // Awad Hemida Maatouq's 241.94, which the run already charged.
+  // empty however much is charged. Reading the empty column said 0.00 and blocked Part 2 on PD-0017's 241.94, which the run already charged.
   const leaverVacation = (lifecycle: string) =>
     detectModuleDrift({
       stepKey: "p1_unpaid_vacation",

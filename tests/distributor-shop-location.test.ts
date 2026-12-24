@@ -215,7 +215,7 @@ async function aDamanhourShopIsSearchedFromDamanhour() {
 }
 
 /**
- * Two villages too far from their brick's one town centre (owner, 22 Dec 2026, Ahmed Abd-Elnaim's Minia 2 sheet:
+ * Two villages too far from their brick's one town centre (owner, 22 Dec 2026, AI-0026's Minia 2 sheet:
  * "find a Google pin since they have codes"). The rows and Google's point are the real ones of that day.
  */
 const BADRAMAN = { latitude: 27.66577, longitude: 30.7420257 };
@@ -687,7 +687,7 @@ async function theOwnersNamedShopsAreOfferedToEveryLine() {
       isOfferedToEveryLine({ book: "epda", code: "164071" }),
       isOfferedToEveryLine({ book: "ramco", code: "164070" }),
       isOfferedToEveryLine({ book: "ibn_sina", code: "5" }),
-      // Owner, 22 Dec 2026, of Yara Youssef's Pedia doctors in El Manzala: "Offer it to every line" (Ramco's التعاون).
+      // Owner, 22 Dec 2026, of PD-0043's Pedia doctors in El Manzala: "Offer it to every line" (Ramco's التعاون).
       isOfferedToEveryLine({ book: "ramco", code: "8070110" }),
       isOfferedToEveryLine({ book: "ramco", code: "8070111" }),
       isOfferedToEveryLine({ book: "epda", code: "8070110" }),

@@ -861,9 +861,9 @@ export async function runRecruitmentScreeningPageTests() {
   //
   // `manager_notified_*` on the candidate row is the pre-2026-08-30 single-manager record: the next
   // send overwrites it. Production carries rows where it disagrees with ats_candidate_manager_sends
-  // outright — a CV sent to Saad Salama on 31 Aug 2026 whose candidate columns are both NULL, so the
+  // outright — a CV sent to B-119 on 31 Aug 2026 whose candidate columns are both NULL, so the
   // Manager-feedback pile that exists to chase it could not see it at all, five days on; and one
-  // sent to Ali Moh Ali on 30 Aug and re-sent to Dr Anwar Gaweesh on 1 Sep, where the row still
+  // sent to A-12 on 30 Aug and re-sent to the CEO on 1 Sep, where the row still
   // names the first. `listCandidatesSentToManager` has unioned both sources since the table shipped,
   // for exactly this reason; the screening loader had not.
   assert.equal(isAfter("2026-09-01T10:20:57.147+00:00", "2026-08-29T22:42:45.734+00:00"), true, "a later send wins");

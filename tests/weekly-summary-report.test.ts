@@ -109,13 +109,13 @@ function managerIndex(): WeeklyManagerIndex {
     operationalRegionByLineArea,
     seatsById,
     nameByHrId: new Map([
-      ["AA", "Anwar Gaweesh"],
+      ["AA", "Atta Gehad"],
       ["B-122", "Amr Elsabey"],
-      ["A-12", "Ali Elsayed"],
-      ["PD-0001", "Hany Saad Omar"],
-      ["B-200", "Mina Rizkallah"],
+      ["A-12", "Abdelhady Elhaddad"],
+      ["PD-0001", "Hafez Shehata Omayma"],
+      ["B-200", "Mubark Rafiq"],
       ["B-201", "Ahmed Abdallah"],
-      ["B-202", "Taha AboElftouh"],
+      ["B-202", "Tayseer AboElftouh"],
       ["B-203", "Sherif Kamal"],
       ["B-204", "Mostafa Zaki"],
       ["B-205", "Nader Fouad"],
@@ -130,7 +130,7 @@ function managerIndex(): WeeklyManagerIndex {
       ["UE-1", "Upper Egypt 1"],
       ["UE-2", "Upper Egypt 2"],
     ]),
-    ceoName: "Anwar Gaweesh",
+    ceoName: "Atta Gehad",
   };
 }
 
@@ -209,19 +209,19 @@ export async function runWeeklySummaryReportTests() {
   {
     const cairoCns = resolveWeeklyManager(index, "CNS", "CA");
     assert.equal(cairoCns.kind, "dm");
-    assert.equal(cairoCns.label, "Mina Rizkallah", "Cairo + CNS must resolve to the Cairo CNS DM");
+    assert.equal(cairoCns.label, "Mubark Rafiq", "Cairo + CNS must resolve to the Cairo CNS DM");
     assert.equal(cairoCns.rsmName, null, "the CNS line has no RSM seat");
     assert.equal(cairoCns.nsmName, "Amr Elsabey");
 
     const alexPedia = resolveWeeklyManager(index, "Pedia", "AB");
     assert.equal(alexPedia.label, "Ahmed Abdallah");
-    assert.equal(alexPedia.rsmName, "Hany Saad Omar", "Pedia Alex-BHR reports through the Pedia RSM");
-    assert.equal(alexPedia.nsmName, "Ali Elsayed", "and the RSM in turn reports to the Pedia NSM");
-    assert.equal(reportingLine(alexPedia), "reports to: Hany Saad Omar (RSM) -> Ali Elsayed (NSM)");
+    assert.equal(alexPedia.rsmName, "Hafez Shehata Omayma", "Pedia Alex-BHR reports through the Pedia RSM");
+    assert.equal(alexPedia.nsmName, "Abdelhady Elhaddad", "and the RSM in turn reports to the Pedia NSM");
+    assert.equal(reportingLine(alexPedia), "reports to: Hafez Shehata Omayma (RSM) -> Abdelhady Elhaddad (NSM)");
 
     const gizaPedia = resolveWeeklyManager(index, "Pedia", "GZ");
     assert.equal(gizaPedia.rsmName, null, "Pedia Giza sits directly under the NSM, with no RSM in between");
-    assert.equal(gizaPedia.nsmName, "Ali Elsayed");
+    assert.equal(gizaPedia.nsmName, "Abdelhady Elhaddad");
   }
 
   // 5) Head Office is the largest block by units and has no field seat by design — it belongs to the
@@ -230,7 +230,7 @@ export async function runWeeklySummaryReportTests() {
   {
     const headOffice = resolveWeeklyManager(index, "Head Office", "CA");
     assert.equal(headOffice.kind, "ceo", "Head Office must land in the CEO bucket");
-    assert.equal(headOffice.label, "Anwar Gaweesh");
+    assert.equal(headOffice.label, "Atta Gehad");
 
     for (const blank of ["", "   ", null, undefined]) {
       assert.equal(
@@ -274,7 +274,7 @@ export async function runWeeklySummaryReportTests() {
     // An area the map does not cover must fall back, never vanish — a missing mapping cannot cost the
     // report a row of sales.
     const unknownArea = resolveWeeklyManager(index, "CNS", "CA", "ZZ99");
-    assert.equal(unknownArea.managerName, "Mina Rizkallah", "an unmapped area falls back to the geographic region");
+    assert.equal(unknownArea.managerName, "Mubark Rafiq", "an unmapped area falls back to the geographic region");
   }
 
   // 6) A vacant seat is a distinct state from "no seat". The seat exists and its scope is real, so it
