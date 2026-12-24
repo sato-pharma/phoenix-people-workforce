@@ -246,6 +246,7 @@ const MODULE_RULES: ModuleRule[] = [
   { prefix: "/marketing-functions", key: "marketing_functions", label: "Marketing Functions" },
   { prefix: "/marketing-feedback", key: "marketing_field_feedback", label: "Marketing Field Feedback" },
   { prefix: "/clinical-trials", key: "clinical_trials", label: "Clinical Trials" },
+  { prefix: "/market-watch", key: "market_watch", label: "Market Watch" },
 
   // ── Marketing ─────────────────────────────────────────────────────────────
   { prefix: "/marketing-requests", key: "marketing_requests", label: "Marketing Requests" },

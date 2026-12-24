@@ -64005,13 +64005,14 @@ CREATE TABLE public.drug_authority_notices (
     maker text,
     batches text,
     expiry text,
-    ingredients text[] DEFAULT '{}'::text[] NOT NULL,
     reason text,
     letter_read_at timestamp with time zone,
     letter_tries smallint DEFAULT 0 NOT NULL,
     first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    issued_month text,
     CONSTRAINT drug_authority_notices_class_check CHECK (((recall_class IS NULL) OR (recall_class = ANY (ARRAY['I'::text, 'II'::text, 'III'::text])))),
+    CONSTRAINT drug_authority_notices_issued_month_check CHECK (((issued_month IS NULL) OR (issued_month ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$'::text))),
     CONSTRAINT drug_authority_notices_kind_check CHECK ((kind = ANY (ARRAY['recall'::text, 'fake'::text, 'alert'::text])))
 );
 
@@ -64022,6 +64023,12 @@ ALTER TABLE public.drug_authority_notices OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.drug_authority_notices IS 'Market Watch (src/lib/market-watch/): the Egyptian Drug Authority''s recall and fake-product notices, from its own yearly page.';
+
+--
+-- Name: COLUMN drug_authority_notices.issued_month; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.drug_authority_notices.issued_month IS 'The month printed on the notice''s letter, as YYYY-MM.';
 
 --
 -- Name: early_birds_audit; Type: TABLE; Schema: public; Owner: postgres

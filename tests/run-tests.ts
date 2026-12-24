@@ -3599,6 +3599,16 @@ import {
   runClinicalTrialsSaveWordsTests,
   runClinicalTrialsWiringTests,
 } from "./clinical-trials-watch.test.ts";
+import {
+  runMarketWatchBellTests,
+  runMarketWatchBoardTests,
+  runMarketWatchLetterTests,
+  runMarketWatchNamesTests,
+  runMarketWatchNewsTests,
+  runMarketWatchNoticePageTests,
+  runMarketWatchRefreshTests,
+  runMarketWatchWiringTests,
+} from "./market-watch.test.ts";
 import { runFiveFreeIntegrationsTests } from "./five-free-integrations.test.ts";
 import { runPhotonGeocoderTests } from "./photon-geocoder.test.ts";
 import { runMapArabicTextTests } from "./map-arabic-text.test.ts";
@@ -14146,6 +14156,14 @@ await runTest("clinical trials: new words replace the old trials only once the r
 await runTest("clinical trials: the bell is for news of our own ingredient, to whoever answers for that product", runClinicalTrialsNewsTests);
 await runTest("clinical trials: the bell rings once each, in Phoenix only, for the three marketing roles", runClinicalTrialsBellTests);
 await runTest("clinical trials: the pages, the save and the weekly job are gated and declared", runClinicalTrialsWiringTests);
+await runTest("market watch: the Drug Authority's page is read row by row, and a row it cannot read is counted", runMarketWatchNoticePageTests);
+await runTest("market watch: a letter gives its batch, expiry, maker, month and reason, and never a guess", runMarketWatchLetterTests);
+await runTest("market watch: a notice or a headline is ours, a competitor's, or nobody's we follow", runMarketWatchNamesTests);
+await runTest("market watch: medicine business in Egypt is kept, advice and crime are not, and no hour of news is lost", runMarketWatchNewsTests);
+await runTest("market watch: every figure lists what it counts, one event is one row, and a week runs Sunday to Saturday", runMarketWatchBoardTests);
+await runTest("market watch: a new notice is dated, an empty page is a fault, and one source down never costs the other", runMarketWatchRefreshTests);
+await runTest("market watch: the bell rings once each, in Phoenix only, and a week is told when it is whole", runMarketWatchBellTests);
+await runTest("market watch: the pages, the save and the job are gated and declared", runMarketWatchWiringTests);
 await runTest("five free integrations (vCard, team-leave feed without the leave type, Maps Embed CSP, Cloudflare standby tick)", runFiveFreeIntegrationsTests);
 await runTest("Photon, the free OpenStreetMap geocoder (15 Dec 2026): the outstation destination map's last backup after Google and its only caller — only a place-level answer inside Egypt is taken, a shop, an answer abroad or outside Egypt's box is refused, the search is held to Egypt's box, an empty name asks nothing, and an error or a network failure is null, never a throw", runPhotonGeocoderTests);
 await runTest("Arabic on the maps reads the right way round (15 Dec 2026): the map engine loads the same-origin right-to-left shaper once and lazily, and every brick name inside an English sentence on Territory Management and in the residence reasons is isolated, so its brackets and kilometres stay put", runMapArabicTextTests);
