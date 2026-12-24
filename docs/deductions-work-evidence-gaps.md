@@ -39,6 +39,8 @@ a day is now a question on `/admin/private-calendar-day-records`, beside the lin
 - `named-in-note-rules.ts` reads the note by rule, never by the AI: a manager of the writer's own line or the Training
   Manager; first name with another of his names, or first name alone straight after "Dr" when nobody else on the line
   answers to it. Names are compared by their consonants, so English and Arabic spellings meet.
+- The question says "seem to name": a first name after "Dr" can be a customer who shares it. A note of half a day says
+  so, because a ticked day covers the whole day.
 - It covers nothing until the Super Admin ticks the day (his 28 November ruling). A ticked day is a confirmed day
   record under the colleague's name (`origin = rep_named`), an unticked one is declined and never asked again.
 - The first run asked about four managers on six days.
@@ -58,6 +60,12 @@ no day and changes no amount. Whole-day leave only: on a half-day leave the othe
 
 Daily Deductions prints one line a person and kept the first leave's reason alone, so a second leave's remark was lost.
 Remarks about a day now travel as `evidence.dayNotes` (`day-notes.ts`) and the line prints each once.
+
+- A remark belongs to its day: when the page and the release split the line into single days, `reasonForDay` prints it
+  on that day alone.
+- The Head Office merge of two calendar months (`mergeCycleDrafts`) keeps both halves' remarks.
+- A row already collected is skipped by its key, so `restateDayNotes` (`service.ts`) rewrites its words, evidence and
+  review flag in place: never the days or the amount, never a decided row, never one a payroll holds.
 
 ## Left as it is
 

@@ -6,7 +6,12 @@
  * "work is also recorded on Wednesday" was lost (24 Dec 2026, found on a rep with two unpaid leaves in the month).
  *
  * A connector therefore files its remarks under `evidence.dayNotes` and builds `reason` with `reasonWithDayNotes`; the
- * tally takes them back off, keeps those of the days it kept, and prints each once after the shared reason. Pure.
+ * tally takes them back off, keeps those of the days it kept, and prints each once after the shared reason.
+ *
+ * 🔴 A REMARK BELONGS TO ITS DAY. The page and the release split that line into one deduction a day, so a remark is
+ * carried with its date and `reasonForDay` prints it on that day alone — never "an empty Thursday is half a day" on a
+ * Monday. The Head Office merge of two calendar months (`mergeCycleDrafts`) keeps both halves' remarks, and a row
+ * already collected takes a new remark in place (`dayNotesDiffer`, `insertCandidateDrafts`). Pure.
  */
 
 export type DeductionDayNote = { date: string; note: string };
@@ -30,6 +35,18 @@ export function dayNotesOf(evidence: unknown): DeductionDayNote[] {
     const { date, note } = (entry ?? {}) as Record<string, unknown>;
     return typeof date === "string" && typeof note === "string" && note.trim() ? [{ date, note: note.trim() }] : [];
   });
+}
+
+/** Whether two drafts say different things about their days, in whatever order they were written. */
+export function dayNotesDiffer(left: unknown, right: unknown): boolean {
+  const key = (evidence: unknown) => dayNotesOf(evidence).map((entry) => `${entry.date}|${entry.note}`).sort().join("\n");
+  return key(left) !== key(right);
+}
+
+/** One day's own reason, out of a line that adds several days up: the shared reason and that day's remarks alone. */
+export function reasonForDay(reason: string | null | undefined, notes: readonly DeductionDayNote[], date: string): string | null {
+  if (notes.length === 0) return reason ?? null;
+  return reasonWithDayNotes(reasonWithoutDayNotes(reason, notes) ?? "", notes.filter((entry) => entry.date === date).map((entry) => entry.note)) || null;
 }
 
 /** The reason as the connector wrote it before its remarks were added. */

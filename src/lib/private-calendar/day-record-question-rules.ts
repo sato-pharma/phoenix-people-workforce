@@ -92,11 +92,19 @@ export type NoteMention = {
   activityLabel: string;
   byHrId: string;
   date: string;
+  /** The colleague recorded half a day of it. A day record covers a whole day, so the question says so. */
+  halfDay: boolean;
   hrId: string;
   note: string;
 };
 
-export type NotedActivityRow = { activity_date: string | null; activity_type: string | null; note: string | null; rep_hr_id: string | null };
+export type NotedActivityRow = {
+  activity_date: string | null;
+  activity_type: string | null;
+  half_day?: boolean | null;
+  note: string | null;
+  rep_hr_id: string | null;
+};
 export type NotedPerson = {
   fullName: string | null;
   hireDate: string | null;
@@ -128,6 +136,7 @@ export function selectNoteMentions(activities: readonly NotedActivityRow[], peop
         activityType: isDayRecordActivity(row.activity_type) ? row.activity_type : "other",
         byHrId: writer.hrId,
         date,
+        halfDay: row.half_day === true,
         hrId,
         note: note.slice(0, 400),
       });
@@ -162,7 +171,7 @@ export function buildNamedInNoteQuestions(input: {
       return {
         days: dates.map((date) => ({
           date,
-          notes: days.get(date)!.map((mention) => `${input.nameOf(mention.byHrId)} recorded ${mention.activityLabel}: “${mention.note}”`),
+          notes: days.get(date)!.map((mention) => `${input.nameOf(mention.byHrId)} recorded ${mention.activityLabel}${mention.halfDay ? ", half the day" : ""}: “${mention.note}”`),
           people: null,
           recordId: null,
           suggested: null,
@@ -174,7 +183,8 @@ export function buildNamedInNoteQuestions(input: {
         lineName: null,
         name,
         namedByName: null,
-        prompt: `${name} has no record on ${listDayLabels(dates)}, and colleagues wrote ${name}'s name in their own record of ${those}. Tick each day ${name} was there.`,
+        // "Seem to": a first name after "Dr" can be a customer who shares it, and only he can tell.
+        prompt: `${name} has no record on ${listDayLabels(dates)}. Colleagues' own notes for ${those} seem to name ${name}. Tick each day ${name} was there; a ticked day counts as a whole day.`,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));

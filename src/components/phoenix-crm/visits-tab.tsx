@@ -847,11 +847,10 @@ function AddFlow({
     return (
       <CrmPanel>
         <CrmBackBar backLabel="Visits" onBack={onClose} title={dayOnly ? "Record my day" : "Add visit"} />
-        {flow.failed ? (
-          <CrmLoadError message={`${dayOnly ? "Record my day" : "Add visit"} could not open on this signal. Try again.`} onRetry={flow.retry} />
-        ) : (
-          <CrmLoading label={dayOnly ? "Opening your day" : "Opening Add visit"} />
-        )}
+        {flow.failed && !dayOnly ? <CrmLoadError message="Add visit could not open on this signal. Try again." onRetry={flow.retry} /> : null}
+        {flow.failed && dayOnly ? <CrmLoadError message="Record my day could not open on this signal. Try again." onRetry={flow.retry} /> : null}
+        {!flow.failed && !dayOnly ? <CrmLoading label="Opening Add visit" /> : null}
+        {!flow.failed && dayOnly ? <CrmLoading label="Opening your day" /> : null}
       </CrmPanel>
     );
   }
@@ -917,7 +916,9 @@ function AddFlow({
         visitsOpen={!dayOnly}
       />
     );
-    return dayOnly ? start : shell(step, start, onClose);
+    // Recording a day has no steps after it, so a regional manager's screen carries no step rail.
+    if (dayOnly) return start;
+    return shell(step, start, onClose);
   }
 
   const back = <CrmBackBar backLabel="Visits" onBack={onClose} title="Add visit" />;

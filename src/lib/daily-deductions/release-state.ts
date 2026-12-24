@@ -18,6 +18,7 @@
 //                      older whole-range row of the same employee x type already carries that day);
 //   - "changed"      - the snapshot holds it, but the tally now counts it differently.
 
+import { reasonForDay, type DeductionDayNote } from "@/lib/deductions/day-notes.ts";
 import type { DailyDeductionCategory, DailyDeductionDayFigure } from "./types.ts";
 
 export type ReleaseState = "not_released" | "released" | "changed";
@@ -35,6 +36,9 @@ export type ComparableLine = KeyedLine & {
   dates: string[];
   /** Each day priced alone (DailyDeductionTallyLine.days); absent on a single or a released row. */
   days?: DailyDeductionDayFigure[];
+  reason?: string | null;
+  /** Remarks about single days (DailyDeductionTallyLine.dayNotes); a single carries its own in `reason`. */
+  dayNotes?: DeductionDayNote[];
   /** No computable amount — never sent to release (see DailyDeductionTallyLine.amountUnknown). */
   amountUnknown?: boolean;
 };
@@ -56,7 +60,8 @@ function round2(value: number): number {
  * Split the tally into single deductions — one per employee x type x DAY. A day's figure is the
  * server's own price for that day; a line with one day is already single; a line whose days cannot
  * be priced one by one stays one deduction for the whole range (deductionDate null). A line with no
- * salary on file is split by day too, so each day shows on its own, held.
+ * salary on file is split by day too, so each day shows on its own, held. A remark about one day goes
+ * with that day and no other (`reasonForDay`): the release stores the words the page showed.
  */
 export function splitIntoSingles<T extends ComparableLine & { rawDaysCount?: number }>(
   lines: readonly T[],
@@ -64,13 +69,14 @@ export function splitIntoSingles<T extends ComparableLine & { rawDaysCount?: num
   const out: Array<T & { deductionDate: string | null }> = [];
   for (const line of lines) {
     const dates = [...new Set(line.dates)].sort();
-    const { days, ...rest } = line;
+    const { dayNotes, days, ...rest } = line;
+    const reasonOf = (date: string) => (dayNotes ? { reason: reasonForDay(line.reason, dayNotes, date) } : {});
     if (dates.length === 1) {
       out.push({ ...(rest as T), dates, deductionDate: dates[0]! });
       continue;
     }
     if (line.amountUnknown === true && dates.length > 1) {
-      for (const date of dates) out.push({ ...(rest as T), amount: 0, daysCount: 1, dates: [date], deductionDate: date });
+      for (const date of dates) out.push({ ...(rest as T), ...reasonOf(date), amount: 0, daysCount: 1, dates: [date], deductionDate: date });
       continue;
     }
     const byDate = new Map((days ?? []).map((day) => [day.date, day]));
@@ -79,6 +85,7 @@ export function splitIntoSingles<T extends ComparableLine & { rawDaysCount?: num
         const day = byDate.get(date)!;
         out.push({
           ...(rest as T),
+          ...reasonOf(date),
           amount: day.amount,
           daysCount: day.daysCount,
           ...("rawDaysCount" in rest ? { rawDaysCount: day.daysCount } : {}),

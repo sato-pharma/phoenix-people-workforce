@@ -146,7 +146,7 @@ async function loadNoteMentions(window: { end: string; start: string }): Promise
       () =>
         supabase
           .from("phoenix_crm_day_activities")
-          .select("id, activity_date, activity_type, rep_hr_id, note")
+          .select("id, activity_date, activity_type, half_day, rep_hr_id, note")
           .eq("is_test", false)
           .not("note", "is", null)
           .gte("activity_date", window.start)

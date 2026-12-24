@@ -10,7 +10,9 @@ import {
 import { selectNoRecordsDrafts, thursdayIsAMorning } from "../src/lib/daily-deductions/no-records-select.ts";
 import { aggregateClippedLines, clipDraftToRange } from "../src/lib/daily-deductions/compute.ts";
 import { leaveAlsoWorkedNote, leaveDaysAlsoWorked } from "../src/lib/deductions/connectors/vacation.ts";
-import { reasonWithDayNotes } from "../src/lib/deductions/day-notes.ts";
+import { splitIntoSingles } from "../src/lib/daily-deductions/release-state.ts";
+import { mergeCycleDrafts } from "../src/lib/deductions/cycle.ts";
+import { dayNotesDiffer, reasonWithDayNotes } from "../src/lib/deductions/day-notes.ts";
 import { phoenixWorkedDayKey, selectPhoenixWorkedDays } from "../src/lib/deductions/phoenix-worked-days.ts";
 import { provenWorkedDayReason, selectProvenWorkedDays } from "../src/lib/deductions/proven-worked-days.ts";
 import { canonicalHrIdKey } from "../src/lib/hr-id.ts";
@@ -200,7 +202,14 @@ function aFieldManagersThursdayIsHalfADay(): void {
   assert.equal(tally.length, 1);
   assert.equal(tally[0].daysCount, 2);
   assert.equal(tally[0].amount, 2000);
-  assert.equal(tally[0].reason, "No activity — An empty Thursday is half a day, because Thursday is a morning");
+  const thursday = "No activity — An empty Thursday is half a day, because Thursday is a morning";
+  assert.equal(tally[0].reason, thursday);
+  // The page and the release split it into one deduction a day: a Monday never says what a Thursday costs.
+  assert.deepEqual(
+    splitIntoSingles(tally).map((single) => [single.deductionDate, single.amount, single.reason]),
+    [["2026-12-03", 500, thursday], ["2026-12-14", 1000, "No activity"], ["2026-12-17", 500, thursday]],
+    "REGRESSION: a remark is printed on a day it is not about",
+  );
 }
 
 // ── 3. Unpaid leave on a day that also holds work ───────────────────────────────────────────────
@@ -248,6 +257,39 @@ function unpaidLeaveOnAWorkedDayIsMarked(): void {
   assert.equal(whole.amount, 1500, "no day and no pound moves");
   assert.equal(whole.reason, `Approved vacation is unpaid — Remark on the 3rd — ${remark}`, "REGRESSION: the second leave's remark is lost");
   assert.equal(tallyOf("2026-12-10", "2026-12-22")[0].reason, "Approved vacation is unpaid", "a range without the day prints no remark about it");
+  const singles = splitIntoSingles([whole]);
+  assert.deepEqual(
+    singles.map((single) => single.reason),
+    ["Approved vacation is unpaid — Remark on the 3rd", "Approved vacation is unpaid", `Approved vacation is unpaid — ${remark}`],
+    "REGRESSION: a leave day with no work carries another day's remark",
+  );
+  assert.ok(singles.every((single) => !("dayNotes" in single)), "a single carries its remark in its own reason");
+  const held = splitIntoSingles([{ ...whole, amountUnknown: true, days: undefined }]);
+  assert.deepEqual(held.map((single) => single.reason), singles.map((single) => single.reason), "a day with no price keeps its own remark too");
+
+  // A Head Office cycle merges two calendar months into one row: the second month's remark was dropped.
+  const half = (date: string, note: string | null) => ({ ...leaveDraft(date, note), calculationStatus: note ? ("requires_review" as const) : ("calculated" as const), sourceRecordId: "one-request" });
+  const [merged] = mergeCycleDrafts([half("2026-11-30", null), half("2026-12-02", remark)]).drafts;
+  assert.equal(merged.reason, `Approved vacation is unpaid — ${remark}`, "REGRESSION: the row is marked for review and never says why");
+  assert.equal(merged.calculationStatus, "requires_review");
+  assert.equal(merged.estimatedAmount, 1000);
+  assert.deepEqual(merged.evidence?.dayNotes, [{ date: "2026-12-02", note: remark }], "and Daily Deductions still finds the day it is about");
+  const [both] = mergeCycleDrafts([half("2026-11-30", "Remark on the 30th"), half("2026-12-02", remark)]).drafts;
+  assert.equal(both.reason, `Approved vacation is unpaid — Remark on the 30th — ${remark}`);
+  assert.equal(mergeCycleDrafts([half("2026-11-30", null), half("2026-12-02", null)]).drafts[0].reason, "Approved vacation is unpaid", "a merge with nothing to say reads as it did");
+
+  // A row collected before the work was logged is skipped by its key, so its words are rewritten in place.
+  const said = { dayNotes: [{ date: "2026-12-23", note: remark }, { date: "2026-12-03", note: "Remark on the 3rd" }] };
+  assert.equal(dayNotesDiffer({}, said), true, "a new remark");
+  assert.equal(dayNotesDiffer(said, {}), true, "a remark that no longer holds");
+  assert.equal(dayNotesDiffer(said, { dayNotes: [...said.dayNotes].reverse() }), false, "the same remarks in another order rewrite nothing");
+  assert.equal(dayNotesDiffer({ dayNotes: null }, { requestId: "r1" }), false, "a row with nothing to say is left alone");
+  const service = stripComments(readFileSync("src/lib/deductions/service.ts", "utf8"));
+  const restate = service.slice(service.indexOf("async function restateDayNotes"), service.indexOf("export async function insertCandidateDrafts"));
+  assert.match(restate, /\.eq\("decision_status", "Pending"\)/, "a decided row keeps what the decision was taken on");
+  assert.match(restate, /\.is\("locked_at", null\)\s*\.is\("superseded_at", null\)/, "a row a payroll holds is never touched");
+  assert.ok(!/estimated_amount|raw_value|dates:/.test(restate), "🔴 the days and the amount are never rewritten");
+  assert.match(service, /if \(!live\.locked_at && dayNotesDiffer\(\{ dayNotes: live\.day_notes \}, payload\.evidence\)\) restated\.push/);
 
   // The row is marked and nothing else moves: no day dropped, no amount changed.
   const code = stripComments(readFileSync("src/lib/deductions/connectors/vacation.ts", "utf8"));
@@ -302,7 +344,7 @@ function aNamedDayIsAskedAboutAndNeverCovered(): void {
   const mentions = selectNoteMentions(
     [
       note(REP, "2026-12-03", "Scientific event with Dr fady mansour"),
-      note("ZP-0006", "2026-12-03", "With dr fady", "health_day"),
+      { ...note("ZP-0006", "2026-12-03", "With dr fady", "health_day"), half_day: true },
       note(REP, "2026-12-10", "Meeting with dr fady", "meeting"),
       note(REP, "2026-12-14", "Meeting with dr fady", "meeting"),
       note(REP, "2026-12-10", null),
@@ -339,8 +381,10 @@ function aNamedDayIsAskedAboutAndNeverCovered(): void {
   assert.deepEqual(question.days.map((day) => day.date), ["2026-12-03"], "only an empty day nobody asked about yet: the 14th has a record, the 10th was answered");
   assert.equal(question.days[0].notes.length, 2, "every colleague who wrote his name");
   assert.match(question.days[0].notes[0], /^Rep One recorded Group meeting: “Scientific event with Dr fady mansour”$/);
+  assert.match(question.days[0].notes[1], /^Rep Two recorded Health day, half the day: “With dr fady”$/, "half a day is said, because a tick covers the whole day");
   assert.equal(question.days[0].suggested, null, "no day is ever pre-ticked");
-  assert.match(question.prompt, /^Fady Mansour has no record on Thu 3 Dec, and colleagues wrote Fady Mansour's name/);
+  assert.match(question.prompt, /^Fady Mansour has no record on Thu 3 Dec\. Colleagues' own notes for that day seem to name Fady Mansour\. Tick each day Fady Mansour was there; a ticked day counts as a whole day\.$/);
+  assert.match(readFileSync("src/lib/private-calendar/day-record-questions.ts", "utf8"), /"id, activity_date, activity_type, half_day, rep_hr_id, note"/, "the half day is read");
   assert.ok(!/Z[A-Z]-\d{4}/.test(question.prompt + question.days[0].notes.join(" ")), "names, never HR IDs");
 
   assert.deepEqual(parseDayQuestionAnswer({ dates: ["2026-12-03", "bad"], hrId: RSM, kind: "named_in_note", ticked: ["2026-12-03", "2026-12-30"] }), {
