@@ -13,6 +13,7 @@
 import type { SourceOfSalesUploadBatch } from "@/lib/sales/monthly-distributor-import";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 import { resolveSemesterKey, semesterPeriods } from "@/lib/incentives/semester";
+import { countDistributorCompanies, groupDistributorFiles } from "@/lib/sales/distributor-company";
 import { canonicalDistributorKey, DIRECT_CHANNEL_CODE, DIRECT_CHANNEL_LABEL } from "@/lib/sales/direct-channel";
 import { periodShortLabel, shiftPeriod } from "@/lib/sales/periods";
 import { buildSosCoverageReport } from "@/lib/sales/sos-coverage";
@@ -29,8 +30,11 @@ export type ChecklistBatch = Pick<
  */
 export type ChecklistMark = "in" | "waiting" | "later" | "none";
 export type ChecklistCell = { mark: ChecklistMark; period: string; title: string };
-export type ChecklistRow = { cells: ChecklistCell[]; key: string; name: string };
+/** `file` is set on a company's other files, which stand under its main one: "Branch file" under EGD. */
+export type ChecklistRow = { cells: ChecklistCell[]; file: string | null; key: string; name: string };
 export type MonthlyUploadChecklist = {
+  /** The distributors that file `month`: a company once whatever files it sends, and never Direct or Office. */
+  distributors: number;
   /** Sheets in for `month`, and the sheets it expects (one that came unexpectedly counts in both). */
   done: number;
   expected: number;
@@ -127,14 +131,32 @@ export function buildMonthlyUploadChecklist(input: {
     return { mark: "none", period, title: `${label}: nothing expected` };
   };
 
-  const rows = [...names]
+  const listed = [...names]
     .filter(([key]) => key)
     .map(([key, name]) => ({ cells: periods.map((period) => cellFor(key, period)), key, name }))
     .filter((row) => row.cells.some((cell) => cell.mark !== "none"))
     .sort((left, right) => left.name.localeCompare(right.name, "en", { sensitivity: "base" }));
+  const rows = groupDistributorFiles(listed, (row) => row.key).map(({ entry, file }) => ({ ...entry, file }));
 
   const collected = periods.indexOf(month);
   const latest = rows.map((row) => row.cells[collected].mark);
   const done = latest.filter((mark) => mark === "in").length;
-  return { done, expected: done + latest.filter((mark) => mark === "waiting").length, month, periods, rows };
+  return {
+    distributors: countDistributorCompanies(rows.filter((_, at) => latest[at] !== "none").map((row) => row.key)),
+    done,
+    expected: done + latest.filter((mark) => mark === "waiting").length,
+    month,
+    periods,
+    rows,
+  };
+}
+
+/** Where the checklist breaks into its two columns: the middle, moved so that no company is cut in two. */
+export function checklistColumnBreak(rows: readonly Pick<ChecklistRow, "file">[]): number {
+  const middle = Math.ceil(rows.length / 2);
+  for (let step = 0; step < rows.length; step += 1) {
+    if (middle + step >= rows.length || !rows[middle + step].file) return Math.min(middle + step, rows.length);
+    if (middle - step > 0 && !rows[middle - step].file) return middle - step;
+  }
+  return rows.length;
 }
