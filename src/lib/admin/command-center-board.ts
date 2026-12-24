@@ -68,6 +68,21 @@ const words = (...parts: Array<string | null | undefined>) => parts.map((part) =
 
 const emptyGroup = (): SeatGroup => ({ filled: 0, due: 0, open: 0 });
 
+type LineRegions = PublishedClosingSales["regionsByLine"][number];
+
+/**
+ * One line's regions as the page shows them: the best share of the target first, then the regions where the line has
+ * no target, with a null rate. None is left out (owner, 24 Dec 2026, of Pedia's Cairo and Upper Egypt: "there are
+ * missing regions"). The Others bucket is nobody's region, so it comes apart.
+ */
+export function regionsOfLine(line: LineRegions) {
+  const regions = line.regions
+    .filter((region) => !region.others)
+    .map((region) => ({ ...region, rate: region.target > 0 ? Math.max(0, region.value / region.target) : null }))
+    .sort((left, right) => (right.rate ?? -1) - (left.rate ?? -1) || right.value - left.value);
+  return { outside: line.regions.filter((region) => region.others && region.value !== 0), regions };
+}
+
 export const seatGroupTotal = (group: SeatGroup) => group.filled + group.due + group.open;
 
 /**

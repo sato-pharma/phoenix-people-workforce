@@ -5,6 +5,7 @@ import {
   buildSeatBoard,
   monthName,
   placesToGo,
+  regionsOfLine,
   seatGroupTotal,
   summarizeProbationDue,
   visitedByManager,
@@ -153,6 +154,23 @@ function places() {
   }
 }
 
+/** His word on 24 Dec 2026, of Pedia: "there are missing regions, the Upper Egypt and the Cairo". */
+function regions() {
+  const region = (name: string, value: number, target: number, others = false) => ({ name, others, target, value });
+  const pedia = regionsOfLine({
+    name: "Pedia",
+    regions: [region("Upper Egypt 1", 170, 0), region("Delta (1)", 60, 120), region("Cairo", 65, 0), region("Giza", 90, 100), region("Others", 46, 0, true)],
+    target: 220,
+    value: 431,
+  });
+  assert.deepEqual(
+    pedia.regions.map((row) => [row.name, row.rate]),
+    [["Giza", 0.9], ["Delta (1)", 0.5], ["Upper Egypt 1", null], ["Cairo", null]],
+    "a region without a target is shown after the others, with no percentage, and never left out",
+  );
+  assert.deepEqual(pedia.outside.map((row) => row.name), ["Others"], "the Others bucket is no region, so it stands apart");
+}
+
 function page() {
   const source = stripComments(readFileSync("src/components/admin/system-admin-overview.tsx", "utf8"));
   const order = ["<PhoenixIdentityStrip", "<WaitingBand", "<CompanyAsPhoenix", "<ClosingSection", "<MoneySection", "<CommandCenterLater ", "<PlacesToGo"];
@@ -172,5 +190,6 @@ export function runAdminCommandCenterBoardTests() {
   probation();
   visited();
   places();
+  regions();
   page();
 }

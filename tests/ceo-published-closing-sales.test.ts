@@ -180,9 +180,9 @@ function testRegionsStayInsideTheirLine() {
   assert.ok(result);
   assert.deepEqual(result.regionsByLine, [
     { name: "CNS", target: 1400, value: 950, regions: [
-      { name: "Upper Egypt", target: 1000, value: 700 }, { name: "Delta (1)", target: 400, value: 200 }, { name: "Others", target: 0, value: 50 }] },
-    { name: "Pedia", target: 120, value: 230, regions: [{ name: "Upper Egypt 1", target: 0, value: 170 }, { name: "Delta (1)", target: 120, value: 60 }] },
-    { name: "Anti Infective", target: 230, value: 130, regions: [{ name: "Upper Egypt 1", target: 230, value: 130 }] },
+      { name: "Upper Egypt", others: false, target: 1000, value: 700 }, { name: "Delta (1)", others: false, target: 400, value: 200 }, { name: "Others", others: true, target: 0, value: 50 }] },
+    { name: "Pedia", target: 120, value: 230, regions: [{ name: "Upper Egypt 1", others: false, target: 0, value: 170 }, { name: "Delta (1)", others: false, target: 120, value: 60 }] },
+    { name: "Anti Infective", target: 230, value: 130, regions: [{ name: "Upper Egypt 1", others: false, target: 230, value: 130 }] },
   ], "130 of 230 is Anti Infective's Upper Egypt 1; Pedia's 170 without a target stays on Pedia");
   for (const line of result.regionsByLine) {
     assert.equal(line.regions.reduce((sum, region) => sum + region.value, 0), line.value, `${line.name}'s regions add up to the line`);

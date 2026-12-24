@@ -625,7 +625,7 @@
 .regionLines ol {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 }
 
 .regionLines ol::before {
@@ -670,16 +670,21 @@
   display: none;
 }
 
-.untargeted {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 22px;
+/* No target, so there is no 100% to fill: the feather is only drawn. */
+.noTarget {
+  fill: none;
+  stroke: #b39d80;
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3.5;
+}
+
+.others {
   margin-top: 16px;
   color: var(--soft);
   font-size: 13.5px;
 }
 
-.untargeted b {
+.others b {
   color: var(--ink);
   font-weight: 600;
 }

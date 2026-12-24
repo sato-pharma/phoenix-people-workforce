@@ -58,7 +58,7 @@
 import type { AccessContext } from "@/lib/auth/permissions";
 import type { EmployeeDirectoryRow, SalesRecordInput } from "@/lib/sales/types";
 import { isClosingPeriodComplete } from "@/lib/sales/closing-period-gate";
-import { loadOperationalRegionResolver } from "@/lib/sales/closing-organogram-regions";
+import { loadOperationalRegionResolver, OTHERS_REGION_CODE } from "@/lib/sales/closing-organogram-regions";
 import { getEmployeeDirectoryRows, type EmployeeDirectoryRow as DirectoryPerson } from "@/lib/employees/employee-directory";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { hasDsmRole, hasLineMatch, hasNsmRole } from "@/lib/sales/employees";
@@ -116,8 +116,11 @@ export type PublishedClosingSales = {
     name: string;
     value: number;
     target: number;
-    /** `sato` is the part of value that is Sato's own products; left out when the product master was not read. */
-    regions: Array<{ name: string; value: number; target: number; sato?: number }>;
+    /**
+     * `sato` is the part of value that is Sato's own products; left out when the product master was not read.
+     * `others` marks the line's Others bucket, which is no region of anybody's.
+     */
+    regions: Array<{ name: string; value: number; target: number; others: boolean; sato?: number }>;
   }>;
   /**
    * Sato's own products and the outsource ones, apart (owner, 24 Dec 2026). The sides add up to
@@ -401,7 +404,7 @@ export function aggregatePublishedClosingSales(input: {
   const regionSums = new Map<string, number>();
   const lineTargets = new Map<string, number>();
   const regionTargets = new Map<string, number>();
-  const lineRegions = new Map<string, Map<string, { value: number; target: number; sato: number }>>();
+  const lineRegions = new Map<string, Map<string, { value: number; target: number; sato: number; others: boolean }>>();
   for (const row of headline) {
     total += row.actualValue;
     const line = lineName(row.lineCode);
@@ -411,8 +414,8 @@ export function aggregatePublishedClosingSales(input: {
     regionSums.set(region, (regionSums.get(region) ?? 0) + row.actualValue);
     lineTargets.set(line, (lineTargets.get(line) ?? 0) + (row.targetValue ?? 0));
     regionTargets.set(region, (regionTargets.get(region) ?? 0) + (row.targetValue ?? 0));
-    const own = lineRegions.get(line) ?? new Map<string, { value: number; target: number; sato: number }>();
-    const cell = own.get(region) ?? { sato: 0, target: 0, value: 0 };
+    const own = lineRegions.get(line) ?? new Map<string, { value: number; target: number; sato: number; others: boolean }>();
+    const cell = own.get(region) ?? { others: code.toUpperCase() === OTHERS_REGION_CODE, sato: 0, target: 0, value: 0 };
     cell.value += row.actualValue;
     cell.target += row.targetValue ?? 0;
     if (input.products?.get(row.productCode.trim().toUpperCase())?.owner === "sato") cell.sato += row.actualValue;
@@ -472,6 +475,7 @@ export function aggregatePublishedClosingSales(input: {
           name,
           value: toPiastre(cell.value),
           target: toPiastre(cell.target),
+          others: cell.others,
           ...(input.products ? { sato: toPiastre(cell.sato) } : {}),
         }))
         .sort((left, right) => right.value - left.value || left.name.localeCompare(right.name)),
