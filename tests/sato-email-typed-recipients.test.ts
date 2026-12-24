@@ -29,8 +29,8 @@ export function runSatoEmailTypedRecipientsTests() {
     "commas, semicolons, new lines and spaces all separate; case is folded and a repeat is kept once",
   );
   assert.deepEqual(
-    parseTypedEmailAddresses("Omar Gawish <omar@satopharma.com>; Nour Adel <nour@clinic.com>"),
-    { invalid: [], valid: ["omar@satopharma.com", "nour@clinic.com"] },
+    parseTypedEmailAddresses("Omayma Gaweesh <omayma@satopharma.com>; Nour Adel <nour@clinic.com>"),
+    { invalid: [], valid: ["omayma@satopharma.com", "nour@clinic.com"] },
     "an Outlook paste keeps the address inside the angle brackets, not the name in front of it",
   );
   assert.deepEqual(parseTypedEmailAddresses("mailto:hr@satopharma.com").valid, ["hr@satopharma.com"]);
@@ -44,19 +44,19 @@ export function runSatoEmailTypedRecipientsTests() {
   );
   assert.equal(isTypedEmailAddress("phx-6f6d6172@auth.phoenix.local"), false, "the login-key identity address is never a mailbox");
 
-  assert.equal(isOutsideCompanyAddress("omar@satopharma.com"), false);
-  assert.equal(isOutsideCompanyAddress("omar@eg.satopharma.com"), false);
-  assert.equal(isOutsideCompanyAddress("omar@satopharma.com.evil.org"), true, "a look-alike domain is outside");
+  assert.equal(isOutsideCompanyAddress("omayma@satopharma.com"), false);
+  assert.equal(isOutsideCompanyAddress("omayma@eg.satopharma.com"), false);
+  assert.equal(isOutsideCompanyAddress("omayma@satopharma.com.evil.org"), true, "a look-alike domain is outside");
 
   // --- 2. The shared draft reader ----------------------------------------------------------------
   const base = { bodyHtml: "<p>Hello</p>", clientRequestId: "sato-typed-1", subject: "Notice" };
 
-  const typedOnly = parseSatoEmailDraft({ ...base, emails: ["Omar@SatoPharma.com", "omar@satopharma.com", "b@clinic.com"] });
+  const typedOnly = parseSatoEmailDraft({ ...base, emails: ["Omayma@SatoPharma.com", "omayma@satopharma.com", "b@clinic.com"] });
   assert.ok("draft" in typedOnly, "a draft addressed only to typed addresses is a real draft");
-  assert.deepEqual(typedOnly.draft.emails, ["omar@satopharma.com", "b@clinic.com"]);
+  assert.deepEqual(typedOnly.draft.emails, ["omayma@satopharma.com", "b@clinic.com"]);
 
-  const wrong = parseSatoEmailDraft({ ...base, emails: ["b@clinic.com", "omar at sato"] });
-  assert.ok("message" in wrong && wrong.message.includes("omar at sato"), "a bad address refuses the draft and names itself");
+  const wrong = parseSatoEmailDraft({ ...base, emails: ["b@clinic.com", "omayma at sato"] });
+  assert.ok("message" in wrong && wrong.message.includes("omayma at sato"), "a bad address refuses the draft and names itself");
 
   const nobody = parseSatoEmailDraft(base);
   assert.ok("message" in nobody && /email address/.test(nobody.message), "nobody chosen at all is still refused");
@@ -74,9 +74,9 @@ export function runSatoEmailTypedRecipientsTests() {
   process.env.PHOENIX_HR_EMAIL_ALLOWED_DOMAINS = "satopharma.com";
   try {
     assert.deepEqual(satoTypedAddressPolicy([], null), { outside: [], problem: null });
-    assert.deepEqual(satoTypedAddressPolicy(["omar@satopharma.com"], null), { outside: [], problem: null });
+    assert.deepEqual(satoTypedAddressPolicy(["omayma@satopharma.com"], null), { outside: [], problem: null });
 
-    const unexplained = satoTypedAddressPolicy(["omar@satopharma.com", "nour@clinic.com"], null);
+    const unexplained = satoTypedAddressPolicy(["omayma@satopharma.com", "nour@clinic.com"], null);
     assert.deepEqual(unexplained.outside, ["nour@clinic.com"]);
     assert.ok(unexplained.problem?.includes("nour@clinic.com"), "the refusal names the outside address");
 

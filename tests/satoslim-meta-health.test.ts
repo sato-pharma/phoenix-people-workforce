@@ -796,7 +796,7 @@ function theWiringHolds() {
   assert.match(job, /minutes: \[57\]/);
   assert.ok(source("src/lib/observability/job-schedule.ts").includes('{ slug: "phoenix-satoslim-meta-health", kind: "cron", schedule: "57 0-8,10-23 * * *", graceSeconds: 3 * HOUR }'));
 
-  // 🔒 The section is the Super Admin's alone (owner, 8 Dec 2026: Ahmed Amin and the Finance Manager "don't need it;
+  // 🔒 The section is the Super Admin's alone (owner, 8 Dec 2026: OF-0001 and the Finance Manager "don't need it;
   // Super Admin only"): it is not drawn for the dashboard's other seats, and its read never runs for them.
   const dashboard = source("src/components/admin/satoslim/satoslim-dashboard.tsx");
   const whole = dashboard.slice(dashboard.indexOf("export async function SatoslimDashboard("));

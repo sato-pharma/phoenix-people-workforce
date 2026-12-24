@@ -66,14 +66,14 @@ export function runPayrollHoldReasonTests() {
   let message = "";
   try {
     assertHoldReasonsPresent([
-      { hrId: "B-144", fullName: "Ahmed Fathy", onHold: true, reason: null },
+      { hrId: "B-144", fullName: "Abdelnaser Farag", onHold: true, reason: null },
       { hrId: "B-23", fullName: "Mona Salah", onHold: true, reason: "" },
       { hrId: "B-3", fullName: "Sara Samir", onHold: true, reason: "owner ruling 2026-08-28" },
     ]);
   } catch (error) {
     message = error instanceof Error ? error.message : String(error);
   }
-  assert.match(message, /B-144 \(Ahmed Fathy\)/, "the first offender is named with their real name");
+  assert.match(message, /B-144 \(Abdelnaser Farag\)/, "the first offender is named with their real name");
   assert.match(message, /B-23 \(Mona Salah\)/, "the SECOND offender is named too — not just the first");
   assert.equal(
     message.includes("B-3"),

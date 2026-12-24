@@ -512,7 +512,7 @@ export async function runSystemAuditVisitLifecycleTests() {
   // ── A COUNTED iReports360 copy is served as the old-CRM row it was made from, never under its own id ──
   // The door's Phoenix arm keeps `imported_from_ireports360_at is null` only, and its vendor arm marks the
   // one old row each counted copy was converted from `counts_in_kpi` (20261107044059 section 8). Expecting
-  // the copy at S2 read Nahla Youssef's four counted copies of 1–2 Nov 2026 as lost visits and a call-rate
+  // the copy at S2 read B-108's four counted copies of 1–2 Nov 2026 as lost visits and a call-rate
   // shortfall, and made those days Phoenix entry days, so the old row beside them read as R12.
   {
     const copyDay = "2026-11-15";

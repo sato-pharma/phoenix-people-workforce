@@ -244,7 +244,7 @@ export async function runDirectOrderCollectionTests() {
   );
 
   // ── "Add a payment" (owner, 19 Nov 2026: "understand what he wants and tailor it in the system") ──
-  // Ahmed El Maraghy was adding instalments up by hand (25,000 → 74,246 → 109,246 on one order). The add mode
+  // B-185 was adding instalments up by hand (25,000 → 74,246 → 109,246 on one order). The add mode
   // takes ONE payment and adds it to the total the screen showed; correcting a typo stays the other mode.
   assert.deepEqual(
     resolveAddedDirectOrderPayment({ alreadyPaid: 74246, addAmount: 35000, salesValue: 120000 }),

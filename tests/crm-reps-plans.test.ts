@@ -159,7 +159,7 @@ export function runCrmRepsPlansTests() {
   // the shape the whole page exists to expose: a rep who looks perfect and can prove 40%.
   const showcase = toRepsPlansRow(
     rep(
-      "Mohamed Khaled",
+      "Merna Kareem",
       10,
       { verified: 20 },
       { verified: 40, unverified: 10, campaign: 50 },
@@ -792,21 +792,21 @@ export function runCrmRepsPlansTests() {
 
   // ── the rep's NAME: the directory names the person, the CRM names the territory ────────────
   // Measured on the live August board before this fix: 84 of 87 rendered labels were CRM login
-  // handles — "Adel.Srour ( Down-town / C )" — which is the standing rule against raw codes broken
+  // handles — "CN-0006 ( Down-town / C )" — which is the standing rule against raw codes broken
   // on every row of the page. #2480 settled the rule on Doctor Coverage; these pin it here.
   //
   // The map is keyed LOWER-cased and the fixtures deliberately carry UPPER-cased hr ids, because
   // the ids arrive from the CRM mirror in mixed case and a case-sensitive lookup silently names
   // nobody while looking like it worked.
   const directory = new Map([
-    ["hr-1", "Adel Mahmoud Srour"],
+    ["hr-1", "Abdelazim Mahmoud Saiid"],
     ["hr-3", "Mervat Fouad"],
   ]);
 
   assert.equal(
-    toRepsPlansRow(rep("Adel.Srour ( Down-town / C )", 20, {}, {}, { agentHrId: "HR-1", agentCrmId: 11 }), null, directory)
+    toRepsPlansRow(rep("Abdelazim.Saiid ( Down-town / C )", 20, {}, {}, { agentHrId: "HR-1", agentCrmId: 11 }), null, directory)
       .repName,
-    "Adel Mahmoud Srour ( Down-town / C )",
+    "Abdelazim Mahmoud Saiid ( Down-town / C )",
     "the person comes from the directory, the territory from the CRM — and the hr id matched across case",
   );
   assert.equal(
@@ -820,13 +820,13 @@ export function runCrmRepsPlansTests() {
     "no directory row keeps the CRM name whole — a name is not the place to start throwing",
   );
   assert.equal(
-    toRepsPlansRow(rep("Mina.Farouk", 20, {}, {}, { agentCrmId: 44 }), null, directory).repName,
-    "Mina.Farouk",
+    toRepsPlansRow(rep("Mubark.Farhat", 20, {}, {}, { agentCrmId: 44 }), null, directory).repName,
+    "Mubark.Farhat",
     "an agent with no hr id has nothing to look up",
   );
   assert.equal(
     toRepsPlansRow(rep("( Behira 2 / C )", 20, {}, {}, { agentHrId: "HR-1" }), null, directory).repName,
-    "Adel Mahmoud Srour ( Behira 2 / C )",
+    "Abdelazim Mahmoud Saiid ( Behira 2 / C )",
     "the pathological row — a CRM name that is a territory and NOTHING else — gets a person",
   );
   assert.equal(
@@ -850,27 +850,27 @@ export function runCrmRepsPlansTests() {
   // belongs — every row keeps its login handle and nothing anywhere reports a failure.
   const namedBoard = buildRepsPlansBoard(
     report(20, [
-      rep("Adel.Srour ( Down-town / C )", 20, {}, {}, { agentCrmId: 11, agentHrId: "HR-1" }),
+      rep("Abdelazim.Saiid ( Down-town / C )", 20, {}, {}, { agentCrmId: 11, agentHrId: "HR-1" }),
       rep("Mervat.Fouad", 20, {}, {}, { agentCrmId: 12, agentHrId: "hr-3" }),
     ]),
     { isCurrentMonth: false, month: "2026-08", repNameByHrId: directory },
   );
   assert.deepEqual(
     namedBoard.reps.map((row) => row.repName),
-    ["Adel Mahmoud Srour ( Down-town / C )", "Mervat Fouad"],
+    ["Abdelazim Mahmoud Saiid ( Down-town / C )", "Mervat Fouad"],
     "every row is named, not only the first",
   );
   assert.deepEqual(
     namedBoard.repOptions.map((option) => option.repName),
-    ["Adel Mahmoud Srour ( Down-town / C )", "Mervat Fouad"],
+    ["Abdelazim Mahmoud Saiid ( Down-town / C )", "Mervat Fouad"],
     "the rep picker carries the same real names",
   );
   assert.equal(
-    buildRepsPlansBoard(report(20, [rep("Adel.Srour ( Down-town / C )", 20, {}, {}, { agentHrId: "HR-1" })]), {
+    buildRepsPlansBoard(report(20, [rep("Abdelazim.Saiid ( Down-town / C )", 20, {}, {}, { agentHrId: "HR-1" })]), {
       isCurrentMonth: false,
       month: "2026-08",
     }).reps[0]?.repName,
-    "Adel.Srour ( Down-town / C )",
+    "Abdelazim.Saiid ( Down-town / C )",
     "a failed directory read falls back to the CRM handle rather than taking the board down",
   );
 

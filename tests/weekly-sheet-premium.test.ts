@@ -57,7 +57,7 @@ import { stripComments } from "./support/comment-strip.ts";
  *
  * One week, worked by hand — Saturday 31 October to Wednesday 4 November 2026:
  *
- *   Delta (1) · Sahar El Gallad
+ *   Delta (1) · PD-0028
  *     - Ahmed Ali, Shubra: 5 working days; PM 52 of 50, AM 10 of 10; 12 pharmacies. Three accounts:
  *       El Salam (3 · 3 · 3, met), Dar El Fouad (3 · 1 · 0, short), El Nour (no doctor written).
  *     - Mona Saleh, Banha: 4 working days, 1 on leave; PM 30 of 40, AM 9 of 8; 5 pharmacies, 2 visits waiting.
@@ -114,7 +114,7 @@ function sampleSheet(cairoToday = "2026-11-08"): WeeklySheet {
     districts: [
       {
         districtName: "Delta (1) District 2",
-        managerName: "Sahar El Gallad",
+        managerName: "Shawky El Gawish",
         regionName: "Delta (1)",
         reps: [
           rep("R1", "Ahmed Ali", "Shubra", { accounts: [EL_SALAM, DAR_EL_FOUAD, EL_NOUR], am: 10, pharmacies: 12, pm: 52 }),
@@ -290,7 +290,7 @@ function theRepsToLookAt() {
   assert.ok(!items.some((item) => item.rep.vacant), "a vacant seat is never a rep to look at");
   assert.ok(!items.some((item) => item.rep.person === "Karim Fawzy"), "a week of leave is never below a target");
   assert.deepEqual(weeklySheetAttentionCounts(items), { am_below: 1, no_doctors: 1, pm_below: 1, waiting: 1 });
-  assert.equal(items[0].district.managerName, "Sahar El Gallad", "each rep keeps the district it sits in");
+  assert.equal(items[0].district.managerName, "Shawky El Gawish", "each rep keeps the district it sits in");
 
   // While the week runs nobody is below a target: only the waiting visits and the unnamed doctors list a rep.
   const running = weeklySheetAttention(sampleSheet("2026-11-02"));
@@ -330,7 +330,7 @@ function theFilter() {
   assert.deepEqual(weeklySheetShowCounts(sheet), { all: 5, below: 2, met: 1 });
   const below = filterWeeklySheetDistricts(sheet, "below");
   assert.deepEqual(below.map((district) => [district.managerName, district.reps.map((entry) => entry.person), district.vacantSeats]), [
-    ["Sahar El Gallad", ["Mona Saleh"], 0],
+    ["Shawky El Gawish", ["Mona Saleh"], 0],
     ["Mostafa Kamel", ["Sara Nabil"], 0],
   ]);
   assert.deepEqual(filterWeeklySheetDistricts(sheet, "met").map((district) => district.reps.map((entry) => entry.person)), [["Ahmed Ali"]], "a district left empty goes");
@@ -379,7 +379,7 @@ async function theWorkbook() {
   assert.ok(cover.includes("5 · 3 measured · 1 vacant seat · 1 rep with no working day, counted in no grade"));
 
   const districts = rows("Districts");
-  assert.ok(districts.some((row) => row.includes("Sahar El Gallad") && row.includes("82") && row.includes("90") && row.includes("1 of 2")), "the district's own figures");
+  assert.ok(districts.some((row) => row.includes("Shawky El Gawish") && row.includes("82") && row.includes("90") && row.includes("1 of 2")), "the district's own figures");
   assert.ok(districts.some((row) => row.includes("Team") && row.includes("132") && row.includes("140")), "a team row adding the districts up");
 
   const reps = rows("Reps");
@@ -399,7 +399,7 @@ async function theWorkbook() {
 
   const look = rows("To look at");
   assert.ok(look.some((row) => row.includes("Mona Saleh") && row.includes("PM 30 of 40 · 10 short · 2 visits waiting for validation")));
-  assert.equal(look.filter((row) => row.includes("Sahar El Gallad") || row.includes("Mostafa Kamel")).length, 3, "the three reps to look at, once each");
+  assert.equal(look.filter((row) => row.includes("Shawky El Gawish") || row.includes("Mostafa Kamel")).length, 3, "the three reps to look at, once each");
 
   // The file holds every seat once, whatever the screen's filter.
   assert.equal(reps.filter((row) => ["Ahmed Ali", "Mona Saleh", "Tanta", "Karim Fawzy", "Sara Nabil"].some((name) => row.includes(name))).length, 5);

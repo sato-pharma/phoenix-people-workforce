@@ -288,7 +288,7 @@ export async function runPhoenixCrmLocationIntegrityTests(): Promise<void> {
   // 2026-10-03 they accused a working rep three times over. These cases are the gate.
 
   {
-    // The production shape, to the digit: Yasmeen Samy's morning — 11 fixes, 4 customers, zero
+    // The production shape, to the digit: B-130's morning — 11 fixes, 4 customers, zero
     // spread, every reading exactly 2000 m, and the phone confessing nothing because there was
     // nothing to confess. Those rows carried `coordinate_replay`, which is STRONG.
     const COARSE_TILE = { lat: 30.4684684684685, lon: 31.1899555209043 };
@@ -668,7 +668,7 @@ export async function runPhoenixCrmLocationIntegrityTests(): Promise<void> {
     assert.ok(inside.metres !== null && inside.metres > 0, "the distance is still measured and returned");
 
     // 🔴 THE ACCURACY GUARD, AND IT IS NOT DECORATION. It removes exactly the two readings that
-    // explain themselves: Yasmeen Samy's two 3 Oct visits reported about 2,000 m of their own
+    // explain themselves: B-130's two 3 Oct visits reported about 2,000 m of their own
     // margin (precise location switched off), so the gap to the photograph was never measured at
     // all. 48 cases become 46 by measurement, never by judgement.
     const coarseVisit = judgeVisitAgainstPhotograph({ visit: { ...faraway, accuracyMeters: 3000 }, photograph: atTheDoor, farMeters: 300 });

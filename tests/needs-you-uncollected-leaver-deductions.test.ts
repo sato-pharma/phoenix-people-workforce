@@ -20,9 +20,9 @@ export function runNeedsYouUncollectedLeaverDeductionsTests() {
 
   const leavers = [
     // A — departed, inside the window, an uncollected CRM (Aug) and an uncollected "other" (Sep).
-    { hrId: "B-58", compact: "b58", name: "Ahmed Hemdan", lastWorkingDate: "2026-09-30", employmentStatus: "resigned" },
+    { hrId: "B-58", compact: "b58", name: "Abdelnaser Hossam", lastWorkingDate: "2026-09-30", employmentStatus: "resigned" },
     // B — departed, inside the window, but its one approved month WAS collected.
-    { hrId: "B-15", compact: "b15", name: "Aml Mohamed", lastWorkingDate: "2026-09-17", employmentStatus: "resigned" },
+    { hrId: "B-15", compact: "b15", name: "Aly Merna", lastWorkingDate: "2026-09-17", employmentStatus: "resigned" },
     // C — the CLOSED August cohort (before the floor): never surfaced, however uncollected.
     { hrId: "B-900", compact: "b900", name: "August Leaver", lastWorkingDate: "2026-08-15", employmentStatus: "terminated" },
     // D — departed but still ACTIVE status handling: an active employee is never a leaver here.
@@ -46,7 +46,7 @@ export function runNeedsYouUncollectedLeaverDeductionsTests() {
   assert.equal(result.length, 1, "only the departed, in-window leaver with an uncollected deduction is surfaced");
   const [row] = result;
   assert.equal(row.hrId, "B-58");
-  assert.equal(row.name, "Ahmed Hemdan");
+  assert.equal(row.name, "Abdelnaser Hossam");
   assert.deepEqual(row.months, ["2026-08", "2026-09"], "both uncollected months are aggregated, oldest first");
   assert.deepEqual(row.categories, ["crm", "other"], "its distinct categories are carried for the note");
 

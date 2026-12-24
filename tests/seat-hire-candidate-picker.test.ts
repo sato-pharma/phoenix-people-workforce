@@ -21,14 +21,14 @@ export async function runSeatHireCandidatePickerTests() {
   const applications = [
     {
       applicationCode: "APP-001",
-      candidate: { fullName: "Mona Adel" },
+      candidate: { fullName: "Mona Abdelazim" },
       id: "app-1",
       requisition: { areaId: 1096, jobTitle: "Medical Representative", lineId: 3, positionId: 11 },
       stage: "offer_accepted",
     },
     {
       applicationCode: "APP-002",
-      candidate: { fullName: "Adel Srour" },
+      candidate: { fullName: "Abdelazim Saiid" },
       id: "app-2",
       // A different area on the same line — still offered, just not marked.
       requisition: { areaId: 1097, jobTitle: "Medical Representative", lineId: 3, positionId: 11 },
@@ -72,7 +72,7 @@ export async function runSeatHireCandidatePickerTests() {
     false,
     "a neighbouring area is NOT marked — and must still be offered, or the pick is useless there",
   );
-  assert.equal(offered[0]?.candidateName, "Mona Adel");
+  assert.equal(offered[0]?.candidateName, "Mona Abdelazim");
   assert.equal(offered[0]?.jobTitle, "Medical Representative");
 
   // Each exclusion on its own, so a future change cannot quietly drop one of the three.

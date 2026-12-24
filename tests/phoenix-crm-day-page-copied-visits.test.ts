@@ -11,7 +11,7 @@ import { stripComments } from "./support/comment-strip.ts";
 // ──────────────────────────────────────────────────────────────────────────────────────────────────
 // THE DAY PAGE: PHARMACIES AND COPIED VISITS (owner, 2026-11-01).
 //
-// Read on screen on production that morning: Yassin Khalifa's 30 April held 15 pharmacy visits and read
+// Read on screen on production that morning: B-132's 30 April held 15 pharmacy visits and read
 // Pharmacies 0, "15 visits saved, waiting for their customers to be validated", although a pharmacy needs
 // no validation. Copied visits to customers in the Archive read the same sentence, and nobody validates a
 // customer in the Archive. And every copied visit printed a time read from a midnight nobody saw.

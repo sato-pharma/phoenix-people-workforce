@@ -46,13 +46,13 @@ export async function runMilestoneEnhancementsTests() {
   const root = process.cwd();
 
   const baseInput: MilestoneCardInput = {
-    displayName: "Omar Gawish",
+    displayName: "Omayma Gaweesh",
     roleLine: "HR Section Head · Head Office · Cairo",
     employeeId: "B-10",
     hireDate: { year: 2025, month: 5, day: 2 },
     spec: { count: 1, unit: "year" },
     on: { year: 2026, month: 5, day: 2 },
-    citation: "On 2 May 2026, Omar Gawish completes a first year at Sato Pharma.",
+    citation: "On 2 May 2026, Omayma Gaweesh completes a first year at Sato Pharma.",
     photoDataUri: null,
     initials: "OG",
   };
@@ -157,10 +157,10 @@ export async function runMilestoneEnhancementsTests() {
   assert.equal(birthdayTileNumeral(4), "04", "the tile numeral is the ordinal, two digits");
   assert.equal(birthdayTileUnit(), "birthday", "the tile word is BIRTHDAY, singular");
   assert.equal(birthdayEyebrow(1), "first birthday at Sato Pharma", "the eyebrow names the ordinal, not an age");
-  const citation = birthdayCitation({ firstName: "Omar", ordinal: 4, on: { year: 2027, month: 9, day: 5 } });
+  const citation = birthdayCitation({ firstName: "Omayma", ordinal: 4, on: { year: 2027, month: 9, day: 5 } });
   assert.ok(citation.includes("marks"), "a birthday is MARKED, never completed");
   assert.ok(citation.includes("marks a fourth birthday at Sato Pharma"), "it names which Sato birthday it is, with its article");
-  const birthdaySentence = (ordinal: number) => birthdayCitation({ firstName: "Omar", ordinal, on: { year: 2027, month: 9, day: 5 } });
+  const birthdaySentence = (ordinal: number) => birthdayCitation({ firstName: "Omayma", ordinal, on: { year: 2027, month: 9, day: 5 } });
   assert.ok(birthdaySentence(1).includes(" marks a first birthday "), "a first birthday, never 'marks first birthday'");
   assert.ok(birthdaySentence(8).includes(" marks an eighth birthday "), "an eighth birthday, never 'a eighth'");
   assert.ok(birthdaySentence(11).includes(" marks an eleventh birthday "), "an eleventh birthday, never 'a eleventh'");
@@ -323,7 +323,7 @@ export async function runMilestonePrintHistoryAndPagingTests() {
   assert.ok(MILESTONE_BATCH_MAX > 30, "the old 30-card cap was lifted");
 
   const resolve = (hrId: string | null): string | null =>
-    hrId && hrId.trim().toUpperCase() === "B-10" ? "Omar Gawish" : null;
+    hrId && hrId.trim().toUpperCase() === "B-10" ? "Omayma Gaweesh" : null;
 
   // ── A: a service print row shapes to names, a Cairo time, and the occasion label ───────────────
   const serviceRow: MilestonePrintHistoryRow = {
@@ -339,14 +339,14 @@ export async function runMilestonePrintHistoryAndPagingTests() {
     photo_source: "record",
     actor_hr_id: "b-10",
     actor_name: null,
-    actor_login_id: "omar",
+    actor_login_id: "omayma",
   };
   const service = buildMilestonePrintHistoryEntry(serviceRow, resolve);
   assert.equal(service.subjectName, "Sara Adel", "the printed name is who was congratulated");
   assert.equal(service.occasion, "Five years", "the occasion is worked from the stored spec");
   assert.equal(service.kind, "service", "a year spec is a service milestone");
   assert.equal(service.format, "PDF", "the format is upper-cased");
-  assert.equal(service.actorName, "Omar Gawish", "the actor HR id resolves to a name");
+  assert.equal(service.actorName, "Omayma Gaweesh", "the actor HR id resolves to a name");
   // en-GB short-month is 3 letters for every month but September, which ICU renders "Sept".
   assert.match(service.printedAt, /^\d{2} \w{3,4} 2026, \d{2}:\d{2}$/, "the print time is Cairo local, not raw UTC");
   assert.notEqual(service.printedAt, serviceRow.created_at, "the raw timestamptz is not shown");

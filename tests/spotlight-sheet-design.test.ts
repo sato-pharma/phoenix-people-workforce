@@ -148,7 +148,7 @@ export function runSpotlightSheetDesignTests() {
   assert.ok(!quarterHero.includes("Q3 2026 target"), "there is no such thing as a quarterly target here");
 
   // A one-month window is the case where naming the window IS naming the target.
-  const oneMonthRow = row({ title: "Ali Hassan", targetedPeriods: ["2026-07"], targetedMonths: 1 });
+  const oneMonthRow = row({ title: "Abdelhady Hoseiny", targetedPeriods: ["2026-07"], targetedMonths: 1 });
   const oneMonth = { ...result([oneMonthRow], "heroes"), periods: ["2026-07"], windowLabel: "July 2026" };
   assert.ok(
     spotlightDocumentHtml(oneMonth).includes("of the July 2026 target"),
@@ -160,7 +160,7 @@ export function runSpotlightSheetDesignTests() {
   // three fabricated monthly ones. Mar-Jun 2026 carry sales and no target on the three tracked
   // lines, so a subject targeted in one month of a quarter is the ordinary shape of this data.
   const partial = row({
-    title: "Ali Hassan",
+    title: "Abdelhady Hoseiny",
     actualValue: 3_000_000,   // every pound, across the whole quarter
     gradedValue: 2_000_000,   // the two-thirds of it earned in the month that carried a target
     targetValue: 2_000_000,
@@ -201,7 +201,7 @@ export function runSpotlightSheetDesignTests() {
   );
 
   // ── A subject with no target says so, rather than naming a denominator it does not have ─────
-  const noTarget = spotlightDocumentHtml(result([row({ title: "Ali Hassan", targetValue: null })], "heroes"));
+  const noTarget = spotlightDocumentHtml(result([row({ title: "Abdelhady Hoseiny", targetValue: null })], "heroes"));
   assert.ok(
     noTarget.includes("No target was set for this window, so there is no achievement to draw."),
     "an untargeted subject states it outright, in one full sentence",
@@ -227,14 +227,14 @@ export function runSpotlightSheetDesignTests() {
   // 174.2mm of glyph against the 174mm of page inside the margins, and .sheet clips at A4 without
   // an error — the same silent failure that once printed 18 names of 40. It is set smaller
   // instead; it is never shortened.
-  const vast = spotlightDocumentHtml(result([row({ title: "Ali Hassan", actualValue: 4_812_400, targetValue: 34_070 })], "heroes"));
+  const vast = spotlightDocumentHtml(result([row({ title: "Abdelhady Hoseiny", actualValue: 4_812_400, targetValue: 34_070 })], "heroes"));
   assert.ok(
     vast.includes('class="figure__pct figure__pct--vlong"'),
     "a seven-character achievement must step down, not be clipped by the sheet",
   );
-  const wide = spotlightDocumentHtml(result([row({ title: "Ali Hassan", actualValue: 4_812_400, targetValue: 340_600 })], "heroes"));
+  const wide = spotlightDocumentHtml(result([row({ title: "Abdelhady Hoseiny", actualValue: 4_812_400, targetValue: 340_600 })], "heroes"));
   assert.ok(wide.includes('class="figure__pct figure__pct--long"'), "and a six-character one takes the middle step");
-  const ordinary = spotlightDocumentHtml(result([row({ title: "Ali Hassan" })], "heroes"));
+  const ordinary = spotlightDocumentHtml(result([row({ title: "Abdelhady Hoseiny" })], "heroes"));
   assert.ok(ordinary.includes('class="figure__pct"'), "an ordinary achievement keeps the full size");
   assert.ok(
     !ordinary.includes('class="figure__pct figure__pct--'),
@@ -267,7 +267,7 @@ export function runSpotlightSheetDesignTests() {
     nameHtml("Mohamed Ahmed Abdel Rahman").includes('class="name name--long"'),
     "the name that started this steps down, so it stands whole on its rule",
   );
-  assert.ok(nameHtml("Heba Ali Shahin").includes('class="name"'), "and a short name is left alone");
+  assert.ok(nameHtml("Heba Abdelhady Shahin").includes('class="name"'), "and a short name is left alone");
 
   const nameRule = /\.name \{([^}]*)\}/.exec(ordinary)?.[1] ?? "";
   const nameSize = Number(/font-size:\s*([\d.]+)pt/.exec(nameRule)?.[1]);
@@ -335,7 +335,7 @@ export function runSpotlightSheetDesignTests() {
   // a seal under the gauge, a pale watermark over the figure's left shoulder — and all four put the
   // mark where the page was already saying something. The owner, 2026-09-12: "you will put in the
   // left corner the logo ... the Arabic one", striking the Source block in the same breath.
-  const heroHtml = spotlightDocumentHtml(result([row({ title: "Ali Hassan" })], "heroes"));
+  const heroHtml = spotlightDocumentHtml(result([row({ title: "Abdelhady Hoseiny" })], "heroes"));
   assert.ok(
     heroHtml.includes('<div class="foot__block foot__block--mark"><img alt="" src="data:image/png;base64,'),
     "the Arabic logotype is embedded as one base64 data URI — setContent has no base URL, so an "
@@ -484,9 +484,9 @@ export function runSpotlightSheetDesignTests() {
   assert.ok(long.includes("tr.miss td:first-child { border-left-color: var(--red); }"), "under target is keyed red");
 
   // ── Text from the database is escaped ──────────────────────────────────────────────────────
-  const injected = spotlightDocumentHtml(result([row({ title: "<b>Ali</b> & Co", territory: "Giza <5>" })]));
-  assert.ok(injected.includes("&lt;b&gt;Ali&lt;/b&gt; &amp; Co"), "a name is text, never markup");
-  assert.ok(!injected.includes("<b>Ali</b>"), "an unescaped tag from a name would restyle or break the sheet");
+  const injected = spotlightDocumentHtml(result([row({ title: "<b>Abdelhady</b> & Co", territory: "Giza <5>" })]));
+  assert.ok(injected.includes("&lt;b&gt;Abdelhady&lt;/b&gt; &amp; Co"), "a name is text, never markup");
+  assert.ok(!injected.includes("<b>Abdelhady</b>"), "an unescaped tag from a name would restyle or break the sheet");
 }
 
 // ── NO SALES VALUE (owner, 2026-11-04) ────────────────────────────────────────────────────────────

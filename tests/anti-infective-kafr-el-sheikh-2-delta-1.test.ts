@@ -15,7 +15,7 @@ import {
 } from "../src/lib/sales/store-sales-city-split.ts";
 
 /**
- * 🔒 KAFR EL-SHEIKH 2 COUNTS TO DINA FADEL THE MANAGER, NEVER TO RAGAA THE REP — owner, 2026-10-15:
+ * 🔒 KAFR EL-SHEIKH 2 COUNTS TO B-12 THE MANAGER, NEVER TO RAGAA THE REP — owner, 2026-10-15:
  *
  *   "doinot count kafr el sheikh 2 store splitting to ragaa the rep count it to din a fadel the
  *    manager only"
@@ -25,13 +25,13 @@ import {
  *   "i want this change to be starting from july 2026 counted to her"
  *
  * Kafr El-Sheikh is ONE city with two areas in the split map, so every wholesaler there divides
- * 50/50 between Kafr El-Sheikh 1 (D16) and Kafr El-Sheikh 2 (D17). D16 is Dina Fadel's
- * (SEAT-AIF-DM-D1) and her rep there is Ragaa Mosaad (B-107, SEAT-AIF-REP-D16). D17 sat in the
+ * 50/50 between Kafr El-Sheikh 1 (D16) and Kafr El-Sheikh 2 (D17). D16 is B-12's
+ * (SEAT-AIF-DM-D1) and her rep there is B-107 (SEAT-AIF-REP-D16). D17 sat in the
  * line's Others bucket under the SEAT-AIF-OTHERS pseudo-DM, so half her own city's wholesaler money
  * reached no manager at all.
  *
  * 🔴 THIS FILE EXISTS BECAUSE THE FIRST ANSWER WAS THE WRONG SHAPE. #5926 refused D17 a share of the
- * split, which put the WHOLE city on D16 — and therefore all of it on Ragaa's rep number, the exact
+ * split, which put the WHOLE city on D16 — and therefore all of it on B-107's rep number, the exact
  * opposite of the ruling. The fix is the ORGANOGRAM, not the split: D17 joins Delta (1) under
  * SEAT-AIF-DM-D1 with no rep seat and no target, so her district reads both halves while no rep is
  * credited with the second one. See
@@ -41,7 +41,7 @@ import {
  * 🔴 SO THE MONEY ASSERTION IS AN EQUALITY, AND IT IS THE POINT OF THE FILE: the Kafr El-Sheikh
  * split must stay 50/50 before and after the move. A future session that "tidies" the ruling back
  * into a split exclusion — any named-area set, any Others carve-out on this line — takes D17's half
- * and hands it to Ragaa, and that is what the shares below catch.
+ * and hands it to B-107, and that is what the shares below catch.
  *
  * 🔴 THE BOUNDARY IS 2026-07-01 AND THE OTHERS ROW IS DATED BACK TO 2026-01-01 ON PURPOSE. Region is
  * resolved as of the END of the month being closed, and `au.f_line_area_map_asof` prefers the row
@@ -63,7 +63,7 @@ const MOVE_DATE = "2026-07-01";
 const BEFORE = "2026-06-30";
 const AFTER = "2026-07-31";
 
-/** Ragaa's own area — the one that must not gain a pound of this. */
+/** B-107's own area — the one that must not gain a pound of this. */
 const RAGAAS_AREA = "D16";
 
 /**
@@ -81,7 +81,7 @@ const PRE_MOVE_FROM = "2026-01-01";
 const ORGANOGRAM: ReadonlyArray<readonly [area: string, region: string]> = [
   ["AB1", "AB"], ["AB2", "AB"], ["AB3", "AB"], ["AB4", "AB"], ["AB5", "AB"],
   ["CA1", "CA"], ["CA2", "CA"], ["CA3", "CA"], ["CA4", "CA"], ["CA6", "CA"],
-  // Delta (1) is Dina Fadel's: Menoufia 1-2, Gharbia 1-2 and Kafr El-Sheikh 1 — five, six from July.
+  // Delta (1) is B-12's: Menoufia 1-2, Gharbia 1-2 and Kafr El-Sheikh 1 — five, six from July.
   ["D12", "D1"], ["D13", "D1"], ["D14", "D1"], ["D15", "D1"],
   [RAGAAS_AREA, "D1"],
   ["D21", "D2"], ["D22", "D2"], ["D23", "D2"], ["D26", "D2"],
@@ -196,7 +196,7 @@ export function runAntiInfectiveKafrElSheikh2Delta1Tests() {
   assert.equal(
     july?.regionByArea.get(MOVER)?.regionCode,
     JOINS,
-    "July 2026 files Kafr El-Sheikh 2 under Delta (1) — Dina Fadel's district",
+    "July 2026 files Kafr El-Sheikh 2 under Delta (1) — Diaa Fikry's district",
   );
   assert.equal(
     july?.regionByArea.get(MOVER)?.regionName,
@@ -249,7 +249,7 @@ export function runAntiInfectiveKafrElSheikh2Delta1Tests() {
 
   // ── 🔒 THE MONEY: the split stays 50/50, before and after ─────────────────────────────────────
   // This is the assertion that fails if anyone answers the ruling with a split exclusion again, as
-  // #5926 did. An exclusion would leave ONE area in the plan and hand all 290 packs to Ragaa.
+  // #5926 did. An exclusion would leave ONE area in the plan and hand all 290 packs to B-107.
   assert.deepEqual(
     CITY_AREAS.get("Kafr El-Sheikh"),
     [RAGAAS_AREA, MOVER],
@@ -267,7 +267,7 @@ export function runAntiInfectiveKafrElSheikh2Delta1Tests() {
     assert.deepEqual(
       planShares(plan!, 290),
       [145, 145],
-      `${label}: 290 packs divide 145/145 — Ragaa's area keeps HALF, never the whole city`,
+      `${label}: 290 packs divide 145/145 — B-107's area keeps HALF, never the whole city`,
     );
   });
 
@@ -299,7 +299,7 @@ export function runAntiInfectiveKafrElSheikh2Delta1Tests() {
   assert.equal(
     OTHERS_EXCLUDED_LINES.has("anti infective"),
     false,
-    "Anti Infective must never join it: that is the #5926 shape, and it pays Ragaa the whole city",
+    "Anti Infective must never join it: that is the #5926 shape, and it pays B-107 the whole city",
   );
 
   // ── The boundary day, from both sides ─────────────────────────────────────────────────────────
@@ -335,7 +335,7 @@ export function runAntiInfectiveKafrElSheikh2Delta1Tests() {
     );
   });
 
-  // ── Ragaa's own area never moves ──────────────────────────────────────────────────────────────
+  // ── B-107's own area never moves ──────────────────────────────────────────────────────────────
   ([["June", june], ["July", july]] as const).forEach(([label, map]) => {
     assert.equal(
       map?.regionByArea.get(RAGAAS_AREA)?.regionCode,

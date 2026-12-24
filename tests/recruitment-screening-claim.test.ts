@@ -46,7 +46,7 @@ export function runRecruitmentScreeningClaimTests() {
   // Found reviewing this change, not writing it. markCandidateSeen has THREE call sites, and two
   // of them are manager paths: recordManagerCvOpen and the hiring-manager file download behind it.
   // Claiming unconditionally meant a hiring manager previewing a CV already sent to them put
-  // "Hany Saad has this open right now. Pick another CV." in front of a screener - advice that is
+  // "PD-0001 has this open right now. Pick another CV." in front of a screener - advice that is
   // simply wrong, because a manager reading is not competing for screening work.
   assert.match(
     views,

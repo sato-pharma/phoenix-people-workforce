@@ -40,7 +40,7 @@ function baseRequest(overrides: Partial<OutstationExpenseRequest>): OutstationEx
     employeeArea: null,
     employeeHrId: "B-122",
     employeeLine: null,
-    employeeName: "Amr Mohamed Naguib Elsabey",
+    employeeName: "Alhammed Merna Nazmi Elsabey",
     employeeRole: "medical_rep",
     expectedTotalAmount: 0,
     fuelAmount: 0,
@@ -101,7 +101,7 @@ function baseRequest(overrides: Partial<OutstationExpenseRequest>): OutstationEx
 }
 
 export function runOutstationPayrollPayableTotalAgreementTests() {
-  // Request 52 (Amr Mohamed Naguib Elsabey, B-122) — LIVE, production ozucdzovmcqvepbozvqf. Before
+  // Request 52 (B-122 Elsabey, B-122) — LIVE, production ozucdzovmcqvepbozvqf. Before
   // the 2026-09-03 fix, the push mapper paid 364 (the client's claim) while its own allowance
   // column, and the row mapper's own display total, both read 800. Both mappers must now agree on
   // 800 — the server's own priced total — for the exact same underlying row.
@@ -118,7 +118,7 @@ export function runOutstationPayrollPayableTotalAgreementTests() {
     claimed_total_amount: 364,
     created_at: "2026-08-05T00:00:00.000Z",
     employee_hr_id: "B-122",
-    employee_name: "Amr Mohamed Naguib Elsabey",
+    employee_name: "Alhammed Merna Nazmi Elsabey",
     expected_total_amount: 800,
     expense_type: "traveling",
     fuel_amount: 0,
@@ -135,7 +135,7 @@ export function runOutstationPayrollPayableTotalAgreementTests() {
   assert.equal(displayed52.total, 800, "request 52 must be DISPLAYED at the same total it is paid");
   assert.equal(pushed52.total, displayed52.total, "the pushed and displayed totals must never diverge for the same row");
 
-  // Request 99 (Dina Fadel, B-12) — LIVE, same project. Claimed 341.90 (fuel 216.90 + same-day
+  // Request 99 (B-12, B-12) — LIVE, same project. Claimed 341.90 (fuel 216.90 + same-day
   // allowance 125) against a server-priced 541.90 (fuel 216.90 + overnight allowance 325). Also
   // proves the fix holds when the claim differs from the expected total for a REASON (a same-day
   // vs overnight allowance mismatch), not just when it is a stale zero.
@@ -143,7 +143,7 @@ export function runOutstationPayrollPayableTotalAgreementTests() {
     allowanceAmount: 325,
     claimedTotalAmount: 341.9,
     employeeHrId: "B-12",
-    employeeName: "Dina Fadel",
+    employeeName: "Diaa Fikry",
     expectedTotalAmount: 541.9,
     fuelAmount: 216.9,
     id: 99,
@@ -155,7 +155,7 @@ export function runOutstationPayrollPayableTotalAgreementTests() {
     claimed_total_amount: 341.9,
     created_at: "2026-08-25T00:00:00.000Z",
     employee_hr_id: "B-12",
-    employee_name: "Dina Fadel",
+    employee_name: "Diaa Fikry",
     expected_total_amount: 541.9,
     expense_type: "traveling",
     fuel_amount: 216.9,
@@ -451,7 +451,7 @@ export function runOutstationPayrollPayableTotalAgreementTests() {
   // the employee portal, while the push mapper sent payroll the real counts. Both now read the
   // resolved am_workload/pm_workload through outstationWorkloadCount.
 
-  // Request 52 (Amr Mohamed Naguib Elsabey, B-122) — LIVE. AM 1 / PM 18 resolved, 0 / 0 reported.
+  // Request 52 (B-122 Elsabey, B-122) — LIVE. AM 1 / PM 18 resolved, 0 / 0 reported.
   const workload52 = baseRequest({
     allowanceAmount: 800,
     amWorkload: 1,
@@ -466,7 +466,7 @@ export function runOutstationPayrollPayableTotalAgreementTests() {
     am_workload: 1,
     created_at: "2026-08-05T00:00:00.000Z",
     employee_hr_id: "B-122",
-    employee_name: "Amr Mohamed Naguib Elsabey",
+    employee_name: "Alhammed Merna Nazmi Elsabey",
     expected_total_amount: 800,
     expense_type: "traveling",
     id: 52,
@@ -501,13 +501,13 @@ export function runOutstationPayrollPayableTotalAgreementTests() {
     "the pushed and displayed PM workload must never diverge for the same row",
   );
 
-  // Request 54 (Nahed Tarek Hassan Omar Hattab, A-10) — LIVE, the largest divergence in the sweep:
+  // Request 54 (A-10, A-10) — LIVE, the largest divergence in the sweep:
   // AM 14 / PM 17 resolved, both reported as 0. Proves the fix is not specific to a small count.
   const workload54 = baseRequest({
     allowanceAmount: 300,
     amWorkload: 14,
     employeeHrId: "A-10",
-    employeeName: "Nahed Tarek Hassan Omar Hattab",
+    employeeName: "Nermeen Tawfik Hoseiny Omayma Hawas",
     expectedTotalAmount: 300,
     id: 54,
     pmWorkload: 17,
@@ -518,7 +518,7 @@ export function runOutstationPayrollPayableTotalAgreementTests() {
     am_workload: 14,
     created_at: "2026-07-25T00:00:00.000Z",
     employee_hr_id: "A-10",
-    employee_name: "Nahed Tarek Hassan Omar Hattab",
+    employee_name: "Nermeen Tawfik Hoseiny Omayma Hawas",
     expected_total_amount: 300,
     expense_type: "traveling",
     id: 54,
@@ -653,7 +653,7 @@ export function runOutstationPayrollPayableTotalAgreementTests() {
     "resolving workload must leave the pushed and displayed totals in agreement",
   );
 
-  // Request 72 (Dina Hamdy Fadel Mohamed Bdair, B-12, 12 August 2026) — LIVE, production
+  // Request 72 (B-12, B-12, 12 August 2026) — LIVE, production
   // ozucdzovmcqvepbozvqf, and the ONLY row in the whole table where the two mappers disagreed.
   // A `meeting` trip carrying 323.14 of fuel and a ZERO meeting amount: the push mapper's
   // meeting fallback took the whole `expected_total_amount` — which is itself that same fuel —
@@ -667,7 +667,7 @@ export function runOutstationPayrollPayableTotalAgreementTests() {
     allowanceAmount: 0,
     claimedTotalAmount: 323.14,
     employeeHrId: "B-12",
-    employeeName: "Dina Hamdy Fadel Mohamed Bdair",
+    employeeName: "Diaa Hayam Fikry Merna Bassem",
     expectedTotalAmount: 323.14,
     expenseType: "meeting",
     fuelAmount: 323.14,
@@ -683,7 +683,7 @@ export function runOutstationPayrollPayableTotalAgreementTests() {
     claimed_total_amount: 323.14,
     created_at: "2026-08-12T00:00:00.000Z",
     employee_hr_id: "B-12",
-    employee_name: "Dina Hamdy Fadel Mohamed Bdair",
+    employee_name: "Diaa Hayam Fikry Merna Bassem",
     expected_total_amount: 323.14,
     expense_type: "meeting",
     fuel_amount: 323.14,
@@ -746,7 +746,7 @@ export function runOutstationPayrollPayableTotalAgreementTests() {
     allowance_amount: 0,
     created_at: "2026-08-06T00:00:00.000Z",
     employee_hr_id: "B-122",
-    employee_name: "Amr Mohamed Naguib Elsabey",
+    employee_name: "Alhammed Merna Nazmi Elsabey",
     expected_total_amount: 550,
     expense_type: "meeting",
     fuel_amount: 0,
@@ -794,7 +794,7 @@ export function runOutstationPayrollPayableTotalAgreementTests() {
     allowance_amount: 0,
     created_at: "2026-08-06T00:00:00.000Z",
     employee_hr_id: "B-122",
-    employee_name: "Amr Mohamed Naguib Elsabey",
+    employee_name: "Alhammed Merna Nazmi Elsabey",
     expected_total_amount: 700,
     expense_type: "meeting",
     fuel_amount: 200,

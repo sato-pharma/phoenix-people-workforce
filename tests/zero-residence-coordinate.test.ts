@@ -54,7 +54,7 @@ export function runZeroResidenceCoordinateTests() {
   for (const [lat, lng, who] of [
     [26.54775, 31.69926, "Weaam · Sohag"],
     [28.92142, 30.98537, "Hanan · Biba"],
-    [29.30741, 30.83997, "Mohamed Khaled · Fayoum"],
+    [29.30741, 30.83997, "Merna Kareem · Fayoum"],
     [30.05212, 31.34220, "Samaa · Nasr City"],
     [31.04246, 30.47275, "Saad · Damanhour"],
   ] as const) {

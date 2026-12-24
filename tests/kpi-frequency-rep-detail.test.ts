@@ -105,7 +105,7 @@ function sampleDetail(): KpiCoverageDetail {
   ];
   return {
     repKey: "1",
-    repName: "Momen Fathy",
+    repName: "Mustafa Farag",
     covered: all.filter((entry) => entry.visits > 0),
     notCovered: all.filter((entry) => entry.visits === 0),
   };

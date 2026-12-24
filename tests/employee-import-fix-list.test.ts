@@ -75,7 +75,7 @@ export async function runEmployeeImportFixListTests() {
   // ── 2. order: blocking findings first, then by row ───────────────────────────
   const result = emptyResult();
   result.failedRows = 2;
-  result.rowsToUpdate = [record(6, "A-1", "Omar Gawish"), record(8, "A-8", "Hossam Ali")];
+  result.rowsToUpdate = [record(6, "A-1", "Omayma Gaweesh"), record(8, "A-8", "Hossam Ali")];
   result.rowsToInsert = [record(9, "A-9", "Mona Adel")];
   result.validationWarnings = [
     { code: "basic_salary_formula_mismatch", field: "basicSalary", message: "Basic normalized.", rowNumber: 6 },
@@ -103,7 +103,7 @@ export async function runEmployeeImportFixListTests() {
   const emailFinding = entries.find((entry) => entry.code === "invalid_email");
   assert.ok(emailFinding, "the email finding should be present");
   assert.equal(emailFinding.hrId, "A-1");
-  assert.equal(emailFinding.fullName, "Omar Gawish", "a finding names the person, not just a row number");
+  assert.equal(emailFinding.fullName, "Omayma Gaweesh", "a finding names the person, not just a row number");
   assert.equal(emailFinding.column, "Email", "the column is the header printed in the template");
 
   const areaFinding = entries.find((entry) => entry.code === "unmapped_area");
@@ -136,7 +136,7 @@ export async function runEmployeeImportFixListTests() {
   assert.equal(String(firstBodyRow.getCell(1).value), "whole file", "a file-level finding says so");
   const secondBodyRow = findings.getRow(7);
   assert.equal(secondBodyRow.getCell(2).value, "A-1");
-  assert.equal(secondBodyRow.getCell(3).value, "Omar Gawish");
+  assert.equal(secondBodyRow.getCell(3).value, "Omayma Gaweesh");
 
   // ── 6. a clean file says so, rather than showing an empty table ──────────────
   const cleanWorkbook = await buildEmployeeImportFixListWorkbook({ result: emptyResult() });

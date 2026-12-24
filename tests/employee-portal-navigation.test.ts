@@ -259,7 +259,7 @@ export function runEmployeePortalNavigationTests() {
   // assertPermission — isDistrictManager would have handed it one.
   assert.equal(districtManager.showOrganogramTab, true, "DSM should see the Organogram (line-scoped, same grain as RM)");
   // Updated 2026-09-02: the rung DOES now hold organogram:read, granted for ONE account on it
-  // (A-3, Samaa Mosaad — owner instruction). The assertion is unchanged because the reason moved
+  // (A-3, A-3 — owner instruction). The assertion is unchanged because the reason moved
   // rather than disappeared: the enforcing gates are pinned to the HR_ID, so a Manager identified
   // by role alone still reaches nothing and must still be offered nothing. The A-3 half is pinned
   // in tests/a3-account-sees-the-full-organogram.test.ts.

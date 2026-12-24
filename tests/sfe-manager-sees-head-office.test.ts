@@ -34,7 +34,7 @@ import {
  * He has held `organogram: ["read"]` and a place in `canAccessCompanyOrganogram` since 2026-08-02,
  * so the chart opened in COMPANY mode and looked complete. `canAccessHeadOffice` did not name him,
  * so `getOrganogramReport` dropped every line_id 4 row before it rendered. Measured on production:
- * A-2 Khaled Bedair, line_id 4, manager AA — so his "company" chart omitted himself and the CEO he
+ * A-2, line_id 4, manager AA — so his "company" chart omitted himself and the CEO he
  * reports to. Same shape as the Finance Manager (2026-08-10), A-3 (2026-09-02) and the Training
  * Manager (earlier the same day).
  *

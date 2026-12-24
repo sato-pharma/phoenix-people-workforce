@@ -40,13 +40,13 @@ function candidate(overrides: Partial<JoinerCandidate> = {}): JoinerCandidate {
   return {
     addressHeldBy: null,
     employee: {
-      displayName: "Mariam Hassan Ali",
+      displayName: "Mariam Hoseiny Ali",
       hireDate: "2026-10-05",
       hrId: "B-501",
       isActiveEmployee: true,
       workEmail: null,
     },
-    task: { emailAddress: "mariam.hassan@satopharma.com", status: "pending" },
+    task: { emailAddress: "mariam.hoseiny@satopharma.com", status: "pending" },
     ...overrides,
   };
 }
@@ -169,7 +169,7 @@ export async function runNewHireMailboxRunnerTests(): Promise<void> {
     "the three steps run in order and the browser is always closed",
   );
   assert.equal(liveDeps.recorded.length, 1);
-  assert.equal(liveDeps.recorded[0].address, "mariam.hassan@satopharma.com");
+  assert.equal(liveDeps.recorded[0].address, "mariam.hoseiny@satopharma.com");
   assert.equal(liveDeps.recorded[0].appPassword, "APP-PASSWORD-TEST");
   assert.equal(liveDeps.recorded[0].initialPassword, PATTERN, "the stored initial password is the company pattern");
   assert.equal(liveDeps.recorded[0].actor, ROBOT_ACTOR);
@@ -213,7 +213,7 @@ export async function runNewHireMailboxRunnerTests(): Promise<void> {
   // ── the gates run BEFORE the console ─────────────────────────────────────────────────────────
   const heldDriver = spyDriver();
   const held = await runTurbifyJoinerRobot({
-    deps: deps({ loadCandidates: async () => [candidate({ addressHeldBy: "Mariam Hassan Mohamed" })] }),
+    deps: deps({ loadCandidates: async () => [candidate({ addressHeldBy: "Mariam Hoseiny Merna" })] }),
     driver: heldDriver,
     dryRun: false,
     enabled: true,

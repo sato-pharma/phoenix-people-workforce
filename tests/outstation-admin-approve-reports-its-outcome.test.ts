@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 // ─────────────────────────────────────────────────────────────────────────────
 // A failed approval on the outstation requests admin screen must SAY SO.
 //
-// Found 2026-09-03, after the owner approved request 99 (Dina Fadel, 541.90 EGP), saw
+// Found 2026-09-03, after the owner approved request 99 (B-12, 541.90 EGP), saw
 // nothing happen, and reported it done. Production still read `status = "submitted"`,
 // `trip_id = null`, zero `OUTSTATION-99` payroll rows and zero audit rows: the click had
 // failed and the screen had reported neither the failure nor the success.

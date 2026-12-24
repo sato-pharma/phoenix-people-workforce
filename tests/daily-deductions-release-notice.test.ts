@@ -16,7 +16,7 @@ import { deductionsCategories, deductionsCategoryNames } from "../src/lib/deduct
  * A RELEASED DAILY DEDUCTION TELLS THE EMPLOYEE (owner, 2026-10-12: "i released a deduction the
  * employee not recieve an email").
  *
- * The defect, read off production the same day: he released one line at 14:13 Cairo — Nahed Tarek,
+ * The defect, read off production the same day: he released one line at 14:13 Cairo — A-10,
  * 11 October, no_records_activity, 1,032.26 EGP — and nothing at all was enqueued for her. The
  * monthly Deductions page has notified the employee since 2026-09-22; the daily Release button wrote
  * the snapshot and the audit log and notified nobody. Silence, not a delivery failure.
@@ -46,7 +46,7 @@ function line(overrides: Partial<ReleasedLineForNotice> = {}): ReleasedLineForNo
     deductionDate: null,
     employeeHrId: "A-10",
     employeeHrIdCompact: "a10",
-    employeeName: "Nahed Tarek",
+    employeeName: "Nermeen Tawfik",
     id: "line-1",
     rangeEnd: "2026-10-11",
     ...overrides,
@@ -93,7 +93,7 @@ async function oneNoticePerLineCarryingItsOwnStableId(): Promise<void> {
   const calls: Array<{ id: string; monthKey: string; employeeHrId: string; amount?: number | null; daysCount?: number | null }> = [];
   const outcomes = await notifyDailyDeductionsReleased({
     actorHrId: "B-10",
-    loadLines: async () => [line(), line({ amount: 2500.5, category: "dsm_no_record", daysCount: 2, employeeHrId: "DM-0007", employeeHrIdCompact: "dm0007", employeeName: "Saad Mohamed Saad Salama", id: "line-2" })],
+    loadLines: async () => [line(), line({ amount: 2500.5, category: "dsm_no_record", daysCount: 2, employeeHrId: "DM-0007", employeeHrIdCompact: "dm0007", employeeName: "Shehata Merna Shehata Samaa", id: "line-2" })],
     notify: async ({ line: notice }) => {
       calls.push({ amount: notice.amount, daysCount: notice.daysCount, employeeHrId: notice.employeeHrId, id: notice.id, monthKey: notice.monthKey });
       return { ccHrIds: ["DM-0007", "B-1"], employeeNotified: true, status: "sent" as const };
@@ -183,7 +183,7 @@ function theEmployeeIsEmailedAndTheManagerChainIsNot(): void {
   assert.equal(
     channelLines.length,
     3,
-    "exactly three sends: the employee's notice, the manager CC, and the named email copy (owner, 2026-11-19 — Hany Saad)",
+    "exactly three sends: the employee's notice, the manager CC, and the named email copy (owner, 2026-11-19 — Hafez Shehata)",
   );
 
   const [employeeChannels, ccChannels, copyChannels] = channelLines;
@@ -238,7 +238,7 @@ function theEmailNamesTheAmountTheReasonAndTheDays(): void {
       dates: ["2026-10-11"],
       daysCount: 1,
       employeeHrId: "A-10",
-      employeeName: "Nahed Tarek",
+      employeeName: "Nermeen Tawfik",
       id: "line-1",
       monthKey: "2026-10",
     },
@@ -247,7 +247,7 @@ function theEmailNamesTheAmountTheReasonAndTheDays(): void {
   assert.deepEqual(
     metrics.map((metric) => ({ label: metric.label, value: plainSpaces(metric.value) })),
     [
-      { label: "Employee", value: "Nahed Tarek" },
+      { label: "Employee", value: "Nermeen Tawfik" },
       { label: "Month", value: "October 2026" },
       { label: "Reason", value: "No records — no punch and no other activity recorded" },
       { label: "Days deducted", value: "1 day" },
@@ -258,7 +258,7 @@ function theEmailNamesTheAmountTheReasonAndTheDays(): void {
   );
 
   const summary = buildDeductionEmailSummary(
-    { amount: 1032.26, category: "no_records_activity", daysCount: 1, employeeHrId: "A-10", employeeName: "Nahed Tarek", id: "line-1", monthKey: "2026-10" },
+    { amount: 1032.26, category: "no_records_activity", daysCount: 1, employeeHrId: "A-10", employeeName: "Nermeen Tawfik", id: "line-1", monthKey: "2026-10" },
     "October 2026",
   );
   assert.match(plainSpaces(summary), /EGP 1,032\.26/, "the amount is in the opening sentence, not only in the table");
@@ -266,13 +266,13 @@ function theEmailNamesTheAmountTheReasonAndTheDays(): void {
 
   // A figure the caller could not resolve is OMITTED, never mailed as a confident zero.
   const bare = buildDeductionEmailMetrics(
-    { amount: null, category: "loan", daysCount: null, employeeHrId: "B-12", employeeName: "Dina Hamdy", id: "line-2", monthKey: "2026-09" },
+    { amount: null, category: "loan", daysCount: null, employeeHrId: "B-12", employeeName: "Diaa Hayam", id: "line-2", monthKey: "2026-09" },
     "September 2026",
   );
   assert.deepEqual(bare.map((metric) => metric.label), ["Employee", "Month", "Reason"]);
   assert.ok(
     !buildDeductionEmailSummary(
-      { amount: null, category: "loan", daysCount: null, employeeHrId: "B-12", employeeName: "Dina Hamdy", id: "line-2", monthKey: "2026-09" },
+      { amount: null, category: "loan", daysCount: null, employeeHrId: "B-12", employeeName: "Diaa Hayam", id: "line-2", monthKey: "2026-09" },
       "September 2026",
     ).includes("0.00"),
     "an unresolved amount must never reach an employee's inbox as 0.00",
@@ -280,7 +280,7 @@ function theEmailNamesTheAmountTheReasonAndTheDays(): void {
 
   // A half day reads as a half day, and a long month names ten days and counts the rest.
   const half = buildDeductionEmailMetrics(
-    { amount: 508.33, category: "crm_half_day", daysCount: 0.5, employeeHrId: "PD-0014", employeeName: "Osama Mohamed El-said Mahmoud Ahmed", id: "line-3", monthKey: "2026-09" },
+    { amount: 508.33, category: "crm_half_day", daysCount: 0.5, employeeHrId: "PD-0014", employeeName: "Omran Merna El-said Mahmoud Ahmed", id: "line-3", monthKey: "2026-09" },
     "September 2026",
   );
   assert.ok(

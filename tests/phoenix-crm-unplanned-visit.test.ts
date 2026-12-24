@@ -354,8 +354,8 @@ export async function runPhoenixCrmUnplannedVisitTests(): Promise<void> {
     assert.match(unplanned, /\.\.\.companionHrIds\(row\)/, "unplannedPeople must ask for the companions' names");
 
     const names = new Map([
-      ["AI0001", "Khaled Saied"],
-      ["AI0002", "Nermeen Salah"],
+      ["AI0001", "Kareem Sobeih"],
+      ["AI0002", "Nabil Shaaban"],
       ["AI0003", "Mahmoud Fathy"],
     ]);
     const row: Record<string, unknown> = {
@@ -386,7 +386,7 @@ export async function runPhoenixCrmUnplannedVisitTests(): Promise<void> {
     assert.deepEqual(
       view.companions,
       [
-        { role: "Manager", name: "Nermeen Salah" },
+        { role: "Manager", name: "Nabil Shaaban" },
         { role: "Product or training manager", name: "Mahmoud Fathy" },
       ],
       "the companions are NAMED, in role order, and a null column drops out rather than printing a blank",

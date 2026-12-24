@@ -1,4 +1,4 @@
-// Satoslim WhatsApp chats page (owner, 8 Dec 2026: "a page for Ahmed Amin in Phoenix with all the WhatsApp
+// Satoslim WhatsApp chats page (owner, 8 Dec 2026: "a page for OF-0001 in Phoenix with all the WhatsApp
 // conversations so he can review"). The pure shaping only — the window of one chat, the bubbles, the filters — and
 // the doors: who the pages let in, and that the page only reads. No database, no network, no send.
 
@@ -91,7 +91,7 @@ export async function runSatoslimWhatsAppChatsTests() {
   assert.equal(chatNeedsPerson(null), false);
   await checkAnswered();
 
-  // ── 🔒 The doors: the Super Admin and Ahmed Amin, on the server, and the page only reads ──
+  // ── 🔒 The doors: the Super Admin and OF-0001, on the server, and the page only reads ──
   for (const [file, home] of [["app/(admin)/admin/satoslim/chats/page.tsx", "/admin/satoslim"], ["app/employee-portals/satoslim/chats/page.tsx", "/employee-portals"]] as const) {
     const page = readFileSync(file, "utf8");
     assert.ok(page.includes(`if (access.source === "guest" || !canViewSatoslimChats(access.role, access.hrId)) redirect("${home}");`), `${file} asks canViewSatoslimChats with the HR id before anything is read`);

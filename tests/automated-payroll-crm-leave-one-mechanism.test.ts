@@ -30,7 +30,7 @@ import { fakeSupabaseClient } from "./fixtures/fake-supabase-table.ts";
  * `23503`, logged, and skipped — no automated run has ever written a row. Worse, the supersede ran
  * FIRST, was scoped to `employee_hr_id_compact` + `start_date` alone, and its error was discarded:
  * each confirm retired whatever live row held that slot and replaced it with nothing. On
- * 2026-08-04 07:49:03 Cairo the July run retired Khaled Mohamed Ali Bedair's 1.00-day balance
+ * 2026-08-04 07:49:03 Cairo the July run retired A-2's 1.00-day balance
  * settlement of 2026-07-12, written by `system:crm-correction-2026-07-21`. All 8 `p2_vacation`
  * confirms on production recorded `crmLeaveBalanceSettled` null.
  *

@@ -259,9 +259,9 @@ function theRepDesk(): void {
   type DeskRep = { name: string; hireDate: string | null };
   const visits = (rep: DeskRep, fromHire = true) =>
     visitsPeriodFor(rep, { from: "2026-11-01", to: today, fromHire, today, maxDays: REP_VISITS_EXPORT_MAX_DAYS });
-  const ebtissam: DeskRep = { name: "Ebtissam Alaa", hireDate: "2026-09-12" };
-  assert.deepEqual(visits(ebtissam), { from: "2026-09-12", to: today }, "hire date to today");
-  assert.deepEqual(visits(ebtissam, false), { from: "2026-11-01", to: today }, "unticked, the chosen range");
+  const ezz: DeskRep = { name: "Ezz Abohussien", hireDate: "2026-09-12" };
+  assert.deepEqual(visits(ezz), { from: "2026-09-12", to: today }, "hire date to today");
+  assert.deepEqual(visits(ezz, false), { from: "2026-11-01", to: today }, "unticked, the chosen range");
   const longServing = visits({ name: "A long-serving rep", hireDate: "2019-03-01" });
   assert.ok(!("error" in longServing));
   assert.deepEqual(checkExportRange(longServing.from, longServing.to, today), { ok: true, ...longServing }, "a rep hired long ago starts at the day limit, which the route accepts");
@@ -271,13 +271,13 @@ function theRepDesk(): void {
 
   const review = (rep: DeskRep) =>
     reviewPeriodFor(rep, { from: "2025-12", to: "2026-11", fromHire: true, today, maxMonths: REVIEW_MAX_PERIOD_MONTHS });
-  assert.deepEqual(review(ebtissam), { from: "2026-09", to: "2026-11" }, "hire month to this month");
+  assert.deepEqual(review(ezz), { from: "2026-09", to: "2026-11" }, "hire month to this month");
   const reviewLong = review({ name: "A long-serving rep", hireDate: "2019-03-01" });
   assert.deepEqual(reviewLong, { from: "2025-12", to: "2026-11" }, "at most twelve months back");
   assert.deepEqual(resolveReviewPeriod(reviewLong, today), reviewLong, "which the review route accepts");
 
   // One file, or many in one zip; the ten-a-minute limit is waited out, never raised.
-  assert.equal(fileNameOf('attachment; filename="Ebtissam-Alaa-Visits.xlsx"'), "Ebtissam-Alaa-Visits.xlsx");
+  assert.equal(fileNameOf('attachment; filename="Ezz-Abohussien-Visits.xlsx"'), "Ezz-Abohussien-Visits.xlsx");
   assert.equal(retryWaitSeconds("42"), 42);
   assert.equal(retryWaitSeconds(null), 30);
   assert.equal(retryWaitSeconds("900"), 90);

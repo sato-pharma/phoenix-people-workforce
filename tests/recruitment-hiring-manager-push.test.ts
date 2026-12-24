@@ -35,7 +35,7 @@ export async function runRecruitmentHiringManagerPushTests() {
       actorHrId: "A-7",
       actorIsTheManager: false,
       applicationId: "application-1",
-      candidateName: "Osama Ahmed",
+      candidateName: "Omran Abdelnaser",
       hiringManagerHrId: null,
       jobTitle: "District Sales Manager",
     }),
@@ -48,7 +48,7 @@ export async function runRecruitmentHiringManagerPushTests() {
       actorHrId: "B-118",
       actorIsTheManager: true,
       applicationId: "application-1",
-      candidateName: "Osama Ahmed",
+      candidateName: "Omran Abdelnaser",
       hiringManagerHrId: "B-118",
       jobTitle: "District Sales Manager",
     }),
@@ -236,7 +236,7 @@ export async function runRecruitmentHiringManagerPushTests() {
   // idempotency key, the legacy stamp, and the row in ats_candidate_manager_sends. Read it after the
   // delivery instead and the key is minted from a possibly different minute than the stamp, so a
   // double-click could raise two alerts while recording one send — the mirror image of the collapse
-  // that hid six of Dina Fadel's seven CVs.
+  // that hid six of B-12's seven CVs.
   assert.match(
     pushBody,
     /const sentAt[\s\S]*?await createSystemNotification\(/,

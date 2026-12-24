@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
  *
  * Measured on PRODUCTION 2026-08-19: every Finance Execution step ever created carries
  * `allow_reject = false` — 6 of 6 — and MKT-REQ-20260814-6CD456E4 was sitting on that rung, current,
- * assigned to Finance Manager B-185 Ahmed El Maraghy, at the time of writing. The card was
+ * assigned to Finance Manager B-185, at the time of writing. The card was
  * therefore showing him a Reject button he cannot use.
  *
  * Traced, not assumed: `?decision=reject` only PRESELECTS the decision on the confirmation page —

@@ -115,7 +115,7 @@ export function runEmployee360TeamPlanComplianceTests() {
     ![...members.reps, ...members.managers].some((e) => e.hrId === "P-1"),
     "only the field chain's managers join — a Product Manager is not a district or regional manager",
   );
-  // Only the people working today are on the team: Dina Hamdy's page read "Plans 3 / 10" over a team of four.
+  // Only the people working today are on the team: B-12's page read "Plans 3 / 10" over a team of four.
   const resigned = { ...person("M-2", "Medical Representative"), employmentStatus: "resigned" } as EmployeeDirectoryRow;
   const onLeave = { ...person("M-3", "Medical Representative"), employmentStatus: "on_leave" } as EmployeeDirectoryRow;
   assert.deepEqual(

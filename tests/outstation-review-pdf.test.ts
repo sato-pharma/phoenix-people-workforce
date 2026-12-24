@@ -64,7 +64,7 @@ function realRequest(overrides: Partial<OutstationExpenseRequest> = {}): Outstat
     eligibilityReason: REAL_ELIGIBILITY_REASON,
     eligibilityStatus: "needs_review",
     employeeHrId: "AI-0013",
-    employeeName: "Weaam Mahmoud Mohamed Mahmoud",
+    employeeName: "Wael Mosheer Merna Mosheer",
     employeeRole: "District Manager",
     expectedTotalAmount: 1291,
     expenseType: "meeting",
@@ -311,7 +311,7 @@ export async function runOutstationReviewPdfTests() {
   // The header line the panel itself prints: name, then HR id · request · role. The HR id IS on
   // screen there, and this is the exact view — so it is on the paper too. (The names-never-codes
   // rule is about not REPLACING a name with a code; the panel shows both, and so does this.)
-  assert.match(doc, /Weaam Mahmoud Mohamed Mahmoud/, "the employee is named, first and largest");
+  assert.match(doc, /Wael Mosheer Merna Mosheer/, "the employee is named, first and largest");
   assert.match(
     doc,
     /AI-0013 &middot; OUTSTATION-148 &middot; District Manager/,

@@ -3,7 +3,7 @@ import { strict as assert } from "node:assert";
 import { JOB_TITLE_KEPT_CODE, validateEmployeeImportRows } from "../src/lib/imports/employee-validator.ts";
 import { createOrgCode } from "../src/lib/imports/org-rule-engine.ts";
 
-// AN IMPORT NEVER CHANGES THE TITLE AN EMPLOYEE ALREADY HOLDS (owner, 2026-11-10). Dr. Sahar Khalil's
+// AN IMPORT NEVER CHANGES THE TITLE AN EMPLOYEE ALREADY HOLDS (owner, 2026-11-10). AB's
 // title moved from "R&D Manager" to "Toll Manufacturing Manager (TMM)" on her record; a master sheet
 // saved before that still says "R&D Manager", and re-importing it used to write the old title back
 // AND, through the Position fallback, move her seat onto the old position. The row must still import,

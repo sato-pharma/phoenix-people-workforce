@@ -86,7 +86,7 @@ const REPA = seat({ seatId: "SEAT-PED-REP-D21", tier: "REP", path: [...ADM.path,
 const org = buildOrgIndex([CEO, NSM, DM1, REP1, DMV, REPV, ADM, REPA]);
 const SFE = ["B-150", "B-151"];
 const NAMES = new Map([
-  ["B-7", "Aya Ibrahim"],
+  ["B-7", "Amir Ismaiel"],
   ["B-80", "Nour Hassan"],
   ["B-1", "Omar Sabry"],
 ]);
@@ -185,8 +185,8 @@ export function runPhoenixCrmDayStartTests(): void {
   // ── The words the managers read ────────────────────────────────────────────────────────────────
   {
     const [dm] = dayStartDeliveries(notice(REP1, "B-7"), NAMES, SFE);
-    assert.match(dm.title, /^Started working: Aya Ibrahim$/, "the title names the person, never an id");
-    assert.match(dm.message, /Aya Ibrahim confirmed they started working at .+ \(Cairo\)/, "the time, in Cairo");
+    assert.match(dm.title, /^Started working: Amir Ismaiel$/, "the title names the person, never an id");
+    assert.match(dm.message, /Amir Ismaiel confirmed they started working at .+ \(Cairo\)/, "the time, in Cairo");
     assert.match(dm.message, /Their plan said they would start the morning at 08:00\./, "and what his plan said, so the manager reads planned against actual");
     assert.match(dm.message, /google\.com\/maps\/search\/\?api=1&query=30\.7865,31\.0004/, "and where he was — the owner's ruling that the location travels");
 

@@ -291,7 +291,7 @@ export function runRecruitmentCandidateMergeTests() {
   // `createInterviewBooking` makes a candidate for an outside person. Measured on production
   // 2026-09-27, all three byte-identical-CV pairs were one intake record with 0 bookings and one
   // calendar record with exactly 1. Merging the calendar record away — the direction the owner chose
-  // on the Norhan Gamal Hamed pair — would have deleted three promised interviews in silence.
+  // on the AI-0025 pair — would have deleted three promised interviews in silence.
   assert.ok(
     childTables.includes("ats_interview_bookings"),
     "ats_interview_bookings must be in childTables — its candidate_id cascades on delete, so a merge that does not move it destroys a booked interview and reports nothing",
@@ -463,11 +463,11 @@ export function runRecruitmentCandidateMergeTests() {
   // A copy is indistinguishable from a decision somebody made on the survivor unless it says so.
   const copiedWithNote = describeCopiedHistoryLine({
     duplicateId: "369b306e-7de0-478b-8e0d-f183ce70f3f0",
-    existingNote: "Sent to Saad Salama for Kafr El-Sheikh 1.",
+    existingNote: "Sent to Shehata Samaa for Kafr El-Sheikh 1.",
     mergedOn: "2026-09-04",
     table: "ats_candidate_status_events",
   });
-  assert.ok(copiedWithNote.startsWith("Sent to Saad Salama for Kafr El-Sheikh 1."), "the original note is kept in full — never replaced");
+  assert.ok(copiedWithNote.startsWith("Sent to Shehata Samaa for Kafr El-Sheikh 1."), "the original note is kept in full — never replaced");
   assert.match(copiedWithNote, /\[Copied from duplicate record 70f3f0 when it was merged in on 2026-09-04\./);
   assert.match(copiedWithNote, /append-only/);
   // The duplicate is deleted by the time anyone reads this, so the label ties the line back to the
