@@ -728,7 +728,7 @@ export function PharmacyRegistryManager({
                 {row.crmContactId !== null && !row.crmContact && !editContactTouched ? (
                   <p className="mt-3 border border-amber-200 bg-amber-50 px-3 py-2 text-phx-sm font-semibold text-amber-900">
                     This venue is linked to a CRM contact that is not on any list you can see — it may
-                    have been removed from the CRM mirror. Leaving this alone keeps the link exactly as
+                    have been removed from the CRM. Leaving this alone keeps the link exactly as
                     it is; picking a contact below replaces it.
                   </p>
                 ) : null}

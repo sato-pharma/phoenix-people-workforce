@@ -380,7 +380,7 @@ export function ExpenseHeatmapLayer({
                 <button
                   aria-pressed={view === option.value}
                   key={option.value}
-                  className={`px-3 py-1 text-phx-sm font-bold uppercase tracking-[0.14em] transition-colors ${
+                  className={`min-h-9 px-3 py-1 text-phx-sm font-bold uppercase tracking-[0.14em] transition-colors ${
                     view === option.value ? "bg-phx-accent text-white" : "text-phx-line-strong hover:text-white"
                   }`}
                   onClick={() => setView(option.value)}
@@ -395,7 +395,7 @@ export function ExpenseHeatmapLayer({
                 {MODE_OPTIONS.map((option) => (
                   <button
                     key={option.value}
-                    className={`px-3 py-1 text-phx-sm font-bold uppercase tracking-[0.14em] transition-colors ${
+                    className={`min-h-9 px-3 py-1 text-phx-sm font-bold uppercase tracking-[0.14em] transition-colors ${
                       mode === option.value ? "bg-phx-accent text-white" : "text-phx-line-strong hover:text-white"
                     }`}
                     onClick={() => setMode(option.value)}

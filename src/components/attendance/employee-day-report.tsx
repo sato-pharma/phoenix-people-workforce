@@ -26,6 +26,7 @@ import type {
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { dateOnly } from "@/lib/format/date-only";
 
 type Props = {
   employees: FlexEligibleEmployeeOption[];
@@ -439,7 +440,7 @@ export function EmployeeDayReport({
                       return (
                         <tr className={`${portalStackingRowClassName} align-top`} key={day.dateIso}>
                           <PortalStackingCell className="break-words font-semibold text-slate-900" label="Date">
-                            {day.dateIso}
+                            {dateOnly(day.dateIso)}
                             <div className="text-phx-xs font-medium text-slate-400">{day.weekday}</div>
                           </PortalStackingCell>
                           <PortalStackingCell className="min-w-0 break-words" label="Outcome">
@@ -519,7 +520,7 @@ export function EmployeeDayReport({
                       {confirmed.map(({ day, decision }) => (
                         <tr className={portalStackingRowClassName} key={day.dateIso}>
                           <PortalStackingCell className="break-words font-semibold text-slate-900" label="Date">
-                            {day.dateIso}
+                            {dateOnly(day.dateIso)}
                             <div className="text-phx-xs font-medium text-slate-400">{day.weekday}</div>
                           </PortalStackingCell>
                           <PortalStackingCell className="min-w-0 break-words" label="Outcome">

@@ -108,8 +108,8 @@ function NameButton({ entry, onOpen }: { entry: FieldAbsenceEntry; onOpen: () =>
     <button
       className={
         entry.wholePeriod
-          ? "flex w-full min-w-0 flex-wrap items-start gap-x-1.5 rounded-none border border-transparent px-1 py-0.5 text-left text-xs font-bold leading-5 text-rose-800 hover:border-slate-200 hover:bg-white"
-          : "flex w-full min-w-0 flex-wrap items-start gap-x-1.5 rounded-none border border-transparent px-1 py-0.5 text-left text-xs font-bold leading-5 text-slate-800 hover:border-slate-200 hover:bg-white"
+          ? "flex min-h-8 w-full min-w-0 flex-wrap items-center gap-x-1.5 rounded-none border border-transparent px-1 py-0.5 text-left text-xs font-bold leading-5 text-rose-800 hover:border-slate-200 hover:bg-white"
+          : "flex min-h-8 w-full min-w-0 flex-wrap items-center gap-x-1.5 rounded-none border border-transparent px-1 py-0.5 text-left text-xs font-bold leading-5 text-slate-800 hover:border-slate-200 hover:bg-white"
       }
       onClick={onOpen}
       type="button"

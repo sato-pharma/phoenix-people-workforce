@@ -22,7 +22,7 @@ export const MANAGER_DAY_SELF_RETRY_QUIET_MS = 2 * 60_000;
 /** The card's words, the same on the admin page and its portal twin. No "…": the owner's no-ellipsis rule. */
 export const MANAGER_DAY_LOAD_FAILURE_TEXT = {
   message:
-    "This is a load failure, not an empty day. The page tries once more by itself a few seconds after it fails. If you still see this, reload the page in a minute.",
+    "The day could not be read just now; nothing is lost. The page tries once more by itself after a few seconds. If you still see this, reload the page in a minute.",
   title: "Phoenix CRM could not load this day",
 } as const;
 

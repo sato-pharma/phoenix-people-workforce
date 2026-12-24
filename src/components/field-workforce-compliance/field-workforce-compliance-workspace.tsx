@@ -60,6 +60,7 @@ import { complianceLabel } from "@/lib/field-workforce-compliance/compliance-lab
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { dateOnly } from "@/lib/format/date-only";
 
 
 type LiveMonthsListResponse = {
@@ -550,7 +551,7 @@ function TimelineDayCell({ cell }: { cell: FieldWorkforceDayCell }) {
   if (cell.status === "VISITS" || cell.status === "CP" || cell.attendanceCrossCheck === "punch_no_visits") {
     return (
       <Link
-        aria-label={`${cell.employeeName} ${cell.dateIso}: ${tooltip} (open visits)`}
+        aria-label={`${cell.employeeName} ${dateOnly(cell.dateIso)}: ${tooltip} (open visits)`}
         className={cn(baseClass, "transition hover:ring-2 hover:ring-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-300")}
         href={`/admin/field-workforce-compliance/visits/${encodeURIComponent(cell.hrId)}/${cell.dateIso}`}
         rel="noopener noreferrer"
@@ -562,7 +563,7 @@ function TimelineDayCell({ cell }: { cell: FieldWorkforceDayCell }) {
     );
   }
   return (
-    <div aria-label={`${cell.employeeName} ${cell.dateIso}: ${tooltip}`} className={baseClass} title={tooltip}>
+    <div aria-label={`${cell.employeeName} ${dateOnly(cell.dateIso)}: ${tooltip}`} className={baseClass} title={tooltip}>
       {content}
     </div>
   );
@@ -793,7 +794,7 @@ function EmployeeComplianceCard({ employee }: { employee: FieldWorkforceEmployee
         <div>
           <p className="text-phx-2xs font-black uppercase tracking-[0.16em] text-slate-500">Employee Monthly Compliance</p>
           <h3 className="mt-1 text-lg font-black text-slate-950">{employee.employeeName}</h3>
-          <p className="mt-1 text-xs font-bold text-slate-500">Hire date {employee.hiringDateIso ?? "—"}</p>
+          <p className="mt-1 text-xs font-bold text-slate-500">Hire date {dateOnly(employee.hiringDateIso) || "—"}</p>
           <p className="mt-2 text-xs font-semibold text-slate-500">
             {[employee.managerName, employee.lineName, employee.areaName, employee.teamName, employee.roleName, employee.employmentStatus].filter(Boolean).join(" / ") || "Employee hierarchy unavailable"}
           </p>
@@ -847,7 +848,7 @@ function SingleEmployeeTimeline({ employee }: { employee: FieldWorkforceEmployee
     <Card className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-100 bg-slate-50 px-4 py-3">
         <p className="text-sm font-black text-slate-950">{employee.employeeName}</p>
-        <p className="mt-1 text-xs font-bold text-slate-500">Hire date {employee.hiringDateIso ?? "—"}</p>
+        <p className="mt-1 text-xs font-bold text-slate-500">Hire date {dateOnly(employee.hiringDateIso) || "—"}</p>
       </div>
       {/* Full month fits the width — no horizontal scroll. */}
       <div className="p-3">
@@ -1471,7 +1472,7 @@ function MonthlySummaryTable({
                       </p>
                     </td>
                     <td className="break-words px-3 py-3">
-                      <p>Hired {employee.hiringDateIso ?? "—"}</p>
+                      <p>Hired {dateOnly(employee.hiringDateIso) || "—"}</p>
                       <p className="text-xs text-slate-500">Eligible {formatNumber(employee.eligibleWorkingDays)}</p>
                       <p className="text-xs text-slate-500">Worked {formatNumber(employee.workedDays)}</p>
                     </td>

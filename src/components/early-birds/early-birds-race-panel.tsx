@@ -4,6 +4,7 @@ import { SectionHead, rankChipClass } from "@/components/employee-portal/portal-
 import type { EarlyBirdsRepScore } from "@/lib/early-birds/types";
 import { formatPoints, formatStartClock, startTierClass, startTierLabel } from "./early-birds-format";
 import { EarlyBirdsRepLink, type EarlyBirdsRepLinkContext } from "./early-birds-rep-link";
+import { dateOnly } from "@/lib/format/date-only";
 
 // The centrepiece. Two things here are what make a rep open this daily rather than once a fortnight:
 //
@@ -19,7 +20,7 @@ function StreakStrip({ score }: { score: EarlyBirdsRepScore }) {
         <span
           key={day.dateIso}
           className={`h-2.5 w-[3px] ${startTierClass(day.startMinutes, day.expectedWeight)}`}
-          title={`${day.dateIso} — ${startTierLabel(day.startMinutes, day.expectedWeight)}`}
+          title={`${dateOnly(day.dateIso)} — ${startTierLabel(day.startMinutes, day.expectedWeight)}`}
         />
       ))}
     </div>

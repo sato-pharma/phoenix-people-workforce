@@ -20,6 +20,7 @@ import { Card } from "@/components/ui/card";
 import { askConfirm } from "@/components/ui/ask";
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { dateOnly } from "@/lib/format/date-only";
 
 // ---- Types (mirrors bulk-import.ts public API) ----
 
@@ -101,7 +102,7 @@ function PreviewRowCard({ row }: { row: PreviewRow }) {
         <span className="flex items-center gap-2 flex-1 min-w-0">
           <span className="text-xs text-slate-500 w-10 shrink-0">Row {row.rowIndex}</span>
           <span className="font-medium text-sm text-slate-900 break-words">{row.requesterHrId ?? "—"}</span>
-          <span className="text-xs text-slate-500">{row.requestDate ?? "—"}</span>
+          <span className="text-xs text-slate-500">{dateOnly(row.requestDate) || "—"}</span>
           <span className="text-xs text-slate-500 break-words hidden sm:block">{row.customerCode ?? "—"}</span>
         </span>
 

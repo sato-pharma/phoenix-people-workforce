@@ -41,6 +41,7 @@ import { askConfirm } from "@/components/ui/ask";
 import { toast } from "sonner";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { dateOnly } from "@/lib/format/date-only";
 
 // THE FITS-THE-SCREEN AND SQUARE-EDGE GOLDEN RULES (AGENTS.md §4), for the whole page: every table is
 // `w-full table-fixed` with its column widths from weekly-table-widths.ts, it fits by merging columns and
@@ -1578,7 +1579,7 @@ function ValidationResultPanel({
       <div className={`flex flex-wrap items-center gap-2 border-b border-phx-line px-4 py-3 text-sm font-black ${validated ? "text-emerald-700" : "text-amber-700"}`}>
         {validated ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
         {validated ? `Validation passed — ${result.rowCount} rows ready for upload` : "Validation blocked — fix the issues below"}
-        <span className="ml-auto text-xs font-bold text-phx-ink-soft">{result.distributor.name} · {result.weekStart ?? "no date"}</span>
+        <span className="ml-auto text-xs font-bold text-phx-ink-soft">{result.distributor.name} · {dateOnly(result.weekStart) || "no date"}</span>
         {hasFailures && (
           <button
             className="inline-flex h-8 items-center gap-1 border border-phx-line px-3 text-xs font-bold text-phx-ink-2 transition hover:border-phx-accent-line"
@@ -1595,7 +1596,7 @@ function ValidationResultPanel({
         <div className="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>
-            You picked <b>Week {selectedWeek}</b>, but this sheet&apos;s date ({result.weekStart ?? "—"}) looks like{" "}
+            You picked <b>Week {selectedWeek}</b>, but this sheet&apos;s date ({dateOnly(result.weekStart) || "—"}) looks like{" "}
             <b>Week {result.suggestedWeekNumber}</b>.
           </span>
           <button
@@ -1794,7 +1795,7 @@ function ValidationResultPanel({
           <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 px-4 py-3">
             <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
             <div>
-              <p className="text-sm font-black text-emerald-700">Saved — period {result.weekStart ?? "—"}</p>
+              <p className="text-sm font-black text-emerald-700">Saved — period {dateOnly(result.weekStart) || "—"}</p>
               <p className="text-xs font-medium text-emerald-600 mt-0.5">{result.rowCount} rows saved. The Recent uploads table has been refreshed.</p>
             </div>
           </div>
@@ -2084,7 +2085,7 @@ function MonthCompletenessTracker({ batches }: { batches: WeeklyBatch[] }) {
   const allIn = done >= expected;
 
   const cellTitle = (cell: (typeof rows)[number]["cells"][number]) =>
-    cell.date ? `Uploaded — ${cell.date}` : cell.state === "overdue" ? "Expected but not uploaded yet" : cell.state === "na" ? "Not expected for this distributor" : "Upcoming";
+    cell.date ? `Uploaded — ${dateOnly(cell.date)}` : cell.state === "overdue" ? "Expected but not uploaded yet" : cell.state === "na" ? "Not expected for this distributor" : "Upcoming";
   const cellMark = (cell: (typeof rows)[number]["cells"][number]) =>
     cell.state === "done" ? "✓" : cell.state === "overdue" ? "!" : cell.state === "na" ? "·" : "–";
 

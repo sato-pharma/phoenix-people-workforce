@@ -1805,7 +1805,7 @@ export function PersonalExpenseWorkloadDashboard({
         <ChartCard
           action={
             <button
-              className={`border border-slate-300 bg-white px-2.5 py-1 text-phx-xs font-semibold text-slate-600 transition hover:border-orange-200 hover:text-orange-600 ${adminControlDepthClassName}`}
+              className={`min-h-9 border border-slate-300 bg-white px-2.5 py-1 text-phx-xs font-semibold text-slate-600 transition hover:border-orange-200 hover:text-orange-600 ${adminControlDepthClassName}`}
               onClick={() => setShowCostByTransportation((prev) => !prev)}
               type="button"
             >

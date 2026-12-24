@@ -1,6 +1,7 @@
 "use client";
 
 import { humanizeCode } from "@/lib/format/code-label";
+import { dateOnly } from "@/lib/format/date-only";
 import { requestStatusLabel } from "@/lib/approvals-hub/request-status-label";
 import { vacationTypeLabel } from "@/lib/vacation/calculations";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -230,8 +231,8 @@ function LeaveDetailView({ detail }: { detail: LeaveDetail }) {
       <dl className="grid grid-cols-2 gap-4">
         <DetailRow label="Type" value={detail.vacationType} />
         <DetailRow label="Duration" value={`${Number(detail.durationDays.toFixed(2))} day${detail.durationDays === 1 ? "" : "s"}`} />
-        <DetailRow label="Start date" value={detail.startDate} />
-        <DetailRow label="End date" value={detail.endDate} />
+        <DetailRow label="Start date" value={dateOnly(detail.startDate)} />
+        <DetailRow label="End date" value={dateOnly(detail.endDate)} />
         <DetailRow label="Payment" value={detail.paymentStatus} />
         <DetailRow label="Balance before" value={`${Number(detail.balanceBeforeDays.toFixed(2))} days`} />
         {detail.slaAgeDays > 0 && (
@@ -250,8 +251,8 @@ function LeaveDetailView({ detail }: { detail: LeaveDetail }) {
 function ResignationDetailView({ detail }: { detail: ResignationDetail }) {
   return (
     <dl className="grid grid-cols-2 gap-4">
-      <DetailRow label="Effective date" value={detail.effectiveDate} />
-      <DetailRow label="Submitted" value={detail.submittedDate} />
+      <DetailRow label="Effective date" value={dateOnly(detail.effectiveDate)} />
+      <DetailRow label="Submitted" value={dateOnly(detail.submittedDate)} />
       <DetailRow label="Job title" value={detail.jobTitle} />
       <DetailRow label="Line" value={detail.lineName} />
       {detail.reason && (
@@ -263,7 +264,7 @@ function ResignationDetailView({ detail }: { detail: ResignationDetail }) {
       {detail.workflowNotes && (
         <div className="col-span-2">
           <dt className="mb-1 text-phx-xs font-bold uppercase tracking-wide text-slate-500">Notes</dt>
-          <dd className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{detail.workflowNotes}</dd>
+          <dd className="rounded-lg border border-slate-200 bg-slate-50 whitespace-pre-line break-words px-3 py-2 text-sm text-slate-700">{detail.workflowNotes}</dd>
         </div>
       )}
       {detail.rejectedReason && (
@@ -280,7 +281,7 @@ function ExcuseDetailView({ detail }: { detail: ExcuseDetail }) {
   return (
     <dl className="grid grid-cols-2 gap-4">
       <DetailRow label="Type" value={detail.excuseType === "morning" ? "Morning excuse" : "Afternoon excuse"} />
-      <DetailRow label="Date" value={detail.excuseDate} />
+      <DetailRow label="Date" value={dateOnly(detail.excuseDate)} />
       <DetailRow label="Duration" value={`${detail.durationHours} hours`} />
       <DetailRow label="Department" value={detail.departmentName} />
       <DetailRow label="Line" value={detail.lineName} />
@@ -301,8 +302,8 @@ function OutstationDetailView({ detail }: { detail: OutstationDetail }) {
     <dl className="grid grid-cols-2 gap-4">
       <DetailRow label="Expense type" value={detail.expenseType} />
       <DetailRow label="Destination" value={detail.toLabel} />
-      <DetailRow label="Trip start" value={detail.tripStartDate} />
-      <DetailRow label="Trip end" value={detail.tripEndDate} />
+      <DetailRow label="Trip start" value={dateOnly(detail.tripStartDate)} />
+      <DetailRow label="Trip end" value={dateOnly(detail.tripEndDate)} />
       <DetailRow label="Claimed amount" value={`${Number(detail.claimedTotalAmount || 0).toLocaleString("en-EG", { maximumFractionDigits: 2 })} EGP`} />
       <DetailRow label="Allowance" value={`${Number(detail.allowanceAmount || 0).toLocaleString("en-EG", { maximumFractionDigits: 2 })} EGP`} />
       <div className="col-span-2 flex items-center gap-2">
@@ -331,7 +332,7 @@ function MarketingDetailView({ detail }: { detail: MarketingDetail }) {
       {detail.estimatedCost !== null && (
         <DetailRow label="Est. cost" value={`${Number(detail.estimatedCost || 0).toLocaleString("en-EG", { maximumFractionDigits: 2 })} EGP`} />
       )}
-      <DetailRow label="Pay date" value={detail.payDate} />
+      <DetailRow label="Pay date" value={dateOnly(detail.payDate)} />
     </dl>
   );
 }
@@ -339,17 +340,17 @@ function MarketingDetailView({ detail }: { detail: MarketingDetail }) {
 function ContractRenewalDetailView({ detail }: { detail: ContractRenewalDetail }) {
   return (
     <dl className="grid grid-cols-2 gap-4">
-      <DetailRow label="Renewal date" value={detail.requestedRenewalDate} />
+      <DetailRow label="Renewal date" value={dateOnly(detail.requestedRenewalDate)} />
       <DetailRow label="Status" value={requestStatusLabel(detail.currentStatus)} />
       <DetailRow label="Job title" value={detail.jobTitle} />
       <DetailRow label="Line" value={detail.lineName} />
       <DetailRow label="Area" value={detail.areaName} />
-      {detail.proposedStartDate && <DetailRow label="Proposed start" value={detail.proposedStartDate} />}
-      {detail.proposedEndDate && <DetailRow label="Proposed end" value={detail.proposedEndDate} />}
+      {detail.proposedStartDate && <DetailRow label="Proposed start" value={dateOnly(detail.proposedStartDate)} />}
+      {detail.proposedEndDate && <DetailRow label="Proposed end" value={dateOnly(detail.proposedEndDate)} />}
       {detail.workflowNotes && (
         <div className="col-span-2">
           <dt className="mb-1 text-phx-xs font-bold uppercase tracking-wide text-slate-500">Notes</dt>
-          <dd className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{detail.workflowNotes}</dd>
+          <dd className="rounded-lg border border-slate-200 bg-slate-50 whitespace-pre-line break-words px-3 py-2 text-sm text-slate-700">{detail.workflowNotes}</dd>
         </div>
       )}
       {detail.decisionReason && (

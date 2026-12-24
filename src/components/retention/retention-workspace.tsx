@@ -282,8 +282,8 @@ export function RetentionWorkspace({
         <div className="mt-5 flex items-start gap-3 border border-amber-200 bg-amber-50 px-4 py-3">
           <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <p className="text-[11px] font-semibold leading-relaxed text-amber-900">
-            The retention tables have not reached this environment yet, so nothing is shown below.
-            This is not an empty register — it is a database that has not been migrated.
+            This register is not ready yet, so nothing is shown below. No conversation is missing;
+            the system administrator has to finish setting it up.
           </p>
         </div>
       ) : null}

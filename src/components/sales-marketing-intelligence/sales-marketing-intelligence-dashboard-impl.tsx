@@ -63,6 +63,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { roiMonthWords } from "@/lib/marketing-requests/roi-tracking-summary";
 
 const moneyFormatter = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 0,
@@ -108,6 +109,11 @@ function payDateLabel(row: Pick<SalesMarketingRequestRow, "payDate" | "payMonth"
     if (label !== "—") return label.split(" ").slice(1).join(" ");
   }
   return "—";
+}
+
+// "2026-08" is how a month is stored; the axis and the hover label say "Aug 2026".
+function chartMonth(value: unknown) {
+  return roiMonthWords(String(value ?? "")) ?? String(value ?? "");
 }
 
 function chartFormatter(value: unknown, name: unknown) {
@@ -274,9 +280,9 @@ function RoiTrendChart({ snapshot }: { snapshot: SalesMarketingDashboardSnapshot
       <SafeResponsiveContainer className="h-[310px]" minHeight={310}>
         <ComposedChart data={snapshot.roiTrend} margin={{ bottom: 0, left: 8, right: 10, top: 12 }}>
           <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 3" />
-          <XAxis dataKey="period" tick={{ fill: "#64748B", fontSize: 11 }} tickLine={false} />
+          <XAxis dataKey="period" tick={{ fill: "#64748B", fontSize: 11 }} tickFormatter={chartMonth} tickLine={false} />
           <YAxis tick={{ fill: "#64748B", fontSize: 11 }} tickFormatter={(value) => compactMoney(Number(value))} tickLine={false} width={56} />
-          <Tooltip formatter={chartFormatter} />
+          <Tooltip formatter={chartFormatter} labelFormatter={chartMonth} />
           <Legend wrapperStyle={{ fontSize: 12 }} />
           <Bar dataKey="marketingCost" fill="#0EA5E9" name="Marketing cost" radius={[0, 0, 0, 0]} />
           <Bar dataKey="actualSalesValue" fill="#10B981" name="Attributed sales" radius={[0, 0, 0, 0]} />

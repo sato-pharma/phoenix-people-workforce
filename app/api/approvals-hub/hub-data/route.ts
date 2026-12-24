@@ -18,6 +18,8 @@ import type { EmployeeExcuseRequest } from "@/lib/excuses/service";
 import type { OutstationExpenseRequest } from "@/lib/outstation/types";
 import type { ContractRow } from "@/lib/contracts/types";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { dateOnly } from "@/lib/format/date-only";
+import { workflowNoteInWords } from "@/lib/format/workflow-note-words";
 import { getCrmManagerPlanActionItems } from "@/lib/approvals-hub/service";
 
 export const runtime = "nodejs";
@@ -48,16 +50,16 @@ function mapLeave(row: VacationActionCenterRow): ActionHubItem {
 function mapResignation(record: ResignationRecord): ActionHubItem {
   return {
     id: record.id, module: "resignation", employeeName: record.employeeName, employeeHrId: record.employeeHrId,
-    title: `Resignation · ${record.effectiveDate}`, statusLabel: record.status.replace(/_/g, " "),
+    title: `Resignation · ${dateOnly(record.effectiveDate)}`, statusLabel: record.status.replace(/_/g, " "),
     submittedAt: record.createdAt, urgency: "high",
-    detail: { module: "resignation", status: record.status, effectiveDate: record.effectiveDate, submittedDate: record.submittedDate, reason: record.reason, workflowNotes: record.workflowNotes, rejectedReason: record.rejectedReason, jobTitle: record.jobTitle, lineName: record.lineName },
+    detail: { module: "resignation", status: record.status, effectiveDate: record.effectiveDate, submittedDate: record.submittedDate, reason: record.reason, workflowNotes: workflowNoteInWords(record.workflowNotes) || null, rejectedReason: record.rejectedReason, jobTitle: record.jobTitle, lineName: record.lineName },
   };
 }
 
 function mapExcuse(r: EmployeeExcuseRequest): ActionHubItem {
   return {
     id: r.id, module: "excuse", employeeName: r.employeeName, employeeHrId: r.employeeHrId,
-    title: `${r.excuseType === "morning" ? "Morning" : "Afternoon"} Excuse · ${r.excuseDate}`,
+    title: `${r.excuseType === "morning" ? "Morning" : "Afternoon"} Excuse · ${dateOnly(r.excuseDate)}`,
     statusLabel: "Pending review", submittedAt: r.createdAt, urgency: "normal",
     detail: { module: "excuse", excuseType: r.excuseType, excuseDate: r.excuseDate, durationHours: r.durationHours, managerName: r.managerName, departmentName: r.departmentName, lineName: r.lineName },
   };
@@ -66,7 +68,7 @@ function mapExcuse(r: EmployeeExcuseRequest): ActionHubItem {
 function mapOutstation(r: OutstationExpenseRequest): ActionHubItem {
   return {
     id: String(r.id), module: "outstation", employeeName: r.employeeName, employeeHrId: r.employeeHrId,
-    title: `Outstation · ${r.tripStartDate}`, statusLabel: "Pending approval", submittedAt: r.createdAt,
+    title: `Outstation · ${dateOnly(r.tripStartDate)}`, statusLabel: "Pending approval", submittedAt: r.createdAt,
     urgency: r.approvalRecommendation === "auto_approve" ? "low" : r.approvalRecommendation === "reject" ? "high" : "normal",
     detail: { module: "outstation", expenseType: r.expenseType, tripStartDate: r.tripStartDate, tripEndDate: r.tripEndDate, toLabel: r.toLabel, allowanceAmount: r.allowanceAmount, claimedTotalAmount: r.claimedTotalAmount, approvalRecommendation: r.approvalRecommendation, approvalReason: r.approvalReason, notes: r.notes, requestId: r.id, revision: r.updatedAt },
   };
@@ -77,7 +79,7 @@ function mapContract(row: ContractRow): ActionHubItem | null {
   const w = row.workflow;
   return {
     id: w.id, module: "contract_renewal", employeeName: w.employeeName, employeeHrId: w.employeeHrId,
-    title: `Contract Renewal · ${w.requestedRenewalDate}`, statusLabel: w.status.replace(/_/g, " "),
+    title: `Contract Renewal · ${dateOnly(w.requestedRenewalDate)}`, statusLabel: w.status.replace(/_/g, " "),
     submittedAt: w.createdAt, urgency: "high",
     detail: { module: "contract_renewal", requestedRenewalDate: w.requestedRenewalDate, proposedStartDate: w.proposedStartDate, proposedEndDate: w.proposedEndDate, jobTitle: w.jobTitle, lineName: w.lineName, areaName: w.areaName, workflowNotes: w.workflowNotes, decisionReason: w.decisionReason, currentStatus: w.status },
   };

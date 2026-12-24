@@ -302,7 +302,7 @@ function RetentionRiskColumn({ view }: { view: RetentionRiskView }) {
 
       {view.crmUnavailable ? (
         <p className="border-b border-amber-200 bg-amber-50 px-4 py-3 break-words text-phx-xs text-amber-900">
-          The CRM mirror could not be read, so only recorded leave was measured on this run.
+          The field visits could not be read this time, so only recorded leave was counted.
         </p>
       ) : null}
 
