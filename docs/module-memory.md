@@ -166,7 +166,7 @@ fold splits off is in its parent's group by itself.
 | --- | --- |
 | `phoenix-crm-visits` — Phoenix CRM — the visit a rep records: the form, the day, the pharmacy call | `src/lib/phoenix-crm/{best-order-rules,call-prep,day-activities,day-detail,day-start-rules,double-visit-request-rules,last-visit-products,pharmacy-call-rules,pharmacy-details-rules,today-rules,visit-ask-rules,visit-company,visit-detail-edit-rules,visit-edit-rules,visit-kind-labels,visit-location-words,visit-outbox,visit-outcome,visit-resend-rules,visit-rollup-rules}.ts` and 14 more |
 | `phoenix-crm-visit-company` — Phoenix CRM — who goes on a visit: the companions, the managers offered, the double-visit request | `src/lib/phoenix-crm/{visit-company,visit-ask-rules,double-visit-request-rules}.ts` and 8 more |
-| `phoenix-crm-visit-pharmacy` — Phoenix CRM — the pharmacy on a visit: its visit, adding one, its details | `src/lib/phoenix-crm/{pharmacy-call-rules,pharmacy-details-rules}.ts` and 32 more |
+| `phoenix-crm-visit-pharmacy` — Phoenix CRM — the pharmacy on a visit: its visit, adding one, its details | `src/lib/phoenix-crm/{pharmacy-call-rules,pharmacy-details-rules}.ts` and 34 more |
 | `phoenix-crm-visit-report` — Phoenix CRM — the Visit Report generator | `src/lib/phoenix-crm/{visit-report-*,server/visit-report*}.ts` and 4 more |
 | `phoenix-crm-call-prep` — Phoenix CRM — the call prep, the next steps that come back, Best order | `src/lib/phoenix-crm/{call-prep,commitments,best-order-rules}.ts` and 7 more |
 | `phoenix-crm-first-visit-notice` — Phoenix CRM — the rep's first-visit notice | `src/lib/phoenix-crm/server/{notifications,visits}.ts` and 2 more |
