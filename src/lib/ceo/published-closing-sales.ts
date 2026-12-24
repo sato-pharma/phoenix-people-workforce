@@ -84,10 +84,10 @@ export type PublishedClosingSales = {
   period: string;
   /** EGP, that month, all tracked lines. */
   totalValue: number;
-  /** Share 0..1 of totalValue, sorted by value, largest first. */
-  byLine: Array<{ name: string; value: number; share: number }>;
+  /** Share 0..1 of totalValue, sorted by value, largest first. `target` is the same month's, 0 when none is set. */
+  byLine: Array<{ name: string; value: number; share: number; target: number }>;
   /** Sorted by value, largest first; region names as the closing shows them. */
-  byRegion: Array<{ name: string; value: number; share: number }>;
+  byRegion: Array<{ name: string; value: number; share: number; target: number }>;
   /** Every month of the headline month's year published on every tracked line, ascending. */
   monthly: Array<{ period: string; value: number; target: number }>;
   /** Over the published months that carry a target, graded per line; rate null when target 0. */
@@ -140,9 +140,18 @@ export function companyPublishedPeriods(publishedKeys: ReadonlySet<string>, now:
   return [...periods].sort();
 }
 
-function shareRows(sums: Map<string, number>, total: number): Array<{ name: string; value: number; share: number }> {
+function shareRows(
+  sums: Map<string, number>,
+  targets: ReadonlyMap<string, number>,
+  total: number,
+): Array<{ name: string; value: number; share: number; target: number }> {
   return [...sums.entries()]
-    .map(([name, value]) => ({ name, value: toPiastre(value), share: total !== 0 ? value / total : 0 }))
+    .map(([name, value]) => ({
+      name,
+      value: toPiastre(value),
+      share: total !== 0 ? value / total : 0,
+      target: toPiastre(targets.get(name) ?? 0),
+    }))
     .sort((left, right) => right.value - left.value || left.name.localeCompare(right.name));
 }
 
@@ -309,6 +318,8 @@ export function aggregatePublishedClosingSales(input: {
   let total = 0;
   const lineSums = new Map<string, number>();
   const regionSums = new Map<string, number>();
+  const lineTargets = new Map<string, number>();
+  const regionTargets = new Map<string, number>();
   for (const row of headline) {
     total += row.actualValue;
     const line = lineName(row.lineCode);
@@ -316,6 +327,8 @@ export function aggregatePublishedClosingSales(input: {
     const code = String(row.regionCode ?? "").trim();
     const region = code ? input.regionNameOf?.(code) || fixedRegionName(code) || code : UNASSIGNED_REGION;
     regionSums.set(region, (regionSums.get(region) ?? 0) + row.actualValue);
+    lineTargets.set(line, (lineTargets.get(line) ?? 0) + (row.targetValue ?? 0));
+    regionTargets.set(region, (regionTargets.get(region) ?? 0) + (row.targetValue ?? 0));
   }
 
   // ── The year, one point per fully published month ───────────────────────────
@@ -359,8 +372,8 @@ export function aggregatePublishedClosingSales(input: {
   return {
     period,
     totalValue: toPiastre(total),
-    byLine: shareRows(lineSums, total),
-    byRegion: shareRows(regionSums, total),
+    byLine: shareRows(lineSums, lineTargets, total),
+    byRegion: shareRows(regionSums, regionTargets, total),
     monthly,
     achievement,
   };

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { placesToGo } from "../src/lib/admin/command-center-board.ts";
 import { WEEKLY_SHEET_ADMIN_PATH, weeklySheetHref } from "../src/lib/crm/weekly-sheet-summary.ts";
 import { adminTeamReportLinks, regionalTeamReportLinks } from "../src/lib/employee-portal/regional-team-reports.ts";
 import {
@@ -18,7 +19,7 @@ import { stripComments } from "./support/comment-strip.ts";
 /**
  * PD-0001's team reports for the Super Admin, over the whole company, in the admin shell (owner, 2026-11-11:
  * "add for the admin the reports u added to [PD-0001] in his overview dashboard"). The gate is the Super Admin's
- * alone, the reach is every rep and every district manager, the tiles sit on /admin, and each link stays in the admin
+ * alone, the reach is every rep and every district manager, the links sit on /admin, and each link stays in the admin
  * shell. Account: docs/regional-team-reports.md, "The Super Admin's copy".
  */
 
@@ -95,9 +96,11 @@ function tiles() {
   assert.equal(href("coverage-last-month"), "/admin/kpis?tab=coverage&month=2025-12", "last month across a year");
   assert.equal(href("frequency-last-month"), "/admin/kpis?tab=frequency&month=2025-12");
 
+  // On the new Command Center they are links in the Field column (24 Dec 2026), from the one list and dated today.
+  const field = placesToGo("2026-01-15").find((group) => group.title === "Field")?.places ?? [];
+  assert.deepEqual(field.slice(0, links.length), links.map(({ href, label }) => ({ href, label })), "/admin offers every team report, in order");
   const overview = stripComments(readFileSync("src/components/admin/system-admin-overview.tsx", "utf8"));
-  assert.ok(overview.includes("<TeamReportsBand />"), "/admin draws the Team Reports band");
-  assert.ok(overview.includes("adminTeamReportLinks(cairoTodayIso())"), "from the one list");
+  assert.ok(overview.includes("<PlacesToGo todayIso={cairoTodayIso()} />"), "and dates them today, in Cairo");
 }
 
 function adminPages() {

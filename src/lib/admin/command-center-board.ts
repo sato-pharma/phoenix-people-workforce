@@ -1,0 +1,336 @@
+// The admin Command Center's seat board and the names in its "waiting for you" band.
+//
+// ONE SQUARE IS ONE SEAT. The board draws the company's whole structure, the same two populations the
+// "Total structure" figure adds: every active employee (`getEmployeeDirectory`, active and on leave) and
+// every open seat (`listUnoccupiedWorkforceSeats`, the deduped rule behind the "Vacancies" figure). It is
+// read from those two functions and never from a second count, so the squares always add to the tiles.
+//
+// A seat is "due" when the person on it is in the probation queue the Needs You board counts
+// (`probationDecisionsDue`), so the coloured squares and the "probation decisions" number agree.
+import type { AccessContext } from "@/lib/auth/permissions";
+import type { CeoAdminSignals, CeoDvManagerRow } from "@/lib/ceo/command-center";
+import type { PublishedClosingSales } from "@/lib/ceo/published-closing-sales";
+import { isMedicalRepJobTitle } from "@/lib/crm/medical-rep";
+import { getEmployeeDirectory } from "@/lib/employees/employee-directory";
+import { namesByHrId } from "@/lib/employees/names-by-hr-id";
+import { adminTeamReportLinks } from "@/lib/employee-portal/regional-team-reports";
+import { isDisposableFixtureText } from "@/lib/fixture-hygiene";
+import { kpi, type TalentKpi } from "@/lib/hr/talent-acquisition-logic";
+import { canonicalHrIdKey } from "@/lib/hr-id";
+import { probationDecisionsDue } from "@/lib/needs-you/sources";
+import { logError } from "@/lib/observability/log";
+import { listUnoccupiedWorkforceSeats } from "@/lib/platform/metrics";
+import { canDecideProbation } from "@/lib/probation/intelligence/decision";
+import { getProbationRows } from "@/lib/probation/service";
+
+export type SeatGroup = { filled: number; due: number; open: number };
+
+export type SeatLine = {
+  line: string;
+  /** Null for a line with no reps (Head Office), whose seats are one group. */
+  reps: SeatGroup | null;
+  /** The managers of a line that has reps, or every seat of one that has none. */
+  others: SeatGroup;
+  /** The closed month's published sales and target. Null for a line outside the closing. */
+  sales: { value: number; target: number } | null;
+};
+
+export type SeatBoard = {
+  lines: SeatLine[];
+  filled: number;
+  total: number;
+  reps: { filled: number; total: number };
+};
+
+type SeatedEmployee = { hrId: string; jobTitle: string | null; lineName: string | null };
+type OpenSeat = { jobTitle?: string | null; positionTitle?: string | null; lineName?: string | null };
+
+const NO_LINE = "No line";
+
+const emptyGroup = (): SeatGroup => ({ filled: 0, due: 0, open: 0 });
+
+export const seatGroupTotal = (group: SeatGroup) => group.filled + group.due + group.open;
+
+/**
+ * Staff and open seats, line by line. Pure.
+ *
+ * Lines with published sales come first, largest first, which is the order the closing itself is read in;
+ * the rest follow by size. A person counts once: `due` is taken out of `filled`, never added to it.
+ */
+export function buildSeatBoard(input: {
+  employees: readonly SeatedEmployee[];
+  openSeats: readonly OpenSeat[];
+  probationDueHrIds: Iterable<string>;
+  byLine: PublishedClosingSales["byLine"];
+}): SeatBoard {
+  const due = new Set([...input.probationDueHrIds].map((hrId) => canonicalHrIdKey(hrId)));
+  const lines = new Map<string, { reps: SeatGroup; others: SeatGroup }>();
+  const groupOf = (lineName: string | null | undefined, jobTitle: string | null | undefined) => {
+    const line = String(lineName ?? "").trim() || NO_LINE;
+    const entry = lines.get(line) ?? { reps: emptyGroup(), others: emptyGroup() };
+    lines.set(line, entry);
+    return isMedicalRepJobTitle(jobTitle) ? entry.reps : entry.others;
+  };
+
+  for (const employee of input.employees) {
+    const group = groupOf(employee.lineName, employee.jobTitle);
+    if (due.has(canonicalHrIdKey(employee.hrId))) group.due += 1;
+    else group.filled += 1;
+  }
+  for (const seat of input.openSeats) groupOf(seat.lineName, seat.jobTitle ?? seat.positionTitle).open += 1;
+
+  const salesOf = new Map(input.byLine.map((row) => [row.name, { value: row.value, target: row.target }]));
+  const rows: SeatLine[] = [...lines.entries()].map(([line, groups]) => ({
+    line,
+    reps: seatGroupTotal(groups.reps) > 0 ? groups.reps : null,
+    others: groups.others,
+    sales: salesOf.get(line) ?? null,
+  }));
+  const size = (row: SeatLine) => seatGroupTotal(row.others) + (row.reps ? seatGroupTotal(row.reps) : 0);
+  rows.sort((left, right) => {
+    if (Boolean(left.sales) !== Boolean(right.sales)) return left.sales ? -1 : 1;
+    if (left.sales && right.sales && left.sales.value !== right.sales.value) return right.sales.value - left.sales.value;
+    return size(right) - size(left) || left.line.localeCompare(right.line);
+  });
+
+  const sum = (pick: (group: SeatGroup) => number, repsOnly = false) =>
+    rows.reduce((total, row) => total + (repsOnly ? 0 : pick(row.others)) + (row.reps ? pick(row.reps) : 0), 0);
+  const inPlace = (group: SeatGroup) => group.filled + group.due;
+  return {
+    lines: rows,
+    filled: sum(inPlace),
+    total: sum(seatGroupTotal),
+    reps: { filled: sum(inPlace, true), total: sum(seatGroupTotal, true) },
+  };
+}
+
+export type ProbationDue = { count: number; nextDate: string | null; onNextDate: number; lastDate: string | null };
+
+/** How many decisions fall on the nearest date, and how far the rest run. Dates are "YYYY-MM-DD"; pure. */
+export function summarizeProbationDue(endDates: ReadonlyArray<string | null | undefined>): ProbationDue {
+  const dates = endDates.map((date) => String(date ?? "").slice(0, 10)).filter(Boolean).sort();
+  const nextDate = dates[0] ?? null;
+  return {
+    count: endDates.length,
+    nextDate,
+    onNextDate: nextDate ? dates.filter((date) => date === nextDate).length : 0,
+    lastDate: dates[dates.length - 1] ?? null,
+  };
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "2026-11" as "November". The stored key when it is not a month. */
+export const monthName = (period: string) => MONTHS[Number(period.slice(5, 7)) - 1] ?? period;
+
+/** Millions to one decimal, so the scoreboard reads "15.4 million", never eight digits. */
+const millions = (value: number) => Math.round(value / 100_000) / 10;
+
+/** The three figures beside the name. A source that was not read leaves its card out, never at 0%. Pure. */
+export function adminScoreboardKpis(seats: SeatBoard | null, published: PublishedClosingSales | null): TalentKpi[] {
+  const cards: TalentKpi[] = [];
+  if (seats) {
+    cards.push(
+      kpi({
+        caption: "People in place, of every seat in the structure.",
+        denominator: seats.total,
+        denominatorLabel: "seats",
+        emptyLabel: "No seat is in the structure yet",
+        href: "/organogram",
+        hrefLabel: "Open the organogram",
+        key: "seats",
+        label: "Seats filled",
+        numerator: seats.filled,
+        numeratorLabel: "filled",
+      }),
+      kpi({
+        caption: "Medical representatives in place, of every rep seat on the three lines.",
+        denominator: seats.reps.total,
+        denominatorLabel: "rep seats",
+        emptyLabel: "No rep seat is in the structure yet",
+        href: "/reports/vacancies",
+        hrefLabel: "Open the vacancies",
+        key: "reps",
+        label: "Reps in place",
+        numerator: seats.reps.filled,
+        numeratorLabel: "reps",
+      }),
+    );
+  }
+  if (published) {
+    cards.push(
+      kpi({
+        caption: "The last published monthly closing against the same month's target.",
+        denominator: millions(published.byLine.reduce((sum, row) => sum + row.target, 0)),
+        denominatorLabel: "million EGP target",
+        emptyLabel: "No target is set for the closed month",
+        href: "/sales/monthly-closing",
+        hrefLabel: "Open the monthly closing",
+        key: "closing",
+        label: `${monthName(published.period)} sales`,
+        numerator: millions(published.totalValue),
+        numeratorLabel: "million sold",
+      }),
+    );
+  }
+  return cards;
+}
+
+export type VisitedRow = { key: string; name: string; note: string; visited: number; notYet: number };
+
+/**
+ * The managers above the districts by name, and the district managers as one row. Pure.
+ *
+ * A manager whose team could not be measured (`neglectedMrCount` null: the product and marketing
+ * managers) has no "not yet" to draw and is left to the full table behind the link.
+ */
+export function visitedByManager(rows: readonly CeoDvManagerRow[]): VisitedRow[] {
+  const measured = rows.filter((row) => row.neglectedMrCount !== null);
+  const isDistrict = (row: CeoDvManagerRow) => row.roleCode === "DSM";
+  const upper = measured
+    .filter((row) => !isDistrict(row))
+    .map((row) => ({
+      key: row.managerHrId,
+      name: row.managerName,
+      note: [row.role ?? row.roleCode, row.lineName].filter(Boolean).join(", "),
+      visited: row.distinctMrs,
+      notYet: row.neglectedMrCount ?? 0,
+    }))
+    .sort((left, right) => left.visited / Math.max(1, left.visited + left.notYet) - right.visited / Math.max(1, right.visited + right.notYet));
+  const districts = measured.filter(isDistrict);
+  if (districts.length === 0) return upper;
+  const sum = (pick: (row: CeoDvManagerRow) => number) => districts.reduce((total, row) => total + pick(row), 0);
+  return [
+    ...upper,
+    {
+      key: "districts",
+      name: `${districts.length} district ${districts.length === 1 ? "manager" : "managers"}`,
+      note: "all lines, together",
+      visited: sum((row) => row.distinctMrs),
+      notYet: sum((row) => row.neglectedMrCount ?? 0),
+    },
+  ];
+}
+
+type Place = { href: string; label: string };
+
+/**
+ * Every door the old page's cards opened, once each. The field column is `adminTeamReportLinks`, the
+ * Regional Sales Manager's reports over the whole company (owner, 11 Nov 2026), from its one list.
+ */
+export function placesToGo(todayIso: string): Array<{ title: string; places: Place[] }> {
+  return [
+    {
+      title: "Sales",
+      places: [
+        { href: "/admin/field-sales/weekly-sales", label: "Weekly sales" },
+        { href: "/sales/weekly/dashboard", label: "Weekly sales dashboard" },
+        { href: "/sales/monthly-closing", label: "Monthly closing" },
+        { href: "/admin/field-sales/source-of-sales", label: "Source of sales" },
+        { href: "/admin/field-sales/dsm-performance", label: "District managers against target" },
+        { href: "/admin/field-sales/med-reps-performance", label: "Reps against target" },
+        { href: "/admin/marketing-roi", label: "Marketing and ROI" },
+      ],
+    },
+    {
+      title: "Field",
+      places: [
+        ...adminTeamReportLinks(todayIso).map((link) => ({ href: link.href, label: link.label })),
+        { href: "/admin/double-visit-analytics", label: "Double visits" },
+        { href: "/coaching/analytics", label: "Coaching" },
+      ],
+    },
+    {
+      title: "People",
+      places: [
+        { href: "/employees", label: "Employees" },
+        { href: "/organogram", label: "Organogram" },
+        { href: "/admin/approvals-hub", label: "Approvals hub" },
+        { href: "/attendance", label: "Attendance" },
+        { href: "/admin/people-management", label: "People management" },
+      ],
+    },
+    {
+      title: "Money",
+      places: [
+        { href: "/admin/m-payroll", label: "Payroll" },
+        { href: "/admin/automated-payroll/finance", label: "Payroll cycle" },
+        { href: "/admin/finance-command-center", label: "Finance overview" },
+        { href: "/admin/outstation/expense-command", label: "Outstation expenses" },
+      ],
+    },
+    {
+      title: "System",
+      places: [
+        { href: "/admin/needs-you", label: "Needs You" },
+        { href: "/admin/admin-tools", label: "Admin tools" },
+        { href: "/admin/access-communication", label: "Access and messages" },
+        { href: "/admin/master-data", label: "Master data" },
+        { href: "/admin/system-audit", label: "System audit" },
+      ],
+    },
+  ];
+}
+
+export type AdminCommandCenterBoard = {
+  /** Null when the staff list or the open seats could not be read; the board says so and draws nothing. */
+  seats: SeatBoard | null;
+  /** Null when the queue could not be read, or this viewer does not decide probation. */
+  probation: ProbationDue | null;
+  /** The names people go by, for the leave and resignation rows. */
+  nameOf: (hrId: string, fallback: string) => string;
+};
+
+/**
+ * The board's own reads: the cached staff directory, the probation rows (cached for the request, and
+ * already read by the attention list) and one short name lookup. Each failure is its own null, never a zero.
+ */
+export async function loadAdminCommandCenterBoard(
+  access: AccessContext,
+  signals: Pick<CeoAdminSignals, "overdueLeaveRequests" | "pendingResignations"> | null,
+  published: PublishedClosingSales | null,
+): Promise<AdminCommandCenterBoard> {
+  const waitingIds = [
+    ...(signals?.overdueLeaveRequests ?? []).map((row) => row.employeeHrId),
+    ...(signals?.pendingResignations ?? []).map((row) => row.employeeHrId),
+  ];
+  const [directoryR, probationR, namesR] = await Promise.allSettled([
+    getEmployeeDirectory(),
+    canDecideProbation(access) ? getProbationRows(access).then(probationDecisionsDue) : Promise.resolve(null),
+    namesByHrId(waitingIds),
+  ]);
+
+  if (directoryR.status === "rejected") {
+    logError("Admin command center: the seat board could not read the staff list", {
+      error: directoryR.reason,
+      labels: { event: "admin_command_center_seats_failed" },
+    });
+  }
+  const due = probationR.status === "fulfilled" ? probationR.value : null;
+  const names = namesR.status === "fulfilled" ? namesR.value : null;
+
+  let seats: SeatBoard | null = null;
+  if (directoryR.status === "fulfilled") {
+    // The two filters `buildCompanyWorkforceAggregateMetrics` applies, so the squares add to its totals.
+    const employees = directoryR.value.employees.filter(
+      (employee) =>
+        !isDisposableFixtureText(employee.hrId) &&
+        !isDisposableFixtureText(employee.fullName) &&
+        ["active", "on_leave"].includes(String(employee.employmentStatus ?? "").trim().toLowerCase()),
+    );
+    seats = buildSeatBoard({
+      employees,
+      openSeats: listUnoccupiedWorkforceSeats({
+        employees,
+        vacancies: directoryR.value.lookups.workforceVacancies.filter((seat) => !isDisposableFixtureText(seat.vacancyCode)),
+      }),
+      probationDueHrIds: (due ?? []).map((row) => row.hr_id),
+      byLine: published?.byLine ?? [],
+    });
+  }
+
+  return {
+    seats,
+    probation: due ? summarizeProbationDue(due.map((row) => row.probation_end_date)) : null,
+    nameOf: (hrId, fallback) => names?.get(hrId) ?? fallback,
+  };
+}

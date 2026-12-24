@@ -2,7 +2,6 @@ import { AlertCircle } from "lucide-react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { CeoPhaseBSkeleton, CeoPhaseBWidgets } from "@/components/admin/ceo-phase-b";
 import { SystemAdminOverview } from "@/components/admin/system-admin-overview";
 import { Card } from "@/components/ui/card";
 import { AppRouteLoadingState } from "@/components/ui/loading-state";
@@ -174,11 +173,7 @@ async function SystemAdminOverviewContent({ access }: { access: AccessContext })
     );
   }
 
-  // The identity is BACK, but as a 92px strip and not as the band that was removed. The full-bleed
-  // `AdminHeroFrame` + `CeoHeroIdentity` block went on 2026-09-03 — "remove from all pages this
-  // dump block" — and later the same day the owner asked for the identity back in the employee
-  // portal's idiom, thin, under 96px. It shipped on the HR overview first and he then named this
-  // page: "and /admin". The mount and the full history are in system-admin-overview.tsx.
+  // The slow half (double visits, attendance, spend) streams inside SystemAdminOverview, in its place on the page.
   return (
     <div className="min-w-0 max-w-full overflow-x-hidden">
       <SystemAdminOverview
@@ -195,14 +190,6 @@ async function SystemAdminOverviewContent({ access }: { access: AccessContext })
           roleLabel: viewer.roleLabel,
         }}
       />
-      <Suspense fallback={<CeoPhaseBSkeleton variant="admin" />}>
-        <CeoPhaseBWidgets
-          access={access}
-          adminSignalsPrefetched={result.data.ceo.adminSignals}
-          sosPrefetched={result.data.ceo.sos}
-          variant="admin"
-        />
-      </Suspense>
     </div>
   );
 }
