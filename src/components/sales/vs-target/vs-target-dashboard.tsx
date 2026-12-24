@@ -363,7 +363,7 @@ function BrickPanel({ bricks, loading }: { bricks: BrickNode[] | null; loading: 
               <div className={CARD_FACT_CLASS}>
                 <dt className="text-slate-500">Direct Orders</dt>
                 <dd className="whitespace-nowrap tabular-nums text-slate-700">
-                  {brick.directValue === 0 ? <span className="text-slate-300">—</span> : formatEgpFull(brick.directValue)}
+                  {brick.directValue === 0 ? <span className="text-slate-400">—</span> : formatEgpFull(brick.directValue)}
                 </dd>
               </div>
             </dl>
@@ -399,7 +399,7 @@ function BrickPanel({ bricks, loading }: { bricks: BrickNode[] | null; loading: 
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums text-slate-700">{formatEgpFull(brick.indirectValue)}</td>
                 <td className="px-3 py-2 text-right tabular-nums text-slate-700">
-                  {brick.directValue === 0 ? <span className="text-slate-300">—</span> : formatEgpFull(brick.directValue)}
+                  {brick.directValue === 0 ? <span className="text-slate-400">—</span> : formatEgpFull(brick.directValue)}
                 </td>
                 <td className="px-3 py-2 text-right font-black tabular-nums text-slate-900">{formatEgpFull(brick.salesValue)}</td>
               </tr>

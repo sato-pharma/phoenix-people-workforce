@@ -150,7 +150,7 @@ export function WeeklyPlanCalendar({ detail }: { detail: WeeklyPlanDetail }) {
                 </div>
                 <div className="flex flex-col gap-1.5">
                   {dayItems.length === 0 ? (
-                    <p className="py-2 text-center text-phx-2xs text-slate-300">No activity</p>
+                    <p className="py-2 text-center text-phx-2xs text-slate-500">No activity</p>
                   ) : (
                     dayItems.map((item, idx) => <PlanActivityCard key={`${day}-${idx}`} item={item} />)
                   )}

@@ -1425,9 +1425,9 @@ export function RecruitmentWorkspace(props: Props) {
  * backlog that does not exist.
  */
 function WaitingInStage({ application, asOf }: { application: ApplicationWithContext; asOf: string }) {
-  if (isTerminalApplicationStage(application.stage)) return <span className="text-slate-300">—</span>;
+  if (isTerminalApplicationStage(application.stage)) return <span className="text-slate-400">—</span>;
   const days = daysInStage(application, asOf);
-  if (days === null) return <span className="text-slate-300">—</span>;
+  if (days === null) return <span className="text-slate-400">—</span>;
   const label = days === 0 ? "Today" : days === 1 ? "1 day" : `${days} days`;
   return (
     <span className={cn(days >= STALLED_AFTER_DAYS ? "font-semibold text-rose-600" : "text-slate-600")}>{label}</span>
@@ -3473,7 +3473,7 @@ function poolSharedCells(
           {/* "Not stated" gives way to the badge — it is the weaker of the two facts,
               and stacking both would say the same nothing twice. */}
           {!appliedFor.text && !facts.roleTitle && !isNotACv(candidate) ? (
-            <span className="text-slate-300">Not stated</span>
+            <span className="text-slate-500">Not stated</span>
           ) : null}
           {/* The badge lives in THIS cell rather than beside the name, deliberately
               twice over. It is a fact about the attachment, not about the person, and
@@ -3510,7 +3510,7 @@ function poolSharedCells(
               {touch ? <span className="not-italic text-slate-400"> (from CV)</span> : null}
             </span>
           ) : (
-            <span className="text-slate-300">—</span>
+            <span className="text-slate-400">—</span>
           )}
         </>
       ),
@@ -3571,7 +3571,7 @@ function poolSharedCells(
               {facts.area ? facts.area.value : facts.governorate!.value}
             </div>
           ) : facts.region ? null : (
-            <span className="text-slate-300">Not on file</span>
+            <span className="text-slate-500">Not on file</span>
           )}
         </>
       ),
@@ -3623,7 +3623,7 @@ function poolSharedCells(
               ) : null}
             </span>
           ) : facts.declaredExperience ? null : (
-            <span className="text-slate-300">—</span>
+            <span className="text-slate-400">—</span>
           )}
           {/* The answer and the CV cannot both be right. Amber, like "Not a CV": nothing is
               wrong with the person, there is a question to ask before sending them on. The phone
@@ -3670,7 +3670,7 @@ function poolSharedCells(
               ) : null}
             </span>
           ) : (
-            <span className="text-slate-300">—</span>
+            <span className="text-slate-400">—</span>
           )}
         </>
       ),
@@ -3735,7 +3735,7 @@ function PoolAnswerText({ answer }: { answer: string | null }) {
       {answer}
     </span>
   ) : (
-    <span className="text-slate-300">—</span>
+    <span className="text-slate-400">—</span>
   );
 }
 
@@ -5658,7 +5658,7 @@ function CandidatesTab({
                             line of height on all 555 of them (75px → 59px without it). The stored
                             envelope is still the name's hover text, which is where it belongs. */}
                         <div className="mt-0.5 break-words text-phx-xs text-slate-500" title={contact || undefined}>
-                          {contact || <span className="text-slate-300">No contact details</span>}
+                          {contact || <span className="text-slate-500">No contact details</span>}
                         </div>
                         {/* An address that cannot receive mail (owner, 2026-10-19 — "Stop broken
                             emails at intake"). Flagged with the likely address, never rewritten: the

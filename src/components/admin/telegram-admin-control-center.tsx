@@ -10,6 +10,7 @@ import type {
   TelegramAdminSummary,
   TelegramPilotHealth,
 } from "@/lib/notifications/telegram-admin";
+import { datesInWords } from "@/lib/format/cairo-datetime";
 import type { TelegramModulePolicy } from "@/lib/notifications/telegram-governance";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { humanizeCode } from "@/lib/format/code-label";
@@ -490,7 +491,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-black text-slate-900">{moduleLabel(policy.module)}</p>
-                    <p className="mt-1 text-xs text-slate-500">{policy.notes ?? "Default Telegram policy."}</p>
+                    <p className="mt-1 text-xs text-slate-500">{datesInWords(policy.notes ?? "Default Telegram policy.")}</p>
                   </div>
                   <input
                     checked={policy.enabled}

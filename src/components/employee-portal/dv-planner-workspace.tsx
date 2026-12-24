@@ -367,7 +367,7 @@ function RosterRow({
                 : ""}
             </span>
           ) : (
-            <span className="text-xs text-slate-300">—</span>
+            <span className="text-xs text-slate-400">—</span>
           )}
         </div>
 

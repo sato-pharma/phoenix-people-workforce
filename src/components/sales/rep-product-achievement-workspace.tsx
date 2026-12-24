@@ -86,7 +86,7 @@ function columnIsToDate(column: PeriodColumn, currentPeriod: string) {
 }
 
 function CellValue({ cell, strong }: { cell: AchievementCell | undefined; strong?: boolean }) {
-  if (!cell) return <span className="text-xs font-semibold text-slate-300">—</span>;
+  if (!cell) return <span className="text-xs font-semibold text-slate-400">—</span>;
   const words = describeAchievementCell(cell);
   if (cell.state === "graded" && cell.value != null) {
     const band = achievementBand(cell.value);

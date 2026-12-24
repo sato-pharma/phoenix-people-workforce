@@ -2690,7 +2690,7 @@ function MonthCompareTable({ months }: { months: { month: string; cost: number; 
                 <td
                   className={cn(
                     "py-1.5 pl-2 text-right font-bold tabular-nums",
-                    delta == null ? "text-slate-300" : up ? "text-rose-600" : "text-emerald-600",
+                    delta == null ? "text-slate-400" : up ? "text-rose-600" : "text-emerald-600",
                   )}
                 >
                   {delta == null ? "—" : `${up ? "▲ +" : "▼ "}${Math.abs(Math.round(delta * 100))}%`}

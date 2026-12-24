@@ -155,7 +155,7 @@ function figureSplit(am: number, pm: number, pharmacies: number, phoenix: number
 function pharmacyCellContent(split: VisitCountSplit): ReactNode {
   const recording = pharmacyRecordingOf(split);
   if (recording === "not-recorded") return pharmacyTileFigure(split).value;
-  const figure = split.pharmacies > 0 ? split.pharmacies : <span className="text-slate-300">—</span>;
+  const figure = split.pharmacies > 0 ? split.pharmacies : <span className="text-slate-400">—</span>;
   if (recording === "recorded") return figure;
   return (
     <>
@@ -1595,8 +1595,8 @@ export function DoubleVisitAnalyticsWorkspace({
                                 <td className="px-3 py-2.5 text-right text-sm font-bold tabular-nums text-slate-800">{row.days}</td>
                                 <td className={`px-3 py-2.5 text-right text-sm tabular-nums ${row.visitsPerDay > 4 ? "font-black text-orange-600" : "text-slate-600"}`}>{fmt(row.visitsPerDay)}</td>
                                 <td className="px-3 py-2.5 text-xs text-slate-500">{fmtDate(row.firstDate)} – {fmtDate(row.lastDate)}</td>
-                                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-orange-600">{row.am > 0 ? row.am : <span className="text-slate-300">—</span>}</td>
-                                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-slate-600">{row.pm > 0 ? row.pm : <span className="text-slate-300">—</span>}</td>
+                                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-orange-600">{row.am > 0 ? row.am : <span className="text-slate-400">—</span>}</td>
+                                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-slate-600">{row.pm > 0 ? row.pm : <span className="text-slate-400">—</span>}</td>
                                 <td className="px-3 py-2.5 text-right text-sm tabular-nums text-emerald-700">{pharmacyCellContent(figureSplit(row.am, row.pm, row.pharmacies, row.phoenix))}</td>
                                 <td className="px-3 py-2.5">
                                   {row.score ? (
@@ -1659,8 +1659,8 @@ export function DoubleVisitAnalyticsWorkspace({
                                   </td>
                                   <td className="px-3 py-2.5 text-right text-sm font-black tabular-nums text-slate-950">{row.visits}</td>
                                   <td className="px-3 py-2.5 text-right text-sm tabular-nums text-slate-700">{row.days}</td>
-                                  <td className="px-3 py-2.5 text-right text-sm tabular-nums text-orange-600">{row.am > 0 ? row.am : <span className="text-slate-300">—</span>}</td>
-                                  <td className="px-3 py-2.5 text-right text-sm tabular-nums text-slate-600">{row.pm > 0 ? row.pm : <span className="text-slate-300">—</span>}</td>
+                                  <td className="px-3 py-2.5 text-right text-sm tabular-nums text-orange-600">{row.am > 0 ? row.am : <span className="text-slate-400">—</span>}</td>
+                                  <td className="px-3 py-2.5 text-right text-sm tabular-nums text-slate-600">{row.pm > 0 ? row.pm : <span className="text-slate-400">—</span>}</td>
                                   <td className="px-3 py-2.5 text-right text-sm tabular-nums text-emerald-700">{pharmacyCellContent(figureSplit(row.am, row.pm, row.pharmacies, row.phoenix))}</td>
                                   <td className="px-3 py-2.5 text-xs text-slate-500">{fmtDate(row.firstDate)} – {fmtDate(row.lastDate)}</td>
                                 </tr>

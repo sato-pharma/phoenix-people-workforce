@@ -289,7 +289,7 @@ function DaysNotInFieldGroup({ rows, showRep }: { rows: Array<MyCrmVisitRow & { 
                       </td>
                       <td className="break-words px-3 py-2 font-semibold text-slate-600">{row.visitTypeDescription || "—"}</td>
                       <td className="break-words px-3 py-2 text-slate-600">
-                        {myOffDutyReason(row) ?? <span className="text-slate-300">—</span>}
+                        {myOffDutyReason(row) ?? <span className="text-slate-400">—</span>}
                       </td>
                     </tr>
                   ))}

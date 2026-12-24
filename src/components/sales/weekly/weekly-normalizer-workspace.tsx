@@ -598,7 +598,7 @@ export function WeeklyNormalizerWorkspace({
                                 <ComboBox onChange={(v) => setProductPicks((p) => ({ ...p, [u.key]: v }))} options={productOptions} placeholder="Type product or code" value={productPicks[u.key] ?? ""} />
                               </td>
                               <td className="px-3 py-1.5 text-center">
-                                {aiConfidence[u.key] != null ? <ConfidenceBadge pct={aiConfidence[u.key]} /> : <span className="text-slate-300">—</span>}
+                                {aiConfidence[u.key] != null ? <ConfidenceBadge pct={aiConfidence[u.key]} /> : <span className="text-slate-400">—</span>}
                               </td>
                             </tr>
                           ))}
@@ -683,7 +683,7 @@ export function WeeklyNormalizerWorkspace({
                                   />
                                 </td>
                                 <td className="px-3 py-1.5 text-center">
-                                  {aiConfidence[b.key] != null ? <ConfidenceBadge pct={aiConfidence[b.key]} /> : <span className="text-slate-300">—</span>}
+                                  {aiConfidence[b.key] != null ? <ConfidenceBadge pct={aiConfidence[b.key]} /> : <span className="text-slate-400">—</span>}
                                 </td>
                               </tr>
                             );

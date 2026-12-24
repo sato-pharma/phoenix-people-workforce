@@ -429,7 +429,7 @@ export function RepSpotlightWorkspace({ months, defaultFrom, defaultTo, latestPu
                     <span
                       className={[
                         "text-5xl font-black tabular-nums leading-none",
-                        preview.achievement === null ? "text-slate-300" : beat ? "text-emerald-600" : "text-slate-900",
+                        preview.achievement === null ? "text-slate-400" : beat ? "text-emerald-600" : "text-slate-900",
                       ].join(" ")}
                     >
                       {preview.achievement === null ? "—" : spotlightAchievementText(preview.achievement, preview.threshold)}

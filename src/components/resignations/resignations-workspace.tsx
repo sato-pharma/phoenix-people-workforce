@@ -288,7 +288,7 @@ export function ResignationsWorkspace({
     }
     // A seat with neither control (the HR Operations Specialist follows the record; the HR Manager
     // re-dates and decides it) gets the same quiet dash an empty cell carries elsewhere on this page.
-    if (!canEditDates && !canDecide) return <span className="text-slate-300">—</span>;
+    if (!canEditDates && !canDecide) return <span className="text-slate-400">—</span>;
     return (
       <span className="inline-flex flex-wrap justify-end gap-1">
         {canEditDates ? (
@@ -806,7 +806,7 @@ export function ResignationsWorkspace({
                             secondPart={formatEgp(record.settlement.secondPart)}
                           />
                         ) : (
-                          <span className="text-slate-300">—</span>
+                          <span className="text-slate-400">—</span>
                         )}
                       </RgTd>
                     </>

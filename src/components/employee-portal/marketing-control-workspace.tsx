@@ -21,6 +21,7 @@ import type {
   MarketingWorkflowStep,
 } from "@/lib/marketing-requests/types";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { humanizeCode } from "@/lib/format/code-label";
 import { adminPanelDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 
 
@@ -296,7 +297,7 @@ export function MarketingControlWorkspace() {
               <PortalRecordCard
                 accent={draft.active ? "emerald" : "slate"}
                 key={`${type.id}-mobile`}
-                meta={<span className="font-mono">{type.code}</span>}
+                meta={humanizeCode(type.code)}
                 status={<Badge variant={draft.active ? "success" : "neutral"}>{draft.active ? "Active" : "Inactive"}</Badge>}
                 title={draft.name}
               >
@@ -392,7 +393,7 @@ export function MarketingControlWorkspace() {
         >
             <thead className="bg-slate-50 text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">
               <tr>
-                <th className="px-4 py-3">Code</th>
+                <th className="px-4 py-3">Type</th>
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Description</th>
                 <th className="px-4 py-3">Sort</th>
@@ -406,7 +407,7 @@ export function MarketingControlWorkspace() {
                 const draft = requestTypeDrafts[type.id] ?? type;
                 return (
                   <tr key={type.id}>
-                    <td className="px-4 py-3 font-mono text-xs font-black text-slate-600">{type.code}</td>
+                    <td className="px-4 py-3 text-xs font-black text-slate-600">{humanizeCode(type.code)}</td>
                     <td className="px-4 py-3">
                       <Input
                         onChange={(event) => setRequestTypeDrafts((current) => ({

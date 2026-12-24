@@ -1095,7 +1095,7 @@ export function DirectOrderRequestDetail({
                         ) : (
                           // A month with no purchase is a real fact about the relationship, so it
                           // reads as an explicit nothing rather than an empty cell.
-                          <span className="text-slate-300">—</span>
+                          <span className="text-slate-400">—</span>
                         )}
                       </td>
                     ))}

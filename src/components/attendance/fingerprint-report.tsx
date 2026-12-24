@@ -507,7 +507,7 @@ export function FingerprintReport({ initialData, initialError }: Props) {
                     <DailyCell className={cn(cell, "@[44rem]:col-span-2")} label="Recommended Action">{row.recommendedAction || "—"}</DailyCell>
                     <DailyCell label="Before Decision">
                       {row.status === "Complete" ? (
-                        <span className="text-slate-300">—</span>
+                        <span className="text-slate-400">—</span>
                       ) : (
                         <DecisionToggle
                           state={decision}

@@ -241,7 +241,7 @@ function buildMonthGrid(monthKey: string, dates: readonly string[] = []): Array<
  */
 function HolidayBridgeCell({ row }: { row: CandidateApiRow }) {
   const bridges = row.holidayBridges ?? [];
-  if (bridges.length === 0) return <span className="text-slate-300">—</span>;
+  if (bridges.length === 0) return <span className="text-slate-400">—</span>;
   return (
     <span className="flex flex-col gap-1">
       {bridges.map((bridge) => (

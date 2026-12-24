@@ -231,7 +231,7 @@ export function DistrictPlansStandPanel({ report }: { report: DistrictManagersPl
 function GridCell({ cell }: { cell: DistrictPlanGridCell }) {
   if (cell.state === "unsent") return <span className="text-phx-xs font-semibold text-slate-400">Not sent</span>;
   if (cell.state === "leave") return <span className="text-phx-xs font-black uppercase tracking-[0.1em] text-sky-800">On leave</span>;
-  if (cell.state === "open") return <span className="text-phx-xs text-slate-300">Nothing</span>;
+  if (cell.state === "open") return <span className="text-phx-xs text-slate-500">Nothing</span>;
   return (
     <span className={`block break-words border-l-2 pl-1.5 text-phx-xs font-semibold leading-4 text-slate-800 ${DISTRICT_PLAN_KIND_EDGE[cell.kind]}`}>
       {cell.text}

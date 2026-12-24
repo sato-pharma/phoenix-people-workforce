@@ -504,7 +504,7 @@ function StepCell({
     );
   }
   if (locked) {
-    return <span className="text-[12px] font-semibold text-slate-300">—</span>;
+    return <span className="text-[12px] font-semibold text-slate-400">—</span>;
   }
   return (
     <button
@@ -608,7 +608,7 @@ function DispositionCell({
     );
   }
 
-  if (locked) return <span className="text-[12px] font-semibold text-slate-300">—</span>;
+  if (locked) return <span className="text-[12px] font-semibold text-slate-400">—</span>;
 
   return (
     <button

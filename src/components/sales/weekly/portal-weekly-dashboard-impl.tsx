@@ -1338,7 +1338,7 @@ function WeeklyDetailSection({
                     <td className="break-words px-2 py-2.5 text-right tabular-nums font-semibold text-slate-600">{formatPct(row.share)}</td>
                     {showDelta ? (
                       <td className="px-2 py-2.5 text-right">
-                        {row.deltaPct != null ? <DeltaPill delta={row.deltaPct} /> : <span className="text-phx-xs text-slate-300">—</span>}
+                        {row.deltaPct != null ? <DeltaPill delta={row.deltaPct} /> : <span className="text-phx-xs text-slate-400">—</span>}
                       </td>
                     ) : null}
                   </tr>

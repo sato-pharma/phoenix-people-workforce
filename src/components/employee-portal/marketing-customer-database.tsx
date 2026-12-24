@@ -27,6 +27,7 @@ import type {
   MarketingValidationStatus,
   MarketingVenueMergeCandidate,
 } from "@/lib/marketing-requests/types";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { humanizeCode } from "@/lib/format/code-label";
 import { linkStatusIsSelectable } from "@/lib/marketing-requests/code-link-reach";
 import { customerFieldEvidenceGap } from "@/lib/marketing-requests/validation-report";
@@ -89,7 +90,9 @@ function PhotoCell({ value }: { value: string | null }) {
       </a>
     );
   }
-  return <CodeCell value={value} />;
+  // A stored file name, never a link: the camera writes the moment into it, so that is what is said.
+  const takenAt = value.match(/-live-(\d{4}-\d\d-\d\dT[\d:.]+Z)/)?.[1];
+  return <span className="text-slate-700">{takenAt ? `Live photo, ${cairoDateTime(takenAt)}` : value.startsWith("phoenix-crm-place-") ? "Phoenix CRM photo" : "Photo recorded"}</span>;
 }
 
 /**

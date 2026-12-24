@@ -1031,10 +1031,10 @@ export function SosDashboard({
                             <div className="font-black text-slate-900">{compactEGP(row.value)}</div>
                             <Bar2 value={row.value} max={distMax} color="#F97316" />
                           </td>
-                          <td className={`break-words px-3 py-2.5 text-right align-top text-xs font-black tabular-nums ${momPct == null ? "text-slate-300" : momPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                          <td className={`break-words px-3 py-2.5 text-right align-top text-xs font-black tabular-nums ${momPct == null ? "text-slate-400" : momPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
                             {momPct == null ? "—" : `${momPct > 0 ? "+" : ""}${(momPct * 100).toFixed(1)}%`}
                           </td>
-                          <td className={`hidden break-words px-3 py-2.5 text-right align-top text-xs font-black tabular-nums md:table-cell ${yoyPct == null ? "text-slate-300" : yoyPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                          <td className={`hidden break-words px-3 py-2.5 text-right align-top text-xs font-black tabular-nums md:table-cell ${yoyPct == null ? "text-slate-400" : yoyPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
                             {yoyPct == null ? "—" : `${yoyPct > 0 ? "+" : ""}${(yoyPct * 100).toFixed(1)}%`}
                           </td>
                           <td className="break-words px-3 py-2.5 text-right align-top text-slate-600">{formatNumber(row.units)}</td>
@@ -1093,17 +1093,17 @@ export function SosDashboard({
                                   {abc}
                                 </span>
                               ) : (
-                                <span className="text-slate-300">—</span>
+                                <span className="text-slate-400">—</span>
                               )}
                             </td>
                             <td className="break-words px-2 py-2.5 text-right align-top">
                               <div className="font-black text-slate-900">{compactEGP(row.value)}</div>
                               <Bar2 value={row.value} max={productMax} color="#8B5CF6" />
                             </td>
-                            <td className={`break-words px-2 py-2.5 text-right align-top text-xs font-black tabular-nums ${momPct == null ? "text-slate-300" : momPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                            <td className={`break-words px-2 py-2.5 text-right align-top text-xs font-black tabular-nums ${momPct == null ? "text-slate-400" : momPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
                               {momPct == null ? "—" : `${momPct > 0 ? "+" : ""}${(momPct * 100).toFixed(1)}%`}
                             </td>
-                            <td className={`break-words px-2 py-2.5 text-right align-top text-xs font-black tabular-nums ${yoyPct == null ? "text-slate-300" : yoyPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                            <td className={`break-words px-2 py-2.5 text-right align-top text-xs font-black tabular-nums ${yoyPct == null ? "text-slate-400" : yoyPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
                               {yoyPct == null ? "—" : `${yoyPct > 0 ? "+" : ""}${(yoyPct * 100).toFixed(1)}%`}
                             </td>
                             <td className="break-words px-2 py-2.5 text-right align-top text-slate-600">{formatNumber(row.units)}</td>

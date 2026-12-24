@@ -312,12 +312,12 @@ export function MarketingRequestDecisionConfirmation({
                 src={summary.evidencePhotoUrl}
               />
               <figcaption className="border-t border-emerald-200 px-3 py-1.5 text-phx-xs font-semibold text-emerald-700">
-                Live capture photo on file{summary.evidencePhotoName ? ` · ${summary.evidencePhotoName}` : ""}
+                Live capture photo on file
               </figcaption>
             </figure>
           ) : summary.evidencePhotoName ? (
             <p className="mt-2 text-phx-xs font-semibold text-amber-700">
-              Live capture photo recorded as {summary.evidencePhotoName}, but no image was retained for this customer. Treat the premises as unverified.
+              A live capture was recorded, but no picture was kept for this customer. Treat the premises as unverified.
             </p>
           ) : (
             <p className="mt-2 text-phx-xs font-semibold text-amber-700">No live capture photo on file for this customer.</p>

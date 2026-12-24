@@ -466,19 +466,16 @@ export function MarketingRequestApproverDetail({ requestId }: { requestId: strin
               />
               <figcaption className="flex items-center gap-1.5 border-t border-slate-200 px-2 py-1 text-phx-xs font-medium text-slate-700">
                 <Camera className="h-3 w-3 shrink-0 text-slate-400" />
-                Live capture on file{detail.evidencePhotoName ? `: ${detail.evidencePhotoName}` : ""}
+                Live capture on file
               </figcaption>
             </figure>
           ) : (
             <p className="flex items-center gap-1.5 text-phx-xs font-medium text-slate-700">
               <Camera className="h-3 w-3 shrink-0 text-slate-400" />
               {detail.evidencePhotoName ? (
-                <>
-                  Live capture recorded: {detail.evidencePhotoName}
-                  <span className="italic text-slate-400"> — filename only, no image was retained</span>
-                </>
+                <span>A live capture was recorded, but no picture was kept.</span>
               ) : (
-                <span className="italic text-slate-400">No live capture recorded for this customer.</span>
+                <span className="text-slate-500">No live capture recorded for this customer.</span>
               )}
             </p>
           )}

@@ -48,7 +48,7 @@ const acceptButtonClassName = `inline-flex items-center gap-1.5 border border-sl
 
 /** A proposed value with the AI's own hedge beside it, so "low" is never mistaken for a fact. */
 function Proposed({ confidence, value }: { confidence: "high" | "low"; value: string | null }) {
-  if (!value) return <span className="text-slate-300">—</span>;
+  if (!value) return <span className="text-slate-400">—</span>;
   return (
     <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
       <span className="min-w-0 break-all font-semibold text-slate-800" dir="ltr">

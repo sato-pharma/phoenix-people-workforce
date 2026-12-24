@@ -636,7 +636,7 @@ export function RepVisitsDetail({
                           <td className="break-words px-3 py-2 font-semibold text-slate-900">{dayText(row.dateIso)}</td>
                           <td className="break-words px-3 py-2 font-semibold text-slate-600">{row.visitTypeLabel}</td>
                           <td className="break-words px-3 py-2 text-slate-600">
-                            {offDutyReason(row) ?? <span className="text-slate-300">—</span>}
+                            {offDutyReason(row) ?? <span className="text-slate-400">—</span>}
                           </td>
                         </tr>
                       ))}

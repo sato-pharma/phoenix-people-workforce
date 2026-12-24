@@ -270,7 +270,7 @@ function RowTick({ checked, label, onChange }: { checked: boolean; label: string
  * reloads this page's lists (useBrickMovesListener) so the Area shown here follows it.
  */
 function BrickAreaCell({ brick }: { brick: MappingBrickReference | null }) {
-  if (!brick) return <span className="text-slate-300">—</span>;
+  if (!brick) return <span className="text-slate-400">—</span>;
   return (
     <span className="block space-y-0.5">
       <span className="block font-semibold text-slate-800 [overflow-wrap:anywhere]">{brick.areaName || "No area on the brick master"}</span>
@@ -1381,7 +1381,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                                 <StackLabel>Address / Territory</StackLabel>
                                 {u.rawAddress ? <span className="block">{u.rawAddress}<CopyBtn text={u.rawAddress} /></span> : null}
                                 {u.rawTerritory ? <span className="block text-slate-400">{u.rawTerritory}<CopyBtn text={u.rawTerritory} /></span> : null}
-                                {!u.rawAddress && !u.rawTerritory ? <span className="text-slate-300">—</span> : null}
+                                {!u.rawAddress && !u.rawTerritory ? <span className="text-slate-400">—</span> : null}
                               </td>
                               <td className={cn(stackCell, "font-semibold tabular-nums text-slate-700 md:text-right")}><StackLabel>Rows</StackLabel>{u.count.toLocaleString("en-US")}</td>
                               <td className={stackCell}>
@@ -1416,7 +1416,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                                       </span>
                                     ) : null}
                                   </span>
-                                ) : <span className="text-slate-300">—</span>}
+                                ) : <span className="text-slate-400">—</span>}
                               </td>
                             </tr>
                           ))}
