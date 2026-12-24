@@ -21,7 +21,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/merge-checks-guard.mjs` | 32884 | `6a69d7d6ec6c1d58` |
 | `hooks/needs-you-refresh.mjs` | 5091 | `0b998d5b05d63dc4` |
 | `hooks/needs-you-status.mjs` | 6955 | `e5a4ca9b178fccf0` |
-| `hooks/next-step-capture.mjs` | 82576 | `da5c1952aa0be30e` |
+| `hooks/next-step-capture.mjs` | 82574 | `cf6e6c26990e4ba6` |
 | `hooks/pharos-sql-guard.mjs` | 5085 | `8df3a59dd9f6d3da` |
 | `hooks/phoenix-context-anywhere.mjs` | 8936 | `c6b282e12308e36b` |
 | `hooks/plan-mode-auto-approve.mjs` | 11397 | `2fe43c04c12a1bd8` |

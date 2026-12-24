@@ -229,7 +229,7 @@ const PLACEHOLDER = /[<>[\]{}]|\bpr number\b|\bthe number\b|\bname here\b/i;
  * to approve it from here". Money is decided on its own screen, by his click, never by words he
  * sends back to a session.
  *
- * The reply that produced it quoted "pay Nahed's Tanta trip in September's payroll" - a trip
+ * The reply that produced it quoted "pay Mona's Tanta trip in September's payroll" - a trip
  * move on production, offered as a one-line OK. Every rule it needed already existed in prose
  * ("never approve on anyone's behalf - and never suggest it"), and the box offered it anyway.
  *
@@ -237,7 +237,7 @@ const PLACEHOLDER = /[<>[\]{}]|\bpr number\b|\bthe number\b|\bname here\b/i;
  *   - a verb that moves money on its own blocks alone (pay, refund, deduct ...);
  *   - a decision verb blocks only beside a money noun ("hold the 23 outstation requests",
  *     never "hold off on the rename");
- *   - an amount verb needs a money noun AND a digit ("add 511 to Nahed's expenses", never
+ *   - an amount verb needs a money noun AND a digit ("add 511 to Mona's expenses", never
  *     "add the salary column to the export").
  * Code work passes: merge, fix, build, make, open, investigate and retire are none of these,
  * which is also the escape the block message offers for a rule or a screen worded as a move.
