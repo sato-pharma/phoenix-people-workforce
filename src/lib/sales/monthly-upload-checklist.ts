@@ -1,6 +1,7 @@
 // The checklist at the head of Sales Upload: every distributor, and a green check beside it for each
 // month its sheet is uploaded and validated (owner, 24 Dec 2026, on the weekly one: "the same on the
-// monthly sales upload, always visible, no expand").
+// monthly sales upload, always visible, no expand"). The months are the semester's six, January to June or
+// July to December (owner, the same day).
 //
 // 🔴 WHICH FILES A MONTH EXPECTS IS NOT DECIDED HERE. `summarizeMonthCompleteness` decides it, the same
 // rule the closing reads: what fed the month before, less a book another file carried and less a source
@@ -11,30 +12,31 @@
 
 import type { SourceOfSalesUploadBatch } from "@/lib/sales/monthly-distributor-import";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { resolveSemesterKey, semesterPeriods } from "@/lib/incentives/semester";
 import { canonicalDistributorKey, DIRECT_CHANNEL_CODE, DIRECT_CHANNEL_LABEL } from "@/lib/sales/direct-channel";
 import { periodShortLabel, shiftPeriod } from "@/lib/sales/periods";
 import { buildSosCoverageReport } from "@/lib/sales/sos-coverage";
 import { summarizeMonthCompleteness } from "@/lib/sales/sos-month-complete";
-
-/** How many months stand side by side, the way the weekly checklist shows four weeks. */
-export const CHECKLIST_MONTHS = 4;
 
 export type ChecklistBatch = Pick<
   SourceOfSalesUploadBatch,
   "createdAt" | "distributorCode" | "distributorName" | "period" | "status" | "totalValue"
 >;
 
-/** `in`: uploaded and validated. `waiting`: expected and not in. `none`: nothing expected that month. */
-export type ChecklistMark = "in" | "waiting" | "none";
+/**
+ * `in`: uploaded and validated. `waiting`: expected and not in. `later`: its month is not being collected
+ * yet. `none`: nothing expected that month.
+ */
+export type ChecklistMark = "in" | "waiting" | "later" | "none";
 export type ChecklistCell = { mark: ChecklistMark; period: string; title: string };
 export type ChecklistRow = { cells: ChecklistCell[]; key: string; name: string };
 export type MonthlyUploadChecklist = {
   /** Sheets in for `month`, and the sheets it expects (one that came unexpectedly counts in both). */
   done: number;
   expected: number;
-  /** The month being collected, the last column. */
+  /** The month being collected. */
   month: string;
-  /** Oldest first. */
+  /** The six months of that month's semester, oldest first. */
   periods: string[];
   rows: ChecklistRow[];
 };
@@ -87,7 +89,8 @@ export function buildMonthlyUploadChecklist(input: {
 }): MonthlyUploadChecklist {
   const { batches, distributors, today } = input;
   const month = monthBeingCollected(batches, today);
-  const periods = Array.from({ length: CHECKLIST_MONTHS }, (_, index) => shiftPeriod(month, CHECKLIST_MONTHS - 1 - index) ?? month);
+  const semester = resolveSemesterKey(month);
+  const periods = semester ? semesterPeriods(semester) : [month];
 
   // The newest sheet of each distributor and month, validated and refused apart.
   const uploadedAt = new Map<string, string>();
@@ -106,7 +109,7 @@ export function buildMonthlyUploadChecklist(input: {
   names.set(DIRECT_CHANNEL_CODE, DIRECT_CHANNEL_LABEL);
 
   const waiting = new Set<string>();
-  for (const period of periods) {
+  for (const period of periods.filter((one) => one <= month)) {
     for (const missing of missingUploads(batches, period, today) ?? []) {
       waiting.add(`${canonicalDistributorKey(missing.code)}|${period}`);
     }
@@ -119,6 +122,8 @@ export function buildMonthlyUploadChecklist(input: {
     if (at !== undefined) return { mark: "in", period, title: `${label}: uploaded and validated, ${cairoDate(at)}` };
     if (refused.has(slot)) return { mark: "waiting", period, title: `${label}: uploaded, but it did not pass validation` };
     if (waiting.has(slot)) return { mark: "waiting", period, title: `${label}: not in yet` };
+    // A month after the one being collected waits for whoever that one expects.
+    if (period > month && cellFor(key, month).mark !== "none") return { mark: "later", period, title: `${label}: not due yet` };
     return { mark: "none", period, title: `${label}: nothing expected` };
   };
 
@@ -128,7 +133,8 @@ export function buildMonthlyUploadChecklist(input: {
     .filter((row) => row.cells.some((cell) => cell.mark !== "none"))
     .sort((left, right) => left.name.localeCompare(right.name, "en", { sensitivity: "base" }));
 
-  const latest = rows.map((row) => row.cells[row.cells.length - 1].mark);
+  const collected = periods.indexOf(month);
+  const latest = rows.map((row) => row.cells[collected].mark);
   const done = latest.filter((mark) => mark === "in").length;
   return { done, expected: done + latest.filter((mark) => mark === "waiting").length, month, periods, rows };
 }

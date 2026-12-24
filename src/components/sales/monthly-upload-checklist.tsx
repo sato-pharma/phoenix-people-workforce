@@ -3,7 +3,6 @@
 import { useMemo } from "react";
 import { CheckCircle2 } from "lucide-react";
 
-import { uploadTrackerColumns } from "@/components/sales/weekly/weekly-table-widths";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import type { SourceOfSalesUploadBatch } from "@/lib/sales/monthly-distributor-import";
 import { buildMonthlyUploadChecklist, type ChecklistCell, type ChecklistMark, type ChecklistRow } from "@/lib/sales/monthly-upload-checklist";
@@ -12,6 +11,7 @@ import { periodShortLabel } from "@/lib/sales/periods";
 // The weekly checklist's own marks and colours (weekly-upload-workspace.tsx, MonthCompletenessTracker).
 const MARK: Record<ChecklistMark, { className: string; sign: string }> = {
   in: { className: "border-emerald-200 bg-emerald-50 text-emerald-700", sign: "✓" },
+  later: { className: "border-phx-line bg-white text-phx-line-strong", sign: "–" },
   none: { className: "border-phx-paper-2 bg-phx-paper text-phx-line-strong", sign: "·" },
   waiting: { className: "border-amber-200 bg-amber-50 text-amber-700", sign: "!" },
 };
@@ -29,19 +29,22 @@ function Mark({ cell }: { cell: ChecklistCell }) {
   );
 }
 
+/** The table's widths in percent: the name, and what its months share. */
+const NAME_AND_MONTHS = { months: 60, name: 40 };
+
 const monthName = (period: string) => periodShortLabel(period).slice(0, 3);
 
 function ChecklistTable({ headOnlyWhenWide, periods, rows }: { headOnlyWhenWide?: boolean; periods: string[]; rows: ChecklistRow[] }) {
-  const columns = uploadTrackerColumns(periods.length);
+  const monthWidth = NAME_AND_MONTHS.months / periods.length;
   return (
     <table className="w-full table-fixed self-start text-sm">
       <colgroup>
-        <col style={{ width: `${columns.distributor}%` }} />
+        <col style={{ width: `${NAME_AND_MONTHS.name}%` }} />
         {periods.map((period) => (
-          <col key={period} style={{ width: `${columns.week}%` }} />
+          <col key={period} style={{ width: `${monthWidth}%` }} />
         ))}
       </colgroup>
-      <thead className={headOnlyWhenWide ? "hidden @[40rem]:table-header-group" : undefined}>
+      <thead className={headOnlyWhenWide ? "hidden @[48rem]:table-header-group" : undefined}>
         <tr className="text-left text-phx-sm font-black uppercase tracking-wide text-phx-ink-faint">
           <th className="px-2 py-1">Distributor</th>
           {periods.map((period) => (
@@ -99,19 +102,19 @@ export function MonthlyUploadChecklist({ batches, distributors, today }: {
       {/* Desktop and tablet: one table, or two halves side by side where the card is wide enough. */}
       <div className="mt-4 hidden md:block">
         <div className="@container">
-          <div className="grid @[40rem]:grid-cols-2 @[40rem]:gap-x-6">
+          <div className="grid @[48rem]:grid-cols-2 @[48rem]:gap-x-6">
             <ChecklistTable periods={periods} rows={rows.slice(0, half)} />
             <ChecklistTable headOnlyWhenWide periods={periods} rows={rows.slice(half)} />
           </div>
         </div>
       </div>
 
-      {/* Phones: one card per distributor, its marks beside the name. */}
+      {/* Phones: one card per distributor, its six marks under the name. */}
       <div className="mt-4 space-y-1.5 md:hidden">
         {rows.map((row) => (
-          <div className="flex items-center justify-between gap-3 border border-phx-line bg-white px-3 py-2" key={`card-${row.key}`}>
-            <p className="min-w-0 break-words text-sm font-bold text-phx-ink">{row.name}</p>
-            <div className="flex shrink-0 gap-1.5">
+          <div className="border border-phx-line bg-white px-3 py-2" key={`card-${row.key}`}>
+            <p className="break-words text-sm font-bold text-phx-ink">{row.name}</p>
+            <div className="mt-1 grid grid-cols-6 gap-1">
               {row.cells.map((cell) => (
                 <span className="flex flex-col items-center gap-0.5" key={cell.period}>
                   <span className="text-phx-sm font-black uppercase text-phx-ink-faint">{monthName(cell.period)}</span>
@@ -126,6 +129,7 @@ export function MonthlyUploadChecklist({ batches, distributors, today }: {
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-phx-sm font-bold uppercase tracking-wide text-phx-ink-faint">
         <span><span className="text-emerald-600">✓</span> uploaded and validated</span>
         <span><span className="text-amber-600">!</span> not in yet</span>
+        <span><span className="text-phx-line-strong">–</span> not due yet</span>
         <span><span className="text-phx-line-strong">·</span> not expected</span>
       </div>
     </section>

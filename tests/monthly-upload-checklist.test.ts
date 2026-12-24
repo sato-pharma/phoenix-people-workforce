@@ -48,22 +48,25 @@ function theMonthBeingCollectedTests() {
   assert.equal(monthBeingCollected([...HISTORY, sheet("2026-12", "IS", "Ibn sina")], TODAY), "2026-12", "the first real December sheet does");
   assert.equal(monthBeingCollected([...HISTORY, sheet("2026-12", "IS", "Ibn sina", { status: "blocked" })], TODAY), "2026-11", "a refused one does not");
   assert.equal(monthBeingCollected(HISTORY, "2027-01-02"), "2026-12", "across the new year");
-  assert.deepEqual(build(HISTORY).periods, ["2026-08", "2026-09", "2026-10", "2026-11"], "four months, oldest first");
+  const july = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"];
+  assert.deepEqual(build(HISTORY).periods, july, "the six months of the semester (owner, 24 Dec 2026)");
+  assert.deepEqual(build(HISTORY, "2027-01-20").periods, july, "still, while December is collected in January");
+  assert.deepEqual(build(HISTORY, "2027-02-01").periods, ["2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06"], "then January to June");
 }
 
 function theChecksTests() {
-  assert.equal(marks(HISTORY, "Ibn Sina"), "in in in waiting", "expected in November and not in yet; the distributor list's own name wins");
+  assert.equal(marks(HISTORY, "Ibn Sina"), "in in in in waiting later", "expected in November and not in yet, December not due yet; the distributor list's own name wins");
   const uploaded = [...HISTORY, sheet("2026-11", "IS", "Ibn sina", { createdAt: "2026-12-06T09:00:00Z" })];
-  assert.equal(marks(uploaded, "Ibn Sina"), "in in in in", "the green check comes once its sheet is in");
-  assert.match(build(uploaded).rows.find((row) => row.key === "IS")!.cells[3].title, /^Nov 2026: uploaded and validated, 0?6 Dec 2026$/);
+  assert.equal(marks(uploaded, "Ibn Sina"), "in in in in in later", "the green check comes once its sheet is in");
+  assert.match(build(uploaded).rows.find((row) => row.key === "IS")!.cells[4].title, /^Nov 2026: uploaded and validated, 0?6 Dec 2026$/);
 
   const refused = [...HISTORY, sheet("2026-11", "IS", "Ibn sina", { status: "blocked" })];
-  assert.equal(marks(refused, "Ibn Sina"), "in in in waiting", "a sheet that did not pass validation never goes green");
-  assert.match(build(refused).rows.find((row) => row.key === "IS")!.cells[3].title, /did not pass validation/);
+  assert.equal(marks(refused, "Ibn Sina"), "in in in in waiting later", "a sheet that did not pass validation never goes green");
+  assert.match(build(refused).rows.find((row) => row.key === "IS")!.cells[4].title, /did not pass validation/);
 
-  assert.equal(marks(HISTORY, "epda"), "in none none none", "a source he declared quiet, then stopped, is not expected");
-  assert.equal(marks(HISTORY, "EPDA-BULK"), "none in in waiting", "carried inside EPDA-Pharmacies in August, on its own since");
-  assert.equal(marks(HISTORY, "Direct (Company)"), "in in in in", "the old Direct sheet and Direct Orders are one row");
+  assert.equal(marks(HISTORY, "epda"), "in in none none none none", "a source he declared quiet, then stopped, is not expected");
+  assert.equal(marks(HISTORY, "EPDA-BULK"), "none none in in waiting later", "carried inside EPDA-Pharmacies in August, on its own since");
+  assert.equal(marks(HISTORY, "Direct (Company)"), "in in in in in in", "the old Direct sheet and Direct Orders are one row");
   assert.ok(!build(HISTORY).rows.some((row) => row.name === "chimipharm"), "a distributor with nothing in these months has no row");
 }
 
