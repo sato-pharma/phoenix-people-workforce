@@ -542,7 +542,7 @@ function IgnoredItemsReview({ items, productOptions, distributorCode, onSaved, o
         <p className="text-sm font-bold text-phx-ink">Review ignored items — {items.length} product{items.length === 1 ? "" : "s"} set to ignore</p>
         {aiEnabled ? (
           <button
-            className="inline-flex h-6 items-center gap-1 rounded-[6px] border border-violet-300 bg-violet-50 px-2 text-phx-xs font-bold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[6px] border border-violet-300 bg-violet-50 px-2 text-phx-xs font-bold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
             disabled={aiBusy || busy}
             onClick={() => void runAiSuggest()}
             title="Pre-fill each decision from what other distributors already map these items to"
@@ -844,7 +844,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
             <span className="text-phx-xs font-bold uppercase tracking-wide text-amber-700">{g.label} ({g.items.length})</span>
             {aiEnabled && g.type !== "customer" ? (
               <button
-                className="inline-flex h-6 items-center gap-1 rounded-[6px] border border-violet-300 bg-violet-50 px-2 text-phx-xs font-bold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[6px] border border-violet-300 bg-violet-50 px-2 text-phx-xs font-bold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={aiBusy !== null}
                 onClick={() => void runAiSuggest(g.type as "product" | "territory")}
                 title="Let AI pre-fill these from the mapping database"

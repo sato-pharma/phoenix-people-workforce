@@ -11,6 +11,7 @@ import {
   distributorNumberingName,
   expandDistributorCompanies,
   foldDistributorCodes,
+  groupDistributorFiles,
 } from "@/lib/sales/distributor-company";
 import { assembleComparison, type AssembleComparisonInput } from "@/lib/sales/monthly-closing-comparison";
 import { buildInsights } from "@/lib/sales/sos-dashboard";
@@ -105,7 +106,28 @@ export function runDistributorCompanyTests() {
   assert.equal(distributorNumberingName("IS-S"), "Ibn Sina");
   assert.equal(distributorNumberingName("EG-BR"), "EGD (branch file)");
 
+  runFilesStandUnderTheirCompany();
   runComparisonCountsCompaniesOnce();
+}
+
+/** Owner, 25 Dec 2026: EGD's branch and hospital files show as EGD's, never as two more distributors. */
+function runFilesStandUnderTheirCompany() {
+  const file = (code: string, name = distributorFileLabel(code)) => ({ code, name });
+  const shown = (entries: { code: string; name: string }[], codeOf = (entry: { code: string }) => entry.code) =>
+    groupDistributorFiles(entries, codeOf).map((row) => (row.file ? `  ${row.file}` : row.entry.name));
+
+  assert.deepEqual(
+    shown([file("CP"), file("EG-BR"), file("EG"), file("PS"), file("EG-HOS"), file("POS"), file("NEW", "New Depot")]),
+    ["Chimipharm", "EGD", "  Branch file", "  Hospital file", "Pharma Overseas", "  Purchasing sales file", "New Depot"],
+    "the main file first, its other files under it, wherever they came in the list",
+  );
+  assert.deepEqual(shown([file("EG-BR"), file("EG-HOS")]), ["EGD (branch file)", "EGD (hospital file)"], "with no EGD row above them they keep the full name");
+  assert.deepEqual(
+    shown([file("EP"), file("EP-BK"), file("EP-BK-2", "EPDA Bulk 2")], (entry) => (entry.code === "EP-BK-2" ? "EP-BK" : entry.code)),
+    ["EPDA", "  Bulk file", "  EPDA Bulk 2"],
+    "a second template stands under its company with its own name",
+  );
+  assert.deepEqual(shown([]), []);
 }
 
 /** The closing's Comparison sheets: three Ibn Sina files and two EPDA files are two rows, and no total moves. */

@@ -85,6 +85,36 @@ export function distributorFileLabel(code: unknown, storedName?: string | null):
   return file ? `${company} (${file} file)` : company;
 }
 
+/**
+ * A list of files read as a list of companies (owner, 25 Dec 2026, of EGD's branch and hospital files: show that they
+ * are EGD, do not count them): each company's main file, and right under it its other files, whose `file` is what the
+ * row says there: "Branch file". A main file has no `file`, and so has a file whose main one is not in the list: it
+ * keeps its full name, "EGD (branch file)", because nothing above it says EGD. Companies keep the order they came in.
+ */
+export function groupDistributorFiles<T extends { name: string }>(
+  entries: readonly T[],
+  codeOf: (entry: T) => string,
+): { entry: T; file: string | null }[] {
+  const companies = new Map<string, T[]>();
+  for (const entry of entries) {
+    const company = distributorCompanyCode(codeOf(entry)).toUpperCase();
+    companies.set(company, [...(companies.get(company) ?? []), entry]);
+  }
+  return [...companies].flatMap(([company, files]) => {
+    const main = files.find((entry) => fileCode(codeOf(entry)) === company);
+    if (!main) return files.map((entry) => ({ entry, file: null }));
+    return [
+      { entry: main, file: null },
+      ...files.filter((entry) => entry !== main).map((entry) => {
+        const holds = companyOf(codeOf(entry))?.files[fileCode(codeOf(entry))];
+        // Only a name this file made is shortened; a second template ("EPDA Bulk 2") keeps its own.
+        const own = holds && entry.name === distributorFileLabel(codeOf(entry), entry.name);
+        return { entry, file: own ? `${holds[0].toUpperCase()}${holds.slice(1)} file` : entry.name };
+      }),
+    ];
+  });
+}
+
 /** How many distributors these codes are: companies, with the channels and blanks left out. */
 export function countDistributorCompanies(codes: Iterable<string | null | undefined>): number {
   const companies = new Set<string>();
