@@ -24,7 +24,7 @@ export default async function AdminMarketingCustomerDatabasePage() {
           <p className={pageHeaderKickerClassName}>Marketing</p>
           <h1 className={pageHeaderTitleClassName}>Customer Database</h1>
           <p className={pageHeaderDescriptionClassName}>
-            Admin validation dev database for customer, pharmacy, and distributor-code rows.
+            Every customer and venue Marketing holds, with its distributor codes and how each was validated.
           </p>
         </div>
       </div>

@@ -1665,6 +1665,24 @@ export async function runMarketingRequestServiceTests() {
     assert.doesNotMatch(page, /<Badge variant="neutral">\{[\w.]+\.length\}/, `${name}: the count beside a title is read too, never a bare length`);
   }
 
+  // The same three on a desktop, seen on the live tables on 25 Dec 2026: "Check data" printed one letter
+  // to a line in a 7% column, eleven columns broke "PENDI-NG", and a label that could not wrap was cut.
+  for (const [name, path] of [
+    ["All Marketing Requests", "src/components/employee-portal/marketing-all-requests.tsx"],
+    ["Marketing Customer Database", "src/components/employee-portal/marketing-customer-database.tsx"],
+    ["Validated Customers", "src/components/marketing-requests/validated-customer-register.tsx"],
+  ]) {
+    const widths = [...source(path).matchAll(/<col className="w-\[(\d+)%\]" \/>/g)].map((match) => Number(match[1]));
+    assert.equal(widths.length, 6, `${name}: the table keeps six columns; a new fact joins a cell, never a seventh column`);
+    assert.ok(Math.min(...widths) >= 13, `${name}: no column is narrower than a word needs`);
+    assert.equal(widths.reduce((sum, width) => sum + width, 0), 100, `${name}: the columns fill the table`);
+  }
+  assert.doesNotMatch(
+    source("src/components/marketing-requests/not-field-validated-badge.tsx"),
+    /whitespace-nowrap/,
+    "the desk-entry label wraps inside its column instead of being cut at the panel's edge",
+  );
+
   /* ---------------------------------------------------------------------- */
   /* Archived / imported must stay OFF the live register (owner, 2026-08-03). */
   /* ---------------------------------------------------------------------- */

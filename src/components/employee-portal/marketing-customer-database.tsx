@@ -570,25 +570,21 @@ export function MarketingCustomerDatabase() {
               breakpoint="lg"
               cols={
                 <colgroup>
-                  <col className="w-[13%]" />
-                  <col className="w-[13%]" />
-                  <col className="w-[13%]" />
+                  <col className="w-[18%]" />
+                  <col className="w-[18%]" />
+                  <col className="w-[18%]" />
                   <col className="w-[15%]" />
-                  <col className="w-[15%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[13%]" />
-                  <col className="w-[10%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[17%]" />
                 </colgroup>
               }
             >
             <thead className="bg-slate-50 text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">
               <tr>
                 <th className="px-3 py-3">Customer</th>
-                <th className="px-3 py-3">Customer Area &amp; Phone</th>
-                <th className="px-3 py-3">Customer Address &amp; Photo</th>
-                <th className="px-3 py-3">Venue</th>
+                <th className="px-3 py-3">Customer Place, Phone &amp; Photo</th>
+                <th className="px-3 py-3">Venue · Licence vs Sign</th>
                 <th className="px-3 py-3">Venue Place</th>
-                <th className="px-3 py-3">Licence vs Sign</th>
                 <th className="px-3 py-3">Vendor</th>
                 <th className="px-3 py-3">Status</th>
               </tr>
@@ -604,9 +600,7 @@ export function MarketingCustomerDatabase() {
                   <td className="min-w-0 break-words px-3 py-3">
                     <span className="block"><TextCell value={placeLine(row.customerArea, row.customerGovernorate)} /></span>
                     <span className="mt-1 block"><TextCell value={row.customerPhone} /></span>
-                  </td>
-                  <td className="min-w-0 break-words px-3 py-3 leading-5">
-                    <span className="block"><TextCell value={row.customerAddress} /></span>
+                    <span className="mt-1 block leading-5"><TextCell value={row.customerAddress} /></span>
                     <span className="mt-1 block"><PhotoCell value={row.customerValidationPhoto} /></span>
                   </td>
                   <td className="min-w-0 break-words px-3 py-3 font-black text-slate-950">
@@ -625,12 +619,13 @@ export function MarketingCustomerDatabase() {
                       label={row.pharmacyName || "this venue"}
                       url={row.licenseUrl}
                     />
+                    <span className="mt-1 block text-xs font-bold text-slate-500">Licence vs sign</span>
+                    <span className="block"><LicenseVerdictCell value={row.licenseNameMatchesSign} /></span>
                   </td>
                   <td className="min-w-0 break-words px-3 py-3 leading-5">
                     <span className="block"><TextCell value={placeLine(row.pharmacyArea, row.pharmacyGovernorate)} /></span>
                     <span className="mt-1 block"><TextCell value={row.pharmacyAddress} /></span>
                   </td>
-                  <td className="min-w-0 break-words px-3 py-3"><LicenseVerdictCell value={row.licenseNameMatchesSign} /></td>
                   <td className="min-w-0 break-words px-3 py-3">
                     <span className="block font-bold text-slate-800">{vendorNameLabel(row)}</span>
                     <span className="mt-1 block"><VendorCodeCell row={row} value={row.vendorPharmacyCode} /></span>
