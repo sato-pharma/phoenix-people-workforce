@@ -204,7 +204,7 @@ function testManualPack() {
   const current = buildManualHiringPack(values, COMPANY_DETAILS_DEFAULT);
   assert.equal(current.employee.nameAr, "أحمد محمد");
   assert.equal(current.employee.baseSalary, 18000);
-  assert.equal(current.employee.socialInsuranceWage, insuranceWageFromBase(18000));
+  assert.equal(current.employee.socialInsuranceWage, insuranceWageFromBase(18000, null));
   assert.equal(current.employee.hireDate, null, "a date that is not YYYY-MM-DD prints blank, never garbled");
   assert.equal(current.profile.jobTitleAr, "مندوب طبي");
   assert.equal(current.employee.departed, false);

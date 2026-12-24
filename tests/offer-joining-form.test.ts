@@ -326,7 +326,7 @@ async function run() {
   assert.match(flatService, /const payroll = resolveStandardSalaryAllowances\(\{/, "payroll's own allowance resolver sets the allowances");
   assert.match(
     flatService,
-    /deriveSalaryFromNet\(\{ extraCostOfLiving: payroll\.extraCostOfLiving, fuelAllowance: payroll\.fuelAllowance, jobTitle, netSalary: offer\.totalMonthly, \}\)/,
+    /deriveSalaryFromNet\(\{ extraCostOfLiving: payroll\.extraCostOfLiving, fuelAllowance: payroll\.fuelAllowance, jobTitle, netSalary: offer\.totalMonthly, \}, statutoryConfigForSalary\(hireDate\)\)/,
     "and they feed the Employee Master's chain from the offer's net",
   );
 

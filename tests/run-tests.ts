@@ -1518,6 +1518,7 @@ import { runHiringDocumentsAuditTests } from "./hiring-documents-audit.test.ts";
 import { runHiringDocumentsDeadlineTests } from "./hiring-documents-deadline.test.ts";
 import { runHiringDocumentsStatusNotesTests } from "./hiring-documents-status-notes.test.ts";
 import { runHiringPackInsuranceWageTests } from "./hiring-pack-insurance-wage.test.ts";
+import { runStatutoryFiguresByYearTests } from "./statutory-figures-by-year.test.ts";
 import { runHiringPackCompanyDetailsTests } from "./hiring-pack-company-details.test.ts";
 import { runHiringPackBankAccountLetterTests } from "./hiring-pack-bank-account-letter.test.ts";
 import { runHiringPackIdCardCropTests } from "./hiring-pack-id-card-crop.test.ts";
@@ -6785,6 +6786,10 @@ await runTest(
   "hiring pack insurance wage (Form 1 rule pinned to the owner's Yasmen setup: base 18,000 → 13,846, "
     + "flat basic 2,450, divisor 1.3, ceiling 16,700, null base prints blank)",
   runHiringPackInsuranceWageTests,
+);
+await runTest(
+  "social insurance figures by year (December keeps 2026's limits and rates, 1 January takes 2027's: payroll, papers, salary form and the accountant's file)",
+  runStatutoryFiguresByYearTests,
 );
 await runTest(
   "hiring pack paper editor (whole-record payload, binding allow-list, renderers stamp their keys)",

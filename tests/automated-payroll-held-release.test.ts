@@ -21,7 +21,7 @@ import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directo
 import type { PayrollSalarySource } from "../src/lib/payroll/salary-source-model.ts";
 import { buildStatutorySummaryRows } from "../src/lib/payroll/exports/statutory-summary.ts";
 import { HELD_RELEASE_ONLY_COMMENT } from "../src/lib/payroll/held-release.ts";
-import { DEFAULT_STATUTORY_CONFIG } from "../src/lib/payroll/statutory/config.ts";
+import { STATUTORY_CONFIG_2026 } from "../src/lib/payroll/statutory/defaults.ts";
 import type { SalaryRecord } from "../src/lib/payroll/types.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -374,7 +374,7 @@ export function runAutomatedPayrollHeldReleaseTests() {
         monthSalary: 6473,
       }),
     ],
-    DEFAULT_STATUTORY_CONFIG,
+    STATUTORY_CONFIG_2026,
     new Map<string, number | null>([
       ["b1", 16700],
       ["b2", 16700],
@@ -388,7 +388,7 @@ export function runAutomatedPayrollHeldReleaseTests() {
   assert.equal(
     buildStatutorySummaryRows(
       [statutoryRecord({ hrId: "B-1", payrollComment: HELD_RELEASE_ONLY_COMMENT, socialInsurance: 1837 })],
-      DEFAULT_STATUTORY_CONFIG,
+      STATUTORY_CONFIG_2026,
       new Map<string, number | null>([["b1", 16700]]),
     ).rows.length,
     1,

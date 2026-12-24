@@ -11,6 +11,7 @@ import {
 } from "../src/lib/automated-payroll/published-holds.ts";
 import type { MonthlySalaryRun } from "../src/lib/automated-payroll/types.ts";
 import { buildStatutorySummaryWorkbook } from "../src/lib/payroll/exports/statutory-summary.ts";
+import { STATUTORY_CONFIG_2026 } from "../src/lib/payroll/statutory/defaults.ts";
 
 /**
  * A HELD PERSON IS NOT ABSENT, AND EVERY REPORT BUILT FROM SALARY RECORDS USED TO SAY THEY WERE.
@@ -89,6 +90,7 @@ export async function runAutomatedPayrollHeldInReportsTests() {
   assert.equal(heldExcludedFilingNote({ heldExcluded: 0, held: null }), null, "nobody held, nothing said");
 
   const statutory = buildStatutorySummaryWorkbook({
+    rates: STATUTORY_CONFIG_2026,
     rows: [],
     totals: { insuredPayroll: 0, employeeSi: 0, employerSi: 0, totalSi: 0, deductedEmployeeSi: 0, incomeTax: 0, withoutWage: 0, withVariance: 0 },
     extraNotes: [countNote],

@@ -146,7 +146,9 @@ export function buildContractValues(data: HiringPackData): Partial<Record<Contra
     // printing it here committed the company in مادة (2) to about 1.29× the salary it meant.
     SALARY_FIGURES: formatMoney(employee.baseSalary),
     SALARY_WORDS: spellEgyptianAmount(employee.baseSalary),
-    INSURANCE_WAGE: formatMoney(insuranceWageFromBase(employee.baseSalary)),
+    INSURANCE_WAGE: formatMoney(
+      insuranceWageFromBase(employee.baseSalary, terms.contractStartDate ?? employee.hireDate),
+    ),
 
     DURATION: describeDurationMonths(terms.durationMonths),
     START_DATE: pinLtr(formatDayMonthYear(terms.contractStartDate ?? employee.hireDate)),

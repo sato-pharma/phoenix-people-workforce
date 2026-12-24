@@ -83,7 +83,7 @@ import {
 import type { SeatHireCandidate } from "@/lib/recruitment/seat-hire-candidates";
 import { FROM_CANDIDATE_PARAM, workspaceCandidateHref } from "@/lib/recruitment/workspace/links";
 import { formatVacancyOptionLabel } from "@/lib/employees/vacancy-option-label";
-import { deriveSalaryFromNet } from "@/lib/payroll/salary-autofill";
+import { deriveSalaryFromNet, statutoryConfigForSalary } from "@/lib/payroll/salary-autofill";
 import { todayInCairo } from "@/lib/date-only";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 import { DECLINE_OFFER_WINDOW_DAYS, isDeclineOfferEligible } from "@/lib/resignations/decline-offer-eligibility";
@@ -748,14 +748,19 @@ const SALARY_AUTOFILL_INPUT_KEYS: ReadonlySet<SalaryAutofillKey> = new Set([
 function withSalaryAutofill(
   form: EmployeeFormState,
   overridden: ReadonlySet<SalaryAutofillKey>,
+  /** True on an existing record: a registered insurance wage stays until HR changes that box. */
+  isExistingRecord: boolean,
 ): EmployeeFormState {
   const derived = deriveSalaryFromNet({
     employeeHrId: form.hrId,
     extraCostOfLiving: overridden.has("extraCostOfLiving") ? Number(form.extraCostOfLiving) : null,
     fuelAllowance: overridden.has("fuelAllowance") ? Number(form.fuelAllowance) : null,
+    insuredByCompany: form.socialInsuranceStatus !== "no",
     jobTitle: form.jobTitle,
     netSalary: Number(form.netSalary),
-  });
+    registeredInsuranceWage:
+      isExistingRecord && form.socialInsuranceStatus === "yes" ? Number(form.socialInsuranceWage) : null,
+  }, statutoryConfigForSalary(form.hireDate));
 
   if (!derived) return form;
 
@@ -773,7 +778,8 @@ function withSalaryAutofill(
   const next = { ...form };
   for (const key of SALARY_AUTOFILL_KEYS) {
     if (overridden.has(key)) continue;
-    next[key] = String(derivedValues[key]);
+    // Nobody is insured on a wage of zero: the box is left empty, which is what "not insured" is.
+    next[key] = key === "socialInsuranceWage" && derivedValues[key] === 0 ? "" : String(derivedValues[key]);
   }
 
   return next;
@@ -1528,8 +1534,19 @@ export function EmployeeManagement({
     setForm((current) =>
       salaryBlind
         ? { ...current, [key]: value }
-        : withSalaryAutofill({ ...current, [key]: value }, salaryOverridesRef.current),
+        : withSalaryAutofill({ ...current, [key]: value }, salaryOverridesRef.current, Boolean(editingHrId)),
     );
+  }
+
+  /**
+   * The first day decides which year's insurance figures a NEW person's salary block uses, so it is
+   * filled again when that day changes. An existing record's hire date never touches its salary.
+   */
+  function updateHireDate(value: string) {
+    setForm((current) => {
+      const next = { ...current, hireDate: value };
+      return salaryBlind || editingHrId ? next : withSalaryAutofill(next, salaryOverridesRef.current, false);
+    });
   }
 
   /**
@@ -1548,7 +1565,7 @@ export function EmployeeManagement({
       // Allowances feed the base, so they cascade; so does clearing any box.
       return pinned && !SALARY_AUTOFILL_INPUT_KEYS.has(key)
         ? next
-        : withSalaryAutofill(next, salaryOverridesRef.current);
+        : withSalaryAutofill(next, salaryOverridesRef.current, Boolean(editingHrId));
     });
   }
 
@@ -1865,7 +1882,7 @@ export function EmployeeManagement({
         // screen, so the one thing missing was a statement of what landed in the state. A notice
         // that names the net and a box that is empty is a rendering fault and nothing else; a
         // notice that says no salary is a data fault. Before this, the two were indistinguishable.
-        const filled = withSalaryAutofill({ ...emptyForm, ...payload.draft }, new Set());
+        const filled = withSalaryAutofill({ ...emptyForm, ...payload.draft }, new Set(), false);
         setForm(filled);
         setIsFormOpen(true);
         setOfferLinkId(hireOfferId);
@@ -2173,24 +2190,33 @@ export function EmployeeManagement({
       }
 
       const draft = payload.draft;
-      setForm((current) => ({
-        ...current,
-        birthDate: draft.birthDate || current.birthDate,
-        birthPlace: draft.birthPlace || current.birthPlace,
-        education: draft.education || current.education,
-        fullName: draft.fullName || current.fullName,
-        gender: draft.gender || current.gender,
-        grossSalary: draft.grossSalary || current.grossSalary,
-        hireDate: draft.hireDate || current.hireDate,
-        mobileNumber: draft.mobileNumber || current.mobileNumber,
-        nationalId: draft.nationalId || current.nationalId,
-        qualification: draft.qualification || current.qualification,
-        residenceAddress: draft.residenceAddress || current.residenceAddress,
-        residenceCity: draft.residenceCity || current.residenceCity,
-        seniorYear: draft.seniorYear || current.seniorYear,
-        universityName: draft.universityName || current.universityName,
-        workEmail: draft.workEmail || current.workEmail,
-      }));
+      setForm((current) => {
+        const next = {
+          ...current,
+          birthDate: draft.birthDate || current.birthDate,
+          birthPlace: draft.birthPlace || current.birthPlace,
+          education: draft.education || current.education,
+          fullName: draft.fullName || current.fullName,
+          gender: draft.gender || current.gender,
+          grossSalary: draft.grossSalary || current.grossSalary,
+          hireDate: draft.hireDate || current.hireDate,
+          mobileNumber: draft.mobileNumber || current.mobileNumber,
+          nationalId: draft.nationalId || current.nationalId,
+          qualification: draft.qualification || current.qualification,
+          residenceAddress: draft.residenceAddress || current.residenceAddress,
+          residenceCity: draft.residenceCity || current.residenceCity,
+          seniorYear: draft.seniorYear || current.seniorYear,
+          universityName: draft.universityName || current.universityName,
+          workEmail: draft.workEmail || current.workEmail,
+        };
+        // A net already typed was worked out on today's insurance figures. A candidate who starts
+        // under next year's needs it again; anyone else's boxes are left as they are.
+        const sameFigures =
+          statutoryConfigForSalary(next.hireDate) === statutoryConfigForSalary(current.hireDate);
+        return salaryBlind || sameFigures
+          ? next
+          : withSalaryAutofill(next, salaryOverridesRef.current, false);
+      });
       setPickedApplicationId(applicationId);
       setPickedCandidateName(payload.candidateName ?? null);
       // A different person was picked for the seat: the workspace candidate this form opened for is
@@ -3871,7 +3897,7 @@ export function EmployeeManagement({
                         };
                         // The position sets the title, and the title sets the allowances — except for
                         // the salary-blind seat, whose save carries no allowance to set.
-                        return salaryBlind ? next : withSalaryAutofill(next, salaryOverridesRef.current);
+                        return salaryBlind ? next : withSalaryAutofill(next, salaryOverridesRef.current, Boolean(editingHrId));
                       });
                     }}
                     options={lookups.positions}
@@ -3977,7 +4003,7 @@ export function EmployeeManagement({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <TextField
                     label="Official Hire Date"
-                    onChange={(value) => updateForm("hireDate", value)}
+                    onChange={updateHireDate}
                     type="date"
                     value={form.hireDate}
                   />
@@ -4117,9 +4143,10 @@ export function EmployeeManagement({
                 <div className="rounded-xl border border-teal-100 bg-teal-50/50 p-4 text-phx-xs leading-relaxed text-phx-ink-2">
                   <p className="font-bold text-[#0F766E] mb-1 uppercase tracking-tight">Type the Net Salary</p>
                   Base, basic, gross, fuel, extra cost of living, insurance wage, social insurance and taxes are
-                  filled in from the net salary and the job title, using the Egyptian income tax brackets and the
-                  social insurance ceiling. Every box stays editable: type your own number into any of them and it
-                  is kept, clear it to hand it back to the calculation.
+                  filled in from the net salary and the job title, using the Egyptian income tax brackets. The
+                  insurance wage is base ÷ 1.3, up to the social insurance ceiling. Every box stays editable: type your own number into any of them and it
+                  is kept, clear it to hand it back to the calculation. For someone already in social
+                  insurance, the wage on record stays until you change it.
                 </div>
                 )}
                 <div className="grid gap-4 sm:grid-cols-2">

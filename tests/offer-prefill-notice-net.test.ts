@@ -29,7 +29,7 @@ export function runOfferPrefillNoticeNetTests() {
   // in doubt; reading `filled` describes the state the boxes render from, which is what was.
   assert.match(
     source,
-    /const filled = withSalaryAutofill\(\{ \.\.\.emptyForm, \.\.\.payload\.draft \}, new Set\(\)\);\s*\n\s*setForm\(filled\);/,
+    /const filled = withSalaryAutofill\(\{ \.\.\.emptyForm, \.\.\.payload\.draft \}, new Set\(\), false\);\s*\n\s*setForm\(filled\);/,
     "the filled form is held and set, so the notice can describe it",
   );
   assert.match(

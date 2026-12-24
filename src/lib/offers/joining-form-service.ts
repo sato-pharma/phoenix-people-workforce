@@ -73,7 +73,7 @@ import { pendingJoiningStandsFor } from "@/lib/offers/revision-rules";
 import type { OfferRecord, OfferVacancyOption } from "@/lib/offers/types";
 import { checkOfferVacancy } from "@/lib/offers/vacancies";
 import { resolveStandardSalaryAllowances } from "@/lib/payroll/allowance-policy";
-import { deriveSalaryFromNet } from "@/lib/payroll/salary-autofill";
+import { deriveSalaryFromNet, statutoryConfigForSalary } from "@/lib/payroll/salary-autofill";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { quotedOrClause } from "@/lib/supabase/search-filter";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -567,7 +567,7 @@ function payFor(offer: OfferRecord, jobTitle: string, seat: JoiningFormSeat | nu
     fuelAllowance: payroll.fuelAllowance,
     jobTitle,
     netSalary: offer.totalMonthly,
-  });
+  }, statutoryConfigForSalary(hireDate));
   if (!derived) return null;
   return {
     baseSalary: derived.baseSalary,

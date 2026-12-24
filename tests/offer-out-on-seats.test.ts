@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { offerLetterLapsed } from "../src/lib/offers/dates.ts";
 import { buildOfferHireDraft } from "../src/lib/offers/hire-draft.ts";
 import { deriveSalaryFromNet } from "../src/lib/payroll/salary-autofill.ts";
+import { STATUTORY_CONFIG_2026 } from "../src/lib/payroll/statutory/defaults.ts";
 import { formatSeatOfferOut, offerSeatKeyForVacancy } from "../src/lib/offers/seat-offer-label.ts";
 import type { OfferVacancyOption } from "../src/lib/offers/types.ts";
 
@@ -62,11 +63,13 @@ export function runOfferOutOnSeatsTests() {
   // the net to `deriveSalaryFromNet` — the system's single authority, which delegates base and
   // basic to the owner-locked policy.ts — and checks the answer against what HR actually saved for
   // these people. If this ever disagrees, the prefill is putting wrong money on a real screen.
+  // The gross is the exception: their records were saved while the form insured the whole gross. It
+  // is worked out here on base ÷ 1.3, the owner's rule for everyone since 24 December 2026.
   const realHires = [
-    { name: "Mossad Yasmina Gannatallah", net: 17500, base: 15000, basic: 10500, gross: 19102.5 },
-    { name: "Faragallah Mostafa Elshikh", net: 18000, base: 15500, basic: 10850, gross: 19727.5 },
-    { name: "Morsy Omran", net: 17000, base: 14500, basic: 10150, gross: 18477.5 },
-    { name: "Tayseer Shimaa", net: 17500, base: 15000, basic: 10500, gross: 19102.5 },
+    { name: "Mossad Yasmina Gannatallah", net: 17500, base: 15000, basic: 10500, gross: 18534.68 },
+    { name: "Faragallah Mostafa Elshikh", net: 18000, base: 15500, basic: 10850, gross: 19202.03 },
+    { name: "Morsy Omran", net: 17000, base: 14500, basic: 10150, gross: 17867.44 },
+    { name: "Tayseer Shimaa", net: 17500, base: 15000, basic: 10500, gross: 18534.68 },
   ];
   for (const hire of realHires) {
     const derived = deriveSalaryFromNet({
@@ -75,18 +78,18 @@ export function runOfferOutOnSeatsTests() {
       fuelAllowance: null,
       jobTitle: "Medical Representative",
       netSalary: hire.net,
-    });
+    }, STATUTORY_CONFIG_2026);
     assert.ok(derived, `${hire.name}: the chain must answer for a real package`);
     assert.equal(derived.baseSalary, hire.base, `${hire.name}: base salary matches the saved record`);
     assert.equal(derived.basicSalary, hire.basic, `${hire.name}: basic salary matches the saved record`);
-    assert.equal(derived.grossSalary, hire.gross, `${hire.name}: gross matches the saved record`);
+    assert.equal(derived.grossSalary, hire.gross, `${hire.name}: gross = base + tax + the insurance on base / 1.3`);
     assert.equal(derived.extraCostOfLiving, 2000, `${hire.name}: cost of living is the title's own`);
     assert.equal(derived.fuelAllowance, 500, `${hire.name}: fuel is the title's own`);
   }
 
   // A package of zero derives nothing, rather than a chart of zeroes that looks filled in.
   assert.equal(
-    deriveSalaryFromNet({ employeeHrId: "", extraCostOfLiving: null, fuelAllowance: null, jobTitle: "Medical Representative", netSalary: 0 }),
+    deriveSalaryFromNet({ employeeHrId: "", extraCostOfLiving: null, fuelAllowance: null, jobTitle: "Medical Representative", netSalary: 0 }, STATUTORY_CONFIG_2026),
     null,
     "no package, no derivation",
   );
@@ -98,7 +101,7 @@ export function runOfferOutOnSeatsTests() {
   // through the form's own salary chain, and the RESULT of that is what setForm receives.
   assert.match(
     employees,
-    /const filled = withSalaryAutofill\(\{ \.\.\.emptyForm, \.\.\.payload\.draft \}, new Set\(\)\);/,
+    /const filled = withSalaryAutofill\(\{ \.\.\.emptyForm, \.\.\.payload\.draft \}, new Set\(\), false\);/,
     "arriving from an offer fills every derived salary box, exactly as typing the net by hand would",
   );
   assert.match(employees, /setForm\(filled\);/, "and that filled form is the one the boxes render from");

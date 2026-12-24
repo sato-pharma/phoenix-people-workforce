@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { buildBankFileRows, type EmployeeBankInfo } from "../src/lib/payroll/exports/bank-file.ts";
 import { buildStatutorySummaryRows } from "../src/lib/payroll/exports/statutory-summary.ts";
-import { DEFAULT_STATUTORY_CONFIG } from "../src/lib/payroll/statutory/config.ts";
+import { STATUTORY_CONFIG_2026 } from "../src/lib/payroll/statutory/defaults.ts";
 import type { SalaryRecord } from "../src/lib/payroll/types.ts";
 
 function makeRecord(overrides: Partial<SalaryRecord> = {}): SalaryRecord {
@@ -94,7 +94,7 @@ export function runPayrollExportsTests() {
       makeRecord({ hrId: "B-102", fullName: "Youssef", socialInsurance: 1837, employmentIncomeTax: 900 }),
       makeRecord({ hrId: "B-103", fullName: "Nadia", socialInsurance: 500, employmentIncomeTax: 0 }),
     ],
-    DEFAULT_STATUTORY_CONFIG,
+    STATUTORY_CONFIG_2026,
     wages,
   );
 
@@ -147,7 +147,7 @@ export function runPayrollExportsTests() {
   // the invariant the old form broke: it reported 2,626,960.36 on a true 1,214,513.00.
   const assessed = rows.filter((row) => row.subjectWage !== null).length;
   assert.ok(
-    totals.insuredPayroll <= assessed * DEFAULT_STATUTORY_CONFIG.siMaxMonthlyWage,
+    totals.insuredPayroll <= assessed * STATUTORY_CONFIG_2026.siMaxMonthlyWage,
     "the insured payroll cannot exceed the ceiling times the number of people assessed",
   );
 }
