@@ -11,7 +11,7 @@
 /**
  * 10MB per file AND 10MB for everything on one email.
  *
- * Not a round number picked for looks. Resend, the primary provider, accepts 40MB; Brevo, the
+ * Not a round number picked for looks. Resend, which these letters try first, accepts 40MB; Brevo, their
  * backup, rejects a message over 10MB outright. Mail fails over to Brevo on a quota or auth error,
  * which is precisely the bad day — so a 20MB attachment would work every time it was tested and
  * fail the one time it mattered. One ceiling, both providers, same behaviour.
