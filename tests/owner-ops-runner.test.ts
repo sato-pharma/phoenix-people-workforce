@@ -40,11 +40,12 @@ function dryRunIsTheDefault() {
   const crm = ["load-crm-list", "--seat", "SEAT-PED-REP-D12", "--body", "body.json"];
   const customers = ["merge-customers", "--survivor", PHARMACY, "--retired", OTHER, "--reason", "same doctor saved twice"];
   const unlink = ["remove-customer-pharmacy", "--customer", OTHER, "--pharmacy", PHARMACY, "--reason", "second copy of the same pharmacy"];
+  const rename = ["rename-marketing-customer", "--customer", OTHER, "--name", "الهيئة العامة"];
   const seat = ["seat-in-building", "--seat", "SEAT-PED-REP-D12", "--building", PHARMACY, "--customers", `${OTHER},${PHARMACY}`, "--reason", "his timetable names them"];
   const bind = ["bind-tablet-agent", "--install", OTHER, "--tablet", "PHX-TAB-0008"];
   const revoke = ["revoke-tablet-agent", "--install", OTHER, "--reason", "the tablet was factory reset"];
 
-  for (const argv of [link, merge, pin, crm, seat, customers, unlink, bind, revoke]) {
+  for (const argv of [link, merge, pin, crm, seat, customers, unlink, rename, bind, revoke]) {
     assert.equal(plan(argv).apply, false, `${argv[0]} with no --apply is a DRY RUN`);
     assert.equal(plan([...argv, "--apply"]).apply, true, `${argv[0]} --apply writes`);
     assert.equal(plan([argv[0]!, "--apply", ...argv.slice(1)]).apply, true, "--apply counts wherever it stands");
@@ -90,6 +91,11 @@ function dryRunIsTheDefault() {
   refused(["remove-customer-pharmacy", "--pharmacy", PHARMACY, "--reason", "second copy of the same pharmacy"], "a removal that names no customer");
   refused(["remove-customer-pharmacy", "--customer", "not-a-uuid", "--pharmacy", PHARMACY, "--reason", "second copy of the same pharmacy"], "a customer id that is not a uuid");
   refused(["remove-customer-pharmacy", "--customers", OTHER, "--pharmacy", PHARMACY, "--reason", "second copy of the same pharmacy"], "--customers belongs to the seating, never to a removal");
+  const renamePlan = plan(rename);
+  assert.deepEqual(renamePlan.job === "rename-marketing-customer" && [renamePlan.customerId, renamePlan.name], [OTHER, "الهيئة العامة"], "one customer and its whole new name");
+  refused(["rename-marketing-customer", "--customer", OTHER], "a rename with no name");
+  refused(["rename-marketing-customer", "--customer", OTHER, "--name", "ab"], "a name under 3 characters");
+  refused(["rename-marketing-customer", "--customer", "not-a-uuid", "--name", "الهيئة العامة"], "a customer id that is not a uuid");
   const seatPlan = plan(seat);
   assert.deepEqual(seatPlan.job === "seat-in-building" && seatPlan.customerIds, [OTHER, PHARMACY], "the customers are read from one comma-separated list, in order");
   refused(["seat-in-building", "--seat", "SEAT-PED-REP-D12", "--building", PHARMACY, "--customers", `${OTHER},${OTHER}`, "--reason", "his timetable names them"], "a customer named twice");
@@ -311,6 +317,13 @@ function theRunnerFencesBeforeItLoadsTheApp() {
   assert.ok(unlinkJob.length > 0, "the remove-customer-pharmacy job is found");
   assert.match(unlinkJob, /removePharmacyFromMarketingCustomer\(owner, plan\.customerId, \{/, "handed to the page's own function, as the owner");
   assert.doesNotMatch(unlinkJob, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  // rename-marketing-customer goes through the same page's name edit, which writes the speciality and the phone in
+  // the same press: the two on file are sent back, or a rename would empty them.
+  const renameJob = source.slice(source.indexOf("async function runRenameMarketingCustomer("), source.indexOf("async function readVenueCodes("));
+  assert.ok(renameJob.length > 0, "the rename-marketing-customer job is found");
+  assert.match(renameJob, /updateMarketingCustomerDetails\(owner, plan\.customerId, \{/, "handed to the page's own function, as the owner");
+  assert.match(renameJob, /mobileNumber: before\.contact\?\.mobile_number/, "the phone on file is kept");
+  assert.match(renameJob, /speciality: before\.contact\?\.specialty/, "the speciality on file is kept");
 }
 
 // The joiner's papers (owner, 30 Nov 2026): one employee, a body file, a dry run until --apply; and the
