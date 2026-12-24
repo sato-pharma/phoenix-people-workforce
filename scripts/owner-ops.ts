@@ -676,6 +676,7 @@ async function runPinPharmacy(plan: Extract<OwnerOpsPlan, { job: "pin-pharmacy" 
       captured_latitude: plan.latitude,
       captured_longitude: plan.longitude,
       evidence_status: "pending",
+      location_source: null,
       updated_at: now,
       updated_by_hr_id: actor,
     })
