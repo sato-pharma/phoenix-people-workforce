@@ -14,6 +14,8 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { plural } from "@/lib/format/plural";
 import { cn } from "@/lib/utils";
@@ -76,6 +78,8 @@ function matchesFilter(row: DashboardRow, f: FilterKey): boolean {
   return Boolean(row.flags[f as keyof typeof row.flags]);
 }
 
+const PAGE_SIZE = 25;
+
 export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
   const [filter, setFilter] = useState<FilterKey>("all");
   const [query, setQuery] = useState("");
@@ -104,6 +108,7 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
     return sorted;
   }, [data.rows, filter, query, sort]);
 
+  const [paged, markTop] = usePagedList(rows, PAGE_SIZE, `${filter}|${sort}|${query}`);
   const s = data.summary;
 
   return (
@@ -149,8 +154,8 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
         </select>
       </div>
 
-      {/* Filter chips */}
-      <div className="flex flex-wrap gap-1.5">
+      {/* Filter chips; the next page of cases opens at them. */}
+      <div className="flex scroll-mt-28 flex-wrap gap-1.5" ref={markTop}>
         {FILTERS.map((f) => (
           <button
             key={f.key}
@@ -175,7 +180,7 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
           />
         }
         getKey={(row) => String(row.caseId)}
-        items={rows}
+        items={paged.rows}
         renderCard={(row) => (
           <PortalRecordCard
             accent={RISK_ACCENT[row.risk] ?? "slate"}
@@ -262,7 +267,7 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
+                {paged.rows.map((row) => (
                   <tr key={row.caseId} className="border-t border-slate-100 hover:bg-slate-50">
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-1.5">
@@ -319,6 +324,7 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
           </div>
         )}
       />
+      <PaginationControls {...paged.controls} />
       <p className="text-phx-xs text-slate-400">
         {rows.length} of {data.rows.length} cases · updated {cairoDateTime(data.generatedAt)}
       </p>

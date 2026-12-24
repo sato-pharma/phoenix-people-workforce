@@ -11,6 +11,8 @@ import type {
   WeeklyBranchRegionRow,
 } from "@/lib/sales/weekly/branch-region-map";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
@@ -18,6 +20,8 @@ import { cn } from "@/lib/utils";
 
 
 type DraftRow = { branchName: string; branchCode: string; columnIndex: string; regionCode: string; areaCode: string; excluded: boolean };
+
+const PAGE_SIZE = 25;
 
 const EMPTY_DRAFT: DraftRow = { branchName: "", branchCode: "", columnIndex: "", regionCode: "", areaCode: "", excluded: false };
 
@@ -176,6 +180,8 @@ export function WeeklyBranchMappingManager({
     [allAreas],
   );
   const rows = data?.rows ?? [];
+  // A saved row reloads the list, so the page belongs to the file being mapped and the reader stays on it.
+  const [paged, markTop] = usePagedList(rows, PAGE_SIZE, `${distributor}|${fileType}`);
 
   // One definition per control, used by BOTH the desktop row and the mobile card, so the phone
   // can never drift into a read-only copy of an editable table.
@@ -414,7 +420,7 @@ export function WeeklyBranchMappingManager({
       </div>
 
       {/* Table */}
-      <div className="rounded-[6px] border border-phx-line bg-white shadow-sm">
+      <div className="scroll-mt-28 rounded-[6px] border border-phx-line bg-white shadow-sm" ref={markTop}>
         {/* Six columns and four controls per row do not fit a phone: measured at 375px the
             table gave "Excluded" 24px for a 77px header and the Remove button 30px for 79px,
             and the wrapper scrolled sideways to 524px. Below `md` the same rows render as
@@ -426,7 +432,7 @@ export function WeeklyBranchMappingManager({
               No branches mapped yet — add one above or upload the template.
             </p>
           ) : null}
-          {rows.map((row) => (
+          {paged.rows.map((row) => (
             <div className="space-y-2.5 px-3 py-3" key={row.id}>
               <div>
                 <p className="break-words text-sm font-semibold text-phx-ink">
@@ -498,7 +504,7 @@ export function WeeklyBranchMappingManager({
                 </td>
               </tr>
             )}
-            {rows.map((row) => (
+            {paged.rows.map((row) => (
               <tr className="border-t border-[#FFE8D6] align-middle" key={row.id}>
                 <td className="break-words px-3 py-2 font-semibold text-phx-ink">
                   {row.branchHeaderRaw || row.rawBranch}
@@ -518,6 +524,7 @@ export function WeeklyBranchMappingManager({
             ))}
           </tbody>
         </table>
+        <PaginationControls {...paged.controls} />
       </div>
     </div>
   );

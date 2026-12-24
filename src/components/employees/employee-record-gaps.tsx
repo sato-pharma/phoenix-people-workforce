@@ -7,6 +7,8 @@ import * as React from "react";
 import { AdminCallout, AdminPageHero, AdminTableShell } from "@/components/admin/admin-design-system";
 import { Button } from "@/components/ui/button";
 import { phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { formatLeftDay } from "@/lib/employees/left-flag";
 import {
   matchesRecordGapSearch,
@@ -49,6 +51,8 @@ function Standing({ standing, word }: { standing: RecordGapBankStanding | Record
   return <span className={cn("break-words text-phx-xs font-bold", TONE_CLASS[recordGapTone(standing)])}>{word}</span>;
 }
 
+const PAGE_SIZE = 25;
+
 /**
  * WHO HAS A BANK OR INSURANCE DETAIL MISSING (owner, 2026-11-03: "build 6"). Every active employee with a
  * gap, one line each, in words and never the numbers themselves. It changes nothing: a gap is filled on
@@ -63,6 +67,7 @@ export function EmployeeRecordGaps({ canEdit, canOpenBankLetter, data, error }: 
   const rows = React.useMemo(() => data?.rows ?? [], [data]);
   const counts = React.useMemo(() => recordGapCounts(rows), [rows]);
   const visible = rows.filter((row) => rowHasRecordGap(row, filter) && matchesRecordGapSearch(row, query));
+  const [paged, markTop] = usePagedList(visible, PAGE_SIZE, `${filter}|${query}`);
 
   function renderPerson(row: EmployeeRecordGapRow) {
     return (
@@ -179,7 +184,7 @@ export function EmployeeRecordGaps({ canEdit, canOpenBankLetter, data, error }: 
                 {rows.length === 0 ? "Every active employee has these details recorded." : "Nobody matches this search and filter."}
               </p>
             ) : (
-              <>
+              <div className="scroll-mt-28" ref={markTop}>
                 <div className="hidden md:block">
                   <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
                     <colgroup>
@@ -199,7 +204,7 @@ export function EmployeeRecordGaps({ canEdit, canOpenBankLetter, data, error }: 
                       </tr>
                     </thead>
                     <tbody>
-                      {visible.map((row) => (
+                      {paged.rows.map((row) => (
                         <tr key={row.hrId}>
                           <td className={cellClassName}>{renderPerson(row)}</td>
                           <td className={cellClassName}><Standing standing={row.bank} word={recordGapBankWord(row.bank)} /></td>
@@ -213,7 +218,7 @@ export function EmployeeRecordGaps({ canEdit, canOpenBankLetter, data, error }: 
                 </div>
 
                 <div className="space-y-3 p-4 md:hidden">
-                  {visible.map((row) => (
+                  {paged.rows.map((row) => (
                     <div className="space-y-3 border border-phx-line bg-white p-4 shadow-none" key={row.hrId}>
                       <div>{renderPerson(row)}</div>
                       <ul className="space-y-1">
@@ -234,7 +239,8 @@ export function EmployeeRecordGaps({ canEdit, canOpenBankLetter, data, error }: 
                     </div>
                   ))}
                 </div>
-              </>
+                <PaginationControls {...paged.controls} />
+              </div>
             )}
           </AdminTableShell>
         </>

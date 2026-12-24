@@ -44,7 +44,9 @@ import {
 import { WhatsAppSendDialog } from "@/components/recruitment/whatsapp-send-dialog";
 import type { ProbationRow, TrafficStatus } from "@/lib/probation/types";
 import { cn } from "@/lib/utils";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 
 
@@ -70,6 +72,7 @@ type SortKey =
   | "name-desc";
 
 const allValue = "__all__";
+const LIST_PAGE_SIZE = 10;
 
 const selectClassName  = phxSelectClassName;
 
@@ -322,6 +325,11 @@ export function ProbationTracker({
     }),
     [filteredRows],
   );
+
+  // A page on screen of each list; the summary, the counts and the exports read every row.
+  const listKey = [areaFilter, jobFilter, lineFilter, trafficFilter, employmentFilter, sortBy, query].join("|");
+  const [feedbackPage, markFeedbackTop] = usePagedList(feedbackReportRows, LIST_PAGE_SIZE, listKey);
+  const [employeesPage, markEmployeesTop] = usePagedList(filteredRows, LIST_PAGE_SIZE, listKey);
 
   const hasActiveFilters =
     areaFilter !== allValue ||
@@ -590,6 +598,7 @@ export function ProbationTracker({
 
       {canManageWorkflow ? (
         <Card className={`${panelClassName} overflow-hidden p-0`}>
+          <div className="scroll-mt-28" ref={markFeedbackTop} />
           <AdminSectionHeader
             action={<Badge variant="neutral">{feedbackReportRows.filter((row) => row.feedbackStatus === "Pending").length} pending</Badge>}
             description="HR/Admin view of manager feedback status during the fixed 90-day probation period."
@@ -606,7 +615,7 @@ export function ProbationTracker({
               />
             }
             getKey={(row) => row.hr_id}
-            items={feedbackReportRows}
+            items={feedbackPage.rows}
             renderCard={(row) => (
               <PortalRecordCard
                 accent={row.feedbackStatus === "Pending" ? "amber" : "emerald"}
@@ -690,7 +699,7 @@ export function ProbationTracker({
                 </tr>
               </thead>
               <tbody className="divide-y divide-phx-line">
-                {feedbackReportRows.map((row) => (
+                {feedbackPage.rows.map((row) => (
                     <tr className="align-top transition-colors hover:bg-slate-50/65" key={`feedback:${row.hr_id}`}>
                       <td className={cn(probationTableCellClassName, "break-words align-top")}>
                         <span className="block break-words font-semibold text-text">{row.full_name}</span>
@@ -737,10 +746,12 @@ export function ProbationTracker({
               </div>
             )}
           />
+          <PaginationControls {...feedbackPage.controls} />
         </Card>
       ) : null}
 
       <Card className={`${panelClassName} overflow-hidden p-0`}>
+        <div className="scroll-mt-28" ref={markEmployeesTop} />
         <AdminSectionHeader
           action={
             <div className="flex flex-wrap gap-2">
@@ -764,7 +775,7 @@ export function ProbationTracker({
             />
           }
           getKey={(row) => row.hr_id}
-          items={filteredRows}
+          items={employeesPage.rows}
           renderCard={(row) => {
             const traffic = getTrafficStatus(row.days_remaining);
 
@@ -861,7 +872,7 @@ export function ProbationTracker({
               </tr>
             </thead>
             <tbody className="divide-y divide-phx-line">
-              {filteredRows.map((row) => {
+              {employeesPage.rows.map((row) => {
                   const traffic = getTrafficStatus(row.days_remaining);
                   const progress = getProbationProgress(row.days_remaining);
 
@@ -911,6 +922,7 @@ export function ProbationTracker({
             </div>
           )}
         />
+        <PaginationControls {...employeesPage.controls} />
       </Card>
 
       {/*

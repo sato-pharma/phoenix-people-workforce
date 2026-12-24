@@ -39,7 +39,7 @@ import { readFailureMessage } from "@/lib/http/connection-words";
 // Finance's job (canSetDirectOrderSalesMonth).
 const DEFAULT_DETAIL_BASE = "/admin/direct-orders";
 
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 20;
 
 // The local STATUS_TONE map that used to live here is gone (2026-08-12). Its values were
 // byte-identical to RING_TONE in direct-order-status-pill.tsx, and it rendered the raw database

@@ -16,7 +16,7 @@ import { cairoDateTime, utcDate } from "@/lib/format/cairo-datetime";
 import { visitsSinceThen, type ListCheckBoard, type ListCheckBoardRow, type ListCheckBreakdownRow } from "@/lib/marketing-requests/crm-list-check-board";
 
 const QUEUE_PAGE_SIZE = 10;
-const LIST_PAGE_SIZE = 50;
+const LIST_PAGE_SIZE = 25;
 
 const money = (value: number): string => `EGP ${Math.round(value).toLocaleString("en-US")}`;
 
