@@ -2,7 +2,8 @@ import { todayInCairo } from "@/lib/date-only";
 import { resolveStandardSalaryAllowances, STANDARD_FUEL_ALLOWANCE } from "@/lib/payroll/allowance-policy";
 import { roundCurrency } from "@/lib/payroll/money";
 import { calculateBaseSalary, calculateBasicSalary } from "@/lib/payroll/policy";
-import { computeStatutory } from "@/lib/payroll/statutory/calculator";
+import { computeIncomeTax, computeSocialInsurance } from "@/lib/payroll/statutory/calculator";
+import { declaredInsuranceWage } from "@/lib/payroll/statutory/declared-wage";
 import { builtInStatutoryConfigOn } from "@/lib/payroll/statutory/defaults";
 import type { StatutoryConfig } from "@/lib/payroll/statutory/types";
 
@@ -23,11 +24,9 @@ import type { StatutoryConfig } from "@/lib/payroll/statutory/types";
  * gross - SI is identically base + tax, so the taxable base depends on the BASE
  * alone and the insurance wage cancels out of it entirely.
  *
- * What the correct statutory treatment does move is the insurance wage. Law
- * 148/2019 abolished the old basic/variable split in 2020: the insured wage is
- * the whole wage clamped to the monthly floor and ceiling, not a fraction of it.
- * Everything downstream of the wage (the employee's share, and therefore the
- * gross) moves with it.
+ * The insurance wage is the owner's own rule, the one Form 1 and the contract
+ * print: base / 1.3, up to the ceiling (declared-wage.ts). It decides the
+ * employee's share, and therefore the gross, and nothing else.
  *
  * Deliberately NOT done here: cost of living and fuel are left OUTSIDE the
  * insured and taxable wage, matching how this payroll has always been run. That
@@ -126,7 +125,7 @@ export function resolveTitleAllowances(
 }
 
 export type StatutoryBreakdown = {
-  /** Wage the contributions are levied on: the gross, clamped to floor/ceiling. */
+  /** Wage the contributions are levied on: base / 1.3 up to the ceiling, or the registered one. */
   insuranceWage: number;
   /** Employee's share, a deduction from the gross. */
   socialInsurance: number;
@@ -138,31 +137,23 @@ export type StatutoryBreakdown = {
   grossSalary: number;
 };
 
-function netFromGross(gross: number, config: StatutoryConfig, keptInsuranceWage: number | null) {
-  // The insured wage IS the gross (clamped inside computeStatutory), per Law
-  // 148/2019 - not gross / 1.3, which is the pre-2020 split this replaces. Unless
-  // the person already has one on record: that one is registered, and it stays.
-  const statutory = computeStatutory(
-    { insuranceWage: keptInsuranceWage ?? gross, monthlyGross: gross },
-    config,
-  );
-  return {
-    net: gross - statutory.socialInsurance - statutory.incomeTax,
-    statutory,
-  };
-}
+/** A zero wage is somebody the company does not insure: no contribution at all, never the floor's. */
+const NOT_INSURED = { employee: 0, employer: 0, subjectWage: 0 };
 
 /**
  * Invert the deductions: find the gross whose net-of-insurance-and-tax equals
  * `baseSalary`. Bisection rather than algebra because the tax ladder is a step
  * function (the taxable amount is floored to `taxableRoundingStep`), and because
- * bisecting over the real `computeStatutory` guarantees the form can never drift
- * from the payroll engine's own arithmetic.
+ * bisecting over the real calculator guarantees the form can never drift from the
+ * payroll engine's own arithmetic.
+ *
+ * `insuranceWage` is the wage already registered for this person, or 0 for somebody
+ * the company does not insure. null means neither: the declaration rule decides.
  */
 export function grossUpFromBase(
   baseSalary: number,
   config: StatutoryConfig,
-  keptInsuranceWage: number | null = null,
+  insuranceWage: number | null = null,
 ): StatutoryBreakdown {
   const base = Number.isFinite(baseSalary) && baseSalary > 0 ? baseSalary : 0;
   if (base <= 0) {
@@ -175,31 +166,36 @@ export function grossUpFromBase(
     };
   }
 
+  const wage = insuranceWage ?? declaredInsuranceWage(base, config);
+  const insurance = wage > 0 ? computeSocialInsurance(wage, config) : NOT_INSURED;
+  const taxOn = (gross: number) => computeIncomeTax(gross, insurance.employee, config);
+  const netFromGross = (gross: number) => gross - insurance.employee - taxOn(gross);
+
   let low = base;
   let high = base * 2;
   // Grow the bracket rather than assuming one: a future rate change must not
   // silently push the answer outside a hardcoded ceiling.
-  for (let i = 0; i < 60 && netFromGross(high, config, keptInsuranceWage).net < base; i += 1) {
+  for (let i = 0; i < 60 && netFromGross(high) < base; i += 1) {
     low = high;
     high *= 2;
   }
 
   for (let i = 0; i < 200; i += 1) {
     const mid = (low + high) / 2;
-    if (netFromGross(mid, config, keptInsuranceWage).net < base) low = mid;
+    if (netFromGross(mid) < base) low = mid;
     else high = mid;
   }
 
-  const { statutory } = netFromGross((low + high) / 2, config, keptInsuranceWage);
+  const taxes = taxOn((low + high) / 2);
 
   return {
-    insuranceWage: statutory.subjectWage,
-    socialInsurance: statutory.socialInsurance,
-    employerSocialInsurance: statutory.employerSocialInsurance,
-    taxes: statutory.incomeTax,
+    insuranceWage: insurance.subjectWage,
+    socialInsurance: insurance.employee,
+    employerSocialInsurance: insurance.employer,
+    taxes,
     // Built forward from the base, never read back off the solver, so that
     // gross - insurance - tax returns the typed base to the cent.
-    grossSalary: roundCurrency(base + statutory.socialInsurance + statutory.incomeTax),
+    grossSalary: roundCurrency(base + insurance.employee + taxes),
   };
 }
 
@@ -215,11 +211,13 @@ export type SalaryAutofillInput = {
   extraCostOfLiving?: number | null;
   fuelAllowance?: number | null;
   /**
-   * The insurance wage already on an existing employee's record. It is the one registered with the
-   * insurance office, so a change of net or title leaves it alone and works the shares and the gross
-   * out from it. null or absent means a new person, or a box HR has cleared.
+   * The wage registered with the insurance office for somebody already insured. A change of net or
+   * title leaves it alone and works the shares and the gross out from it. null or absent means a
+   * person not registered yet, or a box HR has cleared: base / 1.3 decides.
    */
-  keptInsuranceWage?: number | null;
+  registeredInsuranceWage?: number | null;
+  /** false for somebody the company does not insure, on a government assignment for one: no wage. */
+  insuredByCompany?: boolean;
 };
 
 export type SalaryAutofillResult = StatutoryBreakdown & {
@@ -259,7 +257,11 @@ export function deriveSalaryFromNet(
   const basicSalary = calculateBasicSalary({ baseSalary });
 
   return {
-    ...grossUpFromBase(baseSalary, config, typedAmount(input.keptInsuranceWage) || null),
+    ...grossUpFromBase(
+      baseSalary,
+      config,
+      input.insuredByCompany === false ? 0 : typedAmount(input.registeredInsuranceWage) || null,
+    ),
     baseSalary,
     basicSalary,
     extraCostOfLiving: roundCurrency(extraCostOfLiving),

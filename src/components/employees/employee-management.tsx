@@ -748,16 +748,18 @@ const SALARY_AUTOFILL_INPUT_KEYS: ReadonlySet<SalaryAutofillKey> = new Set([
 function withSalaryAutofill(
   form: EmployeeFormState,
   overridden: ReadonlySet<SalaryAutofillKey>,
-  /** True on an existing record: its registered insurance wage stays until HR changes that box. */
+  /** True on an existing record: a registered insurance wage stays until HR changes that box. */
   isExistingRecord: boolean,
 ): EmployeeFormState {
   const derived = deriveSalaryFromNet({
     employeeHrId: form.hrId,
     extraCostOfLiving: overridden.has("extraCostOfLiving") ? Number(form.extraCostOfLiving) : null,
     fuelAllowance: overridden.has("fuelAllowance") ? Number(form.fuelAllowance) : null,
+    insuredByCompany: form.socialInsuranceStatus !== "no",
     jobTitle: form.jobTitle,
-    keptInsuranceWage: isExistingRecord ? Number(form.socialInsuranceWage) : null,
     netSalary: Number(form.netSalary),
+    registeredInsuranceWage:
+      isExistingRecord && form.socialInsuranceStatus === "yes" ? Number(form.socialInsuranceWage) : null,
   }, statutoryConfigForSalary(form.hireDate));
 
   if (!derived) return form;
@@ -776,7 +778,8 @@ function withSalaryAutofill(
   const next = { ...form };
   for (const key of SALARY_AUTOFILL_KEYS) {
     if (overridden.has(key)) continue;
-    next[key] = String(derivedValues[key]);
+    // Nobody is insured on a wage of zero: the box is left empty, which is what "not insured" is.
+    next[key] = key === "socialInsuranceWage" && derivedValues[key] === 0 ? "" : String(derivedValues[key]);
   }
 
   return next;
@@ -4140,10 +4143,10 @@ export function EmployeeManagement({
                 <div className="rounded-xl border border-teal-100 bg-teal-50/50 p-4 text-phx-xs leading-relaxed text-phx-ink-2">
                   <p className="font-bold text-[#0F766E] mb-1 uppercase tracking-tight">Type the Net Salary</p>
                   Base, basic, gross, fuel, extra cost of living, insurance wage, social insurance and taxes are
-                  filled in from the net salary and the job title, using the Egyptian income tax brackets and the
-                  social insurance ceiling. Every box stays editable: type your own number into any of them and it
-                  is kept, clear it to hand it back to the calculation. For someone already here, the insurance
-                  wage on record stays until you change it.
+                  filled in from the net salary and the job title, using the Egyptian income tax brackets. The
+                  insurance wage is base ÷ 1.3, up to the social insurance ceiling. Every box stays editable: type your own number into any of them and it
+                  is kept, clear it to hand it back to the calculation. For someone already in social
+                  insurance, the wage on record stays until you change it.
                 </div>
                 )}
                 <div className="grid gap-4 sm:grid-cols-2">

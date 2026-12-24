@@ -39,11 +39,13 @@ export function runEmployeeSalaryAutofillTests() {
   assert.equal(owner.basicSalary, 10500, "basic = base x 70%");
   assert.equal(
     owner.insuranceWage,
-    16700,
-    "insured wage is the WHOLE wage clamped to the 2026 ceiling, not gross/1.3",
+    11538,
+    "the owner's rule: insurance wage = base / 1.3, never the whole gross",
   );
-  assert.equal(owner.socialInsurance, 1837, "employee share is 11% of the insured wage");
-  assert.equal(owner.employerSocialInsurance, 3131.25, "employer share is 18.75%, a company cost");
+  assert.equal(owner.socialInsurance, 1269.18, "employee share is 11% of the insured wage");
+  assert.equal(owner.employerSocialInsurance, 2163.38, "employer share is 18.75%, a company cost");
+  assert.equal(owner.taxes, 2265.5, "the income tax does not depend on the insured wage");
+  assert.equal(owner.grossSalary, 18534.68, "gross = base + insurance + tax");
 
   // --- THE HEADLINE: the deductions must return the typed base exactly ------
   // If this drifts, the Employee Master is showing a gross that does not
@@ -94,12 +96,10 @@ export function runEmployeeSalaryAutofillTests() {
     assert.equal(a.taxes, b.taxes, `income tax must not move with the insurance ceiling at base ${base}`);
     assert.ok(a.grossSalary <= b.grossSalary, `a higher insured wage cannot lower the gross at base ${base}`);
   }
-  // ...and above the ceiling the two conventions agree entirely, which is why
-  // 33 of the 105 active employees see no change at all.
-  assert.equal(
-    grossUpFromBase(21500, capped).grossSalary,
-    grossUpFromBase(21500, { ...CONFIG, siMaxMonthlyWage: 16700 }).grossSalary,
-  );
+  // The ceiling is reached at 16,700 x 1.3 = 21,710 of base, and holds from there.
+  assert.equal(grossUpFromBase(21500, capped).insuranceWage, 16538, "just under it, base / 1.3 still decides");
+  assert.equal(grossUpFromBase(21710, capped).insuranceWage, 16700);
+  assert.equal(grossUpFromBase(64500, capped).insuranceWage, 16700);
 
   // --- allowances by job title ---------------------------------------------
   assert.equal(resolveTitleAllowances("Medical Representative").extraCostOfLiving, 2000);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { COMPANY_DETAILS_DEFAULT } from "../src/lib/hiring-pack/company-details.ts";
-import { insuranceWageCeilingOn } from "../src/lib/hiring-pack/insurance-wage.ts";
+import { insuranceWageCeilingOn, insuranceWageFromBase } from "../src/lib/hiring-pack/insurance-wage.ts";
 import { buildManualHiringPack } from "../src/lib/hiring-pack/manual-pack.ts";
 import { buildContractValues } from "../src/lib/hiring-pack/render-contract.ts";
 import { renderForm1Html } from "../src/lib/hiring-pack/render-form1.ts";
@@ -140,31 +140,13 @@ export async function runStatutoryFiguresByYearTests() {
   assert.equal(statutoryConfigForSalary("2025-03-01", "2027-01-05"), STATUTORY_CONFIG_2027, "and moves with them in January");
   assert.equal(statutoryConfigForSalary("", "2026-12-24"), STATUTORY_CONFIG_2026, "no date yet means today");
 
-  // Someone already here keeps the insurance wage on record; the shares and the gross follow it.
-  const kept = deriveSalaryFromNet(
-    { jobTitle: "Medical Representative", keptInsuranceWage: 13_462, netSalary: 30_000 },
-    STATUTORY_CONFIG_2027,
-  );
-  assert.ok(kept);
-  assert.equal(kept.insuranceWage, 13_462, "a registered wage is never moved by a change of net or title");
-  assert.equal(kept.socialInsurance, 1_548.13, "11.5% of the wage on record");
-  assert.ok(
-    Math.abs(kept.grossSalary - kept.socialInsurance - kept.taxes - kept.baseSalary) < 0.005,
-    "gross - insurance - tax still returns the base",
-  );
-  for (const blank of [null, 0, Number.NaN]) {
-    const cleared = deriveSalaryFromNet(
-      { jobTitle: "Medical Representative", keptInsuranceWage: blank, netSalary: 30_000 },
-      STATUTORY_CONFIG_2027,
-    );
-    assert.equal(cleared?.insuranceWage, 19_300, "an empty box is worked out, never kept as zero");
-  }
-
   // The two doors that write a new person's salary hand over that person's own first day. Neither
   // function is exported, so the wiring is read from the source.
   const doors = [
     ["src/components/employees/employee-management.tsx", /\}, statutoryConfigForSalary\(form\.hireDate\)\);/],
-    ["src/components/employees/employee-management.tsx", /keptInsuranceWage: isExistingRecord \? Number\(form\.socialInsuranceWage\) : null,/],
+    ["src/components/employees/employee-management.tsx", /registeredInsuranceWage:\s*isExistingRecord && form\.socialInsuranceStatus === "yes" \? Number\(form\.socialInsuranceWage\) : null,/],
+    ["src/components/employees/employee-management.tsx", /insuredByCompany: form\.socialInsuranceStatus !== "no",/],
+    ["src/components/employees/employee-management.tsx", /key === "socialInsuranceWage" && derivedValues\[key\] === 0 \? "" : String\(derivedValues\[key\]\)/],
     ["app/api/payroll/[id]/statutory-summary/route.ts", /buildStatutorySummaryWorkbook\(\{ rows, totals, rates: config,/],
     ["src/lib/offers/joining-form-service.ts", /\}, statutoryConfigForSalary\(hireDate\)\);/],
   ] as const;
@@ -182,6 +164,47 @@ export async function runStatutoryFiguresByYearTests() {
   assert.equal(after.taxes, before.taxes, "nor the tax");
   assert.equal(after.insuranceWage, 19_300);
   assert.equal(after.socialInsurance, 2_219.5);
+
+  // A joiner's record and that person's own Form 1 name ONE insurance wage: base / 1.3.
+  for (const net of [9_000, 19_500, 24_000, 30_000, 60_000]) {
+    for (const [config, start] of [[STATUTORY_CONFIG_2026, "2026-12-01"], [STATUTORY_CONFIG_2027, "2027-01-03"]] as const) {
+      const joiner = deriveSalaryFromNet({ jobTitle: "Medical Representative", netSalary: net }, config);
+      assert.ok(joiner);
+      assert.equal(joiner.insuranceWage, insuranceWageFromBase(joiner.baseSalary, start), `net ${net}: the form and Form 1 agree`);
+    }
+  }
+  assert.equal(
+    deriveSalaryFromNet({ jobTitle: "Medical Representative", netSalary: 19_500 }, STATUTORY_CONFIG_2027)?.insuranceWage,
+    13_077,
+    "base 17,000 is insured on 13,077, never on its gross",
+  );
+
+  // Somebody the company does not insure has no insurance wage and no share; the tax and base stand.
+  const notOurs = deriveSalaryFromNet({ insuredByCompany: false, jobTitle: "Medical Representative", netSalary: 30_000, registeredInsuranceWage: 16_700 }, STATUTORY_CONFIG_2027);
+  assert.ok(notOurs);
+  assert.deepEqual([notOurs.insuranceWage, notOurs.socialInsurance, notOurs.employerSocialInsurance], [0, 0, 0]);
+  assert.equal(notOurs.grossSalary, notOurs.baseSalary + notOurs.taxes);
+  assert.equal(notOurs.taxes, after.taxes);
+
+  // Someone registered keeps the insurance wage on record; the shares and the gross follow it.
+  const kept = deriveSalaryFromNet(
+    { jobTitle: "Medical Representative", netSalary: 30_000, registeredInsuranceWage: 13_462 },
+    STATUTORY_CONFIG_2027,
+  );
+  assert.ok(kept);
+  assert.equal(kept.insuranceWage, 13_462, "a registered wage is never moved by a change of net or title");
+  assert.equal(kept.socialInsurance, 1_548.13, "11.5% of the wage on record");
+  assert.ok(
+    Math.abs(kept.grossSalary - kept.socialInsurance - kept.taxes - kept.baseSalary) < 0.005,
+    "gross - insurance - tax still returns the base",
+  );
+  for (const blank of [null, 0, Number.NaN]) {
+    const cleared = deriveSalaryFromNet(
+      { jobTitle: "Medical Representative", netSalary: 30_000, registeredInsuranceWage: blank },
+      STATUTORY_CONFIG_2027,
+    );
+    assert.equal(cleared?.insuranceWage, 19_300, "an empty box is worked out, never kept as zero");
+  }
 
   // ── 6 · The file for the accountant names the rates of the batch's own month ────────────────
   const empty = {

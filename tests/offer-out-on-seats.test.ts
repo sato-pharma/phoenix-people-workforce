@@ -63,11 +63,13 @@ export function runOfferOutOnSeatsTests() {
   // the net to `deriveSalaryFromNet` — the system's single authority, which delegates base and
   // basic to the owner-locked policy.ts — and checks the answer against what HR actually saved for
   // these people. If this ever disagrees, the prefill is putting wrong money on a real screen.
+  // The gross is the exception: their records were saved while the form insured the whole gross. It
+  // is worked out here on base ÷ 1.3, the owner's rule for everyone since 24 December 2026.
   const realHires = [
-    { name: "Mossad Yasmina Gannatallah", net: 17500, base: 15000, basic: 10500, gross: 19102.5 },
-    { name: "Faragallah Mostafa Elshikh", net: 18000, base: 15500, basic: 10850, gross: 19727.5 },
-    { name: "Morsy Omran", net: 17000, base: 14500, basic: 10150, gross: 18477.5 },
-    { name: "Tayseer Shimaa", net: 17500, base: 15000, basic: 10500, gross: 19102.5 },
+    { name: "Mossad Yasmina Gannatallah", net: 17500, base: 15000, basic: 10500, gross: 18534.68 },
+    { name: "Faragallah Mostafa Elshikh", net: 18000, base: 15500, basic: 10850, gross: 19202.03 },
+    { name: "Morsy Omran", net: 17000, base: 14500, basic: 10150, gross: 17867.44 },
+    { name: "Tayseer Shimaa", net: 17500, base: 15000, basic: 10500, gross: 18534.68 },
   ];
   for (const hire of realHires) {
     const derived = deriveSalaryFromNet({
@@ -80,7 +82,7 @@ export function runOfferOutOnSeatsTests() {
     assert.ok(derived, `${hire.name}: the chain must answer for a real package`);
     assert.equal(derived.baseSalary, hire.base, `${hire.name}: base salary matches the saved record`);
     assert.equal(derived.basicSalary, hire.basic, `${hire.name}: basic salary matches the saved record`);
-    assert.equal(derived.grossSalary, hire.gross, `${hire.name}: gross matches the saved record`);
+    assert.equal(derived.grossSalary, hire.gross, `${hire.name}: gross = base + tax + the insurance on base / 1.3`);
     assert.equal(derived.extraCostOfLiving, 2000, `${hire.name}: cost of living is the title's own`);
     assert.equal(derived.fuelAllowance, 500, `${hire.name}: fuel is the title's own`);
   }

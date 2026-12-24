@@ -1,3 +1,4 @@
+import { INSURANCE_WAGE_DIVISOR, declaredInsuranceWage } from "@/lib/payroll/statutory/declared-wage";
 import { builtInStatutoryConfigOn } from "@/lib/payroll/statutory/defaults";
 
 // The insurance wage the hiring pack prints — «الأجر التأميني».
@@ -14,13 +15,8 @@ import { builtInStatutoryConfigOn } from "@/lib/payroll/statutory/defaults";
 // this rule for 101 of the 117 active people who have one, sat below it for 6 and above it for 10.
 // Reconciling the column to the rule is a payroll change and a data migration.
 
-/**
- * The divisor the owner's rule names. Base ÷ this = the declared insurance wage.
- *
- * Not derived from anything and not a payroll formula — it is the company's own declaration rule,
- * which is why it is a plain number here and not in `payroll/policy.ts`.
- */
-export const INSURANCE_WAGE_DIVISOR = 1.3;
+/** The divisor the owner's rule names, kept beside the rule itself in `declared-wage.ts`. */
+export { INSURANCE_WAGE_DIVISOR };
 
 /**
  * The maximum insurance wage the Authority accepts on a date, in EGP per month.
@@ -66,8 +62,5 @@ export function insuranceWageFromBase(
   effectiveDate: string | null,
 ): number | null {
   if (baseSalary === null || !Number.isFinite(baseSalary) || baseSalary <= 0) return null;
-  return Math.min(
-    Math.round(baseSalary / INSURANCE_WAGE_DIVISOR),
-    insuranceWageCeilingOn(effectiveDate),
-  );
+  return declaredInsuranceWage(baseSalary, builtInStatutoryConfigOn(effectiveDate));
 }
