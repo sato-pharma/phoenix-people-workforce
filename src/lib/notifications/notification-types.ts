@@ -396,6 +396,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "recruitment", eventType: "recruitment_whatsapp_text_only", label: "A WhatsApp applicant sent text but no CV", sentFrom: [RECRUITMENT_INBOUND] },
   { module: "recruitment", eventType: "recruitment_whatsapp_unreadable_cv", label: "A WhatsApp CV could not be read", sentFrom: [RECRUITMENT_INBOUND] },
   { module: "recruitment", eventType: "recruitment_whatsapp_buyer", label: "A customer wrote to the hiring WhatsApp", sentFrom: [RECRUITMENT_INBOUND] },
+  { module: "recruitment", eventType: "recruitment_linkedin_payment_failed", label: "A LinkedIn payment failed", sentFrom: ["src/lib/recruitment/inbound/linkedin-payment-alert.ts"] },
   { module: "recruitment", eventType: "whatsapp_handset_echoes_off", label: "The WhatsApp handset stopped copying messages", sentFrom: ["src/lib/recruitment/inbound/whatsapp-handset-reminder.ts"] },
   { module: "recruitment", eventType: "whatsapp_handset_open_reminder", label: "Open the WhatsApp handset to keep it connected", sentFrom: ["src/lib/recruitment/inbound/whatsapp-handset-reminder.ts"] },
   { module: "recruitment", eventType: "candidate_assigned", label: "A candidate was sent to you to review", sentFrom: ["src/lib/recruitment/hiring-manager-notify.ts", "src/lib/recruitment/manager-cv-reminders.ts"] },
