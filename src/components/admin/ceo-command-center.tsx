@@ -33,6 +33,7 @@ import type {
 import { sosPeriodDisplayLabel } from "@/lib/ceo/command-center";
 import type { UncomputedRate } from "@/lib/platform/metrics";
 import { cn } from "@/lib/utils";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 /**
  * The identity band's data. Back, and it is the ORIGINAL band, not the thin strip.
@@ -473,7 +474,7 @@ export function CeoCommandCenter({
 }) {
   const { attention, approvals, dataUnavailable, headcount, health, payroll, publishedSales, sos } = data;
   // The sales card's month: the PUBLISHED Monthly Closing (owner, 27 Nov 2026), named as one.
-  const publishedLabel = publishedSales ? `${publishedSales.period} closing` : null;
+  const publishedLabel = publishedSales ? `${periodProseLabel(publishedSales.period)} closing` : null;
   const publishedTopLines = (publishedSales?.byLine ?? []).slice(0, 5).map((line) => ({ label: line.name, value: line.value }));
   const publishedTopRegions = (publishedSales?.byRegion ?? []).slice(0, 5).map((region) => ({ label: region.name, value: region.value }));
   // Name the month AND say what it is, everywhere the month appears. This card shows the last

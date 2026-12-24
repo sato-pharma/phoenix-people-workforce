@@ -8,6 +8,7 @@ import {
   classifyAttendanceDay,
   listIsoDatesInRange,
 } from "@/lib/attendance/working-days";
+import { plural } from "@/lib/format/plural";
 
 const reportTimeZone = process.env.ATTENDANCE_REPORT_TIME_ZONE || "Africa/Cairo";
 
@@ -204,7 +205,7 @@ export async function runAttendanceIngestionAlert(): Promise<AttendanceIngestion
 
     const missedLabel = health.missedWorkingDays >= 99
       ? "no punches have ever been ingested"
-      : `${health.missedWorkingDays} working day(s) passed with zero punches ingested`;
+      : `${health.missedWorkingDays} working ${plural(health.missedWorkingDays, "day")} passed with zero punches ingested`;
     const message =
       `The fingerprint attendance agent appears to be down: ${missedLabel}. ` +
       `Last successful sync: ${health.lastIngestedLabel}. Payroll attendance data is falling behind.`;

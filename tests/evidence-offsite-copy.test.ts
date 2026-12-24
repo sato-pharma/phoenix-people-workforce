@@ -140,7 +140,7 @@ function verdictSaysWhatIsWrong() {
 
   const broke = judgeEvidenceCopy({ ...base, failed: [{ key: "phoenix-crm-photos/a.jpg", reason: "R2 put answered 403: AccessDenied" }] }, now);
   assert.equal(broke.outcome, "fail");
-  assert.match(broke.detail, /1 file\(s\) could not be copied — first phoenix-crm-photos\/a\.jpg: R2 put answered 403/);
+  assert.match(broke.detail, /1 file could not be copied — first phoenix-crm-photos\/a\.jpg: R2 put answered 403/);
 
   const old = new Date(now - (FALLING_BEHIND_HOURS + 5) * 3_600_000).toISOString();
   assert.equal(judgeEvidenceCopy({ ...base, left: 9000, oldestLeftCreatedAt: old }, now).outcome, "success", "the first fill is catching up while it copies");

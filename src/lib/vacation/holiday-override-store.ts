@@ -20,6 +20,7 @@ import { writeAuditLog } from "@/lib/admin/audit";
 import { invalidateCompanyVacationReportCache } from "@/lib/dashboard/invalidation";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { validationError } from "@/lib/http/api-errors";
+import { plural } from "@/lib/format/plural";
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 function isIsoDate(value: string | null | undefined): value is string {
@@ -242,7 +243,7 @@ export async function bulkUpsertHolidayOverrides(entries: HolidayOverrideInput[]
     entityId: "bulk",
     entityType: "attendance_holiday_override",
     newValues: { count: entries.length },
-    summary: `Bulk-saved ${entries.length} attendance holiday observed-date override(s)`,
+    summary: `Bulk-saved ${entries.length} attendance holiday observed-date ${plural(entries.length, "override")}`,
   });
 
   return { saved: entries.length };

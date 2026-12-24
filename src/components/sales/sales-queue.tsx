@@ -33,6 +33,7 @@ import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "
 import { askConfirm } from "@/components/ui/ask";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 
 type Props = {
@@ -512,7 +513,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
           <div className="flex flex-wrap gap-2">
             <AdminInsightChip>Active sheets: {formatNumber(reportSummary.activeCount)}</AdminInsightChip>
             <AdminInsightChip>Approved sales: {formatCurrency(reportSummary.approvedSales)}</AdminInsightChip>
-            <AdminInsightChip>Latest period: {reportSummary.latestPeriod}</AdminInsightChip>
+            <AdminInsightChip>Latest month: {periodProseLabel(reportSummary.latestPeriod)}</AdminInsightChip>
           </div>
         </div>
       </div>
@@ -629,7 +630,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
           {uploadResult.batchSummary?.period && (
             <div className="mb-3 flex items-center justify-end">
               <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-xs font-semibold text-phx-ink-soft">
-                {uploadResult.batchSummary.period}
+                {periodProseLabel(uploadResult.batchSummary.period)}
               </span>
             </div>
           )}
@@ -814,7 +815,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
                       </div>
                       <div className="min-w-0">
                         <p className="min-w-0 break-words text-sm font-black text-phx-ink">{batch.fileName}</p>
-                        <p className="text-sm font-medium text-phx-ink-soft">{batch.line} - {batch.period}</p>
+                        <p className="text-sm font-medium text-phx-ink-soft">{batch.line} · {periodProseLabel(batch.period)}</p>
                         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
                           <span className="rounded-lg border border-phx-line bg-phx-paper px-3 py-2 text-xs font-semibold text-text-secondary">
                             {formatNumber(Number(batch.totalRecords ?? 0))} rows

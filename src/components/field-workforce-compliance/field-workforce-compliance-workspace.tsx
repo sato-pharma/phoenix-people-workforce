@@ -61,6 +61,7 @@ import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 
 type LiveMonthsListResponse = {
@@ -986,7 +987,7 @@ function EmployeeTrendStrip({ hrId }: { hrId: string }) {
                 point.highSeverityCount > 0 ? "bg-rose-400" : point.compliancePercent >= 75 ? "bg-emerald-400" : point.compliancePercent >= 50 ? "bg-amber-400" : "bg-rose-300",
               )}
               style={{ height: `${Math.max(6, Math.round(point.compliancePercent))}px` }}
-              title={`${point.monthKey}: ${point.compliancePercent}% compliance, ${point.noActivityCandidates} no-activity ${plural(point.noActivityCandidates, "day")}${point.highSeverityCount > 0 ? ", High severity" : ""}`}
+              title={`${periodProseLabel(point.monthKey)}: ${point.compliancePercent}% compliance, ${point.noActivityCandidates} no-activity ${plural(point.noActivityCandidates, "day")}${point.highSeverityCount > 0 ? ", High severity" : ""}`}
             />
             <span className="text-phx-2xs font-bold text-slate-500">{point.monthKey.slice(5)}</span>
           </div>
@@ -1983,7 +1984,7 @@ function RecommendationRows({
               meta={
                 <span>
                   <span className="font-mono">{recommendation.employeeCode}</span> ·{" "}
-                  {recommendation.monthKey} · {recommendation.sourceLabel}
+                  {periodProseLabel(recommendation.monthKey)} · {recommendation.sourceLabel}
                 </span>
               }
               status={severityBadge(recommendation.severity)}
@@ -2057,7 +2058,7 @@ function RecommendationRows({
                   </td>
                   <td className="break-words px-4 py-3">
                     <p className="break-words font-semibold text-slate-900">{formatDates(recommendation.dates)}</p>
-                    <p className="mt-1 text-xs text-slate-500">{recommendation.monthKey}</p>
+                    <p className="mt-1 text-xs text-slate-500">{periodProseLabel(recommendation.monthKey)}</p>
                     <p className="mt-1 text-xs font-semibold text-slate-500">
                       {formatNumber(recommendation.daysCount)} days
                     </p>
@@ -2510,7 +2511,7 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
                 >
                   {recentMonths.map((option) => (
                     <option key={option.monthKey} value={option.monthKey}>
-                      {option.monthKey}
+                      {periodProseLabel(option.monthKey)}
                     </option>
                   ))}
                 </SearchableSelect>

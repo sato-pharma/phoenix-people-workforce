@@ -21,6 +21,7 @@ import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { workflowNoteInWords } from "@/lib/format/workflow-note-words";
 import { getCrmManagerPlanActionItems } from "@/lib/approvals-hub/service";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { planPeriodLabel } from "@/lib/weekly-planning/plan-labels";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -89,7 +90,7 @@ function mapWeeklyPlan(plan: ApproverPendingPlan): ActionHubItem {
   const kindLabel = plan.planKind === "weekly" ? "Weekly" : "Monthly";
   return {
     id: plan.id, module: "weekly_plan", employeeName: plan.employeeName, employeeHrId: plan.employeeHrId,
-    title: `${kindLabel} plan · ${plan.periodKey}`,
+    title: `${kindLabel} plan · ${planPeriodLabel(plan.periodStartDate, plan.periodEndDate)}`,
     statusLabel: plan.stage === "manager" ? "Needs manager review" : "Needs CEO approval",
     submittedAt: plan.submittedAt, urgency: "normal",
     detail: { module: "weekly_plan", stage: plan.stage, planKind: plan.planKind, periodKey: plan.periodKey, periodStartDate: plan.periodStartDate, periodEndDate: plan.periodEndDate, employeeJobTitle: plan.employeeJobTitle, managerName: plan.managerName, itemCount: plan.itemCount, items: plan.items, reviewHref: `/admin/weekly-plans?plan=${plan.id}` },

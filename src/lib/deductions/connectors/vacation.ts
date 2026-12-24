@@ -23,6 +23,7 @@ import { compactDeductionsHrId } from "../candidate-key.ts";
 import { collectClaimedLedgerDays, ledgerReadErrorText, type LedgerClaimRow } from "../conflict.ts";
 import { ledgerClaimMonthKeys } from "../cycle.ts";
 import type { DeductionsCandidateDraft, DeductionsCategory } from "../types.ts";
+import { plural } from "@/lib/format/plural";
 
 type VacationRequestRow = {
   id: string;
@@ -420,10 +421,10 @@ async function collectVacationCandidatesByReason(input: {
       reason: [
         input.reasonLabel,
         clipped.spansMonthBoundary
-          ? `${clipped.daysInMonth} of ${totalUnpaidDays} unpaid day(s) fall in this month (request runs ${startDate} to ${endDate})`
+          ? `${clipped.daysInMonth} of ${totalUnpaidDays} unpaid ${plural(totalUnpaidDays, "day")} fall in this month (request runs ${startDate} to ${endDate})`
           : null,
         afterLedger.droppedDates.length > 0
-          ? `${afterLedger.droppedDates.length} day(s) are already deducted under another candidate and were left out (${afterLedger.droppedDates.join(", ")})`
+          ? `${afterLedger.droppedDates.length} ${plural(afterLedger.droppedDates.length, "day")} ${afterLedger.droppedDates.length === 1 ? "is" : "are"} already deducted under another candidate and were left out (${afterLedger.droppedDates.join(", ")})`
           : null,
       ]
         .filter(Boolean)
@@ -441,7 +442,7 @@ async function collectVacationCandidatesByReason(input: {
         // Apportioned pro-rata: v2_vacation_requests stores only a total, never
         // which specific days were the unpaid ones.
         apportionment: clipped.spansMonthBoundary
-          ? `${clipped.datesInMonth.length} of ${clipped.totalSpanDays} calendar day(s) in this month`
+          ? `${clipped.datesInMonth.length} of ${clipped.totalSpanDays} calendar ${plural(clipped.totalSpanDays, "day")} in this month`
           : null,
         // A data-quality flag, not a business outcome — lets a future report
         // surface "N unpaid-vacation rows exist only because hire_date is missing".

@@ -19,6 +19,7 @@ import { readMarketingPanel } from "@/components/marketing-requests/marketing-pa
 import { useNearViewport } from "@/hooks/use-near-viewport";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
+import { humanizeCode } from "@/lib/format/code-label";
 
 /* ------------------------------------------------------------------------------------------- */
 /* Formatters                                                                                    */
@@ -360,7 +361,7 @@ export function MarketingRequestApproverDetail({ requestId }: { requestId: strin
           <ul className="mt-1 space-y-0.5">
             {detail.contestedBy.map((overlap) => (
               <li className="text-phx-xs font-medium text-rose-900" key={overlap.requestCode}>
-                {overlap.requestCode} ({overlap.status}) — {overlap.description}
+                {overlap.requestCode} ({humanizeCode(overlap.status)}) — {overlap.description}
               </li>
             ))}
           </ul>
@@ -623,7 +624,7 @@ export function MarketingRequestApproverDetail({ requestId }: { requestId: strin
                   key={entry.requestCode}
                 >
                   <span className="text-phx-xs font-black text-slate-900">{entry.requestCode}</span>
-                  <span className="text-phx-xs font-medium text-slate-600">{entry.status}</span>
+                  <span className="text-phx-xs font-medium text-slate-600">{humanizeCode(entry.status)}</span>
                   {formatDate(entry.payDate) ? (
                     <span className="text-phx-sm font-medium text-slate-500">{formatDate(entry.payDate)}</span>
                   ) : null}

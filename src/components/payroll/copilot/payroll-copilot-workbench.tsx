@@ -752,7 +752,7 @@ function RunWorkspace(props: {
               {draft.recurringApplied.map((item, index) => (
                 <li key={`${item.hrId}-${index}`} className="flex justify-between px-4 py-2">
                   <span className="text-slate-700">
-                    {item.hrId} · {item.kind}
+                    {draft.employees.find((employee) => employee.hrId === item.hrId)?.fullName ?? item.hrId} · {humanizeCode(item.kind)}
                   </span>
                   <span className="font-medium text-slate-900">{egp(item.amount)}</span>
                 </li>

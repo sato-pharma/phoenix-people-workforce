@@ -21,6 +21,7 @@ import type {
 } from "@/lib/customer-identity/types";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { humanizeCode } from "@/lib/format/code-label";
 
 /**
  * Phoenix CRM Wave 2 — where the Super Admin says who a customer IS.
@@ -382,7 +383,7 @@ export function CustomerLinksWorkspace({
                   </label>
                   <div className="mt-2.5 flex flex-wrap gap-2 pl-7">
                     <button
-                      className="border border-orange-600 bg-white px-3 py-1 text-phx-3xs font-black uppercase tracking-[0.1em] text-orange-700 disabled:opacity-50"
+                      className="border border-orange-600 bg-white px-3 py-1.5 text-phx-2xs font-black uppercase tracking-[0.1em] text-orange-700 disabled:opacity-50"
                       disabled={busy}
                       onClick={() => void decide("confirm", [pair.pairKey])}
                       type="button"
@@ -390,7 +391,7 @@ export function CustomerLinksWorkspace({
                       Same person
                     </button>
                     <button
-                      className="border border-slate-300 bg-white px-3 py-1 text-phx-3xs font-black uppercase tracking-[0.1em] text-slate-600 disabled:opacity-50"
+                      className="border border-slate-300 bg-white px-3 py-1.5 text-phx-2xs font-black uppercase tracking-[0.1em] text-slate-600 disabled:opacity-50"
                       disabled={busy}
                       onClick={() => void decide("not_the_same", [pair.pairKey])}
                       type="button"
@@ -425,7 +426,7 @@ export function CustomerLinksWorkspace({
                     {master.displayName || "Unnamed customer"}
                   </span>
                   <span className="break-words text-phx-2xs font-black uppercase tracking-[0.1em] text-slate-500">
-                    {master.kind} · {master.links} linked
+                    {humanizeCode(master.kind)} · {master.links} linked
                   </span>
                 </Link>
               </li>

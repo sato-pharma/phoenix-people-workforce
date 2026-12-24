@@ -51,6 +51,7 @@ import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 const money = (value: number) => `EGP ${Math.round(value).toLocaleString("en-US")}`;
 const compact = (value: number) =>
@@ -535,7 +536,7 @@ function Maturation({ rows }: { rows: RoiTrackerRow[] }) {
           const ratio = required > 0 ? m.earned / required : 0;
           return (
             <li className="flex items-center gap-3" key={month}>
-              <span className="w-16 shrink-0 font-mono text-xs tabular-nums text-slate-600">{month}</span>
+              <span className="w-16 shrink-0 font-mono text-xs tabular-nums text-slate-600">{periodShortLabel(month)}</span>
               <span className="w-20 shrink-0 text-xs tabular-nums text-slate-500">{compact(m.committed)} spent</span>
               <div className="h-2 flex-1 overflow-hidden rounded-sm bg-slate-100">
                 <div

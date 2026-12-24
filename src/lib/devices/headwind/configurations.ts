@@ -44,6 +44,7 @@ import { writeRequiredAuditLog } from "@/lib/admin/audit";
 import { callHeadwind, HeadwindRequestError } from "@/lib/devices/headwind/client";
 import { deviceWriteBody, searchHeadwindDevices } from "@/lib/devices/headwind/devices";
 import { parseRestrictions, REP_TABLET_LOCK_SET, restrictionsWith } from "@/lib/devices/headwind/restrictions";
+import { plural } from "@/lib/format/plural";
 
 /** Writes a REQUIRED audit row. A parameter only so a test can watch the rows without a database. */
 export type HeadwindAuditWriter = (input: Parameters<typeof writeRequiredAuditLog>[0]) => Promise<void>;
@@ -569,7 +570,7 @@ export async function setHeadwindRestrictions(
     added,
     already,
     message:
-      `${name} now carries ${stored.length} lock(s); ${added.length} new. Every tablet on that set picks them up at its ` +
+      `${name} now carries ${stored.length} ${plural(stored.length, "lock")}; ${added.length} new. Every tablet on that set picks them up at its ` +
       "next check-in — they are applied by Android itself, not by a screen.",
     restrictions: stored,
   };

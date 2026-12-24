@@ -18,6 +18,7 @@ import { parseOfficePivotBuffer } from "@/lib/sales/office-pivot";
 import { SalesWorkflowError } from "@/lib/sales/contracts";
 import { fileSha256 } from "@/lib/sales/upload-fingerprint";
 import { normalizeAliasKey, normalizeCodeKey } from "@/lib/sales/normalizer/resolvers";
+import { plural } from "@/lib/format/plural";
 
 // Office front door: parse the office pivot, resolve product NAMES → codes via the Office product
 // mapping, load the period's contribution base, and compute the allocation. `preview` never writes;
@@ -50,7 +51,7 @@ async function buildOfficeAllocation(input: { buffer: ArrayBuffer | Buffer; file
       .join(", ");
     throw new SalesWorkflowError(
       "invalid_office_file",
-      `${pivot.badUnitsRows.length} office product row(s) have a units value that is not a number and would be dropped as zero. Fix the units column in the sheet, then upload again. Examples: ${sample}.`,
+      `${pivot.badUnitsRows.length} office product ${plural(pivot.badUnitsRows.length, "row")} ${pivot.badUnitsRows.length === 1 ? "has" : "have"} a units value that is not a number and would be dropped as zero. Fix the units column in the sheet, then upload again. Examples: ${sample}.`,
       400,
       { badUnitsRows: pivot.badUnitsRows },
     );

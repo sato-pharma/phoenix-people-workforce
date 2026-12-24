@@ -14,6 +14,7 @@ import {
   writeTable,
   type CellValue,
 } from "@/lib/export/phoenix-xlsx-style";
+import { plural } from "@/lib/format/plural";
 
 // The column list and row builder now live in report-columns.ts, which carries no ExcelJS import,
 // so the live share-link CSV feed can render the identical 39 columns without loading a
@@ -68,7 +69,7 @@ export async function buildDirectOrdersReportWorkbook(
     return "";
   });
   const endRow = writeTable(dataSheet, 1, {
-    title: `Direct Orders — ${rows.length} row(s)`,
+    title: `Direct Orders — ${rows.length} ${plural(rows.length, "row")}`,
     columns: DIRECT_ORDER_REPORT_COLUMNS,
     // Wrapped, not passed by reference: Array.map hands the callback an INDEX as its second
     // argument, which would land in the file-links parameter and quietly become the evidence cell.

@@ -22,7 +22,7 @@ import { canonicalHrIdKey, hrIdForStorage } from "@/lib/hr-id";
 import { conflictError } from "@/lib/http/api-errors";
 import { resolveViewerAllowedLines } from "@/lib/auth/scope-visibility";
 import { hasDepartedEmployment } from "@/lib/auth/session-lifecycle";
-import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { stableEnGbFormatter, cairoDate } from "@/lib/format/cairo-datetime";
 import { writeRequiredAuditLog } from "@/lib/admin/audit";
 import { resolveNotificationRoleRecipients } from "@/lib/notifications/role-recipients";
 import { invalidateExecutiveDashboardCache, VACATION_REPORT_ROWS_CACHE_TAG } from "@/lib/dashboard/invalidation";
@@ -138,6 +138,7 @@ import { resolveVacationInformedHrIds, VACATION_INFORMED_SEAT, isVacationInforme
 import { resolveSeatOrStandInHrIds } from "@/lib/notifications/vacant-seat";
 import { listLeaveBalanceChargesForEmployees } from "@/lib/deductions/leave-balance-ledger";
 import { PRIVATE_FILE_CACHE_CONTROL_SECONDS } from "@/lib/uploads/private-file-cache";
+import { plural } from "@/lib/format/plural";
 
 const vacationRequestsTable = "v2_vacation_requests";
 const vacationEventsTable = "v2_vacation_request_events";
@@ -2573,7 +2574,7 @@ async function dispatchVacationInformed(input: {
       category: "vacation_request",
       channels: ["in_app", "email", "telegram"],
       eventType: "request_submitted_informed",
-      message: `${input.request.employeeName} submitted ${vacationTypeLabel(input.request.vacationType)} from ${input.request.startDate} to ${input.request.endDate} (${input.request.durationDays} day(s)). No decision is needed from you — you are informed so leave administration has it on the day it is raised.`,
+      message: `${input.request.employeeName} submitted ${vacationTypeLabel(input.request.vacationType)} from ${cairoDate(input.request.startDate)} to ${cairoDate(input.request.endDate)} (${input.request.durationDays} ${plural(input.request.durationDays, "day")}). No decision is needed from you — you are informed so leave administration has it on the day it is raised.`,
       metadata: {
         details: [
           { label: "Employee", value: `${input.request.employeeName} (${input.request.employeeHrId})` },
@@ -2613,7 +2614,7 @@ async function dispatchVacationSubmitted(input: {
     approvalRecipients: input.approvalRecipients,
     directory: input.directory,
     href: reportHref,
-    message: `${input.request.employeeName} submitted ${vacationTypeLabel(input.request.vacationType)} from ${input.request.startDate} to ${input.request.endDate} (${input.request.durationDays} day(s)). Review is pending your decision.${policyWarningText ? ` Policy review: ${policyWarningText}` : ""}`,
+    message: `${input.request.employeeName} submitted ${vacationTypeLabel(input.request.vacationType)} from ${cairoDate(input.request.startDate)} to ${cairoDate(input.request.endDate)} (${input.request.durationDays} ${plural(input.request.durationDays, "day")}). Review is pending your decision.${policyWarningText ? ` Policy review: ${policyWarningText}` : ""}`,
     metadata: {
       policyWarnings: input.policyWarnings ?? [],
       requestId: input.request.id,
@@ -2655,7 +2656,7 @@ async function dispatchVacationManagerReview(input: {
     // duplicate generic email.
     channels: ["in_app", "telegram", "push"],
     href: reportHref,
-    message: `${input.request.managerName ?? "Direct manager"} ${input.decision === "approve" ? "approved" : "rejected"} ${input.request.employeeName}'s ${vacationTypeLabel(input.request.vacationType)} (${input.request.startDate} to ${input.request.endDate}). ${sequential ? "HR acknowledgement is required." : "HR final decision is required."}`,
+    message: `${input.request.managerName ?? "Direct manager"} ${input.decision === "approve" ? "approved" : "rejected"} ${input.request.employeeName}'s ${vacationTypeLabel(input.request.vacationType)} (${cairoDate(input.request.startDate)} to ${cairoDate(input.request.endDate)}). ${sequential ? "HR acknowledgement is required." : "HR final decision is required."}`,
     metadata: {
       managerDecision: input.request.managerDecision,
       requestId: input.request.id,
@@ -2748,7 +2749,7 @@ async function dispatchVacationNextManagerStep(input: {
     // receive a duplicate generic email.
     channels: ["in_app", "telegram", "push"],
     eventType: "next_manager_review",
-    message: `${actingName} approved ${input.request.employeeName}'s ${vacationTypeLabel(input.request.vacationType)} request (${input.request.startDate} to ${input.request.endDate}). Your review is now required.${aegisDays ? ` ${aegisDays}` : ""}`,
+    message: `${actingName} approved ${input.request.employeeName}'s ${vacationTypeLabel(input.request.vacationType)} request (${cairoDate(input.request.startDate)} to ${cairoDate(input.request.endDate)}). Your review is now required.${aegisDays ? ` ${aegisDays}` : ""}`,
     metadata: {
       requestId: input.request.id,
       status: input.request.status,
@@ -2773,7 +2774,7 @@ async function dispatchVacationNextManagerStep(input: {
   await notifyRecipients({
     channels: ["in_app", "telegram", "push"],
     href: `/employee-portals/vacation-report?requestId=${encodeURIComponent(input.request.id)}`,
-    message: `${actingName} approved your ${vacationTypeLabel(input.request.vacationType)} request (${input.request.startDate} → ${input.request.endDate}). It is now pending secondary management review.`,
+    message: `${actingName} approved your ${vacationTypeLabel(input.request.vacationType)} request (${cairoDate(input.request.startDate)} to ${cairoDate(input.request.endDate)}). It is now pending secondary management review.`,
     metadata: {
       requestId: input.request.id,
       status: input.request.status,
@@ -2828,7 +2829,7 @@ async function dispatchVacationDecision(input: {
     // so the employee/approvers don't also receive a duplicate generic email.
     channels: ["in_app", "telegram", "push"],
     href: reportHref,
-    message: `${input.request.employeeName}'s ${vacationTypeLabel(input.request.vacationType)} (${input.request.startDate} to ${input.request.endDate}) was ${input.decision === "approve" ? "approved" : "rejected"} by the vacation approval workflow.`,
+    message: `${input.request.employeeName}'s ${vacationTypeLabel(input.request.vacationType)} (${cairoDate(input.request.startDate)} to ${cairoDate(input.request.endDate)}) was ${input.decision === "approve" ? "approved" : "rejected"} by the vacation approval workflow.`,
     metadata: {
       requestId: input.request.id,
       status: input.request.status,
@@ -4615,7 +4616,7 @@ async function returnVacationToEmployee(args: {
   void notifyRecipients({
     channels: ["in_app", "telegram", "push"],
     href: `/employee-portals/vacation-report?requestId=${encodeURIComponent(returned.id)}`,
-    message: `Your ${vacationTypeLabel(returned.vacationType)} vacation request (${returned.startDate} → ${returned.endDate}) was returned by ${actorName} for revision. Reason: ${returnReason}`,
+    message: `Your ${vacationTypeLabel(returned.vacationType)} vacation request (${cairoDate(returned.startDate)} to ${cairoDate(returned.endDate)}) was returned by ${actorName} for revision. Reason: ${returnReason}`,
     metadata: { requestId: returned.id, status: "returned" },
     recipients: [returned.employeeHrId],
     requestId: returned.id,
@@ -4635,7 +4636,7 @@ async function returnVacationToEmployee(args: {
   void notifyRecipients({
     channels: ["in_app", "telegram", "push"],
     href: `/admin/approvals/vacation/${encodeURIComponent(returned.id)}`,
-    message: `${actorName} returned ${returned.employeeName}'s ${vacationTypeLabel(returned.vacationType)} request (${returned.startDate} → ${returned.endDate}) for revision. Reason: ${returnReason}`,
+    message: `${actorName} returned ${returned.employeeName}'s ${vacationTypeLabel(returned.vacationType)} request (${cairoDate(returned.startDate)} to ${cairoDate(returned.endDate)}) for revision. Reason: ${returnReason}`,
     metadata: { requestId: returned.id, status: "returned" },
     recipients: hrRecipientsForReturn.map((r) => r.hrId),
     requestId: returned.id,
@@ -5016,7 +5017,7 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
     void notifyRecipients({
       channels: ["in_app", "telegram", "push"],
       href: `/admin/approvals/vacation/${encodeURIComponent(updated.id)}`,
-      message: `${updated.employeeName}'s ${vacationTypeLabel(updated.vacationType)} request (${updated.startDate} → ${updated.endDate}) was not responded to within ${ADMIN_OVERRIDE_STALL_DAYS} days, so its approval was transferred to the System Administrator and ${adminName} has ${decisionValue} it. No action is needed from you.`,
+      message: `${updated.employeeName}'s ${vacationTypeLabel(updated.vacationType)} request (${cairoDate(updated.startDate)} to ${cairoDate(updated.endDate)}) was not responded to within ${ADMIN_OVERRIDE_STALL_DAYS} days, so its approval was transferred to the System Administrator and ${adminName} has ${decisionValue} it. No action is needed from you.`,
       metadata: { override: true, requestId: updated.id, status: updated.status },
       recipients: [overrideContext.approverHrId],
       requestId: updated.id,
@@ -5580,7 +5581,7 @@ export async function resubmitVacationRequest(
   void notifyRecipients({
     channels: ["in_app", "telegram", "push"],
     href: `/admin/approvals/vacation/${encodeURIComponent(resubmitted.id)}`,
-    message: `${resubmitted.employeeName}'s ${vacationTypeLabel(resubmitted.vacationType)} vacation request (${resubmitted.startDate} → ${resubmitted.endDate}) has been ${changedFields.length > 0 ? "edited and " : ""}resubmitted and is pending your review.`,
+    message: `${resubmitted.employeeName}'s ${vacationTypeLabel(resubmitted.vacationType)} vacation request (${cairoDate(resubmitted.startDate)} to ${cairoDate(resubmitted.endDate)}) has been ${changedFields.length > 0 ? "edited and " : ""}resubmitted and is pending your review.`,
     metadata: { requestId: resubmitted.id, status: nextStatus },
     recipients: reviewerIds,
     requestId: resubmitted.id,
@@ -5599,7 +5600,7 @@ export async function resubmitVacationRequest(
   void notifyRecipients({
     channels: ["in_app", "telegram", "push"],
     href: `/employee-portals/vacation-report?requestId=${encodeURIComponent(resubmitted.id)}`,
-    message: `Your ${vacationTypeLabel(resubmitted.vacationType)} request (${resubmitted.startDate} → ${resubmitted.endDate}) has been resubmitted and is pending review.`,
+    message: `Your ${vacationTypeLabel(resubmitted.vacationType)} request (${cairoDate(resubmitted.startDate)} to ${cairoDate(resubmitted.endDate)}) has been resubmitted and is pending review.`,
     metadata: { requestId: resubmitted.id, status: nextStatus },
     recipients: [resubmitted.employeeHrId],
     requestId: resubmitted.id,
@@ -7327,7 +7328,7 @@ export async function runVacationRetentionPurge(access: AccessContext, input: { 
       summary:
         `Leave retention purge ${status}: ${deletedCounts.requestHistory} request(s), ` +
         `${deletedCounts.requestEvents} event(s), ${deletedCounts.decisionTokens} decision token(s), ` +
-        `${deletedCounts.slaRunLogs} SLA run(s) and ${deletedCounts.evidenceAttachments} attachment(s) deleted ` +
+        `${deletedCounts.slaRunLogs} SLA ${plural(deletedCounts.slaRunLogs, "run")} and ${deletedCounts.evidenceAttachments} ${plural(deletedCounts.evidenceAttachments, "attachment")} deleted ` +
         `(request history older than ${cutoffs.request_history}).`,
     });
   }

@@ -458,7 +458,7 @@ function masterText(value: string | number | boolean | null | undefined) {
 }
 
 function dateText(value: string | null | undefined) {
-  return value ? value.slice(0, 10) : "Not provided";
+  return value ? cairoDate(value) : "Not provided";
 }
 
 function optionName(value: string) {
@@ -3169,7 +3169,7 @@ export function EmployeeManagement({
                           },
                           {
                             label: "Hired",
-                            value: employee.hireDate ? employee.hireDate.slice(0, 10) : "—",
+                            value: cairoDate(employee.hireDate),
                           },
                           {
                             label: "Manager",
@@ -3291,7 +3291,7 @@ export function EmployeeManagement({
                       </td>
                       <td className="px-3 py-4">
                         <span className="font-mono text-xs text-phx-ink-2">
-                          {employee.hireDate ? employee.hireDate.slice(0, 10) : "—"}
+                          {cairoDate(employee.hireDate)}
                         </span>
                       </td>
                       <td className="px-3 py-4">

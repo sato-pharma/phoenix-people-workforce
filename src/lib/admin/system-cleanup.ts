@@ -14,6 +14,7 @@ import { isPayrollExpensesSchemaMissing } from "@/lib/outstation/expenses";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { deleteVacationRequestAsAdmin } from "@/lib/vacation/service";
 import { hrIdForStorage } from "@/lib/hr-id";
+import { plural } from "@/lib/format/plural";
 
 export const SYSTEM_CLEANUP_MAX_BULK = 25;
 const SYSTEM_CLEANUP_PAGE_SIZE = 1000;
@@ -403,7 +404,7 @@ function vacationRecord(row: JsonRecord): SystemCleanupRecord {
     recordId: text(row.id),
     safetyState: "safe",
     status: normalizeStatus(row.status),
-    title: `${text(row.vacation_type) || "Vacation"} - ${duration || "?"} day(s)`,
+    title: `${text(row.vacation_type) || "Vacation"} - ${duration || "?"} ${plural(duration, "day")}`,
   };
 }
 
@@ -473,7 +474,7 @@ function outstationRecord(row: JsonRecord, payrollRows: JsonRecord[] = []): Syst
       "Delete outstation expense request",
       "Remove evidence/ticket attachments through existing outstation service",
       linkedPayrollRows > 0
-        ? `Delete ${linkedPayrollRows} pre-payroll expense row(s) if still unlocked`
+        ? `Delete ${linkedPayrollRows} pre-payroll expense ${plural(linkedPayrollRows, "row")} if still unlocked`
         : `Check payroll trip ${tripId} before deletion`,
     ],
     moduleKey: "outstation_expenses",

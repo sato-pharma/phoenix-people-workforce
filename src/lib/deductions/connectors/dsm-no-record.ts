@@ -68,6 +68,7 @@ import { assertBaseSalaryMapLoaded } from "./health.ts";
 import { getSuspectDatesForMonth } from "./crm.ts";
 import { ledgerClaimMonthKeys } from "../cycle.ts";
 import type { DeductionsCandidateDraft } from "../types.ts";
+import { plural } from "@/lib/format/plural";
 
 /** District sales managers only — never a broader manager title. */
 const DSM_TITLE = /district\s+(sales\s+)?manager/i;
@@ -517,7 +518,7 @@ export async function collectDsmNoRecordCandidates(input: {
       estimatedAmount,
       calculationStatus: "calculated",
       severity: "High",
-      reason: `No CRM record on ${missing.length} working day(s) — a district manager's double visits are logged when the rep submits`,
+      reason: `No CRM record on ${missing.length} working ${plural(missing.length, "day")} — a district manager's double visits are logged when the rep submits`,
       evidence: {
         rule: "District sales managers are recorded on CRM through the rep's double visit; a working day with neither a DV tag nor an own-agent visit is a no-record day.",
         workingDaysConsidered: workingDays.length,

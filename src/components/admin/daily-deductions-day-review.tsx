@@ -20,6 +20,7 @@ import { deductionsCategoryNames, type DeductionsCategory } from "@/lib/deductio
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
+import { humanizeCode } from "@/lib/format/code-label";
 
 const PANEL = cn("border border-slate-200 bg-white", adminPanelDepthClassName);
 const PANEL_TITLE = "text-xs font-black uppercase tracking-[0.14em] text-white";
@@ -333,7 +334,7 @@ export function DailyDeductionsDayReview({ today }: { today: string }) {
                       <span className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">{item.sourceLabel}</span>
                       <span className="text-sm font-bold text-slate-900">{item.title}</span>
                       {item.time ? <span className="text-xs text-slate-500">{item.time}</span> : null}
-                      {item.status ? <span className="text-xs text-slate-500">· {item.status}</span> : null}
+                      {item.status ? <span className="text-xs text-slate-500">· {humanizeCode(item.status)}</span> : null}
                     </div>
                     {item.isPlan ? (
                       <p className="mt-1 text-xs font-bold text-amber-800">A plan is what was intended, not a record of what was done.</p>

@@ -72,6 +72,7 @@ import { askConfirm } from "@/components/ui/ask";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 
 type Props = {
@@ -761,7 +762,7 @@ function UploadedSheetsTable({
                       onClick={() => togglePeriod(period)}
                       type="button"
                     >
-                      {period}
+                      {periodShortLabel(period)}
                     </button>
                   );
                 })}

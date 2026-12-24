@@ -4,6 +4,7 @@ import { validationStatusLabel, venueTypeLabel } from "@/lib/customer-360/labels
 import { identitySourceLabel } from "@/lib/customer-identity/labels";
 import type { Customer360Profile } from "@/lib/customer-360/service";
 import { customerRegisterLabel } from "@/lib/customer-360/subject";
+import { humanizeCode } from "@/lib/format/code-label";
 
 const money = new Intl.NumberFormat("en-EG", { maximumFractionDigits: 0 });
 const whole = new Intl.NumberFormat("en-EG", { maximumFractionDigits: 0 });
@@ -289,7 +290,7 @@ export function Customer360View({ profile }: { profile: Customer360Profile }) {
                     </span>
                     {request.status ? (
                       <span className="bg-slate-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-slate-600">
-                        {request.status}
+                        {humanizeCode(request.status)}
                       </span>
                     ) : null}
                   </div>
@@ -325,7 +326,7 @@ export function Customer360View({ profile }: { profile: Customer360Profile }) {
                     </span>
                     {order.status ? (
                       <span className="bg-slate-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-slate-600">
-                        {order.status}
+                        {humanizeCode(order.status)}
                       </span>
                     ) : null}
                   </div>

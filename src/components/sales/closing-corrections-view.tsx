@@ -13,6 +13,7 @@ import {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import type { ClosingCorrectionsResult } from "@/lib/sales/closing-corrections";
 import { closingCorrectionsHeadline } from "@/lib/sales/closing-corrections-headline";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 const UNITS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const EGP = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
@@ -150,7 +151,7 @@ export function ClosingCorrectionsView({ initialData, initialError }: Props) {
       <AdminPageHero
         badges={(
           <>
-            <AdminInsightChip>Month: {period || "No validated data"}</AdminInsightChip>
+            <AdminInsightChip>Month: {period ? periodProseLabel(period) : "No validated data"}</AdminInsightChip>
             <AdminInsightChip tone={headline.tone}>{headline.text}</AdminInsightChip>
           </>
         )}
@@ -209,7 +210,7 @@ export function ClosingCorrectionsView({ initialData, initialError }: Props) {
                 <AdminCallout tone="success">
                   <CheckCircle2 className="mt-0.5 h-4 w-4" />
                   <p>
-                    No cross-month reversals, oversized returns, or late returns touch {data.period}.
+                    No cross-month reversals, oversized returns, or late returns touch {periodProseLabel(data.period)}.
                     Smaller ones fall below this page&apos;s thresholds and are not listed.
                   </p>
                 </AdminCallout>
@@ -227,7 +228,7 @@ export function ClosingCorrectionsView({ initialData, initialError }: Props) {
                   </p>
                   <SectionTable
                     columns={["Distributor", "Line", "Area", "Product", "Added", "Taken back", "What it means"]}
-                    emptyText={`No two-month corrections touch ${data.period}.`}
+                    emptyText={`No two-month corrections touch ${periodProseLabel(data.period)}.`}
                     widths={[11, 7, 12, 13, 13, 13, 31]}
                     rows={data.reversalPairs.map((pair) => [
                       pair.distributorName,
@@ -259,7 +260,7 @@ export function ClosingCorrectionsView({ initialData, initialError }: Props) {
                   */}
                   <SectionTable
                     columns={["Line", "Area", "Product", "Net units", "Net EGP", "What it means"]}
-                    emptyText={`No cell of ${data.period} nets negative beyond the noise floor.`}
+                    emptyText={`No cell of ${periodProseLabel(data.period)} nets negative beyond the noise floor.`}
                     widths={[8, 16, 18, 10, 12, 36]}
                     rows={data.netNegatives.map((cell) => [
                       cell.line,
@@ -282,7 +283,7 @@ export function ClosingCorrectionsView({ initialData, initialError }: Props) {
                   </p>
                   <SectionTable
                     columns={["Customer", "Distributor", "Line", "Area", "Product", "Returned", "What it means"]}
-                    emptyText={`No late returns land in ${data.period}.`}
+                    emptyText={`No late returns land in ${periodProseLabel(data.period)}.`}
                     widths={[14, 11, 6, 12, 13, 13, 31]}
                     rows={data.lateReturns.map((entry) => [
                       entry.clientName,

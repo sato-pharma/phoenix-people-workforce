@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { askText } from "@/components/ui/ask";
 import { plural } from "@/lib/format/plural";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 type RunResponse = { success: boolean; data?: MonthlySalesRun; error?: string; code?: string };
 type ValidateResponse = {
@@ -324,7 +325,7 @@ export function MonthlySalesWizard({
       const payload = await readJson<RunResponse>(res, { success: false });
       if (payload.success && payload.data) {
         applyRun(payload.data);
-        setMessage({ type: "success", text: action === "lock" ? `${period} locked.` : `${period} re-opened.` });
+        setMessage({ type: "success", text: action === "lock" ? `${periodProseLabel(period)} locked.` : `${periodProseLabel(period)} re-opened.` });
       } else setMessage({ type: "error", text: replyMessage(payload, "Lock action failed.") });
     } finally { setBusy(false); }
   }
@@ -407,7 +408,7 @@ export function MonthlySalesWizard({
           <Card className="rounded-2xl border-phx-line p-5">
             {run.locked ? (
               <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                <p className="flex items-center gap-2 text-sm font-bold text-amber-900"><Lock className="h-4 w-4" /> {period} is locked. Uploads are frozen.</p>
+                <p className="flex items-center gap-2 text-sm font-bold text-amber-900"><Lock className="h-4 w-4" /> {periodProseLabel(period)} is locked. Uploads are frozen.</p>
                 <Button className="gap-2 rounded-xl font-black" disabled={busy} onClick={() => void lockAction("reopen")} variant="secondary">
                   <LockOpen className="h-4 w-4" /> Re-open
                 </Button>
@@ -649,7 +650,7 @@ export function MonthlySalesWizard({
               <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
                 <p className="flex items-center gap-2 text-sm font-bold text-emerald-900"><CheckCircle2 className="h-4 w-4" /> Every distributor is confirmed or skipped. Lock the month to freeze it.</p>
                 <Button className="gap-2 rounded-xl font-black" disabled={busy} onClick={() => void lockAction("lock")}>
-                  <Lock className="h-4 w-4" /> Lock {period}
+                  <Lock className="h-4 w-4" /> Lock {periodProseLabel(period)}
                 </Button>
               </div>
             ) : null}

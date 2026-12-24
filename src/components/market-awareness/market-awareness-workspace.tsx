@@ -30,6 +30,7 @@ import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { humanizeCode } from "@/lib/format/code-label";
 
 /**
  * Market Awareness — one page, two tabs, exactly as the owner described it.
@@ -1322,7 +1323,7 @@ function ActivitySummary({
                     {decision.actorName ?? "Unknown"}
                   </span>
                   <span className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-phx-ink-soft">
-                    {decision.action}
+                    {humanizeCode(decision.action)}
                   </span>
                   <span className="text-phx-3xs font-medium text-phx-ink-faint">
                     {cairoDate(decision.createdAt)}

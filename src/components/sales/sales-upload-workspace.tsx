@@ -28,6 +28,7 @@ import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 export type MapOption = { code: string; name: string };
 type Props = {
@@ -1368,7 +1369,7 @@ function HealthDashboard({ distributorCode }: { distributorCode: string }) {
       {certification ? <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-xs font-bold text-phx-ink-2">Cert: {certification}</span> : null}
       {chip("Customers", health.customerMappings.toLocaleString("en-US"))}
       {chip("Products", health.productAliases.toLocaleString("en-US"))}
-      {chip("Last monthly", health.lastMonthlyPeriod ?? "—")}
+      {chip("Last monthly", health.lastMonthlyPeriod ? periodProseLabel(health.lastMonthlyPeriod) : "—")}
       {health.lastWeeklyWeek ? chip("Last weekly", health.lastWeeklyWeek) : null}
     </div>
   );

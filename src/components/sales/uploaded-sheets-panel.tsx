@@ -11,6 +11,7 @@ import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import type { SourceOfSalesUploadBatch } from "@/lib/sales/monthly-distributor-import";
 import { askConfirm } from "@/components/ui/ask";
 import { toast } from "sonner";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 const card = "rounded-[6px] border border-phx-line bg-white shadow-sm";
 const darkHead = "bg-[#020617] text-left text-phx-xs font-black uppercase tracking-wide text-white";
@@ -23,11 +24,6 @@ function formatPeriod(period: string | null): string {
   if (!match) return period || "—";
   const monthIndex = Number(match[2]) - 1;
   return monthIndex >= 0 && monthIndex < 12 ? `${MONTHS[monthIndex]} ${match[1]}` : period!;
-}
-function formatDate(iso: string): string {
-  if (!iso) return "—";
-  const parsed = new Date(iso);
-  return Number.isNaN(parsed.getTime()) ? "—" : parsed.toISOString().slice(0, 10);
 }
 /** The first 12 characters of a file's fingerprint, in threes ("a1b 2c3 d4e 5f6"); the whole one is the tooltip. */
 export function shortFingerprint(sha256: string): string {
@@ -172,7 +168,7 @@ export function UploadedSheetsPanel({
                 facts={[
                   { label: "Rows", value: num(batch.rowCount) },
                   { label: "Value", value: money(batch.totalValue) },
-                  { label: "Uploaded", value: formatDate(batch.createdAt) },
+                  { label: "Uploaded", value: cairoDate(batch.createdAt) },
                   { label: "File", value: batch.fileName || "—" },
                   ...(batch.fileSha256 ? [{ label: "Fingerprint", value: shortFingerprint(batch.fileSha256) }] : []),
                 ]}
@@ -206,7 +202,7 @@ export function UploadedSheetsPanel({
                 <td className="px-3 py-2">{statusChip(batch)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{num(batch.rowCount)}</td>
                 <td className="break-words px-3 py-2 text-right tabular-nums">{money(batch.totalValue)}</td>
-                <td className="break-words px-3 py-2 tabular-nums text-phx-ink-2">{formatDate(batch.createdAt)}</td>
+                <td className="break-words px-3 py-2 tabular-nums text-phx-ink-2">{cairoDate(batch.createdAt)}</td>
                 <td className="px-3 py-2 text-phx-ink-soft">
                   {/* The name used to be sliced at 28 characters to hold the width down,
                       which silently dropped the rest of it. The column wraps now, so the

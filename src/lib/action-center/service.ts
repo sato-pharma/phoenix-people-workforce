@@ -44,6 +44,7 @@ import type { OutstationExpenseRequest } from "@/lib/outstation/types";
 import type { ResignationRecord } from "@/lib/resignations/types";
 import type { ContractRow } from "@/lib/contracts/types";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
 
 // Normalize any module's raw status token into a small set of display tones.
 function toTone(status: string): MyRequestStatusTone {
@@ -130,7 +131,7 @@ function mapPlan(row: OwnPlanSummary): MyRequestItem {
   return {
     id: `weekly_plan:${row.id}`,
     module: "weekly_plan",
-    title: `Weekly plan · ${row.periodKey}`,
+    title: `Weekly plan · week of ${cairoDate(row.periodStartDate)}`,
     statusLabel: humanize(row.status),
     statusTone: toTone(row.status),
     submittedAt: row.submittedAt ?? row.updatedAt,
@@ -169,7 +170,7 @@ function egp(amount: number): string {
 function directOrderDealLine(row: DirectOrderApprovalListItem): { label: string; value: string } {
   return row.dealType === "discount"
     ? { label: "Discount", value: `${Number(row.discountPct ?? 0)}%` }
-    : { label: "Bonus", value: `${row.bonus} unit(s)` };
+    : { label: "Bonus", value: `${row.bonus} ${plural(row.bonus, "unit")}` };
 }
 
 function mapMyDirectOrder(row: DirectOrderApprovalListItem): MyRequestItem {

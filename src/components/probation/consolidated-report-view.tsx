@@ -163,7 +163,7 @@ export function ConsolidatedReportView({ report }: { report: ConsolidatedReport 
             {report.contradictions.map((ct, i) => (
               <li key={i} className="rounded border border-slate-200 p-2">
                 <div className="flex items-center gap-2">
-                  <Badge tone={ct.severity === "high" ? "red" : ct.severity === "warning" ? "amber" : "grey"}>{ct.severity}</Badge>
+                  <Badge tone={ct.severity === "high" ? "red" : ct.severity === "warning" ? "amber" : "grey"}>{humanizeCode(ct.severity)}</Badge>
                   <span className="text-sm font-medium text-slate-800">{ct.title}</span>
                 </div>
                 <p className="mt-1 text-xs text-slate-600">{ct.detail}</p>

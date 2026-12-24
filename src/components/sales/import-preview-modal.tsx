@@ -15,6 +15,7 @@ import type { ImportPreviewDiff } from "@/lib/sales/import-preview";
 import type { ImportSplitPlan } from "@/lib/sales/import-split-preview";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import type { DistributorSalesValidationResult } from "@/lib/sales/monthly-distributor-import";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 export type PreviewResult = DistributorSalesValidationResult & {
   previewDiff?: ImportPreviewDiff;
@@ -369,7 +370,7 @@ export function ImportPreviewModal({ committing, onCancel, onConfirm, result }: 
             </div>
             <p className="mt-1 text-sm text-phx-ink-soft">
               {distributorLabel}
-              {result.period ? ` · ${result.period}` : ""} · {result.sheetName}
+              {result.period ? ` · ${periodProseLabel(result.period)}` : ""} · {result.sheetName}
             </p>
           </div>
           <button

@@ -24,6 +24,7 @@ import type {
   MarketingCoverageReport,
   MarketingRoiExportDetail,
 } from "@/lib/marketing-requests/roi-report-types";
+import { plural } from "@/lib/format/plural";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Marketing Coverage Report — XLSX export.
@@ -291,7 +292,7 @@ export async function buildMarketingCoverageReportWorkbook(input: {
       p.distributorCode ? names.distributor.get(p.distributorCode) ?? p.distributorCode : "—",
       p.trackingStatus ?? "—",
     ]),
-    note: `${detail.pharmacies.length} target pharmacy code(s). Open a request's Coverage Report accordion for its per-pharmacy sales value (shown even at zero).`,
+    note: `${detail.pharmacies.length} target pharmacy ${plural(detail.pharmacies.length, "code")}. Open a request's Coverage Report accordion for its per-pharmacy sales value (shown even at zero).`,
   });
 
   // Resolves a display name for (requestId, customerCode) from the pharmacy-link list above —
@@ -321,7 +322,7 @@ export async function buildMarketingCoverageReportWorkbook(input: {
       s.qty,
       s.value,
     ]),
-    note: `${salesDetail.length} matched sale line(s), one row per product per month per pharmacy. Zero-sales pharmacies have no rows here — see Target Pharmacies for the full target list including zero.`,
+    note: `${salesDetail.length} matched sale ${plural(salesDetail.length, "line")}, one row per product per month per pharmacy. Zero-sales pharmacies have no rows here — see Target Pharmacies for the full target list including zero.`,
   });
 
   return bufferOf(workbook);

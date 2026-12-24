@@ -182,7 +182,7 @@ export function PayrollGovernanceAlerts({ flags }: { flags: SalaryFlag[] }) {
                     : "neutral"
               }
             >
-              {flag.severity}
+              {humanizeCode(flag.severity)}
             </Badge>
           </div>
         ))}

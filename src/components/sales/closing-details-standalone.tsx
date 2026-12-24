@@ -8,6 +8,7 @@ import { ClosingDetailsBrowserFilter } from "@/components/sales/closing-details-
 import { ClosingDetailsPanel } from "@/components/sales/closing-details-panel";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 // Standalone mount of the Details tab for the Monthly Closing analytics module. Used by both the
 // admin route and the employee-portal route — the API scopes every read to the caller, so the
@@ -102,7 +103,7 @@ export function ClosingDetailsStandalone({
         badges={(
           <>
             <AdminInsightChip>Line: {line || "—"}</AdminInsightChip>
-            <AdminInsightChip>Month: {period || "—"}</AdminInsightChip>
+            <AdminInsightChip>Month: {period ? periodProseLabel(period) : "—"}</AdminInsightChip>
             <AdminInsightChip tone="slate">Every invoice line behind the closing</AdminInsightChip>
           </>
         )}

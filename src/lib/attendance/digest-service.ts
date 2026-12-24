@@ -98,6 +98,7 @@ import { getEmployeeDirectoryRows, type EmployeeDirectoryRow } from "@/lib/emplo
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { calculatePaymentForRequest } from "@/lib/vacation/service";
 import { getVacationBalancePeriod } from "@/lib/vacation/calculations";
+import { plural } from "@/lib/format/plural";
 
 export type { DigestLineAction, DeductionMethod, DigestStatus, ReviewWeekStage, SeenReleaseLine };
 
@@ -1103,7 +1104,7 @@ export async function markDigestLine(input: {
     entityType: "attendance_digest_line_marked",
     newValues: { digestId: result.digestId, workDate, deduct: result.deduct, deductionDays: result.deductionDays, detectedDays: result.detectedDays },
     summary: result.deduct
-      ? `Attendance day ${workDate} ticked for deduction at ${result.deductionDays} day(s) before release`
+      ? `Attendance day ${workDate} ticked for deduction at ${result.deductionDays} ${plural(result.deductionDays, "day")} before release`
       : `Attendance day ${workDate} unticked before release`,
   });
   return result;
@@ -1486,8 +1487,8 @@ async function releaseWaitingDays(input: {
     },
     summary:
       digestId === null
-        ? `Weekly attendance ${input.cycleKey} week ${input.weekIndex} released to ${released} employee(s), ${clearedDays} unticked day(s) cleared`
-        : `Weekly attendance ${input.cycleKey} week ${input.weekIndex} released for one employee only, ${clearedDays} unticked day(s) cleared; the others keep waiting`,
+        ? `Weekly attendance ${input.cycleKey} week ${input.weekIndex} released to ${released} employee(s), ${clearedDays} unticked ${plural(clearedDays, "day")} cleared`
+        : `Weekly attendance ${input.cycleKey} week ${input.weekIndex} released for one employee only, ${clearedDays} unticked ${plural(clearedDays, "day")} cleared; the others keep waiting`,
   });
   return { released, notified, notNotified, skippedTrialRun, clearedDays };
 }
@@ -2003,7 +2004,7 @@ export async function settleOverdueAnswers(input: { todayIso: string; actor: str
       entityId: input.todayIso,
       entityType: "attendance_digest_auto_salary",
       newValues: { digestsChecked: pastStoredDate.length, daysSettledToSalary, deadlinesMoved, failures, failureMessages: failureMessages.slice(0, 20) },
-      summary: `${daysSettledToSalary} unanswered attendance day(s) settled to salary after the deadline; ${deadlinesMoved} answer deadline(s) moved later`,
+      summary: `${daysSettledToSalary} unanswered attendance ${plural(daysSettledToSalary, "day")} settled to salary after the deadline; ${deadlinesMoved} answer ${plural(deadlinesMoved, "deadline")} moved later`,
     });
   }
   return { digestsChecked: pastStoredDate.length, daysSettledToSalary, deadlinesMoved, failures, failureMessages: failureMessages.slice(0, 20) };

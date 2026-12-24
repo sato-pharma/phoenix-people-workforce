@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import type { CompanyActivityDayOutcome, CompanyActivityDayRow, CompanyActivityEmployeeSummary } from "@/lib/company-activity-report/types";
 import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { humanizeCode } from "@/lib/format/code-label";
+import { vacationTypeLabel } from "@/lib/vacation/calculations";
 
 /* ═══════════════════════════════════════════════════════════════════ */
 /* ─── Helpers ──────────────────────────────────────────────────────── */
@@ -241,7 +243,7 @@ function DayRow({ day, hrId }: { day: CompanyActivityDayRow; hrId: string }) {
               <span className="font-medium text-slate-700">{interview.candidateName}</span>
               {interview.jobTitle ? <span className="text-phx-xs font-medium text-slate-500">{interview.jobTitle}</span> : null}
               {interview.outcome ? (
-                <span className="whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.06em] text-emerald-700">{interview.outcome}</span>
+                <span className="whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.06em] text-emerald-700">{humanizeCode(interview.outcome)}</span>
               ) : null}
               <span className="basis-full text-phx-xs font-medium leading-4 text-slate-500">
                 {[interview.part, interview.platform, interview.where].filter(Boolean).join(" · ")}
@@ -254,11 +256,11 @@ function DayRow({ day, hrId }: { day: CompanyActivityDayRow; hrId: string }) {
       {day.leave ? (
         <div className="mt-2.5 rounded-sm border border-violet-100 bg-violet-50/60 px-3 py-2 text-phx-sm">
           <p className="font-bold text-violet-800">
-            {day.leave.vacationType ?? "Leave"} — <span className="font-semibold">{day.leave.status}</span>
-            {day.leave.dayPart ? <span className="font-medium text-violet-600"> · {day.leave.dayPart}</span> : null}
+            {day.leave.vacationType ? vacationTypeLabel(day.leave.vacationType) : "Leave"} — <span className="font-semibold">{humanizeCode(day.leave.status)}</span>
+            {day.leave.dayPart ? <span className="font-medium text-violet-600"> · {humanizeCode(day.leave.dayPart)}</span> : null}
           </p>
           {day.leave.managerDecision ? (
-            <p className="mt-0.5 text-phx-xs font-medium text-violet-600">Manager decision: {day.leave.managerDecision}</p>
+            <p className="mt-0.5 text-phx-xs font-medium text-violet-600">Manager decision: {humanizeCode(day.leave.managerDecision)}</p>
           ) : null}
           {day.leave.notes ? <p className="mt-0.5 text-phx-xs font-medium leading-4 text-violet-600">{day.leave.notes}</p> : null}
         </div>

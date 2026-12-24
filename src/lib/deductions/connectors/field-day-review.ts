@@ -60,6 +60,7 @@ import {
 import { getSuspectDatesForMonth } from "./crm.ts";
 import { isHalfDayPopulationTitle } from "./half-day.ts";
 import { DeductionsConnectorDegradedError, assertBaseSalaryMapLoaded } from "./health.ts";
+import { plural } from "@/lib/format/plural";
 
 export const FIELD_DAY_REVIEW_CATEGORY: DeductionsCategory = "other";
 const CONNECTOR = "Field day review connector";
@@ -481,7 +482,7 @@ export async function collectFieldDayReviewCandidates(input: { month: number; ye
 
   if (collided.length > 0) {
     notes.push(
-      `${CONNECTOR}: ${collided.length} day(s) not flagged because another deduction already charges that date — decide them on that tab: ${collided.join("; ")}.`,
+      `${CONNECTOR}: ${collided.length} ${plural(collided.length, "day")} not flagged because another deduction already charges that date — decide them on that tab: ${collided.join("; ")}.`,
     );
   }
   if (unpriced.length > 0) {

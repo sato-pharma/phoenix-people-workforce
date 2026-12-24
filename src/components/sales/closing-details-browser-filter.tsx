@@ -26,6 +26,7 @@ import {
 } from "@/lib/export/closing-details-browser-rows";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 // Monthly Closing → Details → "Filter in browser". Loads every row of the chosen line and month ONCE,
 // from /api/sales/monthly-closing/details/browser-rows (the Details tab's own loader, scoped and
@@ -273,7 +274,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
             <Cpu className="mt-0.5 h-4 w-4 shrink-0" />
             <p className="min-w-0 break-words">
               {line && period
-                ? `Loads ${line}, ${period}: the same rows as the table above, all of them at once. The first load also fetches the filter engine, a large one-time download.`
+                ? `Loads ${line}, ${periodProseLabel(period)}: the same rows as the table above, all of them at once. The first load also fetches the filter engine, a large one-time download.`
                 : "Pick a line and month above first."}
             </p>
           </AdminCallout>
@@ -336,7 +337,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
             <p className="min-w-0 break-words">
               {matches === null
                 ? "Filtering…"
-                : `${numberFmt.format(matches)} of ${numberFmt.format(phase.total)} rows match (${phase.line}, ${phase.period})${
+                : `${numberFmt.format(matches)} of ${numberFmt.format(phase.total)} rows match (${phase.line}, ${periodProseLabel(phase.period)})${
                     matches > preview.length ? `, showing the first ${numberFmt.format(preview.length)}` : ""
                   }. The download takes every match.`}
             </p>

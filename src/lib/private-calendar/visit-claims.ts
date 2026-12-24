@@ -59,6 +59,7 @@ import {
   type VisitClaimStatus,
 } from "./unlogged-visit-rules.ts";
 import { loadVisitClaimsByDispute, mapVisitClaimRow, VISIT_CLAIM_COLUMNS, type PreparedVisitClaim } from "./visit-claims-store.ts";
+import { plural } from "@/lib/format/plural";
 
 type Row = Record<string, unknown>;
 
@@ -563,7 +564,7 @@ export async function decideVisitClaims(
         note: note || null,
         stoppedBy: stopped ? messageOf(stopped.by) : null,
       },
-      summary: `${outcome.decided.length} unlogged visit(s) ${approving ? "approved" : "not approved"} by Super Admin`,
+      summary: `${outcome.decided.length} unlogged ${plural(outcome.decided.length, "visit")} ${approving ? "approved" : "not approved"} by Super Admin`,
     });
     if (outcome.failed.length > 0) {
       logError("Visit claims: an approved visit could not be entered", {

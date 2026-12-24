@@ -14,6 +14,7 @@ import { excelCellText, loadExcelWorkbook } from "@/lib/uploads/exceljs-rows";
 import { ilikeAnyFilter } from "@/lib/supabase/search-filter";
 import { spreadsheetTooLargeMessage, validateSpreadsheetFile, xlsxSpreadsheetValidation } from "@/lib/uploads/spreadsheets";
 import { writeStoreSplitNetForBatch } from "@/lib/sales/attribution-store-split-refresh";
+import { plural } from "@/lib/format/plural";
 
 // The customer -> brick crosswalk (code / name / address -> brick), for the read-only "Database
 // Validation" tab. Optionally filtered to one distributor. Fully paginated past PostgREST's 1000-row
@@ -1086,7 +1087,7 @@ export async function applyHistoricalReconciliation(input: {
       (step, message) =>
         new SalesWorkflowError(
           "reconcile_rollup_refresh_failed",
-          `${updatedRows} historical row(s) were corrected, but ${step} for batch ${batchId}: ${message}. Re-run the reconcile to retry the refresh.`,
+          `${updatedRows} historical ${plural(updatedRows, "row")} ${updatedRows === 1 ? "was" : "were"} corrected, but ${step} for batch ${batchId}: ${message}. Re-run the reconcile to retry the refresh.`,
           500,
         ),
     );
@@ -1100,7 +1101,7 @@ export async function applyHistoricalReconciliation(input: {
       entityId: "source_of_sales_import_rows",
       entityType: "sales_import_batch",
       newValues: { distributor_code: distributorCode, customer_code: customerCode, updated_rows: updatedRows, affected_batch_ids: affectedBatchIds },
-      summary: `Historical reconciliation — ${updatedRows} row(s) corrected for ${distributorCode} / ${customerCode} across ${affectedBatchIds.length} batch(es).`,
+      summary: `Historical reconciliation — ${updatedRows} ${plural(updatedRows, "row")} corrected for ${distributorCode} / ${customerCode} across ${affectedBatchIds.length} ${plural(affectedBatchIds.length, "batch", "batches")}.`,
     });
     await writeMappingAudit({
       entityType: "customer_map",

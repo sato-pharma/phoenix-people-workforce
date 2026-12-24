@@ -10,6 +10,7 @@ import { addDaysToDateOnly, parseDateOnly } from "@/lib/date-only";
 import { currentCairoDateOnlyIso, currentCairoDateParts } from "@/lib/i18n/format";
 
 import type { Employee360Window } from "./service";
+import { plural } from "@/lib/format/plural";
 
 export type PeriodKey =
   | "last30"
@@ -52,7 +53,7 @@ export const PERIOD_PRESETS: { key: PeriodKey; label: string }[] = [
 function addDaysStrict(value: string, days: number): string {
   const result = addDaysToDateOnly(value, days);
   if (!result) {
-    throw new Error(`period.ts: could not add ${days} day(s) to "${value}"`);
+    throw new Error(`period.ts: could not add ${days} ${plural(days, "day")} to "${value}"`);
   }
   return result;
 }

@@ -1251,7 +1251,7 @@ export function closingPublicationDriftItems(
           + "check alone says nothing moved.",
         );
       } else if (cells > 0) {
-        note.push(`The publication check reports ${cells} drifted cell(s).`);
+        note.push(`The publication check reports ${cells} drifted ${plural(cells, "cell")}.`);
       }
       if (!report.splitLayerRead) {
         note.push(

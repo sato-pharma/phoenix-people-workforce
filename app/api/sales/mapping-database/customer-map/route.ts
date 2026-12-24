@@ -105,7 +105,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         message: result.updatedRows > 0
-          ? `${result.updatedRows} historical ${plural(result.updatedRows, "row")} reconciled across ${result.refreshedBatches} batch(es).`
+          ? `${result.updatedRows} historical ${plural(result.updatedRows, "row")} reconciled across ${result.refreshedBatches} ${plural(result.refreshedBatches, "batch", "batches")}.`
           : "No historical rows needed reconciliation — everything already matches the current mapping.",
         result,
       });

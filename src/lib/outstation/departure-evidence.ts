@@ -31,6 +31,7 @@
 import { haversineKm } from "@/lib/sales/normalizer/geo-validate";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
 import { readCapturedPosition, usablePosition } from "@/lib/outstation/captured-coordinates";
+import { plural } from "@/lib/format/plural";
 
 /**
  * How far apart the two photos may be before the pair is worth a human look. Not a rejection
@@ -202,7 +203,7 @@ function buildSummary(input: {
   const when =
     input.minutesAfterArrival == null
       ? "gap unknown"
-      : `${input.minutesAfterArrival} minute(s) after it`;
+      : `${input.minutesAfterArrival} ${plural(input.minutesAfterArrival, "minute")} after it`;
 
   if (input.flags.length === 0) return `Departure photo captured ${where}, ${when}.`;
 

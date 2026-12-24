@@ -35,6 +35,8 @@ import { useClosingPharmacies } from "@/components/sales/use-closing-pharmacies"
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { periodProseLabel } from "@/lib/sales/periods";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 
 type Props = {
@@ -184,9 +186,9 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
         minimumFractionDigits: 2,
       });
       parts.push(
-        `${coverage.period} is missing ${missing.length} of the ${coverage.prevSourceCount} sources that fed ` +
-        `${coverage.prevPeriod} — ${names.join(", ")}${more > 0 ? ` and ${more} more` : ""} ` +
-        `(${scale} EGP in ${coverage.prevPeriod}).`,
+        `${periodProseLabel(coverage.period)} is missing ${missing.length} of the ${coverage.prevSourceCount} sources that fed ` +
+        `${periodProseLabel(coverage.prevPeriod)} — ${names.join(", ")}${more > 0 ? ` and ${more} more` : ""} ` +
+        `(${scale} EGP in ${periodProseLabel(coverage.prevPeriod)}).`,
       );
     }
     if (missingRegions.length > 0) {
@@ -607,7 +609,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
             ) : null}
             {canPublish && closingOpensOn ? (
               <AdminInsightChip tone="orange">
-                {periodLabel(selectedPeriod)} is still running — closing opens {closingOpensOn}
+                {periodLabel(selectedPeriod)} is still running — closing opens {cairoDate(closingOpensOn)}
               </AdminInsightChip>
             ) : null}
             {canPublish && published !== null ? (
