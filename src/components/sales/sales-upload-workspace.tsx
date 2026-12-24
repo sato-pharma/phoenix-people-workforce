@@ -355,8 +355,8 @@ function ValidationPanel({ report, unmapped }: { report: ValidationReport; unmap
   const headline = validationHeadline(report, unmapped);
   return (
     <div className="space-y-2 rounded-xl border border-phx-line p-3">
-      <div className="flex items-center gap-2">
-        <ShieldCheck className="h-4 w-4 text-phx-ink" />
+      <div className="flex flex-wrap items-center gap-2">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-phx-ink" />
         <span className="text-xs font-black uppercase tracking-[0.12em] text-phx-ink-soft">Strict validation</span>
         <span className={cn("ml-auto rounded-full border px-2.5 py-0.5 text-phx-xs font-bold", headline.tone)}>{headline.text}</span>
       </div>
