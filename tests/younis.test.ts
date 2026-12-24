@@ -6,11 +6,13 @@ import JSZip from "jszip";
 
 import { getNavigationSections } from "../src/config/system-navigation.ts";
 import { isPortalShellRole } from "../src/lib/auth/portal-shell-roles.ts";
-import { FIELD_ACTIVITY_ROLES, YOUNIS_ROLES, isFieldActivityRole, isYounisRole } from "../src/lib/field-activity/access.ts";
+import { FIELD_ACTIVITY_ROLES, YOUNIS_ROLES, isFieldActivityRole, isYounisRole, younisGrant } from "../src/lib/field-activity/access.ts";
+import { permissionMatrix } from "../src/lib/auth/permissions.ts";
 import { resolveEmployeePortalNavVisibility } from "../src/lib/employee-portal/navigation.ts";
 import { summarizeCoverage } from "../src/lib/phoenix-crm/coverage.ts";
 import {
   CLOSE_REPEAT_DAYS,
+  droppedByMonthEnd,
   gapsText,
   NO_BRICK_LABEL,
   resolveYounisQuery,
@@ -21,8 +23,13 @@ import {
   visitsPerDay,
   younisDays,
   younisCallRateNote,
+  younisDroppedLine,
   younisFileName,
+  younisIdleDay,
   younisKeyCards,
+  younisKeyText,
+  younisRowForRep,
+  younisSummaryLine,
   type YounisCallRate,
   younisResult,
   younisRowSignal,
@@ -91,6 +98,36 @@ const CALL_RATE: YounisCallRate = {
 };
 
 export async function runYounisTests() {
+  // ── A dropped doctor is off the sheet (owner, 24 Dec 2026: "make sure the dropped drs are not appearing") ─────
+  assert.equal(droppedByMonthEnd("dropped", "2026-12-03", "2026-12-31"), true, "dropped this month: off this month's sheet, visited or not");
+  assert.equal(droppedByMonthEnd("dropped", "2026-11-30", "2026-11-30"), true, "dropped on the month's last day");
+  assert.equal(droppedByMonthEnd("dropped", "2026-12-01", "2026-11-30"), false, "dropped after November ended: he was on the list all November");
+  assert.equal(droppedByMonthEnd("active", "2026-12-03", "2026-12-31"), false, "an active doctor whose record changed this month stays");
+  assert.equal(younisDroppedLine("PM", { doctors: 0, visitDays: [] }), null);
+  assert.equal(younisDroppedLine("PM", { doctors: 35, visitDays: ["2026-12-02", "2026-12-06"] }), "Dropped from the list, so not on this sheet: 35 PM doctors (2 visits).");
+  assert.equal(younisDroppedLine("AM", { doctors: 1, visitDays: ["2026-12-02"] }), "Dropped from the list, so not on this sheet: 1 AM account (1 visit).");
+  assert.equal(younisDroppedLine("PM", { doctors: 2, visitDays: [] }), "Dropped from the list, so not on this sheet: 2 PM doctors.");
+  // The red 0: a manager's, and never on a day the rep did work — his only visits then were to doctors dropped since.
+  const sunday = { ahead: false, iso: "2026-12-06", working: true };
+  const NONE_DROPPED = { doctors: 0, visitDays: [] };
+  assert.equal(younisIdleDay(sunday, 0, NONE_DROPPED, false), true);
+  assert.equal(younisIdleDay(sunday, 2, NONE_DROPPED, false), false);
+  assert.equal(younisIdleDay(sunday, 0, { doctors: 1, visitDays: ["2026-12-06"] }, false), false, "a visit to a doctor dropped since is still a day worked");
+  assert.equal(younisIdleDay(sunday, 0, NONE_DROPPED, true), false, "a rep's own sheet never marks his empty days");
+  assert.equal(younisIdleDay({ ...sunday, ahead: true }, 0, NONE_DROPPED, false), false);
+  assert.equal(younisIdleDay({ ...sunday, working: false }, 0, NONE_DROPPED, false), false);
+
+  // ── A rep's own row: his visits and frequency, never the lines that judge how he spaced them (golden rule #1) ──
+  const judged = shapeYounisRow(doctor({ visitDays: ["2026-12-01", "2026-12-02"] }), RUNNING);
+  assert.ok(judged.note && judged.closeDays.length === 1 && judged.closeRepeats === 1, "the manager's row carries all three");
+  const hisOwn = younisRowForRep(judged);
+  assert.deepEqual([hisOwn.note, hisOwn.closeDays, hisOwn.closeRepeats], [null, [], 0]);
+  assert.deepEqual([hisOwn.visits, hisOwn.resultLabel, hisOwn.gaps, hisOwn.byDay], [judged.visits, judged.resultLabel, judged.gaps, judged.byDay], "everything he did is unchanged");
+  assert.ok(!younisWhereToLook([hisOwn], "PM", true).some((item) => item.key === "close"), "and no count of repeats");
+  assert.ok(!/repeat inside/.test(younisSummaryLine("PM", summarizeYounis([hisOwn], "PM"), true)));
+  assert.ok(!/amber|the rep/.test(younisKeyText(true)), "his key names no amber and speaks to him");
+  assert.match(younisKeyText(), /amber is a visit back inside/);
+
   // ── The query: a territory, and a month that has started ───────────────────────────────────────────
   assert.deepEqual(resolveYounisQuery({ month: "2026-12" }, "2026-12-18"), { ok: false, reason: "Choose a rep." });
   assert.equal(resolveYounisQuery({ month: "2026-13", seat: "SEAT-PED-REP-GZ4" }, "2026-12-18").ok, false, "a month 13 is refused");
@@ -265,9 +302,11 @@ export async function runYounisTests() {
     cairoToday: "2026-12-18",
     days: younisDays("2026-11", "2026-12-18"),
     callRate: CALL_RATE,
+    dropped: { AM: { doctors: 0, visitDays: [] }, PM: { doctors: 2, visitDays: ["2026-11-03"] } },
     holidaysUnread: false,
     month: { inProgress: false, month: "2026-11", monthEnd: "2026-11-30", monthStart: "2026-11-01" },
     query: { month: "2026-11", seatId: "SEAT-TEST" },
+    repView: false,
     rows,
     summaries: { AM: am, PM: pm },
     territory: { areaName: "Menoufia", lineName: "Anti Infective", regionName: "Delta", repHrIds: ["PD-0001"], repNames: "Amir Magdy", seatId: "SEAT-TEST", territory: "Menoufia · Anti Infective" },
@@ -299,6 +338,7 @@ export async function runYounisTests() {
   assert.ok(flat.includes("PM doctors — 3 on the list · covered 2 (66.7%) · 4 visits"), "PM's own summary line");
   assert.ok(flat.includes("AM accounts — 1 on the list"), "AM's own summary line, apart");
   assert.ok(flat.includes("4 PM doctors are waiting for validation"), "the doctors not yet on the sheet are named as a number");
+  assert.ok(flat.includes("Dropped from the list, so not on this sheet: 2 PM doctors (1 visit)."), "and so are the dropped ones");
   assert.ok(flat.includes("PM doctors — visits that day") && flat.includes("AM accounts — visits that day"), "two foot rows, never one");
   assert.ok(!flat.includes("Pharmacy |"), "no pharmacy row");
 
@@ -393,6 +433,29 @@ export async function runYounisTests() {
   assert.equal(ink(pmFootRow, 5 + 1), HOUSE_XLSX_SIGNAL.bad.ink, "in red");
   assert.equal(sheet.getCell(pmFootRow, 5 + 6).value, null, "Friday 6 Nov is no field day, so it says nothing");
 
+  const noteOff = pmFootRow > 0 && sheet.getCell(pmFootRow, 5 + 3).value;
+  assert.equal(noteOff, null, "Tuesday 3 Nov, when his only PM visit was to a doctor dropped since, is not a red 0");
+
+  // ── The rep's own file: the same sheet with no Note column, no amber day and no red 0 ──────────────────────
+  const ownRows = rows.map(younisRowForRep);
+  const ownReport: YounisReport = { ...report, repView: true, rows: ownRows, summaries: { AM: summarizeYounis(ownRows, "AM"), PM: summarizeYounis(ownRows, "PM") } };
+  const ownBook = new ExcelJS.Workbook();
+  await ownBook.xlsx.load((await buildYounisWorkbook(ownReport, "2026-12-18T10:00:00Z")) as unknown as Parameters<typeof ownBook.xlsx.load>[0]);
+  const ownSheet = ownBook.worksheets[0] as ExcelJS.Worksheet;
+  const ownLines: string[] = [];
+  let ownFoot = 0;
+  ownSheet.eachRow((row, number) => {
+    const cells = (row.values as unknown[]).slice(1).map((value) => String((value as { richText?: Array<{ text: string }> } | null)?.richText?.map((part) => part.text).join("") ?? value ?? ""));
+    ownLines.push(cells.join(" | "));
+    if (cells[0]?.startsWith("PM doctors — visits that day")) ownFoot = number;
+  });
+  const ownText = ownLines.join("\n");
+  const ownHeader = ownLines.find((line) => line.startsWith("Doctor | ")) ?? "";
+  assert.ok(ownHeader.endsWith("Visit days | Days between"), `the Note column is gone — ${ownHeader.slice(-40)}`);
+  assert.ok(!/Back after|not again|repeat inside|visited again|amber/.test(ownText), "no line on his file judges how he spaced his visits");
+  assert.ok(ownText.includes("Exact — 3 of 3") && ownText.includes("18 · 8 days"), "his frequency and the days between are there");
+  assert.equal(ownSheet.getCell(ownFoot, 5 + 1).value, null, "a field day with no visit is blank on his file, never a red 0");
+
   // ── One reader: the reports' own list and visits, never a second query of the visit table ────────────
   const server = stripComments(readFileSync("src/lib/younis/server.ts", "utf8"));
   assert.match(server, /import \{ listedCustomers, visitDaysByCustomer \} from "@\/lib\/phoenix-crm\/server\/reports"/);
@@ -403,7 +466,11 @@ export async function runYounisTests() {
   assert.match(reports, /\.select\("id, customer_id, visit_date, customer_validated" \+ \(options\.details \? `, \$\{VISIT_DETAIL_COLUMNS\}` : ""\)\)/, "on the same select as the days, its literal naming customer_validated");
   assert.ok(!/loadCallRateReport|computeCallRate/.test(server), "Younis computes no call rate of its own");
   assert.match(server, /canOpenSubject\(access, hrId\)/, "a territory is offered only through Field Activity's scope");
-  assert.match(server, /canonicalHrIdKey\(hrId\) !== viewerKey/, "and never the viewer's own rep seat (golden rule #1)");
+  assert.match(server, /canonicalHrIdKey\(hrId\) !== viewerKey/, "and never a manager's own rep seat (golden rule #1)");
+  // The rep's list is the seats he sits on, and his rows are stripped before they are counted — by the loader, not the screen.
+  assert.match(server, /canonicalHrIdKey\(hrId\) === viewerKey && canOpenSubject\(access, hrId\)/, "a rep is offered his own seat and no other");
+  assert.match(server, /repView \? younisRowForRep\(shaped\) : shaped/, "the judging lines leave a rep's rows in the loader");
+  assert.match(server, /if \(droppedByMonthEnd\(text\(row\.status\)[^\n]*month\.monthEnd\)\) \{/, "and a dropped doctor becomes no row at all");
 
   // ── The team: hierarchy tabs, and one sheet per rep named with the rep (owner, 18 Dec 2026) ────────────
   const seat = (seatId: string, repNames: string, regionName: string | null, areaName: string | null, lineName = "Pedia") => ({
@@ -480,7 +547,7 @@ export async function runYounisTests() {
   assert.match(teamRoute, /loadYounisReports\(resolved, team\.seatIds, team\.month\)/, "the team file reads through the viewer's own scope");
   assert.match(server, /if \(seatIds\.some\(\(seatId\) => !open\.has\(seatId\)\)\) return null;/, "one rep outside it refuses the whole file");
 
-  // ── Reach: every Younis role gets a row in its own shell; the Medical Rep gets none ─────────
+  // ── Reach: every Younis role gets a row in its own shell, the Medical Rep included since 24 Dec 2026 ─────────
   // Owner, 18 Dec 2026: "show younis to marketing, training, sfe, admin, ceo, dms, rms, nsms".
   for (const role of ["Super Admin", "CEO", "SFE Manager", "National Sales Manager", "Regional Manager", "District Manager", "Marketing Manager", "Training Manager"] as const) {
     assert.ok(isYounisRole(role), `${role} reaches Younis`);
@@ -500,12 +567,18 @@ export async function runYounisTests() {
     assert.ok(found.every((item) => item.href === (mode === "admin" ? "/admin/younis" : "/employee-portals/younis")), `${role}'s row points into its own shell`);
   }
   // The portal rail is built by hand off its own flag — the catalog row alone would leave it invisible there.
-  for (const role of ["Marketing Manager", "Training Manager", "District Manager"]) {
+  for (const role of ["Marketing Manager", "Training Manager", "District Manager", "Medical Rep"]) {
     const rail = resolveEmployeePortalNavVisibility(role, role as never);
     assert.equal(rail.showYounisTab, true, `${role}'s portal rail shows Younis`);
   }
   assert.equal(resolveEmployeePortalNavVisibility("Marketing Manager", "Marketing Manager" as never).showFieldActivityTab, false, "and still not Field Activity");
-  assert.equal(offeredTo("Medical Representative", "employee-portal").length, 0, "the Medical Rep never gets the row");
-  assert.ok(!(YOUNIS_ROLES as readonly string[]).includes("Medical Representative"), "and never the page");
-  assert.notEqual(resolveEmployeePortalNavVisibility("Medical Rep", "Medical Rep" as never).showYounisTab, true, "nor the rail");
+  // The Medical Rep reads his OWN month (owner, 24 Dec 2026: "show Younis to reps") on the grant his KPIs stand on —
+  // never on the double-visit grant, which would open the managers' boards to him.
+  assert.ok(isYounisRole("Medical Rep") && !isFieldActivityRole("Medical Rep"), "Younis opens to the rep; Field Activity never does");
+  assert.equal(younisGrant("Medical Rep"), "crm_visits");
+  assert.ok((permissionMatrix["Medical Rep"].crm_visits ?? []).includes("read"), "and he holds it");
+  assert.ok(!(permissionMatrix["Medical Rep"].double_visit_analytics ?? []).includes("read"), "and still not the double-visit boards");
+  for (const role of YOUNIS_ROLES) if (role !== "Medical Rep") assert.equal(younisGrant(role), "double_visit_analytics", `${role}'s gate is unchanged`);
+  assert.match(teamRoute, /await assertPermission\(access, younisGrant\(access\.role\), "read"\)/, "the export asks for the same grant as the page");
+  assert.equal(offeredTo("Employee", "employee-portal").length, 0, "nobody outside the list gets the row");
 }
