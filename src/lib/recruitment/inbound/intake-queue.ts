@@ -96,10 +96,11 @@ export function backoffMs(attempts: number): number {
 }
 
 /**
- * A Facebook lead waits longer than a CV: everything about it is still at Meta, and an outage or an expired
- * key there fails every lead at once. Twelve attempts is about five hours of the backoff above.
+ * A Facebook lead and an emailed CV wait longer than the table's own five attempts: everything about them is
+ * still at Meta or in the mailbox, and an outage there fails every one at once. Twelve attempts is about five
+ * hours of the backoff above; five was 16 minutes, which Yahoo's refusals outlasted on 24 Dec 2026.
  */
-const FACEBOOK_MAX_ATTEMPTS = 12;
+const OUTAGE_MAX_ATTEMPTS = 12;
 
 // A message is dead-lettered once it has used up its attempts. Pure so the boundary is testable.
 export function shouldDeadLetter(attempts: number, maxAttempts: number): boolean {
@@ -123,7 +124,7 @@ export async function enqueueInbound(input: {
     .upsert(
       {
         channel: input.channel,
-        ...(input.channel === "facebook" ? { max_attempts: FACEBOOK_MAX_ATTEMPTS } : {}),
+        ...(input.channel === "whatsapp" ? {} : { max_attempts: OUTAGE_MAX_ATTEMPTS }),
         payload: input.payload,
         provider_message_id: input.providerMessageId,
         source: input.source,

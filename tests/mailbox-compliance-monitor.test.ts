@@ -200,6 +200,15 @@ export function runMailboxComplianceMonitorTests() {
   const authNoText = describeImapError(Object.assign(new Error("Command failed"), { authenticationFailed: true }));
   assert.ok(/no spaces/i.test(authNoText), "a bare auth failure must hint to paste the password with no spaces");
 
+  // A login the server could not check is its own trouble, and is told in its own words.
+  assert.equal(
+    describeImapError(Object.assign(new Error("Command failed"), {
+      authenticationFailed: true,
+      responseText: "AUTHENTICATE Server error - Please try again later",
+    })),
+    "AUTHENTICATE Server error - Please try again later",
+  );
+
   // Network-level failures report the socket reason, not an auth problem.
   assert.ok(
     describeImapError(Object.assign(new Error("getaddrinfo ENOTFOUND"), { code: "ENOTFOUND" })).includes("host was not found"),
