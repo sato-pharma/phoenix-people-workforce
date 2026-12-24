@@ -556,7 +556,7 @@ export function MilestonesWorkspace({
     try {
       const response = await fetch(`/api/milestones/due?from=${from}&to=${to}`, { cache: "no-store" });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error ?? "The milestone list could not be read.");
+      if (!response.ok) throw new Error(replyMessage(payload, "The milestone list could not be read."));
       setEntries(payload.entries as MilestoneDueEntry[]);
     } catch (cause) {
       setError(readFailureMessage(cause, "The milestone list could not be read."));
@@ -809,7 +809,7 @@ export function MilestonesWorkspace({
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error ?? "The preview could not be built.");
+        throw new Error(replyMessage(payload, "The preview could not be built."));
       }
       const html = await response.text();
       // A blob: document inherits the page policy, so the card's layout script runs only with the nonce
@@ -840,7 +840,7 @@ export function MilestonesWorkspace({
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error ?? "The card could not be produced.");
+        throw new Error(replyMessage(payload, "The card could not be produced."));
       }
       const disposition = response.headers.get("Content-Disposition") ?? "";
       const match = /filename="([^"]+)"/.exec(disposition);
@@ -920,7 +920,7 @@ export function MilestonesWorkspace({
         });
         if (!response.ok) {
           const payload = await response.json().catch(() => null);
-          throw new Error(payload?.error ?? "The batch could not be produced.");
+          throw new Error(replyMessage(payload, "The batch could not be produced."));
         }
         const disposition = response.headers.get("Content-Disposition") ?? "";
         const match = /filename="([^"]+)"/.exec(disposition);
@@ -1007,7 +1007,7 @@ export function MilestonesWorkspace({
         });
         if (!response.ok) {
           const payload = await response.json().catch(() => null);
-          throw new Error(payload?.error ?? "The picture could not be produced.");
+          throw new Error(replyMessage(payload, "The picture could not be produced."));
         }
         const disposition = response.headers.get("Content-Disposition") ?? "";
         const match = /filename="([^"]+)"/.exec(disposition);
@@ -1044,7 +1044,7 @@ export function MilestonesWorkspace({
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error ?? "The preview could not be built.");
+        throw new Error(replyMessage(payload, "The preview could not be built."));
       }
       const html = await response.text();
       // As above: the group picture's layout script needs the page nonce.

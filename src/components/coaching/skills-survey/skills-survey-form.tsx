@@ -57,6 +57,7 @@ import {
 } from "@/lib/coaching/skills-survey/vocabulary";
 import { parseTotalExperienceYears, totalExperienceMaxYears } from "@/lib/employees/total-experience-rules";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 import { PerformanceLevelText, formatSurveyDate } from "./skills-survey-parts";
@@ -394,7 +395,7 @@ export function SkillsSurveyForm({
         method: "POST",
       });
       const data = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(data.error ?? "The survey could not be saved.");
+      if (!response.ok) throw new Error(replyMessage(data, "The survey could not be saved."));
       setSaved(true);
       router.refresh();
     } catch (cause) {

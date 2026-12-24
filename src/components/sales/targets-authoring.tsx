@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LABEL_CLASS, SURFACE_CLASS, SectionCard, formatEgpFull, formatPeriod } from "@/components/sales/target-visuals";
 import { savedTargetsMessage } from "@/lib/sales/targets-save-message";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { askConfirm } from "@/components/ui/ask";
@@ -571,7 +572,7 @@ export function TargetsAuthoring(props: {
         // A 409 means the file's months are not the ones that were confirmed — re-check it rather
         // than letting a second press through.
         if (json.code === "period_confirmation_required") setPreview(null);
-        setMessage(json.error ?? "Upload failed.");
+        setMessage(replyMessage(json, "Upload failed."));
         return;
       }
       if (commit) {
@@ -631,7 +632,7 @@ export function TargetsAuthoring(props: {
       });
       const json = await res.json();
       if (!json.success) {
-        setMessage(json.error ?? "Save failed.");
+        setMessage(replyMessage(json, "Save failed."));
         return;
       }
       setEdits({});
@@ -669,7 +670,7 @@ export function TargetsAuthoring(props: {
       });
       const json = await res.json();
       if (!json.success) {
-        setMessage(json.error ?? "Drop failed.");
+        setMessage(replyMessage(json, "Drop failed."));
         return;
       }
       // Typing for the dropped grid is stale now; leaving it would offer to re-save the dropped numbers.

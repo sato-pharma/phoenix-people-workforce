@@ -37,6 +37,7 @@ import { MultiSelectFilter, type MultiSelectFilterMode } from "@/components/ui/m
 import { TableSearchInput } from "@/components/ui/sortable-table";
 import type { ExportColumn, ExportRow } from "@/lib/export/table-workbook";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   breakdown,
   DIMENSION_LABELS,
@@ -341,7 +342,7 @@ export function CustomerCountDashboard({ endpoint }: { endpoint: string }) {
     fetch(`${endpoint}${search ? `?${search}` : ""}`, { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
         const body = (await response.json().catch(() => null)) as { success?: boolean; data?: CustomerCountPayload; error?: string } | null;
-        if (!response.ok || !body?.success || !body.data) throw new Error(body?.error || "The customer count could not be read.");
+        if (!response.ok || !body?.success || !body.data) throw new Error(replyMessage(body, "The customer count could not be read."));
         setPayload(body.data);
         setError(null);
         setSettledKey(requestKey);

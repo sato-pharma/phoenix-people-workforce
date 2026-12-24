@@ -56,6 +56,7 @@ import { masterRowLayout } from "@/lib/sales/master-data/row-layout";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 const fieldInputClass = phxFieldClassName;
 
@@ -388,7 +389,7 @@ function MasterTab({
       const response = await fetch(`/api/sales/database-mapping/${def.master}/export`, { cache: "no-store" });
       if (!response.ok) {
         const payload = await readJson<ListResponse>(response);
-        setMessage({ type: "error", text: payload.error ?? "Export failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Export failed.") });
         return;
       }
       const blob = await response.blob();
@@ -411,7 +412,7 @@ function MasterTab({
       const response = await fetch(`/api/sales/database-mapping/${def.master}`, { cache: "no-store" });
       const payload = await readJson<ListResponse>(response);
       if (payload.success) onRowsChange(payload.data ?? []);
-      else setMessage({ type: "error", text: payload.error ?? "Failed to refresh rows." });
+      else setMessage({ type: "error", text: replyMessage(payload, "Failed to refresh rows.") });
     } catch (caught) {
       setMessage({ type: "error", text: readFailureMessage(caught, "Failed to refresh rows.") });
     } finally {
@@ -436,7 +437,7 @@ function MasterTab({
         setMessage({ type: "success", text: payload.message ?? "Import complete." });
         await refresh();
       } else {
-        setMessage({ type: "error", text: payload.error ?? "Import failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Import failed.") });
       }
     } catch (caught) {
       setMessage({ type: "error", text: saveFailureMessage(caught, "Import failed.") });
@@ -461,7 +462,7 @@ function MasterTab({
         setAddFormValues({});
         await refresh();
       } else {
-        setMessage({ type: "error", text: payload.error ?? "Add failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Add failed.") });
       }
     } catch (caught) {
       setMessage({ type: "error", text: saveFailureMessage(caught, "Add failed.") });
@@ -518,7 +519,7 @@ function MasterTab({
         if (isBrickRelocate) onBrickMoved(parseBrickRelocation(payload.move)?.pendingFiles ?? 0);
         await refresh();
       } else {
-        setMessage({ type: "error", text: payload.error ?? "Update failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Update failed.") });
       }
     } catch (caught) {
       setMessage({ type: "error", text: saveFailureMessage(caught, "Update failed.") });
@@ -543,7 +544,7 @@ function MasterTab({
         setConfirmDeleteKey(null);
         await refresh();
       } else {
-        setMessage({ type: "error", text: payload.error ?? "Update failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Update failed.") });
       }
     } catch (caught) {
       setMessage({ type: "error", text: saveFailureMessage(caught, "Update failed.") });
@@ -862,7 +863,7 @@ export function DatabaseMappingWorkspace({
       const response = await fetch("/api/sales/master-workbook/export", { cache: "no-store" });
       if (!response.ok) {
         const payload = await readJson<{ error?: string; success: boolean }>(response);
-        setMasterError(payload.error ?? "Download failed.");
+        setMasterError(replyMessage(payload, "Download failed."));
         return;
       }
       const blob = await response.blob();

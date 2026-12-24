@@ -144,7 +144,7 @@ export function ClosingDetailsPanel({ line, period, periodsInView = null, showCo
           setData(payload.data);
           setError(null);
         } else {
-          setError(payload.error ?? "Failed to load details.");
+          setError(replyMessage(payload, "Failed to load details."));
         }
       } catch (caught) {
         if (!cancelled) setError(readFailureMessage(caught, "Failed to load details."));

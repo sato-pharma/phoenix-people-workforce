@@ -25,6 +25,7 @@ import {
   type ClosingDetailsBrowserRowsPayload,
 } from "@/lib/export/closing-details-browser-rows";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // Monthly Closing → Details → "Filter in browser". Loads every row of the chosen line and month ONCE,
 // from /api/sales/monthly-closing/details/browser-rows (the Details tab's own loader, scoped and
@@ -180,7 +181,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
       const response = await fetch(`/api/sales/monthly-closing/details/browser-rows?${query.toString()}`, { cache: "no-store" });
       if (!response.ok) throw new Error(await readError(response, "The rows could not be loaded."));
       const payload = (await response.json()) as { data?: ClosingDetailsBrowserRowsPayload; success: boolean; error?: string };
-      if (!payload.success || !payload.data) throw new Error(payload.error || "The rows could not be loaded.");
+      if (!payload.success || !payload.data) throw new Error(replyMessage(payload, "The rows could not be loaded."));
       const data = payload.data;
 
       setPhase({ kind: "loading", step: `Starting the in-browser engine for ${numberFmt.format(data.rows.length)} rows…` });

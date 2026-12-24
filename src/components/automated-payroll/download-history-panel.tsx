@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 
 import { adminPanelClassName } from "@/components/admin/admin-design-tokens";
 import { cairoTimeLabel } from "@/lib/automated-payroll/cell-history-labels";
+import { replyMessage } from "@/lib/http/reply-words";
 import type { PayrollDownloadEntry } from "@/lib/automated-payroll/download-log";
 import { cn } from "@/lib/utils";
 import { LoadingLine } from "@/components/ui/loading-line";
@@ -35,7 +36,7 @@ export function DownloadHistoryPanel({ runId }: { runId: string }) {
       const res = await fetch(`/api/automated-payroll/runs/${runId}/downloads`, { cache: "no-store" });
       const payload = (await res.json().catch(() => ({}))) as { downloads?: PayrollDownloadEntry[]; error?: string };
       if (!res.ok) {
-        setError(payload.error ?? "The download history could not be loaded.");
+        setError(replyMessage(payload, "The download history could not be loaded."));
         return;
       }
       setError(null);

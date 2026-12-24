@@ -71,6 +71,7 @@ import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { askConfirm } from "@/components/ui/ask";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 type Props = {
@@ -1132,7 +1133,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
       if (payload.success && payload.data) {
         setDashboard(payload.data);
       } else {
-        setActionMessage({ type: "error", text: payload.error ?? "Failed to refresh Source of Sales dashboard." });
+        setActionMessage({ type: "error", text: replyMessage(payload, "Failed to refresh Source of Sales dashboard.") });
       }
     } catch (caught) {
       setActionMessage({
@@ -1152,7 +1153,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
       if (payload.success) {
         setBatches(payload.data ?? []);
       } else {
-        setActionMessage({ type: "error", text: payload.error ?? "Failed to refresh uploaded sheets." });
+        setActionMessage({ type: "error", text: replyMessage(payload, "Failed to refresh uploaded sheets.") });
       }
     } catch (caught) {
       setActionMessage({
@@ -1179,7 +1180,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
         if (result?.batchId === batchId) setResult(null);
         await reloadDashboard(dashboard?.period);
       } else {
-        setActionMessage({ type: "error", text: payload.error ?? "Delete failed." });
+        setActionMessage({ type: "error", text: replyMessage(payload, "Delete failed.") });
       }
     } catch (caught) {
       setActionMessage({ type: "error", text: saveFailureMessage(caught, "Delete failed.") });
@@ -1310,7 +1311,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
       setResult(data);
       setPendingStoragePath(storagePath);
       if (!payload.success && !data) {
-        setError(payload.error ?? "Preview failed.");
+        setError(replyMessage(payload, "Preview failed."));
       }
     } catch (caught) {
       setError(readFailureMessage(caught, "Preview failed."));
@@ -1367,7 +1368,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
         setActiveTab("dashboard");
       } else {
         if (data) setResult(data);
-        setError(payload.error ?? "Import failed.");
+        setError(replyMessage(payload, "Import failed."));
       }
     } catch (caught) {
       setError(saveFailureMessage(caught, "Import failed."));

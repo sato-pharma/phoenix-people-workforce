@@ -20,6 +20,7 @@ import { Card } from "@/components/ui/card";
 import type { PreviewResult } from "@/components/sales/import-preview-modal";
 import { ProductAddForm, CustomerBrickAddForm, TerritoryAddForm } from "@/components/sales/source-of-sales-mapping-tab";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
+import { replyMessage } from "@/lib/http/reply-words";
 import type { DistributorSalesValidationIssue, DistributorSalesValidationResult } from "@/lib/sales/monthly-distributor-import";
 import type { MonthlySalesRun, MonthlySalesStep } from "@/lib/sales/monthly-sales-run";
 import { officeCommitMessage, type StepConfirmation } from "@/lib/sales/step-confirmation";
@@ -172,7 +173,7 @@ export function MonthlySalesWizard({
       });
       const payload = await readJson<RunResponse>(res, { success: false });
       if (payload.success && payload.data) { applyRun(payload.data); setActiveCode(null); }
-      else setMessage({ type: "error", text: payload.error ?? "Could not start the monthly run." });
+      else setMessage({ type: "error", text: replyMessage(payload, "Could not start the monthly run.") });
     } finally { setBusy(false); }
   }
 
@@ -193,7 +194,7 @@ export function MonthlySalesWizard({
         previewFileRef.current = fileRef.current?.files?.[0] ?? null;
       }
       if (!payload.data) {
-        setMessage({ type: "error", text: payload.error ?? "Preview failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Preview failed.") });
       } else if (payload.data.status === "validated") {
         setMessage({ type: "success", text: "Preview ready — review below, then confirm to import." });
       } else {
@@ -229,7 +230,7 @@ export function MonthlySalesWizard({
       const res = await fetch("/api/sales/monthly-import/commit", { method: "POST", body: form });
       const payload = await readJson<PreviewResponse>(res, { success: false });
       if (!payload.success || !payload.data?.batchId) {
-        setMessage({ type: "error", text: payload.error ?? "Import failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Import failed.") });
         return;
       }
       await confirmStep(activeStep.distributorCode, payload.data.batchId ?? null);
@@ -248,7 +249,7 @@ export function MonthlySalesWizard({
     });
     const payload = await readJson<RunResponse>(res, { success: false });
     if (payload.success && payload.data) { applyRun(payload.data); setActiveCode(null); }
-    else setMessage({ type: "error", text: payload.error ?? "Could not confirm the step." });
+    else setMessage({ type: "error", text: replyMessage(payload, "Could not confirm the step.") });
   }
 
   async function skipStep() {
@@ -262,7 +263,7 @@ export function MonthlySalesWizard({
       });
       const payload = await readJson<RunResponse>(res, { success: false });
       if (payload.success && payload.data) { applyRun(payload.data); setActiveCode(null); }
-      else setMessage({ type: "error", text: payload.error ?? "Could not skip the step." });
+      else setMessage({ type: "error", text: replyMessage(payload, "Could not skip the step.") });
     } finally { setBusy(false); }
   }
 
@@ -274,7 +275,7 @@ export function MonthlySalesWizard({
       });
       const payload = await readJson<RunResponse>(res, { success: false });
       if (payload.success && payload.data) { applyRun(payload.data); setActiveCode(code); }
-      else setMessage({ type: "error", text: payload.error ?? "Could not re-open the step." });
+      else setMessage({ type: "error", text: replyMessage(payload, "Could not re-open the step.") });
     } finally { setBusy(false); }
   }
 
@@ -289,7 +290,7 @@ export function MonthlySalesWizard({
       const payload = await readJson<ValidateResponse>(res, { success: false });
       if (!payload.success || !payload.data) {
         setPreview(payload.data ?? null);
-        setMessage({ type: "error", text: payload.error ?? "Office allocation blocked. Map the missing product names." });
+        setMessage({ type: "error", text: replyMessage(payload, "Office allocation blocked. Map the missing product names.") });
         return;
       }
       setPreview(payload.data);
@@ -324,7 +325,7 @@ export function MonthlySalesWizard({
       if (payload.success && payload.data) {
         applyRun(payload.data);
         setMessage({ type: "success", text: action === "lock" ? `${period} locked.` : `${period} re-opened.` });
-      } else setMessage({ type: "error", text: payload.error ?? "Lock action failed." });
+      } else setMessage({ type: "error", text: replyMessage(payload, "Lock action failed.") });
     } finally { setBusy(false); }
   }
 

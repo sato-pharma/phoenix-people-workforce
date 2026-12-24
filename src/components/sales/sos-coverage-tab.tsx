@@ -391,7 +391,7 @@ export function SosCoverageTab({ bricks }: Props) {
         if (payload.success && payload.data) {
           setSummary(payload.data);
         } else {
-          setError(payload.error ?? "Failed to load coverage data.");
+          setError(replyMessage(payload, "Failed to load coverage data."));
         }
       } catch (caught) {
         if (!alive) return;

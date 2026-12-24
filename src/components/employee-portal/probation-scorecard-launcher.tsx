@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { replyMessage } from "@/lib/http/reply-words";
 import { useState } from "react";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 
@@ -64,7 +65,7 @@ export function ProbationScorecardLauncher({
       });
       const payload = (await response.json().catch(() => ({}))) as { dvDayId?: string; error?: string };
       if (!response.ok || !payload.dvDayId) {
-        setError(payload.error ?? "The scorecard could not be opened.");
+        setError(replyMessage(payload, "The scorecard could not be opened."));
         setBusyHrId(null);
         return;
       }

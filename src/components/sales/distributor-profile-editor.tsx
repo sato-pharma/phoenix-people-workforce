@@ -14,6 +14,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // Field labels mirror PROFILE_FIELDS in the (server-only) store — duplicated here so this client
 // component never imports the server module. Order matches the editor form + the DB columns.
@@ -105,7 +106,7 @@ export function DistributorProfileEditor({ initialProfiles }: { initialProfiles:
       fd.set("file", previewFile);
       const res = await fetch("/api/sales/database-mapping/profile/preview", { method: "POST", body: fd });
       const payload = (await res.json()) as { success?: boolean; error?: string; fields?: { key: ProfileFieldKey; foundAlias: string | null; status: "found" | "missing" | "empty" }[] };
-      if (!payload.success) { setPreviewError(payload.error ?? "Preview failed."); return; }
+      if (!payload.success) { setPreviewError(replyMessage(payload, "Preview failed.")); return; }
       const map: Partial<Record<ProfileFieldKey, { foundAlias: string | null; status: "found" | "missing" | "empty" }>> = {};
       for (const f of payload.fields ?? []) map[f.key] = { foundAlias: f.foundAlias, status: f.status };
       setPreview(map);
@@ -137,7 +138,7 @@ export function DistributorProfileEditor({ initialProfiles }: { initialProfiles:
       };
       const res = await fetch("/api/sales/database-mapping/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "save", profile }) });
       const payload = (await res.json()) as { success?: boolean; message?: string; error?: string };
-      if (!payload.success) { setError(payload.error ?? "Save failed."); return; }
+      if (!payload.success) { setError(replyMessage(payload, "Save failed.")); return; }
       setMsg(payload.message ?? "Saved.");
       await refetch();
       setSelected(profile.distributorCode);
@@ -151,7 +152,7 @@ export function DistributorProfileEditor({ initialProfiles }: { initialProfiles:
     try {
       const res = await fetch("/api/sales/database-mapping/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reset", distributorCode: draft.distributorCode }) });
       const payload = (await res.json()) as { success?: boolean; message?: string; error?: string };
-      if (!payload.success) { setError(payload.error ?? "Reset failed."); return; }
+      if (!payload.success) { setError(replyMessage(payload, "Reset failed.")); return; }
       setMsg(payload.message ?? "Reset to built-in.");
       await refetch();
     } catch (e) { setError(saveFailureMessage(e, "Reset failed.")); }

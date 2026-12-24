@@ -53,6 +53,7 @@ import {
   type SkillsSurveyTab,
 } from "@/lib/coaching/skills-survey/vocabulary";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 import {
@@ -91,7 +92,7 @@ function useSettingsSave() {
           method: "PUT",
         });
         const data = (await response.json().catch(() => ({}))) as { error?: string };
-        if (!response.ok) throw new Error(data.error ?? "The settings could not be saved.");
+        if (!response.ok) throw new Error(replyMessage(data, "The settings could not be saved."));
         setMessage("Saved. The ranking and the analysis now use it.");
         router.refresh();
         return true;

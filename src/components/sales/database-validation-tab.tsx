@@ -10,6 +10,7 @@ import type { HeaderGrid } from "@/lib/sales/normalizer/profile-grid";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 type CustomerRow = {
@@ -141,7 +142,7 @@ export function DatabaseValidationTab({
         const json = await res.json();
         if (cancelled) return;
         if (json.success) setCustomers(json.data as CustomerRow[]);
-        else { setCustError(json.error ?? "Failed to load customers."); setCustomers([]); }
+        else { setCustError(replyMessage(json, "Failed to load customers.")); setCustomers([]); }
       } catch (e) {
         if (!cancelled) { setCustError(readFailureMessage(e, "Failed to load customers.")); setCustomers([]); }
       } finally {
@@ -179,7 +180,7 @@ export function DatabaseValidationTab({
         setImportMsg(json.message ?? "Import complete.");
         setRefreshTick((tick) => tick + 1);
       } else {
-        setCustError(json.error ?? "Import failed.");
+        setCustError(replyMessage(json, "Import failed."));
       }
     } catch (e) {
       setCustError(saveFailureMessage(e, "Import failed."));

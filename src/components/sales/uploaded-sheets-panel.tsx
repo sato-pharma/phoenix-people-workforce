@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, FileSpreadsheet, Loader2, Trash2 } from "l
 import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { humanizeCode } from "@/lib/format/code-label";
+import { replyMessage } from "@/lib/http/reply-words";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import type { SourceOfSalesUploadBatch } from "@/lib/sales/monthly-distributor-import";
 import { askConfirm } from "@/components/ui/ask";
@@ -86,7 +87,7 @@ export function UploadedSheetsPanel({
     try {
       const response = await fetch(`/api/sales/monthly-import/batches/${encodeURIComponent(batch.batchId)}`, { method: "DELETE" });
       const payload = (await response.json()) as { success?: boolean; error?: string };
-      if (!payload?.success) toast.error(payload?.error ?? "Delete failed.");
+      if (!payload?.success) toast.error(replyMessage(payload, "Delete failed."));
       else await refresh();
     } catch {
       toast.error("Delete failed.");

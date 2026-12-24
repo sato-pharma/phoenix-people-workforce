@@ -8,6 +8,7 @@ import { AdminCallout, AdminInsightChip, AdminTableShell } from "@/components/ad
 import { Button } from "@/components/ui/button";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import type { CustomerChannel } from "@/lib/sales/customer-channel";
@@ -98,7 +99,7 @@ export function CustomersChannelTab() {
         if (!alive) return;
         const payload: ChannelResponse = text ? JSON.parse(text) : { success: response.ok };
         if (payload.success && payload.data) setResult(payload.data);
-        else setError(payload.error ?? "Failed to load Customers.");
+        else setError(replyMessage(payload, "Failed to load Customers."));
       } catch (caught) {
         if (!alive) return;
         setError(readFailureMessage(caught, "Failed to load Customers."));

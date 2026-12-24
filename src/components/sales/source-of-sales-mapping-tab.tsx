@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 type Props = {
@@ -164,7 +165,7 @@ function TemplateCard({
       const payload = await readJson<ImportResponse>(response, { success: false });
       setResult(payload.result ?? null);
       if (payload.success) setMessage(payload.message ?? "Mapping imported.");
-      else setError(payload.error ?? "Import failed.");
+      else setError(replyMessage(payload, "Import failed."));
     } catch (caught) {
       setError(saveFailureMessage(caught, "Import failed."));
     } finally {
@@ -296,7 +297,7 @@ function BootstrapCard({ distributorCode, hasProfile }: { distributorCode: strin
       const response = await fetch("/api/sales/monthly-import/bootstrap", { body: formData, method: "POST" });
       const payload = await readJson<ImportResponse>(response, { success: false });
       if (payload.success) setMessage(payload.message ?? "Mappings learned.");
-      else setError(payload.error ?? "Bootstrap failed.");
+      else setError(replyMessage(payload, "Bootstrap failed."));
     } catch (caught) {
       setError(saveFailureMessage(caught, "Bootstrap failed."));
     } finally {
@@ -386,7 +387,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
         setTerritoryCodes(Object.fromEntries(payload.data.unknownTerritories.map((u) => [u.raw, u.suggestionCode ?? ""])));
         setCustomerCodes(Object.fromEntries(payload.data.unknownCustomers.map((u) => [u.raw, ""])));
       } else {
-        setError(payload.error ?? "Analysis failed.");
+        setError(replyMessage(payload, "Analysis failed."));
       }
     } catch (caught) {
       setError(readFailureMessage(caught, "Analysis failed."));
@@ -413,7 +414,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
         else setTerritoryCodes((prev) => ({ ...prev, ...fill }));
         setMessage(`AI suggested ${payload.data.suggestions.length} ${kind} match${payload.data.suggestions.length === 1 ? "" : "es"}.`);
       } else {
-        setError(payload.error ?? "AI suggestion failed.");
+        setError(replyMessage(payload, "AI suggestion failed."));
       }
     } catch (caught) {
       setError(readFailureMessage(caught, "AI suggestion failed."));
@@ -448,7 +449,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
         const entries = payload.invalidEntries ?? payload.result?.invalidEntries;
         if (entries?.length) setSaveInvalidEntries(entries);
       }
-      else setError(payload.error ?? "Save failed.");
+      else setError(replyMessage(payload, "Save failed."));
     } catch (caught) {
       setError(saveFailureMessage(caught, "Save failed."));
     } finally {
@@ -471,7 +472,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
         setImportPreviewResult(payload.data);
         setImportPreviewOpen(true);
       } else {
-        setImportError(payload.error ?? "Preview failed.");
+        setImportError(replyMessage(payload, "Preview failed."));
       }
     } catch (caught) {
       setImportError(readFailureMessage(caught, "Preview failed."));
@@ -499,7 +500,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
         setImportMessage(payload.data?.rowCount !== undefined ? `Import complete — ${payload.data.rowCount} rows saved.` : "Import complete.");
         if (importRef.current) importRef.current.value = "";
       } else {
-        setImportError(payload.error ?? "Import failed.");
+        setImportError(replyMessage(payload, "Import failed."));
       }
     } catch (caught) {
       setImportError(saveFailureMessage(caught, "Import failed."));
@@ -1023,7 +1024,7 @@ export function ProductAddForm({
       const payload = await readJson<AiResponse>(response, { success: false });
       const suggestion = payload.success ? payload.data?.suggestions[0] : undefined;
       if (suggestion?.code) { setCode(suggestion.code); if (typeof suggestion.confidence === "number") setAiConfidence(suggestion.confidence); }
-      else setError(payload.error ?? "AI found no confident match — pick the product manually.");
+      else setError(replyMessage(payload, "AI found no confident match — pick the product manually."));
     } catch (caught) {
       setError(readFailureMessage(caught, "AI suggestion failed."));
     } finally {
@@ -1043,7 +1044,7 @@ export function ProductAddForm({
       });
       const payload = await readJson<ImportResponse>(response, { success: false });
       if (payload.success) { setMessage(payload.message ?? "Mapping added."); setAlias(""); setCode(""); setAiConfidence(null); onSaved?.(); }
-      else setError(payload.error ?? "Add failed.");
+      else setError(replyMessage(payload, "Add failed."));
     } catch (caught) {
       setError(saveFailureMessage(caught, "Add failed."));
     } finally {
@@ -1117,7 +1118,7 @@ export function CustomerBrickAddForm({
       const payload = await readJson<AiResponse>(response, { success: false });
       const suggestion = payload.success ? payload.data?.suggestions[0] : undefined;
       if (suggestion?.code) { setBrickId(suggestion.code); if (typeof suggestion.confidence === "number") setAiConfidence(suggestion.confidence); }
-      else setError(payload.error ?? "AI found no confident match — pick the brick manually.");
+      else setError(replyMessage(payload, "AI found no confident match — pick the brick manually."));
     } catch (caught) {
       setError(readFailureMessage(caught, "AI suggestion failed."));
     } finally {
@@ -1136,7 +1137,7 @@ export function CustomerBrickAddForm({
       });
       const payload = await readJson<ImportResponse>(response, { success: false });
       if (payload.success) { setMessage(payload.message ?? "Mapping added."); setCustomerCode(""); setCustomerName(""); setAddress(""); setBrickId(""); setAiConfidence(null); onSaved?.(); }
-      else setError(payload.error ?? "Add failed.");
+      else setError(replyMessage(payload, "Add failed."));
     } catch (caught) {
       setError(saveFailureMessage(caught, "Add failed."));
     } finally {
@@ -1212,7 +1213,7 @@ export function TerritoryAddForm({
       const payload = await readJson<AiResponse>(response, { success: false });
       const suggestion = payload.success ? payload.data?.suggestions[0] : undefined;
       if (suggestion?.code) { setBrickId(suggestion.code); if (typeof suggestion.confidence === "number") setAiConfidence(suggestion.confidence); }
-      else setError(payload.error ?? "AI found no confident match — pick the brick manually.");
+      else setError(replyMessage(payload, "AI found no confident match — pick the brick manually."));
     } catch (caught) {
       setError(readFailureMessage(caught, "AI suggestion failed."));
     } finally {
@@ -1231,7 +1232,7 @@ export function TerritoryAddForm({
       });
       const payload = await readJson<ImportResponse>(response, { success: false });
       if (payload.success) { setMessage(payload.message ?? "Mapping added."); setRaw(""); setBrickId(""); setAiConfidence(null); onSaved?.(); }
-      else setError(payload.error ?? "Add failed.");
+      else setError(replyMessage(payload, "Add failed."));
     } catch (caught) {
       setError(saveFailureMessage(caught, "Add failed."));
     } finally {

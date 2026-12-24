@@ -17,6 +17,7 @@ import {
 } from "@/components/sales/customer-directory-filters";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import type {
   CustomerDirectoryFilterOptions,
@@ -104,7 +105,7 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
       if (payload.success && payload.data) {
         setResult(payload.data);
       } else {
-        setError(payload.error ?? "Failed to load Customer Directory.");
+        setError(replyMessage(payload, "Failed to load Customer Directory."));
       }
     } catch (caught) {
       setError(readFailureMessage(caught, "Failed to load Customer Directory."));

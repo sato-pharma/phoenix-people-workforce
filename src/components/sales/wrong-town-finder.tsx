@@ -6,6 +6,7 @@ import { Loader2, MoveRight } from "lucide-react";
 import { AdminCallout } from "@/components/admin/admin-design-system";
 import { Button } from "@/components/ui/button";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import type { AddressFindingRow } from "@/lib/sales/normalizer/address-findings";
 
@@ -73,7 +74,7 @@ export function WrongTownFinder({ distributors }: { distributors: SalesDistribut
         body: JSON.stringify({ decision, expectedBrickId: row.current.brickId, expectedTargetBrickId: row.suggested.brickId, expectedUpdatedAt: row.updatedAt, id: row.id }),
       });
       const payload = await readJson<{ success: boolean; backfilled?: number; brickName?: string; error?: string }>(res);
-      if (!payload.success) { setError(payload.error ?? "The ruling was not saved."); return; }
+      if (!payload.success) { setError(replyMessage(payload, "The ruling was not saved.")); return; }
       setRows((list) => list.filter((r) => r.id !== row.id));
       setNotice(decision === "move"
         ? `${row.customerName || row.customerCode} moved to ${payload.brickName ?? row.suggested.brickName}.`

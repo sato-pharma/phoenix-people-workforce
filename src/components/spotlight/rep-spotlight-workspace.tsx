@@ -10,6 +10,7 @@ import { spotlightAchievementText } from "@/lib/spotlight/achievement-text";
 import { repSpotlightPresets } from "@/lib/spotlight/rep-period-presets";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 /**
  * Spotlight — one person's own sheet.
@@ -231,7 +232,7 @@ export function RepSpotlightWorkspace({ months, defaultFrom, defaultTo, latestPu
         body: JSON.stringify({ from, to }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error ?? "Spotlight failed to load.");
+      if (!response.ok) throw new Error(replyMessage(payload, "Spotlight failed to load."));
       const next = payload as Preview;
       setPreview(next);
 
@@ -284,7 +285,7 @@ export function RepSpotlightWorkspace({ months, defaultFrom, defaultTo, latestPu
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error ?? "Spotlight sheet failed to render.");
+        throw new Error(replyMessage(payload, "Spotlight sheet failed to render."));
       }
       const disposition = response.headers.get("Content-Disposition") ?? "";
       const named = /filename="([^"]+)"/.exec(disposition)?.[1];

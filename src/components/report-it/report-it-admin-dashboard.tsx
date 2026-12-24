@@ -12,6 +12,7 @@ import {
   phxLabelClassName,
 } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 // ─── Premium primitives (square corners, slate + orange) ─────────────────────
@@ -242,7 +243,7 @@ export function ReportItAdminDashboard({ kpis, initialRows, initialTotal }: Prop
 
       const res = await fetch(`/api/report-it/list?${params.toString()}`);
       const data = (await res.json()) as { rows?: ReportItReportRow[]; total?: number; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Failed to load reports.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load reports."));
       setRows(data.rows ?? []);
       setTotal(data.total ?? 0);
       setOffset(off);

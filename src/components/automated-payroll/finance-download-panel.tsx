@@ -13,6 +13,7 @@ import { SectionHeading } from "./section-shell";
 import { SelectField } from "./select-field";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 const MONTHS = [
   "January",
@@ -67,7 +68,7 @@ export function FinanceDownloadPanel({ initialMonth, initialYear }: { initialMon
         throw new Error(`The server did not answer properly (${res.status}). Check again in a moment.`);
       });
       if (seq !== loadSeq.current) return;
-      if (!res.ok) throw new Error(data.error ?? "Failed to load.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load."));
       setAvailability(data.availability as Availability);
       setLoadState("loaded");
     } catch (loadError) {

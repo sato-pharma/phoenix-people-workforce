@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import type { HeldBalance } from "@/lib/automated-payroll/held-settlements";
 import { monthNameAndYear } from "@/lib/automated-payroll/step-definitions";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 import { formatPayrollMoney } from "./format";
@@ -68,7 +69,7 @@ export function HeldPaidOutsidePanel({ runId, locked, stepDirty, onChanged }: Pr
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to load the held salary still owed.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load the held salary still owed."));
       setBalances((data.balances ?? []) as HeldBalance[]);
     } catch (loadError) {
       setError(readFailureMessage(loadError, "Failed to load the held salary still owed."));
@@ -131,7 +132,7 @@ export function HeldPaidOutsidePanel({ runId, locked, stepDirty, onChanged }: Pr
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to record the transfer.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to record the transfer."));
       setNotice(
         `Recorded ${money(amountNumber)} paid to ${chosen.name} outside payroll for ${monthNameAndYear(chosen.month, chosen.year)}.`,
       );
@@ -157,7 +158,7 @@ export function HeldPaidOutsidePanel({ runId, locked, stepDirty, onChanged }: Pr
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to withdraw the transfer.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to withdraw the transfer."));
       setNotice(`Withdrawn: ${balance.name}'s ${monthNameAndYear(balance.month, balance.year)} amount is owed again.`);
       await load();
       onChanged();

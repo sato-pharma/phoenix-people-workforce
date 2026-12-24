@@ -387,7 +387,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
         setActionMessage({ type: "success", text: payload.message });
         await reloadHistory();
       } else {
-        setActionMessage({ type: "error", text: payload.error ?? "Action failed." });
+        setActionMessage({ type: "error", text: replyMessage(payload, "Action failed.") });
       }
     } catch {
       setActionMessage({ type: "error", text: "Network error." });
@@ -412,7 +412,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
         setActionMessage({ type: "success", text: payload.message ?? "Replacement uploaded." });
         await reloadHistory();
       } else {
-        setActionMessage({ type: "error", text: payload.error ?? "Replacement failed." });
+        setActionMessage({ type: "error", text: replyMessage(payload, "Replacement failed.") });
       }
     } catch {
       setActionMessage({ type: "error", text: "Network error." });

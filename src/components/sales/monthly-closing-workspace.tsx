@@ -385,7 +385,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
           setFilter(emptyMonthlyClosingFilter);
         }
       } else {
-        setError(payload.error ?? "Failed to load Monthly Closing.");
+        setError(replyMessage(payload, "Failed to load Monthly Closing."));
       }
     } catch (caught) {
       setError(readFailureMessage(caught, "Failed to load Monthly Closing."));

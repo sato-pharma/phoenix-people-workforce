@@ -8,6 +8,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { CrmCard, CrmCardsOnPhone, CrmFacts } from "@/components/phoenix-crm/ui";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 
@@ -54,7 +55,7 @@ export function WeeklyProductMappingManager({
         const payload = (await response.json()) as { success?: boolean; data?: WeeklyProductAliasAdmin; error?: string };
         if (cancelled) return;
         if (payload?.success && payload.data) setData(payload.data);
-        else setError(payload?.error ?? "Failed to load product mapping.");
+        else setError(replyMessage(payload, "Failed to load product mapping."));
       } catch (caught) {
         if (!cancelled) setError(readFailureMessage(caught, "Failed to load product mapping."));
       } finally {
@@ -81,7 +82,7 @@ export function WeeklyProductMappingManager({
         setData(payload.data);
         return true;
       }
-      setError(payload?.error ?? "Save failed.");
+      setError(replyMessage(payload, "Save failed."));
       return false;
     } catch (caught) {
       setError(saveFailureMessage(caught, "Save failed."));
@@ -126,7 +127,7 @@ export function WeeklyProductMappingManager({
         error?: string;
       };
       if (!payload?.success || !payload.data) {
-        setError(payload?.error ?? "AI suggestion failed.");
+        setError(replyMessage(payload, "AI suggestion failed."));
         return;
       }
       const suggestion = payload.data.suggestions[0];
@@ -170,7 +171,7 @@ export function WeeklyProductMappingManager({
         setError(
           blocked.length
             ? `${payload?.error ?? "Import blocked."} First issue — row ${blocked[0].rowNumber}: ${blocked[0].reason}`
-            : payload?.error ?? "Import failed.",
+            : replyMessage(payload, "Import failed."),
         );
       }
     } catch (caught) {

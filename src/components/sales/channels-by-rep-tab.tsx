@@ -8,6 +8,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SortableTh, TableNoResults, TableSearchInput } from "@/components/ui/sortable-table";
 import { useSortableTable } from "@/components/ui/use-sortable-table";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import { CHANNELS_BY_REP_WHOLE_HISTORY, periodProseLabel } from "@/lib/sales/periods";
 import { cn } from "@/lib/utils";
@@ -79,7 +80,7 @@ export function ChannelsByRepTab() {
           setResult(payload.data);
           setAvailablePeriods(payload.data.availablePeriods);
           setShownPeriod(payload.data.period);
-        } else setError(payload.error ?? "Failed to load Channels by Rep.");
+        } else setError(replyMessage(payload, "Failed to load Channels by Rep."));
       } catch (caught) {
         if (!alive) return;
         setError(readFailureMessage(caught, "Failed to load Channels by Rep."));

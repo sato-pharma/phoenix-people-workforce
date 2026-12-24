@@ -13,6 +13,7 @@ import {
 } from "@/lib/automated-payroll/cell-history-labels";
 import type { DraftCellChange } from "@/lib/automated-payroll/types";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 import { CardSection, SectionHeading } from "./section-shell";
@@ -40,7 +41,7 @@ export function CellHistorySection({ runId, hrId }: { runId: string; hrId: strin
         `/api/automated-payroll/runs/${runId}/cell-history?hrId=${encodeURIComponent(hrId)}`,
       );
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to load the history.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load the history."));
       setChanges((data.changes ?? []) as DraftCellChange[]);
     } catch (loadError) {
       setError(readFailureMessage(loadError, "Failed to load the history."));

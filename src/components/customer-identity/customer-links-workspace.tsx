@@ -20,6 +20,7 @@ import type {
   SuggestionCluster,
 } from "@/lib/customer-identity/types";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 /**
  * Phoenix CRM Wave 2 — where the Super Admin says who a customer IS.
@@ -141,7 +142,7 @@ export function CustomerLinksWorkspace({
           merged?: number;
           ruled?: number;
         };
-        if (!response.ok) throw new Error(payload.error ?? "The decision could not be recorded.");
+        if (!response.ok) throw new Error(replyMessage(payload, "The decision could not be recorded."));
         setSettled((current) => new Set([...current, ...keys]));
         setPicked(new Set());
         // The merge is SAID, never silent: folding two identities into one is the biggest thing

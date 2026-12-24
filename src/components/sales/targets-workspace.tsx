@@ -39,6 +39,7 @@ import {
   formatPeriod,
 } from "@/components/sales/target-visuals";
 import { cn } from "@/lib/utils";
+import { replyMessage } from "@/lib/http/reply-words";
 import { LoadingLine } from "@/components/ui/loading-line";
 import { plural } from "@/lib/format/plural";
 
@@ -402,7 +403,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
       const res = await fetch(`/api/sales/targets/breakdown?${params.toString()}`);
       const json = await res.json();
       if (!json.success) {
-        setExpanded((current) => ({ ...current, [key]: { loading: false, rows: [], trend: [], totalUnits: 0, totalValue: 0, error: json.error ?? "Failed to load." } }));
+        setExpanded((current) => ({ ...current, [key]: { loading: false, rows: [], trend: [], totalUnits: 0, totalValue: 0, error: replyMessage(json, "Failed to load.") } }));
         return;
       }
       setExpanded((current) => ({
@@ -436,7 +437,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
       const res = await fetch("/api/sales/targets/upload", { method: "POST", body: form });
       const json = await res.json();
       if (!json.success) {
-        setMessage(json.error ?? "Upload failed.");
+        setMessage(replyMessage(json, "Upload failed."));
         return;
       }
       if (commit) {
@@ -489,7 +490,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
       });
       const json = await res.json();
       if (!json.success) {
-        setMessage(json.error ?? "Save failed.");
+        setMessage(replyMessage(json, "Save failed."));
         return;
       }
       setEdits({});

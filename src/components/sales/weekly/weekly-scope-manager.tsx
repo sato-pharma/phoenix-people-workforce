@@ -8,6 +8,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { CrmCard, CrmCardsOnPhone, CrmFacts } from "@/components/phoenix-crm/ui";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 
@@ -37,7 +38,7 @@ export function WeeklyScopeManager({
         setData(payload.data);
         setEditing(null);
       } else {
-        setError(payload?.error ?? "Failed to save.");
+        setError(replyMessage(payload, "Failed to save."));
       }
     } catch (caught) {
       setError(saveFailureMessage(caught, "Failed to save."));

@@ -48,11 +48,13 @@ function aRefusalIsASentence() {
 }
 
 /** `payload.message ?? payload.error` prints the code the moment a route sends no sentence. */
-const CODE_ON_SCREEN = /\b([\w.]+)\??\.(?:message|error)\s*(?:\?\?|\|\|)\s*\1\??\.(?:message|error)\s*(?:\?\?|\|\|)/;
+const CODE_ON_SCREEN =
+  /\b([\w.]+)\??\.(?:message|error)\s*(?:\?\?|\|\|)\s*\1\??\.(?:message|error)\s*(?:\?\?|\|\|)|(?:new Error|\bset[A-Z]\w*)\(\s*(?:payload|data|json|body|res|result|reply)\??\.error\s*(?:\?\?|\|\|)\s*["`]/;
 
 export function runConnectionWordsTests() {
   aRefusalIsASentence();
   assert.match('setError(payload.message ?? payload.error ?? "save_failed")', CODE_ON_SCREEN, "the old spelling is seen");
+  assert.match('throw new Error(data.error ?? "Failed to load.")', CODE_ON_SCREEN, "the error field alone is seen");
   assert.doesNotMatch('setError(replyMessage(payload, "Not saved."))', CODE_ON_SCREEN, "the shared door is not");
   for (const [words, browser] of BROWSER_WORDS) {
     const error = new TypeError(words);

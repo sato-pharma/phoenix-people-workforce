@@ -19,6 +19,7 @@ import {
   phxLabelClassName,
 } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 // ─── Premium design language (square corners, slate-900/orange) ──────────────
@@ -351,7 +352,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
       if (f.department) params.set("department", f.department);
       const res = await fetch(`/api/report-it/list?${params.toString()}`);
       const data = (await res.json()) as { rows?: ReportItReportRow[]; total?: number; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Failed to load.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load."));
       setRows(data.rows ?? []);
       setTotal(data.total ?? 0);
       setOffset(off);

@@ -337,7 +337,7 @@ export function MonthlySalesDashboard({
       .then(async (response) => {
         const payload = (await response.json()) as { success: boolean; data?: SalesDashboardData; error?: string };
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(payload.error ?? "Failed to load monthly sales dashboard.");
+          throw new Error(replyMessage(payload, "Failed to load monthly sales dashboard."));
         }
         setData(payload.data);
         setError(null);

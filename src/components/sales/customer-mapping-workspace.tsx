@@ -111,7 +111,7 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
       if (payload?.success && payload.data) {
         setResult(payload.data);
       } else {
-        setError(payload?.error ?? "Failed to load Customer Mapping.");
+        setError(replyMessage(payload, "Failed to load Customer Mapping."));
       }
     } catch (caught) {
       setError(readFailureMessage(caught, "Failed to load Customer Mapping."));

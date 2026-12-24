@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 export type MapOption = { code: string; name: string };
 type Props = {
@@ -419,7 +420,7 @@ async function fetchAiProductAnswers(distributorCode: string, unknowns: { raw: s
     body: JSON.stringify({ distributorCode, kind: "product", unknowns }),
   });
   const payload = await readJson<{ success: boolean; data?: { suggestions: AiProductAnswer[] }; error?: string }>(res);
-  if (!payload.success) throw new Error(payload.error ?? "AI suggest failed.");
+  if (!payload.success) throw new Error(replyMessage(payload, "AI suggest failed."));
   return payload.data?.suggestions ?? [];
 }
 
@@ -483,7 +484,7 @@ function IgnoredItemsReview({ items, productOptions, distributorCode, onSaved, o
           body: JSON.stringify({ distributorCode, mappings }),
         });
         const payload = await readJson<{ success: boolean; error?: string }>(res);
-        if (!payload.success) { setErr(payload.error ?? "Save failed."); setBusy(false); return; }
+        if (!payload.success) { setErr(replyMessage(payload, "Save failed.")); setBusy(false); return; }
       }
       if (keepItems.length > 0) onIgnoresConfirmed(keepItems.map((i) => i.raw));
       if (includeItems.length > 0) {
@@ -671,7 +672,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
         body: JSON.stringify({ kind: type, unknowns: items.map((u) => ({ raw: u.raw, rawName: u.rawName })) }),
       });
       const payload = await readJson<{ success: boolean; data?: { suggestions: { raw: string; code: string }[] }; error?: string }>(res);
-      if (!payload.success) { setErr(payload.error ?? "AI suggest failed."); return; }
+      if (!payload.success) { setErr(replyMessage(payload, "AI suggest failed.")); return; }
       for (const s of payload.data?.suggestions ?? []) setCode(type, s.raw, s.code);
       setMsg(`AI pre-filled ${(payload.data?.suggestions ?? []).length} of ${items.length} — review, then save.`);
     } catch (e) {
@@ -746,7 +747,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
         body: JSON.stringify({ distributorCode, mappings: ready }),
       });
       const payload = await readJson<{ success: boolean; message?: string; error?: string; result?: { invalid: number; invalidEntries?: { raw: string; reason: string }[] } }>(res);
-      if (!payload.success) { setErr(payload.error ?? "Save failed."); return; }
+      if (!payload.success) { setErr(replyMessage(payload, "Save failed.")); return; }
       const invalid = payload.result?.invalidEntries ?? [];
       setMsg(invalid.length ? `${payload.message} Some couldn't be saved: ${invalid.map((e) => e.raw).join(", ")}.` : (payload.message ?? "Mappings saved."));
       onSaved(); // re-validate the same file so the mapped rows drop out and the upload can proceed
@@ -1012,7 +1013,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
       // A multi-month sheet is left blank: picking the month is the operator's choice.
       const detectedPeriod = periodToAutoFill(payload.data, period);
       if (detectedPeriod) applyAutoDetectedPeriod(detectedPeriod);
-      if (!payload.success) setError(payload.error ?? "Validation failed.");
+      if (!payload.success) setError(replyMessage(payload, "Validation failed."));
     } catch (e) { setError(readFailureMessage(e, "Validation failed.")); }
     finally { setBusy(null); analyzingRef.current = false; }
   }
@@ -1027,7 +1028,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
       const res = await postSalesUpload("/api/sales/sales-upload/commit", files, { distributorCode, period });
       const payload = await readJson<CommitResponse>(res);
       setCommitted(payload);
-      if (!payload.success) setError(payload.error ?? "Import failed.");
+      if (!payload.success) setError(replyMessage(payload, "Import failed."));
       else onUploaded?.();
       return payload.success;
     } catch (e) { setError(saveFailureMessage(e, "Import failed.")); return false; }

@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { askConfirm } from "@/components/ui/ask";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type Props = {
   distributors: SalesDistributorEntry[];
@@ -69,7 +70,7 @@ function MappingBulkBar({ templateHref, templateLabel, uploadUrl, uploadFields, 
           ok: false,
           text: blocked.length
             ? `${payload.error ?? "Import blocked."} First issue — row ${blocked[0].rowNumber}: ${blocked[0].reason}`
-            : payload.error ?? "Import failed.",
+            : replyMessage(payload, "Import failed."),
         });
       }
     } catch (caught) {
@@ -125,7 +126,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
       const url = `/api/sales/mapping-database/customer-map?distributor=${encodeURIComponent(distributorCode)}&search=${encodeURIComponent(q)}&limit=${PAGE}&offset=${nextOffset}&source=${encodeURIComponent(src ?? "")}`;
       const res = await fetch(url);
       const payload = await readJson<{ success: boolean; rows?: CustomerRow[]; total?: number; error?: string }>(res);
-      if (!payload.success) { setError(payload.error ?? "Failed to load."); return; }
+      if (!payload.success) { setError(replyMessage(payload, "Failed to load.")); return; }
       setRows(payload.rows ?? []); setTotal(payload.total ?? 0); setOffset(nextOffset);
       setEdits({});
     } catch (e) { setError(readFailureMessage(e, "Failed to load.")); }
@@ -140,7 +141,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
     try {
       const res = await fetch("/api/sales/mapping-database/customer-map", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const payload = await readJson<{ success: boolean; error?: string }>(res);
-      if (!payload.success) { setError(payload.error ?? "Save failed."); return false; }
+      if (!payload.success) { setError(replyMessage(payload, "Save failed.")); return false; }
       return true;
     } catch (e) { setError(saveFailureMessage(e, "Save failed.")); return false; }
     finally { setBusyKey(null); }
@@ -300,7 +301,7 @@ function AliasTab({ distributorCode, kind, options, codeLabel }: { distributorCo
     try {
       const res = await fetch(`/api/sales/mapping-database/aliases?distributor=${encodeURIComponent(distributorCode)}`);
       const payload = await readJson<{ success: boolean; products?: { alias: string; normalizedAlias: string; productCode: string }[]; territories?: { alias: string; normalizedAlias: string; targetCode: string }[]; error?: string }>(res);
-      if (!payload.success) { setError(payload.error ?? "Failed to load."); return; }
+      if (!payload.success) { setError(replyMessage(payload, "Failed to load.")); return; }
       if (kind === "product") setRows((payload.products ?? []).map((p) => ({ alias: p.alias, normalizedAlias: p.normalizedAlias, code: p.productCode, kind })));
       else setRows((payload.territories ?? []).map((t) => ({ alias: t.alias, normalizedAlias: t.normalizedAlias, code: t.targetCode, kind })));
     } catch (e) { setError(readFailureMessage(e, "Failed to load.")); }
@@ -315,7 +316,7 @@ function AliasTab({ distributorCode, kind, options, codeLabel }: { distributorCo
     try {
       const res = await fetch("/api/sales/mapping-database/aliases", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: kind, ...body }) });
       const payload = await readJson<{ success: boolean; error?: string }>(res);
-      if (!payload.success) { setError(payload.error ?? "Save failed."); return false; }
+      if (!payload.success) { setError(replyMessage(payload, "Save failed.")); return false; }
       return true;
     } catch (e) { setError(saveFailureMessage(e, "Save failed.")); return false; }
     finally { setBusyKey(null); }

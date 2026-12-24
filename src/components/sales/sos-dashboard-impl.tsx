@@ -317,7 +317,7 @@ export function SosDashboard({
     fetch(`/api/sales/sos-dashboard?${queryKey}`, { signal: controller.signal })
       .then(async (response) => {
         const payload = (await response.json()) as { success: boolean; data?: SosDashboardData; error?: string };
-        if (!response.ok || !payload.success || !payload.data) throw new Error(payload.error ?? "Failed to load source-of-sales dashboard.");
+        if (!response.ok || !payload.success || !payload.data) throw new Error(replyMessage(payload, "Failed to load source-of-sales dashboard."));
         setData(payload.data);
         // Resync the filter-option universe (e.g. toggling reveal adds LA003/LA004/SS001 to the
         // Products dropdown so a CEO can filter down to them, not just see them in aggregates).

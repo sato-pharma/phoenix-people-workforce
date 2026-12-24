@@ -15,6 +15,7 @@ import {
   phxFormErrorClassName,
 } from "@/components/ui/form-tokens";
 import type { MatchQueueItem, MatchQueueShop } from "@/lib/customer-360/match-queue";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 import { cn } from "@/lib/utils";
 
@@ -100,7 +101,7 @@ function MatchCard({ item }: { item: MatchQueueItem }) {
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(payload?.error ?? "The decision could not be recorded.");
+        setError(replyMessage(payload, "The decision could not be recorded."));
         return;
       }
       router.refresh();

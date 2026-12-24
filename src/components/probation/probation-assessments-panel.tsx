@@ -7,6 +7,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // SFE + HR assessment capture (module completion C3/C4). The report already DISPLAYS assessments; this
 // is the WRITE surface. SFE section is for the SFE Manager / probation admin; HR section for the
@@ -65,7 +66,7 @@ function AssessmentSection({
         router.refresh();
       } else {
         const data = await res.json().catch(() => ({}));
-        setError(data.error ?? "Failed to save the assessment.");
+        setError(replyMessage(data, "Failed to save the assessment."));
       }
     } finally {
       setBusy(false);

@@ -13,6 +13,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // The editor edits an in-memory copy of the resolved contract. Only column indices and the header-row
 // number are editable; sheet role / file slot / field set / field semantics / the PS matrix blocks are
@@ -83,7 +84,7 @@ export function WeeklyDistributorColumnEditor({ initialContracts }: { initialCon
       }
       const res = await fetch("/api/sales/database-mapping/weekly-profile/preview", { method: "POST", body: fd });
       const payload = (await res.json()) as { success?: boolean; error?: string; columns?: { sheetRole: string; field: string; observedHeader: string; status: "filled" | "empty" }[]; missingFiles?: string[]; missingSheets?: string[] };
-      if (!payload.success) { setPreviewError(payload.error ?? "Preview failed."); return; }
+      if (!payload.success) { setPreviewError(replyMessage(payload, "Preview failed.")); return; }
       const map: Record<string, { observedHeader: string; status: "filled" | "empty" }> = {};
       for (const c of payload.columns ?? []) map[`${c.sheetRole}|${c.field}`] = { observedHeader: c.observedHeader, status: c.status };
       setPreview(map);
@@ -130,7 +131,7 @@ export function WeeklyDistributorColumnEditor({ initialContracts }: { initialCon
       const profile = { distributorCode: draft.code, distributorName: draft.name, splitFiles: draft.splitFiles, sheets: draft.sheets };
       const res = await fetch("/api/sales/database-mapping/weekly-profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "save", profile }) });
       const payload = (await res.json()) as { success?: boolean; message?: string; error?: string };
-      if (!payload.success) { setError(payload.error ?? "Save failed."); return; }
+      if (!payload.success) { setError(replyMessage(payload, "Save failed.")); return; }
       setMsg(payload.message ?? "Saved.");
       await refetch();
       setSelected(draft.code);
@@ -144,7 +145,7 @@ export function WeeklyDistributorColumnEditor({ initialContracts }: { initialCon
     try {
       const res = await fetch("/api/sales/database-mapping/weekly-profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reset", distributorCode: draft.code }) });
       const payload = (await res.json()) as { success?: boolean; message?: string; error?: string };
-      if (!payload.success) { setError(payload.error ?? "Reset failed."); return; }
+      if (!payload.success) { setError(replyMessage(payload, "Reset failed.")); return; }
       setMsg(payload.message ?? "Reset to built-in.");
       await refetch();
       const fresh = (await (await fetch("/api/sales/database-mapping/weekly-profile")).json()) as { contracts?: EditableContract[] };

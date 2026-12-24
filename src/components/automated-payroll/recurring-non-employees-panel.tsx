@@ -14,6 +14,7 @@ import type {
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 import { formatPayrollMoney } from "./format";
 import { WrappingTextField } from "./wrapping-text-field";
@@ -83,7 +84,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to load the standing roster.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load the standing roster."));
       const loaded = data.rows as RecurringNonEmployeeRow[];
       setRows(loaded);
       setEdits(
@@ -141,7 +142,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to save.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to save."));
       await afterWrite();
     } catch (saveError) {
       setError(saveFailureMessage(saveError, "Failed to save."));
@@ -158,7 +159,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to remove.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to remove."));
       await afterWrite();
     } catch (deleteError) {
       setError(saveFailureMessage(deleteError, "Failed to remove."));
@@ -234,7 +235,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to add.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to add."));
       setNewRows((prev) => prev.filter((row) => row.tempId !== tempId));
       await afterWrite();
     } catch (addError) {

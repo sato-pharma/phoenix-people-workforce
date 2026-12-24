@@ -40,6 +40,7 @@ import {
 import { askConfirm } from "@/components/ui/ask";
 import { toast } from "sonner";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // THE FITS-THE-SCREEN AND SQUARE-EDGE GOLDEN RULES (AGENTS.md §4), for the whole page: every table is
 // `w-full table-fixed` with its column widths from weekly-table-widths.ts, it fits by merging columns and
@@ -333,7 +334,7 @@ export function WeeklyUploadWorkspace({
       const response = await postWeekly("/api/sales/weekly/verify", { distributorCode, file, isPS, salesFile, stockFile });
       const payload = (await response.json()) as { success?: boolean; data?: WeeklyVerifyResult; error?: string };
       if (payload?.data) setVerifyResult(payload.data);
-      if (!payload?.success) setVerifyError(payload?.error ?? "Verification failed.");
+      if (!payload?.success) setVerifyError(replyMessage(payload, "Verification failed."));
     } catch (caught) {
       setVerifyError(readFailureMessage(caught, "Verification failed."));
     } finally {
@@ -363,7 +364,7 @@ export function WeeklyUploadWorkspace({
         // Auto-suggest the week from the sheet date when the user hasn't picked one yet.
         if (weekNumber == null && payload.data.suggestedWeekNumber) setWeekNumber(payload.data.suggestedWeekNumber);
       }
-      if (!payload?.success) setValidateError(payload?.error ?? "Validation failed.");
+      if (!payload?.success) setValidateError(replyMessage(payload, "Validation failed."));
     } catch (caught) {
       setValidateError(readFailureMessage(caught, "Validation failed — check your network connection."));
     } finally {
@@ -382,7 +383,7 @@ export function WeeklyUploadWorkspace({
         setUploadDone(true);
         await refreshBatches();
       } else {
-        setUploadError(payload?.error ?? "Upload failed.");
+        setUploadError(replyMessage(payload, "Upload failed."));
       }
     } catch (caught) {
       setUploadError(saveFailureMessage(caught, "Upload failed — check your network connection."));
@@ -396,7 +397,7 @@ export function WeeklyUploadWorkspace({
     try {
       const response = await fetch(`/api/sales/weekly/batches?batchId=${encodeURIComponent(batchId)}`, { method: "DELETE" });
       const payload = (await response.json()) as { success?: boolean; error?: string };
-      if (!payload?.success) toast.error(payload?.error ?? "Delete failed.");
+      if (!payload?.success) toast.error(replyMessage(payload, "Delete failed."));
       else await refreshBatches();
     } catch {
       toast.error("Delete failed.");
@@ -423,7 +424,7 @@ export function WeeklyUploadWorkspace({
       });
       const payload = (await response.json()) as { success?: boolean; error?: string };
       if (!payload?.success) {
-        toast.error(payload?.error ?? "Re-tag failed.");
+        toast.error(replyMessage(payload, "Re-tag failed."));
         return;
       }
       setRetagId(null);
@@ -1081,7 +1082,7 @@ function InlineSosProductsModal({ onClose, search }: { onClose: () => void; sear
         const payload = (await response.json()) as { success?: boolean; data?: SourceOfSalesProduct[]; error?: string };
         if (cancelled) return;
         if (payload?.success && payload.data) setProducts(payload.data);
-        else setError(payload?.error ?? "Failed to load Source of Sales products.");
+        else setError(replyMessage(payload, "Failed to load Source of Sales products."));
       } catch (caught) {
         if (!cancelled) setError(readFailureMessage(caught, "Failed to load Source of Sales products."));
       }
@@ -1133,7 +1134,7 @@ function ValidRegionCodesInline({ distributorCode }: { distributorCode: string }
         error?: string;
       };
       if (payload?.success && payload.data?.masterRegions) setRegions(payload.data.masterRegions);
-      else setError(payload?.error ?? "Failed to load region codes.");
+      else setError(replyMessage(payload, "Failed to load region codes."));
     } catch (caught) {
       setError(readFailureMessage(caught, "Failed to load region codes."));
     }

@@ -20,6 +20,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 import { humanizeCode } from "@/lib/format/code-label";
 
@@ -171,7 +172,7 @@ export function StructuredFeedbackForm({
         router.refresh();
       } else {
         const data = await res.json().catch(() => ({}));
-        setError(data.error ?? "Failed to submit feedback.");
+        setError(replyMessage(data, "Failed to submit feedback."));
       }
     } finally {
       setBusy(false);

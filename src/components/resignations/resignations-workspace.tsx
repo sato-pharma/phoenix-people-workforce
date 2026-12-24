@@ -261,7 +261,7 @@ export function ResignationsWorkspace({
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.error ?? "Workflow action failed.");
+        setError(replyMessage(payload, "Workflow action failed."));
         return;
       }
       setData(payload.dashboard);

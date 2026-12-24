@@ -41,6 +41,7 @@ import { formatPayrollDay, formatPayrollMoney, isPlaceholderReason, peopleCount 
 import { phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { humanizeCode } from "@/lib/format/code-label";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type Props = {
   runId: string;
@@ -528,7 +529,7 @@ export function RecommendationStep({
     try {
       const res = await fetch(`/api/automated-payroll/runs/${runId}/steps/${stepKey}`);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to load step.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load step."));
       setRows(data.rows as StepRow[]);
       // The server's revision also names the run's cell watermark (F-PAY-017), so a figure that changed under
       // this screen refuses the save; an older server answer without it falls back to the step's own stamp.
@@ -574,7 +575,7 @@ export function RecommendationStep({
       body: JSON.stringify({ heldRunId, hrId: candidate.hrId, amount, note }),
     });
     const data = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) throw new Error(data.error ?? "Failed to record the held amount.");
+    if (!res.ok) throw new Error(replyMessage(data, "Failed to record the held amount."));
     if (onHeldEntered) onHeldEntered();
     else await load();
   };
@@ -829,7 +830,7 @@ export function RecommendationStep({
         body: JSON.stringify({ edits: toEdits(), inputMode: "inline", revision: revisionRef.current }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to save.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to save."));
       // This save is now the latest; the next one is judged against it.
       revisionRef.current = typeof data.revision === "string" ? data.revision : null;
       setDirty(false);
@@ -858,7 +859,7 @@ export function RecommendationStep({
         method: "POST",
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to confirm.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to confirm."));
       onConfirmed();
     } catch (confirmError) {
       setError(saveFailureMessage(confirmError, "Failed to confirm."));
@@ -882,7 +883,7 @@ export function RecommendationStep({
         { method: "POST", body: form },
       );
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Upload failed.");
+      if (!res.ok) throw new Error(replyMessage(data, "Upload failed."));
       if (commit) {
         setPreview(null);
         setPendingUpload(null);

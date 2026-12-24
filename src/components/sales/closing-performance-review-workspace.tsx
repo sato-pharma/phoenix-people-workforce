@@ -36,6 +36,7 @@ import {
 } from "@/lib/sales/closing-performance-review-regions";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // The screen half of the Performance Review. Its sections are the workbook's tabs, in the same
 // order, from the same object — the owner's rule is that an export matches the screen, and the
@@ -549,7 +550,7 @@ export function ClosingPerformanceReviewWorkspace({
         success: boolean;
       };
       if (payload.success && payload.data) setReview(payload.data);
-      else setError(payload.error ?? "Failed to load the Performance Review.");
+      else setError(replyMessage(payload, "Failed to load the Performance Review."));
     } catch (caught) {
       setError(readFailureMessage(caught, "Failed to load the Performance Review."));
     } finally {
@@ -589,7 +590,7 @@ export function ClosingPerformanceReviewWorkspace({
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(payload?.error ?? "Export failed.");
+        throw new Error(replyMessage(payload, "Export failed."));
       }
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") ?? "";

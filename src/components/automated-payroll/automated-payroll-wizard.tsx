@@ -41,6 +41,7 @@ import {
 } from "@/lib/automated-payroll/module-sourced-steps";
 import { cairoTimeLabel, describeChargeSource } from "@/lib/automated-payroll/cell-history-labels";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { downloadFromApiRoute } from "@/lib/navigation/browser-navigation";
 import { cn } from "@/lib/utils";
 
@@ -430,7 +431,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
       const res = await fetch(`/api/automated-payroll/runs?month=${m}&year=${y}`);
       const data = await readJson(res);
       if (seq !== loadSeq.current) return;
-      if (!res.ok) throw new Error(data.error ?? "Failed to load run.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load run."));
       loadedPeriod.current = periodKey;
       setLoadState("loaded");
       setRun(data.run ?? null);
@@ -583,7 +584,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
         ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),
       });
       const data = await readJson(res);
-      if (!res.ok) throw new Error(data.error ?? "Action failed.");
+      if (!res.ok) throw new Error(replyMessage(data, "Action failed."));
       if (okMessage) setNotice(okMessage);
       await loadRun(month, year);
       return data;
@@ -686,7 +687,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
         // A refusal can name a Part 1 step a deduction decision re-opened after this page loaded
         // (module-sourced-steps.ts). Reload first, so that step is unlocked here when HR goes to it.
         await loadRun(month, year);
-        throw new Error(data.error ?? "Action failed.");
+        throw new Error(replyMessage(data, "Action failed."));
       }
       setPart2AckTokens({});
       setOverpaidPrompt(null);
@@ -735,7 +736,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
           });
           return;
         }
-        throw new Error(data.error ?? "Action failed.");
+        throw new Error(replyMessage(data, "Action failed."));
       }
       setDataIssuePrompt(null);
       setNotice("Part 1 confirmed. Finance roles notified.");
@@ -788,7 +789,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
         body: JSON.stringify({ month, year }),
       });
       const data = await readJson(res);
-      if (!res.ok) throw new Error(data.error ?? "Failed to start run.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to start run."));
       await loadRun(month, year);
     } catch (startError) {
       setError(saveFailureMessage(startError, "Failed to start run."));
@@ -831,7 +832,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
     try {
       const res = await fetch(`/api/automated-payroll/runs/${run.id}/reconcile`);
       const data = await readJson(res);
-      if (!res.ok) throw new Error(data.error ?? "Failed to reconcile.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to reconcile."));
       setRecon(data.totals as ReconciliationTotals);
     } catch (reconError) {
       setError(readFailureMessage(reconError, "Failed to reconcile."));

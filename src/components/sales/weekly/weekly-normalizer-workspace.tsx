@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type IconType = typeof Sparkles;
 
@@ -141,7 +142,7 @@ export function WeeklyNormalizerWorkspace({
         setTab(json.data.unknownProducts.length + json.data.unknownBranches.length > 0 ? "map" : "coded");
         return json.data;
       }
-      if (!options.quietFailure) setError(json?.error ?? `Failed to analyze. (${res.status})`);
+      if (!options.quietFailure) setError(replyMessage(json, `Failed to analyze. (${res.status})`));
       return null;
     } catch (e) {
       if (!options.quietFailure) setError(readFailureMessage(e, "Failed to analyze."));
@@ -160,7 +161,7 @@ export function WeeklyNormalizerWorkspace({
     const res = await fetch("/api/sales/weekly/normalizer/mappings/template", { body: fd(), method: "POST" });
     if (!res.ok) {
       const json = await readJson<{ error?: string }>(res);
-      throw new Error(json?.error ?? "Could not build the list.");
+      throw new Error(replyMessage(json, "Could not build the list."));
     }
     const blob = await res.blob();
     const match = /filename="(.+?)"/.exec(res.headers.get("Content-Disposition") ?? "");
@@ -178,7 +179,7 @@ export function WeeklyNormalizerWorkspace({
       form.set("file", filled);
       const res = await fetch("/api/sales/weekly/normalizer/mappings/learn", { body: form, method: "POST" });
       const json = await readJson<{ data?: { savedProducts: number; savedBranches: number; scannedRows: number; failed: { kind: string; label: string; reason: string }[] }; error?: string; success?: boolean }>(res);
-      if (!res.ok || !json?.success || !json.data) { setError(json?.error ?? `Learn failed. (${res.status})`); return; }
+      if (!res.ok || !json?.success || !json.data) { setError(replyMessage(json, `Learn failed. (${res.status})`)); return; }
       const d = json.data;
       const failedNote = d.failed.length ? ` ${d.failed.length} could not be saved — ${d.failed.slice(0, 3).map((f) => `${f.label}: ${f.reason}`).join("; ")}` : "";
       setNotice(`Read ${d.scannedRows.toLocaleString("en-US")} ${plural(d.scannedRows, "row")} — saved ${d.savedProducts} product and ${d.savedBranches} branch ${plural(d.savedBranches, "mapping")}.${failedNote} Re-analyzing…`);
@@ -223,7 +224,7 @@ export function WeeklyNormalizerWorkspace({
         }>(res);
         if (!res.ok || !json?.success || !json.data) {
           failed = true;
-          setError(json?.error ?? `AI suggest failed for ${job.kind}${res.status === 504 ? " — the analyzer timed out; try fewer rows at once" : ` (${res.status})`}.`);
+          setError(replyMessage(json, `AI suggest failed for ${job.kind}${res.status === 504 ? " — the analyzer timed out; try fewer rows at once" : ` (${res.status})`}.`));
           continue;
         }
         const suggestions = json.data.suggestions ?? [];
@@ -285,7 +286,7 @@ export function WeeklyNormalizerWorkspace({
         method: "POST",
       });
       const json = await readJson<{ data?: { savedProducts: number; savedBranches: number; failed: { kind: string; label: string; reason: string }[] }; error?: string; success?: boolean }>(res);
-      if (!res.ok || !json?.success || !json.data) { setError(json?.error ?? `Save failed. (${res.status})`); return; }
+      if (!res.ok || !json?.success || !json.data) { setError(replyMessage(json, `Save failed. (${res.status})`)); return; }
       const saved = json.data.savedProducts + json.data.savedBranches;
       const failures = json.data.failed;
       if (failures.length > 0) {

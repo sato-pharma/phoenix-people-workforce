@@ -11,6 +11,7 @@ import type {
   NonEmployeePayrollRow,
 } from "@/lib/automated-payroll/types";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 import { formatPayrollMoney } from "./format";
@@ -128,7 +129,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload the page.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to load Non-Employees Payroll.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load Non-Employees Payroll."));
       const fetched = data.rows as NonEmployeePayrollRow[];
       const before = serverRef.current;
       const fresh: Record<string, NonEmployeePayrollInput> = Object.fromEntries(
@@ -178,7 +179,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to save.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to save."));
       await load(id);
     } catch (saveError) {
       setError(saveFailureMessage(saveError, "Failed to save."));
@@ -195,7 +196,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to delete.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to delete."));
       await load();
     } catch (deleteError) {
       setError(saveFailureMessage(deleteError, "Failed to delete."));
@@ -230,7 +231,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to add.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to add."));
       setNewRows((prev) => prev.filter((row) => row.tempId !== tempId));
       await load();
     } catch (addError) {
@@ -257,7 +258,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to sync the standing list.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to sync the standing list."));
       const inserted = Number(data.inserted ?? 0);
       const skipped = Number(data.skipped ?? 0);
       const transfersAdded: string[] = Array.isArray(data.standingTransfersAdded) ? data.standingTransfersAdded : [];

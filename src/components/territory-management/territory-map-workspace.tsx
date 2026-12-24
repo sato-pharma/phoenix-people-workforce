@@ -51,6 +51,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // One colour per selected area. Chosen to stay distinguishable against Google's roadmap and the street map's tiles.
 const AREA_COLOURS = [
@@ -269,7 +270,7 @@ export function TerritoryMapWorkspace({
       .then(async (response) => {
         const body = (await response.json().catch(() => null)) as (TerritoryHexagonView & { error?: string }) | null;
         if (!response.ok || !body || !Array.isArray(body.hexagons)) {
-          throw new Error(body?.error ?? "The hexagons could not be loaded.");
+          throw new Error(replyMessage(body, "The hexagons could not be loaded."));
         }
         return body;
       })
@@ -344,7 +345,7 @@ export function TerritoryMapWorkspace({
       });
       if (!response.ok) {
         const body = (await response.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error ?? "Failed to save pin.");
+        throw new Error(replyMessage(body, "Failed to save pin."));
       }
       setSaveState("saved");
       setError(null);

@@ -7,6 +7,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // Development-actions "mark improvement" control (module completion C5). The report already lists
 // development actions read-only; this adds the write control to advance an action's status and record a
@@ -62,7 +63,7 @@ function ActionRow({ action }: { action: DevAction }) {
         router.refresh();
       } else {
         const data = await res.json().catch(() => ({}));
-        setError(data.error ?? "Failed to update the action.");
+        setError(replyMessage(data, "Failed to update the action."));
       }
     } finally {
       setBusy(false);

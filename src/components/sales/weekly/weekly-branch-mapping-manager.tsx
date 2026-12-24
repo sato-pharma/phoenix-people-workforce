@@ -12,6 +12,7 @@ import type {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 
@@ -56,7 +57,7 @@ export function WeeklyBranchMappingManager({
         const payload = (await response.json()) as { success?: boolean; data?: WeeklyBranchRegionAdmin; error?: string };
         if (cancelled) return;
         if (payload?.success && payload.data) setData(payload.data);
-        else setError(payload?.error ?? "Failed to load branch mapping.");
+        else setError(replyMessage(payload, "Failed to load branch mapping."));
       } catch (caught) {
         if (!cancelled) setError(readFailureMessage(caught, "Failed to load branch mapping."));
       } finally {
@@ -83,7 +84,7 @@ export function WeeklyBranchMappingManager({
         setData(payload.data);
         return true;
       }
-      setError(payload?.error ?? "Save failed.");
+      setError(replyMessage(payload, "Save failed."));
       return false;
     } catch (caught) {
       setError(saveFailureMessage(caught, "Save failed."));
@@ -155,7 +156,7 @@ export function WeeklyBranchMappingManager({
         setError(
           blocked.length
             ? `${payload?.error ?? "Import blocked."} First issue — row ${blocked[0].rowNumber}: ${blocked[0].reason}`
-            : payload?.error ?? "Import failed.",
+            : replyMessage(payload, "Import failed."),
         );
       }
     } catch (caught) {

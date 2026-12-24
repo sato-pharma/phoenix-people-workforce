@@ -37,6 +37,7 @@ import {
 import { askConfirm } from "@/components/ui/ask";
 import { plural } from "@/lib/format/plural";
 import { isConnectionFailure, readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 type DistributorOption = { code: string; name: string };
@@ -380,7 +381,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
     await run("centroids", async () => {
       const res = await fetch("/api/sales/normalizer/brick-centroids", { method: "POST" });
       const json = await res.json().catch(() => null) as { data?: { fieldGps: number; geocoded: number; mismatched: number; remaining: number }; error?: string; success?: boolean } | null;
-      if (!json?.success || !json.data) throw new Error(json?.error ?? "Geo index build failed.");
+      if (!json?.success || !json.data) throw new Error(replyMessage(json, "Geo index build failed."));
       const d = json.data;
       setNotice(`Geo index updated: ${d.fieldGps} from field GPS, ${d.geocoded} geocoded, ${d.mismatched} flagged for review, ${d.remaining} remaining${d.remaining > 0 ? " — click Build geo index again to continue" : ""}.`);
       const cov = await fetch("/api/sales/normalizer/brick-centroids");
@@ -470,7 +471,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
         seedPicks(p);
         return p;
       }
-      if (!options.quietFailure) setError(json?.error ?? `Failed to analyze. (${res.status})`);
+      if (!options.quietFailure) setError(replyMessage(json, `Failed to analyze. (${res.status})`));
       return null;
     } catch (e) {
       if (!options.quietFailure) setError(readFailureMessage(e, "Failed to analyze."));
@@ -753,7 +754,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
         method: "POST",
       });
       const json = await res.json().catch(() => null) as { data?: { clusters: CustomerCluster[] }; error?: string; success?: boolean } | null;
-      if (!json?.success || !json.data) throw new Error(json?.error ?? "Clustering failed.");
+      if (!json?.success || !json.data) throw new Error(replyMessage(json, "Clustering failed."));
       setClusters(json.data.clusters);
       setClusterView(true);
     });
@@ -780,7 +781,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
       const res = await fetch("/api/sales/normalizer/mappings/bootstrap", { body: form, method: "POST" });
       const json = await res.json();
       if (json.success) setNotice(`Learned ${json.data.saved} new ${plural(json.data.saved, "mapping")} from ${json.data.scannedRows.toLocaleString("en-US")} rows of the cleaned ${effectiveDistributorName} file (${json.data.skipped} already known). Re-analyze a raw file to see the higher coverage.`);
-      else setError(json.error ?? "Learn failed.");
+      else setError(replyMessage(json, "Learn failed."));
     } catch (e) { setError(saveFailureMessage(e, "Learn failed.")); }
     finally { setBusy(null); if (cleanFileRef.current) cleanFileRef.current.value = ""; }
   }
@@ -793,7 +794,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
       const form = new FormData(); form.set("file", f); form.set("distributorCode", dist);
       const res = await fetch("/api/sales/normalizer/mappings/learn", { body: form, method: "POST" });
       const json = await res.json();
-      if (!json.success) { setError(json.error ?? "Learn failed."); return; }
+      if (!json.success) { setError(replyMessage(json, "Learn failed.")); return; }
       setNotice(`Learned ${json.data.saved} ${plural(json.data.saved, "mapping")} from Excel (${json.data.skipped} already known, ${json.data.invalid} invalid). Re-analyzing…`);
       await analyze(true);
     } catch (e) { setError(saveFailureMessage(e, "Learn failed.")); }
@@ -811,7 +812,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
         method: "POST",
       });
       const json = await res.json();
-      if (!json.success) { setError(json.error ?? "Mine history failed."); return; }
+      if (!json.success) { setError(replyMessage(json, "Mine history failed.")); return; }
       setNotice(`Mined ${json.data.scannedRows.toLocaleString("en-US")} import rows — saved ${json.data.saved} new ${plural(json.data.saved, "mapping")} (${json.data.skipped} already known). Re-analyzing…`);
       if (files.length > 0) await analyze(true);
     } catch (e) { setError(saveFailureMessage(e, "Mine history failed.")); }
@@ -1111,7 +1112,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                             ? `Direct import: ${json.data.importedRows.toLocaleString("en-US")} ${plural(json.data.importedRows, "row")} for ${json.data.period ?? "—"} as ${landed.length} batches (${landed.map((b) => b.distributorName).join(", ")}) — validation skipped.`
                             : `Direct import: ${json.data.importedRows} ${plural(json.data.importedRows, "row")} for ${json.data.period ?? "—"} (validation skipped).`);
                         }
-                        else setError(json.error ?? "Import failed.");
+                        else setError(replyMessage(json, "Import failed."));
                       }, saveFailureMessage);
                     }} title="Skips the Source of Sales validation — use only if you trust the coded rows." type="button">
                       {busy === "import-direct" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AlertTriangle className="h-3.5 w-3.5" />} Direct import (skip validation)
