@@ -77,11 +77,11 @@ export type WeeklyBranchRegionIndex = {
   /** PS stock: keyed by column index */
   byColumnIndex: Map<number, WeeklyBranchRegionEntry & { headerRaw: string }>;
   /**
-   * Soft/fuzzy fallback keyed by `${sourceFileType}|${normalizeSoft(normalizedBranch)}`.
+   * Soft/fuzzy fallback keyed by `${"sales" | "stock"}|${normalizeSoft(normalizedBranch)}`.
    * Tolerates the weekly PS header drift pattern: trailing digit suffixes, _ك variants,
    * parenthetical qualifiers. Only consulted when the exact byBranch lookup fails.
-   * Holds branch NAMES only: a short depot code ("A2") has no soft key (isShortDepotCode).
-   * First registered entry wins (avoids overwriting an exact match that also soft-matches).
+   * Holds a softened name only when every mapped branch behind it is in the same place
+   * (see `softNameIndex`). A short depot code has no softened name, so it is never here.
    */
   bySoftName: Map<string, WeeklyBranchRegionEntry>;
 };
@@ -645,6 +645,44 @@ export async function listWeeklyBranchAreaExamples(distributorCode?: string | nu
   return examples;
 }
 
+/**
+ * The softened names an upload may match by, one set for a sales file and one for a stock file.
+ *
+ * Softening drops a trailing number, so mapped branches of different places can share one softened
+ * name: Overseas "كفر الشيخ" is Kafr El-Sheikh 1 and "كفر الشيخ 2" is Kafr El-Sheikh 2. A new "كفر الشيخ 3" says
+ * nothing about which it is, so a name whose branches disagree on region, area or excluded is left out, and the
+ * upload answers that the branch is not mapped.
+ *
+ * Each side reads a branch the way the exact lookup does (its own row, then the "any" row) and gets
+ * its own answer. Nothing is offered under "any": the parser tries that key second, and there it
+ * would answer for a name the side had just left out.
+ */
+function softNameIndex(
+  branchNames: Iterable<string>,
+  byBranch: WeeklyBranchRegionIndex["byBranch"],
+): WeeklyBranchRegionIndex["bySoftName"] {
+  const agreed: WeeklyBranchRegionIndex["bySoftName"] = new Map();
+  const conflicting = new Set<string>();
+  for (const name of branchNames) {
+    const softName = normalizeSoft(name);
+    if (!softName) continue;
+    for (const side of ["sales", "stock"] as const) {
+      const entry = byBranch.get(`${side}|${name}`) ?? byBranch.get(`any|${name}`);
+      if (!entry) continue;
+      const key = `${side}|${softName}`;
+      const first = agreed.get(key);
+      if (!first) agreed.set(key, entry);
+      else if (!isSamePlace(first, entry)) conflicting.add(key);
+    }
+  }
+  for (const key of conflicting) agreed.delete(key);
+  return agreed;
+}
+
+function isSamePlace(a: WeeklyBranchRegionEntry, b: WeeklyBranchRegionEntry): boolean {
+  return a.regionCode === b.regionCode && a.areaCode === b.areaCode && a.excluded === b.excluded;
+}
+
 /** Build the branch->region resolution index for the upload parser. */
 export async function loadBranchRegionIndex(distributorCode: string): Promise<WeeklyBranchRegionIndex> {
   const code = canonicalWeeklyDistributorCode(distributorCode);
@@ -656,6 +694,7 @@ export async function loadBranchRegionIndex(distributorCode: string): Promise<We
   if (error) throw new SalesWorkflowError("load_failed", error.message, 500);
 
   const index: WeeklyBranchRegionIndex = { byBranch: new Map(), byColumnIndex: new Map(), bySoftName: new Map() };
+  const branchNames = new Set<string>();
   for (const row of data ?? []) {
     const fileType = fileTypeOf(row.source_file_type);
     const normalized = String(row.normalized_branch ?? "");
@@ -670,16 +709,9 @@ export async function loadBranchRegionIndex(distributorCode: string): Promise<We
     }
     if (normalized) {
       index.byBranch.set(`${fileType}|${normalized}`, entry);
-      // Soft fallback: strip _ك, parentheticals, trailing digit suffix so weekly PS name drift
-      // ("Mansoura" → "Mansoura2") still resolves. First-registered wins (exact match takes
-      // priority by being in byBranch; this only matters when the exact lookup already failed).
-      // A short depot code ("A3") answers "" and is never offered here, or an unmapped "A2" would
-      // be filed under it.
-      const softKey = normalizeSoft(normalized);
-      if (softKey && !index.bySoftName.has(`${fileType}|${softKey}`)) {
-        index.bySoftName.set(`${fileType}|${softKey}`, entry);
-      }
+      branchNames.add(normalized);
     }
   }
+  index.bySoftName = softNameIndex(branchNames, index.byBranch);
   return index;
 }

@@ -3668,6 +3668,7 @@ import { runWeeklyVanishedDepotSalesTests } from "./weekly-vanished-depot-sales.
 import { runPagedListTests } from "./paged-list.test.ts";
 
 import { runPageNotFoundTests } from "./page-not-found.test.ts";
+import { runAdminCommandCenterBoardTests } from "./admin-command-center-board.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -5415,7 +5416,7 @@ await runTest("weekly POS value row is not units", runWeeklyPosValueRowTests);
 await runTest("weekly file totals self-check", runWeeklyFileTotalsSelfCheckTests);
 await runTest("weekly EGD: a workbook with no readable stock blocks instead of storing zero", runWeeklyEgdMissingStockTests);
 await runTest("weekly verification screen reads the same sheets as the import and reports a missing sheet as MISSING", runWeeklyVerifySheetMatchTests);
-await runTest("a depot code the weekly branch map has never seen (Ibn Sina's A2) blocks the upload and is never filed under another depot's region, while a drifted Overseas branch name still resolves", runWeeklyDepotCodeNeverGuessedTests);
+await runTest("a depot code the weekly branch map has never seen (Ibn Sina's A2) blocks the upload and is never filed under another depot's region, while a drifted Overseas branch name still resolves, unless the branches that share it sit in different places", runWeeklyDepotCodeNeverGuessedTests);
 await runTest("weekly sales access", runWeeklySalesAccessTests);
 await runTest("weekly stock dashboard", runWeeklyStockDashboardTests);
 await runTest("weekly stock: territory viewers see only their own governorate; Kibar Omala stays visible to all", runWeeklyStockGovernorateScopeTests);
@@ -14289,6 +14290,7 @@ await runTest("a pharmacy EGD Branch and EGD's own list share stays on one brick
 await runTest("an applicant's email address that cannot receive mail (24 Dec 2026, \"Build item 117\"): the careers form refuses it and names the likely right one, the WhatsApp bot asks for a working one and saves the answer, every doubt passes, nobody HR has closed or is writing to is asked, and only the part after the @ is looked up", runApplicantEmailTests);
 await runTest("a long list drawn a page at a time: Next leaves page 1 even when the rows arrive in a new array, a search, a sort or a filter opens at page 1, and a decision never lands on a blank page", runPagedListTests);
 await runTest("an address with no page answers in the app's own look, and never says why", runPageNotFoundTests);
+await runTest("the admin Command Center: one feather for every seat with the open ones at the wing tips, a person on probation is counted once, no door is offered twice, and what waits comes first on plain white", runAdminCommandCenterBoardTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

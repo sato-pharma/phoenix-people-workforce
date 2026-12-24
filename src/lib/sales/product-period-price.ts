@@ -138,6 +138,7 @@ export type ProductMasterRow = {
   factory_price: unknown;
   active: unknown;
   normalized_line: unknown;
+  source: unknown;
 };
 
 /**
@@ -148,7 +149,7 @@ export type ProductMasterRow = {
 export const loadProductMasterRows = cache(async (): Promise<ProductMasterRow[]> => {
   const { data, error } = await getSupabaseAdmin()
     .from("source_of_sales_products")
-    .select("product_code,product_name,family,factory_price,active,normalized_line");
+    .select("product_code,product_name,family,factory_price,active,normalized_line,source");
   if (error) throw error;
   return (data ?? []) as ProductMasterRow[];
 });
