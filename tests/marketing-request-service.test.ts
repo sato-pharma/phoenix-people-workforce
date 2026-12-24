@@ -1662,6 +1662,7 @@ export async function runMarketingRequestServiceTests() {
     assert.doesNotMatch(page, /\(\{workspace\.summary\./, `${name}: a tab's count goes through countOrDash too`);
     assert.equal(page.match(/setLoaded\(null\)/g)?.length, 2, `${name}: both ways a read can fail leave the list unread, not empty`);
     assert.match(page, /title="Could not be loaded"/, `${name}: a failed read never says the list is empty`);
+    assert.doesNotMatch(page, /<Badge variant="neutral">\{[\w.]+\.length\}/, `${name}: the count beside a title is read too, never a bare length`);
   }
 
   /* ---------------------------------------------------------------------- */

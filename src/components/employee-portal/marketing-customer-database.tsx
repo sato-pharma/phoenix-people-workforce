@@ -248,6 +248,7 @@ function venueOptionLabel(venue: MarketingVenueMergeCandidate): string {
  */
 function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
   const [venues, setVenues] = useState<MarketingVenueMergeCandidate[]>([]);
+  const [venuesRead, setVenuesRead] = useState(false);
   const [isLoadingVenues, setIsLoadingVenues] = useState(true);
   const [survivorId, setSurvivorId] = useState("");
   const [loserId, setLoserId] = useState("");
@@ -263,12 +264,15 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
       const payload = await response.json();
       if (!response.ok) {
         setVenues([]);
+        setVenuesRead(false);
         setError(payload.message ?? "Unable to load the venue list.");
         return;
       }
       setVenues(payload.venues ?? []);
+      setVenuesRead(true);
     } catch {
       setVenues([]);
+      setVenuesRead(false);
       setError("Unable to load the venue list.");
     } finally {
       setIsLoadingVenues(false);
@@ -336,7 +340,7 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
 
   return (
     <PortalSection
-      actions={<Badge variant="neutral">{venues.length} venues</Badge>}
+      actions={<Badge variant="neutral">{venuesRead ? `${venues.length} venues` : countNotReadLabel(isLoadingVenues)}</Badge>}
       description="Fold a duplicate shop into the row that survives. Every customer link, request target, distributor code and transfer moves across, the duplicate is deactivated, and the merge is written to the audit log."
       eyebrow="Customer Database"
       title="Merge duplicate venues"
