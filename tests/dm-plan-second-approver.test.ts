@@ -10,8 +10,8 @@ import {
 } from "../src/lib/weekly-planning/second-approver.ts";
 
 /**
- * Owner instruction 2026-09-20: the District Managers who report to Hany Saad take a longer road —
- * submit -> Hany -> Ali Mohamed Ali -> HR acknowledge (automatic). Every other DM plan keeps
+ * Owner instruction 2026-09-20: the District Managers who report to PD-0001 take a longer road —
+ * submit -> PD-0001 -> A-12 -> HR acknowledge (automatic). Every other DM plan keeps
  * submit -> NSM/RSM -> HR acknowledge with NO stage in between (dm-plan-has-no-ceo-stage.test.ts).
  * The stage reuses manager_approved -> final_approved, so no migration: the application decides WHO.
  */
@@ -27,7 +27,7 @@ const ceo = { hrId: "AA", role: "CEO", scope: "company" } as const;
 const superAdmin = { hrId: "B-10", role: "Super Admin", scope: "system" } as const;
 
 export function runDmPlanSecondApproverTests() {
-  // 1. The policy: Hany's plans have Ali as second approver; nobody else's do.
+  // 1. The policy: PD-0001's plans have A-12 as second approver; nobody else's do.
   assert.equal(secondApproverHrIdForManager(HANY), ALI);
   assert.equal(secondApproverHrIdForManager("pd-0001"), ALI, "the manager id matches case-insensitively");
   assert.equal(secondApproverHrIdForManager(OTHER_MANAGER), null);
@@ -39,12 +39,12 @@ export function runDmPlanSecondApproverTests() {
   assert.deepEqual(managerHrIdsForSecondApprover(ALI), [HANY]);
   assert.deepEqual(managerHrIdsForSecondApprover("B-10"), []);
 
-  // 2. Only a DISTRICT MANAGER's plan takes the stage — Hany's own report who is not a DM does not.
+  // 2. Only a DISTRICT MANAGER's plan takes the stage — PD-0001's own report who is not a DM does not.
   assert.equal(planHasSecondApprover(HANY, true), true);
-  assert.equal(planHasSecondApprover(HANY, false), false, "the stage is for the DMs reporting to Hany only");
+  assert.equal(planHasSecondApprover(HANY, false), false, "the stage is for the DMs reporting to PD-0001 only");
   assert.equal(planHasSecondApprover(OTHER_MANAGER, true), false);
 
-  // 3. The headline: at manager_approved Ali — not the CEO — holds the turn on a Hany DM's plan.
+  // 3. The headline: at manager_approved A-12 — not the CEO — holds the turn on a PD-0001 DM's plan.
   assert.equal(
     resolveApproverPlanStage("manager_approved", HANY, ali, "District Sales Manager"),
     "ceo",
@@ -59,18 +59,18 @@ export function runDmPlanSecondApproverTests() {
   }
   // An acting DM (medical-rep title, DM app role) resolved by the caller takes the stage too.
   assert.equal(resolveApproverPlanStage("manager_approved", HANY, ali, "Medical Representative", true), "ceo");
-  // Ali has no turn at the FIRST stage — Hany's approval comes first.
+  // A-12 has no turn at the FIRST stage — PD-0001's approval comes first.
   assert.equal(resolveApproverPlanStage("submitted", HANY, ali, "District Sales Manager"), null);
   assert.equal(resolveApproverPlanStage("submitted", HANY, hany, "District Sales Manager"), "manager");
 
-  // 4. Every other DM plan is unchanged: no stage for the CEO, none for Ali.
+  // 4. Every other DM plan is unchanged: no stage for the CEO, none for A-12.
   assert.equal(resolveApproverPlanStage("manager_approved", OTHER_MANAGER, ceo, "District Sales Manager"), null);
   assert.equal(resolveApproverPlanStage("manager_approved", OTHER_MANAGER, ali, "District Sales Manager"), null);
-  // And a non-DM plan (a product manager under Hany, say) keeps the CEO stage and gives Ali nothing.
+  // And a non-DM plan (a product manager under PD-0001, say) keeps the CEO stage and gives A-12 nothing.
   assert.equal(resolveApproverPlanStage("manager_approved", HANY, ceo, "Product Manager"), "ceo");
   assert.equal(resolveApproverPlanStage("manager_approved", HANY, ali, "Product Manager"), null);
 
-  // 5. The stamp: Ali's real decision shows on a Hany DM plan; a stale CEO-column stamp still does not.
+  // 5. The stamp: A-12's real decision shows on a PD-0001 DM plan; a stale CEO-column stamp still does not.
   assert.deepEqual(resolvePlanCeoDecision("District Sales Manager", STAMPED_AT, ALI, HANY), {
     decidedAt: STAMPED_AT,
     byHrId: ALI,

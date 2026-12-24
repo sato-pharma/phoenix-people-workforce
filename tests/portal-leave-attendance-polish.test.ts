@@ -109,12 +109,12 @@ function attendanceAnalyticsCardAgreesWithTheRows() {
   assert.equal(workedHoursLabel("10:05"), "10h05m");
   assert.equal(workedHoursLabel(""), "");
 
-  // A per-person policy is stored as "Ali Elsayed (A-12)": the card names the person, never the HR id.
+  // A per-person policy is stored as "A-12": the card names the person, never the HR id.
   assert.equal(
-    explainerPolicyName({ policy_name: "Ali Elsayed (A-12)", target_type: "employee_hr_id" }, "Ali Mohamed"),
-    "Personal policy for Ali Mohamed",
+    explainerPolicyName({ policy_name: "Abdelbaky Elhaddad (A-12)", target_type: "employee_hr_id" }, "Abdelbaky Mohamed"),
+    "Personal policy for Abdelbaky Mohamed",
   );
-  assert.equal(explainerPolicyName({ policy_name: "Ali Elsayed (A-12)", target_type: "employee_hr_id" }, null), "Your personal policy");
+  assert.equal(explainerPolicyName({ policy_name: "Abdelbaky Elhaddad (A-12)", target_type: "employee_hr_id" }, null), "Your personal policy");
   assert.equal(explainerPolicyName({ policy_name: "Head Office", target_type: "department" }), "Head Office");
 }
 

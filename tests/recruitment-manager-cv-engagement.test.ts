@@ -112,7 +112,7 @@ export function runRecruitmentManagerCvEngagementTests() {
     // c6 deliberately absent
   ]);
 
-  // Dina opened c1 and c3. The SCREENER B-10 opened c4 — that view must NOT count as Nabil opening
+  // B-12 opened c1 and c3. The SCREENER B-10 opened c4 — that view must NOT count as Nabil opening
   // it, because the manager who never opened it must keep reading as not-opened.
   const openedKeys = new Set<string>([
     `${engagementHrKey("Dm-7")}::c1`,
@@ -125,13 +125,13 @@ export function runRecruitmentManagerCvEngagementTests() {
   assert.equal(report.scoped, true, "the scoped flag passes through untouched");
   assert.equal(report.rows.length, 3, "three distinct managers");
 
-  // Sorted by most CVs received first: Dina (3) before Nabil (2) before Ahmed (1).
+  // Sorted by most CVs received first: B-12 (3) before Nabil (2) before Ahmed (1).
   const [dina, nabil, ahmed] = report.rows;
   assert.equal(dina.managerName, "Dina");
   assert.equal(nabil.managerName, "Nabil");
   assert.equal(ahmed.managerName, "Ahmed");
 
-  // Dina: c1, c2, c3 (the duplicate c1 collapsed). Opened c1 + c3. Answered c1 only.
+  // B-12: c1, c2, c3 (the duplicate c1 collapsed). Opened c1 + c3. Answered c1 only.
   assert.equal(dina.received, 3, "the duplicate membership is deduped to one CV");
   assert.equal(dina.opened, 2);
   assert.equal(dina.notOpened, 1);
@@ -183,25 +183,25 @@ export function runRecruitmentManagerCvEngagementTests() {
       { managerHrId: "dm-21", candidateId: "salma", area: "Mansoura" },
     ],
     managerMeta: new Map<string, EngagementManagerMeta>([
-      meta({ managerHrId: "dm-21", name: "Hany Saad Mohamed Omar", line: "Pedia" }),
-      meta({ managerHrId: "dm-22", name: "Sahar El Gallad", line: "Pedia" }),
+      meta({ managerHrId: "dm-21", name: "Hafez Shehata Merna Omayma", line: "Pedia" }),
+      meta({ managerHrId: "dm-22", name: "Shawky El Gawish", line: "Pedia" }),
     ]),
     candidateInfo: new Map([
       ["tarek", { name: "Tarek Ali Sabry El-morsy", status: "shortlisted", arrivedAt: "2026-10-25" }],
       ["salma", { name: "Salma", status: "new", arrivedAt: "2026-10-20" }],
     ]),
-    // Only Sahar opened Tarek's CV.
+    // Only PD-0028 opened Tarek's CV.
     openedKeys: new Set([`${engagementHrKey("dm-22")}::tarek`]),
     scoped: true,
   });
-  const hany = shared.rows.find((row) => row.managerHrId === "dm-21");
-  const sahar = shared.rows.find((row) => row.managerHrId === "dm-22");
+  const hafez = shared.rows.find((row) => row.managerHrId === "dm-21");
+  const shawky = shared.rows.find((row) => row.managerHrId === "dm-22");
   assert.deepEqual(
-    [hany?.received, hany?.opened, hany?.notOpened, hany?.answered],
+    [hafez?.received, hafez?.opened, hafez?.notOpened, hafez?.answered],
     [2, 0, 2, 1],
     "each manager's card still counts every CV in front of him, the shared one included",
   );
-  assert.deepEqual([sahar?.received, sahar?.opened, sahar?.notOpened, sahar?.answered], [1, 1, 0, 1]);
+  assert.deepEqual([shawky?.received, shawky?.opened, shawky?.notOpened, shawky?.answered], [1, 1, 0, 1]);
   assert.deepEqual(
     shared.totals,
     { managers: 2, received: 2, opened: 1, notOpened: 1, answered: 1 },
@@ -214,7 +214,7 @@ export function runRecruitmentManagerCvEngagementTests() {
   const rostered = aggregateManagerCvEngagement({
     memberships: [{ managerHrId: "dm-21", candidateId: "tarek", area: "Mansoura" }],
     managerMeta: new Map<string, EngagementManagerMeta>([
-      meta({ managerHrId: "dm-21", name: "Hany Saad Mohamed Omar" }),
+      meta({ managerHrId: "dm-21", name: "Hafez Shehata Merna Omayma" }),
       meta({ managerHrId: "dm-23", name: "Mona Fathy" }),
     ]),
     candidateInfo: new Map([["tarek", { name: "Tarek Ali Sabry El-morsy", status: "new", arrivedAt: "2026-10-25" }]]),
@@ -226,7 +226,7 @@ export function runRecruitmentManagerCvEngagementTests() {
   assert.deepEqual(
     rostered.rows.map((row) => [row.managerName, row.received, row.opened, row.notOpened, row.answered, row.candidates.length]),
     [
-      ["Hany Saad Mohamed Omar", 1, 0, 1, 0, 1],
+      ["Hafez Shehata Merna Omayma", 1, 0, 1, 0, 1],
       ["Mona Fathy", 0, 0, 0, 0, 0],
     ],
     "the manager nothing reached is listed at zero, below the ones with CVs",
@@ -272,7 +272,7 @@ export function runRecruitmentManagerCvEngagementTests() {
   assert.match(domainSource, /loadAllDistrictBoards/, "received must include the manager's district folder");
   assert.match(domainSource, /manager_notified_hr_id/, "received must include the original single-push route");
   assert.match(domainSource, /MANAGER_SENDS_TABLE/, "received must include the multi-manager send trail");
-  // The LINE comes from the directory's line_id, never the HR-id prefix (which is stale — Dina is b-*
+  // The LINE comes from the directory's line_id, never the HR-id prefix (which is stale — B-12 is b-*
   // yet Anti Infective), resolved through the lines table.
   assert.match(domainSource, /line_id/, "the manager's line must be read from the directory, not the HR prefix");
   // Missing-table codes are treated as "not migrated yet" so the page degrades instead of 500ing.

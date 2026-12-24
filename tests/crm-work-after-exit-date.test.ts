@@ -8,11 +8,11 @@ import {
 
 /**
  * The exit forms' warning counts only the leaver's own CRM work after the date being saved
- * (owner, 2026-10-22: Shimaa Ibrahim worked 5 to 10 September after a last day of 2 September;
- * Ahmed Nabil worked 1 to 6 October after a last day of 30 September).
+ * (owner, 2026-10-22: AI-0017 worked 5 to 10 September after a last day of 2 September;
+ * AI-0002 worked 1 to 6 October after a last day of 30 September).
  */
 export function runCrmWorkAfterExitDateTests() {
-  // Ahmed Nabil's shape: stamped to him on his own account after 30 Sep, a Pedia DM beside him on
+  // AI-0002's shape: stamped to him on his own account after 30 Sep, a Pedia DM beside him on
   // 6 Oct, and one row before the date that must not count.
   const ahmed = summarizeCrmWorkAfterDate(
     [
@@ -30,17 +30,17 @@ export function runCrmWorkAfterExitDateTests() {
   assert.equal(ahmed.lastDay, "2026-10-06", "the warning names the last day the CRM shows him working");
   assert.deepEqual(ahmed.daysWithManager, ["2026-10-06"], "a manager beside him on his own visit is reported");
 
-  // Shimaa Ibrahim's shape: after her record ended the sync stamps nobody, so her visits sit
+  // AI-0017's shape: after her record ended the sync stamps nobody, so her visits sit
   // UNSTAMPED on her account and must still count.
-  const shimaa = summarizeCrmWorkAfterDate(
+  const sharafeldeen = summarizeCrmWorkAfterDate(
     [
       { agent_crm_id: 1303, agent_hr_id: null, double_hr_id: "AI-0014", visit_date: "2026-09-05" },
       { agent_crm_id: "1303", agent_hr_id: "", double_hr_id: null, visit_date: "2026-09-10" },
     ],
     { afterDate: "2026-09-02", crmIds: ["1303"], hrId: "AI-0017" },
   );
-  assert.equal(shimaa.visits, 2, "unstamped rows on the person's own CRM account are their work");
-  assert.equal(shimaa.lastDay, "2026-09-10");
+  assert.equal(sharafeldeen.visits, 2, "unstamped rows on the person's own CRM account are their work");
+  assert.equal(sharafeldeen.lastDay, "2026-09-10");
 
   // A reused account: the successor's stamped rows are the successor's and never count, and an
   // unstamped row on somebody else's account never counts either.
@@ -75,17 +75,17 @@ export function runCrmWorkAfterExitDateTests() {
 
   // The CRM account label names the seat: the retired codes read as the live ones, and a different
   // area or line never matches.
-  assert.deepEqual(crmLabelAreaAndLine("Norhan.Gamal ( Sharkia 1 / A )"), { area: "sharkia 1", line: "A" });
-  assert.deepEqual(crmLabelAreaAndLine("Warda.Farhat  ( Menofia 1 / E )"), { area: "menofia 1", line: "A" });
+  assert.deepEqual(crmLabelAreaAndLine("Nawar.Goda ( Sharkia 1 / A )"), { area: "sharkia 1", line: "A" });
+  assert.deepEqual(crmLabelAreaAndLine("Wassim.Fawzy  ( Menofia 1 / E )"), { area: "menofia 1", line: "A" });
   assert.deepEqual(crmLabelAreaAndLine("( Behera 1 / F )"), { area: "behera 1", line: "P" });
   assert.equal(crmLabelAreaAndLine("Ahmed.Helal"), null, "a label with no ( Area / Line ) part names no seat");
   assert.equal(
-    crmLabelMatchesSeat("Norhan.Gamal ( Sharkia 1 / A )", { areaName: "Sharkia 1", lineName: "Anti Infective" }),
+    crmLabelMatchesSeat("Nawar.Goda ( Sharkia 1 / A )", { areaName: "Sharkia 1", lineName: "Anti Infective" }),
     true,
-    "Shimaa Ibrahim's seat finds the Sharkia 1 / A account her visits sit on unstamped",
+    "Sharafeldeen Ismaiel's seat finds the Sharkia 1 / A account her visits sit on unstamped",
   );
   assert.equal(
-    crmLabelMatchesSeat("Norhan.Gamal ( Sharkia 1 / A )", { areaName: "Sharkia 1", lineName: "Pedia" }),
+    crmLabelMatchesSeat("Nawar.Goda ( Sharkia 1 / A )", { areaName: "Sharkia 1", lineName: "Pedia" }),
     false,
     "the same area on another line is somebody else's account",
   );

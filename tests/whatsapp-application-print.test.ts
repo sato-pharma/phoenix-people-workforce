@@ -589,7 +589,7 @@ function runFitToOnePageTests() {
 }
 
 function runFileNameTests() {
-  assert.equal(applicationFileName("Sara Ahmed"), "Sara Ahmed - WhatsApp application.pdf");
+  assert.equal(applicationFileName("Salem Abdelnaser"), "Salem Abdelnaser - WhatsApp application.pdf");
   assert.equal(
     applicationFileName('A/B\\C:D*E?F"G<H>I|J'),
     "A B C D E F G H I J - WhatsApp application.pdf",
@@ -603,13 +603,13 @@ function runFileNameTests() {
 
   // ── The download header, for a name a header cannot carry ───────────────────────────────────
   assert.equal(
-    attachmentDisposition("Sara Ahmed - WhatsApp application.pdf"),
-    `attachment; filename="Sara Ahmed - WhatsApp application.pdf"; filename*=UTF-8''Sara%20Ahmed%20-%20WhatsApp%20application.pdf`,
+    attachmentDisposition("Salem Abdelnaser - WhatsApp application.pdf"),
+    `attachment; filename="Salem Abdelnaser - WhatsApp application.pdf"; filename*=UTF-8''Salem%20Abdelnaser%20-%20WhatsApp%20application.pdf`,
   );
   const arabic = attachmentDisposition("سارة أحمد");
   assert.ok(arabic.startsWith('attachment; filename="WhatsApp application.pdf"; filename*=UTF-8\'\''), "an all-Arabic name gets a readable ASCII fallback");
   assert.ok(arabic.includes("%D8%B3%D8%A7%D8%B1%D8%A9"), "and the real name travels percent-encoded");
-  const odd = attachmentDisposition("Sara's (copy) *.pdf");
+  const odd = attachmentDisposition("Salem's (copy) *.pdf");
   for (const escaped of ["%27", "%28", "%29", "%2A"]) {
     assert.ok(odd.includes(escaped), `${escaped} is escaped, as RFC 5987 requires`);
   }

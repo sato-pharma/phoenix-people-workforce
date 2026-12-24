@@ -550,7 +550,7 @@ function runRegionalManagerRollupTests() {
  *
  *  • Anti Infective's areas moved into Upper Egypt 1 and Upper Egypt 2 in September. August's rows
  *    still carried the old region and district manager, so the two regions and their District
- *    Managers (Osama Mohamed El-said, Mohamed Ramadan) found no August node and printed "—" vs Aug.
+ *    Managers (PD-0014-said, PD-0015) found no August node and printed "—" vs Aug.
  *  • The Pedia tile printed "Units sold 20,521 / Target 38,503" — Guamusin 698 + Ivyronc 10,642 +
  *    Lacto Advanced 1 5,561 + Lacto Advanced 2 3,620, units of four different products added.
  */

@@ -254,7 +254,7 @@ export async function runExpenseClaimsRefreshTests() {
   // The rebuild reads `status` from outstation_expense_requests and `decided_at` from
   // outstation_expenses, across a LEFT JOIN — so an accepted request with no expense row emits
   // approved + NULL, and because the rebuild is one transaction that single row aborts the rebuild
-  // for every employee. It happened on 2026-09-19: request 111 (B-118 Amgad Ibrahim) had been
+  // for every employee. It happened on 2026-09-19: request 111 (B-118) had been
   // accepted by B-10 the evening before and HELD OUT OF PAYROLL in the same action, the hourly job
   // failed 23514 from then on, and cron-job.org disabled job 8350207 after the repeated failures —
   // so the mirror stayed frozen for five more days after the fallback shipped.

@@ -86,7 +86,7 @@ function review(id: string, createdAt: string, fields: Partial<ValidationReviewR
     status: "approved",
     recent: true,
     isTest: false,
-    decidedByName: "Omar Gawish",
+    decidedByName: "Omayma Gaweesh",
     decisionNote: null,
     photoKind: "signboard",
     ...fields,
@@ -111,7 +111,7 @@ function inUse(placeId: string, repName: string, fields: Partial<ValidatedPlaceR
 
 const venue = { sharedPlaceId: "venue-1", isTest: false, repName: "Rep Building", line: "CNS", region: "Cairo", areaName: "Nasr City", decidedByName: null, status: "active" } as unknown as SharedPlaceBoardRow;
 const testVenue = { ...venue, sharedPlaceId: "venue-test", isTest: true } as unknown as SharedPlaceBoardRow;
-const reopened = [{ ...filterable("Rep Sent Back"), customerId: "c-9", isTest: false, refusedByName: "Omar Gawish", reopenedAt: "2026-11-02T10:00:00.000Z", sharedPlaceId: null }] as unknown as ReopenedCustomerRow[];
+const reopened = [{ ...filterable("Rep Sent Back"), customerId: "c-9", isTest: false, refusedByName: "Omayma Gaweesh", reopenedAt: "2026-11-02T10:00:00.000Z", sharedPlaceId: null }] as unknown as ReopenedCustomerRow[];
 
 // Every place in use the page reads: a clinic the sign confirms, a clinic whose sign names somebody else
 // (nobody looked — Not confirmed), a customer seated in a building, a customer of a test building, and a test entry.
@@ -125,7 +125,7 @@ const validated = [
 const pending = [review("r-wait", "2026-11-13T09:00:00.000Z", { status: "pending", decidedByName: null } as Partial<ValidationReviewRow>)];
 const decided = [
   review("r-new", "2026-11-12T09:00:00.000Z"),
-  review("r-old", "2026-09-01T09:00:00.000Z", { recent: false, decidedByName: "Khaled Bedair" }),
+  review("r-old", "2026-09-01T09:00:00.000Z", { recent: false, decidedByName: "Kareem Bahaa" }),
 ];
 
 function checkTheOpeningFigures() {
@@ -154,7 +154,7 @@ function checkTheOpeningFigures() {
     "the filter lists are the board's own",
   );
   assert.ok(summary.options.reps.includes("Rep Clinic Only"), "🔴 a rep whose only place is a clinic in use is still in the Rep box — the summary reads every place, not what the page sends");
-  assert.ok(summary.options.deciders.includes("Khaled Bedair"), "🔴 Decided by lists everybody who ever decided, not the last 14 days");
+  assert.ok(summary.options.deciders.includes("Kareem Bahaa"), "🔴 Decided by lists everybody who ever decided, not the last 14 days");
   assert.ok(!summary.options.reps.includes("Rep Test"), "a test entry is in no list");
   assert.deepEqual(placeChecksSummary({ team: true, pending, decided, validated, reopened, sharedPlaces: [venue] }).options.deciders, [], "a manager's board names no decider");
 
@@ -362,7 +362,7 @@ function checkTheWiring() {
 }
 
 function checkTheHandoff() {
-  const omar = placeChecksHandoffKey({ hrId: "B-10", role: "Super Admin", isTestPersona: false } as never);
+  const omayma = placeChecksHandoffKey({ hrId: "B-10", role: "Super Admin", isTestPersona: false } as never);
   const sfe = placeChecksHandoffKey({ hrId: "SFE-1", role: "SFE Manager", isTestPersona: false } as never);
   const rows = (tag: string) => ({
     validated: [inUse(tag, "Rep")],
@@ -375,18 +375,18 @@ function checkTheHandoff() {
   });
   const t0 = 1_000_000;
 
-  keepPlaceChecksForTheClick(omar, rows("first"), t0);
-  keepPlaceChecksForTheClick(omar, rows("second"), t0 + 10);
+  keepPlaceChecksForTheClick(omayma, rows("first"), t0);
+  keepPlaceChecksForTheClick(omayma, rows("second"), t0 + 10);
   assert.equal(takePlaceChecksForTheClick(sfe, t0 + 20), null, "🔴 one person never takes another's rows");
-  assert.equal(takePlaceChecksForTheClick(omar, t0 + 20)?.validated[0].placeId, "second", "the click takes the newest read");
-  assert.equal(takePlaceChecksForTheClick(omar, t0 + 30), null, "🔴 taken once: a second click reads for itself");
+  assert.equal(takePlaceChecksForTheClick(omayma, t0 + 20)?.validated[0].placeId, "second", "the click takes the newest read");
+  assert.equal(takePlaceChecksForTheClick(omayma, t0 + 30), null, "🔴 taken once: a second click reads for itself");
 
-  keepPlaceChecksForTheClick(omar, rows("late"), t0);
-  assert.equal(takePlaceChecksForTheClick(omar, t0 + PLACE_CHECKS_HANDOFF_MS + 1), null, "🔴 never older than two minutes");
-  assert.equal(takePlaceChecksForTheClick(omar, t0 + 1), null, "and an expired entry is gone, not kept for later");
+  keepPlaceChecksForTheClick(omayma, rows("late"), t0);
+  assert.equal(takePlaceChecksForTheClick(omayma, t0 + PLACE_CHECKS_HANDOFF_MS + 1), null, "🔴 never older than two minutes");
+  assert.equal(takePlaceChecksForTheClick(omayma, t0 + 1), null, "and an expired entry is gone, not kept for later");
   assert.notEqual(
     placeChecksHandoffKey({ hrId: "B-10", role: "Super Admin", isTestPersona: true } as never),
-    omar,
+    omayma,
     "a test account's rows are never the real account's",
   );
 }

@@ -120,7 +120,7 @@ function review(overrides: Partial<ValidationReviewRow>): ValidationReviewRow {
     sharedPlaceId: "venue-nile",
     hoursRead: "Sat 10-2",
     evidence: { checkReason: null, heldBecause: null, legibility: "clear", problem: null, signboard: null },
-    signText: "Dr Karim, Dr Salma",
+    signText: "Dr Karim, Dr Shabaan",
     signNames: [],
     otherSigns: [],
     refusalLabel: null,
@@ -223,7 +223,7 @@ export function runPhoenixCrmSharedPlaceGroupsTests(): void {
     status: "approved",
     customerName: "Bassem Nabil",
     refusable: true,
-    decidedByName: "Omar Gawish",
+    decidedByName: "Omayma Gaweesh",
     decidedAtText: "13 Oct 2026, 10:00",
   });
   const rejected = review({
@@ -293,7 +293,7 @@ export function runPhoenixCrmSharedPlaceGroupsTests(): void {
   assert.equal(mona?.reviewId, "review-w", "a waiting customer is decided on his review");
   assert.deepEqual(
     mona?.timetable,
-    { verdict: "other_name", scheduleText: "Dr Karim, Dr Salma", hoursRead: "Sat 10-2", reason: null, legibility: "clear", problem: null, heldBecause: null },
+    { verdict: "other_name", scheduleText: "Dr Karim, Dr Shabaan", hoursRead: "Sat 10-2", reason: null, legibility: "clear", problem: null, heldBecause: null },
     "the hold's reason says what the timetable read, and carries the reader's own evidence for the recommendation",
   );
   const amr = nileRows.find((customer) => customer.customerName === "Amr Fathy");
@@ -370,7 +370,7 @@ export function runPhoenixCrmSharedPlaceGroupsTests(): void {
   for (const customer of [mona2, amr2, rania2, zeinab2]) assert.equal(seatedPassesOutcome(customer, false, "all"), true);
 
   // ── Narrowing: a building is shown through itself or through any customer behind it ───────────
-  const heldPoly = venue({ sharedPlaceId: "venue-held", name: "Maadi Hospital", status: "held", capturedAt: "2026-10-01T08:00:00.000Z", repName: "Salma Tarek", areaName: "Cairo" });
+  const heldPoly = venue({ sharedPlaceId: "venue-held", name: "Maadi Hospital", status: "held", capturedAt: "2026-10-01T08:00:00.000Z", repName: "Shabaan Tawfik", areaName: "Cairo" });
   const quiet = venue({ sharedPlaceId: "venue-quiet", name: "Quiet Centre", capturedAt: "2026-10-16T08:00:00.000Z" });
   const heldCustomer = seatedCustomersByVenue({
     pending: [],
@@ -450,7 +450,7 @@ export function runPhoenixCrmSharedPlaceGroupsTests(): void {
   assert.deepEqual(byName2(rejectedOnly), ["Delta Medical Centre"]);
   assert.equal(rejectedOnly[0].customers.length, 2);
   // Rep reaches the building by the rep who captured it.
-  assert.deepEqual(byName2(narrowVenueGroups({ venues, seated: all, filters: filtersFor({ rep: "Salma Tarek" }), cutoff: null })), ["Maadi Hospital"]);
+  assert.deepEqual(byName2(narrowVenueGroups({ venues, seated: all, filters: filtersFor({ rep: "Shabaan Tawfik" }), cutoff: null })), ["Maadi Hospital"]);
   // Period uses the building's own capture date and each customer's own date.
   const recent = narrowVenueGroups({ venues, seated: all, filters: EMPTY_VALIDATION_REVIEW_FILTERS, cutoff: Date.parse("2026-10-15T00:00:00.000Z") });
   assert.ok(byName2(recent).includes("Quiet Centre"), "a building captured inside the period stays");
@@ -626,7 +626,7 @@ export function runPhoenixCrmSharedPlaceGroupsTests(): void {
     seated: 2,
     schedulePhotoPath: null,
     capturedAt: "2026-10-05T08:00:00.000Z",
-    timetableExempt: { atText: "18 Oct 2026, 20:44", byName: "Omar Gawish" },
+    timetableExempt: { atText: "18 Oct 2026, 20:44", byName: "Omayma Gaweesh" },
   });
   assert.equal(venueHasProblem({ venue: city, customers: [] }), true, "customers seated and no timetable on file is the fault the owner named first");
   assert.equal(venueHasProblem({ venue: cityExempt, customers: [] }), false, "🔴 the same building with his exception on it is not a problem");
@@ -653,23 +653,23 @@ export function runPhoenixCrmSharedPlaceGroupsTests(): void {
     "the lanes read the same exception",
   );
 
-  // Owner, 2026-10-20: every approval or refusal by Khaled Bedair appears to him, by name and timestamp.
-  assert.equal(decisionStamp("Approved", "Khaled Bedair", "19 Oct 2026, 14:43"), "Approved by Khaled Bedair · 19 Oct 2026, 14:43");
-  assert.equal(decisionStamp("Rejected", "Khaled Bedair", "19 Oct 2026, 14:44"), "Rejected by Khaled Bedair · 19 Oct 2026, 14:44");
+  // Owner, 2026-10-20: every approval or refusal by A-2 appears to him, by name and timestamp.
+  assert.equal(decisionStamp("Approved", "Kareem Bahaa", "19 Oct 2026, 14:43"), "Approved by Kareem Bahaa · 19 Oct 2026, 14:43");
+  assert.equal(decisionStamp("Rejected", "Kareem Bahaa", "19 Oct 2026, 14:44"), "Rejected by Kareem Bahaa · 19 Oct 2026, 14:44");
   assert.equal(decisionStamp("Approved", "The system", "19 Oct 2026, 23:32"), "Approved by the system · 19 Oct 2026, 23:32", "the system's own word reads as a word");
   assert.equal(decisionStamp("Approved", null, null), null, "a decision that predates the record draws nothing");
   assert.equal(decisionStamp("Rejected", null, "19 Oct 2026, 14:44"), "Rejected · 19 Oct 2026, 14:44", "a time with no name is still said");
-  const byKhaled = seatedCustomersByVenue({
+  const byKareem = seatedCustomersByVenue({
     pending: [],
     decided: [],
-    validated: [validated({ decidedByName: "Khaled Bedair", decidedAtText: "19 Oct 2026, 14:43" })],
-    reopened: [reopened({ refusedByName: "Khaled Bedair", refusedAtText: "19 Oct 2026, 14:44" })],
+    validated: [validated({ decidedByName: "Kareem Bahaa", decidedAtText: "19 Oct 2026, 14:43" })],
+    reopened: [reopened({ refusedByName: "Kareem Bahaa", refusedAtText: "19 Oct 2026, 14:44" })],
     venueIds: new Set(["venue-nile", "venue-delta"]),
   });
-  assert.equal(byKhaled.get("venue-nile")?.[0]?.decidedByName, "Khaled Bedair", "🔴 a place that stays in use carries the name of whoever approved it");
-  assert.equal(byKhaled.get("venue-nile")?.[0]?.decidedAtText, "19 Oct 2026, 14:43", "and the time");
-  assert.equal(byKhaled.get("venue-delta")?.[0]?.decidedByName, "Khaled Bedair", "🔴 a customer sent back carries the name of whoever refused it");
-  assert.equal(byKhaled.get("venue-delta")?.[0]?.decidedAtText, "19 Oct 2026, 14:44", "and the time");
+  assert.equal(byKareem.get("venue-nile")?.[0]?.decidedByName, "Kareem Bahaa", "🔴 a place that stays in use carries the name of whoever approved it");
+  assert.equal(byKareem.get("venue-nile")?.[0]?.decidedAtText, "19 Oct 2026, 14:43", "and the time");
+  assert.equal(byKareem.get("venue-delta")?.[0]?.decidedByName, "Kareem Bahaa", "🔴 a customer sent back carries the name of whoever refused it");
+  assert.equal(byKareem.get("venue-delta")?.[0]?.decidedAtText, "19 Oct 2026, 14:44", "and the time");
 
   const reviewsSource = placeCheckSplitSource("validation-reviews", read);
   // Since 2026-11-08 the in-use read's review rows come from phoenix_crm_validated_place_facts in one call.

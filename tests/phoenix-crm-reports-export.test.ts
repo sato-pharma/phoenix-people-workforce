@@ -158,7 +158,7 @@ function locationsView() {
 
 function pack(patch: Partial<ReportsPackInput> = {}): ReportsPackInput {
   return {
-    viewerName: "Omar Gawish",
+    viewerName: "Omayma Gaweesh",
     periodText: "2026-09-01 to 2026-09-25",
     scopeText: "3 territories in scope",
     includeTest: false,
@@ -258,7 +258,7 @@ function dailyPlanView(patch: Partial<NonNullable<ReportsPackInput["dailyPlan"]>
     visitDay: "2026-09-30",
     lastPlannableDay: "2026-11-05",
     includeTest: false,
-    territory: { seatId: "SEAT-1", name: "Menoufia 2 · Anti Infective", lineName: "Anti Infective", repName: "Aya Ibrahim" },
+    territory: { seatId: "SEAT-1", name: "Menoufia 2 · Anti Infective", lineName: "Anti Infective", repName: "Amir Ismaiel" },
     days: [
       { ...day, date: "2026-09-28", am: [{ ...customer, customerId: "C-2", name: "El Shifa Hospital", phone: null, status: "not_visited" as const, visitedMinute: null }], pm: [customer] },
       { ...day, date: "2026-09-29", state: "none" as const, startsText: null, am: [], pm: [] },

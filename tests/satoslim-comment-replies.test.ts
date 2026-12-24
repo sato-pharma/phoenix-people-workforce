@@ -683,7 +683,7 @@ async function testStore(): Promise<void> {
   assert.throws(() => commentSettingsWrite(on, { replyBody: "علاج {link}" }, NOW), /Take out/);
 
   const one = comment("بكام؟ 01012345678");
-  const tables: StandIn["tables"] = { satoslim_comment_replies: [], satoslim_comment_settings: [{ enabled: true, enabled_at: minutesAgo(600), id: 1, pending_alert: null }], employees: [{ full_name: "Hossam Reda", hr_id: "A-9", nickname: null }], satoslim_online_orders: [] };
+  const tables: StandIn["tables"] = { satoslim_comment_replies: [], satoslim_comment_settings: [{ enabled: true, enabled_at: minutesAgo(600), id: 1, pending_alert: null }], employees: [{ full_name: "Hamed Rowaida", hr_id: "A-9", nickname: null }], satoslim_online_orders: [] };
   const replies = () => tables.satoslim_comment_replies ?? [];
   const run = { alert: null, allRight: true, at, connection: "ok" as const, detail: null, nextSendAt: null, read: { comments: 7, posts: 3 }, switchOff: false };
   // The unique index on (platform, comment_id), which the stand-in does not know by itself.
@@ -768,7 +768,7 @@ async function testStore(): Promise<void> {
     assert.equal(await markCommentAnswered("mother", true, "B-10", NOW), true, "a second press is no error");
     assert.deepEqual([await lists(), replies().find((entry) => entry.id === "mother")?.answered_by_hr_id], [[["month team"], 1, ["mother"]], "A-9"], "and the first person's name stays");
     const named = (await loadCommentTeam(NOW)).answered[0];
-    assert.deepEqual([named?.answeredBy, named?.answeredAt], ["Hossam Reda", at], "the page says who answered, by name");
+    assert.deepEqual([named?.answeredBy, named?.answeredAt], ["Hamed Rowaida", at], "the page says who answered, by name");
     assert.equal(await markCommentAnswered("mother", false, "A-9", NOW), true);
     assert.deepEqual(await lists(), [["mother", "month team"], 2, []], "and it can be taken back");
     assert.deepEqual([await markCommentAnswered("own", true, "A-9", NOW), await markCommentAnswered("nobody", true, "A-9", NOW)], [false, false], "only a comment on the team's list can be answered");
@@ -805,7 +805,7 @@ async function testBell(): Promise<void> {
 
   // The real notice: in the bell of the one person named, and nowhere else.
   const outside: string[] = [];
-  const tables: StandIn["tables"] = { employees: [{ full_name: "Hossam Reda", hr_id: "A-9", status: "active" }], notification_deliveries: [], notification_events: [], satoslim_comment_replies: [{ acted_at: minutesAgo(3), answered_at: null, comment_text: "انا عندي السكر ينفع", id: "bell-1", status: "team", told_at: null }] };
+  const tables: StandIn["tables"] = { employees: [{ full_name: "Hamed Rowaida", hr_id: "A-9", status: "active" }], notification_deliveries: [], notification_events: [], satoslim_comment_replies: [{ acted_at: minutesAgo(3), answered_at: null, comment_text: "انا عندي السكر ينفع", id: "bell-1", status: "team", told_at: null }] };
   await withPostgrestStandIn({ outbound: (seen) => (outside.push(seen.target), null), tables }, async () => {
     assert.equal(await ringTeamBell(NOW), true);
     assert.equal(await ringTeamBell(new Date(NOW.getTime() + 5 * 60_000)), false, "five minutes later there is nothing new to say");

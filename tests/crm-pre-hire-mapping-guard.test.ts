@@ -41,9 +41,9 @@ import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directo
  * the only evidence there is.
  */
 export function runCrmPreHireMappingGuardTests() {
-  const label = normalizeCrmName("Soad.Atef ( Cairo East 1 / A )");
+  const label = normalizeCrmName("Salaheldeen.Abdelfattah ( Cairo East 1 / A )");
 
-  const row = (visitDate: string, rowLabel: string | null = "Soad.Atef ( Cairo East 1 / A )"): MappingCandidateRow => ({
+  const row = (visitDate: string, rowLabel: string | null = "Salaheldeen.Abdelfattah ( Cairo East 1 / A )"): MappingCandidateRow => ({
     label: rowLabel,
     visitDate,
   });
@@ -103,7 +103,7 @@ export function runCrmPreHireMappingGuardTests() {
   // (`!recordLabel` passes), even though stampUnmappedVisitRows skips it. The refusal has to cover
   // every row the mapping would EVENTUALLY credit, not only the ones stamped the moment it saves.
   assert.equal(
-    findPreHireMappingConflict([row("2026-01-01", "Tayseer.Khaled ( Cairo East 1 / E )")], {
+    findPreHireMappingConflict([row("2026-01-01", "Taha.Kareem ( Cairo East 1 / E )")], {
       decisionLabel: label,
       hireDate: "2026-06-20",
     }),
@@ -123,7 +123,7 @@ export function runCrmPreHireMappingGuardTests() {
 
   // A decision recorded without a label applies to the WHOLE slot, so everything on it counts.
   const blanket = findPreHireMappingConflict(
-    [row("2026-01-01", "Tayseer.Khaled ( Cairo East 1 / E )"), row("2026-02-01", null), row("2026-03-01")],
+    [row("2026-01-01", "Taha.Kareem ( Cairo East 1 / E )"), row("2026-02-01", null), row("2026-03-01")],
     { decisionLabel: null, hireDate: "2026-06-20" },
   );
   assert.ok(blanket, "a label-less decision claims the whole slot, so any pre-hire row refuses it");
@@ -135,7 +135,7 @@ export function runCrmPreHireMappingGuardTests() {
   // sides go through normalizeCrmName. A raw string compare would read this row as someone else's
   // and wave the mapping through.
   assert.ok(
-    findPreHireMappingConflict([row("2026-01-01", "Soad.Atef  ( Cairo East 1 / A )")], {
+    findPreHireMappingConflict([row("2026-01-01", "Salaheldeen.Abdelfattah  ( Cairo East 1 / A )")], {
       decisionLabel: label,
       hireDate: "2026-06-20",
     }),
@@ -167,10 +167,10 @@ export function runCrmPreHireMappingGuardTests() {
   // reads as a bug in the tool rather than a real finding about the data.
   const message = preHireMappingNotice({
     conflict: { count: 1136, earliest: "2026-01-01", latest: "2026-06-01" },
-    employeeName: "Soad Atef",
+    employeeName: "Salaheldeen Abdelfattah",
     hireDate: "2026-06-20",
   });
-  assert.ok(message.includes("Soad Atef"), "names the employee, never a bare HR ID");
+  assert.ok(message.includes("Salaheldeen Abdelfattah"), "names the employee, never a bare HR ID");
   assert.ok(message.includes("2026-06-20"), "states the hire date being applied");
   assert.ok(message.includes("1136 visits"), "states how many visits were left unassigned");
   assert.ok(message.includes("left unassigned"), "says the mapping SAVED and those visits stayed unassigned — it no longer refuses");
@@ -183,7 +183,7 @@ export function runCrmPreHireMappingGuardTests() {
     /1 visit(?!s)/.test(
       preHireMappingNotice({
         conflict: { count: 1, earliest: "2026-01-01", latest: "2026-01-01" },
-        employeeName: "Gannatallah Amer",
+        employeeName: "Gadelkareem Amgad",
         hireDate: "2026-08-01",
       }),
     ),
@@ -192,7 +192,7 @@ export function runCrmPreHireMappingGuardTests() {
   assert.ok(
     preHireMappingNotice({
       conflict: { count: 1, earliest: "2026-01-01", latest: "2026-01-01" },
-      employeeName: "Gannatallah Amer",
+      employeeName: "Gadelkareem Amgad",
       hireDate: "2026-08-01",
     }).includes("dated 2026-01-01"),
     "one date is stated once, not as a range from itself",
@@ -221,8 +221,8 @@ export function runCrmPreHireMappingGuardTests() {
   // three people held it in turn. Mapping it to the FIRST holder passes the pre-hire guard above —
   // nothing predates her hire — and the old stamp then filed the SECOND holder's August calls under
   // her, seven weeks after she left. Only her own employment may be stamped.
-  const tantaLabel = "Ahmed.Farag ( Tanta / A )";
-  const nada = {
+  const tantaLabel = "Abdelnaser.Fadel ( Tanta / A )";
+  const naeem = {
     crmId: null,
     crmUsername: null,
     hireDate: "2025-12-14",
@@ -234,10 +234,10 @@ export function runCrmPreHireMappingGuardTests() {
     { id: "last-day", label: tantaLabel, visitDate: "2026-06-28" },
     { id: "aug-other-rep", label: tantaLabel, visitDate: "2026-08-03" },
     { id: "sep-current-holder", label: tantaLabel, visitDate: "2026-09-06" },
-    { id: "someone-else", label: "Tayseer.Khaled ( Cairo East 1 / E )", visitDate: "2026-02-01" },
+    { id: "someone-else", label: "Taha.Kareem ( Cairo East 1 / E )", visitDate: "2026-02-01" },
   ];
   assert.deepEqual(
-    selectStampableVisitRowIds(slot1399, { decisionLabel: normalizeCrmName(tantaLabel), employee: nada }),
+    selectStampableVisitRowIds(slot1399, { decisionLabel: normalizeCrmName(tantaLabel), employee: naeem }),
     ["jan", "last-day"],
     "mapping a handed-over account to its first holder stamps ONLY her own tenure — never the rows " +
       "the next two holders logged after she left, and never another label",
@@ -247,7 +247,7 @@ export function runCrmPreHireMappingGuardTests() {
   assert.deepEqual(
     selectStampableVisitRowIds([{ id: "early", label: tantaLabel, visitDate: "2025-12-13" }], {
       decisionLabel: null,
-      employee: nada,
+      employee: naeem,
     }),
     [],
     "a row dated before the hire date is never stamped",
@@ -255,14 +255,14 @@ export function runCrmPreHireMappingGuardTests() {
 
   // Her OWN trailing work, logged after the last working day under her own label, is still hers —
   // the same exception the sync's resolver makes.
-  const nadaWithLabel = { ...nada, crmUsername: "Nada.Elsharkawy ( Tanta / A )" } as EmployeeDirectoryRow;
+  const naeemWithLabel = { ...naeem, crmUsername: "Naeem.Elshahat ( Tanta / A )" } as EmployeeDirectoryRow;
   assert.deepEqual(
     selectStampableVisitRowIds(
       [
-        { id: "own-late", label: "Nada.Elsharkawy  ( Tanta / A )", visitDate: "2026-06-30" },
+        { id: "own-late", label: "Naeem.Elshahat  ( Tanta / A )", visitDate: "2026-06-30" },
         { id: "handed-over", label: tantaLabel, visitDate: "2026-06-30" },
       ],
-      { decisionLabel: null, employee: nadaWithLabel },
+      { decisionLabel: null, employee: naeemWithLabel },
     ),
     ["own-late"],
     "a post-exit row stays hers only while it carries her own label",
@@ -272,7 +272,7 @@ export function runCrmPreHireMappingGuardTests() {
   assert.deepEqual(
     selectStampableVisitRowIds([{ id: "any", label: tantaLabel, visitDate: "2026-09-06" }], {
       decisionLabel: normalizeCrmName(tantaLabel),
-      employee: { ...nada, hireDate: null, lastWorkingDate: null } as EmployeeDirectoryRow,
+      employee: { ...naeem, hireDate: null, lastWorkingDate: null } as EmployeeDirectoryRow,
     }),
     ["any"],
     "an employee with no recorded dates is stamped as before",
@@ -285,8 +285,8 @@ export function runCrmPreHireMappingGuardTests() {
   // owner's ruling: credit him from his hiring date. The 33 earlier rows are not his, so they are
   // settled and must drop off the list instead of keeping the account there forever. The list was
   // otherwise 21 accounts carrying nothing but public-holiday markers, which record no work.
-  const alexLabel = "Ahmed.Nabil ( Alex East / A )";
-  const nabil = {
+  const alexLabel = "Abdelnaser.Nosiba ( Alex East / A )";
+  const nosiba = {
     crmId: null,
     crmUsername: null,
     hireDate: "2026-05-16",
@@ -295,11 +295,11 @@ export function runCrmPreHireMappingGuardTests() {
   } as unknown as EmployeeDirectoryRow;
   const mappedTo = (crmId: number, crmName: string | null) =>
     ({ crmId, crmName, mappedHrId: "AI-0002", status: "mapped" }) as unknown as CrmResolutionRow;
-  const mapped = buildCrmIdentityMaps([nabil], [mappedTo(1537, alexLabel)]);
+  const mapped = buildCrmIdentityMaps([nosiba], [mappedTo(1537, alexLabel)]);
   // The real shape: his employees.crm_id IS 1537, so tier 2 answers after the refused override.
-  const nabilOwnsSlot = { ...nabil, crmId: "1537", crmUsername: alexLabel } as unknown as EmployeeDirectoryRow;
-  const mappedOwnSlot = buildCrmIdentityMaps([nabilOwnsSlot], [mappedTo(1537, alexLabel)]);
-  const unmapped = buildCrmIdentityMaps([nabil], []);
+  const nosibaOwnsSlot = { ...nosiba, crmId: "1537", crmUsername: alexLabel } as unknown as EmployeeDirectoryRow;
+  const mappedOwnSlot = buildCrmIdentityMaps([nosibaOwnsSlot], [mappedTo(1537, alexLabel)]);
+  const unmapped = buildCrmIdentityMaps([nosiba], []);
   const slot = (visitDate: string, visitType: number, label: string | null = alexLabel, crmId: number | null = 1537) => ({
     crmId,
     label,
@@ -325,9 +325,9 @@ export function runCrmPreHireMappingGuardTests() {
     false,
     "a row carrying ANOTHER person's label is not covered by this mapping and stays on the list",
   );
-  assert.equal(isSettledUnmappedRow(slot("2026-04-13", -5, "Batool.Rafiq ( Dakahlia 1 / C )", 1532), unmapped), true, "a public-holiday marker records no work");
-  assert.equal(isSettledUnmappedRow(slot("2026-04-13", -6, "Batool.Rafiq ( Dakahlia 1 / C )", 1532), unmapped), true, "a casual-leave marker records no work");
-  assert.equal(isSettledUnmappedRow(slot("2026-04-13", -8, "Batool.Rafiq ( Dakahlia 1 / C )", 1532), unmapped), false, "a campaign day is work and stays listed");
+  assert.equal(isSettledUnmappedRow(slot("2026-04-13", -5, "Basma.Raafat ( Dakahlia 1 / C )", 1532), unmapped), true, "a public-holiday marker records no work");
+  assert.equal(isSettledUnmappedRow(slot("2026-04-13", -6, "Basma.Raafat ( Dakahlia 1 / C )", 1532), unmapped), true, "a casual-leave marker records no work");
+  assert.equal(isSettledUnmappedRow(slot("2026-04-13", -8, "Basma.Raafat ( Dakahlia 1 / C )", 1532), unmapped), false, "a campaign day is work and stays listed");
   assert.equal(isSettledUnmappedRow(slot("2026-04-13", -5, null, null), unmapped), false, "no account, nothing to settle");
 
   // ── (M) THE OWNER'S RULE: the list is clean except for a REAL unmapped agent ────────────────
@@ -337,8 +337,8 @@ export function runCrmPreHireMappingGuardTests() {
   // with NO mapping: the roster already knows whose label it is, and the date rule already answers
   // the row. Before this, every joiner who inherited an account kept it on the list until somebody
   // mapped it by hand.
-  const nabilOnRoster = { ...nabil, crmUsername: alexLabel } as unknown as EmployeeDirectoryRow;
-  const knownNoMapping = buildCrmIdentityMaps([nabilOnRoster], []);
+  const nosibaOnRoster = { ...nosiba, crmUsername: alexLabel } as unknown as EmployeeDirectoryRow;
+  const knownNoMapping = buildCrmIdentityMaps([nosibaOnRoster], []);
   assert.equal(
     isSettledUnmappedRow(slot("2026-05-07", 0), knownNoMapping),
     true,
@@ -357,7 +357,7 @@ export function runCrmPreHireMappingGuardTests() {
   // calls arrive after she left. The label names nobody, so somebody unknown is doing this work.
   const behiraLeaver = {
     crmId: "1485",
-    crmUsername: "Samia.Elgendy ( Behira 2 / C )",
+    crmUsername: "Salhy.Esraa ( Behira 2 / C )",
     hireDate: "2026-01-05",
     hrId: "B-171",
     lastWorkingDate: "2026-07-11",
@@ -380,19 +380,19 @@ export function runCrmPreHireMappingGuardTests() {
   // The leaver's crm_id answers first and blocks, so mapping the account is what credits the joiner.
   const behiraJoiner = {
     crmId: null,
-    crmUsername: "Soad.Atef ( Behira 2 / C )",
+    crmUsername: "Salaheldeen.Abdelfattah ( Behira 2 / C )",
     hireDate: "2026-07-15",
     hrId: "AI-0003",
     lastWorkingDate: null,
   } as unknown as EmployeeDirectoryRow;
   const handedOver = buildCrmIdentityMaps([behiraLeaver, behiraJoiner], []);
   assert.equal(
-    isSettledUnmappedRow(slot("2026-08-26", 0, "Soad.Atef ( Behira 2 / C )", 1485), handedOver),
+    isSettledUnmappedRow(slot("2026-08-26", 0, "Salaheldeen.Abdelfattah ( Behira 2 / C )", 1485), handedOver),
     false,
     "the joiner's own in-tenure call on the leaver's account is uncredited work by a known person — listed",
   );
   assert.equal(
-    isSettledUnmappedRow(slot("2026-07-13", 0, "Soad.Atef ( Behira 2 / C )", 1485), handedOver),
+    isSettledUnmappedRow(slot("2026-07-13", 0, "Salaheldeen.Abdelfattah ( Behira 2 / C )", 1485), handedOver),
     true,
     "the gap after the leaver left and before the joiner started is nobody's — settled",
   );
@@ -401,11 +401,11 @@ export function runCrmPreHireMappingGuardTests() {
   //
   // Owner, 2026-10-22: "once got data from phoenix crm then phoenix is the source of trust and its data
   // override old crm data". When an account changes hands iReports360 relabels its OLD rows with the new
-  // holder's name — Osama Mohamed Ali's account, hired 1 Oct 2026, prints his name on 825 visits from May
+  // holder's name — AI-0024's account, hired 1 Oct 2026, prints his name on 825 visits from May
   // to August. Phoenix's hiring date is the truth, so the CRM Master prints such a row as the previous
   // holder's, keeping the territory a board reads off the label.
-  assert.equal(isHandedOverLabel(slot("2026-07-13", 0, "Soad.Atef ( Behira 2 / C )", 1485), handedOver), true, "a row before the named person's hire is handed over");
-  assert.equal(isHandedOverLabel(slot("2026-08-26", 0, "Soad.Atef ( Behira 2 / C )", 1485), handedOver), false, "her own in-tenure call keeps her name");
+  assert.equal(isHandedOverLabel(slot("2026-07-13", 0, "Salaheldeen.Abdelfattah ( Behira 2 / C )", 1485), handedOver), true, "a row before the named person's hire is handed over");
+  assert.equal(isHandedOverLabel(slot("2026-08-26", 0, "Salaheldeen.Abdelfattah ( Behira 2 / C )", 1485), handedOver), false, "her own in-tenure call keeps her name");
   assert.equal(isHandedOverLabel(slot("2026-05-07", 0), knownNoMapping), true, "the 33 pre-hire rows on Alex East print as the previous holder's");
   assert.equal(isHandedOverLabel(slot("2026-05-20", 0), knownNoMapping), false, "his own call after his hire keeps his name");
   assert.equal(
@@ -423,7 +423,7 @@ export function runCrmPreHireMappingGuardTests() {
   assert.equal(isHandedOverLabel(slot("2026-05-20", -5), knownNoMapping), false, "an in-tenure holiday marker keeps his name");
 
   assert.equal(PREVIOUS_HOLDER_LABEL, "Previous holder");
-  assert.equal(previousHolderLabel("Soad.Atef ( Behira 2 / C )"), "Previous holder ( Behira 2 / C )", "the territory is kept");
+  assert.equal(previousHolderLabel("Salaheldeen.Abdelfattah ( Behira 2 / C )"), "Previous holder ( Behira 2 / C )", "the territory is kept");
   assert.equal(previousHolderLabel("  Osama.Mohamed ( Giza 3 / P )  "), "Previous holder ( Giza 3 / P )", "surrounding space is ignored");
   assert.equal(previousHolderLabel("Osama.Mohamed"), "Previous holder", "no territory, no brackets");
   assert.equal(previousHolderLabel(null), "Previous holder");

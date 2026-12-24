@@ -67,12 +67,12 @@ import { stripComments } from "./support/comment-strip.ts";
  *   - a bar ending short of 100%;
  *   - the file disagreeing with the screen, or reachable without the board's own door.
  *
- * The week, worked out by hand — Hany Saad, a Regional Sales Manager, Saturday 7 to Thursday 12 November 2026, viewed
+ * The week, worked out by hand — PD-0001, a Regional Sales Manager, Saturday 7 to Thursday 12 November 2026, viewed
  * on Monday 9 (Saturday and Sunday have passed). Three district managers are offered: Delta (1) — Nermeen Adel,
- * Cairo (1) — Mohamed Eleiwa, and Alexandria with nobody on the seat.
+ * Cairo (1) — PD-0012, and Alexandria with nobody on the seat.
  *   - Sat 7 (passed): AM with Nermeen Adel (Dr. Mona Saleh A, Dr. Adel Fawzy B); PM nothing — passed, never open.
  *   - Sun 8: a public holiday — not a field day.
- *   - Mon 9: AM with Ahmed Ali, Delta (Dr. Mona Saleh again, and an own-list customer no longer on the rep's day,
+ *   - Mon 9: AM with Ahmed A-12, Delta (Dr. Mona Saleh again, and an own-list customer no longer on the rep's day,
  *     no grade); PM Admin · Office. The only day planned in full.
  *   - Tue 10: AM with Sara Kamal, Cairo (1); PM open.
  *   - Wed 11: AM single visit, Heliopolis, Cairo (1) (Dr. Hany Fathy C); PM open.
@@ -98,7 +98,7 @@ const customer = (name: string, over: Partial<ManagerBoardSlotCustomer> = {}): M
 const MONA = customer("Dr. Mona Saleh", { grade: "a", speciality: "Paediatrics" });
 const ADEL = customer("Dr. Adel Fawzy", { grade: " B ", speciality: "Paediatrics" });
 const GONE = customer("Dr. Samia Lotfy", { customerId: null, flag: "dropped", flagLabel: "No longer on the rep's day", managerCustomerId: "own-1", own: true });
-const HANY = customer("Dr. Hany Fathy", { grade: "C", speciality: "General Practice" });
+const HAFEZ = customer("Dr. Hafez Fathy", { grade: "C", speciality: "General Practice" });
 
 function slot(half: ManagerHalf, kind: ManagerSlotKind, over: Partial<ManagerBoardSlot> = {}): ManagerBoardSlot {
   return {
@@ -132,7 +132,7 @@ function day(date: string, dateText: string, over: Partial<ManagerBoardDay> = {}
 
 const SCOPES: ManagerBoardScope[] = [
   { dmName: "Nermeen Adel", dmSeatId: "D1", group: null, key: "dm:D1", lineCode: "PED", lineName: "Pedia", name: "Delta (1) — Nermeen Adel", place: "Delta (1)", regionCode: null },
-  { dmName: "Mohamed Eleiwa", dmSeatId: "C1", group: null, key: "dm:C1", lineCode: "PED", lineName: "Pedia", name: "Cairo (1) — Mohamed Eleiwa", place: "Cairo (1)", regionCode: null },
+  { dmName: "Merna Elall", dmSeatId: "C1", group: null, key: "dm:C1", lineCode: "PED", lineName: "Pedia", name: "Cairo (1) — Merna Elall", place: "Cairo (1)", regionCode: null },
   { dmName: null, dmSeatId: "A1", group: null, key: "dm:A1", lineCode: "PED", lineName: "Pedia", name: "Alexandria — no district manager", place: "Alexandria", regionCode: null },
 ];
 
@@ -154,16 +154,16 @@ function sampleView(over: Partial<ManagerPlanBoardView> = {}): ManagerPlanBoardV
     day("2026-11-08", "Sunday 8 November", { editable: false, halves: [], holiday: "Public holiday", passed: true }),
     day("2026-11-09", "Monday 9 November", {
       slots: [
-        slot("AM", "with_rep", { customers: [MONA, GONE], repName: "Ahmed Ali", repSeatId: "R1", scopeKey: "dm:D1", scopeName: "Delta (1) — Nermeen Adel", summary: "With Ahmed Ali · 2 customers" }),
+        slot("AM", "with_rep", { customers: [MONA, GONE], repName: "Ahmed Abdelbaky", repSeatId: "R1", scopeKey: "dm:D1", scopeName: "Delta (1) — Nermeen Adel", summary: "With Ahmed Abdelbaky · 2 customers" }),
         slot("PM", "admin", { activityLabel: "Office", activityType: "office", summary: "Office" }),
       ],
     }),
     day("2026-11-10", "Tuesday 10 November", {
-      slots: [slot("AM", "with_rep", { repName: "Sara Kamal", repSeatId: "R5", scopeKey: "dm:C1", scopeName: "Cairo (1) — Mohamed Eleiwa", summary: "With Sara Kamal · 0 customers" })],
+      slots: [slot("AM", "with_rep", { repName: "Sara Kamal", repSeatId: "R5", scopeKey: "dm:C1", scopeName: "Cairo (1) — Merna Elall", summary: "With Sara Kamal · 0 customers" })],
     }),
     day("2026-11-11", "Wednesday 11 November", {
       slots: [
-        slot("AM", "single_visit", { areaName: "Heliopolis", customers: [HANY], scopeKey: "dm:C1", scopeName: "Cairo (1) — Mohamed Eleiwa", summary: "Single visit · Heliopolis · 1 customer" }),
+        slot("AM", "single_visit", { areaName: "Heliopolis", customers: [HAFEZ], scopeKey: "dm:C1", scopeName: "Cairo (1) — Merna Elall", summary: "Single visit · Heliopolis · 1 customer" }),
         // A slot row with no kind is an emptied half — never a planned one.
         slot("PM", "admin", { kind: null, kindLabel: null, summary: null }),
       ],
@@ -179,7 +179,7 @@ function sampleView(over: Partial<ManagerPlanBoardView> = {}): ManagerPlanBoardV
     days,
     districtManagerPlanUnread: false,
     isTest: false,
-    manager: { hrId: "B-55", name: "Hany Saad", place: "Regional Sales Manager · Pedia" },
+    manager: { hrId: "B-55", name: "Hafez Shehata", place: "Regional Sales Manager · Pedia" },
     managers: null,
     mode: "own",
     plan: {
@@ -187,7 +187,7 @@ function sampleView(over: Partial<ManagerPlanBoardView> = {}): ManagerPlanBoardV
       decisionNote: null,
       dueText: "Thursday 5 November, 23:55",
       editAsk: null,
-      firstApproverName: "Ali Mohamed Ali",
+      firstApproverName: "Abdelbaky Merna Abdelbaky",
       hrAcknowledged: false,
       overdue: true,
       planId: "PLAN-H",
@@ -235,7 +235,7 @@ function daysAndWords() {
   // The day note: the saved summary, unless a half is typed and not saved — then why, when it cannot save.
   assert.equal(managerDayNote(sun, () => null), "Public holiday · no plan");
   assert.equal(managerDayNote(day("2026-11-13", "Friday", { halves: [] }), () => null), "No field day");
-  assert.equal(managerDayNote(mon, () => null), "AM: With Ahmed Ali · 2 customers · PM: Office");
+  assert.equal(managerDayNote(mon, () => null), "AM: With Ahmed Abdelbaky · 2 customers · PM: Office");
   assert.equal(managerDayNote(tue, (half) => (half === "PM" ? { problem: "Choose an activity" } : null)), "AM: With Sara Kamal · 0 customers · PM: Not saved: Choose an activity");
   assert.equal(managerDayNote(tue, (half) => (half === "PM" ? { problem: null } : null)), "AM: With Sara Kamal · 0 customers · PM: Not saved yet");
   assert.equal(managerDayNote(thu, () => null), "AM: Nothing planned");
@@ -266,7 +266,7 @@ function theWeek() {
   assert.deepEqual(
     glance.districts.map((district) => [district.name, district.halves, district.days, district.withDm]),
     [
-      ["Cairo (1) — Mohamed Eleiwa", 2, 2, 0],
+      ["Cairo (1) — Merna Elall", 2, 2, 0],
       ["Delta (1) — Nermeen Adel", 2, 2, 1],
     ],
   );
@@ -275,11 +275,11 @@ function theWeek() {
   assert.equal(managerGlanceDistrictLine({ days: 1, halves: 1, withDm: 0 }), "1 half-day on 1 day");
   // People: the reps and the managers the week goes with.
   assert.deepEqual(glance.reps.map((person) => [person.name, person.halves, person.halfNames]), [
-    ["Ahmed Ali", 1, ["Mon 9 AM"]],
+    ["Ahmed Abdelbaky", 1, ["Mon 9 AM"]],
     ["Sara Kamal", 1, ["Tue 10 AM"]],
   ]);
   assert.deepEqual(glance.managers.map((person) => person.name), ["Nermeen Adel"]);
-  assert.equal(managerGlancePeopleLine(glance.reps), "Ahmed Ali 1 · Sara Kamal 1");
+  assert.equal(managerGlancePeopleLine(glance.reps), "Ahmed Abdelbaky 1 · Sara Kamal 1");
   assert.equal(managerGlancePeopleLine([]), null);
   // The words.
   assert.equal(managerGlancePlannedLine(glance), "5 of 9 half-days planned");
@@ -398,7 +398,7 @@ async function theWorkbook() {
   await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
   assert.deepEqual(workbook.worksheets.map((sheet) => sheet.name), [...MANAGER_WEEK_WORKBOOK_SHEETS]);
   assert.deepEqual([...MANAGER_WEEK_WORKBOOK_SHEETS], ["Cover", "Week", "Half-days", "Customers", "People"], "the Week sheet follows the cover");
-  assert.equal(managerWeekWorkbookFileName(view), "week-plan-hany-saad-2026-11-07.xlsx");
+  assert.equal(managerWeekWorkbookFileName(view), "week-plan-hafez-shehata-2026-11-07.xlsx");
   assert.equal(managerWeekWorkbookFileName({ manager: { hrId: "x", name: "Dr. Ola  O'Reilly", place: "" }, weekStart: WEEK }), "week-plan-dr-ola-oreilly-2026-11-07.xlsx");
   assert.equal(managerWeekWorkbookFileName({ manager: null, weekStart: WEEK }), "week-plan-manager-2026-11-07.xlsx");
   const text = (name: string) => {
@@ -407,7 +407,7 @@ async function theWorkbook() {
     return values;
   };
   const cover = text("Cover");
-  for (const expected of ["Hany Saad · Regional Sales Manager · Pedia", "Draft", "5 of 9 half-days planned", "1 of 5 field days", "Ahmed Ali 1 · Sara Kamal 1", "5 ticks · 4 different customers", "Alexandria — no district manager"]) {
+  for (const expected of ["Hafez Shehata · Regional Sales Manager · Pedia", "Draft", "5 of 9 half-days planned", "1 of 5 field days", "Ahmed Abdelbaky 1 · Sara Kamal 1", "5 ticks · 4 different customers", "Alexandria — no district manager"]) {
     assert.ok(cover.some((value) => value.includes(expected)), `cover: ${expected}`);
   }
   // Half-days: every half of every field day once, the holiday as one line.
@@ -699,7 +699,7 @@ async function theGridWords() {
   assert.deepEqual(rows.map(managerGlanceGridRow), [
     ["Saturday 7 November", "Passed", "With Nermeen Adel · 2 areas", MANAGER_GLANCE_PASSED_WORDS],
     ["Sunday 8 November", "Passed", "Public holiday · no plan", ""],
-    ["Monday 9 November", "Planned", "With Ahmed Ali · 2 customers", "Office"],
+    ["Monday 9 November", "Planned", "With Ahmed Abdelbaky · 2 customers", "Office"],
     ["Tuesday 10 November", "Still open", "With Sara Kamal · 0 customers", MANAGER_GLANCE_OPEN_WORDS],
     ["Wednesday 11 November", "Still open", "Single visit · Heliopolis · 1 customer", MANAGER_GLANCE_OPEN_WORDS],
     ["Thursday 12 November", "Still open", MANAGER_GLANCE_OPEN_WORDS, "No afternoon to plan"],
@@ -743,11 +743,11 @@ function theDistrictManagerDoctors() {
 /**
  * A district manager's own week (owner, 2026-10-16) — no district to choose, so no district list: the glance's third
  * tile is the reps gone with. Worked by hand: Nermeen Adel, the same week, viewed on Monday 9.
- *   - Mon 9: AM with Ahmed Ali (Dr. Mona Saleh, Dr. Adel Fawzy); PM with Ahmed Ali again (Dr. Mona Saleh again).
- *   - Tue 10: AM with Hany Saad, her regional manager — With my manager or product manager (Dr. Hany Fathy); PM a single
+ *   - Mon 9: AM with Ahmed A-12 (Dr. Mona Saleh, Dr. Adel Fawzy); PM with Ahmed A-12 again (Dr. Mona Saleh again).
+ *   - Tue 10: AM with PD-0001, her regional manager — With my manager or product manager (Dr. Hany Fathy); PM a single
  *     visit in Shubra (Dr. Samia Lotfy from Manager's own list).
  *   - Wed 11: AM Admin · Training; PM open.
- * So: 6 halves, 5 planned, 1 open; Ahmed Ali 2 half-days; Hany Saad 1 as a manager; 5 ticks, 4 different customers.
+ * So: 6 halves, 5 planned, 1 open; Ahmed A-12 2 half-days; PD-0001 1 as a manager; 5 ticks, 4 different customers.
  */
 function districtManagerView(): ManagerPlanBoardView {
   const base = sampleView();
@@ -756,13 +756,13 @@ function districtManagerView(): ManagerPlanBoardView {
     days: [
       day("2026-11-09", "Monday 9 November", {
         slots: [
-          slot("AM", "with_rep", { customers: [MONA, ADEL], repName: "Ahmed Ali", repSeatId: "R1", summary: "With Ahmed Ali · 2 customers" }),
-          slot("PM", "with_rep", { customers: [MONA], repName: "Ahmed Ali", repSeatId: "R1", summary: "With Ahmed Ali · 1 customer" }),
+          slot("AM", "with_rep", { customers: [MONA, ADEL], repName: "Ahmed Abdelbaky", repSeatId: "R1", summary: "With Ahmed Abdelbaky · 2 customers" }),
+          slot("PM", "with_rep", { customers: [MONA], repName: "Ahmed Abdelbaky", repSeatId: "R1", summary: "With Ahmed Abdelbaky · 1 customer" }),
         ],
       }),
       day("2026-11-10", "Tuesday 10 November", {
         slots: [
-          slot("AM", "with_senior", { customers: [HANY], seniorHrId: "B-55", seniorName: "Hany Saad", seniorTitle: "Regional manager", summary: "With Hany Saad (Regional manager) · 1 customer" }),
+          slot("AM", "with_senior", { customers: [HAFEZ], seniorHrId: "B-55", seniorName: "Hafez Shehata", seniorTitle: "Regional manager", summary: "With Hafez Shehata (Regional manager) · 1 customer" }),
           slot("PM", "single_visit", { areaName: "Shubra", customers: [{ ...GONE, flag: null, flagLabel: null }], summary: "Single visit · Shubra · 1 customer" }),
         ],
       }),
@@ -790,9 +790,9 @@ async function theDistrictManagersOwnWeek() {
   assert.equal(glance.daysPlanned, 2, "Monday and Tuesday in full");
   assert.deepEqual(glance.districts, [], "a district manager plans one district: no district list");
   assert.deepEqual(glance.districtsNotIn, []);
-  assert.deepEqual(glance.reps.map((person) => [person.name, person.halves, person.halfNames]), [["Ahmed Ali", 2, ["Mon 9 AM", "Mon 9 PM"]]], "one rep on two half-days is one rep");
-  assert.deepEqual(glance.managers.map((person) => [person.name, person.halves]), [["Hany Saad", 1]], "a manager gone with is counted as a manager, never as a rep");
-  assert.equal(managerGlancePeopleLine(glance.reps), "Ahmed Ali 2");
+  assert.deepEqual(glance.reps.map((person) => [person.name, person.halves, person.halfNames]), [["Ahmed Abdelbaky", 2, ["Mon 9 AM", "Mon 9 PM"]]], "one rep on two half-days is one rep");
+  assert.deepEqual(glance.managers.map((person) => [person.name, person.halves]), [["Hafez Shehata", 1]], "a manager gone with is counted as a manager, never as a rep");
+  assert.equal(managerGlancePeopleLine(glance.reps), "Ahmed Abdelbaky 2");
   assert.deepEqual(glance.byKind, { admin: 1, single_visit: 1, with_area: 0, with_dm: 0, with_rep: 2, with_senior: 1 });
   assert.equal(managerGlanceKindsLine(view, glance), "With a rep 2 · With my manager or product manager 1 · Admin 1 · Single visit 1");
   assert.deepEqual(managerGlanceKindBar(view, glance).map((part) => [part.kind, part.share]), [

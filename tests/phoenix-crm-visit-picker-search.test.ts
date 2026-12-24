@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { pickerSearchMatches, plannedTodayMatches } from "../src/lib/phoenix-crm/visit-picker-search.ts";
 
 /**
- * Phoenix CRM — the Add visit picker's search (26 Nov 2026). محمد علي عبدالسلام was on Hagar Abu zeid's
+ * Phoenix CRM — the Add visit picker's search (26 Nov 2026). محمد علي عبدالسلام was on PD-0036's
  * plan for 24 Nov; she looked for him under Out of plan, which never offers today's plan, found nothing and
  * saved him a second time. The search now folds the spelling, and Out of plan shows a typed match from
  * today's plan above the list, opening as the planned visit.

@@ -33,7 +33,7 @@ import { repDevelopmentOwedBlocksTelegramFallback } from "../src/lib/notificatio
 import { findAccessRegistryEntry } from "../src/lib/security/access-registry.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
-// THE FIELD COACHING REPORT, MADE TO BE FILLED IN PROPERLY (owner, 13 Dec 2026 — Salma Labib: the
+// THE FIELD COACHING REPORT, MADE TO BE FILLED IN PROPERLY (owner, 13 Dec 2026 — OF-0006: the
 // report is a coaching tool, never a form filled in to unblock a weekly plan; he picked all four parts):
 //   A  it cannot be shared until it is whole (coachingReportShareProblems)
 //   B  Phoenix CRM suggests the calls, the specialties and the next visit; the lowest scores suggest

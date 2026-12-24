@@ -9,7 +9,7 @@ import {
 
 /**
  * Head Office people are drawn in one box per DEPARTMENT (owner, 2026-12-14: "show departments as
- * boxes on the organogram"), the same day Salma Labib moved from Marketing to a new L&D department.
+ * boxes on the organogram"), the same day OF-0006 moved from Marketing to a new L&D department.
  *
  * Before this the Head Office branch was grouped by MANAGER — "CEO Direct Reports" held the Finance
  * Manager, the HR Manager, the Training Manager and the SFE Manager side by side — so the chart
@@ -32,7 +32,7 @@ function row(overrides: Partial<OrganogramRow> = {}): OrganogramRow {
     lineId: 4,
     lineName: "Head Office",
     managerHrId: "AA",
-    managerName: "Anwar Gaweesh",
+    managerName: "Atta Gehad",
     positionId: null,
     positionTitle: null,
     regionName: null,
@@ -54,9 +54,9 @@ const person = (hrId: string, fullName: string, department: string | null, manag
 
 export function runOrganogramDepartmentBoxesTests() {
   const ceo = row({
-    displayName: "Anwar Gaweesh",
+    displayName: "Atta Gehad",
     employeeDepartmentName: "Executive",
-    fullName: "Anwar Gaweesh",
+    fullName: "Atta Gehad",
     hrId: "AA",
     jobTitle: "CEO",
     lineId: null,
@@ -66,16 +66,16 @@ export function runOrganogramDepartmentBoxesTests() {
   });
   const rows: OrganogramRow[] = [
     ceo,
-    person("B-185", "Ahmed El Maraghy", "Finance", "AA", "Finance and Admin Manager"),
-    person("OF-0002", "Adel El Sayed", "Finance", "AA", "Financial Advisor"),
+    person("B-185", "Abdelnaser El Marina", "Finance", "AA", "Finance and Admin Manager"),
+    person("OF-0002", "Abdelazim El Sadiq", "Finance", "AA", "Financial Advisor"),
     person("A-1", "Mahmoud Ibrahim", "Admins", "B-185", "Admin Assistant"),
-    person("B-10", "Omar Gawish", "Human Resources", "AA", "HR Manager"),
-    person("HR-011", "Yomna Gamal", "Human Resources", "B-10", "Talent Acquisition"),
-    person("OF-0006", "Salma Labib", "L&D", "AA", "Training Manager"),
-    person("A-9", "Hossam AboElftouh", "Marketing", "AA", "Marketing Manager"),
-    person("A-8", "Rasha Sabry", "Marketing", "A-9", "Group Product Manager"),
-    person("AB", "Sahar Khalil", "R&D", "AA", "Toll Manufacturing Manager (TMM)"),
-    person("A-3", "Samaa Mosaad", "QPPV", "AB", "QPPV"),
+    person("B-10", "Omayma Gaweesh", "Human Resources", "AA", "HR Manager"),
+    person("HR-011", "Yathreb Goda", "Human Resources", "B-10", "Talent Acquisition"),
+    person("OF-0006", "Shabaan Lobna", "L&D", "AA", "Training Manager"),
+    person("A-9", "Hamed AboElftouh", "Marketing", "AA", "Marketing Manager"),
+    person("A-8", "Ragab Sheeba", "Marketing", "A-9", "Group Product Manager"),
+    person("AB", "Shawky Khalifa", "R&D", "AA", "Toll Manufacturing Manager (TMM)"),
+    person("A-3", "Snagik Mai", "QPPV", "AB", "QPPV"),
     // An open Head Office seat carries no department of its own: it takes its manager's.
     row({ displayName: "Vacant", fullName: "Vacant", hrId: "HO-VAC-1", jobTitle: "HR Specialist", managerHrId: "B-10", type: "vacancy" }),
     // Neither the person nor anyone below the CEO names a department: the catch-all box.
@@ -111,9 +111,9 @@ export function runOrganogramDepartmentBoxesTests() {
     "the CEO stays in the top box and never inside a department",
   );
 
-  // 2. The case that started it: Salma Labib is in L&D, not Marketing.
-  assert.deepEqual(hrIds("L&D"), ["OF-0006"], "Salma Labib is the L&D box");
-  assert.equal(hrIds("Marketing").includes("OF-0006"), false, "Salma Labib is not in Marketing");
+  // 2. The case that started it: OF-0006 is in L&D, not Marketing.
+  assert.deepEqual(hrIds("L&D"), ["OF-0006"], "Shabaan Lobna is the L&D box");
+  assert.equal(hrIds("Marketing").includes("OF-0006"), false, "Shabaan Lobna is not in Marketing");
 
   // 3. A box keeps the reporting line inside it: the head first, their reports after.
   assert.deepEqual(hrIds("Marketing"), ["A-9", "A-8"], "the Marketing Manager heads his box, the GPM under him");

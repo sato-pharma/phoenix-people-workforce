@@ -16,7 +16,7 @@ import {
 import { resolveEmployeeLifecycleJourney } from "../src/lib/lifecycle-risk/metrics.ts";
 
 /**
- * One person, two HR records (owner, 2026-11-05): Omayma Wael El Habashy resigned as AI-0009 on
+ * One person, two HR records (owner, 2026-11-05): PD-0039 resigned as AI-0009 on
  * 31 Oct 2026 and was re-hired as PD-0039 from 7 Nov. Her new account shows her earlier payslips and
  * vacations, and her leave counts from 17 Aug 2026 — while payroll keeps employees.hire_date.
  */

@@ -6,7 +6,7 @@ import { stripComments } from "./support/comment-strip.ts";
  * The searchable dropdown clipped every option label with an ellipsis.
  *
  * Seen on production on 24 Aug 2026, in the Recruitment module's "Open a requisition" form: the
- * Hiring manager list offered "Ahmed Abdallah · District Sales Mana…", "Amgad Ibrahim Tawfik Farag
+ * Hiring manager list offered "Ahmed Abdallah · District Sales Mana…", "B-118
  * · District …" and "Mahmoud El Husseinin · District Sales …". Three of the six visible rows were
  * cut, and two of them were cut inside the job title — so a person picking a hiring manager was
  * choosing between names the screen would not finish saying.

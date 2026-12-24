@@ -175,11 +175,11 @@ function loginWiringTests() {
 
 function searchMatchTests() {
   const accounts = [
-    { loginId: "admin-HR", hrId: "PHX-1", name: "Omar Gawish" },
-    { loginId: "a-8", hrId: "A-8", name: "Rasha Sabry" },
+    { loginId: "admin-HR", hrId: "PHX-1", name: "Omayma Gaweesh" },
+    { loginId: "a-8", hrId: "A-8", name: "Ragab Sheeba" },
     { loginId: "c-31", hrId: null, name: null },
   ];
-  assert.deepEqual(matchLoginIdsBySearch(accounts, "rasha"), ["a-8"], "a person is found by name, whatever the case");
+  assert.deepEqual(matchLoginIdsBySearch(accounts, "ragab"), ["a-8"], "a person is found by name, whatever the case");
   assert.deepEqual(matchLoginIdsBySearch(accounts, "phx-1"), ["admin-HR"], "a person is found by HR id even when the login differs");
   assert.deepEqual(matchLoginIdsBySearch(accounts, "C-31"), ["c-31"], "an account with no name is still found by its login");
   assert.deepEqual(matchLoginIdsBySearch(accounts, "   "), [], "an empty search matches nobody, so it adds no filter");

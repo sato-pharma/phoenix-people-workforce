@@ -19,7 +19,7 @@ import { cachedReadFile } from "./support/source-corpus.ts";
 // (owner, 2026-10-22: "fix the stale no-activity stamp").
 //
 // THE HOLE. The AM · PM · Pharmacies figures are read from the CRM the moment the departure photo
-// lands — usually before the manager has typed the day's visits. Osama Mohamed El-said's 7 Oct
+// lands — usually before the manager has typed the day's visits. PD-0014-said's 7 Oct
 // Assiut trip was stamped "no activity, 0 / 0" at 19:22 Cairo; his nine visits were saved between
 // 22:26 and 22:33. Nothing read it again: the workload gate already said "complete", and the one
 // repair accepts `pending_workload` alone. 23 undecided claims sat stamped zero when found.

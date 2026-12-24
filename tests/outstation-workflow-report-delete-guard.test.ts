@@ -52,7 +52,7 @@ function row(overrides: Partial<Row>): Row {
 }
 
 // The shape of the 80 production workflow rows: one app trip, approved, not yet paid.
-const appTrip = row({ hr_id: "B-12", specialist: "Dina Hamdy Fadel Mohamed Bdair", trip_id: "OUTSTATION-72" });
+const appTrip = row({ hr_id: "B-12", specialist: "Diaa Hayam Fikry Merna Bassem", trip_id: "OUTSTATION-72" });
 const workflowName = "outstation-request-72.workflow";
 
 function body(source: string, start: string, end: string) {
@@ -169,8 +169,8 @@ export async function runOutstationWorkflowReportDeleteGuardTests() {
   );
 
   // -- The refusal names people, never ids --------------------------------------------------------
-  const one = describeWorkflowExpenseReportRefusal("deleted", ["Dina Hamdy Fadel Mohamed Bdair"]);
-  assert.match(one, /submitted in the Phoenix app by Dina Hamdy Fadel Mohamed Bdair/);
+  const one = describeWorkflowExpenseReportRefusal("deleted", ["Diaa Hayam Fikry Merna Bassem"]);
+  assert.match(one, /submitted in the Phoenix app by Diaa Hayam Fikry Merna Bassem/);
   assert.match(one, /cannot be deleted here: deleting it would take that trip out of payroll/);
   assert.match(one, /Nothing was changed\./);
   assert.match(one, /changed on the Outstation queue/, "it says where an app trip IS changed");
@@ -178,12 +178,12 @@ export async function runOutstationWorkflowReportDeleteGuardTests() {
 
   const many = describeWorkflowExpenseReportRefusal(
     "replaced",
-    ["Dina Hamdy Fadel Mohamed Bdair", "Ahmed Sharaf", " Dina Hamdy Fadel Mohamed Bdair ", ""],
+    ["Diaa Hayam Fikry Merna Bassem", "Ahmed Sharaf", " Diaa Hayam Fikry Merna Bassem ", ""],
     3,
   );
-  assert.match(many, /3 outstation trips submitted in the Phoenix app by Ahmed Sharaf and Dina Hamdy Fadel Mohamed Bdair,/);
+  assert.match(many, /3 outstation trips submitted in the Phoenix app by Ahmed Sharaf and Diaa Hayam Fikry Merna Bassem,/);
   assert.match(many, /cannot be replaced here: replacing it would take those trips out of payroll/);
-  assert.equal(many.split("Dina Hamdy Fadel Mohamed Bdair").length - 1, 1, "each person once");
+  assert.equal(many.split("Diaa Hayam Fikry Merna Bassem").length - 1, 1, "each person once");
 
   const nobody = describeWorkflowExpenseReportRefusal("deleted", []);
   assert.match(nobody, /This is not an upload/, "an empty workflow report still gets a plain sentence");
@@ -192,7 +192,7 @@ export async function runOutstationWorkflowReportDeleteGuardTests() {
     assert.doesNotMatch(message, /…|\.\.\./, "never truncated with an ellipsis");
   }
 
-  const refusal = new WorkflowExpenseReportProtectedError("deleted", ["Dina Hamdy Fadel Mohamed Bdair"]);
+  const refusal = new WorkflowExpenseReportProtectedError("deleted", ["Diaa Hayam Fikry Merna Bassem"]);
   assert.equal(isWorkflowExpenseReportProtected(refusal), true);
   assert.equal(refusal.message, one);
   assert.equal(isWorkflowExpenseReportProtected(new Error("x")), false);

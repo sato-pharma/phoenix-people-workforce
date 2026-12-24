@@ -36,7 +36,7 @@ export function runOutstationPartnerRepNameTests() {
   assert.equal(partnerRepName({ agentHrId: "DM-0007", nameByHrKey: names, role: "agent", vendorLabel: "Karim Fawzy" }), null);
   // 4. No hr id: the vendor label may be the account's LATER holder, so it is never taken here.
   assert.equal(
-    partnerRepName({ agentHrId: null, nameByHrKey: names, role: "partner", vendorLabel: "Osama.Ali ( Qena 1 / A )" }),
+    partnerRepName({ agentHrId: null, nameByHrKey: names, role: "partner", vendorLabel: "Omran.Abdelhady ( Qena 1 / A )" }),
     null,
     "a row with no hr id is never named from the vendor label directly — the hire-date check decides it",
   );

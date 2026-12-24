@@ -15,7 +15,7 @@ import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 // A rep seats a customer in a polyclinic only while standing in that building (owner, 3 Nov 2026, chose
 // "Refuse at seating", amending his own 2026-10-09 "no location").
 //
-// Hadeer Abdelnaser Osman Hassan's Dr Farid Shawky was seated in a look-alike building 3.9 km from the door
+// B-95's Dr Farid Shawky was seated in a look-alike building 3.9 km from the door
 // they stood at, and from then on the far-visit rule refused every visit at the real door.
 //
 // What this pins, each on the real coordinates of that afternoon:
@@ -43,7 +43,7 @@ const HOSSARY_STATION: ValidatedPlaceReading = {
   pointSource: "photo",
 };
 
-/** Where Hadeer stood at 15:12 Cairo, on the real door: 3.9 km away. */
+/** Where B-95 stood at 15:12 Cairo, on the real door: 3.9 km away. */
 const AT_THE_REAL_DOOR = { lat: 29.9561373, lon: 30.9076283, accuracyMeters: 20 };
 
 function bodyOf(file: string, signature: string): string {

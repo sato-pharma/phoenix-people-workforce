@@ -15,8 +15,8 @@ import { stripComments } from "./support/comment-strip.ts";
 
 function vcardTests() {
   const card = buildContactVCard({
-    displayName: "Rana Adel",
-    email: "rana.adel@satopharma.com",
+    displayName: "Rabo Abdelazim",
+    email: "rabo.abdelazim@satopharma.com",
     jobTitle: "Senior Medical Representative",
     mobile: "01280955558",
     placeLabel: "Sales · CNS; Cairo",
@@ -24,8 +24,8 @@ function vcardTests() {
   assert.ok(card.startsWith("BEGIN:VCARD\r\nVERSION:3.0\r\n"), "vCard 3.0, the version every phone imports, with CRLF lines");
   assert.ok(card.endsWith("END:VCARD\r\n"));
   assert.match(card, /\r\nTEL;TYPE=CELL,VOICE:\+201280955558\r\n/, "an Egyptian mobile is stored in its +20 form");
-  assert.match(card, /\r\nEMAIL;TYPE=INTERNET,WORK:rana\.adel@satopharma\.com\r\n/);
-  assert.match(card, /\r\nN;CHARSET=UTF-8:Adel;Rana;;;\r\n/, "the family name is the last word");
+  assert.match(card, /\r\nEMAIL;TYPE=INTERNET,WORK:rabo\.abdelazim@satopharma\.com\r\n/);
+  assert.match(card, /\r\nN;CHARSET=UTF-8:Abdelazim;Rabo;;;\r\n/, "the family name is the last word");
   assert.match(card, /ORG;CHARSET=UTF-8:Sato Pharma;Sales · CNS\\; Cairo/, "a semicolon inside a value is escaped");
   const keys = card.split("\r\n").filter(Boolean).map((line) => line.split(/[;:]/)[0]);
   assert.deepEqual(
@@ -39,20 +39,20 @@ function vcardTests() {
   }
   assert.ok(!/TEL|EMAIL/.test(arabic), "no phone or email line when the card has none");
   assert.equal(vCardPhone(null), null);
-  assert.equal(vCardFileName('Rana / "Adel"'), "Rana Adel.vcf");
+  assert.equal(vCardFileName('Rabo / "Abdelazim"'), "Rabo Abdelazim.vcf");
 }
 
 function teamLeaveTests() {
   assert.equal(teamLeaveFeedPath("abc"), "/api/vacation/team-leave-calendar/ics/abc");
   const ics = renderTeamLeaveFeed(
     [
-      { dayPartLabel: "Full day", endDate: "2026-12-17", id: "a1", name: "Rana Adel", startDate: "2026-12-15" },
+      { dayPartLabel: "Full day", endDate: "2026-12-17", id: "a1", name: "Rabo Abdelazim", startDate: "2026-12-15" },
       { dayPartLabel: "First half", endDate: "2026-12-20", id: "a2", name: "Omar; Ali", startDate: "2026-12-20" },
     ],
     new Date("2026-12-15T08:00:00Z"),
   );
   assert.match(ics, /DTSTART;VALUE=DATE:20261215\r\nDTEND;VALUE=DATE:20261218\r\n/, "an all-day DTEND is the day AFTER the last day off");
-  assert.match(ics, /SUMMARY:Rana Adel: on leave\r\n/);
+  assert.match(ics, /SUMMARY:Rabo Abdelazim: on leave\r\n/);
   assert.match(ics, /SUMMARY:Omar\\; Ali: on leave \(First half\)\r\n/, "a half day says which half; text is escaped");
   assert.equal((ics.match(/TRANSP:TRANSPARENT/g) ?? []).length, 2, "a teammate's leave never blocks the manager's own diary");
   assert.ok(!/annual|sick|casual|emergency|vacation_type/i.test(ics), "the feed never names the leave type");

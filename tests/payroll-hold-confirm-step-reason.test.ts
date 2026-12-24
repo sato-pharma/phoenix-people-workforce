@@ -55,11 +55,11 @@ export function runPayrollHoldConfirmStepReasonTests() {
     () =>
       assertHoldReasonsPresent(
         holdCandidatesFromStepRows([
-          { hrId: "B-144", fullName: "Ahmed Fathy", onHold: true, reason: null },
+          { hrId: "B-144", fullName: "Abdelnaser Farag", onHold: true, reason: null },
           { hrId: "B-90", fullName: "Nour Hassan", onHold: false, reason: null },
         ]),
       ),
-    /Validation:.*B-144 \(Ahmed Fathy\)/,
+    /Validation:.*B-144 \(Abdelnaser Farag\)/,
     "confirming a hold step with a reasonless hold is refused, naming who needs one",
   );
 
@@ -67,7 +67,7 @@ export function runPayrollHoldConfirmStepReasonTests() {
     () =>
       assertHoldReasonsPresent(
         holdCandidatesFromStepRows([
-          { hrId: "B-144", fullName: "Ahmed Fathy", onHold: true, reason: "Settled in cash, owner ruling 2026-08-28" },
+          { hrId: "B-144", fullName: "Abdelnaser Farag", onHold: true, reason: "Settled in cash, owner ruling 2026-08-28" },
           { hrId: "B-90", fullName: "Nour Hassan", onHold: false, reason: null },
         ]),
       ),

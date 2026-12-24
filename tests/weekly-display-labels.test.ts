@@ -21,9 +21,9 @@ export function runWeeklyDisplayLabelsTests() {
   assert.equal(weeklyRegionLabel("Upper Egypt 2"), "Upper Egypt 2");
   assert.equal(weeklyRegionLabel(null), "");
 
-  // People: Sahar El Gallad's card read in capitals; an Arabic or mixed-case name is untouched.
-  assert.equal(weeklyPersonLabel("SAHAR EL GALLAD"), "Sahar El Gallad");
-  assert.equal(weeklyPersonLabel("Sahar El Gallad"), "Sahar El Gallad");
+  // People: PD-0028's card read in capitals; an Arabic or mixed-case name is untouched.
+  assert.equal(weeklyPersonLabel("SHAWKY EL GAWISH"), "Shawky El Gawish");
+  assert.equal(weeklyPersonLabel("Shawky El Gawish"), "Shawky El Gawish");
   assert.equal(weeklyPersonLabel("سحر الجلاد"), "سحر الجلاد");
   assert.equal(weeklyPersonLabel(undefined), "");
 

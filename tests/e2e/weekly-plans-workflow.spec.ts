@@ -4,10 +4,10 @@ import { test, expect, type Page } from "@playwright/test";
  * Full E2E workflow for the Weekly Plans module.
  *
  * Actors (real prod HR IDs, set via /api/dev-auth):
- *   A-8  Rasha Sabry            – Group Product Manager (the employee submitting)
- *   A-9  Hossam Mohamed Reda    – Marketing Manager     (A-8's direct manager)
- *   AA   Dr Anwar Gaweesh       – CEO                   (does the ceo_approve step)
- *   B-10 Omar Anwar Gawish      – Super Admin / HR      (acknowledges)
+ *   A-8  A-8            – Group Product Manager (the employee submitting)
+ *   A-9  A-9    – Marketing Manager     (A-8's direct manager)
+ *   AA   the CEO       – CEO                   (does the ceo_approve step)
+ *   B-10 the owner      – Super Admin / HR      (acknowledges)
  *
  * Workflow:
  *   submit → manager_return (with comment) → resubmit → manager_approve

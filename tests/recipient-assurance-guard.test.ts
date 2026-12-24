@@ -17,7 +17,7 @@ import { decideRecipientAssurance } from "../src/lib/email/recipient-assurance.t
  * this is real behavioural coverage — the function is executed against real inputs.
  */
 const DIRECTORY = [
-  { email: "omar.anwar@satopharma.com", hrId: "B-10" },
+  { email: "omayma.atta@satopharma.com", hrId: "B-10" },
   { email: "taha.mohamed@satopharma.com", hrId: "B-94" },
   { email: "ali.mohamed@satopharma.com", hrId: "A-12" },
 ];
@@ -54,7 +54,7 @@ export function runRecipientAssuranceGuardTests() {
 
   // ── Correctly addressed mail passes untouched ──────────────────────────────────────────────
   const healthy = decideRecipientAssurance(
-    { intendedHrId: "B-10", systemInboxes: INBOXES, to: ["omar.anwar@satopharma.com"] },
+    { intendedHrId: "B-10", systemInboxes: INBOXES, to: ["omayma.atta@satopharma.com"] },
     DIRECTORY,
   );
   assert.equal(healthy.outcome, "pass", "a correctly addressed email is not touched");
@@ -91,7 +91,7 @@ export function runRecipientAssuranceGuardTests() {
   assert.equal(candidate.outcome, "pass", "an address the caller declared external is allowed through");
 
   // ── A mailbox a person pressed for (New Hire Accounts, 3 Nov 2026) ─────────────────────────
-  // Hagar Abu zeid has no Sato mailbox, so her private email was refused at every try.
+  // PD-0036 has no Sato mailbox, so her private email was refused at every try.
   const noSatoMailbox = decideRecipientAssurance(
     { chosenMailbox: "new.hire@gmail.com", declaredExternal: ["new.hire@gmail.com"], intendedHrId: "PD-1", systemInboxes: INBOXES, to: ["New.Hire@gmail.com"] },
     DIRECTORY,
@@ -127,20 +127,20 @@ export function runRecipientAssuranceGuardTests() {
   // ── CC and BCC are policed too ─────────────────────────────────────────────────────────────
   // A wrong CC leaks a payslip just as effectively as a wrong To.
   const leakyCc = decideRecipientAssurance(
-    { cc: ["stranger@elsewhere.com"], systemInboxes: INBOXES, to: ["omar.anwar@satopharma.com"] },
+    { cc: ["stranger@elsewhere.com"], systemInboxes: INBOXES, to: ["omayma.atta@satopharma.com"] },
     DIRECTORY,
   );
   assert.equal(leakyCc.outcome, "block", "an unknown CC address must block — a wrong CC leaks as badly as a wrong To");
 
   const leakyBcc = decideRecipientAssurance(
-    { bcc: ["stranger@elsewhere.com"], systemInboxes: INBOXES, to: ["omar.anwar@satopharma.com"] },
+    { bcc: ["stranger@elsewhere.com"], systemInboxes: INBOXES, to: ["omayma.atta@satopharma.com"] },
     DIRECTORY,
   );
   assert.equal(leakyBcc.outcome, "block", "an unknown BCC address must block");
 
   // ── Normalisation: case and whitespace must not defeat the directory match ─────────────────
   const messy = decideRecipientAssurance(
-    { intendedHrId: " b-10 ", systemInboxes: INBOXES, to: ["  Omar.Anwar@SatoPharma.com  "] },
+    { intendedHrId: " b-10 ", systemInboxes: INBOXES, to: ["  Omayma.Atta@SatoPharma.com  "] },
     DIRECTORY,
   );
   assert.equal(messy.outcome, "pass", "HR_ID and address matching is case- and whitespace-insensitive");

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 /**
  * Guards unconfirmPart1 (owner request 2026-07-26): after manually correcting
- * an employee's base salary post-confirm (Ahmed Nagy case), HR needs to reopen
+ * an employee's base salary post-confirm (PD-0006 case), HR needs to reopen
  * a Part-1-confirmed run so the First Part recomputes from the corrected data
  * on the next confirm. unconfirmPart1 is not pure (Supabase reads/writes), so
  * this is a source-scan test — pinning the phase guard, the "clear every

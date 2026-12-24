@@ -10,9 +10,9 @@ import { factsForWindow, type RankRawData } from "../src/lib/rep-ranks/rank-fact
  * A handover seat has TWO occupants, and the org index keeps both (2026-10-26).
  *
  * `au_v_org_tree` returns one row per occupant. `buildOrgIndex` used to `byId.set(seatId, …)` and so kept
- * only the LAST row: on SEAT-PED-REP-GZ4 (Pedia · Haram - Faisal) Hana Abdelaziz (serving notice, last day
- * 2026-10-31, 148 countable visits 10–25 Oct) vanished behind Aya Mamdouh (hired 2026-10-24). Aya showed
- * "no field work" on the Ranks board and Hana had no row for October.
+ * only the LAST row: on SEAT-PED-REP-GZ4 (Pedia · Haram - Faisal) B-110 (serving notice, last day
+ * 2026-10-31, 148 countable visits 10–25 Oct) vanished behind PD-0029 (hired 2026-10-24). PD-0029 showed
+ * "no field work" on the Ranks board and B-110 had no row for October.
  *
  * `territories` stays ONE entry per seat (plans, parents, managers read the seat); `territoryHolders` is
  * one per seat × person, and is what anything that counts or scores PEOPLE reads.
@@ -47,7 +47,7 @@ const DM: OrgSeat = {
   lineName: "Pedia",
   seatLabel: "Pedia Giza district",
 };
-const HANA: OrgSeat = {
+const HANAFI: OrgSeat = {
   ...DM,
   seatId: "SEAT-PED-REP-GZ4",
   parentSeatId: "SEAT-PED-DM-GZ",
@@ -57,17 +57,17 @@ const HANA: OrgSeat = {
   areaName: "Haram - Faisal",
   seatLabel: "Haram - Faisal",
 };
-const AYA: OrgSeat = { ...HANA, occupantHrId: "PD-0029" };
+const AMIR: OrgSeat = { ...HANAFI, occupantHrId: "PD-0029" };
 /** A seat with one occupant, beside the shared one. */
-const SOLO: OrgSeat = { ...HANA, seatId: "SEAT-PED-REP-GZ5", path: ["SEAT-ROOT-CEO", "SEAT-PED-DM-GZ", "SEAT-PED-REP-GZ5"], occupantHrId: "PD-0030" };
+const SOLO: OrgSeat = { ...HANAFI, seatId: "SEAT-PED-REP-GZ5", path: ["SEAT-ROOT-CEO", "SEAT-PED-DM-GZ", "SEAT-PED-REP-GZ5"], occupantHrId: "PD-0030" };
 
-const HANA_KEY = "b110";
+const HANAFI_KEY = "b110";
 const AYA_KEY = "pd0029";
 
 function rankData(sharedSeatIds: readonly string[] | undefined): RankRawData {
   const visit = (repKey: string, day: string, customerId: string) => ({
     repKey,
-    seatId: HANA.seatId,
+    seatId: HANAFI.seatId,
     customerId,
     listType: "PM" as const,
     day,
@@ -80,17 +80,17 @@ function rankData(sharedSeatIds: readonly string[] | undefined): RankRawData {
     lineName: "Pedia",
     areaName: "Haram - Faisal",
     regionName: null,
-    seatIds: [HANA.seatId],
+    seatIds: [HANAFI.seatId],
     ...(sharedSeatIds ? { sharedSeatIds } : {}),
     startDay: "2026-10-03",
   });
   return {
-    roster: [rep(HANA_KEY, "Hana Abdelaziz"), rep(AYA_KEY, "Aya Mamdouh")],
-    // Hana made all three October calls; Aya, hired on the 24th, has made none.
-    visits: [visit(HANA_KEY, "2026-10-04", "d1"), visit(HANA_KEY, "2026-10-05", "d2"), visit(HANA_KEY, "2026-10-06", "d3")],
+    roster: [rep(HANAFI_KEY, "Hanafi Atef"), rep(AYA_KEY, "Amir Magdy")],
+    // B-110 made all three October calls; PD-0029, hired on the 24th, has made none.
+    visits: [visit(HANAFI_KEY, "2026-10-04", "d1"), visit(HANAFI_KEY, "2026-10-05", "d2"), visit(HANAFI_KEY, "2026-10-06", "d3")],
     saves: [],
     placeCases: [],
-    customers: ["d1", "d2", "d3", "d4"].map((id) => ({ id, seatId: HANA.seatId, listType: "PM" as const, grade: "A", active: true, statusChangedDay: null })),
+    customers: ["d1", "d2", "d3", "d4"].map((id) => ({ id, seatId: HANAFI.seatId, listType: "PM" as const, grade: "A", active: true, statusChangedDay: null })),
     planDays: [],
     starts: new Map(),
     leave: new Set<string>(),
@@ -103,45 +103,45 @@ function rankData(sharedSeatIds: readonly string[] | undefined): RankRawData {
 export function runPhoenixCrmSeatHandoverOccupantsTests(): void {
   // ── 1. The org index keeps both occupants of a seat ─────────────────────────────────────────────
   {
-    const org = buildOrgIndex([ROOT_SEAT, DM, HANA, AYA, SOLO]);
-    const seat = org.seats.get(HANA.seatId);
+    const org = buildOrgIndex([ROOT_SEAT, DM, HANAFI, AMIR, SOLO]);
+    const seat = org.seats.get(HANAFI.seatId);
     assert.deepEqual(seat?.occupants, ["B-110", "PD-0029"], "the seat carries every person who sits on it");
     assert.deepEqual(seatOccupants(seat as OrgSeat), ["B-110", "PD-0029"]);
-    assert.equal(org.territories.filter((territory) => territory.seatId === HANA.seatId).length, 1, "territories stay one entry per SEAT");
+    assert.equal(org.territories.filter((territory) => territory.seatId === HANAFI.seatId).length, 1, "territories stay one entry per SEAT");
     assert.equal(org.territories.length, 2, "two seats, not three people");
     assert.deepEqual(
       org.territoryHolders.map((holder) => `${holder.seatId}|${holder.occupantHrId}`),
       ["SEAT-PED-REP-GZ4|B-110", "SEAT-PED-REP-GZ4|PD-0029", "SEAT-PED-REP-GZ5|PD-0030"],
       "territoryHolders is one per seat × person, in a stable order",
     );
-    assert.deepEqual(org.seatsByOccupant.get("B-110")?.map((held) => held.seatId), [HANA.seatId], "the resigned rep still holds her seat");
-    assert.deepEqual(org.seatsByOccupant.get("PD-0029")?.map((held) => held.seatId), [HANA.seatId], "and so does the new hire, once");
+    assert.deepEqual(org.seatsByOccupant.get("B-110")?.map((held) => held.seatId), [HANAFI.seatId], "the resigned rep still holds her seat");
+    assert.deepEqual(org.seatsByOccupant.get("PD-0029")?.map((held) => held.seatId), [HANAFI.seatId], "and so does the new hire, once");
     assert.deepEqual(seatPeople(seat as OrgSeat).map((person) => person.occupantHrId), ["B-110", "PD-0029"], "seatPeople splits a shared seat into its people");
     assert.deepEqual(seatPeople(org.seats.get(SOLO.seatId) as OrgSeat).length, 1, "a seat with one occupant is left alone");
 
     // The same person twice on a seat (a repeated row) is still one person.
-    const repeated = buildOrgIndex([ROOT_SEAT, DM, HANA, HANA]);
-    assert.deepEqual(repeated.seats.get(HANA.seatId)?.occupants, ["B-110"]);
+    const repeated = buildOrgIndex([ROOT_SEAT, DM, HANAFI, HANAFI]);
+    assert.deepEqual(repeated.seats.get(HANAFI.seatId)?.occupants, ["B-110"]);
     assert.equal(repeated.territoryHolders.length, 1);
 
     // A vacant seat has no occupants and no holder.
-    const vacant = buildOrgIndex([ROOT_SEAT, DM, { ...HANA, occupantHrId: null }]);
-    assert.deepEqual(seatOccupants(vacant.seats.get(HANA.seatId) as OrgSeat), []);
+    const vacant = buildOrgIndex([ROOT_SEAT, DM, { ...HANAFI, occupantHrId: null }]);
+    assert.deepEqual(seatOccupants(vacant.seats.get(HANAFI.seatId) as OrgSeat), []);
     assert.equal(vacant.territoryHolders.length, 0);
   }
 
   // ── 2. A manager who sits on the shared seat is not his own reviewer, whichever row came last ────
   {
-    const org = buildOrgIndex([ROOT_SEAT, DM, { ...HANA, occupantHrId: "B-60" }, AYA]);
+    const org = buildOrgIndex([ROOT_SEAT, DM, { ...HANAFI, occupantHrId: "B-60" }, AMIR]);
     assert.deepEqual(
-      managerChain(org, HANA.seatId).map((member) => member.hrId),
+      managerChain(org, HANAFI.seatId).map((member) => member.hrId),
       [],
       "the district manager on the shared seat is skipped as a reviewer of it, even when he is not the last row",
     );
     // The contrast: the same district manager, NOT on the seat, is the reviewer.
-    const apart = buildOrgIndex([ROOT_SEAT, DM, HANA, AYA]);
+    const apart = buildOrgIndex([ROOT_SEAT, DM, HANAFI, AMIR]);
     assert.deepEqual(
-      managerChain(apart, HANA.seatId).map((member) => member.hrId),
+      managerChain(apart, HANAFI.seatId).map((member) => member.hrId),
       ["B-60"],
       "a district manager who is not on the seat is still listed as its reviewer",
     );
@@ -149,13 +149,13 @@ export function runPhoenixCrmSeatHandoverOccupantsTests(): void {
 
   // ── 3. Phoenix Ranks gives each occupant their OWN visits ───────────────────────────────────────
   {
-    const shared = factsForWindow(rankData([HANA.seatId]), { from: "2026-10-03", to: "2026-10-09" });
-    const hana = shared.find((facts) => facts.hrIdKey === HANA_KEY);
-    const aya = shared.find((facts) => facts.hrIdKey === AYA_KEY);
-    assert.equal(hana?.pmVisits, 3, "Hana keeps her own three calls");
-    assert.equal(aya?.pmVisits, 0, "Aya is credited none of Hana's");
-    assert.equal(hana?.coverage?.covered, 3, "Hana's coverage is her own three doctors");
-    assert.equal(aya?.coverage?.covered, 0, "Aya covers nobody on Hana's calls");
+    const shared = factsForWindow(rankData([HANAFI.seatId]), { from: "2026-10-03", to: "2026-10-09" });
+    const hanafi = shared.find((facts) => facts.hrIdKey === HANAFI_KEY);
+    const amir = shared.find((facts) => facts.hrIdKey === AYA_KEY);
+    assert.equal(hanafi?.pmVisits, 3, "Hanafi keeps her own three calls");
+    assert.equal(amir?.pmVisits, 0, "Amir is credited none of Hanafi's");
+    assert.equal(hanafi?.coverage?.covered, 3, "Hanafi's coverage is her own three doctors");
+    assert.equal(amir?.coverage?.covered, 0, "Amir covers nobody on Hanafi's calls");
 
     // A seat nobody else sits on reads the seat's visits exactly as before.
     const unshared = factsForWindow(rankData(undefined), { from: "2026-10-03", to: "2026-10-09" });

@@ -25,7 +25,7 @@ function matchedNames(text: string, customers: NamedVisitCustomer[]): string[] {
   return matchNamedVisits(text, customers).matched.map((entry) => entry.customer.name);
 }
 
-// Yara Youssef, 1 Dec 2026 ("Something else"), and the customers of her own territory the lines come near.
+// PD-0043, 1 Dec 2026 ("Something else"), and the customers of her own territory the lines come near.
 const YARA_1_DEC = [
   "Prospection in Dikirnis ",
   "عبدالله المنشاوي ent ",
@@ -68,7 +68,7 @@ function yarasDoctorsAreFoundAndOnlyThem() {
   assert.ok(result.notOnList.includes("Prospection in Dikirnis"), "a heading that names nobody stays nobody");
 }
 
-// Samaa AbdelRahman, a district manager, 21 Nov 2026: a hospital, five doctors, then a line of pharmacies led by ص.
+// AI-0014, a district manager, 21 Nov 2026: a hospital, five doctors, then a line of pharmacies led by ص.
 const SAMAA_21_NOV = [
   "Single day ",
   "",
@@ -108,7 +108,7 @@ function aManagersOwnListComesFirstAndAPharmacyLineNamesOnlyPharmacies() {
   assert.ok(!result.matched.some((entry) => entry.customer.name === "محمد سعيد الجندي"), "أسامة الجندي is not محمد سعيد الجندي");
 }
 
-// Rowaida El Bastawesy, 14 Nov 2026: a speciality typed onto the name and a Latin typo after an Arabic name.
+// PD-0034, 14 Nov 2026: a speciality typed onto the name and a Latin typo after an Arabic name.
 function aSpecialityTypedOntoTheNameIsNotPartOfIt() {
   const text = "Double visit with dr Hassan Area Gharbia 2 (Mahalla) \nتم زياره كل من :\nحازم مسعد Ped\nاحمد راغب Pes\nاكرم خميسPed";
   const list = [customer("حازم مسعد", "Pediatrics"), customer("أحمد راغب", "Pediatrics"), customer("أكرم خميس", "Pediatrics")];
@@ -116,11 +116,11 @@ function aSpecialityTypedOntoTheNameIsNotPartOfIt() {
 }
 
 function aSentenceIsNeverMinedForNames() {
-  // Momen Abdelhady, 26 Nov: a pharmacy's name inside a sentence, never a line of its own.
+  // AI-0001, 26 Nov: a pharmacy's name inside a sentence, never a line of its own.
   const momen = "وكان زووم ميتنج مع التيم وبعدها نزلت لصيدليه امينه عجاج صيدليه شركه الكهرباء لتظبيط سيرفيس وهندله الوضع لطلب اوردؤ الرويا وبالفعل طلبه200 علبه";
   assert.deepEqual(namedVisitPhrases(momen), [], "a sentence is not a list of names");
   assert.deepEqual(matchedNames(momen, [customer("امينه عجاج", null, { isPharmacy: true })]), []);
-  // Zahraa Hamdy, 4 Nov: the manager named in passing.
+  // PD-0031, 4 Nov: the manager named in passing.
   assert.deepEqual(matchedNames("Visits sent on email for Dr Ali approval", [customer("علي")]), []);
   // A one-word doctor is nobody: "dr Hassan" is the district manager on the visit, not a customer.
   assert.deepEqual(matchedNames("Double visit with\nد حسن", [customer("حسن", "Pediatrics")]), [], "one word names no doctor");

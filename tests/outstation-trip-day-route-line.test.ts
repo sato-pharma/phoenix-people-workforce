@@ -10,7 +10,7 @@ import { cachedReadFile } from "./support/source-corpus.ts";
 //
 // THE HOLE. Each day's map pinned the arrival and departure photos, the journey stops and the GPS
 // check-ins, but joined only the check-ins, and was handed `route={null}`. A day whose points were a
-// photo and a stop — Weaam Gweed's 5 Oct train trip from Sohag had no check-in at all — was a dot or
+// photo and a stop — AI-0013's 5 Oct train trip from Sohag had no check-in at all — was a dot or
 // two with no line, though 237 of the 296 trips store their road route from home when priced.
 //
 // WHY THE SHAPE. The order and the route chosen are pure and pinned on behaviour; the wiring that

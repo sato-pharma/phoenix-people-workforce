@@ -95,8 +95,8 @@ function testNameSearch() {
   assert.equal(scorePersonMatch("Ziad", people[0]), 0, "an unrelated name scores nothing");
   assert.equal(scorePersonMatch("   ", people[0]), 0, "a blank query matches nobody");
 
-  // Another Latin spelling of the same Arabic name (owner, 17 Nov 2026: "Ibtissam" for Phoenix's "Ebtissam").
-  const ebtissam = { hrId: "PD-0013", fullName: "Ebtissam Alaa ElDin Anwar", displayName: null, nickname: "Ebtissam Alaa", nameAr: null };
+  // Another Latin spelling of the same Arabic name (owner, 17 Nov 2026: "Ibtissam" for Phoenix's "B-203").
+  const ebtissam = { hrId: "B-203", fullName: "Ebtissam Alaa Fouad Wassim", displayName: null, nickname: "Ebtissam Alaa", nameAr: null };
   assert.equal(scorePersonMatch("Ibtissam", ebtissam), 50, "Ibtissam finds Ebtissam, below every real spelling");
   assert.equal(scorePersonMatch("Ebtesam Alaa", ebtissam), 50, "single letters and e/i swaps fold too");
   assert.equal(scorePersonMatch("Ebtissam", ebtissam), 80, "the real spelling still scores as a real match");
@@ -107,7 +107,7 @@ function testNameSearch() {
   assert.equal(looseLatinWord("youssef"), looseLatinWord("yousef"));
   assert.equal(looseLatinWord("إبتسام"), "", "Arabic is never folded this way");
   assert.equal(pickOnePerson([...people, ebtissam], "Ibtissam").hrId, "B-158", "a real spelling beats a loose one");
-  assert.equal(pickOnePerson([people[1], ebtissam], "Ibtissam").hrId, "PD-0013", "with no real spelling, the loose one is found");
+  assert.equal(pickOnePerson([people[1], ebtissam], "Ibtissam").hrId, "B-203", "with no real spelling, the loose one is found");
   assert.equal(normalizeSearchText("  Ibtissam—Mohamed!! "), "ibtissam mohamed", "punctuation folds to single spaces");
 
   const found = matchPeople(people, "mohamed ibrahim");

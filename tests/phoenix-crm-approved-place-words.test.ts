@@ -72,7 +72,7 @@ export function runPhoenixCrmApprovedPlaceWordsTests(): void {
   assert.ok(!done.includes('text: "Kept"'), "a saved building never reads Kept");
 
   // ── 5 · an approved building draws no Approve again — only "Reject after all" (owner, 30 Nov 2026) ─────
-  // Ghada Mohamed's Naqada General Hospital, approved 29 Nov 16:24 Cairo: the row still drew Approve + Reject.
+  // B-189's Naqada General Hospital, approved 29 Nov 16:24 Cairo: the row still drew Approve + Reject.
   const approvedAt = "29 Nov 2026, 16:24";
   assert.equal(BUILDING_REJECT_AFTER_APPROVAL_LABEL, "Reject after all", "the page's own fourth verb, never a fifth");
   assert.deepEqual(

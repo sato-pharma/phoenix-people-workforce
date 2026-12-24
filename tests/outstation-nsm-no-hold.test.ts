@@ -20,7 +20,7 @@ import type {
  * Owner rule (2026-08-28): "Don't hold the expenses of the national sales manager for any reason.
  * Once submitted, once accepted."
  *
- * He said it after finding Magdy El Senosey's 26 August claim held on `pending_workload` — a gate
+ * He said it after finding AI-0008's 26 August claim held on `pending_workload` — a gate
  * that reads AM/PM visits out of the CRM, which a National Sales Manager never generates, so it
  * could not have cleared on its own at any point in the future.
  *
@@ -139,7 +139,7 @@ export function runOutstationNsmNoHoldTests() {
     }
   }
 
-  // The exact shape that was held in production: request 101, Magdy El Senosey, 2026-08-26,
+  // The exact shape that was held in production: request 101, AI-0008, 2026-08-26,
   // EGP 935.87 — photo-waived so no photo was ever taken, and a workload the CRM cannot supply.
   const productionShape = resolveOutstationGateState({
     employeeRole: "National Sales Manager",

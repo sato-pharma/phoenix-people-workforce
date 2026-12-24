@@ -569,7 +569,7 @@ export function runDirectOrdersApprovalFlowTests() {
   //   The factory price is never used for anything in this module.
   //
   // Pinned with the owner's OWN worked example so the rule is checkable against the sentence he
-  // wrote, not against a paraphrase: Nermeen Salah, Lacto Advanced 1, 240 units, 25% discount,
+  // wrote, not against a paraphrase: B-154, Lacto Advanced 1, 240 units, 25% discount,
   // public price 330 → 59,400 EGP. That order had been recorded as a BONUS deal with 25 bonus
   // units and valued at 240 × 281.688 = 67,605.12 — the bonus/discount conflation captured the
   // wrong deal type, not merely the wrong label.

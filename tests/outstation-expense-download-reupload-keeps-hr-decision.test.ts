@@ -110,7 +110,7 @@ function trip(tripId: string, overrides: TripFixture = {}): TripFixture {
     pmWorkload: 8,
     requestType: "Medical Rep",
     row: 0,
-    specialist: "Dina Fadel",
+    specialist: "Diaa Fikry",
     status: "Approved",
     to: "Damanhour",
     toDate: "2026-09-02",

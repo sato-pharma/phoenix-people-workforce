@@ -139,7 +139,7 @@ import { VISIT_REPORT_FIELDS } from "../src/lib/phoenix-crm/visit-report-fields.
  *
  * His week is the rep's numbered form inverted: each half-day is WITH A REP (ticking that rep's own
  * customers), ADMIN (one of the seven activities) or a SINGLE VISIT (an area of his district). It is
- * approved by his RSM or NSM in the Approvals Hub, Hany Saad's district managers then by Ali Mohamed Ali,
+ * approved by his RSM or NSM in the Approvals Hub, PD-0001's district managers then by A-12,
  * and the Administrator may act in place of either. The rep never sees it.
  *
  * What this file pins:
@@ -197,14 +197,14 @@ const ADM = seat({ seatId: "SEAT-AIF-ADM-UE-1", tier: "ACTING_DM", path: [...NSM
 const UE1 = seat({ seatId: "SEAT-AIF-REP-UE1", tier: "REP", path: [...ADM.path, "SEAT-AIF-REP-UE1"], occupantHrId: "B-1", areaName: "Minia 1" });
 const UE2 = seat({ seatId: "SEAT-AIF-REP-UE2", tier: "REP", path: [...ADM.path, "SEAT-AIF-REP-UE2"], occupantHrId: null, areaName: "Minia 2" });
 const UE9 = seat({ seatId: "SEAT-AIF-REP-UE9", tier: "REP", path: [...ADM.path, "SEAT-AIF-REP-UE9"], occupantHrId: "AI-0012", areaName: "Beni Suef" });
-// Pedia, as production holds it: Hany Saad on the one regional seat, under Ali Mohamed Ali's national
+// Pedia, as production holds it: PD-0001 on the one regional seat, under A-12's national
 // seat. A regional manager's approval goes on to the national sales manager above him, always.
-const ALI = seat({ seatId: "SEAT-PED-NSM", tier: "NSM", path: ["SEAT-CEO", "SEAT-PED-NSM"], occupantHrId: "A-12", lineCode: "pedia", lineName: "Pedia" });
-const HANY = seat({ seatId: "SEAT-PED-RSM", tier: "RSM", path: [...ALI.path, "SEAT-PED-RSM"], occupantHrId: "PD-0001", lineCode: "pedia", lineName: "Pedia" });
-const PDM = seat({ seatId: "SEAT-PED-DM-1", tier: "DM", path: [...HANY.path, "SEAT-PED-DM-1"], occupantHrId: "PD-0040", lineCode: "pedia", lineName: "Pedia", regionName: "Alex" });
+const ABDELBAKY = seat({ seatId: "SEAT-PED-NSM", tier: "NSM", path: ["SEAT-CEO", "SEAT-PED-NSM"], occupantHrId: "A-12", lineCode: "pedia", lineName: "Pedia" });
+const HAFEZ = seat({ seatId: "SEAT-PED-RSM", tier: "RSM", path: [...ABDELBAKY.path, "SEAT-PED-RSM"], occupantHrId: "PD-0001", lineCode: "pedia", lineName: "Pedia" });
+const PDM = seat({ seatId: "SEAT-PED-DM-1", tier: "DM", path: [...HAFEZ.path, "SEAT-PED-DM-1"], occupantHrId: "PD-0040", lineCode: "pedia", lineName: "Pedia", regionName: "Alex" });
 const P11 = seat({ seatId: "SEAT-PED-REP-11", tier: "REP", path: [...PDM.path, "SEAT-PED-REP-11"], occupantHrId: "PD-0041", lineCode: "pedia", lineName: "Pedia", areaName: "Smouha" });
 
-const org = buildOrgIndex([CEO, NSM, DM1, D11, D12, DM2, D21, ADM, UE1, UE2, UE9, ALI, HANY, PDM, P11]);
+const org = buildOrgIndex([CEO, NSM, DM1, D11, D12, DM2, D21, ADM, UE1, UE2, UE9, ABDELBAKY, HAFEZ, PDM, P11]);
 
 /** Friday 16 October 2026: the coming week is the week of Saturday 17 October. */
 const FRIDAY = "2026-10-16";
@@ -243,7 +243,7 @@ const dm = viewerFor("B-12", "District Manager");
 const otherDm = viewerFor("B-76", "District Manager");
 const actingDm = viewerFor("B-1", "District Manager");
 const nsm = viewerFor("B-900", "National Sales Manager", { canCreate: false });
-const hany = viewerFor("PD-0001", "Regional Manager", { canCreate: false });
+const hafez = viewerFor("PD-0001", "Regional Manager", { canCreate: false });
 const ceo = viewerFor("B-2", "CEO", { company: true, canCreate: false, canApprove: false });
 const sfe = viewerFor("B-300", "SFE Manager", { sfe: true, canCreate: false });
 const owner = viewerFor("B-10", "Super Admin", { superAdmin: true });
@@ -309,7 +309,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.deepEqual(managerPlanWeeks(FRIDAY), ["2026-10-17"], "on a Friday only the coming week is offered");
   assert.deepEqual(managerPlanWeeks("2026-10-15"), ["2026-10-10", "2026-10-17"], "on the Thursday the week he is in is still offered, beside the coming one");
   // The week the board opens on (owner, 2026-10-31): the week he is in while it is sent and the coming one
-  // is not started — Saad Salama met an empty coming week on Saturday and could not find his approved one.
+  // is not started — B-119 met an empty coming week on Saturday and could not find his approved one.
   const SATURDAY = "2026-10-31";
   const opens = (statuses: Record<string, ManagerPlanStatus>) => managerPlanOpeningWeek(SATURDAY, (week) => statuses[week] ?? null);
   assert.equal(opens({ "2026-10-31": "approved" }), "2026-10-31", "an approved week he is in, nothing started next: it opens on his week");
@@ -398,8 +398,8 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.equal(plain.first?.hrId, personKey("B-900"), "a district manager's first approver is the manager above his seat");
   assert.equal(plain.secondHrId, null, "and with no regional manager above him he has no second stage");
   const hanys = managerPlanApprovers(org, PDM.seatId);
-  assert.equal(hanys.first?.hrId, personKey("PD-0001"), "Hany Saad approves first for his district managers");
-  assert.equal(personKey(hanys.secondHrId), personKey("A-12"), "then Ali Mohamed Ali");
+  assert.equal(hanys.first?.hrId, personKey("PD-0001"), "Hafez Shehata approves first for his district managers");
+  assert.equal(personKey(hanys.secondHrId), personKey("A-12"), "then Abdelbaky Merna Abdelbaky");
   {
     // The rule is the SEAT, not a named pair: a regional manager on another line, with nobody listed for him.
     const cnsNsm = seat({ seatId: "SEAT-CNS-NSM", tier: "NSM", path: ["SEAT-CEO", "SEAT-CNS-NSM"], occupantHrId: "B-122", lineCode: "cns", lineName: "CNS" });
@@ -454,28 +454,28 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.ok(source("src/components/approvals-hub/manager-plan-request-detail.tsx").includes("canApprove: detail.canApprove,"), "the page passes it to the panel");
 
   // The status names the person it waits on; the Administrator's decision says so.
-  assert.equal(managerPlanStatusLine({ status: "submitted", firstName: "Hany Saad" }), "Waiting for Hany Saad to approve");
-  assert.equal(managerPlanStatusLine({ status: "first_approved", secondName: "Ali Mohamed Ali" }), "Waiting for Ali Mohamed Ali to approve");
-  assert.equal(managerPlanStatusLine({ status: "approved", deciderName: "Hany Saad", byAdministrator: true }), "Approved by the Administrator");
-  assert.equal(managerPlanStatusLine({ status: "returned", managerName: "Mohamed Ali" }), "Waiting for Mohamed Ali to edit and resend");
-  // His own board says "you" (owner walk, 2026-10-28: "Drafted by Rasha Sabry" on Rasha Sabry's own board).
-  assert.equal(managerPlanStatusLine({ status: "draft", managerName: "Rasha Sabry", self: true }), "Drafted by you");
-  assert.equal(managerPlanStatusLine({ status: "returned", managerName: "Rasha Sabry", self: true }), "Waiting for you to edit and resend");
-  assert.equal(managerPlanStatusLine({ status: null, managerName: "Rasha Sabry", self: true }), "Not started — you draft it");
+  assert.equal(managerPlanStatusLine({ status: "submitted", firstName: "Hafez Shehata" }), "Waiting for Hafez Shehata to approve");
+  assert.equal(managerPlanStatusLine({ status: "first_approved", secondName: "Abdelbaky Merna Abdelbaky" }), "Waiting for Abdelbaky Merna Abdelbaky to approve");
+  assert.equal(managerPlanStatusLine({ status: "approved", deciderName: "Hafez Shehata", byAdministrator: true }), "Approved by the Administrator");
+  assert.equal(managerPlanStatusLine({ status: "returned", managerName: "Merna Abdelbaky" }), "Waiting for Merna Abdelbaky to edit and resend");
+  // His own board says "you" (owner walk, 2026-10-28: "Drafted by A-8" on A-8's own board).
+  assert.equal(managerPlanStatusLine({ status: "draft", managerName: "Ragab Sheeba", self: true }), "Drafted by you");
+  assert.equal(managerPlanStatusLine({ status: "returned", managerName: "Ragab Sheeba", self: true }), "Waiting for you to edit and resend");
+  assert.equal(managerPlanStatusLine({ status: null, managerName: "Ragab Sheeba", self: true }), "Not started — you draft it");
   assert.ok(source("src/lib/phoenix-crm/server/manager-plans.ts").includes("self: managerHrId === viewer.hrId,"), "only when the reader is that manager");
   // A week that passed with no plan can no longer be drafted — the rep's weekly plan's own words (the
   // production smoke test, 2026-10-29). A week that passed WITH a plan keeps its own words.
-  assert.equal(managerPlanStatusLine({ status: null, managerName: "Rasha Sabry", passed: true }), "Never planned — the week has passed");
-  assert.equal(managerPlanStatusLine({ status: null, managerName: "Rasha Sabry", self: true, passed: true }), "Never planned — the week has passed");
-  assert.equal(managerPlanStatusLine({ status: "approved", deciderName: "Hany Saad", passed: true }), "Approved by Hany Saad");
-  assert.equal(managerPlanStatusLine({ status: "draft", managerName: "Rasha Sabry", passed: true }), "Drafted by Rasha Sabry");
+  assert.equal(managerPlanStatusLine({ status: null, managerName: "Ragab Sheeba", passed: true }), "Never planned — the week has passed");
+  assert.equal(managerPlanStatusLine({ status: null, managerName: "Ragab Sheeba", self: true, passed: true }), "Never planned — the week has passed");
+  assert.equal(managerPlanStatusLine({ status: "approved", deciderName: "Hafez Shehata", passed: true }), "Approved by Hafez Shehata");
+  assert.equal(managerPlanStatusLine({ status: "draft", managerName: "Ragab Sheeba", passed: true }), "Drafted by Ragab Sheeba");
   assert.equal(managerWeekPassed("2026-10-17", "2026-10-22"), false, "a week is not passed on its own Thursday");
   assert.equal(managerWeekPassed("2026-10-17", "2026-10-23"), true, "it is the day after");
   assert.ok(source("src/lib/phoenix-crm/server/manager-plans.ts").includes("passed: managerWeekPassed(weekStart, viewer.cairoToday),"), "the board tells the composer a week has passed");
   assert.ok(source("src/lib/phoenix-crm/server/manager-plan-report.ts").includes("passed: managerWeekPassed(weekStart, viewer.cairoToday),"), "so does the report's Last week");
 
-  // 🔴 A SENT WEEK WHOSE THURSDAY PASSED UNDECIDED WAITS ON NOBODY (owner, 2026-11-08). Mohamed Eleiwa's re-sent
-  // week of 31 October ended on Thursday 5 November undecided; on 8 November it still sat in Hany Saad's list as
+  // 🔴 A SENT WEEK WHOSE THURSDAY PASSED UNDECIDED WAITS ON NOBODY (owner, 2026-11-08). PD-0012's re-sent
+  // week of 31 October ended on Thursday 5 November undecided; on 8 November it still sat in PD-0001's list as
   // waiting on him, and its page had no Approve button (the database refuses every step: week_passed) and no reason.
   assert.equal(isManagerWeekEndedUndecided("submitted", "2026-10-31", "2026-11-05"), false, "not on its own Thursday");
   assert.equal(isManagerWeekEndedUndecided("submitted", "2026-10-31", "2026-11-06"), true, "a sent week ended undecided the day after");
@@ -487,9 +487,9 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.equal(managerPlanStatusLabel("submitted", { weekStart: "2026-10-31", cairoToday: "2026-11-08" }), MANAGER_WEEK_ENDED_LABEL, "its label never says Waiting");
   assert.equal(managerPlanStatusLabel("submitted", { weekStart: "2026-11-07", cairoToday: "2026-11-08" }), "Waiting for approval", "a live week still waits");
   assert.equal(managerPlanStatusLabel("submitted"), "Waiting for approval", "and a caller with no week keeps the old words");
-  assert.equal(managerPlanStatusLine({ status: "submitted", firstName: "Hany Saad", passed: true }), MANAGER_WEEK_ENDED_LABEL, "his board never says Waiting for Hany Saad either");
-  assert.equal(managerPlanStatusLine({ status: "first_approved", secondName: "Ali Mohamed Ali", passed: true }), MANAGER_WEEK_ENDED_LABEL);
-  assert.equal(managerPlanStatusLine({ status: "submitted", firstName: "Hany Saad" }), "Waiting for Hany Saad to approve");
+  assert.equal(managerPlanStatusLine({ status: "submitted", firstName: "Hafez Shehata", passed: true }), MANAGER_WEEK_ENDED_LABEL, "his board never says Waiting for Hafez Shehata either");
+  assert.equal(managerPlanStatusLine({ status: "first_approved", secondName: "Abdelbaky Merna Abdelbaky", passed: true }), MANAGER_WEEK_ENDED_LABEL);
+  assert.equal(managerPlanStatusLine({ status: "submitted", firstName: "Hafez Shehata" }), "Waiting for Hafez Shehata to approve");
   {
     const queue = source("src/lib/phoenix-crm/server/manager-plan-queue.ts");
     assert.ok(
@@ -541,7 +541,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   const candidates = [
     { id: "a", name: "Ahmed Samir", source: "rep" as const },
     { id: "b", name: "ahmed  samir", source: "own" as const },
-    { id: "c", name: "Ahmed Samir Ali", source: "rep" as const },
+    { id: "c", name: "Ahmed Samir Abdelbaky", source: "rep" as const },
     { id: "d", name: "Mona Fathy", source: "rep" as const },
   ];
   assert.deepEqual(matchCustomerName("Ahmed Samir", candidates).map((entry) => entry.id), ["a", "b", "c"], "both namesakes, then the longer name");
@@ -549,11 +549,11 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   // Whole words under four letters (code review, 23 Dec 2026): a customer stored under a letter or two is inside almost any typed name.
   const shortNames = [
     { id: "s", name: "A", source: "rep" as const },
-    { id: "t", name: "Ali", source: "own" as const },
+    { id: "t", name: "Abdelbaky", source: "own" as const },
     { id: "u", name: "Samir", source: "rep" as const },
   ];
-  assert.deepEqual(matchCustomerName("Ahmed Samir Ali", shortNames).map((entry) => entry.id), ["t", "u"], "a short stored name is offered as a whole word of the typed one, and a single letter is not");
-  assert.deepEqual(matchCustomerName("Khalil Hassan", shortNames), [], "Ali inside Khalil is nobody");
+  assert.deepEqual(matchCustomerName("Ahmed Samir Abdelbaky", shortNames).map((entry) => entry.id), ["t", "u"], "a short stored name is offered as a whole word of the typed one, and a single letter is not");
+  assert.deepEqual(matchCustomerName("Khalil Hoseiny", shortNames), [], "Abdelbaky inside Khalil is nobody");
   assert.deepEqual(matchCustomerName("د. علي حسن", [{ id: "v", name: "د/ علي", source: "rep" as const }]).map((entry) => entry.id), ["v"], "a real three-letter name is offered");
   // The add asks before a second one (owner walk, 2026-10-28: مستشفى أشمون العام went on two lists).
   assert.equal(sameCustomerName("مستشفى أشمون العام", "مستشفي اشمون العام"), true, "one hospital, spelt two ways");
@@ -602,8 +602,8 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.equal(assertManagerPlanWriter(nsm).kind, "nsm");
   assert.equal(readsManagerPlanOf(nsm, "B-12"), true, "and opens a district manager's week below him");
   assert.equal(resolveManagerPlanReader(nsm, "B-12").canWrite, false, "but never writes it");
-  assert.equal(readsManagerPlanOf(hany, "PD-0040"), true, "Hany reads his district manager's week");
-  assert.equal(readsManagerPlanOf(hany, "B-12"), false, "and no other line's");
+  assert.equal(readsManagerPlanOf(hafez, "PD-0040"), true, "Hafez reads his district manager's week");
+  assert.equal(readsManagerPlanOf(hafez, "B-12"), false, "and no other line's");
 
   for (const [name, viewer] of [["the CEO", ceo], ["SFE", sfe], ["the Super Admin", owner]] as const) {
     const reach = managerPlanReach(viewer);
@@ -620,8 +620,8 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.equal(managerPlanDeciderRole(owner, firstStep), "administrator", "the Administrator acts in place of the holder");
   assert.equal(managerPlanDeciderRole(testNsm, firstStep), null, "a test account never decides a real week");
   const secondStep = { stage: "second" as const, firstApproverHrId: personKey("PD-0001"), secondApproverHrId: personKey("A-12"), isTest: false };
-  assert.equal(managerPlanDeciderRole(hany, secondStep), null, "Hany never decides Ali's stage");
-  assert.equal(managerPlanDeciderRole(viewerFor("A-12", "National Sales Manager", { canCreate: false }), secondStep), "second", "Ali decides the second stage");
+  assert.equal(managerPlanDeciderRole(hafez, secondStep), null, "Hafez never decides Abdelbaky's stage");
+  assert.equal(managerPlanDeciderRole(viewerFor("A-12", "National Sales Manager", { canCreate: false }), secondStep), "second", "Abdelbaky decides the second stage");
 
   // The old "My own visit" is closed for a district manager and an acting one, and stays for a rep, an RSM and an NSM.
   assert.equal(managerOwnVisitClosed(org, "B-12"), true);
@@ -721,7 +721,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
     /enteredAs === "manager" && visit\.kind === "single" && \(await managerOwnVisitClosedNow\(viewer\)\)/,
     "the server refuses a district manager's single visit under a rep's seat",
   );
-  // …but only once he plans in Phoenix CRM: one still on the legacy form (Mohamed Alaa Eleiwa until his
+  // …but only once he plans in Phoenix CRM: one still on the legacy form (PD-0012 until his
   // team starts) has no "My single visits" to log in instead, so he keeps "My own visit".
   const closedNow = functionBody(source("src/lib/phoenix-crm/server/manager-plan-switch.ts"), "export async function managerOwnVisitClosedNow(");
   assert.match(closedNow, /if \(!managerOwnVisitClosed\(viewer\.org, viewer\.hrId\)\) return false;/, "the seat test comes first");
@@ -838,13 +838,13 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
     assert.equal(managerAskStage(closed), null, `an ask that is ${String(closed)} waits on nobody`);
   }
 
-  const ali = viewerFor("A-12", "National Sales Manager", { canCreate: false });
+  const abdelbaky = viewerFor("A-12", "National Sales Manager", { canCreate: false });
   const askFirst = { stage: "first" as const, approverHrId: personKey("PD-0001"), secondApproverHrId: personKey("A-12"), isTest: false };
   const askSecond = { ...askFirst, stage: "second" as const };
-  assert.equal(managerAskDeciderRole(hany, askFirst), "first", "the regional manager decides the first step of the ask");
-  assert.equal(managerAskDeciderRole(ali, askFirst), null, "the NSM never takes the regional manager's step");
-  assert.equal(managerAskDeciderRole(ali, askSecond), "second", "the NSM decides the second step");
-  assert.equal(managerAskDeciderRole(hany, askSecond), null, "and the regional manager never decides it");
+  assert.equal(managerAskDeciderRole(hafez, askFirst), "first", "the regional manager decides the first step of the ask");
+  assert.equal(managerAskDeciderRole(abdelbaky, askFirst), null, "the NSM never takes the regional manager's step");
+  assert.equal(managerAskDeciderRole(abdelbaky, askSecond), "second", "the NSM decides the second step");
+  assert.equal(managerAskDeciderRole(hafez, askSecond), null, "and the regional manager never decides it");
   assert.equal(managerAskDeciderRole(owner, askFirst), "administrator", "the Administrator acts in place of either holder");
   assert.equal(managerAskDeciderRole(owner, askSecond), "administrator");
   assert.equal(managerAskDeciderRole(nsm, { stage: "first", approverHrId: personKey("B-900"), secondApproverHrId: null, isTest: false }), "first", "with no regional manager, the NSM decides alone");
@@ -871,8 +871,8 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   // The tracker: both steps from the moment it is asked, and a closed ask never shows a step it never reached.
   const stepNames = new Map<string, string>([
     ["PD-0040", "Mostafa Kamel"],
-    ["PD-0001", "Hany Saad"],
-    ["A-12", "Ali Mohamed Ali"],
+    ["PD-0001", "Hafez Shehata"],
+    ["A-12", "Abdelbaky Merna Abdelbaky"],
   ]);
   const asked = {
     askedLabel: "Asked to edit",
@@ -891,28 +891,28 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   const trackOf = (track: Parameters<typeof askSteps>[0]) => askSteps(track, stepNames).map((step) => `${step.label}: ${step.who} (${step.state})`);
   assert.deepEqual(
     trackOf(asked),
-    ["Asked to edit: Mostafa Kamel (done)", "Manager approval: Hany Saad (current)", "Second approval: Ali Mohamed Ali (waiting)"],
+    ["Asked to edit: Mostafa Kamel (done)", "Manager approval: Hafez Shehata (current)", "Second approval: Abdelbaky Merna Abdelbaky (waiting)"],
     "both steps show from the moment it is asked",
   );
-  assert.deepEqual(trackOf({ ...asked, secondApproverHrId: null }), ["Asked to edit: Mostafa Kamel (done)", "Manager approval: Hany Saad (current)"], "one step where no regional manager sits above him");
+  assert.deepEqual(trackOf({ ...asked, secondApproverHrId: null }), ["Asked to edit: Mostafa Kamel (done)", "Manager approval: Hafez Shehata (current)"], "one step where no regional manager sits above him");
   const agreed = { ...asked, status: "first_approved" as const, firstDecidedByHrId: "PD-0001", firstDecidedRole: "first", firstDecidedAt: "2026-10-17T09:00:00Z" };
-  assert.deepEqual(trackOf(agreed).slice(1), ["Manager approval: Hany Saad (done)", "Second approval: Ali Mohamed Ali (current)"], "the regional manager agreed; the NSM decides now");
+  assert.deepEqual(trackOf(agreed).slice(1), ["Manager approval: Hafez Shehata (done)", "Second approval: Abdelbaky Merna Abdelbaky (current)"], "the regional manager agreed; the NSM decides now");
   assert.equal(askSteps({ ...agreed, firstDecidedRole: "administrator" }, stepNames)[1]?.who, "The Administrator", "a step the Administrator took says so");
   const done = { ...agreed, status: "approved" as const, decidedByHrId: "A-12", decidedRole: "second", decidedAt: "2026-10-17T10:00:00Z" };
-  assert.deepEqual(trackOf(done).slice(1), ["Manager approval: Hany Saad (done)", "Second approval: Ali Mohamed Ali (done)"]);
+  assert.deepEqual(trackOf(done).slice(1), ["Manager approval: Hafez Shehata (done)", "Second approval: Abdelbaky Merna Abdelbaky (done)"]);
   assert.deepEqual(
     trackOf({ ...asked, status: "refused", decidedByHrId: "PD-0001", decidedRole: "first", decidedAt: "2026-10-17T09:00:00Z" }).slice(1),
-    ["Manager approval: Hany Saad (refused)"],
+    ["Manager approval: Hafez Shehata (refused)"],
     "a refusal at the first step closes it there, and the second step is never drawn as still to come",
   );
   assert.deepEqual(
     trackOf({ ...agreed, status: "refused", decidedByHrId: "A-12", decidedRole: "second", decidedAt: "2026-10-17T10:00:00Z" }).slice(1),
-    ["Manager approval: Hany Saad (done)", "Second approval: Ali Mohamed Ali (refused)"],
+    ["Manager approval: Hafez Shehata (done)", "Second approval: Abdelbaky Merna Abdelbaky (refused)"],
     "a refusal at the second step leaves the first step done",
   );
   assert.deepEqual(trackOf({ ...agreed, status: "expired", decidedRole: "system", decidedAt: "2026-10-23T00:00:00Z" }).slice(1), [
-    "Manager approval: Hany Saad (done)",
-    "Second approval: Ali Mohamed Ali (closed)",
+    "Manager approval: Hafez Shehata (done)",
+    "Second approval: Abdelbaky Merna Abdelbaky (closed)",
   ]);
 
   // The NSM is told when the regional manager agrees — a notice of its own, naming who agreed first.
@@ -928,13 +928,13 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
     byAdministrator: false,
   };
   for (const step of ["edit_waiting", "removal_waiting"] as const) {
-    const [toHany] = managerPlanDeliveries({ ...notice, step, recipientHrId: "PD-0001", actorHrId: "PD-0040", version: 1 }, stepNames);
+    const [toHafez] = managerPlanDeliveries({ ...notice, step, recipientHrId: "PD-0001", actorHrId: "PD-0040", version: 1 }, stepNames);
     const [toAli] = managerPlanDeliveries({ ...notice, step, recipientHrId: "A-12", actorHrId: "PD-0001", version: 2, secondStep: true }, stepNames);
-    assert.ok(toHany && toAli, `${step} is delivered at both steps`);
-    assert.equal(toHany.message.includes("approved it first"), false, `${step}: the regional manager reads a plain ask`);
-    assert.ok(toAli.message.includes("Hany Saad approved it first; it needs your approval too."), `${step}: the NSM reads who agreed first`);
+    assert.ok(toHafez && toAli, `${step} is delivered at both steps`);
+    assert.equal(toHafez.message.includes("approved it first"), false, `${step}: the regional manager reads a plain ask`);
+    assert.ok(toAli.message.includes("Hafez Shehata approved it first; it needs your approval too."), `${step}: the NSM reads who agreed first`);
     assert.deepEqual(toAli.recipients, ["A-12"], `${step}: the second notice goes to the NSM alone`);
-    assert.notEqual(toHany.idempotencyKey, toAli.idempotencyKey, `${step}: the second notice is never swallowed as a repeat of the first`);
+    assert.notEqual(toHafez.idempotencyKey, toAli.idempotencyKey, `${step}: the second notice is never swallowed as a repeat of the first`);
   }
 
   // The server: the ask stores the second approver, a step is decided only by its holder, and the page
@@ -996,7 +996,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
 
   // ── 10. The regional, national and product managers plan here too (owner, 2026-10-17) ─────────
 
-  // Production's shape on 17 Oct 2026: Hany Saad's region of three under Ali Mohamed Ali, Ali's own
+  // Production's shape on 17 Oct 2026: PD-0001's region of three under A-12, Ali's own
   // districts beside it (Cairo vacant but live, one vacant and not started), the line's "Others" bucket,
   // and the Anti Infective and CNS lines with their own national sales managers.
   const ped = (seatId: string, overrides: Partial<OrgSeat> & Pick<OrgSeat, "tier" | "path">): OrgSeat =>
@@ -1024,10 +1024,10 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   const liveExceptDark = (entry: OrgSeat) => entry.seatId !== wDark.seatId;
 
   // The four kinds. A district manager seat comes first, then a national or regional seat, then the
-  // product managers' role — Hossam Reda, the Marketing Manager, is not one of them.
+  // product managers' role — A-9, the Marketing Manager, is not one of them.
   const asKind = (hrId: string, productManager = false) => managerPlanWriterOf(wide, hrId, { productManager })?.kind ?? null;
-  assert.equal(asKind("PD-0001"), "rsm", "Hany Saad plans as the regional sales manager");
-  assert.equal(asKind("A-12"), "nsm", "Ali Mohamed Ali as a national sales manager");
+  assert.equal(asKind("PD-0001"), "rsm", "Hafez Shehata plans as the regional sales manager");
+  assert.equal(asKind("A-12"), "nsm", "Abdelbaky Merna Abdelbaky as a national sales manager");
   assert.equal(asKind("B-900"), "nsm");
   assert.equal(asKind("B-122"), "nsm", "the CNS national sales manager too");
   assert.equal(asKind("PD-0040"), "dm", "a district manager stays a district manager");
@@ -1036,7 +1036,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.equal(asKind("B-155"), null, "and nobody plans by a role that is not one of the two");
   assert.equal(asKind("PD-0041"), null, "a rep never plans a manager's week");
   assert.equal(asKind("B-2"), null, "the CEO plans none");
-  assert.deepEqual([...PRODUCT_MANAGER_PLAN_ROLES].sort(), ["Group Product Manager", "Product Manager"], "Rasha and Ahmed's two roles, never the Marketing Manager's");
+  assert.deepEqual([...PRODUCT_MANAGER_PLAN_ROLES].sort(), ["Group Product Manager", "Product Manager"], "Ragab and Ahmed's two roles, never the Marketing Manager's");
   const pmWriter = managerPlanWriterOf(wide, "B-155", { productManager: true });
   assert.equal(pmWriter?.seat, null, "a product manager's week sits on no seat");
   assert.deepEqual(pmWriter?.lineCodes, ["pedia", "anti_infective"], "and spans his two lines — never CNS");
@@ -1044,7 +1044,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.deepEqual(seniorPlanSeats(wide, "B-155"), [], "a product manager holds no regional or national seat, so nothing ever switches his legacy form off");
   assert.equal(managerPlannerTitle("rsm"), "Regional sales manager");
   assert.equal(managerPlannerTitle("pm"), "Product manager", "a planner no longer on the roster falls back to the plain word");
-  // 🔴 A product manager is called what his HR record says (owner, 2026-11-01: Rasha Sabry read "Product manager").
+  // 🔴 A product manager is called what his HR record says (owner, 2026-11-01: A-8 read "Product manager").
   const titledRoster = [
     { hrId: personKey("B-155") ?? "", managerHrId: null, jobTitle: "Group Product Manager" },
     { hrId: "B-777", managerHrId: null, jobTitle: "  " },
@@ -1071,27 +1071,27 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
     assert.ok(source(file).includes(call), `${file} prints a product manager's HR title: ${call}`);
   }
 
-  // The scope he picks first. A district manager picks none; Hany his three; Ali every district below him,
-  // Hany's grouped under Hany's region; a product manager a line, then its districts or "any rep".
+  // The scope he picks first. A district manager picks none; PD-0001 his three; Ali every district below him,
+  // PD-0001's grouped under PD-0001's region; a product manager a line, then its districts or "any rep".
   const scopesOf = (hrId: string, productManager = false, live = liveExceptDark) => {
     const writer = managerPlanWriterOf(wide, hrId, { productManager });
     assert.ok(writer, `${hrId} plans a week`);
     return managerPlanScopes(wide, writer, live);
   };
   assert.deepEqual(scopesOf("PD-0040"), [], "a district manager's scope is his own district");
-  const hanyScopes = scopesOf("PD-0001");
-  assert.deepEqual(hanyScopes.map((entry) => entry.dmSeatId), [wAlex.seatId, wDelta1.seatId, wDelta2.seatId], "Hany picks among his three district managers");
-  assert.ok(hanyScopes.every((entry) => entry.regionSeatId === null), "his own region is never a group inside his own picker");
+  const hafezScopes = scopesOf("PD-0001");
+  assert.deepEqual(hafezScopes.map((entry) => entry.dmSeatId), [wAlex.seatId, wDelta1.seatId, wDelta2.seatId], "Hafez picks among his three district managers");
+  assert.ok(hafezScopes.every((entry) => entry.regionSeatId === null), "his own region is never a group inside his own picker");
   const aliScopes = scopesOf("A-12");
   assert.deepEqual(
     aliScopes.map((entry) => entry.dmSeatId),
     [wAlex.seatId, wCairo.seatId, wDelta1.seatId, wDelta2.seatId, wGiza.seatId],
-    "Ali picks every district below him: the vacant one whose team is live, never one not started, never Others",
+    "Abdelbaky picks every district below him: the vacant one whose team is live, never one not started, never Others",
   );
   assert.deepEqual(
     aliScopes.filter((entry) => entry.regionSeatId === wRsm.seatId).map((entry) => entry.dmSeatId),
     [wAlex.seatId, wDelta1.seatId, wDelta2.seatId],
-    "Hany's three are grouped under Hany's region",
+    "Hafez's three are grouped under PD-0001's region",
   );
   assert.equal(aliScopes.find((entry) => entry.dmSeatId === wDelta1.seatId)?.regionHrId, personKey("PD-0001"));
   assert.equal(aliScopes.find((entry) => entry.dmSeatId === wCairo.seatId)?.dmHrId, null, "a vacant district names no district manager");
@@ -1130,9 +1130,9 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   for (const kind of ["rsm", "nsm", "pm"] as const) assert.equal(managerSlotScopeError(kind, officeHalf, []), null, `Office is a ${kind} planner's`);
   const withRepHalf = (scopeDmSeatId: string | null, scopeLineCode: string | null) => ({ kind: "with_rep" as const, activityType: null, scopeDmSeatId, scopeLineCode });
   assert.match(managerSlotScopeError("dm", withRepHalf(wAlex.seatId, "pedia"), []) ?? "", /your own district/, "a district manager's half-day names no other district");
-  assert.match(managerSlotScopeError("rsm", withRepHalf(null, null), hanyScopes) ?? "", /Choose the district manager first/);
-  assert.equal(managerSlotScopeError("rsm", withRepHalf(wDelta1.seatId, "pedia"), hanyScopes), null, "Hany plans in his own region");
-  assert.match(managerSlotScopeError("rsm", withRepHalf(wGiza.seatId, "pedia"), hanyScopes) ?? "", /Choose one of the district managers shown/, "and never in Ali's Giza");
+  assert.match(managerSlotScopeError("rsm", withRepHalf(null, null), hafezScopes) ?? "", /Choose the district manager first/);
+  assert.equal(managerSlotScopeError("rsm", withRepHalf(wDelta1.seatId, "pedia"), hafezScopes), null, "Hafez plans in his own region");
+  assert.match(managerSlotScopeError("rsm", withRepHalf(wGiza.seatId, "pedia"), hafezScopes) ?? "", /Choose one of the district managers shown/, "and never in Abdelbaky's Giza");
   assert.equal(managerSlotScopeError("pm", withRepHalf(null, "pedia"), pmScopes), null, "a product manager may skip the district manager");
   assert.ok(managerSlotScopeError("pm", withRepHalf(null, "cns"), pmScopes), "but never into CNS");
   assert.equal(managerAdminActivities("dm").some((entry) => entry.key === "office"), false, "a district manager's board offers no Office");
@@ -1140,10 +1140,10 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
 
   // "As today, HR auto acknowledge": his own manager, then the CEO; one step when that manager IS the CEO.
   assert.equal(ceoHrIdOf(wide), personKey("B-2"));
-  assert.deepEqual(legacyStyleApprovers({ plannerHrId: "PD-0001", managerHrId: "A-12", ceoHrId: "B-2" }), { firstHrId: personKey("A-12"), secondHrId: personKey("B-2") }, "Hany → Ali → the CEO");
+  assert.deepEqual(legacyStyleApprovers({ plannerHrId: "PD-0001", managerHrId: "A-12", ceoHrId: "B-2" }), { firstHrId: personKey("A-12"), secondHrId: personKey("B-2") }, "Hafez → Abdelbaky → the CEO");
   assert.deepEqual(legacyStyleApprovers({ plannerHrId: "B-900", managerHrId: "B-2", ceoHrId: "B-2" }), { firstHrId: personKey("B-2"), secondHrId: null }, "a national sales manager → the CEO, in one step");
-  assert.deepEqual(legacyStyleApprovers({ plannerHrId: "B-156", managerHrId: "B-155", ceoHrId: "B-2" }), { firstHrId: personKey("B-155"), secondHrId: personKey("B-2") }, "Ahmed → Rasha → the CEO");
-  assert.deepEqual(legacyStyleApprovers({ plannerHrId: "B-155", managerHrId: "B-150", ceoHrId: "B-2" }), { firstHrId: personKey("B-150"), secondHrId: personKey("B-2") }, "Rasha → Hossam → the CEO");
+  assert.deepEqual(legacyStyleApprovers({ plannerHrId: "B-156", managerHrId: "B-155", ceoHrId: "B-2" }), { firstHrId: personKey("B-155"), secondHrId: personKey("B-2") }, "Ahmed → Ragab → the CEO");
+  assert.deepEqual(legacyStyleApprovers({ plannerHrId: "B-155", managerHrId: "B-150", ceoHrId: "B-2" }), { firstHrId: personKey("B-150"), secondHrId: personKey("B-2") }, "Ragab → Hossam → the CEO");
   assert.deepEqual(legacyStyleApprovers({ plannerHrId: "B-155", managerHrId: null, ceoHrId: "B-2" }), { firstHrId: personKey("B-2"), secondHrId: null }, "no manager on record → the CEO alone");
   assert.deepEqual(legacyStyleApprovers({ plannerHrId: "B-155", managerHrId: "b-155", ceoHrId: "B-2" }), { firstHrId: personKey("B-2"), secondHrId: null }, "never his own approver");
   const writers = source("src/lib/phoenix-crm/server/manager-plan-writers.ts");
@@ -1188,20 +1188,20 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   const hubSource = source("src/lib/phoenix-crm/server/manager-plan-hub.ts");
   assert.match(hubSource, /if \(plan\.plannerKind !== "dm"\) \{\s*steps\.push\(\{\s*label: "HR acknowledgement",\s*who: "HR, automatically",/, "the tracker shows HR's step on every week but a district manager's");
 
-  // Who reads whom: Ali reads Hany's week; a product manager's week is read by the manager on his record.
-  assert.equal(readsManagerPlanOf(ali, "PD-0001"), true, "Ali reads the regional manager's week below him");
-  assert.equal(readsManagerPlanOf(hany, "A-12"), false, "and never the other way up");
+  // Who reads whom: Ali reads PD-0001's week; a product manager's week is read by the manager on his record.
+  assert.equal(readsManagerPlanOf(abdelbaky, "PD-0001"), true, "Abdelbaky reads the regional manager's week below him");
+  assert.equal(readsManagerPlanOf(hafez, "A-12"), false, "and never the other way up");
   const roster = [{ hrId: personKey("B-155"), managerHrId: personKey("B-150") }, { hrId: personKey("B-156"), managerHrId: personKey("B-155") }];
   const asPlanner = (hrId: string, role: string, plansAsProductManager: boolean) =>
     ({ ...viewerFor(hrId, role, { canCreate: false }), plansAsProductManager, productManagers: roster }) as unknown as PhoenixCrmViewer;
   const ahmed = asPlanner("B-156", "Product Manager", true);
-  const rasha = asPlanner("B-155", "Group Product Manager", true);
+  const ragab = asPlanner("B-155", "Group Product Manager", true);
   const hossam = asPlanner("B-150", "Marketing Manager", false);
   assert.equal(assertManagerPlanWriter(ahmed).kind, "pm", "Ahmed plans his own week");
   assert.equal(managerPlanReach(ahmed)?.canWrite, true, "with read alone");
-  assert.equal(readsManagerPlanOf(rasha, "B-156"), true, "Rasha reads Ahmed's week");
-  assert.equal(readsManagerPlanOf(ahmed, "B-155"), false, "Ahmed never reads Rasha's");
-  assert.equal(readsManagerPlanOf(hossam, "B-155"), true, "Hossam reads Rasha's");
+  assert.equal(readsManagerPlanOf(ragab, "B-156"), true, "Ragab reads Ahmed's week");
+  assert.equal(readsManagerPlanOf(ahmed, "B-155"), false, "Ahmed never reads Ragab's");
+  assert.equal(readsManagerPlanOf(hossam, "B-155"), true, "Hossam reads Ragab's");
   assert.equal(managerPlanReach(hossam)?.canWrite, false, "and plans none of his own");
   assert.throws(() => assertManagerPlanWriter(hossam), /Only a district, regional, national or product manager, or the Training Manager, plans/);
   assert.equal(managerPlanDeciderRole(ceo, { stage: "second", firstApproverHrId: "A-12", secondApproverHrId: personKey("B-2"), isTest: false }), "second", "the CEO decides the step stored on the week, with read alone");
@@ -1272,7 +1272,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   // The nineteenth: "Show visit times" on each customer he plans with, a GET (owner, 2026-11-05). The twentieth: the
   // week as Excel, a GET with two doors — the board's and the Approvals Hub's (owner, 2026-11-09, the premium pass).
   // The twenty-first to the twenty-third: Managers' plans, a GET, and the Conflict Request and its answer, two POSTs
-  // (owner, 2026-12-13, Hossam Reda's "Plan alignment").
+  // (owner, 2026-12-13, A-9's "Plan alignment").
   assert.equal(routeFiles.length, 23, "the twenty-three manager-plan routes");
   for (const file of routeFiles) {
     const text = source(file);
@@ -1407,7 +1407,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.match(singleVisitsScreen, /logging \? null : view\.singleVisitLimit\?\.unplannedFitsNow === false \? \(/, "a full week offers no unplanned log to be refused after the form");
   assert.match(singleVisitsScreen, /<CrmNote tone="warn">\s*Log an unplanned customer is closed for now/, "and says so where the button would be, so it never reads as a missing button (owner, 2026-10-20)");
 
-  // ── A save whose answer was lost (production, 24 Oct 2026, Osama Mohamed) ───────────────────────
+  // ── A save whose answer was lost (production, 24 Oct 2026, Osama PD-0012) ───────────────────────
   //
   // His phone's connection dropped the answers of two saves that had LANDED, so the board kept the old
   // version and the next save was refused as "changed on another screen" — raised against his own save.
@@ -1425,24 +1425,24 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   );
   assert.equal(/\{ planId: plan\.planId, version: plan\.version, test \}/.test(sendFlow), false, "never the stale one");
 
-  // ── Next never walks past a half-day that is not saved (production, 1 Nov 2026, Rasha Sabry) ────
+  // ── Next never walks past a half-day that is not saved (production, 1 Nov 2026, A-8) ────
   //
   // No save of her Wednesday ever reached the server: Next walked on from a half-day still missing something,
   // and she met the day on Send with nothing planned.
 
   const wednesday = { dayText: "Wed 4 Nov", half: "AM" as const };
   assert.deepEqual(
-    managerNextHold({ ...wednesday, problem: "tick at least one of the district manager's areas", chosenScopeName: "Hany Saad", dayHasAPlan: true }),
+    managerNextHold({ ...wednesday, problem: "tick at least one of the district manager's areas", chosenScopeName: "Hafez Shehata", dayHasAPlan: true }),
     {
       once: false,
       message: "Wed 4 Nov AM is not saved yet: tick at least one of the district manager's areas. Finish it, or press Clear this half-day to leave it empty.",
     },
     "a half-day missing something stops Next every time, and says what is missing",
   );
-  const onlyTheManager = managerNextHold({ ...wednesday, problem: null, chosenScopeName: "Hany Saad", dayHasAPlan: false });
+  const onlyTheManager = managerNextHold({ ...wednesday, problem: null, chosenScopeName: "Hafez Shehata", dayHasAPlan: false });
   assert.equal(onlyTheManager?.once, true, "a day with only its district manager chosen stops Next once, since a half-day may go empty");
-  assert.match(onlyTheManager?.message ?? "", /You chose Hany Saad for Wed 4 Nov, but not what you do\. Nothing of this day is saved yet\./, "and says nothing of the day is saved");
-  assert.equal(managerNextHold({ ...wednesday, problem: null, chosenScopeName: "Hany Saad", dayHasAPlan: true }), null, "the other half holds a plan: this half may go empty");
+  assert.match(onlyTheManager?.message ?? "", /You chose Hafez Shehata for Wed 4 Nov, but not what you do\. Nothing of this day is saved yet\./, "and says nothing of the day is saved");
+  assert.equal(managerNextHold({ ...wednesday, problem: null, chosenScopeName: "Hafez Shehata", dayHasAPlan: true }), null, "the other half holds a plan: this half may go empty");
   assert.equal(managerNextHold({ ...wednesday, problem: null, chosenScopeName: null, dayHasAPlan: false }), null, "a day he chose nothing on walks on");
 
   const nextFlow = functionBody(planBoard, "  function goNext(");
@@ -1537,8 +1537,8 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.equal(isSingleVisitDayAskLive("pending", "2026-10-21", "2026-10-21"), true, "an ask is live on its own day");
   assert.equal(isSingleVisitDayAskLive("first_approved", "2026-10-20", "2026-10-21"), false, "and closed once the day passed");
   assert.equal(isSingleVisitDayAskLive("approved", "2026-10-22", "2026-10-21"), false, "a decided ask waits on nobody");
-  assert.equal(singleVisitDayAskStatusLabel("pending", "Hany Saad", true), "Waiting for Hany Saad");
-  assert.equal(singleVisitDayAskStatusLabel("first_approved", "Ali Hassan", false), "Closed when the day passed");
+  assert.equal(singleVisitDayAskStatusLabel("pending", "Hafez Shehata", true), "Waiting for Hafez Shehata");
+  assert.equal(singleVisitDayAskStatusLabel("first_approved", "Abdelbaky Hoseiny", false), "Closed when the day passed");
 
   // The server: a district manager asks, the approvers come from the organogram and are stored on the ask,
   // a step is decided only by its holder, and the limit reads the approved dates on every path.
@@ -2333,7 +2333,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
 
   assert.equal(managerSeniorTitle("RSM"), "Regional sales manager", "an RSM seat reads as a regional manager");
   assert.equal(managerSeniorTitle("NSM"), "National sales manager", "and an NSM seat as the national sales manager");
-  assert.equal(managerSeniorVisitTitle("Hany Saad", "Regional sales manager", "Nasr City"), "With Hany Saad (Regional sales manager) · Nasr City", "the half-day in a line");
+  assert.equal(managerSeniorVisitTitle("Hafez Shehata", "Regional sales manager", "Nasr City"), "With Hafez Shehata (Regional sales manager) · Nasr City", "the half-day in a line");
   const seniorVisit = parseManagerSeniorVisit({ senior_hr_id: "b-60", role: "manager", title: "Regional sales manager", areas: [{ seat_id: "T-1", area_name: "Nasr City", seat_ids: ["T-1"] }] });
   assert.equal(seniorVisit?.seniorHrId, "B-60", "the stored pick reads back");
   assert.equal(parseManagerSeniorVisit({ senior_hr_id: "B-60", areas: [] }), null, "no area is no content");
@@ -2425,7 +2425,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
     "one notice per picked person, his half-days in date order, never the district manager himself",
   );
 
-  const withYouNames = new Map<string, string>([["PD-0012", "Mohamed Alaa"], ["PD-0001", "Hany Saad"]]);
+  const withYouNames = new Map<string, string>([["PD-0012", "Merna Abohussien"], ["PD-0001", "Hafez Shehata"]]);
   const withYouNotice = {
     kind: "manager_plan" as const,
     seat: PDM,
@@ -2446,7 +2446,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.ok(toPicked, "the picked manager is told");
   assert.equal(toPicked.eventType, "manager_plan_with_you");
   assert.deepEqual(toPicked.recipients, ["PD-0001"], "the notice goes to the picked person alone");
-  assert.equal(toPicked.title, "Mohamed Alaa planned 2 half-days with you");
+  assert.equal(toPicked.title, "Merna Abohussien planned 2 half-days with you");
   assert.ok(toPicked.message.includes("morning in"), "it names the morning");
   assert.ok(toPicked.message.includes("afternoon in"), "and the afternoon");
   assert.ok(toPicked.message.includes("Alex Center") && toPicked.message.includes("Behira 1"), "and each area");
@@ -2460,11 +2460,11 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
     "the picked people are told when the district manager's week is approved",
   );
 
-  // Calendars name the person: the district manager's own line and the planning calendar read "With Hany Saad".
-  assert.equal(managerHalfDayText({ kind: "with_senior", activityLabel: null, areaName: "Alex Center" }, null, "Hany Saad"), "With Hany Saad · Alex Center");
+  // Calendars name the person: the district manager's own line and the planning calendar read "With PD-0001".
+  assert.equal(managerHalfDayText({ kind: "with_senior", activityLabel: null, areaName: "Alex Center" }, null, "Hafez Shehata"), "With Hafez Shehata · Alex Center");
   assert.equal(managerHalfDayText({ kind: "with_senior", activityLabel: null, areaName: "Alex Center" }, null), "With a manager or product manager · Alex Center");
 
-  // ── With BOTH of his managers (owner, 2026-11-17: Mohamed Eleiwa goes with Hany Saad and Ali Mohamed together) ──
+  // ── With BOTH of his managers (owner, 2026-11-17: PD-0012 goes with PD-0001 and Ali PD-0012 together) ──
   const bothParsed = withSenior({ seniorHrIds: ["pd-0001", "A-12", "PD-0001"], areaSeatIds: ["T-1"] });
   assert.equal(bothParsed.ok, true, "a half-day with two managers parses");
   if (bothParsed.ok) {
@@ -2493,12 +2493,12 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   const toldBoth = managerPlanWithYou("PD-0012", [{ kind: "with_senior", date: "2026-11-18", half: "AM", areaName: "Alex West", seniorVisit: storedBoth }]);
   assert.deepEqual(toldBoth.map((entry) => entry.recipientHrId), ["PD-0001", "A-12"], "BOTH managers are told when the week is approved");
   assert.equal(
-    managerSeniorPeopleTitle([{ name: "Hany Saad", title: "Regional sales manager" }, { name: "Ali Mohamed", title: "National sales manager" }], "Alex West"),
-    "With Hany Saad (Regional sales manager) and Ali Mohamed (National sales manager) · Alex West",
+    managerSeniorPeopleTitle([{ name: "Hafez Shehata", title: "Regional sales manager" }, { name: "Abdelbaky Merna", title: "National sales manager" }], "Alex West"),
+    "With Hafez Shehata (Regional sales manager) and Abdelbaky Merna (National sales manager) · Alex West",
     "the half-day names both in one line",
   );
-  assert.equal(managerSeniorPeopleTitle([{ name: "Hany Saad", title: "Regional sales manager" }], "Nasr City"), managerSeniorVisitTitle("Hany Saad", "Regional sales manager", "Nasr City"), "one person reads as it always did");
-  assert.equal(joinPeopleNames(["Hany Saad", "Ali Mohamed", "Mai Adel"]), "Hany Saad, Ali Mohamed and Mai Adel");
+  assert.equal(managerSeniorPeopleTitle([{ name: "Hafez Shehata", title: "Regional sales manager" }], "Nasr City"), managerSeniorVisitTitle("Hafez Shehata", "Regional sales manager", "Nasr City"), "one person reads as it always did");
+  assert.equal(joinPeopleNames(["Hafez Shehata", "Abdelbaky Merna", "Mai Adel"]), "Hafez Shehata, Abdelbaky Merna and Mai Adel");
   const everyoneReportSource = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/manager-plan-report.ts", import.meta.url), "utf8"));
   assert.ok(everyoneReportSource.includes("oneVisitNamesEveryone(keys, seatId, slot.date, seniorHrIds)"), "a rep's chain visit answers the half only when ONE visit names every person he planned");
   const everyoneSaveSource = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/manager-plans.ts", import.meta.url), "utf8"));
@@ -2517,7 +2517,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.equal(mayOpenManagerRecord(rep, "B-12", []), false, "a rep never reads a manager's conversation");
   assert.equal(mayOpenManagerRecord(otherDm, "B-12", ["PD-0001"]), false, "nor another district manager who is not on its approval");
   assert.equal(mayOpenManagerRecord(otherDm, "B-12", ["B-76"]), true, "the approver stored on the week does, wherever he sits");
-  assert.equal(mayOpenManagerRecord(hany, "PD-0040", []), true, "the manager above him does");
+  assert.equal(mayOpenManagerRecord(hafez, "PD-0040", []), true, "the manager above him does");
   assert.equal(mayOpenManagerRecord(dm, "B-12", []), true, "and so does the manager himself");
 
   // Who is told: the manager, the approval, and anyone who has already written; never the writer, never twice.
@@ -2533,14 +2533,14 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   );
 
   // The thread names the people it tells, on both screens.
-  const conversationOnBoard = managerPlanConversationView({ planId: UUID_B, isTest: false, managerName: "Mohamed Alaa", approverNames: ["Hany Saad", null], self: true });
+  const conversationOnBoard = managerPlanConversationView({ planId: UUID_B, isTest: false, managerName: "Merna Abohussien", approverNames: ["Hafez Shehata", null], self: true });
   assert.equal(conversationOnBoard.url, `/api/phoenix-crm/manager-plans/conversation?plan=${UUID_B}`, "the plan travels in the address the thread reads and posts to");
-  assert.match(conversationOnBoard.note, /^You and Hany Saad are told of every message in-app, by Telegram and on the phone\./, "his own screen says You");
+  assert.match(conversationOnBoard.note, /^You and Hafez Shehata are told of every message in-app, by Telegram and on the phone\./, "his own screen says You");
   assert.doesNotMatch(conversationOnBoard.note, /email/i, "and never promises an email");
-  const conversationInHub = managerPlanConversationView({ planId: UUID_B, isTest: true, managerName: "Mohamed Alaa", approverNames: ["Hany Saad", "Ali Mohamed Ali"], self: false });
+  const conversationInHub = managerPlanConversationView({ planId: UUID_B, isTest: true, managerName: "Merna Abohussien", approverNames: ["Hafez Shehata", "Abdelbaky Merna Abdelbaky"], self: false });
   assert.ok(conversationInHub.url.endsWith("&test=true"), "a test week stays a test week");
-  assert.match(conversationInHub.note, /^Mohamed Alaa, Hany Saad and Ali Mohamed Ali are told/, "an approver reads every name");
-  assert.match(managerPlanConversationView({ planId: UUID_B, isTest: false, managerName: "Mohamed Alaa", approverNames: [], self: false }).note, /^Mohamed Alaa is told/, "one person reads as one");
+  assert.match(conversationInHub.note, /^Merna Abohussien, Hafez Shehata and Abdelbaky Merna Abdelbaky are told/, "an approver reads every name");
+  assert.match(managerPlanConversationView({ planId: UUID_B, isTest: false, managerName: "Merna Abohussien", approverNames: [], self: false }).note, /^Merna Abohussien is told/, "one person reads as one");
 
   // The notice: its own event type, the message in full, and every message its own notice.
   const conversationNotice = {
@@ -2568,7 +2568,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.ok(!PHOENIX_CRM_EMAIL_EVENT_TYPES.includes("manager_plan_conversation"), "it never emails, as no Phoenix CRM notice of his week does");
   assert.ok(!PHOENIX_CRM_PUSH_BLOCKED_EVENT_TYPES.includes("manager_plan_conversation"), "and it reaches the phone, as the note on the thread promises");
   const [toApprover] = managerPlanDeliveries({ ...conversationNotice, recipientHrId: "PD-0001" }, withYouNames);
-  assert.equal(toApprover?.title, "New message on Mohamed Alaa's weekly plan", "an approver is told whose week it is");
+  assert.equal(toApprover?.title, "New message on Merna Abohussien's weekly plan", "an approver is told whose week it is");
   assert.equal(toApprover?.path, toManager.path, "both land on the one page holding the thread");
   assert.notEqual(toApprover?.idempotencyKey, toManager.idempotencyKey, "two people are two notices");
   const [second] = managerPlanDeliveries({ ...conversationNotice, messageId: "message-2" }, withYouNames);
@@ -2604,7 +2604,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.equal(parseManagerSlotDraft({ ...optionalArea, areaSeatId: undefined }, { customersOptional: true }).ok, false, "the area is never optional");
 
   // AM only or PM only: a morning left empty with its afternoon ahead walks on; the day's last half still says so.
-  const emptyMorning = { dayText: "Wednesday", half: "AM" as const, problem: null, chosenScopeName: "Hany Saad", dayHasAPlan: false };
+  const emptyMorning = { dayText: "Wednesday", half: "AM" as const, problem: null, chosenScopeName: "Hafez Shehata", dayHasAPlan: false };
   assert.equal(managerNextHold({ ...emptyMorning, leavesTheDay: false }), null, "a plan for the afternoon only meets no warning on the morning");
   assert.equal(managerNextHold({ ...emptyMorning, half: "PM", leavesTheDay: true })?.once, true, "leaving the whole day empty still warns once");
   assert.equal(
@@ -2658,7 +2658,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.equal(areaDay.rows.find((row) => row.plan)?.actual?.id, "v1", "the area's row shows the visit that answers it");
   assert.equal(areaDay.summary.unplanned, 0, "a second customer of the area is not an unplanned visit");
   assert.deepEqual(areaDay.rows.map((row) => row.outcomeLabel), ["Done", "On the plan"], "and it never reads Not on the plan");
-  const repDay = buildPlanVsActual(dayPlanOf("with_rep", "Ahmed Ali"), [dayVisit({ id: "v3", source: "ride_along", withPeople: [{ name: "Ahmed Ali", role: "Rep" }] })]);
+  const repDay = buildPlanVsActual(dayPlanOf("with_rep", "Ahmed Abdelbaky"), [dayVisit({ id: "v3", source: "ride_along", withPeople: [{ name: "Ahmed Abdelbaky", role: "Rep" }] })]);
   assert.equal(repDay.rows.find((row) => row.plan)?.actual?.id, "v3", "the rep's row shows the visit with that rep");
   assert.equal(repDay.summary.unplanned, 0, "and that visit is not unplanned");
   const nobodyPlanned = buildPlanVsActual({ ...dayPlanOf("single_visit", "Nasr City"), halves: [] }, [dayVisit({ id: "v4" })]);

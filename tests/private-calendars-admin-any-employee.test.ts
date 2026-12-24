@@ -68,7 +68,7 @@ export function runPrivateCalendarsAdminAnyEmployeeTests() {
   );
 
   // The pool is the directory itself.
-  // The directory is read WITH leavers (owner, 2026-11-24: "I CANNOT FIND ESRAA AWAD PRIVATE CALENDAR"
+  // The directory is read WITH leavers (owner, 2026-11-24: "I CANNOT FIND PD-0017 PRIVATE CALENDAR"
   // — the active-only getEmployeeDirectory() listed no leaver), and the status choice is the one rule
   // privateCalendarPickerPool, whose lists are pinned in tests/private-calendar-notice-period.test.ts §4c.
   assert.ok(

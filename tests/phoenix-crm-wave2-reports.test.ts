@@ -95,8 +95,8 @@ export function runPhoenixCrmWave2ReportTests(): void {
   // quiet week look busy — and so is every person, including one with nothing at all: HIS row is the
   // finding, and a grid that drops him hides a territory nobody is working.
   const people = [
-    { manager: "Nosiba Salah", person: "Aisha Ehab", seatId: "S1", territory: "Minia 2 · Anti Infective" },
-    { manager: "Nosiba Salah", person: "Seat is vacant", seatId: "S2", territory: "Minia 1 · Anti Infective" },
+    { manager: "Nofal Shaaban", person: "Aml Eladl", seatId: "S1", territory: "Minia 2 · Anti Infective" },
+    { manager: "Nofal Shaaban", person: "Seat is vacant", seatId: "S2", territory: "Minia 1 · Anti Infective" },
   ];
   const grid = buildTeamCalendar("2026-02", people, {
     activities: [{ activity: "conference", day: "2026-02-11", seatId: "S1" }],
@@ -183,7 +183,7 @@ export function runPhoenixCrmWave2ReportTests(): void {
   {
     const withManager = buildTeamCalendar(
       "2026-02",
-      [{ kind: "manager", manager: null, person: "Mina Farouk", seatId: "M1", territory: "District Sales Manager · Anti Infective" }, ...people],
+      [{ kind: "manager", manager: null, person: "Mubark Farhat", seatId: "M1", territory: "District Sales Manager · Anti Infective" }, ...people],
       {
         visits: [
           // His own single visits and a ride with the rep — the SAME visit appears on S1's row below.
@@ -420,7 +420,7 @@ export function runPhoenixCrmWave2ReportTests(): void {
     //    team that has just started the gap is EVERY visit — measured 2026-10-02, 0 of Delta (1)'s
     //    1,551 carried-over customers were validated the day before it began.
     // 🔴 SINCE 2026-11-27 A VISIT TO A CUSTOMER STILL WAITING FOR VALIDATION COUNTS AS A VISIT HERE AND ON THE CELL, AND
-    //    IN NO KPI (owner: "they count as visits but not count in KPIs"; Hagar Abu zeid's 15 Nov read PM 9 on the private
+    //    IN NO KPI (owner: "they count as visits but not count in KPIs"; PD-0036's 15 Nov read PM 9 on the private
     //    calendar and PM 8 here). `countsAsVisit` is `visitCountsAsVisit`, every half of the KPI rule but the validation.
     const held = dayDetailCounts([
       { ...scored, capturedAt: "2026-09-30T07:10:00.000Z", customerId: "1", customerName: "Scored", listType: "AM", pharmacyName: "El Ezaby" },

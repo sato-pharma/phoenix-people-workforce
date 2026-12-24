@@ -5,8 +5,7 @@ import { readFileSync } from "node:fs";
  * Guards the owner-requested Part 1 review email (2026-07-26): "an email to
  * adel.elsayed & ahmed.elmaraghy cc anwar.gaweesh that the hr have submitted
  * the july payroll part 1 pending ur review". Real HR_IDs resolved live from
- * production: OF-0002 (Adel El Sayed, Financial Advisor), B-185 (Ahmed El
- * Maraghy, Admin Manager), AA (Anwar Gaweesh, CEO).
+ * production: OF-0002 (Financial Advisor), B-185 (Admin Manager), AA (the CEO, CEO).
  *
  * notifyPart1SubmittedForReview calls createSystemNotification (external
  * Supabase + email provider), so this is a source-scan test rather than a
@@ -20,11 +19,11 @@ export function runAutomatedPayrollNotifyPart1ReviewTests() {
 
   assert.ok(
     notifySource.includes(`const PART1_REVIEW_TO_HR_IDS = ["OF-0002", "B-185"] as const;`),
-    "To list must be exactly Adel El Sayed (OF-0002) and Ahmed El Maraghy (B-185)",
+    "To list must be exactly Abdelazim El Sadiq (OF-0002) and Abdelnaser El Marina (B-185)",
   );
   assert.ok(
     notifySource.includes(`const PART1_REVIEW_CC_HR_ID = "AA";`),
-    "Cc must be Anwar Gaweesh (AA)",
+    "Cc must be Atta Gehad (AA)",
   );
 
   const fnStart = notifySource.indexOf("export async function notifyPart1SubmittedForReview");

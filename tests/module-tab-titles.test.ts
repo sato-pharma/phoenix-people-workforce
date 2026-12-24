@@ -153,9 +153,9 @@ export function runModuleTabTitlesTests() {
   // ── 4b. A COMPOSITE KEY is an identifier too ────────────────────────────────
   // The Call rate drill-down (Reps Plans' until the 2026-09-21 merge into Reps List) carries
   // `repKeyOf` as its whole path segment — `crm:1468`,
-  // `hr:b-141`, `name:Bishoy Bahaa` — and none of the shapes above matches one. So the key
+  // `hr:b-141`, `name:B-141` — and none of the shapes above matches one. So the key
   // fell through to the humanizer and named the tab `Crm%3A1468` on a page whose body reads
-  // "Bishoy Bahaa": the address, percent-encoding and all, printed as a module name.
+  // "B-141": the address, percent-encoding and all, printed as a module name.
   //
   // BOTH SPELLINGS, because there are two: `location.pathname` keeps the encoding, so the
   // CLIENT half sees `crm%3A1468` where the server sees `crm:1468`. One page, two names, and

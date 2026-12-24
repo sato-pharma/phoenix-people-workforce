@@ -82,8 +82,8 @@ export function runPhoenixCrmFraudScanTests() {
   // 3. A flagged week: counts, strong-first ordering, reasons, and names not codes.
   // ---------------------------------------------------------------------------
   const cases: FraudScanCase[] = [
-    gps("PD-0013", "Ebtissam Alaa", true, ["The phone reported a fake location"]),
-    photo("PD-0013", "Ebtissam Alaa", false, ["The same photo was sent again"]),
+    gps("PD-0013", "Ezz Abohussien", true, ["The phone reported a fake location"]),
+    photo("PD-0013", "Ezz Abohussien", false, ["The same photo was sent again"]),
     photo("PD-0020", "Hoda Samir", false, ["The same photo was sent again"]),
   ];
   const summary = summarizeFraudCases(cases, thursday);
@@ -93,9 +93,9 @@ export function runPhoenixCrmFraudScanTests() {
   assert.match(summary.title, /1 strong, 3 flagged · Sat 3 Oct – Wed 7 Oct/);
   // The rep with a strong flag is named first; the body uses the NAME, never the HR code.
   const firstLine = summary.message.split("\n").find((line) => line.startsWith("•"));
-  assert.ok(firstLine?.includes("Ebtissam Alaa"), "the rep with a strong flag leads");
+  assert.ok(firstLine?.includes("Ezz Abohussien"), "the rep with a strong flag leads");
   assert.ok(!summary.message.includes("PD-0013"), "an HR code never appears in the body (owner rule)");
-  assert.match(summary.message, /Ebtissam Alaa — 2 \(1 strong\)/, "a rep's count and strong count read together");
+  assert.match(summary.message, /Ezz Abohussien — 2 \(1 strong\)/, "a rep's count and strong count read together");
 
   // ---------------------------------------------------------------------------
   // 4. The SFE tier never sees the GPS (position) cases.

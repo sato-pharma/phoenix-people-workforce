@@ -39,7 +39,7 @@ Why each exists: `docs/agents-incident-history.md`.
 ### 2.2 Memory — module memory and the index
 
 - 🔴 **MEMORY UPKEEP NEVER BLOCKS A PR AND IS NEVER PUT TO THE OWNER** — an orphan note, a stale generated file, a size past 40k or 80k: `build.mjs --health` lists it and the fold fixes it (`maintain.mjs` auto-splits into `<module>-continued`); the required check refuses only real damage — over 100k, broken markers, no `paths:` (`docs/module-memory.md`, "Self-managing memory").
-- 🔴 **This repository is PUBLIC: a document names an employee by HR ID, "the CEO" or "the owner", never by name** (owner, 2026-12-24).
+- 🔴 **This repository is PUBLIC: a document or a code comment names an employee by HR ID, "the CEO" or "the owner", never by name, and a test uses made-up names** (owner, 2026-12-24).
 - 🔒 **Route a new rule by where it applies** — one module → its `## Rules` (a changed rule is an EDITED line); everywhere → here; a trap → the clusters file. **Never delete a rule to make room.** A new note goes in `MEMORY.md` `## Inbox`; the fold (`node scripts/module-memory/fold.mjs --apply`, 09:00, 15:00, 21:00 Cairo) files it. **`MEMORY.md` is silently truncated at 25 KB / 200 lines** — never move a module fact back into it.
 - 🔴 **Never hand-edit a generated block** — edit `scripts/module-memory/modules.mjs` or `assignments.json`, run `node scripts/module-memory/build.mjs`; never split a module or file a note by hand to make room. A notes list (`.claude/module-notes/<module>.md`) is read on demand; the injector fails open — open the rules file yourself if it has not appeared.
 

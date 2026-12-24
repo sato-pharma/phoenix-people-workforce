@@ -132,14 +132,14 @@ export async function runAutomatedPayrollCibSheetTests() {
   const nonCibRow = buildAssembledRow({ hrId: "B-3", bankName: "FAB", firstPart: 9000, secondPart: 9000 });
   const noAccountRow = buildAssembledRow({ hrId: "B-4", bankAccount: "", firstPart: 9000, secondPart: 9000 });
   const zeroSecondPartRow = buildAssembledRow({ hrId: "B-5", firstPart: 15000, secondPart: 0 });
-  const normalRow = buildAssembledRow({ hrId: "B-6", fullName: "Mahmoud Ibrahim Ahmed", firstPart: 11500, secondPart: 6200 });
+  const normalRow = buildAssembledRow({ hrId: "B-6", fullName: "Mosheer Ismaiel Abdelnaser", firstPart: 11500, secondPart: 6200 });
 
   const allRows = [heldRow, nonCibRow, noAccountRow, zeroSecondPartRow, normalRow];
 
   const part1Rows = cibRowsForScope(allRows, "part1");
   assert.equal(part1Rows.length, 2, "held / non-CIB / no-account rows excluded; zeroSecondPartRow survives on firstPart");
   assert.ok(part1Rows.some((r) => r.salary === 15000));
-  assert.ok(part1Rows.some((r) => r.fullName === "Mahmoud Ibrahim Ahmed"));
+  assert.ok(part1Rows.some((r) => r.fullName === "Mosheer Ismaiel Abdelnaser"));
 
   const part2Rows = cibRowsForScope(allRows, "part2");
   assert.equal(part2Rows.length, 1, "only normalRow has a nonzero Part-2 amount");

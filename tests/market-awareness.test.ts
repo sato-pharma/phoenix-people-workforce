@@ -48,9 +48,9 @@ import {
 //
 // Every case below is drawn from the live reporting chain, measured on production 2026-09-06:
 //
-//   AA    Anwar Gaweesh    CEO                     (no manager)
-//   A-9   Hossam           Marketing Manager       -> AA
-//   A-8   Rasha            Group Product Manager   -> A-9
+//   AA    the CEO    CEO                     (no manager)
+//   A-9   A-9           Marketing Manager       -> AA
+//   A-8   A-8            Group Product Manager   -> A-9
 //   A-10  Nahed            Product Manager         -> A-9      <- reports to the MARKETING MANAGER
 //   B-155 Ahmed Sharaf     Product Manager         -> A-8      <- reports to the GPM
 //
@@ -67,7 +67,7 @@ function slot(overrides: Partial<MarketAwarenessApproverSlot> = {}): MarketAware
     lineName: "Anti Infective",
     isPrimaryLine: true,
     assignedHrId: "AI-0008",
-    assignedName: "Magdy El Senosey",
+    assignedName: "Maged El Sally",
     decision: null,
     decidedByHrId: null,
     decidedByName: null,
@@ -83,10 +83,10 @@ const CNS = { id: 3, lineCode: "cns", name: "CNS" };
 
 /** The live directory, measured on production 2026-09-09. */
 const DIRECTORY = [
-  { hrId: "A-9", name: "Hossam Abdelghafar", approverRole: "marketing_manager" as const, lineId: 4 },
-  { hrId: "AI-0008", name: "Magdy El Senosey", approverRole: "nsm" as const, lineId: 1 },
-  { hrId: "A-12", name: "Ali Elsayed", approverRole: "nsm" as const, lineId: 2 },
-  { hrId: "B-122", name: "Amr Elsebaey", approverRole: "nsm" as const, lineId: 3 },
+  { hrId: "A-9", name: "Hamed Alminshawy", approverRole: "marketing_manager" as const, lineId: 4 },
+  { hrId: "AI-0008", name: "Maged El Sally", approverRole: "nsm" as const, lineId: 1 },
+  { hrId: "A-12", name: "Abdelhady Elhaddad", approverRole: "nsm" as const, lineId: 2 },
+  { hrId: "B-122", name: "Alhammed Elwiy", approverRole: "nsm" as const, lineId: 3 },
 ];
 
 export function runMarketAwarenessTests() {
@@ -262,15 +262,15 @@ export function runMarketAwarenessTests() {
   );
 
   const progress = summarizeApproverProgress([
-    slot({ id: 1, decision: "approve", assignedName: "Hossam Abdelghafar" }),
-    slot({ id: 2, decision: null, assignedName: "Magdy El Senosey" }),
+    slot({ id: 1, decision: "approve", assignedName: "Hamed Alminshawy" }),
+    slot({ id: 2, decision: null, assignedName: "Maged El Sally" }),
   ]);
-  assert.deepEqual(progress, { approved: 1, total: 2, waitingOn: ["Magdy El Senosey"] });
+  assert.deepEqual(progress, { approved: 1, total: 2, waitingOn: ["Maged El Sally"] });
 
   // ── canDecideStep at the group step ───────────────────────────────────────
 
   const group = [
-    slot({ id: 1, approverRole: "marketing_manager", lineId: null, lineName: null, assignedHrId: "A-9", assignedName: "Hossam Abdelghafar" }),
+    slot({ id: 1, approverRole: "marketing_manager", lineId: null, lineName: null, assignedHrId: "A-9", assignedName: "Hamed Alminshawy" }),
     slot({ id: 2 }),
   ];
 
@@ -947,7 +947,7 @@ export function runMarketAwarenessTests() {
   // ── An inbox card is headed by WHOSE decision it is, never by the status alone ─────────────
   //
   // The inbox lists every open activity the viewer may SEE, and the informed roles see all of
-  // them. Reading the status back told Ali Elsayed, the Pedia National Sales Manager, "Waiting on
+  // them. Reading the status back told A-12, the Pedia National Sales Manager, "Waiting on
   // your approval" over two Anti Infective conferences he holds no slot on — while the summary
   // line above said "2 moving, none waiting on you" and no decision buttons were drawn. Verified
   // in the browser 2026-09-09 as both men.

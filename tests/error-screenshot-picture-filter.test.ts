@@ -5,7 +5,7 @@ import { createPictureFilter, emptiesInPicture, type PictureBox } from "../src/l
 
 /**
  * The error screenshot came out BLANK for a person scrolled down a page (System Audit, the first real
- * refusal: Khaled Mohamed Ali Bedair on Phoenix CRM, 23 Oct 2026 18:51 Cairo — sidebar and top bar
+ * refusal: A-2 on Phoenix CRM, 23 Oct 2026 18:51 Cairo — sidebar and top bar
  * drawn, the page area pure white). The capture dropped every element above the viewport, which took
  * its SPACE away too, so everything after it moved up by its height; then the picture moved the page
  * up by the scroll position. The visible part was shifted up twice, out of the picture.

@@ -89,7 +89,7 @@ export async function runDeductionsDsmNoRecordTests(): Promise<void> {
   // ── The coverage guard ───────────────────────────────────────────────────
   // The whole rule rests on "a DSM's double visits are logged when the rep
   // submits". That is only true while every rep the manager could ride along
-  // with is actually known to CRM. Momen Abdelhady had 1 of 3 active reps with
+  // with is actually known to CRM. AI-0001 had 1 of 3 active reps with
   // no CRM identity at all and was charged 12 days / 8,709.68 EGP for July 2026
   // — 38.7% of base, against a next-worst of 5 days in the whole role. Without
   // this guard the rule bills a manager for their own team's incomplete setup.
@@ -113,8 +113,8 @@ export async function runDeductionsDsmNoRecordTests(): Promise<void> {
     // The mapping question must be asked AS OF THE MONTH, never "ever". Candidates
     // are re-collected repeatedly (July 2026 already has ten superseded
     // generations), so an unbounded check lets a later onboarding rewrite an
-    // earlier month: the day Mahmoud Abdelreheem is coded onto CRM, a re-run of
-    // July would find Momen's team complete and bill him the 12 days this guard
+    // earlier month: the day AI-0005 is coded onto CRM, a re-run of
+    // July would find AI-0001's team complete and bill him the 12 days this guard
     // exists to prevent.
     assert.match(
       code,
@@ -202,8 +202,8 @@ export async function runDeductionsDsmNoRecordTests(): Promise<void> {
   // ── employees.crm_id must never become the mapping source ────────────────
   // Verified in production 2026-08-04: on 3 reused CRM logins that column names
   // a RESIGNED person while the feed resolves the current holder correctly
-  // (1391 Soad Atef vs Tayseer Khaled, 1399 Mohamed Yasser vs Nada Elsharkawy,
-  // 1536 Essam Youssef vs Mayar Tarek). Joining on it silently attributes a
+  // (1391 AI-0003 vs B-85, 1399 AI-0006 vs B-97,
+  // 1536 Essam Youssef vs PD-0003). Joining on it silently attributes a
   // working rep's activity to a leaver.
   //
   // Narrowed 2026-10-09 from a blanket ban on the substring `crm_id`. The connector now resolves a

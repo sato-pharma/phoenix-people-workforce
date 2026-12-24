@@ -143,7 +143,7 @@ export function runAutomatedPayrollRunTransitionClaimTests() {
     left: [],
     disappeared: [
       { hrId: "B-7", fullName: "Mona Adel" },
-      { hrId: "AI-0004", fullName: "Abdelrahman Alaa" },
+      { hrId: "AI-0004", fullName: "Aboelwafa Abohussien" },
     ],
     noBaseline: false,
   };

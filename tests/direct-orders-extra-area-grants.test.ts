@@ -7,7 +7,7 @@ import { stripComments } from "./support/comment-strip.ts";
 // ─────────────────────────────────────────────────────────────────────────────
 // Extra Direct Orders areas — the grant must WIDEN one module and nothing else.
 //
-// The owner's instruction (2026-08-19) was explicit: let Salim Gomaa raise a direct order in
+// The owner's instruction (2026-08-19) was explicit: let B-76 raise a direct order in
 // Alex-BHR, and change nothing else. The tempting fix — re-pointing AB1-AB5 at his seat in
 // `au.line_area_map` — is exactly what "nothing else" rules out: that unique index allows one
 // district manager per area, so it would have taken Alex-BHR off Sara Samir's seat and moved her
@@ -26,7 +26,7 @@ export function runDirectOrdersExtraAreaGrantTests() {
     assert.deepEqual(
       [...extraDirectOrderAreaCodes("B-76")].sort(),
       ["AB1", "AB2", "AB3", "AB4", "AB5"],
-      "Salim Gomaa (B-76) must hold the five Alex-BHR areas the owner asked for",
+      "Sadek Gamal (B-76) must hold the five Alex-BHR areas the owner asked for",
     );
     assert.deepEqual([...extraDirectOrderAreaCodes("b-76")].sort(), ["AB1", "AB2", "AB3", "AB4", "AB5"]);
     assert.deepEqual([...extraDirectOrderAreaCodes("  B-76  ")].sort(), ["AB1", "AB2", "AB3", "AB4", "AB5"]);

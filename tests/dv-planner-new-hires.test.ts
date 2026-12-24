@@ -26,7 +26,7 @@ function rep(hrId: string, name: string, hireDate: string | null) {
     hrId,
     lineName: "CNS",
     managerHrId: "PD-0001",
-    managerName: "Sahar El Gallad",
+    managerName: "Shawky El Gawish",
   } as EmployeeDirectoryRow;
 }
 

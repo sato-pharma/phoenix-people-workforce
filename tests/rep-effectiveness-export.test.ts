@@ -90,7 +90,7 @@ function oneMonthOfRows(): void {
 
 const rep: EffRep = {
   hrId: "B-1",
-  name: "Ebtissam Alaa",
+  name: "Ezz Abohussien",
   jobTitle: "Medical Representative",
   line: "Pedia",
   areaCode: "D16",
@@ -134,7 +134,7 @@ function theReport() {
       },
     ],
     months: [
-      month("2026-10", "Ebtissam Alaa", true, {
+      month("2026-10", "Ezz Abohussien", true, {
         products: [g("GU001", 10, 1000, 20, 2000), g("LA001", 7, 700, null, 1000)],
         sources: { direct: 500, wholesalerShare: 600, pharmacy: 500, other: 0 },
         buyers: [buyer("P1", "GU001"), buyer("P1", "LA001"), buyer("P3", "GU001", "دسوق")],
@@ -144,7 +144,7 @@ function theReport() {
         sources: { direct: 0, wholesalerShare: 200, pharmacy: 300, other: 0 },
         buyers: [buyer("P1", "GU001"), buyer("P2", "GU001")],
       }),
-      month("2026-09", "Ebtissam Alaa", true, {
+      month("2026-09", "Ezz Abohussien", true, {
         products: [g("GU001", 8, 800, 16, 1600)],
         sources: { direct: 0, wholesalerShare: 400, pharmacy: 400, other: 0 },
         buyers: [buyer("P2", "GU001")],
@@ -199,7 +199,7 @@ function theNumbers(): void {
   }
   assert.deepEqual([...productTags([{ code: "A", name: "Lacto Advanced 1" }, { code: "B", name: "Lacto Advanced 1" }]).values()], ["LA1", "LA12"], "tags never collide");
   assert.deepEqual(report.period, { from: "2026-08", to: "2026-10" }, "nothing chosen, the period is the published months' span");
-  assert.equal(reviewFileName("Ebtissam Alaa", report.period, "pdf"), "Ebtissam-Alaa-Effectiveness-Review-2026-08-to-2026-10.pdf");
+  assert.equal(reviewFileName("Ezz Abohussien", report.period, "pdf"), "Ezz-Abohussien-Effectiveness-Review-2026-08-to-2026-10.pdf");
 }
 
 /** The chosen period (owner, 25 Nov 2026: "i want to be able to export per rep in the chosen period"). */
@@ -217,7 +217,7 @@ function theChosenPeriod(): void {
   assert.equal(periodLabel({ from: "2026-07", to: "2026-11" }), "July to November 2026");
   assert.equal(periodLabel({ from: "2025-11", to: "2026-02" }), "November 2025 to February 2026");
   assert.equal(periodLabel({ from: "2026-10", to: "2026-10" }), "October 2026");
-  assert.equal(reviewFileName("Ebtissam Alaa", { from: "2026-07", to: "2026-11" }, "xlsx"), "Ebtissam-Alaa-Effectiveness-Review-2026-07-to-2026-11.xlsx");
+  assert.equal(reviewFileName("Ezz Abohussien", { from: "2026-07", to: "2026-11" }, "xlsx"), "Ezz-Abohussien-Effectiveness-Review-2026-07-to-2026-11.xlsx");
   const server = stripComments(readFileSync("src/lib/sales/rep-effectiveness/server.ts", "utf8"));
   assert.match(server, /m >= period\.from && m <= period\.to/, "only the published months inside the period are read");
   assert.match(server, /resolveReviewPeriod\(raw, today\)/, "the loader resolves the period it was asked for");

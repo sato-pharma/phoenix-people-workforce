@@ -72,7 +72,7 @@ function build(input: {
 }) {
   return buildRepKpiReports({
     repHrId: "B-155",
-    repName: "Batool Rafiq",
+    repName: "Basma Raafat",
     month: "2026-08",
     workingDays: input.workingDays ?? 23,
     panel: input.panel,
@@ -442,7 +442,7 @@ export function runTwoKpiReportsTabTests() {
 // ── The owner's own sample rep ────────────────────────────────────────────────────────────────
 
 export function runTwoKpiReportsSampleRepTests() {
-  // Batool Rafiq (Dakahlia 1 / C), the rep the owner pointed at: panel 187 = 113 PM + 16 AM + 58
+  // CN-0002 (Dakahlia 1 / C), the rep the owner pointed at: panel 187 = 113 PM + 16 AM + 58
   // Pharmacy, with 119 of the 129 AM/PM contacts visited and 3 of the 58 pharmacies.
   //
   // Mixed into ONE number she reads 122/187 = 65.2% and looks like a failing rep. Split the way he
@@ -492,7 +492,7 @@ export function runTwoKpiReportsSampleRepTests() {
   const upper = build({ panel: [contact()] });
   const lower = buildRepKpiReports({
     repHrId: "b-155",
-    repName: "Batool Rafiq",
+    repName: "Basma Raafat",
     month: "2026-08",
     workingDays: 23,
     panel: [contact()],

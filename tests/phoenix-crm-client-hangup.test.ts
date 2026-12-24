@@ -10,8 +10,7 @@ import { stripComments } from "./support/comment-strip.ts";
  *
  * 27 Nov 2026: 23 of the 25 "Phoenix CRM request failed" rows of the week before carried Node's own
  * `Error: aborted` (code ECONNRESET) from `abortIncoming` / `socketOnClose` — the phone dropped the
- * connection mid-upload, so `request.json()` threw inside the route. Two of them were Gehad Alaa El
- * Din's plan saves at 03:39 and 03:41 Cairo; the saves around them landed and she sent the week at
+ * connection mid-upload, so `request.json()` threw inside the route. Two of them were B-166's plan saves at 03:39 and 03:41 Cairo; the saves around them landed and she sent the week at
  * 03:49. Each one also wrote an "API error hidden from the caller" row, so one hang-up was two rows.
  *
  * Both directions are pinned:

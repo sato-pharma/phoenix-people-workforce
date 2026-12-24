@@ -5,7 +5,7 @@ import { regionLabelsWithinManagerHierarchy } from "../src/lib/workforce/hierarc
 
 /**
  * A Regional Manager's portal header names EVERY region his team works in. His own region_name holds
- * one of them — Hany Saad's read "Alex-BHR" while his seat runs Alex-BHR, Delta (1) and Delta (2)
+ * one of them — PD-0001's read "Alex-BHR" while his seat runs Alex-BHR, Delta (1) and Delta (2)
  * (owner, 2026-11-09: "why shown like this?").
  */
 

@@ -7,7 +7,7 @@ import { JOB_SCHEDULES } from "../src/lib/observability/job-schedule.ts";
 import { sendSatoslimReturnsReminder, SATOSLIM_RETURNS_UPLOAD_PATH, type SatoslimReturnsReminderResult } from "../src/lib/satoslim-orders/returns-reminder.ts";
 
 /**
- * EVERY DAY AT 11:00 CAIRO AN EMAIL REMINDS AHMED AMIN, COPIED TO THE FINANCE AND ADMIN MANAGER, TO UPLOAD THE
+ * EVERY DAY AT 11:00 CAIRO AN EMAIL REMINDS OF-0001, COPIED TO THE FINANCE AND ADMIN MANAGER, TO UPLOAD THE
  * SATOSLIM RETURNS TO PHOENIX (owner, 22 Dec 2026).
  *
  * The real sender runs against the in-memory PostgREST and the mail provider's call is read as it would have left:
@@ -31,7 +31,7 @@ const person = (hrId: string, email: string, status = "active"): Row => ({
   work_email: email,
 });
 
-const TO = "stand-in.amin@satopharma.com";
+const TO = "stand-in.aqladios@satopharma.com";
 const CC = "stand-in.finance@satopharma.com";
 const others = [person("AA", "stand-in.ceo@satopharma.com"), person("B-10", "stand-in.hr@satopharma.com"), person("A-9", "stand-in.marketing@satopharma.com")];
 
@@ -65,7 +65,7 @@ async function run(employees: Row[], now: Date, templates: Row[] = []): Promise<
 }
 
 export async function runSatoslimReturnsReminderTests() {
-  // ── To Ahmed Amin, CC the Finance and Admin Manager, nobody else ───────────────────────────────────
+  // ── To OF-0001, CC the Finance and Admin Manager, nobody else ───────────────────────────────────
   // 09:00 UTC on 23 Dec is 11:00 in Cairo (winter time).
   const at11 = new Date("2026-12-23T09:00:00Z");
   const staff = [person("OF-0001", TO), person("B-185", CC), ...others];
@@ -73,7 +73,7 @@ export async function runSatoslimReturnsReminderTests() {
   assert.deepEqual(result, { sent: true, day: "2026-12-23" });
   assert.equal(mails.length, 1, "one email");
   const [mail] = mails;
-  assert.deepEqual([mail.to, mail.cc, mail.bcc], [[TO], [CC], []], "to Ahmed Amin, copied to the Finance and Admin Manager, and to nobody else");
+  assert.deepEqual([mail.to, mail.cc, mail.bcc], [[TO], [CC], []], "to Abdelnaser Aqladios, copied to the Finance and Admin Manager, and to nobody else");
 
   // ── What it says ───────────────────────────────────────────────────────────────────────────────────
   assert.equal(mail.subject, "تذكير: رفع مرتجعات Satoslim على فينيكس · الأربعاء، 23 ديسمبر 2026");
@@ -82,7 +82,7 @@ export async function runSatoslimReturnsReminderTests() {
     assert.ok(!part.includes("{{"), "no token is left unfilled");
   }
   // The test loader stubs the shared plain-text layout, so the rest is read on the HTML.
-  assert.ok(mail.html.includes(">الأستاذ أحمد، تحية طيبة،</p>"), "it greets Mr Ahmed");
+  assert.ok(mail.html.includes(">الأستاذ أحمد، تحية طيبة،</p>"), "it greets Mr Abdelnaser");
   assert.ok(mail.html.includes("إذا لم توجد مرتجعات، فلا يلزم أي إجراء."));
   assert.ok(mail.html.includes(`href="https://phoenix-hr.satopharma.com${SATOSLIM_RETURNS_UPLOAD_PATH}"`), "the button opens the upload box");
   assert.ok(mail.html.includes(">Satoslim</p>") && mail.html.includes(">التذكير اليومي بالمرتجعات</p>"), "Satoslim's own dress, under its own name");

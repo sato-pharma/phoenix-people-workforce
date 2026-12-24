@@ -43,11 +43,11 @@ export function runPortalServingRosterTests() {
     row({ hrId: "B-94", displayName: "Taha Mohamed", jobTitle: "Senior District Manager" }),
     row({ hrId: "B-59", displayName: "Giza Centers Rep" }),
     row({ hrId: "PD-0008", displayName: "Imbaba Rep" }),
-    row({ hrId: "B-110", displayName: "Hana Abdelaziz" }),
-    row({ hrId: "B-95", displayName: "Hadeer Abdelnaser" }),
+    row({ hrId: "B-110", displayName: "Hanafi Atef" }),
+    row({ hrId: "B-95", displayName: "Hassanin Ali" }),
     row({ hrId: "B-12", displayName: "Another District", jobTitle: "District Sales Manager" }),
     row({ hrId: "B-900", displayName: "Someone Else's Rep" }),
-    row({ hrId: "HR-009", displayName: "Yasmeena Elsafory", jobTitle: "HR Specialist" }),
+    row({ hrId: "HR-009", displayName: "Youhanna Elkawas", jobTitle: "HR Specialist" }),
   ];
 
   // ── 1. the split ────────────────────────────────────────────────────────────
@@ -62,7 +62,7 @@ export function runPortalServingRosterTests() {
     "THE DISTRICT'S FOUR OCCUPIED REP SEATS MUST ALL BE ON THE ROSTER. This is the count that read 0 on 2026-10-12 while the org tree held every one of them.",
   );
   assert.deepEqual(district.dsms, [], "a District Manager anchors medical reps only");
-  assert.equal(district.reps[2]?.name, "Hana Abdelaziz", "the roster carries the directory's display name");
+  assert.equal(district.reps[2]?.name, "Hanafi Atef", "the roster carries the directory's display name");
 
   // ── 2. nobody outside the resolved scope, and never the viewer herself ──────
   assert.ok(
@@ -158,7 +158,7 @@ export function runPortalServingRosterTests() {
     row({ hrId: "B-94", displayName: "Taha Mohamed", jobTitle: "Senior District Manager" }),
     row({ hrId: "B-12", displayName: "Another District", jobTitle: "District Sales Manager" }),
     row({ hrId: "B-59", displayName: "Giza Centers Rep" }),
-    row({ hrId: "HR-009", displayName: "Yasmeena Elsafory", jobTitle: "HR Specialist" }),
+    row({ hrId: "HR-009", displayName: "Youhanna Elkawas", jobTitle: "HR Specialist" }),
   ];
   const nationalLine = pickServingRoster({
     agentHrIds: ["B-310", "B-311", "B-94", "B-12", "B-59", "HR-009"],

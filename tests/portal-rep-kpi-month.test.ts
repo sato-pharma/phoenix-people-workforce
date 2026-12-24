@@ -182,7 +182,7 @@ export function runPortalRepKpiMonthTests() {
   // And the Coverage tab opens a MEDICAL REP's own list with no `?rep=` in the link, because his
   // board holds exactly one row — himself. That is what the href relies on; putting a `rep` key in
   // it instead would mean guessing the doctor-list builder's own key for him on the landing page.
-  const soleRep = { coverageRepKey: "crm:4210", repName: "Aya Ibrahim" } as unknown as KpiRepRow;
+  const soleRep = { coverageRepKey: "crm:4210", repName: "Amir Ismaiel" } as unknown as KpiRepRow;
   assert.equal(
     selectKpiCoverageRep([soleRep], null),
     soleRep,

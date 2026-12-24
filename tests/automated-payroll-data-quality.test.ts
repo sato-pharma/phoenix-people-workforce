@@ -33,9 +33,9 @@ import type { PayrollSalarySource } from "../src/lib/payroll/salary-source-model
  * survived, and it is why this test asserts on the DETECTION, not on a symptom.
  *
  * Real employees behind the fixtures, from the live run:
- *   AI-0005 Mahmoud Abdelreheem — no hire date, no salary
- *   AI-0006 Mohamed Yasser      — no hire date, no salary
- *   B-165   Gannatallah Amer    — no hire date, no payment mode, 17,500 net
+ *   AI-0005 — no hire date, no salary
+ *   AI-0006      — no hire date, no salary
+ *   B-165   B-165    — no hire date, no payment mode, 17,500 net
  */
 
 const PERIOD: PayrollPeriod = { month: 7, year: 2026 };
@@ -166,9 +166,9 @@ export function runAutomatedPayrollDataQualityTests() {
   // ---- the three real employees from the live July run ---------------------
   const report = auditPayrollDataQuality({
     members: [
-      member("AI-0005", { fullName: "Mahmoud Abdelreheem", hireDate: null }),
-      member("AI-0006", { fullName: "Mohamed Yasser", hireDate: null }),
-      member("B-165", { fullName: "Gannatallah Amer", hireDate: null }),
+      member("AI-0005", { fullName: "Mosheer Alslamony", hireDate: null }),
+      member("AI-0006", { fullName: "Merna Yassin", hireDate: null }),
+      member("B-165", { fullName: "Gadelkareem Amgad", hireDate: null }),
       member("B-1"),
     ],
     sources: sources([
@@ -207,13 +207,13 @@ export function runAutomatedPayrollDataQualityTests() {
 
   // B-165 is the one that must NOT be dropped from a sheet: a real employee with
   // a real salary whose record is simply incomplete (owner decision: keep, flag).
-  const gannatallah = byHrId.get("B-165");
-  assert.ok(gannatallah, "B-165 must be flagged");
+  const gadelkareem = byHrId.get("B-165");
+  assert.ok(gadelkareem, "B-165 must be flagged");
   assert.ok(
-    gannatallah!.issues.includes("missing_payment_mode"),
+    gadelkareem!.issues.includes("missing_payment_mode"),
     "B-165 has no payment mode — a DEFAULT is deciding her First/Second Part split, on a 17,500 net",
   );
-  assert.ok(!gannatallah!.issues.includes("missing_salary"), "B-165 does have a salary — do not over-flag");
+  assert.ok(!gadelkareem!.issues.includes("missing_salary"), "B-165 does have a salary — do not over-flag");
 
   // The payroll builder hands over an ALREADY-NORMALISED mode — a missing one arrives as "two_parts" —
   // so the fixture above, with a raw null, never matched production. 17 of 142 active employees had
@@ -250,8 +250,8 @@ export function runAutomatedPayrollDataQualityTests() {
   // added.
   const zeroBaseReport = auditPayrollDataQuality({
     members: [
-      member("PD-0007", { fullName: "Bahaa Gamal" }),
-      member("A-12", { fullName: "Ali Mohamed Ali Elsayed" }),
+      member("PD-0007", { fullName: "Boshra Goda" }),
+      member("A-12", { fullName: "Abdelhady Merna Abdelhady Elhaddad" }),
     ],
     sources: sources([
       { hrId: "PD-0007", baseSalary: 0, hasAnyRawCompensationFigure: true },

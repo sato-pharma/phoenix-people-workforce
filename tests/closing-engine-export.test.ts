@@ -255,7 +255,7 @@ export async function runClosingEngineExportTests() {
       {
         headers: ["District manager", "Region", "Areas", "Sales value", "Target value", "Achievement"],
         name: "District Managers",
-        rows: [["Dina Fadel", "Delta (1)", 4, 120000, 150000, 0.8]],
+        rows: [["Diaa Fikry", "Delta (1)", 4, 120000, 150000, 0.8]],
         subtitle: "rolled up by manager",
         title: "District Managers   Jul 2026   CNS",
         what: "Every district manager's areas rolled into one row.",

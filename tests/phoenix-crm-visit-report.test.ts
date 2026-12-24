@@ -255,11 +255,11 @@ function checkValues(): void {
   // 🔴 WHOSE VISIT (2026-10-16): a manager's own visit has no rep on it and sits on a rep's seat. It is the
   // manager's, named by the loader — never the seat's occupant, which printed 13 of them under a rep's name.
   const seat = { areaName: "Faisal", lineName: "Pedia", occupantHrId: "B-1", regionName: null, seatId: "SEAT-1", seatLabel: null } as unknown as OrgSeat;
-  const names = new Map([["B-1", "Mahmoud Adel"], ["B-50", "Hany Saad"]]);
+  const names = new Map([["B-1", "Mahmoud Adel"], ["B-50", "Hafez Shehata"]]);
   const managersOwn = buildVisitReportValues(
     context({ names, personHrId: "B-50", seat, visit: { ...context().visit, manager_hr_id: "B-50", rep_hr_id: null } }),
   );
-  assert.equal(managersOwn.repName, "Hany Saad", "a manager's own visit names the manager");
+  assert.equal(managersOwn.repName, "Hafez Shehata", "a manager's own visit names the manager");
   const nobody = buildVisitReportValues(context({ names, personHrId: null, seat, visit: { ...context().visit, rep_hr_id: null } }));
   assert.notEqual(nobody.repName, "Mahmoud Adel", "and never falls back to whoever holds the seat");
 
@@ -522,7 +522,7 @@ async function checkWorkbook(): Promise<void> {
     total: rows.length,
   };
 
-  const bytes = await buildVisitReportWorkbook({ fields, view, viewerName: "Omar Gawish" });
+  const bytes = await buildVisitReportWorkbook({ fields, view, viewerName: "Omayma Gaweesh" });
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(bytes as unknown as ArrayBuffer);
 
@@ -541,7 +541,7 @@ async function checkWorkbook(): Promise<void> {
   const mastheadText = [1, 2, 3].flatMap((rowNumber) => columns.map((_, index) => text(rowNumber, index + 1))).join(" | ");
   assert.match(mastheadText, /Visit report/, "the house masthead carries the title");
   assert.match(mastheadText, /Mahmoud Adel/, "and the rep's name, never a code");
-  assert.match(mastheadText, /Prepared for Omar Gawish/, "and who prepared it");
+  assert.match(mastheadText, /Prepared for Omayma Gaweesh/, "and who prepared it");
 
   const dataRows = [6, 7].map((rowNumber) => columns.map((_, index) => sheet.getCell(rowNumber, index + 1).value));
   const dateCell = dataRows[0][0];
@@ -654,36 +654,36 @@ function checkOneCustomer(): void {
 
 function checkFilters(): void {
   const rows = [
-    row(1, { repName: "Aya Ibrahim" }),
-    row(2, { locationFlag: "Far from the place", planned: false, repName: "Aya Ibrahim" }),
-    row(3, { locationFlag: null, repName: "Hany Saad" }),
-    row(4, { locationFlag: "Far from the place", repName: "Hany Saad", values: { nextStep: "Visit again" } }),
+    row(1, { repName: "Amir Ismaiel" }),
+    row(2, { locationFlag: "Far from the place", planned: false, repName: "Amir Ismaiel" }),
+    row(3, { locationFlag: null, repName: "Hafez Shehata" }),
+    row(4, { locationFlag: "Far from the place", repName: "Hafez Shehata", values: { nextStep: "Visit again" } }),
   ];
   const only = (filter: Partial<VisitReportFilter>) =>
     rows.filter((entry) => matchesVisitReportFilter(entry, { ...EMPTY_VISIT_REPORT_FILTER, ...filter })).map((entry) => entry.visitId);
 
   assert.deepEqual(only({}), ["V1", "V2", "V3", "V4"], "no filter keeps every visit");
-  assert.deepEqual(only({ who: "Hany Saad" }), ["V3", "V4"], "who visited");
+  assert.deepEqual(only({ who: "Hafez Shehata" }), ["V3", "V4"], "who visited");
   assert.deepEqual(only({ day: "2026-10-02" }), ["V2"], "one day");
   assert.deepEqual(only({ planned: "unplanned" }), ["V2"], "unplanned only");
   assert.deepEqual(only({ planned: "planned" }), ["V1", "V3", "V4"], "planned only");
   assert.deepEqual(only({ position: "Far from the place" }), ["V2", "V4"], "far from the place");
   assert.deepEqual(only({ position: NO_POSITION }), ["V3"], "a visit with no position has a choice of its own");
-  assert.deepEqual(only({ position: "Far from the place", who: "Aya Ibrahim" }), ["V2"], "the filters combine");
+  assert.deepEqual(only({ position: "Far from the place", who: "Amir Ismaiel" }), ["V2"], "the filters combine");
 
   const options = visitReportFilterOptions(rows);
-  assert.deepEqual(options.who, ["Aya Ibrahim", "Hany Saad"], "only the people the answer holds");
+  assert.deepEqual(options.who, ["Amir Ismaiel", "Hafez Shehata"], "only the people the answer holds");
   assert.deepEqual(options.days, ["2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04"]);
   assert.deepEqual(options.positions, ["Far from the place", "At the place", NO_POSITION], "far first, a blank position last");
 
   // The same four filters travel to the workbook route as parameters and come back unchanged.
-  const chosen: VisitReportFilter = { day: "2026-10-04", planned: "planned", position: "Far from the place", who: "Hany Saad" };
+  const chosen: VisitReportFilter = { day: "2026-10-04", planned: "planned", position: "Far from the place", who: "Hafez Shehata" };
   const params = new URLSearchParams(visitReportFilterParams(chosen));
   assert.deepEqual(readVisitReportFilter((key) => params.get(key)), chosen, "a filter survives the trip to the file");
   assert.deepEqual(visitReportFilterParams(EMPTY_VISIT_REPORT_FILTER), {}, "an unfiltered link carries no filter at all");
   const junk = new URLSearchParams({ day: "yesterday", planned: "maybe", position: "   ", who: "x".repeat(500) });
   assert.ok(isVisitReportFilterEmpty(readVisitReportFilter((key) => junk.get(key))), "a malformed filter narrows nothing");
-  assert.equal(describeVisitReportFilter(chosen), "Hany Saad · 4 Oct 2026 · planned visits · Far from the place");
+  assert.equal(describeVisitReportFilter(chosen), "Hafez Shehata · 4 Oct 2026 · planned visits · Far from the place");
 
   // Narrowing works the figures out again from what is left — the count, the days, the "recorded on" counts
   // and the dashboard — and an empty filter hands back the server's own answer untouched.
@@ -696,11 +696,11 @@ function checkFilters(): void {
     period: { days: 4, from: "2026-10-01", to: "2026-10-04" },
     rows,
     selected: ["nextStep"],
-    target: { id: "SEAT-D", kind: "district", name: "Delta (1)", reps: ["Aya Ibrahim"] },
+    target: { id: "SEAT-D", kind: "district", name: "Delta (1)", reps: ["Amir Ismaiel"] },
     total: rows.length,
   };
   assert.equal(narrowVisitReportView(view, EMPTY_VISIT_REPORT_FILTER, fields), view, "no filter: the server's figures stand");
-  const narrowedView = narrowVisitReportView(view, { ...EMPTY_VISIT_REPORT_FILTER, who: "Hany Saad" }, fields);
+  const narrowedView = narrowVisitReportView(view, { ...EMPTY_VISIT_REPORT_FILTER, who: "Hafez Shehata" }, fields);
   assert.equal(narrowedView.total, 2);
   assert.deepEqual(narrowedView.rows.map((entry) => entry.visitId), ["V3", "V4"]);
   assert.deepEqual(narrowedView.days, ["2026-10-03", "2026-10-04"]);
@@ -713,22 +713,22 @@ function checkFilters(): void {
   // district manager on a double visit and the product manager the rep ticked are choices too — the visit is still
   // credited to the rep, and a row built before the list existed still answers for its own person.
   const withManagers = [
-    row(1, { participants: ["Aya Ibrahim", "Karim Fouad"], repName: "Aya Ibrahim", visitType: "Double visit" }),
-    row(2, { participants: ["Hany Saad", "Nadia Samir"], repName: "Hany Saad", visitType: "Product manager visit" }),
-    row(3, { participants: [], repName: "Hany Saad" }),
+    row(1, { participants: ["Amir Ismaiel", "Karim Fouad"], repName: "Amir Ismaiel", visitType: "Double visit" }),
+    row(2, { participants: ["Hafez Shehata", "Nadia Samir"], repName: "Hafez Shehata", visitType: "Product manager visit" }),
+    row(3, { participants: [], repName: "Hafez Shehata" }),
   ];
   const whoIs = (who: string) =>
     withManagers.filter((entry) => matchesVisitReportFilter(entry, { ...EMPTY_VISIT_REPORT_FILTER, who })).map((entry) => entry.visitId);
   assert.deepEqual(whoIs("Karim Fouad"), ["V1"], "the manager on a double visit can be chosen");
   assert.deepEqual(whoIs("Nadia Samir"), ["V2"], "and so can the product manager the rep ticked");
-  assert.deepEqual(whoIs("Hany Saad"), ["V2", "V3"], "the rep still finds his own visits, an old row without the list included");
-  assert.deepEqual(visitReportParticipants(withManagers[2]!), ["Hany Saad"], "an empty list falls back to the person the visit is credited to");
+  assert.deepEqual(whoIs("Hafez Shehata"), ["V2", "V3"], "the rep still finds his own visits, an old row without the list included");
+  assert.deepEqual(visitReportParticipants(withManagers[2]!), ["Hafez Shehata"], "an empty list falls back to the person the visit is credited to");
   assert.deepEqual(
     visitReportFilterOptions(withManagers).who,
-    ["Aya Ibrahim", "Hany Saad", "Karim Fouad", "Nadia Samir"],
+    ["Amir Ismaiel", "Hafez Shehata", "Karim Fouad", "Nadia Samir"],
     "the choice offers every person on the answer's visits, managers included",
   );
-  assert.equal(withManagers[0]!.repName, "Aya Ibrahim", "and the visit stays the rep's");
+  assert.equal(withManagers[0]!.repName, "Amir Ismaiel", "and the visit stays the rep's");
 }
 
 // ── 4 · the workbook's lead columns ─────────────────────────────────────────────────────────────
@@ -749,7 +749,7 @@ async function checkWorkbookLead(): Promise<void> {
   );
 
   // A file of distances alone still says on every line whose visit it was, from the row's own head.
-  const rows: VisitReportRow[] = [row(5, { customerName: "Customer Five", repName: "Hany Saad", values: { distanceFromPlace: 40 } })];
+  const rows: VisitReportRow[] = [row(5, { customerName: "Customer Five", repName: "Hafez Shehata", values: { distanceFromPlace: 40 } })];
   const view: VisitReportView = {
     dashboard: { panels: [], tiles: [] },
     days: ["2026-10-05"],
@@ -758,10 +758,10 @@ async function checkWorkbookLead(): Promise<void> {
     period: { days: 5, from: "2026-10-01", to: "2026-10-05" },
     rows,
     selected: ["distanceFromPlace"],
-    target: { id: "SEAT-1", kind: "rep", name: "Hany Saad", reps: [] },
+    target: { id: "SEAT-1", kind: "rep", name: "Hafez Shehata", reps: [] },
     total: 1,
   };
-  const bytes = await buildVisitReportWorkbook({ fields: onlyDistance, narrowedTo: "Far from the place", view, viewerName: "Omar Gawish" });
+  const bytes = await buildVisitReportWorkbook({ fields: onlyDistance, narrowedTo: "Far from the place", view, viewerName: "Omayma Gaweesh" });
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(bytes as unknown as ArrayBuffer);
   const sheet = workbook.worksheets[0];
@@ -769,7 +769,7 @@ async function checkWorkbookLead(): Promise<void> {
   assert.deepEqual([1, 2, 3, 4].map((column) => text(5, column)), ["Visit date", "Who visited", "Customer name", "Distance from the place (m)"]);
   const date = sheet.getCell(6, 1).value;
   assert.ok(date instanceof Date && date.toISOString().startsWith("2026-10-05"), "the date is the visit's own, as a real date");
-  assert.equal(sheet.getCell(6, 2).value, "Hany Saad");
+  assert.equal(sheet.getCell(6, 2).value, "Hafez Shehata");
   assert.equal(sheet.getCell(6, 3).value, "Customer Five");
   assert.equal(sheet.getCell(6, 4).value, 40);
   assert.equal(text(4, 1), "The visit", "the lead three sit under one band of their own");

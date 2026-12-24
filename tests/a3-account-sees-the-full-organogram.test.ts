@@ -23,8 +23,7 @@ import { stripComments } from "./support/comment-strip.ts";
 /**
  * ONE account — HR_ID A-3 — sees the full company organogram; the rest of its rung does not.
  *
- * Owner instruction, 2026-09-02: "show the full organogram to sama mosaad account". Samaa Mosaad
- * Khalil is A-3, QPPV, Head Office, and her app role is the legacy Head-Office `Manager` rung.
+ * Owner instruction, 2026-09-02: "show the full organogram to sama mosaad account". A-3 is A-3, QPPV, Head Office, and her app role is the legacy Head-Office `Manager` rung.
  *
  * ## Why this needed a pin and not the usual role edit
  *
@@ -33,7 +32,7 @@ import { stripComments } from "./support/comment-strip.ts";
  * seats), which here would have handed the whole company chart to two people the owner did not
  * name. He was asked directly and chose her account alone.
  *
- * On 2026-10-20 the owner named a SECOND account: AB, Dr. Sahar Khalil, then the R&D Manager (the Toll Manufacturing Manager since 2026-11-10) the QPPV
+ * On 2026-10-20 the owner named a SECOND account: AB, AB, then the R&D Manager (the Toll Manufacturing Manager since 2026-11-10) the QPPV
  * reports to, gets the same company chart, Head Office included (block 5). Still by HR_ID — A-14
  * stays outside, and blocks 2 and 4 still hold for her.
  *
@@ -56,7 +55,7 @@ export async function runA3FullOrganogramTests() {
   const samaa = createAccessContext({ hrId: "A-3", role: "Manager" });
   const colleague = createAccessContext({ hrId: "A-14", role: "Manager" });
 
-  // ── 1. Samaa: all three gates open ───────────────────────────────────────────────────────────
+  // ── 1. A-3: all three gates open ───────────────────────────────────────────────────────────
   assert.equal(
     await canAccess(samaa, "organogram", "read"),
     true,
@@ -126,7 +125,7 @@ export async function runA3FullOrganogramTests() {
     "A-14 must be offered NO link. With both gates shut a link is a dead row that redirects",
   );
 
-  // ── 3. Samaa gets the chart, never the payroll behind it ─────────────────────────────────────
+  // ── 3. A-3 gets the chart, never the payroll behind it ─────────────────────────────────────
   assert.equal(
     canViewOrganogramSensitiveFields(samaa),
     false,

@@ -20,7 +20,7 @@ import type { DirectOrderReportRow } from "../src/lib/direct-orders/types.ts";
 // "The total is calculated, but showing one product." — and then "96 of what?"
 //
 // THE LIVE CASE (production, 2026-08-13, reported by the owner from the portal's Recent orders
-// card). Taha Mohamed Taha Elsayed AboElftouh's approved order 491063eb on بسمة – المنوات, Giza:
+// card). B-94's approved order 491063eb on بسمة – المنوات, Giza:
 //
 //     direct_order_requests.product_name = "Lacto Advanced 1"   qty = 72
 //     direct_order_request_items         = LA001 × 72 = 19,008.00

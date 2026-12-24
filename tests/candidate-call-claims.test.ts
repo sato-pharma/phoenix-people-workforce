@@ -21,7 +21,7 @@ import { stripComments } from "./support/comment-strip.ts";
  * "On every CV I want the phone number to be hidden, and the download to be blocked of the CV, and
  *  have 2 buttons on every CV — I will call and Skip. If the manager chooses skip then he is skipped
  *  normally, and if pressed I will call then every other manager receiving this CV, when open the
- *  same CV, shows that Ahmed will call this CV, or reserved."
+ *  same CV, shows that the owner will call this CV, or reserved."
  *
  * The owner, 2026-09-09.
  *
@@ -44,7 +44,7 @@ import { stripComments } from "./support/comment-strip.ts";
  * serves the file has not blocked anything, and that URL is one right-click away.
  */
 export async function runCandidateCallClaimTests() {
-  const claim = (managerHrId: string, managerName: string | null = "Ahmed Gawish"): CandidateCallClaim => ({
+  const claim = (managerHrId: string, managerName: string | null = "Abdelnaser Gaweesh"): CandidateCallClaim => ({
     candidateId: "cand-1",
     claimedAt: "2026-09-09T10:00:00.000Z",
     managerHrId,
@@ -140,8 +140,8 @@ export async function runCandidateCallClaimTests() {
 
   // ── 6 · The notice names the holder, and addresses the holder differently ─────────────────────
   assert.equal(
-    callClaimNotice(claim("A-12", "Ahmed Gawish"), "b-10"),
-    "Ahmed Gawish will call this candidate.",
+    callClaimNotice(claim("A-12", "Abdelnaser Gaweesh"), "b-10"),
+    "Abdelnaser Gaweesh will call this candidate.",
     "the owner's own example, in his own words",
   );
   assert.match(callClaimNotice(claim("B-10"), "b-10"), /^You /, "the holder is told it is his");
@@ -163,12 +163,12 @@ export async function runCandidateCallClaimTests() {
   );
   assert.match(
     String(candidateCallRefusal("will_call", claim("A-12"), "b-10")),
-    /Ahmed Gawish/,
+    /Abdelnaser Gaweesh/,
     "a taken CV is refused, and the refusal says who has it",
   );
   assert.match(
     String(candidateCallRefusal("release", claim("A-12"), "b-10")),
-    /Ahmed Gawish/,
+    /Abdelnaser Gaweesh/,
     "and nobody can release somebody else's reservation",
   );
   assert.equal(candidateCallRefusal("release", claim("B-10"), "b-10"), null, "his own, he may release");

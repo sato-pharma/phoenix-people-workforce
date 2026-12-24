@@ -12,15 +12,15 @@ import { liveFunctionBody } from "./support/sql-definer.ts";
 // 20261004120000 taught all four of `crm_contact_master_refresh`'s assignment passes to SKIP a rep whose
 // own team has started, so the vendor would stop overwriting his list. That was half the job: nothing
 // then wrote the Phoenix list in, so his rows stayed frozen exactly as iReports360 had last left them.
-// Esraa Ibrahim Saad is the shape of it, measured on production: 0 doctors on every screen against 163
+// CN-0009 is the shape of it, measured on production: 0 doctors on every screen against 163
 // in Phoenix CRM — a rep with no list at all, which reads on the KPIs board as a rep who covered nobody.
 //
 // REHEARSED ON PRODUCTION inside one rolled-back transaction (2026-10-07), both migrations applied and a
 // real `crm_contact_master_refresh(false)` run. What it measured, and what this file keeps true:
-//   · 15 reps moved to their Phoenix list — Esraa 0 → 163, Ahmed Farag 103 → 93 (14 his manager dropped),
+//   · 15 reps moved to their Phoenix list — CN-0009 0 → 163, AI-0020 103 → 93 (14 his manager dropped),
 //     and thirteen within a handful of the vendor's count. The denominators become right, they do not jump.
-//   · Nermeen Salah KEPT her 25 vendor doctors and Mahmoud ElHassanin his 1, because neither has a
-//     Phoenix list; Dina Hamdy Fadel, a district manager, stayed at 0/0. The refresh's own counters say
+//   · B-154 KEPT her 25 vendor doctors and B-120 his 1, because neither has a
+//     Phoenix list; B-12, a district manager, stayed at 0/0. The refresh's own counters say
 //     it: 1,997 rows frozen, 1,971 handed over — the 26 difference IS those three.
 //   · NOT ONE ROW WAS DELETED: 12,191 → 14,362 rows, 2,171 opened, 1,971 vendor periods closed at
 //     2 October (Delta (1)'s start minus a day). `unstarted_reps_changed` came back 0.
@@ -103,8 +103,8 @@ export function runDoctorListsEverywhereTests() {
 
   // ── 4. 🔴 A REP WITH NO PHOENIX LIST KEEPS HIS VENDOR LIST ────────────────────────────────────────
   // The one assertion that protects a real list. Three of the eighteen started people are district
-  // managers who hold none, and two reps have a vendor list and no Phoenix one — Nermeen Salah's 25
-  // doctors and Mahmoud ElHassanin's 1. A hand-over keyed on the STARTED SET instead of on the LIST
+  // managers who hold none, and two reps have a vendor list and no Phoenix one — B-154's 25
+  // doctors and B-120's 1. A hand-over keyed on the STARTED SET instead of on the LIST
   // would take all three to zero, which is this very defect in reverse.
   const handover = fifthStatement("vendor hand-over", "update public.crm_contact_assignments a\n     set effective_to = greatest(a.effective_from, l.counted_from - 1)");
   // 20261024160000 made the lookup ONE text key (the hr key, or `crm:<id>` for a row with none) so the

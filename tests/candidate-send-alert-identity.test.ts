@@ -18,11 +18,11 @@ import { UNNAMED_MANAGER_LABEL } from "../src/lib/recruitment/person-labels.ts";
  * review" — so the second send to a manager overwrote the first alert in place instead of adding
  * one. 39 sends had produced 12 alerts:
  *
- *     Ali Mohamed Ali Elsayed (National Sales Manager)   17 candidates   1 alert
- *     Dina Hamdy Fadel Mohamed Bdair (District Manager)   7 candidates   1 alert
- *     Taha Mohamed Taha Elsayed AboElftouh                7 candidates   1 alert
+ *     A-12 (National Sales Manager)   17 candidates   1 alert
+ *     B-12 (District Manager)   7 candidates   1 alert
+ *     B-94                7 candidates   1 alert
  *
- * Dina's single alert was created 2026-08-26 05:03 Cairo and never opened. It had been rewritten
+ * B-12's single alert was created 2026-08-26 05:03 Cairo and never opened. It had been rewritten
  * six times by 09:01 on the 30th and named only the newest candidate — the other six names were
  * destroyed, not appended. Three consequences, all reported as symptoms: one line instead of N; a
  * created_at frozen at the FIRST send, which is what the bell sorts on, so a CV sent this morning
@@ -31,8 +31,8 @@ import { UNNAMED_MANAGER_LABEL } from "../src/lib/recruitment/person-labels.ts";
  *
  * TWO — THE CV LEFT THE PREVIOUS MANAGER. The send lived in single columns on the candidate row, so
  * sending a CV to a second manager OVERWROTE the first, and the thing overwritten was the record of
- * the send. Salim Salim Abdo Ibrahim Gomaa was sent Sara Osama AbdAlfattah at 01:44:22 Cairo on
- * 2026-08-30 and alerted; the same CV went to Hany Saad Mohamed Omar at 01:44:53 and Salim's list
+ * the send. B-76 was sent Sara Osama AbdAlfattah at 01:44:22 Cairo on
+ * 2026-08-30 and alerted; the same CV went to PD-0001 at 01:44:53 and B-76's list
  * fell to zero while his alert still named her. Owner, asked directly: "yes a CV can go to two
  * managers".
  *
@@ -47,7 +47,7 @@ export function runCandidateSendAlertIdentityTests() {
 
   // ── 1. Two different candidates, one manager, one minute — TWO alerts ────────────────────────
   //
-  // The headline. This is the exact shape that produced Dina's seven-into-one: two separate sends,
+  // The headline. This is the exact shape that produced B-12's seven-into-one: two separate sends,
   // seconds apart, to the same person. Before the fix these were the same event key and the second
   // silently overwrote the first.
   const first = candidateAlertIdempotencyKey({
@@ -65,7 +65,7 @@ export function runCandidateSendAlertIdentityTests() {
   assert.notEqual(
     first,
     second,
-    "two different candidates sent to the same manager in the same minute must be two alerts — this is the collapse that hid six of Dina Fadel's seven CVs",
+    "two different candidates sent to the same manager in the same minute must be two alerts — this is the collapse that hid six of Diaa Fikry's seven CVs",
   );
 
   // ── 2. The formula being replaced really did collide ─────────────────────────────────────────
@@ -203,20 +203,20 @@ export function runCandidateSendAlertIdentityTests() {
   //
   // The second defect, at the point where it becomes visible. Two managers, one candidate, two
   // seats. The candidate row can only hold the last of them, so the card must be stamped from the
-  // send — otherwise Salim opens his inbox and finds the CV filed under Hany Saad's vacancy.
+  // send — otherwise B-76 opens his inbox and finds the CV filed under PD-0001's vacancy.
   //
-  // The names, the seats, the two timestamps and Hany Saad's vacancy 331 are the REAL values, read
-  // from production. Salim's vacancy 401 is the one invented figure in this file, and deliberately
+  // The names, the seats, the two timestamps and PD-0001's vacancy 331 are the REAL values, read
+  // from production. B-76's vacancy 401 is the one invented figure in this file, and deliberately
   // so: his real one no longer exists anywhere — it lived in ats_candidates.sent_for_vacancy_id and
   // was overwritten by the re-send 31 seconds later. That is why the production repair recorded his
   // send with NO position rather than copying 331 across, which would have filed her under a seat he
   // never chose. A number is needed here only to show the two stamps do not bleed into each other.
-  const toSalim: ManagerSend = {
+  const toSadek: ManagerSend = {
     candidateId: "cand-sara",
     managerArea: "Delta (2)",
     managerHrId: "b-76",
     managerJobTitle: "District Sales Manager",
-    managerName: "Salim Salim Abdo Ibrahim Gomaa",
+    managerName: "Sadek Sadek Abdelghafar Ismaiel Gamal",
     managerRegion: "Delta (2)",
     position: {
       areaName: "Mansoura",
@@ -227,12 +227,12 @@ export function runCandidateSendAlertIdentityTests() {
     },
     sentAt: "2026-08-30T01:44:22.000Z",
   };
-  const toHany: ManagerSend = {
+  const toHafez: ManagerSend = {
     candidateId: "cand-sara",
     managerArea: "Alex East",
     managerHrId: "pd-0001",
     managerJobTitle: "Regional Sales Manager",
-    managerName: "Hany Saad Mohamed Omar",
+    managerName: "Hafez Shehata Merna Omayma",
     managerRegion: "Alex-BHR",
     position: {
       areaName: "Sharkia 1",
@@ -244,17 +244,17 @@ export function runCandidateSendAlertIdentityTests() {
     sentAt: "2026-08-30T01:44:53.000Z",
   };
 
-  const salimSees = managerSendStamp(toSalim);
-  const hanySees = managerSendStamp(toHany);
+  const sadekSees = managerSendStamp(toSadek);
+  const hafezSees = managerSendStamp(toHafez);
   assert.equal(
-    salimSees.sentFor?.vacancyId,
+    sadekSees.sentFor?.vacancyId,
     401,
-    "Salim must see the CV under the seat HE was sent it for — reading it off the candidate row shows him Hany Saad's vacancy instead",
+    "Sadek must see the CV under the seat HE was sent it for — reading it off the candidate row shows him Hafez Shehata's vacancy instead",
   );
-  assert.equal(hanySees.sentFor?.vacancyId, 331, "Hany Saad must see his own seat, not Salim's");
-  assert.equal(salimSees.managerNotified.name, "Salim Salim Abdo Ibrahim Gomaa");
+  assert.equal(hafezSees.sentFor?.vacancyId, 331, "Hafez Shehata must see his own seat, not Sadek's");
+  assert.equal(sadekSees.managerNotified.name, "Sadek Sadek Abdelghafar Ismaiel Gamal");
   assert.equal(
-    salimSees.managerNotified.sentAt,
+    sadekSees.managerNotified.sentAt,
     "2026-08-30T01:44:22.000Z",
     "each manager's card carries the moment THEY were sent it, 31 seconds apart in the real incident",
   );
@@ -264,7 +264,7 @@ export function runCandidateSendAlertIdentityTests() {
   // Standing rule: no raw code on a screen — but a missing name must not produce an empty card
   // either. Words are the fallback, never the id: an id is exactly the code the standing rule bans,
   // and "Unnamed manager" is what every other recruitment surface now says in this situation.
-  const unnamed = managerSendStamp({ ...toSalim, managerName: null });
+  const unnamed = managerSendStamp({ ...toSadek, managerName: null });
   assert.equal(
     unnamed.managerNotified.name,
     UNNAMED_MANAGER_LABEL,
@@ -272,7 +272,7 @@ export function runCandidateSendAlertIdentityTests() {
   );
 
   // ── 9. A send made before positions existed is unfiled, not filed under an invented seat ──────
-  const bare = managerSendStamp({ ...toSalim, position: null });
+  const bare = managerSendStamp({ ...toSadek, position: null });
   assert.equal(
     bare.sentFor,
     null,

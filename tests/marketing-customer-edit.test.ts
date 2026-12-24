@@ -144,8 +144,8 @@ export function runMarketingCustomerEditTests() {
   {
     const othman = {
       onFile: [
-        { customerId: "c-1", customerCode: "MKT-CUS-1", ownerHrId: "B-10", ownerName: "Omar Gawish" },
-        { customerId: "c-2", customerCode: "MKT-CUS-2", ownerHrId: "S-5", ownerName: "Sahar ElGallad" },
+        { customerId: "c-1", customerCode: "MKT-CUS-1", ownerHrId: "B-10", ownerName: "Omayma Gaweesh" },
+        { customerId: "c-2", customerCode: "MKT-CUS-2", ownerHrId: "S-5", ownerName: "Shawky ElGallad" },
       ],
     };
     const nobody = { onFile: [] };
@@ -153,9 +153,9 @@ export function runMarketingCustomerEditTests() {
     assert.equal(doctorOnFileFor(othman, "X-1"), null);
     assert.equal(doctorOnFileFor(othman, null), null);
     assert.equal(doctorOnFileMark(othman, "S-5"), "already on file", "the employee's own copy reads as already on file; Validated now means Phoenix CRM");
-    assert.equal(doctorOnFileMark(othman, "X-1"), "on file for Omar Gawish", "someone else's copy names who holds him");
+    assert.equal(doctorOnFileMark(othman, "X-1"), "on file for Omayma Gaweesh", "someone else's copy names who holds him");
     assert.equal(doctorOnFileMark(nobody, "S-5"), null, "a doctor nobody validated carries no mark");
-    assert.equal(doctorOnFileNotice(othman, { ownerHrId: "S-5", ownerName: "Sahar ElGallad", isDeskMode: true })?.tone, "ok",
+    assert.equal(doctorOnFileNotice(othman, { ownerHrId: "S-5", ownerName: "Shawky ElGallad", isDeskMode: true })?.tone, "ok",
       "the desk joins the copy on file: only his pharmacies are written");
     assert.equal(doctorOnFileNotice(othman, { ownerHrId: "S-5", ownerName: null, isDeskMode: false })?.tone, "warn",
       "a rep saving a doctor he already holds is warned: his own save makes a second copy");
@@ -163,7 +163,7 @@ export function runMarketingCustomerEditTests() {
       "a doctor on another rep's file is normal: the rep gets his own copy");
     assert.equal(doctorOnFileNotice(nobody, { ownerHrId: "S-5", ownerName: null, isDeskMode: true }), null);
     for (const isDeskMode of [true, false]) {
-      const text = doctorOnFileNotice(othman, { ownerHrId: "S-5", ownerName: "Sahar ElGallad", isDeskMode })?.text ?? "";
+      const text = doctorOnFileNotice(othman, { ownerHrId: "S-5", ownerName: "Shawky ElGallad", isDeskMode })?.text ?? "";
       assert.ok(!text.includes("MKT-CUS-"), "the notice names people, never a customer code");
     }
     const card = readFileSync(new URL("../src/components/employee-portal/marketing-validation-workspace.tsx", import.meta.url), "utf8");

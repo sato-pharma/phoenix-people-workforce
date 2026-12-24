@@ -77,8 +77,8 @@ export function runPhoenixCrmVisitRecordingTests(): void {
   assert.equal(describeRecordingSize(0), "Size not recorded");
 
   assert.equal(
-    recordingDownloadName({ repName: "Aya Ibrahim", customerName: "د. أحمد / سمير", visitDate: "2026-10-16", extension: ".webm" }),
-    "2026-10-16 - Aya Ibrahim - د. أحمد سمير.webm",
+    recordingDownloadName({ repName: "Amir Ismaiel", customerName: "د. أحمد / سمير", visitDate: "2026-10-16", extension: ".webm" }),
+    "2026-10-16 - Amir Ismaiel - د. أحمد سمير.webm",
     "the rep, the customer and the day; a slash is dropped and the Arabic is kept",
   );
   assert.equal(

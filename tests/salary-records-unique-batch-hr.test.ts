@@ -120,7 +120,7 @@ export function runSalaryRecordsUniqueBatchHrTests() {
   const message = duplicateEmployeeInBatchMessage([
     { hrId: "PH-014", fullName: "Mariem Hany", row: 7 },
     { hrId: "ph-014 ", fullName: "Mariem Hany", row: 31 },
-    { hrId: "PH-020", fullName: "Essam Mohamed", row: 12 },
+    { hrId: "PH-020", fullName: "Elhassanin Merna", row: 12 },
   ]);
 
   assert.ok(
@@ -133,7 +133,7 @@ export function runSalaryRecordsUniqueBatchHrTests() {
     "the message must give both sheet rows, which is the only way to find the duplicate in a file",
   );
   assert.ok(
-    !message.includes("Essam Mohamed"),
+    !message.includes("Elhassanin Merna"),
     "an employee appearing once is not a duplicate and must not be named",
   );
   assert.ok(

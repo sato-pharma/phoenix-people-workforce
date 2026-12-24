@@ -47,12 +47,12 @@ const STRIP = "src/components/employee-portal/rep-honour-strip.tsx";
 const IMAGE = "app/share/card/[token]/image/route.ts";
 const IDENTITY = "src/components/employee-portal/identity-card.tsx";
 
-/** Hager's real card as it stood on 2026-10-03 — 8th of 111, 6th of 35 in CNS, 108% over Jul–Aug. */
+/** B-135's real card as it stood on 2026-10-03 — 8th of 111, 6th of 35 in CNS, 108% over Jul–Aug. */
 const FIXTURE: PerformanceCardData = {
   hrId: "B-135",
-  displayName: "Hager Abdelmaged",
-  fullName: "Hager Nabil Abdelmaged",
-  signatureName: signatureNameFor("Hager Nabil Abdelmaged"),
+  displayName: "Hana Alaaeldin",
+  fullName: "Hana Nabil Alaaeldin",
+  signatureName: signatureNameFor("Hana Nabil Alaaeldin"),
   photoDataUri: "data:image/jpeg;base64,/9j/PORTRAIT",
   initials: "HA",
   jobTitle: "Medical Representative",
@@ -177,7 +177,7 @@ export function runRepPerformanceCardTests() {
   );
   // The name his portal banner signs with, in the banner's script, with his title under it.
   assert.ok(
-    banner.includes('<p class="sig-name"><span>Hager N. Abdelmaged</span></p>') &&
+    banner.includes('<p class="sig-name"><span>Hana N. Alaaeldin</span></p>') &&
       banner.includes('<p class="sig-title">Medical Representative</p>'),
     `${RENDER}: the banner signs with his signature name and carries his title`,
   );
@@ -281,10 +281,10 @@ export function runRepPerformanceCardTests() {
   }
 
   // THE SIGNATURE NAME IS THE PORTAL BANNER'S — pinned on both sides, so neither drifts alone.
-  assert.equal(signatureNameFor("Hager Nabil Abdelmaged"), "Hager N. Abdelmaged");
-  assert.equal(signatureNameFor("Esraa Fathy Mohamed Al-Shandalati"), "Esraa F. Al-Shandalati");
-  assert.equal(signatureNameFor("  Hager   Nabil  Abdelmaged "), "Hager N. Abdelmaged");
-  assert.equal(signatureNameFor("Amr Gbr"), "Amr Gbr", "two parts or fewer are printed whole");
+  assert.equal(signatureNameFor("Hana Nabil Alaaeldin"), "Hana N. Alaaeldin");
+  assert.equal(signatureNameFor("Esraa Farag Merna Al-Samia"), "Esraa F. Al-Samia");
+  assert.equal(signatureNameFor("  Hana   Nabil  Alaaeldin "), "Hana N. Alaaeldin");
+  assert.equal(signatureNameFor("Alhammed Gannatullah"), "Alhammed Gannatullah", "two parts or fewer are printed whole");
   assert.ok(
     flat(IDENTITY).includes(
       "if (parts.length < 3) return name; return `${parts[0]} ${parts[1].charAt(0).toUpperCase()}. ${parts[parts.length - 1]}`;",

@@ -34,7 +34,7 @@ import {
 } from "../src/lib/coaching/rep-development/vocabulary.ts";
 import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 
-// THE THREE REP DEVELOPMENT FORMS SPEAK THEIR PAPERS' WORDS (owner, 9 Dec 2026, for Salma Labib,
+// THE THREE REP DEVELOPMENT FORMS SPEAK THEIR PAPERS' WORDS (owner, 9 Dec 2026, for OF-0006,
 // Training Manager: "these are the application's forms"). Every string below is copied from "Field
 // Coaching Report", "MR Competency Survey" and "MR Performance Appraisal Form". Change a word here
 // only when she changes the paper.

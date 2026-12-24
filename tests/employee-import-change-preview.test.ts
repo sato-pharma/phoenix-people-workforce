@@ -32,12 +32,12 @@ function employee(overrides: Partial<EmployeeDirectoryRow> = {}): EmployeeDirect
     crmUsername: "user1",
     departmentId: 2,
     departmentName: "Sales",
-    displayName: "Omar Gawish",
+    displayName: "Omayma Gaweesh",
     education: "Pharmacy",
     employmentStatus: "active",
     extraCostOfLiving: 500,
     fuelAllowance: 800,
-    fullName: "Omar Gawish",
+    fullName: "Omayma Gaweesh",
     gender: "Male",
     grossSalary: 11500,
     hasBankAccount: "yes",
@@ -84,7 +84,7 @@ function employee(overrides: Partial<EmployeeDirectoryRow> = {}): EmployeeDirect
     teamId: 9,
     teamName: "Team A",
     updatedAt: "2026-09-01T00:00:00Z",
-    workEmail: "omar@example.com",
+    workEmail: "omayma@example.com",
     ...overrides,
   } as EmployeeDirectoryRow;
 }
@@ -131,7 +131,7 @@ export async function runEmployeeImportChangePreviewTests() {
       record({
         birthDate: "1990-04-11T00:00:00Z",
         compensation: { baseSalary: 10000.001 } as never,
-        fullName: "  Omar Gawish  ",
+        fullName: "  Omayma Gaweesh  ",
         organogramVisible: "Yes",
         payrollEligible: "yes",
       }),
@@ -151,7 +151,7 @@ export async function runEmployeeImportChangePreviewTests() {
       record({
         compensation: { baseSalary: 12000 } as never,
         jobTitle: "District Manager",
-        workEmail: "omar.gawish@example.com",
+        workEmail: "omayma.gaweesh@example.com",
       }),
     ],
   });
@@ -161,7 +161,7 @@ export async function runEmployeeImportChangePreviewTests() {
 
   const person = changed.people[0];
   assert.equal(person.hrId, "A-12");
-  assert.equal(person.fullName, "Omar Gawish", "a change names the person, not just their id");
+  assert.equal(person.fullName, "Omayma Gaweesh", "a change names the person, not just their id");
   assert.equal(person.rowNumber, 6, "the row number in the uploaded file is carried through");
 
   const salary = person.changes.find((change) => change.label === "Base Salary");

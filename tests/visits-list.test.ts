@@ -90,8 +90,8 @@ export async function runVisitsListTests() {
   assert.equal(noBrick.brickKey, NO_BRICK_KEY);
   assert.equal(noBrick.brick, "No brick recorded");
   assert.equal(
-    shapeVisitsReportRow(source({ companions: ["Mohamed Fathy"], kind: "double", repName: "Shahd Mohamed" })).withWhom,
-    "Shahd Mohamed, Mohamed Fathy",
+    shapeVisitsReportRow(source({ companions: ["Merna Fathy"], kind: "double", repName: "Sabry Merna" })).withWhom,
+    "Sabry Merna, Merna Fathy",
   );
   assert.equal(shapeVisitsReportRow(source({ isUnplanned: true })).visit, "Single visit · off plan");
 

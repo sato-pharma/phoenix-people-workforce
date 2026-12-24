@@ -352,7 +352,7 @@ export function runPhoenixCrmVisitCompanyTests(): void {
 
   {
     // 🔴 A DISTRICT MANAGER'S VISIT WITH HIS REP RECORDS EVERY MANAGER ABOVE HIM HE TICKS (owner,
-    // 2026-11-17: Mohamed Eleiwa's visit with his regional AND his national manager saved only one of them,
+    // 2026-11-17: PD-0012's visit with his regional AND his national manager saved only one of them,
     // because the form offered one box). The form's own arithmetic, then the server's check of its output.
     const ABOVE = [
       { hrId: "A-12", position: 3 },

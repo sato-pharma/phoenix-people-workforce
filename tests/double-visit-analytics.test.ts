@@ -329,7 +329,7 @@ export function runDoubleVisitAnalyticsTests() {
 
   // ── Manager summaries: personal-effort lens + team coverage ──────────────────
   const dsmEmployees = [
-    employee({ fullName: "Saad Salama", hrId: "B-10", jobTitle: "District Sales Manager", positionTitle: "District Sales Manager" }),
+    employee({ fullName: "Shehata Samaa", hrId: "B-10", jobTitle: "District Sales Manager", positionTitle: "District Sales Manager" }),
     employee({ fullName: "MR 1", hrId: "M-1", managerHrId: "B-10" }),
     employee({ fullName: "MR 2", hrId: "M-2", managerHrId: "B-10" }),
     employee({ fullName: "MR 3", hrId: "M-3", managerHrId: "B-10" }),
@@ -345,7 +345,7 @@ export function runDoubleVisitAnalyticsTests() {
     dvRow({ date: "2026-06-05", dvHrId: "A-10", period: "PM", visit: 4, visitedHrId: "M-1" }),
   ]);
   const { summaries: dsmSummaries } = buildManagerSummariesDetailed(dsmRows, dsmEmployees, "2026-06-30");
-  const dsm = dsmSummaries.find((s) => s.managerName === "Saad Salama");
+  const dsm = dsmSummaries.find((s) => s.managerName === "Shehata Samaa");
   assert.ok(dsm, "DSM summary present");
   assert.equal(dsm!.totalDvs, 10, "personal lens sums visit_count");
   assert.equal(dsm!.distinctMrs, 3, "DSM visited 3 distinct MRs");
@@ -474,18 +474,18 @@ export function runDoubleVisitAnalyticsTests() {
 
   // ── Manager × MR pairs: "29 visits in how many days?" ───────────────────────
   const pairLog: DoubleVisitLogEntry[] = [
-    logEntry({ date: "2026-06-01", dvHrId: "B-10", dvName: "Saad Salama", period: "AM", visit: 5, visitedHrId: "M-9", visitedName: "Ahmed Ashraf" }),
-    logEntry({ date: "2026-06-01", dvHrId: "B-10", dvName: "Saad Salama", period: "PM", visit: 4, visitedHrId: "M-9", visitedName: "Ahmed Ashraf" }),
-    logEntry({ date: "2026-06-02", dvHrId: "B-10", dvName: "Saad Salama", period: "PM", visit: 6, visitedHrId: "M-9", visitedName: "Ahmed Ashraf" }),
-    logEntry({ date: "2026-06-03", dvHrId: "B-10", dvName: "Saad Salama", period: "PM", visit: 5, visitedHrId: "M-9", visitedName: "Ahmed Ashraf" }),
-    logEntry({ date: "2026-06-04", dvHrId: "B-10", dvName: "Saad Salama", period: "PM", visit: 4, visitedHrId: "M-9", visitedName: "Ahmed Ashraf" }),
-    logEntry({ date: "2026-06-05", dvHrId: "B-10", dvName: "Saad Salama", period: "PM", visit: 3, visitedHrId: "M-9", visitedName: "Ahmed Ashraf" }),
-    logEntry({ date: "2026-06-06", dvHrId: "B-10", dvName: "Saad Salama", period: "PM", visit: 2, visitedHrId: "M-9", visitedName: "Ahmed Ashraf" }),
-    logEntry({ date: "2026-06-02", dvHrId: "B-10", dvName: "Saad Salama", period: "PM", visit: 2, visitedHrId: "M-2", visitedName: "Other MR" }),
+    logEntry({ date: "2026-06-01", dvHrId: "B-10", dvName: "Shehata Samaa", period: "AM", visit: 5, visitedHrId: "M-9", visitedName: "Abdelnaser Abdelaziz" }),
+    logEntry({ date: "2026-06-01", dvHrId: "B-10", dvName: "Shehata Samaa", period: "PM", visit: 4, visitedHrId: "M-9", visitedName: "Abdelnaser Abdelaziz" }),
+    logEntry({ date: "2026-06-02", dvHrId: "B-10", dvName: "Shehata Samaa", period: "PM", visit: 6, visitedHrId: "M-9", visitedName: "Abdelnaser Abdelaziz" }),
+    logEntry({ date: "2026-06-03", dvHrId: "B-10", dvName: "Shehata Samaa", period: "PM", visit: 5, visitedHrId: "M-9", visitedName: "Abdelnaser Abdelaziz" }),
+    logEntry({ date: "2026-06-04", dvHrId: "B-10", dvName: "Shehata Samaa", period: "PM", visit: 4, visitedHrId: "M-9", visitedName: "Abdelnaser Abdelaziz" }),
+    logEntry({ date: "2026-06-05", dvHrId: "B-10", dvName: "Shehata Samaa", period: "PM", visit: 3, visitedHrId: "M-9", visitedName: "Abdelnaser Abdelaziz" }),
+    logEntry({ date: "2026-06-06", dvHrId: "B-10", dvName: "Shehata Samaa", period: "PM", visit: 2, visitedHrId: "M-9", visitedName: "Abdelnaser Abdelaziz" }),
+    logEntry({ date: "2026-06-02", dvHrId: "B-10", dvName: "Shehata Samaa", period: "PM", visit: 2, visitedHrId: "M-2", visitedName: "Other MR" }),
   ];
   const pairs = buildManagerMrPairs(pairLog);
   const topPair = pairs[0];
-  assert.equal(topPair.mrName, "Ahmed Ashraf", "pairs sorted by visits desc");
+  assert.equal(topPair.mrName, "Abdelnaser Abdelaziz", "pairs sorted by visits desc");
   assert.equal(topPair.visits, 29, "29 total visits");
   assert.equal(topPair.days, 6, "AM+PM on the same date collapse to one day → 6 distinct days");
   assert.equal(topPair.visitsPerDay, 4.83, "29 visits across 6 days");
@@ -703,8 +703,8 @@ export function runDoubleVisitAnalyticsTests() {
   const provenRows = asMirror([
     mirrorRow({ id: "nsm-1", agent: "B-117", agentName: "Sameh", double: "B-122", doubleName: "Amr" }),
     mirrorRow({ id: "nsm-2", agent: "B-117", agentName: "Sameh", double: "B-122", doubleName: "Amr" }),
-    mirrorRow({ id: "dm-1", agent: "B-137", agentName: "Samir Saad", double: "B-117", contact: "Dr A" }),
-    mirrorRow({ id: "dm-2", agent: "B-137", agentName: "Samir Saad", double: "B-117", contact: "Dr B" }),
+    mirrorRow({ id: "dm-1", agent: "B-137", agentName: "Soad Shehata", double: "B-117", contact: "Dr A" }),
+    mirrorRow({ id: "dm-2", agent: "B-137", agentName: "Soad Shehata", double: "B-117", contact: "Dr B" }),
   ]);
   const proven = resolveDoubleVisitChains(provenRows, (k) => provenManagers.has(k), (k) => provenMrs.has(k));
   assert.equal(cK(proven.get("nsm-1")?.mrHrId ?? ""), cK("B-137"), "NSM's manager-visited row resolves to the real MR");

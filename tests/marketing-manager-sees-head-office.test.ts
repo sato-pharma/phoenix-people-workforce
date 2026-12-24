@@ -36,7 +36,7 @@ import {
  * He has been named in `canAccessCompanyOrganogram` for as long as that helper has existed, and has
  * carried a portal sidebar row throughout, so the chart opened in COMPANY mode and looked complete.
  * `canAccessHeadOffice` did not name him, so `getOrganogramReport` dropped every line_id 4 row
- * before it rendered. Measured on production the day of the change: A-9 Hossam AboElftouh, line_id
+ * before it rendered. Measured on production the day of the change: A-9, line_id
  * 4, manager AA — so his "company" chart omitted himself, the CEO he reports to, and the three
  * people who report to HIM (A-7 Training Manager, A-8 GPM, A-10 PM). Same shape as the Finance
  * Manager (2026-08-10), A-3 (2026-09-02), and the Training and SFE Managers earlier the same day.

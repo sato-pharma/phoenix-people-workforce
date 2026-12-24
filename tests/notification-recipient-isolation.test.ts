@@ -138,7 +138,7 @@ export function runNotificationRecipientIsolationTests() {
           title: "X submitted a vacation request",
           message: "m",
           details: [
-            { label: "Employee", value: "Fiby Wagdy Luka (B-52)" },
+            { label: "Employee", value: "Farah Walid Lotfy (B-52)" },
             { label: "Type", value: "Annual" },
             { label: "Period", value: "2026-06-01 → 2026-06-05" },
             { label: "Status", value: "Pending manager decision" },
@@ -158,7 +158,7 @@ export function runNotificationRecipientIsolationTests() {
     ["Employee", "Type", "Period", "Status", "Action"],
     "explicit details render in order with the sensitive 'Net Salary' row dropped",
   );
-  assert.equal(explicitRows[0]?.value, "Fiby Wagdy Luka (B-52)", "employee detail value preserved");
+  assert.equal(explicitRows[0]?.value, "Farah Walid Lotfy (B-52)", "employee detail value preserved");
 
   // Render-time polish for EXISTING (old-style) rows: humanized status + derived
   // action + no raw UUID, with NO producer/data change (metadata has no details[]).
@@ -170,7 +170,7 @@ export function runNotificationRecipientIsolationTests() {
         id: "old1",
         metadata: {
           title: "Vacation request pending HR final decision",
-          message: "Taha approved Fiby's vacation request. HR final decision is required.",
+          message: "Tayseer approved Farah's vacation request. HR final decision is required.",
           status: "pending_hr",
           requestId: "b2f92a6b-9dde-495e-9c10-542ca0fcf0dd",
           managerDecision: "approved",
@@ -204,7 +204,7 @@ export function runNotificationRecipientIsolationTests() {
       REQUEST_UUID,
       {
         employeeHrId: "B-52",
-        employeeName: "Fiby Wagdy Luka",
+        employeeName: "Farah Walid Lotfy",
         endDate: "2026-05-24",
         startDate: "2026-05-22",
         status: "pending_hr",
@@ -219,7 +219,7 @@ export function runNotificationRecipientIsolationTests() {
     id: "old-vac",
     metadata: {
       managerDecision: "approved",
-      message: "Taha Mohamed Taha approved Fiby Wagdy Luka's vacation request. HR final decision is required.",
+      message: "Tayseer Merna Tayseer approved Farah Walid Lotfy's vacation request. HR final decision is required.",
       requestId: REQUEST_UUID,
       status: "pending_hr",
       title: "Vacation request pending HR final decision",
@@ -232,7 +232,7 @@ export function runNotificationRecipientIsolationTests() {
   const enrichedView = mapInAppNotificationRows([oldVacationRow], A, vacationEnrichment)[0];
   assert.ok(enrichedView, "enriched vacation row is visible to its recipient");
   // Employee name is the prominent primaryText, NOT the generic stored subject.
-  assert.equal(enrichedView?.primaryText, "Fiby Wagdy Luka", "enriched row uses employee name as primaryText");
+  assert.equal(enrichedView?.primaryText, "Farah Walid Lotfy", "enriched row uses employee name as primaryText");
   assert.notEqual(enrichedView?.primaryText, oldVacationRow.subject, "primaryText is not the generic stored subject");
   assert.equal(enrichedView?.title, "Vacation request pending HR final decision", "title is the human-readable event");
   assert.equal(enrichedView?.statusLabel, "Pending HR final decision", "statusLabel humanized from enrichment");
@@ -243,7 +243,7 @@ export function runNotificationRecipientIsolationTests() {
     ["Employee", "Type", "Period", "Status", "Action"],
     "enriched details include Employee, Type, Period, Status, Action",
   );
-  assert.equal(enrichedDetails[0]?.value, "Fiby Wagdy Luka (B-52)", "Employee detail shows name + HR_ID");
+  assert.equal(enrichedDetails[0]?.value, "Farah Walid Lotfy (B-52)", "Employee detail shows name + HR_ID");
   assert.equal(enrichedDetails[1]?.value, "Annual Vacation", "Type detail comes from the resolved record");
   assert.equal(enrichedDetails[2]?.value, "2026-05-22 → 2026-05-24", "Period detail comes from the resolved record");
   assert.equal(enrichedDetails[3]?.value, "Pending HR final decision", "Status detail is humanized");
@@ -332,7 +332,7 @@ export function runNotificationRecipientIsolationTests() {
         employeeHrId: A,
         id: "fb-2",
         metadata: {
-          message: "Taha Mohamed Taha approved Fiby Wagdy Luka's vacation request. HR final decision is required.",
+          message: "Tayseer Merna Tayseer approved Farah Walid Lotfy's vacation request. HR final decision is required.",
           requestId: "99999999-8888-7777-6666-555555555555",
           status: "pending_hr",
           title: "Vacation request pending HR final decision",
@@ -347,7 +347,7 @@ export function runNotificationRecipientIsolationTests() {
   )[0];
   assert.equal(
     fallbackApproverPossessive?.primaryText,
-    "Fiby Wagdy Luka",
+    "Farah Walid Lotfy",
     "possessive message resolves the EMPLOYEE (request owner), not the acting manager",
   );
   assert.equal(fallbackApproverPossessive?.title, "Vacation request pending HR final decision", "fallback title still derives from status");
@@ -361,7 +361,7 @@ export function runNotificationRecipientIsolationTests() {
         employeeHrId: A,
         id: "fb-3",
         metadata: {
-          message: "Fiby Wagdy Luka's vacation request was approved.",
+          message: "Farah Walid Lotfy's vacation request was approved.",
           requestId: "77777777-6666-5555-4444-333333333333",
           status: "approved",
           title: "Vacation request approved",
@@ -374,7 +374,7 @@ export function runNotificationRecipientIsolationTests() {
     A,
     new Map(),
   )[0];
-  assert.equal(fallbackDecisionPossessive?.primaryText, "Fiby Wagdy Luka", "decision message resolves the employee name");
+  assert.equal(fallbackDecisionPossessive?.primaryText, "Farah Walid Lotfy", "decision message resolves the employee name");
   assert.equal(fallbackDecisionPossessive?.title, "Vacation request approved", "approved fallback title derives from status");
 
   // Wiring: the read path resolves enrichment and passes it to the mapper.

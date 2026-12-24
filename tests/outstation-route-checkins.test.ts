@@ -6,21 +6,21 @@ import { checkinPlace, sharedPlaceKeys } from "../src/lib/crm/visit-workload.ts"
 import { foldRepeatCheckins, routeTripDay, type RouteCheckinRow } from "../src/lib/outstation/route-checkins.ts";
 
 // AN OUTSTATION TRIP'S ROUTE IS THE PLACES, NOT THE PHONE'S TAPS — AND A BORROWED ROUTE IS ONLY THE
-// STOPS THAT WERE SHARED (owner, 2026-11-07). Saad Salama's 6 Sep Alexandria claim listed 35 check-ins
-// for 16 places: the rep's phone had saved five taps at one doctor inside four seconds. Sally Saied's
-// 20 Sep Damietta claim drew all 21 of her rep's check-ins across Talkha and Mansoura as Sally's route,
-// though the rep had tagged her on two visits; Sally's own six visits in New Damietta had no GPS at all.
+// STOPS THAT WERE SHARED (owner, 2026-11-07). B-119's 6 Sep Alexandria claim listed 35 check-ins
+// for 16 places: the rep's phone had saved five taps at one doctor inside four seconds. B-184's
+// 20 Sep Damietta claim drew all 21 of her rep's check-ins across Talkha and Mansoura as B-184's route,
+// though the rep had tagged her on two visits; B-184's own six visits in New Damietta had no GPS at all.
 
 function source(relative: string): string {
   return readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8");
 }
 
 function checkin(at: string, extra: Partial<RouteCheckinRow> = {}): RouteCheckinRow {
-  return { address: null, at, contact: "Dr. Hany Samir", contactCrmId: 106601, lat: 31.2001, lon: 29.9187, via: "Yassin Khalifa", ...extra };
+  return { address: null, at, contact: "Dr. Hany Samir", contactCrmId: 106601, lat: 31.2001, lon: 29.9187, via: "Yehya Khalaf", ...extra };
 }
 
 export function runOutstationRouteCheckinsTests() {
-  // 1. Saad's five taps at one doctor in four seconds are ONE stop, carrying the tap count.
+  // 1. B-119's five taps at one doctor in four seconds are ONE stop, carrying the tap count.
   const taps = foldRepeatCheckins([
     checkin("2026-09-06T09:13:16"),
     checkin("2026-09-06T09:13:17"),
@@ -54,14 +54,14 @@ export function runOutstationRouteCheckinsTests() {
   ]);
   assert.equal(byGps.length, 1, "a contact-less tap at the same GPS point folds too");
 
-  // 3. Sally's borrowed route: only the stops she was visited at are hers; the rest are counted apart.
+  // 3. B-184's borrowed route: only the stops she was visited at are hers; the rest are counted apart.
   const sally = routeTripDay({
     checkins: [
-      checkin("2026-09-20T11:09:00", { contact: "Dr. Mona Talkha", contactCrmId: 1, via: "Batool Rafiq", withoutPerson: true }),
-      checkin("2026-09-20T12:08:00", { contact: "Delta Distributors", contactCrmId: 2, via: "Batool Rafiq", withoutPerson: false }),
-      checkin("2026-09-20T12:53:00", { contact: "Nile Distributors", contactCrmId: 3, via: "Batool Rafiq", withoutPerson: false }),
-      checkin("2026-09-20T16:40:00", { contact: "Dr. Samy Mansoura", contactCrmId: 4, via: "Batool Rafiq", withoutPerson: true }),
-      checkin("2026-09-20T18:07:00", { contact: "Dr. Adel Mansoura", contactCrmId: 5, via: "Batool Rafiq", withoutPerson: true }),
+      checkin("2026-09-20T11:09:00", { contact: "Dr. Mona Talkha", contactCrmId: 1, via: "Basma Raafat", withoutPerson: true }),
+      checkin("2026-09-20T12:08:00", { contact: "Delta Distributors", contactCrmId: 2, via: "Basma Raafat", withoutPerson: false }),
+      checkin("2026-09-20T12:53:00", { contact: "Nile Distributors", contactCrmId: 3, via: "Basma Raafat", withoutPerson: false }),
+      checkin("2026-09-20T16:40:00", { contact: "Dr. Samy Mansoura", contactCrmId: 4, via: "Basma Raafat", withoutPerson: true }),
+      checkin("2026-09-20T18:07:00", { contact: "Dr. Adel Mansoura", contactCrmId: 5, via: "Basma Raafat", withoutPerson: true }),
     ],
     visits: [
       { kind: "regular", role: "partner" },
@@ -74,10 +74,10 @@ export function runOutstationRouteCheckinsTests() {
     ["Delta Distributors", "Nile Distributors"],
     "HEADLINE: a borrowed route is only the stops shared with the person, never the rep's whole day",
   );
-  assert.deepEqual(sally.hiddenCheckins, [{ count: 3, via: "Batool Rafiq" }], "the rep's other check-ins are counted apart, by rep");
+  assert.deepEqual(sally.hiddenCheckins, [{ count: 3, via: "Basma Raafat" }], "the rep's other check-ins are counted apart, by rep");
   assert.equal(sally.ownVisitsWithoutGps, 6, "HEADLINE: her own six visits with no GPS check-in are said, never hidden by the rep's route");
   // A check-in that could not be matched either way (no flag) stays on the route.
-  const unmatched = routeTripDay({ checkins: [checkin("2026-09-20T12:00:00", { via: "Batool Rafiq" })], visits: [] });
+  const unmatched = routeTripDay({ checkins: [checkin("2026-09-20T12:00:00", { via: "Basma Raafat" })], visits: [] });
   assert.equal(unmatched.checkins.length, 1, "a borrowed check-in the server could not judge stays on the route");
   // A meeting is not a visit with a missing GPS point.
   const meetingOnly = routeTripDay({ checkins: [], visits: [{ kind: "meeting", role: "agent" }] });

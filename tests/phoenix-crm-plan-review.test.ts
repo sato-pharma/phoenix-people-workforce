@@ -642,7 +642,7 @@ function runWhoseTurnTests(): void {
   const base = {
     deciderName: "Ahmed Samir",
     decidedStamp: "7 Oct 2026, 8:36 PM",
-    repName: "Mostafa Galal",
+    repName: "Mutawali George",
     reviewerName: "Ahmed Samir",
     dueLabel: "Thursday 8 October",
   };
@@ -651,10 +651,10 @@ function runWhoseTurnTests(): void {
   const whole = planTurnSentence({ ...base, status: "returned", returnedDay: null });
   assert.equal(
     whole,
-    "This week went back to Mostafa Galal 7 Oct 2026, 8:36 PM by Ahmed Samir. It is with Mostafa Galal now — it comes back here for review when they send it again.",
+    "This week went back to Mutawali George 7 Oct 2026, 8:36 PM by Ahmed Samir. It is with Mutawali George now — it comes back here for review when they send it again.",
   );
   const oneDay = planTurnSentence({ ...base, status: "returned", returnedDay: "2026-10-10" });
-  assert.ok(oneDay.startsWith(`${planDayLabel("2026-10-10")} went back to Mostafa Galal`), "the one-day return names its day, never the whole week");
+  assert.ok(oneDay.startsWith(`${planDayLabel("2026-10-10")} went back to Mutawali George`), "the one-day return names its day, never the whole week");
   assert.ok(oneDay.includes("when they send it again"), "and still says what brings it back");
 
   // The other three states, and the one thing the sentence must never do: claim nothing is waiting on a
@@ -665,8 +665,8 @@ function runWhoseTurnTests(): void {
     "Sent for review. The manager above this territory approves it.",
   );
   assert.equal(planTurnSentence({ ...base, status: "approved", returnedDay: null }), "Approved 7 Oct 2026, 8:36 PM by Ahmed Samir. Nothing is waiting on this week.");
-  assert.equal(planTurnSentence({ ...base, status: null, returnedDay: null }), "Not sent yet. Mostafa Galal sends it by Thursday 8 October.");
-  assert.equal(planTurnSentence({ ...base, status: "draft", returnedDay: null }), "Not sent yet. Mostafa Galal sends it by Thursday 8 October.");
+  assert.equal(planTurnSentence({ ...base, status: null, returnedDay: null }), "Not sent yet. Mutawali George sends it by Thursday 8 October.");
+  assert.equal(planTurnSentence({ ...base, status: "draft", returnedDay: null }), "Not sent yet. Mutawali George sends it by Thursday 8 October.");
   for (const status of ["returned", "submitted", "draft", null] as const) {
     assert.doesNotMatch(
       planTurnSentence({ ...base, status, returnedDay: null }),
@@ -709,19 +709,19 @@ function runWhoseTurnTests(): void {
 
 // ── 7. THE STATUS NAMES ITS PERSON (owner ruling, 2026-10-08) ───────────────────────────────────────
 //
-// "Make the plan status be appearing ex drafted by Mostafa Galal, waiting Dr Taha approval, waiting
-// Mostafa to edit and resend and so on." The pill used to say what STATE the row was in — "Waiting for
+// "Make the plan status be appearing ex drafted by B-59, waiting Dr Taha approval, waiting
+// B-59 to edit and resend and so on." The pill used to say what STATE the row was in — "Waiting for
 // review" on nine territories at once, with three different managers above them, and "Returned for
 // changes" with no hint of who had to act. It now says WHOSE it is, in the same four states and the
 // same tones: only the words changed.
 function runNamedStatusTests(): void {
-  const people = { repName: "Mostafa Galal", reviewerName: "Dr Taha", deciderName: "Dr Taha" };
+  const people = { repName: "Mutawali George", reviewerName: "Dr Taha", deciderName: "Dr Taha" };
 
-  assert.equal(planStatusLine({ ...people, status: "draft" }), "Drafted by Mostafa Galal");
+  assert.equal(planStatusLine({ ...people, status: "draft" }), "Drafted by Mutawali George");
   assert.equal(planStatusLine({ ...people, status: "submitted" }), "Waiting for Dr Taha to approve");
-  assert.equal(planStatusLine({ ...people, status: "returned" }), "Waiting for Mostafa Galal to edit and resend");
+  assert.equal(planStatusLine({ ...people, status: "returned" }), "Waiting for Mutawali George to edit and resend");
   assert.equal(planStatusLine({ ...people, status: "approved" }), "Approved by Dr Taha");
-  assert.equal(planStatusLine({ ...people, status: null }), "Not started — Mostafa Galal drafts it");
+  assert.equal(planStatusLine({ ...people, status: null }), "Not started — Mutawali George drafts it");
 
   // Who APPROVED it is who the approved week names — not whoever reviews the territory today, because a
   // manager can change and the week was still approved by the person who approved it.
@@ -735,12 +735,12 @@ function runNamedStatusTests(): void {
   assert.equal(planStatusLine({ ...people, self: true, status: null }), "Not started — you draft it");
 
   // A week that passed with no plan can no longer be drafted (the production smoke test, 2026-10-29:
-  // Weeks 1 to 3 of October read "Not started — Atef Sherif drafts it" on 29 October). A week that
+  // Weeks 1 to 3 of October read "Not started — B-187 drafts it" on 29 October). A week that
   // passed WITH a plan keeps its own words.
   assert.equal(planStatusLine({ ...people, status: null, passed: true }), "Never planned — the week has passed");
   assert.equal(planStatusLine({ ...people, self: true, status: null, passed: true }), "Never planned — the week has passed");
   assert.equal(planStatusLine({ ...people, status: "approved", passed: true }), "Approved by Dr Taha");
-  assert.equal(planStatusLine({ ...people, status: "draft", passed: true }), "Drafted by Mostafa Galal");
+  assert.equal(planStatusLine({ ...people, status: "draft", passed: true }), "Drafted by Mutawali George");
   assert.ok(source("src/lib/phoenix-crm/server/monthly-plans.ts").includes("passed: !open,"), "the month board tells the composer a week has passed");
   assert.ok(source("src/lib/phoenix-crm/server/plans.ts").includes("passed: editablePlanDays(week, today).length === 0,"), "the week picker does too");
 

@@ -28,10 +28,10 @@ const count = (value: number) => String(value);
 export function runBusinessReviewPortalTalliesTests() {
   // ── 1. The district cards and the header's sales ──────────────────────────────────────────────────
   {
-    const sahar = { dm: "Sahar El Gallad", vacant: false, allProducts: slice(4_000_000, 5_000_000) };
-    const ahmed = { dm: "Ahmed Fathy", vacant: false, allProducts: slice(4_547_338, 5_200_000) };
+    const shawky = { dm: "Shawky El Gawish", vacant: false, allProducts: slice(4_000_000, 5_000_000) };
+    const abdelnaser = { dm: "Abdelnaser Farag", vacant: false, allProducts: slice(4_547_338, 5_200_000) };
     const others = { dm: "Others (vacant)", vacant: true, allProducts: slice(79_062, 0) };
-    const all = [sahar, ahmed, others];
+    const all = [shawky, abdelnaser, others];
     // The portal draws only a district with a target — exactly what it drew before this change.
     const drawn = all.filter((district) => district.allProducts.target > 0);
 
@@ -47,11 +47,11 @@ export function runBusinessReviewPortalTalliesTests() {
 
     // A vacant district hidden by the "Exclude vacant" switch is named for that reason.
     const vacantWithTarget = { dm: "Vacant — Assiut", vacant: true, allProducts: slice(50_000, 100_000) };
-    const hidden = districtCardsRemainder([sahar, vacantWithTarget], [sahar], 4_050_000);
+    const hidden = districtCardsRemainder([shawky, vacantWithTarget], [shawky], 4_050_000);
     assert.deepEqual(hidden.undrawn, [{ name: "Vacant — Assiut", sales: 50_000, reason: "vacant hidden" }]);
 
     // Cards that reach the header print nothing — a whole pound of float noise is not a gap.
-    const whole = districtCardsRemainder([sahar, ahmed], [sahar, ahmed], 8_547_338.4);
+    const whole = districtCardsRemainder([shawky, abdelnaser], [shawky, abdelnaser], 8_547_338.4);
     assert.equal(whole.remainderSales, 0);
     assert.equal(districtCardsRemainderText(whole, money), null);
   }

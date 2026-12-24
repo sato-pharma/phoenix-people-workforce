@@ -23,7 +23,7 @@ function hold(overrides: Partial<FilterableHold> & { id: string }): FilterableHo
   return {
     status: "sfe_pending",
     basis: "before_place",
-    repName: "Esraa Ibrahim",
+    repName: "Elawadi Ismaiel",
     customerName: "Dr. Mona Adel",
     territory: "Nasr City 2",
     visitDate: "2026-11-16",
@@ -36,9 +36,9 @@ function hold(overrides: Partial<FilterableHold> & { id: string }): FilterableHo
 const HOLDS = [
   hold({ id: "a", heldAt: "2026-11-16T09:00:00.000Z", distanceMeters: 320 }),
   hold({ id: "b", status: "approved", heldAt: "2026-11-20T09:00:00.000Z", distanceMeters: 2400 }),
-  hold({ id: "c", repName: "Momen Fathy", customerName: "د. دعاء أحمد", territory: "Maadi 1", basis: "stuck", visitDate: "2026-11-10", heldAt: "2026-11-10T08:00:00.000Z", distanceMeters: 8300 }),
+  hold({ id: "c", repName: "Mustafa Farag", customerName: "د. دعاء أحمد", territory: "Maadi 1", basis: "stuck", visitDate: "2026-11-10", heldAt: "2026-11-10T08:00:00.000Z", distanceMeters: 8300 }),
   hold({ id: "d", repName: "ahmed Samir", status: "refused", visitDate: "2026-11-21", heldAt: "2026-11-21T10:00:00.000Z", distanceMeters: null }),
-  hold({ id: "e", repName: "Momen Fathy", territory: "Maadi 1", visitDate: "2026-11-22", heldAt: "2026-11-22T07:00:00.000Z", distanceMeters: 999 }),
+  hold({ id: "e", repName: "Mustafa Farag", territory: "Maadi 1", visitDate: "2026-11-22", heldAt: "2026-11-22T07:00:00.000Z", distanceMeters: 999 }),
 ];
 
 const ids = (rows: Array<{ id: string }>) => rows.map((row) => row.id).join(",");
@@ -61,7 +61,7 @@ export function runPhoenixCrmFarVisitHoldFiltersTests() {
     const backwards = parseFarVisitHoldFilter({ from: "2026-11-20", to: "2026-11-15" });
     assert.deepEqual([backwards.from, backwards.to], ["2026-11-15", "2026-11-20"], "days typed the wrong way round are read as the range they mean");
 
-    assert.equal(parseFarVisitHoldFilter({ q: ["  Esraa ", "x"] }).q, "Esraa", "a repeated value reads its first, trimmed");
+    assert.equal(parseFarVisitHoldFilter({ q: ["  Elawadi ", "x"] }).q, "Elawadi", "a repeated value reads its first, trimmed");
     assert.equal(parseFarVisitHoldFilter({ q: "x".repeat(500) }).q?.length, 200, "a search is cut at 200 characters");
     assert.equal(holdFilterNarrows(parseFarVisitHoldFilter({ sort: "farthest" })), false, "the order alone narrows nothing");
   }
@@ -73,7 +73,7 @@ export function runPhoenixCrmFarVisitHoldFiltersTests() {
     assert.equal(by({ status: "approved" }), "b");
     assert.equal(by({ status: "refused" }), "d");
     assert.equal(by({ basis: "stuck" }), "c", "why it was held");
-    assert.equal(by({ rep: "Momen Fathy" }), "e,c", "one rep's visits");
+    assert.equal(by({ rep: "Mustafa Farag" }), "e,c", "one rep's visits");
     assert.equal(by({ territory: "Maadi 1" }), "e,c", "one territory's visits");
     assert.equal(by({ from: "2026-11-16", to: "2026-11-21" }), "a,d,b", "visit days, both ends counted");
     assert.equal(by({ to: "2026-11-10" }), "c", "an open-ended range");
@@ -83,7 +83,7 @@ export function runPhoenixCrmFarVisitHoldFiltersTests() {
     assert.equal(by({ distance: "over_5_km" }), "c");
     assert.equal(distanceBandOf(null), null, "🔴 an unmeasured visit falls in no band — never guessed near");
     assert.equal(distanceBandOf(1000), "1_5_km", "a kilometre exactly is the next band");
-    assert.equal(by({ rep: "Momen Fathy", status: "waiting", basis: "before_place" }), "e", "filters combine");
+    assert.equal(by({ rep: "Mustafa Farag", status: "waiting", basis: "before_place" }), "e", "filters combine");
   }
 
   // ── The name search ─────────────────────────────────────────────────────────────────────────────
@@ -91,8 +91,8 @@ export function runPhoenixCrmFarVisitHoldFiltersTests() {
     const find = (q: string) => ids(filterFarVisitHolds(HOLDS, parseFarVisitHoldFilter({ q })));
     assert.equal(find("AHMED"), "d", "English is found whatever its case");
     assert.equal(find("دعاء احمد"), "c", "🔴 Arabic is found whatever its hamza — أحمد is found as احمد");
-    assert.equal(find("momen maadi"), "e,c", "every word must be found, in the rep, the customer or the territory");
-    assert.equal(find("momen nasr"), "", "and a word found nowhere keeps nothing");
+    assert.equal(find("mustafa maadi"), "e,c", "every word must be found, in the rep, the customer or the territory");
+    assert.equal(find("mustafa nasr"), "", "and a word found nowhere keeps nothing");
   }
 
   // ── The order ───────────────────────────────────────────────────────────────────────────────────
@@ -110,13 +110,13 @@ export function runPhoenixCrmFarVisitHoldFiltersTests() {
   // ── The choices offered, and the address ─────────────────────────────────────────────────────────
   {
     const options = farVisitHoldFilterOptions(HOLDS);
-    assert.deepEqual(options.reps, ["ahmed Samir", "Esraa Ibrahim", "Momen Fathy"], "each rep once, A to Z");
+    assert.deepEqual(options.reps, ["ahmed Samir", "Elawadi Ismaiel", "Mustafa Farag"], "each rep once, A to Z");
     assert.deepEqual(options.territories, ["Maadi 1", "Nasr City 2"]);
     assert.equal(farVisitHoldsHref(parseFarVisitHoldFilter({})), FAR_VISIT_HOLDS_PATH, "no choice, no query");
-    const href = farVisitHoldsHref(parseFarVisitHoldFilter({ rep: "Momen Fathy", sort: "farthest", status: "waiting" }));
-    assert.equal(href, `${FAR_VISIT_HOLDS_PATH}?status=waiting&rep=Momen+Fathy&sort=farthest`);
+    const href = farVisitHoldsHref(parseFarVisitHoldFilter({ rep: "Mustafa Farag", sort: "farthest", status: "waiting" }));
+    assert.equal(href, `${FAR_VISIT_HOLDS_PATH}?status=waiting&rep=Mustafa+Farag&sort=farthest`);
     const again = parseFarVisitHoldFilter(Object.fromEntries(new URL(href, "https://x").searchParams));
-    assert.deepEqual([again.status, again.rep, again.sort], ["waiting", "Momen Fathy", "farthest"], "the address reads back as the same choice");
+    assert.deepEqual([again.status, again.rep, again.sort], ["waiting", "Mustafa Farag", "farthest"], "the address reads back as the same choice");
   }
 
   // ── The page ────────────────────────────────────────────────────────────────────────────────────

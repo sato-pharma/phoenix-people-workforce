@@ -282,7 +282,7 @@ export function runPediaSplitIncentiveTests() {
     assert.doesNotMatch(semesterLabel("2026-S2"), /\bH2\b/, "never 'H2 2026'");
   }
 
-  // ── 10. THE SATO HALF NEEDS THE TOTAL AT 80% (owner, 2026-11-08, Dr Anwar's rule) ─────────────
+  // ── 10. THE SATO HALF NEEDS THE TOTAL AT 80% (owner, 2026-11-08, the CEO's rule) ─────────────
   // "no incentive for any one achieve on sato products and his or her total achievement less than
   // 80% either MR or DM". Semester 2 2026 onward, Pedia only. The three seats it caught on the
   // July–September 2026 closing are the first three cases, with their real achievements.

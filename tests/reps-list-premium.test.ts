@@ -87,9 +87,9 @@ function groupsFollowTheSharedRule() {
 
   // The cards come out in the team order the cascade resolved, every rep exactly once, the incoming order kept inside.
   const reps = [
-    { name: "Zeinab", team: team("Delta (2)|DM-D2", 2, "Delta (2)", "Sahar El Gallad") },
+    { name: "Zeinab", team: team("Delta (2)|DM-D2", 2, "Delta (2)", "Shawky El Gawish") },
     { name: "Amr", team: team("Alex-BHR|DM-AB", 0, "Alex-BHR", "District manager seat vacant") },
-    { name: "Basma", team: team("Delta (2)|DM-D2", 2, "Delta (2)", "Sahar El Gallad") },
+    { name: "Basma", team: team("Delta (2)|DM-D2", 2, "Delta (2)", "Shawky El Gawish") },
     { name: "Hoda", team: team("Delta (1)|", 1, "Delta (1)", "No district manager") },
   ];
   const cards = groupRepsByTeam(reps);
@@ -98,7 +98,7 @@ function groupsFollowTheSharedRule() {
     [
       ["Alex-BHR · District manager seat vacant", ["Amr"]],
       ["Delta (1) · No district manager", ["Hoda"]],
-      ["Delta (2) · Sahar El Gallad", ["Zeinab", "Basma"]],
+      ["Delta (2) · Shawky El Gawish", ["Zeinab", "Basma"]],
     ],
     "each heading names the region and the district manager, and the groups run in region order",
   );
@@ -133,7 +133,7 @@ function theArithmetic() {
   assert.equal(meterPercent(5, 0), 0, "a view of zeros reads empty");
   assert.equal(meterPercent(400, 185), 100, "never past full");
 
-  assert.equal(repInitials("Nora Kamal Mohamed Ahmed Srour"), "NK");
+  assert.equal(repInitials("Nandy Khalil Merna Abdelnaser Saiid"), "NK");
   assert.equal(repInitials("Ibrahim hawas"), "IH");
   assert.equal(repInitials("Momen"), "M");
   assert.equal(repInitials("  "), "–", "an empty name is a dash, never an empty square");

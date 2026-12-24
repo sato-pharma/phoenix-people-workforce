@@ -43,7 +43,7 @@ export function runPayrollHoldReviewTests() {
   const basic = buildHoldReview({
     period: AUGUST,
     rows: [
-      holdRow({ hrId: "B-144", fullName: "Ahmed Fathy", reason: "Settled in cash" }),
+      holdRow({ hrId: "B-144", fullName: "Abdelnaser Farag", reason: "Settled in cash" }),
       holdRow({ hrId: "B-90", fullName: "Nour Hassan", onHold: false }),
       holdRow({ hrId: "B-77", fullName: "Omar Adel", readOnly: true }),
     ],
@@ -75,20 +75,20 @@ export function runPayrollHoldReviewTests() {
         reasonCarriedForward: true,
         priorHold: { hrId: "B-156", reason: "Not paid through this system at all", month: 7, year: 2026 },
       }),
-      holdRow({ hrId: "B-144", fullName: "Ahmed Fathy", reason: "Resigned; settled 2026-08-31" }),
+      holdRow({ hrId: "B-144", fullName: "Abdelnaser Farag", reason: "Resigned; settled 2026-08-31" }),
     ],
   });
   const sara = mixed.held.find((entry) => entry.hrId === "B-156");
-  const ahmed = mixed.held.find((entry) => entry.hrId === "B-144");
+  const abdelnaser = mixed.held.find((entry) => entry.hrId === "B-144");
   assert.equal(sara?.continuity, "continued", "a hold the previous run also carried is a continuation");
-  assert.equal(ahmed?.continuity, "new", "a hold with no prior row is a fresh decision, and reads as one");
+  assert.equal(abdelnaser?.continuity, "new", "a hold with no prior row is a fresh decision, and reads as one");
   assert.equal(mixed.continuedCount, 1);
   assert.equal(mixed.unexplainedCount, 0, "both of these carry a reason");
 
   // A hold explained only by last month must still be MARKED as inherited, so
   // the panel never presents a stale note as a current assertion.
   assert.equal(sara?.carriedForward, true);
-  assert.equal(ahmed?.carriedForward, false);
+  assert.equal(abdelnaser?.carriedForward, false);
 
   // The label has to survive the round trip. Once a carried reason is SAVED it
   // comes back as an ordinary stored reason with no flag on the row — only its
@@ -113,12 +113,12 @@ export function runPayrollHoldReviewTests() {
   );
 
   // ---- unexplained: counted, and sorted to the top ------------------------
-  // The headline. Alphabetically "Ahmed" precedes "Zeinab"; the unexplained row
+  // The headline. Alphabetically "B-104" precedes "Zeinab"; the unexplained row
   // must still come first, because it is the only one blocking the confirm.
   const ordering = buildHoldReview({
     period: AUGUST,
     rows: [
-      holdRow({ hrId: "B-1", fullName: "Ahmed Fathy", reason: "Settled in cash, owner ruling" }),
+      holdRow({ hrId: "B-1", fullName: "Abdelnaser Farag", reason: "Settled in cash, owner ruling" }),
       holdRow({ hrId: "B-2", fullName: "Zeinab Omar", reason: null }),
       holdRow({
         hrId: "B-3",
@@ -130,7 +130,7 @@ export function runPayrollHoldReviewTests() {
   });
   assert.deepEqual(
     ordering.held.map((entry) => entry.fullName),
-    ["Zeinab Omar", "Mona Salah", "Ahmed Fathy"],
+    ["Zeinab Omar", "Mona Salah", "Abdelnaser Farag"],
     "unexplained first (it blocks the confirm), then continuations, then by name — never plain alphabetical",
   );
   assert.equal(ordering.unexplainedCount, 1, "exactly the rows with no reason at all");

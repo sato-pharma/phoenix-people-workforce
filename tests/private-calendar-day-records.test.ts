@@ -24,7 +24,7 @@ import { privateCalendarHrIdKey } from "../src/lib/private-calendar/logic.ts";
 //
 // What this pins:
 //   1. A line's Training day is 2+ distinct people of the line, Training only, inside the manager's
-//      employment window (Nourhan Abdelmoniem: hired 1 Dec 2026 — never a November day).
+//      employment window (AI-0037: hired 1 Dec 2026 — never a November day).
 //   2. Only a CONFIRMED, unvoided record covers a day: pending and declined cover nothing.
 //   3. The line-training QUESTION asks only days the No Activity engine names and nobody answered yet.
 //   4. An answer: ticked days confirmed, unticked declined, a tick outside the question dropped.
@@ -110,8 +110,8 @@ function testQuestions() {
     { date: "2026-11-10", lineCode: "pedia", lineName: "Pedia", notes: [], people: 2 },
   ];
   const managers = [
-    { hireDate: "2025-02-01", hrId: "A-8", lastWorkingDate: null, lineCode: "pedia", name: "Rasha Sabry" },
-    { hireDate: "2026-12-01", hrId: "AI-0037", lastWorkingDate: null, lineCode: "pedia", name: "Nourhan Abdelmoniem" },
+    { hireDate: "2025-02-01", hrId: "A-8", lastWorkingDate: null, lineCode: "pedia", name: "Ragab Sheeba" },
+    { hireDate: "2026-12-01", hrId: "AI-0037", lastWorkingDate: null, lineCode: "pedia", name: "Naguib Amr" },
   ];
   const questions = buildLineTrainingQuestions({
     answered: new Set([`${k("A-8")}|2026-11-09`]),
@@ -120,7 +120,7 @@ function testQuestions() {
     managers,
   });
   assert.equal(questions.length, 1, "nobody is asked about a day before the hire date");
-  assert.equal(questions[0].name, "Rasha Sabry");
+  assert.equal(questions[0].name, "Ragab Sheeba");
   assert.deepEqual(
     questions[0].days.map((day) => day.date),
     ["2026-11-08"],
@@ -154,13 +154,13 @@ function testGroupSave() {
   assert.throws(() => parseDayRecordDraft({ activityType: "lunch", date: "2026-11-26", hrIds: ["A-8"] }, "2026-11-28"));
   const k = privateCalendarHrIdKey;
   const people = new Map([
-    [k("A-8"), { hireDate: "2025-02-01", hrId: "A-8", lastWorkingDate: null, name: "Rasha Sabry" }],
-    [k("AI-0037"), { hireDate: "2026-12-01", hrId: "AI-0037", lastWorkingDate: null, name: "Nourhan Abdelmoniem" }],
+    [k("A-8"), { hireDate: "2025-02-01", hrId: "A-8", lastWorkingDate: null, name: "Ragab Sheeba" }],
+    [k("AI-0037"), { hireDate: "2026-12-01", hrId: "AI-0037", lastWorkingDate: null, name: "Naguib Amr" }],
     [k("B-1"), { hireDate: "2024-01-01", hrId: "B-1", lastWorkingDate: "2026-11-01", name: "Left Early" }],
     [k("B-2"), { hireDate: "2024-01-01", hrId: "B-2", lastWorkingDate: null, name: "Already Recorded" }],
   ]);
   const plan = planDayRecordSave({ date: "2026-11-26", existingKeys: new Set([k("B-2")]), hrIds: ["a-8", "AI-0037", "B-1", "B-2", "ZZ-9"], people });
-  assert.deepEqual(plan.write.map((person) => person.name), ["Rasha Sabry"]);
+  assert.deepEqual(plan.write.map((person) => person.name), ["Ragab Sheeba"]);
   assert.deepEqual(
     plan.skipped.map((person) => person.reason),
     ["Not hired yet on that day", "Had already left on that day", "Already has a day record for that day", "Not an employee"],
@@ -172,7 +172,7 @@ function testConferenceNames() {
   assert.equal(isConferenceCompanionTitle("Group Product Manager"), true);
   assert.equal(isConferenceCompanionTitle("Medical Representative"), false);
   const offered = [
-    { hrId: "A-8", jobTitle: "Group Product Manager", name: "Rasha Sabry" },
+    { hrId: "A-8", jobTitle: "Group Product Manager", name: "Ragab Sheeba" },
     { hrId: "D-1", jobTitle: "District Sales Manager", name: "A Manager" },
   ];
   const picked = pickConferenceCompanions({ offered, repHrId: "D-1", ticked: ["a-8", "A-8", "D-1", "NOT-OFFERED"] });

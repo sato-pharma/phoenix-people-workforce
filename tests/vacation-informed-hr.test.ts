@@ -206,7 +206,7 @@ export function runVacationInformedHrTests() {
         day_part: "full_day",
         department_name: "Sales",
         employee_hr_id: "B-1",
-        employee_name: "Nosiba Salah Hassanin Moussa",
+        employee_name: "Nofal Shaaban Helmy Mary",
         end_date: today,
         id: "req-2",
         line_name: "Anti Infective",
@@ -230,16 +230,16 @@ export function runVacationInformedHrTests() {
 
   assert.deepEqual(
     rows.map((row) => row.name),
-    ["Amina Test Person", "Nosiba Salah Hassanin Moussa"],
+    ["Amina Test Person", "Nofal Shaaban Helmy Mary"],
     "sorted by name — every row covers the same day, so a date sort would be arbitrary",
   );
-  const [amina, nosiba] = rows as [OnVacationTodayRow, OnVacationTodayRow];
+  const [amina, nofal] = rows as [OnVacationTodayRow, OnVacationTodayRow];
   assert.equal(amina.typeLabel, "Annual Vacation", "the type reads as a name, never as `annual`");
-  assert.equal(nosiba.typeLabel, "Emergency Vacation", "every vacation type is an absence, not just annual");
+  assert.equal(nofal.typeLabel, "Emergency Vacation", "every vacation type is an absence, not just annual");
   assert.equal(amina.dayPartLabel, "AM only", "a half day is named, so it is not read as a whole one");
   assert.equal(amina.untilLabel, "until 03 Oct 2026", "an absence running past today says when it ends");
-  assert.equal(nosiba.untilLabel, "last day today", "an absence ending today says so, rather than repeating the date");
-  assert.equal(nosiba.meta, "Anti Infective", "the line is preferred as context when the record carries one");
+  assert.equal(nofal.untilLabel, "last day today", "an absence ending today says so, rather than repeating the date");
+  assert.equal(nofal.meta, "Anti Infective", "the line is preferred as context when the record carries one");
   assert.equal(amina.meta, "Finance", "the department is the fallback when there is no line");
   assert.match(amina.href, /^\/hr\/leave-management\/vacation-report\?requestId=req-1$/, "each row opens its own request");
 

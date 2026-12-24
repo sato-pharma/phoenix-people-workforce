@@ -609,7 +609,7 @@ function checkNameSpelling(): void {
   assert.equal(pm("مي احمد علي", ["احمد علي حسن"]), false, "nor her father's and grandfather's names behind no given name");
   assert.equal(pm("مي احمد", ["د/ مي احمد"]), true, "her own plate still reads her");
 
-  // 8 · 🔴 ONE ALEF WHERE A NAME ENDING IN ا MEETS ITS TAIL (Hadeer Abdelnaser, 23 Nov 2026): El Kholafaa's
+  // 8 · 🔴 ONE ALEF WHERE A NAME ENDING IN ا MEETS ITS TAIL (B-95, 23 Nov 2026): El Kholafaa's
   // board wrote "د. صبحي عطا الله", the list holds صبحي عطالله محمد, and both photos were refused.
   assert.equal(pm("صبحي عطالله محمد", ["د. صبحي عطا الله"]), true, "🔴 عطا الله on the board is عطالله on the list");
   assert.equal(pm("صبحي عطا الله محمد", ["د. صبحي عطالله"]), true, "and the other way round");

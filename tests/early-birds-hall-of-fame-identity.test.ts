@@ -17,10 +17,10 @@ import { fakeSupabaseClient } from "./fixtures/fake-supabase-table";
 type Winner = { employeeHrId: string; employeeName: string; areaName: string | null };
 
 const employees = [
-  { hr_id: "B-177", full_name: "Mostafa Saied Basiouny Hamd", nickname: null, area_id: "a-alex" },
-  { hr_id: "B-158", full_name: "Hassan Mohamed Raffat Mohamed Elsherbiny", nickname: null, area_id: "a-giza" },
+  { hr_id: "B-177", full_name: "Mutawali Sobeih Badawy Hager", nickname: null, area_id: "a-alex" },
+  { hr_id: "B-158", full_name: "Hoseiny Merna Radwan Merna Eleiwa", nickname: null, area_id: "a-giza" },
   // A rep who has since left is still in `employees`; the area follows the row, not the status.
-  { hr_id: "B-90", full_name: "SAHAR EL GALLAD", nickname: null, area_id: "a-giza" },
+  { hr_id: "B-90", full_name: "SHAWKY EL GAWISH", nickname: null, area_id: "a-giza" },
   { hr_id: "B-91", full_name: "Rep Without Area", nickname: null, area_id: null },
 ];
 const areas = [
@@ -51,10 +51,10 @@ export async function runEarlyBirdsHallOfFameIdentityTests() {
   {
     const [empty, blank, kept, none] = await completeWinnerIdentities<Winner>(
       [
-        { employeeHrId: "B-177", employeeName: "Mostafa Saied", areaName: null },
-        { employeeHrId: "B-158", employeeName: "Hassan Elsherbiny", areaName: "   " },
+        { employeeHrId: "B-177", employeeName: "Mutawali Sobeih", areaName: null },
+        { employeeHrId: "B-158", employeeName: "Hoseiny Eleiwa", areaName: "   " },
         // A frozen record stays frozen: a stored area is never overwritten by today's.
-        { employeeHrId: "B-177", employeeName: "Mostafa Saied", areaName: "Cairo East" },
+        { employeeHrId: "B-177", employeeName: "Mutawali Sobeih", areaName: "Cairo East" },
         { employeeHrId: "B-91", employeeName: "Rep Without Area", areaName: null },
       ],
       db(),
@@ -68,7 +68,7 @@ export async function runEarlyBirdsHallOfFameIdentityTests() {
   // ── The hr id is matched whatever its spelling, and a departed rep still resolves ────────────
   {
     const [lower] = await completeWinnerIdentities<Winner>(
-      [{ employeeHrId: "b-177", employeeName: "Mostafa Saied", areaName: null }],
+      [{ employeeHrId: "b-177", employeeName: "Mutawali Sobeih", areaName: null }],
       db(),
     );
     assert.equal(lower.areaName, "Alex Center", "a lower-cased stored hr id still finds the employee");
@@ -78,14 +78,14 @@ export async function runEarlyBirdsHallOfFameIdentityTests() {
   {
     const rows = await completeWinnerIdentities<Winner>(
       [
-        { employeeHrId: "B-177", employeeName: "Mostafa Saied", areaName: null },
-        { employeeHrId: "B-177", employeeName: "Mostafa Saied Basiouny Hamd", areaName: null },
+        { employeeHrId: "B-177", employeeName: "Mutawali Sobeih", areaName: null },
+        { employeeHrId: "B-177", employeeName: "Mutawali Sobeih Badawy Hager", areaName: null },
       ],
       db(),
     );
     assert.deepEqual(
       rows.map((row) => row.employeeName),
-      ["Mostafa Saied Basiouny Hamd", "Mostafa Saied Basiouny Hamd"],
+      ["Mutawali Sobeih Badawy Hager", "Mutawali Sobeih Badawy Hager"],
     );
   }
 
@@ -93,40 +93,40 @@ export async function runEarlyBirdsHallOfFameIdentityTests() {
   {
     const [live, stored] = await completeWinnerIdentities<Winner>(
       [
-        { employeeHrId: "B-90", employeeName: "SAHAR EL GALLAD", areaName: "Giza" },
+        { employeeHrId: "B-90", employeeName: "SHAWKY EL GAWISH", areaName: "Giza" },
         { employeeHrId: "NOT-IN-TABLE", employeeName: "AHMED ALI", areaName: null },
       ],
       db(),
     );
-    assert.equal(live.employeeName, "Sahar El Gallad");
+    assert.equal(live.employeeName, "Shawky El Gawish");
     assert.equal(stored.employeeName, "Ahmed Ali", "no employee row: the stored name is tidied, not invented");
   }
 
   // ── A failed read costs the fallback and nothing else; the page never throws ──────────────────
   {
     const noAreas = await completeWinnerIdentities<Winner>(
-      [{ employeeHrId: "B-177", employeeName: "Mostafa Saied", areaName: null }],
+      [{ employeeHrId: "B-177", employeeName: "Mutawali Sobeih", areaName: null }],
       db(),
       brokenAreaLoader,
     );
     assert.equal(noAreas[0].areaName, null);
-    assert.equal(noAreas[0].employeeName, "Mostafa Saied Basiouny Hamd", "names still resolve when only areas fail");
+    assert.equal(noAreas[0].employeeName, "Mutawali Sobeih Badawy Hager", "names still resolve when only areas fail");
 
     const noEmployees = await completeWinnerIdentities<Winner>(
-      [{ employeeHrId: "B-177", employeeName: "Mostafa Saied", areaName: "Alex Center" }],
+      [{ employeeHrId: "B-177", employeeName: "Mutawali Sobeih", areaName: "Alex Center" }],
       db({ failOn: { employees: "connection reset" } }),
     );
-    assert.deepEqual(noEmployees[0], { employeeHrId: "B-177", employeeName: "Mostafa Saied", areaName: "Alex Center" });
+    assert.deepEqual(noEmployees[0], { employeeHrId: "B-177", employeeName: "Mutawali Sobeih", areaName: "Alex Center" });
   }
 
   // ── THE WIN COUNT IS KEYED ON THE HR ID, NEVER THE NAME ───────────────────────────────────────
   {
     const winners = [
-      { employeeHrId: "B-177", employeeName: "Mostafa Saied" },
-      { employeeHrId: "B-177", employeeName: "Mostafa Saied" },
-      { employeeHrId: "b-177", employeeName: "Mostafa Saied Basiouny Hamd" },
+      { employeeHrId: "B-177", employeeName: "Mutawali Sobeih" },
+      { employeeHrId: "B-177", employeeName: "Mutawali Sobeih" },
+      { employeeHrId: "b-177", employeeName: "Mutawali Sobeih Badawy Hager" },
       // Same printed name, a different person: must NOT be added to the count above.
-      { employeeHrId: "B-300", employeeName: "Mostafa Saied" },
+      { employeeHrId: "B-300", employeeName: "Mutawali Sobeih" },
     ];
     const counts = countWinsByHrIdKey(winners);
     assert.equal(counts.get("b177"), 3, "three spellings of the name, one hr id, three wins");
@@ -141,8 +141,8 @@ export async function runEarlyBirdsHallOfFameIdentityTests() {
   // ── The scope words name the district on screen, and say "your line" only for the whole line ──
   {
     assert.equal(
-      formatShownScopeLabel({ scopeLabel: "your line", districtCount: 6, districtName: "Mohamed Eleiwa" }),
-      "Mohamed Eleiwa's district",
+      formatShownScopeLabel({ scopeLabel: "your line", districtCount: 6, districtName: "Merna Elall" }),
+      "Merna Elall's district",
     );
     assert.equal(
       formatShownScopeLabel({ scopeLabel: "your line", districtCount: 6, districtName: "Vacant — Alex Center" }),
@@ -153,7 +153,7 @@ export async function runEarlyBirdsHallOfFameIdentityTests() {
       "the vacant district",
     );
     assert.equal(
-      formatShownScopeLabel({ scopeLabel: "your team", districtCount: 1, districtName: "Mohamed Eleiwa" }),
+      formatShownScopeLabel({ scopeLabel: "your team", districtCount: 1, districtName: "Merna Elall" }),
       "your team",
       "one district IS the whole scope",
     );

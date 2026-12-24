@@ -5,7 +5,7 @@ import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directo
 
 // Resigned people must not appear on the daily CRM compliance board.
 //
-// Real case, 2026-08-09: B-97 Nada Elsharkawy resigned on 2026-06-28 and B-179 Ashraf Radwan on
+// Real case, 2026-08-09: B-97 resigned on 2026-06-28 and B-179 on
 // 2026-08-09, and both were still listed under their District Manager (B-12) — permanently red,
 // because a leaver can never submit a visit. The rosters come from the SALES services, which keep
 // a leaver who booked sales in the period; that is right for sales and wrong for a "who started
@@ -23,16 +23,16 @@ function row(over: Partial<EmployeeDirectoryRow> & { hrId: string }): EmployeeDi
 
 export function runActiveRosterOnlyTests() {
   const directory = [
-    row({ hrId: "B-12", displayName: "Dina Fadel", jobTitle: "District Sales Manager" }),
+    row({ hrId: "B-12", displayName: "Diaa Fikry", jobTitle: "District Sales Manager" }),
     row({ hrId: "B-50", displayName: "Active Rep" }),
-    row({ hrId: "B-97", displayName: "Nada Elsharkawy", employmentStatus: "resigned", organogramVisible: false }),
-    row({ hrId: "B-179", displayName: "Ashraf Radwan", employmentStatus: "resigned", organogramVisible: false }),
+    row({ hrId: "B-97", displayName: "Naeem Elshahat", employmentStatus: "resigned", organogramVisible: false }),
+    row({ hrId: "B-179", displayName: "Abdelaziz Rizkallah", employmentStatus: "resigned", organogramVisible: false }),
   ];
 
   const roster = [
     { hrId: "B-50", name: "Active Rep" },
-    { hrId: "B-97", name: "Nada Elsharkawy" },
-    { hrId: "B-179", name: "Ashraf Radwan" },
+    { hrId: "B-97", name: "Naeem Elshahat" },
+    { hrId: "B-179", name: "Abdelaziz Rizkallah" },
   ];
 
   // ── The rule ────────────────────────────────────────────────────────────────────

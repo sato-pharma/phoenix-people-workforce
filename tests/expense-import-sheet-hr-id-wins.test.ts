@@ -13,7 +13,7 @@ import { resolveHrIdFromEmployeeMaps } from "../src/lib/outstation/expense-impor
  *
  * Measured on the July 2026 expense sheet, production ozucdzovmcqvepbozvqf, 2026-09-08:
  * `Ahmed.Abdallah` is B-74, a District Sales Manager who resigned on 31 August. The directory missed
- * him; the name match then found `Ahmed Hemdan Ahmed Elsayed Abdallah` — B-58, an ACTIVE Medical
+ * him; the name match then found `B-58` — B-58, an ACTIVE Medical
  * Representative in a different area, who shares only the surname — and **4,742 EGP of a departed
  * manager's travel would have been reimbursed to him**. Writing `B-74` into the sheet did not fix
  * it: the name match still won. Three more leavers in the same file (B-175, B-23, B-5) resolved to
@@ -40,8 +40,8 @@ function activeOnlyDirectory() {
       // Both Abdallahs key to the same surname fragment. This collision is the bug's engine.
       ["ahmed abdallah", "B-58"],
       ["ahmedabdallah", "B-58"],
-      ["dina fadel", "B-12"],
-      ["dinafadel", "B-12"],
+      ["dalia fahmy", "B-12"],
+      ["daliafahmy", "B-12"],
     ]),
     residenceByHrId: new Map(),
     residenceByName: new Map(),
@@ -61,7 +61,7 @@ export function runExpenseImportSheetHrIdWinsTests() {
   );
 
   // The three that resolved to nothing before now resolve to what the sheet says.
-  for (const [name, id] of [["Ahmed.Nashaat", "B-175"], ["Yehya.Kamal", "B-23"], ["Ahmed.Hekal", "B-5"]] as const) {
+  for (const [name, id] of [["Ahmed.Nabil", "B-175"], ["Yasser.Karim", "B-23"], ["Ahmed.Hekal", "B-5"]] as const) {
     assert.equal(
       resolveHrIdFromEmployeeMaps(maps, name, id),
       id,
@@ -71,7 +71,7 @@ export function runExpenseImportSheetHrIdWinsTests() {
 
   // ── The directory still does its one remaining job: canonicalising casing ──────────────────
   assert.equal(
-    resolveHrIdFromEmployeeMaps(maps, "Dina.Fadel", "b-12"),
+    resolveHrIdFromEmployeeMaps(maps, "Dalia.Fahmy", "b-12"),
     "B-12",
     "an id the directory recognises comes back in the directory's own casing, not the sheet's",
   );
@@ -85,19 +85,19 @@ export function runExpenseImportSheetHrIdWinsTests() {
   // version of this test and it stayed GREEN. With a resolvable name, a rejected id returns that
   // person instead, and the difference is visible.
   assert.equal(
-    resolveHrIdFromEmployeeMaps(maps, "Dina.Fadel", "AA"),
+    resolveHrIdFromEmployeeMaps(maps, "Dalia.Fahmy", "AA"),
     "AA",
     "a two-letter id is a real id — production has AA and AB, and a stricter shape rule drops the CEO",
   );
   assert.equal(
-    resolveHrIdFromEmployeeMaps(maps, "Dina.Fadel", "B-HIST-MG"),
+    resolveHrIdFromEmployeeMaps(maps, "Dalia.Fahmy", "B-HIST-MG"),
     "B-HIST-MG",
     "and so is a multi-hyphen one — production has B-HIST-MG and c-o1",
   );
 
   // ── No id in the sheet: the name match is unchanged ────────────────────────────────────────
   assert.equal(
-    resolveHrIdFromEmployeeMaps(maps, "Dina.Fadel", ""),
+    resolveHrIdFromEmployeeMaps(maps, "Dalia.Fahmy", ""),
     "B-12",
     "with no id in the sheet the name match still resolves, exactly as before",
   );
@@ -111,12 +111,12 @@ export function runExpenseImportSheetHrIdWinsTests() {
   // `Column2` is an alias for the HR ID column, so a sheet with a stray note there would otherwise
   // have it written straight into `hr_id` now that the sheet wins.
   assert.equal(
-    resolveHrIdFromEmployeeMaps(maps, "Dina.Fadel", "see the note below"),
+    resolveHrIdFromEmployeeMaps(maps, "Dalia.Fahmy", "see the note below"),
     "B-12",
     "a value that is not shaped like an id falls through to the name match, as it always did",
   );
   assert.equal(
-    resolveHrIdFromEmployeeMaps(maps, "Dina.Fadel", "Ahmed.Abdallah"),
+    resolveHrIdFromEmployeeMaps(maps, "Dalia.Fahmy", "Ahmed.Abdallah"),
     "B-12",
     "a NAME sitting in the HR column is not an id either — the dot and the length give it away",
   );

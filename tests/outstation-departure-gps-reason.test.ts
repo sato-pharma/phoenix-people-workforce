@@ -19,7 +19,7 @@ import { stripComments } from "./support/comment-strip.ts";
 // ─────────────────────────────────────────────────────────────────────────────
 // No GPS on a departure photo is told to the approver, with its cause in a few words.
 //
-// Owner, 2026-09-18, on Saad Salama's 1 September departure photo, saved with no position:
+// Owner, 2026-09-18, on B-119's 1 September departure photo, saved with no position:
 // "the system must record the reason". The approver saw only "Location unavailable". The same day
 // the owner ruled "Refuse the photo" (#4007): a departure photo with no location is refused at
 // capture and nothing is stored. He then chose "Record refused tries": every refusal is saved with
@@ -49,7 +49,7 @@ function functionSlice(src: string, declaration: string) {
   return rest.slice(0, ends.length > 0 ? Math.min(...ends) : rest.length);
 }
 
-/** Saad Salama's departure metadata as production holds it: no position, no reason. */
+/** B-119's departure metadata as production holds it: no position, no reason. */
 function saadDeparture(overrides: Partial<OutstationDepartureEvidenceMetadata> = {}): OutstationDepartureEvidenceMetadata {
   return {
     capturedAt: "2026-09-01T14:30:58.158Z",
@@ -118,7 +118,7 @@ export function runOutstationDepartureGpsReasonTests() {
     "with no cause reported it says so, never a guessed cause",
   );
 
-  // ── Saad Salama's photo on file: no refused try, no cause, the same short note ────
+  // ── B-119's photo on file: no refused try, no cause, the same short note ────
   const saad = departurePhoto(saadDeparture());
   assert.equal(saad.gpsMissingReason, DEPARTURE_PHOTO_NO_GPS_NOTE, "a photo on file with no position says there is no GPS");
   assert.equal(saad.locationLabel, null, "and not the bare 'Location unavailable' beside it");

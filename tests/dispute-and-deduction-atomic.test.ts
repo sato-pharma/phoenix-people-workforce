@@ -531,7 +531,7 @@ async function runBehaviour() {
     assert.equal(w.notified, 1, "the employee is told once");
     // Owner, 2026-11-24: "the email and a telegram to be sent to them, CC their manager and their national sales manager".
     assert.ok(w.lastNotice?.copyManagers, "a decided deduction dispute asks for the managers' copy (email + Telegram, CC)");
-    assert.match(w.lastNotice!.copyManagers!.message("Yassin Khalifa"), /^Yassin Khalifa's dispute was accepted/, "the managers' copy names the employee");
+    assert.match(w.lastNotice!.copyManagers!.message("Yehya Khalaf"), /^Yehya Khalaf's dispute was accepted/, "the managers' copy names the employee");
     assert.match(w.lastNotice!.message, /^Your dispute was accepted/, "the employee's own notice still speaks to him");
   }
 

@@ -782,7 +782,7 @@ export function runPhoenixCrmSharedPlaceTests(): void {
   // is an assertion and not a check — and the screen then says "No polyclinic or centre is on this
   // territory yet", which reads exactly like a territory that has none.
   //
-  // It cost Sherif Medhat two field days (production, 2026-10-12). With no venue in the picker
+  // It cost B-161 two field days (production, 2026-10-12). With no venue in the picker
   // `chosen` stays null, so the AM/PM step and the timetable camera are never rendered and
   // "Save the customer" refuses with SEATED_PLACE_NO_SESSION — a question that is not on the screen.
   // His touch trail (since retired) held nine taps on Save against that one alert; he photographed the same

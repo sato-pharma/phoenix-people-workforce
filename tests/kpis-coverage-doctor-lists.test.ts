@@ -390,7 +390,7 @@ const PHOENIX_INPUT: PhoenixRepInput = {
     { contactCrmId: 5, planDate: "2026-09-08", grade: null, speciality: "Pharmacy", contactName: "Seif Pharmacy" },
     // The catch-all contact is not a doctor.
     { contactCrmId: 100000, planDate: "2026-09-08", grade: null, speciality: null, contactName: "Catch-all" },
-    { contactCrmId: 8, planDate: "2026-09-22", grade: "B", speciality: "Cardiology", contactName: "Rana Aly" },
+    { contactCrmId: 8, planDate: "2026-09-22", grade: "B", speciality: "Cardiology", contactName: "Rabo Abdelreheem" },
   ],
   visits: [
     phoenixVisit(1, "2026-09-05", "PM"),

@@ -29,8 +29,8 @@ import { stripComments } from "./support/comment-strip.ts";
  * HELD SALARY RELEASE (owner, 2026-10-26: "if someone's salary is held, it's not added afterwards").
  *
  * Publish drops a held row, so its Part 2 is never paid — and until this step nothing ever paid it
- * later. September 2026 held 9 people, six of them with money withheld (Ahmed Hemdan 7,265.00,
- * Mohamed Nasr 6,473.00 among them), and no later month carried a pound of it.
+ * later. September 2026 held 9 people, six of them with money withheld (B-58 7,265.00,
+ * B-115 6,473.00 among them), and no later month carried a pound of it.
  *
  * The release step puts the money back on a later month's sheet. What must hold:
  *   1. a release lands in Part 2 only, in Other Additions, and moves nothing else on the row;

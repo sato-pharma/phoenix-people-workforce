@@ -76,7 +76,7 @@ export async function runDailyDeductionsNoRecordsTests(): Promise<void> {
   {
     // October has 31 days, so a 31,000 base is exactly 1,000.00 a day.
     const drafts = select({
-      days: [day("A-10", "2026-10-11", "Nahed Hattab")],
+      days: [day("A-10", "2026-10-11", "Nermeen Hawas")],
       titleEntries: [["A-10", "Product Manager"]],
       salaryEntries: [["A-10", 31000]],
     });

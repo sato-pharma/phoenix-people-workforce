@@ -15,7 +15,7 @@ export async function runVacancyOptionLabelTests() {
   // The real production row: vacancy VAC-B74-D2K, opened for the Pedia district manager seat.
   const districtManagerVacancy = {
     areaName: "Behira 1",
-    managerName: "Hany Saad Mohamed Omar",
+    managerName: "Hafez Shehata Merna Omayma",
     positionTitle: "District Sales Manager",
     regionName: "Alex-BHR",
   };
@@ -23,7 +23,7 @@ export async function runVacancyOptionLabelTests() {
   const label = formatVacancyOptionLabel(districtManagerVacancy);
   assert.equal(
     label,
-    "Behira 1 (Alex-BHR) - District Sales Manager - Manager: Hany Saad Mohamed Omar",
+    "Behira 1 (Alex-BHR) - District Sales Manager - Manager: Hafez Shehata Merna Omayma",
     "a district vacancy must name its district, not only the leaver's own area",
   );
   assert.ok(
@@ -35,11 +35,11 @@ export async function runVacancyOptionLabelTests() {
   assert.equal(
     formatVacancyOptionLabel({
       areaName: "Cairo",
-      managerName: "Ali Mohamed Ali Elsayed",
+      managerName: "Abdelhady Merna Abdelhady Elhaddad",
       positionTitle: "District Sales Manager",
       regionName: "Cairo",
     }),
-    "Cairo - District Sales Manager - Manager: Ali Mohamed Ali Elsayed",
+    "Cairo - District Sales Manager - Manager: Abdelhady Merna Abdelhady Elhaddad",
     "a region identical to the area adds nothing and must be dropped",
   );
 
@@ -58,11 +58,11 @@ export async function runVacancyOptionLabelTests() {
   assert.equal(
     formatVacancyOptionLabel({
       areaName: "Haram - Faisal",
-      managerName: "Mahmoud Eldaly",
+      managerName: "Mosheer Elsayed",
       positionTitle: "Medical Representative",
       regionName: null,
     }),
-    "Haram - Faisal - Medical Representative - Manager: Mahmoud Eldaly",
+    "Haram - Faisal - Medical Representative - Manager: Mosheer Elsayed",
     "a vacancy with no region keeps its previous label",
   );
 
@@ -89,7 +89,7 @@ export async function runVacancyOptionLabelTests() {
   // VacancyOptionLabelOptions for the case where the rows do NOT share one position.
   assert.equal(
     formatVacancyOptionLabel(districtManagerVacancy, { omitPositionTitle: true }),
-    "Behira 1 (Alex-BHR) - Manager: Hany Saad Mohamed Omar",
+    "Behira 1 (Alex-BHR) - Manager: Hafez Shehata Merna Omayma",
     "omitPositionTitle drops the position and keeps the district and the manager",
   );
   assert.ok(
@@ -109,7 +109,7 @@ export async function runVacancyOptionLabelTests() {
   // the Alex-BHR-KFS district read as absent, and then made two Upper Egypt districts read as one.
   assert.equal(
     formatVacancyOptionLabel(districtManagerVacancy, { omitPositionTitle: true, leadWithRegion: true }),
-    "Alex-BHR (Behira 1) - Manager: Hany Saad Mohamed Omar",
+    "Alex-BHR (Behira 1) - Manager: Hafez Shehata Merna Omayma",
     "a manager row must name its district first and keep the area in brackets",
   );
   assert.ok(
@@ -120,11 +120,11 @@ export async function runVacancyOptionLabelTests() {
   assert.equal(
     formatVacancyOptionLabel({
       areaName: "Kafr El-Sheikh 1",
-      managerName: "Hany Saad Mohamed Omar",
+      managerName: "Hafez Shehata Merna Omayma",
       positionTitle: "Medical Representative",
       regionName: "Alex-BHR",
     }),
-    "Kafr El-Sheikh 1 (Alex-BHR) - Medical Representative - Manager: Hany Saad Mohamed Omar",
+    "Kafr El-Sheikh 1 (Alex-BHR) - Medical Representative - Manager: Hafez Shehata Merna Omayma",
     "without the flag the area still leads, because for a rep seat the area IS the job",
   );
   // The two shapes that have nothing to swap must not change under the flag.

@@ -118,8 +118,8 @@ export function runOfferLetterPayAndRenderTests() {
   // against a real document rather than against another line of our own code.
   const signedOffers = [
     { basic: 18550, costOfLiving: 3500, name: "Dr Samaa Shalaby (DSM, Delta 3)", total: 30000, transport: 7950 },
-    { basic: 10150, costOfLiving: 2500, name: "Omar Tamer (MR, Tanta)", total: 17000, transport: 4350 },
-    { basic: 11550, costOfLiving: 2500, name: "Adel Srour (Senior MR, Downtown)", total: 19000, transport: 4950 },
+    { basic: 10150, costOfLiving: 2500, name: "Omayma Talaat (MR, Tanta)", total: 17000, transport: 4350 },
+    { basic: 11550, costOfLiving: 2500, name: "Abdelazim Saiid (Senior MR, Downtown)", total: 19000, transport: 4950 },
   ];
 
   for (const offer of signedOffers) {

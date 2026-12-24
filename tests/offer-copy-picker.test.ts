@@ -22,7 +22,7 @@ export function runOfferCopyPickerTests() {
     ["rsm-1", { active: true, email: "rsm1@satopharma.com", name: "Rami Regional" }],
     ["nsm-1", { active: true, email: "nsm1@satopharma.com", name: "Nadia National" }],
     ["nsm-2", { active: true, email: null, name: "No Mail" }],
-    ["b-10", { active: true, email: "omar@satopharma.com", name: "Omar Gawish" }],
+    ["b-10", { active: true, email: "omayma@satopharma.com", name: "Omayma Gaweesh" }],
     ["hr-011", { active: true, email: "ta@satopharma.com", name: "Talent Person" }],
   ]);
   const seats: OfferCopySeatRow[] = [
@@ -118,7 +118,7 @@ export function runOfferCopyPickerTests() {
   // ── The HR team: the HR Manager first, by job title, never twice ──
   assert.deepEqual(
     directory.hrTeam.map((person) => [person.role, person.name]),
-    [["HR Manager", "Omar Gawish"], ["Talent Acquisition", "Talent Person"]],
+    [["HR Manager", "Omayma Gaweesh"], ["Talent Acquisition", "Talent Person"]],
   );
 
   // ── Adding writes into the box and keeps what was typed ──

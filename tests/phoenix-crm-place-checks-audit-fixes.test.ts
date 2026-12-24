@@ -552,9 +552,9 @@ function checkOwedReads(board: string) {
 // hour on production — so the new row read exactly like the one just decided. ──────────────────────────
 function checkEarlierDecision() {
   const decided = [
-    { customerId: "c1", status: "approved" as const, decidedAt: "2026-11-10T08:00:00.000Z", deciderName: "Omar Gawish", refusalLabel: null },
-    { customerId: "c1", status: "rejected" as const, decidedAt: "2026-11-22T19:10:00.000Z", deciderName: "Omar Gawish", refusalLabel: "No timetable in the photo" },
-    { customerId: "c1", status: "approved" as const, decidedAt: "2026-11-22T19:30:00.000Z", deciderName: "Omar Gawish", refusalLabel: null },
+    { customerId: "c1", status: "approved" as const, decidedAt: "2026-11-10T08:00:00.000Z", deciderName: "Omayma Gaweesh", refusalLabel: null },
+    { customerId: "c1", status: "rejected" as const, decidedAt: "2026-11-22T19:10:00.000Z", deciderName: "Omayma Gaweesh", refusalLabel: "No timetable in the photo" },
+    { customerId: "c1", status: "approved" as const, decidedAt: "2026-11-22T19:30:00.000Z", deciderName: "Omayma Gaweesh", refusalLabel: null },
     { customerId: "c2", status: "rejected" as const, decidedAt: "2026-11-22T19:00:00.000Z", deciderName: null, refusalLabel: null },
     { customerId: "c1", status: "rejected" as const, decidedAt: "not a date", deciderName: null, refusalLabel: null },
   ];
@@ -569,7 +569,7 @@ function checkEarlierDecision() {
   const text = earlierDecisionText({ ...(earlier as NonNullable<typeof earlier>), decidedAtText: "22 Nov 2026, 9:10 PM" });
   assert.equal(
     text,
-    "An earlier photo of this customer was rejected by Omar Gawish on 22 Nov 2026, 9:10 PM (No timetable in the photo). This is a new capture.",
+    "An earlier photo of this customer was rejected by Omayma Gaweesh on 22 Nov 2026, 9:10 PM (No timetable in the photo). This is a new capture.",
   );
   assert.equal(
     earlierDecisionText({ status: "approved", decidedAt: "x", decidedAtText: "10 Nov", deciderName: null, refusalLabel: "ignored" }),

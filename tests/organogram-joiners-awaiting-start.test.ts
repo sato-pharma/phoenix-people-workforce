@@ -12,7 +12,7 @@ import { stripComments } from "./support/comment-strip.ts";
 // Regression: 2026-11-03, the owner: "people accepted the job offer are not appearing in organogram".
 //
 // A seat's date follows the letter since that morning, and the seat tree reads only spans that have
-// begun, so Hagar Abu Zeid, Mariam Wagdy and Salma Sabry (all starting 8 Nov) read as bare vacancies.
+// begun, so PD-0036, PD-0037 and AI-0032 (all starting 8 Nov) read as bare vacancies.
 
 function seat(overrides: Partial<AuTreeRow> & Pick<AuTreeRow, "seat_id" | "seat_tier">): AuTreeRow {
   return {
@@ -32,10 +32,10 @@ function seat(overrides: Partial<AuTreeRow> & Pick<AuTreeRow, "seat_id" | "seat_
 }
 
 const NAMES: Record<string, string> = {
-  "DM-1": "Zahraa Hamdy",
+  "DM-1": "Zakrya Hayam",
   "HOLDER": "Still Seated",
-  "PD-0036": "Hagar Abu Zeid",
-  "PD-0037": "Mariam Wagdy",
+  "PD-0036": "Hashim Abu Ziad",
+  "PD-0037": "Mossad Walid",
 };
 
 function rowsOf(tree: AuTreeRow[]) {
@@ -64,12 +64,12 @@ const JOINER: JoinerAwaitingStart = {
 export function runOrganogramJoinersAwaitingStartTests() {
   // 1. The joiner is a person on the seat, named, under the seat's manager, with the day they start.
   const rows = rowsOf(drawJoinersAwaitingStart(TREE, [JOINER]));
-  const hagar = rows.find((row) => row.seatId === "SEAT-REP-CA4");
-  assert.equal(hagar?.type, "employee", "RED the joiner is drawn as a vacancy");
-  assert.equal(hagar?.displayName, "Hagar Abu Zeid");
-  assert.equal(hagar?.hrId, "PD-0036");
-  assert.equal(hagar?.managerHrId, "DM-1");
-  assert.equal(hagar?.startsOn, "2026-11-08", "RED the chart cannot say the day they start");
+  const hashim = rows.find((row) => row.seatId === "SEAT-REP-CA4");
+  assert.equal(hashim?.type, "employee", "RED the joiner is drawn as a vacancy");
+  assert.equal(hashim?.displayName, "Hashim Abu Ziad");
+  assert.equal(hashim?.hrId, "PD-0036");
+  assert.equal(hashim?.managerHrId, "DM-1");
+  assert.equal(hashim?.startsOn, "2026-11-08", "RED the chart cannot say the day they start");
 
   // 2. Nobody else moves: an empty seat stays vacant, and someone already started has no start day.
   assert.equal(rows.find((row) => row.seatId === "SEAT-REP-CA5")?.type, "vacancy");

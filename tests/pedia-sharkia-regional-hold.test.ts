@@ -23,10 +23,10 @@ import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
  * them so hide from organogram and in salaes for sahar el galad count what should be countet to her and
  * move the sharkia 1 and 2 to be counted in hany saad totales". Start month, his choice: October 2026.
  *
- * Who an area counts to is its map row's district seat, so Sharkia counts to Hany Saad through a district
+ * Who an area counts to is its map row's district seat, so Sharkia counts to PD-0001 through a district
  * seat he occupies himself. Five things go wrong silently, and each is pinned below:
  *
- *  1. THE CHART COULD DRAW THE SEATS. The live chart must lose both rep seats and must never draw Hany a
+ *  1. THE CHART COULD DRAW THE SEATS. The live chart must lose both rep seats and must never draw PD-0001 a
  *     second time; a past picture before October must still draw Sharkia as it stood.
  *  2. "OUT OF N" COULD STAY TWO TOO HIGH. The establishment is the chart's rep seats.
  *  3. HANY COULD STAND ON A DISTRICT MANAGER BOARD. The money is his, the title is not.
@@ -35,8 +35,8 @@ import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
  *  5. A PUBLISHED MONTH COULD MOVE. The map move is a dated pair, never an edit of the old row.
  */
 
-const HANY = "PD-0001";
-const SAHAR = "PD-0028";
+const HAFEZ = "PD-0001";
+const SHAWKY = "PD-0028";
 const HELD_DISTRICT = "SEAT-PED-DM-SH";
 
 function seat(partial: Partial<AuTreeRow> & Pick<AuTreeRow, "seat_id" | "seat_tier">): AuTreeRow {
@@ -57,9 +57,9 @@ function seat(partial: Partial<AuTreeRow> & Pick<AuTreeRow, "seat_id" | "seat_ti
 }
 
 const TREE: AuTreeRow[] = [
-  seat({ seat_id: "SEAT-PED-RSM", seat_tier: "RSM", occupant_hr_id: HANY }),
-  seat({ seat_id: "SEAT-PED-DM-D2", seat_tier: "DM", parent_seat_id: "SEAT-PED-RSM", occupant_hr_id: SAHAR, region_code: "D2" }),
-  seat({ seat_id: HELD_DISTRICT, seat_tier: "DM", parent_seat_id: "SEAT-PED-RSM", occupant_hr_id: HANY, region_code: "SH" }),
+  seat({ seat_id: "SEAT-PED-RSM", seat_tier: "RSM", occupant_hr_id: HAFEZ }),
+  seat({ seat_id: "SEAT-PED-DM-D2", seat_tier: "DM", parent_seat_id: "SEAT-PED-RSM", occupant_hr_id: SHAWKY, region_code: "D2" }),
+  seat({ seat_id: HELD_DISTRICT, seat_tier: "DM", parent_seat_id: "SEAT-PED-RSM", occupant_hr_id: HAFEZ, region_code: "SH" }),
   seat({ seat_id: "SEAT-PED-REP-D21", seat_tier: "REP", parent_seat_id: "SEAT-PED-DM-D2", occupant_hr_id: "PD-0100", area_code: "D21" }),
   seat({ seat_id: "SEAT-PED-REP-D24", seat_tier: "REP", parent_seat_id: "SEAT-PED-DM-D2", area_code: "D24" }),
   seat({ seat_id: "SEAT-PED-REP-D25", seat_tier: "REP", parent_seat_id: "SEAT-PED-DM-D2", area_code: "D25" }),
@@ -101,8 +101,8 @@ function achievement(partial: { dmSeatId: string; dmHrId: string; areaCode: stri
 }
 
 const OCTOBER_ROWS: AchievementRow[] = [
-  achievement({ dmSeatId: "SEAT-PED-DM-D2", dmHrId: SAHAR, areaCode: "D21", actualValue: 500, targetValue: 1000 }),
-  achievement({ dmSeatId: HELD_DISTRICT, dmHrId: HANY, areaCode: "D24", actualValue: 900, targetValue: 1000 }),
+  achievement({ dmSeatId: "SEAT-PED-DM-D2", dmHrId: SHAWKY, areaCode: "D21", actualValue: 500, targetValue: 1000 }),
+  achievement({ dmSeatId: HELD_DISTRICT, dmHrId: HAFEZ, areaCode: "D24", actualValue: 900, targetValue: 1000 }),
 ];
 
 function person(hrId: string, name: string): RankingPerson {
@@ -118,15 +118,15 @@ function person(hrId: string, name: string): RankingPerson {
   };
 }
 
-export function runPediaSharkiaHanySaadHoldTests() {
+export function runPediaSharkiaRegionalHoldTests() {
   // ── 1. The chart ──────────────────────────────────────────────────────────────────────────────
   const live = chartSeats(null);
   assert.ok(!live.includes("SEAT-PED-REP-D24"), "Sharkia 1 is off the live chart: its hiring is postponed");
   assert.ok(!live.includes("SEAT-PED-REP-D25"), "Sharkia 2 is off the live chart: its hiring is postponed");
-  assert.ok(!live.includes(HELD_DISTRICT), "the sales-only seat would draw Hany Saad a second time");
-  assert.ok(live.includes("SEAT-PED-REP-D21"), "Sahar El Gallad's other areas stay on the chart");
-  assert.ok(live.includes("SEAT-PED-DM-D2"), "Sahar El Gallad stays on the chart");
-  assert.ok(live.includes("SEAT-PED-RSM"), "Hany Saad stays on the chart, once, as the Regional Sales Manager");
+  assert.ok(!live.includes(HELD_DISTRICT), "the sales-only seat would draw Hafez Shehata a second time");
+  assert.ok(live.includes("SEAT-PED-REP-D21"), "Shawky El Gawish's other areas stay on the chart");
+  assert.ok(live.includes("SEAT-PED-DM-D2"), "Shawky El Gawish stays on the chart");
+  assert.ok(live.includes("SEAT-PED-RSM"), "Hafez Shehata stays on the chart, once, as the Regional Sales Manager");
 
   const september = chartSeats("2026-09");
   assert.ok(september.includes("SEAT-PED-REP-D24"), "a past picture before October still draws Sharkia 1 as it stood");
@@ -158,8 +158,8 @@ export function runPediaSharkiaHanySaadHoldTests() {
     periods: ["2026-10"],
     priorPeriods: [],
     people: new Map([
-      ["PD0001", person(HANY, "Hany Saad")],
-      ["PD0028", person(SAHAR, "Sahar El Gallad")],
+      ["PD0001", person(HAFEZ, "Hafez Shehata")],
+      ["PD0028", person(SHAWKY, "Shawky El Gawish")],
     ]),
     activeKeys: null,
     establishment: null,
@@ -167,48 +167,48 @@ export function runPediaSharkiaHanySaadHoldTests() {
   });
   assert.deepEqual(
     boards.districtManagers.map((entry) => entry.name),
-    ["Sahar El Gallad"],
-    "the seat's money is Hany Saad's, but he does not stand on the District Managers board",
+    ["Shawky El Gawish"],
+    "the seat's money is Hafez Shehata's, but he does not stand on the District Managers board",
   );
 
   assert.equal(
-    districtManagerCount([{ hrId: SAHAR }, { hrId: HANY }], OCTOBER_ROWS),
+    districtManagerCount([{ hrId: SHAWKY }, { hrId: HAFEZ }], OCTOBER_ROWS),
     1,
     "his row foots the money to the header; it is not one more district manager on the count above it",
   );
   assert.equal(
-    districtManagerCount([{ hrId: SAHAR }, { hrId: "PD-0030" }], OCTOBER_ROWS),
+    districtManagerCount([{ hrId: SHAWKY }, { hrId: "PD-0030" }], OCTOBER_ROWS),
     2,
     "a list with nobody holding a district himself is counted as it stands",
   );
 
   const facets = facetsFrom({
     seats: new Map([
-      ["SEAT-PED-RSM", { seatId: "SEAT-PED-RSM", tier: "RSM", occupantHrId: HANY, regionCode: null, areaCode: null, lineCode: "pedia" }],
-      [HELD_DISTRICT, { seatId: HELD_DISTRICT, tier: "DM", occupantHrId: HANY, regionCode: "SH", regionName: "Sharkia", areaCode: null, lineCode: "pedia" }],
+      ["SEAT-PED-RSM", { seatId: "SEAT-PED-RSM", tier: "RSM", occupantHrId: HAFEZ, regionCode: null, areaCode: null, lineCode: "pedia" }],
+      [HELD_DISTRICT, { seatId: HELD_DISTRICT, tier: "DM", occupantHrId: HAFEZ, regionCode: "SH", regionName: "Sharkia", areaCode: null, lineCode: "pedia" }],
     ]),
-    people: new Map([[hrKey(HANY), { hrId: HANY, fullName: "Hany Saad" }]]),
+    people: new Map([[hrKey(HAFEZ), { hrId: HAFEZ, fullName: "Hafez Shehata" }]]),
     lineNames: new Map([["pedia", "Pedia"]]),
   } as unknown as Parameters<typeof facetsFrom>[0]);
-  assert.equal(facets.people.length, 1, "the Spotlight picker lists Hany Saad once; the District Manager entry would rank nothing");
+  assert.equal(facets.people.length, 1, "the Spotlight picker lists Hafez Shehata once; the District Manager entry would rank nothing");
   assert.ok(facets.regions.some((region) => region.code === "SH"), "Sharkia is still a region the Spotlight can be filtered by");
 
   // ── 4. His regions ────────────────────────────────────────────────────────────────────────────
   const seats = indexSalesSeats(
     TREE.map((row) => ({ seat_id: row.seat_id, seat_tier: row.seat_tier, region_code: row.region_code, occupant_hr_id: row.occupant_hr_id })),
   );
-  assert.deepEqual(districtRegionCodesHeldBy(HANY, seats), ["SH"], "nobody under this seat carries the label, so the seat itself names it");
-  assert.deepEqual(districtRegionCodesHeldBy(SAHAR, seats), ["D2"]);
+  assert.deepEqual(districtRegionCodesHeldBy(HAFEZ, seats), ["SH"], "nobody under this seat carries the label, so the seat itself names it");
+  assert.deepEqual(districtRegionCodesHeldBy(SHAWKY, seats), ["D2"]);
   assert.deepEqual(districtRegionCodesHeldBy("PD-0100", seats), [], "a rep's seat names no district region");
   assert.deepEqual(districtRegionCodesHeldBy(null, seats), [], "no identity holds nothing, never everything");
 
   // ── The Delta (2) seat's July to September, published and never changed ──────────────────────
   const scope = computeSeatAreaScope({
-    viewerHrId: SAHAR,
+    viewerHrId: SHAWKY,
     seats: [
-      { seatId: "SEAT-PED-RSM", seatTier: "RSM", lineCode: "pedia", path: ["SEAT-PED-RSM"], occupantHrId: HANY },
-      { seatId: "SEAT-PED-DM-D2", seatTier: "DM", lineCode: "pedia", path: ["SEAT-PED-RSM", "SEAT-PED-DM-D2"], occupantHrId: SAHAR },
-      { seatId: HELD_DISTRICT, seatTier: "DM", lineCode: "pedia", path: ["SEAT-PED-RSM", HELD_DISTRICT], occupantHrId: HANY },
+      { seatId: "SEAT-PED-RSM", seatTier: "RSM", lineCode: "pedia", path: ["SEAT-PED-RSM"], occupantHrId: HAFEZ },
+      { seatId: "SEAT-PED-DM-D2", seatTier: "DM", lineCode: "pedia", path: ["SEAT-PED-RSM", "SEAT-PED-DM-D2"], occupantHrId: SHAWKY },
+      { seatId: HELD_DISTRICT, seatTier: "DM", lineCode: "pedia", path: ["SEAT-PED-RSM", HELD_DISTRICT], occupantHrId: HAFEZ },
     ],
     lineAreas: [
       { lineCode: "pedia", areaCode: "D21", dmSeatId: "SEAT-PED-DM-D2" },
@@ -219,7 +219,7 @@ export function runPediaSharkiaHanySaadHoldTests() {
   });
   assert.deepEqual([...(scope?.areaCodes ?? [])], ["D21"], "from October the seat's bound holds only what is its own");
   assert.deepEqual(scope?.earlierMonthAreas?.get("D24"), "2026-10", "the seat still answers for Sharkia 1 before October");
-  const saharSalesScope = computeSalesAccessScope({
+  const shawkySalesScope = computeSalesAccessScope({
     role: "District Manager",
     businessScope: "TEAM",
     viewerLineName: "Pedia",
@@ -228,26 +228,26 @@ export function runPediaSharkiaHanySaadHoldTests() {
     seatAreaScope: scope,
   });
   assert.equal(
-    saharSalesScope.allowedEarlierMonthAreas?.get("D25"),
+    shawkySalesScope.allowedEarlierMonthAreas?.get("D25"),
     "2026-10",
     "the kept areas reach every screen through her sales scope, or none of the month checks below ever run",
   );
-  assert.equal(targetsBoundFromSalesScope(saharSalesScope).earlierMonthAreas?.get("D25"), "2026-10");
-  const saharVsTarget = vsTargetBoundFromSalesScope(saharSalesScope, { role: "District Manager", scope: "team", hrId: SAHAR });
-  assert.equal(saharVsTarget.kind === "areas" ? saharVsTarget.earlierMonthAreas?.get("D25") : null, "2026-10");
-  const sahar = {
+  assert.equal(targetsBoundFromSalesScope(shawkySalesScope).earlierMonthAreas?.get("D25"), "2026-10");
+  const shawkyVsTarget = vsTargetBoundFromSalesScope(shawkySalesScope, { role: "District Manager", scope: "team", hrId: SHAWKY });
+  assert.equal(shawkyVsTarget.kind === "areas" ? shawkyVsTarget.earlierMonthAreas?.get("D25") : null, "2026-10");
+  const shawky = {
     kind: "areas" as const,
     areaCodes: scope?.areaCodes ?? new Set<string>(),
     lineCodes: new Set(["pedia"]),
     earlierMonthAreas: scope?.earlierMonthAreas,
   };
   const inMonth = (period: string, areaCode: string) => ({
-    ...achievement({ dmSeatId: "SEAT-PED-DM-D2", dmHrId: SAHAR, areaCode, actualValue: 1, targetValue: 1 }),
+    ...achievement({ dmSeatId: "SEAT-PED-DM-D2", dmHrId: SHAWKY, areaCode, actualValue: 1, targetValue: 1 }),
     period,
   });
   const kept = filterRowsForBound(
     [inMonth("2026-09", "D24"), inMonth("2026-10", "D24"), inMonth("2026-09", "D21"), inMonth("2026-10", "D21"), inMonth("2026-09", "D26")],
-    sahar,
+    shawky,
   ).map((row) => `${row.period} ${row.areaCode}`);
   assert.deepEqual(
     kept,
@@ -257,27 +257,27 @@ export function runPediaSharkiaHanySaadHoldTests() {
   assert.equal(
     filterAchievementForScope([inMonth("2026-09", "D24"), inMonth("2026-10", "D24")], {
       canViewAllTargets: false,
-      areaCodes: sahar.areaCodes,
-      earlierMonthAreas: sahar.earlierMonthAreas,
-      lineCodes: sahar.lineCodes,
+      areaCodes: shawky.areaCodes,
+      earlierMonthAreas: shawky.earlierMonthAreas,
+      lineCodes: shawky.lineCodes,
     }).length,
     1,
     "her Targets screen follows the same month",
   );
   assert.doesNotThrow(() =>
-    assertTargetsAreaInBound({ canViewAllTargets: false, ...sahar }, "D24", "Pedia", "2026-09"),
+    assertTargetsAreaInBound({ canViewAllTargets: false, ...shawky }, "D24", "Pedia", "2026-09"),
   );
   assert.throws(
-    () => assertTargetsAreaInBound({ canViewAllTargets: false, ...sahar }, "D24", "Pedia", "2026-10"),
+    () => assertTargetsAreaInBound({ canViewAllTargets: false, ...shawky }, "D24", "Pedia", "2026-10"),
     /Forbidden/,
-    "October's Sharkia detail is Hany Saad's to read, whatever the address says",
+    "October's Sharkia detail is Hafez Shehata's to read, whatever the address says",
   );
   assert.deepEqual(
-    [...(areaCodesForMonth(new Set(["D21"]), sahar.earlierMonthAreas, "2026-09") ?? [])].sort(),
+    [...(areaCodesForMonth(new Set(["D21"]), shawky.earlierMonthAreas, "2026-09") ?? [])].sort(),
     ["D21", "D24", "D25"],
     "a September matrix keeps Sharkia in the seat's closing",
   );
-  assert.deepEqual([...(areaCodesForMonth(new Set(["D21"]), sahar.earlierMonthAreas, "2026-10") ?? [])], ["D21"]);
+  assert.deepEqual([...(areaCodesForMonth(new Set(["D21"]), shawky.earlierMonthAreas, "2026-10") ?? [])], ["D21"]);
   assert.equal(
     computeSeatAreaScope({
       viewerHrId: "PD-0200",

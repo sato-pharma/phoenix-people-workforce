@@ -165,7 +165,7 @@ export function runSosPharmacyActionsTests() {
     const rows = pharmacyActionSheetRows({
       items: [sept!, ...sheet.stopped.filter((item) => item.key === "IBN|JUNE")],
       periods: [LATEST, P1, P2, P3],
-      peopleByArea: new Map([["CA1", { repName: "Mona Adel", managerName: "Hany Saad" }]]),
+      peopleByArea: new Map([["CA1", { repName: "Mona Adel", managerName: "Hafez Shehata" }]]),
       distributorNameOf: (code) => (code === "IBN" ? "Ibn Sina" : "Unnamed distributor"),
     });
     assert.equal(rows[0].distributor, "Ibn Sina", "the distributor by name, never its code");
@@ -175,7 +175,7 @@ export function runSosPharmacyActionsTests() {
       "one row per pharmacy AND product",
     );
     assert.equal(rows[0].rep, "Mona Adel");
-    assert.equal(rows[0].manager, "Hany Saad");
+    assert.equal(rows[0].manager, "Hafez Shehata");
     assert.deepEqual(
       rows.slice(0, 2).map((entry) => [entry[`u_${P1}`], entry[`v_${P1}`], entry[`u_${LATEST}`], entry[`v_${LATEST}`]]),
       [[10, 5, 0, 0], [7, 30, 0, 0]],

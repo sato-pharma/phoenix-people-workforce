@@ -122,7 +122,7 @@ export async function runInterviewOutcomeSettleTests() {
   );
   assert.equal(first?.outcome, "shortlisted", "the earliest decision after the interview is the outcome");
 
-  // Shortlisted and THEN hired is hired (owner, 2026-10-17: Shahd Ghoniem and Yomna Gamal were labelled
+  // Shortlisted and THEN hired is hired (owner, 2026-10-17: Shahd Ghoniem and HR-011 were labelled
   // "shortlisted" although both accepted their offers).
   const shortlistedThenHired = inferInterviewOutcome(
     evidence({

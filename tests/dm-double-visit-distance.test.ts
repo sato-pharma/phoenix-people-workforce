@@ -91,7 +91,7 @@ const plan = (input: { claim?: DistanceClaim; visit?: FirstDoubleVisit | null; v
     claim: input.claim ?? claim(),
     fuelRatePerKm: RATE,
     now: NOW,
-    repName: "Esraa Fotooh",
+    repName: "Elawadi Fahmy",
     visit: input.visit === undefined ? visit() : input.visit,
     visitKm: input.visitKm === undefined ? 46 : input.visitKm,
   });
@@ -178,7 +178,7 @@ export function runDmDoubleVisitDistanceTests() {
   assert.equal(car.write.distance_basis.basis, "first_double_visit");
   assert.equal(car.write.distance_basis.capturedKm, 61, "home → where he captured stays on the claim beside the priced distance");
   assert.equal(car.write.distance_basis.pricedKm, 46);
-  assert.equal(car.write.distance_basis.visit?.repName, "Esraa Fotooh");
+  assert.equal(car.write.distance_basis.visit?.repName, "Elawadi Fahmy");
   assert.deepEqual(car.write.distance_basis.written, { distanceKm: 46, travelCost: 165.6 });
   assert.equal(written(plan({ visitKm: 89 })).write.expected_total_amount, 445.4, "a farther first double visit raises it the same way");
 
@@ -245,7 +245,7 @@ export function runDmDoubleVisitDistanceTests() {
   const basis = car.write.distance_basis;
   const pass = distanceBasisVerdict({ basis, waiting: true });
   assert.equal(pass?.answer, "pass");
-  assert.equal(pass?.sentence, "Priced on the 46 km from home to the first double visit, with Esraa Fotooh on 18 Nov; the capture point is 61 km from home.");
+  assert.equal(pass?.sentence, "Priced on the 46 km from home to the first double visit, with Elawadi Fahmy on 18 Nov; the capture point is 61 km from home.");
   const short: DistanceBasis = { ...basis, visit: basis.visit ? { ...basis.visit, km: 2 } : null };
   const fail = distanceBasisVerdict({ basis: short, waiting: true });
   assert.equal(fail?.answer, "fail", "a first double visit under the minimum distance fails — flagged for the approver, never refused");
@@ -286,7 +286,7 @@ export function runDmDoubleVisitDistanceTests() {
     expense_type: "traveling",
     ...over,
   });
-  assert.deepEqual(deskDistanceOfRow(deskRow() as never), { basis: "first_double_visit", capturedKm: 61, visitKm: 46, minimumKm: 40, visitWords: "with Esraa Fotooh on 18 Nov" });
+  assert.deepEqual(deskDistanceOfRow(deskRow() as never), { basis: "first_double_visit", capturedKm: 61, visitKm: 46, minimumKm: 40, visitWords: "with Elawadi Fahmy on 18 Nov" });
   assert.equal(deskDistanceOfRow(deskRow({ employee_role: "Medical Rep" }) as never), null);
   assert.equal(deskDistanceOfRow(deskRow({ expense_type: "meeting" }) as never), null);
   assert.equal(deskDistanceOfRow(deskRow({ distance_basis: null }) as never), null);

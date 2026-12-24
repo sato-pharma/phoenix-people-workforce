@@ -13,9 +13,9 @@
 //
 // MEASURED ON PRODUCTION, 2026-10-09. Of 52 flagged DSM no-record days, three are days the manager
 // is now provably credited on as a double partner:
-//   Sameh Shabaan El Hoseiny  2026-07-06   7 rows, as the double on B-147's visits
-//   Taha Mohamed AboElftouh   2026-07-13   8 rows, as the double on B-52's visits
-//   Yehya Mohamed Kamal       2026-07-21  10 rows, as the double on B-112's visits
+//   B-117  2026-07-06   7 rows, as the double on B-147's visits
+//   B-94   2026-07-13   8 rows, as the double on B-52's visits
+//   B-23       2026-07-21  10 rows, as the double on B-112's visits
 // Every one of those rows carries `synced_at = 2026-09-20 17:17 UTC` — five weeks AFTER the
 // candidates were created on 2026-08-11. That is the hr id backfill arriving too late to matter.
 //

@@ -14,7 +14,7 @@ import { stripComments } from "./support/comment-strip.ts";
  *   • the dark header held "Stars of the Fortnight · August 1-15, 2026" and "View board" on one
  *     unbreakable row. The link's right edge measured 399px against a 363px `main` — 36px past it
  *     — and the bar read "STARS OF THE FORTNIGHT · AUGUST 1-15, 2026VIEW BOA".
- *   • a winner's own name clipped mid-word: "Hana Abdelaziz Samir Abdelaziz Ghoniem" stopped at the
+ *   • a winner's own name clipped mid-word: "B-110 Ghoniem" stopped at the
  *     screen edge. Egyptian names run four and five parts long, so this is the normal case here,
  *     not a long-tail one.
  *
@@ -102,14 +102,14 @@ export function runEarlyBirdsFortnightCardWrapsTests() {
   assert.ok(name, `${CARD}: the winner-name <p> no longer renders {star.employeeName} directly.`);
   assert.ok(
     name[1].split(/\s+/).includes("break-words"),
-    `${CARD}: the winner-name line is "${name[1]}" — missing "break-words". "Hana Abdelaziz Samir ` +
-      `Abdelaziz Ghoniem" is a real winner, and on a phone it has to break rather than run off.`,
+    `${CARD}: the winner-name line is "${name[1]}" — missing "break-words". "Hanafi Atef Soad ` +
+      `Atef Ghoniem" is a real winner, and on a phone it has to break rather than run off.`,
   );
 
   // 6. RE-POINTED 2026-09-05. Every breakpoint on this card must read the CARD's width, never the
   //    window's. Wrapping alone was not enough: on the Medical Rep landing page the card sits in a
   //    402px right rail, so at 1440px the old viewport `sm:` fired and split 402px into three
-  //    columns — a 75px name column, with "Hana Abdelaziz Samir Abdelaziz Ghoniem" broken one word
+  //    columns — a 75px name column, with "B-110 Ghoniem" broken one word
   //    per line over 4 lines. Nothing was clipped or truncated and every measurement read clean,
   //    which is why this needs its own assertion rather than the overflow checks above.
   assert.ok(

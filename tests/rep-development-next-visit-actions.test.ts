@@ -10,7 +10,7 @@ import { FIELD_COACHING_NEXT_VISIT_MAX, fieldCoachingNextVisitLabels } from "../
 import { stripComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, writesTo, writtenRow, type Row } from "./support/postgrest-stand-in.ts";
 
-// THE FIELD COACHING REPORT, 20 DEC 2026 (the owner, reading Dina Hamdy's report on Ahmed Farag):
+// THE FIELD COACHING REPORT, 20 DEC 2026 (the owner, reading B-12's report on AI-0020):
 //   1  after every item a box, "Action / support for the next visit": what the coach will work on with
 //      the rep, or the support he needs from the coach or the marketing team. Optional; empty is fine.
 //   2  the calls and specialties come from the double visits the coach was on with the rep, so a new

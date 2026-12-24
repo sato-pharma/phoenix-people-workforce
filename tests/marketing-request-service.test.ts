@@ -1376,7 +1376,7 @@ export async function runMarketingRequestServiceTests() {
    * A CEO approval written straight into the database never runs the notify path, so the request
    * lands on Finance Execution and its approver is never told. `MKT-REQ-20260818-8C628BF4` sat
    * there with zero deliveries on any channel while its sibling, decided through the UI 22 minutes
-   * earlier, reached Ahmed El Maraghy on email, in-app and push.
+   * earlier, reached B-185 on email, in-app and push.
    */
   assert.match(
     serviceSource,

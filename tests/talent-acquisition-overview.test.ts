@@ -40,7 +40,7 @@ import { stripComments } from "./support/comment-strip.ts";
 /**
  * The Talent Acquisition seat's own landing page.
  *
- * WHAT THIS PINS AND WHY EACH RULE IS HERE. The owner asked on 13 October 2026 for Yomna Gamal's
+ * WHAT THIS PINS AND WHY EACH RULE IS HERE. The owner asked on 13 October 2026 for HR-011's
  * overview to be rebuilt "from scratch" against her handbook, and named four things in the same
  * breath — keep `Live candidates, by pipeline stage`, keep the live calendar, keep `Job offers, by
  * status`, and *"totally donot show employee requests"*. Three of those four are invisible when

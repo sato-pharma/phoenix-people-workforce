@@ -8,7 +8,7 @@ import { offerIdempotencyKeyFor } from "../src/lib/offers/revision-rules.ts";
 /**
  * Resend offer (owner, 2026-09-28).
  *
- * The night Resend accepted Norhan Gamal's offer and then failed it, the row read "sent" and the
+ * The night Resend accepted AI-0025's offer and then failed it, the row read "sent" and the
  * module had no way to put the SAME letter in front of her again short of withdrawing it and
  * composing a new one under a new reference. He asked for a Resend button beside Accepted, Declined
  * and PDF. These pin what it may do and, as much, what it must not.

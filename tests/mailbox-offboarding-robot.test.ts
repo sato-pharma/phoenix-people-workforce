@@ -48,8 +48,8 @@ function task(overrides: Partial<MailboxOffboardingTask> = {}): MailboxOffboardi
   return {
     id: "task-1",
     employeeHrId: "B-99",
-    employeeName: "Gehad Ahmed Mohamed Khalifa",
-    workEmail: "gehad.ahmed@satopharma.com",
+    employeeName: "Gehad Abdelnaser Mohamed Khalifa",
+    workEmail: "gehad.abdelnaser@satopharma.com",
     jobTitle: "Medical Rep",
     lastWorkingDate: "2026-08-31",
     status: "pending",
@@ -95,9 +95,9 @@ function resetByRobot(overrides: Partial<MailboxOffboardingTask> = {}): MailboxO
 function person(overrides: Partial<RobotEmployeeFacts> = {}): RobotEmployeeFacts {
   return {
     hrId: "B-99",
-    displayName: "Gehad Ahmed",
+    displayName: "Gehad Abdelnaser",
     employmentStatus: "resigned",
-    workEmail: "gehad.ahmed@satopharma.com",
+    workEmail: "gehad.abdelnaser@satopharma.com",
     isActive: false,
     ...overrides,
   };
@@ -179,10 +179,10 @@ export async function runMailboxOffboardingRobotTests() {
         person(),
         person({
           hrId: "B-120",
-          displayName: "Nour Ahmed",
+          displayName: "Nahla Abdelnaser",
           employmentStatus: "active",
           isActive: true,
-          workEmail: "gehad.ahmed@satopharma.com",
+          workEmail: "gehad.abdelnaser@satopharma.com",
         }),
       ],
     });
@@ -190,7 +190,7 @@ export async function runMailboxOffboardingRobotTests() {
     assert.equal(result.allowed === false && result.refusal, "address_belongs_to_an_active_employee");
     assert.match(
       result.allowed === false ? result.detail : "",
-      /Nour Ahmed/,
+      /Nahla Abdelnaser/,
       "the refusal names the person it protected, so a reader can act on it",
     );
   }
@@ -210,10 +210,10 @@ export async function runMailboxOffboardingRobotTests() {
         person({ workEmail: null }),
         person({
           hrId: "B-120",
-          displayName: "Nour Ahmed",
+          displayName: "Nahla Abdelnaser",
           employmentStatus: "active",
           isActive: true,
-          workEmail: "gehad.ahmed@satopharma.com",
+          workEmail: "gehad.abdelnaser@satopharma.com",
         }),
       ],
     });
@@ -326,7 +326,7 @@ export async function runMailboxOffboardingRobotTests() {
   // A mailbox a PERSON reset is never auto-deleted by the robot — the human owns its disposition.
   {
     const decision = decide({
-      task: resetByRobot({ passwordResetBy: "B-10", passwordResetByName: "Omar Gawish" }),
+      task: resetByRobot({ passwordResetBy: "B-10", passwordResetByName: "Omayma Gaweesh" }),
     });
     assert.equal(decision.action, null, "the robot never completes a pipeline a person started");
     assert.equal(decision.action === null && decision.refusal, "reset_not_by_robot");
@@ -342,10 +342,10 @@ export async function runMailboxOffboardingRobotTests() {
         person(),
         person({
           hrId: "B-120",
-          displayName: "Nour Ahmed",
+          displayName: "Nahla Abdelnaser",
           employmentStatus: "active",
           isActive: true,
-          workEmail: "gehad.ahmed@satopharma.com",
+          workEmail: "gehad.abdelnaser@satopharma.com",
         }),
       ],
     });
@@ -384,9 +384,9 @@ export async function runMailboxOffboardingRobotTests() {
         recorded.push([taskId, action]);
         return "in_progress";
       },
-      task: { id: "task-1", workEmail: "gehad.ahmed@satopharma.com" },
+      task: { id: "task-1", workEmail: "gehad.abdelnaser@satopharma.com" },
     });
-    assert.deepEqual(driver.calls, ["resetPassword:gehad.ahmed@satopharma.com"], "a reset resets only");
+    assert.deepEqual(driver.calls, ["resetPassword:gehad.abdelnaser@satopharma.com"], "a reset resets only");
     assert.deepEqual(recorded, [["task-1", "reset"]], "the reset is recorded as itself");
     assert.equal(status, "in_progress", "a reset alone never reads as revoked");
   }
@@ -403,9 +403,9 @@ export async function runMailboxOffboardingRobotTests() {
         recorded.push([taskId, action]);
         return "revoked";
       },
-      task: { id: "task-1", workEmail: "gehad.ahmed@satopharma.com" },
+      task: { id: "task-1", workEmail: "gehad.abdelnaser@satopharma.com" },
     });
-    assert.deepEqual(driver.calls, ["deleteMailbox:gehad.ahmed@satopharma.com"], "a delete deletes only");
+    assert.deepEqual(driver.calls, ["deleteMailbox:gehad.abdelnaser@satopharma.com"], "a delete deletes only");
     assert.deepEqual(recorded, [["task-1", "delete"]], "the delete is recorded as itself");
     assert.equal(status, "revoked", "the status returned is the database's, never the robot's own");
   }
@@ -423,7 +423,7 @@ export async function runMailboxOffboardingRobotTests() {
           recorded.push(step);
           return "revoked";
         },
-        task: { id: "task-1", workEmail: "gehad.ahmed@satopharma.com" },
+        task: { id: "task-1", workEmail: "gehad.abdelnaser@satopharma.com" },
       });
       assert.deepEqual(recorded, [], `a dry-run ${action} records nothing at all`);
       assert.equal(status, action === "reset" ? "in_progress" : "revoked");
@@ -447,7 +447,7 @@ export async function runMailboxOffboardingRobotTests() {
           recorded.push(step);
           return "revoked";
         },
-        task: { id: "task-1", workEmail: "gehad.ahmed@satopharma.com" },
+        task: { id: "task-1", workEmail: "gehad.abdelnaser@satopharma.com" },
       }),
       /did not confirm/,
     );

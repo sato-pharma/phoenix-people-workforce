@@ -67,7 +67,7 @@ function draft(overrides: Partial<DeductionsCandidateDraft> = {}): DeductionsCan
     sourceSystem: "crm_visits_mirror",
     sourceRecordId: "r1",
     employeeHrId: "MR-0101",
-    employeeName: "Snagik Ayman",
+    employeeName: "Saleh Adham",
     monthKey: `${YEAR}-${String(MONTH).padStart(2, "0")}`,
     month: MONTH,
     year: YEAR,

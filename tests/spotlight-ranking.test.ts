@@ -84,9 +84,9 @@ function org(): SpotlightOrg {
   seats.set("SEAT-CNS-REP-GZ1", seat({ seatId: "SEAT-CNS-REP-GZ1", tier: "REP", parentSeatId: "SEAT-CNS-DM-GZ", areaCode: "GZ1", areaName: "Giza - Giza Centers" }));
 
   const people = new Map([
-    ["b-136", { hrId: "B-136", fullName: "Fatma Gharib Mohamed Ibrahim", nameAr: "فاطمة غريب محمد ابراهيم", jobTitle: "Medical Representative" }],
-    ["b-117", { hrId: "B-117", fullName: "Sameh Shabaan El Hoseiny El Hoseiny", nameAr: null, jobTitle: "District Sales Manager" }],
-    ["b-122", { hrId: "B-122", fullName: "Amr Mohamed Naguib Elsebaey", nameAr: null, jobTitle: "National Sales Manager" }],
+    ["b-136", { hrId: "B-136", fullName: "Fayk Gomaa Merna Ismaiel", nameAr: "فايزة جمعة مرزوق اسماعيل", jobTitle: "Medical Representative" }],
+    ["b-117", { hrId: "B-117", fullName: "Sedhom Sobhy El Hadeer El Hadeer", nameAr: null, jobTitle: "District Sales Manager" }],
+    ["b-122", { hrId: "B-122", fullName: "Alhammed Merna Nazmi Elwiy", nameAr: null, jobTitle: "National Sales Manager" }],
   ]);
 
   return { seats, people };
@@ -149,7 +149,7 @@ export function runSpotlightRankingTests() {
     assert.equal(rows[0]!.isVacant, true);
     assert.equal(rows[0]!.hrId, null);
     assert.ok(rows[0]!.title.includes("Giza - Giza Centers"), "it prints its territory");
-    assert.ok(!rows[0]!.title.includes("Fatma"), "and never borrows a neighbour's name");
+    assert.ok(!rows[0]!.title.includes("Fayk"), "and never borrows a neighbour's name");
   }
 
   // ── 3b. Vacant seats can be excluded, and are KEPT by default ──────────────
@@ -171,7 +171,7 @@ export function runSpotlightRankingTests() {
     const peopleOnly = build(rows, "rep", { excludeVacant: true });
     assert.equal(peopleOnly.length, 1, "excludeVacant drops the empty seat");
     assert.equal(peopleOnly[0]!.isVacant, false);
-    assert.equal(peopleOnly[0]!.title, "Fatma Gharib Mohamed Ibrahim");
+    assert.equal(peopleOnly[0]!.title, "Fayk Gomaa Merna Ismaiel");
 
     // 🔴 AND IT MUST NOT FIRE ON A SEATED PERSON. The vacant seat here is the HIGHER achiever, so
     // a filter with the condition inverted would silently keep it and drop the real rep — which
@@ -188,8 +188,8 @@ export function runSpotlightRankingTests() {
       { hrIds: ["b-136"] },
     );
     assert.equal(rows.length, 1, "a lower-cased filter still finds an upper-cased HR id");
-    assert.equal(rows[0]!.title, "Fatma Gharib Mohamed Ibrahim");
-    assert.equal(rows[0]!.titleAr, "فاطمة غريب محمد ابراهيم");
+    assert.equal(rows[0]!.title, "Fayk Gomaa Merna Ismaiel");
+    assert.equal(rows[0]!.titleAr, "فايزة جمعة مرزوق اسماعيل");
   }
 
   // ── 5. Head Office never enters an unfiltered spotlight ────────────────────
@@ -274,7 +274,7 @@ export function runSpotlightRankingTests() {
     assert.equal(rows.length, 1, "both rep rows fold into the one district seat above them");
     assert.equal(rows[0]!.actualValue, 765_997);
     assert.equal(rows[0]!.targetValue, 670_874);
-    assert.equal(rows[0]!.title, "Sameh Shabaan El Hoseiny El Hoseiny");
+    assert.equal(rows[0]!.title, "Sedhom Sobhy El Hadeer El Hadeer");
   }
 
   // ── 10. The window gate ────────────────────────────────────────────────────
@@ -446,7 +446,7 @@ export function runSpotlightRankingTests() {
     // 🔴 AND WHO WON IS NOT EVIDENCE OF THE SCOPE. Nine of the real August 2026 top ten were
     // CNS; one Pedia rep at number six was all that stood between the sheet and announcing a
     // three-line ranking as a CNS one.
-    const swept = [subject("Batool", "CNS"), subject("Fatma", "CNS")];
+    const swept = [subject("Batool", "CNS"), subject("Fayk", "CNS")];
     const allCns = sub(["cns", "pedia", "anti_infective"], swept);
     assert.ok(allCns.includes("All tracked lines"),
       "one line sweeping the top ten does not turn a three-line ranking into a sheet of its own");

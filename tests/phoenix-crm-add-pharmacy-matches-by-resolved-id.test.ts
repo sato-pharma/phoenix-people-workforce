@@ -9,7 +9,7 @@ import { matchAddedPharmacy, type ListedPharmacy } from "../src/lib/phoenix-crm/
  * Phoenix CRM — Add a pharmacy, when the rep ALSO captures a pin or phone on a match that was
  * already on his list.
  *
- * Production, 2026-10-15: Mostafa Galal (SEAT-PED-REP-GZ1) added a pin to nine pharmacies already
+ * Production, 2026-10-15: B-59 (SEAT-PED-REP-GZ1) added a pin to nine pharmacies already
  * on his list, each typed without the "صيدلية" word the list's own row carries — and got nine new
  * `pending` rows instead of nine pins filed on the pharmacies he meant. The TypeScript match
  * (`matchAddedPharmacy`) was never wrong: it already reads "طاهر رمضان" and "صيدلية طاهر رمضان" as
@@ -40,7 +40,7 @@ export function runPhoenixCrmAddPharmacyMatchesByResolvedIdTests() {
       "the rep's shorter spelling, with no 'صيدلية', is the SAME pharmacy by key — this was never the broken half",
     );
 
-    // Every name Mostafa Galal actually typed on 2026-10-15, each against the list row the bulk
+    // Every name B-59 actually typed on 2026-10-15, each against the list row the bulk
     // import gave it — the "صيدلية" prefix is the only difference, and the key folds it away.
     const pairs: Array<[string, string]> = [
       ["صيدلية طاهر رمضان", "طاهر رمضان"],

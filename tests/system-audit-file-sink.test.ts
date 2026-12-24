@@ -33,7 +33,7 @@ function occurrence(overrides: Partial<AuditOccurrenceInput> = {}): AuditOccurre
     signatureKey: SIG,
     hrKey: "b-10",
     hrIdDisplay: "B-10",
-    employeeName: "Omar Gawish",
+    employeeName: "Omayma Gaweesh",
     moduleLabel: "Phoenix CRM",
     moduleLabelSource: "nav_exact",
     route: "/employee-portals/field-crm",

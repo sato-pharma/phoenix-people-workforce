@@ -8,7 +8,7 @@ import { customerLaneOf, summarizeVisits, TOP_CUSTOMERS_PER_LANE, type VisitRow 
 //
 // 1. "March, April, May, June are missing." They were there, but March to June 2026 carry sales and
 //    NO target anywhere, so each drew as an empty bar reading "— · 95.1K/0", and their sales were
-//    divided by the targets of the months that have one. Nosiba Salah read 103% while no targeted
+//    divided by the targets of the months that have one. B-1 read 103% while no targeted
 //    month passed 79%. The closing's rule, the one the Business Review already follows: a month with
 //    no target at all is left out of the achievement, numerator and denominator alike; its sales
 //    still show.
@@ -56,7 +56,7 @@ export async function runEmployee360UntargetedMonthsTests() {
   assert.equal(describeSalesMonths(["2026-03", "2026-04", "2026-09"]), "Mar – Apr 2026, Sep 2026", "a gap starts a new run");
   assert.equal(describeSalesMonths(["2025-12", "2026-01"]), "Dec 2025 – Jan 2026", "a run across the year names both years");
 
-  // ── aggregateSalesRows: Nosiba Salah's eight months, production 2026-09-21 ──
+  // ── aggregateSalesRows: B-1's eight months, production 2026-09-21 ──
   const months: Array<[number, number, number]> = [
     [1, 102_200, 129_500],
     [2, 71_400, 129_500],

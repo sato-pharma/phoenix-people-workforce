@@ -190,7 +190,7 @@ export async function runAutomatedPayrollPayDeferralTests() {
   assert.equal(heldForScope(beforeTheColumn, "part1"), true, "a run confirmed before the stamp reads the live hold, as before");
 
   // ---- 2b. RELEASED AFTER A PART 1 HOLD: PART 2 PAYS THE WHOLE MONTH (owner, 2026-12-09) -------------
-  // Salim Gomaa, November 2026: held when Part 1 was confirmed, so the Part 1 file never paid his
+  // One manager, November 2026: held when Part 1 was confirmed, so the Part 1 file never paid his
   // 15,000; the hold came off before Part 2 and the full sheet still left the 15,000 out of Part 2.
   assert.equal(part1UnpaidAndReleased(draft("B-1", { part1Withheld: true, onHold: false })), true);
   assert.equal(releasedAtPart2.row.firstPart, 0, "the Part 1 file paid nothing, so the First Part is 0, never the frozen figure");

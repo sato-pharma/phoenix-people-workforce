@@ -108,14 +108,14 @@ function testNamesModuleAndWholeWords() {
   const details = new Map<string, AlertDetail>([
     [
       "issue-1",
-      { people: [{ name: "Khaled Mohamed Ali Bedair", role: "SFE Manager" }], module: "Phoenix CRM", text: whole },
+      { people: [{ name: "Kareem Merna Abdelhady Bahaa", role: "SFE Manager" }], module: "Phoenix CRM", text: whole },
     ],
     [
       "issue-2",
       {
         people: [
-          { name: "Hany Saad Mohamed Omar", role: "District Sales Manager" },
-          { name: "Osama Mohamed El-said Mahmoud Ahmed", role: null },
+          { name: "Hafez Shehata Merna Omayma", role: "District Sales Manager" },
+          { name: "Omran Merna El-said Mahmoud Ahmed", role: null },
           { name: "Third Person", role: null },
         ],
         module: "Phoenix CRM",
@@ -129,12 +129,12 @@ function testNamesModuleAndWholeWords() {
     details,
   );
   const bullets = message.split("\n").filter((line) => line.startsWith("• "));
-  assert.match(bullets[0], /^• Khaled Mohamed Ali Bedair, SFE Manager · Phoenix CRM — A district manager/, "Who and which module lead the line");
+  assert.match(bullets[0], /^• Kareem Merna Abdelhady Bahaa, SFE Manager · Phoenix CRM — A district manager/, "Who and which module lead the line");
   assert.ok(bullets[0].includes("approve another day."), "The sentence the person saw is whole, not the cut title");
   assert.ok(!bullets[0].includes("cut at singl"), "The stored title is not used when the ledger holds the words");
   assert.match(
     bullets[1],
-    /^• Hany Saad Mohamed Omar, District Sales Manager; Osama Mohamed El-said Mahmoud Ahmed; and 1 other person · Phoenix CRM — No answer/,
+    /^• Hafez Shehata Merna Omayma, District Sales Manager; Omran Merna El-said Mahmoud Ahmed; and 1 other person · Phoenix CRM — No answer/,
     "Two people are named, the rest counted — never cut in silence",
   );
   assert.match(bullets[2], /^• system, no employee — OpenAI said account out of credit \(model gpt-5.1-nano, 412ms\)/, "Masks are filled from the real event; a system row names no one");

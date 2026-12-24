@@ -339,7 +339,7 @@ export function runOrganogramAudienceTests() {
     ["AI-0024", "PD-0016", "PD-0017"],
     "a personal or look-alike domain is left out and named, never copied",
   );
-  assert.equal(isOrganogramCompanyEmail("Jonia.Wageh@SatoPharma.com"), true);
+  assert.equal(isOrganogramCompanyEmail("Jana.Wanis@SatoPharma.com"), true);
   assert.equal(isOrganogramCompanyEmail("a@mail.satopharma.com"), true);
   assert.equal(isOrganogramCompanyEmail("a@gmail.com"), false);
   assert.equal(isOrganogramCompanyEmail("a@notsatopharma.com"), false);

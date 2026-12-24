@@ -5,7 +5,7 @@ import { sickLeaveTurnForViewer } from "../src/lib/vacation/approval-flow.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
- * 2026-10-28: a sick leave filed on 27 Oct (Mahmoud ElHassanin, CNS) could not be found in HR's
+ * 2026-10-28: a sick leave filed on 27 Oct (B-120, CNS) could not be found in HR's
  * approvals list, and one filed on 3 Oct had sat there unseen for 25 days. Sick leave runs on the
  * legacy PARALLEL flow — the managers and HR decide side by side and the status stays
  * `pending_manager` until the last of them does — but the hub read HR's turn as `pending_hr`, a

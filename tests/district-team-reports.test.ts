@@ -13,8 +13,8 @@ import {
 import { regionalDistrictSeats } from "../src/lib/phoenix-crm/server/manager-plan-bookings.ts";
 
 /**
- * Dr. Hany Saad's shortcuts, built for every District Manager over their own district (owner, 2026-11-09: "all
- * shortcuts we built for Hany, build it for all district managers, but every one based on his scope"). The gate,
+ * PD-0001's shortcuts, built for every District Manager over their own district (owner, 2026-11-09: "all
+ * shortcuts we built for PD-0001, build it for all district managers, but every one based on his scope"). The gate,
  * the reach, the district seats, the ROI area route, the tiles on the District Manager's overview, and the one thing
  * that must NOT widen — the plan board's Regional Sales Manager extras. Account: docs/regional-team-reports.md.
  */
@@ -111,7 +111,7 @@ function roiAreaRoute() {
 function homeShortcuts() {
   const regional = regionalTeamReportLinks("2026-11-09");
   const district = districtTeamReportLinks("2026-11-09");
-  // Every one of Dr. Hany's shortcuts, in his order, opening the same page; only one label differs.
+  // Every one of PD-0001's shortcuts, in his order, opening the same page; only one label differs.
   assert.deepEqual(district.map((link) => link.href), regional.map((link) => link.href));
   assert.deepEqual(district.map((link) => link.key), regional.map((link) => link.key));
   assert.deepEqual(

@@ -513,7 +513,7 @@ export function runPhoenixCrmPlaceMatchGroupsTests(): void {
   assert.ok(migration.includes("enable row level security") && migration.includes("to service_role") && migration.includes("from public, anon, authenticated"), "service role only");
 
   // ── One customer is one reading (owner, 2026-11-17) ─────────────────────────────────────────────────
-  // The live case: Mohamed Salah validated عصام السيد يوسف on CNS, Nahla on Anti Infective; the three-lines
+  // The live case: CN-0011 validated عصام السيد يوسف on CNS, Nahla on Anti Infective; the three-lines
   // rule moved Nahla's record onto his point, but her photograph's fix sits 34 m off, so the board put the
   // one doctor to the owner as two readings to judge.
   {

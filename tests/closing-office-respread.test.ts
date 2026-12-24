@@ -452,7 +452,7 @@ export function runClosingOfficeRespreadTests() {
   }
 
   // 11. FROM NOVEMBER 2026 AN EVEN-SPLIT CUSTOMER WEIGHS ON ITS ROSTER, NOT ON ITS INVOICE'S AREA
-  // (owner, 2026-12-10: "fix Ali Hassan and Mahmoud"). The rollup the matrix reads deals such a
+  // (owner, 2026-12-10: "fix B-146 and Mahmoud"). The rollup the matrix reads deals such a
   // customer evenly over the month's frozen roster; the weights must see the same areas, or the one
   // invoiced area takes the Office its whole value earns (Cairo East 1 carried 984,257 EGP of
   // November Office on the Railways tender, Heliopolis 612,060 on EZ).

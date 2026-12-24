@@ -60,7 +60,7 @@ import { VISIT_NEXT_STEPS } from "../src/lib/phoenix-crm/visit-outcome.ts";
  * dr". His rulings: the product manager is one the rep picks from his line's product managers; a chain
  * visit is his district manager and the next manager up, and both are told; the rep sees "accepted,
  * Tue 6 Oct" on his request — and the district manager's own double-visit plan stays hidden from him.
- * And, asked the same day: "Hossam, for CNS only — CNS reps can pick Hossam Mohamed Reda for a
+ * And, asked the same day: "A-9, for CNS only — CNS reps can pick A-9 for a
  * product-manager visit. Pedia and Anti Infective reps keep their own product managers only."
  *
  * What this file pins:
@@ -178,12 +178,12 @@ const ceo = viewerFor("B-2", "CEO", { company: true, canCreate: false, canApprov
 const sfe = viewerFor("B-300", "SFE Manager", { sfe: true, canCreate: false });
 const owner = viewerFor("B-10", "Super Admin", { superAdmin: true });
 // A product manager holds no seat: he is an APP ROLE, and phoenix_crm `read` is all he holds.
-const rasha = viewerFor("A-8", "Group Product Manager", { canCreate: false, canApprove: false });
-const nahed = viewerFor("A-10", "Product Manager", { canCreate: false, canApprove: false });
-const hossam = viewerFor("A-9", "Marketing Manager", { canCreate: false, canApprove: false });
+const ragab = viewerFor("A-8", "Group Product Manager", { canCreate: false, canApprove: false });
+const nermeen = viewerFor("A-10", "Product Manager", { canCreate: false, canApprove: false });
+const hamed = viewerFor("A-9", "Marketing Manager", { canCreate: false, canApprove: false });
 const testDm = viewerFor("B-40", "District Manager", { testPersona: true });
 const testRep = viewerFor("B-7", "Medical Rep", { testPersona: true, canApprove: false });
-const testRasha = viewerFor("A-8", "Group Product Manager", { testPersona: true, canCreate: false, canApprove: false });
+const testRagab = viewerFor("A-8", "Group Product Manager", { testPersona: true, canCreate: false, canApprove: false });
 
 function source(path: string): string {
   return stripComments(readFileSync(new URL(`../${path}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
@@ -210,18 +210,18 @@ function addressees(result: VisitAskAddresseeResult): { askedHrId: string; toldH
  * no longer active.
  */
 const REACH: ProductManagerReach[] = [
-  // Rasha Sabry — the GROUP Product Manager.
+  // A-8 — the GROUP Product Manager.
   { hrId: "A-8", role: "Group Product Manager", families: ["Guamusin", "Ivyronc", "Lacto Advanced"] },
-  // Hossam Mohamed Reda — the MARKETING Manager, whose list covers every line. Offered on CNS ONLY
+  // A-9 — the MARKETING Manager, whose list covers every line. Offered on CNS ONLY
   // (the owner's CNS rule); never on Pedia or Anti Infective, though his list covers them too.
   {
     hrId: "A-9",
     role: "Marketing Manager",
     families: ["Conviban", "Dolabactin", "Dopaminict", "Guamusin", "Ivyronc", "Lacto Advanced", "Rispadex", "Royafloxacin", "Saginko", "Tebofortin"],
   },
-  // Nahed Tarek — Product Manager, Anti Infective.
+  // A-10 — Product Manager, Anti Infective.
   { hrId: "A-10", role: "Product Manager", families: ["Royafloxacin", "Saginko"] },
-  // Ahmed SharafEldeen — Product Manager. Osteosat (Anti Infective) and Tigogrow are no longer active.
+  // B-155 — Product Manager. Osteosat (Anti Infective) and Tigogrow are no longer active.
   { hrId: "B-155", role: "Product Manager", families: ["Guamusin", "Ivyronc", "Osteosat", "Tigogrow"] },
 ];
 
@@ -235,10 +235,10 @@ const LINE_FAMILIES: Record<string, string[]> = {
 const ASK = "6d1c2b4e-1f0a-4c7e-9a52-3e8f7b2d9c10";
 const NAMES: ReadonlyMap<string, string> = new Map([
   ["B-7", "Mostafa Adel"],
-  ["B-40", "Dina Hamdy"],
-  ["A-12", "Ali Mohamed Ali"],
-  ["A-8", "Rasha Sabry"],
-  ["A-9", "Hossam Mohamed Reda"],
+  ["B-40", "Diaa Hayam"],
+  ["A-12", "Abdelhady Merna Abdelhady"],
+  ["A-8", "Ragab Sheeba"],
+  ["A-9", "Hamed Merna Rowaida"],
   ["B-130", "Karim Nabil"],
   ["B-131", "Omar Saeed"],
 ]);
@@ -296,7 +296,7 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
     assert.deepEqual(
       ask(K21.seatId, "product_manager", "B-131", "A-9", productManagersOfLine(REACH, LINE_FAMILIES.CNS, "cns")),
       { askedHrId: "A-9", toldHrId: "B-130" },
-      "a CNS rep asks Hossam Mohamed Reda for a product manager visit, and his district manager is told",
+      "a CNS rep asks Hamed Merna Rowaida for a product manager visit, and his district manager is told",
     );
     assert.equal(ask(D11.seatId, "product_manager", "B-7", undefined), "not_line_product_manager", "a product manager's visit names the product manager");
     assert.equal(ask(D11.seatId, "product_manager", "B-7", { hrId: "A-8" }), "not_line_product_manager", "and only by an hr id");
@@ -346,17 +346,17 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
         { hrId: "A-8", role: "Group Product Manager" },
         { hrId: "B-155", role: "Product Manager" },
       ],
-      "Pedia: Rasha Sabry (Group Product Manager) and Ahmed SharafEldeen (Product Manager) — never the Marketing Manager, though his list covers Pedia",
+      "Pedia: Ragab Sheeba (Group Product Manager) and Abdelnaser SharafEldeen (Product Manager) — never the Marketing Manager, though his list covers Pedia",
     );
     assert.deepEqual(
       productManagersOfLine(REACH, LINE_FAMILIES["Anti Infective"], "anti_infective"),
       [{ hrId: "A-10", role: "Product Manager" }],
-      "Anti Infective: Nahed Tarek — never the Marketing Manager; and Ahmed's Osteosat is no longer one of the line's products",
+      "Anti Infective: Nermeen Tawfik — never the Marketing Manager; and Abdelnaser's Osteosat is no longer one of the line's products",
     );
     assert.deepEqual(
       productManagersOfLine(REACH, LINE_FAMILIES.CNS, "cns"),
       [{ hrId: "A-9", role: "Marketing Manager" }],
-      "CNS: Hossam Mohamed Reda, the Marketing Manager — the owner's CNS rule (CNS has no product manager)",
+      "CNS: Hamed Merna Rowaida, the Marketing Manager — the owner's CNS rule (CNS has no product manager)",
     );
     assert.deepEqual(
       productManagersOfLine([{ hrId: "B-500", role: "Product Manager", families: ["Rispadex"] }, ...REACH], LINE_FAMILIES.CNS, "cns"),
@@ -524,26 +524,26 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
     assert.equal(isVisitAskOpen({ status: "cancelled", visitOn: null }, FRIDAY), false);
 
     // The owner's own words for the rep's request.
-    assert.equal(visitAskStatusText({ status: "waiting", askedName: "Dina Hamdy", visitOnText: null }), "Waiting for Dina Hamdy");
-    assert.equal(visitAskStatusText({ status: "accepted", askedName: "Dina Hamdy", visitOnText: dayLabel("2026-10-06") }), "Accepted, Tue 6 Oct", "\"accepted, Tue 6 Oct\"");
-    assert.equal(visitAskStatusText({ status: "declined", askedName: "Dina Hamdy", visitOnText: null }), "Declined");
-    assert.equal(visitAskWithText({ kind: "double", askedName: "Dina Hamdy", toldName: null }), "Double visit with Dina Hamdy");
-    assert.equal(visitAskWithText({ kind: "product_manager", askedName: "Rasha Sabry", toldName: "Dina Hamdy" }), "Visit with Rasha Sabry");
-    assert.equal(visitAskWithText({ kind: "chain", askedName: "Dina Hamdy", toldName: "Ali Mohamed Ali" }), "Chain visit with Dina Hamdy and Ali Mohamed Ali");
+    assert.equal(visitAskStatusText({ status: "waiting", askedName: "Diaa Hayam", visitOnText: null }), "Waiting for Diaa Hayam");
+    assert.equal(visitAskStatusText({ status: "accepted", askedName: "Diaa Hayam", visitOnText: dayLabel("2026-10-06") }), "Accepted, Tue 6 Oct", "\"accepted, Tue 6 Oct\"");
+    assert.equal(visitAskStatusText({ status: "declined", askedName: "Diaa Hayam", visitOnText: null }), "Declined");
+    assert.equal(visitAskWithText({ kind: "double", askedName: "Diaa Hayam", toldName: null }), "Double visit with Diaa Hayam");
+    assert.equal(visitAskWithText({ kind: "product_manager", askedName: "Ragab Sheeba", toldName: "Diaa Hayam" }), "Visit with Ragab Sheeba");
+    assert.equal(visitAskWithText({ kind: "chain", askedName: "Diaa Hayam", toldName: "Abdelhady Merna Abdelhady" }), "Chain visit with Diaa Hayam and Abdelhady Merna Abdelhady");
     assert.deepEqual(VISIT_ASK_CHOICE_LABELS, { double: "My manager", product_manager: "A product manager", chain: "Chain visit" }, "the three choices, in the owner's words");
 
     // Where each reader stands, and how the ask reads to him.
     assert.equal(visitAskPartOf({ askedHrId: "B-40", toldHrId: "A-12" }, "b-40"), "asked");
     assert.equal(visitAskPartOf({ askedHrId: "B-40", toldHrId: "A-12" }, "A-12"), "told");
     assert.equal(visitAskPartOf({ askedHrId: "B-40", toldHrId: "A-12" }, "B-300"), "reader");
-    assert.equal(visitAskInboxText({ kind: "double", part: "asked", askedName: "Dina Hamdy", toldName: null }), "Double visit with you");
+    assert.equal(visitAskInboxText({ kind: "double", part: "asked", askedName: "Diaa Hayam", toldName: null }), "Double visit with you");
     assert.equal(
-      visitAskInboxText({ kind: "chain", part: "told", askedName: "Dina Hamdy", toldName: "Ali Mohamed Ali" }),
-      "Chain visit with Dina Hamdy and you — Dina Hamdy picks the day",
+      visitAskInboxText({ kind: "chain", part: "told", askedName: "Diaa Hayam", toldName: "Abdelhady Merna Abdelhady" }),
+      "Chain visit with Diaa Hayam and you — Diaa Hayam picks the day",
     );
     // A product manager's visit names the VISIT, never a title — on CNS the person asked is the Marketing Manager.
-    assert.equal(visitAskInboxText({ kind: "product_manager", part: "told", askedName: "Rasha Sabry", toldName: "Dina Hamdy" }), "Product manager visit with Rasha Sabry");
-    assert.equal(visitAskInboxText({ kind: "product_manager", part: "asked", askedName: "Hossam Mohamed Reda", toldName: "Karim Nabil" }), "Product manager visit with you");
+    assert.equal(visitAskInboxText({ kind: "product_manager", part: "told", askedName: "Ragab Sheeba", toldName: "Diaa Hayam" }), "Product manager visit with Ragab Sheeba");
+    assert.equal(visitAskInboxText({ kind: "product_manager", part: "asked", askedName: "Hamed Merna Rowaida", toldName: "Karim Nabil" }), "Product manager visit with you");
   }
 
   // ── 4. Who answers, who reads, and who asks ──────────────────────────────────────────────────────
@@ -560,8 +560,8 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
       [rep, "the rep"],
       [sfe, "SFE"],
       [ceo, "the CEO"],
-      [rasha, "a product manager not asked"],
-      [hossam, "the Marketing Manager, not asked"],
+      [ragab, "a product manager not asked"],
+      [hamed, "the Marketing Manager, not asked"],
     ] as const) {
       assert.equal(canAnswerVisitAsk(viewer, real), false, `${label} does not answer it`);
       refused(() => assertVisitAskAnswerer(viewer, real), 403, /^Only the person asked answers this ask\.$/, `${label} is refused`);
@@ -588,13 +588,13 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
       "so no Cancel button is drawn on an ask that would refuse it",
     );
 
-    assert.equal(canAnswerVisitAsk(rasha, { ...real, askedHrId: "A-8" }), true, "a product manager answers the ask made of him");
-    assert.equal(canAnswerVisitAsk(hossam, { ...real, askedHrId: "A-9" }), true, "and the Marketing Manager the one a CNS rep made of him — read from the row, no permission widened");
+    assert.equal(canAnswerVisitAsk(ragab, { ...real, askedHrId: "A-8" }), true, "a product manager answers the ask made of him");
+    assert.equal(canAnswerVisitAsk(hamed, { ...real, askedHrId: "A-9" }), true, "and the Marketing Manager the one a CNS rep made of him — read from the row, no permission widened");
 
     // The test world: the Super Admin answers any test ask, a test account as the person it mirrors.
     assert.equal(canAnswerVisitAsk(owner, test), true, "the Super Admin answers a test ask");
     assert.equal(canAnswerVisitAsk(testDm, test), true, "a test account answers as the district manager it mirrors");
-    assert.equal(canAnswerVisitAsk(testRasha, { ...test, askedHrId: "A-8" }), true, "and as the product manager it mirrors");
+    assert.equal(canAnswerVisitAsk(testRagab, { ...test, askedHrId: "A-8" }), true, "and as the product manager it mirrors");
     refused(() => assertVisitAskAnswerer(dm, test), 403, /Test entries are the Super Admin's/, "a real person never answers a test ask");
     refused(() => assertVisitAskAnswerer(testRep, test), 403, /^Only the person asked answers this ask\.$/, "a test account mirroring someone else is refused");
 
@@ -607,12 +607,12 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
     // The inbox: the people an ask can reach read their own; SFE and the Super Admin read them all.
     assert.deepEqual(visitAskInboxReach(dm, false), { mode: "own", canAnswer: true }, "a district manager reads and answers his own");
     assert.deepEqual(visitAskInboxReach(nsm, false), { mode: "own", canAnswer: true }, "so does a national manager a vacant district's asks reach");
-    assert.deepEqual(visitAskInboxReach(rasha, false), { mode: "own", canAnswer: true }, "and a product manager, by his app role, with no seat at all");
-    assert.deepEqual(visitAskInboxReach(nahed, false), { mode: "own", canAnswer: true });
+    assert.deepEqual(visitAskInboxReach(ragab, false), { mode: "own", canAnswer: true }, "and a product manager, by his app role, with no seat at all");
+    assert.deepEqual(visitAskInboxReach(nermeen, false), { mode: "own", canAnswer: true });
     // The Marketing Manager reads his own: an empty inbox until a CNS rep asks him — never a refusal, so
     // his Reports page draws nothing rather than an error.
-    assert.deepEqual(visitAskInboxReach(hossam, false), { mode: "own", canAnswer: true }, "the Marketing Manager reads and answers the asks made of him");
-    assert.equal(visitAskInboxReach(hossam, true), null, "in the real world only");
+    assert.deepEqual(visitAskInboxReach(hamed, false), { mode: "own", canAnswer: true }, "the Marketing Manager reads and answers the asks made of him");
+    assert.equal(visitAskInboxReach(hamed, true), null, "in the real world only");
     assert.equal(isVisitAskAskableRole("Marketing Manager"), true);
     assert.equal(isVisitAskAskableRole("Training Manager"), true, "the Training Manager reads and answers the asks made of her");
     for (const role of ["Medical Rep", "District Manager", "SFE Manager", "CEO", null]) {
@@ -627,7 +627,7 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
     assert.equal(visitAskInboxReach(dm, true), null, "a real person is in the real world only");
     assert.deepEqual(visitAskInboxReach(testDm, true), { mode: "own", canAnswer: true }, "a test account in the test world only");
     assert.equal(visitAskInboxReach(testDm, false), null);
-    assert.deepEqual(visitAskInboxReach(testRasha, true), { mode: "own", canAnswer: true });
+    assert.deepEqual(visitAskInboxReach(testRagab, true), { mode: "own", canAnswer: true });
 
     // Asking: the territory's own rep, in his world; the Super Admin and a test account in the test world.
     assert.equal(canWriteAsRep(rep, D11, false), true, "the rep asks for his own customer");
@@ -650,7 +650,7 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
       repHrId: "B-7",
       askedHrId: "B-40",
       toldHrId: null,
-      customerName: "Ahmed Fathy",
+      customerName: "Abdelnaser Farag",
       listType: "PM",
       wishedOn: null,
       visitOn: null,
@@ -675,7 +675,7 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
     );
     assert.equal(
       double[0].message,
-      "Mostafa Adel asks for a double visit with you to Ahmed Fathy (PM) on Tanta · Pedia. Any day suits them. Accept it and pick the day, or decline it, in Phoenix CRM.",
+      "Mostafa Adel asks for a double visit with you to Abdelnaser Farag (PM) on Tanta · Pedia. Any day suits them. Accept it and pick the day, or decline it, in Phoenix CRM.",
       "he reads the rep, the customer and the territory — and nothing about where anybody stood",
     );
     const wished = visitAskDeliveries(notice({ wishedOn: "2026-10-05" }), NAMES);
@@ -712,7 +712,7 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
     );
     assert.equal(
       accepted[0].message,
-      `Dina Hamdy accepted your double visit to Ahmed Fathy (PM). The visit is on ${formatPhoenixLongDate("2026-10-07")}.`,
+      `Diaa Hayam accepted your double visit to Abdelnaser Farag (PM). The visit is on ${formatPhoenixLongDate("2026-10-07")}.`,
       "he sees the day, so they can meet",
     );
     const chainAccepted = visitAskDeliveries(notice({ askKind: "chain", toldHrId: "A-12", status: "accepted", visitOn: "2026-10-07" }), NAMES);
@@ -724,7 +724,7 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
       ],
       "a chain visit's answer reaches the rep and the manager above",
     );
-    assert.ok(chainAccepted[0].message.endsWith("Ali Mohamed Ali is told too."), "the rep knows the manager above knows");
+    assert.ok(chainAccepted[0].message.endsWith("Abdelhady Merna Abdelhady is told too."), "the rep knows the manager above knows");
     assert.ok(chainAccepted[1].message.endsWith(", and you are on it too."), "and the manager above knows he is on it");
     const declined = visitAskDeliveries(notice({ askKind: "product_manager", askedHrId: "A-8", toldHrId: "B-40", status: "declined" }), NAMES);
     assert.deepEqual(
@@ -734,7 +734,7 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
         { to: ["B-40"], event: "visit_ask_declined", tab: "team", key: key("declined", "told"), inAppOnly: true },
       ],
     );
-    assert.equal(declined[0].message, "Rasha Sabry declined your visit to Ahmed Fathy (PM).");
+    assert.equal(declined[0].message, "Ragab Sheeba declined your visit to Abdelnaser Farag (PM).");
 
     // The owner's CNS rule: the Marketing Manager a CNS rep asks is told exactly as a product manager is —
     // on his Reports page, in the app, by Telegram and on the phone, never by email — and the rep's
@@ -746,16 +746,16 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
         { to: ["A-9"], event: "visit_ask_waiting", tab: "reports", key: key("waiting", "asked"), inAppOnly: false },
         { to: ["B-130"], event: "visit_ask_told", tab: "team", key: key("waiting", "told"), inAppOnly: true },
       ],
-      "the product manager visit's own shape, for Hossam Mohamed Reda",
+      "the product manager visit's own shape, for Hamed Merna Rowaida",
     );
     assert.equal(
       cns[0].message,
-      "Omar Saeed asks for a visit with you to Ahmed Fathy (PM) on Nasr City · CNS. Any day suits them. Accept it and pick the day, or decline it, in Phoenix CRM.",
+      "Omar Saeed asks for a visit with you to Abdelnaser Farag (PM) on Nasr City · CNS. Any day suits them. Accept it and pick the day, or decline it, in Phoenix CRM.",
     );
     assert.equal(
       cns[1].message,
-      "Omar Saeed asked Hossam Mohamed Reda for a product manager visit to Ahmed Fathy (PM) on Nasr City · CNS. You are told when it is answered.",
-      "the district manager reads the VISIT named, never a title Hossam does not hold",
+      "Omar Saeed asked Hamed Merna Rowaida for a product manager visit to Abdelnaser Farag (PM) on Nasr City · CNS. You are told when it is answered.",
+      "the district manager reads the VISIT named, never a title A-9 does not hold",
     );
     for (const delivery of cns) {
       // No email for any step (owner, 2026-10-13): in-app, Telegram and the phone.
@@ -846,12 +846,12 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
     assert.equal(nothing, null, "no manager above: no ask, no error, and the visit stays saved");
     assert.equal(visitAskSavedNote(null), null, "and the saved banner says nothing about it");
     assert.equal(
-      visitAskSavedNote({ askedName: "Dina Hamdy", created: true }),
-      "Dina Hamdy is asked for a double visit with you to this customer. The answer shows on the customer's page.",
+      visitAskSavedNote({ askedName: "Diaa Hayam", created: true }),
+      "Diaa Hayam is asked for a double visit with you to this customer. The answer shows on the customer's page.",
     );
     assert.equal(
-      visitAskSavedNote({ askedName: "Dina Hamdy", created: false }),
-      "A double visit to this customer is already asked of Dina Hamdy. The answer shows on the customer's page.",
+      visitAskSavedNote({ askedName: "Diaa Hayam", created: false }),
+      "A double visit to this customer is already asked of Diaa Hayam. The answer shows on the customer's page.",
       "a save sent twice asks once, and says so",
     );
 

@@ -6,7 +6,7 @@
 // (`findDayCollisions`, `conflict.ts`) has always skipped `manual_hr` for that
 // reason. The database trigger `deductions_publication_lines_guard_day_overlap`
 // did not — so the SECOND manual entry pushed for an employee in a month was
-// refused as a double deduction of the 1st. Ahmed Nabil held 7 approved manual
+// refused as a double deduction of the 1st. AI-0002 held 7 approved manual
 // entries for September, all dated 2026-09-01, and only one could ever be pushed.
 //
 // Both halves must hold: the trigger exempts a manual line BOTH ways (it neither
@@ -32,7 +32,7 @@ export function runDeductionsManualDayGuardTests(): void {
     /if exists \(\s*select 1 from public\.deductions_candidates c\s*where c\.id = new\.candidate_id and c\.source_system = 'manual_hr'\s*\) then\s*return new;/,
     "A line whose candidate is a manual HR entry must return before the collision search. Its date " +
       "is a month placeholder, so without this the second manual entry of a month is refused as a " +
-      "double deduction of the 1st — the 2026-10-07 defect that left 6 of Ahmed Nabil's 7 approved " +
+      "double deduction of the 1st — the 2026-10-07 defect that left 6 of Abdelnaser Nosiba's 7 approved " +
       "manual entries unpushable.",
   );
 

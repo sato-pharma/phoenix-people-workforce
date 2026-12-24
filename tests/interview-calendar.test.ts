@@ -763,7 +763,7 @@ async function runZoomTests() {
 // ── 6 · The export: the owner's week grid, every name a link to its CV ─────────────────────────
 function booking(overrides: Partial<InterviewBooking> & Pick<InterviewBooking, "id" | "candidateName" | "dateKey" | "startMinutes">): InterviewBooking {
   return {
-    bookedByName: "Omar Gawish",
+    bookedByName: "Omayma Gaweesh",
     canReschedule: false,
     candidateId: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
     candidateJobTitle: null,

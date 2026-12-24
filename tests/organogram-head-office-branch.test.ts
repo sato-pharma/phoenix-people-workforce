@@ -62,12 +62,12 @@ export function runOrganogramHeadOfficeBranchTests() {
   // Break the fix (return [] from buildHeadOfficeOrganogramRows) and THIS is the assert
   // that fires — not an adjacent one.
   const ceoDirects = [
-    employee({ full_name: "Ahmed El Maraghy", hr_id: "B-185", job_title: "Finance and Admin Manager" }),
-    employee({ full_name: "Omar Anwar Gawish", hr_id: "B-10", job_title: "Hr Manager" }),
+    employee({ full_name: "Abdelnaser El Marina", hr_id: "B-185", job_title: "Finance and Admin Manager" }),
+    employee({ full_name: "Omayma Atta Gaweesh", hr_id: "B-10", job_title: "Hr Manager" }),
   ];
   const staff = [
     employee({ full_name: "Mahmoud Ibrahim", hr_id: "A-1", job_title: "Admin Assistant", manager_hr_id: "B-185" }),
-    employee({ full_name: "Youmna Kotb", hr_id: "A-16", job_title: "HR Advisory", manager_hr_id: "B-10" }),
+    employee({ full_name: "Yasmin Kends", hr_id: "A-16", job_title: "HR Advisory", manager_hr_id: "B-10" }),
   ];
   const rows = buildHeadOfficeOrganogramRows([...ceoDirects, ...staff], OPTIONS);
   assert.equal(
@@ -111,7 +111,7 @@ export function runOrganogramHeadOfficeBranchTests() {
   assert.equal(byHrId.get("A-16")?.managerHrId, "B-10");
   assert.equal(
     byHrId.get("A-1")?.managerName,
-    "Ahmed El Maraghy",
+    "Abdelnaser El Marina",
     "a manager INSIDE the branch is named; only the CEO's name is left to the seat model that owns his row",
   );
   assert.equal(byHrId.get("B-185")?.managerName, null);
@@ -121,7 +121,7 @@ export function runOrganogramHeadOfficeBranchTests() {
   // would put two rows on one node key — the duplicate-node failure the seat model's own
   // acting-DM collapse exists to prevent.
   const withCeo = buildHeadOfficeOrganogramRows(
-    [employee({ full_name: "Anwar Gaweesh", hr_id: "AA", job_title: "Ceo", manager_hr_id: null }), ...ceoDirects],
+    [employee({ full_name: "Atta Gehad", hr_id: "AA", job_title: "Ceo", manager_hr_id: null }), ...ceoDirects],
     OPTIONS,
   );
   assert.equal(

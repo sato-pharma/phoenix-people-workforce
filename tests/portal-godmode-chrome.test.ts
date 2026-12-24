@@ -203,7 +203,7 @@ export function runPortalGodmodeChromeTests() {
   assert.equal(new Set(PORTAL_GO_SHORTCUTS.map((shortcut) => shortcut.key)).size, PORTAL_GO_SHORTCUTS.length, "every G letter is unique");
 
   // Identity.
-  assert.equal(initialsFor("Samaa Mosaad Said Khalil"), "SK");
+  assert.equal(initialsFor("Snagik Mai Said Khalifa"), "SK");
   assert.equal(initialsFor("dev.preview"), "D");
   assert.equal(initialsFor("   "), "?");
   // Cairo is UTC+3 in September: 22:06 UTC on the 28th is 01:06 on the 29th in Cairo.

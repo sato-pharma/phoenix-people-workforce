@@ -17,7 +17,7 @@ import { stripComments } from "./support/comment-strip.ts";
 import { cachedReadFile } from "./support/source-corpus.ts";
 
 // A recorded meeting makes its trip day a WORKED day — never "no field activity" — and is never a
-// visit (owner, 2026-11-07, on Weaam Gweed's 5 Oct 2026 trip to the Sheraton head office: "since
+// visit (owner, 2026-11-07, on AI-0013's 5 Oct 2026 trip to the Sheraton head office: "since
 // meeting not field work do not flag as no field work, and especially that the meeting and expense
 // in Sheraton in head office").
 //

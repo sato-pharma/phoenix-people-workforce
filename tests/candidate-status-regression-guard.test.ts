@@ -16,7 +16,7 @@ import {
  * event trail showed each send followed 1.5–2.5 SECONDS later by a move back to `shortlisted`
  * carrying no note:
  *
- *   new → sent_to_manager        01:38:28.17   "Sent to Magdy El Senosey for Alex West · Medical Rep"
+ *   new → sent_to_manager        01:38:28.17   "Sent to AI-0008 for Alex West · Medical Rep"
  *   sent_to_manager → shortlisted   01:38:29.67   (no note)
  *
  * NOT a race and NOT a machine, though both were suspected in turn. The bulk-status route was ruled

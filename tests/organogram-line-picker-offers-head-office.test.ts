@@ -160,8 +160,8 @@ export function runOrganogramLinePickerHeadOfficeTests() {
   // the spine's CEO box had no row behind it and showed no name, no data, and was not pressable.
   const seatCeo = row({
     departmentName: null,
-    displayName: "Anwar Gaweesh",
-    fullName: "Anwar Gaweesh",
+    displayName: "Atta Gehad",
+    fullName: "Atta Gehad",
     hrId: "AA",
     jobTitle: "CEO",
     lineId: null,

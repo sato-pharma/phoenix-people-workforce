@@ -63,11 +63,11 @@ function pvTests() {
   });
   const candidates = pvTrainingBadgeCandidates([
     sheet("01/2026", [
-      { hrId: "CN-0013", name: "Nahed Hatab", title: "Medical Representative" },
+      { hrId: "CN-0013", name: "Nermeen Hatab", title: "Medical Representative" },
       { hrId: null, name: "Unmatched Name", title: "Medical Representative" },
     ]),
-    sheet("01/2026", [{ hrId: "cn-0013", name: "Nahed Hattab", title: "Medical Representative" }]),
-    sheet("02/2026", [{ hrId: "CN-0013", name: "Nahed Hatab", title: "Medical Representative" }]),
+    sheet("01/2026", [{ hrId: "cn-0013", name: "Nermeen Hawas", title: "Medical Representative" }]),
+    sheet("02/2026", [{ hrId: "CN-0013", name: "Nermeen Hatab", title: "Medical Representative" }]),
   ]);
   assert.deepEqual(
     candidates.map((c) => `${c.sourceId}|${c.hrId}`),
@@ -93,11 +93,11 @@ function pvListTests() {
   };
   const rows = pvSheetRows(
     [{ hr_id: "cn-0013", id: "badge-1", source_id: "01/2026" }, { hr_id: "ZZ-1", id: "badge-2", source_id: "99/2026" }],
-    [{ full_name: "Nahed Hatab", hr_id: "CN-0013", job_title: "Medical Representative" }],
+    [{ full_name: "Nermeen Hatab", hr_id: "CN-0013", job_title: "Medical Representative" }],
     [sheet],
   );
   assert.deepEqual(rows[0], {
-    badgeId: "badge-1", id: "badge-1", jobTitle: "Medical Representative", passedOn: "2026-02-25", personName: "Nahed Hatab",
+    badgeId: "badge-1", id: "badge-1", jobTitle: "Medical Representative", passedOn: "2026-02-25", personName: "Nermeen Hatab",
     recordedByName: null, source: "pv_sheet", trainingTitle: "PV awareness",
   }, "a PV badge shows its person by name, its session and the sheet's day, marked as from a sheet");
   assert.equal(rows[1].personName, "Not an employee", "a badge whose person left the master never shows an HR id");

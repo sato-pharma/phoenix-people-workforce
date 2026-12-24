@@ -481,7 +481,7 @@ export function runDirectOrderDuplicateCleanupTests() {
   // phx_normalize_arabic is the one place that logic lives. Two different raw spellings that the
   // SQL function folds to the same string must cluster.
   //
-  // This is the EXACT example 20260807120000's own header comment documents (Nermeen Salah's case:
+  // This is the EXACT example 20260807120000's own header comment documents (B-154's case:
   // "ابوالفتوح" stored as one word, typed as two) — reused rather than invented, and both fold
   // strings below are verified against the real function, not guessed:
   //   phx_normalize_arabic('ابوالفتوح صيدلية') = phx_normalize_arabic('ابو الفتوح صيدلية')

@@ -50,7 +50,7 @@ function fixtureRow(overrides: Partial<SystemAuditPageRow> = {}): SystemAuditPag
     family: "app_error",
     hrKey: "b-10",
     hrId: "B-10",
-    employeeName: "Omar Gawish",
+    employeeName: "Omayma Gaweesh",
     roleAtEvent: "Super Admin",
     moduleLabel: "Payroll Management",
     moduleLabelSource: "nav_exact",

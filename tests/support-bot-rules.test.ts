@@ -362,7 +362,7 @@ function testButtonsAndTheCoach() {
   assert.deepEqual(coachStep(elseAsked.state, { kind: "said", understanding: null }).effect, { reason: "other_topic", type: "handover" });
   const validationElse = coachStep(initialCoachState(), { kind: "tap", tap: { item: "else", kind: "validation" } });
   assert.deepEqual(keysOf(coachStep(validationElse.state, sure("validation_timetable"))), ["guide_timetable"], "the validation menu's Something else is read the same way");
-  // What was asked FOR the owner stays unread and his: a customer's details, and "I want Omar Gawish".
+  // What was asked FOR the owner stays unread and his: a customer's details, and "I want the owner".
   const plateNo = coachStep(initialCoachState(), { kind: "tap", tap: { answer: "plate_no", kind: "nosign" } });
   assert.deepEqual(coachStep(plateNo.state, sure("validation_photo")).effect, { reason: "no_sign_no_name", type: "handover" }, "🔴 a customer's details the bot asked for go to the owner, whatever is read into them");
   const ownerAsked = coachStep(initialCoachState(), { kind: "tap", tap: { item: "owner", kind: "menu" } });

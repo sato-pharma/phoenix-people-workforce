@@ -80,7 +80,7 @@ Every one lost **100%** of its evidence; the whole day's work sat on one departe
 
 ### The two decided days — B-76, District Sales Manager
 
-7 and 13 September, **9 visits each**, both logged by B-15 elmashad, whose last
+7 and 13 September, **9 visits each**, both logged by B-15, whose last
 working day was 17 September — she was still employed on the days he worked, and her later
 resignation is what erased his evidence. His September line reads 2,800.00 EGP for three days
 (7, 13, 23 Sep); the 23rd is a genuine no-activity day, so **1,866.67 of the 2,800.00 is wrong.**

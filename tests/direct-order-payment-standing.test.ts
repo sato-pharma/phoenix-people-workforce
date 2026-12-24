@@ -23,7 +23,7 @@ import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgres
 //   manager who raised the order from raising another;
 //   «اى اوردر لاى عميل لم يسدد قيمه الاوردر الاول لا يتم خروج اوردر تانى له من نفس الصنف» — nothing
 //   paid on an earlier order of the SAME product refuses the new one; another product is untouched;
-//   part-paid, or «عميل غير ملتزم بمواعيد التسديد», means only Dr Anwar's own approval finishes it.
+//   part-paid, or «عميل غير ملتزم بمواعيد التسديد», means only the CEO's own approval finishes it.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const LACTO = "LA-ADV-1";
@@ -289,7 +289,7 @@ async function behaviourTests() {
     });
   }
 
-  // 4. At the last approval: part-paid or late is Dr Anwar's own approval, never the Super Admin's.
+  // 4. At the last approval: part-paid or late is the CEO's own approval, never the Super Admin's.
   {
     const standIn: StandIn = { tables: tables() };
     await withPostgrestStandIn(standIn, async () => {

@@ -75,7 +75,7 @@ import { stripComments } from "./support/comment-strip.ts";
  * employee portal, when the owner asked for it to be polished end to end. Every one
  * was on a live screen and every one was fixed rather than deleted. The boards were
  * the worst of them: they truncated the one thing on a row that identifies it, a
- * person's name, so "Hana Abdelaziz Samir Abdelaziz Ghoniem" and a colleague sharing
+ * person's name, so "B-110 Ghoniem" and a colleague sharing
  * her first two names were the same row to a reader. `truncate` -> `break-words`,
  * with `break-all` reserved for filenames, which have no spaces to break at.
  *

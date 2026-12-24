@@ -35,7 +35,7 @@ function row(overrides: Partial<EarlyBirdsScopeRow> & { hrId: string }): EarlyBi
 
 /** Mirrors the real shape: DSMs report to the CEO on some lines, to the NSM on others. */
 const DIRECTORY: EarlyBirdsScopeRow[] = [
-  row({ hrId: "AA", displayName: "Dr Anwar Gaweesh", jobTitle: "Ceo", lineId: 4 }),
+  row({ hrId: "AA", displayName: "Dr Atta Gehad", jobTitle: "Ceo", lineId: 4 }),
   // Anti-Infective: NSM plus two districts that report to the CEO, NOT to him.
   row({ hrId: "AI-0008", displayName: "AI NSM", jobTitle: "National Sales Manager", lineId: LINE_AI, managerHrId: "AA" }),
   row({ hrId: "AI-0001", displayName: "AI DSM One", jobTitle: "District Sales Manager", lineId: LINE_AI, managerHrId: "AA" }),

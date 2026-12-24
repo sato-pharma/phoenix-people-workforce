@@ -390,10 +390,10 @@ export async function runPerformancePhase3Tests() {
   assert.equal(normalisePagePath("/admin/payroll/2026-10"), "/admin/payroll/:id", "a segment with digits becomes :id");
   assert.equal(normalisePagePath("/login"), null, "a public page is refused");
   assert.equal(normalisePagePath("/employee-portals/a/b/c/d/e/f"), null, "a path deeper than the application goes is refused");
-  assert.equal(normalisePagePath("/employee-portals/Omar Gawish"), null, "a segment with spaces is refused");
+  assert.equal(normalisePagePath("/employee-portals/Omayma Gaweesh"), null, "a segment with spaces is refused");
   assert.equal(normalisePagePath("https://evil.example/employee-portals"), null, "an absolute URL is refused");
   assert.deepEqual(
-    sanitizePageTimings({ path: "/employee-portals", fcp: 812.4, lcp: 1503, hrId: "B-10", name: "Omar" }),
+    sanitizePageTimings({ path: "/employee-portals", fcp: 812.4, lcp: 1503, hrId: "B-10", name: "Omayma" }),
     [{ device: "unknown", kind: "hard", metrics: { fcp: 812, lcp: 1503 }, network: "unknown", path: "/employee-portals" }],
     "unknown fields such as an id or a name are dropped (the first beacon's shape is still read; tests/page-timings.test.ts has the rest)",
   );
