@@ -520,6 +520,7 @@ export const UNTYPED_SENDS: ReadonlyArray<{ channel: "email" | "telegram"; file:
   { channel: "telegram", file: "src/lib/satoslim-orders/meta/health.ts", label: "The Super Admin's alert when Meta changes a Satoslim ad account or rejects an ad" },
   { channel: "telegram", file: "src/lib/satoslim-orders/meta/ad-spend.ts", label: "The Super Admin's alert when a Satoslim campaign costs far more than usual for each confirmed order, or Meta stops saying what an ad account spent" },
   { channel: "telegram", file: "src/lib/satoslim-orders/whatsapp/delivery.ts", label: "The Super Admin's alert when Meta refuses Satoslim order confirmations (no payment method, numbers off WhatsApp)" },
+  { channel: "telegram", file: "src/lib/whatsapp-inbox/number-warning.ts", label: "The Super Admin's alert when Meta lowers a company WhatsApp number's quality, holds it back or changes its daily limit, or that limit is near" },
 ];
 
 // ── Readable names ────────────────────────────────────────────────────────────────────────────
