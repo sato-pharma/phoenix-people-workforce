@@ -86,6 +86,13 @@ export const ROBOT_MIN_DAYS_BEFORE_DELETE = 30;
 export const ROBOT_DEFAULT_MAX_PER_RUN = 5;
 
 /**
+ * The most leavers one run may look up in the console, whatever it finds there. A mailbox with no password
+ * to reset takes none of the places above, so this is what keeps a queue full of them from becoming
+ * minutes of browsing. The new-hire robot has the same ceiling.
+ */
+export const ROBOT_MAX_LOOKUPS_PER_RUN = 15;
+
+/**
  * The most mailboxes one run may DELETE — stricter than the reset cap, and deliberately so.
  *
  * A reset is reversible; a delete is not. If a calibration error ever pointed the delete flow at
