@@ -98,9 +98,9 @@ async function main() {
   const secret = (process.env.NOTIFICATION_WEBHOOK_SECRET ?? "").trim();
   await callTelegram(token, "setWebhook", {
     // Match the webhook handler and provisionTelegramBot() (src/lib/notifications/telegram.ts),
-    // which both read message + edited_message. Re-provisioning via this script must not
-    // silently narrow what the bot receives.
-    allowed_updates: ["message", "edited_message"],
+    // which read message + edited_message, and callback_query for the Approve / Reject buttons.
+    // Re-provisioning via this script must not silently narrow what the bot receives.
+    allowed_updates: ["message", "edited_message", "callback_query"],
     drop_pending_updates: true,
     max_connections: 40,
     secret_token: webhookSecretToken() || undefined,
@@ -109,9 +109,14 @@ async function main() {
   console.log(`✓ Webhook set: ${webhookUrl}${secret ? " (secret-protected)" : " (NO secret — set NOTIFICATION_WEBHOOK_SECRET)"}`);
 
   await callTelegram(token, "setMyCommands", {
-    commands: [{ command: "start", description: "Connect & receive Phoenix Workforce notifications" }],
+    // TELEGRAM_BOT_COMMANDS in src/lib/notifications/telegram.ts; tests/telegram-ask.test.ts compares the two.
+    commands: [
+      { command: "leave", description: "Ask for leave" },
+      { command: "excuse", description: "Ask for an excuse" },
+      { command: "start", description: "Connect & receive Phoenix Workforce notifications" },
+    ],
   });
-  console.log("✓ /start command registered");
+  console.log("✓ /leave, /excuse and /start registered");
 
   await callTelegram(token, "setMyShortDescription", { short_description: "Phoenix Workforce notifications center." }).catch(() => {});
   await callTelegram(token, "setMyDescription", {

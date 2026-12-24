@@ -1,10 +1,16 @@
 import { NextResponse } from "next/server";
 
 import { linkTelegramConnection } from "@/lib/notifications/settings";
-import { answerTelegramCallback } from "@/lib/notifications/telegram";
 import { handleOneTapPress, handleOneTapReason, type OneTapOutcome } from "@/lib/notifications/telegram-one-tap/handle";
 import { liveOneTapDeps } from "@/lib/notifications/telegram-one-tap/server";
-import { sendTelegramNotification, telegramWebhookSecretToken } from "@/lib/notifications/telegram";
+import {
+  answerTelegramCallback,
+  ensureTelegramMiniAppMenuButton,
+  sendTelegramAskButton,
+  sendTelegramNotification,
+  telegramWebhookSecretToken,
+} from "@/lib/notifications/telegram";
+import { askFormFromText } from "@/lib/notifications/telegram-mini-app/ask-words";
 import {
   classifyTelegramInbound,
   classifyTelegramLinkError,
@@ -69,6 +75,39 @@ async function handleOneTapUpdate(body: Record<string, unknown> | null): Promise
   return null;
 }
 
+const NOT_CONNECTED: TelegramReply = {
+  message: "To connect your account, use the personal link sent to your work email. If you can't find it, ask HR to resend your Telegram connect invite.",
+  title: "👋 Welcome to Phoenix Workforce",
+};
+
+/**
+ * "/leave", "اجازة", "excuse": answered with the button that opens that form inside Telegram (24 Dec 2026).
+ * Only in the person's own private chat, and only once it is connected; otherwise they are told how to
+ * connect. A new message only: an edited one was answered when it was first sent. Always answered 200.
+ */
+async function handleAskWords(body: Record<string, unknown> | null): Promise<NextResponse | null> {
+  const message = body?.message as { chat?: { id?: unknown; type?: unknown }; from?: { id?: unknown }; text?: unknown } | undefined;
+  const form = askFormFromText(typeof message?.text === "string" ? message.text : null);
+  const chatId = message?.chat?.id;
+  if (!form || !chatId) return null;
+  if (message?.chat?.type !== "private" || String(message.from?.id ?? "") !== String(chatId)) return null;
+  try {
+    const connected = (await liveOneTapDeps().chatHrIds(String(chatId))).length > 0;
+    logInfo("Telegram webhook update answered.", { labels: telegramWebhookLogLabels("ask", "answered") });
+    if (!connected) {
+      await replyInChat(chatId, NOT_CONNECTED);
+    } else if (await sendTelegramAskButton({ chatId: String(chatId), form })) {
+      void ensureTelegramMiniAppMenuButton();
+    } else {
+      await replyInChat(chatId, { message: "Press Requests beside the message box, then choose what to ask for.", title: "Ask from Phoenix" });
+    }
+  } catch (error) {
+    logError("Telegram leave question could not be answered.", { error, labels: { event: "telegram_ask_words_failed" } });
+    await replyInChat(chatId, { message: "Phoenix could not answer just now. Try again in a minute.", title: "Not sent" });
+  }
+  return NextResponse.json({ ok: true });
+}
+
 export async function POST(request: Request) {
   // Must match the token registered with Telegram in provisionTelegramBot's setWebhook —
   // both derive from NOTIFICATION_WEBHOOK_SECRET via telegramWebhookSecretToken().
@@ -90,6 +129,8 @@ export async function POST(request: Request) {
     const body = await request.json();
     const oneTap = await handleOneTapUpdate(body && typeof body === "object" ? body : null);
     if (oneTap) return oneTap;
+    const asked = await handleAskWords(body && typeof body === "object" ? body : null);
+    if (asked) return asked;
     const message = body?.message ?? body?.edited_message ?? null;
     const kind = classifyTelegramInbound(message?.text);
     const token = extractStartToken(message?.text);
@@ -102,11 +143,7 @@ export async function POST(request: Request) {
       // A bare /start (no personal token) means someone found the bot without the emailed
       // connect link -- distinct from any other un-handled text, which stays silently ignored.
       if (incomingChatId && kind === "bare_start") {
-        await sendTelegramNotification({
-          chatId: String(incomingChatId),
-          message: "To connect your account, use the personal link sent to your work email. If you can't find it, ask HR to resend your Telegram connect invite.",
-          title: "👋 Welcome to Phoenix Workforce",
-        }).catch(() => {});
+        await replyInChat(incomingChatId, NOT_CONNECTED);
       }
       return NextResponse.json({ ok: true, ignored: true });
     }

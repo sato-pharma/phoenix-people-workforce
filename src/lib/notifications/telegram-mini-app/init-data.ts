@@ -99,10 +99,10 @@ export function verifyMiniAppInitData(
 export function miniAppRefusalMessage(reason: Exclude<MiniAppInitDataResult, { ok: true }>["reason"]): string {
   switch (reason) {
     case "expired":
-      return "This window has been open too long. Close it and open Approvals again from the Phoenix bot.";
+      return "This window has been open too long. Close it and press Requests again in your chat with the Phoenix bot.";
     case "no_bot":
       return "Phoenix's Telegram bot is not set up on this server.";
     default:
-      return "Open this from the Approvals button in your chat with the Phoenix bot.";
+      return "Open this from the Requests button in your chat with the Phoenix bot.";
   }
 }
