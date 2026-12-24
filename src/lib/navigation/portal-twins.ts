@@ -284,6 +284,9 @@ const TWIN_RULES: readonly TwinRule[] = [
   // DM Assessment (owner, 2026-11-28) — the same: a portal viewer lands on their own Sales vs Target,
   // the destination `app/(admin)/sales/dm-assessment/page.tsx` already names.
   { from: "/sales/dm-assessment", to: "/employee-portals/sales-vs-target" },
+  // Incentives (owner, 24 Dec 2026) — the Super Admin's board of every rep. A portal viewer who asks for it
+  // belongs on their own Incentive tab.
+  { from: "/sales/incentives", to: "/employee-portals/incentive" },
   { from: "/sales/targets", to: SOS },
   { from: "/sales/truth-check", to: SOS },
   { from: "/sales/upload", to: SOS },
