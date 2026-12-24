@@ -13,6 +13,8 @@ import {
   NO_OBJECTION_LABEL,
   resolveVisitsReportQuery,
   shortDate,
+  uncountedSentence,
+  VISIT_STANDING_LABELS,
   VISITS_REPORT_LISTS,
   VISITS_REPORT_MAX_DAYS,
   visitsReportPresets,
@@ -20,6 +22,7 @@ import {
   type VisitsReportDay,
   type VisitsReportList,
   type VisitsReportRow,
+  type VisitStanding,
 } from "@/lib/visits-list/rules";
 import { loadVisitsReport, loadVisitsReportPeople, type VisitsReport } from "@/lib/visits-list/server";
 
@@ -96,6 +99,7 @@ export async function VisitsReportScreen({ access, basePath, params }: { access:
           <VisitsReportFilters
             basePath={basePath}
             bricks={bricks}
+            foldLabel={`${pickable.length === 0 ? "Other dates" : tabs.length > 0 ? "People who left, dates" : "Another person, dates"}, a brick or Excel`}
             exportHref={report ? `${VISITS_REPORT_EXPORT_ROUTE}?${visitsReportSearch(report.query)}` : null}
             initial={raw}
             // A one-tap link changes the address under the boxes, so they start again from the new one.
@@ -147,6 +151,13 @@ function ListChip({ row }: { row: VisitsReportRow }) {
 
 const KIND_MARK: Record<string, string> = { chain: "bg-[#0F766E]", double: "bg-[#4338CA]", product_manager: "bg-[#64748B]" };
 
+/** A visit in no figure says why, in the word and the colour the visit wears on the Visits tab. */
+const STANDING_CHIP: Record<VisitStanding, string> = {
+  history: "bg-[#F1F5F9] text-[#475569]",
+  rejected: "bg-[#FBE4E1] text-[#B3261E]",
+  waiting: "bg-[#FCF1DC] text-[#8A5A00]",
+};
+
 /** "Double visit", with whom, and the mark that lets a double or a chain be found by eye. */
 function VisitFacts({ row }: { row: VisitsReportRow }) {
   const mark = row.kind ? KIND_MARK[row.kind] : undefined;
@@ -160,6 +171,9 @@ function VisitFacts({ row }: { row: VisitsReportRow }) {
         <p className="break-words text-[12px] leading-snug text-[#475569]">
           With <bdi>{row.withWhom}</bdi>
         </p>
+      ) : null}
+      {row.standing ? (
+        <p className={`mt-1 inline-block px-1.5 py-1 text-[11px] font-bold leading-none ${STANDING_CHIP[row.standing]}`}>{VISIT_STANDING_LABELS[row.standing]}</p>
       ) : null}
     </>
   );
@@ -179,7 +193,9 @@ function CustomerFacts({ row }: { row: VisitsReportRow }) {
 
 /** The brick, then the address part by part, then the area only when it is not the person's own, said at the top. */
 function PlaceFacts({ homeArea, row }: { homeArea: string | null; row: VisitsReportRow }) {
-  const parts = row.area && row.area !== homeArea ? [...row.addressParts, row.area] : row.addressParts;
+  const area = row.area.toLowerCase();
+  const said = row.area === homeArea || row.addressParts.some((part) => part.toLowerCase() === area);
+  const parts = row.area && !said ? [...row.addressParts, row.area] : row.addressParts;
   return (
     <>
       <p className="break-words text-[13px] font-semibold leading-snug text-[#1A1A1A]">
@@ -228,6 +244,7 @@ function Notes({ row }: { row: VisitsReportRow }) {
 function Masthead({ link, own, report }: { link: (change: { list: string }) => string; own: boolean; report: VisitsReport }) {
   const { person, query } = report;
   const days = new Set(report.rows.map((row) => row.date)).size;
+  const uncounted = uncountedSentence(report.rows);
   const range = query.fromIso === query.toIso ? shortDate(query.fromIso) : `${shortDate(query.fromIso)} to ${shortDate(query.toIso)}`;
   return (
     <header className="border-b-2 border-[#F97316]">
@@ -261,10 +278,12 @@ function Masthead({ link, own, report }: { link: (change: { list: string }) => s
           cards={VISITS_REPORT_LISTS.map((list) => {
             const selected = query.list === list;
             const figure = report.lists[list];
-            return { customers: figure.customers, href: selected || figure.visits > 0 ? link({ list: selected ? "" : list }) : null, key: list, label: list, selected, visits: figure.visits };
+            const href = selected || figure.listed > 0 ? link({ list: selected ? "" : list }) : null;
+            return { ...figure, href, key: list, label: list, selected };
           })}
         />
       </div>
+      {uncounted ? <p className="border-t border-[#F9731638] bg-[#FAFAF9] px-4 py-2 text-[12px] leading-snug text-[#334155] sm:px-5">{uncounted}</p> : null}
     </header>
   );
 }

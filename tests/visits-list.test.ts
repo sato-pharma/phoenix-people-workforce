@@ -23,6 +23,8 @@ import {
   resolveVisitsReportQuery,
   shapeVisitsReportRow,
   sortVisitsReportRows,
+  uncountedSentence,
+  visitStanding,
   VISITS_REPORT_MAX_DAYS,
   visitsReportExportRows,
   visitsReportPresets,
@@ -42,12 +44,12 @@ function source(overrides: Partial<VisitsReportSource>): VisitsReportSource {
     comment: "قال هيجرب",
     companions: [],
     copiedFromOldCrm: false,
+    count: { isUnplanned: false, unplannedKind: null, unplannedStatus: null },
     customerId: "c1",
     customerName: "Dr Ahmed",
     detailComment: null,
     grade: "A",
     id: "v1",
-    isUnplanned: false,
     kind: "single",
     listType: "PM",
     nextStep: "follow_up",
@@ -104,7 +106,7 @@ export async function runVisitsListTests() {
     shapeVisitsReportRow(source({ companions: ["Merna Fathy"], kind: "double", repName: "Sabry Merna" })).withWhom,
     "Sabry Merna, Merna Fathy",
   );
-  assert.equal(shapeVisitsReportRow(source({ isUnplanned: true })).visit, "Single visit · off plan");
+  assert.equal(shapeVisitsReportRow(source({ count: { isUnplanned: true, unplannedKind: "out_of_plan", unplannedStatus: "approved" } })).visit, "Single visit · off plan");
   // Google's address loses its code, its postal code and "Egypt", and never a place.
   const place = shapeVisitsReportRow(source({ address: "P747+RHG, Madinet Mit Ghamr (Include Daqados), Mit Ghamr, Dakahlia Governorate 7511201, Egypt", areaName: "Dakahlia 2" }));
   assert.equal(place.place, "Madinet Mit Ghamr (Include Daqados), Mit Ghamr, Dakahlia · Dakahlia 2");
@@ -162,7 +164,39 @@ export async function runVisitsListTests() {
     shapeVisitsReportRow(source({ customerId: "c2", id: "x3" })),
     shapeVisitsReportRow(source({ customerId: "c3", id: "x4", listType: "AM" })),
   ];
-  assert.deepEqual(listFigures(twice), { AM: { customers: 1, visits: 1 }, PM: { customers: 2, visits: 3 }, Pharmacy: { customers: 0, visits: 0 } }, "two doctors of one name are two, one doctor seen twice is one");
+  assert.deepEqual(
+    listFigures(twice),
+    { AM: { customers: 1, listed: 1, visits: 1 }, PM: { customers: 2, listed: 3, visits: 3 }, Pharmacy: { customers: 0, listed: 0, visits: 0 } },
+    "two doctors of one name are two, one doctor seen twice is one",
+  );
+
+  // ── Every visit is listed, and only one that counts is in a figure (visitCountsAsVisit, the calendar's own rule) ──
+  const planned = { isUnplanned: false, unplannedKind: null, unplannedStatus: null } as const;
+  const offPlan = (unplannedStatus: "approved" | "manager_pending" | "refused") => ({ isUnplanned: true, unplannedKind: "out_of_plan", unplannedStatus }) as const;
+  assert.equal(visitStanding(planned), null);
+  assert.equal(visitStanding(offPlan("approved")), null);
+  assert.equal(visitStanding(offPlan("manager_pending")), "waiting");
+  assert.equal(visitStanding({ isUnplanned: true, unplannedKind: "out_of_plan", unplannedStatus: null }), "waiting", "an off-plan visit with no approval row yet waits");
+  assert.equal(visitStanding(offPlan("refused")), "rejected");
+  assert.equal(visitStanding({ isUnplanned: true, unplannedKind: "out_of_list", unplannedStatus: null }), null, "a visit outside the list waits on its customer, and is a visit");
+  assert.equal(visitStanding({ ...planned, farHoldStatus: "refused" }), "rejected", "a visit rejected for where it was logged");
+  assert.equal(visitStanding({ ...offPlan("approved"), farHoldStatus: "refused" }), "rejected", "whatever its off-plan approval says");
+  assert.equal(visitStanding({ ...planned, copiedFromOldSystem: true, oldSystemKpiCounted: true }), null);
+  assert.equal(visitStanding({ ...planned, copiedFromOldSystem: true, oldSystemKpiCounted: false }), "history");
+  const mixed = [
+    shapeVisitsReportRow(source({ id: "m1" })),
+    shapeVisitsReportRow(source({ count: offPlan("manager_pending"), customerId: "c2", id: "m2" })),
+    shapeVisitsReportRow(source({ count: { ...planned, farHoldStatus: "refused" }, customerId: "c3", id: "m3" })),
+    shapeVisitsReportRow(source({ count: { ...planned, farHoldStatus: "refused" }, customerId: "c4", id: "m4", listType: "AM" })),
+  ];
+  assert.deepEqual(countByList(mixed), { AM: 0, PM: 1, Pharmacy: 0 }, "a rejected or a waiting visit is in no figure");
+  assert.deepEqual(listFigures(mixed).PM, { customers: 1, listed: 3, visits: 1 });
+  assert.equal(listFigures(mixed).AM.listed, 1, "and its list can still be opened");
+  assert.deepEqual(brickOptions(mixed)[0].counts, { AM: 0, PM: 1, Pharmacy: 0 });
+  assert.equal(groupVisitsReportDays(mixed)[0].rows.length, 4, "every one of them stays on the list");
+  assert.equal(uncountedSentence(mixed), "Also listed, not counted: 1 waiting for approval · 2 rejected");
+  assert.equal(uncountedSentence(twice), null);
+  assert.deepEqual(visitsReportExportRows(mixed).map((entry) => entry.standing), ["", "Waiting for approval", "Rejected", "Rejected"], "the sheet says it on the row");
 
   // A chosen brick with no visit in the range is still named: "Every brick" over an empty list would be untrue.
   assert.equal(chosenBrickLabel(null, options), null);
@@ -324,8 +358,8 @@ export async function runVisitsListTests() {
   const columns = read("src/lib/visits-list/server.ts").match(/const VISIT_COLUMNS =([\s\S]*?);/)?.[1] ?? "";
   assert.match(columns, /captured_at/, "the column list was found");
   assert.ok(!/distance|location_flag|accuracy|dwell|form_open|skew|offline|photo|capture_source|\blat\b|\blon\b/.test(columns), "no distance, flag, accuracy, dwell or capture timing is read");
-  // AM, PM and Pharmacy are never one total, on screen or on the sheet.
-  for (const source of [route.replace(/summary: .*/, ""), read("src/components/visits-list/visits-report-screen.tsx")]) {
+  // AM, PM and Pharmacy are never one total: on screen, on the sheet or in the audit line.
+  for (const source of [route, read("src/components/visits-list/visits-report-screen.tsx")]) {
     assert.ok(!/rows\.length\} visits/.test(source), "no figure adds the three lists");
   }
 }

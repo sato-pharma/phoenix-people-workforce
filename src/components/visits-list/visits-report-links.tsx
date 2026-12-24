@@ -49,6 +49,8 @@ export type VisitsReportListCard = {
   visits: number;
   customers: number;
   selected: boolean;
+  /** Rows of this list on the page, the ones in no figure included. */
+  listed: number;
   /** Where a press goes: this list alone, or every list again. Null for a list with nothing to open. */
   href: string | null;
 };
@@ -68,7 +70,7 @@ export function VisitsReportListCards({ cards }: { cards: readonly VisitsReportL
             <span className="block text-[11px] font-bold uppercase tracking-[0.08em] text-[#475569]">{card.label}</span>
             <span className={`mt-1.5 block text-[26px] font-bold leading-none tabular-nums sm:text-[30px] ${quiet ? "text-[#64748B]" : "text-[#0D1015]"}`}>{card.visits}</span>
             <span className="mt-1.5 block break-words text-[12px] leading-snug text-[#334155]">
-              {card.visits === 0 ? "No visits" : `${card.customers} ${card.customers === 1 ? "customer" : "customers"}`}
+              {card.visits === 0 ? (card.listed > 0 ? "None counted" : "No visits") : `${card.customers} ${card.customers === 1 ? "customer" : "customers"}`}
             </span>
           </>
         );

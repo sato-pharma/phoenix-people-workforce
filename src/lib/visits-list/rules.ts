@@ -12,6 +12,10 @@
  * whole and he reads himself (owner, 24 Dec 2026). No distance, flag, accuracy, dwell or capture timing: those keep their tiers in
  * `src/lib/crm/phoenix-visit-detail.ts` and this report has no reason to touch them.
  *
+ * EVERY VISIT IS LISTED, AND ONLY A VISIT THAT COUNTS IS IN A FIGURE. The figures ask `visitCountsAsVisit`, the rule the
+ * team calendar and the day pages count by; an off-plan visit still waiting, a rejected one and old-system history stay
+ * on the list with their standing said, and one line under the figures says how many they are.
+ *
  * AM · PM · PHARMACIES ARE THREE COUNTS APART (golden rule, `.claude/rules/crm.md`). The summary never
  * adds them into one figure, per brick or overall.
  *
@@ -23,6 +27,8 @@ import { polishAddress, polishAddressText } from "@/lib/crm/address-polish";
 import { addDaysIso } from "@/lib/crm/dates";
 import { cairoWallClock } from "@/lib/format/cairo-zone";
 import { monthEndOf, monthStartOf, VISIT_DAY_CUTOFF_HOURS } from "@/lib/phoenix-crm/calendar";
+import { FAR_VISIT_REJECTED_LABEL } from "@/lib/phoenix-crm/far-visit-safeguards";
+import { ARCHIVE_HISTORY_LABEL, kpiHoldBackOf, visitCountsAsVisit, type visitCountsInKpi } from "@/lib/phoenix-crm/unplanned-rules";
 import { phoenixVisitKindLabel } from "@/lib/phoenix-crm/visit-kind-labels";
 import { isVisitNextStep, isVisitObjection, visitNextStepLabel, visitObjectionLabel } from "@/lib/phoenix-crm/visit-outcome";
 
@@ -96,6 +102,27 @@ export function visitsReportPresets(todayIso: string): VisitsReportPreset[] {
   ];
 }
 
+/** What the count rule needs to know of a visit, the customer's validation aside: a visit waiting on that is still a visit. */
+export type VisitCountFacts = Omit<Parameters<typeof visitCountsInKpi>[0], "customerValidated">;
+
+/** Why a visit is in no figure. */
+export type VisitStanding = "waiting" | "rejected" | "history";
+
+export const VISIT_STANDING_LABELS: Record<VisitStanding, string> = {
+  history: ARCHIVE_HISTORY_LABEL,
+  rejected: FAR_VISIT_REJECTED_LABEL,
+  waiting: "Waiting for approval",
+};
+
+/** Null for a visit that counts. A copied visit the old system never placed counts in nothing, and waits for nobody. */
+export function visitStanding(facts: VisitCountFacts): VisitStanding | null {
+  const input = { ...facts, customerValidated: true };
+  if (visitCountsAsVisit(input)) return null;
+  const heldBy = kpiHoldBackOf(input);
+  if (heldBy === "validation") return "history";
+  return heldBy === "refused" ? "rejected" : "waiting";
+}
+
 /** One visit as the database gave it, already joined to its customer, place and people. */
 export type VisitsReportSource = {
   id: string;
@@ -122,8 +149,8 @@ export type VisitsReportSource = {
   objectionNote: string | null;
   nextStep: string | null;
   nextStepOn: string | null;
-  isUnplanned: boolean;
   copiedFromOldCrm: boolean;
+  count: VisitCountFacts;
 };
 
 export type VisitsReportRow = {
@@ -148,6 +175,8 @@ export type VisitsReportRow = {
   visit: string;
   /** The visit's kind as stored, for the mark beside it; null when the visit names none. */
   kind: string | null;
+  /** Null when the visit counts; else why it is listed and in no figure. */
+  standing: VisitStanding | null;
   withWhom: string;
   products: string;
   comment: string;
@@ -232,9 +261,10 @@ export function shapeVisitsReportRow(source: VisitsReportSource): VisitsReportRo
     place: joinParts([polishAddressText(source.address), source.areaName], " · "),
     products: (source.products ?? []).filter((entry) => typeof entry === "string" && entry.trim()).join(", "),
     speciality: clean(source.speciality),
+    standing: visitStanding(source.count),
     // A visit copied from the old CRM carries that day's midnight as its instant, not a clock anybody read: no time.
     time: source.copiedFromOldCrm ? "" : cairoClock(source.capturedAt),
-    visit: joinParts([kind, source.isUnplanned ? "off plan" : null], " · "),
+    visit: joinParts([kind, source.count.isUnplanned ? "off plan" : null], " · "),
     weekday: weekdayOf(source.visitDate),
     withWhom: joinParts([source.repName, ...source.companions], ", "),
   };
@@ -269,25 +299,41 @@ function emptyCounts(): ListCounts {
   return { AM: 0, PM: 0, Pharmacy: 0 };
 }
 
-/** AM · PM · Pharmacy, counted apart. A row with no list is in none of the three. */
+/** AM · PM · Pharmacy, counted apart. A row with no list is in none of the three, and neither is a visit that does not count. */
 export function countByList(rows: readonly VisitsReportRow[]): ListCounts {
   const counts = emptyCounts();
-  for (const row of rows) if (row.list) counts[row.list] += 1;
+  for (const row of rows) if (row.list && !row.standing) counts[row.list] += 1;
   return counts;
 }
 
-export type ListFigure = { visits: number; customers: number };
+export type ListFigure = {
+  visits: number;
+  customers: number;
+  /** Rows of this list on the page, the ones that do not count included: what a press on the list would show. */
+  listed: number;
+};
 
 /** Each list's visits and the different customers behind them, apart. A customer seen twice is one customer. */
 export function listFigures(rows: readonly VisitsReportRow[]): Record<VisitsReportList, ListFigure> {
   const customers: Record<VisitsReportList, Set<string>> = { AM: new Set(), PM: new Set(), Pharmacy: new Set() };
   const counts = countByList(rows);
-  for (const row of rows) if (row.list) customers[row.list].add(row.customerKey);
-  return {
-    AM: { customers: customers.AM.size, visits: counts.AM },
-    PM: { customers: customers.PM.size, visits: counts.PM },
-    Pharmacy: { customers: customers.Pharmacy.size, visits: counts.Pharmacy },
-  };
+  for (const row of rows) if (row.list && !row.standing) customers[row.list].add(row.customerKey);
+  const figure = (list: VisitsReportList): ListFigure => ({
+    customers: customers[list].size,
+    listed: rows.filter((row) => row.list === list).length,
+    visits: counts[list],
+  });
+  return { AM: figure("AM"), PM: figure("PM"), Pharmacy: figure("Pharmacy") };
+}
+
+/** "Also listed, not counted: 3 waiting for approval · 2 rejected" — or null when every visit counts. */
+export function uncountedSentence(rows: readonly VisitsReportRow[]): string | null {
+  const words: Array<[VisitStanding, string]> = [["waiting", "waiting for approval"], ["rejected", "rejected"], ["history", "old-system history"]];
+  const parts = words.flatMap(([standing, text]) => {
+    const count = rows.filter((row) => row.standing === standing).length;
+    return count > 0 ? [`${count} ${text}`] : [];
+  });
+  return parts.length > 0 ? `Also listed, not counted: ${parts.join(" · ")}` : null;
 }
 
 export type VisitsReportDay = { date: string; weekday: string; counts: ListCounts; rows: VisitsReportRow[] };
@@ -325,7 +371,7 @@ export function brickOptions(rows: readonly VisitsReportRow[]): BrickOption[] {
   const byKey = new Map<string, BrickOption>();
   for (const row of rows) {
     const option = byKey.get(row.brickKey) ?? { counts: emptyCounts(), key: row.brickKey, label: row.brick };
-    if (row.list) option.counts[row.list] += 1;
+    if (row.list && !row.standing) option.counts[row.list] += 1;
     byKey.set(row.brickKey, option);
   }
   const visits = (option: BrickOption) => option.counts.AM + option.counts.PM + option.counts.Pharmacy;
@@ -347,6 +393,7 @@ export const VISITS_REPORT_COLUMNS: ExportColumn[] = [
   { key: "brick", label: "Brick", width: 18 },
   { key: "place", label: "Place", width: 34 },
   { key: "visit", label: "Visit", width: 16 },
+  { key: "standing", label: "Not counted", width: 20 },
   { key: "withWhom", label: "With", width: 24 },
   { key: "products", label: "Products", width: 28 },
   { key: "comment", label: "Comment", width: 40 },
@@ -367,6 +414,7 @@ export function visitsReportExportRows(rows: readonly VisitsReportRow[]): Export
     place: row.place,
     products: row.products,
     speciality: row.speciality,
+    standing: row.standing ? VISIT_STANDING_LABELS[row.standing] : "",
     time: row.time,
     visit: row.visit,
     weekday: row.weekday,

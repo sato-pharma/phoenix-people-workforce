@@ -19,6 +19,7 @@ import {
   countsSentence,
   resolveVisitsReportQuery,
   shortDate,
+  uncountedSentence,
   VISITS_REPORT_COLUMNS,
   visitsReportExportRows,
   visitsReportFileName,
@@ -65,6 +66,7 @@ export async function GET(request: Request) {
         `${shortDate(report.query.fromIso)} to ${shortDate(report.query.toIso)} · ${filters}`,
         // Three figures apart, never one total (the AM · PM · Pharmacies golden rule).
         countsSentence(report.counts),
+        uncountedSentence(report.rows),
       ]
         .filter(Boolean)
         .join("   |   "),
@@ -75,7 +77,7 @@ export async function GET(request: Request) {
       actorLoginId: access.loginId ?? null,
       entityId: report.person.hrId,
       entityType: "visits_list_export",
-      summary: `Exported ${report.rows.length} visits of ${report.person.name}, ${report.query.fromIso} to ${report.query.toIso} (${filters})`,
+      summary: `Exported the visits of ${report.person.name}, ${report.query.fromIso} to ${report.query.toIso} (${filters}): ${countsSentence(report.counts)}`,
     });
 
     const fileName = visitsReportFileName(report.person.name, report.query, report.brickLabel);

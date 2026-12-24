@@ -26,6 +26,7 @@ export function VisitsReportFilters({
   basePath,
   bricks,
   exportHref,
+  foldLabel,
   initial,
   maxDays,
   people,
@@ -36,6 +37,8 @@ export function VisitsReportFilters({
   bricks: VisitsReportFilterBrick[];
   /** The Excel link for the report on screen, or null when nothing is shown yet. */
   exportHref: string | null;
+  /** The folded button's words on a phone: they name everything behind it. */
+  foldLabel: string;
   initial: { person: string; from: string; to: string; brick: string; list: string };
   maxDays: number;
   /** Whom the box offers. Empty when there is nobody left to choose: a rep on his own visits, a team that is all one-tap names. */
@@ -92,7 +95,7 @@ export function VisitsReportFilters({
         onClick={() => setOpen((value) => !value)}
         type="button"
       >
-        Other dates, a brick or Excel
+        {foldLabel}
         <ChevronDown aria-hidden className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
       </button>
       <div className={cn("grid-cols-2 gap-x-3 gap-y-4 sm:grid sm:gap-x-4 lg:grid-cols-12", open ? "grid" : "hidden")}>

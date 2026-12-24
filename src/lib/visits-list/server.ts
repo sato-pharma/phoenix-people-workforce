@@ -24,6 +24,8 @@ import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
 import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { canOpenSubject, type FieldActivityAccess } from "@/lib/field-activity/access";
 import { canonicalHrIdKey, hrIdLookupKeys } from "@/lib/hr-id";
+import { loadUncountedFarVisitHolds } from "@/lib/phoenix-crm/server/far-visit-safeguards";
+import { isUnplannedKind, isUnplannedVisitStatus, type UnplannedVisitStatus } from "@/lib/phoenix-crm/unplanned-rules";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { leaversInScope, visitsReportPeople, type VisitsReportPerson } from "@/lib/visits-list/people";
@@ -66,7 +68,7 @@ export type VisitsReport = {
 const VISIT_COLUMNS =
   "id, visit_date, captured_at, list_type, kind, rep_hr_id, manager_hr_id, senior_hr_id, product_manager_hr_id, " +
   "customer_id, place_id, pharmacy_name, products, comment, detail_comment, objection, objection_note, next_step, " +
-  "next_step_on, is_unplanned, imported_from_ireports360_at";
+  "next_step_on, is_unplanned, unplanned_kind, imported_from_ireports360_at, ireports360_kpi_counted";
 
 type VisitRow = {
   id: string;
@@ -89,7 +91,9 @@ type VisitRow = {
   next_step: string | null;
   next_step_on: string | null;
   is_unplanned: boolean | null;
+  unplanned_kind: string | null;
   imported_from_ireports360_at: string | null;
+  ireports360_kpi_counted: boolean | null;
 };
 
 type CustomerRow = { id: string; name: string | null; speciality: string | null; grade: string | null; pharmacy_pin_brick_name: string | null };
@@ -174,6 +178,18 @@ async function companionsOf(visitIds: string[]): Promise<Map<string, CompanionRo
   return out;
 }
 
+/** Where each off-plan visit's approval stands. A failed read throws: a visit nobody approved must never be counted. */
+async function unplannedStatuses(visitIds: string[]): Promise<Map<string, UnplannedVisitStatus>> {
+  const supabase = getSupabaseAdmin();
+  const out = new Map<string, UnplannedVisitStatus>();
+  for (const part of chunks(visitIds)) {
+    const { data, error } = await supabase.from("phoenix_crm_unplanned_visits").select("visit_id, status").in("visit_id", part);
+    if (error) throw error;
+    for (const row of data ?? []) if (isUnplannedVisitStatus(row.status)) out.set(String(row.visit_id), row.status);
+  }
+  return out;
+}
+
 /**
  * The report for one person. The caller has already resolved the viewer's Field Activity access; this
  * looks the person up in the picker's own list again, so no route can hand it a person outside the
@@ -193,10 +209,12 @@ export async function loadVisitsReport(access: FieldActivityAccess, query: Visit
   for (const row of await visitsWithCompanion(person.hrId, query, new Set(byId.keys()))) byId.set(row.id, row);
   const visits = [...byId.values()];
 
-  const [customers, places, companions] = await Promise.all([
+  const [customers, places, companions, approvals, farHolds] = await Promise.all([
     byIds<CustomerRow>("phoenix_crm_customers", "id, name, speciality, grade, pharmacy_pin_brick_name", visits.map((v) => v.customer_id).filter((id): id is string => Boolean(id))),
     byIds<PlaceRow>("phoenix_crm_places", "id, brick_name, area_name, address, label", visits.map((v) => v.place_id).filter((id): id is string => Boolean(id))),
     companionsOf(visits.map((v) => v.id)),
+    unplannedStatuses(visits.filter((v) => v.is_unplanned).map((v) => v.id)),
+    loadUncountedFarVisitHolds({ from: query.fromIso, to: query.toIso }),
   ]);
 
   const peopleIds = new Set<string>();
@@ -230,6 +248,8 @@ export async function loadVisitsReport(access: FieldActivityAccess, query: Visit
     add(visit.senior_hr_id);
     add(visit.product_manager_hr_id);
 
+    const isUnplanned = Boolean(visit.is_unplanned);
+    const unplannedKind = isUnplanned ? (isUnplannedKind(visit.unplanned_kind) ? visit.unplanned_kind : "out_of_plan") : null;
     const source: VisitsReportSource = {
       address: place?.address ?? place?.label ?? null,
       areaName: place?.area_name ?? null,
@@ -238,12 +258,19 @@ export async function loadVisitsReport(access: FieldActivityAccess, query: Visit
       comment: visit.comment,
       companions: others,
       copiedFromOldCrm: Boolean(visit.imported_from_ireports360_at),
+      count: {
+        copiedFromOldSystem: Boolean(visit.imported_from_ireports360_at),
+        farHoldStatus: farHolds.get(visit.id) ?? null,
+        isUnplanned,
+        oldSystemKpiCounted: visit.ireports360_kpi_counted === true,
+        unplannedKind,
+        unplannedStatus: approvals.get(visit.id) ?? null,
+      },
       customerId: visit.customer_id,
       customerName: customer?.name ?? null,
       detailComment: visit.detail_comment,
       grade: customer?.grade ?? null,
       id: visit.id,
-      isUnplanned: Boolean(visit.is_unplanned),
       kind: visit.kind,
       listType: visit.list_type,
       nextStep: visit.next_step,
