@@ -272,7 +272,7 @@ function SheetEditor({
         </div>
         <label className="flex items-center gap-1.5 text-phx-xs font-bold text-white/80">
           Header row
-          <select className="h-7 rounded-[6px] border border-white/20 bg-[#020617] px-1.5 text-xs text-white" onChange={(e) => onHeaderRow(e.target.value)} value={sheet.headerRowNumber}>
+          <select className="h-9 w-16 rounded-[6px] border border-white/20 bg-[#020617] px-2 text-xs text-white sm:h-7" onChange={(e) => onHeaderRow(e.target.value)} value={sheet.headerRowNumber}>
             <option value={1}>1</option>
             <option value={2}>2</option>
           </select>
