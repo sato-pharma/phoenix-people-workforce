@@ -288,7 +288,7 @@ function aTestItemIsNamedAfterItsTestLogin(): void {
 
 /**
  * A camera visit the rep already saved in the app that day is a second copy (owner, 23 Nov 2026: "Remove + warn next
- * time" — CN-0011 saved Dr Sabah Lotfy Areiba's visit at 18:27 and his camera photo of 18:18 then waited, and
+ * time" — CN-0011 saved Dr Samah Lotfy Areeda's visit at 18:27 and his camera photo of 18:18 then waited, and
  * Record answered "already saved" only after the click). The page says so where Record would be, on the same key
  * the visit insert refuses on, and Record refuses before the seal validates anything.
  */

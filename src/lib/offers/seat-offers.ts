@@ -23,8 +23,8 @@ export { formatSeatOfferOut, offerSeatKeyForVacancy, type SeatOfferOut } from "@
  * ── A SENT letter past its "valid until" day is over too ──
  * Nobody answered it in time, so the chair is free again — but the row still says "sent", because
  * nothing moves a letter on when its deadline passes. Measured on production 2026-10-26: two
- * duplicate letters to Bassant Samir Mousa, valid until 21 October, kept the Giza chair under
- * Dr. Ali Mohamed reading "Offer out … starts 25 October 2026" after her candidate record had been
+ * duplicate letters to Basma Adel Mousa, valid until 21 October, kept the Giza chair under
+ * Dr. Adly Mohamed reading "Offer out … starts 25 October 2026" after her candidate record had been
  * rejected. So a sent letter is drawn only through its valid-until day (Cairo). An ACCEPTED letter
  * is always drawn — the candidate said yes, and only the hire closes it. The accept link opens for
  * OFFER_ACCEPT_GRACE_DAYS after that day; a late acceptance turns the letter accepted and it comes

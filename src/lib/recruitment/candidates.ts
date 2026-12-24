@@ -266,7 +266,7 @@ async function loadMatchKeys(): Promise<MatchableCandidate[]> {
  * Candidates already carrying this canonical phone key, by name — ADVISORY ONLY.
  *
  * Callers pass a key from `normalizePhone`, which is the same function `candidatePayload` and
- * `updateCandidate` write into `phone_norm`, so 01017210988, +201017210988 and 201017210988 all ask
+ * `updateCandidate` write into `phone_norm`, so 01000000001, +201000000001 and 201000000001 all ask
  * the same question here. Verified on production 2026-09-27: of 1,220 candidates holding a phone,
  * zero have a `phone_norm` that disagrees with the normalizer, so exact equality on the column IS
  * the format-proof comparison — no LIKE, no tail match, and no second normalizer written in SQL.

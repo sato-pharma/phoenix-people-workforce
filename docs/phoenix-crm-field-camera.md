@@ -153,7 +153,7 @@ test login had sent (20–21 Nov) were deleted with their photos, on his word ("
 and plans it made stay); their rows are kept in `phoenix_crm_backup_20261123.aya_test_camera_items`.
 
 **A second copy of a visit already saved says so before the click** (owner, 23 Nov 2026: "Remove + warn next time").
-CN-0011 saved Dr Sabah Lotfy Areiba's visit in the app at 18:27 on 22 Nov; his camera photo of 18:18 then waited,
+CN-0011 saved Dr Samah Lotfy Areeda's visit in the app at 18:27 on 22 Nov; his camera photo of 18:18 then waited,
 and Record answered "This customer's visit for today is already saved" only after it was pressed. The page now reads the
 saved visits on the visit insert's own `already_visited` key (seat, customer, visit day, test world — `cameraVisitDayKey`)
 and, where one exists, prints "Already saved in the app at <time>" in place of Record; Record itself refuses the same way

@@ -332,15 +332,15 @@ export function runRecruitmentScreeningOrderTests() {
   // mother and daughter, two colleagues, one handset. So the key clusters and reports; it does not
   // decide. This is the assertion that must fail if anybody ever makes it merge.
   const twins = [
-    row("Amr Mohamed Rozza", { createdAt: "2026-09-01T00:00:00Z", duplicateKey: "201004316664", family: "medical_rep" }),
+    row("Amr Mohamed Rezk", { createdAt: "2026-09-01T00:00:00Z", duplicateKey: "201000000000", family: "medical_rep" }),
     row("stranger", { createdAt: "2026-08-20T00:00:00Z", family: "medical_rep" }),
-    row("Amr rozza", { createdAt: "2026-07-01T00:00:00Z", duplicateKey: "201004316664", family: "medical_rep" }),
+    row("Amr rozza", { createdAt: "2026-07-01T00:00:00Z", duplicateKey: "201000000000", family: "medical_rep" }),
   ];
   const clustered = orderForScreening(twins, describe);
   assert.equal(clustered.length, 3, "clustering must never DROP a row — it is not a merge");
   assert.deepEqual(
     clustered.map((r) => r.name),
-    ["Amr Mohamed Rozza", "Amr rozza", "stranger"],
+    ["Amr Mohamed Rezk", "Amr rozza", "stranger"],
     "the twin is lifted to sit behind its best-ranked copy, and everybody else keeps their order",
   );
 
@@ -370,8 +370,8 @@ export function runRecruitmentScreeningOrderTests() {
   const sets = duplicateSets(twins, describe);
   assert.equal(sets.size, 1, "one duplicate set");
   assert.deepEqual(
-    sets.get("201004316664")?.map((r) => r.name),
-    ["Amr Mohamed Rozza", "Amr rozza"],
+    sets.get("201000000000")?.map((r) => r.name),
+    ["Amr Mohamed Rezk", "Amr rozza"],
     "both names come back, because telling one person from two is the reader's job, not ours",
   );
 

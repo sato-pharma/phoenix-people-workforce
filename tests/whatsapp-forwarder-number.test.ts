@@ -9,8 +9,8 @@ import { isForwarderNumber } from "@/lib/recruitment/inbound/whatsapp-rejection-
  * A number is a FORWARDER's only when its CVs became a DIFFERENT person — never because one applicant
  * sent two files and got two records before anyone merged them.
  *
- * THE BUG THIS PINS. Production, 19 Dec 2026: "Ask again on WhatsApp" refused Kamel Selim (an Arabic
- * and an English CV) and Armia Tharwat (a CV and a cover letter) with "The only number on file sent
+ * THE BUG THIS PINS. Production, 19 Dec 2026: "Ask again on WhatsApp" refused Kamal Shaker (an Arabic
+ * and an English CV) and Andrew Magdy (a CV and a cover letter) with "The only number on file sent
  * CVs for several people", because the check called a number a forwarder's the moment its CVs had
  * become ANY other record. 15 more numbers on production had that shape. On every one of them all the
  * records carry the sender's own number; on the two real forwarders' numbers none does. The numbers

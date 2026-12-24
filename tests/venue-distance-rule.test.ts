@@ -96,11 +96,11 @@ function runArithmeticTests() {
 
   // ── The message names the shop and the distance, and accuses nobody ──────────
   const message = venueTooFarMessage({
-    customerName: "محمد سعيد الجندي",
+    customerName: "محمد سعيد الحصري",
     distanceMeters: 61_400,
     pharmacyName: "أسعد الجديدة",
   });
-  assert.ok(message.includes("أسعد الجديدة") && message.includes("محمد سعيد الجندي"), "names both sides");
+  assert.ok(message.includes("أسعد الجديدة") && message.includes("محمد سعيد الحصري"), "names both sides");
   assert.ok(message.includes("61 km"), `expected a rounded distance, got: ${message}`);
   for (const forbidden of ["fraud", "violation", "suspicious", "recorded", "flagged", "checked against"]) {
     assert.ok(

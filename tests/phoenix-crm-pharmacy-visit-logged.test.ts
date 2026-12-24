@@ -63,7 +63,7 @@ export function runPhoenixCrmPharmacyVisitLoggedTests(): void {
     // Spellings reps typed on 2026-10-03, against the list's own names.
     assert.equal(pharmacyNameKey("ص.الفيومي"), pharmacyNameKey("صيدلية الفيومي"), "the reps' 'ص.' is the word pharmacy");
     assert.equal(pharmacyNameKey("صيدليه الفيومى"), pharmacyNameKey("صيدلية الفيومي"), "ة/ه and ى/ي are one letter to him");
-    assert.equal(pharmacyNameKey("محمد العطار"), pharmacyNameKey("صيدلية محمد العطار"), "a name typed without 'pharmacy' is the same pharmacy");
+    assert.equal(pharmacyNameKey("محمد العمار"), pharmacyNameKey("صيدلية محمد العمار"), "a name typed without 'pharmacy' is the same pharmacy");
     assert.equal(pharmacyNameKey("صيدلية أحمد"), pharmacyNameKey("صيدلية احمد"), "the alef forms fold");
     assert.equal(pharmacyNameKey("صيدلية ٢"), pharmacyNameKey("صيدلية 2"), "Arabic-Indic digits read as digits — the shared normalizer would drop them");
     assert.equal(pharmacyNameKey("El Ezaby — Nasr City"), pharmacyNameKey("el ezaby nasr city"), "case and punctuation never split one pharmacy");
@@ -80,7 +80,7 @@ export function runPhoenixCrmPharmacyVisitLoggedTests(): void {
   // ── 2. The pharmacy a doctor's visit names ────────────────────────────────────────────────────
   {
     const list: ListedPharmacy[] = [
-      { customerId: "p-attar", name: "صيدلية محمد العطار", status: "pending" },
+      { customerId: "p-attar", name: "صيدلية محمد العمار", status: "pending" },
       { customerId: "p-fayoumi", name: "صيدلية الفيومي", status: "active" },
       { customerId: "p-nour", name: "صيدلية النور", status: "dropped" },
       { customerId: "p-shefa-1", name: "صيدلية الشفاء الكبرى", status: "pending" },
@@ -88,9 +88,9 @@ export function runPhoenixCrmPharmacyVisitLoggedTests(): void {
       { customerId: "p-makka-b", name: "صيدلية مكة", status: "pending" },
       { customerId: "p-makka-a", name: "صيدليه مكه", status: "active" },
     ];
-    assert.deepEqual(linkNamedPharmacy("محمد العطار", list), { kind: "existing", customerId: "p-attar" }, "a pending pharmacy is his to visit — it needs no validation");
+    assert.deepEqual(linkNamedPharmacy("محمد العمار", list), { kind: "existing", customerId: "p-attar" }, "a pending pharmacy is his to visit — it needs no validation");
     assert.deepEqual(linkNamedPharmacy("ص.الفيومي", list), { kind: "existing", customerId: "p-fayoumi" });
-    assert.deepEqual(linkNamedPharmacy("العطار", list), { kind: "existing", customerId: "p-attar" }, "a shorter name found inside exactly one pharmacy is that pharmacy");
+    assert.deepEqual(linkNamedPharmacy("العمار", list), { kind: "existing", customerId: "p-attar" }, "a shorter name found inside exactly one pharmacy is that pharmacy");
     assert.deepEqual(linkNamedPharmacy("الشفاء", list), { kind: "none" }, "found inside TWO pharmacies: guessing would credit the wrong one");
     assert.deepEqual(linkNamedPharmacy("صيدلية النور", list), { kind: "none" }, "a pharmacy the SFE archived is never brought back by typing its name");
     assert.deepEqual(linkNamedPharmacy("مكة", list), { kind: "existing", customerId: "p-makka-a" }, "one pharmacy imported twice: the active row wins, every time");
@@ -205,7 +205,7 @@ export function runPhoenixCrmPharmacyVisitLoggedTests(): void {
     const day = todayPharmacies([
       { customerId: "dr", name: "Dr Samia", listType: "PM", doneAt: "11:40", pharmacyName: "ص.الفيومي" },
       { customerId: "ph", name: "صيدلية الفيومي", listType: "Pharmacy", doneAt: "11:40", pharmacyName: "صيدلية الفيومي" },
-      { customerId: "dr2", name: "Dr Hany", listType: "AM", doneAt: "12:10", pharmacyName: "محمد العطار" },
+      { customerId: "dr2", name: "Dr Hany", listType: "AM", doneAt: "12:10", pharmacyName: "محمد العمار" },
     ]);
     assert.equal(day.length, 2, "the doctor's 'ص.الفيومي' and the pharmacy's own visit are ONE pharmacy");
     const fayoumi = day.find((entry) => pharmacyNameKey(entry.name) === pharmacyNameKey("الفيومي"));
@@ -222,22 +222,22 @@ export function runPhoenixCrmPharmacyVisitLoggedTests(): void {
   {
     // The three boxes measured on production that day — Mohamed Salem (Pedia), all with the Arabic comma.
     assert.deepEqual(splitNamedPharmacies("صيدليه التهامي، صيدليه الرحمه"), ["صيدليه التهامي", "صيدليه الرحمه"]);
-    assert.deepEqual(splitNamedPharmacies("صيدليه الوكيل ،صيدليه الكوانيني"), ["صيدليه الوكيل", "صيدليه الكوانيني"]);
-    assert.deepEqual(splitNamedPharmacies("كوانيني ،الوكيل"), ["كوانيني", "الوكيل"]);
+    assert.deepEqual(splitNamedPharmacies("صيدليه الجليل ،صيدليه الكوانيني"), ["صيدليه الجليل", "صيدليه الكوانيني"]);
+    assert.deepEqual(splitNamedPharmacies("كوانيني ،الجليل"), ["كوانيني", "الجليل"]);
     assert.deepEqual(splitNamedPharmacies("صيدلية التهامي, صيدلية الرحمه; صيدلية يونس"), ["صيدلية التهامي", "صيدلية الرحمه", "صيدلية يونس"], "the Latin comma and semicolon too");
     assert.deepEqual(splitNamedPharmacies("صيدلية التهامي وصيدلية الرحمه"), ["صيدلية التهامي", "صيدلية الرحمه"], "'and' before the word pharmacy");
     assert.deepEqual(splitNamedPharmacies("ص.التهامي و ص.الرحمه"), ["ص.التهامي", "ص.الرحمه"]);
     // 🔴 One pharmacy stays ONE: the reps' "ص/" is the word pharmacy, "-" names a branch, and "و" inside a
     // name is a letter.
     assert.deepEqual(splitNamedPharmacies("ص/ناصر"), ["ص/ناصر"]);
-    assert.deepEqual(splitNamedPharmacies("صيدلية العطار - الفرع التاني"), ["صيدلية العطار - الفرع التاني"]);
-    assert.deepEqual(splitNamedPharmacies("الفرع التاني ص العطار"), ["الفرع التاني ص العطار"]);
+    assert.deepEqual(splitNamedPharmacies("صيدلية العمار - الفرع التاني"), ["صيدلية العمار - الفرع التاني"]);
+    assert.deepEqual(splitNamedPharmacies("الفرع التاني ص العمار"), ["الفرع التاني ص العمار"]);
     assert.deepEqual(splitNamedPharmacies("صيدلية محمد وصفي"), ["صيدلية محمد وصفي"]);
     // "و" splits only between TWO mentions of the word pharmacy, and "+" and "&" are part of a name.
     assert.deepEqual(splitNamedPharmacies("مخزن وصيدلية الشفاء"), ["مخزن وصيدلية الشفاء"], "never a pharmacy called 'مخزن' added to his list");
     assert.deepEqual(splitNamedPharmacies("مخلص للدواء وصيدلية الشفاء"), ["مخلص للدواء وصيدلية الشفاء"], "a word ending in ص is not the reps' 'ص'");
     assert.deepEqual(splitNamedPharmacies("صيدلية A & B"), ["صيدلية A & B"], "'&' is part of one pharmacy's name");
-    assert.deepEqual(splitNamedPharmacies("صيدلية العطار + الشفاء"), ["صيدلية العطار + الشفاء"], "'+' is part of one pharmacy's name");
+    assert.deepEqual(splitNamedPharmacies("صيدلية العمار + الشفاء"), ["صيدلية العمار + الشفاء"], "'+' is part of one pharmacy's name");
     assert.deepEqual(splitNamedPharmacies("صيدليه التهامي، ص.التهامي"), ["صيدليه التهامي"], "a second spelling of one pharmacy is that pharmacy");
     assert.deepEqual(splitNamedPharmacies("صيدلية التهامي، صيدلية"), ["صيدلية التهامي"], "a part that is only the word pharmacy names none");
     assert.deepEqual(splitNamedPharmacies(" ، ،"), []);
@@ -253,18 +253,18 @@ export function runPhoenixCrmPharmacyVisitLoggedTests(): void {
     const d11: ListedPharmacy[] = [
       { customerId: "tohamy", name: "صيدلية التهامي", status: "pending" },
       { customerId: "kawanini", name: "صيدلية الكوانيني", status: "pending" },
-      { customerId: "wakil", name: "صيدلية الوكيل", status: "pending" },
-      { customerId: "alaa-wakil", name: "صيدلية علاء الوكيل", status: "pending" },
+      { customerId: "wakil", name: "صيدلية الجليل", status: "pending" },
+      { customerId: "alaa-wakil", name: "صيدلية علاء الجليل", status: "pending" },
       { customerId: "nour", name: "صيدلية النور", status: "dropped" },
     ];
-    assert.deepEqual(linkNamedPharmacy("صيدليه الوكيل ،صيدليه الكوانيني", d11), { kind: "none" }, "the whole box half-matches two pharmacies — which is why 20:19 filed nothing");
-    assert.deepEqual(linkNamedPharmacies("صيدليه الوكيل ،صيدليه الكوانيني", d11), [
-      { name: "صيدليه الوكيل", link: { kind: "existing", customerId: "wakil" } },
+    assert.deepEqual(linkNamedPharmacy("صيدليه الجليل ،صيدليه الكوانيني", d11), { kind: "none" }, "the whole box half-matches two pharmacies — which is why 20:19 filed nothing");
+    assert.deepEqual(linkNamedPharmacies("صيدليه الجليل ،صيدليه الكوانيني", d11), [
+      { name: "صيدليه الجليل", link: { kind: "existing", customerId: "wakil" } },
       { name: "صيدليه الكوانيني", link: { kind: "existing", customerId: "kawanini" } },
     ]);
-    assert.deepEqual(linkNamedPharmacies("كوانيني ،الوكيل", d11), [
+    assert.deepEqual(linkNamedPharmacies("كوانيني ،الجليل", d11), [
       { name: "كوانيني", link: { kind: "existing", customerId: "kawanini" } },
-      { name: "الوكيل", link: { kind: "existing", customerId: "wakil" } },
+      { name: "الجليل", link: { kind: "existing", customerId: "wakil" } },
     ]);
     assert.deepEqual(linkNamedPharmacies("صيدليه التهامي، صيدليه الرحمه", d11), [
       { name: "صيدليه التهامي", link: { kind: "existing", customerId: "tohamy" } },
@@ -297,12 +297,12 @@ export function runPhoenixCrmPharmacyVisitLoggedTests(): void {
 
     // The day counts two pharmacies, not a third called by both names.
     const day = todayPharmacies([
-      { customerId: "dr", name: "دعاء عادل فوده", listType: "PM", doneAt: "19:29", pharmacyName: "صيدليه التهامي، صيدليه الرحمه" },
+      { customerId: "dr", name: "دعاء عادل جوده", listType: "PM", doneAt: "19:29", pharmacyName: "صيدليه التهامي، صيدليه الرحمه" },
       { customerId: "ph1", name: "صيدلية التهامي", listType: "Pharmacy", doneAt: "19:29", pharmacyName: "صيدليه التهامي" },
       { customerId: "ph2", name: "صيدلية الرحمه", listType: "Pharmacy", doneAt: "19:29", pharmacyName: "صيدليه الرحمه" },
     ]);
     assert.equal(day.length, 2, "التهامي and الرحمه — two pharmacies, never three");
-    assert.deepEqual(day.map((entry) => entry.fromCustomers), [["دعاء عادل فوده"], ["دعاء عادل فوده"]], "each is named on the doctor's visit");
+    assert.deepEqual(day.map((entry) => entry.fromCustomers), [["دعاء عادل جوده"], ["دعاء عادل جوده"]], "each is named on the doctor's visit");
 
     // The caller sends one entry per name, and nothing else.
     const save = code("src/lib/phoenix-crm/server/visits.ts");

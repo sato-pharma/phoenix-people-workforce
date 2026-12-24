@@ -1348,7 +1348,7 @@ doctors.
 
 **Both incidents were the right shop and the wrong number.**
 
-- **AI-0014, 2026-09-29** — typed Ibn Sina `443359` (احمد عبدالشافى, Haram/Faisal, Giza) and
+- **AI-0014, 2026-09-29** — typed Ibn Sina `443359` (احمد عبدالوافى, Haram/Faisal, Giza) and
   meant `442359` (اسعد جديدة, ناحية نشوة, الزقازيق). **One digit.** Her clinic and her pharmacy
   were **18 m** apart, both in Sharqia.
 - **B-94, 2026-09-23** — typed POS `1510270`, a real pharmacy in شربين، الدقهلية, while
@@ -3620,7 +3620,7 @@ missing pin falls back to it. The line, the nearer-reading rule and everything e
 **What it does not change.** The night check that measures each visit against the place's photograph
 (owner, 2026-10-13) still measures against the photograph only, so a visit at the pin on one of these
 places is still filed on the integrity board, weakly, for him to settle; the door and the night check
-answer different questions. The other doctor's place above was Dr Tharwat Milad's: its photograph was
+answer different questions. The other doctor's place above was Dr Raouf Halim's: its photograph was
 the phone's first network reading, 10 km from the door
 (`docs/phoenix-crm-integrity-settlement.md` §16).
 
@@ -6219,7 +6219,7 @@ intended.
 because the bell, Telegram and the phone show the same string and have the same problem. And it is
 applied **before** HTML-escaping, although `bidiIsolate` is documented for after it: FSI and PDI pass
 through `escapeEmailHtml` untouched, and this value is not HTML. Rendered against the real Delta (1)
-chain, the body reads `… on Phoenix CRM: ⁨احمد زهران⁩, Qalubeya · Pedia, at 10:12 AM …` — exactly one
+chain, the body reads `… on Phoenix CRM: ⁨احمد بدران⁩, Qalubeya · Pedia, at 10:12 AM …` — exactly one
 isolate opens and one closes. Stripping the two marks leaves the sentence that shipped before them, which
 is what the test asserts: the **wording** did not change, only the direction handling.
 
@@ -7390,11 +7390,11 @@ could never have seen it. Every one of the eight is a pure orthography pair — 
 pharmacy, typed by two keyboards:
 
 ```
-أحمد محمد الصباغ / احمد محمد الصباغ            hamza carrier
+أحمد محمد الطباخ / احمد محمد الطباخ            hamza carrier
 مستشفي مصطفى محمود / مستشفي مصطفي محمود        final ى
-محمد الشكلى / محمد الشكلي                       final ى
-أيسر بسالى / ايسر بسالي                         both
-احمد شلبى / احمد شلبي                           final ى
+محمد الشملى / محمد الشملي                       final ى
+أكمل بهادى / اكمل بهادي                         both
+احمد زغبى / احمد زغبي                           final ى
 أسلام نعيم / اسلام نعيم                         hamza carrier
 صيدلية الحرية الجديدة / صيدلية الحرية الجديده    final ة
 بيشوى نبيل / بيشوي نبيل                         final ى
@@ -7411,10 +7411,10 @@ removing a duplicate is the district-manager-then-SFE two-step the owner owns �
 already on the list stay exactly as they are. (A unique index could not have been created over them
 anyway.)
 
-**Exercised on production in the test world, then removed:** `أحمد محمد الصباغ` loaded; the hamza
-variant and the honorific form (`د/أحمد محمد الصباغ`) were both **skipped · already_on_the_list**; the
+**Exercised on production in the test world, then removed:** `أحمد محمد الطباخ` loaded; the hamza
+variant and the honorific form (`د/أحمد محمد الطباخ`) were both **skipped · already_on_the_list**; the
 same name on the **AM** list loaded, because a different list is a different list; and `محمد أحمد
-الصباغ` — the names reordered — loaded, so the fold has not become a blunt instrument that folds a
+الطباخ` — the names reordered — loaded, so the fold has not become a blunt instrument that folds a
 stranger onto a customer. Afterwards: `0 customers and 0 events left behind, 9,137 real customers
 untouched`.
 

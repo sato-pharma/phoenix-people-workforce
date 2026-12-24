@@ -1,6 +1,6 @@
 // What "the same name" means when somebody types into a dropdown.
 //
-// The doctor أشرف إسحاق is stored with three spaces between his names, so typing them with one found
+// The doctor أشرف إدهام is stored with three spaces between his names, so typing them with one found
 // nobody and the box offered to add him as "not on the list"; typing اشرف missed أشرف the same way
 // (production, 2026-12-15). The browser hides both causes: it paints a run of spaces as one.
 //

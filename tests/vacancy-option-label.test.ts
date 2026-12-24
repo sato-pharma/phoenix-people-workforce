@@ -70,11 +70,11 @@ export async function runVacancyOptionLabelTests() {
   assert.equal(
     formatVacancyOptionLabel({
       areaName: null,
-      managerName: "Sara Samir Jacoub Yohana",
+      managerName: "Sawsan Samir Jacoub Yohana",
       positionTitle: "Medical Representative",
       regionName: "Alex-BHR",
     }),
-    "Alex-BHR - Medical Representative - Manager: Sara Samir Jacoub Yohana",
+    "Alex-BHR - Medical Representative - Manager: Sawsan Samir Jacoub Yohana",
     "with no area the region carries the placement rather than printing an empty segment",
   );
 

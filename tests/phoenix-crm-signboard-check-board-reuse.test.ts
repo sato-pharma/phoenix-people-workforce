@@ -18,7 +18,7 @@ import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgres
  * readings").
  *
  * On 20 Dec 2026 one rep photographed five doctors at the El Kot Medical Group in Al-Balyana between
- * 13:04 and 13:10 Cairo. The 13:06 and 13:07 photos had already read Dr عصام القاضي on the building's
+ * 13:04 and 13:10 Cairo. The 13:06 and 13:07 photos had already read Dr عصام الراضي on the building's
  * front, yet his own photo at 13:09 was read whole, ran out of room, and waited until 13:49. What would
  * break silently, each pinned below:
  * - a reading of the same board that names him NOT confirming him (the whole point);
@@ -62,17 +62,17 @@ function north(meters: number): { lat: number; lon: number } {
 
 // The front of El Kot as the 13:06 and 13:07 photos read it (production, 20 Dec 2026).
 const BOARD_1306 = sign(
-  "الأستاذ الدكتور عصام القاضي / الأستاذ الدكتور عفت ابوعجينة / الأستاذ الدكتور أحمد رافت / الأستاذ الدكتور علي حلمي بكرى",
-  ["عصام القاضي", "عفت ابوعجينة", "أحمد رافت", "علي حلمي بكرى", "عبدالناصر حسين"],
+  "الأستاذ الدكتور عصام الراضي / الأستاذ الدكتور عفت ابوعجينة / الأستاذ الدكتور أحمد رافت / الأستاذ الدكتور علي حلمي شكرى",
+  ["عصام الراضي", "عفت ابوعجينة", "أحمد رافت", "علي حلمي شكرى", "عبدالناصر حسين"],
 );
-const PLATE_1307 = sign("الأستاذ الدكتور عصام القاضي استاذ واستشاري امراض القلب والقسطرة بمعهد القلب بالقاهرة", ["عصام القاضي"], "clear");
+const PLATE_1307 = sign("الأستاذ الدكتور عصام الراضي استاذ واستشاري امراض القلب والقسطرة بمعهد القلب بالقاهرة", ["عصام الراضي"], "clear");
 const ONLY_ANOTHER_MAN = sign("الدكتور هيثم عبدالله استاذ واستشاري امراض الصدر والحساسية", ["هيثم عبدالله"], "clear");
 
 function reading(placeId: string, at: { lat: number; lon: number }, signs: PhoenixCrmSign[], extra: Partial<StoredBoardReading> = {}, checkExtra: Partial<PhoenixCrmSignboardCheck> = {}): StoredBoardReading {
   return { check: check(signs, checkExtra), lat: at.lat, lon: at.lon, placeId, takenAt: "2026-12-20T11:06:55Z", ...extra };
 }
 
-function borrow(readings: StoredBoardReading[], customerName = "عصام القاضي مصطقي", listType: "PM" | "AM" = "PM") {
+function borrow(readings: StoredBoardReading[], customerName = "عصام الراضي مصطقي", listType: "PM" | "AM" = "PM") {
   return boardReadingThatNamesHim({ customerName, listType, photo: { ...EL_KOT, takenAt: NOW }, readings });
 }
 
@@ -105,7 +105,7 @@ function checkOnlyTheSameBoardLends() {
   assert.equal(borrow([reading("unknown-time", north(3), [BOARD_1306], { takenAt: "" })]), null, "nor is one whose photo has no time");
   assert.equal(borrow([reading("no-signs", north(3), [])]), null, "a reading with no signs lends nothing");
   assert.equal(
-    boardReadingThatNamesHim({ customerName: "عصام القاضي مصطقي", listType: "PM", photo: { lat: Number.NaN, lon: EL_KOT.lon, takenAt: NOW }, readings: [reading("x", north(1), [BOARD_1306])] }),
+    boardReadingThatNamesHim({ customerName: "عصام الراضي مصطقي", listType: "PM", photo: { lat: Number.NaN, lon: EL_KOT.lon, takenAt: NOW }, readings: [reading("x", north(1), [BOARD_1306])] }),
     null,
     "a photo with no position of its own stands in front of no board",
   );
@@ -135,7 +135,7 @@ function checkWhatNeverLends() {
     null,
     "a name on paper proves no doorway, on that photo or on his",
   );
-  assert.equal(borrow([reading("am", north(2), [BOARD_1306])], "عصام القاضي مصطقي", "AM"), null, "an AM photo is read for its place's own name, never a person's");
+  assert.equal(borrow([reading("am", north(2), [BOARD_1306])], "عصام الراضي مصطقي", "AM"), null, "an AM photo is read for its place's own name, never a person's");
   assert.equal(borrow([reading("one-word", north(2), [BOARD_1306])], "عصام"), null, "a one-word name is no evidence of anyone");
 }
 
@@ -210,14 +210,14 @@ async function checkOnlyARealPhotoInUseLends() {
       "a retired place, a test place, a seat's share, a place with no photo, an unread photo, last month's photo and his own place never lend",
     );
 
-    const night = await boardReadForStoredPlace("doctor", { customerName: "عصام القاضي مصطقي", listType: "PM" });
+    const night = await boardReadForStoredPlace("doctor", { customerName: "عصام الراضي مصطقي", listType: "PM" });
     assert.equal(night?.verdict, "match", "the night's pass and the held re-read confirm him from the board's stored reading");
     assert.equal(night?.readFrom?.placeId, "a30d3584", "from the one real photo in use, 4 m away — never his own reading");
 
-    assert.equal(await boardReadForStoredPlace("doctor", { customerName: "عصام القاضي مصطقي", listType: "AM" }), null, "never for an AM place");
-    assert.equal(await boardReadForStoredPlace("missing", { customerName: "عصام القاضي مصطقي", listType: "PM" }), null, "a place that is not there borrows nothing");
+    assert.equal(await boardReadForStoredPlace("doctor", { customerName: "عصام الراضي مصطقي", listType: "AM" }), null, "never for an AM place");
+    assert.equal(await boardReadForStoredPlace("missing", { customerName: "عصام الراضي مصطقي", listType: "PM" }), null, "a place that is not there borrows nothing");
 
-    const door = await boardReadAlreadyAtTheDoor({ customerName: "عصام القاضي مصطقي", listType: "PM", photo: null, readings: [reading("x", north(1), [BOARD_1306])] });
+    const door = await boardReadAlreadyAtTheDoor({ customerName: "عصام الراضي مصطقي", listType: "PM", photo: null, readings: [reading("x", north(1), [BOARD_1306])] });
     assert.equal(door, null, "at the door, a place fixed by its pin has no photo position to stand on");
   });
   assert.equal(seen.filter((entry) => entry.kind === "write").length, 0, "finding a board's reading writes nothing");
@@ -225,7 +225,7 @@ async function checkOnlyARealPhotoInUseLends() {
 
   const testDoctor = { tables: { phoenix_crm_places: [placeRow("doctor", EL_KOT, { is_test: true }), placeRow("a30d3584", north(4))] } };
   await withPostgrestStandIn(testDoctor, async () => {
-    assert.equal(await boardReadForStoredPlace("doctor", { customerName: "عصام القاضي مصطقي", listType: "PM" }), null, "a test place is never confirmed off a real one");
+    assert.equal(await boardReadForStoredPlace("doctor", { customerName: "عصام الراضي مصطقي", listType: "PM" }), null, "a test place is never confirmed off a real one");
   });
 }
 

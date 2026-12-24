@@ -7,7 +7,7 @@
  * based on this location we will extract the brick, area and all what we need." He then chose: build it as
  * HIS validation, and visits are measured from that point.
  *
- * Why it exists: a doctor with no signboard (Dr Bahaa Kamal, Pedia, Giza) can never be validated at the
+ * Why it exists: a doctor with no signboard (Dr Bahgat Karim, Pedia, Giza) can never be validated at the
  * door, so he had no `phoenix_crm_places` row and none of his visits was ever measured. The reps who call
  * on him have stood at the same door for months, in Phoenix and in the old CRM — their readings ARE the
  * evidence. This file decides, from those readings alone, whether they agree on one point.

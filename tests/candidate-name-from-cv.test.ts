@@ -144,13 +144,13 @@ export function runCandidateNameFromCvTests() {
   // every one written at "high" confidence before this existed.
   // ---------------------------------------------------------------------------
   assert.equal(
-    stripNameLabelSuffix("REHAB MOHAMEDDakahlia"),
-    "REHAB MOHAMED",
+    stripNameLabelSuffix("REEM MOHAMEDDakahlia"),
+    "REEM MOHAMED",
     "a governorate GLUED onto the name with no space must be stripped",
   );
   assert.equal(
-    stripNameLabelSuffix("MONA YOUSSEF SAYED Veterinarian"),
-    "MONA YOUSSEF SAYED",
+    stripNameLabelSuffix("MAHA YOUSSEF SAYED Veterinarian"),
+    "MAHA YOUSSEF SAYED",
     "a trailing profession must be stripped",
   );
   assert.equal(
@@ -159,8 +159,8 @@ export function runCandidateNameFromCvTests() {
     "a trailing marital status must be stripped",
   );
   assert.equal(
-    stripNameLabelSuffix("Abdelrhman Attia Medical Representative"),
-    "Abdelrhman Attia",
+    stripNameLabelSuffix("Abdelrhman Atwa Medical Representative"),
+    "Abdelrhman Atwa",
     "a trailing job title printed under the name must be stripped",
   );
 
@@ -190,11 +190,11 @@ export function runCandidateNameFromCvTests() {
   assert.equal(
     resolveCandidateFullNameFromCv({
       extractedConfidence: "high",
-      extractedName: "REHAB MOHAMEDDakahlia",
-      fileName: "REHAB MOHAMED.pdf",
+      extractedName: "REEM MOHAMEDDakahlia",
+      fileName: "REEM MOHAMED.pdf",
       senderFullName: "Rehab",
     }),
-    "REHAB MOHAMED",
+    "REEM MOHAMED",
   );
   assert.equal(
     resolveCandidateFullNameFromCv({

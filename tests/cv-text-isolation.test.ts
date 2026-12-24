@@ -86,7 +86,7 @@ async function sampleDocx(): Promise<Buffer> {
     "_rels/.rels",
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
   );
-  const paragraphs = ["Peter Nashaat", "District Manager", "peter.nashaat@example.org", "Alexandria"]
+  const paragraphs = ["Peter Nagy", "District Manager", "peter.nashaat@example.org", "Alexandria"]
     .map((text) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`)
     .join("");
   zip.file(
@@ -116,7 +116,7 @@ export async function runCvTextIsolationTests() {
   const docx = await sampleDocx();
   const docxType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   const docxInProcess = await extractRawTextInProcess(docx, docxType, "cv.docx");
-  assert.match(docxInProcess, /Peter Nashaat/);
+  assert.match(docxInProcess, /Peter Nagy/);
   assert.equal(await parseCvTextInWorker(docx, "docx"), docxInProcess, "a .docx reads to the IDENTICAL string in the thread");
   assert.equal(await extractRawTextFromFile(docx, docxType, "cv.docx"), docxInProcess);
   assert.ok(pdf.length > 0 && docx.length > 0, "the caller's buffers are untouched (copied, never transferred)");

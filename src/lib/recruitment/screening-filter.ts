@@ -13,7 +13,7 @@
 // THE ONE RULE WORTH KEEPING. Role, region and area all read `candidateScreeningFacts` — the SAME
 // resolution the card in the queue renders — never the raw columns. The pool learned this the hard
 // way: while its Role filter read `currentJobTitle` alone it disagreed with the screen, so Mahmoud
-// Refaat Selim sat there showing "District Sales Manager, Alexandria" in his role cell with his
+// Raafat Salem sat there showing "District Sales Manager, Alexandria" in his role cell with his
 // title column NULL, and the one filter built to find him could not. Filtering on a different fact
 // from the one displayed is not a narrower filter, it is a wrong one.
 

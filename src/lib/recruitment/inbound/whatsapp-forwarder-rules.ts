@@ -6,7 +6,7 @@
 // a forwarder's as soon as its CVs had become ANY other candidate record. One applicant who sends two
 // files — an Arabic and an English CV, a CV and a cover letter — gets two records until somebody
 // merges them, and both of them were then refused "Ask again" and the rejection message as if a
-// stranger owned their own phone. That night it refused Kamel Selim and Armia Tharwat, and 15 more
+// stranger owned their own phone. That night it refused Kamal Shaker and Andrew Magdy, and 15 more
 // numbers on production had the same shape.
 //
 // WHAT TELLS THE TWO APART, measured on production the same night. Every number whose CVs became two

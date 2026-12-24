@@ -107,7 +107,7 @@ const PRODUCTION_PAIRS: Array<{
   {
     // "Souhag Rd" is spelled differently from the governorate token that actually resolves it.
     captured: "HM3V+7VC, Al Moinshaa - Souhag Rd, El-Khouly, Sohag 1, Sohag Governorate 1674211, Egypt",
-    label: "the انجي جاد pharmacy carrying shared code 421516, Sohag",
+    label: "the اوجي جاد pharmacy carrying shared code 421516, Sohag",
     region: "سوهاج",
     verdict: "agrees",
   },

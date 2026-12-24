@@ -173,7 +173,7 @@ export function runRecruitmentManagerCvEngagementTests() {
   assert.deepEqual(report.totals, { managers: 3, received: 6, opened: 2, notOpened: 4, answered: 3 });
 
   // ── A CV held by TWO managers is ONE CV in the header tiles ──────────────────────────────────
-  // Production, 25 Oct 2026: Tarek Ali Sabry El-morsy — one row in ats_candidates — was sent to both
+  // Production, 25 Oct 2026: Karim Adel Sabry El-gohary — one row in ats_candidates — was sent to both
   // Dakahlia 1 managers, and the Pedia line's "CVs received" tile said 15 when there were 14 CVs. The
   // tiles count candidates; each manager's own card keeps counting what is in front of him.
   const shared = aggregateManagerCvEngagement({
@@ -187,7 +187,7 @@ export function runRecruitmentManagerCvEngagementTests() {
       meta({ managerHrId: "dm-22", name: "Shawky El Gawish", line: "Pedia" }),
     ]),
     candidateInfo: new Map([
-      ["tarek", { name: "Tarek Ali Sabry El-morsy", status: "shortlisted", arrivedAt: "2026-10-25" }],
+      ["tarek", { name: "Karim Adel Sabry El-gohary", status: "shortlisted", arrivedAt: "2026-10-25" }],
       ["salma", { name: "Salma", status: "new", arrivedAt: "2026-10-20" }],
     ]),
     // Only PD-0028 opened Tarek's CV.
@@ -217,7 +217,7 @@ export function runRecruitmentManagerCvEngagementTests() {
       meta({ managerHrId: "dm-21", name: "Hafez Shehata Merna Omayma" }),
       meta({ managerHrId: "dm-23", name: "Mona Fathy" }),
     ]),
-    candidateInfo: new Map([["tarek", { name: "Tarek Ali Sabry El-morsy", status: "new", arrivedAt: "2026-10-25" }]]),
+    candidateInfo: new Map([["tarek", { name: "Karim Adel Sabry El-gohary", status: "new", arrivedAt: "2026-10-25" }]]),
     openedKeys: new Set(),
     scoped: true,
     // dm-21 twice and in two spellings: a roster manager who also has CVs is one row, not two.

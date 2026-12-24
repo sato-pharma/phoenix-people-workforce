@@ -178,7 +178,7 @@ export function sharedDayHeading(isoDay: string): string {
 
 // ── What the page reads ────────────────────────────────────────────────────────────────────────
 
-/** One other manager on the same day with the same person: "Ali Mohamed (AM and PM) — With Osama Mohamed · Assuit 2". */
+/** One other manager on the same day with the same person: "Adly Mohamed (AM and PM) — With Osama Mahmoud · Assuit 2". */
 export type SharedOverlapView = { name: string; halves: string; text: string };
 
 /**

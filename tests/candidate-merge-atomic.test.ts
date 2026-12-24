@@ -273,7 +273,7 @@ export async function runCandidateMergeAtomicTests() {
 
   // ── 5b. NO TABLE POINTING AT A CANDIDATE IS IN NO LIST (19 Dec 2026) ───────────────────────────
   // ats_candidate_placements cascades with ats_candidates and sat in no list, so every merge silently
-  // deleted the duplicate's tab filing (Mohamed Helal Bakry's Talent Acquisition filing, the day the
+  // deleted the duplicate's tab filing (Mohamed Nabil Bakr's Talent Acquisition filing, the day the
   // owner said "Merge the duplicates"). Every foreign key to ats_candidates in production's schema
   // baseline must be one the merge carries across, or named in leftToTheForeignKey with what the
   // database does to it.
