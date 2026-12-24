@@ -15,7 +15,7 @@ import type {
   WeeklyVerifyResult,
 } from "@/lib/sales/weekly/types";
 import { weeklyDistributorLabel } from "@/lib/sales/weekly/display-labels";
-import { WEEKLY_DISTRIBUTORS } from "@/lib/sales/weekly/distributors";
+import { weeklyChecklistDistributors, weeklyChecklistWeeks } from "@/lib/sales/weekly/distributors";
 import { weeklyProductKeysAreOne, weeklyUploadThisWeekUnits, weeklyUploadUnitScope } from "@/lib/sales/weekly/unit-totals";
 import { weeklyVerifyAiBadge } from "@/lib/sales/weekly/verify-ai-state";
 import type { SourceOfSalesProduct } from "@/lib/sales/monthly-distributor-import";
@@ -2023,10 +2023,6 @@ const weekBucketFromDate = (weekStart: string | null): number | null => {
   return day <= 7 ? 1 : day <= 14 ? 2 : day <= 21 ? 3 : 4;
 };
 const WEEK_DUE_DAY: Record<number, number> = { 1: 1, 2: 8, 3: 15, 4: 22 };
-const cadenceWeeks = (code: string): number[] => {
-  const def = WEEKLY_DISTRIBUTORS.find((d) => d.code.toUpperCase() === code.toUpperCase());
-  return def?.cadence === "twice-monthly" ? [2, 4] : [1, 2, 3, 4];
-};
 
 // Confirms every distributor's weekly sheets are in for the month — purely a reminder, NEVER a gate.
 // Cadence-aware (weekly = 4 slots, twice-monthly = 2) and time-aware (a slot only reads "overdue" once
@@ -2064,8 +2060,8 @@ function MonthCompletenessTracker({ batches }: { batches: WeeklyBatch[] }) {
 
   const weeks = [1, 2, 3, 4];
   const columns = uploadTrackerColumns(weeks.length);
-  const rows = WEEKLY_DISTRIBUTORS.map((dist) => {
-    const expectedWeeks = cadenceWeeks(dist.code);
+  const rows = weeklyChecklistDistributors(uploadedBy).map((dist) => {
+    const expectedWeeks = weeklyChecklistWeeks(dist);
     const up = uploadedBy.get(dist.code) ?? new Map<number, string | null>();
     const cells = weeks.map((week) => {
       const isUploaded = up.has(week);

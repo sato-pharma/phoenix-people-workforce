@@ -28,6 +28,9 @@ export type WeeklyDistributorDef = {
    *  export restates the month to date). Read it through weeklyDistributorIsCumulative(), never by
    *  touching this field, so an unknown code keeps the cumulative default. */
   cumulative?: boolean;
+  /** true when the upload page's month checklist does not wait for this file (owner's word only). The
+   *  upload, the mapping and the reports still take it, and a sheet that does arrive still shows. */
+  offChecklist?: boolean;
 };
 
 export const WEEKLY_DISTRIBUTORS: readonly WeeklyDistributorDef[] = [
@@ -52,10 +55,13 @@ export const WEEKLY_DISTRIBUTORS: readonly WeeklyDistributorDef[] = [
   // being rejected as an unknown channel.
   { code: "IS-L", name: "Ibn Sina Lacto", cadence: "weekly" },
   { code: "PS", name: "Overseas", cadence: "weekly", separateSalesStockFiles: true },
-  { code: "POS", name: "POS Purchasing Sales", cadence: "weekly", weeklyOnly: true },
+  // POS, SF and RM are off the checklist (owner, 2026-12-24: "take both off the weekly checklist", then
+  // "Take Ramco off too"): the first two had never sent a weekly sheet and Ramco's last was June's, so the
+  // month could never read "All sheets in".
+  { code: "POS", name: "POS Purchasing Sales", cadence: "weekly", weeklyOnly: true, offChecklist: true },
   { code: "EG", name: "EGD", cadence: "twice-monthly" },
-  { code: "RM", name: "RAMCO", cadence: "twice-monthly" },
-  { code: "SF", name: "Sofico", cadence: "twice-monthly" },
+  { code: "RM", name: "RAMCO", cadence: "twice-monthly", offChecklist: true },
+  { code: "SF", name: "Sofico", cadence: "twice-monthly", offChecklist: true },
   // Direct (company) channel — hand-coded sheet (Distrub ID / Region ID / Product ID / Qty / Invoice
   // Date / Value / Pharmacy Name), mirrors the monthly Direct template (monthly-distributor-import.ts
   // DIRECT_TEMPLATE). No branch/area: region-only, with a "NATIONAL" sentinel bucket. Value is read
@@ -82,6 +88,17 @@ export function canonicalWeeklyDistributorCode(code: string | null | undefined):
   const found = weeklyDistributorByCode(code);
   if (!found) throw new Error(`Unknown weekly distributor "${String(code ?? "").trim()}".`);
   return found.code;
+}
+
+/** The weeks of a month the checklist waits for from this distributor: 1-4, 2 and 4, or none. */
+export function weeklyChecklistWeeks(distributor: WeeklyDistributorDef): readonly number[] {
+  if (distributor.offChecklist) return [];
+  return distributor.cadence === "twice-monthly" ? [2, 4] : [1, 2, 3, 4];
+}
+
+/** The checklist's rows: everyone it waits for, and anyone else whose sheet came in that month. */
+export function weeklyChecklistDistributors(uploadedCodes: { has(code: string): boolean }): WeeklyDistributorDef[] {
+  return WEEKLY_DISTRIBUTORS.filter((distributor) => !distributor.offChecklist || uploadedCodes.has(distributor.code));
 }
 
 export function isWeeklyDistributorCode(code: string | null | undefined): boolean {
