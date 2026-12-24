@@ -2,7 +2,6 @@ import type { NextConfig } from "next";
 
 import { installGracefulRestart, shouldInstall } from "./scripts/dev-server-graceful-restart.mjs";
 import { resolvePageRetention } from "./scripts/dev-server-page-retention.mjs";
-import { UnloadDroppedPagesPlugin } from "./scripts/dev-server-unload-pages.mjs";
 
 const isProduction = process.env.NODE_ENV === "production";
 const builderPreviewOrigin = "https://builder.io";
@@ -560,8 +559,6 @@ const nextConfig: NextConfig = {
     if (dev && process.env.PHOENIX_DEV_NO_DISK_CACHE === "1") {
       config.cache = false;
     }
-    // A page `next dev` drops is unloaded too, or it stays in memory until the server restarts.
-    if (dev && isServer) config.plugins = [...(config.plugins ?? []), new UnloadDroppedPagesPlugin()];
     return config;
   },
   ...(devPageRetention ? { onDemandEntries: devPageRetention } : {}),

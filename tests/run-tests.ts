@@ -1087,6 +1087,7 @@ import { runServiceRoleStatementTimeoutTests } from "./service-role-statement-ti
 import { runMarketingRoiExplainTests } from "./marketing-roi-explain.test.ts";
 import { runMarketingRoiBusinessReportTests } from "./marketing-roi-business-report.test.ts";
 import { runPharmacyMatchingTests } from "./pharmacy-matching.test.ts";
+import { runPharmacyRegisterTests } from "./pharmacy-register.test.ts";
 import { runMarketingRoiFacetsTests } from "./marketing-roi-facets.test.ts";
 import { runMarketingRoiExportWorkbookTests } from "./marketing-roi-export-workbook.test.ts";
 import { runMarketingRoiAttributionConsistencyTests } from "./marketing-roi-attribution-consistency.test.ts";
@@ -1517,6 +1518,7 @@ import { runHiringDocumentsAuditTests } from "./hiring-documents-audit.test.ts";
 import { runHiringDocumentsDeadlineTests } from "./hiring-documents-deadline.test.ts";
 import { runHiringDocumentsStatusNotesTests } from "./hiring-documents-status-notes.test.ts";
 import { runHiringPackInsuranceWageTests } from "./hiring-pack-insurance-wage.test.ts";
+import { runStatutoryFiguresByYearTests } from "./statutory-figures-by-year.test.ts";
 import { runHiringPackCompanyDetailsTests } from "./hiring-pack-company-details.test.ts";
 import { runHiringPackBankAccountLetterTests } from "./hiring-pack-bank-account-letter.test.ts";
 import { runHiringPackIdCardCropTests } from "./hiring-pack-id-card-crop.test.ts";
@@ -2011,6 +2013,7 @@ import { runOutstationExpenseApprovalStateMetricsTests } from "./outstation-expe
 import { runIncentiveSemesterWindowTests } from "./incentive-semester-window.test.ts";
 import { runIncentiveSalaryMonthTests } from "./incentive-salary-month.test.ts";
 import { runIncentiveRepOwnMonthsTests } from "./incentive-rep-own-months.test.ts";
+import { runIncentiveBoardTests } from "./incentive-board.test.ts";
 
 import { runPediaSplitIncentiveTests } from "./pedia-split-incentive.test.ts";
 
@@ -3049,7 +3052,7 @@ import { runDevServerLeanTests } from "./dev-server-lean.test.ts";
 import { runAwsSdkClientS3BuildStubTests } from "./aws-sdk-client-s3-build-stub.test.ts";
 import { runDevServerGracefulRestartTests } from "./dev-server-graceful-restart.test.ts";
 import { runDevServerPageRetentionTests } from "./dev-server-page-retention.test.ts";
-import { runDevServerUnloadPagesTests } from "./dev-server-unload-pages.test.ts";
+import { runDevServerDoorTests } from "./dev-server-door.test.ts";
 import { runRawNextDevGuardTests } from "./raw-next-dev-guard.test.ts";
 import { runLocalTypecheckGuardTests } from "./local-typecheck-guard.test.ts";
 import { runRailwayIacPreapplyTests } from "./railway-iac-preapply.test.ts";
@@ -3373,6 +3376,7 @@ import { runPermissionMatrixSharedVersionTests } from "./permission-matrix-share
 import { runWorkerOnlyCronRoutesTests } from "./worker-only-cron-routes.test.ts";
 import { runMailboxRobotServiceTests } from "./mailbox-robot-service.test.ts";
 import { runMailboxListReaderTests, runMailboxWatchPassTests, runMailboxWatchRouteTests, runMailboxWatchTellingTests, runMailboxWatchWhoTests } from "./mailbox-watch.test.ts";
+import { runMailboxesDueForDeletionTests, runRobotLeavesDueMailboxesAloneTests } from "./mailboxes-due-for-deletion.test.ts";
 import { runIntegrationDeadlinesTests } from "./integration-deadlines.test.ts";
 import { runErrorScreenshotIntakeTests } from "./error-screenshot-intake.test.ts";
 import { runErrorScreenPictureFilterTests } from "./error-screenshot-picture-filter.test.ts";
@@ -3650,10 +3654,16 @@ import { runWhatsAppLiveChatGapsTests } from "./whatsapp-live-chat-gaps.test.ts"
 import { runWhatsAppTypedListAnswerTests } from "./whatsapp-typed-list-answer.test.ts";
 import { runFuelPriceCardTests, runFuelPricePagesTests, runFuelPriceWatchTests, runFuelPriceWiringTests, runFuelRateSumsTests } from "./outstation-fuel-price-watch.test.ts";
 import { runHiringScanInboxTests } from "./hiring-document-scan-inbox.test.ts";
+import { runStaleControlsRatchetTests } from "./stale-controls-ratchet.test.ts";
+import { runNativeControlsPolishTests } from "./native-controls-polish.test.ts";
+import { runInPageQuestionsTests } from "./in-page-questions.test.ts";
 import { runSosWeeklyReviewFixesTests } from "./sos-weekly-review-fixes.test.ts";
 import { runHeadOfficeAttendanceCellLinkTests, runStoredSupportNoticeRemapTests, runSupportNoticeReviewLinkTests } from "./dead-links-attendance-cell-and-support-notice.test.ts";
 import { runRecruitmentReviewFixesTests } from "./recruitment-review-fixes.test.ts";
 import { runWeeklyVanishedDepotSalesTests } from "./weekly-vanished-depot-sales.test.ts";
+import { runPagedListTests } from "./paged-list.test.ts";
+
+import { runPageNotFoundTests } from "./page-not-found.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -5867,6 +5877,7 @@ await runTest("marketing ROI confidence score (measurement trust, not performanc
 await runTest("marketing ROI explain (diagnostic classifier + read-only guards)", runMarketingRoiExplainTests);
 await runTest("marketing ROI business report (requester/customer + read-only guards)", runMarketingRoiBusinessReportTests);
 await runTest("pharmacy master matching (Phase 1 candidate classifier + read-only guards)", runPharmacyMatchingTests);
+await runTest("pharmacy register (which distributor codes are one pharmacy, and its Sato code)", runPharmacyRegisterTests);
 await runTest("marketing ROI facets (smart cascading filters)", runMarketingRoiFacetsTests);
 await runTest("marketing ROI export workbook (xlsx builds)", runMarketingRoiExportWorkbookTests);
 await runTest("marketing coverage report access (role sets)", runMarketingCoverageReportAccessTests);
@@ -6778,6 +6789,10 @@ await runTest(
   runHiringPackInsuranceWageTests,
 );
 await runTest(
+  "social insurance figures by year (December keeps 2026's limits and rates, 1 January takes 2027's: payroll, papers, salary form and the accountant's file)",
+  runStatutoryFiguresByYearTests,
+);
+await runTest(
   "hiring pack paper editor (whole-record payload, binding allow-list, renderers stamp their keys)",
   runHiringPackPaperEditorTests,
 );
@@ -7573,6 +7588,7 @@ await runTest(
 
 await runTest("incentive semester window (the CALENDAR semester, the same one for every rep; Semester 1 stays closed rather than restated; a rep with no data still gets a named provisional window)", runIncentiveSemesterWindowTests);
 await runTest("incentive salary month (a finished semester is worked out on the month the Super Admin chose for everyone, read from each person's own payslip; not chosen, no payslip and a failed read each say so; the change is recorded or put back)", runIncentiveSalaryMonthTests);
+await runTest("the Incentives board: a rep's row is the rep's own tab, a line's figure is the published closing and the two are never added, the filters, and the Super Admin alone (owner, 24 Dec 2026)", runIncentiveBoardTests);
 await runTest("a rep's incentive counts the rep's own months against the whole semester's target (the previous rep's sales never count; a line change counts each month on the line worked; a failed read shows no figure)", runIncentiveRepOwnMonthsTests);
 
 await runTest("Pedia split incentive (two halves SUMMED, never a 2x2 gate; it reduces exactly to the single rule when the two achievements agree; outsource is never scored on its own; the locked 2026 curve is called, not copied)", runPediaSplitIncentiveTests);
@@ -12239,8 +12255,8 @@ await runTest(
 );
 
 await runTest(
-  "a page the dev server drops leaves its memory: once a build no longer has the page, the copy already loaded is unloaded through Next's own deleteCache; pages still in the build, the middleware and a failed build are left alone, only the dev server's own builds carry it, and a page Next cleared really leaves memory instead of staying held by the shared files it had loaded first",
-  runDevServerUnloadPagesTests,
+  "a page opened while the dev server restarts waits for it instead of failing: the launcher holds the public port through a restart, repeats a page cut before its first byte but never a save, holds new requests while a restart is due, passes live reload through, and Next still believes it listens on the public port",
+  runDevServerDoorTests,
 );
 
 await runTest(
@@ -14239,7 +14255,12 @@ await runTest("the mailbox watch: everybody who works here is watched, a joiner 
 await runTest("the mailbox watch: the Super Admin is told once a week on Telegram, never by email, and a check that could not be made is never a clean answer", runMailboxWatchTellingTests);
 await runTest("the mailbox watch shares the leaver robot's one sign-in, and any failure turns the robots' heartbeat red", runMailboxWatchPassTests);
 await runTest("the mailbox watch's door: the secret first, never on the robot service, and only a list of company mailboxes", runMailboxWatchRouteTests);
+await runTest("leavers' mailboxes due for deletion (24 Dec 2026): named to the Super Admin once a week, only while they are still in Turbify, never by email", runMailboxesDueForDeletionTests);
+await runTest("the leavers' robot deletes no mailbox: one that is due is counted, never a failure, and the heartbeat stays green", runRobotLeavesDueMailboxesAloneTests);
 await runTest("the office scanner (23 Dec 2026): a scanned paper files itself only when the person and the paper are both certain, and every doubt is a question", runHiringScanInboxTests);
+await runTest("stale controls (23 Dec 2026): no button without a handler, no empty handler, no button inside a link, no dead href", runStaleControlsRatchetTests);
+await runTest("what the browser draws (23 Dec 2026): the hand over a button, one square orange tick box and radio on screen only, a real Choose File button, the portal keyboard focus, the house depth on Card and Button", runNativeControlsPolishTests);
+await runTest("the app asks its own questions (23 Dec 2026): every askConfirm and askText is awaited on the spot, so no action runs before its answer, and no browser box comes back", runInPageQuestionsTests);
 await runTest("Source of Sales and weekly sales, the 23 Dec 2026 review: a deleted upload leaves the month's totals, a row with no readable date is filed under the sheet's month and said so, a weekly cell left off one sheet is never booked twice, a weekly upload counts only once its rows are in, a dead save never makes the retry a repeat, a locked closing is refused before anything is written, one sheet of a group is still recognised, a month-cycle is the first of its month, a name alone matches nobody, a switched-off customer row is never a candidate, and a weekly database failure is said in our words", runSosWeeklyReviewFixesTests);
 await runTest("dead links: a Head Office attendance day cell opens that person's day on the Fingerprint Report, a real page, and only for a viewer who can open it", runHeadOfficeAttendanceCellLinkTests);
 await runTest("dead links: the button on a new HR support request notice opens the HR review screen, a real page", runSupportNoticeReviewLinkTests);
@@ -14256,7 +14277,9 @@ await runTest("the totals tables on Sales Upload and Bulk Import never cut a hea
 await runTest("Sales Upload suggests the brick a blocked pharmacy already has at another distributor: the same code and name in a sister list, the same name and address anywhere, never a name alone at another company, never ticked for him, and never from El Qema", runSamePharmacyBrickTests);
 await runTest("a pharmacy EGD Branch and EGD's own list share stays on one brick: a person's save in one list sets the other, by the whole name and one code, at a ruling's confidence with its history, and a machine's save never does", runEgdListsMatchTests);
 await runTest("an applicant's email address that cannot receive mail (24 Dec 2026, \"Build item 117\"): the careers form refuses it and names the likely right one, the WhatsApp bot asks for a working one and saves the answer, every doubt passes, nobody HR has closed or is writing to is asked, and only the part after the @ is looked up", runApplicantEmailTests);
-const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
+await runTest("a long list drawn a page at a time: Next leaves page 1 even when the rows arrive in a new array, a search, a sort or a filter opens at page 1, and a decision never lands on a blank page", runPagedListTests);
+await runTest("an address with no page answers in the app's own look, and never says why", runPageNotFoundTests);
+const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);
 for (const t of slowest) {
