@@ -61,6 +61,7 @@ import type {
   SosGroupRow,
   SosOption,
 } from "@/lib/sales/sos-dashboard";
+import { portalSosQuery, type PortalSosFilterKey } from "@/lib/sales/sos-portal-query";
 import {
   AXIS_LINE_HEIGHT,
   REFRESH_FAILED,
@@ -111,7 +112,7 @@ const formatPct = sharePercentText;
 // "Sep 2026", worked out from the text: no Date, so no timezone can move it a month.
 const formatPeriod = monthName;
 
-type MultiKey = "lines" | "regions" | "areas" | "products" | "distributors";
+type MultiKey = PortalSosFilterKey;
 type DetailView = "product" | "region" | "area" | "distributor";
 
 const EMPTY_SELECTION: string[] = [];
@@ -167,29 +168,10 @@ export function PortalSosDashboard({ initialData, scope, initialComparison, init
   // Client cache: same filter signature → instant restore (no network), key win on Vercel serverless.
   const cacheRef = useRef<Map<string, CachedPayload>>(new Map());
 
-  const resolve = useCallback(
-    (key: MultiKey, allCodes: string[]): string[] => {
-      const sel = selection[key];
-      if (sel.length === 0) return [];
-      return modes[key] === "exclude" ? allCodes.filter((code) => !sel.includes(code)) : sel;
-    },
-    [selection, modes],
+  const buildQuery = useCallback(
+    (): string => portalSosQuery({ period, selection, modes, visibility: vis, options }),
+    [period, selection, modes, vis, options],
   );
-
-  const buildQuery = useCallback((): string => {
-    const params = new URLSearchParams();
-    if (period) params.set("period", period);
-    const add = (key: MultiKey, allCodes: string[]) => {
-      const resolved = resolve(key, allCodes);
-      if (resolved.length > 0) params.set(key, resolved.join(","));
-    };
-    if (vis.line) add("lines", options.lines);
-    if (vis.region) add("regions", options.regions.map((o) => o.code));
-    if (vis.area) add("areas", options.areas.map((o) => o.code));
-    if (vis.product) add("products", options.products.map((o) => o.code));
-    if (vis.distributor) add("distributors", options.distributors.map((o) => o.code));
-    return params.toString();
-  }, [period, resolve, vis, options]);
 
   useEffect(() => {
     const query = buildQuery();
