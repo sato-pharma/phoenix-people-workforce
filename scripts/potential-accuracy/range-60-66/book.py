@@ -60,7 +60,7 @@ for c in live["customers"]:
             elif must0: 
                 sharing = any(set(k for k, *_ in good) == set(k["key"] for k in cust[o]["shops"] if sold(line, f, k["key"])[0] > 1e-9) for o in at[(f, live_here[0][0])])
                 reach = sum(x[2] / (total[(f, x[0])] or 1) for x in good)
-                why = "Too few boxes there for everyone, so put 0" if sharing else "Its several pharmacies together pass 66%, so put 0" if reach > 0.66 else "Stays under 60% beside the others there, so put 0"
+                why = "One of its pharmacies returned more than it bought, so put 0" if any(x[2] < -1e-9 for x in sell) else "Too few boxes there for everyone, so put 0" if sharing else "Its several pharmacies together pass 66%, so put 0" if reach > 0.66 else "Stays under 60% beside the others there, so put 0"
             elif base["boxes"] < 0.6: why = "Under 0.6 of a box a month, too little for 1 Rx"
             elif base["boxes"] / 200 > 0.66 and base["boxes"] / 0.66 > 200 * sum(1 for d in live["customers"] if d["line"] == line and any(s["key"] == good[0][0] for s in d["shops"])): why = "Needs more than 200 Rx a month from one customer"
             else: why = "No whole number of Rx lands between 60 and 66%"
@@ -132,7 +132,7 @@ for code, label in LINES:
     for f in live["lineFamilies"][code]:
         e = [r for r in ent if r["line"] == code and r["f"] == f]; m = [r for r in rows if r["line"] == code and r["f"] == f]
         PR.append([label, f, len(e), sum(inr(r["cur"]) for r in e) or None, len(m), len({r["rep"] for r in m}), sum(1 for r in rest if r["line"] == code and r["f"] == f and r["must0"]) or None])
-sheet("By product", "Potentials that can land on 60 to 66%", ["Accuracy: the boxes a month the customer's pharmacies bought, July to November, over the Rx entered.", "A shared pharmacy is split by Rx. CNS counts the Office share. No figure goes above 200 Rx.", "24 December 2026. Nothing in Phoenix has been changed."],
+sheet("By product", "Potentials that can land on 60 to 66%", ["Accuracy: the boxes a month the customer's pharmacies bought, July to November, over the Rx entered.", "A shared pharmacy is split by Rx. CNS counts the Office share. No figure goes above 200 Rx.", "24 December 2026, after the 11 pharmacy codes were corrected. No figure in Phoenix has been changed."],
       [("Line", 19, "t"), ("Product", 21, "b"), ("Potentials entered now", 15, "n"), ("At 60 to 66% now", 13, "n"), ("Can be at 60 to 66%", 15, "P"), ("Reps", 10, "n"), ("Must go to 0 with them", 15, "n")], PR, 2)
 sheet("By rep", "By rep", ["What each rep has entered now, and how many of the rep's customer and product figures can land on 60 to 66%."],
       [("Line", 17, "t"), ("Manager", 25, "t"), ("Rep", 27, "b"), ("Area", 25, "t"), ("Customers with a potential", 13, "n"), ("Potentials entered now", 13, "n"), ("At 60 to 66% now", 12, "n"), ("Can be at 60 to 66%", 13, "P"), ("Customers covered", 12, "n")], S, 3, True)

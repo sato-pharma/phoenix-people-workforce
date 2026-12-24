@@ -72,18 +72,20 @@ def jobs_of(d, limit):
         which = "on" if line == "cns" else "off"
         cs = [c for c in d["customers"] if c["line"] == line]
         for f in fams:
-            U = {}
+            U, back = {}, set()
             for k, s in d["shops"].items():
                 o = s[which].get(line)
                 if not o: continue
                 u = sum(o.get(m, {}).get(f, 0) for m in MS)/5
                 if u > 1e-9: U[k] = u
+                elif u < -1e-9: back.add(k)
             parent = {}
             def find(x):
                 while parent[x] != x: parent[x] = parent[parent[x]]; x = parent[x]
                 return x
             held = {}
             for c in cs:
+                if any(s["key"] in back for s in c["shops"]): continue  # a pharmacy in net return would pull this doctor below the range
                 ks = sorted({s["key"] for s in c["shops"] if s["key"] in U})
                 if not ks: continue
                 held[c["id"]] = (c, ks)

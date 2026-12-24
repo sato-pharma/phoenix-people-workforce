@@ -18,7 +18,7 @@ for code,label in (("cns","CNS"),("pedia","Pedia"),("anti_infective","Anti Infec
         a=0
         for k in {s["key"] for s in cust[r["id"]]["shops"]}:
             o=(live["shops"][k]["on" if code=="cns" else "off"].get(code) or {}); u=sum(o.get(m,{}).get(r["f"],0) for m in MS)/5
-            if u>0: a+=u/put[(r["f"],k)]
+            if abs(u)>1e-9: a+=u/put[(r["f"],k)]
         lo,hi=min(lo,a),max(hi,a); tot+=1; bad+= not(.6-1e-6<=a<=.66+1e-6) or abs(a-x[7])>1e-6
     dup=len(rows)-len({(r["id"],r["f"]) for r in mine})
     print(label,"rows",len(rows),"min",round(lo,4),"max",round(hi,4),"twice",dup,"header",hdr[4:8])
