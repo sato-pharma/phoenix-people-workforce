@@ -174,7 +174,7 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
                 ? `Customers: ${formatNumber(customers.length)}+ (list capped)`
                 : `Customers: ${formatNumber(customers.length)}`}
             </AdminInsightChip>
-            <AdminInsightChip tone="orange">Each row = one customer per distributor</AdminInsightChip>
+            <AdminInsightChip tone="orange">Each row = one customer in one file</AdminInsightChip>
             <AdminInsightChip tone="slate">Value = Qty × factory price</AdminInsightChip>
           </>
         )}
@@ -196,7 +196,7 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
             Export XLSX
           </button>
         )}
-        description="One row per customer + distributor. The same pharmacy across different distributors stays separate."
+        description="One row for each customer in each file. A pharmacy named in two files has a row for each."
         title="Customers"
       >
         <div className="border-b border-slate-100 px-4 py-4 md:px-5">

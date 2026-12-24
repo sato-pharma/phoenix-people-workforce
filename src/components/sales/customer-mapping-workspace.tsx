@@ -176,7 +176,7 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
             Export XLSX
           </button>
         )}
-        description="Customer codes are unique within a distributor — VLOOKUP by code works directly. The same pharmacy across distributors shares one Master Customer."
+        description="Customer codes are unique within one distributor file — VLOOKUP by code works directly. The same pharmacy across distributors shares one Master Customer."
         title="Customer Mapping"
       >
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-4 md:px-5">
