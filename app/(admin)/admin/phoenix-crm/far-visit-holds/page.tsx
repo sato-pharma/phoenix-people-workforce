@@ -132,25 +132,12 @@ function Recheck({ entry }: { entry: PlaceToRecheckRow }) {
   );
 }
 
-function HeldHead({ labels }: { labels: readonly [string, string, string] }) {
-  return (
-    <>
-      <colgroup>
-        <col className="w-[20%]" />
-        <col className="w-[52%]" />
-        <col className="w-[28%]" />
-      </colgroup>
-      <thead>
-        <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-          {labels.map((label) => (
-            <th className="px-5 py-3" key={label}>
-              {label}
-            </th>
-          ))}
-        </tr>
-      </thead>
-    </>
-  );
+function heldColumns(labels: readonly [string, string, string]) {
+  return [
+    { label: labels[0], percent: 20 },
+    { label: labels[1], percent: 52 },
+    { label: labels[2], percent: 28 },
+  ];
 }
 
 function entries<K extends string>(labels: Record<K, string>): Array<[K, string]> {
@@ -289,7 +276,7 @@ export default async function PhoenixCrmFarVisitHoldsPage({
         >
           <PagedRows
             belongsTo={JSON.stringify(filter)}
-            head={<HeldHead labels={["Rep and customer", "What happened", "Outcome"]} />}
+            cols={heldColumns(["Rep and customer", "What happened", "Outcome"])}
             pageSize={20}
             rows={shown.map((entry) => ({
               card: (
@@ -345,7 +332,7 @@ export default async function PhoenixCrmFarVisitHoldsPage({
           >
             <PagedRows
               belongsTo="recheck"
-              head={<HeldHead labels={["Customer", "What the readings show", "Move"]} />}
+              cols={heldColumns(["Customer", "What the readings show", "Move"])}
               pageSize={20}
               rows={recheck.rows.map((entry) => ({
                 card: (

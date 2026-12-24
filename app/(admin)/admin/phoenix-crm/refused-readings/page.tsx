@@ -251,26 +251,13 @@ export default async function PhoenixCrmRefusedReadingsPage() {
         >
           <PagedRows
             belongsTo="latest"
-            head={
-              <>
-                <colgroup>
-                  <col className="w-[12%]" />
-                  <col className="w-[18%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[43%]" />
-                  <col className="w-[16%]" />
-                </colgroup>
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                    <th className="px-5 py-3">When</th>
-                    <th className="px-5 py-3">Rep and customer</th>
-                    <th className="px-3 py-3">Photo</th>
-                    <th className="px-5 py-3">What happened</th>
-                    <th className="px-5 py-3">After that</th>
-                  </tr>
-                </thead>
-              </>
-            }
+            cols={[
+              { label: "When", percent: 12 },
+              { label: "Rep and customer", percent: 18 },
+              { label: "Photo", percent: 11 },
+              { label: "What happened", percent: 43 },
+              { label: "After that", percent: 16 },
+            ]}
             pageSize={20}
             rows={board.latest.map((entry) => ({
               card: (

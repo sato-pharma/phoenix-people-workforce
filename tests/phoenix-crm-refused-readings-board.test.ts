@@ -307,7 +307,8 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
     const list = stripComments(read("src/components/ui/paged-rows.tsx"));
     assert.match(list, /hidden lg:block">\s*<table className="w-full table-fixed/, "the paged list's own table is fixed too, and hidden on a phone");
     assert.match(list, /lg:hidden">\s*\{shown\.rows\.map/, "with its phone cards beside it");
-    assert.equal((code.match(/<colgroup>/g) ?? []).length, 2, "each with its colgroup");
+    assert.equal((code.match(/<colgroup>/g) ?? []).length, 1, "the reps' table with its colgroup");
+    assert.match(list, /<colgroup>/, "and the paged list with its own");
     assert.equal((code.match(/hidden lg:block/g) ?? []).length, 1, "the reps' table is hidden on a phone");
     assert.equal((code.match(/lg:hidden/g) ?? []).length, 1, "and has its phone cards beside it");
     assert.doesNotMatch(code, /overflow-x|min-w-\[|rounded/, "no horizontal scroll, no fixed floor, and square edges");
@@ -408,7 +409,7 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
     assert.ok(code.includes("path={entry.photoPath}"), "and it is handed the pointer, nothing signed");
     assert.match(code, /className=\{size\} lazy path=/, "lazy — a worklist of a hundred must not fetch every picture, twice, on open");
     assert.ok(code.includes("None kept"), "a row with no photo says so in words instead of drawing a broken tile");
-    assert.equal((code.match(/<th className="px-3 py-3">Photo<\/th>/g) ?? []).length, 1, "the table has its Photo column");
+    assert.match(code, /\{ label: "Photo", percent: \d+ \}/, "the table has its Photo column");
 
     // The shared thumbnail passes `lazy` down to the one `<img>`, and by default nothing changes for the other surfaces.
     const thumb = stripComments(read("src/components/phoenix-crm/photo.tsx"));
