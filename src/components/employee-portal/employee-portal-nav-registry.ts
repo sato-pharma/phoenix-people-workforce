@@ -250,7 +250,8 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   { label: "DV Report", fullLabel: "Double Visit Report", href: "/employee-portals/double-visit-report", icon: FileSpreadsheet, flags: ["showDoubleVisitReportTab"], permission: { resource: "double_visit_analytics", action: "read" } },
   { label: "Field Day", fullLabel: "Field Activity", href: "/employee-portals/field-activity", icon: MapPinned, flags: ["showFieldActivityTab"], permission: { resource: "double_visit_analytics", action: "read" } },
   { label: "Report", fullLabel: "Visits Report", href: "/employee-portals/visits-list", icon: ListChecks, flags: ["showFieldActivityTab"], permission: { resource: "double_visit_analytics", action: "read" } },
-  { label: "Younis", fullLabel: "Younis", href: "/employee-portals/younis", icon: CalendarCheck2, flags: ["showYounisTab"], permission: { resource: "double_visit_analytics", action: "read" } },
+  // No `permission`: a manager reads Younis on double_visit_analytics and a rep his own month on crm_visits (younisGrant).
+  { label: "Younis", fullLabel: "Younis", href: "/employee-portals/younis", icon: CalendarCheck2, flags: ["showYounisTab"] },
   // Training Manager
   { label: "Overview", fullLabel: "TM Overview", href: "/employee-portals/training-manager", icon: Home, flags: ["showTrainingManagerDashboardTab"] },
   { label: "TM coach", fullLabel: "Coaching Dashboard", href: "/employee-portals/training-manager/coaching", icon: ChartColumnBig, flags: ["showTrainingManagerDashboardTab"], permission: { resource: "coaching", action: "read" } },

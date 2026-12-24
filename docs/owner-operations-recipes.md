@@ -1184,7 +1184,12 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 
 ### Reject a place check waiting in "Your call" ("approve that one, reject those")
 
-- **Approving is the runner job above** (`approve-crm-validation`). Rejecting has no runner job yet.
+- **Approving is the runner job above** (`approve-crm-validation`).
+- **Run:** `owner-ops.ts reject-crm-validation --review <validation review id> --reason <key>`. Dry run first, then the
+  same line with `--apply`. One review per run, and only one still `pending`. No note is sent; the rep reads the
+  reason's own sentence. First run 24 Dec 2026: seven of CN-0001's doctors in one hospital, named on none of its
+  photos, on the owner's "Send back the 7". Read EVERY photo of the building first: the system compares a doctor
+  with one set of pages, and that day it leaned to Reject on a ninth whom another page named.
 - **What it calls:** `decideValidationReview(viewer, { reviewId, decision: "reject", refusalReason, note })` in
   `src/lib/phoenix-crm/server/validation-reviews.ts`, the same path the Reject button takes
   (`POST /api/phoenix-crm/validation-reviews`). The viewer is built as in "Approve a rejected validation after all"

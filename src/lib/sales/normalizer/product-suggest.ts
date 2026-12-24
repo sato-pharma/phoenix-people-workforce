@@ -46,7 +46,7 @@ const LIQUID_WORDS = new Set(["drop", "drops", "syp", "syrup", "solution", "susp
 const PACK_WORDS = /^(tab|tabs|tablet|tablets|cap|caps|capsule|capsules|sachet|sachets|ml|gm|g|fct|amp|amps)\b/;
 
 // The distributor family a code belongs to: "IS-T" → "IS", "EG-HOS" → "EG", "IS" → "IS".
-function sisterRoot(distributorCode: string): string {
+export function sisterRoot(distributorCode: string): string {
   return normalizeCodeKey(distributorCode).split("-")[0] ?? "";
 }
 

@@ -12,6 +12,7 @@ import { AdminCallout } from "@/components/admin/admin-design-system";
 import { CrmCard, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
 import { DistributorWorkspaceShell } from "@/components/sales/distributor-workspace-shell";
 import { MappingCombobox } from "@/components/sales/mapping-combobox";
+import { useSamePharmacyBricks } from "@/components/sales/use-same-pharmacy-bricks";
 import { UploadedSheetsPanel } from "@/components/sales/uploaded-sheets-panel";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -619,6 +620,18 @@ function IgnoredItemsReview({ items, productOptions, distributorCode, onSaved, o
   );
 }
 
+/** What the look at the other distributors found, above the list it is about. */
+function SamePharmacyLine({ failed, found, looking, total }: { failed: boolean; found: number; looking: boolean; total: number }) {
+  const words = looking
+    ? "Looking for these pharmacies at other distributors…"
+    : failed
+      ? "Could not check the other distributors. Pick each brick by hand."
+      : found > 0
+        ? `${found} of ${total} already ${found === 1 ? "has" : "have"} a brick at another distributor. Tick each one that is right, then save.`
+        : null;
+  return words ? <p aria-live="polite" className="mb-1 text-phx-xs text-phx-ink-2">{words}</p> : null;
+}
+
 function UnmappedList({ products, customers, territories, productOptions, brickOptions, distributorCode, onSaved, aiEnabled }: { products: UnknownItem[]; customers: UnknownItem[]; territories: UnknownItem[]; productOptions: MapOption[]; brickOptions: MapOption[]; distributorCode: string; onSaved: () => void; aiEnabled: boolean }) {
   const allGroups: { type: MapType; label: string; items: UnknownItem[]; options: MapOption[]; placeholder: string }[] = [
     { type: "product", label: "Products", items: products, options: productOptions, placeholder: "product code (e.g. TE001)" },
@@ -645,6 +658,22 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
   const [aiBusy, setAiBusy] = useState<MapType | null>(null);
   const [aiAnswers, setAiAnswers] = useState<Record<string, AiProductAnswer>>({});
 
+  // The brick each of these pharmacies already has at another distributor. It fills an empty box and is
+  // never ticked: whoever maps the file reads where it came from, and ticks it.
+  const elsewhere = useSamePharmacyBricks(
+    distributorCode,
+    [
+      ...customers.map((u) => ({ raw: u.raw, rawAddress: u.rawAddress, rawName: u.rawName, type: "customer" as const })),
+      ...territories.map((u) => ({ raw: u.raw, type: "territory" as const })),
+    ],
+    (answers) => setSelected((p) => {
+      const next = { ...p };
+      for (const a of answers) if (!next[mapKey(a.type, a.raw)]) next[mapKey(a.type, a.raw)] = a.code;
+      return next;
+    }),
+  );
+  const elsewhereByKey = new Map(elsewhere.answers.map((a) => [mapKey(a.type, a.raw), a]));
+
   if (groups.length === 0) return null;
 
   // AI suggest — same engine the Normalizer page uses (src/lib/sales/normalizer/ai-suggest.ts),
@@ -654,8 +683,9 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
   // the Super-Admin-only Normalizer/Mapping surfaces, so that group stays manual here.
   async function runAiSuggest(type: "product" | "territory") {
     const group = allGroups.find((g) => g.type === type);
-    const items = group?.items ?? [];
-    if (items.length === 0) return;
+    // A pharmacy another distributor already places is not guessed over.
+    const items = (group?.items ?? []).filter((u) => !elsewhereByKey.has(mapKey(type, u.raw)));
+    if (items.length === 0) { setMsg("Every one here already has a brick at another distributor. Tick each one that is right, then save."); return; }
     setAiBusy(type); setErr(null); setMsg(null);
     try {
       if (type === "product") {
@@ -768,7 +798,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
     <div className="space-y-2 rounded-[6px] border border-amber-200 bg-amber-50/40 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-amber-800">Map these here, then save</p>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {msg ? <span className="text-xs font-semibold text-emerald-700">{msg}</span> : null}
           {err ? <span className="text-xs font-semibold text-rose-700">{err}</span> : null}
           {customers.length > 0 ? (
@@ -810,6 +840,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
               </button>
             ) : null}
           </div>
+          {g.type === "product" ? null : <SamePharmacyLine found={g.items.filter((u) => elsewhereByKey.has(mapKey(g.type, u.raw))).length} failed={elsewhere.failed} looking={elsewhere.looking} total={g.items.length} />}
           <div className="overflow-visible rounded-[6px] border border-amber-200 bg-white">
             <table className={stackTable}>
               <colgroup className={stackCols}>
@@ -865,6 +896,8 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
                             </div>
                             {aiAnswers[k] && (selected[k] ?? "") === (aiAnswers[k].code ?? "") ? (
                               <div className="pl-6"><AiAnswerNote answer={aiAnswers[k]} productOptions={g.options} /></div>
+                            ) : elsewhereByKey.has(k) && (selected[k] ?? "") === elsewhereByKey.get(k)?.code ? (
+                              <p className="mt-0.5 break-words pl-6 text-phx-xs text-phx-ink-2">{elsewhereByKey.get(k)?.reason}{confirmed[k] ? "" : " Tick it if it is right."}</p>
                             ) : u.suggestionLabel && (selected[k] ?? "") === (u.suggestionCode ?? "") ? (
                               <p className="mt-0.5 pl-6 text-phx-xs text-phx-ink-soft">Suggested: {u.suggestionLabel}</p>
                             ) : null}

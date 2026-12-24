@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire, isBuiltin } from "node:module";
 import { fileURLToPath } from "node:url";
 
@@ -113,31 +113,34 @@ export async function runPdfCanvasTraceTests() {
     "the trace globs must also resolve the native Skia binary — the wrapper alone cannot render anything",
   );
 
-  // ── 3b. The free OCR worker's own packages ─────────────────────────────────
-  // Production, 22-23 Dec 2026: four photographed CVs, none read. tesseract.js starts a worker thread by
-  // file path, so the tracer never follows what that script require()s; bmp-js, wasm-feature-detect and
-  // tesseract.js-core were unreachable, the thread died on load, and createWorker never settles when it
-  // does — so each read waited out its whole deadline. The list is READ FROM THE SCRIPT, so a library
-  // upgrade that adds a package fails here instead of on the next applicant.
-  const workerDir = repoPath("node_modules/tesseract.js/src/worker-script");
-  const workerSources = ["", "node", "utils"].flatMap((folder) =>
-    readdirSync(`${workerDir}/${folder}`)
-      .filter((name) => name.endsWith(".js"))
-      .map((name) => readFileSync(`${workerDir}/${folder}/${name}`, "utf8")),
-  );
-  const workerPackages = new Set(
-    workerSources
-      .flatMap((source) => [...source.matchAll(/require\('([^'.][^']*)'\)/g)].map((match) => match[1].split("/")[0]))
+  // ── 3b. Everything the free OCR worker loads ────────────────────────────────
+  // Production, 22-24 Dec 2026: photographed CVs, none read. tesseract.js starts a worker thread by file
+  // path, so the tracer never follows what that script require()s. Three packages were unreachable, and
+  // once they shipped the thread died on the next gap, one of the library's OWN files
+  // (src/constants/imageType.js). createWorker never settles when the thread dies, so each read waited out
+  // its whole deadline. So this FOLLOWS every require() from the worker script to the end, as Node does,
+  // and asks for each file: naming the packages alone passed while production was still broken.
+  const shipped = new Set(matched.map((file) => realpathSync(repoPath(file))));
+  const loaded = new Set<string>();
+  const queue = [realpathSync(repoPath("node_modules/tesseract.js/src/worker-script/node/index.js"))];
+  while (queue.length > 0) {
+    const file = queue.pop() as string;
+    if (loaded.has(file)) continue;
+    loaded.add(file);
+    if (!/\.c?js$/.test(file)) continue;
+    const requireFrom = createRequire(file);
+    for (const [, name] of readFileSync(file, "utf8").matchAll(/\brequire\(\s*["']([^"']+)["']\s*\)/g)) {
       // node-fetch is the script's fallback for a Node with no built-in fetch; ours has one.
-      .filter((name) => !isBuiltin(name) && name !== "node-fetch"),
-  );
-  assert.ok(workerPackages.has("tesseract.js-core"), "the OCR worker's require() list was not read — its source moved");
-  for (const name of workerPackages) {
-    assert.ok(
-      matched.some((file) => new RegExp(`/tesseract\\.js@[^/]+/node_modules/${name.replace(/\./g, "\\.")}/`).test(file)),
-      `the free OCR worker require()s "${name}", and no trace entry ships it where the worker looks — a photographed CV would go unread on production`,
-    );
+      if (isBuiltin(name) || name === "node-fetch") continue;
+      queue.push(realpathSync(requireFrom.resolve(name)));
+    }
   }
+  assert.ok(
+    [...loaded].some((file) => file.includes("tesseract.js-core")) && loaded.size > 15,
+    `the OCR worker's require() chain was not followed — its source moved (${loaded.size} files read)`,
+  );
+  const unshipped = [...loaded].filter((file) => !shipped.has(file)).map((file) => file.replace(/\\/g, "/").split("/node_modules/").pop());
+  assert.deepEqual(unshipped, [], "the free OCR worker loads files no trace entry ships — a photographed CV would go unread on production");
 
   // ── 4. The offer signatory's signature ─────────────────────────────────────
   // Same failure mode, different file. It is deliberately NOT in `public/` — the offer email never
