@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { createRequire, isBuiltin } from "node:module";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -112,6 +112,32 @@ export async function runPdfCanvasTraceTests() {
     matched.some((file) => file.includes("node_modules/@napi-rs/canvas-") && file.endsWith(".node")),
     "the trace globs must also resolve the native Skia binary — the wrapper alone cannot render anything",
   );
+
+  // ── 3b. The free OCR worker's own packages ─────────────────────────────────
+  // Production, 22-23 Dec 2026: four photographed CVs, none read. tesseract.js starts a worker thread by
+  // file path, so the tracer never follows what that script require()s; bmp-js, wasm-feature-detect and
+  // tesseract.js-core were unreachable, the thread died on load, and createWorker never settles when it
+  // does — so each read waited out its whole deadline. The list is READ FROM THE SCRIPT, so a library
+  // upgrade that adds a package fails here instead of on the next applicant.
+  const workerDir = repoPath("node_modules/tesseract.js/src/worker-script");
+  const workerSources = ["", "node", "utils"].flatMap((folder) =>
+    readdirSync(`${workerDir}/${folder}`)
+      .filter((name) => name.endsWith(".js"))
+      .map((name) => readFileSync(`${workerDir}/${folder}/${name}`, "utf8")),
+  );
+  const workerPackages = new Set(
+    workerSources
+      .flatMap((source) => [...source.matchAll(/require\('([^'.][^']*)'\)/g)].map((match) => match[1].split("/")[0]))
+      // node-fetch is the script's fallback for a Node with no built-in fetch; ours has one.
+      .filter((name) => !isBuiltin(name) && name !== "node-fetch"),
+  );
+  assert.ok(workerPackages.has("tesseract.js-core"), "the OCR worker's require() list was not read — its source moved");
+  for (const name of workerPackages) {
+    assert.ok(
+      matched.some((file) => new RegExp(`/tesseract\\.js@[^/]+/node_modules/${name.replace(/\./g, "\\.")}/`).test(file)),
+      `the free OCR worker require()s "${name}", and no trace entry ships it where the worker looks — a photographed CV would go unread on production`,
+    );
+  }
 
   // ── 4. The offer signatory's signature ─────────────────────────────────────
   // Same failure mode, different file. It is deliberately NOT in `public/` — the offer email never
