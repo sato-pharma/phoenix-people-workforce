@@ -177,6 +177,17 @@ export function hexagonsDrawn(view: Pick<TerritoryHexagonView, "growthAround" | 
   return by === "NewBuildings" ? [...view.hexagons, ...view.growthAround] : view.hexagons;
 }
 
+/**
+ * The corners the map must hold once a colour draws past the areas' outline: the frame of the brick pins cut a
+ * quarter of October and Zayed's new buildings off the edge. Empty when nothing is drawn outside, and the map
+ * stays where the reader left it.
+ */
+export function hexagonFrame(view: Pick<TerritoryHexagonView, "growthAround" | "hexagons">, by: HexagonColourBy): Array<{ lat: number; lng: number }> {
+  const drawn = hexagonsDrawn(view, by);
+  if (drawn.length === view.hexagons.length) return [];
+  return drawn.flatMap((hexagon) => hexagon.boundary.map(([lng, lat]) => ({ lat, lng })));
+}
+
 /** The cells outside the ones already drawn where enough was built nearest to one of these bricks. */
 export function growthCellsAround(input: {
   brickIds: ReadonlySet<string>;

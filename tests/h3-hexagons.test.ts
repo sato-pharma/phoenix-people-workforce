@@ -20,6 +20,7 @@ import {
   hexagonMax,
   hexagonOpenChoices,
   hexagonPaint,
+  hexagonFrame,
   hexagonsDrawn,
   hexagonStep,
   hexagonValue,
@@ -254,7 +255,14 @@ export function runH3HexagonsTests(): void {
   assert.deepEqual(hexagonsDrawn(view, "NewBuildings").map((hexagon) => hexagon.cell), ["a", "b", "c", "past"]);
   for (const by of ["AM", "PM", "Pharmacy", "Population", "OpenPharmacies"] as const) {
     assert.deepEqual(hexagonsDrawn(view, by), withFacts, `${by} draws the areas alone, exactly as before`);
+    assert.deepEqual(hexagonFrame(view, by), [], `and ${by} leaves the map where the reader left it`);
   }
+  // The new ground is what this colour is for, so the map opens out to hold it instead of cutting it off the edge.
+  const far = { ...outside, boundary: [[31.9, 29.7], [31.95, 29.75], [31.9, 29.7]] as Array<[number, number]> };
+  const frame = hexagonFrame({ growthAround: [far], hexagons: withFacts }, "NewBuildings");
+  assert.ok(frame.some((corner) => corner.lat === 29.7 && corner.lng === 31.9), "a hexagon past the outline is inside the frame, its [lng, lat] corners read the right way round");
+  assert.equal(frame.length, [...withFacts, far].reduce((sum, hexagon) => sum + hexagon.boundary.length, 0), "together with every hexagon of the areas");
+  assert.deepEqual(hexagonFrame({ growthAround: [], hexagons: withFacts }, "NewBuildings"), [], "with nothing outside, the map stays where it was");
 
   const factText = territoryHexagonText(withFacts[0]);
   assert.ok(!/12,345|Population/.test(factText), "the customers' line never carries the population");
@@ -363,6 +371,10 @@ export function runH3HexagonsTests(): void {
   const workspace = stripComments(read("src/components/territory-management/territory-map-workspace.tsx"));
   assert.match(workspace, /const \[hexagonsOn, setHexagonsOn\] = useState\(false\);/, "Territory Management opens with the hexagons OFF");
   assert.match(workspace, /canSeeHexagons = false,/, "and draws no switch unless the page says so");
+  assert.match(workspace, /fullscreen \? "fixed inset-0 z-50" : "relative isolate"/, "the search box on the map never paints over the page's top bar");
+  const pinsFrame = workspace.indexOf("if (data.bricks.length > 0) map.fitBounds(bounds, 48);");
+  const growthFrame = workspace.indexOf("const frame = hexagonFrame(hexagonView, hexagonColourBy);");
+  assert.ok(pinsFrame > 0 && growthFrame > pinsFrame, "the wider frame is set after the pins' own, so the pins never close it again");
   assert.ok(stripComments(read("app/(admin)/sales/territory-management/page.tsx")).includes("canSeeHexagons"), "the admin page draws the switch");
   assert.ok(!stripComments(read("app/employee-portals/territory-management/page.tsx")).includes("canSeeHexagons"), "the portal twin never does (\"Admin only\")");
   const heatmap = stripComments(read("src/components/outstation/expense-heatmap-layer.tsx"));
