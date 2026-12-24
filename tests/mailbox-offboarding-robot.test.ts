@@ -3,7 +3,7 @@
  *
  * A robot with a Turbify admin session can reset the password of any of the company's mailboxes, and the
  * victim of a mistake is an employee who arrives at work locked out of their mail. No observation
- * catches it: the register would simply record a successful reset. 30 days later the same gates decide
+ * catches it: the register would simply record a successful reset. 7 days later the same gates decide
  * whose mailbox the owner is told to delete, and there the victim loses every email.
  *
  * So the gates in safety.ts are not defensive polish — they are the feature. Each one below
@@ -14,7 +14,7 @@
  *   - A resigned person's address is legitimately REUSED for a new hire, so a leaver's task can
  *     name an address a working employee reads today. Pinned by the recycled-address case, which
  *     is the single most important assertion in this file — and which is RE-RUN for the deletion
- *     list, because the recycle can happen in the 30 days after the reset.
+ *     list, because the recycle can happen in the days after the reset.
  *
  * WHAT FOLLOWS THE RESET is pinned here too: due for deletion only after the grace AND only when the
  * robot itself did the reset. The robot deletes nothing; `resetAndRecord` is proven against a recording
@@ -79,11 +79,11 @@ function task(overrides: Partial<MailboxOffboardingTask> = {}): MailboxOffboardi
   };
 }
 
-/** A task the robot reset more than 30 days ago, so its mailbox is due for deletion. */
+/** A task the robot reset long ago, so its mailbox is due for deletion. */
 function resetByRobot(overrides: Partial<MailboxOffboardingTask> = {}): MailboxOffboardingTask {
   return task({
     status: "in_progress",
-    passwordResetAt: "2026-08-15T09:00:00Z", // 40 days before TODAY — past the 30-day grace
+    passwordResetAt: "2026-08-15T09:00:00Z", // 40 days before TODAY
     passwordResetBy: ROBOT_ACTOR,
     passwordResetByName: "Turbify revocation robot",
     ...overrides,
@@ -552,8 +552,9 @@ export async function runMailboxOffboardingRobotTests() {
     assert.equal(decision.action === null && decision.refusal, "due_for_deletion");
   }
 
-  // Within the grace window, a robot-reset mailbox waits — quietly, not as an alarm. The 30th day is due.
-  for (const [passwordResetAt, refusal] of [["2026-08-26T09:00:00Z", "awaiting_delete_grace"], ["2026-08-25T09:00:00Z", "due_for_deletion"]] as const) {
+  // Within the grace window, a robot-reset mailbox waits — quietly, not as an alarm. The 7th day is due,
+  // the owner's choice of 24 Dec 2026: until the mailbox is deleted, a phone already set up keeps getting mail.
+  for (const [passwordResetAt, refusal] of [["2026-09-18T09:00:00Z", "awaiting_delete_grace"], ["2026-09-17T09:00:00Z", "due_for_deletion"]] as const) {
     const decision = decide({ task: resetByRobot({ passwordResetAt }) });
     assert.equal(decision.action === null && decision.refusal, refusal, `reset on ${passwordResetAt}, read on ${TODAY}`);
   }

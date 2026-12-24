@@ -26,7 +26,7 @@ const leaver = (hr_id: string, change: Row = {}): Row => ({
   ...change,
 });
 
-/** Reset by the robot on 24 Dec 2026, so 32 days before NOW. */
+/** Reset by the robot on 18 Jan 2027, so exactly 7 days before NOW. */
 const mailbox = (hrId: string, change: Row = {}): Row => ({
   app_passwords_cleared_at: null,
   app_passwords_cleared_by: null,
@@ -43,7 +43,7 @@ const mailbox = (hrId: string, change: Row = {}): Row => ({
   note: null,
   opened_at: "2026-12-17T03:28:04Z",
   opened_by: "system:resignation",
-  password_reset_at: "2026-12-24T08:45:00Z",
+  password_reset_at: "2027-01-18T08:45:00Z",
   password_reset_by: ROBOT_ACTOR,
   reason: null,
   revoked_at: null,
@@ -63,7 +63,7 @@ const database = (employees: Row[], tasks: Row[], admin = true): StandIn => ({
   },
 });
 
-/** 1. WHO IS NAMED: due by the robot's own rule and still in Turbify. Once a week, on Telegram, never by email. */
+/** 1. WHO IS NAMED: due by the robot's own rule and still in Turbify. On the day, then weekly, on Telegram, never by email. */
 export async function runMailboxesDueForDeletionTests() {
   const employees = [
     leaver("L-1", { nickname: "Lina One" }),
@@ -77,8 +77,8 @@ export async function runMailboxesDueForDeletionTests() {
   ];
   const standIn = database(employees, [
     mailbox("L-1"),
-    mailbox("L-2", { password_reset_at: "2026-12-20T08:45:00Z" }),
-    mailbox("L-3", { password_reset_at: "2026-12-27T08:45:00Z" }), // 29 days
+    mailbox("L-2", { password_reset_at: "2027-01-12T08:45:00Z" }),
+    mailbox("L-3", { password_reset_at: "2027-01-20T08:45:00Z" }), // due on 27 Jan
     mailbox("L-4", { password_reset_by: "B-10" }),
     mailbox("L-5", { disposition: "retained" }),
     mailbox("L-6"), // already gone from Turbify
@@ -93,14 +93,18 @@ export async function runMailboxesDueForDeletionTests() {
     const body = JSON.stringify(standIn.tables.notification_events![0]);
     assert.match(body, /days ago: Leaver L-2 \(l-2@satopharma\.com\), Lina One \(l-1@satopharma\.com\)\./, "both by the name we use, the longest-waiting first");
 
-    // L-3 falls due two days later, and joins the next week's list rather than a second message.
+    assert.equal(await tellMailboxesDueForDeletion(inTurbify, new Date("2027-01-26T06:21:00Z")), 2);
+    assert.equal(told().length, 1, "the next morning says nothing new");
     assert.equal(await tellMailboxesDueForDeletion(inTurbify, new Date("2027-01-27T06:21:00Z")), 3);
-    assert.equal(told().length, 1, "one message a week");
-    assert.equal(await tellMailboxesDueForDeletion(inTurbify, new Date("2027-02-01T06:21:00Z")), 3);
-    assert.deepEqual(told().slice(1), ["3 leavers' mailboxes are due for deletion"], "again the week after, while any are left");
+    assert.deepEqual(told().slice(1), ["3 leavers' mailboxes are due for deletion"], "told the morning somebody new falls due, not the week after");
+    const withoutL2 = inTurbify.filter((one) => one !== address("L-2").toUpperCase());
+    assert.equal(await tellMailboxesDueForDeletion(withoutL2, new Date("2027-01-28T06:21:00Z")), 2);
+    assert.equal(told().length, 2, "deleting one brings no new message");
+    assert.equal(await tellMailboxesDueForDeletion(withoutL2, new Date("2027-02-01T06:21:00Z")), 2);
+    assert.equal(told().length, 3, "again the week after, while any are left");
 
     assert.equal(await tellMailboxesDueForDeletion(["somebody.else@satopharma.com"], new Date("2027-02-08T06:21:00Z")), 0);
-    assert.equal(told().length, 2, "all gone from Turbify: nobody is told");
+    assert.equal(told().length, 3, "all gone from Turbify: nobody is told");
 
     const written = new Set(seen.filter((entry) => entry.kind === "write").map((entry) => entry.table));
     assert.ok(!written.has("mailbox_offboarding_tasks") && !written.has("notification_outbox"), `the register is not touched and no email is queued: ${[...written].join()}`);
@@ -120,14 +124,15 @@ export async function runMailboxesDueForDeletionTests() {
   assert.equal(
     sent(1, "Lina One", "l-1@satopharma.com"),
     "Lina One's mailbox is due for deletion\n\n"
-      + "Lina One (l-1@satopharma.com) has left, and the password was reset at least 30 days ago. "
+      + "Lina One (l-1@satopharma.com) has left, and the password was reset at least 7 days ago. "
+      + "A phone or Outlook that was already set up can still get company email until the mailbox is deleted. "
       + "Phoenix deletes no mailbox. To delete it, open https://ecp.turbify.com/satopharma.com, search for the address, press More actions, then Delete. All its emails are deleted for good. "
       + 'Then record it on Mailbox Revocation as "Mailbox deleted". To keep it, record "Left running deliberately". '
-      + "This message comes once a week while it is due.",
+      + "This message comes when somebody new is due, and once a week while this one is left.",
   );
   assert.match(
     sent(34, "A Leaver With Four Very Long Names", "a.leaver.with.a.very.long.address@satopharma.com"),
-    /^34 leavers' mailboxes [\s\S]* and 14 more\. .*while any are due\.$/,
+    /^34 leavers' mailboxes [\s\S]* and 14 more\. .*while any are left\.$/,
     "however many are due, the end of the message still arrives",
   );
 }
