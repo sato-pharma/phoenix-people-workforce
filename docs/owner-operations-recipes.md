@@ -404,7 +404,8 @@ both CVs. Find them in Needs placing by a `phone_norm` that another live record 
   view markers, folder filings, history, comments, the WhatsApp session and (since 19 Dec 2026) the
   tab filing. In a tab both records hold, the kept filing takes the region and area it was missing.
   Since 20 Dec 2026 also: area-manager notices, logged calls, interview-request lines, template sends,
-  WhatsApp chats and the attachments saved from them. Medical Rep interview results and
+  WhatsApp chats and the attachments saved from them; since 24 Dec 2026 the bot's question about an
+  email address that cannot receive mail. Medical Rep interview results and
   recommendations are append-only (the database refuses an UPDATE), so they are COPIED onto the kept
   record, every column kept, and each notice is pointed at its result's copy; the originals go with
   the duplicate.

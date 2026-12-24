@@ -101,6 +101,9 @@ export type CandidateMergeResult = {
  *    SET NULL until now, so a merge left them pointing at nobody: the chat fell off the kept record.
  *    A chat HR unlinked by hand already has no candidate and is never touched.
  *
+ * `ats_whatsapp_email_checks` (24 Dec 2026) is the bot's question about an address that cannot receive mail. The
+ * applicant's reply is saved on the record it names, so it follows the person to the kept one.
+ *
  * None has a unique index on `candidate_id` or an append-only trigger, so the plain move cannot be
  * refused, and the app reads every one of them as a list per person, so the kept record holding both
  * records' rows is an ordinary state.
@@ -115,6 +118,7 @@ export const childTables = [
   "ats_candidate_call_results",
   "ats_interview_request_items",
   "ats_whatsapp_template_sends",
+  "ats_whatsapp_email_checks",
   "whatsapp_inbox_conversations",
 ] as const;
 
