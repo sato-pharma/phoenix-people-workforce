@@ -255,6 +255,13 @@ export default async function PhoenixCrmFarVisitHoldsPage({
 
       {shown.length > 0 ? (
         <AdminTableShell
+          action={
+            recheck.total > 0 ? (
+              <a className={phxButtonGhostClassName} href="#places-to-recheck">
+                Go to places to re-check
+              </a>
+            ) : undefined
+          }
           title={narrowed ? `Far visits kept · ${shown.length} of ${holds.length}` : `Far visits kept · ${holds.length}`}
           description={`${HOLD_SORT_LABELS[filter.sort]}. Each row's map shows where the rep stood beside the customer's saved place. Nothing here is decided.`}
         >
@@ -324,61 +331,63 @@ export default async function PhoenixCrmFarVisitHoldsPage({
           <span>No place needs a second look. No saved place holds two readings that disagree, and none was refused or missed again and again in the last {RECHECK_LOOKBACK_DAYS} days.</span>
         </AdminCallout>
       ) : (
-        <AdminTableShell
-          title={`Places to re-check (${recheck.total})`}
-          description={`A saved place whose own readings disagree, or that reps were refused at from one spot, or that was visited and never once inside its line, in the last ${RECHECK_LOOKBACK_DAYS} days. Nothing here is held or changed. Marker 1 is where the readings say the place may belong.${recheck.total > recheck.rows.length ? ` The first ${PLACES_TO_RECHECK_SHOWN} are shown, most refused first.` : ""}`}
-        >
-          <div className="hidden lg:block">
-            <table className="w-full table-fixed border-collapse">
-              <colgroup>
-                <col className="w-[20%]" />
-                <col className="w-[52%]" />
-                <col className="w-[28%]" />
-              </colgroup>
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                  <th className="px-5 py-3">Customer</th>
-                  <th className="px-5 py-3">What the readings show</th>
-                  <th className="px-5 py-3">Move</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recheck.rows.map((entry) => (
-                  <tr key={entry.placeId} className="border-b border-slate-100 align-top even:bg-slate-50/60">
-                    <td className="px-5 py-4 text-sm">
-                      <div className="font-semibold text-slate-900">{entry.customerName}</div>
-                      <div className="text-slate-700">{entry.repName ?? "No rep on this territory"}</div>
-                      <div className="text-xs text-slate-500">{entry.territory}</div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <Recheck entry={entry} />
-                    </td>
-                    <td className="px-5 py-4">
-                      <PlaceRecheckActions placeId={entry.placeId} seatId={entry.seatId} spot={entry.candidate} />
-                    </td>
+        <div className="scroll-mt-28" id="places-to-recheck">
+          <AdminTableShell
+            title={`Places to re-check (${recheck.total})`}
+            description={`A saved place whose own readings disagree, or that reps were refused at from one spot, or that was visited and never once inside its line, in the last ${RECHECK_LOOKBACK_DAYS} days. Nothing here is held or changed. Marker 1 is where the readings say the place may belong.${recheck.total > recheck.rows.length ? ` The first ${PLACES_TO_RECHECK_SHOWN} are shown, most refused first.` : ""}`}
+          >
+            <div className="hidden lg:block">
+              <table className="w-full table-fixed border-collapse">
+                <colgroup>
+                  <col className="w-[20%]" />
+                  <col className="w-[52%]" />
+                  <col className="w-[28%]" />
+                </colgroup>
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
+                    <th className="px-5 py-3">Customer</th>
+                    <th className="px-5 py-3">What the readings show</th>
+                    <th className="px-5 py-3">Move</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {recheck.rows.map((entry) => (
+                    <tr key={entry.placeId} className="border-b border-slate-100 align-top even:bg-slate-50/60">
+                      <td className="px-5 py-4 text-sm">
+                        <div className="font-semibold text-slate-900">{entry.customerName}</div>
+                        <div className="text-slate-700">{entry.repName ?? "No rep on this territory"}</div>
+                        <div className="text-xs text-slate-500">{entry.territory}</div>
+                      </td>
+                      <td className="px-5 py-4">
+                        <Recheck entry={entry} />
+                      </td>
+                      <td className="px-5 py-4">
+                        <PlaceRecheckActions placeId={entry.placeId} seatId={entry.seatId} spot={entry.candidate} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-          <div className="space-y-3 px-5 py-4 lg:hidden sm:px-6">
-            {recheck.rows.map((entry) => (
-              <div key={entry.placeId} className="border border-slate-200 bg-white p-4">
-                <p className="text-sm font-bold text-slate-900">{entry.customerName}</p>
-                <p className="mt-1 text-sm text-slate-700">
-                  {entry.repName ?? "No rep on this territory"} · {entry.territory}
-                </p>
-                <div className="mt-3">
-                  <Recheck entry={entry} />
+            <div className="space-y-3 px-5 py-4 lg:hidden sm:px-6">
+              {recheck.rows.map((entry) => (
+                <div key={entry.placeId} className="border border-slate-200 bg-white p-4">
+                  <p className="text-sm font-bold text-slate-900">{entry.customerName}</p>
+                  <p className="mt-1 text-sm text-slate-700">
+                    {entry.repName ?? "No rep on this territory"} · {entry.territory}
+                  </p>
+                  <div className="mt-3">
+                    <Recheck entry={entry} />
+                  </div>
+                  <div className="mt-3 border-t border-slate-100 pt-3">
+                    <PlaceRecheckActions placeId={entry.placeId} seatId={entry.seatId} spot={entry.candidate} />
+                  </div>
                 </div>
-                <div className="mt-3 border-t border-slate-100 pt-3">
-                  <PlaceRecheckActions placeId={entry.placeId} seatId={entry.seatId} spot={entry.candidate} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </AdminTableShell>
+              ))}
+            </div>
+          </AdminTableShell>
+        </div>
       )}
     </div>
   );
