@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { withDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError } from "@/lib/observability/log";
+import { runBothPlannerAlarms } from "@/lib/production-planning/alarm-email";
 import { runProductionPlanningExpirySweep } from "@/lib/production-planning/expiry-sweep";
 import { runProductionPlanningReorderSweep } from "@/lib/production-planning/reorder-sweep";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
@@ -41,42 +42,48 @@ export const maxDuration = 120;
 export async function GET(request: Request) {
   const denied = assertCronAuthorized(request, "cron/production-planning-reorder");
   if (denied) return denied;
-  try {
-    const result = await withDeadMansSwitch("phoenix-production-planning-reorder", () =>
-      runProductionPlanningReorderSweep(),
-    );
-    // Separately caught: a red reorder sweep must not hide the expiry verdict, and an expiry failure
-    // must not turn a reorder email that already went out into a 500 the scheduler will retry.
-    let expiry: Awaited<ReturnType<typeof runProductionPlanningExpirySweep>> | { error: string };
-    try {
-      expiry = await runProductionPlanningExpirySweep();
-    } catch (error) {
-      logError("Production planner expiry sweep failed", {
-        labels: { event: "cron_partial_failed", job: "production-planning-reorder" },
-        error,
-      });
-      expiry = { error: clientSafeErrorMessage(error, "Production planner expiry sweep failed.") };
-    }
-    return NextResponse.json({
-      success: true,
-      alarms: result.alarms,
-      dryRun: result.dryRun,
-      emailSent: result.emailSent,
-      emailSkippedReason: result.emailSkippedReason,
-      evaluatedOn: result.evaluatedOn,
-      recorded: result.recorded,
-      skipped: result.skipped,
-      warnings: result.warnings,
-      expiry,
+  // Both always run: on 24 Dec 2026 a reorder email the provider did not answer took the expiry
+  // sweep with it.
+  const run = await runBothPlannerAlarms({
+    expiry: () => runProductionPlanningExpirySweep(),
+    reorder: () =>
+      withDeadMansSwitch("phoenix-production-planning-reorder", () => runProductionPlanningReorderSweep()),
+  });
+
+  let expiry: Awaited<ReturnType<typeof runProductionPlanningExpirySweep>> | { error: string };
+  if (run.expiry.ok) {
+    expiry = run.expiry.result;
+  } else {
+    // Reported, never a 500: the reorder email may already have gone out.
+    logError("Production planner expiry sweep failed", {
+      labels: { event: "cron_partial_failed", job: "production-planning-reorder" },
+      error: run.expiry.error,
     });
-  } catch (error) {
+    expiry = { error: clientSafeErrorMessage(run.expiry.error, "Production planner expiry sweep failed.") };
+  }
+
+  if (!run.reorder.ok) {
     logError("Production planner reorder sweep failed", {
       labels: { event: "cron_failed", job: "production-planning-reorder" },
-      error,
+      error: run.reorder.error,
     });
-    const message = clientSafeErrorMessage(error, "Production planner reorder sweep failed.");
-    return NextResponse.json({ error: "production_planning_reorder_failed", message }, { status: 500 });
+    const message = clientSafeErrorMessage(run.reorder.error, "Production planner reorder sweep failed.");
+    return NextResponse.json({ error: "production_planning_reorder_failed", expiry, message }, { status: 500 });
   }
+
+  const result = run.reorder.result;
+  return NextResponse.json({
+    success: true,
+    alarms: result.alarms,
+    dryRun: result.dryRun,
+    emailSent: result.emailSent,
+    emailSkippedReason: result.emailSkippedReason,
+    evaluatedOn: result.evaluatedOn,
+    recorded: result.recorded,
+    skipped: result.skipped,
+    warnings: result.warnings,
+    expiry,
+  });
 }
 
 export async function POST(request: Request) {

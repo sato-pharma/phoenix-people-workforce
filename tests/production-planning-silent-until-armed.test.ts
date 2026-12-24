@@ -78,12 +78,12 @@ export function runProductionPlanningSilentUntilArmedTests() {
 
   // --- Switch 2: the dry run returns BEFORE the send ---------------------------------
   const dryRunGate = sweep.indexOf("  if (dryRun) {");
-  const sendCall = sweep.indexOf("await sendTemplatedEmail(");
+  const sendCall = sweep.indexOf("await sendPlannerAlarmEmail(");
   assert.notEqual(dryRunGate, -1, "the sweep must still have a dry-run gate");
   assert.notEqual(sendCall, -1, "the sweep must still be the thing that sends the email");
   assert.ok(
     dryRunGate < sendCall,
-    "the dry-run gate must come BEFORE sendTemplatedEmail — a dry run that reaches the send is not a dry run",
+    "the dry-run gate must come BEFORE sendPlannerAlarmEmail — a dry run that reaches the send is not a dry run",
   );
   assert.match(
     sweep,
@@ -168,12 +168,12 @@ export function runProductionPlanningSilentUntilArmedTests() {
     'the expiry sweep must return skipped: "disabled" when it is not armed, and write nothing',
   );
   const expiryDryRunGate = expirySweep.indexOf("  if (dryRun) {");
-  const expirySendCall = expirySweep.indexOf("await sendTemplatedEmail(");
+  const expirySendCall = expirySweep.indexOf("await sendPlannerAlarmEmail(");
   assert.notEqual(expiryDryRunGate, -1, "the expiry sweep must have a dry-run gate");
   assert.notEqual(expirySendCall, -1, "the expiry sweep must be the thing that sends its email");
   assert.ok(
     expiryDryRunGate < expirySendCall,
-    "the expiry dry-run gate must come BEFORE sendTemplatedEmail — a dry run that reaches the send is not one",
+    "the expiry dry-run gate must come BEFORE sendPlannerAlarmEmail — a dry run that reaches the send is not one",
   );
   assert.match(expirySweep, /dry_run: dryRun,/, "every expiry row must record which mode produced it");
   assert.match(expirySweep, /\.eq\("dry_run", false\)/, "only real expiry rows may ever be marked as sent");
@@ -189,7 +189,7 @@ export function runProductionPlanningSilentUntilArmedTests() {
     "the reorder cron must also run the expiry sweep — it is deliberately not a second cron-job.org schedule",
   );
   assert.ok(
-    reorderRoute.includes("expiry = { error:"),
+    reorderRoute.includes("expiry = { error:") && reorderRoute.includes("await runBothPlannerAlarms({"),
     "a failing expiry sweep must be reported, not thrown — a reorder email that already went out must not " +
       "become a 500 the scheduler retries",
   );

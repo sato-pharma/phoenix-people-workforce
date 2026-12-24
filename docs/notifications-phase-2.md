@@ -22,6 +22,10 @@ out. They are on it now:
 | The marketing "Approved requests" email (Phoenix route) | `src/lib/marketing-requests/ceo-approvals-email-service.ts` | nothing — the email is the whole act |
 | The careers form's confirmation | `src/lib/recruitment/inbound/website-apply-confirmation-email.ts` | nothing |
 
+The Production Planner's two morning alarms (`src/lib/production-planning/alarm-email.ts`) joined on 24 Dec
+2026, after one provider timeout lost that day's reorder email. Nobody presses them, but a late send still
+marks the morning's rows and the settings date as sent.
+
 **Nothing about who receives them changed.** The stored input is the exact input the press used —
 From, To, CC, BCC (the owner's hidden copy of every offer included), subject, body and the offer PDF —
 and the drain hands it back to the same sender unchanged. A sent row keeps no body, figures or PDF.

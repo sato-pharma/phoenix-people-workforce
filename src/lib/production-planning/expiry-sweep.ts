@@ -20,6 +20,9 @@
  *  3. The `production_planning_expiry` template must be active — it ships inactive.
  *  4. `EMAIL_NOTIFICATIONS_ENABLED` must be on, which `sendTemplatedEmail` enforces for everything.
  *
+ * The send itself goes through the durable outbox (alarm-email.ts), so one provider timeout delays the
+ * email by minutes instead of losing it for the day.
+ *
  * A disabled sweep answers `skipped: "disabled"` and writes NOTHING, because a row dated today would
  * read as "we looked and it was fine" and we did not look. A dry run writes exactly the rows a real
  * run would, with `dry_run = true` and `email_sent = false`, so he can read what WOULD have been
@@ -27,10 +30,10 @@
  * `email_sent = true`, so a bypassed gate fails at the database rather than in his inbox.
  */
 import { renderPhoenixDataGrid, renderPhoenixDataGridText } from "@/emails/phoenix-email-layout";
-import { sendTemplatedEmail } from "@/lib/email-templates/service";
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
+import { sendPlannerAlarmEmail } from "./alarm-email";
 import type { ExpiryVerdict } from "./expiry";
 import { formatQty, toDisplayQty } from "./rules";
 import {
@@ -173,9 +176,10 @@ export async function runProductionPlanningExpirySweep(): Promise<ExpirySweepRes
 
   const rowsForEmail = emailRows(verdicts, data);
   const soonest = verdicts[0]!;
-  // Switches 3 and 4 live inside sendTemplatedEmail: an inactive template and a disabled notification
-  // environment both come back as `skipped` with a reason, which is reported rather than swallowed.
-  const sent = await sendTemplatedEmail({
+  // Switches 3 and 4 live inside sendTemplatedEmail, which the outbox calls: an inactive template and a
+  // disabled notification environment both come back unsent with a reason, reported rather than
+  // swallowed. An email the provider did not take is unsent too, and waits in the outbox to be retried.
+  const sent = await sendPlannerAlarmEmail({
     context: {
       detailsTable: renderPhoenixDataGrid(EXPIRY_EMAIL_COLUMNS, rowsForEmail),
       detailsTableText: renderPhoenixDataGridText(EXPIRY_EMAIL_COLUMNS, rowsForEmail),
@@ -191,13 +195,13 @@ export async function runProductionPlanningExpirySweep(): Promise<ExpirySweepRes
     idempotencyKey: `prodplan-expiry:${evaluatedOn}:${verdicts.length}:${soonest.daysLeft}`,
     origin: { eventType: "production_expiry_alarm", module: "production_planning" },
     templateKey: "production_planning_expiry",
-  });
+  }, { alarm: "expiry", evaluatedOn });
 
-  if (sent.skipped) {
+  if (!sent.sent) {
     await stampEvaluated(evaluatedOn, null);
     return {
       ...base,
-      emailSkippedReason: sent.reason ?? "The email was not sent.",
+      emailSkippedReason: sent.reason,
       lots: verdicts.length,
       recorded,
       warnings,

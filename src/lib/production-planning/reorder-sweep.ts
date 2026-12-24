@@ -12,6 +12,9 @@
  *  3. The `production_planning_reorder` template must be active — it ships inactive.
  *  4. `EMAIL_NOTIFICATIONS_ENABLED` must be on, which `sendTemplatedEmail` enforces for everything.
  *
+ * The send itself goes through the durable outbox (alarm-email.ts), so one provider timeout delays the
+ * email by minutes instead of losing it for the day.
+ *
  * None of them is a default: a missing settings row, a null column, or a read that half-failed all
  * land on "switched off, and sending nothing". Arming it is the owner's click, not a deployment.
  *
@@ -24,11 +27,11 @@
  * bypassed gate fails at the database rather than in his inbox.
  */
 import { renderPhoenixDataGrid, renderPhoenixDataGridText } from "@/emails/phoenix-email-layout";
-import { sendTemplatedEmail } from "@/lib/email-templates/service";
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { formatCoverRuns, type AlarmVerdict } from "./alarm";
+import { sendPlannerAlarmEmail } from "./alarm-email";
 import { resolveRunGeometry, type RunGeometry } from "./geometry";
 import { formatQty, toDisplayQty } from "./rules";
 import {
@@ -192,9 +195,10 @@ export async function runProductionPlanningReorderSweep(): Promise<ReorderSweepR
 
   const rowsForEmail = emailRows(verdicts, data, boxesPerRunFor(product));
   const worstCover = formatCoverRuns(verdicts[0]!.coverRunsMicro);
-  // Switches 3 and 4 live inside sendTemplatedEmail: an inactive template and a disabled notification
-  // environment both come back as `skipped` with a reason, which is reported rather than swallowed.
-  const sent = await sendTemplatedEmail({
+  // Switches 3 and 4 live inside sendTemplatedEmail, which the outbox calls: an inactive template and a
+  // disabled notification environment both come back unsent with a reason, reported rather than
+  // swallowed. An email the provider did not take is unsent too, and waits in the outbox to be retried.
+  const sent = await sendPlannerAlarmEmail({
     context: {
       detailsTable: renderPhoenixDataGrid(REORDER_EMAIL_COLUMNS, rowsForEmail),
       detailsTableText: renderPhoenixDataGridText(REORDER_EMAIL_COLUMNS, rowsForEmail),
@@ -210,14 +214,14 @@ export async function runProductionPlanningReorderSweep(): Promise<ReorderSweepR
     idempotencyKey: `prodplan-reorder:${evaluatedOn}:${verdicts.length}:${worstCover}`,
     origin: { eventType: "production_reorder_alarm", module: "production_planning" },
     templateKey: "production_planning_reorder",
-  });
+  }, { alarm: "reorder", evaluatedOn });
 
-  if (sent.skipped) {
+  if (!sent.sent) {
     await stampEvaluated(evaluatedOn, null);
     return {
       ...base,
       alarms: verdicts.length,
-      emailSkippedReason: sent.reason ?? "The email was not sent.",
+      emailSkippedReason: sent.reason,
       recorded,
       warnings,
     };
