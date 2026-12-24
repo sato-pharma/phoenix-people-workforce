@@ -64,7 +64,7 @@ export {
  * `manager-scope.ts` answers "which reps report to me", which is the wrong question for a Product
  * Manager — he owns brands, not people, so his reach is his product line and there is no subtree to
  * walk. That walk already exists, once, in `getDoctorCoverageScope`, complete with the multi-line
- * overrides (Ahmed Sharaf covers Pedia and Anti Infective both) and the empty-line handling. A
+ * overrides (B-155 covers Pedia and Anti Infective both) and the empty-line handling. A
  * second copy here would be a fourth place that answers "which line is this viewer's", and the
  * copies would diverge on the first override the owner adds.
  *

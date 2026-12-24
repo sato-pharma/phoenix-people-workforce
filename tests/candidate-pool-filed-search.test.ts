@@ -41,7 +41,7 @@ function candidate(overrides: Partial<Candidate>): Candidate {
 
 export function runCandidatePoolFiledSearchTests() {
   const filed = candidate({
-    fullName: "Samaa Shalaby",
+    fullName: "Sanaa Shokeir",
     id: "filed-1",
     folder: {
       filedAt: "2026-09-03T11:00:00.000Z",
@@ -65,8 +65,8 @@ export function runCandidatePoolFiledSearchTests() {
   );
 
   // ── 2. The same predicate finds that person on the filed half. ──────────────────
-  const q = normalizeCandidatePoolQuery("  Samaa  ");
-  assert.equal(q, "samaa", "the query is trimmed and lowercased before it is used");
+  const q = normalizeCandidatePoolQuery("  Sanaa  ");
+  assert.equal(q, "sanaa", "the query is trimmed and lowercased before it is used");
 
   const filedMatches = shelves.flatMap((shelf) =>
     shelf.folders.flatMap((folder) => folder.candidates.filter((c) => candidateMatchesPoolQuery(c, q))),

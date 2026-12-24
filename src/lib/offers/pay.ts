@@ -1,7 +1,7 @@
 /**
  * The offer's compensation formula.
  *
- * Decoded from three signed offers (Dr Samaa Shalaby — DSM Delta 3; AI-0010 — MR Tanta;
+ * Decoded from three signed offers (AI-0014 — DSM Delta 3; AI-0010 — MR Tanta;
  * CN-0006 — Senior MR Downtown) and verified to the pound against all three. One number is
  * typed by the person making the offer — the total monthly package. Everything else is derived:
  *

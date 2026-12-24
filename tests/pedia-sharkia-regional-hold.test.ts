@@ -21,7 +21,7 @@ import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 /**
  * Owner, 2026-11-01, Pedia only: "in pedia organogram hide sharkia 1 and 2 we wiull potpond hiring now in
  * them so hide from organogram and in salaes for sahar el galad count what should be countet to her and
- * move the sharkia 1 and 2 to be counted in hany saad totales". Start month, his choice: October 2026.
+ * move the sharkia 1 and 2 to be counted in [PD-0001] totales". Start month, his choice: October 2026.
  *
  * Who an area counts to is its map row's district seat, so Sharkia counts to PD-0001 through a district
  * seat he occupies himself. Five things go wrong silently, and each is pinned below:

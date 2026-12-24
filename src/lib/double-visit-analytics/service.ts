@@ -425,7 +425,7 @@ export function resolveDoubleVisitAccessScope(
   // the line. Without this a GPM saw only their direct chain (≈30 of ≈1,900 line visits).
   //
   // A line OVERRIDE wins when one exists, read exactly as doctor coverage reads it (its `line`
-  // basis): some managers cover more than one line — Ahmed Sharaf (B-155) is recorded on Pedia and
+  // basis): some managers cover more than one line — B-155 is recorded on Pedia and
   // owns brands on Anti Infective too (owner, 2026-08-09) — and the employee record alone lost every
   // rep on his second line from this board (owner, 2026-10-20). The ladder above already runs over
   // the whole directory, so a second line's DSMs and RSMs are cut exactly like the first's.

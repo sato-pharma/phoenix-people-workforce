@@ -40,7 +40,7 @@ function fieldSpec(stepKey: StepKey, field: string) {
  * an employee with no CRM deduction proposes 30 working days, charges nothing, and blocks the month.
  *
  * Measured on the live September 2026 run, 2026-10-09: all 11 rows blocking the Part 2 confirm were
- * working-days fields — AI-0008, OF-0004, Ahmed Abdallah (B-58),
+ * working-days fields — AI-0008, OF-0004, B-58,
  * B-96, B-115 and six more, every one of them "set to 0.00 and
  * the Deductions module now says 30.00", with 0.00 of money among them. Each was absent from the
  * step's snapshot (`p1_crm` was confirmed on 24 September carrying 15 people, and the one-part

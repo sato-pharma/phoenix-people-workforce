@@ -13325,7 +13325,7 @@ await runTest(
   runProductionPlanningStringsTests,
 );
 await runTest(
-  "PV Training Evidence opens for the QPPV's own account alone: the door is ONE HR id (A-3) matched in any case, and the Toll Manufacturing Manager who shares her Manager role, the Super Admin and a plain employee are refused; every one of the 30 scanned pages has exactly one scan, kept in assets/ and never public/ because each carries real signatures, and next.config.ts traces them into the build; the owner's own example, Nahed Hatab, brings up serial 01/2026 and also 03/2026; the crossed-out row is not offered; and the portal sidebar reads the gate from the data-free access file so no attendee name ships to the whole company",
+  "PV Training Evidence opens for the QPPV's own account alone: the door is ONE HR id (A-3) matched in any case, and the Toll Manufacturing Manager who shares her Manager role, the Super Admin and a plain employee are refused; every one of the 30 scanned pages has exactly one scan, kept in assets/ and never public/ because each carries real signatures, and next.config.ts traces them into the build; the owner's own example, Nagwa Hatab, brings up serial 01/2026 and also 03/2026; the crossed-out row is not offered; and the portal sidebar reads the gate from the data-free access file so no attendee name ships to the whole company",
   runPvTrainingEvidenceTests,
 );
 await runTest(

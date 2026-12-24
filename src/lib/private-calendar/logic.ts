@@ -868,7 +868,7 @@ export function buildAcceptedCorrectionItems(disputes: PrivateCalendarAcceptedCo
   }
   return Array.from(byDay.entries()).map(([key, accepted]) => {
     const first = accepted[0]!;
-    // The same claim filed twice for one day (Shahd's "Training" twice, 2026-10-29) is ONE claim with two proofs:
+    // The same claim filed twice for one day (PD-0026's "Training" twice, 2026-10-29) is ONE claim with two proofs:
     // listed once, its sources joined, never "Training · Training".
     const byClaim = new Map<string, { claim: string; origin: string; sources: string[]; notes: string[] }>();
     for (const dispute of accepted) {

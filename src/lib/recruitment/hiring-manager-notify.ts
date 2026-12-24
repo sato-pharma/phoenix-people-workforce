@@ -81,7 +81,7 @@ export type HiringManagerOption = {
    * Sales Manager · Delta (1)", two each on Cairo, Alex-BHR, Delta (2) and Upper Egypt, and two
    * "National Sales Manager · Egypt". The company runs one District Manager PER LINE PER REGION, so
    * the line is the ONLY thing that tells those pairs apart — and it was the one thing the label
-   * did not carry. A recruiter had to know by heart that Giza's Anti-Infective DM is AI-0007, its CNS DM is Sameh, and its Pedia DM is Taha.
+   * did not carry. A recruiter had to know by heart that Giza's Anti-Infective DM is AI-0007, its CNS DM is B-117, and its Pedia DM is PD-0018.
    *
    * Null for the head-office seats, and that is correct rather than missing: `au_v_org_tree` is the
    * SALES seat model, so Finance, HR, Marketing, R&D, SFE, Training and the Product Managers hold

@@ -597,8 +597,8 @@ export function readsFieldHeardByProduct(viewer: Pick<PhoenixCrmViewer, "role">)
 
 /**
  * 🔒 THE DOUBLE VISITOR READS THE VISITS HE WAS ON — and for a product manager that is a report about
- * HIMSELF and nobody else (owner, 2026-10-07: *"nada abdullah yesterday submitted double visits with
- * ahmed sharaf those visists are not appearing in his data also check all double visists are
+ * HIMSELF and nobody else (owner, 2026-10-07: *"[B-91] yesterday submitted double visits with
+ * [B-155] those visists are not appearing in his data also check all double visists are
  * appearing to the double visitor"*).
  *
  * A manager already reads his own double and chain visits on "Double and chain visits", because the
@@ -1355,7 +1355,7 @@ export function readsRegionOrDistrictReports(viewer: PhoenixCrmViewer): boolean 
 
 /**
  * The same three team reports over the WHOLE COMPANY, for the Super Admin (owner, 2026-11-11: "add for the admin the
- * reports u added to hany saad in his overview dashboard"). They open in the admin shell (/admin/field-crm/…) from the
+ * reports u added to [PD-0001] in his overview dashboard"). They open in the admin shell (/admin/field-crm/…) from the
  * Team Reports band on /admin; the portal pages keep `readsRegionOrDistrictReports` and still send the Super Admin home.
  *
  * 🔴 THE SUPER ADMIN ALONE — never the CEO or the SFE Manager, whom the RSM's own gate already left out on purpose.

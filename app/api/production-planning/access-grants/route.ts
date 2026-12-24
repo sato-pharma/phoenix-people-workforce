@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
  * Who else can reach the planner. FULL CONTROL ONLY, both ways: this names people and says what each
  * of them may see, and the screen carries every raw-material price and order cost.
  *
- * It exists so the owner's promise about Reham, read-only now and more later, is a row somebody
+ * It exists so the owner's promise about OF-0004, read-only now and more later, is a row somebody
  * types rather than a release somebody has to ship. The named lists in access.ts are checked FIRST,
  * so a row here can admit a sixth person and can never demote one of the five he named.
  */

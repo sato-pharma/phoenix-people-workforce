@@ -38,7 +38,7 @@ export type ValidationReviewFilters = {
   text: string;
   /**
    * Who decided it, by the name the board shows — a person, or "The system" (owner, 2026-10-26: "i want
-   * to be able to view only approved by me or only by khaled bedair"). Empty is anyone. The Super
+   * to be able to view only approved by me or only by [A-2]"). Empty is anyone. The Super
    * Admin's and the SFE Manager's board only: a manager's board never names a decider.
    */
   decider: string;

@@ -15,7 +15,7 @@ import { normalizeHrIdForAccess } from "../src/lib/auth/permissions.ts";
  *   - Training Manager: unrestricted.
  *   - Marketing Manager: Training Manager + every Product Manager/Group Product
  *     Manager, company-wide (not line-scoped).
- *   - B-155 (Ahmed Sharaf): Pedia + Anti Infective + Training Manager.
+ *   - B-155: Pedia + Anti Infective + Training Manager.
  *   - Group Product Manager (Pedia line): Training Manager + all Pedia.
  *   - National Sales Manager (Pedia line): the Group Product Manager + all Pedia.
  *   - National Sales Manager (Anti Infective line): Training Manager + all Anti Infective.
@@ -230,14 +230,14 @@ export function runWeeklyPlanCalendarOwnerScopeTests() {
     "a Pedia-line Product Manager other than B-155 is not narrowed — keeps the unrestricted default",
   );
 
-  // --- B-155 (Ahmed Sharaf): named exception, Pedia + Anti Infective + Training Manager ---
+  // --- B-155: named exception, Pedia + Anti Infective + Training Manager ---
 
-  const ahmedSharafViewer = viewer({ hrId: "B-155", role: "Product Manager", lineName: "Pedia" });
+  const productManagerViewer = viewer({ hrId: "B-155", role: "Product Manager", lineName: "Pedia" });
   const cnsFieldItem = planItem({ employeeHrId: "DSM-3", employeeJobTitle: "District Manager", lineName: "CNS" });
-  assert.equal(isPlanItemVisibleToViewer(pediaFieldItem, ahmedSharafViewer), true, "Ahmed Sharaf (B-155) sees a Pedia-line plan");
-  assert.equal(isPlanItemVisibleToViewer(antiInfectiveFieldItem, ahmedSharafViewer), true, "Ahmed Sharaf (B-155) sees an Anti Infective-line plan");
-  assert.equal(isPlanItemVisibleToViewer(trainingManagerItem, ahmedSharafViewer), true, "Ahmed Sharaf (B-155) sees the Training Manager's plan");
-  assert.equal(isPlanItemVisibleToViewer(cnsFieldItem, ahmedSharafViewer), false, "Ahmed Sharaf (B-155) does NOT see a CNS-line plan — his exception is exactly Pedia + Anti Infective, not every line");
+  assert.equal(isPlanItemVisibleToViewer(pediaFieldItem, productManagerViewer), true, "B-155 sees a Pedia-line plan");
+  assert.equal(isPlanItemVisibleToViewer(antiInfectiveFieldItem, productManagerViewer), true, "B-155 sees an Anti Infective-line plan");
+  assert.equal(isPlanItemVisibleToViewer(trainingManagerItem, productManagerViewer), true, "B-155 sees the Training Manager's plan");
+  assert.equal(isPlanItemVisibleToViewer(cnsFieldItem, productManagerViewer), false, "B-155 does NOT see a CNS-line plan — his exception is exactly Pedia + Anti Infective, not every line");
   assert.equal(
     isPlanItemVisibleToViewer(cnsFieldItem, viewer({ hrId: "b-155", role: "Product Manager", lineName: "Pedia" })),
     false,

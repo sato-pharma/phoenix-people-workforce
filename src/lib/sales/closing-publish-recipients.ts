@@ -13,7 +13,7 @@
 //        in-app notice and the Telegram message, which are per person and need no email address.
 // CC   — CEO, Marketing Manager, SFE Manager (each a company-wide singleton role — resolved by
 //        role, so a personnel change updates the recipient automatically), the published line's
-//        own National Sales Manager and Product/Group Product Manager, Ahmed Sharaf and the Finance
+//        own National Sales Manager and Product/Group Product Manager, B-155 and the Finance
 //        Manager (both named explicitly by the owner — see NAMED_CC_HR_IDS).
 //
 // The line's product manager is found TWO ways (owner, 2026-12-04: "make sure all anti infective
@@ -50,7 +50,7 @@ export type ClosingPublishRecipients = {
  * his own home page.
  */
 const NAMED_CC_HR_IDS = [
-  "B-155", // Ahmed Sharaf
+  "B-155", // a Product Manager on two lines
   "B-185", // B-185, Finance Manager (owner, 2026-12-04)
 ] as const;
 /** Named by the owner — BCC'd on every line's publish. */

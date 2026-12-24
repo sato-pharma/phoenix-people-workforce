@@ -2,8 +2,8 @@
 // the directory and the sheet, then hands them here; the tests call these directly.
 //
 // The owner's answers of 2026-12-05 ("make this module automate sending premium polished emails"):
-//   * Submitted → To the author's direct manager (A-8 for Dr. Ahmed and Dr. Nourhan, A-9 for
-//     Dr. Nahed), CC the Marketing Manager, BCC the owner.
+//   * Submitted → To the author's direct manager (A-8 for two Product Managers, A-9 for
+//     A-10), CC the Marketing Manager, BCC the owner.
 //   * Reviewed or reopened → To the Product Manager, with the reviewer's note and every per-item note.
 //   * On the 1st → one summary of last month to the Group Product Manager and the Marketing Manager.
 //   * On the 15th → each Product Manager whose draft still holds items with no status gets a reminder

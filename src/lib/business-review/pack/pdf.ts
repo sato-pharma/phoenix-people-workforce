@@ -97,7 +97,7 @@ const CELL_PAD_PX = 16.6; // 2.2mm of padding either side
  * Measured in Chromium against real district-manager names in a 199.6px column:
  *
  *   "AI-0013"             29 chars  215.8px  0.649 em   WRAPS
- *   "B-23 eldeen Saad Mohamed"   39 chars  253.1px  0.566 em   wraps
+ *   "B-23"                       39 chars  253.1px  0.566 em   wraps
  *   "B-1"              28 chars  167.0px  0.520 em   one line
  *
  * A name full of M and W runs a quarter wider per character than one without, so "AI-0013…" at

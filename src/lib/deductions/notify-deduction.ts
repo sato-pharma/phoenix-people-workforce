@@ -28,7 +28,7 @@
 //     email, not about widening who sees the figure.
 //
 // ONE NAMED EXCEPTION to "the manager is never emailed" — the owner, 2026-11-19: "in deduction
-// notifications to reps reporting to manager reporting to hany saad make hany saad informed with the
+// notifications to reps reporting to manager reporting to [PD-0001] make [PD-0001] informed with the
 // deductions emails and notifications". PD-0001 (Regional Sales Manager) is ALSO emailed the same
 // detail the rep's own email carries — amount, reason, days — for every Medical Rep whose territory
 // sits under him. It is a rule about WHO, kept as data (DEDUCTION_EMAIL_COPY_RECIPIENTS), never a

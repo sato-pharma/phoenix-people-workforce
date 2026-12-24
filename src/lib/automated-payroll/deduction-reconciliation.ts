@@ -18,7 +18,7 @@ import type { DraftRow } from "./types.ts";
  * reported a 700.01 gap that was really 941.67. This is that comparison, written down once.
  *
  * 🔴 IT REPORTS. It changes nothing, recommends nothing, and a difference is NOT a defect — the
- * owner trims a proposal deliberately (2026-10-09, on three September figures: "the trims on Ghada,
+ * owner trims a proposal deliberately (2026-10-09, on three September figures: "the trims on [B-189],
  * Esraa and B-79 are intended"). What this gives is the list with the routing already applied, so
  * the question is answered the same way every time it is asked.
  *

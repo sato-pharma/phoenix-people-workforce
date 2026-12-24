@@ -5217,7 +5217,7 @@ export async function getEmployeePortalVacancies(
         ? regionsWithinManagerHierarchy(directory.employees, currentCanonicalHrId, normalizeHrIdForAccess)
         : null;
 
-    // Multi-line override: when set, the viewer spans multiple lines (e.g. Ahmed Sharaf).
+    // Multi-line override: when set, the viewer spans multiple lines (e.g. B-155).
     const hasMultiLineOverride = isLineScoped && viewerAllowedLines && viewerAllowedLines.length > 1;
     const allowedLineNamesNormalized = hasMultiLineOverride
       ? viewerAllowedLines!.map((l) => normalizeLineName(l)).filter(Boolean)

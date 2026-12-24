@@ -1,6 +1,6 @@
 /**
  * OUTSTATION TRIPS ON THE PRIVATE CALENDAR — owner, 2026-10-29: *"There is an expense recorded in Phoenix
- * for 21 : 22 October / this is ahmed sharaf if their is an expense it must automatic appeared in his
+ * for 21 : 22 October / this is [B-155] if their is an expense it must automatic appeared in his
  * private calendar"*.
  *
  * The deductions engine has read trip days since 2026-10-12 (`src/lib/outstation/trip-work-evidence.ts`),

@@ -84,7 +84,7 @@ export type RepsListRep = {
   repKey: string;
   /**
    * The rep's team — the organogram region and the district manager above the seat — which every board groups its
-   * rep cards under (owner, 2026-11-09: "in every screen u build for Hany group reps by their manager and region").
+   * rep cards under (owner, 2026-11-09: "in every screen u build for [PD-0001] group reps by their manager and region").
    */
   team: RepTeam;
 };

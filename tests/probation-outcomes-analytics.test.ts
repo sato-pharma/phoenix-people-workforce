@@ -12,8 +12,8 @@ function src(p: string) { return readFileSync(p, "utf8"); }
 
 export function runProbationOutcomesAnalyticsTests() {
   const items: DecidedCaseInput[] = [
-    { decision: "pass", score: 8, lineName: "Alpha", managerHrId: "B-155", managerName: "Ahmed Sharaf", decisionAt: "2026-06-10T09:00:00Z" },
-    { decision: "terminate", score: 4, lineName: "Alpha", managerHrId: "B-155", managerName: "Ahmed Sharaf", decisionAt: "2026-06-20T09:00:00Z" },
+    { decision: "pass", score: 8, lineName: "Alpha", managerHrId: "B-155", managerName: "Akram Shokry", decisionAt: "2026-06-10T09:00:00Z" },
+    { decision: "terminate", score: 4, lineName: "Alpha", managerHrId: "B-155", managerName: "Akram Shokry", decisionAt: "2026-06-20T09:00:00Z" },
     { decision: "pass", score: 7, lineName: "Beta", managerHrId: "D-9", managerName: "Dina", decisionAt: "2026-07-01T09:00:00Z" },
     { decision: "pass", score: null, lineName: null, managerHrId: null, managerName: null, decisionAt: null },
   ];
@@ -39,7 +39,7 @@ export function runProbationOutcomesAnalyticsTests() {
   assert.ok(roll.byLine.some((g) => g.label === "Unassigned line"), "null line bucketed");
 
   // By manager uses the NAME as label (not the code) — memory rule.
-  assert.ok(roll.byManager.some((g) => g.label === "Ahmed Sharaf"), "manager shown by name");
+  assert.ok(roll.byManager.some((g) => g.label === "Akram Shokry"), "manager shown by name");
   assert.ok(roll.byManager.some((g) => g.label === "Unassigned manager"), "null manager bucketed");
 
   // By month: June has 2, July has 1, unknown has 1.

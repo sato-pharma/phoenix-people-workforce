@@ -93,7 +93,7 @@ export const CRM_RESIGNED_AGENT_CRM_IDS: readonly number[] = [
   1396, 1402, 1407, 1409, 1476, 1478, 1486, 1492, 1493, 1504, 1508, 1510, 1511,
   1512, 1514, 1515, 1516, 1518, 1519, 1522, 1524, 1528,
   // Owner-excluded 2026-07-17 (not necessarily resigned): Ahmed Amer 667, OF-0002 1436,
-  // CEO 1474, George.Rafaat (Sharkia 1/C) 1500. (AI-0005.Gamal 1272 already listed above.)
+  // CEO 1474, one rep (Sharkia 1/C) 1500. (AI-0005 1272 already listed above.)
   667, 1436, 1474, 1500,
   // 2026-07-18: crm_id 1477 REMOVED — it is a reused CRM agent slot now resolving to ACTIVE
   // employee B-164 (Nasr City / P); keeping it here was hiding an active rep's data. The live
@@ -102,7 +102,7 @@ export const CRM_RESIGNED_AGENT_CRM_IDS: readonly number[] = [
   // B-165 (Imbaba); keeping it here hid a working rep's visits since April.
   // Same failure class as 1477. NOTE: she stays hidden by the LIVE departed-agent union until her
   // roster row leaves employment_status "historical_payroll_record".
-  // 2026-08-04: crm_id 1395 (AI-0011.Raafat, Helwan-Maadi) and 1521 (CN-0006, Down-town)
+  // 2026-08-04: crm_id 1395 (AI-0011, Helwan-Maadi) and 1521 (CN-0006, Down-town)
   // REMOVED — both are reused slots now carrying a working rep the owner confirmed is real. This
   // list is a HARD FLOOR: it outranks employment status, so leaving an id here keeps that person's
   // fieldwork invisible no matter what the roster says. Removing them is what lets the roster row
@@ -126,7 +126,7 @@ export const CRM_RESIGNED_AGENT_CRM_IDS: readonly number[] = [
   // Financial Advisor, 0 visits) is a deliberate owner exclusion and deliberately stays.
   // 2026-09-03: crm_id 1367 REMOVED (owner confirmed) — a dormant placeholder slot (only
   // auto-generated holiday markers, 2026-01-06 to 2026-08-27, under the vendor's own bucket label
-  // "Others ( Eagles DM )") that started carrying B-1's (B-1 Hussenin Moussa, ACTIVE
+  // "Others ( Eagles DM )") that started carrying B-1's (ACTIVE
   // Medical Representative, Minia 1) real fieldwork from 2026-08-29 — the exact day her own
   // long-standing account (crm_id 1147) logged its last activity. Confirmed, not just inferred
   // from timing: 6 of the individual doctor/pharmacy contact_crm_ids visited under 1367 are the
@@ -1186,7 +1186,7 @@ export function hasDoublePartner(row: DuplicateVisitDetectionRow): boolean {
  * rows and is 100% contact_name-populated, while EVERY other type (campaign -8, meeting -11,
  * vacation -4, …) shares one single sentinel contact id and is 0% named. So for a non-regular row
  * `contact_crm_id` identifies nothing, and keying the collapse on it would fold a whole day into
- * one row. Real example: rep Hayam.Eladel's 2026-07-30 prospection campaign visited six different
+ * one row. Real example: rep B-25's 2026-07-30 prospection campaign visited six different
  * pharmacies — ص الهادي, ص القاضي, ص الملكه والامير, ص نانسي, ص محمود فوزي, ص هدي — each named in
  * the COMMENT, all sharing the sentinel contact. Collapsing those would repeat the very mistake
  * the comment-based rule made, mirrored.

@@ -147,7 +147,7 @@ const TEAM_REPORT_ICONS: Record<AdminTeamReportKey, ReactNode> = {
 
 /**
  * The team reports built for PD-0001, the Regional Sales Manager, one shortcut each, over the whole company
- * (owner, 2026-11-11: "add for the admin the reports u added to hany saad in his overview dashboard"). The list and
+ * (owner, 2026-11-11: "add for the admin the reports u added to [PD-0001] in his overview dashboard"). The list and
  * its addresses are `adminTeamReportLinks`; each page's own gate decides what it shows.
  */
 function TeamReportsBand() {

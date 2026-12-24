@@ -51,15 +51,15 @@ import type { OfferBlockType, OfferFields } from "../src/lib/offers/types.ts";
  */
 
 const SAMPLE: OfferFields = {
-  candidateEmail: "samaa@example.com",
-  candidateName: "SAMAA SHALABY",
+  candidateEmail: "sanaa@example.com",
+  candidateName: "SANAA SHOKEIR",
   contractTerm: "One year, renewable",
   costOfLiving: 3500,
   dateOfIssue: "27-Aug-26",
   reference: "SP-HR-DSM-2026-019",
   reportsTo: "National Sales Manager",
   roleSummary: "",
-  salutationName: "Dr SAMAA SHALABY",
+  salutationName: "Dr SANAA SHOKEIR",
   startDate: "1 September 2026",
   territory: "Delta (3)",
   title: "District Sales Manager",
@@ -322,7 +322,7 @@ export function runOfferBuiltinTemplateTests() {
     ["prestige", prestigeDoc],
   ] as const) {
     assert.ok(doc.html.startsWith("<!doctype html>"), `${name}: the document is standalone`);
-    assert.ok(doc.html.includes("SAMAA SHALABY"), `${name}: the candidate is named`);
+    assert.ok(doc.html.includes("SANAA SHOKEIR"), `${name}: the candidate is named`);
     assert.ok(doc.html.includes("@page"), `${name}: the print page size must be declared`);
     assert.equal(
       /\{\{\s*[a-zA-Z0-9_]+\s*\}\}/.exec(doc.body),
@@ -1101,15 +1101,15 @@ function prestigeSkinTests(
  */
 function frozenDesignTests(): void {
   const fixture: OfferFields = {
-    candidateEmail: "samaa@example.com",
-    candidateName: "SAMAA SHALABY",
+    candidateEmail: "sanaa@example.com",
+    candidateName: "SANAA SHOKEIR",
     contractTerm: "One year, renewable",
     costOfLiving: 3500,
     dateOfIssue: "27-Aug-26",
     reference: "SP-HR-DSM-2026-019",
     reportsTo: "National Sales Manager",
     roleSummary: "",
-    salutationName: "Dr SAMAA SHALABY",
+    salutationName: "Dr SANAA SHOKEIR",
     startDate: "1 September 2026",
     territory: "Delta (3)",
     title: "District Sales Manager",

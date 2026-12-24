@@ -8,7 +8,7 @@
 // the people are down the side with their names frozen.
 //
 // THE SHAPE IS DELIBERATELY NOT THE FIELD FORCE TAB'S. That tab is rep-major and week-wide ("how is
-// Sally doing"); this one is product-major and month-wide ("how did Royanoxicam move, person by
+// this rep doing"); this one is product-major and month-wide ("how did Royanoxicam move, person by
 // person, July to September"). Same people, same engine, different question.
 //
 // WHY IT SCROLLS SIDEWAYS WHEN NOTHING ELSE ON THIS PAGE DOES. The fits-the-screen golden rule is

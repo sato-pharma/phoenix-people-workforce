@@ -59,7 +59,7 @@ export function planStatusLabel(status: PhoenixCrmPlanStatus | null): string {
 
 /**
  * 🔴 THE STATUS NAMES THE PERSON IT IS WAITING ON (owner, 2026-10-08: *"make the plan status be
- * appearing ex drafted by B-59, waiting Dr Taha approval, waiting B-59 to edit and resend
+ * appearing ex drafted by B-59, waiting [PD-0018] approval, waiting B-59 to edit and resend
  * and so on"*).
  *
  * `planStatusLabel` above says what STATE the row is in; this says WHOSE it is, which is the thing a

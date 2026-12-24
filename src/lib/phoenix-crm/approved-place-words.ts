@@ -1,7 +1,7 @@
 /**
  * Phoenix CRM — Place checks: an approved building and an approved seated customer READ as approved.
  *
- * Owner, 21 Nov 2026, on Rowaida's polyclinic in Delta (2): "I approved validation of polyclinic … it kept
+ * Owner, 21 Nov 2026, on PD-0034's polyclinic in Delta (2): "I approved validation of polyclinic … it kept
  * the bottom keep styled and it kept not approved." The database held both approvals (the customer's at
  * 16:09, the building's at 16:14 Cairo) and the screen still drew the old picture:
  *

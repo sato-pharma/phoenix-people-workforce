@@ -16,8 +16,8 @@ import { canonicalHrIdKey } from "@/lib/hr-id";
 export const SATOSLIM_DASHBOARD_ROLES: readonly PhoenixRole[] = ["Super Admin", "CEO", "Finance Manager", "Marketing Manager"];
 
 /**
- * Named people beside the four seats (owner, 7 Dec 2026: "show the module for hossam reda, ahmed amin, ahmed el
- * maraghy, anwar gaweesh"). Three of the four already hold a seat above (the Marketing Manager, the Finance and
+ * Named people beside the four seats (owner, 7 Dec 2026: "show the module for [A-9], [OF-0001], [B-185]
+ * , [AA]"). Three of the four already hold a seat above (the Marketing Manager, the Finance and
  * Admin Manager, the CEO); OF-0001, the Admin Assistant, holds the plain Employee role, so he is added BY HR ID —
  * never by widening the Employee role, which every employee holds.
  */
@@ -43,7 +43,7 @@ export function canSeeSatoslimMetaHealth(role: PhoenixRole | null | undefined): 
 }
 
 /**
- * WHO ANSWERS THE COMMENTS PHOENIX LEAVES FOR A PERSON (owner, 23 Dec 2026: "hossam reda") — A-9, the Marketing
+ * WHO ANSWERS THE COMMENTS PHOENIX LEAVES FOR A PERSON (owner, 23 Dec 2026: "[A-9]") — A-9, the Marketing
  * Manager, by HR ID, and the Super Admin. He reads the team's list and presses "Answered"; the switch, the message and
  * the price questions stay with canManageSatoslimWhatsApp. The bell goes to these people and nobody else.
  */

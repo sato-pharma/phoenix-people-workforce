@@ -385,7 +385,7 @@ export function scopeOrganogramReportData(
   }
 
   // Multi-line override path: when lineNames is provided with ≥1 entry, show all
-  // matching lines (e.g. Ahmed Sharaf spanning Pedia + Anti infective).
+  // matching lines (e.g. B-155 spanning Pedia + Anti infective).
   if (options.lineNames && options.lineNames.length > 0) {
     const allowedNormalized = options.lineNames.map((l) => normalizeLineName(l)).filter(Boolean);
     const matchesAny = (rowLine: string | null | undefined) => {
@@ -467,7 +467,7 @@ export async function resolveOrganogramLineForEmployee(access: AccessContext) {
 
 /**
  * Like resolveOrganogramLineForEmployee but returns an array when the user has a
- * line_scope_override (e.g. Ahmed Sharaf spanning two lines). Returns null when the
+ * line_scope_override (e.g. B-155 spanning two lines). Returns null when the
  * role does not use line-scoped organogram access.
  */
 export async function resolveOrganogramLinesForEmployee(

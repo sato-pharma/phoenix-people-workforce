@@ -1519,11 +1519,11 @@ export function OfferComposer({
       >
         <div className="grid gap-4 px-5 py-5 sm:px-6 md:grid-cols-2 xl:grid-cols-3">
           {sectionHeading(1, "Candidate", "Who the offer is for, and how the letter greets them.")}
-          {text("candidateName", "Candidate name", "SAMAA SHALABY")}
+          {text("candidateName", "Candidate name", "SANAA SHOKEIR")}
           {text(
             "salutationName",
             "How the letter addresses them",
-            "Dr SAMAA SHALABY",
+            "Dr SANAA SHOKEIR",
             // Shows the resolved value rather than the rule, so nobody has to work out what a blank
             // box will produce. This is the salutation that reaches the candidate.
             fields.salutationName

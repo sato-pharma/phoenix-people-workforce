@@ -50,7 +50,7 @@ export function runWeeklyPlansHardeningTests() {
   // District Manager is scoped to Training Manager + their own line's Product
   // Manager only; Regional Manager adds their own line's Group Product
   // Manager plus the District Managers who report DIRECTLY to them; B-155
-  // (Ahmed Sharaf) has a hardcoded Pedia + Anti Infective + Training Manager
+  // has a hardcoded Pedia + Anti Infective + Training Manager
   // exception. See tests/weekly-plan-calendar-owner-scope.test.ts for the
   // full per-role/line matrix coverage. These guards confirm the matrix shape
   // without pinning the exact conditional wording, and confirm the old
@@ -77,7 +77,7 @@ export function runWeeklyPlansHardeningTests() {
   assert.match(
     calendarServiceSource,
     /const AHMED_SHARAF_HR_ID = "B-155";/,
-    "the shared calendar must keep the named B-155 (Ahmed Sharaf) exception, matching the same pattern as PRODUCT_SCOPE_EXCLUSIVE_HR_IDS",
+    "the shared calendar must keep the named B-155 exception, matching the same pattern as PRODUCT_SCOPE_EXCLUSIVE_HR_IDS",
   );
   assert.match(
     calendarServiceSource,

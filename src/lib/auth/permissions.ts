@@ -1384,7 +1384,7 @@ const defaultPermissionMatrix: PermissionMap = {
   //
   // (The comment that used to sit here described Financial Advisor, whose real block is below.)
   "Finance Manager": {
-    // Production Planner (owner, 2026-10-05): "and the finance manager, Mr. Ahmed El Maraghi, also
+    // Production Planner (owner, 2026-10-05): "and the finance manager, [B-185], also
     // open to him, read only, read only." He sees the costed plan and takes the workbook; he does
     // not draft, commit or record anything.
     production_planning: ["read", "export"],

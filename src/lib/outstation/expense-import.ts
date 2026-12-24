@@ -606,7 +606,7 @@ const SHEET_HR_ID_SHAPE = /^[A-Za-z0-9-]{2,12}$/;
  * first, and on a miss the row fell through to matching the SPECIALIST NAME.
  *
  * That is safe for anyone still employed and wrong for everyone who has left, because a leaver is
- * not in the directory at all. Measured on the July 2026 sheet (2026-09-08): `B-58.Abdallah` is
+ * not in the directory at all. Measured on the July 2026 sheet (2026-09-08): `B-58` is
  * B-74, a District Sales Manager who resigned on 31 August. The directory therefore missed him, the
  * name match found the active `B-58` — B-58, a Medical Rep in a
  * different area — and 4,742 EGP of a departed manager's travel would have been paid to him.

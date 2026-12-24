@@ -8798,7 +8798,7 @@ export async function getMarketingRequestDraftWorkspace(access: AccessContext): 
     ...((inApprovalResult.data ?? []) as MarketingRequestDbRow[]).filter(passesHierarchyCheck),
     ...((rejectedResult.data ?? []) as MarketingRequestDbRow[]).filter(passesHierarchyCheck),
   ];
-  // Batch-load product codes for product-code-restricted viewers (e.g. Ahmed Sharaf).
+  // Batch-load product codes for product-code-restricted viewers (e.g. B-155).
   const productCodeFilter = makeProductCodeFilter(allowedProductCodes);
   let productCodesByRequestId = new Map<string, Set<string>>();
   if (allowedProductCodes !== null) {

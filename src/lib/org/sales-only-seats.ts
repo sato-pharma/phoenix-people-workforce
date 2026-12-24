@@ -2,7 +2,7 @@
 // Two narrow exceptions to the seat tree, both from one owner ruling (2026-11-01, Pedia):
 // "hide sharkia 1 and 2 we wiull potpond hiring now in them so hide from organogram and in salaes for
 // sahar el galad count what should be countet to her and move the sharkia 1 and 2 to be counted in
-// hany saad totales".
+// [PD-0001] totales".
 //
 // A district a Regional Manager holds himself. Who an area counts to is its map row's district seat, so
 // Sharkia counts to PD-0001 through a district seat he occupies. That seat is `sales_only` and

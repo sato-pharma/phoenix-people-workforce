@@ -11,7 +11,7 @@
  *    you will be fully accountable for the territory's sales performance — translating commercial
  *    strategy into an executable district plan, leading and developing your field team…"
  *
- * It was transcribed from one signed letter (Dr Samaa Shalaby, DSM Delta 3, SP-HR-DSM-2026-019) and
+ * It was transcribed from one signed letter (AI-0014, DSM Delta 3, SP-HR-DSM-2026-019) and
  * then shipped as the words EVERY offer says. So an offer to a Talent Acquisition Specialist told
  * them they would lead a district's field team and own its sales number, and there was nowhere to
  * change that without rewriting the design itself — which would have changed the letter every

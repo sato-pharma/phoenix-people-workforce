@@ -57,7 +57,7 @@ export type FieldEvidence = {
  * idle-day cut is offered for it.
  *
  * Training and Conference joined on the owner's word, 23 Nov 2026 ("Count them as meetings"): 13
- * District Manager claims for the 19 Nov training in Cairo and Weaam's Hurghada conference read "No
+ * District Manager claims for the 19 Nov training in Cairo and AI-0013's Hurghada conference read "No
  * visit and no meeting" on days spent at the company's own training and conference. Travelling,
  * Admin work, Health day, Sales day, Interviews and RTD are NOT here. Every key is a Phoenix CRM day
  * activity key (day-activities.ts), pinned by tests/expense-desk-queue.test.ts.

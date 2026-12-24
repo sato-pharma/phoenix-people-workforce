@@ -781,7 +781,7 @@ export function buildDoctorCoverageBoard(
    * `contact.visitsByRep` tracks a name too, but that one is the name as it stood on *that
    * contact's* last visit, which makes one person appear under two labels on a single board.
    * Observed in production 2026-08-09 on DM B-94: rep B-164 inherited a vacant seat, so the mirror
-   * holds `( Nasr City / P )` for their visits up to 17 June and `Essam.Youssef ( Dokki / P )`
+   * holds `( Nasr City / P )` for their visits up to 17 June and `B-164 ( Dokki / P )`
    * from 14 June on. The rep table showed the new name while every call-list row for a doctor last
    * seen in early June showed the old one — and that old one carries no person's name at all, only
    * a territory, which breaks the standing rule that a name must always be human-readable.
@@ -1166,7 +1166,7 @@ export function buildDoctorCoverageBoard(
     // THIS MUST GO THROUGH `repNameFor` LIKE EVERY OTHER ROW. It used to build the name itself —
     // `latestRepName.get(repKey)?.name?.trim() || entry.name` — and that second rule is precisely
     // how three campaign-only reps kept their login handle on 2026-08-27 after every other row had
-    // been switched to the real one: CN-0006, PD-0006.Sharaf and PD-0039, each with a
+    // been switched to the real one: CN-0006, PD-0006 and PD-0039, each with a
     // perfectly good directory row nobody was reading. The suite could not see it, because the
     // fixture reps all had graded visits; the served page could.
     repRows.set(repKey, {
@@ -1352,7 +1352,7 @@ export function buildDoctorCoverageBoard(
       managerKey,
       // THE DIRECTORY NAME ALONE — deliberately WITHOUT the territory `repNameFor` now appends.
       // Both take the real name from the directory; what differs is the bracket. A rep's territory
-      // identifies him. A manager's own territory would MISLEAD: Nosiba's CRM name says
+      // identifies him. A manager's own territory would MISLEAD: B-1's CRM name says
       // "( Minia 1 / E )", but the district under her spans Minia 1, Minia 2 and Bani Sweif, so
       // stamping one of the three beside a 129-doctor panel would state something untrue about the
       // other two. A district is named for the person, and its territories are the rows inside it.

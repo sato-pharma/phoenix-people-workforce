@@ -1457,7 +1457,7 @@ export function parseManagerDmVisit(raw: unknown): ManagerDmVisit | null {
 
 /**
  * 🔴 WHO A DISTRICT MANAGER MAY GO WITH, FROM THE ORGANOGRAM (owner, 2026-10-23: "put the pm/gpm w regional
- * manager dr hany fi pedia w el ba3den de ali mohamed but anti infective district manager to national sales
+ * manager dr [PD-0001] fi pedia w el ba3den de [A-12] but anti infective district manager to national sales
  * manager … follow organogram"). The occupied manager seats above HIS seat, nearest first — the regional
  * manager where the line has one, then the national sales manager; the national sales manager alone where
  * there is no regional manager — and the product managers of the line. The very people a rep's chain visit

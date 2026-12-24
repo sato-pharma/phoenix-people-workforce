@@ -18,7 +18,7 @@ type PageProps = {
 
 /**
  * Visits — Yesterday and Today, the Super Admin's twin over the whole company (owner, 2026-11-11: "add for the admin
- * the reports u added to hany saad in his overview dashboard"). The same screen PD-0001 reads over his region
+ * the reports u added to [PD-0001] in his overview dashboard"). The same screen PD-0001 reads over his region
  * (`app/employee-portals/team-visits`), every rep grouped by region and district manager.
  *
  * 🔴 `readsCompanyTeamReports` — the Super Admin alone — on this page, and `readsAnyTeamReport` again in the loader.

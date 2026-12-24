@@ -310,7 +310,7 @@ export async function collectDsmNoRecordCandidates(input: {
   //
   // Measured on production 2026-10-09: of 52 flagged DSM no-record days, THREE are days the manager
   // is now provably credited on as a double partner — B-117 2026-07-06 (7 rows on
-  // Ahmed Essam's visits), B-94 2026-07-13 (8 rows), B-23
+  // one rep's visits), B-94 2026-07-13 (8 rows), B-23
   // 2026-07-21 (10 rows). Every one of those rows re-synced on 2026-09-20 17:17 UTC, five weeks
   // AFTER the candidates were created on 2026-08-11, which is the backfill arriving too late.
   //
@@ -414,7 +414,7 @@ export async function collectDsmNoRecordCandidates(input: {
     // post-month, and one had reps assigned who never tagged her — a problem to
     // investigate, not to charge.
     // 🔴 THIS IS ALSO WHAT CURRENTLY SPARES A MANAGER ON MATERNITY LEAVE, BY ACCIDENT.
-    // Sara Samir Jacoub Yohana has been on maternity leave since 26 May 2026 (confirmed by the
+    // B-156 has been on maternity leave since 26 May 2026 (confirmed by the
     // owner 2026-08-04). Nothing in the system records that: maternity is not a vacation type,
     // `employment_status` is still "active" (`on_leave` exists in the roster's own status list but
     // no employee uses it), and she filed no leave request. She is skipped here ONLY because the

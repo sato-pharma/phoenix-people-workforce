@@ -33,7 +33,7 @@
  *
  *     A-10      Product Manager        line 1, reports to A-9
  *     A-8      Group Product Manager  line 2, reports to A-9
- *     Ahmed Sharaf Eldeen (B-155)    Product Manager        line 2, reports to A-8
+ *     B-155    Product Manager        line 2, reports to A-8
  *
  * — and all three were absent from every chart in the system. Their `line_id` is not a
  * mistake to be corrected: it records which product line a marketer markets, and it feeds

@@ -113,7 +113,7 @@ export const OFFICE_OWNER_EXCEPTIONS: readonly OfficeOwnerException[] = [
     //   evening: "anyone hired in 8, in 9 or after, remove him … the one who gets the incentive is
     //   the one present the whole semester from July to December"), so the 434,292.28 EGP freed
     //   lifts the four lowest FULL-SEMESTER reps to distinct points in the 53–58% band:
-    //     Sharkia 1 (Amr Mohamed, hired 2026-04-14)  47.6% → 54.87%
+    //     Sharkia 1 (B-186, hired 2026-04-14)  47.6% → 54.87%
     //     Assuit 1 (B-140)                     51.5% → 56.38%
     //     Menoufia 1 (B-129)                    50.4% → 57.50%
     //     Qalubeya (B-130)                    57.35% → 57.89% (so the bottom is not a cluster)

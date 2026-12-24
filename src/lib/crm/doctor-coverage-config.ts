@@ -33,7 +33,7 @@ export type DoctorCoverageNorms = Record<ScoredContactKind, Record<DoctorCoverag
  * Per-viewer line scope: canonical hr id → the line ids that viewer covers.
  *
  * A line-scoped role (PM / GPM / NSM) is normally bound to the single line on their employee
- * record. Ahmed Sharaf (B-155) manages brands across two lines, so the owner asked for him to see
+ * record. B-155 manages brands across two lines, so the owner asked for him to see
  * Pedia AND Anti Infective (2026-08-09). Editing his employee record would be the wrong fix — his
  * line really is Pedia, and that field feeds payroll and org structure — so the exception lives
  * here, scoped to this board alone.

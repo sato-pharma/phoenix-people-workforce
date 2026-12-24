@@ -15,7 +15,7 @@
 //   AI-0025          26/09 whatsapp  ×  27/09 19:00 calendar  (resolved by hand)
 //   ABDALLAH SAAD SHARQAWY      13/09 whatsapp  ×  26/09 14:43 calendar
 //   PD-0022        14/09 whatsapp  ×  27/09 18:55 calendar
-//   CN-0011 Abd Elhamid   17/09 whatsapp  ×  27/09 19:39 calendar
+//   CN-0011               17/09 whatsapp  ×  27/09 19:39 calendar
 // Not one of them shares an e-mail, and only the first shares a phone number, so nothing the
 // calendar asked could have caught any of them. The bytes caught all four.
 //

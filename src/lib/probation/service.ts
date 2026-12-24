@@ -214,7 +214,7 @@ function canReadProbationEmployee(
     access.role === "Product Manager" ||
     access.role === "Group Product Manager"
   ) {
-    // When a per-user line override is set (e.g. Ahmed Sharaf spanning two lines),
+    // When a per-user line override is set (e.g. B-155 spanning two lines),
     // check against the override list instead of the viewer's own single line.
     if (viewerAllowedLines && viewerAllowedLines.length > 0) {
       const employeeLine = (employee.lineName ?? "").trim().toLowerCase();
@@ -245,7 +245,7 @@ function canReadProbationEmployee(
  *    not only their own line.
  *
  *    A per-user `line_scope_override` still wins. That column is how the owner deliberately pins
- *    a manager to named lines (Ahmed Sharaf spans Pedia + Anti Infective), so an NSM who has one
+ *    a manager to named lines (B-155 spans Pedia + Anti Infective), so an NSM who has one
  *    keeps exactly the lines it lists — setting an override is how to narrow an NSM back down,
  *    with no code change.
  *

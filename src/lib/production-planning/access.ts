@@ -8,7 +8,7 @@
  *
  *   "the main user of this function will be AB the R&D manager and of course the CEO
  *    and the system administrator as usual … and the R&D supervisor … OF-0004, let her get access but
- *    read only … and the finance manager, Mr. Ahmed El Maraghi, also open to him, read only, read
+ *    read only … and the finance manager, [B-185], also open to him, read only, read
  *    only."
  *
  * | Person            | HR id     | App role        | Shell  | Level |

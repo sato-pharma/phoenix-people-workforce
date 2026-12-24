@@ -78,7 +78,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "B-156",
-    name: "Sara Samir Jacoub Yohana",
+    name: "B-156",
     jobTitle: "District Sales Manager",
     status: "ACTIVE — still employed",
     lastWorkingDate: null,
@@ -100,7 +100,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "B-3",
-    name: "Ahmed Helal Eliwa Hussenin",
+    name: "B-3",
     jobTitle: "Medical Representative",
     status: "Resigned",
     lastWorkingDate: "2026-08-09",
@@ -122,7 +122,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "B-167",
-    name: "Mahmoud Mohamed Hassan Eltanany",
+    name: "B-167",
     jobTitle: "Medical Representative",
     status: "Resigned",
     lastWorkingDate: "2026-08-10",
@@ -188,7 +188,7 @@ const ROWS: HoldRow[] = [
   },
   {
     hrId: "B-23",
-    name: "B-23 eldeen Saad Mohamed",
+    name: "B-23",
     jobTitle: "District Sales Manager",
     status: "Resigned",
     lastWorkingDate: "2026-08-31",

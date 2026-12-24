@@ -395,7 +395,7 @@ export function resolveVisitParticipants(input: {
       return { ok: false, error: "A visit with a product manager is entered by the territory's rep." };
     }
     // 🔴 A rep who has since left is still the seat's rep for a double or chain visit (owner, 11 Nov 2026:
-    // "make it show the visits with Omayma and highlight that she resigned"). The visit happened with her;
+    // "make it show the visits with PD-0039 and highlight that she resigned"). The visit happened with her;
     // the Visit Report marks the leaver with the date instead (departure-rules.ts `leftLabel`).
     rep = territory.occupantHrId;
     // 🔴 ON A SEAT TWO PEOPLE HOLD THE MANAGER SAYS WHICH REP HE WENT WITH. `occupantHrId` is only the last

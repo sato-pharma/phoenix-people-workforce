@@ -83,7 +83,7 @@ export type AdminTeamReportLink = Omit<RegionalTeamReportLink, "key"> & { key: A
 
 /**
  * The same shortcuts on the Super Admin's overview (/admin), each over the WHOLE COMPANY and in the admin shell (owner,
- * 2026-11-11: "add for the admin the reports u added to hany saad in his overview dashboard"). Same order, same words.
+ * 2026-11-11: "add for the admin the reports u added to [PD-0001] in his overview dashboard"). Same order, same words.
  *
  * - Visits — Yesterday and Today, District Managers' Plans and the Weekly Sheet open their admin twins under
  *   /admin/field-crm, gated by `readsCompanyTeamReports`.

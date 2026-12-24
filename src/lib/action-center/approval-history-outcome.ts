@@ -5,7 +5,7 @@ import { formatHistoryMoney, historyDate } from "@/lib/action-center/approval-hi
 // What the "decisions I made" history says an approval ENDED as.
 //
 // THE RULE (owner, 2026-10-26, from the National Sales Manager's own screen): a row's outcome is the
-// REQUEST'S FINAL STATE, never the viewer's own step. Ahmed Abdallah's leaves of 16, 19 and 24 Aug
+// REQUEST'S FINAL STATE, never the viewer's own step. B-58's leaves of 16, 19 and 24 Aug
 // read APPROVED because the viewer approved them, but HR rejected all three further down the chain;
 // the request-level `manager_decision` column stays "approved" for ever, so a list that reads it
 // cannot tell. Where the request has not ended yet (B-59's leave is still with HR) the row

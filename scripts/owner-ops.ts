@@ -18,7 +18,7 @@
 //                 word in chat is the decision; this sends it through the same function and its refusals.
 //   finish-crm-proof completeCustomersFromCrmProof (the hourly marketing-list-check pass runs the same one)
 //                 Completes a customer waiting on "Not Usable Yet" from his doctor's Phoenix CRM validation, as
-//                 the customer's owner. First used 15 Dec 2026 for two of Mohamed Saad's customers.
+//                 the customer's owner. First used 15 Dec 2026 for two of one rep's customers.
 //   remove-customer-pharmacy removePharmacyFromMarketingCustomer (the Customer Check page's "Remove")
 //                 Switches one pharmacy off one customer, with the reason in the link's notes and the audit.
 //                 First used for the customers holding one pharmacy twice through two venue copies.
@@ -70,7 +70,7 @@
 //                 the master is blank. Differences are listed, never written. Each write names B-10 to the
 //                 history log itself (it sets the actor headers), so this one is NOT unattributed.
 //   file-hiring-documents attachHiringDocumentFiles   (POST /api/hiring-documents/files, Scan & Upload)
-//                 (owner, 30 Nov 2026: "these are yara youssef hiring documents put them in her records").
+//                 (owner, 30 Nov 2026: "these are [PD-0043] hiring documents put them in her records").
 //                 Files a joiner's photographed papers against her checklist, one polished A4 PDF per paper
 //                 in colour, and ticks the paper submitted. A paper already on file is refused unless "add".
 //   hiring-facts  saveHiringPackEmployeeFacts · saveHiringPackProfile   (PUT /api/hiring-pack/<hrId>[/facts])
@@ -82,7 +82,7 @@
 //                 at its own point; the building's timetable is then read for each, and only the ones it
 //                 NAMES are validated (phoenix_crm_settle_venue_timetable). It never validates by itself.
 //   add-camera-boards addCameraBoardsToVenue   (owner, 22 Dec 2026, three photos of St. Mary's boards sent with no
-//                 location: "validate those for Hagar Abdelmejid CNS line and remove them then from camera
+//                 location: "validate those for [one rep,] CNS line and remove them then from camera
 //                 reviews"). The boards become the building's own next timetable photos.
 //   confirm-seated confirmSeatedCustomers         (Place checks' Approve, one per seat, for a customer the board
 //                 could not validate). No comment, so the rep is sent none.
@@ -106,7 +106,7 @@
 //                 employee_change_log names B-10 — the one job here whose history row is NOT unattributed.
 //                 Leave and excuse requests still waiting on the OLD manager are listed, never moved.
 //   record-resignation resignEmployeeAndOpenVacancy   (POST /api/employees/<hrId>/resign, Employee Master's
-//                 Resign; owner, 17 Dec 2026: "I marked Ebtissam as resignation and she is showing in the
+//                 Resign; owner, 17 Dec 2026: "I marked [PD-0013] as resignation and she is showing in the
 //                 organogram" — the save had been refused by her own cancelled resignation's vacancy code).
 //                 It stays submitted: review, approve and complete are his own presses. No notice is sent.
 //   part-time     setEmployeeWorkHalf({ hrId, workHalf }, owner as actor)   (owner, 17 Dec 2026: "CN-0017
@@ -124,7 +124,7 @@
 //   restore-crm-validation restoreValidation (+ editCustomerName with --name)
 //                 Place checks' "Approve it after all" (POST /api/phoenix-crm/validation-reviews/restore),
 //                 then the Super Admin's name edit (POST /api/phoenix-crm/customer-name). First used
-//                 5 Dec 2026 for Ahmed Helal's hospital, rejected for its name and renamed on his word.
+//                 5 Dec 2026 for CN-0013's hospital, rejected for its name and renamed on his word.
 //   approve-crm-validation decideValidationReview   (POST /api/phoenix-crm/validation-reviews, "Approve")
 //                 A validation still waiting on Place checks, approved as his press does. First used 14 Dec 2026
 //                 for B-143's Dr Ahmed Saeed El-Tabouly (Alexandria 3), whose door sign is his father's
@@ -132,7 +132,7 @@
 //   approve-offplan-visit decideUnplannedVisit   (POST /api/phoenix-crm/visits/unplanned, the Team tab's "Approve")
 //                 One off-plan visit approved as the Administrator at the step it waits at, one step per run.
 //                 First used 21 Dec 2026 for AI-0016's four visits (Anti Infective, 20–21 Dec), whose
-//                 manager step he had approved, on the owner's "approve the 4 Mohamed Hamed visits after it ships".
+//                 manager step he had approved, on the owner's "approve the 4 [AI-0016] visits after it ships".
 //   approve-crm-building decideSharedPlace   (POST /api/phoenix-crm/validation-reviews/shared-place, "Approve")
 //   crm-building-no-timetable setSharedPlaceNoTimetable   (POST …/shared-place/no-timetable)
 //                 A building approved, and a building declared to have no timetable (a screen marker that

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 type PageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 /**
- * Dr. Rasha's Monthly Marketing Functions sheet (owner, 2026-11-10). The gate is INLINE: a nav entry's
+ * A-8's Monthly Marketing Functions sheet (owner, 2026-11-10). The gate is INLINE: a nav entry's
  * `permission` mirrors the gate the page enforces, and the guard keeping them honest reads this file.
  * UX only: every /api/marketing-functions route asserts its permission, and the service narrows the
  * rows (a Product Manager opens only his own month).

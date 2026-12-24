@@ -4,7 +4,7 @@ import { hrIdsMatch } from "@/lib/hr-id";
  * Marketing PRODUCT WATCHERS — named people who follow every marketing request for named products
  * without holding a step on its approval chain.
  *
- * Owner, 2026-11-19: "make Ahmed Sharaf have access and notification for Guamusin and Ivyronc
+ * Owner, 2026-11-19: "make B-155 have access and notification for Guamusin and Ivyronc
  * marketing requests — he can not approve or reject but he can comment — also show the historical
  * requests for these products."
  *

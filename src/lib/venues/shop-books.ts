@@ -54,8 +54,8 @@ export function isEveryLinesBook(book: ShopBook): book is PharmacyCodeDistributo
 }
 
 /**
- * 🔴 THE SHOPS OF ANOTHER BOOK THE OWNER NAMED FOR EVERY LINE, ONE SHOP AT A TIME (owner, 22 Dec 2026, of Mohamed
- * Hamed's Anti Infective doctors in Cairo East: "make an exception and put it under its EPDA code", for الصيدلي and
+ * 🔴 THE SHOPS OF ANOTHER BOOK THE OWNER NAMED FOR EVERY LINE, ONE SHOP AT A TIME (owner, 22 Dec 2026, of
+ * AI-0016's Anti Infective doctors in Cairo East: "make an exception and put it under its EPDA code", for الصيدلي and
  * then طيبة). Neither shop is in Ibn Sina's or Pharma Overseas' book, and the rep named each for his doctors. An entry
  * is one shop by its own code, never its book or a line, and is added only by his own word about THAT shop: the rest
  * of the book stays the CNS line's alone (`linksAnyDistributor`).

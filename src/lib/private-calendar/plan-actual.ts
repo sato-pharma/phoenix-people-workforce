@@ -1,6 +1,6 @@
 // Private calendar: one person's day as ONE Plan | Actual table.
 //
-// Owner, 2026-10-29, on Ahmed Sharaf's October: "put in a table, put each point beside the point". The approved plan
+// Owner, 2026-10-29, on B-155's October: "put in a table, put each point beside the point". The approved plan
 // used to come as its own cards beside the day's records — 27 Oct read an attendance card and then two separate
 // APPROVED PLAN cards, AM Office and PM Office — so the reader matched them up by eye. Here each planned half-day sits
 // on one row with what was recorded for it and a ✓ or ✗, and whatever was recorded that no plan entry asked for gets a

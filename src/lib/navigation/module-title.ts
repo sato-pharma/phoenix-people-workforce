@@ -95,7 +95,7 @@ function looksLikeIdentifier(rawSegment: string): boolean {
   //
   // The COLON alone is the test, and the value half is deliberately unconstrained: no module in
   // either shell has a colon in its name, while `name:` carries whatever the CRM holds — a rule
-  // written against `crm`/`hr` would keep titling a tab "Name:bishoy Bahaa", which is the same
+  // written against `crm`/`hr` would keep titling a tab "Name:first last", which is the same
   // defect with a friendlier face.
   if (segment.includes(":")) return true;
   // A long unbroken token is a token, not a phrase — share links carry one.

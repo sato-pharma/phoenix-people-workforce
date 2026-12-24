@@ -65,7 +65,7 @@ export type MemberFacts = {
   coverageEnd: string | null;
   /** The member's own, else their employee record's. Prices the premium. */
   birthDate: string | null;
-  /** Covered on Sato's policy but not a Phoenix employee, kept on by the owner (owner, 27 Nov 2026: Medhat Makram Wahba). */
+  /** Covered on Sato's policy but not a Phoenix employee, kept on by the owner (owner, 27 Nov 2026: one leaver). */
   outsideStaff?: boolean;
 };
 
