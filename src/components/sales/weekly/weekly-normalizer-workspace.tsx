@@ -17,6 +17,7 @@ import {
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type IconType = typeof Sparkles;
 
@@ -423,7 +424,7 @@ export function WeeklyNormalizerWorkspace({
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">Detected week</span>
-                  <span className="inline-flex items-center gap-1.5 border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-900"><CalendarDays className="h-3.5 w-3.5 text-orange-500" />{preview.weekStart ?? "—"}</span>
+                  <span className="inline-flex items-center gap-1.5 border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-900"><CalendarDays className="h-3.5 w-3.5 text-orange-500" />{cairoDate(preview.weekStart)}</span>
                   <span className="inline-flex items-center gap-1.5 border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600">{preview.sheetName || preview.fileName}</span>
                   {/* Which column layout the file was read with — the same one the real upload uses. */}
                   {preview.template ? (

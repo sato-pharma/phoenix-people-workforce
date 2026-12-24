@@ -13,7 +13,7 @@ import {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import type { ClosingCorrectionsResult } from "@/lib/sales/closing-corrections";
 import { closingCorrectionsHeadline } from "@/lib/sales/closing-corrections-headline";
-import { periodProseLabel } from "@/lib/sales/periods";
+import { periodProseLabel, periodShortLabel } from "@/lib/sales/periods";
 
 const UNITS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const EGP = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
@@ -182,7 +182,7 @@ export function ClosingCorrectionsView({ initialData, initialError }: Props) {
           </label>
         )}
         description="Each row explains itself in plain language. Thresholds keep everyday small returns off this page."
-        title={`Corrections touching ${period || "—"}`}
+        title={`Corrections touching ${period ? periodShortLabel(period) : "—"}`}
       >
         {initialError ? (
           <div className="p-4 md:p-5">

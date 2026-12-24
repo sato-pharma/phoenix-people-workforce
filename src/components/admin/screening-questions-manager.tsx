@@ -27,6 +27,7 @@ import {
 import type { ScreeningQuestionAdminRow } from "@/lib/recruitment/inbound/whatsapp-screening-questions-admin";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { humanizeCode } from "@/lib/format/code-label";
 import { replyMessage } from "@/lib/http/reply-words";
 
 type Props = {
@@ -89,7 +90,16 @@ function newOption(): EditableOption {
   return { description: "", title: "", value: null };
 }
 
-function fromServerRow(row: ScreeningQuestionAdminRow): EditableQuestion {
+/** "Only asked when ...", in the other question's own words. Its codes are said in words when it is not in the list. */
+function showIfSentence(showIf: NonNullable<ScreeningQuestionAdminRow["showIf"]>, all: readonly ScreeningQuestionAdminRow[]): string {
+  const asked = all.find((other) => other.questionKey === showIf.questionKey);
+  const answers = showIf.values.map(
+    (value) => asked?.options?.find((option) => option.value === value)?.title ?? humanizeCode(value),
+  );
+  return `Only asked when the answer to "${asked?.bodyText ?? humanizeCode(showIf.questionKey)}" is ${answers.join(" or ")}`;
+}
+
+function fromServerRow(row: ScreeningQuestionAdminRow, all: readonly ScreeningQuestionAdminRow[]): EditableQuestion {
   return {
     appliesToRoleFamilies: row.appliesToRoleFamilies ?? [],
     bodyText: row.bodyText,
@@ -112,9 +122,7 @@ function fromServerRow(row: ScreeningQuestionAdminRow): EditableQuestion {
     })),
     questionKey: row.questionKey,
     sectionTitle: row.sectionTitle ?? "",
-    showIfSummary: row.showIf
-      ? `Only asked after the answer to ${row.showIf.questionKey} is one of: ${row.showIf.values.join(", ")}`
-      : null,
+    showIfSummary: row.showIf ? showIfSentence(row.showIf, all) : null,
   };
 }
 
@@ -148,7 +156,7 @@ function counterClass(length: number, max: number): string {
 }
 
 export function ScreeningQuestionsManager({ embedded, initialError, initialQuestions }: Props) {
-  const [rows, setRows] = React.useState<EditableQuestion[]>(() => initialQuestions.map(fromServerRow));
+  const [rows, setRows] = React.useState<EditableQuestion[]>(() => initialQuestions.map((row, _index, all) => fromServerRow(row, all)));
   const [error, setError] = React.useState<string | null>(initialError);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
@@ -227,7 +235,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
       const response = await fetch("/api/admin/screening-questions");
       if (!response.ok) throw new Error(`Phoenix could not do this just now (${response.status}). Try again.`);
       const json = (await response.json()) as { questions: ScreeningQuestionAdminRow[] };
-      setRows((json.questions ?? []).map(fromServerRow));
+      setRows((json.questions ?? []).map((row, _index, all) => fromServerRow(row, all)));
       setError(null);
     } catch (caught) {
       setError(readFailureMessage(caught, String(caught)));
@@ -265,7 +273,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
         throw new Error(replyMessage(json, `Phoenix could not do this just now (${response.status}). Try again.`));
       }
       const json = (await response.json()) as { questions: ScreeningQuestionAdminRow[] };
-      setRows((json.questions ?? []).map(fromServerRow));
+      setRows((json.questions ?? []).map((row, _index, all) => fromServerRow(row, all)));
       setNotice("Saved. The bot uses the new list on the very next reply.");
     } catch (caught) {
       setError(saveFailureMessage(caught, String(caught)));

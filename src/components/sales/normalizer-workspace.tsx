@@ -38,6 +38,7 @@ import { askConfirm } from "@/components/ui/ask";
 import { plural } from "@/lib/format/plural";
 import { isConnectionFailure, readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 
 type DistributorOption = { code: string; name: string };
@@ -1073,7 +1074,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                 ) : null}
                 <div className="flex items-center gap-2">
                   <span className="text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">Detected month</span>
-                  <span className="inline-flex items-center gap-1.5 border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-900"><CalendarDays className="h-3.5 w-3.5 text-orange-500" />{preview.period ?? "—"}</span>
+                  <span className="inline-flex items-center gap-1.5 border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-900"><CalendarDays className="h-3.5 w-3.5 text-orange-500" />{preview.period ? periodShortLabel(preview.period) : "—"}</span>
                 </div>
                 <div className="ml-auto flex flex-col items-end gap-1">
                   <div className="flex gap-2">

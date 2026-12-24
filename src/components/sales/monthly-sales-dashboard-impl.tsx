@@ -61,6 +61,7 @@ import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber, formatPercent, formatUnits } from "@/lib/sales/format";
 import { periodProseLabel } from "@/lib/sales/periods";
 import type { SalesDashboardData, SalesTrendPoint } from "@/lib/sales/types";
+import { chartLegendLabel } from "@/components/ui/chart-legend-label";
 
 // ---------------------------------------------------------------------------
 // Local shapes - the service returns Record<string, any> for several slices, so
@@ -742,7 +743,7 @@ export function MonthlySalesDashboard({
                 <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
                 <YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={36} tickFormatter={(v: number) => `${v}%`} />
                 <Tooltip content={<CurrencyTooltip />} />
-                <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                 <Bar yAxisId="left" dataKey="Target" fill="#CBD5E1" radius={[0, 0, 0, 0]} barSize={18} />
                 <Bar yAxisId="left" dataKey="Sales" fill="#F97316" radius={[0, 0, 0, 0]} barSize={18} />
                 <Line yAxisId="right" type="monotone" dataKey="Achievement %" stroke="#0EA5E9" strokeWidth={3} dot={{ r: 3, fill: "#0EA5E9" }} />
@@ -771,7 +772,7 @@ export function MonthlySalesDashboard({
                       ))}
                     </Pie>
                     <Tooltip content={<CurrencyTooltip />} />
-                    <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                    <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                   </PieChart>
                 </SafeResponsiveContainer>
               )}

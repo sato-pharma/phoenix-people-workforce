@@ -8,6 +8,7 @@ import { SortableTh, TableSearchInput } from "@/components/ui/sortable-table";
 import { useSortableTable, visibleMax } from "@/components/ui/use-sortable-table";
 import type { CeoDvManagerRow } from "@/lib/ceo/command-center";
 import { codeOrWords } from "@/lib/format/code-label";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 function pct(v: number | null) {
   if (v == null || !Number.isFinite(v)) return "—";
@@ -70,10 +71,10 @@ export function CeoDvTable({
           onClear={table.clearQuery}
         />
         <div className="flex items-center gap-2">
-          <span className="text-phx-sm text-slate-400">{dateFrom} → {dateTo}</span>
+          <span className="text-phx-sm text-slate-500">{cairoDate(dateFrom)} to {cairoDate(dateTo)}</span>
           <ExportXlsxButton
             title="Double-Visit Analytics"
-            subtitle={`${dateFrom} to ${dateTo}`}
+            subtitle={`${cairoDate(dateFrom)} to ${cairoDate(dateTo)}`}
             sheetName="DV Analytics"
             columns={[
               { key: "manager",       label: "Manager" },

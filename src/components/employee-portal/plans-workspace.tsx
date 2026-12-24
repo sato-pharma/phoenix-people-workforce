@@ -1176,7 +1176,7 @@ function PlanPeriodControl({
             const planned = plannedWeekStarts.has(weekStart);
             return (
               <option data-tone={planned ? "planned" : undefined} key={weekStart} value={weekStart}>
-                {formatDate(optionPeriod.periodStartDate)} to {formatDate(optionPeriod.periodEndDate)} - {optionPeriod.periodKey}
+                {formatDate(optionPeriod.periodStartDate)} to {formatDate(optionPeriod.periodEndDate)}
                 {planned ? " · already planned" : ""}
               </option>
             );
@@ -2247,7 +2247,7 @@ export function PlansWorkspace({
             <div className="min-w-0">
               <h2 className="whitespace-nowrap text-lg font-black text-slate-900">{compactHeaderTitle}</h2>
               <p className="mt-0.5 text-xs font-semibold text-slate-500">
-                {formatDate(period.periodStartDate)} – {formatDate(period.periodEndDate)} · {period.periodKey}
+                {formatDate(period.periodStartDate)} to {formatDate(period.periodEndDate)}
               </p>
             </div>
             <span
@@ -2588,7 +2588,7 @@ export function PlansWorkspace({
                     : "Monthly plan table"}
               </h2>
               <p className="mt-1 text-sm font-semibold text-slate-500">
-                {formatDate(period.periodStartDate)} to {formatDate(period.periodEndDate)} - {period.periodKey}
+                {formatDate(period.periodStartDate)} to {formatDate(period.periodEndDate)}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -2633,7 +2633,7 @@ export function PlansWorkspace({
               />
               {!needsWeekPick ? (
                 <span className="inline-flex h-10 items-center rounded-sm border border-slate-200 bg-white px-3 text-sm font-black text-slate-700 shadow-sm">
-                  {period.periodKey}
+                  {formatDate(period.periodStartDate)} to {formatDate(period.periodEndDate)}
                 </span>
               ) : null}
               {periodLocked && workspace.canSubmitPlans ? (

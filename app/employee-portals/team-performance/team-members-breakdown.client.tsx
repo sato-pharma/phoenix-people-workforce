@@ -20,6 +20,7 @@ import { INCENTIVE_ELIGIBILITY_THRESHOLD_PERCENT } from "@/lib/incentives/eligib
 import { chartPersonName } from "@/lib/format/chart-person-name";
 import { formatEmployeeDisplayName } from "@/lib/utils";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
+import { chartLegendLabel } from "@/components/ui/chart-legend-label";
 
 const LEADERBOARD_PAGE_SIZE = 25;
 
@@ -293,7 +294,7 @@ export function TeamSalesVsTargetChart({
               tickLine={false}
             />
             <Tooltip content={<SalesVsTargetTooltip />} />
-            <Legend wrapperStyle={{ fontSize: 11 }} />
+            <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11 }} />
             <Bar
               dataKey="Sales"
               fill="#f97316"

@@ -335,7 +335,7 @@ export function EmployeeDayReport({
 
       {tab === "all" ? (
         <AdminTableShell
-          description={`Every employee with a confirmed fingerprint deduction, ${dateFrom || "…"} to ${dateTo || "…"} — no employee needs to be picked above.`}
+          description={`Every employee with a confirmed fingerprint deduction, ${dateFrom ? cairoDate(dateFrom) : "the first day"} to ${dateTo ? cairoDate(dateTo) : "today"} — no employee needs to be picked above.`}
           title="All Employees — Confirmed Fingerprint Deductions"
         >
           <div className="flex items-center justify-between gap-3 px-4 pt-4">
@@ -408,7 +408,7 @@ export function EmployeeDayReport({
           ) : null}
             {tab === "detail" ? (
               <AdminTableShell
-                description={`${initialReport.employeeName} · ${initialReport.jobTitle} · ${initialReport.dateFromIso} to ${initialReport.dateToIso} · ${totals?.deductionDays ?? 0} ${plural(totals?.deductionDays ?? 0, "day")} flagged · ${(totals?.deductionValue ?? 0).toFixed(2)} EGP flagged`}
+                description={`${initialReport.employeeName} · ${initialReport.jobTitle} · ${cairoDate(initialReport.dateFromIso)} to ${cairoDate(initialReport.dateToIso)} · ${totals?.deductionDays ?? 0} ${plural(totals?.deductionDays ?? 0, "day")} flagged · ${(totals?.deductionValue ?? 0).toFixed(2)} EGP flagged`}
                 title="Day-by-Day Detail"
               >
                 <table className={`${portalStackingTableClassName} md:w-full md:table-fixed`}>

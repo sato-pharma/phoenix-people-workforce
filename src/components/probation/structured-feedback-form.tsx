@@ -204,7 +204,7 @@ export function StructuredFeedbackForm({
 
   return (
     <FormWizard
-      description={`${dvDate} · ${
+      description={`${cairoDate(dvDate)} · ${
         isManualScorecard ? "opened manually — no field visits captured" : `${visitCount} visit${visitCount === 1 ? "" : "s"}`
       }${evaluatorRoleLabel ? ` · as ${evaluatorRoleLabel}` : ""}`}
       error={stepError ?? error}

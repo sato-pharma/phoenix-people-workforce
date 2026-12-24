@@ -36,6 +36,7 @@ import { formatPharmacyFigure } from "@/lib/crm/visit-count-buckets";
 import type { UncomputedRate } from "@/lib/platform/metrics";
 import type { SfeImsContribution, SfeImsRow, SfeTargetPerformance } from "@/lib/sales/sfe-performance";
 import { plural } from "@/lib/format/plural";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 function egp(v: number) {
   if (!Number.isFinite(v) || v === 0) return "EGP 0";
@@ -395,7 +396,7 @@ function RoiBrief({
   return (
     <div className="p-5 space-y-4">
       {data.lastPeriod && (
-        <p className="text-phx-sm text-slate-400">Latest period: {data.lastPeriod} · {data.requestCount} total requests</p>
+        <p className="text-phx-sm text-slate-400">Latest month: {periodShortLabel(data.lastPeriod)} · {data.requestCount} total requests</p>
       )}
       <div className="grid grid-cols-3 gap-2">
         {buckets.map((b) => (

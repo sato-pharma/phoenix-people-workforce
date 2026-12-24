@@ -2,6 +2,7 @@
 
 import { ArrowDown, BellOff } from "lucide-react";
 
+import { humanizeCode } from "@/lib/format/code-label";
 import type { WorkflowControlStep } from "@/lib/workflow-control/definitions";
 
 function FieldList({ label, values, tone = "default" }: { label: string; values: string[]; tone?: "default" | "action" | "muted" }) {
@@ -44,7 +45,7 @@ export function WorkflowMap({ steps, compact = false }: { steps: readonly Workfl
                 <p className={compact ? "mt-0.5 text-phx-md font-bold text-phx-ink" : "mt-0.5 text-sm font-black text-phx-ink"}>{step.name}</p>
               </div>
               <span className="shrink-0 rounded-full bg-phx-paper px-2.5 py-1 text-phx-xs font-bold text-phx-ink-2">
-                → {step.statusProduced}
+                → {humanizeCode(step.statusProduced)}
               </span>
             </div>
 

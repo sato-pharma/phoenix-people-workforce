@@ -61,6 +61,7 @@ import {
   weeklyUnitTiles,
   type WeeklyBreakdownCut,
 } from "@/lib/sales/weekly/unit-totals";
+import { chartLegendLabel } from "@/components/ui/chart-legend-label";
 
 type Props = {
   initialData: WeeklyDashboard;
@@ -1102,8 +1103,8 @@ function WeekCrossMonthChart({ weekComparison }: { weekComparison: WeeklyDashboa
         <YAxis type="number" hide />
         <Tooltip content={<PremiumTooltip />} cursor={{ fill: "#F9731612" }} />
         <Legend
+          formatter={chartLegendLabel}
           wrapperStyle={{ fontSize: 10, fontWeight: 700, paddingTop: 8 }}
-          formatter={(value: string) => <span style={{ color: "#475569" }}>{value}</span>}
         />
         {labels.map((label, i) => (
           <Bar key={label} dataKey={label} fill={`url(#barCrossMonth${i})`} radius={[0, 0, 0, 0]} isAnimationActive>

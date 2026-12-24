@@ -64,6 +64,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { roiMonthWords } from "@/lib/marketing-requests/roi-tracking-summary";
+import { chartLegendLabel } from "@/components/ui/chart-legend-label";
 
 const moneyFormatter = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 0,
@@ -283,7 +284,7 @@ function RoiTrendChart({ snapshot }: { snapshot: SalesMarketingDashboardSnapshot
           <XAxis dataKey="period" tick={{ fill: "#64748B", fontSize: 11 }} tickFormatter={chartMonth} tickLine={false} />
           <YAxis tick={{ fill: "#64748B", fontSize: 11 }} tickFormatter={(value) => compactMoney(Number(value))} tickLine={false} width={56} />
           <Tooltip formatter={chartFormatter} labelFormatter={chartMonth} />
-          <Legend wrapperStyle={{ fontSize: 12 }} />
+          <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 12 }} />
           <Bar dataKey="marketingCost" fill="#0EA5E9" name="Marketing cost" radius={[0, 0, 0, 0]} />
           <Bar dataKey="actualSalesValue" fill="#10B981" name="Attributed sales" radius={[0, 0, 0, 0]} />
           <Bar dataKey="coverageGap" fill="#F59E0B" name="Coverage gap" radius={[0, 0, 0, 0]} />

@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 const moneyFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 function money(value: number) {
@@ -300,7 +301,7 @@ function RequestDetailPanel({ row }: { row: RoiBusinessRow }) {
                     <PortalRecordCard
                       accent="emerald"
                       title={ledgerRow.productName}
-                      meta={`${ledgerRow.invoicePeriod} · ${ledgerRow.clientCode}`}
+                      meta={`${periodShortLabel(ledgerRow.invoicePeriod)} · ${ledgerRow.clientCode}`}
                       status={<span className="text-phx-xs font-bold uppercase text-emerald-700">{ledgerRow.confidence}</span>}
                     >
                       <PortalRecordFields
@@ -342,7 +343,7 @@ function RequestDetailPanel({ row }: { row: RoiBusinessRow }) {
                         {explain.ledger.map((ledgerRow) => (
                           <tr key={ledgerRow.ledgerKey} className="border-t border-[#FEE7D2]">
                             <td className="break-words px-3 py-1.5 font-mono text-phx-ink-faint">{ledgerRow.sosRowId ?? "—"}</td>
-                            <td className="break-words px-3 py-1.5 font-mono font-bold text-phx-ink">{ledgerRow.invoicePeriod}</td>
+                            <td className="break-words px-3 py-1.5 font-bold text-phx-ink">{periodShortLabel(ledgerRow.invoicePeriod)}</td>
                             <td className="break-words px-3 py-1.5 font-mono text-phx-ink-soft">{ledgerRow.clientCode}</td>
                             <td className="break-words px-3 py-1.5 font-semibold text-phx-ink-2">{ledgerRow.productName}</td>
                             <td className="px-3 py-1.5 text-right font-semibold text-phx-ink-2">{units(ledgerRow.qty)}</td>

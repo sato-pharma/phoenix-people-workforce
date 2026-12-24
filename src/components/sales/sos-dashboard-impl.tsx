@@ -54,6 +54,7 @@ import type {
   SosOption,
 } from "@/lib/sales/sos-dashboard";
 import { plural } from "@/lib/format/plural";
+import { chartLegendLabel } from "@/components/ui/chart-legend-label";
 
 const CHANNEL_COLORS = ["#F97316", "#0EA5E9", "#8B5CF6", "#10B981", "#F43F5E", "#FACC15", "#14B8A6", "#64748B", "#EC4899", "#22D3EE"];
 
@@ -712,7 +713,7 @@ export function SosDashboard({
                 <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
                 <YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={40} tickFormatter={(v: number) => formatNumber(v)} />
                 <Tooltip content={<ValueTooltip />} />
-                <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                 <Bar yAxisId="left" dataKey="Value" fill="#F97316" radius={[0, 0, 0, 0]} barSize={22} />
                 <Line yAxisId="right" type="monotone" dataKey="Units" stroke="#0EA5E9" strokeWidth={3} dot={{ r: 3, fill: "#0EA5E9" }} />
               </ComposedChart>
@@ -843,7 +844,7 @@ export function SosDashboard({
                   <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
                   <YAxis yAxisId="right" orientation="right" domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={36} tickFormatter={(v: number) => `${v}%`} />
                   <Tooltip content={<ValueTooltip />} />
-                  <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                  <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                   <Bar yAxisId="left" dataKey="Value" radius={[0, 0, 0, 0]} barSize={16}>
                     {paretoChartData.map((entry) => (
                       <Cell key={entry.name} fill={entry.abc === "A" ? "#F97316" : entry.abc === "B" ? "#FDBA74" : "#E2E8F0"} />
@@ -869,7 +870,7 @@ export function SosDashboard({
                       ))}
                     </Pie>
                     <Tooltip content={<ValueTooltip />} />
-                    <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                    <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                   </PieChart>
                 </SafeResponsiveContainer>
               )}
@@ -887,7 +888,7 @@ export function SosDashboard({
                       ))}
                     </Pie>
                     <Tooltip content={<ValueTooltip />} />
-                    <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                    <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                   </PieChart>
                 </SafeResponsiveContainer>
               )}

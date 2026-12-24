@@ -15,7 +15,7 @@ import type { ImportPreviewDiff } from "@/lib/sales/import-preview";
 import type { ImportSplitPlan } from "@/lib/sales/import-split-preview";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import type { DistributorSalesValidationResult } from "@/lib/sales/monthly-distributor-import";
-import { periodProseLabel } from "@/lib/sales/periods";
+import { periodProseLabel, periodShortLabel } from "@/lib/sales/periods";
 
 export type PreviewResult = DistributorSalesValidationResult & {
   previewDiff?: ImportPreviewDiff;
@@ -228,7 +228,7 @@ function SplitPlanSection({ plan }: { plan: ImportSplitPlan | undefined }) {
       <div className="space-y-1.5">
         <p className="text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">How it will be distributed</p>
         <p className="rounded-lg border border-phx-line bg-phx-paper px-4 py-3 text-sm text-phx-ink-soft">
-          The city split does not apply to {plan.period || "this period"} — every customer&rsquo;s sales stay in
+          The city split does not apply to {plan.period ? periodShortLabel(plan.period) : "this period"} — every customer&rsquo;s sales stay in
           the area the file gives them.
         </p>
       </div>

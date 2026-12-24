@@ -1620,8 +1620,8 @@ function ValidationResultPanel({
             <span className="text-xs font-medium text-phx-ink-soft">
               {tw.priorWeekStart
                 ? thisWeekUnits == null
-                  ? `the previous sheet of the month (${tw.priorWeekStart}) could not be read by product, so no figure is shown`
-                  : `= this sheet (cumulative ${scopeUnits(unitScope?.totals.netQty)} units) − previous sheet of the month (${tw.priorWeekStart})`
+                  ? `the previous sheet of the month (${cairoDate(tw.priorWeekStart)}) could not be read by product, so no figure is shown`
+                  : `= this sheet (cumulative ${scopeUnits(unitScope?.totals.netQty)} units) − previous sheet of the month (${cairoDate(tw.priorWeekStart)})`
                 : "first sheet of the month — equals the full cumulative figure"}
             </span>
           </div>

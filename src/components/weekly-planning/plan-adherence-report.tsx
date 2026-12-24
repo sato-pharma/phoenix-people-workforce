@@ -360,9 +360,8 @@ export function PlanAdherenceHistoryPanel({
         {history.entries.map((entry) => {
           const label = (
             <>
-              <span className="whitespace-nowrap text-sm font-black text-slate-900">{entry.periodKey}</span>
-              <span className="whitespace-nowrap text-xs text-slate-500">
-                {dayLabel(entry.periodStartDate)} – {dayLabel(entry.periodEndDate)}
+              <span className="whitespace-nowrap text-sm font-black text-slate-900">
+                {dayLabel(entry.periodStartDate)} to {dayLabel(entry.periodEndDate)}
               </span>
             </>
           );

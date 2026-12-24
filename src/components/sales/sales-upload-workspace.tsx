@@ -30,7 +30,7 @@ import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
-import { periodProseLabel } from "@/lib/sales/periods";
+import { periodProseLabel, periodShortLabel } from "@/lib/sales/periods";
 
 export type MapOption = { code: string; name: string };
 type Props = {
@@ -1306,7 +1306,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
                 <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
                 <div>
                   <p className="text-sm font-black text-emerald-700">{committed.message}</p>
-                  <p className="mt-0.5 text-xs font-medium text-emerald-600">Any earlier upload for {committed.batches && committed.batches.length > 1 ? committed.batches.map((b) => b.period).join(", ") : committed.period} was replaced — no double count.</p>
+                  <p className="mt-0.5 text-xs font-medium text-emerald-600">Any earlier upload for {committed.batches && committed.batches.length > 1 ? committed.batches.map((b) => periodShortLabel(b.period)).join(", ") : periodShortLabel(committed.period)} was replaced — no double count.</p>
                 </div>
               </div>
             ) : canImport ? (

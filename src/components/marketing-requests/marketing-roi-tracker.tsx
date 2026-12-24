@@ -713,7 +713,7 @@ function CaseFile({ row }: { row: RoiTrackerRow }) {
                   <ul className="mt-1 flex flex-col gap-0.5">
                     {group.sample.map((sample, index) => (
                       <li className="flex flex-wrap gap-x-2 text-phx-xs tabular-nums text-slate-500" key={`${group.kind}-${index}`}>
-                        <span className="font-mono">{sample.invoicePeriod}</span>
+                        <span>{periodShortLabel(sample.invoicePeriod)}</span>
                         <span>{sample.productName}</span>
                         <span>· {sample.distributorCode}</span>
                         <span>· code {sample.clientCode}</span>
@@ -841,7 +841,7 @@ function CaseFile({ row }: { row: RoiTrackerRow }) {
               <tbody>
                 {explain.ledger.map((l) => (
                   <tr className="border-b border-slate-100" key={l.ledgerKey}>
-                    <td className="px-2 py-1.5 tabular-nums">{l.invoicePeriod}</td>
+                    <td className="px-2 py-1.5 tabular-nums">{periodShortLabel(l.invoicePeriod)}</td>
                     <td className="break-words px-2 py-1.5">{l.productName || l.productCode}</td>
                     <td className="break-all px-2 py-1.5 font-mono">{l.clientCode}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{units(l.qty)}</td>

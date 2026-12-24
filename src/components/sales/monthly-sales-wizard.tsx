@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { askText } from "@/components/ui/ask";
 import { plural } from "@/lib/format/plural";
-import { periodProseLabel } from "@/lib/sales/periods";
+import { periodProseLabel, periodShortLabel } from "@/lib/sales/periods";
 
 type RunResponse = { success: boolean; data?: MonthlySalesRun; error?: string; code?: string };
 type ValidateResponse = {
@@ -589,7 +589,7 @@ export function MonthlySalesWizard({
                       <div className="rounded-xl border border-phx-line bg-slate-50 p-3"><p className="text-xs font-black uppercase text-slate-500">Importable</p><p className="text-sm font-bold text-slate-800">{formatNumber(preview.importableRows)}</p></div>
                       <div className="rounded-xl border border-phx-line bg-slate-50 p-3"><p className="text-xs font-black uppercase text-slate-500">Failed</p><p className={cn("text-sm font-bold", preview.failedRows > 0 ? "text-red-600" : "text-slate-800")}>{formatNumber(preview.failedRows)}</p></div>
                       <div className="rounded-xl border border-phx-line bg-slate-50 p-3"><p className="text-xs font-black uppercase text-slate-500">Total value</p><p className="text-sm font-bold text-slate-800">{formatCurrency(preview.totals.totalValue)}</p></div>
-                      <div className="rounded-xl border border-phx-line bg-slate-50 p-3"><p className="text-xs font-black uppercase text-slate-500">Period</p><p className="text-sm font-bold text-slate-800">{preview.period ?? "—"}</p></div>
+                      <div className="rounded-xl border border-phx-line bg-slate-50 p-3"><p className="text-xs font-black uppercase text-slate-500">Period</p><p className="text-sm font-bold text-slate-800">{preview.period ? periodShortLabel(preview.period) : "—"}</p></div>
                     </div>
                     {mapNowGroups.length > 0 ? (
                       <div className="flex flex-col gap-2 rounded-xl border border-phx-line bg-white p-3">

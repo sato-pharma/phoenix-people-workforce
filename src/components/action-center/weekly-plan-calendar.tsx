@@ -111,7 +111,7 @@ export function WeeklyPlanCalendar({ detail }: { detail: WeeklyPlanDetail }) {
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-sm font-black text-slate-900">
-            {detail.planKind === "weekly" ? "Weekly plan" : "Monthly plan"} · {detail.periodKey}
+            {detail.planKind === "weekly" ? "Weekly plan" : "Monthly plan"}
           </p>
           <p className="text-phx-xs text-slate-500">
             {rangeLabel} · {detail.itemCount} activit{detail.itemCount === 1 ? "y" : "ies"} ·{" "}

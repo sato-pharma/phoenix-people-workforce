@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Eye, EyeOff, Play, RotateCcw, ShieldCheck, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { humanizeCode } from "@/lib/format/code-label";
 import type { WorkflowControlStep } from "@/lib/workflow-control/definitions";
 import {
   buildDraftMapSteps,
@@ -262,7 +263,7 @@ export function WorkflowDraftEditor({
               <div key={step.id} className={cn("rounded-xl border p-3", hidden ? "border-phx-line bg-phx-paper-2 opacity-80" : stepChanged ? "border-[#FED7AA] bg-[#FFFBEB]" : "border-phx-line")}>
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-phx-xs font-black uppercase tracking-[0.12em] text-phx-ink-faint">
-                    Draft step {oi + 1} · <span className="text-phx-ink-2">{step.actor} / {step.role}</span> · → {step.statusProduced}
+                    Draft step {oi + 1} · <span className="text-phx-ink-2">{step.actor} / {step.role}</span> · → {humanizeCode(step.statusProduced)}
                     {stepChanged ? <span className="ml-1.5 rounded bg-phx-accent-soft px-1.5 py-0.5 text-phx-3xs font-black text-phx-accent-press">CHANGED</span> : null}
                     {hidden ? <span className="ml-1.5 rounded bg-phx-line px-1.5 py-0.5 text-phx-3xs font-black text-phx-ink-2">HIDDEN</span> : null}
                   </p>

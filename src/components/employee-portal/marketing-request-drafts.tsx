@@ -78,6 +78,7 @@ import {
 import { cn } from "@/lib/utils";
 import { adminControlDepthClassName, adminPanelDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 
 /* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
@@ -619,7 +620,7 @@ function DirectOrderSettleControl({
             <option value="">Select a direct order</option>
             {options.map((option) => (
               <option key={option.id} value={option.id}>
-                {`${option.label} · ${option.salesMonth ?? "month not booked"} · ${egp(option.outstanding)} outstanding`}
+                {`${option.label} · ${option.salesMonth ? periodShortLabel(option.salesMonth) : "month not booked"} · ${egp(option.outstanding)} outstanding`}
               </option>
             ))}
           </SearchableSelect>

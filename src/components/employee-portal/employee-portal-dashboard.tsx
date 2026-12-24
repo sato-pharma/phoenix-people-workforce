@@ -70,6 +70,7 @@ import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { chartLegendLabel } from "@/components/ui/chart-legend-label";
 
 
 export { PayrollPayslipsSection } from "@/components/employee-portal/dashboard/payroll-payslips-section";
@@ -2438,6 +2439,7 @@ function OverviewPerformanceChart({ data }: { data: MedicalRepPortalData }) {
                   ) : null}
                   <Tooltip content={<PerformanceChartTooltip />} cursor={{ stroke: "#f97316", strokeDasharray: "4 4", strokeOpacity: 0.4 }} />
                   <Legend
+                    formatter={chartLegendLabel}
                     verticalAlign="top"
                     align="right"
                     iconType="rect"
@@ -3013,7 +3015,7 @@ export function WorkloadExpenseDashboard({ data }: { data: MedicalRepPortalData 
                 <Tooltip contentStyle={chartTooltipStyle()} cursor={chartCursor} />
                 <Area activeDot={{ r: 5, stroke: "#ffffff", strokeWidth: 3 }} dataKey="trips" dot={false} fill="url(#tripsGradient)" name="Trips" stroke="#f97316" strokeWidth={3} type="monotone" />
                 <Area dataKey="distance" dot={false} fill="none" name="Distance (km)" stroke="#64748b" strokeDasharray="5 5" strokeWidth={2.25} type="monotone" />
-                <Legend iconType="circle" wrapperStyle={chartLegendStyle()} />
+                <Legend formatter={chartLegendLabel} iconType="circle" wrapperStyle={chartLegendStyle()} />
               </AreaChart>
           </StableChartFrame>
         </Card>

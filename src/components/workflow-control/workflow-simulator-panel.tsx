@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, Play } from "lucide-react";
 
+import { humanizeCode } from "@/lib/format/code-label";
 import type { WorkflowSubflow } from "@/lib/workflow-control/definitions";
 import { simulateWorkflow, type WorkflowSimulationResult } from "@/lib/workflow-control/simulator";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -151,7 +152,7 @@ export function WorkflowSimulatorPanel({
                   Step {step.index + 1}: {step.name}{" "}
                   <span className="font-semibold text-phx-ink-soft">→ routes to {step.routesTo}</span>
                 </p>
-                <p className="text-phx-sm text-phx-ink-2">Status produced: {step.statusProduced}</p>
+                <p className="text-phx-sm text-phx-ink-2">Status produced: {humanizeCode(step.statusProduced)}</p>
                 {step.actionRequiredRecipients.length ? (
                   <p className="text-phx-sm text-[#B91C1C]">Action required: {step.actionRequiredRecipients.join(", ")}</p>
                 ) : null}

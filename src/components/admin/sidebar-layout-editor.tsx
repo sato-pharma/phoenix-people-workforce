@@ -51,6 +51,7 @@ import {
 } from "@/lib/navigation/personal-layout";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { cn } from "@/lib/utils";
 
 /** Everything a row needs to be moved without dragging it. */
 type RowControls = {
@@ -288,7 +289,7 @@ function DraggableRow({
       // touchscreen pans the page instead of starting the drag, so the row simply never moves and
       // the screen reads as "drag and drop is broken" while working perfectly with a mouse.
       style={{ touchAction: "none", transform: CSS.Transform.toString(transform), transition }}
-      className={`flex w-max min-w-full items-center gap-2 border border-slate-200 bg-white px-2.5 py-2 ${
+      className={`flex w-full min-w-0 flex-wrap items-center gap-2 border border-slate-200 bg-white px-2.5 py-2 ${
         isDragging ? "cursor-grabbing opacity-40" : "cursor-grab hover:border-slate-300"
       }`}
       {...attributes}
@@ -298,16 +299,18 @@ function DraggableRow({
           this 14px icon alone, which said "drag me here" about the one part you are least likely to
           aim at. */}
       <GripVertical className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-      {/* Owner rule: never truncate with an ellipsis and never let a label wrap. The row grows
-          instead, and the column scrolls sideways if it must. */}
-      <span className="whitespace-nowrap text-phx-md font-medium text-slate-700">{label}</span>
-      <span className="whitespace-nowrap pl-3 text-phx-xs text-slate-500">{href}</span>
+      {/* The name over its address, both wrapping: a long one takes a second line, never a sideways
+          scroll and never an ellipsis (the fits-the-screen rule, 2026-09-01). */}
+      <span className="min-w-0 flex-1 basis-32">
+        <span className="block break-words text-phx-md font-medium text-slate-700">{label}</span>
+        <span className="block break-words text-phx-xs text-slate-500">{href}</span>
+      </span>
 
       {/* The controls sit INSIDE the draggable row, so a pointer-down on them would otherwise start
           a drag instead of pressing the button. Stopping propagation here — and only here — keeps
           the whole row draggable while leaving these genuinely clickable. */}
       <div
-        className="ml-auto flex shrink-0 items-center gap-1 pl-3"
+        className="ml-auto flex shrink-0 items-center gap-1"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <button
@@ -330,7 +333,7 @@ function DraggableRow({
         </button>
         <select
           aria-label={`Move ${label} to another row`}
-          className={`${phxSelectClassName} whitespace-nowrap`}
+          className={cn(phxSelectClassName, "w-32")}
           onChange={(event) => {
             const to = event.target.value;
             // Reset first: the control is a verb, not a value. Left showing the destination it
@@ -399,11 +402,9 @@ function DropColumn({
         <span className="ml-auto whitespace-nowrap text-phx-xs text-slate-500">{items.length}</span>
       </div>
       {hint ? (
-        <div className="overflow-x-auto px-3 pt-2">
-          <p className="whitespace-nowrap text-phx-xs text-slate-500">{hint}</p>
-        </div>
+        <p className="break-words px-3 pt-2 text-phx-xs text-slate-500">{hint}</p>
       ) : null}
-      <div ref={setNodeRef} className="min-h-[64px] space-y-1.5 overflow-x-auto p-2">
+      <div ref={setNodeRef} className="min-h-[64px] space-y-1.5 p-2">
         <SortableContext items={items} strategy={verticalListSortingStrategy}>
           {items.map((href, index) => (
             <DraggableRow
@@ -874,7 +875,7 @@ export function SidebarLayoutEditor({
           is on screen rather than left for him to work out. */}
       {storedConflicts.length > 0 ? (
         <div className="border border-[#F8B56B] bg-[#FFF7ED] px-4 py-3">
-          <div className="overflow-x-auto">
+          <div className="min-w-0 break-words">
             <p className="text-phx-md font-bold text-[#92400E]">
               {storedConflicts.map((href) => labelOf.get(href) ?? href).join(", ")}
               {storedConflicts.length === 1 ? " was" : " were"} in the Top strip and in a nav row at the same time.
@@ -930,8 +931,8 @@ export function SidebarLayoutEditor({
             );
           })}
         </div>
-        <div className="mt-2 overflow-x-auto">
-          <p className="whitespace-nowrap text-phx-xs text-slate-500">
+        <div className="mt-2">
+          <p className="break-words text-phx-xs text-slate-500">
             {scope === null
               ? "The default pair of rows — shown in every module that has no arrangement of its own. A module with one is marked ·"
               : scopeHasOwnRows

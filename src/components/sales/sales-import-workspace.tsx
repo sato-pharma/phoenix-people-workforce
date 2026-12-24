@@ -188,7 +188,7 @@ function TotalsGrid({ result }: { result: DistributorSalesValidationResult }) {
       <Metric label="Rows Read" value={formatNumber(result.rowCount)} />
       <Metric label="Importable Rows" tone={result.failedRows > 0 ? "warn" : "good"} value={formatNumber(result.importableRows)} />
       <Metric label="Failed Rows" tone={result.failedRows > 0 ? "bad" : "good"} value={formatNumber(result.failedRows)} />
-      <Metric label="Period" value={result.period ?? "Multiple / Missing"} />
+      <Metric label="Period" value={result.period ? periodShortLabel(result.period) : "Several, or missing"} />
       <Metric label="Total Qty" value={numberWithDecimals(result.totals.totalQty)} />
       <Metric label="Total B. Qty" value={numberWithDecimals(result.totals.totalBonusQty)} />
       <Metric label="Total Value" value={formatCurrency(result.totals.totalValue)} />
@@ -826,7 +826,7 @@ function UploadedSheetsTable({
                             <p className="break-words font-semibold text-phx-ink">{batch.fileName}</p>
                             <p className="mt-1 break-words text-xs text-phx-ink-soft">{batch.uploadedBy}</p>
                             <p className="mt-1 break-words text-xs text-phx-ink-soft lg:hidden">
-                              {batch.distributorName} · {batch.period ?? "—"}
+                              {batch.distributorName} · {batch.period ? periodShortLabel(batch.period) : "—"}
                             </p>
                             <p className="mt-0.5 text-xs tabular-nums text-phx-ink-soft lg:hidden">
                               {formatNumber(batch.rowCount)} rows · {numberWithDecimals(batch.totalQty)} qty
@@ -835,7 +835,7 @@ function UploadedSheetsTable({
                             <p className="mt-0.5 text-xs text-phx-ink-soft lg:hidden">{cairoDateTime(batch.createdAt)}</p>
                           </td>
                           <td className="hidden break-words px-4 py-3 align-top lg:table-cell">{batch.distributorName}</td>
-                          <td className="hidden px-4 py-3 align-top lg:table-cell">{batch.period ?? "—"}</td>
+                          <td className="hidden px-4 py-3 align-top lg:table-cell">{batch.period ? periodShortLabel(batch.period) : "—"}</td>
                           <td className="px-4 py-3 align-top">
                             <Badge variant={batch.status === "validated" ? "success" : "danger"}>
                               {humanizeCode(batch.status)}
@@ -917,7 +917,7 @@ function SourceOfSalesDashboardPanel({
               {dashboard.availablePeriods.length === 0 ? (
                 <option value="">No validated month</option>
               ) : dashboard.availablePeriods.map((period) => (
-                <option key={period} value={period}>{period}</option>
+                <option key={period} value={period}>{periodShortLabel(period)}</option>
               ))}
             </SearchableSelect>
             <Button className="gap-2" disabled={refreshing} onClick={onRefresh} variant="secondary">
@@ -931,7 +931,7 @@ function SourceOfSalesDashboardPanel({
       >
         <div className="space-y-5 p-4 md:p-5">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Metric label="Period" value={dashboard.period ?? "No validated data"} />
+            <Metric label="Period" value={dashboard.period ? periodShortLabel(dashboard.period) : "No validated data"} />
             <Metric label="Validated Sheets" value={formatNumber(dashboard.sheetCount)} />
             <Metric label="Total Qty" value={numberWithDecimals(dashboard.totals.totalQty)} />
             <Metric label="Total B. Qty" value={numberWithDecimals(dashboard.totals.totalBonusQty)} />
@@ -1016,7 +1016,7 @@ function UploadStatusPanel({
             {periodOptions.length === 0
               ? "No uploads yet"
               : `${validatedCount} of ${distributors.length} distributors validated`}
-            {selectedPeriod ? ` — ${selectedPeriod}` : ""}
+            {selectedPeriod ? ` — ${periodShortLabel(selectedPeriod)}` : ""}
           </p>
         </div>
         {periodOptions.length > 0 ? (
@@ -1046,7 +1046,7 @@ function UploadStatusPanel({
                   )}
                   key={d.code}
                   onClick={() => { if (!done) onSelectDistributor(d.code); }}
-                  title={done ? `${d.name} validated for ${selectedPeriod}` : `Click to select ${d.name} for upload`}
+                  title={done ? `${d.name} validated for ${periodShortLabel(selectedPeriod)}` : `Click to select ${d.name} for upload`}
                   type="button"
                 >
                   {done
@@ -1434,7 +1434,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
             <AdminInsightChip>Distributors: {formatNumber(distributors.length)}</AdminInsightChip>
             <AdminInsightChip>Uploaded sheets: {formatNumber(batches.length)}</AdminInsightChip>
             <AdminInsightChip>Products: {formatNumber(productsCount)}</AdminInsightChip>
-            <AdminInsightChip>Dashboard month: {dashboard?.period ?? "No validated data"}</AdminInsightChip>
+            <AdminInsightChip>Dashboard month: {dashboard?.period ? periodShortLabel(dashboard.period) : "No validated data"}</AdminInsightChip>
             {selectedDistributor ? <AdminInsightChip tone="orange">{selectedDistributor.name} / {selectedDistributor.code}</AdminInsightChip> : null}
             <AdminInsightChip tone="slate">New source tables</AdminInsightChip>
           </div>

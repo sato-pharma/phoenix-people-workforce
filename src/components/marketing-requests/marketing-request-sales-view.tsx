@@ -19,6 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 const moneyFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const unitFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -303,7 +304,7 @@ export function MarketingRequestSalesView({ requestId, viewSalesBasePath }: { re
                 renderCard={(row) => (
                   <PortalRecordCard
                     title={row.productName}
-                    meta={`${row.invoicePeriod} · ${row.distributorName}`}
+                    meta={`${periodShortLabel(row.invoicePeriod)} · ${row.distributorName}`}
                     status={
                       <span className="whitespace-nowrap text-sm font-black text-phx-ink">
                         {money(row.value)} EGP
@@ -362,7 +363,7 @@ export function MarketingRequestSalesView({ requestId, viewSalesBasePath }: { re
                     <tbody>
                       {sortedRows.map((row, index) => (
                         <tr key={`${row.customerCode}-${row.productCode}-${row.invoicePeriod}-${index}`} className="border-t border-[#FEE7D2]">
-                          <td className="break-words px-3 py-2 font-mono text-phx-sm font-bold text-phx-ink">{row.invoicePeriod}</td>
+                          <td className="break-words px-3 py-2 text-phx-sm font-bold text-phx-ink">{periodShortLabel(row.invoicePeriod)}</td>
                           <td className="break-words px-3 py-2 font-medium text-phx-ink-soft">{row.distributorName}</td>
                           <td className="break-words px-3 py-2 font-semibold text-phx-ink-2">{row.productName}</td>
                           <td className="break-words px-3 py-2 font-mono text-phx-sm text-phx-ink-soft">{row.customerCode}</td>

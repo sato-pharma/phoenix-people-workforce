@@ -224,7 +224,7 @@ import {
 } from "@/lib/recruitment/cv-extraction-fields";
 import { defaultCvPositionKey, getCvPositionSchema, listCvPositionSchemas } from "@/lib/recruitment/cv-field-schemas";
 import { detectCvFileKind } from "@/lib/recruitment/cv-file-kind";
-import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { cairoDate, cairoDateTime } from "@/lib/format/cairo-datetime";
 import {
   phxButtonGhostClassName,
   phxFieldClassName,
@@ -1046,7 +1046,7 @@ function OfferCard({
             label="Monthly gross"
             value={offer.monthlyGross != null ? `${offer.monthlyGross.toLocaleString("en-GB")} EGP` : "—"}
           />
-          <OfferFact label="Start date" value={offer.startDate ?? "—"} />
+          <OfferFact label="Start date" value={cairoDate(offer.startDate)} />
           {offer.submittedForApprovalAt ? (
             <OfferFact label="Submitted" value={cairoDateTime(offer.submittedForApprovalAt)} />
           ) : null}
