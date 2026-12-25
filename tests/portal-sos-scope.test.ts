@@ -235,7 +235,8 @@ export function runPortalSosScopeTests() {
     "distributor scope lookup must fail CLOSED (empty Set) on an RPC error, never fall back to unrestricted",
   );
   assert.ok(
-    wrapper.includes("const allowedDistributorCodes = await resolveAllowedDistributorCodes(lineKeys, regionCodes, salesScope);"),
+    wrapper.includes("const distributorCodes = resolveAllowedDistributorCodes(lineKeys, regionCodes, salesScope);") &&
+      wrapper.includes("return { ...bounds, allowedDistributorCodes: await distributorCodes };"),
     "resolvePortalSosScope must resolve allowedDistributorCodes alongside lineKeys/regionCodes",
   );
   assert.ok(
