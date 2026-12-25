@@ -515,6 +515,22 @@ function darkenStop(text) {
   return luminance(c) >= 0.95 ? DARK.surface : DARK.surface2;
 }
 
+/**
+ * How a browser writes one inline colour: as the source did after a server render (background-color:#22c55e), as
+ * rgb(…) after a client one. The hex must END there, at a semicolon or at the end of the style: #22c55e1a is the
+ * same green at 10%, a pale chip with an icon in it, and matching it as the solid colour hid the icon (25 Dec 2026).
+ */
+export function inlineGround(hex) {
+  const c = parseColor(hex);
+  return [`[style*="background-color:${hex};" i]`, `[style$="background-color:${hex}" i]`, `[style*="background-color: rgb(${c.r}, ${c.g}, ${c.b})"]`];
+}
+
+/** The same for a word. "color:" is matched at the start or after a semicolon, so "background-color:" is never one. */
+export function inlineWord(hex) {
+  const c = parseColor(hex);
+  return [`[style^="color:${hex}" i]`, `[style*=";color:${hex}" i]`, `[style^="color: rgb(${c.r}, ${c.g}, ${c.b})"]`, `[style*="; color: rgb(${c.r}, ${c.g}, ${c.b})"]`];
+}
+
 /** The light value of every --phx- token that tokens.css's .dark block redefines. */
 export function lightPhxTokens(root) {
   const tokens = fs.readFileSync(path.join(root, "src/styles/tokens.css"), "utf8");
@@ -753,12 +769,11 @@ export function buildPortalDarkCss(root) {
     const chips = vivid.filter((hex) => isMeaningHue(hex) && ["green", "red"].includes(hueFamily(hex)));
     for (const [feather, hexes] of byFeather(chips, "word")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap((h) => ["0", "1", "2"].flatMap((d) => [`[style*="${h}${d}" i]`, `[style*="rgba(${rgb(h)}, 0.${d}"]`])).join(", ")})${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${DARK.surface2} !important; color: ${feather} !important; }`);
     const drawn = vivid.filter((hex) => hueFamily(hex) !== "amber");
-    for (const [feather, hexes] of byFeather(drawn, "shape")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap((h) => [`[style*="background-color:${h}" i]`, `[style*="background-color: ${h}" i]`, `[style*="background-color: rgb(${rgb(h)})"]`]).join(", ")}):empty${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${feather} !important; }`);
+    for (const [feather, hexes] of byFeather(drawn, "shape")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(inlineGround).join(", ")}):empty${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${feather} !important; }`);
     // A filled badge (a rank number) carries white words, so it takes the deep feather.
-    const ground = (h) => [`[style*="background-color:${h}" i]`, `[style*="background-color: ${h}" i]`, `[style*="background-color: rgb(${rgb(h)})"]`];
     const strong = vivid.filter((hex) => luminance(parseColor(hex)) < 0.6 && ["green", "teal", "blue", "violet", "pink", "red"].includes(hueFamily(hex)));
     const badges = [...strong, ...vivid.filter((hex) => hueFamily(hex) === "orange" && luminance(parseColor(hex)) < 0.4)];
-    for (const [feather, hexes] of byFeather(badges, "deep")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(ground).join(", ")}):not(:empty)${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${feather} !important; }`);
+    for (const [feather, hexes] of byFeather(badges, "deep")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(inlineGround).join(", ")}):not(:empty)${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${feather} !important; }`);
     // A word coloured inline (an achievement in green or red) on a ground that is not its own. The browser
     // writes "color:" first or after a semicolon, which is what keeps "background-color:" out of these.
     const words = new Map();
@@ -766,7 +781,7 @@ export function buildPortalDarkCss(root) {
       const word = featherOf(hex, "word") ?? NEUTRAL_DARK[600];
       words.set(word, [...(words.get(word) ?? []), hex]);
     }
-    for (const [word, hexes] of words) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap((h) => [`[style^="color:${h}" i]`, `[style*=";color:${h}" i]`, `[style^="color: rgb(${rgb(h)})"]`, `[style*="; color: rgb(${rgb(h)})"]`]).join(", ")}):not([style*="background"])${NOT_ISLAND}:not(.phx-honour-strip *) { color: ${word} !important; }`);
+    for (const [word, hexes] of words) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(inlineWord).join(", ")}):not([style*="background"])${NOT_ISLAND}:not(.phx-honour-strip *) { color: ${word} !important; }`);
     // A pale tinted tag (green "Reached the line", cream "points to go") is the raised ground with its feather's word.
     const tags = new Map();
     for (const hex of onScreens) {
@@ -775,7 +790,7 @@ export function buildPortalDarkCss(root) {
       const word = (FEATHERS[{ teal: "green", pink: "red" }[family] ?? family] ?? {}).word ?? DARK.ink;
       tags.set(word, [...(tags.get(word) ?? []), hex]);
     }
-    for (const [word, hexes] of tags) inlineRules.push(`  ${SCOPE} span:is(${hexes.flatMap(ground).join(", ")})${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${DARK.surface2} !important; color: ${word} !important; }`);
+    for (const [word, hexes] of tags) inlineRules.push(`  ${SCOPE} span:is(${hexes.flatMap(inlineGround).join(", ")})${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${DARK.surface2} !important; color: ${word} !important; }`);
   }
 
   const header = `/* GENERATED by scripts/generate-portal-dark-palette.mjs from scripts/lib/portal-dark-palette.mjs —

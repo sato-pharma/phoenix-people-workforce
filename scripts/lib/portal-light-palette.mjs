@@ -22,6 +22,8 @@ import {
   NOT_ISLAND,
   STEPS,
   hueFamily,
+  inlineGround,
+  inlineWord,
   luminance,
   parseColor,
   readLightPalette,
@@ -141,16 +143,13 @@ export function buildPortalLightCss(root) {
     drawingRules.push(`  ${SCOPE} :is(${hexes.flatMap((h) => [`text[fill="${h}" i]`, `tspan[fill="${h}" i]`]).join(", ")})${NOT_ISLAND} { fill: ${value}; }`);
   }
 
-  // Colours painted inline. The browser writes them as rgb(…) after a client render and as the source did after a
-  // server one. "color:" is matched at the start or after a semicolon, which keeps "background-color:" out of it.
+  // Colours painted inline, in both forms the browser writes them (inlineGround, inlineWord).
   const inlineRules = [];
-  const ground = (h) => [`[style*="background-color:${h}" i]`, `[style*="background-color: ${h}" i]`, `[style*="background-color: rgb(${rgbOf(h)})"]`];
-  const word = (h) => [`[style^="color:${h}" i]`, `[style*=";color:${h}" i]`, `[style^="color: rgb(${rgbOf(h)})"]`, `[style*="; color: rgb(${rgbOf(h)})"]`];
   const strong = drawn.filter((hex) => luminance(parseColor(hex)) < 0.6);
-  for (const [value, hexes] of grouped(drawn, (hex) => lightFeatherOf(hex, palette))) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(ground).join(", ")})${NOT_ISLAND} { background-color: ${value} !important; }`);
+  for (const [value, hexes] of grouped(drawn, (hex) => lightFeatherOf(hex, palette))) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(inlineGround).join(", ")})${NOT_ISLAND} { background-color: ${value} !important; }`);
   // A filled badge carries white words, so with anything written in it the fill is the feather's word step.
-  for (const [value, hexes] of grouped(strong, (hex) => LIGHT_FEATHERS[lightFeatherName(hex)][600])) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(ground).join(", ")}):not(:empty)${NOT_ISLAND} { background-color: ${value} !important; }`);
-  for (const [value, hexes] of grouped(drawn, (hex) => lightFeatherOf(hex, palette, "word"))) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(word).join(", ")})${NOT_ISLAND} { color: ${value} !important; }`);
+  for (const [value, hexes] of grouped(strong, (hex) => LIGHT_FEATHERS[lightFeatherName(hex)][600])) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(inlineGround).join(", ")}):not(:empty)${NOT_ISLAND} { background-color: ${value} !important; }`);
+  for (const [value, hexes] of grouped(drawn, (hex) => lightFeatherOf(hex, palette, "word"))) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(inlineWord).join(", ")})${NOT_ISLAND} { color: ${value} !important; }`);
   for (const name of ["gold", "sand", "copper"]) {
     const tinted = strong.filter((hex) => lightFeatherName(hex) === name);
     if (tinted.length === 0) continue;

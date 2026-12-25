@@ -220,8 +220,8 @@ export async function runPortalDarkThemeTests() {
   // the deep feather under its white number, and a word is told apart from "background-color:".
   const lineWith = (...parts: string[]) => committed.split("\n").find((line) => parts.every((part) => line.includes(part))) ?? "";
   const violet = palette.featherOf("#8b5cf6", "shape");
-  assert.ok(lineWith('[style*="background-color:#8b5cf6" i]', ":empty:not").includes(`background-color: ${violet} !important`), "a violet swatch is the same feather as the violet series it names");
-  assert.ok(lineWith('[style*="background-color:#10b981" i]', ":not(:empty)").includes(`background-color: ${palette.featherOf("#10b981", "deep")} !important`), "a green rank badge is the deep feather");
+  assert.ok(lineWith('[style*="background-color:#8b5cf6;" i]', ":empty:not").includes(`background-color: ${violet} !important`), "a violet swatch is the same feather as the violet series it names");
+  assert.ok(lineWith('[style*="background-color:#10b981;" i]', ":not(:empty)").includes(`background-color: ${palette.featherOf("#10b981", "deep")} !important`), "a green rank badge is the deep feather");
   const greenWord = lineWith('[style^="color:#10b981" i]', '[style*="; color: rgb(16, 185, 129)"]');
   assert.ok(greenWord.includes(`color: ${palette.featherOf("#10b981", "word")} !important`) && greenWord.includes(':not([style*="background"])'), "a green word painted inline is the good feather's word");
   assert.equal(palette.featherOf("#25D366", "shape"), null, "WhatsApp's own green is a brand mark, never repainted");
@@ -306,7 +306,15 @@ export async function runPortalDarkThemeTests() {
     "his honour strip carries the scope class the accent rules skip",
   );
   const inlineAccentRules = committed.split("\n").filter((l) => l.includes('[style*="background-color:#0ea5e9" i]') || l.includes('[style*="#0ea5e91" i]'));
-  assert.equal(inlineAccentRules.length, 4, "a decorative inline accent has a thin-rule rule, a tinted-chip rule, a swatch rule and a filled-badge rule");
+  assert.equal(inlineAccentRules.length, 2, "a decorative inline accent has a thin-rule rule and a tinted-chip rule");
+  // #22c55e1a is a pale chip with an icon in it, never the solid green: a solid rule names the hex to its end.
+  for (const css of [committed, readFileSync("src/styles/portal-light.css", "utf8")]) {
+    const solid = css.split("\n").filter((line) => line.includes('[style$="background-color:#22c55e" i]'));
+    assert.ok(solid.length > 0, "the solid green painted inline has a rule");
+    for (const rule of solid) {
+      assert.ok(rule.includes('[style*="background-color:#22c55e;" i]') && !rule.includes('[style*="background-color:#22c55e" i]'), `a solid colour's rule never takes its tint: ${rule.trim().slice(0, 90)}`);
+    }
+  }
   for (const rule of inlineAccentRules) {
     assert.ok(rule.includes(":not(.phx-honour-strip *)"), `an inline accent rule never reaches his honour strip: ${rule.trim().slice(0, 80)}`);
   }
