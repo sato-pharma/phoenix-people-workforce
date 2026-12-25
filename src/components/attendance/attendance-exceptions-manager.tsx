@@ -116,8 +116,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
           const data = await res.json().catch(() => ({}));
           throw new Error(data.message ?? "Failed to save exception.");
         }
-        const answer: AttendanceException = await res.json();
-        const saved = { ...answer, employeeName: answer.employeeName ?? employees.find((e) => e.hrId === form.employeeHrId)?.fullName ?? null };
+        const saved: AttendanceException = await res.json();
         setExceptions((prev) => {
           const idx = prev.findIndex((e) => e.employeeHrId === saved.employeeHrId && e.exceptionDate === saved.exceptionDate);
           if (idx >= 0) {
@@ -154,7 +153,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
           throw new Error(data.message ?? "Review failed.");
         }
         const updated: AttendanceException = await res.json();
-        setExceptions((prev) => prev.map((e) => (e.id === updated.id ? { ...updated, employeeName: updated.employeeName ?? e.employeeName } : e)));
+        setExceptions((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
         setError(null);
       } catch (err) {
         setError(saveFailureMessage(err, "Review failed."));
@@ -324,7 +323,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
                     <div>{exc.reason}</div>
                     {exc.notes && <div className="text-xs text-muted-foreground">{exc.notes}</div>}
                   </PortalStackingCell>
-                  <PortalStackingCell className="break-words text-xs text-muted-foreground" label="Requested By">{exc.requestedBy}</PortalStackingCell>
+                  <PortalStackingCell className="break-words text-xs text-muted-foreground" label="Requested By">{exc.requestedByName ?? "Name not on file"}</PortalStackingCell>
                   <PortalStackingCell label="Status">{statusBadge(exc.status)}</PortalStackingCell>
                   {canReview && (
                     <PortalStackingCell className="min-w-0" label="Actions">
@@ -358,7 +357,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
                         </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">
-                          {exc.reviewedBy ? `Reviewed by ${exc.reviewedBy}` : "—"}
+                          {exc.reviewedBy ? `Reviewed by ${exc.reviewedByName ?? "someone not on file"}` : "—"}
                         </span>
                       )}
                     </PortalStackingCell>
