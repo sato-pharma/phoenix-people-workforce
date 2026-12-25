@@ -26,6 +26,12 @@ function storeSplitPairKey(line: string | null | undefined, period: string | nul
   return `${String(line ?? "").trim()}|${String(period ?? "").trim()}`;
 }
 
+/**
+ * The parts carry no EPDA units: only the downloads print them, and on a published month they cost a read of the
+ * month's every sales row. A download asks `loadClosingEpdaUnits` for them itself.
+ */
+const NO_EPDA_TAB = { epdaUnits: false } as const;
+
 async function readMonthlyClosingPartsWithStoreSplit(input?: {
   line?: string | null;
   period?: string | null;
@@ -38,15 +44,15 @@ async function readMonthlyClosingPartsWithStoreSplit(input?: {
   // pair, exactly as before. The guard keeps an early read nobody uses from surfacing unhandled.
   const requestedLine = input?.line;
   const requestedPeriod = input?.period;
-  const earlySplit = requestedLine && requestedPeriod ? loadClosingStoreSplit(requestedLine, requestedPeriod) : null;
+  const earlySplit = requestedLine && requestedPeriod ? loadClosingStoreSplit(requestedLine, requestedPeriod, NO_EPDA_TAB) : null;
   earlySplit?.catch(() => {});
   const parts = await loadMonthlyClosingParts(input);
   const earlySplitFits =
     storeSplitPairKey(requestedLine, requestedPeriod) === storeSplitPairKey(parts.combined.line, parts.combined.period);
   const split = earlySplit && earlySplitFits
     ? await earlySplit
-    : await loadClosingStoreSplit(parts.combined.line, parts.combined.period);
-  const { net, officeNet, epdaUnits } = split;
+    : await loadClosingStoreSplit(parts.combined.line, parts.combined.period, NO_EPDA_TAB);
+  const { net, officeNet } = split;
   if (net.size === 0) return parts;
   const combined = applyStoreSplitToMatrix(parts.combined, net);
   // 🔴 THE ONE PLACE THE "GRAND TOTAL CANNOT CHANGE" INVARIANT IS ACTUALLY ASKED.
@@ -74,7 +80,6 @@ async function readMonthlyClosingPartsWithStoreSplit(input?: {
   }
   return {
     combined: combined.matrix,
-    ...(epdaUnits && epdaUnits.size > 0 ? { epdaUnits } : {}),
     retail: applyStoreSplitToMatrix(parts.retail, net).matrix,
     directCells: parts.directCells,
     // 🔴 THE OFFICE GRID TAKES THE OFFICE RESPREAD'S NET, AND NOTHING ELSE OF `net`.

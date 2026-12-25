@@ -390,6 +390,23 @@ async function validatedBatchIdsForPeriod(period: string): Promise<string[]> {
   return (data ?? []).map((row) => text((row as { id?: unknown }).id)).filter(Boolean);
 }
 
+/** The whole of a sales row a closing detail shows. */
+const DETAIL_ROW_SELECT =
+  "id,row_number,batch_id,distributor_code,invoice_period,invoice_date,official_line," +
+  "region_code,region_name,area_code,area_name,block_code,brick_id," +
+  "client_code,client_name,client_address,product_code,product_name," +
+  "qty,bonus_qty,discount,value,is_direct,validation_state," +
+  // The invoice reference, extracted in Postgres from each feed's own heading rather than
+  // shipped as the whole `raw_row` blob — see closing-detail-invoice-ref.ts.
+  INVOICE_REF_SELECT;
+
+/** What decides a row's area, product, units and value, and nothing that is only shown (`figuresOnly`). */
+const FIGURES_ROW_SELECT =
+  "id,row_number,distributor_code,invoice_period,official_line,region_code,area_code,brick_id," +
+  "client_code,product_code,qty,discount,value,is_direct";
+/** A figures row is a third the size of a whole one, so a page carries more of them. */
+const FIGURES_PAGE = 5000;
+
 /** Batches read at once. Each walk is sequential inside itself; four keep the PostgREST pool calm. */
 const BATCH_READ_CONCURRENCY = 4;
 /** Customer-master address chunks read at once — the same pool courtesy as the batch walk. */
@@ -446,7 +463,8 @@ export async function readImportRowsFrom(
   supabase: ReturnType<typeof getSupabaseAdmin>,
   batchIds: string[],
   line: string,
-  pageSize = PAGE, // injectable only so a database-free test can force multi-page walks
+  pageSize = PAGE, // a figures read asks for more; a database-free test asks for less, to force multi-page walks
+  columns: string = DETAIL_ROW_SELECT,
 ): Promise<Array<Record<string, unknown>>> {
   // Distinct, because one IN list never returned a row twice and a batch read twice would.
   const batches = [...new Set(batchIds)];
@@ -460,15 +478,7 @@ export async function readImportRowsFrom(
     for (;;) {
       let query = supabase
         .from("source_of_sales_import_rows")
-        .select(
-          "id,row_number,batch_id,distributor_code,invoice_period,invoice_date,official_line," +
-            "region_code,region_name,area_code,area_name,block_code,brick_id," +
-            "client_code,client_name,client_address,product_code,product_name," +
-            "qty,bonus_qty,discount,value,is_direct,validation_state," +
-            // The invoice reference, extracted in Postgres from each feed's own heading rather than
-            // shipped as the whole `raw_row` blob — see closing-detail-invoice-ref.ts.
-            INVOICE_REF_SELECT,
-        )
+        .select(columns)
         .eq("batch_id", batchId)
         .order("row_number", { ascending: true })
         .limit(pageSize);
@@ -482,7 +492,9 @@ export async function readImportRowsFrom(
       for (const row of page) {
         if (normalizeLineKey(text(row.official_line)) === lineKey) kept.push(row);
       }
-      if (page.length < pageSize) break;
+      // A page over 1,000 rows may come back short because the database caps it, never because the batch ended: only a
+      // page under 1,000 ends the walk, so a cap costs one more read and never a row.
+      if (page.length < Math.min(pageSize, PAGE)) break;
       const last = Number(page[page.length - 1]?.row_number);
       if (!Number.isFinite(last)) break; // no usable cursor — stop rather than loop forever
       cursor = last;
@@ -611,6 +623,11 @@ export type LoadClosingDetailsInput = {
   pageSize?: number;
   /** Return every filtered row rather than one page. Used by the workbook export. */
   unpaged?: boolean;
+  /**
+   * 🔴 FOR A COMPUTATION THAT READS AREAS, PRODUCTS, UNITS AND VALUES ONLY. The rows come back with no customer name, no
+   * address, no invoice reference and no date, so the city split (which knows a store by its NAME) must never ask for it.
+   */
+  figuresOnly?: boolean;
   /** The Details screen only: take the month's raw rows from a read of the last ten seconds (`screenRows`). */
   shareRawRows?: boolean;
   /**
@@ -828,7 +845,9 @@ export async function loadMonthlyClosingDetails(
 
   if (batchIds.length === 0) return empty(false);
 
-  const rawRows = input.shareRawRows ? await readImportRowsForScreen(batchIds, line) : await readImportRows(batchIds, line);
+  const rawRows = input.figuresOnly
+    ? await readImportRowsFrom(getSupabaseAdmin(), batchIds, line, FIGURES_PAGE, FIGURES_ROW_SELECT)
+    : input.shareRawRows ? await readImportRowsForScreen(batchIds, line) : await readImportRows(batchIds, line);
 
   // Phoenix master lookups. The BRICK is the authoritative geography key — a row's area is
   // resolved from its brick, and the sheet's own area is kept alongside so the two can be
