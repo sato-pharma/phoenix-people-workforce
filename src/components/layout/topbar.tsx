@@ -188,10 +188,10 @@ export function Topbar({
             >
               <Image
                 alt="Phoenix"
-                className="h-9 w-9 shrink-0 rounded object-cover"
+                className="h-9 w-9 shrink-0 object-contain sm:w-[52px]"
                 height={36}
-                src={systemAssets.adminRailMark}
-                width={36}
+                src={systemAssets.topbarMark}
+                width={52}
               />
               <div className="hidden text-left sm:block">
                 <p className={`text-sm font-semibold ${isAdminMode ? "text-white" : "text-phx-ink"}`}>{viewer.displayName}</p>

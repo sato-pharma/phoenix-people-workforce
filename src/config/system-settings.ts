@@ -24,8 +24,11 @@ export const systemAssets = {
   // The admin menu's logo: the phoenix whose crest of fire runs over the gold name, on the menu's
   // own black (owner, 25 Dec 2026). Native size 696×252.
   adminSidebarLockup: "/brand/phoenix-menu-logo.png",
-  // The same face alone on black, for the FOLDED admin menu and the top bar. Native size 144×144.
+  // The same face alone on black, for the FOLDED admin menu. Native size 144×144.
   adminRailMark: "/brand/phoenix-flame-mark.png",
+  // His big logo, the head between two open wings, beside the person's name in the top bar (owner,
+  // 25 Dec 2026). Clear ground, native size 206×144.
+  topbarMark: "/brand/phoenix-wings-mark.webp",
 } as const;
 
 export const systemDeployment = {

@@ -66,6 +66,13 @@
     content: url("/brand/sato-pharma-logo-on-navy-reverse.svg");
   }
 
+  /* ── The Phoenix logo in the opened menu ────────────────────────────────────────────────────────
+     Its first letters are deep crimson, which sinks into the dark ground. The gold twin, the one the
+     admin menu wears, takes its place. */
+  html.dark .employee-portal-shell img[src="/brand/phoenix-portal-logo.webp"] {
+    content: url("/brand/phoenix-portal-logo-dark.webp");
+  }
+
   /* ── The faintest grey words ────────────────────────────────────────────────────────────────────
      The 200 and 300 greys are lines and panels on black, so words written in them vanished at 1.6:1
      (the calendar's days from the next month). In light mode those words were either faint on white
