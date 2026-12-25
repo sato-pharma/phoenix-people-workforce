@@ -77,7 +77,10 @@ export function SortButton({
         // `-my-1.5 py-1.5` grows the PRESS AREA to the header cell's own height (a 16px label was
         // the whole target) without moving the label by a pixel: the padding is taken back by
         // the margin, so the row is exactly as tall as it was.
-        "group -my-1.5 inline-flex max-w-full select-none items-center gap-1 py-1.5 transition hover:opacity-90",
+        //
+        // On a phone the arrow goes under the label when the two do not fit side by side: beside it, the
+        // arrow took 16px of a 38px column and "Reps" read "Re / ps".
+        "group -my-1.5 inline-flex max-w-full select-none items-center gap-1 py-1.5 transition hover:opacity-90 max-md:flex-wrap",
         align === "right" && "flex-row-reverse",
         active && "text-phx-accent",
         className,
