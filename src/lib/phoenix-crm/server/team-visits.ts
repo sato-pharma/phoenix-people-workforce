@@ -14,8 +14,10 @@ import { loadSeatsLeaveLabels } from "@/lib/phoenix-crm/server/leave-days";
 import { districtManagerDayOn, loadDistrictManagerWeeks, mergeDistrictManagerWeeks, type DistrictManagerDay } from "@/lib/phoenix-crm/server/manager-dm-day";
 import { loadManagerOwnVisitRows, loadManagerVisitFixes } from "@/lib/phoenix-crm/server/manager-plan-readers";
 import { managerOwnVisitUuid } from "@/lib/phoenix-crm/server/manager-visit-details";
+import { chunk } from "@/lib/phoenix-crm/server/db";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { readSeatGroups } from "@/lib/phoenix-crm/server/reports";
+import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -363,6 +365,19 @@ async function readVisitRows(seatIds: string[], worlds: boolean[], from: string,
   );
 }
 
+const IDS_PER_READ = 100;
+const ID_READS_AT_ONCE = 8;
+
+/**
+ * Rows asked for by their own ids or their customers', a hundred to a request, back in `id` order inside each hundred.
+ * 🔴 Not `readSeatGroups`: that one cuts its list into twenties, the right size for territories, so one busy day's
+ * names and photos went out as 26 requests, four at a time (25 Dec 2026).
+ */
+async function readByIds<T extends { id: string }>(ids: string[], read: (part: string[]) => Promise<T[]>): Promise<T[]> {
+  const parts = await mapWithConcurrency(chunk(ids, IDS_PER_READ), ID_READS_AT_ONCE, read);
+  return parts.flatMap((rows) => rows.sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)));
+}
+
 /**
  * Each place's validated live photo, by place id — the photograph's own fix; a place seated in a shared venue with
  * no photo of its own takes the venue's. A failed read throws: the page says so, never a wrong distance.
@@ -372,7 +387,7 @@ async function readPlacePhotos(placeIds: string[]): Promise<Map<string, PhotoPoi
   const ids = [...new Set(placeIds)];
   if (ids.length === 0) return out;
   type PlaceRow = { id: string; photo_lat: number | null; photo_lon: number | null; shared_place_id: string | null };
-  const places = await readSeatGroups(ids, 100, async (part) => {
+  const places = await readByIds(ids, async (part) => {
     const { data, error } = await getSupabaseAdmin().from("phoenix_crm_places").select("id, photo_lat, photo_lon, shared_place_id").in("id", part);
     if (error) throw new Error(`Could not read the places' live photos: ${error.message}`);
     return (data ?? []) as PlaceRow[];
@@ -380,7 +395,7 @@ async function readPlacePhotos(placeIds: string[]): Promise<Map<string, PhotoPoi
   const venueIds = [...new Set(places.flatMap((place) => (!finite(place.photo_lat) && place.shared_place_id ? [String(place.shared_place_id)] : [])))];
   const venues = new Map<string, PhotoPoint>();
   if (venueIds.length > 0) {
-    const rows = await readSeatGroups(venueIds, 100, async (part) => {
+    const rows = await readByIds(venueIds, async (part) => {
       const { data, error } = await getSupabaseAdmin().from("phoenix_crm_shared_places").select("id, photo_lat, photo_lon").in("id", part);
       if (error) throw new Error(`Could not read the shared places' live photos: ${error.message}`);
       return (data ?? []) as Array<{ id: string; photo_lat: number | null; photo_lon: number | null }>;
@@ -411,7 +426,7 @@ async function readManagerVisitFixes(visitIds: string[]): Promise<Map<string, { 
   const visits = await loadManagerVisitFixes(ids);
   const customerIds = [...new Set(visits.flatMap((visit) => (visit.customerId ? [visit.customerId] : [])))];
   const places = customerIds.length
-    ? await readSeatGroups(customerIds, 100, async (part) => {
+    ? await readByIds(customerIds, async (part) => {
         const { data, error } = await getSupabaseAdmin().from("phoenix_crm_places").select("id, customer_id").in("customer_id", part).eq("status", "active");
         if (error) throw new Error(`Could not read the customers' places: ${error.message}`);
         return (data ?? []) as Array<{ id: string; customer_id: string }>;
@@ -433,13 +448,74 @@ async function readManagerVisitFixes(visitIds: string[]): Promise<Map<string, { 
 async function readCustomerNames(customerIds: string[]): Promise<Map<string, string>> {
   const names = new Map<string, string>();
   if (customerIds.length === 0) return names;
-  const rows = await readSeatGroups(customerIds, 100, async (part) => {
+  const rows = await readByIds(customerIds, async (part) => {
     const { data, error } = await getSupabaseAdmin().from("phoenix_crm_customers").select("id, name").in("id", part);
     if (error) throw new Error(`Could not read the customers' names: ${error.message}`);
     return (data ?? []) as Array<{ id: string; name: string | null }>;
   });
   for (const row of rows) if (row.name?.trim()) names.set(String(row.id), row.name.trim());
   return names;
+}
+
+/** The reps' visits of both days, then the customers' names and the places' photos those visits name. */
+async function readRepVisits(seatIds: string[], worlds: boolean[], from: string, to: string) {
+  const rows = await readVisitRows(seatIds, worlds, from, to);
+  const [customerNames, photos] = await Promise.all([
+    readCustomerNames([...new Set(rows.flatMap((row) => (row.customer_id ? [String(row.customer_id)] : [])))]),
+    readPlacePhotos(rows.flatMap((row) => (row.place_id ? [String(row.place_id)] : []))),
+  ]);
+  return { customerNames, photos, rows };
+}
+
+/** The district managers' own visits of both days, then each one's own fix and live photo. */
+async function readManagersOwnVisits(managerHrIds: string[], worlds: boolean[], start: string, end: string) {
+  const ownRows = managerHrIds.length ? (await Promise.all(worlds.map((isTest) => loadManagerOwnVisitRows({ end, isTest, managerHrIds, start })))).flat() : [];
+  return { managerFixes: await readManagerVisitFixes(ownRows.filter((visit) => visit.source === "own").map((visit) => visit.id)), ownRows };
+}
+
+/**
+ * Each district manager's own week for yesterday and today — two weeks when a Saturday falls between them. A read
+ * that fails is said on his row ("Plan could not be read"), never shown as nothing planned.
+ */
+async function readDistrictManagerWeeks(viewer: PhoenixCrmViewer, dmSeatIds: string[], worlds: boolean[], weekStarts: string[]) {
+  const dmWeeks = new Map<string, Awaited<ReturnType<typeof loadDistrictManagerWeeks>>>();
+  if (dmSeatIds.length === 0) return { dmWeeks, dmWeeksUnread: false };
+  try {
+    const weeks = await Promise.all(
+      weekStarts.map((weekStart) =>
+        Promise.all(worlds.map((isTest) => loadDistrictManagerWeeks({ cairoToday: viewer.cairoToday, dmSeatIds, isTest, org: viewer.org, weekStart }))),
+      ),
+    );
+    weekStarts.forEach((weekStart, index) => dmWeeks.set(weekStart, mergeDistrictManagerWeeks(weeks[index])));
+    return { dmWeeks, dmWeeksUnread: false };
+  } catch (error) {
+    logWarning("Phoenix CRM could not read the district managers' own weeks for Visits — Yesterday and Today", {
+      labels: { event: "phoenix_crm_team_visits_dm_day_unread" },
+      error,
+      context: { weekStarts },
+    });
+    return { dmWeeks, dmWeeksUnread: true };
+  }
+}
+
+/** Both days' recorded activities by `seatId|date`; the first world that holds a day wins it. A failed read is said. */
+async function readDayActivities(seatIds: string[], worlds: boolean[], range: { from: string; to: string }) {
+  const activities = new Map<string, DayActivityRow[]>();
+  const found = await Promise.allSettled(worlds.map((isTest) => loadSeatDayActivities(seatIds, isTest, range)));
+  try {
+    for (const world of found) {
+      if (world.status === "rejected") throw world.reason;
+      for (const [key, rows] of world.value) if (!activities.has(key)) activities.set(key, rows);
+    }
+    return { activities, activitiesUnread: false };
+  } catch (error) {
+    logWarning("Phoenix CRM could not read the day activities for Visits — Yesterday and Today", {
+      labels: { event: "phoenix_crm_team_visits_activities_unread" },
+      error,
+      context: { seats: seatIds.length },
+    });
+    return { activities, activitiesUnread: true };
+  }
 }
 
 export async function loadTeamVisitsReport(viewer: PhoenixCrmViewer): Promise<TeamVisitsReport> {
@@ -449,16 +525,30 @@ export async function loadTeamVisitsReport(viewer: PhoenixCrmViewer): Promise<Te
   const seats = teamReportRepSeats(viewer);
   const worlds = regionalReportWorlds(viewer);
 
-  const rows = await readVisitRows(
-    seats.map((seat) => seat.seatId),
-    worlds,
-    yesterday,
-    today,
-  );
-  const [customerNames, photos] = await Promise.all([
-    readCustomerNames([...new Set(rows.flatMap((row) => (row.customer_id ? [String(row.customer_id)] : [])))]),
-    readPlacePhotos(rows.flatMap((row) => (row.place_id ? [String(row.place_id)] : []))),
+  // Grouped by region and district manager (owner, 2026-11-09) — `groupByRegionAndManager`.
+  const groups = groupByRegionAndManager(seats, (seat) => seat, (seat) => districtSeatOf(viewer, seat));
+  const managerHrIds = [...new Set(groups.flatMap((group) => (group.district?.occupantHrId ? [group.district.occupantHrId] : [])))];
+  const people = [...managerHrIds, ...seats.flatMap((seat) => seatOccupants(seat))];
+  const dmSeatIds = groups.flatMap((group) => (group.district?.occupantHrId ? [group.district.seatId] : []));
+  const dmSeats = groups.flatMap((group) => (group.district ? [group.district] : []));
+  const everySeat = [...seats, ...dmSeats];
+  const range = { from: yesterday, to: today };
+
+  // STARTED TOGETHER (25 Dec 2026, "Fix Team Visits"): who the seats and the managers are is known before any read, so
+  // none of these waits for another. The page used to make them one after another, eight to nine waits in a row.
+  const [{ rows, customerNames, photos }, { ownRows, managerFixes }, names, hireDates, managerWeeks, leave, dayActivities] = await Promise.all([
+    readRepVisits(seats.map((seat) => seat.seatId), worlds, yesterday, today),
+    readManagersOwnVisits(managerHrIds, worlds, yesterday, today),
+    loadPeopleNames(people),
+    readHireDates(people),
+    readDistrictManagerWeeks(viewer, dmSeatIds, worlds, [...new Set([fieldWeekStart(yesterday), fieldWeekStart(today)])]),
+    // Leave and recorded day activities for every rep and district manager seat, both days — printed in the square
+    // instead of visits (owner, 2026-11-09). Each read that fails is said on the screen, never read as a worked day.
+    loadSeatsLeaveLabels(everySeat, range),
+    readDayActivities(everySeat.map((seat) => seat.seatId), worlds, range),
   ]);
+  const { activities, activitiesUnread } = dayActivities;
+  const { dmWeeks, dmWeeksUnread } = managerWeeks;
   const bySeatDay = new Map<string, VisitRow[]>();
   for (const row of rows) {
     const key = `${row.seat_id ?? ""}|${String(row.visit_date ?? "").slice(0, 10)}`;
@@ -466,66 +556,8 @@ export async function loadTeamVisitsReport(viewer: PhoenixCrmViewer): Promise<Te
     list.push(row);
     bySeatDay.set(key, list);
   }
-
-  // Grouped by region and district manager (owner, 2026-11-09) — `groupByRegionAndManager`.
-  const groups = groupByRegionAndManager(seats, (seat) => seat, (seat) => districtSeatOf(viewer, seat));
-
-  const managerHrIds = [...new Set(groups.flatMap((group) => (group.district?.occupantHrId ? [group.district.occupantHrId] : [])))];
-  const ownRows = managerHrIds.length
-    ? (await Promise.all(worlds.map((isTest) => loadManagerOwnVisitRows({ end: today, isTest, managerHrIds, start: yesterday })))).flat()
-    : [];
-  const managerFixes = await readManagerVisitFixes(ownRows.filter((visit) => visit.source === "own").map((visit) => visit.id));
-  const [names, hireDates] = await Promise.all([
-    loadPeopleNames([...managerHrIds, ...seats.flatMap((seat) => seatOccupants(seat))]),
-    readHireDates([...managerHrIds, ...seats.flatMap((seat) => seatOccupants(seat))]),
-  ]);
   const hireDateOf = (hrId: string | null | undefined) => hireDates.get(personKey(hrId) ?? "") ?? null;
-
-  // Each district manager's own week for yesterday and today — two weeks when a Saturday falls between them. A read
-  // that fails is said on his row ("Plan could not be read"), never shown as nothing planned.
-  const dmSeatIds = groups.flatMap((group) => (group.district?.occupantHrId ? [group.district.seatId] : []));
-  const weekStarts = [...new Set([fieldWeekStart(yesterday), fieldWeekStart(today)])];
-  let dmWeeksUnread = false;
-  const dmWeeks = new Map<string, Awaited<ReturnType<typeof loadDistrictManagerWeeks>>>();
-  if (dmSeatIds.length > 0) {
-    try {
-      for (const weekStart of weekStarts) {
-        const parts = await Promise.all(
-          worlds.map((isTest) => loadDistrictManagerWeeks({ cairoToday: viewer.cairoToday, dmSeatIds, isTest, org: viewer.org, weekStart })),
-        );
-        dmWeeks.set(weekStart, mergeDistrictManagerWeeks(parts));
-      }
-    } catch (error) {
-      dmWeeksUnread = true;
-      logWarning("Phoenix CRM could not read the district managers' own weeks for Visits — Yesterday and Today", {
-        labels: { event: "phoenix_crm_team_visits_dm_day_unread" },
-        error,
-        context: { weekStarts },
-      });
-    }
-  }
   const seatLookup = (seatId: string) => viewer.org.seats.get(seatId);
-
-  // Leave and recorded day activities for every rep and district manager seat, both days — printed in the square
-  // instead of visits (owner, 2026-11-09). Each read that fails is said on the screen, never read as a worked day.
-  const dmSeats = groups.flatMap((group) => (group.district ? [group.district] : []));
-  const range = { from: yesterday, to: today };
-  const leave = await loadSeatsLeaveLabels([...seats, ...dmSeats], range);
-  let activitiesUnread = false;
-  const activities = new Map<string, DayActivityRow[]>();
-  try {
-    for (const isTest of worlds) {
-      const found = await loadSeatDayActivities([...seats, ...dmSeats].map((seat) => seat.seatId), isTest, range);
-      for (const [key, rows] of found) if (!activities.has(key)) activities.set(key, rows);
-    }
-  } catch (error) {
-    activitiesUnread = true;
-    logWarning("Phoenix CRM could not read the day activities for Visits — Yesterday and Today", {
-      labels: { event: "phoenix_crm_team_visits_activities_unread" },
-      error,
-      context: { seats: seats.length + dmSeats.length },
-    });
-  }
   const awayOn = (seatId: string, on: string) => teamVisitAway(leave.days.get(seatId)?.get(on), ...(activities.get(`${seatId}|${on}`) ?? []));
   const managerDayOn = (dmSeatId: string, on: string): TeamVisitManagerDay => {
     if (dmWeeksUnread) return teamVisitManagerDay(null, true);

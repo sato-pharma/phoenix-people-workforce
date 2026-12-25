@@ -1438,7 +1438,7 @@ const HAND_MODULES = [
       "app/employee-portals/potential-sales/**",
       "app/(admin)/admin/phoenix-crm/potential-sales/**",
       "supabase/migrations/*closing_customer_products_for_pairs*",
-      "tests/phoenix-crm-{potential-sales,same-shop}.test.ts",
+      "tests/phoenix-crm-{potential-sales,potential-sales-one-read,same-shop}.test.ts",
       "src/lib/sales/same-shop-codes.ts",
       "supabase/migrations/*phx_same_shop_codes*",
       "supabase/migrations/*pharmacy_register*",
@@ -1529,6 +1529,7 @@ const HAND_MODULES = [
     globs: [
       "src/lib/double-visit-analytics/service.ts",
       "tests/private-calendar-double-visit-days*",
+      "tests/double-visit-weeks-in-one-request*",
     ],
     keywords: ["double-visit focus", "focus panel", "double visit panel", "settled weeks", "withoutVisitDetail", "shareSettledWeeks", "getDoubleVisitPortalFocus", "double_visit_focus"],
     tables: [],
