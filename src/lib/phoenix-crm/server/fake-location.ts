@@ -31,7 +31,6 @@ import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
 import {
   canJudgeRepeats,
   FAKE_LOCATION_SIGNS,
-  FAKE_LOCATION_SIGN_TEXT,
   judgeFakeLocation,
   LOCATION_NOT_USABLE_AT_THE_PLACE,
   LOCATION_NOT_USABLE_FOR_A_VISIT,
@@ -51,6 +50,7 @@ import { parseReadingMarks } from "@/lib/phoenix-crm/reading-marks";
 import { numberOrNull } from "@/lib/phoenix-crm/server/db";
 import { PHOENIX_CRM_NOTIFICATION_CATEGORY, PHOENIX_CRM_NOTIFICATION_MODULE } from "@/lib/phoenix-crm/server/notifications";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
+import { FAKE_LOCATION_SIGN_TEXT } from "@/lib/phoenix-crm/server/fake-location-words";
 import { recordFakeLocationRefusal } from "@/lib/phoenix-crm/server/refused-readings";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 

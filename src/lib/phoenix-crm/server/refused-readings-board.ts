@@ -39,6 +39,7 @@ import {
   type TryPoint,
 } from "@/lib/phoenix-crm/refused-readings-rules";
 import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
+import { FAKE_LOCATION_SIGN_TEXT } from "@/lib/phoenix-crm/server/fake-location-words";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { photoPathTerritory } from "@/lib/phoenix-crm/server/photos";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
@@ -286,7 +287,7 @@ export async function loadRefusedReadingsBoard(viewer: PhoenixCrmViewer, now: Da
     maxAccuracyMeters: numberOrNull(row.max_accuracy_meters),
     blockedPermission: parseBlockedPermission(row.blocked_permission),
     distanceMeters: numberOrNull(row.distance_meters),
-    fakeSigns: parseFakeLocationSigns(row.fake_signs),
+    fakeReasons: parseFakeLocationSigns(row.fake_signs).map((sign) => FAKE_LOCATION_SIGN_TEXT[sign]),
   }));
   if (attempts.length === 0) {
     return { windowDays: REFUSED_READINGS_WINDOW_DAYS, total: 0, truncated: false, reps: [], stuckReps: 0, latest: [] };

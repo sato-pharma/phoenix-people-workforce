@@ -22,7 +22,6 @@
  * attempt prints both readings and why the summary leads with whether he got through afterwards.
  */
 
-import { FAKE_LOCATION_SIGN_TEXT, type FakeLocationSign } from "@/lib/phoenix-crm/fake-location-rules";
 import { distanceMeters } from "@/lib/phoenix-crm/geo";
 
 /**
@@ -210,8 +209,8 @@ export type RefusedAttempt = {
    * capture's own two readings): the metres from the reading to the customer's validated photograph. Absent or null for every other reason, and never printed as 0 m when unknown.
    */
   distanceMeters?: number | null;
-  /** For `fake_location` only: which signs refused it. */
-  fakeSigns?: readonly FakeLocationSign[];
+  /** For `fake_location` only: why, one finished sentence per sign (server/fake-location-words.ts). */
+  fakeReasons?: readonly string[];
 };
 
 /** A capture of the same kind that LATER saved, which is how a refusal reads as resolved. */
@@ -252,11 +251,11 @@ function metres(value: number | null): string {
  * send reads "not reported" and is never printed as 0 m, which is a rep standing exactly on the pin.
  */
 export function refusalSentence(
-  attempt: Pick<RefusedAttempt, "subjectKind" | "reason" | "accuracyMeters" | "photoAccuracyMeters" | "maxAccuracyMeters" | "blockedPermission" | "distanceMeters" | "fakeSigns">,
+  attempt: Pick<RefusedAttempt, "subjectKind" | "reason" | "accuracyMeters" | "photoAccuracyMeters" | "maxAccuracyMeters" | "blockedPermission" | "distanceMeters" | "fakeReasons">,
 ): string {
   if (attempt.reason === "fake_location") {
     // The Super Admin's own words, never "too rough": the reading claimed to be perfect, and that is the trouble.
-    const reasons = (attempt.fakeSigns ?? []).map((sign) => FAKE_LOCATION_SIGN_TEXT[sign]).join(" ");
+    const reasons = (attempt.fakeReasons ?? []).join(" ");
     return `The phone sent a fake location, so the ${attempt.subjectKind === "place" ? "validation" : "visit"} was not saved.${reasons ? ` ${reasons}` : ""}`;
   }
   if (attempt.reason === "impossible_travel") {

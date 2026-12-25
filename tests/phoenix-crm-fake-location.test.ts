@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
-  FAKE_LOCATION_SIGN_TEXT,
   FAKE_LOCATION_SIGNS,
+  fakeAppOf,
   judgeFakeLocation,
   LOCATION_NOT_USABLE_AT_THE_PLACE,
   LOCATION_NOT_USABLE_FOR_A_VISIT,
@@ -14,9 +14,10 @@ import {
   type FakeLocationReading,
 } from "../src/lib/phoenix-crm/fake-location-rules.ts";
 import { fakeLocationNotice, marksInWords, type FakeLocationFacts } from "../src/lib/phoenix-crm/fake-location-notice.ts";
-import { fakeAppOf, marksForPoint, parseReadingMarks, rawReadingOf, type ReadingMarks } from "../src/lib/phoenix-crm/reading-marks.ts";
+import { marksForPoint, parseReadingMarks, rawReadingOf, type ReadingMarks } from "../src/lib/phoenix-crm/reading-marks.ts";
 import { parseRefusedReason, refusalSentence } from "../src/lib/phoenix-crm/refused-readings-rules.ts";
 import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
+import { FAKE_LOCATION_SIGN_TEXT } from "../src/lib/phoenix-crm/server/fake-location-words.ts";
 import { fakeLocationSignsOf, photoReadingOf, readFakeLocationSigns, refuseFakeLocation } from "../src/lib/phoenix-crm/server/fake-location.ts";
 import { stripComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
@@ -297,7 +298,7 @@ function runNotice(): void {
   const bare = fakeLocationNotice({ ...facts, manager: null, lastOrdinary: null, refusedInMonth: null, marks: null, phone: null, comment: null });
   assert.doesNotMatch(bare.message, /null|undefined|NaN/, "a fact that could not be read is left out");
   assert.equal(parseRefusedReason("fake_location"), "fake_location");
-  assert.match(refusalSentence({ subjectKind: "visit", reason: "fake_location", accuracyMeters: 0, photoAccuracyMeters: null, maxAccuracyMeters: null, blockedPermission: null, fakeSigns: ["zero_accuracy"] }), /fake location.*exactly 0 metres/);
+  assert.match(refusalSentence({ subjectKind: "visit", reason: "fake_location", accuracyMeters: 0, photoAccuracyMeters: null, maxAccuracyMeters: null, blockedPermission: null, fakeReasons: [FAKE_LOCATION_SIGN_TEXT.zero_accuracy] }), /fake location.*exactly 0 metres/);
 }
 
 function runDoors(): void {

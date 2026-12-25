@@ -3,7 +3,8 @@
  * gave. Pure: no I/O, no clock, no browser.
  *
  * WHY. On 25 and 26 Dec 2026 the owner had the fake-location apps tried on a phone, one by one, and what each hands
- * Chrome was read. Three of them write figures no receiver gives (`fakeAppOf`), and are refused on the first try:
+ * Chrome was read. Three of them write figures no receiver gives (`fakeAppOf`, in fake-location-rules.ts), and are
+ * refused on the first try:
  *
  *   FakeTraveler 2.3.2           altitude exactly 3, heading exactly 1, speed exactly 0.01, whatever the place
  *   Fake GPS 5.8.2, 5.9.1, 5.10  error exactly 1, altitude exactly 65, heading exactly 0, speed 0 or none
@@ -16,6 +17,8 @@
  * sign written on the count. Never on a guess.
  *
  * 🔴 SILENT. Nothing here is shown to the rep or can cost him a save by being missing: null is NOT ASKED.
+ * 🔴 THIS FILE IS SENT TO HIS PHONE. It only carries the figures; what they mean is judged on the server, and no name of
+ * an app or word for a sign is written in its code (tests/phoenix-crm-blind-half.test.ts).
  */
 
 export type ReadingMarks = {
@@ -106,32 +109,4 @@ export function parseReadingMarks(raw: unknown): ReadingMarks | null {
     points: count(sent.points),
   };
   return Object.values(marks).some((value) => value !== null) ? marks : null;
-}
-
-/** The fake-location apps whose own figures give them away. */
-export type FakeApp = "fake_traveler" | "fake_gps" | "gps_emulator";
-
-/** FakeTraveler's 0.01 as a phone stores it: a 32-bit figure, handed to the page as 0.009999999776482582. */
-const FAKE_TRAVELER_SPEED = Math.fround(0.01);
-
-/**
- * A browser hands over a 64-bit coordinate. GPS Emulator keeps its point as a 32-bit one, so what arrives is
- * 29.30810546875 and never the 29.3081055 a receiver gives. Replayed on 26 Dec 2026 over every position on record,
- * about 80,000 of them: 587 carry it, from three people, each at an error of exactly 1 m, and no honest one does.
- * A short figure such as 30.5 is the same number in both sizes and says nothing, so it is never judged.
- */
-function isThirtyTwoBitPoint(point: { lat: number; lon: number }): boolean {
-  const { lat, lon } = point;
-  if (Math.fround(lat) !== lat || Math.fround(lon) !== lon) return false;
-  return Number(lat.toFixed(7)) !== lat || Number(lon.toFixed(7)) !== lon;
-}
-
-/** The app that made this position up, or null. Every constant an app writes must be there, exactly. */
-export function fakeAppOf(point: { lat: number; lon: number }, marks: ReadingMarks | null | undefined): FakeApp | null {
-  if (isThirtyTwoBitPoint(point)) return "gps_emulator";
-  if (!marks) return null;
-  if (marks.altitude === 3 && marks.heading === 1 && marks.speed !== null && Math.fround(marks.speed) === FAKE_TRAVELER_SPEED) return "fake_traveler";
-  // The version of November leaves the speed out and the one of December writes 0.
-  if (marks.accuracy === 1 && marks.altitude === 65 && marks.heading === 0 && (marks.speed === null || marks.speed === 0)) return "fake_gps";
-  return null;
 }

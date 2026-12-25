@@ -20,7 +20,7 @@
  *                           counts once). One such reading can be real (nine honest ones stand on record), a
  *                           habit of them is not.
  *   5. `app_fake_traveler`, `app_fake_gps`, `app_gps_emulator` — the figures are the ones that app writes on every
- *                           position it makes up, read off the app itself on a phone (reading-marks.ts). Each is a
+ *                           position it makes up, read off the app itself on a phone (`fakeAppOf`). Each is a
  *                           sign of its own, so the refusal names the app. One reading is enough.
  *   6. `repeated_points`  — the reading is, to its last digit, one this person already sent on another day, and
  *                           at least three different points of theirs came back that way. A phone never measures
@@ -32,7 +32,7 @@
  */
 
 import { type LocationReaderAnswer } from "@/lib/phoenix-crm/location-reader-probe";
-import { fakeAppOf, type ReadingMarks } from "@/lib/phoenix-crm/reading-marks";
+import { type ReadingMarks } from "@/lib/phoenix-crm/reading-marks";
 
 export const FAKE_LOCATION_SIGNS = [
   "mock_reported",
@@ -81,6 +81,34 @@ export type EarlierReading = {
   /** True when it was itself refused for the 1 m habit. One is enough to keep the habit known. */
   refusedAsFake: boolean;
 };
+
+/** The fake-location apps whose own figures give them away. */
+export type FakeApp = "fake_traveler" | "fake_gps" | "gps_emulator";
+
+/** FakeTraveler's 0.01 as a phone stores it: a 32-bit figure, handed to the page as 0.009999999776482582. */
+const FAKE_TRAVELER_SPEED = Math.fround(0.01);
+
+/**
+ * A browser hands over a 64-bit coordinate. GPS Emulator keeps its point as a 32-bit one, so what arrives is
+ * 29.30810546875 and never the 29.3081055 a receiver gives. Replayed on 26 Dec 2026 over every position on record,
+ * about 80,000 of them: 587 carry it, from three people, each at an error of exactly 1 m, and no honest one does.
+ * A short figure such as 30.5 is the same number in both sizes and says nothing, so it is never judged.
+ */
+function isThirtyTwoBitPoint(point: { lat: number; lon: number }): boolean {
+  const { lat, lon } = point;
+  if (Math.fround(lat) !== lat || Math.fround(lon) !== lon) return false;
+  return Number(lat.toFixed(7)) !== lat || Number(lon.toFixed(7)) !== lon;
+}
+
+/** The app that made this position up, or null. Every constant an app writes must be there, exactly. */
+export function fakeAppOf(point: { lat: number; lon: number }, marks: ReadingMarks | null | undefined): FakeApp | null {
+  if (isThirtyTwoBitPoint(point)) return "gps_emulator";
+  if (!marks) return null;
+  if (marks.altitude === 3 && marks.heading === 1 && marks.speed !== null && Math.fround(marks.speed) === FAKE_TRAVELER_SPEED) return "fake_traveler";
+  // The version of November leaves the speed out and the one of December writes 0.
+  if (marks.accuracy === 1 && marks.altitude === 65 && marks.heading === 0 && (marks.speed === null || marks.speed === 0)) return "fake_gps";
+  return null;
+}
 
 export type FakeLocationVerdict = { fake: boolean; signs: FakeLocationSign[] };
 
@@ -167,18 +195,6 @@ export const LOCATION_NOT_USABLE_FOR_A_VISIT =
   "The location your phone sent could not be used, so this visit is not saved. Close the other apps on your phone, turn location off and on again, then tap Log visit again.";
 export const LOCATION_NOT_USABLE_AT_THE_PLACE =
   "The location your phone sent could not be used, so this is not saved. Close the other apps on your phone, turn location off and on again, then press Capture location again.";
-
-/** Each sign in the Super Admin's own words. Never sent to a rep's screen. */
-export const FAKE_LOCATION_SIGN_TEXT: Record<FakeLocationSign, string> = {
-  mock_reported: "The phone itself said this position came from a fake-location app.",
-  reader_replaced: "The browser's own location reader had been replaced on the page, so the position did not come from the phone.",
-  app_fake_traveler: "The app is FakeTraveler: the altitude, heading and speed are the exact figures it puts on every position it makes up.",
-  app_fake_gps: "The app is Fake GPS, by ByteRev: the error, altitude and heading are the exact figures it puts on every position it makes up.",
-  app_gps_emulator: "The app is GPS Emulator: both coordinates are written in a number format that only this app uses. A real phone's never are.",
-  zero_accuracy: "The phone claimed an error of exactly 0 metres. A real phone never does; a fake-location app does.",
-  one_metre_habit: "The phone claims an error of exactly 1 metre again and again, at different customers. A real phone's error changes every time.",
-  repeated_points: "This is exactly the same point, to the last digit, that this phone sent on another day, and it keeps doing so at several customers. A real phone never measures the same point twice.",
-};
 
 export function parseFakeLocationSigns(value: unknown): FakeLocationSign[] {
   const sent: unknown[] = Array.isArray(value) ? value : [];
