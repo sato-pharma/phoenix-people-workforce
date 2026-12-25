@@ -44,7 +44,9 @@ import { SosCoverageTab } from "@/components/sales/sos-coverage-tab";
 import { SourceOfSalesMappingTab } from "@/components/sales/source-of-sales-mapping-tab";
 import { SourceOfSalesProductsTab } from "@/components/sales/source-of-sales-products-tab";
 import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SortableTh, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import type { ExportColumn, ExportRow } from "@/lib/export/table-workbook";
 import { humanizeCode } from "@/lib/format/code-label";
 import { BreakableCode } from "@/components/ui/breakable-code";
@@ -134,6 +136,7 @@ const tableHeaderClassName = "px-4 py-3 text-xs font-black uppercase tracking-[0
 // mount of six full tables), slow enough to stall the very first click after load. Cap the default DOM
 // to a manageable slice; full data stays one click (or an Export XLSX) away.
 const SUMMARY_TABLE_ROW_CAP = 50;
+const UPLOADS_PER_PAGE = 25;
 
 function numberWithDecimals(value: number) {
   return new Intl.NumberFormat("en-US", {
@@ -716,6 +719,24 @@ function UploadedSheetsTable({
     setDistributorFilter("all");
     setPeriodFilter([]);
   };
+  // The page belongs to the filters, so deleting a sheet leaves him where he was.
+  const [paged, markTop] = usePagedList(filtered, UPLOADS_PER_PAGE, JSON.stringify([distributorFilter, periodFilter]));
+
+  /** The same button in the table row and on the phone card. */
+  const deleteButton = (batch: SourceOfSalesUploadBatch) => {
+    const deleting = deleteLoadingId === batch.batchId;
+    return (
+      <Button
+        className="gap-1"
+        disabled={deleting}
+        onClick={() => onDelete(batch.batchId)}
+        variant="destructive"
+      >
+        {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+        Delete
+      </Button>
+    );
+  };
 
   return (
     <AdminTableShell
@@ -801,12 +822,39 @@ function UploadedSheetsTable({
               </div>
             </AdminCallout>
           ) : (
-            <div>
+            <div className="scroll-mt-28" ref={markTop}>
+              {/* A phone gets one card a sheet: four columns there put the status over the value and
+                  cut Delete off at the edge. */}
+              <div className="divide-y divide-phx-line border border-phx-line md:hidden">
+                {paged.rows.map((batch) => (
+                  <CrmCard
+                    accent={batch.status === "validated" ? "border-l-emerald-500" : "border-l-rose-500"}
+                    actions={deleteButton(batch)}
+                    key={batch.batchId}
+                    meta={[batch.distributorName, batch.period ? periodShortLabel(batch.period) : null].filter(Boolean).join(" · ")}
+                    status={
+                      <Badge variant={batch.status === "validated" ? "success" : "danger"}>{humanizeCode(batch.status)}</Badge>
+                    }
+                    title={<BreakableCode value={batch.fileName} />}
+                  >
+                    <CrmFacts
+                      facts={[
+                        { label: "Value", value: formatCurrency(batch.totalValue) },
+                        { label: "Rows", value: formatNumber(batch.rowCount) },
+                        { label: "Quantity", value: numberWithDecimals(batch.totalQty) },
+                        { label: "Bonus", value: numberWithDecimals(batch.totalBonusQty) },
+                        { label: "Uploaded", value: cairoDateTime(batch.createdAt) },
+                        { label: "Uploaded by", value: batch.uploadedByName ?? batch.uploadedBy },
+                      ]}
+                    />
+                  </CrmCard>
+                ))}
+              </div>
               {/* Ten columns do not fit a laptop. Rows, Qty and B. Qty MERGE into one Quantity
                   cell and the month sits under its distributor, so no heading is cut inside a
                   word and the Delete button has its own width. The three detail columns fold
                   into the File cell below lg, so nothing is dropped at either width. */}
-              <div className="overflow-hidden rounded-[16px] border border-phx-line">
+              <div className="hidden overflow-hidden rounded-[16px] border border-phx-line md:block">
                 <table className="w-full table-fixed text-left text-sm">
                   <colgroup>
                     <col className="w-[34%] lg:w-[16%]" />
@@ -829,55 +877,45 @@ function UploadedSheetsTable({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-phx-line">
-                    {filtered.map((batch) => {
-                      const deleting = deleteLoadingId === batch.batchId;
-                      return (
-                        <tr className="text-phx-ink-soft" key={batch.batchId}>
-                          <td className="px-4 py-3 align-top">
-                            <p className="break-words font-semibold text-phx-ink"><BreakableCode value={batch.fileName} /></p>
-                            <p className="mt-1 break-words text-xs text-phx-ink-soft">{batch.uploadedBy}</p>
-                            <p className="mt-1 break-words text-xs text-phx-ink-soft lg:hidden">
-                              {batch.distributorName} · {batch.period ? periodShortLabel(batch.period) : "—"}
-                            </p>
-                            <p className="mt-0.5 text-xs tabular-nums text-phx-ink-soft lg:hidden">
-                              {formatNumber(batch.rowCount)} rows · {numberWithDecimals(batch.totalQty)} qty
-                              {" · "}{numberWithDecimals(batch.totalBonusQty)} bonus
-                            </p>
-                            <p className="mt-0.5 text-xs text-phx-ink-soft lg:hidden">{cairoDateTime(batch.createdAt)}</p>
-                          </td>
-                          <td className="hidden break-words px-4 py-3 align-top lg:table-cell">
-                            <span className="block">{batch.distributorName}</span>
-                            <span className="block text-xs text-phx-ink-soft">{batch.period ? periodShortLabel(batch.period) : "—"}</span>
-                          </td>
-                          <td className="px-4 py-3 align-top">
-                            <Badge variant={batch.status === "validated" ? "success" : "danger"}>
-                              {humanizeCode(batch.status)}
-                            </Badge>
-                          </td>
-                          <td className="hidden px-4 py-3 align-top tabular-nums lg:table-cell">
-                            <span className="block">{formatNumber(batch.rowCount)} rows</span>
-                            <span className="block">{numberWithDecimals(batch.totalQty)} qty</span>
-                            <span className="block text-xs text-phx-ink-soft">bonus {numberWithDecimals(batch.totalBonusQty)}</span>
-                          </td>
-                          <td className="break-words px-4 py-3 align-top tabular-nums">{formatCurrency(batch.totalValue)}</td>
-                          <td className="hidden break-words px-4 py-3 align-top lg:table-cell">{cairoDateTime(batch.createdAt)}</td>
-                          <td className="px-4 py-3 align-top">
-                            <Button
-                              className="gap-1"
-                              disabled={deleting}
-                              onClick={() => onDelete(batch.batchId)}
-                              variant="destructive"
-                            >
-                              {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                              Delete
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {paged.rows.map((batch) => (
+                      <tr className="text-phx-ink-soft" key={batch.batchId}>
+                        <td className="px-4 py-3 align-top">
+                          <p className="break-words font-semibold text-phx-ink"><BreakableCode value={batch.fileName} /></p>
+                          <p className="mt-1 break-words text-xs text-phx-ink-soft">{batch.uploadedByName ?? batch.uploadedBy}</p>
+                          <p className="mt-1 break-words text-xs text-phx-ink-soft lg:hidden">
+                            {batch.distributorName} · {batch.period ? periodShortLabel(batch.period) : "—"}
+                          </p>
+                          <p className="mt-0.5 text-xs tabular-nums text-phx-ink-soft lg:hidden">
+                            {formatNumber(batch.rowCount)} rows · {numberWithDecimals(batch.totalQty)} qty
+                            {" · "}{numberWithDecimals(batch.totalBonusQty)} bonus
+                          </p>
+                          <p className="mt-0.5 text-xs text-phx-ink-soft lg:hidden">{cairoDateTime(batch.createdAt)}</p>
+                        </td>
+                        <td className="hidden break-words px-4 py-3 align-top lg:table-cell">
+                          <span className="block">{batch.distributorName}</span>
+                          <span className="block text-xs text-phx-ink-soft">{batch.period ? periodShortLabel(batch.period) : "—"}</span>
+                        </td>
+                        <td className="px-4 py-3 align-top">
+                          <Badge variant={batch.status === "validated" ? "success" : "danger"}>
+                            {humanizeCode(batch.status)}
+                          </Badge>
+                        </td>
+                        <td className="hidden px-4 py-3 align-top tabular-nums lg:table-cell">
+                          <span className="block">{formatNumber(batch.rowCount)} rows</span>
+                          <span className="block">{numberWithDecimals(batch.totalQty)} qty</span>
+                          <span className="block text-xs text-phx-ink-soft">bonus {numberWithDecimals(batch.totalBonusQty)}</span>
+                        </td>
+                        <td className="break-words px-4 py-3 align-top tabular-nums">{formatCurrency(batch.totalValue)}</td>
+                        <td className="hidden break-words px-4 py-3 align-top lg:table-cell">{cairoDateTime(batch.createdAt)}</td>
+                        <td className="px-4 py-3 align-top">
+                          {deleteButton(batch)}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
+              <PaginationControls {...paged.controls} />
             </div>
           )}
         </div>

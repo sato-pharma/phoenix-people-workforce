@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache.js";
 import { writeAuditLog } from "@/lib/admin/audit";
 import type { PhoenixRole } from "@/lib/auth/permissions";
 import { invalidateSalesDashboardCache } from "@/lib/dashboard/invalidation";
+import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { logError } from "@/lib/observability/log";
 import {
   isConfidentialRevealRole,
@@ -241,6 +242,8 @@ export type SourceOfSalesUploadBatch = {
   totalQty: number;
   totalValue: number;
   uploadedBy: string;
+  /** Who the screen says uploaded it (`uploaderLabel`); null only when the names did not load. */
+  uploadedByName?: string | null;
   warningRows: number;
 };
 
@@ -2548,6 +2551,11 @@ function mapSourceOfSalesBatch(row: Record<string, unknown>): SourceOfSalesUploa
   };
 }
 
+/** A person's name; the id when it is a person's but nobody holds it now; "System" for a job's own label. */
+export function uploaderLabel(uploadedBy: string, name: string | null): string {
+  return name ?? (/^[a-z]{1,3}(-?\d+)?$/i.test(uploadedBy.trim()) ? uploadedBy : "System");
+}
+
 export async function listSourceOfSalesUploadBatches(): Promise<SourceOfSalesUploadBatch[]> {
   const supabase = getSupabaseAdmin();
   const rows: Record<string, unknown>[] = [];
@@ -2564,7 +2572,12 @@ export async function listSourceOfSalesUploadBatches(): Promise<SourceOfSalesUpl
     if (pageRows.length < pageSize) break;
   }
 
-  return rows.map((row) => mapSourceOfSalesBatch(row));
+  // A name is a courtesy here: a failed read leaves the id on screen and never empties the list.
+  const names = await namesByHrId(rows.map((row) => String(row.uploaded_by ?? ""))).catch(() => null);
+  return rows.map((row) => {
+    const batch = mapSourceOfSalesBatch(row);
+    return { ...batch, uploadedByName: names && uploaderLabel(batch.uploadedBy, names.get(batch.uploadedBy)) };
+  });
 }
 
 export type DistributorUploadStatus = {
