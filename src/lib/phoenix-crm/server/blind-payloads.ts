@@ -132,6 +132,8 @@ export function placeWithoutMeasurements(place: ListPlace): ListPlace {
     ...(place.ownBuildingHeld ? { ownBuildingHeld: true } : {}),
     // "New signboard photo needed": the sentence he must read to fix his photo, measuring nothing.
     signboardRetake: place.signboardRetake ?? null,
+    // His clinic's days came from its own sign: why the form will not change them, measuring nothing.
+    fixedDays: place.fixedDays ?? null,
   };
 }
 

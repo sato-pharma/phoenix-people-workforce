@@ -21,6 +21,7 @@ import { TimingsEditor, timingsToDrafts } from "@/components/phoenix-crm/timings
 import { CrmBlock, CrmField, CrmNote, crmInputClassName } from "@/components/phoenix-crm/ui";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
 import { NAMEPLATE_FRAME_NOTE, PLACE_PHOTO_NEEDED, PLACE_PRECISION_NOTE, PLACE_TEXT_MAX, pickPlacePoint } from "@/lib/phoenix-crm/entry-rules";
+import type { FixedDays } from "@/lib/phoenix-crm/sign-timings-rules";
 import { testAccountStandInPoint } from "@/lib/phoenix-crm/test-persona-rules";
 import { parseTimings } from "@/lib/phoenix-crm/timings";
 import type { PhoenixCrmTiming } from "@/lib/phoenix-crm/types";
@@ -216,6 +217,7 @@ export function PlaceEditor({
   customerName,
   disabled = false,
   firstStep,
+  fixedDays = null,
   idPrefix,
   location = null,
   onChange,
@@ -234,6 +236,8 @@ export function PlaceEditor({
   location?: CapturedLocation | null;
   /** The number of this editor's first step on the screen ("2 · Signboard photo"). */
   firstStep: number;
+  /** The days of a saved place whose own sign gave them (sign-timings-rules.ts). */
+  fixedDays?: FixedDays | null;
   idPrefix: string;
   onChange: PlaceDraftUpdate;
   /** Draw only this piece (the validation form's steps). */
@@ -330,6 +334,7 @@ export function PlaceEditor({
         <CrmBlock className="border-t border-slate-100" title={`${timingsStep} · Days and hours`}>
           <TimingsEditor
             disabled={disabled}
+            fixed={fixedDays}
             idPrefix={`${idPrefix}-timings`}
             onChange={(timings) => onChange((current) => ({ ...current, timings }))}
             ramadanNote={ramadanNote}

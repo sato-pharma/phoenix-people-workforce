@@ -1314,6 +1314,9 @@ const LATER_MIGRATIONS = [
   "supabase/migrations/20261225122810_phoenix_crm_account_in_its_own_building.sql",
   // 25 Dec 2026 ("Fix Potential vs sales"): the company's potentials, pharmacy links and their codes in one answer.
   "supabase/migrations/20261225162348_phoenix_crm_potential_sales_rows.sql",
+  // The days on a clinic's own sign are fixed (owner, 25 Dec 2026): one new column on phoenix_crm_places, one NEW
+  // function, phoenix_crm_set_sign_timings, and one trigger on that table. It replaces nothing.
+  "supabase/migrations/20261225185401_phoenix_crm_sign_days_are_fixed.sql",
 ];
 
 /**
