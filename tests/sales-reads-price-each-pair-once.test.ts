@@ -121,18 +121,18 @@ function countOf(haystack: string, needle: string): number {
 }
 
 /**
- * The text of each `period_price as ( … )` CTE, parentheses balanced, so an assertion about the
+ * The text of each `period_price as ( … )` CTE, "materialized" or not, parentheses balanced, so an assertion about the
  * lookup is made against the lookup and not against whatever else the body happens to contain.
  */
 function periodPriceCtes(body: string): string[] {
   const out: string[] = [];
-  const opener = "period_price as (";
-  let from = 0;
+  const opener = /period_price as (?:materialized )?\(/g;
   for (;;) {
-    const at = body.indexOf(opener, from);
-    if (at < 0) return out;
+    const found = opener.exec(body);
+    if (!found) return out;
+    const at = found.index;
     let depth = 0;
-    let i = at + opener.length - 1;
+    let i = at + found[0].length - 1;
     for (; i < body.length; i += 1) {
       if (body[i] === "(") depth += 1;
       else if (body[i] === ")") {
@@ -141,7 +141,7 @@ function periodPriceCtes(body: string): string[] {
       }
     }
     out.push(body.slice(at, i + 1));
-    from = i + 1;
+    opener.lastIndex = i + 1;
   }
 }
 

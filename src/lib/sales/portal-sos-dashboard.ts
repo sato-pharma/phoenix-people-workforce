@@ -36,10 +36,13 @@ import {
 import { shiftPeriod } from "@/lib/sales/periods";
 import {
   getSosDashboard,
+  resolveSosSelectedPeriods,
+  startSosDashboardSources,
   type SosDashboardData,
   type SosDashboardFilters,
   type SosFilterOptions,
   type SosDashboardOptions,
+  type SosDashboardSources,
 } from "@/lib/sales/sos-dashboard";
 import { maskCodeKeyedDistributorMap, maskPortalSosDashboard } from "@/lib/sales/closing-source-mask";
 import { resolveWeeklyProductBound } from "@/lib/sales/weekly/access";
@@ -419,15 +422,30 @@ function buildScopeSummary(input: {
 }
 
 export async function resolvePortalSosScope(ctx: AccessContext): Promise<PortalSosScope> {
+  const { bounds, distributorCodes } = await resolvePortalSosBounds(ctx, {
+    references: loadSalesReferenceData({ includeCustomerBricks: false }),
+    salesScope: resolveSalesAccessScope(ctx),
+  });
+  return { ...bounds, allowedDistributorCodes: await distributorCodes };
+}
+
+/**
+ * The viewer's scope, with the distributor list still on its way: that list only trims a dropdown, so the figures never
+ * wait for it. The reads it starts from are the caller's, so a page that already has them does not read them twice.
+ */
+async function resolvePortalSosBounds(
+  ctx: AccessContext,
+  reads: Pick<ReturnType<typeof startSosDashboardSources>, "references" | "salesScope">,
+): Promise<{
+  bounds: Omit<PortalSosScope, "allowedDistributorCodes">;
+  distributorCodes: Promise<PortalSosScope["allowedDistributorCodes"]>;
+}> {
   const role = ctx.role;
   const isProductManager = role === "Product Manager" || role === "Group Product Manager";
   const isDistrictManager = role === "District Manager" || role === "Manager";
   const isRegionalManager = role === "Regional Manager";
 
-  const [salesScope, references] = await Promise.all([
-    resolveSalesAccessScope(ctx),
-    loadSalesReferenceData({ includeCustomerBricks: false }),
-  ]);
+  const [salesScope, references] = await Promise.all([reads.salesScope, reads.references]);
 
   // Product scope — PM/GPM are bounded to their product list. No list means their whole lines, as on
   // every other screen (owner, 2026-09-18). It used to be an empty set here, which the engine reads as
@@ -480,7 +498,7 @@ export async function resolvePortalSosScope(ctx: AccessContext): Promise<PortalS
   // deliberately: it is master-data naming, every row remains area-filtered, and the alternative
   // (passing his narrow own-region set) would drop a distributor that only sells in his out-of-region
   // area — reintroducing the bug this change fixes. Give the RPC an area argument to close it properly.
-  const allowedDistributorCodes = await resolveAllowedDistributorCodes(lineKeys, regionCodes, salesScope);
+  const distributorCodes = resolveAllowedDistributorCodes(lineKeys, regionCodes, salesScope);
 
   // A seat-scoped District Manager owns one district by definition, so keep treating him as
   // "single region" for both the filter rule and the chart layout even when his area set reaches
@@ -491,22 +509,24 @@ export async function resolvePortalSosScope(ctx: AccessContext): Promise<PortalS
   const isSingleRegion = lockedToSingleDistrict || (regionCodes !== null && regionCodes.size === 1);
 
   return {
-    role,
-    allowedProductCodes,
-    regionOverride,
-    regionCodes,
-    areaCodes,
-    lineKeys,
-    allowedDistributorCodes,
-    visibility,
-    isSingleRegion,
-    scopeSummary: buildScopeSummary({
-      salesScope,
-      regionCodes,
+    bounds: {
+      role,
       allowedProductCodes,
-      references,
-      districtAreaCount: lockedToSingleDistrict && areaCodes ? areaCodes.size : null,
-    }),
+      regionOverride,
+      regionCodes,
+      areaCodes,
+      lineKeys,
+      visibility,
+      isSingleRegion,
+      scopeSummary: buildScopeSummary({
+        salesScope,
+        regionCodes,
+        allowedProductCodes,
+        references,
+        districtAreaCount: lockedToSingleDistrict && areaCodes ? areaCodes.size : null,
+      }),
+    },
+    distributorCodes,
   };
 }
 
@@ -582,27 +602,29 @@ function valueByCode(rows: { code: string; value: number }[]): Record<string, nu
   return out;
 }
 
-async function computeComparison(
+/**
+ * The month before the one on screen, same scope and filters, or null when there is nothing to compare with. The engine
+ * falls back to another month when the one asked for has no validated data, or when `periods` names the months, so that
+ * is asked first: comparing a month with itself would report bogus 0% deltas.
+ */
+async function loadPreviousMonth(
   filters: SosDashboardFilters,
   ctx: AccessContext,
   options: SosDashboardOptions,
-  current: SosDashboardData,
-): Promise<PortalSosComparison | null> {
-  if (!current.period) return null;
-  const previousPeriod = shiftPeriod(current.period, 1);
-  if (!previousPeriod) return null;
+  sources: SosDashboardSources,
+  period: string | null,
+): Promise<SosDashboardData | null> {
+  const previousPeriod = period ? shiftPeriod(period, 1) : null;
+  if (!period || !previousPeriod) return null;
+  const previousFilters = { ...filters, period: previousPeriod };
+  if (resolveSosSelectedPeriods(previousFilters, sources.availablePeriods)[0] !== previousPeriod) return null;
+  // Its areas are joined as the month on screen joins them, or a merge that starts or ends reads as growth.
+  return getSosDashboard(previousFilters, ctx, { ...options, areaMergePeriod: period }, sources).catch(() => null);
+}
 
-  let prev: SosDashboardData;
-  try {
-    // Its areas are joined as the month on screen joins them, or a merge that starts or ends reads as growth.
-    prev = await getSosDashboard({ ...filters, period: previousPeriod }, ctx, { ...options, areaMergePeriod: current.period });
-  } catch {
-    return null;
-  }
-  // The engine falls back to the newest period when the requested one has no validated data. If the
-  // previous month is missing, `prev` would equal `current` — so skip the comparison entirely rather
-  // than reporting bogus 0% deltas against itself.
-  if (prev.period !== previousPeriod) return null;
+function computeComparison(current: SosDashboardData, prev: SosDashboardData | null): PortalSosComparison | null {
+  if (!prev?.period) return null;
+  const previousPeriod = prev.period;
 
   const prevValueByCode: Record<DetailDim, Record<string, number>> = {
     product: valueByCode(prev.byProduct),
@@ -662,14 +684,20 @@ export async function getPortalSosDashboard(
   comparison: PortalSosComparison | null;
   uploadStatus: DistributorUploadStatus | null;
 }> {
-  const scope = await resolvePortalSosScope(ctx);
+  // The lists both months need are read once, and the two months then load side by side.
+  const reads = startSosDashboardSources(ctx);
+  const [{ bounds, distributorCodes }, sources] = await Promise.all([resolvePortalSosBounds(ctx, reads), reads.ready]);
 
-  const options = buildPortalSosOptions(scope);
-  const data = await getSosDashboard(filters, ctx, options);
-  const [comparison, uploadStatus] = await Promise.all([
-    computeComparison(filters, ctx, options, data),
-    data.period ? getDistributorUploadStatus(data.period).catch(() => null) : Promise.resolve(null),
+  const options = buildPortalSosOptions(bounds);
+  const period = resolveSosSelectedPeriods(filters, sources.availablePeriods)[0] ?? null;
+  const [data, previousMonth, uploadStatus, allowedDistributorCodes] = await Promise.all([
+    getSosDashboard(filters, ctx, options, sources),
+    loadPreviousMonth(filters, ctx, options, sources, period),
+    period ? getDistributorUploadStatus(period).catch(() => null) : null,
+    distributorCodes,
   ]);
+  const scope: PortalSosScope = { ...bounds, allowedDistributorCodes };
+  const comparison = computeComparison(data, previousMonth);
 
   // 🔒 THE SOURCE MASK, APPLIED HERE AND NOWHERE EARLIER. Everything above this line — the scope
   // resolution, the split, the comparison — must see the real distributor or El Qema's own rules

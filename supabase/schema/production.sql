@@ -15656,6 +15656,92 @@ $$;
 ALTER FUNCTION public.phoenix_crm_planned_day(p_seat_id text, p_is_test boolean, p_week_start date, p_day date) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_potential_sales_rows(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_potential_sales_rows() RETURNS json
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with customers as materialized (
+    select c.id, c.name, c.seat_id
+    from public.phoenix_crm_customers c
+    where c.list_type = 'PM' and c.status = 'active' and not c.is_test
+      and c.id in (select p.customer_id from public.phoenix_crm_customer_potentials p where not p.is_test)
+  ),
+  links as materialized (
+    select l.*
+    from public.phoenix_crm_customer_pharmacy_links l
+    where not l.is_test and l.removed_at is null and l.customer_id in (select c.id from customers c)
+  ),
+  merged as materialized (
+    select v.id, v.merged_into_pharmacy_id, v.phoenix_pharmacy_code
+    from public.direct_order_pharmacies v
+    where v.merged_into_pharmacy_id in (select l.direct_order_pharmacy_id from links l)
+  ),
+  merged_twice as materialized (
+    select v.id, v.merged_into_pharmacy_id, v.phoenix_pharmacy_code
+    from public.direct_order_pharmacies v
+    where v.merged_into_pharmacy_id in (select m.id from merged m)
+  )
+  select json_build_object(
+    'customers', (select coalesce(json_agg(json_build_array(c.id, c.name, c.seat_id) order by c.id), '[]'::json) from customers c),
+    'potentials', (
+      select coalesce(json_agg(json_build_array(p.customer_id, p.seat_id, p.product_family, p.rx_per_month) order by p.id), '[]'::json)
+      from public.phoenix_crm_customer_potentials p
+      where not p.is_test and p.customer_id in (select c.id from customers c)
+    ),
+    'links', (
+      select coalesce(
+        json_agg(
+          json_build_array(
+            l.customer_id, l.pharmacy_key, l.pharmacy_name, l.source_kind, l.source_id, l.pharma_overseas_code, l.ibn_sina_code,
+            l.other_distributor_codes, l.direct_order, l.direct_order_pharmacy_id, l.sato_code
+          )
+          order by l.id
+        ),
+        '[]'::json
+      )
+      from links l
+    ),
+    'crm_links', (
+      select coalesce(json_agg(json_build_array(d.crm_customer_id, d.distributor_code, d.customer_code) order by d.id), '[]'::json)
+      from public.phoenix_crm_pharmacy_distributor_links d
+      where d.active and d.crm_customer_id in (select l.source_id from links l where l.source_kind = 'crm_pharmacy')
+    ),
+    'crm_codes', (
+      select coalesce(json_agg(json_build_array(k.crm_customer_id, k.distributor, k.code) order by k.id), '[]'::json)
+      from public.phoenix_crm_pharmacy_codes k
+      where k.crm_customer_id in (select l.source_id from links l where l.source_kind = 'crm_pharmacy')
+    ),
+    'marketing', (
+      select coalesce(json_agg(json_build_array(k.pharmacy_id, k.mapped_distributor_code, k.mapped_customer_code, k.mapped_brick_id) order by k.id), '[]'::json)
+      from public.marketing_pharmacy_distributor_codes k
+      where k.active and k.pharmacy_id in (select l.source_id from links l where l.source_kind = 'marketing_pharmacy')
+    ),
+    'venue_codes', (
+      select coalesce(json_agg(json_build_array(k.pharmacy_id, k.distributor_code, k.customer_code, k.mapped_brick_id) order by k.id), '[]'::json)
+      from public.direct_order_pharmacy_distributor_codes k
+      where k.pharmacy_id in (
+        select l.direct_order_pharmacy_id from links l
+        union all select m.id from merged m
+        union all select t.id from merged_twice t
+      )
+    ),
+    'merged', (select coalesce(json_agg(json_build_array(m.id, m.merged_into_pharmacy_id, m.phoenix_pharmacy_code) order by m.id), '[]'::json) from merged m),
+    'merged_twice', (select coalesce(json_agg(json_build_array(t.id, t.merged_into_pharmacy_id, t.phoenix_pharmacy_code) order by t.id), '[]'::json) from merged_twice t)
+  );
+$$;
+
+ALTER FUNCTION public.phoenix_crm_potential_sales_rows() OWNER TO postgres;
+
+--
+-- Name: FUNCTION phoenix_crm_potential_sales_rows(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phoenix_crm_potential_sales_rows() IS 'Potential vs sales: every active PM customer with a saved potential, their potentials, their pharmacy links and the distributor codes behind them, company-wide, as one json object of lists. Raw rows only: the app splits, joins and scopes. The order of each array is named in src/lib/phoenix-crm/server/potential-sales.ts.';
+
+--
 -- Name: phoenix_crm_potential_summary_rows(text[]); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -33483,7 +33569,7 @@ begin
       group by 1, 2, 3, 4, 5, 6, 7
       offset 0 -- keeps the per-group predicates below from being pushed back down onto every row
     ),
-    period_price as (
+    period_price as materialized (
       select d.product_code, d.period,
              public.phx_factory_price(d.product_code, d.period) as period_price
       from (select distinct g.product_code, g.period from g) d
@@ -33543,7 +33629,7 @@ begin
       group by 1, 2, 3, 4, 5, 6, 7
       offset 0 -- keeps the per-group predicates below from being pushed back down onto every row
     ),
-    period_price as (
+    period_price as materialized (
       select d.product_code, d.period,
              public.phx_factory_price(d.product_code, d.period) as period_price
       from (select distinct g.product_code, g.period from g) d
@@ -113225,6 +113311,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_plan_transition(p jsonb) TO service_rol
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_planned_day(p_seat_id text, p_is_test boolean, p_week_start date, p_day date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_planned_day(p_seat_id text, p_is_test boolean, p_week_start date, p_day date) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_potential_sales_rows(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_potential_sales_rows() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_potential_sales_rows() TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_potential_summary_rows(p_seat_ids text[]); Type: ACL; Schema: public; Owner: postgres
