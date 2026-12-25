@@ -358,6 +358,7 @@ const HAND_MODULES = [
     scope: "The Source of Sales brick and block master itself: the 668-brick reallocation and the bricks it missed, duplicate brick ids and name twins, a brick's area owned by its block, the restamps a brick or block move needs, and hand-corrected brick pins.",
     globs: [
       "src/lib/sales/brick-suggestions.ts",
+      "src/lib/sales/normalizer/brick-centroids.ts",
       "tests/brick-*",
     ],
     keywords: ["brick master", "block", "blocks", "reallocation", "brick twin", "brick move", "brick pin", "block split"],
