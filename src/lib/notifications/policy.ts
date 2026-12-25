@@ -102,6 +102,11 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // emails. runAttendanceIngestionAlert passes these channels explicitly too; both are kept in
   // step so a future caller relying on policy resolution cannot reintroduce the email.
   "attendance.attendance_agent_ingestion_stalled": { channels: ["in_app", "push"], permissionResource: "admin", priority: "high", recipientStrategy: ["permission_based"] },
+  // "Dispute this day" on the attendance page (owner, 25 Dec 2026: "Fix silent disputes"): HR is told of the dispute
+  // and the employee of the answer, on the bell and Telegram. Never email, on any path: both are in
+  // operator-watch-channel-guard.ts. src/lib/attendance/exception-notify.ts names the person itself, hence "cc".
+  "attendance.attendance_day_disputed": { actionUrlRequired: true, channels: ["in_app", "telegram"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
+  "attendance.attendance_day_dispute_decided": { actionUrlRequired: true, channels: ["in_app", "telegram"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "attendance.*": { channels: ["in_app", "email", "push"], recipientStrategy: ["employee"] },
   // AEGIS, the separate quality system (owner, 22 Dec 2026: its messages are read inside Phoenix). The bell and
   // the phone, never email or Telegram: src/lib/aegis/messages.ts names the person and passes the two channels

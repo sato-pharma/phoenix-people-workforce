@@ -87,6 +87,11 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   // Super Admin alone — the bell names no value, his own chat shows both.
   "support_bot_fix",
 
+  // "Dispute this day" (owner, 25 Dec 2026): HR is told of the dispute and the employee of the answer, inside
+  // Phoenix and on Telegram, never by email.
+  "attendance_day_dispute_decided",
+  "attendance_day_disputed",
+
   // Daily lateness jobs: a failed Telegram round would otherwise become bulk email.
   "distributor_upload_overdue",
   "field_capture_backlog",

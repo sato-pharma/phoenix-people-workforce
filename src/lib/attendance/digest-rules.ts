@@ -434,13 +434,13 @@ export function balanceCoversDays(input: {
 }
 
 // The notices. No amount on either: Telegram is a lock-screen channel, and the amount is one tap away.
-function formatShortDay(dateIso: string): string {
+export function formatShortDay(dateIso: string): string {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(
     new Date(`${dateIso}T00:00:00Z`),
   );
 }
 
-function formatLongDay(dateIso: string): string {
+export function formatLongDay(dateIso: string): string {
   return new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(
     new Date(`${dateIso}T00:00:00Z`),
   );
