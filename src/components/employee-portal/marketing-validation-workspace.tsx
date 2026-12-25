@@ -1054,7 +1054,8 @@ function MetricCard({
 
   return (
     <div className={`min-w-0 rounded-none border border-slate-200 border-l-[3px] px-3.5 py-3 ${accentStyles[accent]} ${className ?? ""}`}>
-      <div className="flex min-w-0 items-center gap-2">
+      {/* On a phone the icon sits above: beside it the label had 76px and broke inside "VALIDATED". */}
+      <div className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
         <Icon className={`h-3.5 w-3.5 shrink-0 ${iconStyles[accent]}`} />
         {/* Wraps, never runs past the card: "SYSTEM VALIDATED" in tracked capitals is wider than
             a card on a narrow row. */}
