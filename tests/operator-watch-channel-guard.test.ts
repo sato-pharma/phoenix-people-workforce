@@ -58,6 +58,8 @@ const ALARMS: Alarm[] = [
   { event: "support_bot_follow_up", file: "src/lib/support-bot/handover.ts" },
   { event: "support_bot_digest", file: "src/lib/support-bot/digest.ts" },
   { event: "support_bot_report", file: "src/lib/support-bot/report.ts" },
+  { event: "attendance_day_disputed", file: "src/lib/attendance/exception-notify.ts" },
+  { event: "attendance_day_dispute_decided", file: "src/lib/attendance/exception-notify.ts" },
 ];
 
 // Senders on the system module that ask for Telegram without email and are NOT guarded, each with its reason.
