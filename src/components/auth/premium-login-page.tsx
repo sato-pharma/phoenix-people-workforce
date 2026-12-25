@@ -649,7 +649,7 @@ function TickBox({ checked, children, id, name, onChange }: { checked: boolean; 
     <label className={styles.tick} htmlFor={id}>
       <input checked={checked} className="sr-only" id={id} name={name} onChange={(event) => onChange(event.target.checked)} type="checkbox" value="true" />
       <span className={checked ? `${styles.box} ${styles.boxOn}` : styles.box}>
-        {checked ? <Check aria-hidden="true" className="h-[72%] w-[72%]" strokeWidth={2.2} /> : null}
+        {checked ? <Check aria-hidden="true" className="h-[84%] w-[84%]" strokeWidth={2.4} /> : null}
       </span>
       {children}
     </label>

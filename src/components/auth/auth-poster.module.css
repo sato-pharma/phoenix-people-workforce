@@ -342,7 +342,7 @@
 }
 
 .input::placeholder {
-  color: #cdb8a3;
+  color: #d9c6b1;
   font-weight: 400;
   font-size: clamp(12px, 3.95cqw, 16px); /* whole on the narrowest phone too */
   letter-spacing: normal;

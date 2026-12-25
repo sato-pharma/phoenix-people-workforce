@@ -68,7 +68,7 @@ void main() {
   // fire that thins out cools: its blue goes first and then its green, or a half-seen yellow is the olive of smoke
   vec3 hue = seen.rgb / max(seen.a, 0.004) * vec3(1.0, pow(heat, 0.42), pow(heat, 0.9)) * mix(0.95, 1.1, burn);
   float light = pow(heat, 0.85);
-  // yellow at its heart, as he drew it, and not white
+  // yellow at its heart, as in the drawing, and not white
   ink = vec4(min(hue * vec3(1.0, 0.96, 0.66), vec3(1.0)) * light, light);
   // and a few sparks, up and out
   for (float one = 0.0; one < 7.0; one += 1.0) {
