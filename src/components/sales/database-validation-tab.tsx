@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Download, Loader2, UploadCloud, Users } fr
 import { useEffect, useRef, useState } from "react";
 
 import { AdminCallout, AdminTableShell } from "@/components/admin/admin-design-system";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Button } from "@/components/ui/button";
 import { customerMapNames, type CustomerMapNameIndex, type CustomerMapNames, type ResolvedName } from "@/lib/sales/master-data/customer-map-names";
 import { distributorFileLabel } from "@/lib/sales/distributor-company";
@@ -67,7 +68,7 @@ function HeaderPairs({ pairs }: { pairs: HeaderPair[] }) {
       {pairs.map((p) => (
         <div key={p.label}>
           <div className="break-words text-phx-sm font-semibold leading-snug text-slate-400">{p.label}</div>
-          <div className={isDerivedHeaderValue(p.value) ? "break-words italic text-slate-400" : "break-words text-slate-700"}>{p.value}</div>
+          <div className={isDerivedHeaderValue(p.value) ? "break-words italic text-slate-400" : "break-words text-slate-700"}><BreakableCode value={p.value} /></div>
         </div>
       ))}
     </div>
