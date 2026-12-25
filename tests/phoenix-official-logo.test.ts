@@ -29,17 +29,25 @@ import sharp from "sharp";
 //      watermark, the notification icon and the Excel exports' embedded mark;
 //   4. that the retired drawings are gone from `public/` and no code path points at them.
 //
-// THE BROWSER TAB AND THE PHONE ICONS WEAR THE FLAME HEAD (owner, 25 Dec 2026: "make this the
-// favicon"). The phoenix's face looking straight at you, his crest a flame: `app/icon.png`,
-// `app/apple-icon.png` and `app/favicon.ico`. It replaced the ringed emblem, and the wings logo he had
-// tried in the tab first. He asked for it bigger twice, so in the icons the flame's long tip and the
-// point of the chest are shorter and the face fills the square. Measured: every size sits 0 to 8 bits
-// from the reference; the ringed emblem and both wings icons sit 22 to 38 bits away. Every other
-// surface below keeps the ringed emblem until he names it.
+// THE BROWSER TAB AND THE PHONE ICONS WEAR THE FIRE-CRESTED HEAD, FROM THE SIDE (owner, 25 Dec 2026,
+// evening: "FAVICON"). The head and chest looking right, his crest burning at its tips: `app/icon.png`,
+// `app/apple-icon.png` and `app/favicon.ico`. It replaced the face looking straight out that he had chosen
+// that afternoon, and the whole bird in flight he tried in between. He asked for it bigger the same evening,
+// so the foot of the chest runs off the lower edge and the face and the fire fill the square. Measured: every
+// size sits 0 to 5 bits from the reference; that face, the ringed emblem and his wings sit 21 to 33 bits away.
+// IN THE TAB ITSELF, 16 to 64 dots, the feathers of that picture were a blur ("clearer in the tab above … its
+// details is not appealing", the same evening), so `favicon.ico` is the same realistic head made for that size:
+// closer on the face, the hair-lines softened, the light stronger, the eye larger. NEVER A FLAT DRAWING: he was
+// shown two and turned them down ("I wanted the realistic favicon, not the drawn one"). It sits 21 bits from the
+// full picture, so it has its own reference. A flat drawing of the same head can sit 8 bits from it, so that is
+// told by its tones instead: the eight commonest cover 19 to 20% of the realistic head and 52 to 67% of a flat one.
+// Every other surface below keeps the ringed emblem until he names it.
 //
 // THE ADMIN MENU WEARS HIS FIRE OVER THE NAME (owner, 25 Dec 2026: "3, his fire over the name", from six).
-// `adminSidebarLockup` is that drawing and `adminRailMark`, for the folded menu, is the same face alone.
-// Beside the person's name in the top bar stands his big logo, the wings (`topbarMark`, the same day). The ringed lockup it replaced sits 33 bits away, the ringed square mark 26 to 29.
+// `adminSidebarLockup` is that drawing. FOLDED, the menu wears his wings (`adminRailMark`), as the portal's
+// folded strip does ("the photo in the sidebar when it is collapsed … employee portal and admin", the same
+// evening), and so does the top bar beside the person's name (`topbarMark`). The ringed lockup the menu logo
+// replaced sits 33 bits away from it, the ringed square mark 26 to 29.
 //
 // A red here is a wrong logo reaching users. Fix the ASSET, never the hash: the reference hash moves
 // only when the owner changes the logo.
@@ -50,9 +58,15 @@ const OFFICIAL_EMBLEM = "public/brand/identity-strip-emblem.png";
 /** Difference hash of the official emblem flattened on white and on black, measured 2026-09-11. */
 const OFFICIAL_HASH = { onBlack: "55cc69692f5b0f0e", onWhite: "b20e96c4e8d0c879" } as const;
 
-/** The owner's flame head: the 512px app icon, hashed on white and on the black an iPhone puts behind it. */
+/** The owner's fire-crested head, from the side: the 512px app icon, hashed on white and on the black an iPhone puts behind it. */
 const TAB_ICON = "app/icon.png";
-const TAB_ICON_HASH = { onInk: "831f17978f371f8c", onWhite: "7efc9696ae96dc71" } as const;
+const TAB_ICON_HASH = { onInk: "ae5f33a14d0e2721", onWhite: "d1b8f0e0ccede4e0" } as const;
+
+/** The same realistic head, closer on the face, for the tab's 16 to 64 dots: favicon.ico at 64px, on white. */
+const TAB_CLOSE_HASH = "a2f8f0c2989cc9a1";
+
+/** The most of the head its eight commonest tones may cover, from 32px up. Realistic 0.20, a flat drawing 0.52. */
+const FLAT_DRAWING_SHARE = 0.35;
 
 /** The admin menu's logo on the menu's own black: the face, the crest over the name, PHOENIX WORKFORCE. */
 const MENU_LOGO_HASH = "305c666575514f4a";
@@ -70,8 +84,9 @@ const REFERENCE_DRIFT_BITS = 4;
 const SAME_MARK_BITS = 10;
 
 /**
- * How much of its icon the head fills, across and down ("make it a bit bigger"). One faint row at 16px is
- * 6%. The first wings icon filled 63 to 70% of the height, and the first flame head 74 to 80% of the width.
+ * How much of its icon the head fills, across and down ("could it be a bit bigger"). One faint row at 16px is
+ * 6%. The whole picture, taller than it is wide, filled 81% of the width and was sent back for it, as the first
+ * wings icon was at 63 to 70% of the height.
  */
 const ICON_FILL = 0.9;
 
@@ -174,30 +189,32 @@ export async function runPhoenixOfficialLogoTests() {
     );
   };
 
-  // The browser tab, the installed app and the iPhone home screen: the owner's flame head, never the ringed emblem.
+  // The browser tab, the installed app and the iPhone home screen: the owner's fire-crested head, never the ringed emblem.
   const tabOnWhite = await differenceHash(TAB_ICON, WHITE);
   const tabOnInk = await differenceHash(TAB_ICON, INK);
   assert.ok(
     hammingBits(tabOnWhite, TAB_ICON_HASH.onWhite) <= REFERENCE_DRIFT_BITS
       && hammingBits(tabOnInk, TAB_ICON_HASH.onInk) <= REFERENCE_DRIFT_BITS,
-    `${TAB_ICON} is no longer the flame-crested phoenix head the owner chose for the browser tab`,
+    `${TAB_ICON} is no longer the fire-crested head the owner chose for the browser tab`,
   );
   const ringedBits = hammingBits(tabOnWhite, referenceOnWhite);
   assert.ok(
     ringedBits > SAME_MARK_BITS + 4,
-    `the comparator reads the flame head and the ringed emblem as one mark (${ringedBits} bits apart), so it could not tell the old tab icon from the new one`,
+    `the comparator reads the fire-crested head and the ringed emblem as one mark (${ringedBits} bits apart), so it could not tell the old tab icon from the new one`,
   );
   const sameTabMark = async (label: string, input: string | Buffer, background: string) => {
     const bits = hammingBits(await differenceHash(input, background), background === INK ? tabOnInk : tabOnWhite);
     assert.ok(
       bits <= SAME_MARK_BITS,
-      `${label} is not the owner's flame-crested phoenix head (${bits} bits from it, where the same mark is at most ${SAME_MARK_BITS})`,
+      `${label} is not the owner's fire-crested head (${bits} bits from it, where the same mark is at most ${SAME_MARK_BITS})`,
     );
   };
   // "transparent background" (owner, the same day): the corners of every icon are see-through.
-  const isClearAround = async (label: string, input: string | Buffer) => {
+  const isClearAround = async (label: string, input: string | Buffer, chestAtFoot = false) => {
     const { data, info } = await sharp(input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    for (const [x, y] of [[0, 0], [0, info.height - 1], [info.width - 1, info.height - 1]] as const) {
+    // In the tab's own drawing his chest runs through the bottom left corner; the other three are clear.
+    const second = chestAtFoot ? ([info.width - 1, 0] as const) : ([0, info.height - 1] as const);
+    for (const [x, y] of [[0, 0], second, [info.width - 1, info.height - 1]] as const) {
       const alpha = data[(y * info.width + x) * info.channels + 3];
       assert.equal(alpha, 0, `${label} has a painted background at ${x},${y}: the owner asked for a transparent one`);
     }
@@ -226,8 +243,28 @@ export async function runPhoenixOfficialLogoTests() {
   );
   for (const entry of favicon) {
     // Every size is held to its picture and its size, 16px included.
-    await sameTabMark(`app/favicon.ico at ${entry.size}px`, entry.png, WHITE);
-    await isClearAround(`app/favicon.ico at ${entry.size}px`, entry.png);
+    const bits = hammingBits(await differenceHash(entry.png, WHITE), TAB_CLOSE_HASH);
+    assert.ok(
+      bits <= SAME_MARK_BITS,
+      `app/favicon.ico at ${entry.size}px is not the owner's realistic fire-crested head made for the tab (${bits} bits from it): the full picture is a blur at this size, and he turned the flat drawings down`,
+    );
+    if (entry.size >= 32) {
+      const { data } = await sharp(entry.png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const tones = new Map<number, number>();
+      let solid = 0;
+      for (let at = 0; at < data.length; at += 4) {
+        if (data[at + 3] <= 250) continue;
+        solid++;
+        const tone = ((data[at] >> 4) << 8) | ((data[at + 1] >> 4) << 4) | (data[at + 2] >> 4);
+        tones.set(tone, (tones.get(tone) ?? 0) + 1);
+      }
+      const commonest = [...tones.values()].sort((a, b) => b - a).slice(0, 8).reduce((sum, count) => sum + count, 0);
+      assert.ok(
+        solid > 0 && commonest / solid <= FLAT_DRAWING_SHARE,
+        `app/favicon.ico at ${entry.size}px is a flat drawing (eight tones cover ${Math.round((commonest / solid) * 100)}% of it): the owner asked for the realistic head`,
+      );
+    }
+    await isClearAround(`app/favicon.ico at ${entry.size}px`, entry.png, true);
     await fillsItsIcon(`app/favicon.ico at ${entry.size}px`, entry.png, INK);
   }
 
@@ -243,14 +280,20 @@ export async function runPhoenixOfficialLogoTests() {
   }
   await sameMark("the brand config's iconLogo", `public${configured.get("iconLogo")}`, WHITE);
   await sameMark("the brand config's loginEmblem", `public${configured.get("loginEmblem")}`, WHITE);
-  await sameTabMark("the brand config's adminRailMark, the folded admin menu", `public${configured.get("adminRailMark")}`, INK);
-  const wings = `public${configured.get("topbarMark")}`;
-  const wingsBits = hammingBits(await differenceHash(wings, INK), WINGS_HASH);
-  assert.ok(
-    wingsBits <= SAME_MARK_BITS,
-    `the picture beside the name in the top bar (${wings}) is not the owner's wings logo (${wingsBits} bits from it)`,
+  for (const [place, key] of [["beside the name in the top bar", "topbarMark"], ["on the folded admin menu", "adminRailMark"]] as const) {
+    const wings = `public${configured.get(key)}`;
+    const wingsBits = hammingBits(await differenceHash(wings, INK), WINGS_HASH);
+    assert.ok(
+      wingsBits <= SAME_MARK_BITS,
+      `the picture ${place} (${wings}) is not the owner's wings logo (${wingsBits} bits from it)`,
+    );
+    await isClearAround(`the wings ${place}`, wings);
+  }
+  assert.match(
+    readFileSync("src/components/layout/sidebar.tsx", "utf8"),
+    /className="h-\[43px\] w-\[62px\] object-contain"\s+height=\{43\}\s+priority\s+src=\{systemAssets\.adminRailMark\}/,
+    "the folded admin menu draws the wings at the size the portal's folded strip draws them",
   );
-  await isClearAround("the wings beside the name in the top bar", wings);
   assert.match(
     readFileSync("src/components/layout/topbar.tsx", "utf8"),
     /src=\{systemAssets\.topbarMark\}/,
