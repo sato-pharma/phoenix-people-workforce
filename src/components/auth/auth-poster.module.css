@@ -101,6 +101,61 @@
   aspect-ratio: 1050 / 1420;
 }
 
+/* --- the two torches: a phone's hang at 226 and 647, their rim at 282, a quarter of the size of the picture they are from --- */
+
+.torches {
+  pointer-events: none;
+}
+
+/* The fires' own light on the wall is in the hall's picture. This is where it falls, in black: it comes up as they sink. */
+.dusk {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 437 * var(--k));
+  width: calc(874 * var(--k));
+  height: calc(960 * var(--k));
+  background: url("/brand/phoenix-bird/dusk-phone.webp") 0 0 / 100% 100%;
+  opacity: 0;
+}
+
+.torch {
+  position: absolute;
+  top: calc(262 * var(--k));
+  left: calc(50% - 256 * var(--k));
+  width: calc(90 * var(--k));
+  aspect-ratio: 360 / 1200;
+}
+
+.torch[data-torch="far"] {
+  left: calc(50% + 165 * var(--k));
+}
+
+.torch > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Behind the basket's front bar and its horns, and standing on its rim. */
+.flame {
+  position: absolute;
+  top: -24.167%;
+  left: 2.5%;
+  width: 95.556%;
+  aspect-ratio: 344 / 400;
+}
+
+.flame > img {
+  width: 100%;
+  height: 100%;
+}
+
+.flame > canvas {
+  position: absolute;
+  max-width: none;
+}
+
 /* --- the name: gold letters, on a phone under the lamp and over his crest --- */
 
 /* The ring behind him begins at 179. The line under the name ends clear of it, as in the owner's own phone design: on a phone so
@@ -455,7 +510,7 @@
 
 /* --- from a laptop up: the hall fills the window, the name stands on its floor and the form under its second light --- */
 
-@media (min-width: 1024px) {
+@media (min-width: 1024px) and (min-aspect-ratio: 5 / 4) {
   .page {
     --tall: max(100dvh, 620px);
   }
@@ -469,6 +524,7 @@
 
   .stage > * {
     --k: calc(var(--tall) / 941);
+    --form: clamp(360px, 30.5cqw, 500px);
     /* A window narrower than the hall loses a little of its left side and more of its right. */
     --from: min(0px, (100cqw - 1672 * var(--k)) * 0.2);
   }
@@ -492,6 +548,25 @@
     mask-image: none;
   }
 
+  .dusk {
+    left: var(--from);
+    width: calc(1672 * var(--k));
+    height: calc(941 * var(--k));
+    background-image: url("/brand/phoenix-bird/dusk.webp");
+  }
+
+  /* Here they hang at 231.5 and 821, their rim at 150. His wing is in front of the foot of the first. */
+  .torch {
+    top: calc(128.4 * var(--k));
+    left: calc(var(--from) + 182.9 * var(--k));
+    width: calc(97.2 * var(--k));
+  }
+
+  /* In a narrow window the second steps aside, or its fire burns in the heading. */
+  .torch[data-torch="far"] {
+    left: min(var(--from) + 772.4 * var(--k), 95.8cqw - var(--form) - 97.2 * var(--k) - 18px);
+  }
+
   .bird {
     top: calc(49 * var(--k));
     left: calc(var(--from) + 92 * var(--k));
@@ -508,7 +583,7 @@
   }
 
   .form {
-    width: clamp(360px, 30.5cqw, 500px);
+    width: var(--form);
     max-width: none;
     margin: 0;
   }
@@ -583,7 +658,7 @@
 }
 
 /* In a window nearly as tall as it is wide the form stands over the ring's bright edge, so the hall is dimmer under it. */
-@media (min-width: 1024px) and (max-aspect-ratio: 3 / 2) {
+@media (min-width: 1024px) and (min-aspect-ratio: 5 / 4) and (max-aspect-ratio: 3 / 2) {
   .hall {
     --here: calc(214 * var(--k) - var(--from));
     mask-image: linear-gradient(90deg, #000 calc(46cqw + var(--here)), rgb(0 0 0 / 34%) calc(61cqw + var(--here)));

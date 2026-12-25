@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { preload } from "react-dom";
 
 import styles from "@/components/auth/auth-poster.module.css";
+import { HallTorches } from "@/components/auth/hall-torches";
 import { LivingPhoenix } from "@/components/auth/living-phoenix";
 import { systemIdentity, systemUiText } from "@/config/system-settings";
 import { PHONE } from "@/lib/ui/living-phoenix-figures";
@@ -9,7 +10,7 @@ import { PHONE } from "@/lib/ui/living-phoenix-figures";
 type Feels = { leaving?: boolean; peeking?: boolean; refused?: boolean };
 
 /**
- * The hall every page before the sign-in stands in: the name, the phoenix on his stone, and the page's own form. The name is
+ * The hall every page before the sign-in stands in: the name, the phoenix on his stone between two torches, and the page's own form. The name is
  * the owner's own gold letters (25 Dec 2026), six of metal and an X that is turning into the bird's feather. It is the heading
  * of the sign-in page and only a signature on the password pages, which have a heading of their own. On a laptop the line
  * under it is inlaid in the step the letters stand on, so there the words are said again only for a screen reader.
@@ -33,6 +34,7 @@ export function PhoenixHall({ children, heading = false, ...feels }: Feels & { c
         </header>
         <aside>
           <div className={styles.hall} />
+          <HallTorches />
           <div className={styles.bird}>
             <LivingPhoenix {...feels} />
           </div>

@@ -11,8 +11,11 @@ export type PhoenixPart = (typeof PARTS)[number];
 export const HEADS = 4;
 export const AWAY = HEADS - 1;
 
-/** Below this width the page has the phone's hall, bird and name. The same width is in auth-poster.module.css. */
-export const PHONE = "(max-width: 1023px)";
+/**
+ * Where the page has the phone's hall, bird and name: a narrow window, and one nearly as tall as it is wide (a large tablet
+ * upright), where the form would be written over him. It is the opposite of the wide page's own line in auth-poster.module.css.
+ */
+export const PHONE = "not all and (min-width: 1024px) and (min-aspect-ratio: 5 / 4)";
 
 type Point = { readonly x: number; readonly y: number };
 type Line = readonly (readonly [number, number])[];

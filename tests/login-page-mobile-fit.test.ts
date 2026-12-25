@@ -61,7 +61,7 @@ export function runLoginPageMobileFitTests() {
 
   // 1 · Sign in is on the first screen of every phone. This is the property worth a test.
   assert.ok(hall.indexOf("<aside>") < hall.indexOf("<section>"), "the hall is over the form, as the owner drew it, and in the order a screen reader meets it");
-  const phone = css.slice(0, css.indexOf("@media (min-width: 1024px)"));
+  const phone = css.slice(0, css.indexOf("@media (min-width: 1024px) and (min-aspect-ratio: 5 / 4) {"));
   const number = (pattern: RegExp) => {
     const found = pattern.exec(phone)?.[1];
     assert.ok(found, `${POSTER}: ${pattern} is not there any more, so the sum below has nothing to add up. Re-point it, never delete it.`);
