@@ -220,6 +220,33 @@ export function weekTimingsText(timings: PhoenixCrmTiming[], ramadan: boolean): 
     .join(" · ");
 }
 
+/**
+ * The one weekday a place receives on in its normal hours, or null when it holds none or several.
+ *
+ * Owner, 25 Dec 2026 ("Ask for other days"). Production that day: 1 doctor's clinic in 7 saved in the last
+ * 30 days held a single day, and more than a third of the one-day clinics already visited had a visit on
+ * another weekday. So a rep who saves one day is asked once about the rest (other-days-question.tsx).
+ */
+export function soleReceivingDay(timings: ReadonlyArray<PhoenixCrmTiming>): number | null {
+  const days = new Set(timings.filter((timing) => timing.season === "normal").map((timing) => timing.weekday));
+  return days.size === 1 ? [...days][0]! : null;
+}
+
+/** True when a place receives on `weekday` in its normal hours. */
+export function receivesOnDay(timings: ReadonlyArray<PhoenixCrmTiming>, weekday: number): boolean {
+  return timings.some((timing) => timing.season === "normal" && timing.weekday === weekday);
+}
+
+/**
+ * One day put on or taken off a place's normal hours: a day it does not have takes every sitting of
+ * `likeDay`, a day it has goes. The Ramadan hours are left as they are.
+ */
+export function withDayToggled(timings: ReadonlyArray<PhoenixCrmTiming>, likeDay: number, weekday: number): PhoenixCrmTiming[] {
+  if (receivesOnDay(timings, weekday)) return timings.filter((timing) => timing.season !== "normal" || timing.weekday !== weekday);
+  const hours = timings.filter((timing) => timing.season === "normal" && timing.weekday === likeDay);
+  return sortTimings([...timings, ...hours.map((timing) => ({ ...timing, weekday }))]);
+}
+
 /** "Sat, Mon, Tue" — the days a set of timings covers, Saturday first. */
 export function receivingDaysLabel(timings: PhoenixCrmTiming[], season: PhoenixCrmSeason = "normal"): string {
   const days = new Set(timings.filter((timing) => timing.season === season).map((timing) => timing.weekday));

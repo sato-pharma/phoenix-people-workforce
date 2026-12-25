@@ -31,6 +31,7 @@ import { DoctorNameFields } from "@/components/phoenix-crm/pm-name-fields";
 import { customerMetaText, listText } from "@/components/phoenix-crm/labels";
 import { releaseCapturedPhoto } from "@/components/phoenix-crm/captured-photo";
 import { useLocationWarmUp } from "@/components/phoenix-crm/location-receiver";
+import { OtherDaysQuestion, useOtherDaysQuestion } from "@/components/phoenix-crm/other-days-question";
 import { emptyPlaceDraft, PlaceEditor, placeDraftPoint, placeDraftProblem, placePayload, type PlaceDraftState } from "@/components/phoenix-crm/place-editor";
 import { SameSpotNote } from "@/components/phoenix-crm/same-spot-note";
 import { CrmCustomerKindField } from "@/components/phoenix-crm/speciality-field";
@@ -114,6 +115,8 @@ export function OutOfListEntry({
   /** Hospitals he already has at this spot: asked about once, never refused (same-spot-rules.ts). */
   const [sameSpot, setSameSpot] = useState<VisitCustomerOption[]>([]);
   const [spotAnswered, setSpotAnswered] = useState(false);
+  /** One clinic day only: asked once about the others, never refused (other-days-question.tsx). */
+  const otherDays = useOtherDaysQuestion(draft.timings);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // A new customer is validated here with a photo and a pin: warm the receiver while he is being added.
@@ -140,6 +143,7 @@ export function OutOfListEntry({
     setSameName(false);
     setSameSpot([]);
     setSpotAnswered(false);
+    otherDays.reset();
     setProblem(null);
     setAdding(false);
   }
@@ -168,6 +172,7 @@ export function OutOfListEntry({
     }
     setProblem(null);
     setSameName(false);
+    if (otherDays.askFirst()) return;
     const atThisSpot = differentPlace ? [] : sameSpotCustomers({ listType, name: cleanName, point: placeDraftPoint(draft), customers });
     setSameSpot(atThisSpot);
     if (atThisSpot.length > 0) return;
@@ -388,6 +393,16 @@ export function OutOfListEntry({
       />
 
       <CrmBlock className="border-t border-slate-100">
+        {otherDays.day !== null ? (
+          <OtherDaysQuestion
+            className="mb-3"
+            day={otherDays.day}
+            disabled={saving}
+            onChange={(timings) => setDraft((current) => ({ ...current, timings }))}
+            onNo={() => void save(false)}
+            timings={draft.timings}
+          />
+        ) : null}
         {sameSpot.length > 0 ? (
           <SameSpotNote matches={sameSpot} onDifferent={saveAsDifferentPlace} onGoBack={stopAdding} saving={saving} />
         ) : null}
