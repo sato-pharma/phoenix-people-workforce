@@ -860,7 +860,7 @@ export function TerritoryMapWorkspace({
                     <span className="flex items-center gap-1" key={step.label}>
                       <span
                         aria-hidden="true"
-                        className="inline-block size-3"
+                        className="phx-light-island inline-block size-3"
                         style={{ backgroundColor: HEXAGON_COLOUR[hexagonColourBy], opacity: step.opacity }}
                       />
                       {step.label}
@@ -991,7 +991,7 @@ export function TerritoryMapWorkspace({
       {data?.areas.map((area) => (
         <Card className="space-y-2 p-4" key={area.areaCode}>
           <div className="flex items-center gap-2">
-            <span className="inline-block size-3 rounded-full" style={{ backgroundColor: colourFor(area.areaCode) }} />
+            <span className="phx-light-island inline-block size-3 rounded-full" style={{ backgroundColor: colourFor(area.areaCode) }} />
             <h2 className="font-semibold">{area.areaName}</h2>
             <span className="text-muted-foreground text-sm">
               {area.locatedCount} of {area.totalCount} bricks mapped

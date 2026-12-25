@@ -94,6 +94,8 @@ export function MyMapCardMap({
         const map = new MapCtor(element, {
           center: { lat: points[0].lat, lng: points[0].lon },
           clickableIcons: false,
+          // The card prints the map's credit under its legend, so no round "i" button sits on the picture.
+          creditPrintedBelow: true,
           disableDefaultUI: true,
           draggableCursor: "pointer",
           gestureHandling: "none",

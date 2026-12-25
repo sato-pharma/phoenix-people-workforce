@@ -121,7 +121,18 @@ export function runOpenMapEngineTests(): void {
   // ── 3. OpenFreeMap's tiles, the credit kept, and both page policies allow the host ─────────────────
   const engine = stripComments(read("src/lib/maps/open-map.ts"));
   assert.ok(engine.includes('OPEN_MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"'), "the streets are OpenFreeMap's Liberty style");
-  assert.ok(engine.includes("attributionControl: { compact: true }"), "every map keeps the © OpenStreetMap credit");
+  assert.ok(
+    engine.includes("attributionControl: options.creditPrintedBelow === true ? false : { compact: true }"),
+    "every map keeps the © OpenStreetMap credit, on the map or printed under it",
+  );
+  // A map that takes the button off prints the credit in words on its own card (My map's landing card, 25 Dec 2026).
+  const withoutButton = sourceFiles("src").map((file) => file.replaceAll("\\", "/")).filter((file) => /creditPrintedBelow: true/.test(read(file)));
+  assert.deepEqual(withoutButton, ["src/components/phoenix-crm/my-map/my-map-card-map.tsx"], "only My map's landing card wears no credit button");
+  const landingCard = read("src/components/phoenix-crm/my-map/my-map-snapshot-card.tsx");
+  for (const owed of ["https://openfreemap.org", "https://www.openmaptiles.org/", "https://www.openstreetmap.org/copyright"]) {
+    assert.ok(landingCard.includes(`href="${owed}"`), `the landing card prints the credit to ${owed}`);
+  }
+  assert.match(landingCard, /<\/ul>\s*<MapCredit \/>/, "and it is drawn under the legend, never only defined");
   assert.ok(engine.includes('import "maplibre-gl/dist/maplibre-gl.css";'), "MapLibre's own stylesheet ships with the engine");
   const connectSrc = (policy: string) => policy.split(";").map((part) => part.trim()).find((part) => part.startsWith("connect-src ")) ?? "";
   for (const isProduction of [true, false]) {
@@ -168,6 +179,11 @@ export function runOpenMapEngineTests(): void {
   assert.match(keeper, /new MutationObserver\(/, "a change to the box's class is seen the moment it happens");
   assert.match(keeper, /element\.classList\.add\(MAP_EDGE_CLASS\)/, "and the clipping class is put straight back");
   assert.match(keeper, /observe\(element, \{ attributeFilter: \["class"\], attributes: true \}\)/, "it watches only the class, nothing else on the box");
+  // The tiles stay light in the portal's dark theme, so the box is a light island: without the class the theme
+  // repainted the pins (PM blue to brown, AM orange to cream) while the legend kept its colours (25 Dec 2026).
+  assert.match(engine, /const MAP_LIGHT_CLASS = "phx-light-island";/, "the light class is the one the dark theme skips");
+  assert.match(engine, /\n\s*element\.classList\.add\(MAP_LIGHT_CLASS\);\s*this\.keepEdge = /, "every map wears it from the start");
+  assert.match(keeper, /contains\(MAP_LIGHT_CLASS\)\) element\.classList\.add\(MAP_LIGHT_CLASS\)/, "and it is put back like the edge class");
   const release = engine.slice(engine.indexOf("release(): void {"), engine.indexOf("whenStyled(run: () => void): void {"));
   assert.match(release, /this\.keepEdge\?\.disconnect\(\);\s*this\.native\.remove\(\);/, "a released map stops watching before MapLibre takes its class off");
 

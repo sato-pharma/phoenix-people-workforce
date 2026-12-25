@@ -10,6 +10,7 @@ import {
   mergeTestWorld,
   myMapPerListText,
   MY_MAP_CUSTOMER_KEYS,
+  MY_MAP_LAYER_COLOUR,
   MY_MAP_PIN_KEYS,
   type MyMapCustomerFact,
   type MyMapPlaceFact,
@@ -154,7 +155,17 @@ export function runPhoenixCrmMyMapTests(): void {
   assert.equal(groupPins(scattered, MY_MAP_GROUP_BELOW_ZOOM).length, scattered.length, "at street zoom each pin stands alone");
   // A group wears its pins' own colour, so it never mixes two (owner, 2026-10-31: "validated doctors near each
   // other are colored the same color as the reps list").
-  const coloured = scattered.map((pin, index) => ({ ...pin, fill: ["#d97706", "#3730a3", "#0f766e"][index % 3] }));
+  const coloured = scattered.map((pin, index) => ({ ...pin, fill: Object.values(MY_MAP_LAYER_COLOUR)[index % 3] }));
+  // AM orange, PM blue, Pharmacies green (owner, 25 Dec 2026), and a card's edge is written in the very same colours.
+  assert.deepEqual(MY_MAP_LAYER_COLOUR, { AM: "#d97706", PM: "#2563eb", Pharmacy: "#16a34a" }, "the three lists' colours are his");
+  const pinCard = read("src/components/phoenix-crm/my-map/my-map-pin-card.tsx");
+  for (const [layer, colour] of Object.entries(MY_MAP_LAYER_COLOUR)) {
+    assert.ok(pinCard.includes(`${layer}: "border-l-[${colour}]"`), `the ${layer} card's edge is its pins' colour`);
+  }
+  const canvas = read("src/components/phoenix-crm/my-map/my-map-canvas.tsx");
+  const meFill = canvas.match(/const ME_FILL = "(#[0-9a-f]{6})";/)?.[1] ?? "";
+  assert.ok(meFill !== "" && !Object.values(MY_MAP_LAYER_COLOUR).includes(meFill), "the phone's own square never wears a list's colour");
+  assert.ok(canvas.includes("The black square is you."), "and the words under the map name its colour");
   for (const zoom of [5, 8, 12]) {
     const groups = groupPins(coloured, zoom, (pin) => pin.fill);
     for (const group of groups) {
