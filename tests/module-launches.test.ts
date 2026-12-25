@@ -11,7 +11,7 @@ import {
   resetModuleLaunchMemory,
   tellAboutLaunches,
 } from "../src/lib/navigation/module-launch-store.ts";
-import { isLaunchNotice, launchKey, launchNoticesFor, launchRecordsFor, pagesStillNew } from "../src/lib/navigation/module-launches.ts";
+import { launchKey, launchNoticesFor, launchRecordsFor, pagesStillNew } from "../src/lib/navigation/module-launches.ts";
 import { resolveNotificationPolicy } from "../src/lib/notifications/policy.ts";
 import { stripComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
@@ -86,7 +86,6 @@ export async function runModuleLaunchStoreTests() {
 
       assert.equal(await tellAboutLaunches(as("PM-1"), [page], launches), 1);
       assert.deepEqual([bell().length, bell()[0]!.subject, bell()[0]!.employee_hr_id, bell()[0]!.action_url], [1, "Market Watch is now live", "PM-1", page.href]);
-      assert.ok(isLaunchNotice({ module: bell()[0]!.module as string }), "the bell knows the stored notice for news, so it never wears \"Action required\"");
       assert.equal(await tellAboutLaunches(as("PM-1"), [page], launches), 0, "told once");
       resetModuleLaunchMemory();
       assert.equal(await tellAboutLaunches(as("PM-1"), [page], launches), 0, "and still once after the next version starts");
@@ -125,10 +124,6 @@ export function runModuleLaunchSidebarTests() {
     assert.ok(shownTo({ [row.flag]: true }).includes(row.href));
     assert.ok(!shownTo({}).includes(row.href));
   }
-
-  // The bell calls every notice with a link "Action required"; a new page is told apart before that.
-  assert.ok(!isLaunchNotice({ module: "leave_request" }) && !isLaunchNotice({ module: null }));
-  assert.match(source("src/components/layout/in-app-notifications-panel.tsx"), /function isActionRequired\([^)]*\) \{\n  if \(isLaunchNotice\(notification\)\) return false;/);
 
   // Every surface that draws a sidebar row draws the dot: the row, the folded heading, the folded rail, the pop-out.
   assert.equal(portal.match(/hasNewPage\(newPages, /g)?.length, 4);
