@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 
 import {
   buildSeatBoard,
@@ -11,7 +11,7 @@ import {
   visitedByManager,
   type SeatLine,
 } from "../src/lib/admin/command-center-board.ts";
-import { layoutSeatWings, splitWingLines, WINGS_VIEW_BOX } from "../src/lib/admin/seat-wings.ts";
+import { featherPicture, layoutSeatWings, splitWingLines, WING_DOWN, WINGS_VIEW_BOX } from "../src/lib/admin/seat-wings.ts";
 import type { CeoDvManagerRow } from "../src/lib/ceo/command-center.ts";
 import type { PublishedClosingSales } from "../src/lib/ceo/published-closing-sales.ts";
 import { adminTeamReportLinks } from "../src/lib/employee-portal/regional-team-reports.ts";
@@ -102,6 +102,7 @@ function wings(board: ReturnType<typeof seats>) {
     return { line: name, others: group(managers ?? [0, 0, 0]), reps: group(reps), sales: null, seats: [...of(true, reps), ...of(false, managers ?? [])] };
   };
   const [left, top, width, height] = WINGS_VIEW_BOX.split(" ").map(Number);
+  const painted = new Set<string>([WING_DOWN.href, "/brand/phoenix-bird/shade.webp"]);
   for (const lines of [
     [line("One", [27, 3, 5], [6, 0, 1]), line("Two", [20, 7, 12], [9, 1, 1]), line("Three", [22, 6, 9], [9, 0, 1])],
     [line("One", [1, 0, 0], null)],
@@ -111,6 +112,10 @@ function wings(board: ReturnType<typeof seats>) {
     const drawn = layoutSeatWings(lines);
     assert.equal(drawn.length, who(lines).length, "every seat is a feather, and no feather is not a seat");
     for (const feather of drawn) {
+      const picture = featherPicture(feather);
+      assert.ok(picture.width > 0 && picture.height > 0, `${feather.who} is drawn`);
+      if (feather.state !== "filled") assert.match(picture.href, new RegExp(`${feather.state}\\.webp$`), `${feather.who} is told apart by its own feather`);
+      painted.add(picture.href);
       const turn = (feather.angle * Math.PI) / 180;
       const tip = [feather.x + feather.side * feather.length * Math.cos(turn), feather.y + feather.length * Math.sin(turn)];
       assert.ok(tip[0] >= left && tip[0] <= left + width && tip[1] >= top && tip[1] <= top + height, `${feather.who} is inside the picture`);
@@ -121,6 +126,9 @@ function wings(board: ReturnType<typeof seats>) {
       assert.deepEqual(outer, [...outer].sort((a, b) => order.indexOf(a) - order.indexOf(b)), "filled from the body, open at the tip");
     }
   }
+  // The feathers are cut from the owner's own picture, so a missing file is a hole in the bird.
+  for (const href of painted) assert.ok(existsSync(`public${href}`), `${href} is in the app`);
+  assert.ok([...painted].reduce((sum, href) => sum + statSync(`public${href}`).size, 0) < 300_000, "the whole bird weighs under 300 KB");
 }
 
 function probation() {

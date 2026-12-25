@@ -19,6 +19,8 @@ export const systemIdentity = {
 export const systemAssets = {
   iconLogo: "/brand/phoenix-bird-icon.png",
   loginEmblem: "/brand/phoenix-login-emblem.png",
+  loginPhoenix: "/brand/phoenix-bird/sign-in.webp",
+  sharedLink: "/brand/phoenix-bird/shared-link.jpg",
   adminSidebarBadge: "/brand/phoenix-admin-intelligence-badge.png",
   // Full admin sidebar lockup (phoenix emblem + wordmark on black). Renders as the
   // expanded admin sidebar header in place of the icon + "PHOENIX / Workforce · Admin"

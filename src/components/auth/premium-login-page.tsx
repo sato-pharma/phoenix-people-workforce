@@ -503,18 +503,19 @@ function BrandPanel() {
 
       <div className="relative z-10 flex min-h-full flex-col">
         <div className="mx-auto mt-4 flex w-full max-w-[660px] flex-1 flex-col items-center text-center lg:mt-5">
-          <div className="login-logo-glow relative flex h-48 w-48 items-center justify-center sm:h-[300px] sm:w-[300px] lg:h-[260px] lg:w-[260px] xl:h-[300px] xl:w-[300px]">
-            <Image
-              alt={`${systemIdentity.brandName} logo`}
-              className="relative z-10 h-auto w-[112%] max-w-none object-contain drop-shadow-[0_0_32px_rgba(255,106,0,0.52)]"
-              height={340}
-              priority
-              src={systemAssets.loginEmblem}
-              width={340}
-            />
-          </div>
+          {/* The owner's own picture (25 Dec 2026): the phoenix at the last minute before sunrise. Its night is
+              see-through, so this panel's own glow shows behind it and no edge of the picture is drawn. */}
+          <Image
+            alt=""
+            className="pointer-events-none h-auto w-full select-none lg:-mt-2"
+            height={560}
+            priority
+            src={systemAssets.loginPhoenix}
+            unoptimized
+            width={1024}
+          />
 
-          <h1 className="-mt-2 text-4xl font-black uppercase tracking-[0.20em] text-white drop-shadow-[0_0_18px_rgba(255,255,255,0.22)] sm:text-6xl lg:text-6xl xl:text-7xl">
+          <h1 className="-mt-4 xl:-mt-7 text-4xl font-black uppercase tracking-[0.20em] text-white drop-shadow-[0_0_18px_rgba(255,255,255,0.22)] sm:text-6xl lg:text-6xl xl:text-7xl">
             {systemIdentity.brandName.slice(0, -1).toUpperCase()}<span className="text-[#ff6a00]">{systemIdentity.brandName.slice(-1).toUpperCase()}</span>
           </h1>
           <p className="mt-2 text-phx-2xs font-black uppercase tracking-[0.20em] text-white/88 sm:mt-3 sm:text-sm sm:tracking-[0.28em]">

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowUpRight, CircleDashed } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { EmptyPicture } from "@/components/ui/empty-picture";
 import { WorkspaceErrorBoundary } from "@/components/ui/workspace-error-boundary";
 
 /* ------------------------------------------------------------------ */
@@ -200,9 +201,7 @@ export function EmployeePortalEmptyState({
 }) {
   return (
     <Card className="rounded border border-slate-200 bg-white p-8 text-center shadow-[0_18px_46px_rgba(15,23,42,0.07)]">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded bg-orange-50 text-orange-600 ring-1 ring-orange-100">
-        <CircleDashed className="h-5 w-5" />
-      </div>
+      <EmptyPicture message={message} title={title} />
       <p className="mt-4 text-lg font-semibold text-slate-900">{title}</p>
       <p className="mt-2 text-sm text-slate-600">{message}</p>
       {children ? <div className="mt-4">{children}</div> : null}

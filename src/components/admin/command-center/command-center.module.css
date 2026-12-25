@@ -279,9 +279,9 @@
 
 .wings {
   position: relative;
-  max-width: 1120px;
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 6px 28px 0;
+  padding: 6px 12px 0;
 }
 
 .bird {
@@ -301,46 +301,33 @@
   opacity: 0.16;
 }
 
-.vane {
-  fill: var(--ember);
-  stroke: #fff;
-  stroke-width: 1;
-}
-
-.shaft {
-  fill: none;
-  stroke: rgb(0 0 0 / 0.26);
-  stroke-width: 0.8;
+.bird image {
   pointer-events: none;
 }
 
-[data-row="0"] .vane {
-  fill: var(--ember);
+.reach {
+  fill: transparent;
 }
 
-[data-row="1"] .vane {
-  fill: var(--flame);
+/* The page's shade under the bird and the small feathers over its quills come once the wings are open. */
+.shade,
+.down {
+  animation: appear 0.6s ease-out 0.45s backwards;
 }
 
-[data-row="2"] .vane {
-  fill: var(--gold);
+.down {
+  pointer-events: none;
+  transition: opacity 0.25s ease-out;
 }
 
-.root .vane[data-state="due"] {
-  fill: var(--ink);
+.down[data-off] {
+  opacity: 0.3;
 }
 
-.root .shaft[data-state="due"] {
-  stroke: rgb(255 255 255 / 0.32);
-}
-
-.root .vane[data-state="open"] {
-  fill: #fff;
-  stroke: #b39a7b;
-}
-
-.root .shaft[data-state="open"] {
-  stroke: #dccdb8;
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 
 /* The one moment of motion: the wings open from the body outward, once. */
@@ -362,7 +349,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .feather {
+  .feather,
+  .shade,
+  .down {
     animation: none;
     transition: none;
   }
@@ -452,7 +441,7 @@
 .key {
   position: absolute;
   bottom: 14px;
-  left: 28px;
+  left: max(28px, calc(50% - 532px));
   color: var(--soft);
   font-size: 13.5px;
 }
@@ -466,8 +455,8 @@
 
 .mark {
   flex: none;
-  width: 32px;
-  height: 11px;
+  width: 34px;
+  height: 16px;
   overflow: visible;
 }
 
@@ -1598,6 +1587,7 @@
     flex-wrap: wrap;
     gap: 2px 24px;
     margin-top: 14px;
+    padding: 0 16px;
   }
 
 }

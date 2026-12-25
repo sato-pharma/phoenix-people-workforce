@@ -1,9 +1,10 @@
 ---
 paths:
-  - "src/components/ui/{form-kit,form-tokens,brand-tokens,ask,switch}*"
+  - "src/components/ui/{form-kit,form-tokens,brand-tokens,ask,switch,empty-picture}*"
+  - "src/lib/ui/empty-picture.ts"
   - "src/components/admin/admin-design-tokens.ts"
   - "src/styles/**"
-  - "tests/*{form-design,admin-shell-palette,in-page-questions,native-controls,stale-controls}*"
+  - "tests/*{form-design,admin-shell-palette,in-page-questions,native-controls,stale-controls,empty-picture}*"
 ---
 
 # Module memory — Platform — design tokens, the form kit and the square-edge look
@@ -40,6 +41,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **A REFUSAL ON A SCREEN IS A SENTENCE — `replyMessage(payload, "…")` FROM `src/lib/http/reply-words.ts`, NEVER `payload.message ?? payload.error`** (24 Dec 2026: 236 places could print “forbidden” or “employee_save_failed”). A dropped connection is `connection-words.ts`. `tests/connection-words.test.ts` refuses the old spelling, and `tests/no-raw-code-on-screen-ratchet.test.ts` a field named by its database column or a stored date printed as text.
 - 🔴 **A LIST PLACED WITH MEASURED PIXELS IS DRAWN ON `document.body`, NEVER INSIDE `main`** (24 Dec 2026, "Fix the brick list"). `main` wears the display zoom (80% by default), and the zoom multiplies a fixed element's own `top` and `left`, so the brick list of `MappingCombobox` opened up and to the left of its box. A type-to-search box takes its place from `placeOptionList` (`src/lib/ui/option-list-placement.ts`): under the box, above it when there is no room, always inside the screen. Pinned by `tests/brick-list-under-its-box.test.ts`.
 - 🔴 **A GREY MADE FOR WHITE PAPER IS NEVER USED ON A DARK GROUND, AND WHITE WORDS NEVER SIT ON `bg-phx-accent`** (24 Dec 2026). `text-slate-400` / `-500` and `text-phx-ink-faint` / `-soft` are dark enough to read on white, so on black they fall to 3 or 4 to 1: the admin menu read like that from 15 to 24 Dec. On a black or navy band use `text-[color:var(--phx-pale-on-dark)]` or `text-slate-300`; `text-slate-400` is safe only on the named grounds of the `:is(.bg-slate-900, …)` rule in `app/globals.css`. An orange button is `bg-orange-600` with `hover:bg-orange-700` (`phxButtonAccentClassName`), and orange WORDS are `text-phx-accent-press`; `text-phx-accent` is for icons and lines. All held by `tests/house-accent-contrast.test.ts`.
+- 🔒 **THE PHOENIX PICTURES ARE PHOENIX'S ALONE — NEVER ON A JOB OFFER, A JOINING FORM, A PAGE PEOPLE OUTSIDE OPEN, OR THE COMPANY WEBSITE** (owner, 25 Dec 2026, when one reached the joining form: nothing to do with the company website or the job offers at all, Phoenix only). They stand on the sign-in page, the empty screens, "page not found" and the error page. An empty screen passes nothing: `EmptyPicture` (`src/components/ui/empty-picture.tsx`) picks one of six by the screen's own words, and a failed read is never dressed as finished work. The error page keeps its plain icon under `/join`, `/share`, `/r` and `/print`. The picture a chat shows for the Phoenix link sits in `app/login/page.tsx`, never in the root layout, or every offer link would carry it. The recruitment kit's empty box keeps its icon, because the offers tracker is built from it. Pinned by `tests/empty-picture.test.ts`.
 
 <!-- module-memory:rules:end -->
 

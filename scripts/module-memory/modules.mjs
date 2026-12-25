@@ -2918,10 +2918,11 @@ const HAND_MODULES = [
     title: "Platform — design tokens, the form kit and the square-edge look",
     scope: "The shared look in code: the `--phx-radius` tokens and the square-edge rule, the one wizard shell in `form-kit.tsx`, the approve, danger and WhatsApp button tokens, the dark panel header and depth tokens, and the guard that refuses a form control painting its own box.",
     globs: [
-      "src/components/ui/{form-kit,form-tokens,brand-tokens,ask,switch}*",
+      "src/components/ui/{form-kit,form-tokens,brand-tokens,ask,switch,empty-picture}*",
+      "src/lib/ui/empty-picture.ts",
       "src/components/admin/admin-design-tokens.ts",
       "src/styles/**",
-      "tests/*{form-design,admin-shell-palette,in-page-questions,native-controls,stale-controls}*",
+      "tests/*{form-design,admin-shell-palette,in-page-questions,native-controls,stale-controls,empty-picture}*",
     ],
     keywords: ["design token", "design tokens", "form-kit", "form-tokens", "brand-tokens", "square-edge", "wizard shell", "panel header band", "askConfirm", "askText", "window.confirm", "native controls", "stale button"],
     tables: [],

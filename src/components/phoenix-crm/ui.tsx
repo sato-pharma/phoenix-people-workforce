@@ -12,10 +12,11 @@
  */
 
 import type { ReactNode, SelectHTMLAttributes } from "react";
-import { ArrowLeft, ChevronDown, CircleDashed, Search } from "lucide-react";
+import { ArrowLeft, ChevronDown, Search } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { CrmButton } from "@/components/phoenix-crm/crm-button";
+import { EmptyPicture } from "@/components/ui/empty-picture";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { countText, type Tone } from "@/components/phoenix-crm/format";
 import { useInsideCrmStepForm, useUntitledCrmBlocks } from "@/components/phoenix-crm/step-form";
@@ -196,9 +197,7 @@ export function CrmPill({ children, className, tone = "neutral" }: { children: R
 export function CrmEmpty({ action, message, title }: { action?: ReactNode; message?: ReactNode; title: ReactNode }) {
   return (
     <div className="px-4 py-10 text-center sm:px-6">
-      <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-none border border-orange-100 bg-orange-50 text-orange-600">
-        <CircleDashed aria-hidden className="h-5 w-5" />
-      </div>
+      <EmptyPicture message={message} title={title} />
       <p className="mt-4 text-base font-black text-slate-950">{title}</p>
       {message ? <div className="mx-auto mt-2 max-w-md text-sm font-medium leading-6 text-slate-500">{message}</div> : null}
       {action ? <div className="mt-4 flex flex-wrap justify-center gap-2">{action}</div> : null}

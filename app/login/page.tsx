@@ -3,13 +3,27 @@ import { redirect } from "next/navigation";
 
 import { PremiumLoginPage } from "@/components/auth/premium-login-page";
 import { ForgetInstantOpenCopy } from "@/components/phoenix-crm/instant-open-visits";
-import { systemIdentity } from "@/config/system-settings";
+import { systemAssets, systemDeployment, systemIdentity } from "@/config/system-settings";
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
 import { safeReturnUrl } from "@/lib/auth/safe-return-url";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 
+const SHARED_LINK_WORDS = "The workforce system of Sato Pharma.";
+
+// What a chat shows when somebody sends the Phoenix link, which opens here for anybody not signed in: the owner's own
+// picture (25 Dec 2026). It stays on THIS page and never in the root layout, or every offer and shared link would carry
+// it too. A chat fetches the picture from outside, so its address is always production's.
 export const metadata: Metadata = {
   title: systemIdentity.appName,
+  metadataBase: new URL(systemDeployment.productionUrl),
+  openGraph: {
+    description: SHARED_LINK_WORDS,
+    images: [{ alt: systemIdentity.appName, height: 630, url: systemAssets.sharedLink, width: 1200 }],
+    siteName: systemIdentity.appName,
+    title: systemIdentity.appName,
+    type: "website",
+  },
+  twitter: { card: "summary_large_image", description: SHARED_LINK_WORDS, images: [systemAssets.sharedLink], title: systemIdentity.appName },
 };
 
 export const dynamic = "force-dynamic";

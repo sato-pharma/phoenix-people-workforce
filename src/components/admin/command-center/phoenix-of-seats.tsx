@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type CSSProperties, type PointerEvent } from "react";
 
 import css from "@/components/admin/command-center/command-center.module.css";
-import { featherPath, WINGS_VIEW_BOX, type Feather, type FeatherRow } from "@/lib/admin/seat-wings";
+import { CENTRE, featherPicture, featherReach, WING_DOWN, WINGS_SHADE, WINGS_VIEW_BOX, type Feather, type FeatherRow } from "@/lib/admin/seat-wings";
 
 /** One line under the wings: its name in its row's colour, its seats, and the closed month against target. */
 export type WingLine = {
@@ -21,15 +21,24 @@ export type WingLine = {
   sales: string | null;
 };
 
-const round = (value: number) => Math.round(value * 10) / 10;
-
-/** The small feather beside a word, so the key and the line names speak in the same shape as the wings. */
-function FeatherMark({ row, state = "filled" }: { row?: FeatherRow; state?: Feather["state"] }) {
+/** The small feather beside a word, so the key and the line names speak in the same feathers as the wings. */
+function FeatherMark({ row = 2, state = "filled" }: { row?: FeatherRow; state?: Feather["state"] }) {
+  const { height, href, width } = featherPicture({ at: 1, length: 36, rank: 0, rep: true, row, state });
   return (
-    <svg aria-hidden="true" className={css.mark} data-row={row} viewBox="-1 -7 42 14">
-      <path className={css.vane} d={featherPath(40, 12)} data-state={state} />
-      <path className={css.shaft} d="M2 0H37" data-state={state} />
+    <svg aria-hidden="true" className={css.mark} viewBox={`0 0 ${width} ${height}`}>
+      <image height={height} href={href} preserveAspectRatio="none" width={width} />
     </svg>
+  );
+}
+
+/** One seat's feather: his painted picture, and over it the feather's own shape, which alone answers the pointer. */
+function SeatFeather({ feather }: { feather: Feather }) {
+  const picture = featherPicture(feather);
+  return (
+    <g className={css.feather} style={{ "--rank": feather.rank } as CSSProperties}>
+      <image preserveAspectRatio="none" {...picture} />
+      <path className={css.reach} d={featherReach(feather)} />
+    </g>
   );
 }
 
@@ -100,21 +109,23 @@ export function PhoenixOfSeats({
           role="img"
           viewBox={WINGS_VIEW_BOX}
         >
+          <image className={css.shade} href="/brand/phoenix-bird/shade.webp" preserveAspectRatio="none" {...WINGS_SHADE} />
           {feathers.map((feather, index) => (
             <g
               data-off={row !== null && row !== feather.row ? "" : undefined}
               data-on={index === seat ? "" : undefined}
-              data-row={feather.row}
               data-seat={index}
               key={index}
               transform={`translate(${feather.x} ${feather.y}) scale(${feather.side} 1) rotate(${feather.angle})`}
             >
-              <g className={css.feather} style={{ "--rank": feather.rank } as CSSProperties}>
-                <path className={css.vane} d={featherPath(feather.length, feather.width)} data-state={feather.state} />
-                <path className={css.shaft} d={`M${round(feather.length * 0.06)} 0H${round(feather.length * 0.93)}`} data-state={feather.state} />
-              </g>
+              <SeatFeather feather={feather} />
             </g>
           ))}
+          <g className={css.down} data-off={row !== null ? "" : undefined}>
+            {([1, -1] as const).map((side) => (
+              <image key={side} preserveAspectRatio="none" transform={`translate(${CENTRE} 0) scale(${side} 1)`} {...WING_DOWN} />
+            ))}
+          </g>
         </svg>
         <div className={css.heart}>
           {shown ? (
