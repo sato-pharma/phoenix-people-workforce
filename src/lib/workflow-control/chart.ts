@@ -55,10 +55,13 @@ export const CHART_STRONG_LINE = 17;
 export const CHART_PLAIN_LINE = 15;
 
 /** Letters that fit on one line of a box, worked out for the widest common letters so a line never runs out of it. */
-const STRONG_PER_LINE = 25;
-const PLAIN_PER_LINE = 31;
+const STRONG_PER_LINE = 28;
+const PLAIN_PER_LINE = 33;
+const END_PER_LINE = 23;
 const SIDE_PER_LINE = 17;
 const LABEL_PER_LINE = 26;
+/** Below a decision the words share the width with the lines going out to the side. */
+const NARROW_LABEL_PER_LINE = 16;
 
 export function wrapWords(text: string, perLine: number): string[] {
   const lines: string[] = [];
@@ -79,6 +82,7 @@ export function outcomeWords(raw: string): string {
     .split("→")
     .map((part) => humanizeCode(part))
     .filter(Boolean)
+    .map((part, index) => (index > 0 && /^[A-Z][a-z]/.test(part) ? part.charAt(0).toLowerCase() + part.slice(1) : part))
     .join(", then ");
 }
 
@@ -111,8 +115,9 @@ export function workflowChart(steps: readonly WorkflowControlStep[]): WorkflowCh
     y += node.height;
     return node;
   };
+  const labelLines = (from: ChartNode, label: string) => wrapWords(label, from.kind === "decision" ? NARROW_LABEL_PER_LINE : LABEL_PER_LINE);
   const down = (from: ChartNode, to: ChartNode, label: string) => {
-    const lines = wrapWords(label, LABEL_PER_LINE);
+    const lines = labelLines(from, label);
     edges.push({
       from: from.id,
       id: `to_${to.id}`,
@@ -126,14 +131,14 @@ export function workflowChart(steps: readonly WorkflowControlStep[]): WorkflowCh
     });
   };
   /** The space an arrow needs: enough for its own words, never less than the plain gap. */
-  const gapFor = (label: string) => Math.max(GAP, wrapWords(label, LABEL_PER_LINE).length * CHART_PLAIN_LINE + 14);
+  const gapFor = (from: ChartNode, label: string) => Math.max(GAP, labelLines(from, label).length * CHART_PLAIN_LINE + 14);
 
   let previous = middle("start", "start", "Start", [{ strong: true, text: "Start" }], 96);
   let carried = "";
 
   steps.forEach((step, index) => {
     const last = index === steps.length - 1;
-    y += gapFor(carried);
+    y += gapFor(previous, carried);
     const box = middle(`step_${index + 1}`, "step", `${index + 1}. ${step.name}`, [
       ...wrapWords(`${index + 1}. ${step.name}`, STRONG_PER_LINE).map((text) => ({ strong: true, text })),
       ...wrapWords(step.actor, PLAIN_PER_LINE).map((text) => ({ strong: false, text })),
@@ -161,9 +166,11 @@ export function workflowChart(steps: readonly WorkflowControlStep[]): WorkflowCh
       y += DIAMOND;
       down(box, diamond, "");
 
-      let sideY = top;
+      let sideY = 0;
       others.forEach((outcome, at) => {
         const lines = wrapWords(outcome, SIDE_PER_LINE).map((text) => ({ strong: false, text }));
+        // The first one stands level with the decision, so its arrow is a straight line.
+        if (at === 0) sideY = top + DIAMOND / 2 - (boxHeight(lines) - 6) / 2;
         const side: ChartNode = {
           height: boxHeight(lines) - 6,
           id: `side_${index + 1}_${at + 1}`,
@@ -189,14 +196,14 @@ export function workflowChart(steps: readonly WorkflowControlStep[]): WorkflowCh
         sideY += side.height + 9;
       });
       previous = diamond;
-      // The way on is drawn below the diamond, so the next box waits until the side boxes are clear of it.
+      // The next step waits until the side boxes are clear, so two decisions close together never overlap.
       y = Math.max(y, sideY - GAP);
     }
 
     if (last) {
       const words = carried || "Done";
       y += GAP;
-      const done = middle("done", sideKind(words) === "refused" ? "refused" : "done", words, wrapWords(words, STRONG_PER_LINE).map((text) => ({ strong: true, text })), 184);
+      const done = middle("done", sideKind(words) === "refused" ? "refused" : "done", words, wrapWords(words, END_PER_LINE).map((text) => ({ strong: true, text })), 184);
       down(previous, done, "");
     }
   });
