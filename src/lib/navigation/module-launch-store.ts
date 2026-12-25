@@ -90,6 +90,8 @@ let cache: { at: number; launches: ModuleLaunch[] } | null = null;
 let reading: Promise<ModuleLaunch[]> | null = null;
 let recorded = false;
 const told = new Set<string>();
+/** Sign-ins with no employee behind them, asked about once per process. */
+const withoutABell = new Set<string>();
 
 /** For tests: forget everything this process has read, recorded and told. */
 export function resetModuleLaunchMemory() {
@@ -97,6 +99,7 @@ export function resetModuleLaunchMemory() {
   reading = null;
   recorded = false;
   told.clear();
+  withoutABell.clear();
 }
 
 async function readLaunches(): Promise<ModuleLaunch[]> {
@@ -146,7 +149,7 @@ export async function recentModuleLaunches(): Promise<ModuleLaunch[]> {
 export async function tellAboutLaunches(access: AccessContext, rows: readonly LaunchRow[], launches: readonly ModuleLaunch[]): Promise<number> {
   const hrId = normalizeHrId(resolveEmployeeIdentityId(access));
   // A test account and a seat view look at somebody else's Phoenix: the notice is that person's to receive.
-  if (!hrId || isReadOnlyViewer(access) || !speaksForTheLiveVersion()) return 0;
+  if (!hrId || withoutABell.has(hrId) || isReadOnlyViewer(access) || !speaksForTheLiveVersion()) return 0;
   const owed = launchNoticesFor({ hrId, launches, now: Date.now(), rows }).filter((notice) => !told.has(notice.key));
   if (owed.length === 0) return 0;
 
@@ -159,6 +162,14 @@ export async function tellAboutLaunches(access: AccessContext, rows: readonly La
 
   const fresh = owed.filter((notice) => !told.has(notice.key));
   if (fresh.length === 0) return 0;
+  // A notice is stored against an employee. The admin-HR sign-in has none, so the database refused each one and
+  // every page it opened logged an error (25 Dec 2026).
+  const employee = await getSupabaseAdmin().from("employees").select("hr_id").eq("hr_id", hrId.toUpperCase()).limit(1);
+  if (employee.error) throw employee.error;
+  if ((employee.data ?? []).length === 0) {
+    withoutABell.add(hrId);
+    return 0;
+  }
   // Loaded only when there is something to say: every page draws a shell, and the notification engine is large.
   const { createSystemNotification } = await import("@/lib/notifications/system");
   for (const notice of fresh) {

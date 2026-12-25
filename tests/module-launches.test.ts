@@ -14,7 +14,7 @@ import {
 import { launchKey, launchNoticesFor, launchRecordsFor, pagesStillNew } from "../src/lib/navigation/module-launches.ts";
 import { resolveNotificationPolicy } from "../src/lib/notifications/policy.ts";
 import { stripComments } from "./support/comment-strip.ts";
-import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
+import { withPostgrestStandIn, writesTo, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // A new page says so (owner, 25 Dec 2026): a bell notice for whoever has it on his own sidebar, and a small dot on the row for 72 hours.
 
@@ -84,7 +84,15 @@ export async function runModuleLaunchStoreTests() {
       assert.equal(await tellAboutLaunches(as("PM-1", { seatView: {} as AccessContext["seatView"] }), [page], launches), 0, "looking at a person's Phoenix sends that person nothing");
       assert.equal(bell().length, 0);
 
-      assert.equal(await tellAboutLaunches(as("PM-1"), [page], launches), 1);
+      // admin-HR signs in with no employee behind it. The database refuses a notice for nobody, and every page it opened logged an error.
+      const nobody = as("admin-HR", { role: "Super Admin" });
+      assert.equal(await tellAboutLaunches(nobody, [page], launches), 0);
+      assert.equal(writesTo(seen, "notification_events").length, 0, "a sign-in with no employee behind it is sent nothing");
+      const asked = seen.length;
+      assert.equal(await tellAboutLaunches(nobody, [page], launches), 0);
+      assert.equal(seen.length, asked, "and its next page asks the database nothing");
+
+      assert.equal(await tellAboutLaunches(as("pm-1"), [page], launches), 1, "an employee is told, however the sign-in spells the id");
       assert.deepEqual([bell().length, bell()[0]!.subject, bell()[0]!.employee_hr_id, bell()[0]!.action_url], [1, "Market Watch is now live", "PM-1", page.href]);
       assert.equal(await tellAboutLaunches(as("PM-1"), [page], launches), 0, "told once");
       resetModuleLaunchMemory();
