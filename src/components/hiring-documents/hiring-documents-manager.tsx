@@ -60,6 +60,7 @@ import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 import { askConfirm } from "@/components/ui/ask";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 import { utcDate } from "@/lib/format/cairo-datetime";
 
 
@@ -1048,7 +1049,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
               <div className="grid gap-3 p-4 lg:grid-cols-[1fr_1fr_auto]">
                 <div>
                   <FieldLabel htmlFor="hiring-documents-new-name">Document Name</FieldLabel>
-                  <Input
+                  <WrappingInput
                     disabled={!canManage}
                     id="hiring-documents-new-name"
                     onChange={(event) => setNewDocumentName(event.target.value)}
@@ -1058,7 +1059,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
                 </div>
                 <div>
                   <FieldLabel htmlFor="hiring-documents-new-description">Description</FieldLabel>
-                  <Input
+                  <WrappingInput
                     disabled={!canManage}
                     id="hiring-documents-new-description"
                     onChange={(event) => setNewDocumentDescription(event.target.value)}

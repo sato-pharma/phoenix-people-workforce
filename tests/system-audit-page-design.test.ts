@@ -199,7 +199,7 @@ function noWordBreaksTests() {
   const breakable = readFileSync("src/components/ui/breakable-code.tsx", "utf8");
   assert.match(
     breakable,
-    /split\(\/\(\?<=\[-_\/\.@\]\)\/\)[\s\S]*\{piece\}\s*\{index < pieces\.length - 1 \? <wbr \/> : null\}/,
+    /split\(\/\(\?<=\[-_\/\.@\?&=\]\)\/\)[\s\S]*\{piece\}\s*\{index < pieces\.length - 1 \? <wbr \/> : null\}/,
     "HEADLINE: the error code may wrap after each hyphen, never mid-token",
   );
   assert.equal((code.match(/<CodeAndRef row=\{row\} \/>/g) ?? []).length, 3, "the wide cell, the merged cell and the card all use it");

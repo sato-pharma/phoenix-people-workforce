@@ -38,6 +38,7 @@ import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import { askConfirm } from "@/components/ui/ask";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 
 
@@ -613,7 +614,7 @@ export function WorkflowRegistryManager({
             </label>
             <label className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">
               Workflow name
-              <Input
+              <WrappingInput
                 className="mt-2"
                 disabled={!canManage}
                 onChange={(event) => updateForm("moduleName", event.target.value)}
@@ -663,7 +664,7 @@ export function WorkflowRegistryManager({
                   <div className="grid flex-1 gap-3">
                     <label className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">
                       Box name
-                      <Input
+                      <WrappingInput
                         className="mt-2"
                         disabled={!canManage}
                         onChange={(event) => updateStatus(index, { label: event.target.value })}
@@ -725,7 +726,7 @@ export function WorkflowRegistryManager({
                     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px_220px]">
                       <label className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">
                         What happens
-                        <Input
+                        <WrappingInput
                           className="mt-2"
                           disabled={!canManage}
                           onChange={(event) => updateAction(index, { label: event.target.value })}

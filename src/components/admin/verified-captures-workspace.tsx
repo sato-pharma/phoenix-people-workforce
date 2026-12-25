@@ -79,7 +79,7 @@ function TabButton({
   return (
     <button
       className={cn(
-        "inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded px-3 py-2 text-sm font-black transition sm:flex-none",
+        "inline-flex flex-1 items-center justify-center gap-2 rounded px-3 py-2 text-sm font-black transition sm:flex-none",
         active
           ? "bg-orange-500 text-white shadow-[0_8px_20px_rgba(249,115,22,0.28)]"
           : "text-slate-600 hover:bg-white hover:text-slate-900",

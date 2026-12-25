@@ -117,6 +117,11 @@ function mapRunRow(row: Record<string, unknown>): SyntheticJourneyRunSummary {
   };
 }
 
+/** The runner colours its messages for a terminal; on a page those codes print as "[22mtoBeVisible[2m(". */
+export function withoutTerminalColours(text: string): string {
+  return text.replace(/\u001b\[[0-9;]*m/g, "");
+}
+
 function mapResultRow(row: Record<string, unknown>): SyntheticJourneyResultRow {
   const errors = (row.errors as { errors?: string[]; consoleErrors?: string[]; networkErrors?: string[] } | null) ?? {};
   return {
@@ -127,11 +132,11 @@ function mapResultRow(row: Record<string, unknown>): SyntheticJourneyResultRow {
     route: row.route as string,
     status: row.status as "passed" | "failed" | "skipped",
     durationMs: row.duration_ms as number,
-    failureReason: (row.failure_reason as string | null) ?? null,
+    failureReason: withoutTerminalColours((row.failure_reason as string | null) ?? "") || null,
     recommendation: (row.recommendation as string | null) ?? null,
     screenshotPath: (row.screenshot_path as string | null) ?? null,
     tracePath: (row.trace_path as string | null) ?? null,
-    errors: errors.errors ?? [],
+    errors: (errors.errors ?? []).map(withoutTerminalColours),
     consoleErrors: errors.consoleErrors ?? [],
     networkErrors: errors.networkErrors ?? [],
     createdAt: row.created_at as string,

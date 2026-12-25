@@ -233,7 +233,7 @@ export function ChannelsByRepTab() {
         <span className="whitespace-nowrap text-xs font-bold uppercase tracking-[0.12em] text-slate-500">
           {formatNumber(table.total)} rows
         </span>
-        <div className="w-56">
+        <div className="min-w-0">
           <TableSearchInput
             onChange={table.setQuery}
             onClear={table.clearQuery}

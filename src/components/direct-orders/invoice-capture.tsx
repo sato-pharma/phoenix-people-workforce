@@ -308,7 +308,7 @@ export function InvoiceCapture({ onApply, customerHint, onInvoicePhoto }: Props)
                           inputMode="numeric"
                           min={0}
                           value={qty}
-                          placeholder={line.read.qty == null ? "not read — type it" : undefined}
+                          placeholder={line.read.qty == null ? "Not read" : undefined}
                           onChange={(event) => setField(index, "qty", event.target.value, line.read)}
                           className={cn(phxFieldClassName, "mt-0.5 w-28")}
                         />

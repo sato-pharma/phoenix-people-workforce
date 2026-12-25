@@ -32,6 +32,7 @@ import {
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
 import { BreakableCode } from "@/components/ui/breakable-code";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 
 /**
  * The six questions the WhatsApp CV bot has always asked — the question itself, the answers the
@@ -632,8 +633,8 @@ export function BuiltInQuestionsEditor({ initialPrompts }: Props) {
                               >
                                 What they see
                               </label>
-                              <input
-                                className={`${phxFieldClassName} mt-1`}
+                              <WrappingInput
+                                className="mt-1"
                                 disabled={busy}
                                 id={`opt-${prompt.key}-${value}-title`}
                                 onChange={(event) =>
@@ -657,8 +658,8 @@ export function BuiltInQuestionsEditor({ initialPrompts }: Props) {
                               >
                                 Second line, if any
                               </label>
-                              <input
-                                className={`${phxFieldClassName} mt-1`}
+                              <WrappingInput
+                                className="mt-1"
                                 disabled={busy}
                                 id={`opt-${prompt.key}-${value}-desc`}
                                 onChange={(event) =>

@@ -273,7 +273,7 @@ export function RowName({ name, notes, onOpen, open }: { name: string; notes: Re
     <>
       <button className="group flex w-full min-w-0 items-start gap-1 text-left font-black text-slate-950 hover:text-orange-700" onClick={onOpen} title={open} type="button">
         <span className="min-w-0 break-words">{name}</span>
-        <ChevronRight aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 group-hover:text-orange-600" />
+        <ChevronRight aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 max-lg:hidden group-hover:text-orange-600" />
       </button>
       {notes.map((note) => (
         <span className="mt-0.5 block text-xs font-semibold text-slate-500" key={note}>

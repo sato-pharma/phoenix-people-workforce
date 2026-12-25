@@ -237,7 +237,7 @@ function ResolutionCell({
             value={brickIdInput}
             onChange={(event) => setBrickIdInput(event.target.value)}
             placeholder="e.g. B100-11"
-            className={cn(phxFieldClassName, "w-28")}
+            className={cn(phxFieldClassName, "w-32")}
           />
         )}
         <button

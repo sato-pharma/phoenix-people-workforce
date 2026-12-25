@@ -84,6 +84,7 @@ import {
   type JobPostTitleDraft,
 } from "@/lib/recruitment/job-posts/titles";
 import { askConfirm } from "@/components/ui/ask";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 
 type Props = {
   initialTitles: JobPostTitle[];
@@ -292,7 +293,7 @@ function LinesEditor({
   return (
     <section className={panelClassName}>
       <PanelHeader aside={`${filled} of ${JOB_POST_MAX_LINES} lines`} step={step} title={label} />
-      <div className="space-y-3 p-4">
+      <div className="@container space-y-3 p-4">
         <p className="text-xs leading-relaxed text-slate-500">
           Each line has a bold opening and the rest in plain type, the way every approved post reads. The words are saved with the job title.
         </p>
@@ -303,22 +304,22 @@ function LinesEditor({
               <span aria-hidden className="flex h-10 w-7 items-center justify-center bg-slate-100 text-xs font-black text-slate-500">
                 {String(index + 1).padStart(2, "0")}
               </span>
-              <input
+              <WrappingInput
                 aria-invalid={missingLead}
                 aria-label={`${label} line ${index + 1}, bold part`}
-                className={cn(phxFieldClassName, missingLead && phxFieldInvalidClassName)}
+                className={missingLead ? phxFieldInvalidClassName : undefined}
                 onChange={(event) => set(index, { lead: event.target.value })}
                 placeholder="Bold part"
                 value={line.lead}
               />
-              <input
+              <WrappingInput
                 aria-label={`${label} line ${index + 1}, the rest`}
-                className={cn(phxFieldClassName, "col-start-2 sm:col-start-auto")}
+                className="col-start-2 @min-[640px]:col-start-auto"
                 onChange={(event) => set(index, { rest: event.target.value })}
                 placeholder="The rest of the line"
                 value={line.rest}
               />
-              <div className="col-start-2 flex gap-1 sm:col-start-auto">
+              <div className="col-start-2 flex gap-1 @min-[640px]:col-start-auto">
                 <button aria-label="Move up" className={phxButtonGhostClassName} disabled={index === 0} onClick={() => move(index, -1)} type="button">
                   <ArrowUp aria-hidden className="h-4 w-4" />
                 </button>
@@ -738,8 +739,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, places, lines, postP
                 label={selectedId === NEW ? "New job title" : "Title printed on the post"}
                 required
               >
-                <input
-                  className={phxFieldClassName}
+                <WrappingInput
                   id="job-post-title"
                   onChange={(e) => typeTitleName(e.target.value)}
                   value={draft.title}
@@ -760,22 +760,20 @@ export function JobPostBuilder({ initialTitles, areaGroups, places, lines, postP
                 </datalist>
               </FormField>
               <FormField htmlFor="job-post-reports" label="Reports to">
-                <input
-                  className={phxFieldClassName}
+                <WrappingInput
                   id="job-post-reports"
                   onChange={(e) => edit({ reportsTo: e.target.value || null })}
                   value={draft.reportsTo ?? ""}
                 />
               </FormField>
               <FormField htmlFor="job-post-employment" label="Employment">
-                <input className={phxFieldClassName} id="job-post-employment" onChange={(e) => edit({ employment: e.target.value })} value={draft.employment} />
+                <WrappingInput id="job-post-employment" onChange={(e) => edit({ employment: e.target.value })} value={draft.employment} />
               </FormField>
               <FormField hint="Printed when the post names no area. With an area, the post prints its governorate." htmlFor="job-post-location" label="Location">
-                <input className={phxFieldClassName} id="job-post-location" onChange={(e) => edit({ location: e.target.value })} value={draft.location} />
+                <WrappingInput id="job-post-location" onChange={(e) => edit({ location: e.target.value })} value={draft.location} />
               </FormField>
               <FormField hint="The word after “choose” on the WhatsApp line. Empty uses the job title." htmlFor="job-post-menu" label="WhatsApp choice">
-                <input
-                  className={phxFieldClassName}
+                <WrappingInput
                   id="job-post-menu"
                   onChange={(e) => edit({ menuName: e.target.value || null })}
                   value={draft.menuName ?? ""}

@@ -302,7 +302,7 @@ function ChannelPanel({ channel, group }: { channel: CustomerChannel; group: Cus
               {table.visible} of {table.total} loaded
             </span>
           ) : null}
-          <div className="w-56">
+          <div className="min-w-0">
             <TableSearchInput
               onChange={table.setQuery}
               onClear={table.clearQuery}

@@ -49,6 +49,7 @@ import {
   type PersonalLayoutRowSet,
   type PersonalNavigationLayout,
 } from "@/lib/navigation/personal-layout";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
@@ -303,7 +304,7 @@ function DraggableRow({
           scroll and never an ellipsis (the fits-the-screen rule, 2026-09-01). */}
       <span className="min-w-0 flex-1 basis-32">
         <span className="block break-words text-phx-md font-medium text-slate-700">{label}</span>
-        <span className="block break-words text-phx-xs text-slate-500">{href}</span>
+        <span className="block break-words text-phx-xs text-slate-500"><BreakableCode value={href} /></span>
       </span>
 
       {/* The controls sit INSIDE the draggable row, so a pointer-down on them would otherwise start

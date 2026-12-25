@@ -249,7 +249,7 @@ export function SystemCleanupCenter({
 
         <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
           <form
-            className="grid gap-3 border-b border-slate-200 p-3 md:grid-cols-[1.2fr_1fr_0.8fr_0.8fr_0.8fr_0.8fr_auto]"
+            className="grid gap-3 border-b border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.2fr_1fr_0.8fr_0.8fr_0.8fr_0.8fr_auto]"
             onSubmit={(event) => {
               event.preventDefault();
               void refresh();
@@ -357,7 +357,7 @@ export function SystemCleanupCenter({
             </div>
           </div>
 
-          <div className="hidden md:block">
+          <div className="hidden xl:block">
             <table className="w-full table-fixed border-collapse text-left text-sm">
               <colgroup>
                 <col className="w-[4%]" />
@@ -444,7 +444,7 @@ export function SystemCleanupCenter({
               </tbody>
             </table>
           </div>
-          <div className="divide-y divide-slate-100 md:hidden">
+          <div className="divide-y divide-slate-100 xl:hidden">
             {records.map((record) => {
               const key = targetKey(recordTarget(record));
               return (
@@ -502,7 +502,7 @@ export function SystemCleanupCenter({
             </div>
             <div className="grid gap-4 p-4 lg:grid-cols-[1fr_420px]">
               <div className="rounded-lg border border-slate-200">
-                <table className="hidden w-full table-fixed text-left text-sm md:table">
+                <table className="hidden w-full table-fixed text-left text-sm xl:table">
                   <colgroup>
                     <col className="w-[30%]" />
                     <col className="w-[20%]" />
@@ -538,7 +538,7 @@ export function SystemCleanupCenter({
                     ))}
                   </tbody>
                 </table>
-                <div className="divide-y divide-slate-100 md:hidden">
+                <div className="divide-y divide-slate-100 xl:hidden">
                   {preview.map((record) => (
                     <div className="space-y-1 break-words px-3 py-3" key={targetKey(recordTarget(record))}>
                       <div className="font-bold text-slate-900">{record.moduleLabel}</div>
@@ -609,7 +609,7 @@ export function SystemCleanupCenter({
               <CheckCircle2 className="h-5 w-5 text-emerald-600" />
               Cleanup Results
             </div>
-            <table className="hidden w-full table-fixed text-left text-sm md:table">
+            <table className="hidden w-full table-fixed text-left text-sm xl:table">
               <colgroup>
                 <col className="w-[12%]" />
                 <col className="w-[20%]" />
@@ -635,7 +635,7 @@ export function SystemCleanupCenter({
                 ))}
               </tbody>
             </table>
-            <div className="divide-y divide-slate-100 md:hidden">
+            <div className="divide-y divide-slate-100 xl:hidden">
               {results.map((result) => (
                 <div className="space-y-1 break-words px-4 py-3" key={`${result.moduleKey}:${result.recordId}`}>
                   <div className="flex items-start justify-between gap-2">

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import type { HolidayCalendarYearRow } from "@/lib/attendance/holiday-overrides";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 import { plural } from "@/lib/format/plural";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
@@ -223,8 +224,7 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
                   <div className="min-w-[12rem] flex-1">
                     <label className="block space-y-1">
                       <span className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Name</span>
-                      <input
-                        className={phxFieldClassName}
+                      <WrappingInput
                         disabled={!canEdit}
                         value={row.holidayName}
                         onChange={(event) => updateRow(row.officialDate, { holidayName: event.target.value })}
@@ -257,8 +257,7 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
                   <div className="min-w-[10rem] flex-1">
                     <label className="block space-y-1">
                       <span className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Notes</span>
-                      <input
-                        className={phxFieldClassName}
+                      <WrappingInput
                         disabled={!canEdit}
                         value={row.notes ?? ""}
                         onChange={(event) => updateRow(row.officialDate, { notes: event.target.value })}

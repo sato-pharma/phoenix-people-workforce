@@ -24,6 +24,7 @@ import { simulateWorkflow, type WorkflowSimulationResult } from "@/lib/workflow-
 
 import { WorkflowMap } from "./workflow-map";
 import { phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 
 const inputBase = phxFieldClassName;
 const label = phxLabelClassName;
@@ -283,15 +284,15 @@ export function WorkflowDraftEditor({
                 <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="block">
                     <span className={label}>Display name</span>
-                    <input className={fieldCls(step.id, "Display name")} value={o.name ?? step.name} onChange={(e) => setField(step.id, "name", e.target.value)} />
+                    <WrappingInput className={fieldCls(step.id, "Display name")} value={o.name ?? step.name} onChange={(e) => setField(step.id, "name", e.target.value)} />
                   </label>
                   <label className="block">
                     <span className={label}>Description</span>
-                    <input className={fieldCls(step.id, "Description")} value={o.description ?? ""} onChange={(e) => setField(step.id, "description", e.target.value)} placeholder="optional" />
+                    <WrappingInput className={fieldCls(step.id, "Description")} value={o.description ?? ""} onChange={(e) => setField(step.id, "description", e.target.value)} placeholder="optional" />
                   </label>
                   <label className="block">
                     <span className={label}>Action label</span>
-                    <input className={fieldCls(step.id, "Action label")} value={o.actionLabel ?? ""} onChange={(e) => setField(step.id, "actionLabel", e.target.value)} placeholder="e.g. Review request" />
+                    <WrappingInput className={fieldCls(step.id, "Action label")} value={o.actionLabel ?? ""} onChange={(e) => setField(step.id, "actionLabel", e.target.value)} placeholder="e.g. Review request" />
                   </label>
                   <label className="block">
                     <span className={label}>Reminder days</span>
@@ -299,17 +300,17 @@ export function WorkflowDraftEditor({
                   </label>
                   <label className="block">
                     <span className={label}>Action-required recipients label</span>
-                    <input className={fieldCls(step.id, "Action-required recipients")} value={o.actionRequiredLabel ?? ""} onChange={(e) => setField(step.id, "actionRequiredLabel", e.target.value)} placeholder="label only" />
+                    <WrappingInput className={fieldCls(step.id, "Action-required recipients")} value={o.actionRequiredLabel ?? ""} onChange={(e) => setField(step.id, "actionRequiredLabel", e.target.value)} placeholder="label only" />
                     {step.actionRequiredRecipients?.length ? <p className={currentNote}>Current: {step.actionRequiredRecipients.join(", ")}</p> : null}
                   </label>
                   <label className="block">
                     <span className={label}>FYI recipients label</span>
-                    <input className={fieldCls(step.id, "FYI recipients")} value={o.fyiLabel ?? ""} onChange={(e) => setField(step.id, "fyiLabel", e.target.value)} placeholder="label only" />
+                    <WrappingInput className={fieldCls(step.id, "FYI recipients")} value={o.fyiLabel ?? ""} onChange={(e) => setField(step.id, "fyiLabel", e.target.value)} placeholder="label only" />
                     {step.fyiRecipients?.length ? <p className={currentNote}>Current: {step.fyiRecipients.join(", ")}</p> : null}
                   </label>
                   <label className="block">
                     <span className={label}>Escalation / fallback label</span>
-                    <input className={fieldCls(step.id, "Escalation / fallback")} value={o.escalationLabel ?? ""} onChange={(e) => setField(step.id, "escalationLabel", e.target.value)} placeholder="label only" />
+                    <WrappingInput className={fieldCls(step.id, "Escalation / fallback")} value={o.escalationLabel ?? ""} onChange={(e) => setField(step.id, "escalationLabel", e.target.value)} placeholder="label only" />
                     {step.fallbackEscalation ? <p className={currentNote}>Current: {step.fallbackEscalation}</p> : null}
                   </label>
                   <label className="block">

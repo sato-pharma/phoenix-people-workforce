@@ -154,7 +154,7 @@ export function ValidatedCustomerRegister() {
   return (
     <div className="space-y-6">
       <PortalSection className="p-4 sm:p-5">
-        <div className="grid gap-3 md:grid-cols-5">
+        <div className="phx-tiles-5 [--tile-gap:0.75rem] [--tile-min:11rem] gap-3">
           <PortalMetricCard label="Validated" value={countOrDash(isRead, workspace.summary.total)} />
           <PortalMetricCard accent="sky" icon={Users} label="Employees" value={countOrDash(isRead, workspace.summary.owners)} />
           <PortalMetricCard accent="emerald" label="Transferred" value={countOrDash(isRead, workspace.summary.transferred)} />

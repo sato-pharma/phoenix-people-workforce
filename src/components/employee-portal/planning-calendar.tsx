@@ -748,7 +748,7 @@ export function PlanningCalendar({
                             const hue = employeeHueFor(dayHues, item.employeeHrId);
                             return (
                               <span
-                                className={`block whitespace-nowrap rounded px-1.5 py-0.5 text-phx-sm font-normal leading-tight ${planChipTone(item, hue)}`}
+                                className={`block break-words rounded px-1.5 py-0.5 text-phx-sm font-normal leading-tight ${planChipTone(item, hue)}`}
                                 key={key}
                                 title={personItems.map((personItem) => personItem.title).join("\n")}
                               >

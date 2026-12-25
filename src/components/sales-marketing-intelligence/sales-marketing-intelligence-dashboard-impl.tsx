@@ -223,7 +223,7 @@ function DashboardFilters({
           <option value="100">100</option>
         </select>
       </label>
-      <label className="min-w-0 space-y-1 xl:col-span-3">
+      <label className="min-w-0 space-y-1 md:col-span-2 xl:col-span-3">
         <span className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Customer or request</span>
         <span className="relative block">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

@@ -16,6 +16,7 @@ import {
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import { BreakableCode } from "@/components/ui/breakable-code";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 
 
 type Props = {
@@ -472,8 +473,8 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
                       <div className="mt-3 grid gap-3 md:grid-cols-2">
                         <label className="block">
                           <span className="text-xs font-bold text-slate-700">Button label</span>
-                          <input
-                            className={`${phxFieldClassName} mt-1`}
+                          <WrappingInput
+                            className="mt-1"
                             disabled={!canUpdate || !button.enabled}
                             onChange={(event) => updateButton(index, { label: event.target.value })}
                             placeholder="Open Phoenix"

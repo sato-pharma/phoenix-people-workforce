@@ -971,7 +971,7 @@ export function ProductAddForm({
       <p className="text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">Or add one by field</p>
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Alias (item code or name)">
-          <input className={cn(fieldInputClass, "w-56")} disabled={busy} onChange={(event) => { setAlias(event.target.value); setAiConfidence(null); }} placeholder="distributor's item code or name" value={alias} />
+          <input className={cn(fieldInputClass, "w-64")} disabled={busy} onChange={(event) => { setAlias(event.target.value); setAiConfidence(null); }} placeholder="Distributor's code or name" value={alias} />
         </Field>
         <Field label="Phoenix product">
           <div className="w-64">
@@ -1078,7 +1078,7 @@ export function CustomerBrickAddForm({
               disabled={busy}
               onChange={(value) => { setBrickId(value); setAiConfidence(null); }}
               options={bricks.map((brick) => ({ code: brick.id, name: brick.name }))}
-              placeholder="Brick code or name, e.g. B10"
+              placeholder="Brick code or name"
               value={brickId}
             />
           </div>
@@ -1159,7 +1159,7 @@ export function TerritoryAddForm({
       <p className="text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">Or add one by field</p>
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Raw territory / district text">
-          <input className={cn(fieldInputClass, "w-56")} disabled={busy} onChange={(event) => { setRaw(event.target.value); setAiConfidence(null); }} placeholder="Exact text from the sheet" value={raw} />
+          <input className={cn(fieldInputClass, "w-64")} disabled={busy} onChange={(event) => { setRaw(event.target.value); setAiConfidence(null); }} placeholder="Exact text from the sheet" value={raw} />
         </Field>
         <Field label="Brick">
           <div className="w-64">
@@ -1167,7 +1167,7 @@ export function TerritoryAddForm({
               disabled={busy}
               onChange={(value) => { setBrickId(value); setAiConfidence(null); }}
               options={bricks.map((brick) => ({ code: brick.id, name: brick.name }))}
-              placeholder="Brick code or name, e.g. B10"
+              placeholder="Brick code or name"
               value={brickId}
             />
           </div>

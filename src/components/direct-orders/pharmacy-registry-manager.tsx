@@ -21,6 +21,7 @@ import {
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { usePagedList } from "@/components/ui/use-paged-list";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 import { cn } from "@/lib/utils";
 import { adminControlDepthClassName, adminPanelHeaderClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
@@ -671,7 +672,7 @@ export function PharmacyRegistryManager({
                   </p>
                 ) : null}
                 <div className="grid gap-2 md:grid-cols-2">
-                  <input className={inputClass} value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Venue name *" />
+                  <WrappingInput className={inputClass} value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Venue name *" />
                   <input className={inputClass} value={editDoctor} onChange={(e) => setEditDoctor(e.target.value)} placeholder="Doctor name" />
                   <select
                     className={inputClass}
@@ -696,7 +697,7 @@ export function PharmacyRegistryManager({
                       </option>
                     ))}
                   </select>
-                  <input
+                  <WrappingInput
                     className={`${inputClass} md:col-span-2`}
                     value={editAddress}
                     onChange={(e) => setEditAddress(e.target.value)}
