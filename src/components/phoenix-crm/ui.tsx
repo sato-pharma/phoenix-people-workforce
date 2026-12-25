@@ -198,8 +198,8 @@ export function CrmEmpty({ action, message, title }: { action?: ReactNode; messa
   return (
     <div className="px-4 py-10 text-center sm:px-6">
       <EmptyPicture message={message} title={title} />
-      <p className="mt-4 text-base font-black text-slate-950">{title}</p>
-      {message ? <div className="mx-auto mt-2 max-w-md text-sm font-medium leading-6 text-slate-500">{message}</div> : null}
+      <p className="mt-4 text-balance text-base font-black text-slate-950">{title}</p>
+      {message ? <div className="mx-auto mt-2 max-w-md text-balance text-sm font-medium leading-6 text-slate-500">{message}</div> : null}
       {action ? <div className="mt-4 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </div>
   );

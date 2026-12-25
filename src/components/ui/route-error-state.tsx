@@ -136,8 +136,8 @@ export function RouteErrorState({
         )}
         <div className="space-y-2">
           <p className="text-phx-2xs font-black uppercase tracking-[0.22em] text-rose-600">{eyebrow}</p>
-          <h2 className="text-2xl font-black tracking-tight text-slate-950">{title}</h2>
-          <p className="text-sm leading-6 text-slate-600">{description}</p>
+          <h2 className="text-balance text-2xl font-black tracking-tight text-slate-950">{title}</h2>
+          <p className="text-balance text-sm leading-6 text-slate-600">{description}</p>
           {error?.digest && !sessionCheckUnavailable ? (
             <p className="font-mono text-xs font-semibold text-slate-400">Error digest: {error.digest}</p>
           ) : null}
