@@ -1,4 +1,4 @@
-import { getFingerprintAttendanceReport, type FingerprintReportRow } from "@/lib/attendance/fingerprint-report";
+import { getFingerprintDayStatuses, type FingerprintDayStatus } from "@/lib/attendance/fingerprint-report";
 import { normalizeAttendanceHrId, resolveActiveAttendancePolicy } from "@/lib/attendance/metrics";
 import { loadAttendancePolicyGroups } from "@/lib/attendance/policy-groups";
 import { getAttendanceRoster, isWithinEmploymentSpan, type AttendanceRosterEmployee } from "@/lib/attendance/roster";
@@ -116,7 +116,7 @@ export async function getAttendanceAnalytics(): Promise<AttendanceAnalyticsData>
   // One engine call per calendar-month slice (punch query is capped per call).
   const slices = monthSlices(windowFrom, windowTo);
   const [sliceReports, context, leaveMap, policyRows] = await Promise.all([
-    Promise.all(slices.map((slice) => getFingerprintAttendanceReport({ dateFrom: slice.from, dateTo: slice.to }))),
+    Promise.all(slices.map((slice) => getFingerprintDayStatuses({ dateFrom: slice.from, dateTo: slice.to }))),
     buildAttendanceCalendarContext({ dateFromIso: windowFrom, dateToIso: windowTo }),
     getApprovedLeaveDayMap({ dateFromIso: windowFrom, dateToIso: windowTo, employeeHrIds: roster.map((entry) => entry.hrId) }),
     loadAttendancePolicyGroups({ activeOnly: true }),
@@ -144,12 +144,12 @@ export async function getAttendanceAnalytics(): Promise<AttendanceAnalyticsData>
   }
 
   // hrId -> dateIso -> engine row.
-  const rowsByEmployee = new Map<string, Map<string, FingerprintReportRow>>();
+  const rowsByEmployee = new Map<string, Map<string, FingerprintDayStatus>>();
   for (const report of sliceReports) {
     for (const row of report.rows) {
       const hrId = normalizeAttendanceHrId(row.employeeHrId);
       if (!hrId) continue;
-      const byDate = rowsByEmployee.get(hrId) ?? new Map<string, FingerprintReportRow>();
+      const byDate = rowsByEmployee.get(hrId) ?? new Map<string, FingerprintDayStatus>();
       byDate.set(row.dateIso, row);
       rowsByEmployee.set(hrId, byDate);
     }
@@ -263,7 +263,7 @@ function buildTodaySnapshot(input: {
   leaveMap: Map<string, Set<string>>;
   resolveWorkingWeekdays: WorkingWeekdaysResolver;
   roster: RosterEmployee[];
-  rowsByEmployee: Map<string, Map<string, FingerprintReportRow>>;
+  rowsByEmployee: Map<string, Map<string, FingerprintDayStatus>>;
   todayIso: string;
 }): AttendanceAnalyticsData["today"] {
   const { context, leaveMap, resolveWorkingWeekdays, roster, rowsByEmployee, todayIso } = input;
@@ -317,7 +317,7 @@ function aggregatePerEmployee(input: {
   leaveMap: Map<string, Set<string>>;
   resolveWorkingWeekdays: WorkingWeekdaysResolver;
   roster: RosterEmployee[];
-  rowsByEmployee: Map<string, Map<string, FingerprintReportRow>>;
+  rowsByEmployee: Map<string, Map<string, FingerprintDayStatus>>;
 }) {
   const days = listIsoDatesInRange(input.dateFromIso, input.dateToIso);
   return input.roster.map((employee) => {

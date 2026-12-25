@@ -2,12 +2,16 @@ import { strict as assert } from "node:assert";
 
 import { readFileSync } from "node:fs";
 
+import { getAttendanceAnalytics } from "../src/lib/attendance/analytics.ts";
+import { getFingerprintAttendanceReport, getFingerprintDayStatuses } from "../src/lib/attendance/fingerprint-report.ts";
+import { cairoTodayIso } from "../src/lib/attendance/working-days.ts";
 import { CEO_PLATFORM_SECTIONS } from "../src/lib/ceo/command-center.ts";
 import { publishedManagerLinkageRecords } from "../src/lib/ceo/published-closing-sales.ts";
 import type { AchievementRow } from "../src/lib/sales/monthly-targets.ts";
 import { resolveDestinationCoords } from "../src/lib/outstation/destination-geocode.ts";
 import { isNonTravelDestinationLabel, nonTravelDestinationLabel } from "../src/lib/outstation/non-travel-expense.ts";
 import { emptyPlatformMetrics, getPlatformMetrics } from "../src/lib/platform/metrics.ts";
+import { withPostgrestStandIn, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
 
 /**
  * /admin READS ONLY WHAT IT SHOWS (18 Dec 2026, "Find the /admin delay").
@@ -143,9 +147,87 @@ async function testNonTravelLabelsAreNeverGeocoded() {
   });
 }
 
+/**
+ * THE ATTENDANCE TREND NEVER READS THE CRM (25 Dec 2026, "fix the slow admin home page").
+ *
+ * It counts who came and who was late, for the people with a fingerprint. The report behind it also read every
+ * visit of every medical rep in the eight weeks, 1,000 at a time, to cancel deductions this page never shows:
+ * 16 s of a 24 s page. The CRM still decides the money, so the same late day is read both ways here.
+ */
+async function testTheAttendanceTrendNeverReadsTheCrm() {
+  const day = cairoTodayIso();
+  const employee = { base_salary: 6000, department_id: 1, employment_status: "active", full_name: "Test Person", hr_id: "T-1", id: 1, job_title: "Accountant", last_working_date: null, nickname: null };
+  const visits = (seen: Seen[]) => seen.filter((entry) => /crm_/.test(entry.table ?? "") && !/manager_plan/.test(entry.table ?? "")).map((entry) => entry.table);
+  const database: StandIn = {
+    tables: {
+      attendance_device_user_map: [{ employee_hr_id: "T-1", id: 1, is_active: true }],
+      attendance_exceptions: [],
+      attendance_policy_groups: [{
+        effective_from: "2026-01-01", effective_to: null, flex_minutes: 0, grace_minutes: 0, half_day_split_minutes: 780, id: 1, is_active: true,
+        judgment_mode: "every_working_day", policy_name: "Office", required_minutes: 480, scheduled_end: "17:00", scheduled_start: "09:00",
+        target_type: "employee_hr_id", target_value: "T-1", working_weekdays: null,
+      }],
+      attendance_policy_rules: [{
+        deduction_days: 0.25, deduction_value: null, event_type: "late", from_minutes: 1, id: 1, is_active: true, policy_id: 1, recommended_action: "Quarter day", sort_order: 1, to_minutes: 600,
+      }],
+      // 12:00 to 21:00 in Cairo or 11:00 to 20:00, whichever clock the season holds: late, and the hours worked in full.
+      attendance_raw_punches: [
+        { device_user_id: "9", employee_hr_id: "T-1", id: 1, punch_time: `${day}T09:00:00Z` },
+        { device_user_id: "9", employee_hr_id: "T-1", id: 2, punch_time: `${day}T18:00:00Z` },
+      ],
+      company_holidays: [],
+      crm_visits_unified: [],
+      departments: [{ id: 1, name: "Finance" }],
+      employee_plan_headers: [],
+      employees: [employee],
+      ireports360_crm_identity_resolutions: [],
+      phoenix_crm_day_activities: [],
+      phoenix_crm_day_starts: [],
+      phoenix_crm_manager_plan_slots: [],
+      phoenix_crm_manager_plans: [],
+      phoenix_crm_manager_visits: [],
+      phoenix_crm_visits: [{
+        companions: [], id: "00000000-0000-4000-8000-000000000001", imported_from_ireports360_at: null, is_test: false, manager_hr_id: "T-1",
+        product_manager_hr_id: null, rep_hr_id: "T-2", senior_hr_id: null, visit_date: day,
+      }],
+      v2_excuse_requests: [],
+      v2_vacation_requests: [],
+    },
+  };
+  const range = { dateFrom: day, dateTo: day };
+
+  await withPostgrestStandIn(database, async (seen) => {
+    const full = await getFingerprintAttendanceReport(range);
+    assert.equal(full.rows.length, 1);
+    const [row] = full.rows;
+    assert.equal(row.status, "Late");
+    assert.equal(row.crmActivity, "Phoenix CRM: 1 visit", "the report still reads the visits");
+    assert.equal(row.deductionDays, "0", "and a day with a visit is still not charged");
+    assert.ok(visits(seen).includes("phoenix_crm_visits"));
+    const [visit] = database.tables.phoenix_crm_visits.splice(0);
+    assert.equal((await getFingerprintAttendanceReport(range)).rows[0]?.deductionDays, "0.125", "without the visit it is");
+    database.tables.phoenix_crm_visits.push(visit);
+
+    seen.length = 0;
+    const light = await getFingerprintDayStatuses(range);
+    assert.deepEqual(light, {
+      rows: [{ dateIso: row.dateIso, employeeHrId: row.employeeHrId, lateMinutes: row.lateMinutes, status: row.status }],
+      truncated: false,
+    }, "the same day, and no deduction to misread");
+    assert.deepEqual(visits(seen), []);
+
+    seen.length = 0;
+    const trend = await getAttendanceAnalytics();
+    assert.ok(seen.some((entry) => entry.table === "attendance_raw_punches"), "the trend was really built");
+    assert.deepEqual(visits(seen), [], "the page's trend reads no visit");
+    assert.equal(trend.weeklyTrend.length, 8);
+  });
+}
+
 export async function runAdminLandingSlimReadsTests() {
   await testUnaskedPlatformSectionsAreNeverRead();
   testTheCeoOverviewAsksForTheThreeSectionsItShows();
   testTheLinkageBarReadsThePublishedClosing();
   await testNonTravelLabelsAreNeverGeocoded();
+  await testTheAttendanceTrendNeverReadsTheCrm();
 }
