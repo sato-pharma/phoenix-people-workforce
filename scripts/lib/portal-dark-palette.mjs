@@ -29,7 +29,7 @@
 //      Tailwind class it shadows (one class, the dark scope in :where()), and comes after it, so a
 //      hover:bg-slate-50 on a bg-white row still beats the row's dark ground on hover.
 //
-// A surface that must stay light (the rep's honour strip, a printed paper) carries
+// A surface that must stay light (a printed paper) carries
 // `phx-light-island`: every rule here skips it, and it gets the light values back.
 //
 // Library only — the entry point is scripts/generate-portal-dark-palette.mjs. Pinned, contrast
@@ -751,8 +751,8 @@ export function buildPortalDarkCss(root) {
   if (decorative.length > 0) {
     const rgb = (hex) => { const c = parseColor(hex); return `${c.r}, ${c.g}, ${c.b}`; };
     const thin = ":is(.h-px, .h-0\\.5, .h-1, .h-\\[2px\\], .h-\\[3px\\], .w-px, .w-0\\.5, .w-1)";
-    inlineRules.push(`  ${SCOPE} ${thin}:is(${decorative.flatMap((h) => [`[style*="background-color:${h}" i]`, `[style*="background-color: ${h}" i]`, `[style*="background-color: rgb(${rgb(h)})"]`]).join(", ")})${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${BRAND_ORANGE_RULE} !important; }`);
-    inlineRules.push(`  ${SCOPE} :is(${decorative.flatMap((h) => ["0", "1", "2", "3"].flatMap((d) => [`[style*="${h}${d}" i]`, ...(d === "3" ? [] : [`[style*="rgba(${rgb(h)}, 0.${d}"]`])])).join(", ")})${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${DARK.surface2} !important; color: ${BRAND_ORANGE_RULE} !important; }`);
+    inlineRules.push(`  ${SCOPE} ${thin}:is(${decorative.flatMap((h) => [`[style*="background-color:${h}" i]`, `[style*="background-color: ${h}" i]`, `[style*="background-color: rgb(${rgb(h)})"]`]).join(", ")})${NOT_ISLAND} { background-color: ${BRAND_ORANGE_RULE} !important; }`);
+    inlineRules.push(`  ${SCOPE} :is(${decorative.flatMap((h) => ["0", "1", "2", "3"].flatMap((d) => [`[style*="${h}${d}" i]`, ...(d === "3" ? [] : [`[style*="rgba(${rgb(h)}, 0.${d}"]`])])).join(", ")})${NOT_ISLAND} { background-color: ${DARK.surface2} !important; color: ${BRAND_ORANGE_RULE} !important; }`);
     const byFeather = (hexes, kind) => {
       const groups = new Map();
       for (const hex of hexes) {
@@ -767,13 +767,13 @@ export function buildPortalDarkCss(root) {
       return c && Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) >= 90;
     });
     const chips = vivid.filter((hex) => isMeaningHue(hex) && ["green", "red"].includes(hueFamily(hex)));
-    for (const [feather, hexes] of byFeather(chips, "word")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap((h) => ["0", "1", "2"].flatMap((d) => [`[style*="${h}${d}" i]`, `[style*="rgba(${rgb(h)}, 0.${d}"]`])).join(", ")})${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${DARK.surface2} !important; color: ${feather} !important; }`);
+    for (const [feather, hexes] of byFeather(chips, "word")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap((h) => ["0", "1", "2"].flatMap((d) => [`[style*="${h}${d}" i]`, `[style*="rgba(${rgb(h)}, 0.${d}"]`])).join(", ")})${NOT_ISLAND} { background-color: ${DARK.surface2} !important; color: ${feather} !important; }`);
     const drawn = vivid.filter((hex) => hueFamily(hex) !== "amber");
-    for (const [feather, hexes] of byFeather(drawn, "shape")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(inlineGround).join(", ")}):empty${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${feather} !important; }`);
+    for (const [feather, hexes] of byFeather(drawn, "shape")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(inlineGround).join(", ")}):empty${NOT_ISLAND} { background-color: ${feather} !important; }`);
     // A filled badge (a rank number) carries white words, so it takes the deep feather.
     const strong = vivid.filter((hex) => luminance(parseColor(hex)) < 0.6 && ["green", "teal", "blue", "violet", "pink", "red"].includes(hueFamily(hex)));
     const badges = [...strong, ...vivid.filter((hex) => hueFamily(hex) === "orange" && luminance(parseColor(hex)) < 0.4)];
-    for (const [feather, hexes] of byFeather(badges, "deep")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(inlineGround).join(", ")}):not(:empty)${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${feather} !important; }`);
+    for (const [feather, hexes] of byFeather(badges, "deep")) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(inlineGround).join(", ")}):not(:empty)${NOT_ISLAND} { background-color: ${feather} !important; }`);
     // A word coloured inline (an achievement in green or red) on a ground that is not its own. The browser
     // writes "color:" first or after a semicolon, which is what keeps "background-color:" out of these.
     const words = new Map();
@@ -781,7 +781,7 @@ export function buildPortalDarkCss(root) {
       const word = featherOf(hex, "word") ?? NEUTRAL_DARK[600];
       words.set(word, [...(words.get(word) ?? []), hex]);
     }
-    for (const [word, hexes] of words) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(inlineWord).join(", ")}):not([style*="background"])${NOT_ISLAND}:not(.phx-honour-strip *) { color: ${word} !important; }`);
+    for (const [word, hexes] of words) inlineRules.push(`  ${SCOPE} :is(${hexes.flatMap(inlineWord).join(", ")}):not([style*="background"])${NOT_ISLAND} { color: ${word} !important; }`);
     // A pale tinted tag (green "Reached the line", cream "points to go") is the raised ground with its feather's word.
     const tags = new Map();
     for (const hex of onScreens) {
@@ -790,7 +790,7 @@ export function buildPortalDarkCss(root) {
       const word = (FEATHERS[{ teal: "green", pink: "red" }[family] ?? family] ?? {}).word ?? DARK.ink;
       tags.set(word, [...(tags.get(word) ?? []), hex]);
     }
-    for (const [word, hexes] of tags) inlineRules.push(`  ${SCOPE} span:is(${hexes.flatMap(inlineGround).join(", ")})${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${DARK.surface2} !important; color: ${word} !important; }`);
+    for (const [word, hexes] of tags) inlineRules.push(`  ${SCOPE} span:is(${hexes.flatMap(inlineGround).join(", ")})${NOT_ISLAND} { background-color: ${DARK.surface2} !important; color: ${word} !important; }`);
   }
 
   const header = `/* GENERATED by scripts/generate-portal-dark-palette.mjs from scripts/lib/portal-dark-palette.mjs —

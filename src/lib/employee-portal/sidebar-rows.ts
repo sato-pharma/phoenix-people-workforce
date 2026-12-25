@@ -34,6 +34,7 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/visit-report", label: "Visit report", section: "Phoenix CRM" },
   { href: "/employee-portals/double-visit-requests", label: "Double visit requests", section: "Phoenix CRM" },
   { href: "/employee-portals/my-map", label: "My map", section: "Phoenix CRM" },
+  { href: "/employee-portals/prospection", label: "Prospection", section: "Phoenix CRM" },
   { href: "/employee-portals/far-visit-week", label: "Far-visit week", section: "Phoenix CRM" },
   { href: "/employee-portals/customer-potential", label: "Customer potential", section: "Phoenix CRM" },
   { href: "/employee-portals/potential-sales", label: "Potential vs sales", section: "Phoenix CRM" },

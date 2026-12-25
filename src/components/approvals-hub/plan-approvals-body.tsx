@@ -14,6 +14,7 @@ export function PlanApprovalsBody({ data }: { data: PlanWorkspaceData }) {
   ];
   return (
     <ApprovalsWorkspace
+      approvalChart="plans"
       sections={sections}
       pendingNotice={planSourcesUnavailableNotice(data.unavailable)}
       history={data.history}

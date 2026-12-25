@@ -16,6 +16,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { X } from "lucide-react";
 
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import { SurveyPanel } from "@/components/coaching/skills-survey/skills-survey-parts";
 import {
   CheckTile,
@@ -27,6 +28,7 @@ import {
   phxFieldClassName,
 } from "@/components/ui/form-kit";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 import type { RepDevelopmentSettingsView } from "@/lib/coaching/rep-development/service";
 import {
   COACHING_OVERDUE_DAYS_MAX,
@@ -47,11 +49,12 @@ import { RailNote, formatSignedDay } from "./rep-development-parts";
 const SETTINGS_API = "/api/coaching/rep-development/settings";
 
 // ─── The views of the list page ───────────────────────────────────────────────
-// Which one is open is the address's own #board or #settings, so a tab is a link: it can be shared, the
+// Which one is open is the address's own #board, #settings or #approvals, so a tab is a link: it can be shared, the
 // browser's Back leaves it, and nothing is asked of the server to switch.
 
 const SETTINGS_HASH = "#settings";
 const BOARD_HASH = "#board";
+const APPROVALS_HASH = "#approvals";
 
 function subscribeToHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
@@ -63,8 +66,8 @@ const viewTabClassName = "relative px-4 py-2 text-phx-xs font-black uppercase tr
 /**
  * The list page with its tabs: the list; the Field coaching board for the Training Manager and the
  * managers above the District Managers (owner, 13 Dec 2026); and the Settings for the Training
- * Manager and the Super Admin. A tab's panel is read only when it is opened. Somebody given neither is
- * sent the list with no tabs (rep-development-workspace.tsx).
+ * Manager and the Super Admin. A tab's panel is read only when it is opened. Everyone who opens the list
+ * also gets the chart of how a report is signed (owner, 25 Dec 2026).
  */
 export function RepDevelopmentViews({
   children,
@@ -82,7 +85,7 @@ export function RepDevelopmentViews({
     () => window.location.hash,
     () => "",
   );
-  const view = settings && hash === SETTINGS_HASH ? "settings" : board && hash === BOARD_HASH ? "board" : "list";
+  const view = settings && hash === SETTINGS_HASH ? "settings" : board && hash === BOARD_HASH ? "board" : hash === APPROVALS_HASH ? "approvals" : "list";
   const tab = (label: string, href: string, active: boolean) => (
     <a
       aria-current={active ? "page" : undefined}
@@ -99,8 +102,17 @@ export function RepDevelopmentViews({
         {tab("Medical Representatives", "#list", view === "list")}
         {board ? tab("Field coaching", BOARD_HASH, view === "board") : null}
         {settings ? tab("Settings", SETTINGS_HASH, view === "settings") : null}
+        {tab(APPROVAL_CHART_TAB.coaching, APPROVALS_HASH, view === "approvals")}
       </nav>
-      {view === "settings" ? <RepDevelopmentSettingsPanel /> : view === "board" ? <FieldCoachingBoard /> : children}
+      {view === "settings" ? (
+        <RepDevelopmentSettingsPanel />
+      ) : view === "board" ? (
+        <FieldCoachingBoard />
+      ) : view === "approvals" ? (
+        <ApprovalRoutes chart="coaching" />
+      ) : (
+        children
+      )}
     </div>
   );
 }

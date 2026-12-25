@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowLeft, Loader2, RefreshCw, RotateCcw } from "lucide-react";
 
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { usePagedList } from "@/components/ui/use-paged-list";
 import { cn } from "@/lib/utils";
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { CaseBriefingPanel } from "@/components/disputes/case-briefing-panel";
 import { DisputeConversation } from "@/components/disputes/dispute-conversation";
@@ -273,6 +275,8 @@ export function DisputeCenterWorkspace({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<string>("all");
+  // Not one of TABS: those sort the cases by who owes the next move, and this one holds no case.
+  const [chartOpen, setChartOpen] = useState(false);
   const [selected, setSelected] = useState<{ kind: DisputeCaseKind; ref: string } | null>(
     initialKind && initialCaseRef ? { kind: initialKind, ref: initialCaseRef } : null,
   );
@@ -365,20 +369,32 @@ export function DisputeCenterWorkspace({
         {TABS.map((entry) => (
           <button
             className={`border px-3 py-1.5 text-xs font-black uppercase tracking-wide transition ${
-              tab === entry.key
+              !chartOpen && tab === entry.key
                 ? "border-slate-900 bg-slate-900 text-white"
                 : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"
             }`}
             key={entry.key}
-            onClick={() => setTab(entry.key)}
+            onClick={() => {
+              setChartOpen(false);
+              setTab(entry.key);
+            }}
             type="button"
           >
             {audience === "reviewer" ? entry.reviewer : entry.employee}
-            <span className={`ml-2 font-bold ${tab === entry.key ? "text-white/70" : "text-slate-400"}`}>
+            <span className={`ml-2 font-bold ${!chartOpen && tab === entry.key ? "text-white/70" : "text-slate-400"}`}>
               {counts.get(entry.key) ?? 0}
             </span>
           </button>
         ))}
+        <button
+          className={`border px-3 py-1.5 text-xs font-black uppercase tracking-wide transition ${
+            chartOpen ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"
+          }`}
+          onClick={() => setChartOpen(true)}
+          type="button"
+        >
+          {APPROVAL_CHART_TAB.disputes}
+        </button>
         <button className={cn(phxButtonGhostClassName, "ml-auto")} disabled={loading} onClick={() => void refreshBoth()} type="button">
           <RefreshCw aria-hidden className="h-4 w-4" />
           Reload
@@ -394,7 +410,9 @@ export function DisputeCenterWorkspace({
       ) : null}
       {error ? <p className="border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">{error}</p> : null}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      {chartOpen ? <ApprovalRoutes chart="disputes" /> : null}
+
+      <div className={cn("grid grid-cols-1 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]", chartOpen && "hidden")}>
         <div className={`scroll-mt-28 border border-slate-200 bg-white ${selected ? "hidden lg:block" : ""}`} ref={markListTop}>
           {loading ? (
             <p className="flex items-center gap-2 px-4 py-6 text-sm text-slate-500">

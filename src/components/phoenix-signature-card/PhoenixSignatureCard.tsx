@@ -67,6 +67,21 @@ function signatureNameFor(name: string) {
   return `${parts[0]} ${parts[1].charAt(0).toUpperCase()}. ${last}`;
 }
 
+/** The glow on the banner's orange line and the light that runs along it: src/styles/portal-banner-ember.css. */
+function EmberLine({ phone = false }: { phone?: boolean }) {
+  return (
+    <span aria-hidden="true" className={phone ? "phx-ember phx-ember-phone" : "phx-ember"}>
+      <span className="phx-ember-halo" />
+      <span className="phx-ember-aura">
+        <i className="phx-ember-light" />
+      </span>
+      <span className="phx-ember-heart">
+        <i className="phx-ember-light" />
+      </span>
+    </span>
+  );
+}
+
 export function PhoenixSignatureCard({
   name,
   title,
@@ -234,6 +249,7 @@ export function PhoenixSignatureCard({
           <path className="phx-sigcard-wave" d="M0 18C100 28 260 28 390 8V38H0Z" fill="#0b1f3a" />
           <path d="M0 18C100 28 260 28 390 8" fill="none" stroke="#f47b20" strokeWidth="2.2" />
         </svg>
+        <EmberLine phone />
       </section>
 
       {/* ── DESKTOP CARD (hidden below sm) ── */}
@@ -339,6 +355,7 @@ export function PhoenixSignatureCard({
         <path className="phx-sigcard-wave" d="M0 38C420 58 1030 58 1875 4V118H0Z" fill="#0b1f3a" />
         <path d="M0 38C420 58 1030 58 1875 4" fill="none" stroke="#f47b20" strokeWidth="9" />
       </svg>
+      <EmberLine />
     </section>
     </>
   );

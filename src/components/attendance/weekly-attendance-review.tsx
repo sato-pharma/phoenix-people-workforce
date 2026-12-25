@@ -11,6 +11,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { cn } from "@/lib/utils";
 
 // The owner's gate, 2026-09-15: every week lands here first, and nothing reaches an employee until it
@@ -626,6 +627,7 @@ export function WeeklyAttendanceReview({ initialWeeks, initialWeek, initialError
         ) : null}
       </header>
 
+      <ApprovalTabs chart="attendance_review" className="flex flex-col gap-4" label="Weeks">
       {weeks.length ? (
         <div className="flex flex-col gap-1">
           <label className="text-xs font-black uppercase tracking-[0.12em] text-slate-600" htmlFor="weekly-review-week">
@@ -827,6 +829,7 @@ export function WeeklyAttendanceReview({ initialWeeks, initialWeek, initialError
           ) : null}
         </section>
       ) : null}
+      </ApprovalTabs>
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Clock, Inbox, Building2, ClipboardList, Users, ListChecks, Eye, Target } from "lucide-react";
+import { Clock, Inbox, Building2, ClipboardList, Users, ListChecks, Eye, Target, Workflow } from "lucide-react";
 
 import type {
   ResponderHistoryItem,
@@ -12,6 +12,8 @@ import type {
   CompanyRequestItem,
 } from "@/lib/approvals-hub/service";
 import { adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
+import { APPROVAL_CHART_TAB, type ApprovalChartId } from "@/lib/approval-charts/tabs";
 import type { MyRequestItem } from "@/components/action-center/types";
 import { MyRequestsList } from "@/components/action-center/my-requests-list";
 import { SlaAgeChip, type ApprovalsSlaModule } from "@/components/approvals-hub/sla-badge";
@@ -44,6 +46,8 @@ export type WorkspaceSection = {
 };
 
 type Props = {
+  /** Which approvals the last tab draws as a chart. */
+  approvalChart: ApprovalChartId;
   sections: WorkspaceSection[];
   // Shown above the pending lists when part of them could not be read, so empty never reads as "nothing waiting".
   pendingNotice?: string | null;
@@ -125,6 +129,7 @@ function Card({ card, readOnly, slaModule }: { card: PendingCard; readOnly?: boo
 }
 
 export function ApprovalsWorkspace({
+  approvalChart,
   sections,
   pendingNotice,
   history,
@@ -183,7 +188,8 @@ export function ApprovalsWorkspace({
     | "company-requests"
     | "secondary-company-requests"
     | "score-history"
-    | "all-decisions";
+    | "all-decisions"
+    | "chart";
   const [tab, setTab] = useState<TabKey>(initialTab);
   const showApprovalScopeTab = approvalScope != null;
   const showScoreHistoryTab = scoreHistory != null;
@@ -191,7 +197,7 @@ export function ApprovalsWorkspace({
   const showSecondaryCompanyRequestsTab = Array.isArray(secondaryCompanyRequests);
   const showCompanyWideTab = Array.isArray(companyWide);
 
-  const tabs: Array<{ key: TabKey; label: string; count: number; icon: typeof Inbox }> = [
+  const tabs: Array<{ key: TabKey; label: string; count: number | null; icon: typeof Inbox }> = [
     { key: "pending", label: "Response", count: pendingCount, icon: Inbox },
     { key: "history", label: "Response history", count: history.length, icon: Clock },
     { key: "my-requests", label: "My Requests", count: myRequests.length, icon: ClipboardList },
@@ -202,6 +208,7 @@ export function ApprovalsWorkspace({
       ? [{ key: "secondary-company-requests" as const, label: secondaryCompanyRequestsTabLabel ?? "Related Requests", count: secondaryCompanyRequests.length, icon: Eye }]
       : []),
     ...(showCompanyWideTab ? [{ key: "all-decisions" as const, label: "All Decisions", count: companyWide.length, icon: Building2 }] : []),
+    { key: "chart", label: APPROVAL_CHART_TAB[approvalChart], count: null, icon: Workflow },
   ];
 
   return (
@@ -222,13 +229,15 @@ export function ApprovalsWorkspace({
           >
             <Icon className="h-3.5 w-3.5" />
             {label}
-            <span
-              className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-phx-2xs font-black leading-none ${
-                tab === key ? "bg-orange-500 text-white" : "bg-slate-200/80 text-slate-500"
-              }`}
-            >
-              {count}
-            </span>
+            {count === null ? null : (
+              <span
+                className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-phx-2xs font-black leading-none ${
+                  tab === key ? "bg-orange-500 text-white" : "bg-slate-200/80 text-slate-500"
+                }`}
+              >
+                {count}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -349,6 +358,8 @@ export function ApprovalsWorkspace({
           exportTitle={secondaryCompanyRequestsExportTitle ?? secondaryCompanyRequestsTabLabel ?? "Related Requests"}
           exportSheetName={secondaryCompanyRequestsTabLabel ?? "Related Requests"}
         />
+      ) : tab === "chart" ? (
+        <ApprovalRoutes chart={approvalChart} />
       ) : (
         <HistoryList
           items={companyWide ?? []}
