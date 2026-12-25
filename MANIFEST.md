@@ -262,6 +262,17 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/tests/archive/test-sweep-reuse.mjs` | 6854 | `37e12dc70f3529a4` |
 | `scripts/tests/archive/test-verify.mjs` | 5585 | `e16c151eb7ce39c1` |
 | `scripts/tests/archive/window-racer.mjs` | 1897 | `30f7bb33449b0110` |
+| `scripts/validation-audit/an.mjs` | 3094 | `4c0b835321df659c` |
+| `scripts/validation-audit/check-413/c3.mjs` | 2377 | `712c1ebd168c1169` |
+| `scripts/validation-audit/check-413/fin.mjs` | 1656 | `af95a14cf387f4ac` |
+| `scripts/validation-audit/check-413/final.mjs` | 1202 | `8a75b458c788e3cc` |
+| `scripts/validation-audit/check-413/sheet.mjs` | 2463 | `8727f32f782766da` |
+| `scripts/validation-audit/check-413/z1.mjs` | 1463 | `82aa321a7ca78a79` |
+| `scripts/validation-audit/chk.mjs` | 3048 | `9949d41d0e71586f` |
+| `scripts/validation-audit/crop.mjs` | 1311 | `2468b174bdbc4a14` |
+| `scripts/validation-audit/pairs-22/sheet2.mjs` | 2563 | `dafa2c78f81fe92f` |
+| `scripts/validation-audit/sheet.mjs` | 2514 | `5c5670dea4bc41c2` |
+| `scripts/validation-audit/zoom.mjs` | 1204 | `9616137cb920fb97` |
 | `scripts/worktree-snapshot-watch.ps1` | 18336 | `32c3cfdb5c0c74e2` |
 | `scripts/worktree-uncommitted-snapshot.mjs` | 17958 | `a968c224f2a433c0` |
 | `scripts/xlsx-audit-sacl.ps1` | 9304 | `e5bcf6d5b6b3f76c` |
