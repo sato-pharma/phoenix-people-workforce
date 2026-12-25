@@ -702,8 +702,8 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   // manager opening his own plans, and nothing on this form writes for him.
   const plansPage = source("app/employee-portals/plans/page.tsx");
   assert.equal(/redirect\(`\$\{PHOENIX_CRM_PORTAL_PATH\}/.test(plansPage), false, "the old address no longer bounces a switched manager away");
-  assert.match(plansPage, /if \(workspace\.plansInPhoenixCrm && !reviewsSomeoneElse\) \{[\s\S]*<PlansHistory/, "a switched manager opening the page gets the history view");
-  assert.match(plansPage, /reviewsSomeoneElse = openedPlan !== null && !ownPlans\.some/, "a link to someone else's plan still opens the review workspace");
+  assert.match(plansPage, /if \(ownPlans && \(!selectedPlanId \|\| ownPlans\.some\([\s\S]*?return <OwnPlanHistory/, "a switched manager opening the page gets the history view");
+  assert.match(plansPage, /reviewsSomeoneElse = workspace\.plans\.some\([\s\S]*?!hrIdsMatch\(plan\.employeeHrId, access\.hrId\)/, "a link to someone else's plan still opens the review workspace");
   const history = source("src/components/employee-portal/plans-history.tsx");
   for (const writer of ["<Button", "<input", "<textarea", "<select", "runAction", "createEmployeePlan", "submitPlan", "fetch("]) {
     assert.equal(history.includes(writer), false, `the history view holds no ${writer} — it cannot write`);
