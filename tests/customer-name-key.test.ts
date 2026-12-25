@@ -132,6 +132,7 @@ const NOT_A_CUSTOMER_NAME: Readonly<Record<string, string>> = {
   "src/lib/outstation/train-fare-cap.ts": "a railway station name read off a train ticket",
   "src/lib/phoenix-crm/dictation-correct.ts": "dictated words",
   "src/lib/phoenix-crm/list-sheet-hours.ts": "a weekday in an opening-hours cell",
+  "src/lib/phoenix-crm/sign-timetable.ts": "the days and hours on a clinic's sign (whose sign it is comes from signboard-rules.ts)",
   "src/lib/phoenix-crm/speciality-list.ts": "a customer's speciality",
   "src/lib/recruitment/inbound/whatsapp-buyer.ts": "a customer's WhatsApp message",
   "src/lib/recruitment/inbound/whatsapp-form-waiting.ts": "an applicant's \"ok\" or \"thank you\"",

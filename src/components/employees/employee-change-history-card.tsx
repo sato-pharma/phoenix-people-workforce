@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import type { ChangeHistoryEntry, ChangeHistoryField, ChangeHistoryPayload } from "@/lib/employees/change-history";
+import { markChangedWords, type DiffPart } from "@/lib/text/word-diff";
 
 /**
- * One employee's change history, on their details panel: what changed, from what to what, who did
- * it, how it reached the database, and when (Cairo time).
+ * One employee's change history, on their details panel: what changed, before beside after with the
+ * changed words marked, who did it, how it reached the database, and when (Cairo time).
  *
  * IT RENDERS NOTHING WITHOUT THE RIGHT TO SEE THIS PERSON, the same way the CV and hiring-document
  * cards do: the route answers 401/403 and this card draws no heading, so a refused reader learns
@@ -26,6 +27,9 @@ const FIRST_PAGE = 10;
 /** A new record lists every field it was born with; past this many they fold away. */
 const FIELDS_SHOWN_OPEN = 6;
 
+/** Label, before, after. On a phone the label takes its own line and the two values stay side by side. */
+const PAIR_GRID = "grid grid-cols-2 gap-x-3 gap-y-0.5 sm:grid-cols-[140px_1fr_1fr]";
+
 function ValueText({ value }: { value: string | null }) {
   if (value === null) return <span className="italic text-phx-ink-faint">empty</span>;
   return (
@@ -35,27 +39,50 @@ function ValueText({ value }: { value: string | null }) {
   );
 }
 
-function FieldLine({ field, created }: { field: ChangeHistoryField; created: boolean }) {
+/**
+ * One side of a change, with the words that are not on the other side marked. The mark is a `<del>` or an `<ins>`
+ * with a line through or under it, so it is not told by colour alone.
+ */
+function MarkedText({ parts, side }: { parts: readonly DiffPart[]; side: "after" | "before" }) {
+  const Mark = side === "before" ? "del" : "ins";
+  const look =
+    side === "before"
+      ? "bg-[#FEE2E2] text-[#991B1B] line-through decoration-[#991B1B]/60"
+      : "bg-[#DCFCE7] text-[#166534] underline decoration-[#166534]/60 underline-offset-2";
   return (
-    <div className="grid grid-cols-1 gap-x-3 gap-y-0.5 py-1 sm:grid-cols-[140px_1fr]">
-      <dt className="text-xs font-medium text-phx-ink-faint">{field.label}</dt>
-      <dd className="min-w-0 text-sm text-phx-ink">
-        {!field.kept ? (
-          <span className="text-phx-ink-soft">Changed, value not kept</span>
-        ) : created ? (
-          <ValueText value={field.after} />
-        ) : (
-          <>
-            <ValueText value={field.before} />
-            <span aria-hidden="true" className="px-1.5 text-phx-ink-faint">
-              →
-            </span>
-            <span className="sr-only"> changed to </span>
-            <span className="font-semibold">
-              <ValueText value={field.after} />
-            </span>
-          </>
-        )}
+    <span className="break-words" dir="auto">
+      {parts.map((part, index) => (
+        <Fragment key={index}>
+          {index > 0 ? " " : null}
+          {part.changed ? <Mark className={look}>{part.text}</Mark> : part.text}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+function FieldLine({ field, created }: { field: ChangeHistoryField; created: boolean }) {
+  if (created || !field.kept) {
+    return (
+      <div className="grid grid-cols-1 gap-x-3 gap-y-0.5 py-1 sm:grid-cols-[140px_1fr]">
+        <dt className="text-xs font-medium text-phx-ink-faint">{field.label}</dt>
+        <dd className="min-w-0 text-sm text-phx-ink">
+          {field.kept ? <ValueText value={field.after} /> : <span className="text-phx-ink-soft">Changed, value not kept</span>}
+        </dd>
+      </div>
+    );
+  }
+  const marked = field.before !== null && field.after !== null ? markChangedWords(field.before, field.after) : null;
+  return (
+    <div className={`${PAIR_GRID} py-1`}>
+      <dt className="col-span-2 text-xs font-medium text-phx-ink-faint sm:col-span-1">{field.label}</dt>
+      <dd className="min-w-0 text-sm text-phx-ink-2">
+        <span className="sr-only">Before: </span>
+        {marked ? <MarkedText parts={marked.before} side="before" /> : <ValueText value={field.before} />}
+      </dd>
+      <dd className="min-w-0 text-sm font-semibold text-phx-ink">
+        <span className="sr-only">After: </span>
+        {marked ? <MarkedText parts={marked.after} side="after" /> : <ValueText value={field.after} />}
       </dd>
     </div>
   );
@@ -65,6 +92,7 @@ function EntryItem({ entry }: { entry: ChangeHistoryEntry }) {
   const created = entry.kind === "created";
   const open = entry.fields.slice(0, created ? FIELDS_SHOWN_OPEN : entry.fields.length);
   const folded = entry.fields.slice(open.length);
+  const hasPairs = !created && entry.fields.some((field) => field.kept);
   return (
     <li className="border-b border-phx-line/60 py-3 first:pt-0 last:border-0 last:pb-0">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -87,7 +115,14 @@ function EntryItem({ entry }: { entry: ChangeHistoryEntry }) {
         {" · "}
         {entry.how}
       </p>
-      <dl className="mt-2">
+      {hasPairs ? (
+        <div aria-hidden="true" className={`${PAIR_GRID} mt-2 border-b border-phx-line/60 pb-1 text-phx-2xs font-bold uppercase tracking-wider text-phx-ink-soft`}>
+          <span className="hidden sm:block" />
+          <span>Before</span>
+          <span>After</span>
+        </div>
+      ) : null}
+      <dl className={hasPairs ? "mt-1" : "mt-2"}>
         {open.map((field) => (
           <FieldLine created={created} field={field} key={field.field} />
         ))}

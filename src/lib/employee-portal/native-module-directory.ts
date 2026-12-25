@@ -87,6 +87,7 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/double-visit-requests": { icon: "people-outline", section: "Phoenix CRM" },
   // My map rides the same band, with its own flag (owner, 2026-10-27).
   "/employee-portals/my-map": { icon: "map-outline", section: "Phoenix CRM" },
+  "/employee-portals/prospection": { icon: "search-outline", section: "Phoenix CRM" },
   "/employee-portals/far-visit-week": { icon: "calendar-outline", section: "Phoenix CRM" },
   // Customer potential rides the same band, with its own flag (owner, 13 Dec 2026).
   "/employee-portals/customer-potential": { icon: "medkit-outline", section: "Phoenix CRM" },

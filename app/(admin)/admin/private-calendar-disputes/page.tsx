@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { FileSearch } from "lucide-react";
 
 import { AdminInsightChip, AdminPageHero } from "@/components/admin/admin-design-system";
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { PrivateCalendarDisputesWorkspace } from "@/components/admin/private-calendar-disputes-workspace";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { attachDisputeContext } from "@/lib/private-calendar/dispute-context";
@@ -43,7 +44,9 @@ export default async function AdminPrivateCalendarDisputesPage() {
         icon={<FileSearch className="h-3.5 w-3.5" />}
         title="Calendar Disputes"
       />
-      <PrivateCalendarDisputesWorkspace initialDisputes={disputes} initialError={null} viewerHrId={access.hrId} />
+      <ApprovalTabs chart="disputes" label="Requests">
+        <PrivateCalendarDisputesWorkspace initialDisputes={disputes} initialError={null} viewerHrId={access.hrId} />
+      </ApprovalTabs>
     </div>
   );
 }

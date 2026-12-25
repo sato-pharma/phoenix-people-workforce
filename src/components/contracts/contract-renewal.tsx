@@ -26,6 +26,7 @@ import {
   PortalRecordFields,
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -281,6 +282,7 @@ export function ContractRenewal({ initialData, initialError }: Props) {
         title="Contract Renewal"
       />
 
+      <ApprovalTabs chart="contracts" className="space-y-4" label="Renewals">
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <AdminStatCard
           size="compact"
@@ -568,6 +570,7 @@ export function ContractRenewal({ initialData, initialError }: Props) {
           )}
         />
       </Card>
+      </ApprovalTabs>
     </ContractsPageShell>
   );
 }

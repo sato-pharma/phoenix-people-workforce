@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { CalendarCheck, Check, Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
 
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import {
   AdminCallout,
   AdminInsightChip,
@@ -41,7 +42,6 @@ type ExceptionForm = {
   exceptionDate: string;
   notes: string;
   reason: string;
-  status: AttendanceExceptionStatus;
 };
 
 function blankForm(): ExceptionForm {
@@ -50,7 +50,6 @@ function blankForm(): ExceptionForm {
     exceptionDate: new Date().toISOString().slice(0, 10),
     notes: "",
     reason: "",
-    status: "approved",
   };
 }
 
@@ -111,14 +110,14 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
             exceptionDate: form.exceptionDate,
             notes: form.notes || null,
             reason: form.reason,
-            status: form.status,
           }),
         });
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
           throw new Error(data.message ?? "Failed to save exception.");
         }
-        const saved: AttendanceException = await res.json();
+        const answer: AttendanceException = await res.json();
+        const saved = { ...answer, employeeName: answer.employeeName ?? employees.find((e) => e.hrId === form.employeeHrId)?.fullName ?? null };
         setExceptions((prev) => {
           const idx = prev.findIndex((e) => e.employeeHrId === saved.employeeHrId && e.exceptionDate === saved.exceptionDate);
           if (idx >= 0) {
@@ -130,6 +129,8 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
         });
         setShowForm(false);
         setForm(blankForm());
+        // Where the new one waits for its Approve button, whichever list was open.
+        setStatusFilter("pending");
       } catch (err) {
         setFormError(saveFailureMessage(err, "Failed to save."));
       }
@@ -153,7 +154,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
           throw new Error(data.message ?? "Review failed.");
         }
         const updated: AttendanceException = await res.json();
-        setExceptions((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+        setExceptions((prev) => prev.map((e) => (e.id === updated.id ? { ...updated, employeeName: updated.employeeName ?? e.employeeName } : e)));
         setError(null);
       } catch (err) {
         setError(saveFailureMessage(err, "Review failed."));
@@ -173,10 +174,11 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
       <AdminPageHero
         title="Attendance Exceptions"
         eyebrow="Attendance"
-        description="Approve employee-disputed records or proactively mark approved absences so they are excluded from deduction calculations."
+        description="Decide the days employees dispute, or add one and approve it. An approved day is left out of deductions."
         icon={<ShieldCheck className="h-3.5 w-3.5" />}
       />
 
+      <ApprovalTabs chart="attendance_exceptions" className="space-y-6" label="Exceptions">
       <div className="flex flex-wrap items-center gap-3">
         <AdminInsightChip tone="orange">{pendingCount} pending</AdminInsightChip>
         <AdminInsightChip>{exceptions.length} total</AdminInsightChip>
@@ -228,13 +230,13 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
               <label className="text-xs font-medium text-muted-foreground">Reason</label>
               <input
                 type="text"
-                placeholder="e.g. Official field visit, approved by manager"
+                placeholder="e.g. Official field visit"
                 className={phxFieldClassName}
                 value={form.reason}
                 onChange={(e) => handleFormChange("reason", e.target.value)}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1 sm:col-span-2">
               <label className="text-xs font-medium text-muted-foreground">Notes (optional)</label>
               <input
                 type="text"
@@ -243,18 +245,11 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
                 onChange={(e) => handleFormChange("notes", e.target.value)}
               />
             </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Status</label>
-              <SearchableSelect
-                className="w-full px-3 py-2"
-                value={form.status}
-                onChange={(e) => handleFormChange("status", e.target.value)}
-              >
-                <option value="approved">Approved (suppress deduction immediately)</option>
-                <option value="pending">Pending (requires HR review)</option>
-              </SearchableSelect>
-            </div>
           </div>
+          {/* The server saves every new exception as pending, so the form never offers another status. */}
+          <p className="text-xs text-muted-foreground">
+            It is saved as Pending, and the deduction stays until you press Approve in the list below.
+          </p>
           {formError && <p className="text-xs text-red-600">{formError}</p>}
           <div className="flex gap-2">
             <Button size="sm" onClick={submitForm} disabled={isPending}>Save</Button>
@@ -374,6 +369,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
           </table>
         </AdminTableShell>
       )}
+      </ApprovalTabs>
     </div>
   );
 }

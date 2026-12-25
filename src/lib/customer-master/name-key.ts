@@ -164,4 +164,10 @@ export const CUSTOMER_NAME_FOLDS_THAT_DIFFER: readonly CustomerNameFoldThatDiffe
     usedBy: "Phoenix CRM's Same customer, other line list: an AM account on one line against a validated one on another",
     why: "Returns the name's WORDS, compared one by one with a typing-slip distance, never one key: the alef forms, ى and ة folded, the owner's spelling rulings (ذ and ز to د, خ to ح, the hamza seats), ال dropped, and the words every hospital carries and the descriptors (general, central…) left out. Switching it would change which pairs the Super Admin is shown.",
   },
+  {
+    name: "foldPlaceName",
+    file: "src/lib/prospection/open-places.ts",
+    usedBy: "Prospection: a place of the free open map, sorted by its name and compared with the hospitals on our reps' lists",
+    why: "NFKC, also folds ٱ and ة→ه and keeps every Unicode letter, because the open map spells one word both ways. Switching it would change which places are left out as already ours.",
+  },
 ];

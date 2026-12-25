@@ -35,7 +35,11 @@ import type {
   GooglePolylineHandle,
   MapCameraView,
   MapHexagonShape,
+  MapAreaLayerHandle,
+  MapAreaShape,
   MapHexLayerHandle,
+  MapPointLayerHandle,
+  MapPointShape,
 } from "@/lib/google-maps/browser";
 import { iconPathBox } from "@/lib/maps/icon-path";
 
@@ -111,6 +115,39 @@ const MAP_EDGE_CLASS = "maplibregl-map";
  * repainted the pins (blue to brown, orange to cream) while the legend beside them kept its colours (25 Dec 2026).
  */
 const MAP_LIGHT_CLASS = "phx-light-island";
+
+/** The border of a marked area: near-black, so it is no pin's colour. */
+const AREA_INK = "#0f172a";
+
+/**
+ * Where an area's name may stand: its middle, then up to four lines above or below it and a letter or two aside, the
+ * nearest first (in letters, right and down). It stays centred over its area: a name hung on one side ran off the edge
+ * of a phone's map.
+ */
+const NAME_SIDES = [
+  ...["center", [0, 0]],
+  ...[1, 1.75, 2.5, 3.25, 4].flatMap((off) => [0, -2, 2].flatMap((aside) => ["bottom", [aside, -off], "top", [aside, off]])),
+];
+
+/** Where an area's name is written: the middle of its largest piece. */
+function middleOf(polygons: MapAreaShape["polygons"]): [number, number] {
+  let best = { size: -1, x: 0, y: 0 };
+  for (const [border] of polygons) {
+    let twice = 0;
+    let x = 0;
+    let y = 0;
+    for (let at = 0; at < border.length - 1; at += 1) {
+      const [x1, y1] = border[at];
+      const [x2, y2] = border[at + 1];
+      const cross = x1 * y2 - x2 * y1;
+      twice += cross;
+      x += (x1 + x2) * cross;
+      y += (y1 + y2) * cross;
+    }
+    if (Math.abs(twice) > best.size && twice !== 0) best = { size: Math.abs(twice), x: x / (3 * twice), y: y / (3 * twice) };
+  }
+  return [best.x, best.y];
+}
 
 let modulePromise: Promise<MapLibreModule> | null = null;
 
@@ -221,6 +258,43 @@ function labelParts(label: LabelOptions | undefined): { text: string; color?: st
   if (label === undefined || label === null) return null;
   if (typeof label === "string") return label ? { text: label } : null;
   return label.text ? { text: label.text, color: label.color, fontSize: label.fontSize, fontWeight: label.fontWeight } : null;
+}
+
+/** A pin's picture is drawn once at this many dots a pixel, so it stays sharp on a phone. */
+const PIN_PIXEL_RATIO = 2;
+/** Past this many pictures the ones no pin wears any more are let go of. */
+const MOST_PIN_PICTURES = 400;
+
+/** The name of a pin's picture: everything that changes how it looks, and nothing else. */
+function pinPictureKey(point: MapPointShape): string {
+  return ["phoenix-pin", point.side, point.fill, point.stroke, point.strokeWeight, point.label?.text ?? "", point.label?.color ?? ""].join("|");
+}
+
+/** One square pin as a picture: the same square, outline and centred words `OpenMarker` draws as a page element. */
+function drawPinPicture(point: MapPointShape, fontFamily: string): ImageData | null {
+  const size = Math.ceil(point.side + point.strokeWeight) + 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = size * PIN_PIXEL_RATIO;
+  canvas.height = size * PIN_PIXEL_RATIO;
+  const paint = canvas.getContext("2d");
+  if (!paint) return null;
+  paint.scale(PIN_PIXEL_RATIO, PIN_PIXEL_RATIO);
+  const from = (size - point.side) / 2;
+  paint.fillStyle = point.fill;
+  paint.fillRect(from, from, point.side, point.side);
+  if (point.strokeWeight > 0) {
+    paint.strokeStyle = point.stroke;
+    paint.lineWidth = point.strokeWeight;
+    paint.strokeRect(from, from, point.side, point.side);
+  }
+  if (point.label) {
+    paint.fillStyle = point.label.color;
+    paint.font = `900 11px ${fontFamily || "sans-serif"}`;
+    paint.textAlign = "center";
+    paint.textBaseline = "middle";
+    paint.fillText(point.label.text, size / 2, size / 2 + 0.5);
+  }
+  return paint.getImageData(0, 0, canvas.width, canvas.height);
 }
 
 // ── The engine itself ───────────────────────────────────────────────────────────────────────────────
@@ -795,13 +869,274 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
     }
   }
 
+  let areaSequence = 0;
+
+  /**
+   * THE AREAS A SCREEN MARKS (25 Dec 2026): a border and a light tint, all from one source. The tint lies under the
+   * map's own words, and the borders and names under the pins, so no pin is ever hidden. A name steps aside for the pins
+   * and for the other names, and with no free side it waits for a closer look: a word is never half covered.
+   */
+  class OpenAreaLayer implements MapAreaLayerHandle {
+    private readonly id: string;
+    private areas: ReadonlyArray<MapAreaShape> = [];
+    private attached: OpenMap | null = null;
+    private drawn = false;
+
+    constructor(options: { map?: GoogleMapHandle | null } = {}) {
+      areaSequence += 1;
+      this.id = `phoenix-areas-${areaSequence}`;
+      if (options.map instanceof OpenMap) this.setMap(options.map);
+    }
+
+    private collection() {
+      return {
+        features: this.areas.flatMap((area) => {
+          if (area.polygons.length === 0) return [];
+          const shape = {
+            geometry: { coordinates: area.polygons, type: "MultiPolygon" as const },
+            properties: { edge: area.edge },
+            type: "Feature" as const,
+          };
+          if (!area.name) return [shape];
+          return [shape, { geometry: { coordinates: middleOf(area.polygons), type: "Point" as const }, properties: { name: area.name }, type: "Feature" as const }];
+        }),
+        type: "FeatureCollection" as const,
+      };
+    }
+
+    private layers(): Array<{ id: string } & Record<string, unknown>> {
+      const line = (edge: MapAreaShape["edge"], paint: Record<string, unknown>) => ({
+        filter: ["==", ["get", "edge"], edge],
+        id: `${this.id}-${edge}`,
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": AREA_INK, ...paint },
+        source: this.id,
+        type: "line",
+      });
+      return [
+        { filter: ["==", ["get", "edge"], "outer"], id: `${this.id}-tint`, paint: { "fill-color": AREA_INK, "fill-opacity": 0.06 }, source: this.id, type: "fill" },
+        line("inner", { "line-opacity": 0.75, "line-width": 1.5 }),
+        line("outer", { "line-width": 3 }),
+        {
+          filter: ["has", "name"],
+          id: `${this.id}-names`,
+          layout: {
+            "text-field": ["get", "name"],
+            "text-font": ["Noto Sans Bold"],
+            "text-max-width": 9,
+            "text-size": 13,
+            "text-variable-anchor-offset": NAME_SIDES,
+          },
+          paint: { "text-color": AREA_INK, "text-halo-color": "#ffffff", "text-halo-width": 2 },
+          source: this.id,
+          type: "symbol",
+        },
+      ];
+    }
+
+    setData(areas: ReadonlyArray<MapAreaShape>): void {
+      this.areas = areas;
+      const map = this.attached;
+      if (!map || map.removed || !this.drawn) return;
+      (map.native.getSource(this.id) as GeoJSONSource | undefined)?.setData(this.collection() as unknown as GeoJsonData);
+    }
+
+    setMap(map: GoogleMapHandle | null): void {
+      const next = map instanceof OpenMap && !map.removed ? map : null;
+      if (next === this.attached) return;
+      this.detach();
+      if (!next) return;
+      this.attached = next;
+      next.whenStyled(() => {
+        if (this.attached !== next || this.drawn || next.removed) return;
+        const native = next.native;
+        const styled = native.getStyle().layers ?? [];
+        const words = styled.find((layer) => layer.type === "symbol")?.id;
+        const pins = styled.find((layer) => layer.id.startsWith("phoenix-points-"))?.id;
+        native.addSource(this.id, { data: this.collection() as unknown as GeoJsonData, type: "geojson" });
+        for (const layer of this.layers()) {
+          native.addLayer(layer as unknown as LayerSpecification, layer.type === "fill" ? words : pins);
+        }
+        // Pins take no notice of words by themselves; here they hold their ground, so a name moves off them.
+        if (pins) native.setLayoutProperty(pins, "icon-ignore-placement", false);
+        this.drawn = true;
+      });
+    }
+
+    private detach(): void {
+      const map = this.attached;
+      this.attached = null;
+      const wasDrawn = this.drawn;
+      this.drawn = false;
+      if (!map || !wasDrawn || map.removed) return;
+      const native = map.native;
+      for (const { id } of this.layers()) if (native.getLayer(id)) native.removeLayer(id);
+      if (native.getSource(this.id)) native.removeSource(this.id);
+    }
+  }
+
+  let pointSequence = 0;
+
+  /**
+   * THOUSANDS OF PINS AS ONE LAYER (25 Dec 2026). A pin used to be a page element of its own, and every one of them
+   * was moved by the browser on every frame of a pan: over a busy part of Cairo that is up to a thousand. Here the
+   * graphics chip draws them all from one source, and each look (colour, size, count) is one small picture.
+   */
+  class OpenPointLayer implements MapPointLayerHandle {
+    private readonly id: string;
+    private readonly onPress: (id: string) => void;
+    private points: ReadonlyArray<MapPointShape> = [];
+    private attached: OpenMap | null = null;
+    private drawn = false;
+    private readonly pictures = new Set<string>();
+
+    private readonly onDown = () => {
+      // The press belongs to the pin, never to the map behind it.
+      lastPinPress = Date.now();
+    };
+
+    private readonly onClick = (event: MapLayerMouseEvent) => {
+      const point = this.pointOf(event);
+      if (!point) return;
+      lastPinPress = Date.now();
+      this.onPress(point.id);
+    };
+
+    private readonly onMove = (event: MapLayerMouseEvent) => {
+      const point = this.pointOf(event);
+      if (!this.attached || this.attached.removed) return;
+      const canvas = this.attached.native.getCanvas();
+      canvas.style.cursor = point ? "pointer" : "";
+      canvas.title = point?.title ?? "";
+    };
+
+    private readonly onLeave = () => {
+      if (!this.attached || this.attached.removed) return;
+      const canvas = this.attached.native.getCanvas();
+      canvas.style.cursor = "";
+      canvas.title = "";
+    };
+
+    constructor(options: { map?: GoogleMapHandle | null; onPress: (id: string) => void }) {
+      pointSequence += 1;
+      this.id = `phoenix-points-${pointSequence}`;
+      this.onPress = options.onPress;
+      if (options.map instanceof OpenMap) this.setMap(options.map);
+    }
+
+    /** The pin on top under the pointer: the layer answers its features topmost first. */
+    private pointOf(event: MapLayerMouseEvent): MapPointShape | null {
+      const index = Number(event.features?.[0]?.properties?.index);
+      return Number.isInteger(index) ? (this.points[index] ?? null) : null;
+    }
+
+    private collection() {
+      return {
+        features: this.points.map((point, index) => ({
+          geometry: { coordinates: [point.lng, point.lat], type: "Point" as const },
+          properties: { index, order: point.zIndex, picture: pinPictureKey(point) },
+          type: "Feature" as const,
+        })),
+        type: "FeatureCollection" as const,
+      };
+    }
+
+    /** Draws the pictures these pins need and lets go of old ones once there are many. */
+    private preparePictures(native: NativeMap): void {
+      const wanted = new Set<string>();
+      const fontFamily = getComputedStyle(native.getContainer()).fontFamily;
+      for (const point of this.points) {
+        const key = pinPictureKey(point);
+        if (wanted.has(key)) continue;
+        wanted.add(key);
+        if (this.pictures.has(key)) continue;
+        const picture = drawPinPicture(point, fontFamily);
+        if (!picture) continue;
+        if (!native.hasImage(key)) native.addImage(key, picture, { pixelRatio: PIN_PIXEL_RATIO });
+        this.pictures.add(key);
+      }
+      if (this.pictures.size <= MOST_PIN_PICTURES) return;
+      for (const key of this.pictures) {
+        if (wanted.has(key)) continue;
+        if (native.hasImage(key)) native.removeImage(key);
+        this.pictures.delete(key);
+      }
+    }
+
+    setData(points: ReadonlyArray<MapPointShape>): void {
+      this.points = points;
+      const map = this.attached;
+      if (!map || map.removed || !this.drawn) return;
+      this.preparePictures(map.native);
+      (map.native.getSource(this.id) as GeoJSONSource | undefined)?.setData(this.collection() as unknown as GeoJsonData);
+    }
+
+    setMap(map: GoogleMapHandle | null): void {
+      const next = map instanceof OpenMap && !map.removed ? map : null;
+      if (next === this.attached) return;
+      this.detach();
+      if (!next) return;
+      this.attached = next;
+      next.whenStyled(() => {
+        if (this.attached !== next || this.drawn || next.removed) return;
+        const native = next.native;
+        this.preparePictures(native);
+        // A pin is a place, not a road: it is never simplified away, whatever the zoom.
+        native.addSource(this.id, { data: this.collection() as unknown as GeoJsonData, tolerance: 0, type: "geojson" });
+        const layer = {
+          id: this.id,
+          layout: {
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true,
+            "icon-image": ["get", "picture"],
+            "symbol-sort-key": ["get", "order"],
+          },
+          source: this.id,
+          type: "symbol",
+        };
+        native.addLayer(layer as unknown as LayerSpecification);
+        native.on("mousedown", this.id, this.onDown);
+        native.on("touchstart", this.id, this.onDown);
+        native.on("click", this.id, this.onClick);
+        native.on("mousemove", this.id, this.onMove);
+        native.on("mouseleave", this.id, this.onLeave);
+        this.drawn = true;
+      });
+    }
+
+    private detach(): void {
+      const map = this.attached;
+      this.attached = null;
+      if (!map || !this.drawn) {
+        this.drawn = false;
+        return;
+      }
+      this.drawn = false;
+      if (map.removed) return;
+      const native = map.native;
+      native.off("mousedown", this.id, this.onDown);
+      native.off("touchstart", this.id, this.onDown);
+      native.off("click", this.id, this.onClick);
+      native.off("mousemove", this.id, this.onMove);
+      native.off("mouseleave", this.id, this.onLeave);
+      native.getCanvas().style.cursor = "";
+      native.getCanvas().title = "";
+      if (native.getLayer(this.id)) native.removeLayer(this.id);
+      if (native.getSource(this.id)) native.removeSource(this.id);
+      for (const key of this.pictures) if (native.hasImage(key)) native.removeImage(key);
+      this.pictures.clear();
+    }
+  }
+
   return {
+    AreaLayer: OpenAreaLayer,
     HexLayer: OpenHexLayer,
     InfoWindow: OpenInfoWindow,
     LatLng: OpenLatLng,
     LatLngBounds: OpenBounds,
     Map: OpenMap,
     Marker: OpenMarker,
+    PointLayer: OpenPointLayer,
     Polyline: OpenPolyline,
     SymbolPath: { CIRCLE },
   };

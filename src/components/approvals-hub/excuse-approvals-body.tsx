@@ -7,6 +7,7 @@ export function ExcuseApprovalsBody({ data }: { data: ExcuseWorkspaceData }) {
   ];
   return (
     <ApprovalsWorkspace
+      approvalChart="excuses"
       sections={sections}
       history={data.history}
       pendingCount={data.pendingCount}

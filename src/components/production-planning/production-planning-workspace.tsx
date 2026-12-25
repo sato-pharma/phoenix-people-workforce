@@ -99,6 +99,7 @@ import {
 import { shownUnitWeights } from "@/lib/production-planning/display-weights";
 import { planProgress } from "@/lib/production-planning/execution";
 import { dataGapsFor, type DataGap } from "@/lib/production-planning/gaps";
+import { currencyName } from "@/lib/i18n/names";
 import { createRequestSequence, planForSelection } from "@/lib/production-planning/request-sequence";
 import { basisFitsProduct, COMPOSITION_BASES, isBoughtBySato, MATERIAL_SUPPLIERS, SETTLED_SUPPLIERS } from "@/lib/production-planning/rules";
 import {
@@ -2956,6 +2957,7 @@ export function CostTab({
 
   const S = useProductionPlanningStrings();
   const t = S.t;
+  const { lang } = useContext(ProductionPlanningLanguageContext);
   const { data, factoryHidden } = satoBoughtView(workspace);
   const [materialId, setMaterialId] = useState("");
   const [currency, setCurrency] = useState<"USD" | "EGP">("EGP");
@@ -3035,8 +3037,8 @@ export function CostTab({
                 onChange={(event) => setCurrency(event.target.value as "USD" | "EGP")}
                 value={currency}
               >
-                <option value="EGP">{t.currencyEgp}</option>
-                <option value="USD">{t.currencyUsd}</option>
+                <option value="EGP">{currencyName("EGP", lang)}</option>
+                <option value="USD">{currencyName("USD", lang)}</option>
               </select>
             </Field>
             <Field label={t.priceLabel}>

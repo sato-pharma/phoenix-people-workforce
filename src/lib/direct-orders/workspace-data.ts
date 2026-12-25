@@ -80,7 +80,8 @@ export type DirectOrderWorkspaceTabKey =
   | "orders"
   | "pharmacy-control"
   | "reports"
-  | "controls";
+  | "controls"
+  | "approvals";
 
 /** Which slice of the viewer's permitted orders the Orders view is showing. */
 export type DirectOrderOrdersFilterKey = "mine" | "team" | "all";
@@ -92,6 +93,7 @@ const WORKSPACE_TAB_KEYS: readonly DirectOrderWorkspaceTabKey[] = [
   "pharmacy-control",
   "reports",
   "controls",
+  "approvals",
 ];
 
 /**
@@ -194,6 +196,9 @@ export function resolveDirectOrderWorkspaceTabs(access: AccessContext): DirectOr
   // commercial configuration, not pharmacy work, and mixing them was part of what made a single
   // "Admin Tools" bucket unreadable.
   if (scope === "all") tabs.push("controls");
+
+  // How an order is approved, drawn as a chart (owner, 25 Dec 2026). It reads no order, so everyone gets it.
+  tabs.push("approvals");
 
   return tabs;
 }
