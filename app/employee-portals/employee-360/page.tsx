@@ -20,7 +20,7 @@ import {
   resolveEmployee360VisibleRows,
 } from "@/lib/employee-360/access";
 import { getEmployee360Profile } from "@/lib/employee-360/deep-service";
-import { loadEmployee360PersonnelRecords, startEmployee360Incentive } from "@/lib/employee-360/personnel-records";
+import { loadEmployee360PersonnelRecords } from "@/lib/employee-360/personnel-records";
 import { sectionValue, startSection } from "@/lib/employee-360/section-read";
 import { buildEmployee360ListItems } from "@/lib/employee-360/list-items";
 import { getEmployee360TeamHealth, type TeamHealthSummary } from "@/lib/employee-360/team-health";
@@ -281,8 +281,9 @@ export default async function EmployeePortalEmployee360Page({
   const window360 = { from: period.current.from, to: period.current.to };
 
   // THE SECTIONS START WITH THE PROFILE (25 Dec 2026), as they already do on [hrId]: only Team Health reads
-  // anything out of it. They used to queue behind it, and the incentive behind them all, so a rep's own
-  // report waited three times over. Same reads, same arguments — only the start time moved.
+  // anything out of it. They used to queue behind it. Same reads, same arguments — only the start time moved.
+  // The incentive alone still comes after them, streamed: started here as well, it held the report back
+  // (4.6 s against 3.3 s) and finished no sooner.
   const teamLifecycleRead = isFieldManager
     ? startSection(() => getEmployee360TeamLifecycle({ subjectHrId: target.hrId, teamHrIds, employees: rows, window: window360 }))
     : null;
@@ -305,9 +306,8 @@ export default async function EmployeePortalEmployee360Page({
       to: period.current.to,
     }),
   );
-  const incentive = startEmployee360Incentive({ access, target, scope: scope360 });
   // Never rejects: each section inside it fails on its own and is named on the page.
-  const personnelRead = loadEmployee360PersonnelRecords({ access, target, scope: scope360, incentive });
+  const personnelRead = loadEmployee360PersonnelRecords({ access, target, scope: scope360 });
 
   let summary: Awaited<ReturnType<typeof getEmployee360Profile>> | null = null;
   let previous: Awaited<ReturnType<typeof getEmployee360Summary>> | null = null;
@@ -408,7 +408,7 @@ export default async function EmployeePortalEmployee360Page({
           personnel={personnel}
           incentiveSection={
             personnel.incentiveSignIn ? (
-              <Employee360IncentiveSection access={access} incentive={incentive} target={target} />
+              <Employee360IncentiveSection access={access} scope={scope360} signIn={personnel.incentiveSignIn} target={target} />
             ) : null
           }
           pmMarketing={pmMarketing}

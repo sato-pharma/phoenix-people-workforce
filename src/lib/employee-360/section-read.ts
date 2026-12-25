@@ -1,6 +1,6 @@
 // Employee 360 — one section of the report, read on its own.
 
-export type SectionResult<T> = { ok: true; value: T } | { ok: false; error: unknown };
+export type SectionResult<T> = { ok: true; value: T } | { ok: false };
 
 /**
  * Starts one section's read and turns its failure into a value at once, so a read still in flight when
@@ -11,7 +11,7 @@ export function startSection<T>(read: () => Promise<T>): Promise<SectionResult<T
     .then(read)
     .then(
       (value) => ({ ok: true as const, value }),
-      (error: unknown) => ({ ok: false as const, error }),
+      () => ({ ok: false as const }),
     );
 }
 

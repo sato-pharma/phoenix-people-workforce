@@ -10,7 +10,7 @@ import { guardSeatPage } from "@/lib/auth/seat-page-guard";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { buildEmployee360Scope, canViewEmployee360Subject } from "@/lib/employee-360/access";
 import { getEmployee360Profile } from "@/lib/employee-360/deep-service";
-import { loadEmployee360PersonnelRecords, startEmployee360Incentive } from "@/lib/employee-360/personnel-records";
+import { loadEmployee360PersonnelRecords } from "@/lib/employee-360/personnel-records";
 import { sectionValue, startSection } from "@/lib/employee-360/section-read";
 import { getEmployee360TeamHealth, type TeamHealthSummary } from "@/lib/employee-360/team-health";
 import { getEmployee360TeamLifecycle, type TeamLifecycleSummary } from "@/lib/employee-360/team-lifecycle";
@@ -182,9 +182,8 @@ export default async function Employee360DetailPage({
     isSkillsSurveyMember(target) && !isSkillsSurveySubject(access, target.hrId)
       ? startSection(() => getSkillsSurveyHistoryForMember(access, target.hrId))
       : null;
-  const incentive = startEmployee360Incentive({ access, target, scope });
   // Never rejects: each section inside it fails on its own and is named on the page.
-  const personnelRead = loadEmployee360PersonnelRecords({ access, target, scope, incentive });
+  const personnelRead = loadEmployee360PersonnelRecords({ access, target, scope });
 
   let summary: Awaited<ReturnType<typeof getEmployee360Profile>> | null = null;
   let previous: Awaited<ReturnType<typeof getEmployee360Summary>> | null = null;
@@ -312,7 +311,7 @@ export default async function Employee360DetailPage({
         personnel={personnel}
         incentiveSection={
           personnel.incentiveSignIn ? (
-            <Employee360IncentiveSection access={access} incentive={incentive} target={target} />
+            <Employee360IncentiveSection access={access} scope={scope} signIn={personnel.incentiveSignIn} target={target} />
           ) : null
         }
       />

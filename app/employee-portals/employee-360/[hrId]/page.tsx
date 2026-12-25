@@ -12,7 +12,7 @@ import { assertPermission, resolveNavigationMode } from "@/lib/auth/permissions"
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
 import { buildEmployee360Scope, canViewEmployee360Subject } from "@/lib/employee-360/access";
 import { getEmployee360Profile } from "@/lib/employee-360/deep-service";
-import { loadEmployee360PersonnelRecords, startEmployee360Incentive } from "@/lib/employee-360/personnel-records";
+import { loadEmployee360PersonnelRecords } from "@/lib/employee-360/personnel-records";
 import { sectionValue, startSection } from "@/lib/employee-360/section-read";
 import { getEmployee360TeamHealth, type TeamHealthSummary } from "@/lib/employee-360/team-health";
 import { getEmployee360TeamLifecycle, type TeamLifecycleSummary } from "@/lib/employee-360/team-lifecycle";
@@ -179,8 +179,7 @@ export default async function EmployeePortalEmployee360DetailPage({
       ? startSection(() => getSkillsSurveyHistoryForMember(access, target.hrId))
       : null;
   // Never rejects: each section inside it fails on its own and is named on the page.
-  const incentive = startEmployee360Incentive({ access, target, scope });
-  const personnelRead = loadEmployee360PersonnelRecords({ access, target, scope, incentive });
+  const personnelRead = loadEmployee360PersonnelRecords({ access, target, scope });
   // Phoenix CRM: plan compliance and visit frequency by grade, read in the subject's own scope.
   const crmInsightsRead = startSection(() =>
     loadEmployee360CrmInsights({
@@ -302,7 +301,7 @@ export default async function EmployeePortalEmployee360DetailPage({
           personnel={personnel}
           incentiveSection={
             personnel.incentiveSignIn ? (
-              <Employee360IncentiveSection access={access} incentive={incentive} target={target} />
+              <Employee360IncentiveSection access={access} scope={scope} signIn={personnel.incentiveSignIn} target={target} />
             ) : null
           }
           pmMarketing={pmMarketing}
