@@ -168,6 +168,34 @@ async function testARepsBoardReadsHisPlanOnce() {
   });
 }
 
+// 25 Dec 2026, "Fix Coverage". The Coverage and Frequency reports read the whole company's plans and visits for
+// every viewer, 71,130 rows for one rep's own page, so that a doctor off his plan could be named from somebody
+// else's plan. Neither report lists such a doctor. Every read now names the viewer's own people.
+async function testCoverageReadsOnlyItsOwnRepsAndListsHisWholePlan() {
+  const mine = (id: number, contact: number, name: string) => ({ ...planRow(id, "B-59", 7), contact_crm_id: contact, contact_name: name, speciality: "IM" });
+  const visit = (id: number, contact: number) => ({ agent_crm_id: 7, agent_hr_id: "B-59", contact_crm_id: contact, crm_visit_id: id, id, source: "phoenix", speciality: "IM", visit_date: "2026-11-03", visit_type: 0 });
+  const answer: Answer = (table, url) => {
+    if (table === PLANS) return [mine(1, 501, "Dr Planned And Seen"), mine(2, 502, "Dr Planned Not Seen")];
+    if (table === VISITS) return url.searchParams.get("select")?.trim() === "agent_crm_id" ? [{ agent_crm_id: 7 }] : [visit(1, 501), visit(2, 503)];
+    return repBoardAnswer(table, url);
+  };
+  invalidateEmployeeDirectoryCache();
+  await withFakeDatabase(answer, async ({ asked }) => {
+    const board = await getKpisBoard({ access: ME, month: "2026-11", todayIso: "2026-11-15", coverageDoctors: { rep: null }, includeReports: false });
+    const doors = asked.filter((request) => request.table === PLANS || request.table === VISITS || request.table === "crm_checkins_unified");
+    assert.ok(doors.length > 0);
+    for (const { table, url } of doors) {
+      const people = ["agent_crm_id", "agent_hr_id", "or"].map((name) => url.searchParams.getAll(name).join(" ")).join(" ");
+      assert.match(people, /\b7\b|B-59/i, `Coverage reads only the viewer's own people, never the whole company: ${table} ${decodeURIComponent(url.search).slice(0, 200)}`);
+    }
+    const listed = board.coverageDetail;
+    assert.ok(listed, `his own list is open: ${board.reps.length} reps, ${board.scopedReps} in reach, scope ${board.scopeLabel}`);
+    const names = JSON.stringify(listed);
+    assert.ok(names.includes("Dr Planned And Seen") && names.includes("Dr Planned Not Seen"), "every doctor on his plan is listed by name");
+    assert.ok(!names.includes("503"), "a doctor off his plan is on neither report, so no name is ever looked for");
+  });
+}
+
 const OVERRIDES = "attendance_holiday_overrides";
 
 // 30 Nov 2026, "speed up the field KPIs card on the portal home". A rep's tile waited for the whole company
@@ -523,6 +551,7 @@ export async function runPortalHomeCardReadsTests() {
   await testThePassesRunSideBySideAndFoldInOrder();
   await testABoardsDiscoveryIsAskedOnceAndFeedsTheMemo();
   await testARepsBoardReadsHisPlanOnce();
+  await testCoverageReadsOnlyItsOwnRepsAndListsHisWholePlan();
   await testARepsTileAsksItsRowsBeforeTheDirectoryAnswers();
   await testConfirmedHolidaysAskedTogetherShareOneRead();
   await testTheInterviewCardAsksOnlyWhenThereIsAnInterview();
