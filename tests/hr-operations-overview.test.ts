@@ -13,9 +13,13 @@ import {
   joinersDue,
   peopleLeaving,
 } from "../src/lib/hr/hr-operations-overview-logic.ts";
+import { getHrOperationsOverview } from "../src/lib/hr/hr-operations-overview.ts";
+import { loadCalendar } from "../src/lib/hr/talent-acquisition-overview.ts";
+import { loadHrOpsReportsQueue } from "../src/lib/hr-ops-reports/queue.ts";
 import { getSections } from "../src/lib/navigation/active-path.ts";
 import { isPrivateCalendarGlobalViewer } from "../src/lib/private-calendar/logic.ts";
 import { stripComments } from "./support/comment-strip.ts";
+import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 /**
  * THE HR OPERATIONS SPECIALIST'S LANDING PAGE AND SIDEBAR (owner, 2026-11-03): "design it to be
@@ -226,6 +230,89 @@ function testWhatTheNewGrantsCarryInStaysFenced() {
   assert.equal(isPageFencedForRole(SEAT as never, "/admin/weekly-plans/calendar"), false, "the Planning Calendar itself is hers");
 }
 
+const HER = { hrId: "OF-1", loginId: "OF-1", role: SEAT, scope: "company", source: "session" } as const;
+const NOW = new Date("2026-12-25T02:30:00Z");
+
+function reportsDatabase(): StandIn {
+  const report = (id: string, kind: string, periodKey: string, status: string) => ({
+    built_at: "2026-12-20T03:00:00Z", field_from: null, field_to: null, id, incomplete_sections: [], kind, office_from: null, office_to: null,
+    period_key: periodKey, status, submitted_at: null,
+  });
+  const line = (id: number, reportId: string, workDate: string, facts: Record<string, unknown> = {}) => ({
+    carried_from_line_id: null, decision: null, flags: [], hr_key: "t1", id: `00000000-0000-4000-8000-00000000000${id}`, report_id: reportId, review_action: null,
+    section: "office", work_date: workDate, ...facts,
+  });
+  return {
+    tables: {
+      ats_interview_bookings: [],
+      ats_interview_calendar_shares: [],
+      ats_interview_sessions: [],
+      company_calendar_events: [],
+      employees: [],
+      hr_ops_report_lines: [
+        line(1, "weekly", "2026-12-13", { flags: ["late"] }),
+        line(2, "weekly", "2026-12-14", { flags: ["no_punch"], review_action: "confirm" }),
+        // No flag, and she raised it herself.
+        line(3, "weekly", "2026-12-15", { review_action: "reject" }),
+        // Flagged, and its day is already decided in the daily report: carried, so nobody answers it again.
+        line(4, "weekly", "2026-12-16", { flags: ["late"] }),
+        line(5, "daily", "2026-12-16", { decision: "approved", flags: ["late"], review_action: "confirm" }),
+        line(6, "weekly", "2026-12-17"),
+      ],
+      hr_ops_reports: [report("weekly", "weekly", "weekly:2026-12-12", "in_review"), report("daily", "daily", "daily:2026-12-16", "decided")],
+    },
+  };
+}
+
+/**
+ * HER PAGE WAITS FOR NOTHING IT DOES NOT NEED (25 Dec 2026, "Fix that page"). It read all 8,539 rows of her reports to
+ * count about one in ten, ten requests one after another, and her calendar began only when they were in: 5 s, now 2.
+ */
+async function testHerReportsAreCountedFromTheRowsThatCount() {
+  await withPostgrestStandIn(reportsDatabase(), async (seen) => {
+    const queue = await loadHrOpsReportsQueue();
+    assert.deepEqual(queue.summary, { inReview: 1, rowsToAnswer: 1, rowsToDecide: 0, submitted: 0 });
+    assert.deepEqual(
+      queue.reports.map((report) => [report.kind, report.progress]),
+      [
+        ["weekly", { decided: 0, flagged: 3, reviewed: 2, toDecide: 3, toReview: 1 }],
+        ["daily", { decided: 1, flagged: 1, reviewed: 1, toDecide: 0, toReview: 0 }],
+      ],
+      "the day decided in the daily report is carried, and no total is given, because not every row is read",
+    );
+    const reads = seen.filter((entry) => entry.table === "hr_ops_report_lines" && entry.params.has("report_id"));
+    assert.equal(reads.length, 1);
+    assert.equal(reads[0]?.params.get("or"), "(flags.neq.{},review_action.not.is.null)", "only the rows with a flag or a review");
+  });
+}
+
+async function testHerCalendarStartsWithThePage() {
+  await withPostgrestStandIn(reportsDatabase(), async (seen) => {
+    const data = await getHrOperationsOverview(HER, { now: NOW });
+    assert.ok(data);
+    const first = (table: string) => seen.findIndex((entry) => entry.table === table);
+    assert.ok(first("hr_ops_report_lines") > 0 && first("ats_interview_bookings") > 0, "both were read");
+    assert.ok(first("ats_interview_calendar_shares") < first("hr_ops_report_lines"), "the calendar does not wait for her reports");
+  });
+
+  // The month's interviews go out beside the company calendar, and the joining days are waited for at the end.
+  await withPostgrestStandIn(reportsDatabase(), async (seen) => {
+    let give: (joiners: { dateKey: string; href: string; id: string; name: string; title: string }[]) => void = () => undefined;
+    const joiners = new Promise<Parameters<typeof give>[0]>((resolve) => { give = resolve; });
+    const loading = loadCalendar(HER, { joiners, now: NOW });
+    const weeksAsked = () => new Set(seen.filter((entry) => entry.table === "ats_interview_bookings").map((entry) => entry.params.getAll("starts_at").join())).size;
+    for (let turn = 0; turn < 400 && weeksAsked() < 7; turn += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.ok(weeksAsked() >= 7, `every week of the month is asked before the joiners are known, saw ${weeksAsked()}`);
+    const company = seen.findIndex((entry) => entry.table === "company_calendar_events");
+    const bookingsBefore = seen.slice(0, company).filter((entry) => entry.table === "ats_interview_bookings").length;
+    assert.ok(company > 0 && bookingsBefore >= 7, `and beside the company calendar, not after it, saw ${bookingsBefore}`);
+    give([{ dateKey: "2026-12-28", href: "/hr", id: "1", name: "New Person", title: "Accountant" }]);
+    const { calendar } = await loading;
+    assert.deepEqual(calendar.month.marksByDay["2026-12-28"], [{ kind: "joining", title: "New Person joins" }]);
+    assert.equal(calendar.month.weeks.length, 6);
+  });
+}
+
 export async function runHrOperationsOverviewTests() {
   testTheRouteGivesHerThisPageByHerBundle();
   testThePageIsTheTalentAcquisitionPagesOwnParts();
@@ -236,4 +323,6 @@ export async function runHrOperationsOverviewTests() {
   testHerSidebarHoldsTheCalendarsAndTheModules();
   testPrivateCalendarsOpensForHerAndNoOtherNewSeat();
   testWhatTheNewGrantsCarryInStaysFenced();
+  await testHerReportsAreCountedFromTheRowsThatCount();
+  await testHerCalendarStartsWithThePage();
 }
