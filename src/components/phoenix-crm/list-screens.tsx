@@ -115,7 +115,7 @@ import { SCHEDULE_RETAKE_CODE, scheduleHeldText, type ScheduleHeldBecause } from
 import { awaitsValidation, listMovesFor, type ListMove } from "@/lib/phoenix-crm/list-request-rules";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { sameSpotCustomers } from "@/lib/phoenix-crm/same-spot-rules";
-import { SEATED_PLACE_NO_PHOTO, SEATED_PLACE_NO_SESSION, SEATED_PLACE_NO_VENUE, SEATING_AWAY_CODE, SHARED_PLACE_TITLE } from "@/lib/phoenix-crm/shared-place-rules";
+import { SEATED_PLACE_LOADING, SEATED_PLACE_NO_PHOTO, SEATED_PLACE_NO_SESSION, SEATED_PLACE_NO_VENUE, SEATING_AWAY_CODE, SHARED_PLACE_TITLE } from "@/lib/phoenix-crm/shared-place-rules";
 import { TIMETABLE_ADD_NO_PHOTO } from "@/lib/phoenix-crm/timetable-pages-rules";
 import { weekTimingsText } from "@/lib/phoenix-crm/timings";
 import type { PhoenixCrmGrade, PhoenixCrmListType, PhoenixCrmRequestKind } from "@/lib/phoenix-crm/types";
@@ -853,7 +853,7 @@ export function ValidateScreen({
       const asked = seatedDraftProblem(seated);
       if (!asked) return null;
       const owner =
-        asked === SEATED_PLACE_NO_VENUE || asked === SEATED_PLACE_NO_SESSION
+        asked === SEATED_PLACE_NO_VENUE || asked === SEATED_PLACE_LOADING || asked === SEATED_PLACE_NO_SESSION
           ? 3
           : asked === TIMETABLE_ADD_NO_PHOTO || (!seated.ownBuilding && !seated.photo && (seated.replacingTimetable || !seated.timetableOnFile))
             ? 4

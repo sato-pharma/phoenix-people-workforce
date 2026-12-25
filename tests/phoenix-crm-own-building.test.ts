@@ -123,13 +123,20 @@ function checkForm(): void {
   assert.ok(editor.includes("if (!draft.ownBuilding && !draft.photo && (draft.replacingTimetable || !draft.timetableOnFile)) return SEATED_PLACE_NO_PHOTO;"), "no timetable is asked of the customer who is the building, and one still is of everybody else");
   assert.ok(editor.includes("if (!draft.ownBuilding && !draft.photo && draft.addingToTimetable &&"), "nor a further photo of it");
   assert.ok(editor.includes("timetableOnFile: false, ownBuilding: false, replacingTimetable: false, addingToTimetable: false"), "a new draft starts without the answer");
-  assert.ok(editor.includes("sharedPlaceId, timetableOnFile: false, ownBuilding: false, replacingTimetable: false }));") && editor.includes("ownBuilding: false, replacingTimetable: false, })) }"), "so does a building just added, and one just chosen");
-  assert.ok(editor.includes("onChange((draft) => (draft.ownBuilding ? { ...draft, ownBuilding: false } : draft)); return;"), "and an answer about somebody else never stands");
+  assert.ok(editor.includes("sharedPlaceId, timetableOnFile: false, askingBuilding: mayBeTheBuilding, ownBuilding: false, replacingTimetable: false }));"), "so does a building just added");
+  assert.ok(editor.includes("askingBuilding: sharedPlaceId === current.sharedPlaceId ? current.askingBuilding : mayBeTheBuilding,") && editor.includes("ownBuilding: sharedPlaceId === current.sharedPlaceId && current.ownBuilding, replacingTimetable: false, })) }"), "and one just chosen; tapping the same building again keeps its answer, which nothing would ask for a second time");
+  assert.ok(editor.includes("onChange((draft) => (draft.ownBuilding || draft.askingBuilding ? { ...draft, ownBuilding: false, askingBuilding: false } : draft)); return;"), "and an answer about somebody else never stands");
   assert.ok(editor.includes(') : value.ownBuilding ? ( <CrmNote title={OWN_BUILDING_TITLE} tone="info">'), "a note stands where the camera would be");
-  assert.ok(editor.includes('return answer === true ? { ...draft, ownBuilding: true, session: "AM" } : { ...draft, ownBuilding: false };') && editor.includes('{chosen && !value.ownBuilding ? ( <div className="mt-3"> <CrmChoice columns={2} label="Does this customer receive here in the AM or the PM?"'), "AM or PM is not a question for the customer who is the building");
-  assert.ok(editor.includes("}, [buildingId, customerId, customerName, listType, seatId, test, value.timetableRetakes]);"), "a save sent back for a timetable asks again");
-  assert.ok(editor.includes('if (!buildingId || listType !== "AM" || !customerName.trim()) {'), "only an AM customer is asked about");
+  assert.ok(editor.includes('return answer === true ? { ...draft, askingBuilding: false, ownBuilding: true, session: "AM" } : { ...draft, askingBuilding: false, ownBuilding: false };') && editor.includes(') : chosen && !value.ownBuilding ? ( <div className="mt-3"> <CrmChoice columns={2} label="Does this customer receive here in the AM or the PM?"'), "AM or PM is not a question for the customer who is the building");
+  assert.ok(editor.includes("}, [buildingId, customerId, customerName, listType, mayBeTheBuilding, seatId, test, value.timetableRetakes]);"), "a save sent back for a timetable asks again");
+  assert.ok(editor.includes('const mayBeTheBuilding = listType === "AM" && customerName.trim() !== "";') && editor.includes("if (!buildingId || !mayBeTheBuilding) {"), "only an AM customer is asked about");
+  // Until the building answers, neither question is on the screen and Next waits; no answer in time asks as before.
+  assert.ok(editor.includes("if (draft.askingBuilding) return SEATED_PLACE_LOADING; if (!draft.session) return SEATED_PLACE_NO_SESSION;"), "Next waits for the building's answer");
+  assert.ok(editor.includes('{chosen && value.askingBuilding ? ( <CrmLoading label="Loading the building" /> ) : chosen && !value.ownBuilding ? ('), "AM or PM is never offered to a hospital and then taken back");
+  assert.ok(editor.includes(') : value.askingBuilding ? ( <CrmLoading label="Loading the building" /> ) : value.ownBuilding ? ('), "nor is the timetable camera");
+  assert.ok(editor.includes('"ownBuilding", OWN_BUILDING_WAIT_MS)') && editor.includes("if (current) onChange((draft) => (draft.askingBuilding ? { ...draft, askingBuilding: false } : draft));"), "a lost answer never holds him");
   const screens = code("src/components/phoenix-crm/list-screens.tsx");
+  assert.ok(screens.includes("asked === SEATED_PLACE_NO_VENUE || asked === SEATED_PLACE_LOADING || asked === SEATED_PLACE_NO_SESSION"), "the wait belongs to the building's step");
   assert.equal(screens.split("<SharedPlaceEditor customer={{").length - 1, 2, "both screens say who is being seated");
   assert.equal(screens.split('door === "shared" && messageOf(error) === SEATED_PLACE_NO_PHOTO) {').length - 1, 2, "both open the camera when the sign's answer has changed since");
   const card = code("src/components/phoenix-crm/list-customer.tsx");

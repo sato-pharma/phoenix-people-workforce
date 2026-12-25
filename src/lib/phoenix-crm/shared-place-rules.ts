@@ -311,6 +311,8 @@ export function seatingAwayFromBuilding(input: {
   return visitAwayFromValidatedPlace({ fix: input.standingAt, places: [input.building], farMeters: input.farMeters });
 }
 
+/** The building just chosen is still answering whether it is this customer (`own-building-rules.ts`). */
+export const SEATED_PLACE_LOADING = "Loading the building. One moment.";
 export const SEATED_PLACE_NO_SESSION = "Choose whether this customer receives in the AM or the PM.";
 export const SEATED_PLACE_NO_VENUE = "Choose the polyclinic or centre this customer receives in.";
 /**
