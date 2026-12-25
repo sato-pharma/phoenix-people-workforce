@@ -1511,6 +1511,7 @@ import { runActivityManagerViewAccessTests } from "./activity-manager-view-acces
 import { runAttendanceSelfScopeTests } from "./attendance-self-scope.test.ts";
 import { runAttendanceExceptionNotesTests } from "./attendance-exception-notes.test.ts";
 import { runAttendanceExceptionNoticesTests } from "./attendance-exception-notices.test.ts";
+import { runAttendanceSeveralDisputesTests } from "./attendance-several-disputes.test.ts";
 import { runHiredTilePeriodTests } from "./hired-tile-period.test.ts";
 import { runAttendanceExceptionRowCapTests } from "./attendance-exception-row-cap.test.ts";
 import { runApprovalsHubRowCapTests } from "./approvals-hub-row-cap.test.ts";
@@ -6807,6 +6808,7 @@ await runTest("activity manager view access (self + direct reports)", runActivit
 await runTest("attendance self-scope", runAttendanceSelfScopeTests);
 await runTest("attendance exception notes (approving must not erase the requester's note)", runAttendanceExceptionNotesTests);
 await runTest("attendance dispute notices (HR is told of a disputed day and the employee of the answer, never by email)", runAttendanceExceptionNoticesTests);
+await runTest("attendance several disputes (one dispute waiting for HR never hides the button on another day)", runAttendanceSeveralDisputesTests);
 await runTest("the Hired tile counts a period, not every hire ever", runHiredTilePeriodTests);
 await runTest("attendance exceptions are never row-capped (a dropped approval becomes an absence)", runAttendanceExceptionRowCapTests);
 await runTest("approvals hub feeds are paged, never capped (a hidden request is a decision nobody makes)", runApprovalsHubRowCapTests);

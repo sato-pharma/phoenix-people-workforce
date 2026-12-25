@@ -28,6 +28,19 @@ export function countLateOrEarlyDays(
   return rows.filter(isLateOrEarlyDay).length;
 }
 
+/**
+ * What My Attendance offers beside a day: to dispute its deduction, the word that HR has the dispute, or nothing.
+ * Each day answers for itself (owner, 25 Dec 2026: "Allow several disputes"). One dispute waiting for HR used to
+ * take the button off every other day, so somebody with two wrong days could dispute only one.
+ */
+export function dayDisputeState(
+  day: { deductionConfirmed: boolean; disputePending: boolean; hasException: boolean },
+  sentJustNow: boolean,
+): "can_dispute" | "none" | "waiting" {
+  if (day.disputePending || sentJustNow) return "waiting";
+  return day.deductionConfirmed && !day.hasException ? "can_dispute" : "none";
+}
+
 /** "08:14" → "8h14m", the way the attendance policy card already writes a duration. Anything else is returned as given. */
 export function workedHoursLabel(value: string | null | undefined): string {
   const match = /^(\d{1,3}):(\d{2})$/.exec((value ?? "").trim());
