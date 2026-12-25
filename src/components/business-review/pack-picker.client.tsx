@@ -125,6 +125,8 @@ function PackPickerForm({ action, hidden, level, selected, variant = "strip" }: 
   }
 
   const allIds = available.map((metric) => metric.id);
+  // Inside the page's own panel the sections are a plain checklist: no box around a group, none around a line.
+  const plain = variant === "panel";
 
   // 🔴 ONE DOWNLOAD AT A TIME (14 Nov 2026). The buttons used to submit the form straight at the pack route,
   // and the answer is an attachment, so the page showed nothing while a slow pack was built. On 12 Nov one
@@ -200,16 +202,22 @@ function PackPickerForm({ action, hidden, level, selected, variant = "strip" }: 
         </span>
       </div>
 
-      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className={plain ? "mt-5 gap-x-12 md:columns-2 xl:columns-3" : "mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3"}>
         {groups.map(({ group, metrics }) => {
           const ids = metrics.map((metric) => metric.id);
           const on = ids.filter((id) => ticked.has(id)).length;
           return (
-            <fieldset className={cn(phxFormBlockClassName, "min-w-0")} key={group.id}>
+            <fieldset className={cn("min-w-0", plain ? "mb-7 break-inside-avoid" : phxFormBlockClassName)} key={group.id}>
               <legend className="sr-only">{group.label}</legend>
-              <div className={cn(phxFormBlockHeaderClassName, "flex-wrap gap-x-3 gap-y-1")}>
+              <div
+                className={
+                  plain
+                    ? "flex flex-wrap items-end justify-between gap-x-3 gap-y-1 border-b border-slate-900 pb-2"
+                    : cn(phxFormBlockHeaderClassName, "flex-wrap gap-x-3 gap-y-1")
+                }
+              >
                 <span className="min-w-0">
-                  <span className="block break-words text-sm font-bold text-slate-900">{group.label}</span>
+                  <span className={cn("block break-words font-bold text-slate-900", plain ? "text-base" : "text-sm")}>{group.label}</span>
                   <span className="block break-words text-xs text-slate-500">{group.question}</span>
                 </span>
                 <span className="flex items-center gap-2">
@@ -225,12 +233,18 @@ function PackPickerForm({ action, hidden, level, selected, variant = "strip" }: 
                   </button>
                 </span>
               </div>
-              <ul className="space-y-2 p-3">
+              <ul className={plain ? "divide-y divide-slate-200" : "space-y-2 p-3"}>
                 {metrics.map((metric) => {
                   const checked = ticked.has(metric.id);
                   return (
                     <li key={metric.id}>
-                      <label className={cn(phxCheckTileClassName(checked), "items-start")}>
+                      <label
+                        className={
+                          plain
+                            ? "flex cursor-pointer items-start gap-3 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-50"
+                            : cn(phxCheckTileClassName(checked), "items-start")
+                        }
+                      >
                         <input
                           checked={checked}
                           className={cn(phxCheckInputClassName, "mt-0.5")}
