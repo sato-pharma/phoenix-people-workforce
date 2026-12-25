@@ -491,6 +491,15 @@ export async function getWeeklyPlansForWeek(input: {
   weekStart: string;
 }): Promise<PlanSummary[]> {
   if (input.scope.kind === "none") return [];
+  return attachPhoenixPlanState(await readWeekPlans(input));
+}
+
+/** The week's plans before their Phoenix state is attached, from the function or, without it, the pages. */
+async function readWeekPlans(input: {
+  scope: PlanVerificationScope;
+  weekEnd: string;
+  weekStart: string;
+}): Promise<PlanSummary[]> {
   // ONE STATEMENT (25 Dec 2026, "Find why it's slow"): the database folds the calls into plans. The app
   // used to read five weeks of every rep's calls and fold them itself — 54 requests and 22,144 rows to
   // print 86 plans, 4.5 to 7 s. Never go back to it; it stays below for a database without the function.
@@ -501,13 +510,13 @@ export async function getWeeklyPlansForWeek(input: {
     p_week_start: input.weekStart,
   });
   if (error) {
-    if (isMissingRpcError(error)) return attachPhoenixPlanState(await readWeekPlansByPages(input));
+    if (isMissingRpcError(error)) return readWeekPlansByPages(input);
     if (isPlanSchemaMissing(error)) return [];
     throw new Error(`Could not read the week's plans: ${error.message}`);
   }
   // Anything but an array is a broken answer, never "nobody filed a plan": that sentence accuses people.
   if (!Array.isArray(data)) throw new Error("Could not read the week's plans: the answer was not a list.");
-  return attachPhoenixPlanState(sortPlanSummaries((data as WeekPlanTuple[]).map(weekPlanFromTuple)));
+  return sortPlanSummaries((data as WeekPlanTuple[]).map(weekPlanFromTuple));
 }
 
 const WEEK_PLANS_RPC = "phx_crm_week_plans";

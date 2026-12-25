@@ -314,10 +314,12 @@ export function runPhoenixCrmBoardReadsTests(): void {
     assert.match(block, /p_agent_hr_ids is null or e\.agent_hr_id = any \(p_agent_hr_ids\)/, "a manager's scope is applied in the statement");
 
     const board = code("src/lib/crm/plan-board.ts");
-    const reader = functionBody(board, "export async function getWeeklyPlansForWeek(");
-    assertBefore(reader, 'if (input.scope.kind === "none") return [];', ".rpc(WEEK_PLANS_RPC", "a seat with no reach never asks");
+    const door = functionBody(board, "export async function getWeeklyPlansForWeek(");
+    assertBefore(door, 'if (input.scope.kind === "none") return [];', "attachPhoenixPlanState(await readWeekPlans(input))", "a seat with no reach never asks");
+    const reader = functionBody(board, "async function readWeekPlans(");
+    assert.match(reader, /\.rpc\(WEEK_PLANS_RPC, \{/, "the week is asked of the function");
     assert.match(reader, /p_agent_hr_ids: input\.scope\.kind === "agents" \? \[\.\.\.input\.scope\.agentHrIds\] : null,/, "only a company scope asks for everyone");
-    assert.match(reader, /if \(isMissingRpcError\(error\)\) return attachPhoenixPlanState\(await readWeekPlansByPages\(input\)\);/, "only a missing function falls back to the pages");
+    assert.match(reader, /if \(isMissingRpcError\(error\)\) return readWeekPlansByPages\(input\);/, "only a missing function falls back to the pages");
     assert.equal(count(reader, "fetchPlanRows("), 0, "the week never reads the calls themselves again");
     assert.match(reader, /if \(!Array\.isArray\(data\)\) throw new Error/, "a broken answer is an error, never 'nobody filed a plan'");
     const margin = /const WEEK_PLAN_MARGIN_DAYS = (\d+);/.exec(board);
