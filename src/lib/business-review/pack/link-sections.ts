@@ -1091,7 +1091,7 @@ const REP_WORDS: Partial<Record<ReviewMetricId, { title: string; note?: string }
     title: "Your area's sales",
   },
   "channel-split": {
-    note: "Through distributors, through stores, or as direct orders — the three add up to all your area's sales.",
+    note: "Through distributors, through stores, or as direct orders. These are the sales with a customer's name; store sales the Monthly Closing spreads across a city are in your area's total only.",
     title: "How your sales reached the market",
   },
   "coverage-frequency": {

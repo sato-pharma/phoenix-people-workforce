@@ -209,6 +209,7 @@ function ridesOnly(person: ReviewPersonRow, rides: number, reps: number): Review
     repsCoached: reps,
     ridesLed: rides,
     visitSplit: emptyVisitCountSplit(),
+    visitsByMonth: undefined,
   };
 }
 

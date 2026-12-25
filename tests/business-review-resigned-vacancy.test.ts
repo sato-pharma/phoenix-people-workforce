@@ -16,6 +16,7 @@ const CANONICAL = "src/lib/business-review/canonical.ts";
 const ROLES = "src/lib/business-review/sources/roles.ts";
 const DASHBOARD = "src/components/business-review/dashboard.client.tsx";
 const PORTAL = "src/components/business-review/portal-review.client.tsx";
+const TEAM = "src/components/business-review/team-board.client.tsx";
 
 export function runBusinessReviewResignedVacancyTests() {
   // ── 1. the one authority for "has left" ──────────────────────────────────────────────────────
@@ -95,13 +96,20 @@ export function runBusinessReviewResignedVacancyTests() {
     );
     const peopleProps = src.match(/people=\{[a-zA-Z]+\}/g) ?? [];
     assert.ok(
-      peopleProps.length >= 2 && peopleProps.every((prop) => prop === "people={visiblePeople}"),
+      peopleProps.length >= 1 && peopleProps.every((prop) => prop === "people={visiblePeople}"),
       `${PORTAL}: every people list must read the switched list — found ${peopleProps.join(", ")}.`,
     );
+    // Since 25 Dec 2026 the vacant areas are one of the team table's lists: its button goes with the switch, the
+    // count in the band stops opening it, and a list already open is left.
+    const team = stripComments(readFileSync(TEAM, "utf8"));
     assert.match(
-      src,
-      /\{excludeVacant \? null : \(\s*<PortalSection[\s\S]{0,200}title=\{\x60Vacant areas \(/,
-      `${PORTAL}: the Vacant areas list must hide while the switch is on.`,
+      team,
+      /\.\.\.\(excludeVacant \? \[\] : \[\{ count: vacantAreas\.length, id: "vacant"/,
+      `${TEAM}: the Vacant areas list must hide while the switch is on.`,
+    );
+    assert.ok(
+      src.includes('onOpen={excludeVacant ? undefined : () => openList("vacant")}') && src.includes('if (on && view === "vacant") setView('),
+      `${PORTAL}: neither the band's count nor an open list may bring the vacant areas back while the switch is on.`,
     );
   }
 }
