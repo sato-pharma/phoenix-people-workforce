@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 
 import { HR_ROLE_BUNDLES } from "../src/lib/auth/hr-functions.ts";
 import { sourcesFor } from "../src/lib/hr/command-center.ts";
+import { getTalentAcquisitionOverview } from "../src/lib/hr/talent-acquisition-overview.ts";
+import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 import {
   addDaysToKey,
   breakdownBarPercent,
@@ -1500,7 +1502,76 @@ function testAGivenUpReadIsNamedNeverDrawnAsAnAllClear() {
   );
 }
 
-export function runTalentAcquisitionOverviewTests() {
+/**
+ * HER CALENDAR AND THE CVS RECEIVED START WITH THE PAGE (25 Dec 2026, "fix the HR Resourcing page"). They waited for the
+ * offers, the recruitment figures and the staff list, and read nothing from them but the joining days, which are drawn
+ * last. The offers are held back here: everything that does not need them is asked all the same.
+ */
+async function testNothingWaitsForTheOffersThatDoesNotReadThem() {
+  const offer = (id: string, name: string, startDate: string, status: string, title = "Medical Representative") => ({
+    candidate_email: "test@example.com", candidate_name: name, created_at: "2026-12-01T08:00:00Z", id, start_date: startDate, status, title,
+  });
+  const database: StandIn = {
+    tables: {
+      ats_candidates: [],
+      ats_interview_bookings: [],
+      ats_interview_calendar_shares: [],
+      ats_interview_sessions: [],
+      employees: [{ employment_status: "active", full_name: "Moved Person", hire_date: "2026-12-29", hr_id: "T-7", id: 7 }],
+      offer_joining_pending: [],
+      offers: [
+        offer("1", "New Person", "2026-12-28", "accepted"),
+        { ...offer("2", "Moved Person", "2026-12-20", "accepted"), employee_hr_id: "t-7" },
+        offer("3", "Undecided Person", "2026-12-28", "sent"),
+        offer("4", "Next Month", "2027-02-15", "accepted"),
+        offer("5", "Hidden From Her", "2026-12-28", "accepted", "Talent Acquisition Specialist"),
+      ],
+    },
+  };
+  await withPostgrestStandIn(database, async (seen) => {
+    const answer = globalThis.fetch;
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const url = String((input as { url?: string })?.url ?? input);
+      if (/\/rest\/v1\/offers\?/.test(url)) await held;
+      return answer(input, init);
+    }) as typeof fetch;
+    try {
+      const loading = getTalentAcquisitionOverview(
+        { hrId: "HR-1", loginId: "HR-1", role: "HR Resourcing", scope: "company", source: "session" },
+        { now: new Date("2026-12-25T02:30:00Z") },
+      );
+      const weeks = () => new Set(seen.filter((entry) => entry.table === "ats_interview_bookings").map((entry) => entry.params.getAll("starts_at").join())).size;
+      const candidateReads = () => seen.filter((entry) => entry.table === "ats_candidates" && entry.params.has("created_at"));
+      // Today's CVs come through the daily digest's own columns; the Hired card's window is a count between two dates.
+      const cvsAsked = () =>
+        candidateReads().some((entry) => entry.params.get("select")?.includes("missing_answer_keys")) &&
+        candidateReads().some((entry) => entry.params.getAll("created_at").length === 2);
+      for (let turn = 0; turn < 400 && !(weeks() >= 7 && cvsAsked()); turn += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+      const asked = { cvs: cvsAsked(), offers: seen.some((entry) => entry.table === "offers"), weeks: weeks() };
+      release();
+      const data = await loading;
+      assert.equal(asked.offers, false, "the offers were really held back");
+      assert.ok(asked.weeks >= 7, `every week of her calendar is asked without them, saw ${asked.weeks}`);
+      assert.ok(asked.cvs, "and so are the CVs received");
+      assert.ok(data);
+      const joining = Object.entries(data.calendar.month.marksByDay).flatMap(([day, marks]) =>
+        marks.filter((mark) => mark.kind === "joining").map((mark) => [day, mark.title]),
+      );
+      assert.deepEqual(
+        joining.sort(),
+        [["2026-12-28", "New Person joins"], ["2026-12-29", "Moved Person joins"]],
+        "the accepted offers of this month, on the Employee Master's date where there is one, and never someone hidden from her",
+      );
+    } finally {
+      release();
+      globalThis.fetch = answer;
+    }
+  });
+}
+
+export async function runTalentAcquisitionOverviewTests() {
   testARateIsNeverDrawnAsZero();
   testTheRebuiltPagesPureHelpers();
   testTheTodayPanelsNeverDrawAFailureAsAQuietDay();
@@ -1524,4 +1595,5 @@ export function runTalentAcquisitionOverviewTests() {
   testTheVacationSourceIsDeclaredOnHerBundleAndProbationIsNotRead();
   testThePendingsPanelIsOneDisclosureWiredToItsButton();
   testTheOpenPageRefreshesItsOwnFigures();
+  await testNothingWaitsForTheOffersThatDoesNotReadThem();
 }
