@@ -710,12 +710,12 @@ export function runRepRanksTests() {
   // source can pin this: the fixtures hand place cases straight to the pure function, which never
   // sees a place row.
   assert.ok(
-    computeCode.includes("judgeLaterSignboardReading("),
-    "the pillar must ask the board's own later-reading rule before charging a signboard place case",
+    computeCode.includes("judgeSignboardCase("),
+    "the pillar must ask the board's own rule before charging a signboard place case",
   );
   assert.ok(
-    computeCode.includes('.from("phoenix_crm_places")') && computeCode.includes('.select("id, signboard_check")'),
-    "the withdrawal can only be seen by reading the flagged place's CURRENT signboard verdict",
+    computeCode.includes("loadSignboardCaseFacts(candidates") && computeCode.includes("facts: facts.get(entry.placeId) ?? null"),
+    "the withdrawal can only be seen in what the database says NOW about the flagged place, through the board's own loader",
   );
   assert.ok(
     /!later\.withdrawsFlag/.test(computeCode),
@@ -726,8 +726,8 @@ export function runRepRanksTests() {
     "compute must not re-implement the rule: the verdict names and their meaning live in location-integrity.ts",
   );
   assert.ok(
-    computeCode.includes("readStoredSignboardVerdict("),
-    "one coercion of signboard_check, shared with the board — a second hand-rolled one is how the two screens drift apart",
+    !computeCode.includes("signboard_check"),
+    "one reader of signboard_check, shared with the board — a second hand-rolled one is how the two screens drift apart",
   );
 
   assert.ok(computeCode.includes("rankCountedFlags("), "the rank penalty goes through the one function that honours a settlement");

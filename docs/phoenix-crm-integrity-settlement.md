@@ -98,6 +98,8 @@ Two different things, and the page says so:
   derived at board time and nobody decided anything.
 - **Settled** = a DECISION. He looked, and wrote why.
 
+(Since 25 Dec 2026 a case can also be withdrawn because it is finished, and there a settlement wins: §17.)
+
 A case that is both is listed as **withdrawn**, so that section's claim — *each of these was read
 again, to a verdict that does not carry the flag* — stays true of every row in it, which it became
 only with §4: until then a reading that reached NO verdict landed there too, and the sentence was
@@ -1284,6 +1286,51 @@ were broken on purpose and fired on their own headlines — the five seconds in 
 two-cause `Usually:` line, and the kept-point clause — and the file was restored byte-identical
 (SHA-256 compared) before the suite went green again.
 
+## 17 · A finished sign case leaves the board by itself (2026-12-25)
+
+**What he asked.** *"Build it"*, to the offer that Phoenix would close a sign case by itself once the sign
+matches, the photo is replaced or the customer is dropped. It replaces the ruling of 18 October 2026 that a
+sign the reader had filed as another doctor's, and that now names the customer, was his to close.
+
+**What it cost, read from production that afternoon.** 107 of the 113 open sign cases were already over: 42
+whose sign now matched, 57 whose photo had been replaced or taken out of use, 8 whose customer had been
+dropped. He closed them by hand. Until then each strong one still cost its rep in Phoenix Ranks.
+
+**Why the board could not see the 42.** When a naming rule or a customer's name is corrected,
+`signboardRejudge` judges the stored transcription again and keeps its `checkedAt`, because no photo was
+read. §3's rule asks for a reading LATER than the filing, so it never sees the new verdict. The tie to the
+filing is exact: 169 of 169 cases whose stored reading is the one that filed them were filed within ten
+seconds of it. `FILED_BY_THIS_READING_MS` is ten minutes.
+
+**The rule** is `judgeSignboardCase`, pure, in `location-integrity.ts`:
+
+| The case | Outcome |
+| --- | --- |
+| A later reading answers the flag | Withdrawn, as before (§3, §4) |
+| The reading that filed it now says `match` | Withdrawn |
+| Its photo is retired and the customer has another real photo in use | Withdrawn |
+| Its photo is retired and nothing has replaced it | **Stands**: the customer still waits for a photo |
+| The customer is `dropped` or `outside` | Withdrawn |
+| A match stored long before the filing | **Stands**: whatever filed the case overturned it |
+| Any fact that could not be read, or has no date | **Stands** |
+| He has settled it | Stays in "Settled", with his reason |
+
+**Nothing is written.** `loadSignboardCaseFacts` reads the place, its customer and the customer's other
+photos, and the board decides as it loads, so a case comes back by itself when the fact behind it changes (a
+dropped customer is taken back on a list, a replacement photo is rejected). It is one loader for the three
+readers that must agree: the board, the weekly scan and Phoenix Ranks.
+
+**Where the reason shows.** In the open part of the case, under the comparison: *"Withdrawn by Phoenix. This photo
+is no longer in use, …"*. For every withdrawn case it used to be inside the closed "measurements behind this"
+fold, so opening one did not say why it had left.
+
+**What did not change.** The visit, the photo and every flag stay as they were filed. Nobody is notified. The
+sign-wins approval (`server/sign-wins.ts`) still treats an unsettled case as open, which only ever leaves a
+place for him.
+
+Pinned by `tests/crm-integrity-signboard-cases.test.ts` (`runFinishedCaseTests` calls the rule,
+`runCaseFactsTests` calls the loader against the shared in-memory database) and `tests/rep-ranks.test.ts`.
+
 ## Where the code is
 
 
@@ -1291,6 +1338,7 @@ two-cause `Usually:` line, and the kept-point clause — and the file was restor
 | --- | --- |
 | The rule, pure and testable | `src/lib/phoenix-crm/integrity-settlement.ts` |
 | The board, the gate, the two mutations | `src/lib/phoenix-crm/server/integrity-board.ts` |
+| When a sign case is finished, and the facts it asks | `judgeSignboardCase`, `src/lib/phoenix-crm/location-integrity.ts`; `loadSignboardCaseFacts`, `server/signboard-case-facts.ts` |
 | The button | `src/components/crm-integrity/integrity-settle.tsx` |
 | The routes | `app/api/admin/phoenix-crm/integrity/{settle,reopen}/route.ts` |
 | The page | `app/(admin)/admin/phoenix-crm/integrity/page.tsx` |

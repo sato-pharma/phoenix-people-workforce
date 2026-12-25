@@ -2,9 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { judgeLaterSignboardReading, judgeLaterSweepReading, SWEEP_RECHECK_SIGNAL } from "@/lib/phoenix-crm/location-integrity";
+import {
+  judgeLaterSignboardReading,
+  judgeLaterSweepReading,
+  judgeSignboardCase,
+  SWEEP_RECHECK_SIGNAL,
+  type SignboardCaseFacts,
+} from "@/lib/phoenix-crm/location-integrity";
 import { INTEGRITY_SOURCES } from "@/lib/phoenix-crm/server/integrity-board";
 import { filePlaceCoverageFlag, noteCleanRechecks } from "@/lib/phoenix-crm/server/location-integrity";
+import { loadSignboardCaseFacts } from "@/lib/phoenix-crm/server/signboard-case-facts";
 
 import { stripComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, writesTo, writtenRow, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
@@ -44,6 +51,10 @@ import { withPostgrestStandIn, writesTo, writtenRow, type Row, type StandIn } fr
 //      night's legibility instead of resting on its evidence, and the page's own counter text —
 //      "read again to a verdict that no longer carries them" — is untrue of a reading that reached
 //      no verdict at all. `withdrawsFlag` now answers the board's question and only `match` sets it.
+//
+//   4. A FINISHED CASE STAYED FOR HIM TO CLOSE (owner, 25 Dec 2026: "Build it"). 107 of the 113 open sign
+//      cases were already over: the reading had been judged again to a match, the photo had been replaced, or
+//      the customer had left the list. He closed them by hand that day. `judgeSignboardCase` withdraws them.
 
 function read(relativePath: string): string {
   return readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8");
@@ -156,6 +167,187 @@ function runJudgeTests() {
   }
 }
 
+// ── 4. THE FINISHED CASE (owner, 25 Dec 2026) ───────────────────────────────────────────────────────
+
+/** The reading that files a case is stored seconds before it: 10 s at most on production. */
+const READ_THEN_FILED = "2026-10-03T13:29:55.000Z";
+
+const FACTS: SignboardCaseFacts = {
+  stored: { verdict: "other_name", reason: "sign_other_name", checkedAt: READ_THEN_FILED, signText: "د. محمد فرج" },
+  placeStatus: "active",
+  retiredAt: null,
+  replaced: false,
+  customerStatus: "active",
+  customerStatusAt: "2026-09-01T09:00:00.000Z",
+};
+
+function judgeCase(facts: Partial<SignboardCaseFacts> | null, patch: Partial<Parameters<typeof judgeSignboardCase>[0]> = {}) {
+  return judgeSignboardCase({
+    source: "signboard",
+    flags: ["sign_other_name"],
+    filedAt: FILED_AT,
+    settled: false,
+    facts: facts === null ? null : { ...FACTS, ...facts },
+    ...patch,
+  });
+}
+
+function runFinishedCaseTests() {
+  const matched = { verdict: "match", reason: null, checkedAt: READ_THEN_FILED, signText: "د. محمد فرج" };
+
+  assert.equal(judgeCase({}), null, "a case with its photo in use, its customer on the list and its reading unchanged stands");
+
+  // (a) The reading that filed it was judged again, after a naming rule or the customer's name was corrected.
+  const again = judgeCase({ stored: matched });
+  assert.deepEqual(
+    [again?.finished, again?.withdrawsFlag, again?.supportsFlag, again?.checkedAt],
+    ["judged_again", true, false, READ_THEN_FILED],
+    "🔴 the same reading that now names the customer withdraws the case, although nobody read the photo again",
+  );
+  assert.equal(
+    judgeCase({ stored: { ...matched, checkedAt: "2026-10-03T08:00:00.000Z" } }),
+    null,
+    "🔴 a match stored long before the filing was overturned by whatever filed the case: it stands",
+  );
+  assert.equal(judgeCase({ stored: { ...matched, verdict: "unjudged", reason: "name_unusable" } }), null, "judged again to no verdict answers nothing");
+  assert.equal(judgeCase({ stored: { ...matched, checkedAt: null } }), null, "a match with no date cannot be tied to the filing");
+
+  // (b) The photograph was replaced.
+  const retired = { placeStatus: "retired", retiredAt: "2026-12-20T10:00:00.000Z" };
+  const replaced = judgeCase({ ...retired, replaced: true });
+  assert.deepEqual([replaced?.finished, replaced?.withdrawsFlag, replaced?.checkedAt], ["photo_replaced", true, retired.retiredAt], "a replaced photo ends its case");
+  assert.equal(
+    judgeCase({ ...retired, replaced: false }),
+    null,
+    "🔴 a rejected photo with nothing in its place is a customer still waiting for one: his case stands",
+  );
+  assert.equal(judgeCase({ placeStatus: "active", replaced: true }), null, "a photo still in use is judged on its own sign, whatever else the customer has");
+  assert.equal(judgeCase({ ...retired, retiredAt: null, replaced: true }), null, "no date, no withdrawal");
+
+  // (c) The customer left the list.
+  for (const status of ["dropped", "outside"]) {
+    const left = judgeCase({ customerStatus: status, customerStatusAt: "2026-12-21T10:00:00.000Z" });
+    assert.deepEqual([left?.finished, left?.withdrawsFlag, left?.checkedAt], ["customer_left", true, "2026-12-21T10:00:00.000Z"], `a customer who is ${status} is nobody's to check`);
+  }
+  for (const status of ["active", "pending", "a_status_added_next_month", null]) {
+    assert.equal(judgeCase({ customerStatus: status }), null, `🔴 ${String(status)} is not off the list: the case stands`);
+  }
+
+  // What may never be moved by one of the three.
+  for (const facts of [{ stored: matched }, { ...retired, replaced: true }, { customerStatus: "dropped" }]) {
+    assert.equal(judgeCase(facts, { settled: true }), null, "🔴 a case he settled stays where he put it, with his reason");
+    assert.equal(judgeCase(facts, { source: "capture_trust" }), null, "🔴 only the signboard's cases: every other detector's evidence is the capture itself");
+  }
+  assert.equal(judgeCase(null), null, "facts nobody could read leave the case standing");
+
+  // A real later reading is judged exactly as it was, and speaks first.
+  const later = judgeCase({ stored: { ...matched, checkedAt: LATER }, customerStatus: "dropped" });
+  assert.ok(later?.withdrawsFlag && later.finished === undefined, "a later match is told as a later reading, not as a finished case");
+  const unreadable = judgeCase({ stored: { verdict: "unjudged", reason: "unreadable", checkedAt: LATER, signText: null } });
+  assert.equal(unreadable?.withdrawsFlag, false, "🔴 and a later reading that could not read the sign still withdraws nothing");
+  assert.equal(
+    judgeCase({ stored: { verdict: "other_name", reason: "sign_other_name", checkedAt: LATER, signText: null }, ...retired, replaced: true })?.finished,
+    "photo_replaced",
+    "a photo confirmed wrong and then replaced is over too: the sign it shows is no longer the customer's photo",
+  );
+
+  const said = new Set([again, replaced, judgeCase({ customerStatus: "dropped" })].map((entry) => entry?.words ?? ""));
+  assert.equal(said.size, 3, "each of the three says its own reason on the case");
+  assert.ok(![...said].some((words) => words === "" || /_/.test(words)), "in words, never a code");
+}
+
+const PLACES = "phoenix_crm_places";
+const CUSTOMERS = "phoenix_crm_customers";
+const placeId = (n: number) => `00000000-0000-4000-9000-${String(n).padStart(12, "0")}`;
+const customerId = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
+
+function placeRow(n: number, customer: number, patch: Row = {}): Row {
+  return {
+    id: placeId(n),
+    customer_id: customerId(customer),
+    status: "active",
+    retired_at: null,
+    photo_path: `p/${n}.jpg`,
+    is_test: false,
+    signboard_check: { verdict: "other_name", reason: "sign_other_name", checkedAt: READ_THEN_FILED, signText: "د. محمد فرج" },
+    ...patch,
+  };
+}
+
+const customerRow = (n: number, status = "active"): Row => ({ id: customerId(n), status, status_changed_at: "2026-12-21T10:00:00.000Z" });
+
+/** The facts themselves, read by the REAL loader from the shared in-memory database. */
+async function runCaseFactsTests(): Promise<void> {
+  const out = { status: "retired", retired_at: "2026-12-20T10:00:00.000Z" };
+  const tables = {
+    [PLACES]: [
+      placeRow(1, 1),
+      placeRow(2, 2, out), // replaced by 3
+      placeRow(3, 2),
+      placeRow(4, 3, out), // rejected, nothing in its place
+      placeRow(5, 4, out), // the only other one is a test capture
+      placeRow(6, 4, { is_test: true }),
+      placeRow(7, 5, out), // the only other one has no photograph
+      placeRow(8, 5, { photo_path: null }),
+      placeRow(9, 6), // his customer was dropped
+    ],
+    [CUSTOMERS]: [customerRow(1), customerRow(2), customerRow(3), customerRow(4), customerRow(5), customerRow(6, "dropped")],
+  };
+  const asked = [1, 2, 4, 5, 7, 9].map(placeId);
+  let facts = new Map<string, SignboardCaseFacts>();
+  const seen = await withPostgrestStandIn({ tables }, async () => {
+    facts = await loadSignboardCaseFacts([...asked, "", placeId(1)]);
+  });
+  assert.equal(seen.filter((entry) => entry.kind === "write").length, 0, "read only: nothing is settled and nothing is written");
+  assert.deepEqual([...facts.keys()].sort(), [...asked].sort(), "one answer per place asked for");
+  assert.deepEqual(
+    asked.map((id) => facts.get(id)?.replaced),
+    [false, true, false, false, false, false],
+    "🔴 replaced means another REAL photograph of the same customer in use: not none, not a test one, not a pin without a photo",
+  );
+  assert.equal(facts.get(placeId(9))?.customerStatus, "dropped");
+  assert.equal(facts.get(placeId(1))?.stored?.verdict, "other_name", "and the sign's own verdict comes through the one coercion");
+
+  const standing = (id: string) =>
+    judgeSignboardCase({ source: "signboard", flags: ["sign_other_name"], filedAt: FILED_AT, settled: false, facts: facts.get(id) ?? null })?.finished ?? "stands";
+  assert.deepEqual(asked.map(standing), ["stands", "photo_replaced", "stands", "stands", "stands", "customer_left"], "the loader and the rule together");
+
+  // 🔴 EVERY READ THAT FAILS LEAVES THE CASE STANDING, and never throws: the board is about the flags.
+  const down = { status: 500, body: { code: "57014", message: "canceling statement due to statement timeout (expected by this test)" } };
+  await withPostgrestStandIn({ tables, failReads: { [CUSTOMERS]: down } }, async () => {
+    facts = await loadSignboardCaseFacts(asked);
+  });
+  assert.equal(standing(placeId(9)), "stands", "a customer who could not be read is not a customer who left");
+  assert.equal(standing(placeId(2)), "photo_replaced", "and the facts that WERE read still answer");
+  await withPostgrestStandIn(
+    { tables, failReads: { [PLACES]: (request) => (request.params.has("customer_id") ? down : null) } },
+    async () => {
+      facts = await loadSignboardCaseFacts(asked);
+    },
+  );
+  assert.equal(standing(placeId(2)), "stands", "🔴 a new photo that could not be looked for is not a new photo");
+  await withPostgrestStandIn({ tables, failReads: { [PLACES]: down } }, async () => {
+    facts = await loadSignboardCaseFacts(asked);
+  });
+  assert.equal(facts.size, 0, "no place read, no facts at all");
+  assert.equal(standing(placeId(2)), "stands");
+
+  // Fifty at a time: an over-long .in() comes back empty with no error.
+  const many = Array.from({ length: 120 }, (_, index) => index + 1);
+  const wide = { [PLACES]: many.map((n) => placeRow(n, n)), [CUSTOMERS]: many.map((n) => customerRow(n)) };
+  const requests = await withPostgrestStandIn({ tables: wide }, async () => {
+    facts = await loadSignboardCaseFacts(many.map(placeId));
+  });
+  assert.equal(facts.size, 120);
+  const sizes = requests.filter((entry) => entry.table === PLACES).map((entry) => (entry.params.get("id") ?? "").split(",").length);
+  assert.deepEqual([...sizes].sort((a, b) => b - a), [50, 50, 20], "the ids go out in fifties");
+  assert.equal(requests.some((entry) => entry.table === PLACES && entry.params.has("customer_id")), false, "and no retired photo, no question about another one");
+  const none = await withPostgrestStandIn({ tables }, async () => {
+    facts = await loadSignboardCaseFacts([]);
+  });
+  assert.equal(none.length, 0, "no signboard case, no request");
+}
+
 /** The loader: the detector is named, the narrowing is an allow-list, and the read is chunked. */
 function runLoaderTests() {
   const board = read("../src/lib/phoenix-crm/server/integrity-board.ts");
@@ -257,21 +449,16 @@ function runLoaderTests() {
     "and 'nothing flagged' must never be printed on a capped read",
   );
 
-  // The place verdicts are read in chunks, for the reason the visit distances are.
-  assert.ok(
-    board.includes("signboardPlaceIds.slice(index, index + 50)"),
-    "the place-verdict lookup must be chunked — an over-long .in() returns an empty set with no error",
+  // 🔴 ONE LOADER, THREE READERS (25 Dec 2026). The facts are DERIVED from the place and customer rows, never a
+  // second copy of the truth on the case; `runCaseFactsTests` calls the loader itself. What is pinned here is
+  // that the board, the weekly scan and Phoenix Ranks each use it, and none keeps a read of its own.
+  assert.equal(
+    (code.match(/loadSignboardCaseFacts\(/g) ?? []).length,
+    2,
+    "the board and the weekly scan read a signboard case's facts through the one loader",
   );
-  assert.ok(
-    board.includes("if (placeError) break;"),
-    "a failed place-verdict lookup must not take the whole board down",
-  );
-
-  // It is DERIVED from the place row, never a second copy of the truth on the case.
-  assert.ok(
-    board.includes('.from("phoenix_crm_places")') && board.includes('.select("id, signboard_check")'),
-    "the later reading must come from the place row the nightly pass writes",
-  );
+  assert.equal(/signboard_check/.test(code), false, "and neither reads the sign's verdict for itself");
+  assert.match(code, /settled: isSettledIntegrityRow\(row\),/, "🔴 the board tells the rule what he has settled, or a finished case would leave the section he put it in");
   // The SELECT string itself, not merely the name somewhere in the file: `row.created_at` reads
   // `undefined` for a column PostgREST was never asked for, no error is raised, and the whole
   // withdrawal then silently never happens — a feature that fails by doing nothing.
@@ -298,13 +485,12 @@ function runLoaderTests() {
   );
 
   // 🔴 THE WEEKLY SCAN IS THE FOURTH READER OF A WITHDRAWN CASE (review, 23 Dec 2026). It dropped settled cases
-  // only, so a signboard case the board had already moved to "the evidence gave way" was still listed on
+  // only, so a signboard case the board had already withdrawn was still listed on
   // Thursday as an open finding nobody could close. It asks the same rule, from the place's own verdict.
   const scan = stripComments(board).slice(stripComments(board).indexOf("async function withdrawnCaseIds"));
   assert.ok(scan.startsWith("async function withdrawnCaseIds"), "the weekly scan's own test of a withdrawn case is still in the loader");
-  assert.ok(scan.includes("judgeLaterSignboardReading("), "the weekly scan asks the board's own later-reading rule");
+  assert.ok(scan.includes("judgeSignboardCase("), "the weekly scan asks the board's own rule");
   assert.ok(/later !== null && later\.withdrawsFlag/.test(scan), "and drops a case only when that reading ANSWERED it — never on !supportsFlag");
-  assert.ok(/if \(error\) break;/.test(scan), "a verdict that could not be read keeps its case counted, as the board leaves it standing");
   assert.match(
     scan,
     /\.select\("id, subject_kind, subject_id, rep_hr_id, source, flags, strong, created_at,/,
@@ -335,7 +521,7 @@ function runLoaderTests() {
   // clear it. Three live cases on 2026-10-12, the night the pillar first counted place cases at all.
   const rankCode = stripComments(read("../src/lib/rep-ranks/server/compute.ts"));
   assert.ok(
-    rankCode.includes("judgeLaterSignboardReading("),
+    rankCode.includes("judgeSignboardCase(") && rankCode.includes("loadSignboardCaseFacts("),
     "Phoenix Ranks must ask this same rule — a case the board has withdrawn may not still cost the Integrity pillar",
   );
   for (const [label, code] of [
@@ -407,6 +593,21 @@ function runRenderTests() {
     view.includes("Read again on {cairo(later.checkedAt)}"),
     "the later reading must carry its Cairo date, not a bare claim",
   );
+  // 🔴 A FINISHED case was not read again, so it may not say it was: it prints its own reason, and the day of it.
+  assert.match(
+    view,
+    /\{later\?\.finished \? \([\s\S]{0,260}\{finishedSentence\(later\)\}[\s\S]{0,40}\) : later \? \(/,
+    "a finished case says why it is finished, before the 'Read again on' line can be reached",
+  );
+  assert.ok(
+    view.includes('later.finished === "judged_again" ? `${later.words}.` : `${later.words}, since ${cairo(later.checkedAt)}.`'),
+    "with the Cairo day of it; a reading judged again has no day of its own, so it prints none",
+  );
+  // 🔴 AND IN THE OPEN PART OF THE PANEL. The page says the reason is on each withdrawn case; inside the closed
+  // measurements fold it was not there for anybody who opened one (found on the page itself, 25 Dec 2026).
+  const panel = view.slice(view.indexOf("function CasePanel("));
+  const shownAt = panel.indexOf("Withdrawn by Phoenix. {withdrawn}");
+  assert.ok(shownAt > 0 && shownAt < panel.indexOf("<details"), "the reason stands before the fold, not inside it");
   // Arabic and Latin on the same board: direction belongs to the LINE, never to the block — and it
   // is pinned per paragraph rather than by counting, because a count passes while the one paragraph
   // that carries Arabic is the one that lost it.
@@ -434,8 +635,8 @@ function runRenderTests() {
   // 🔴 Since settling exists (2026-10-09) it must also say why there is nothing to settle here: the
   // evidence gave way on its own, which is not a decision and must not read as one.
   assert.ok(
-    /Nothing here has been deleted and no decision was taken on them/.test(view),
-    "the section must state that a withdrawn flag is neither deleted nor decided on",
+    /Phoenix took these off by itself[^"]*Nothing has been deleted, there is nothing to settle/.test(view),
+    "the section must state that Phoenix took them off, not a person, and that nothing was deleted",
   );
   assert.ok(
     /nothing to settle/.test(view),
@@ -645,7 +846,7 @@ async function runSweepRecheckTests(): Promise<void> {
   const boardCode = stripComments(read("../src/lib/phoenix-crm/server/integrity-board.ts"));
   assert.match(
     boardCode,
-    /stored: placeSignboards\.get\(String\(row\.subject_id\)\) \?\? null,\s*\}\) \?\? judgeLaterSweepReading\(row\.signals\);/,
+    /facts: signboardFacts\.get\(String\(row\.subject_id\)\) \?\? null,\s*\}\) \?\? judgeLaterSweepReading\(row\.signals\);/,
     "the board: a signboard's later reading, else the check's own second look — one split for both",
   );
   const scanCode = boardCode.slice(boardCode.indexOf("async function withdrawnCaseIds"));
@@ -670,6 +871,8 @@ async function runSweepRecheckTests(): Promise<void> {
 
 export async function runCrmIntegritySignboardCaseTests() {
   runJudgeTests();
+  runFinishedCaseTests();
+  await runCaseFactsTests();
   runLoaderTests();
   runRenderTests();
   await runSweepRecheckTests();
