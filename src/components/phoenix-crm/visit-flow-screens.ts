@@ -17,6 +17,7 @@
 export { AddPharmacyScreen } from "@/components/phoenix-crm/add-pharmacy";
 export { OutOfListEntry } from "@/components/phoenix-crm/out-of-list-entry";
 export { PharmacyDetailsScreen } from "@/components/phoenix-crm/pharmacy-details";
+export { SignboardRetakeForm } from "@/components/phoenix-crm/signboard-retake-screen";
 export { CrmStepFooter, CrmStepForm, CrmStepFrame } from "@/components/phoenix-crm/step-form";
 export { customersFor, OutOfPlanReason, VisitCustomerPicker } from "@/components/phoenix-crm/visit-customer-picker";
 export { VisitKindGate } from "@/components/phoenix-crm/visit-kind-gate";

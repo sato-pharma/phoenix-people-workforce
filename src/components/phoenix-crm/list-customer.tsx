@@ -85,6 +85,7 @@ import {
 import { validationRefusalRepText } from "@/lib/phoenix-crm/validation-feedback";
 import { awaitsValidation, needsAddRequest, neverAdmitted, onTheList, requestKindLabel, type ListMove, waitsForOwnBuilding } from "@/lib/phoenix-crm/list-request-rules";
 import { SEATED_PLACE_PHOTO_REPLACE } from "@/lib/phoenix-crm/shared-place-rules";
+import { SIGN_PHOTO_BUTTON, SIGN_PHOTO_NEEDED_TITLE } from "@/lib/phoenix-crm/sign-photo-request";
 import { TIMETABLE_ADD_TO_ON_FILE } from "@/lib/phoenix-crm/timetable-pages-rules";
 import { isPharmacyListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import type { CustomerPharmacy, ListCustomer, ListPlace, TerritoryListView } from "@/lib/phoenix-crm/view-types";
@@ -1097,7 +1098,7 @@ function PlaceCard({
         // The system sent this place back for a new photo of its nameplate (2026-10-18): the reason is
         // HIS to read, because it says what to photograph differently.
         <div className="mt-3 border-t border-slate-100 pt-3">
-          <CrmNote title="New signboard photo needed" tone="warn">
+          <CrmNote title={SIGN_PHOTO_NEEDED_TITLE} tone="warn">
             {place.signboardRetake}
           </CrmNote>
           {view.canEdit ? (
@@ -1107,7 +1108,7 @@ function PlaceCard({
                 size="sm"
                 variant="primary"
               >
-                Retake the signboard photo
+                {SIGN_PHOTO_BUTTON}
               </CrmButton>
             </div>
           ) : null}

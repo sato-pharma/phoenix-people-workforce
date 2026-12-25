@@ -2362,6 +2362,7 @@ import { runPhoenixCrmCustomerMatchGroupsTests } from "./phoenix-crm-customer-ma
 import { runPhoenixCrmSameSpotTests } from "./phoenix-crm-same-spot.test.ts";
 import { runPhoenixCrmOtherDaysTests } from "./phoenix-crm-other-days.test.ts";
 import { runPhoenixCrmSignDaysTests } from "./phoenix-crm-sign-days.test.ts";
+import { runPhoenixCrmVisitSignPhotoTests } from "./phoenix-crm-visit-sign-photo.test.ts";
 import { runPhoenixCrmSignTimetableTests } from "./phoenix-crm-sign-timetable.test.ts";
 import { runPhoenixCrmValidateStepsTests } from "./phoenix-crm-validate-steps.test.ts";
 import { runPhoenixCrmOffplanCapTests } from "./phoenix-crm-offplan-cap.test.ts";
@@ -9369,6 +9370,11 @@ await runTest(
 await runTest(
   "Phoenix CRM days from the clinic's own sign are fixed (owner, 25 Dec 2026): they replace the rep's ordinary week and he cannot change or remove them, his Ramadan hours, the clinic's name and any hours the sign does not give stay his, the same clinic on another line follows, and a person's look at the photo stands over a later reading of it",
   runPhoenixCrmSignDaysTests,
+);
+
+await runTest(
+  "Phoenix CRM new signboard photo on the visit (owner, 25 Dec 2026): a clinic waiting on one is said on the rep's visit form, asked for with one button once the visit is saved, and never on a manager's form, a building's place or a visit kept as too far away",
+  runPhoenixCrmVisitSignPhotoTests,
 );
 
 await runTest(

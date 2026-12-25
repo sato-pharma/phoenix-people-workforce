@@ -8,6 +8,9 @@
  * one. The rep reads WHY on the place (`signboardRetake`), photographs the nameplate here, and the new
  * photo is read on the spot by the same scanner a new place meets: a photo with no readable name is
  * refused with what to fix, and the third is saved for the Super Admin. The location never moves.
+ *
+ * One form, two doors: the clinic's card on the List (`SignboardRetakeScreen`), and the day screen right after
+ * a visit to that clinic is saved (owner, 25 Dec 2026, "Show it on the visit": `SignboardRetakeForm`).
  */
 
 import { useState } from "react";
@@ -19,33 +22,39 @@ import { LivePhotoCapture, type CapturedPhoto } from "@/components/phoenix-crm/l
 import { CrmBackBar, CrmBlock, CrmButton, CrmNote, CrmPanel } from "@/components/phoenix-crm/ui";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
 import { NAMEPLATE_FRAME_NOTE } from "@/lib/phoenix-crm/entry-rules";
+import { SIGN_PHOTO_BUTTON } from "@/lib/phoenix-crm/sign-photo-request";
 
 type RetakeSaved = { placeId: string; customerId: string; confirmed: boolean; message: string };
 
-export function SignboardRetakeScreen({
-  customerId,
+export function SignboardRetakeForm({
+  address,
+  advice,
+  backLabel,
+  customerName,
   onBack,
   onDone,
   placeId,
-  refreshing,
   seatId,
   test,
-  view,
-}: ListScreenBase & {
-  customerId: string;
+}: {
+  address: string | null;
+  /** What to photograph differently: the request's own sentence. */
+  advice: string;
+  backLabel: string;
+  customerName: string;
   onBack: () => void;
   onDone: (notice: ListNotice) => void;
   placeId: string;
+  seatId: string;
+  test: boolean;
 }) {
   const browserNamed = useBrowserNamed();
-  const customer = view.customers.find((entry) => entry.customerId === customerId) ?? null;
-  const place = customer?.places.find((entry) => entry.placeId === placeId) ?? null;
   const [photo, setPhoto] = useState<CapturedPhoto | null>(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   async function save() {
-    if (saving || !photo || !place) return;
+    if (saving || !photo) return;
     setSaving(true);
     setProblem(null);
     try {
@@ -64,7 +73,7 @@ export function SignboardRetakeScreen({
         "place",
       );
       releaseCapturedPhoto(photo);
-      onDone({ tone: saved.confirmed ? "good" : "info", title: `New signboard photo saved: ${customer?.name ?? "customer"}`, message: saved.message });
+      onDone({ tone: saved.confirmed ? "good" : "info", title: `New signboard photo saved: ${customerName}`, message: saved.message });
     } catch (error) {
       // A photo the scanner refused (or a slot that cannot be used again) is spent: the rep reads why,
       // and the camera opens again for the next try.
@@ -77,29 +86,16 @@ export function SignboardRetakeScreen({
     }
   }
 
-  if (!customer || !place || !place.signboardRetake || !view.canEdit) {
-    return (
-      <CrmPanel>
-        <CrmBackBar backLabel="Customer" onBack={onBack} title="Retake the signboard photo" />
-        <CrmBlock>
-          <p className="text-sm font-medium leading-6 text-slate-600">
-            {refreshing ? "Loading the list." : "This place is not waiting for a new signboard photo."}
-          </p>
-        </CrmBlock>
-      </CrmPanel>
-    );
-  }
-
   return (
     <CrmPanel>
-      <CrmBackBar backLabel="Customer" onBack={onBack} title="Retake the signboard photo" />
+      <CrmBackBar backLabel={backLabel} onBack={onBack} title={SIGN_PHOTO_BUTTON} />
       <CrmBlock>
         <p className="break-words text-base font-black text-slate-950">
-          <span dir="auto">{customer.name}</span>
+          <span dir="auto">{customerName}</span>
         </p>
-        {place.address ? <p className="mt-0.5 break-words text-xs font-semibold text-slate-600">{place.address}</p> : null}
+        {address ? <p className="mt-0.5 break-words text-xs font-semibold text-slate-600">{address}</p> : null}
         <CrmNote className="mt-3" title="Why a new photo is needed" tone="warn">
-          {place.signboardRetake}
+          {advice}
         </CrmNote>
         <div className="mt-3">
           <LivePhotoCapture
@@ -113,7 +109,7 @@ export function SignboardRetakeScreen({
             purpose="place"
             seatId={seatId}
             test={test}
-            title={`Phoenix CRM customer: ${customer.name}`}
+            title={`Phoenix CRM customer: ${customerName}`}
             value={photo}
           />
         </div>
@@ -132,5 +128,52 @@ export function SignboardRetakeScreen({
         </div>
       </CrmBlock>
     </CrmPanel>
+  );
+}
+
+/** The List's door: the clinic read from the list on screen, and refused when it is no longer waiting. */
+export function SignboardRetakeScreen({
+  customerId,
+  onBack,
+  onDone,
+  placeId,
+  refreshing,
+  seatId,
+  test,
+  view,
+}: ListScreenBase & {
+  customerId: string;
+  onBack: () => void;
+  onDone: (notice: ListNotice) => void;
+  placeId: string;
+}) {
+  const customer = view.customers.find((entry) => entry.customerId === customerId) ?? null;
+  const place = customer?.places.find((entry) => entry.placeId === placeId) ?? null;
+
+  if (!customer || !place || !place.signboardRetake || !view.canEdit) {
+    return (
+      <CrmPanel>
+        <CrmBackBar backLabel="Customer" onBack={onBack} title={SIGN_PHOTO_BUTTON} />
+        <CrmBlock>
+          <p className="text-sm font-medium leading-6 text-slate-600">
+            {refreshing ? "Loading the list." : "This place is not waiting for a new signboard photo."}
+          </p>
+        </CrmBlock>
+      </CrmPanel>
+    );
+  }
+
+  return (
+    <SignboardRetakeForm
+      address={place.address}
+      advice={place.signboardRetake}
+      backLabel="Customer"
+      customerName={customer.name}
+      onBack={onBack}
+      onDone={onDone}
+      placeId={placeId}
+      seatId={seatId}
+      test={test}
+    />
   );
 }

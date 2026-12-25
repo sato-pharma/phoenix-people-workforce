@@ -1338,9 +1338,9 @@ const HAND_MODULES = [
     title: "Phoenix CRM — the visit a rep records: the form, the day, the pharmacy call",
     scope: "What a rep records on a visit and when: the Add-visit form and its folded steps, the start-work confirmation, the 02:00 visit-day boundary and the no-past-day rule, the objection and next step, the pharmacy visit and the pharmacy he adds himself, who was on a double visit, the Super Admin's correction, and the call prep that reads it all back.",
     globs: [
-      "src/lib/phoenix-crm/{best-order-rules,call-prep,day-activities,day-detail,day-start-rules,double-visit-request-rules,last-visit-products,pharmacy-call-rules,pharmacy-details-rules,today-rules,visit-ask-rules,visit-company,visit-detail-edit-rules,visit-edit-rules,visit-kind-labels,visit-location-words,visit-outbox,visit-outcome,visit-resend-rules,visit-rollup-rules}.ts",
+      "src/lib/phoenix-crm/{best-order-rules,call-prep,day-activities,day-detail,day-start-rules,double-visit-request-rules,last-visit-products,pharmacy-call-rules,pharmacy-details-rules,sign-photo-request,today-rules,visit-ask-rules,visit-company,visit-detail-edit-rules,visit-edit-rules,visit-kind-labels,visit-location-words,visit-outbox,visit-outcome,visit-resend-rules,visit-rollup-rules}.ts",
       "src/lib/phoenix-crm/server/{best-order,call-prep,double-visit-requests,pharmacy-details,visit-asks,visit-detail-edit,visit-edit,visit-locations,visit-resend-log,visit-rollup,visits}.ts",
-      "src/components/phoenix-crm/{add-pharmacy,best-order-list,call-prep-panel,double-visit-question,double-visit-requests,pharmacy-code-location,pharmacy-details,unplanned-visit-card,visit-asks,visit-company-picker,visit-customer-picker,visit-detail-panel,visit-edit-panel,visit-log-form,visit-outbox-note,visit-outbox-runner,visit-start,visits-tab}.tsx",
+      "src/components/phoenix-crm/{add-pharmacy,best-order-list,call-prep-panel,double-visit-question,double-visit-requests,pharmacy-code-location,pharmacy-details,sign-photo-ask,unplanned-visit-card,visit-asks,visit-company-picker,visit-customer-picker,visit-detail-panel,visit-edit-panel,visit-log-form,visit-outbox-note,visit-outbox-runner,visit-start,visits-tab}.tsx",
       "src/components/phoenix-crm/{visit-flow-load,visit-flow-screens,visit-outbox-client,visit-outbox-engine,visit-type-label}.ts",
       // The "Best order" button (owner, 15 Dec 2026) — the rep's day and the manager's day.
       "src/components/phoenix-crm/manager-best-order.tsx",
@@ -1353,7 +1353,7 @@ const HAND_MODULES = [
       "supabase/migrations/*phoenix_crm_double_visit_requests*",
       "supabase/migrations/*phoenix_crm_visit_resend*",
       "supabase/migrations/*phoenix_crm_pharmacy_codes*",
-      "tests/phoenix-crm-{call-prep,countable-visits,double-visit-requests,first-visit,last-visit-products,one-tap-visit,pharmacy-calls,pharmacy-details,pharmacy-pin,pharmacy-visit-logged,queued-evidence,visit-asks,visit-company,visit-dating,visit-detail-edit,visit-dwell,visit-form-ease,visit-organogram-titles,visit-outbox,visit-outcome,visit-product-manager,visit-resend-rules,visit-rollup,visits-everywhere,visits-light-open}*",
+      "tests/phoenix-crm-{call-prep,countable-visits,double-visit-requests,first-visit,last-visit-products,one-tap-visit,pharmacy-calls,pharmacy-details,pharmacy-pin,pharmacy-visit-logged,queued-evidence,visit-asks,visit-company,visit-dating,visit-detail-edit,visit-dwell,visit-form-ease,visit-organogram-titles,visit-outbox,visit-outcome,visit-product-manager,visit-resend-rules,visit-rollup,visit-sign-photo,visits-everywhere,visits-light-open}*",
     ],
     keywords: ["add visit", "visit form", "visit day", "call prep", "next step", "objection", "double visitor", "correct a visit", "started working", "visit retry", "waiting to send", "log it again"],
     tables: ["phoenix_crm_visits", "phoenix_crm_visit_resend_log"],
