@@ -42,6 +42,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const result = await updateExcuseRequestAsAdmin(access, {
       excuseDate: body.excuseDate,
       excuseType: body.excuseType,
+      openedReply: body.openedReply,
+      openedStatus: body.openedStatus,
       reply: body.reply,
       requestId: id,
       status: body.status,
