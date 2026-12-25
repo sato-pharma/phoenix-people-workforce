@@ -103,9 +103,13 @@
 
 /* --- the name: gold letters, on a phone under the lamp and over his crest --- */
 
+/* The ring behind him begins at 179. The line under the name ends clear of it, as in the owner's own phone design: on a phone so
+   small that the line stops shrinking, the name gives way instead. */
 .title {
+  --line: max(12px, 29 * var(--k));
+  --name: min(469 * var(--k), (158 * var(--k) - 0.78 * var(--line)) * 900 / 257);
   position: absolute;
-  top: calc(12 * var(--k));
+  top: calc(4 * var(--k));
   right: 0;
   left: 0;
   z-index: 2;
@@ -116,20 +120,21 @@
 /* The capitals are 440 wide and in the middle; the feathers reach past them. */
 .name img {
   display: block;
-  width: calc(469 * var(--k));
+  width: var(--name);
   max-width: none;
   height: auto;
-  margin-left: calc(50% - 221 * var(--k));
+  margin-left: calc(50% - 0.471 * var(--name));
 }
 
 .tagline {
-  margin-top: calc(6 * var(--k));
+  margin-top: calc(3 * var(--k));
   color: #e6bf85;
-  font-size: max(12px, 29 * var(--k));
+  font-size: var(--line);
   font-weight: 400;
   font-stretch: 112%;
-  line-height: 1.15;
-  letter-spacing: 0.07em;
+  line-height: 1;
+  /* Set as wide as the capitals over it: the 25 characters are 13.9em with nothing between them. */
+  letter-spacing: max(0px, (440 * var(--k) - 13.9em) / 25);
 }
 
 /* --- the form --- */
