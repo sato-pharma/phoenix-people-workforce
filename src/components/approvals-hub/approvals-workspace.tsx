@@ -129,6 +129,7 @@ function Card({ card, readOnly, slaModule }: { card: PendingCard; readOnly?: boo
 }
 
 export function ApprovalsWorkspace({
+  approvalChart,
   sections,
   pendingNotice,
   history,
