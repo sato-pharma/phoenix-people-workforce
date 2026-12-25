@@ -1918,3 +1918,16 @@
     font-size: 24px;
   }
 }
+
+/* --- Christmas, until 10 January 2027 (src/lib/theme/season.ts): what is late is crimson, his one button fir green. --- */
+:global(html[data-season="christmas"]) .root {
+  --ember: #a01b27;
+}
+
+:global(html[data-season="christmas"]) .root .act .button {
+  background: #17573d;
+}
+
+:global(html[data-season="christmas"]) .root .act .button:hover {
+  background: #10432e;
+}

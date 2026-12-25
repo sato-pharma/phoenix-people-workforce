@@ -132,12 +132,12 @@ export function LivingPhoenix({ leaving = false, peeking = false, refused = fals
     };
 
     const phone = window.matchMedia(PHONE);
-    const himself = () => wearing(phone.matches ? PHONE_PHOENIX : HALL_PHOENIX, season);
-    let rest = live(himself());
+    const figureNow = () => wearing(phone.matches ? PHONE_PHOENIX : HALL_PHOENIX, season);
+    let rest = live(figureNow());
     const change = () => {
       rest();
       setAwake(null);
-      rest = live(himself());
+      rest = live(figureNow());
     };
     phone.addEventListener("change", change);
     return () => {

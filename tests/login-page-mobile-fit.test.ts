@@ -177,7 +177,8 @@ export async function runLoginPageMobileFitTests() {
   const glossy = inFront.match(/blur\(|text-shadow|filter:|box-shadow:/g) ?? [];
   assert.deepEqual(glossy, [], `${POSTER}: a glow, a shadow or a blur in front of the hall is the look he refused`);
   const shaded = rules.filter((rule) => /gradient\(/.test(rule.body.replace(/(?:mask-image|-webkit-box-reflect):[^;]+;/g, ""))).map((rule) => rule.selector);
-  assert.deepEqual(shaded, [".go", ".go:hover"], "one thing is shaded, his Sign in button");
+  const itself = shaded.map((selector) => selector.replace(/^:global\(html\[data-season="christmas"\]\) /, "")); // in its Christmas crimson it is the same button
+  assert.deepEqual([...new Set(itself)], [".go", ".go:hover"], "one thing is shaded, his Sign in button");
   const corners = [...css.matchAll(/border-radius:\s*([^;]+);/g)].map(([, corner]) => corner);
   assert.ok(corners.length > 4 && corners.every((corner) => corner === "var(--round)" || corner === "4px"), "one round corner for every box, and a smaller one for the tick");
   assert.ok(number(/--round: (\d+)px;/) > 5 && /\.input \{[^}]*border-radius: var\(--round\);/.test(phone), "he drew the corners of these boxes round: this form is not squared off with the rest of Phoenix");

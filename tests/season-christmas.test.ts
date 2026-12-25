@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+
+import { HALL_PHOENIX, PHONE_PHOENIX, wearing } from "../src/lib/ui/living-phoenix-figures.ts";
+import { CHRISTMAS_ENDS_AT, CHRISTMAS_MENU_LOGO, CHRISTMAS_STARTS_AT, seasonFor, wearsSeason } from "../src/lib/theme/season.ts";
+
+const read = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
+const HOUR = 3_600_000;
+
+/** "you will remove it automatic without me saying to you on … 10 JAN 27" (owner, 25 Dec 2026). */
+function endsByItself() {
+  assert.equal(new Date(CHRISTMAS_ENDS_AT).toISOString(), "2027-01-09T22:00:00.000Z", "the end is the first moment of 10 January in Cairo");
+  assert.equal(seasonFor(CHRISTMAS_ENDS_AT - 1, "/admin"), "christmas", "Phoenix wears it to the last moment of 9 January");
+  assert.equal(seasonFor(CHRISTMAS_ENDS_AT, "/admin"), null, "and not for a moment of the tenth");
+  assert.equal(seasonFor(CHRISTMAS_ENDS_AT + 400 * 24 * HOUR, "/admin"), null, "nor next Christmas: that is his to ask for");
+  assert.equal(seasonFor(CHRISTMAS_STARTS_AT - 1, "/admin"), null);
+  // A page left open over that midnight takes it off itself, and the rest of Phoenix never asks the clock.
+  const provider = read("src/components/layout/season-provider.tsx");
+  assert.match(provider, /delete document\.documentElement\.dataset\.season;\s*setOver\(true\);/, "an open page takes the attribute and the pictures off together");
+  assert.match(provider, /Math\.max\(0, endsAt - Date\.now\(\)\)/, "at the moment the server named");
+  assert.match(read("app/layout.tsx"), /const season = seasonNow\(requestHeaders\.get\(PATH_HEADER\)\);/, "the server asks on every page");
+  assert.match(read("app/layout.tsx"), /<html [^>]*data-season=\{season \?\? undefined\}/, "and says it in one attribute");
+}
+
+/** A candidate's offer is not a greeting card: what people outside open, and what is printed, stays as it is. */
+function outsidersSeePhoenixPlain() {
+  for (const path of ["/join/abc", "/share/x", "/r/x", "/print/y", "/privacy", "/terms", "/connector", "/whatsapp-connect?x=1"]) assert.equal(wearsSeason(path), false, `${path} is plain`);
+  for (const path of ["/login", "/admin", "/employee-portals", "/recruitment", "/reports", "/", null, undefined]) assert.equal(wearsSeason(path), true, `${path} is dressed`);
+}
+
+/** Every rule hangs on the attribute, so with it gone Phoenix is what it was; and paper keeps its own colours. */
+function nothingWithoutTheAttribute() {
+  const sheet = read("src/styles/season-christmas.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const selectors = [...sheet.matchAll(/(?:^|[{};])\s*([^{};@]+?)\s*\{/g)].map(([, one]) => one.trim()).filter((one) => !/^(from|to|[\d.]+%)$/.test(one));
+  assert.ok(selectors.length > 60, `the sheet was really read (${selectors.length} rules)`);
+  for (const selector of selectors) {
+    // The snow is an element that is there in the season only.
+    assert.ok(/^html\[data-season="christmas"\]/.test(selector) || /^(html\.dark )?\.phx-snow/.test(selector), `${selector.slice(0, 80)} would stay after the season`);
+  }
+  assert.match(sheet, /^\s*@media screen \{/, "a printed page has no Christmas on it");
+  const hall = read("src/components/auth/auth-poster.module.css");
+  const own = hall.slice(hall.indexOf("/* --- Christmas"));
+  for (const [, selector] of own.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?:^|[{};])\s*([^{};@]+?)\s*\{/g)) {
+    assert.ok(/data-season="christmas"|phx-snow|^\.balls,\s*\.tree$/.test(selector.trim()), `${selector.trim()} would stay in the hall after the season`);
+  }
+}
+
+/** A picture named and not there is a hole in the sign-in page: the phone's bird was one on the evening it was made. */
+function picturesAreThere() {
+  const named = new Set<string>();
+  for (const path of ["src/styles/season-christmas.css", "src/components/auth/auth-poster.module.css", "src/components/auth/auth-poster.tsx", "src/lib/ui/living-phoenix-figures.ts", "src/lib/theme/season.ts"]) {
+    for (const [address] of read(path).matchAll(/\/brand\/season\/[\w-]+\.(?:webp|svg)/g)) named.add(address);
+  }
+  assert.ok(named.has(CHRISTMAS_MENU_LOGO) && named.size >= 15, `the pictures were found (${named.size})`);
+  for (const address of named) assert.ok(existsSync(`public${address}`), `${address} is in the repository`);
+  for (const one of readdirSync("public/brand/season")) assert.ok(named.has(`/brand/season/${one}`), `${one} is used, or it is weight for nothing`);
+  for (const figure of [HALL_PHOENIX, PHONE_PHOENIX]) {
+    assert.equal(wearing(figure, null), figure, "out of the season he is his own picture");
+    assert.match(Object.values(wearing(figure, "christmas").files).join(), /^\/brand\/season\/[^,]+,\/brand\/season\/[^,]+$/, "and in it all of him is dressed");
+  }
+}
+
+const light = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (one: string, other: string) => (Math.max(light(one), light(other)) + 0.05) / (Math.min(light(one), light(other)) + 0.05);
+
+/** People read figures through it for two weeks: words stay as clear as they were, and a red button still means "delete". */
+function staysReadable() {
+  const sheet = read("src/styles/season-christmas.css");
+  const colour = (name: string) => new RegExp(`${name}: (#[0-9a-f]{6});`).exec(sheet)?.[1] ?? assert.fail(`${name} is in the sheet`);
+  const pairs = [
+    ["white on a green button", "#ffffff", colour("--xm-fir")],
+    ["white on a table's head", "#ffffff", colour("--xm-fir-well")],
+    ["crimson words on white", colour("--color-orange-600"), "#ffffff"],
+    ["crimson words on the ivory", colour("--color-orange-700"), colour("--xm-ivory")],
+    ["gold words in the green menu", colour("--xm-gold"), colour("--xm-fir-deep")],
+    ["the bar's pale words on crimson", "#e6cdbf", colour("--xm-crimson-deep")],
+  ] as const;
+  for (const [what, ink, ground] of pairs) assert.ok(contrast(ink, ground) >= 4.5, `${what}: ${contrast(ink, ground).toFixed(1)} to 1`);
+  const buttons = /:is\(button, a, label, summary, \[role="button"\]\):is\([^{]*\{\s*background-color: var\(--xm-(\w+)\);/.exec(sheet);
+  assert.equal(buttons?.[1], "fir", "an orange button turns green, never red");
+  assert.doesNotMatch(sheet, /\.bg-(rose|red|emerald|amber)-/, "delete, approve and every status keep their own colours");
+}
+
+/** It falls lightly: little of it, nothing a tap can land on, none for less movement, and it rests on a phone. */
+function snowIsLight() {
+  const sheet = read("src/styles/season-christmas.css");
+  const provider = read("src/components/layout/season-provider.tsx");
+  assert.ok(Number(/const FLAKES = (\d+);/.exec(provider)?.[1]) <= 24, "few flakes");
+  assert.match(provider, /aria-hidden="true" className="phx-snow" data-no-print=""/, "a screen reader and a printer are told nothing");
+  assert.match(sheet, /\.phx-snow \{[^}]*pointer-events: none;/);
+  assert.match(sheet, /prefers-reduced-motion: reduce\), print \{\s*\.phx-snow \{\s*display: none;/);
+  assert.match(sheet, /@media \(max-width: 1023px\) \{\s*\.phx-snow > i \{\s*animation-iteration-count: 2;/, "on a phone it rests after a while");
+  const frames = sheet.slice(sheet.indexOf("@keyframes phx-snow-fall"));
+  for (const [, property] of frames.slice(0, frames.indexOf("\n}\n")).matchAll(/([\w-]+):/g)) assert.ok(["opacity", "transform"].includes(property), `${property} would make the browser paint the page again`);
+}
+
+export function runSeasonChristmasTests() {
+  endsByItself();
+  outsidersSeePhoenixPlain();
+  nothingWithoutTheAttribute();
+  picturesAreThere();
+  staysReadable();
+  snowIsLight();
+}

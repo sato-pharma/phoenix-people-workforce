@@ -57,7 +57,7 @@ vec2 across, below; // how fast the picture passes under one dot: taken before a
 vec4 worn(vec2 at) {
   vec2 spot = (at - PAPER.xy) / PAPER.zw;
 ${worn
-    // the still picture has what he wears on it; the heads' row has not, and his collar is on the first of its papers
+    // the still picture has the hat and the beard on it, the row of heads has not, and the collar is on the first of its papers
     ? "  if (!dressed || part == 0 || (part == 1 && (spot.x < 0.002 || spot.x > 0.998 || spot.y > 0.998))) return textureGrad(bird, at / SIZE, across / SIZE, below / SIZE);\n  int place = part == 2 ? head : 0;"
     : "  if (part < 2 || head == 0) return textureGrad(bird, at / SIZE, across / SIZE, below / SIZE);\n  int place = head - 1;"}
   vec2 row = vec2(${headsInRow(worn).toFixed(1)}, 1.0) * PAPER.zw;

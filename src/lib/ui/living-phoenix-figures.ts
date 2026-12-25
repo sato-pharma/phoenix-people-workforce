@@ -193,7 +193,7 @@ const DRESSED_PHONE: PhoenixFigure = {
     file: "/brand/season/sign-in-phone-wear.webp",
     pieces: [
       { ...HAT, hangs: [{ x: 485, y: 42 }, { x: 496, y: 42 }, { x: 262, y: 118 }, { x: 266, y: 118 }], papers: [{ x: 395, y: 10 }, { x: 400, y: 10 }, { x: 60, y: 20 }, { x: 74, y: 20 }] },
-      { ...BEARD, hangs: [{ x: 410, y: 266 }, { x: 438, y: 266 }, { x: 470, y: 246 }, { x: 484, y: 246 }], holds: (_x, y) => ease((y - 10) / 140), papers: [{ x: 300, y: 215 }, { x: 320, y: 215 }, { x: 285, y: 205 }, { x: 300, y: 205 }] },
+      { ...BEARD, hangs: [{ x: 410, y: 266 }, { x: 438, y: 266 }, { x: 470, y: 246 }, { x: 484, y: 246 }], holds: (_x, y) => ease((y - 10) / 140), papers: [{ x: 300, y: 215 }, { x: 306, y: 215 }, { x: 285, y: 205 }, { x: 300, y: 205 }] },
     ],
     size: { height: 370, width: 240 },
   },
