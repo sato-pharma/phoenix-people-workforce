@@ -126,6 +126,7 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
     mapTop.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  const addTo = canAdd ? view.shownId : null;
   const isManager = view.scope === "manager";
   const here = view.choices.find((choice) => choice.id === view.shownId);
   const isRegion = here?.kind === "region";
@@ -180,7 +181,7 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
             </Link>
           ) : null
         }
-        description={canAdd ? "Tap a pin to call or get directions. When you have met them, press Add new customer on your List." : "Tap a pin to call or get directions."}
+        description={canAdd ? "Tap a pin to call or get directions. When you are at their door, press Add to my List: the form opens with what the map knows." : "Tap a pin to call or get directions."}
         eyebrow="Prospection"
         title={here?.name ?? "Your area"}
       >
@@ -260,7 +261,7 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
             />
             {picked ? (
               <div className="mt-3 min-w-0 scroll-mt-4" ref={card}>
-                <ProspectCard onClose={() => setPickedId(null)} place={picked} />
+                <ProspectCard addTo={addTo} onClose={() => setPickedId(null)} place={picked} />
               </div>
             ) : null}
             <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-xs font-semibold leading-5 text-slate-600">
@@ -290,7 +291,7 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
         description={needle ? "Every place matching the search." : "The places in the part of the map on screen. Move or zoom the map and the list follows."}
         title={needle ? "Places matching the search" : "Places on this part of the map"}
       >
-        <ProspectList key={fitKey} onShow={showOnMap} places={listed} />
+        <ProspectList addTo={addTo} key={fitKey} onShow={showOnMap} places={listed} />
       </CrmPanel>
     </div>
   );
