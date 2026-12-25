@@ -508,8 +508,8 @@ const DARK_GROUND_KEEPS: Array<{ file: string; keep: string; why: string }> = [
   },
   {
     file: "src/components/auth/auth-poster.module.css",
-    keep: "background: var(--cell);\n  color: var(--cream);",
-    why: "the fields of the sign-in page and the password pages, on the poster's dark paper",
+    keep: "background: transparent;\n  color: var(--cream);\n  font: inherit;",
+    why: "the fields of the sign-in page and the password pages, clear on the hall's dark wall as the owner drew them",
   },
 ];
 
