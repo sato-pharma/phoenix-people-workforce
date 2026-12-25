@@ -62,6 +62,7 @@ export function runDirectOrderPageAccessTests() {
     for (const loader of [
       "loadDirectOrderWorkspaceView",
       "getDirectOrderApprovalDetail",
+      "loadDirectOrderPage",
       "getDirectOrderReport",
       "listMyDirectOrders",
       "listDirectOrderProductOptions",

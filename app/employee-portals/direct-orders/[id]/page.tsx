@@ -6,9 +6,7 @@ import { PharmacyValidationCapture } from "@/components/direct-orders/pharmacy-v
 import { CancelHeldOrder } from "@/components/direct-orders/cancel-held-order";
 import { DirectOrderPaymentStandingNotice } from "@/components/direct-orders/direct-order-payment-standing-notice";
 import { DirectOrderReceiptPanel } from "@/components/direct-orders/direct-order-receipt-panel";
-import { loadDirectOrderPaymentStandingNotice } from "@/lib/direct-orders/payment-standing";
-import { loadDirectOrderReceiptPanel } from "@/lib/direct-orders/receipt-books";
-import { getDirectOrderApprovalDetail } from "@/lib/direct-orders/service";
+import { loadDirectOrderPage } from "@/lib/direct-orders/service";
 import { canCancelHeldDirectOrder } from "@/lib/direct-orders/cancel-visibility";
 import { canCaptureDirectOrderValidation } from "@/lib/direct-orders/validation-visibility";
 import { getDirectOrderInvoiceValidationSlots } from "@/lib/direct-orders/pharmacy-validation";
@@ -43,7 +41,9 @@ export default async function PortalMyDirectOrderDetailPage({
         (from ? `?from=${encodeURIComponent(from)}` : ""),
     );
   }
-  const detail = await getDirectOrderApprovalDetail(access, id);
+  // The detail, the delivery receipt and what the pharmacy owes, asked for together once the viewer is known
+  // to reach the order: out of reach, all three are null and nothing of the order was read.
+  const { detail, receiptPanel, paymentNotice } = await loadDirectOrderPage(access, id);
 
   // The validation door (spec A2). THIS is the route a rep actually reaches — the admin twin above
   // redirects them here — so the capture living only on that twin meant no rep could ever open it.
@@ -57,20 +57,6 @@ export default async function PortalMyDirectOrderDetailPage({
   // ever reaches the portal, so a control that lives only on the admin page cannot be used by the
   // person it was built for.
   const showCancel = canCancelHeldDirectOrder({ hrId: access.hrId, role: access.role }, detail);
-
-  // The delivery receipt (owner, 26 Nov 2026: "Build the check"). Read only for an order the viewer
-  // may already see — the detail loader answered null otherwise — and never for a draft.
-  const receiptPanel = detail ? await loadDirectOrderReceiptPanel(access, detail.request.id) : null;
-  // What the pharmacy still owes (owner, 27 Nov 2026), only while the order is still being decided.
-  const paymentNotice = detail
-    ? await loadDirectOrderPaymentStandingNotice({
-        requestId: detail.request.id,
-        status: detail.request.status,
-        pharmacyId: detail.pharmacy?.id ?? detail.request.pharmacyId,
-        productCodes: detail.items.map((item) => item.productCode),
-        isReversal: Boolean(detail.request.reversalOfRequestId),
-      })
-    : null;
 
   return (
     <EmployeePortalPageShell

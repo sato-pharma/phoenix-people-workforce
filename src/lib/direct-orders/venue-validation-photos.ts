@@ -177,10 +177,10 @@ export async function findMarketingPharmacyIds(directOrderPharmacyId: string): P
   ]);
   const ids = new Set(((linked ?? []) as Row[]).map((row) => String(row.marketing_pharmacy_id)));
   // Pairwise, never two crossed .in() lists — that would match distributor A's code to B's customer.
-  for (const pair of (venueCodes ?? []) as Row[]) {
+  const holders = await Promise.all(((venueCodes ?? []) as Row[]).map(async (pair) => {
     const distributorCode = text(pair, "distributor_code");
     const customerCode = text(pair, "customer_code");
-    if (!distributorCode || !customerCode) continue;
+    if (!distributorCode || !customerCode) return [];
     const { data } = await supabase
       .from("marketing_pharmacy_distributor_codes")
       .select("pharmacy_id")
@@ -188,8 +188,9 @@ export async function findMarketingPharmacyIds(directOrderPharmacyId: string): P
       .eq("mapped_customer_code", customerCode)
       .neq("active", false)
       .limit(20);
-    for (const row of (data ?? []) as Row[]) if (text(row, "pharmacy_id")) ids.add(String(row.pharmacy_id));
-  }
+    return (data ?? []) as Row[];
+  }));
+  for (const row of holders.flat()) if (text(row, "pharmacy_id")) ids.add(String(row.pharmacy_id));
   return Array.from(ids);
 }
 
@@ -198,11 +199,16 @@ export async function findMarketingPharmacyIds(directOrderPharmacyId: string): P
  * point. The search above joins on the code Marketing MAPPED to the sales master, which stays empty while the
  * master holds that code in two books (DOP-000056), and the photo taken at this very place then showed nowhere.
  */
-async function marketingPharmacyIdsAtRecord(directOrderPharmacyId: string, venue: Row | null): Promise<string[]> {
+async function marketingPharmacyIdsAtRecord(
+  venue: Row | null,
+  codes: { data: unknown; error: unknown },
+): Promise<string[]> {
   const latitude = num(venue, "record_latitude");
   const longitude = num(venue, "record_longitude");
   if (text(venue, "record_location_source") !== "marketing" || latitude === null || longitude === null) return [];
-  const keys = (await selectIn("direct_order_pharmacy_distributor_codes", "pharmacy_id", [directOrderPharmacyId], "customer_code"))
+  // Read beside the venue's own row; a failed read matters only to a venue that needs it.
+  if (codes.error) throw codes.error;
+  const keys = ((codes.data ?? []) as Row[])
     .map((row) => pharmacyCodeKey(text(row, "customer_code") ?? ""))
     .filter(Boolean);
   // Overseas prints "0001513103" for the code a rep types as "1513103"; both spellings are asked for.
@@ -226,10 +232,12 @@ async function marketingPharmacyIdsAtRecord(directOrderPharmacyId: string, venue
 
 export async function loadDirectOrderVenueValidationPhotos(
   directOrderPharmacyId: string | null | undefined,
+  /** The venue's marketing pharmacies when the caller already asked for them — never searched twice. */
+  marketingPharmacyIds?: Promise<string[]>,
 ): Promise<DirectOrderVenueValidationPhoto[]> {
   if (!directOrderPharmacyId) return [];
   try {
-    return await assemble(String(directOrderPharmacyId));
+    return await assemble(String(directOrderPharmacyId), marketingPharmacyIds);
   } catch (error) {
     logError("Venue validation photos could not be loaded for the approval window", {
       labels: { event: "direct_order_venue_photos_failed" },
@@ -240,10 +248,14 @@ export async function loadDirectOrderVenueValidationPhotos(
   }
 }
 
-async function assemble(directOrderPharmacyId: string): Promise<DirectOrderVenueValidationPhoto[]> {
+/**
+ * Each read starts as soon as the one it needs has answered, and the photos are signed together: one after
+ * another, a venue with several photos held the whole order back (25 Dec 2026).
+ */
+async function assemble(directOrderPharmacyId: string, marketingPharmacyIdsRead?: Promise<string[]>): Promise<DirectOrderVenueValidationPhoto[]> {
   const supabase = getSupabaseAdmin();
 
-  const [{ data: claimRows }, { data: venueRow }, knownMarketingPharmacyIds] = await Promise.all([
+  const [{ data: claimRows }, { venue, idsAtRecord }, knownMarketingPharmacyIds] = await Promise.all([
     supabase
       .from("direct_order_pharmacy_validations")
       .select("*")
@@ -251,30 +263,33 @@ async function assemble(directOrderPharmacyId: string): Promise<DirectOrderVenue
       .not("storage_path", "is", null)
       .order("requested_at", { ascending: false })
       .limit(50),
-    supabase
-      .from("direct_order_pharmacies")
-      .select("pharmacy_name, record_latitude, record_longitude, record_address, record_location_source")
-      .eq("id", directOrderPharmacyId)
-      .maybeSingle(),
-    findMarketingPharmacyIds(directOrderPharmacyId),
+    (async () => {
+      const [{ data }, codes] = await Promise.all([
+        supabase
+          .from("direct_order_pharmacies")
+          .select("pharmacy_name, record_latitude, record_longitude, record_address, record_location_source")
+          .eq("id", directOrderPharmacyId)
+          .maybeSingle(),
+        supabase.from("direct_order_pharmacy_distributor_codes").select("customer_code").eq("pharmacy_id", directOrderPharmacyId),
+      ]);
+      const row = data as Row | null;
+      return { venue: row, idsAtRecord: await marketingPharmacyIdsAtRecord(row, codes) };
+    })(),
+    marketingPharmacyIdsRead ?? findMarketingPharmacyIds(directOrderPharmacyId),
   ]);
   const claims = (claimRows ?? []) as Row[];
-  const venue = venueRow as Row | null;
-  const marketingPharmacyIds = Array.from(
-    new Set([...knownMarketingPharmacyIds, ...(await marketingPharmacyIdsAtRecord(directOrderPharmacyId, venue))]),
-  );
+  const marketingPharmacyIds = Array.from(new Set([...knownMarketingPharmacyIds, ...idsAtRecord]));
 
-  const pharmacies = marketingPharmacyIds.length ? await selectIn("marketing_pharmacies", "id", marketingPharmacyIds) : [];
-  const links = marketingPharmacyIds.length
-    ? (await selectIn("marketing_customer_pharmacies", "pharmacy_id", marketingPharmacyIds)).filter((row) => row.active !== false)
-    : [];
-  const customerIds = Array.from(new Set(links.map((row) => String(row.customer_id ?? "")).filter(Boolean)));
-  const customers = customerIds.length
-    ? (await selectIn("marketing_customers", "id", customerIds)).filter((row) => row.active !== false)
-    : [];
-  const [contacts, pharmacyEvidence, customerEvidence, codeRows] = await Promise.all([
-    customerIds.length ? selectIn("marketing_customer_contacts", "customer_id", customerIds) : Promise.resolve([] as Row[]),
+  const [pharmacies, linkRows, pharmacyEvidence] = await Promise.all([
+    selectIn("marketing_pharmacies", "id", marketingPharmacyIds),
+    selectIn("marketing_customer_pharmacies", "pharmacy_id", marketingPharmacyIds),
     selectIn("marketing_evidence_files", "entity_id", marketingPharmacyIds, "*", { entity_type: "pharmacy", evidence_type: "location_photo" }),
+  ]);
+  const links = linkRows.filter((row) => row.active !== false);
+  const customerIds = Array.from(new Set(links.map((row) => String(row.customer_id ?? "")).filter(Boolean)));
+  const [customerRows, contacts, customerEvidence, codeRows] = await Promise.all([
+    selectIn("marketing_customers", "id", customerIds),
+    selectIn("marketing_customer_contacts", "customer_id", customerIds),
     selectIn("marketing_evidence_files", "entity_id", customerIds, "*", { entity_type: "customer", evidence_type: "location_photo" }),
     selectIn(
       "marketing_pharmacy_distributor_codes",
@@ -282,19 +297,30 @@ async function assemble(directOrderPharmacyId: string): Promise<DirectOrderVenue
       links.map((row) => String(row.distributor_code_id ?? "")),
     ),
   ]);
+  const customers = customerRows.filter((row) => row.active !== false);
   const photos = [...pharmacyEvidence, ...customerEvidence]
     .filter((row) => row.evidence_type === "location_photo" && text(row, "storage_path"))
     .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
 
-  const nameOf = await loadNames([
-    ...claims.flatMap((row) => [text(row, "requested_by_hr_id"), text(row, "decided_by_hr_id")]),
-    ...pharmacies.flatMap((row) => [text(row, "created_by_hr_id"), text(row, "validated_by_hr_id"), text(row, "license_name_checked_by_hr_id")]),
-    ...customers.flatMap((row) => [text(row, "created_by_hr_id"), text(row, "owner_hr_id"), text(row, "validated_by_hr_id")]),
-    ...photos.map((row) => text(row, "uploaded_by_hr_id")),
+  const marketingPhotoPaths = new Set(photos.map((row) => String(row.storage_path)));
+  // A claim that only points at a marketing photo is shown once, as that photo.
+  const shownClaims = claims.filter((claim) => !marketingPhotoPaths.has(text(claim, "storage_path") ?? ""));
+  const photoUrls = new Map<Row, string | null>();
+  const sign = async (row: Row, defaultBucket: string) => {
+    photoUrls.set(row, await signPhoto(text(row, "storage_bucket") ?? defaultBucket, text(row, "storage_path")));
+  };
+  const [nameOf] = await Promise.all([
+    loadNames([
+      ...claims.flatMap((row) => [text(row, "requested_by_hr_id"), text(row, "decided_by_hr_id")]),
+      ...pharmacies.flatMap((row) => [text(row, "created_by_hr_id"), text(row, "validated_by_hr_id"), text(row, "license_name_checked_by_hr_id")]),
+      ...customers.flatMap((row) => [text(row, "created_by_hr_id"), text(row, "owner_hr_id"), text(row, "validated_by_hr_id")]),
+      ...photos.map((row) => text(row, "uploaded_by_hr_id")),
+    ]),
+    ...photos.map((row) => sign(row, MARKETING_EVIDENCE_BUCKET)),
+    ...shownClaims.map((row) => sign(row, DIRECT_ORDER_EVIDENCE_BUCKET)),
   ]);
 
   const out: DirectOrderVenueValidationPhoto[] = [];
-  const marketingPhotoPaths = new Set(photos.map((row) => String(row.storage_path)));
 
   // 1 — the marketing pharmacy, the shop itself.
   for (const pharmacy of pharmacies) {
@@ -337,7 +363,7 @@ async function assemble(directOrderPharmacyId: string): Promise<DirectOrderVenue
         source: "marketing_pharmacy",
         title: "Pharmacy — Marketing validation",
         subject: text(pharmacy, "display_name") ?? "Marketing pharmacy",
-        photoUrl: photo ? await signPhoto(text(photo, "storage_bucket") ?? MARKETING_EVIDENCE_BUCKET, text(photo, "storage_path")) : null,
+        photoUrl: photo ? photoUrls.get(photo) ?? null : null,
         photoCapturedAt: photo ? text(photo, "captured_at") : null,
         photoLatitude: photo ? num(photo, "captured_latitude") : null,
         photoLongitude: photo ? num(photo, "captured_longitude") : null,
@@ -395,7 +421,7 @@ async function assemble(directOrderPharmacyId: string): Promise<DirectOrderVenue
         source: "marketing_customer",
         title: "Customer — Marketing validation",
         subject: text(customer, "display_name") ?? "Marketing customer",
-        photoUrl: photo ? await signPhoto(text(photo, "storage_bucket") ?? MARKETING_EVIDENCE_BUCKET, text(photo, "storage_path")) : null,
+        photoUrl: photo ? photoUrls.get(photo) ?? null : null,
         photoCapturedAt: photo ? text(photo, "captured_at") : null,
         photoLatitude: photo ? num(photo, "captured_latitude") : null,
         photoLongitude: photo ? num(photo, "captured_longitude") : null,
@@ -415,15 +441,13 @@ async function assemble(directOrderPharmacyId: string): Promise<DirectOrderVenue
   }
 
   // 3 — every Direct Order claim with a photo, unless it only points at a marketing photo shown above.
-  for (const claim of claims) {
-    const path = text(claim, "storage_path");
-    if (path && marketingPhotoPaths.has(path)) continue;
+  for (const claim of shownClaims) {
     out.push({
       key: `do:${String(claim.id)}`,
       source: "direct_order_claim",
       title: "Pharmacy — Direct Order validation",
       subject: text(claim, "claimed_pharmacy_name") ?? "Venue",
-      photoUrl: await signPhoto(text(claim, "storage_bucket") ?? DIRECT_ORDER_EVIDENCE_BUCKET, path),
+      photoUrl: photoUrls.get(claim) ?? null,
       photoCapturedAt: text(claim, "photo_captured_at") ?? text(claim, "captured_at"),
       photoLatitude: num(claim, "photo_latitude"),
       photoLongitude: num(claim, "photo_longitude"),

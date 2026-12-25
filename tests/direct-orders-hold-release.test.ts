@@ -694,7 +694,7 @@ export function runDirectOrderHoldReleaseTests() {
   const detailService = readFileSync(new URL("../src/lib/direct-orders/service.ts", import.meta.url), "utf8");
   assert.match(
     detailService,
-    /photoPinUnresolved = centroids\.length === 0 \? "brick_map_unavailable" : "no_brick_near"/,
+    /photoPinUnresolved: centroids\.length === 0 \? "brick_map_unavailable" : "no_brick_near"/,
     "the approval detail tells an empty brick map apart from a pin with no brick near",
   );
   assert.match(detailService, /checkDirectOrderGeography\(\{\s*photoTerritory,\s*photoPinUnresolved,/, "and hands that reason to the check");
