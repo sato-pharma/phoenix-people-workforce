@@ -1402,6 +1402,20 @@ const HAND_MODULES = [
     keywords: ["tomorrow's call prep", "next steps come back", "commitments", "best order"],
     tables: [],
   },
+  {
+    id: "prospection",
+    title: "Phoenix CRM — Prospection: the free map of who a rep has not got yet",
+    scope: "The map of hospitals, clinics and doctors in a rep's own area who are on none of our reps' lists (owner, 25 Dec 2026): the Overture file it is loaded from, how a place is sorted and which are left out, how somebody we already have is recognised, and the two pages.",
+    globs: [
+      "src/lib/prospection/**",
+      "src/components/prospection/**",
+      "app/**/prospection/**",
+      "scripts/prospect-places/**",
+      "supabase/migrations/*prospect_places*",
+      "tests/prospection.test.ts",
+    ],
+    keywords: ["prospection", "prospect", "prospects", "overture", "open map", "new doctors on the map"],
+  },
   // 🔴 SPLIT, 6 Dec 2026, FOR THE SAME REASON AS THE ONES ABOVE: the owner's ruling that a pharmacy's details
   // are all or nothing (its name, one Pharma Overseas or Ibn Sina code, its captured location) was this
   // module's 33rd rule and measured its injected pointer at 4,167 bytes against the 4,000 margin

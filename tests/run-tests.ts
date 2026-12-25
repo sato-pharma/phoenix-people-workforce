@@ -473,7 +473,7 @@ import { runAegisStaffFeedTests } from "./aegis-staff-feed.test.ts";
 import { runApprovalChartsTests } from "./approval-charts.test.ts";
 import { runScimStaffListTests } from "./scim-staff-list.test.ts";
 import { runNamesAndWordDiffTests } from "./names-and-word-diff.test.ts";
-import { runNearestCareTests } from "./nearest-care.test.ts";
+import { runProspectionTests } from "./prospection.test.ts";
 import { runTerritoryFairShareTests } from "./territory-fair-share.test.ts";
 import { runMyMapPointLayerTests } from "./my-map-point-layer.test.ts";
 import { runAegisInPhoenixTests } from "./aegis-in-phoenix.test.ts";
@@ -14384,7 +14384,7 @@ await runTest("no desktop table cuts a heading inside a word on a laptop: every 
 await runTest("the approvals tab: every approval's chart is drawn whole with no box over another, every chart is on a page, none is on a screen a medical rep opens in the CRM, and the hiring and payroll charts match the code that decides", runApprovalChartsTests);
 await runTest("the staff list in SCIM 2.0: read only, on its own token, the AEGIS feed's own rule of who is in, only the named fields, and a filter it does not understand is refused", runScimStaffListTests);
 await runTest("country and currency names in both languages, and the changed words of an employee's record marked with no word lost", runNamesAndWordDiffTests);
-await runTest("the hospitals nearest to a covered employee's home: nearest first, never past the limit, and the home never leaves the server", runNearestCareTests);
+await runTest("Prospection: the open map sorted to what our lines visit, one area at a time, with nobody who is on any of our reps' lists, behind My map's gate", runProspectionTests);
 await runTest("the fair share of customers: only a border brick crosses, no area breaks apart, a vacant area is left out, no customer is lost, and nothing is written", runTerritoryFairShareTests);
 await runTest("My map draws its pins as one layer, and a town's AM, PM and pharmacy counts never cover each other", runMyMapPointLayerTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);

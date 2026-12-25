@@ -163,6 +163,7 @@ function groupPoint(group: MapGroup<DrawnPin> & { atLat: number; atLon: number }
 }
 
 export function MyMapCanvas({
+  failedWords = "The map could not load. The list below still holds every customer.",
   fitKey,
   focus,
   onPick,
@@ -170,6 +171,8 @@ export function MyMapCanvas({
   pickedId,
   pins,
 }: {
+  /** Said in the map's place when it does not load. */
+  failedWords?: string;
   /** What is shown; the view is fitted again only when this changes. */
   fitKey: string;
   /** A pin to bring into view and zoom to — a search result or a row of the list. */
@@ -206,7 +209,7 @@ export function MyMapCanvas({
         if (!cancelled) setGoogleMaps(maps);
       })
       .catch(() => {
-        if (!cancelled) setError("The map could not load. The list below still holds every customer.");
+        if (!cancelled) setError(failedWords);
       });
     return () => {
       cancelled = true;

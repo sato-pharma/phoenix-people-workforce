@@ -160,7 +160,7 @@ fold splits off is in its parent's group by itself.
 | `phoenix-crm-new-hire-accounts` — Phoenix CRM — the New hire accounts page | `src/lib/new-hire-accounts/**` and 3 more |
 | `phoenix-crm-requests` — Phoenix CRM — how a request answers the screen | `src/components/phoenix-crm/api.ts` and 23 more |
 
-### 6. Phoenix CRM: visits and the rep's plan (7)
+### 6. Phoenix CRM: visits and the rep's plan (8)
 
 | Module | Loads when a session touches |
 | --- | --- |
@@ -171,6 +171,7 @@ fold splits off is in its parent's group by itself.
 | `phoenix-crm-call-prep` — Phoenix CRM — the call prep, the next steps that come back, Best order | `src/lib/phoenix-crm/{call-prep,commitments,best-order-rules}.ts` and 7 more |
 | `phoenix-crm-first-visit-notice` — Phoenix CRM — the rep's first-visit notice | `src/lib/phoenix-crm/server/{notifications,visits}.ts` and 2 more |
 | `phoenix-crm-week-plan` — Phoenix CRM — the rep's weekly plan, its review and asking to edit it | `src/lib/phoenix-crm/{monthly-plan-rules,plan-board-answer,plan-edit-rules,plan-review-rules,plan-rules,approval-nudge-rules,visit-tally}.ts` and 5 more |
+| `prospection` — Phoenix CRM — Prospection: the free map of who a rep has not got yet | `src/lib/prospection/**` and 5 more |
 
 ### 7. Phoenix CRM: validating a place and Place checks (8)
 
