@@ -58,24 +58,24 @@ export function LivingPhoenix({ leaving, peeking, refused }: { leaving: boolean;
       window.cancelAnimationFrame(frame);
       setAwake(false);
     };
-    picture.decode().then(
-      () => {
-        if (gone) return;
-        bird = wakePhoenix(onto, picture);
-        if (!bird) return;
-        bird.draw(0, "rest");
-        onto.addEventListener("webglcontextlost", lost);
-        seen.observe(onto);
-        setAwake(true);
-      },
-      () => undefined, // the picture did not load: there is nothing to move
-    );
+    const wake = () => {
+      if (gone || bird || !picture.naturalWidth) return;
+      bird = wakePhoenix(onto, picture);
+      if (!bird) return;
+      bird.draw(0, "rest");
+      onto.addEventListener("webglcontextlost", lost);
+      seen.observe(onto);
+      setAwake(true);
+    };
+    // Never `decode()`: a browser holds its answer back while the window is covered, and he would not wake.
+    if (picture.complete) wake();
+    else picture.addEventListener("load", wake);
     return () => {
       gone = true;
+      picture.removeEventListener("load", wake);
       window.cancelAnimationFrame(frame);
       seen.disconnect();
       onto.removeEventListener("webglcontextlost", lost);
-      bird?.stop();
     };
   }, []);
 

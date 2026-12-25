@@ -80,7 +80,7 @@ function program(gl: WebGL2RenderingContext, vertex: string, fragment: string): 
   return gl.getProgramParameter(made, gl.LINK_STATUS) ? made : null;
 }
 
-export type LivingPhoenix = { draw: (seconds: number, mood: PhoenixMood) => void; stop: () => void };
+export type LivingPhoenix = { draw: (seconds: number, mood: PhoenixMood) => void };
 
 /** The bird on a canvas, one `draw` a frame. Null where the browser cannot draw it, and the still picture stays. */
 export function wakePhoenix(canvas: HTMLCanvasElement, picture: HTMLImageElement): LivingPhoenix | null {
@@ -186,9 +186,6 @@ export function wakePhoenix(canvas: HTMLCanvasElement, picture: HTMLImageElement
       gl.bindBuffer(gl.ARRAY_BUFFER, blown);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, sparks);
       gl.drawArrays(gl.POINTS, 0, SPARKS);
-    },
-    stop() {
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
     },
   };
 }
