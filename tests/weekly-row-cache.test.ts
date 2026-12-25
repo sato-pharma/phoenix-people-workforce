@@ -111,7 +111,8 @@ async function testShortLanesAndCuts() {
       distributor_name: `Distributor ${Math.floor(i / 16)}`,
       file_name: "sheet.xlsx",
       status: "validated",
-      total_rows: 30 as number | null,
+      // What a real upload holds, so the lanes are packed as they are on production.
+      total_rows: 600 as number | null,
     }));
     const lines = uploads.flatMap((upload, i) =>
       Array.from({ length: 30 }, (_, r) => ({
@@ -147,7 +148,8 @@ async function testShortLanesAndCuts() {
         const pages = () => seen.filter((entry) => entry.table === "weekly_sales_rows").length;
         const full = await everything();
         assert.equal(full.factRows?.length, lines.length, "every row of every upload is counted once");
-        assert.ok(pages() > 2, `the history is read in several lanes, not one line per hundred uploads (${pages()} requests)`);
+        const lanes = seen.filter((entry) => entry.table === "weekly_sales_rows" && !entry.params.has("id")).length;
+        assert.ok(lanes >= 20, `the history is read in many short lanes, never one long line per hundred uploads (${lanes} lanes)`);
         seen.length = 0;
         const cut = await month();
         assert.equal(pages(), 0, "a month the history already holds is not read again");
