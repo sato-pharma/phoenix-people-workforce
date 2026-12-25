@@ -30221,6 +30221,57 @@ ALTER FUNCTION public.phx_crm_rep_list_summary_groups() OWNER TO postgres;
 COMMENT ON FUNCTION public.phx_crm_rep_list_summary_groups() IS 'The open crm_contact_assignments rows grouped by (agent_hr_id, agent_crm_id, list_type), as one jsonb array of [first_id, agent_crm_id, agent_hr_id, list_type, rows, synced_at] ordered by first_id. Read by getRepListSummaries (src/lib/crm/contact-lists.ts). See supabase/migrations/20261123160756_crm_rep_contact_list_summaries_in_one_statement.sql.';
 
 --
+-- Name: phx_crm_week_plans(date, date, integer, text[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with plans as (
+    select
+      e.crm_plan_id,
+      (array_agg(e.agent_crm_id order by e.crm_plan_entry_id, e.plan_date, e.agent_hr_id nulls last))[1] as agent_crm_id,
+      (array_agg(e.agent_hr_id order by e.crm_plan_entry_id, e.plan_date, e.agent_hr_id nulls last))[1] as agent_hr_id,
+      (array_agg(e.plan_status order by e.synced_at desc nulls last, e.crm_plan_entry_id, e.plan_date, e.agent_hr_id nulls last))[1] as plan_status,
+      (array_agg(e.plan_month order by e.crm_plan_entry_id, e.plan_date, e.agent_hr_id nulls last))[1] as plan_month,
+      (array_agg(e.plan_year order by e.crm_plan_entry_id, e.plan_date, e.agent_hr_id nulls last))[1] as plan_year,
+      min(e.plan_date) as first_date,
+      max(e.plan_date) as last_date,
+      count(*) as entries,
+      count(distinct e.contact_crm_id) as contacts,
+      max(e.synced_at) as synced_at,
+      min(e.crm_plan_entry_id) as first_entry
+    from public.crm_plan_entries_unified e
+    where e.plan_kind = 'weekly'
+      and e.plan_date between p_week_start - p_margin_days and p_week_end + p_margin_days
+      and e.crm_plan_id is not null
+      and (p_agent_hr_ids is null or e.agent_hr_id = any (p_agent_hr_ids))
+    group by e.crm_plan_id
+  )
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_array(
+        p.crm_plan_id, p.agent_crm_id, p.agent_hr_id, p.plan_status, p.plan_month, p.plan_year,
+        p.first_date, p.last_date, p.entries, p.contacts, p.synced_at
+      )
+      order by p.first_entry, p.crm_plan_id
+    ),
+    '[]'::jsonb
+  )
+  from plans p
+  where p.first_date between p_week_start and p_week_end;
+$$;
+
+ALTER FUNCTION public.phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]) IS 'The weekly plans that START inside one field week, one tuple per plan: [crm_plan_id, agent_crm_id, agent_hr_id, plan_status, plan_month, plan_year, first_date, last_date, entries, contacts, synced_at]. Read by getWeeklyPlansForWeek (src/lib/crm/plan-board.ts), which applies the viewer''s scope through p_agent_hr_ids (null = everyone). See supabase/migrations/20261225023613_phx_crm_week_plans_in_one_statement.sql.';
+
+--
 -- Name: phx_custody_item_values_valid(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -113972,6 +114023,13 @@ GRANT ALL ON FUNCTION public.phx_crm_open_assignments() TO service_role;
 
 REVOKE ALL ON FUNCTION public.phx_crm_rep_list_summary_groups() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_crm_rep_list_summary_groups() TO service_role;
+
+--
+-- Name: FUNCTION phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_crm_week_plans(p_week_start date, p_week_end date, p_margin_days integer, p_agent_hr_ids text[]) TO service_role;
 
 --
 -- Name: FUNCTION phx_custody_item_values_valid(v jsonb); Type: ACL; Schema: public; Owner: postgres

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 
+import { summarisePlans, weekPlanFromTuple } from "../src/lib/crm/plan-board.ts";
 import { repDoctorListRepKey } from "../src/lib/crm/rep-doctor-lists.ts";
 import { panelAssignmentFromTuple, toPanelContactRecord } from "../src/lib/crm/rep-kpi-reports-data.ts";
 import { brickMetaFromTuple, checkinRowFromTuple, foldCheckinRows } from "../src/lib/crm/reps-list.ts";
@@ -29,6 +30,8 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const code = (path: string) => stripComments(read(path)).replace(/\r\n/g, "\n");
 
 export const BOARD_READS_MIGRATION = "supabase/migrations/20261102010000_phx_crm_board_reads_in_one_statement.sql";
+
+export const WEEK_PLANS_MIGRATION = "supabase/migrations/20261225023613_phx_crm_week_plans_in_one_statement.sql";
 
 /** The three functions, with the argument list each is declared and granted with. */
 export const BOARD_READ_FUNCTIONS = [
@@ -295,5 +298,57 @@ export function runPhoenixCrmBoardReadsTests(): void {
     );
     assert.equal(folded.get(8)?.seenAt.address, null, "no address is null, never an empty string");
     assert.equal(foldCheckinRows([]).size, 0, "nothing in, nothing out");
+  }
+
+  // ── 7. The Reps Weekly Plans tab reads its week in one statement (25 Dec 2026) ───────────────────────
+  // It read five weeks of every rep's planned calls — 54 requests, 22,144 rows — to print 86 plans.
+  {
+    const sql = read(WEEK_PLANS_MIGRATION);
+    const block = migrationFunctionBlock(sql, "phx_crm_week_plans");
+    const args = "(date, date, integer, text[])";
+    assert.match(block, /\nreturns jsonb\nlanguage sql\nstable\nsecurity definer\nset search_path to 'public'\n/, "one jsonb value, stable, search_path pinned");
+    assert.ok(sql.includes(`revoke execute on function public.phx_crm_week_plans${args} from public, anon, authenticated;`), "revoked from the browser roles");
+    assert.ok(sql.includes(`grant execute on function public.phx_crm_week_plans${args} to service_role;`), "the service role's alone");
+    assert.match(block, /where p\.first_date between p_week_start and p_week_end;/, "a plan belongs to the week it STARTS in, whole");
+    assert.match(block, /array_agg\(e\.plan_status order by e\.synced_at desc nulls last,/, "the status is the most recently synced row's, never the first row's");
+    assert.match(block, /p_agent_hr_ids is null or e\.agent_hr_id = any \(p_agent_hr_ids\)/, "a manager's scope is applied in the statement");
+
+    const board = code("src/lib/crm/plan-board.ts");
+    const door = functionBody(board, "export async function getWeeklyPlansForWeek(");
+    assertBefore(door, 'if (input.scope.kind === "none") return [];', "attachPhoenixPlanState(await readWeekPlans(input))", "a seat with no reach never asks");
+    const reader = functionBody(board, "async function readWeekPlans(");
+    assert.match(reader, /\.rpc\(WEEK_PLANS_RPC, \{/, "the week is asked of the function");
+    assert.match(reader, /p_agent_hr_ids: input\.scope\.kind === "agents" \? \[\.\.\.input\.scope\.agentHrIds\] : null,/, "only a company scope asks for everyone");
+    assert.match(reader, /if \(isMissingRpcError\(error\)\) return readWeekPlansByPages\(input\);/, "only a missing function falls back to the pages");
+    assert.equal(count(reader, "fetchPlanRows("), 0, "the week never reads the calls themselves again");
+    assert.match(reader, /if \(!Array\.isArray\(data\)\) throw new Error/, "a broken answer is an error, never 'nobody filed a plan'");
+    const margin = /const WEEK_PLAN_MARGIN_DAYS = (\d+);/.exec(board);
+    assert.ok(margin && Number(margin[1]) >= 6, "six days each side: a plan already running before the week must be seen, or it is counted in two weeks");
+    const tab = functionBody(code("src/lib/crm/reps-weekly-plans-board.ts"), "export async function getRepsWeeklyPlansBoard(");
+    assert.match(tab, /const \[cascade, weekPlans\] = await Promise\.all\(\[\s*buildRepsCascade\([^;]*getWeeklyPlansForWeek\(/, "the week's plans load beside the cascade, not after it");
+
+    // The tuple is the summary the app folded from the same calls.
+    const call = (contact: number, day: string, status: number, syncedAt: string) => ({
+      agent_crm_id: 1201, agent_hr_id: "X-1", contact_crm_id: contact, crm_plan_id: 900, plan_date: day,
+      plan_month: null, plan_status: status, plan_year: null, synced_at: syncedAt,
+    });
+    const [folded] = summarisePlans(
+      [
+        call(11, "2026-08-29", 0, "2026-08-31T09:00:00+00:00"),
+        call(11, "2026-08-30", 0, "2026-08-31T09:00:00+00:00"),
+        call(12, "2026-09-01", 1, "2026-09-21T09:00:00+00:00"),
+      ],
+      { keepRange: { end: "2026-09-04", start: "2026-08-29" }, kind: "weekly" },
+    );
+    assert.deepEqual(
+      weekPlanFromTuple([900, 1201, "X-1", 1, null, null, "2026-08-29", "2026-09-01", 3, 2, "2026-09-21T09:00:00+00:00"]),
+      folded,
+      "a tuple is the plan the old fold gave, field for field",
+    );
+    assert.equal(
+      weekPlanFromTuple([-5, null, "X-2", 0, null, null, "2026-12-19", "2026-12-24", 1, 1, null]).agentCrmId,
+      null,
+      "a rep hired after the cutover keeps no CRM id, so his plan is matched on his hr id",
+    );
   }
 }
