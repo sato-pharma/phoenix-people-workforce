@@ -346,7 +346,7 @@ export async function runOrganogramVacancyHireLinkTests() {
   );
   // That table is table-fixed with a colgroup summing to 100% and no horizontal scroller.
   const portalColumnWidths = Array.from(
-    portalPage.matchAll(/<col className="w-\[(\d+)%\]" \/>/g),
+    portalPage.matchAll(/<col className="w-\[(\d+(?:\.\d+)?)%\]" \/>/g),
     (match) => Number(match[1]),
   );
   assert.equal(

@@ -112,12 +112,12 @@ function SettlementLine({
         strong && "mt-0.5 border-t border-slate-300 pt-1.5",
       )}
     >
-      {/* No truncate and no wrap anywhere in this block (owner's standing UI
-          rule): a payroll figure whose label has been cut short, or whose
-          amount has folded onto a second line, is a figure that gets misread. */}
+      {/* Nothing is cut in this block (the whole-words golden rule): a long label
+          takes a second line, and the amount beside it stays on one, because a
+          figure folded in two is a figure that gets misread. */}
       <span
         className={cn(
-          "overflow-hidden whitespace-nowrap",
+          "min-w-0 break-words",
           strong ? "font-semibold text-slate-700" : "text-slate-500",
         )}
       >
@@ -126,7 +126,7 @@ function SettlementLine({
       <span
         dir="ltr"
         className={cn(
-          "shrink-0 overflow-hidden whitespace-nowrap tabular-nums",
+          "shrink-0 whitespace-nowrap tabular-nums",
           strong ? "text-base font-black text-slate-900" : "font-semibold",
           !strong && tone === "negative" && "text-rose-600",
           !strong && tone === "positive" && "text-emerald-700",
@@ -1369,12 +1369,12 @@ export function RecommendationStep({
                           const contextValue = row.context[column.key];
                           return (
                             <div key={column.key} className="flex items-center justify-between gap-3 text-sm">
-                              <span className="overflow-hidden whitespace-nowrap text-slate-500">{column.label}</span>
+                              <span className="min-w-0 break-words text-slate-500">{column.label}</span>
                               <span
                                 dir={column.money ? "ltr" : "auto"}
                                 className={cn(
-                                  "shrink-0 overflow-hidden whitespace-nowrap font-medium text-slate-700",
-                                  column.money && "tabular-nums",
+                                  "font-medium text-slate-700",
+                                  column.money ? "shrink-0 whitespace-nowrap tabular-nums" : "min-w-0 break-words text-right",
                                 )}
                               >
                                 {/* A money column can still carry a non-numeric marker — an em dash
@@ -1440,7 +1440,7 @@ export function RecommendationStep({
                           {/* Micro-caps label, the module's premium field recipe. Literal
                               text-[11px]: a named text-phx-* size is silently stripped by
                               cn()/tailwind-merge and only a real browser can see it happen. */}
-                          <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">
+                          <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">
                             {field.label}
                           </span>
                           {field.kind === "text" ? (
@@ -1499,7 +1499,7 @@ export function RecommendationStep({
                             definition.isHoldStep && row.onHold && isPlaceholderReason(row.reason);
                           return (
                             <label className="flex flex-col gap-1 text-sm">
-                              <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">
+                              <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">
                                 {definition.isHoldStep ? "Reason · required to hold" : "Reason"}
                               </span>
                               <Input
@@ -1507,7 +1507,7 @@ export function RecommendationStep({
                                 disabled={isRowLocked(row)}
                                 placeholder={
                                   definition.isHoldStep
-                                    ? "Why is this person not being paid by this run?"
+                                    ? "Why not paid by this run?"
                                     : "Reason"
                                 }
                                 onChange={(event) => setReason(row.hrId, event.target.value)}
@@ -1548,12 +1548,12 @@ export function RecommendationStep({
                           moment one is edited — exactly when the total is being read. */}
                       {definition.fieldsTotal ? (
                         <div className="mt-0.5 flex items-center justify-between gap-3 border-t border-slate-200 pt-2 text-sm">
-                          <span className="overflow-hidden whitespace-nowrap font-semibold text-slate-600">
+                          <span className="min-w-0 break-words font-semibold text-slate-600">
                             {definition.fieldsTotal.label}
                           </span>
                           <span
                             dir="ltr"
-                            className="shrink-0 overflow-hidden whitespace-nowrap font-black tabular-nums text-slate-900"
+                            className="shrink-0 whitespace-nowrap font-black tabular-nums text-slate-900"
                           >
                             {money(stepFieldsTotal(definition, row.values))}
                           </span>

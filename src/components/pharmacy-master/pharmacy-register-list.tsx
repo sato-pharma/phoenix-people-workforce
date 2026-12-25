@@ -2,6 +2,7 @@ import { adminPanelDepthClassName, adminPanelHeaderClassName } from "@/component
 import { PharmacyRegisterSeparate } from "@/components/pharmacy-master/pharmacy-register-separate";
 import { companyName, type RegisterPharmacy, type RegisterShop } from "@/lib/pharmacy-register/register-view";
 import { cn } from "@/lib/utils";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const where = (pharmacy: RegisterPharmacy) => [pharmacy.brick, pharmacy.area, pharmacy.region].filter(Boolean).join(" · ");
 
@@ -29,7 +30,7 @@ export function PharmacyRegisterList({ pharmacies, canAnswer }: { pharmacies: Re
           <tbody>
             {pharmacies.map((pharmacy) => (
               <tr className="border-t border-slate-200 align-top" key={pharmacy.id}>
-                <td className="break-all px-3 py-3 font-mono text-phx-xs font-black text-slate-900">{pharmacy.satoCode}</td>
+                <td className="[overflow-wrap:anywhere] px-3 py-3 font-mono text-phx-xs font-black text-slate-900"><BreakableCode value={pharmacy.satoCode} /></td>
                 <td className="px-3 py-3">
                   <PharmacyName pharmacy={pharmacy} />
                 </td>
@@ -44,7 +45,7 @@ export function PharmacyRegisterList({ pharmacies, canAnswer }: { pharmacies: Re
       <ul className="space-y-3 lg:hidden">
         {pharmacies.map((pharmacy) => (
           <li className={cn("border border-slate-200 bg-white p-3", adminPanelDepthClassName)} key={pharmacy.id}>
-            <p className="break-all font-mono text-phx-xs font-black text-slate-900">{pharmacy.satoCode}</p>
+            <p className="[overflow-wrap:anywhere] font-mono text-phx-xs font-black text-slate-900"><BreakableCode value={pharmacy.satoCode} /></p>
             <PharmacyName pharmacy={pharmacy} />
             <div className="mt-2 border-t border-slate-200 pt-2">
               <Shops canAnswer={canAnswer} pharmacy={pharmacy} />
@@ -77,7 +78,7 @@ function Shops({ pharmacy, canAnswer }: { pharmacy: RegisterPharmacy; canAnswer:
         <li className="grid grid-cols-1 gap-x-3 gap-y-0.5 py-1.5 first:pt-0 last:pb-0 sm:grid-cols-[9.5rem_minmax(0,1fr)]" key={`${shop.company}|${shop.customerCode}`}>
           <p className="min-w-0 text-xs font-bold text-slate-600">
             {companyName(shop.company)}
-            <span className="block break-all font-mono font-black text-slate-900">{shop.customerCode}</span>
+            <span className="block [overflow-wrap:anywhere] font-mono font-black text-slate-900"><BreakableCode value={shop.customerCode} /></span>
           </p>
           <div className="flex min-w-0 flex-wrap items-start gap-x-3">
             <ShopText shop={shop} homeBrick={pharmacy.brick} />

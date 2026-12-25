@@ -108,7 +108,7 @@ function PharmacyCell({ month }: { month: PharmacyMonth | undefined }) {
   if (!month) return <NotClosed />;
   const bought = Object.entries(month.boxes).filter(([, units]) => units !== 0);
   return (
-    <span className={cn("block min-w-0 border-l-[3px] px-2 py-1.5 text-xs font-bold leading-4", PHARMACY_LOOK[month.state])}>
+    <span className={cn("block min-w-0 border-l-[3px] px-1.5 py-1.5 text-xs font-bold leading-4", PHARMACY_LOOK[month.state])}>
       {month.state === "bought"
         ? bought.map(([family, units]) => (
             <span className="block break-words" key={family}>
@@ -144,14 +144,14 @@ function RowHead({ note, title }: { note?: ReactNode; title: ReactNode }) {
   );
 }
 
-/** A section of rows on the phone: each row's name, then its months three to a row. */
+/** A section of rows on the phone: each row's name, then its months, two or three to a row, a product's name whole. */
 function PhoneRows({ months, rows }: { months: ReadonlyArray<{ period: string }>; rows: ReadonlyArray<{ key: string; head: ReactNode; cell: (period: string) => ReactNode }> }) {
   return (
     <div className="grid gap-3">
       {rows.map((row) => (
         <div className="min-w-0" key={row.key}>
           {row.head}
-          <div className="mt-1.5 grid grid-cols-3 gap-x-2 gap-y-2">
+          <div className="phx-tiles-3up mt-1.5 gap-2 [--tile-min:6.75rem]">
             {months.map((month) => (
               <div className="min-w-0" key={month.period}>
                 <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">{shortMonthName(month.period)}</p>
@@ -169,9 +169,9 @@ type Row = { key: string; head: ReactNode; cell: (period: string) => ReactNode; 
 
 function MonthTable({ months, rows }: { months: ReadonlyArray<{ period: string; closed: boolean }>; rows: ReadonlyArray<Row> }) {
   return (
-    <>
-      <CrmCardsOnPhone>
-        <div className="px-4 py-3">
+    // Six months need 800px of the block's OWN width before a product's name fits its column ("Royafloxacin").
+    <div className="@container min-w-0">
+      <div className="px-4 py-3 @[50rem]:hidden">
         {rows.some((row) => row.tone === "section") ? (
           <div className="grid gap-4">
             {sectionsOf(rows).map((section) => (
@@ -184,45 +184,46 @@ function MonthTable({ months, rows }: { months: ReadonlyArray<{ period: string; 
         ) : (
           <PhoneRows months={months} rows={rows} />
         )}
-        </div>
-      </CrmCardsOnPhone>
-      <CrmTable className="[&_:is(td,th):first-child]:pl-4 [&_:is(td,th):last-child]:pr-4 max-lg:[&_:is(td,th)]:px-2" columns={["22%", ...months.map(() => null)]}>
-        <thead>
-          <tr>
-            <th className={crmThClassName} scope="col">
-              <span className="sr-only">Row</span>
-            </th>
-            {months.map((month) => (
-              <th className={crmThClassName} key={month.period} scope="col">
-                {shortMonthName(month.period)}
+      </div>
+      <div className="hidden min-w-0 @[50rem]:block">
+        <CrmTable className="[&_:is(td,th)]:px-2 [&_:is(td,th):first-child]:pl-4" columns={["18%", ...months.map(() => null)]} desktopOnly={false}>
+          <thead>
+            <tr>
+              <th className={crmThClassName} scope="col">
+                <span className="sr-only">Row</span>
               </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) =>
-            row.tone === "section" ? (
-              <tr key={row.key}>
-                <th className="border-b border-slate-100 bg-slate-50/70 px-3 py-1.5 text-left text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500" colSpan={months.length + 1} scope="colgroup">
-                  {row.head}
+              {months.map((month) => (
+                <th className={crmThClassName} key={month.period} scope="col">
+                  {shortMonthName(month.period)}
                 </th>
-              </tr>
-            ) : (
-              <tr key={row.key}>
-                <th className={cn(crmTdClassName, "text-left")} scope="row">
-                  {row.head}
-                </th>
-                {months.map((month) => (
-                  <td className={crmTdClassName} key={month.period}>
-                    {row.cell(month.period)}
-                  </td>
-                ))}
-              </tr>
-            ),
-          )}
-        </tbody>
-      </CrmTable>
-    </>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) =>
+              row.tone === "section" ? (
+                <tr key={row.key}>
+                  <th className="border-b border-slate-100 bg-slate-50/70 px-3 py-1.5 text-left text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500" colSpan={months.length + 1} scope="colgroup">
+                    {row.head}
+                  </th>
+                </tr>
+              ) : (
+                <tr key={row.key}>
+                  <th className={cn(crmTdClassName, "text-left")} scope="row">
+                    {row.head}
+                  </th>
+                  {months.map((month) => (
+                    <td className={crmTdClassName} key={month.period}>
+                      {row.cell(month.period)}
+                    </td>
+                  ))}
+                </tr>
+              ),
+            )}
+          </tbody>
+        </CrmTable>
+      </div>
+    </div>
   );
 }
 

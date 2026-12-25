@@ -1061,7 +1061,7 @@ export function MailboxOffboardingWorkspace({
       ) : null}
 
       {stats ? (
-        <div className="mt-5 grid grid-cols-2 gap-px bg-slate-200 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-5 phx-tiles-6 [--tile-min:9rem] gap-px bg-slate-200">
           <MetricTile
             label="Not started"
             sub="nothing recorded"

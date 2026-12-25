@@ -262,9 +262,9 @@ export function CoverageTab({
                 <colgroup>
                   <col className="w-[14%]" />
                   <col className="w-[10%]" />
-                  <col className="w-[7.5%]" />
+                  <col className="w-[8%]" />
                   <col className="w-[23%]" />
-                  <col className="w-[31.5%]" />
+                  <col className="w-[31%]" />
                   <col className="w-[14%]" />
                 </colgroup>
               }

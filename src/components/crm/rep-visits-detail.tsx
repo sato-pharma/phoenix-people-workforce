@@ -359,7 +359,7 @@ export function RepVisitsDetail({
               className="w-full sm:w-80"
               onChange={table.setQuery}
               onClear={table.clearQuery}
-              placeholder="Search doctor, clinic, speciality, place"
+              placeholder="Doctor, clinic or speciality"
               value={table.query}
             />
             <ExportXlsxButton

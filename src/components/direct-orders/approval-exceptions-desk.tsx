@@ -162,7 +162,7 @@ export function ApprovalExceptionsDesk({ rows }: Props) {
                 <input
                   value={reasons[row.stepId] ?? ""}
                   onChange={(event) => setReasons((prev) => ({ ...prev, [row.stepId]: event.target.value }))}
-                  placeholder="e.g. previous manager left in June; line now reports to"
+                  placeholder="e.g. manager left in June"
                   className={`${phxFieldClassName} mt-1`}
                 />
               </label>

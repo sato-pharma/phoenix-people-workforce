@@ -91,7 +91,7 @@ export function MedicalInsurancePage({ canCreate, canEdit, canExport, error, mon
 
       {view ? (
         <>
-          <div className={cn("grid grid-cols-2 gap-px border border-phx-line bg-phx-line", money ? "lg:grid-cols-9" : "lg:grid-cols-6")} role="tablist">
+          <div className={cn("gap-px border border-phx-line bg-phx-line [--tile-min:9rem]", money ? "phx-tiles-9" : "phx-tiles-6")} role="tablist">
             {tabs.map(({ id, label, note }) => (
               <button
                 aria-selected={tab === id}
@@ -138,7 +138,7 @@ function Overview({ money, onOpenActions, view }: { money: MedicalInsuranceMoney
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-px border border-phx-line bg-phx-line lg:grid-cols-5">
+      <div className="phx-tiles-5 [--tile-min:9rem] gap-px border border-phx-line bg-phx-line">
         <Figure label="Covered" note={`${counts.coveredEmployees} employees, ${counts.coveredFamily} family`} value={String(counts.covered)} />
         <Figure label="To add" note={counts.addSoon ? `${counts.addSoon} more in the next 30 days` : "Should be on, and are not"} value={String(counts.addNow)} />
         <Figure label="To remove" note={counts.removeSoon ? `${counts.removeSoon} more in the next 30 days` : "Should be off, and are not"} value={String(counts.removeNow)} />

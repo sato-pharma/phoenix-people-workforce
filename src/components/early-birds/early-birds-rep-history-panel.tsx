@@ -324,13 +324,13 @@ export function EarlyBirdsRepHistoryPanel({
           <div className="hidden md:block">
             <table className="w-full table-fixed text-xs">
               <colgroup>
-                <col className="w-[26%]" />
+                <col className="w-[24%]" />
                 <col className="w-[16%]" />
-                <col className="w-[14%]" />
+                <col className="w-[13%]" />
                 <col className="w-[12%]" />
                 <col className="w-[12%]" />
-                <col className="w-[10%]" />
-                <col className="w-[10%]" />
+                <col className="w-[11%]" />
+                <col className="w-[12%]" />
               </colgroup>
               <thead>
                 <tr className="bg-slate-900">

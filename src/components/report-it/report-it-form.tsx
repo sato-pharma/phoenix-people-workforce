@@ -282,7 +282,7 @@ function Step1PatientInfo({
             value={payload.country}
             onChange={(e) => set({ country: e.target.value })}
             className={selectClass}
-            placeholder="Type a country, in English or Arabic"
+            placeholder="Country, in English or Arabic"
           >
             {COUNTRIES.map((country) => <option key={country.code} value={country.en}>{`${country.en} · ${country.ar}`}</option>)}
           </SearchableSelect>

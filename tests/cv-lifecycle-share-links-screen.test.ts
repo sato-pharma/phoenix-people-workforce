@@ -299,7 +299,7 @@ export function runCvLifecycleShareLinksScreenTests() {
     "the owner's rule: never truncate text with an ellipsis — wrap instead",
   );
   assert.ok(
-    markup.includes("break-words") || markup.includes("break-all"),
+    markup.includes("break-words") || markup.includes("[overflow-wrap:anywhere]"),
     "fitting is done by WRAPPING, which is the permitted answer",
   );
   assert.ok(

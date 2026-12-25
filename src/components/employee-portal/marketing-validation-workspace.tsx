@@ -142,6 +142,7 @@ import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { isOwnedByViewer, normalizeOwnerHrId } from "@/lib/browser-storage/owner-scoped";
 import { adminChipDepthClassName, adminControlDepthClassName, adminPanelDepthClassName, adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 
 /* --------------------------------------------------------------------- Focus Trap Hook --------------------------------------------------------------------- */
@@ -1143,7 +1144,7 @@ function ReusablePharmacyPicker({
         <SearchableSelect
           className="w-full text-phx-md"
           onValueChange={onSelect}
-          placeholder="Search by venue name, code, or area"
+          placeholder="Venue name, code or area"
           value={selectedId}
           wrapValue
         >
@@ -1429,8 +1430,8 @@ function PharmacyLicensePanel({
       {license ? (
         <div className="mt-2 rounded-none border border-emerald-200 bg-emerald-50 px-3 py-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="min-w-0 break-all text-phx-sm font-bold leading-snug text-emerald-900" dir="auto">
-              {license.fileName}
+            <span className="min-w-0 [overflow-wrap:anywhere] text-phx-sm font-bold leading-snug text-emerald-900" dir="auto">
+              <BreakableCode value={license.fileName} />
             </span>
             <button
               className="shrink-0 text-phx-xs font-bold text-orange-600"
@@ -3444,7 +3445,7 @@ export function MarketingValidationWorkspace() {
             {isLoading ? <LoadingSpinner /> : <RefreshCcw className="h-3.5 w-3.5" />}
           </button>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
           {isLoading ? (
             <>
               <MetricSkeleton />

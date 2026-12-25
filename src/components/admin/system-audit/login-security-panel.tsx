@@ -16,6 +16,7 @@ import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-wo
 import type { LoginSecurityOverview } from "@/lib/security/login-security";
 import { cn } from "@/lib/utils";
 import { askConfirm } from "@/components/ui/ask";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /**
  * Login security on the System Audit page — what the retired Monitoring and System Issues pages
@@ -359,7 +360,7 @@ export function LoginSecurityPanel({ overview: initialOverview }: { overview: Lo
                 {signals.bruteForceIps.map((entry) => (
                   <li className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5" key={`ip-${entry.ip}`}>
                     <div className="min-w-0">
-                      <p className="break-all font-mono text-sm font-bold text-slate-950">
+                      <p className="[overflow-wrap:anywhere] font-mono text-sm font-bold text-slate-950">
                         {entry.ip}
                         {entry.credentialStuffing ? <Flag tone="rose">Tried many accounts</Flag> : null}
                         {entry.blocked ? <Flag tone="slate">Blocked</Flag> : null}
@@ -432,7 +433,7 @@ export function LoginSecurityPanel({ overview: initialOverview }: { overview: Lo
                 {signals.newLocationLogins.map((login, index) => (
                   <li className="px-4 py-2.5" key={`new-${login.hrId}-${login.ip}-${index}`}>
                     <p className="break-words text-sm font-bold text-slate-950">{personName(login.name)}</p>
-                    <p className="break-all text-xs font-semibold text-sky-800">
+                    <p className="[overflow-wrap:anywhere] text-xs font-semibold text-sky-800">
                       <span className="font-mono">{login.ip}</span> · {cairoDateTime(login.at)}
                     </p>
                   </li>
@@ -456,7 +457,7 @@ export function LoginSecurityPanel({ overview: initialOverview }: { overview: Lo
             {signals.blockedIps.map((blocked) => (
               <li className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5" key={`blocked-${blocked.ip}`}>
                 <div className="min-w-0">
-                  <p className="break-all font-mono text-sm font-bold text-slate-950">{blocked.ip}</p>
+                  <p className="[overflow-wrap:anywhere] font-mono text-sm font-bold text-slate-950"><BreakableCode value={blocked.ip} /></p>
                   <p className="break-words text-xs font-semibold text-slate-600">
                     {blocked.expiresAt ? `Until ${cairoDateTime(blocked.expiresAt)}` : "No end date"}
                     {blocked.reason ? ` · ${blocked.reason}` : ""}

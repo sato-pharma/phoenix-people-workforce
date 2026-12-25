@@ -283,7 +283,7 @@ function EmployeeSummaryCard({ href, row }: { href: string; row: CompanyActivity
         <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
       </div>
 
-      <div className="mt-2.5 grid grid-cols-4 gap-2">
+      <div className="mt-2.5 phx-tiles-4 [--tile-min:5rem] gap-2">
         <div>
           <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">Working days</p>
           <p className="mt-0.5 text-phx-sm font-extrabold text-slate-900">{row.workingDays}</p>

@@ -174,7 +174,7 @@ export function PayrollHistory({
       <div className="mb-4 grid gap-3 border border-phx-line bg-[#FCFDFE] p-3 md:grid-cols-[1fr_220px]">
         <Input
           onChange={(event) => setFileSearch(event.target.value)}
-          placeholder="Filter uploaded files by period, file, status"
+          placeholder="Period, file or status"
           value={fileSearch}
         />
         <SearchableSelect

@@ -775,14 +775,14 @@ export function ClosingPerformanceReviewWorkspace({
               width most of these are read at. The colgroup owns it now. */}
           <table className="w-full table-fixed border-collapse">
             <colgroup>
-              <col className="w-[8%]" />
-              <col className="w-[12.5%]" />
-              <col className="w-[15%]" />
-              <col className="w-[12.5%]" />
-              <col className="w-[15%]" />
+              <col className="w-[8.5%]" />
+              <col className="w-[12%]" />
+              <col className="w-[14%]" />
+              <col className="w-[12%]" />
+              <col className="w-[14.5%]" />
               <col className="w-[11%]" />
               <col className="w-[11%]" />
-              <col className="w-[15%]" />
+              <col className="w-[17%]" />
             </colgroup>
             <thead className="border-b border-slate-200 bg-slate-50/80">
               <tr>
@@ -989,12 +989,12 @@ export function ClosingPerformanceReviewWorkspace({
         <div className="hidden md:block">
           <table className="w-full table-fixed border-collapse">
             <colgroup>
-              <col className="w-[25%]" />
+              <col className="w-[24%]" />
+              <col className="w-[15%]" />
               <col className="w-[12%]" />
               <col className="w-[15%]" />
-              <col className="w-[17%]" />
-              <col className="w-[17%]" />
-              <col className="w-[14%]" />
+              <col className="w-[15%]" />
+              <col className="w-[19%]" />
             </colgroup>
             <thead className="border-b border-slate-200 bg-slate-50/80">
               <tr>

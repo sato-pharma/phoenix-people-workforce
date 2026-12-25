@@ -219,7 +219,7 @@ export function SupportBotReport() {
           <SupportNotice tone="warn">The chats could not be read just now, so there are no numbers to show.</SupportNotice>
         ) : (
           <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="phx-tiles-6 gap-2">
               <Stat label="Chats opened" value={week.numbers.opened} />
               <Stat label="Solved by the bot" value={week.numbers.solvedByBot} />
               <Stat label="Passed to you" value={week.numbers.handedOver} />

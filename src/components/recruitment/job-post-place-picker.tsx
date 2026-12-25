@@ -19,6 +19,7 @@ import { phxButtonAccentClassName, phxButtonGhostClassName, phxFieldClassName, p
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { encodeQrText } from "@/lib/qr/qr-code";
 import { printedAreaName } from "@/lib/recruitment/job-posts/area-names";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export type PostPlace = { code: string; name: string };
 
@@ -167,7 +168,7 @@ export function JobPostPlacePicker({ places, value, onChange, advert, request, f
               {said?.copied ? <p className="text-xs font-semibold text-emerald-700">Link copied.</p> : null}
               {said && !said.copied ? (
                 <p className="text-xs font-semibold text-slate-700">
-                  Your browser did not allow copying. Select it here: <span className="select-all break-all font-normal">{said.link}</span>
+                  Your browser did not allow copying. Select it here: <span className="select-all [overflow-wrap:anywhere] font-normal"><BreakableCode value={said.link} /></span>
                 </p>
               ) : null}
             </div>

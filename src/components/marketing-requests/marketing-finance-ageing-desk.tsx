@@ -130,12 +130,12 @@ export function MarketingFinanceAgeingDesk({
         <div className="hidden md:block">
           <table className="w-full table-fixed text-left text-sm">
             <colgroup>
-              <col className="w-[30%]" />
+              <col className="w-[28%]" />
               <col className="w-[22%]" />
               <col className="w-[12%]" />
               <col className="w-[12%]" />
               <col className="w-[14%]" />
-              <col className="w-[10%]" />
+              <col className="w-[12%]" />
             </colgroup>
             <thead>
               <tr className="border-b border-phx-line text-phx-xs font-black uppercase tracking-wider text-slate-500">

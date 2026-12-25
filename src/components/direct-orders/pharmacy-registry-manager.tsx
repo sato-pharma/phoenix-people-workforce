@@ -342,7 +342,7 @@ export function PharmacyRegistryManager({
       <div className="flex flex-wrap items-center gap-3">
         <input
           className={cn(phxFieldClassName, "w-72")}
-          placeholder="Search by venue, doctor, distributor or customer code"
+          placeholder="Venue, doctor or code"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />

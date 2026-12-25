@@ -36,6 +36,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const DURATION_OPTIONS = [30, 45, 60] as const;
 
@@ -406,7 +407,7 @@ function RequestCard({
             <div className="mt-2">
               <NoteLine tone="emerald">
                 {selfLink.copied ? "Cal.com link copied. " : "Copy this link: "}
-                {selfLink.copied ? null : <span className="break-all font-mono text-[11px]">{selfLink.url} </span>}
+                {selfLink.copied ? null : <span className="[overflow-wrap:anywhere] font-mono text-[11px]"><BreakableCode value={selfLink.url} /> </span>}
                 Send it to {request.items.find((item) => item.id === selfLink.itemId)?.candidateName ?? "the candidate"} — the time they pick lands on this calendar by itself. Phoenix sends nothing.
               </NoteLine>
             </div>

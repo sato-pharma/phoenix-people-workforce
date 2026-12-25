@@ -582,11 +582,11 @@ export function WeeklyNormalizerWorkspace({
                       <table className="hidden w-full table-fixed text-sm md:table">
                         <colgroup>
                           <col className="w-[16%]" />
-                          <col className="w-[24%]" />
+                          <col className="w-[23%]" />
                           <col className="w-[9%]" />
                           <col className="w-[11%]" />
-                          <col className="w-[29%]" />
-                          <col className="w-[11%]" />
+                          <col className="w-[27.5%]" />
+                          <col className="w-[13.5%]" />
                         </colgroup>
                         <thead className="bg-slate-100"><tr>{["Raw code", "Raw name", "Rows", "Net units", "Phoenix product", "Confidence"].map((h) => <th className="px-3 py-2 text-left font-semibold text-slate-600" key={h}>{h}</th>)}</tr></thead>
                         <tbody>
@@ -648,12 +648,12 @@ export function WeeklyNormalizerWorkspace({
                       <table className="hidden w-full table-fixed text-sm md:table">
                         <colgroup>
                           <col className="w-[13%]" />
-                          <col className="w-[17%]" />
+                          <col className="w-[16.5%]" />
                           <col className="w-[9%]" />
                           <col className="w-[11%]" />
-                          <col className="w-[19.5%]" />
-                          <col className="w-[19.5%]" />
-                          <col className="w-[11%]" />
+                          <col className="w-[18.5%]" />
+                          <col className="w-[18.5%]" />
+                          <col className="w-[13.5%]" />
                         </colgroup>
                         <thead className="bg-slate-100"><tr>{["Branch", "Name", "Source", "Volume", "Phoenix region", "Area (optional)", "Confidence"].map((h) => <th className="px-3 py-2 text-left font-semibold text-slate-600" key={h}>{h}</th>)}</tr></thead>
                         <tbody>

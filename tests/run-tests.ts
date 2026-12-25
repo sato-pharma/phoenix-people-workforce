@@ -3707,6 +3707,7 @@ import { runEmptyPictureTests } from "./empty-picture.test.ts";
 import { runLivingPhoenixTests } from "./living-phoenix.test.ts";
 import { runHallTorchesTests } from "./hall-torches.test.ts";
 import { runTableHeadingsKeepWordsWholeTests } from "./table-headings-keep-words-whole.test.ts";
+import { runWordsAreNeverCutTests } from "./words-are-never-cut.test.ts";
 
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
@@ -14403,6 +14404,7 @@ await runTest("an empty screen's picture is chosen by its own words, a failed re
 await runTest("the sign-in page's living phoenix, the hall's and the phone's: his first moment is the still picture, no mood tears him, moves his feet or takes him off his canvas, each lid closes on a real eye, it is shut for a password and only peeks when it is shown, and less movement means the still picture", runLivingPhoenixTests);
 await runTest("the hall's two torches: their fire never jumps and the wall never flashes, it stands on its rim, the phoenix never hides it, it is only fire, and it stays still for less movement", runHallTorchesTests);
 await runTest("no desktop table cuts a heading inside a word on a laptop: every fixed column holds its longest word at the size both shells force", runTableHeadingsKeepWordsWholeTests);
+await runTest("🔒 the whole-words golden rule: a row of tiles is never narrower than its longest word on a phone, a tablet or a desk, no new row chooses its columns from the window, nothing breaks at any letter, and every dropdown draws its whole value", runWordsAreNeverCutTests);
 await runTest("the approvals tab: every approval's chart is drawn whole with no box over another, every chart is on a page, none is on a screen a medical rep opens in the CRM, and the hiring and payroll charts match the code that decides", runApprovalChartsTests);
 await runTest("the staff list in SCIM 2.0: read only, on its own token, the AEGIS feed's own rule of who is in, only the named fields, and a filter it does not understand is refused", runScimStaffListTests);
 await runTest("country and currency names in both languages, and the changed words of an employee's record marked with no word lost", runNamesAndWordDiffTests);

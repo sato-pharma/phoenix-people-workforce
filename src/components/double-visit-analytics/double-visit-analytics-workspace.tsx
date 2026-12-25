@@ -1553,15 +1553,15 @@ export function DoubleVisitAnalyticsWorkspace({
                           breakpoint="lg"
                           cols={
                             <colgroup>
-                              <col className="w-[17%]" />
-                              <col className="w-[14%]" />
+                              <col className="w-[16.5%]" />
+                              <col className="w-[11.5%]" />
                               <col className="w-[8%]" />
-                              <col className="w-[11%]" />
-                              <col className="w-[13.5%]" />
-                              <col className="w-[8%]" />
-                              <col className="w-[8%]" />
-                              <col className="w-[12.5%]" />
-                              <col className="w-[8%]" />
+                              <col className="w-[13%]" />
+                              <col className="w-[12%]" />
+                              <col className="w-[7.5%]" />
+                              <col className="w-[7.5%]" />
+                              <col className="w-[15%]" />
+                              <col className="w-[9%]" />
                             </colgroup>
                           }
                         >
@@ -1633,12 +1633,12 @@ export function DoubleVisitAnalyticsWorkspace({
                           <PortalDesktopTable
                             cols={
                               <colgroup>
-                                <col className="w-[27%]" />
+                                <col className="w-[25%]" />
                                 <col className="w-[12%]" />
                                 <col className="w-[12%]" />
                                 <col className="w-[12%]" />
                                 <col className="w-[12%]" />
-                                <col className="w-[13%]" />
+                                <col className="w-[15%]" />
                                 <col className="w-[12%]" />
                               </colgroup>
                             }
@@ -1751,10 +1751,10 @@ export function DoubleVisitAnalyticsWorkspace({
                 cols={
                   <colgroup>
                     <col className="w-[4%]" />
-                    <col className="w-[15%]" />
+                    <col className="w-[14.5%]" />
                     <col className="w-[10%]" />
                     <col className="w-[13.5%]" />
-                    <col className="w-[8%]" />
+                    <col className="w-[8.5%]" />
                     <col className="w-[8%]" />
                     <col className="w-[10%]" />
                     <col className="w-[8.5%]" />

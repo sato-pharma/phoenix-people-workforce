@@ -7,6 +7,7 @@ import { adminControlDepthClassName, adminRecessedDepthClassName } from "@/compo
 import { RecruitmentPanel } from "@/components/recruitment/recruitment-premium";
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 // THE ONE-TIME WHATSAPP CONNECT LINK (S01, F-PLT-008; owner's choice, 13 Nov 2026). Connecting a
 // WhatsApp Business number to the intake happens on the handset, which has no Phoenix session, so the
@@ -71,7 +72,7 @@ export function WhatsAppConnectLinkPanel() {
 
         {made ? (
           <div className={`space-y-2 border border-slate-200 bg-slate-50 px-3 py-3 ${adminRecessedDepthClassName}`}>
-            <p className="break-all font-mono text-xs text-slate-700">{made.url}</p>
+            <p className="[overflow-wrap:anywhere] font-mono text-xs text-slate-700"><BreakableCode value={made.url} /></p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <button
                 className={`inline-flex items-center gap-1.5 border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-orange-300 hover:text-orange-700 ${adminControlDepthClassName}`}

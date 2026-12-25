@@ -114,7 +114,7 @@ export function InsuranceWageImport() {
             <div className="border-b border-slate-200 bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
               Preview
             </div>
-            <div className="grid grid-cols-3 gap-3 p-4">
+            <div className="phx-tiles-3 [--tile-min:7.5rem] [--tile-gap:0.75rem] gap-3 p-4">
               <Stat label="Will update" value={preview.matchedCount} tone="text-emerald-600" />
               <Stat label="Unmatched HR_ID" value={preview.unmatchedCount} tone="text-amber-600" />
               <Stat label="Rows with issues" value={preview.issues.length} tone="text-rose-600" />

@@ -578,7 +578,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                   carry, so a non-employee entry reads as the same kind of object
                   rather than a different-looking stray. */}
               <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-900 px-3 py-2">
-                <span className="flex items-center gap-1.5 overflow-hidden whitespace-nowrap text-sm font-black tracking-tight text-white">
+                <span className="flex flex-wrap items-center gap-1.5 min-w-0 break-words text-sm font-black tracking-tight text-white">
                   Entry {index + 1}
                   {row.recurringId ? (
                     <span className="flex items-center gap-1 whitespace-nowrap border border-white/30 bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold text-white">
@@ -608,7 +608,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
               </div>
               <div className="flex flex-col gap-2 p-3">
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
                   <WrappingTextField
                     value={draft.fullNameEn}
                     disabled={locked}
@@ -616,7 +616,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
                   <WrappingTextField
                     value={draft.fullNameAr}
                     disabled={locked}
@@ -625,7 +625,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
                   <WrappingTextField
                     value={draft.bankName ?? ""}
                     disabled={locked}
@@ -633,7 +633,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
                   <WrappingTextField
                     value={draft.bankAccount ?? ""}
                     disabled={locked}
@@ -641,7 +641,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
                   <Input
                     type="number"
                     value={String(draft.totalSalary)}
@@ -670,7 +670,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
             {/* An unsaved entry keeps the orange draft tone rather than the dark
                 header — it is deliberately not yet one of the saved objects. */}
             <div className="flex items-center justify-between gap-2 border-b border-orange-200 bg-orange-100/70 px-3 py-2">
-              <span className="overflow-hidden whitespace-nowrap text-sm font-black tracking-tight text-orange-800">
+              <span className="min-w-0 break-words text-sm font-black tracking-tight text-orange-800">
                 New entry
               </span>
               <Button
@@ -685,7 +685,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
             </div>
             <div className="flex flex-col gap-2 p-3">
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
                 <WrappingTextField
                   value={row.fullNameEn}
                   placeholder="Full name (English)"
@@ -693,7 +693,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
                 <WrappingTextField
                   value={row.fullNameAr}
                   placeholder="الاسم بالعربية"
@@ -702,7 +702,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
                 <WrappingTextField
                   value={row.bankName ?? ""}
                   placeholder="Bank Name"
@@ -710,7 +710,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
                 <WrappingTextField
                   value={row.bankAccount ?? ""}
                   placeholder="Bank Account"
@@ -718,7 +718,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
                 <Input
                   type="number"
                   value={String(row.totalSalary)}

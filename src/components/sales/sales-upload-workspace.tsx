@@ -1157,7 +1157,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
           </div>
         </div>
         <Button className="h-auto min-h-9 max-w-full gap-2 bg-[#0B0B0B] font-black text-white hover:bg-phx-accent" disabled={!hasProfile || busy !== null} onClick={() => fileRef.current?.click()} type="button">
-          <FileText className="h-4 w-4 shrink-0" /><span className="min-w-0 break-all text-left">{files.length > 1 ? `${files.length} sheets chosen` : file ? file.name : "Choose raw sheets"}</span>
+          <FileText className="h-4 w-4 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere] text-left">{files.length > 1 ? `${files.length} sheets chosen` : file ? file.name : "Choose raw sheets"}</span>
         </Button>
         <input
           accept=".xlsx"
@@ -1285,7 +1285,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
           </div>
 
           {/* KPI strip (reconciliation receipt) */}
-          <div className="grid grid-cols-2 gap-px bg-phx-line sm:grid-cols-3 lg:grid-cols-6">
+          <div className="phx-tiles-6 gap-px bg-phx-line">
             <Metric label="Rows read" value={num(rec.rowsRead)} />
             <Metric accent label="Coded" value={num(rec.rowsCoded)} />
             <Metric label="Ignored" value={num(rec.rowsIgnored)} />

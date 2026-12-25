@@ -835,7 +835,7 @@ export function MarketingCoverageReportWorkspace({ isSuperAdmin }: { isSuperAdmi
         ) : null}
 
         {kpi ? (
-          <section className="grid grid-cols-2 gap-2 bg-phx-paper py-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5 xl:sticky xl:top-20 xl:z-10">
+          <section className="phx-tiles-5 [--tile-min:9rem] [--tile-gap:0.75rem] gap-2 bg-phx-paper py-2 sm:gap-3 xl:sticky xl:top-20 xl:z-10">
             <CoverageKpiCard tone="slate" icon={<PackageSearch className="h-5 w-5" />} label="Requests" value={kpi.requestCount.toLocaleString("en-US")} />
             <CoverageKpiCard tone="orange" icon={<CircleDollarSign className="h-5 w-5" />} label="Total cost (EGP)" value={money(kpi.totalEstimatedCost)} />
             <CoverageKpiCard tone="orange" icon={<Target className="h-5 w-5" />} label="Required ROI (EGP)" value={money(kpi.totalRequiredRoi)} />

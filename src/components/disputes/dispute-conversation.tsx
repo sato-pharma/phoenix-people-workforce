@@ -9,6 +9,7 @@ import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { DISPUTE_ATTACHMENT_MAX_FILES } from "@/lib/dispute-center/attachment-rules.ts";
 import type { DisputeAttachment, DisputeCase, DisputeMessage } from "@/lib/dispute-center/types.ts";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 // ONE conversation for all three dispute modules. Both sides read the same component, so the two can
 // never drift into two different answers to "who said what, and when" — the failure the three
@@ -128,7 +129,7 @@ export function DisputeConversation({
             <ul className="mt-2 flex flex-wrap gap-2">
               {files.map((file, index) => (
                 <li className="flex items-center gap-1.5 border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700" key={`${file.name}-${index}`}>
-                  <span className="break-all">{file.name}</span>
+                  <span className="[overflow-wrap:anywhere]"><BreakableCode value={file.name} /></span>
                   <button
                     aria-label={`Remove ${file.name}`}
                     className="text-slate-400 transition hover:text-rose-600"

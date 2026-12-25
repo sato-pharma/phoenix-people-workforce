@@ -1256,7 +1256,7 @@ export async function runWeeklySalesDepotDetailTests() {
     .slice(1)
     .map((chunk) => chunk.slice(0, chunk.indexOf("</table>")));
   for (const table of desktopTables) {
-    const widths = [...table.matchAll(/<col className="w-\[(\d+)%\]" \/>/g)].map((match) => Number(match[1]));
+    const widths = [...table.matchAll(/<col className="w-\[(\d+(?:\.\d+)?)%\]" \/>/g)].map((match) => Number(match[1]));
     assert.equal(widths.length, (table.match(/<th className=/g) ?? []).length, "every column header has its own col");
     assert.equal(widths.reduce((sum, width) => sum + width, 0), 100, "every colgroup adds up to the table's width");
     assert.doesNotMatch(table, />(?:Movement|Weeks)<\/th>/, "the movement badge sits under the name and the weeks under the average");

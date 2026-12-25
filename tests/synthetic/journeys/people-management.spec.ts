@@ -8,7 +8,7 @@ test("People Management loads", async ({ page }, testInfo) => {
     testInfo,
     { id: "people-management", name: "People Management loads", route: "/employees", role: "Super Admin" },
     async (page) => {
-      await expect(page.getByPlaceholder(/Search by name, ID, email, or manager/i)).toBeVisible();
+      await expect(page.getByPlaceholder(/Name, ID, email or manager/i)).toBeVisible();
     },
   );
 });

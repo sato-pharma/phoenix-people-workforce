@@ -43,6 +43,7 @@ import { cn } from "@/lib/utils";
 import { replyMessage } from "@/lib/http/reply-words";
 import { LoadingLine } from "@/components/ui/loading-line";
 import { plural } from "@/lib/format/plural";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Phase 6 Targets workspace. Set targets per (area, product) for a line + month —
@@ -1092,7 +1093,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
                     <span className="w-1 shrink-0 bg-sky-500" aria-hidden />
                     <div className="min-w-0 flex-1 p-3">
                       <p className="break-words text-sm font-black text-slate-900">{sourceFile.distributorName}</p>
-                      <p className="break-all text-phx-xs text-slate-500" dir="auto">{sourceFile.fileName}</p>
+                      <p className="[overflow-wrap:anywhere] text-phx-xs text-slate-500" dir="auto"><BreakableCode value={sourceFile.fileName} /></p>
                       <p className="mt-0.5 text-phx-xs text-slate-500">
                         {sourceFile.uploadedBy || "—"} · {sourceFile.uploadedAt ? cairoDate(sourceFile.uploadedAt) : "—"}
                       </p>
@@ -1140,7 +1141,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
                     {props.sourceFiles.map((sourceFile, index) => (
                       <tr key={`${sourceFile.fileName}-${index}`} className={TABLE_ROW_CLASS}>
                         <td className="break-words px-3 py-2.5 font-bold text-slate-900">{sourceFile.distributorName}</td>
-                        <td className="break-all px-3 py-2.5 text-slate-500" dir="auto">{sourceFile.fileName}</td>
+                        <td className="[overflow-wrap:anywhere] px-3 py-2.5 text-slate-500" dir="auto"><BreakableCode value={sourceFile.fileName} /></td>
                         <td className="break-words px-3 py-2.5 text-slate-700">{sourceFile.uploadedBy || "—"}</td>
                         <td className="px-3 py-2.5 tabular-nums text-slate-700">{sourceFile.uploadedAt ? cairoDate(sourceFile.uploadedAt) : "—"}</td>
                         <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{fmtUnits(sourceFile.importableRows)}</td>

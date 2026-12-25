@@ -11,6 +11,12 @@
 export const TABLE_WIDTH_PX = 905;
 const HEADING_PX = 0.78 * 16;
 
+/** The same table on a landscape tablet (1024px) beside the admin menu, and on an upright one (768px) in the portal. */
+export const TABLET_WIDTH_PX = 649;
+export const PORTAL_TABLET_WIDTH_PX = 715;
+/** Below a laptop, src/styles/whole-words.css sits a cell this far from its column's edge and closes the capitals up. */
+export const TABLET_GAP_PX = 6;
+
 const LETTER: Readonly<Record<string, number>> = {
   A: 0.7, B: 0.64, C: 0.62, D: 0.74, E: 0.53, F: 0.52, G: 0.71, H: 0.77, I: 0.32, J: 0.45, K: 0.65, L: 0.51, M: 0.96,
   N: 0.79, O: 0.76, P: 0.61, Q: 0.76, R: 0.65, S: 0.56, T: 0.59, U: 0.72, V: 0.67, W: 1, X: 0.66, Y: 0.61, Z: 0.61,
@@ -28,7 +34,7 @@ function tracking(className: string): number | null {
   return null;
 }
 
-function sidePadding(className: string): number {
+function sidePaddings(className: string): { left: number; right: number } {
   const last = (pattern: RegExp) => {
     const found = [...className.matchAll(pattern)].pop();
     if (!found) return null;
@@ -37,15 +43,22 @@ function sidePadding(className: string): number {
   const both = last(/(?:^|\s)(?:\w+:)?px-(\[?[\d.]+(?:px\])?)/g) ?? last(/(?:^|\s)p-(\[?[\d.]+(?:px\])?)/g) ?? 0;
   const left = last(/(?:^|\s)pl-(\[?[\d.]+(?:px\])?)/g) ?? both;
   const right = last(/(?:^|\s)pr-(\[?[\d.]+(?:px\])?)/g) ?? both;
-  return left + right;
+  return { left, right };
 }
 
-/** The narrowest column, in px, that keeps every word of this heading whole. A word wraps only after a hyphen. */
-export function headingNeedsPx(heading: { className: string; sortable: boolean; text: string }, rowClassName: string): number {
+/**
+ * The narrowest column, in px, that keeps every word of this heading whole. A word wraps only after a hyphen.
+ * `tablet` says where the column stands, because the outer edges of a tablet's table keep their own padding.
+ */
+export function headingNeedsPx(
+  heading: { className: string; sortable: boolean; text: string },
+  rowClassName: string,
+  tablet?: { first: boolean; last: boolean },
+): number {
   const classes = `${rowClassName} ${heading.className}`;
   // A sortable heading is a button, and a button does not take the row's capitals: it is drawn as written.
   const upper = /uppercase/.test(classes) && !/normal-case/.test(heading.className) && !heading.sortable;
-  const gap = tracking(heading.className) ?? tracking(rowClassName) ?? 0;
+  const gap = tablet ? 0 : (tracking(heading.className) ?? tracking(rowClassName) ?? 0);
   const words = heading.text.split(/\s+/).flatMap((word) => word.split(/(?<=-)/));
   const widest = Math.max(
     0,
@@ -53,7 +66,10 @@ export function headingNeedsPx(heading: { className: string; sortable: boolean; 
   );
   if (widest === 0) return 0;
   // One px of border, and a sortable heading's arrow with its gap.
-  return Math.ceil(widest + sidePadding(heading.className) + 1 + (heading.sortable ? 16 : 0));
+  const own = sidePaddings(heading.className);
+  const left = tablet && !tablet.first && !/(?:^|\s)pl-/.test(heading.className) ? TABLET_GAP_PX : own.left;
+  const right = tablet && !tablet.last && !/(?:^|\s)pr-/.test(heading.className) ? TABLET_GAP_PX : own.right;
+  return Math.ceil(widest + left + right + 1 + (heading.sortable ? 16 : 0));
 }
 
 /** A column's own width: a share of the table, a set size, or null for one that shares what is left. */
@@ -64,6 +80,8 @@ export type HeadingTable = {
   headings: { className: string; sortable: boolean; text: string }[];
   line: number;
   rowClassName: string;
+  /** Hidden until a screen wider than a tablet, or until its own box is wide enough: a tablet draws cards instead. */
+  laptopOnly: boolean;
   /** The narrowest a laptop draws it: a table marked `@[68rem]:table` never appears below 1088px. */
   widthPx: number;
 };
@@ -148,7 +166,11 @@ export function readHeadingTables(rawSource: string, shared: Readonly<Record<str
     const before = source.slice(0, group.index);
     const from = /@(?:min-)?\[(\d+(?:\.\d+)?)(rem|px)\]:table\b/.exec(before.slice(before.lastIndexOf("<table")));
     const widthPx = Math.max(TABLE_WIDTH_PX, from ? Number(from[1]) * (from[2] === "rem" ? 16 : 1) : 0);
-    tables.push({ columns: columns as ColumnWidth[], headings, line: before.split("\n").length, rowClassName, widthPx });
+    // The wrapper a few lines above says from which width the table is drawn: `hidden xl:block`, `hidden @4xl:block`.
+    const wrapper = before.split("\n").slice(-14).join("\n");
+    const shownFrom = [...wrapper.matchAll(/\bhidden (?:[^"'`\s]+ )*?([\w@[\].]+):(?:block|table|grid|flex)\b/g)].pop()?.[1];
+    const laptopOnly = from !== null || /breakpoint="xl"/.test(wrapper) || (shownFrom !== undefined && /^(?:xl|2xl|@.*)$/.test(shownFrom));
+    tables.push({ columns: columns as ColumnWidth[], headings, laptopOnly, line: before.split("\n").length, rowClassName, widthPx });
   }
   return { skipped, tables };
 }
@@ -161,5 +183,17 @@ export function cutHeadings(table: HeadingTable): { givesPx: number; needsPercen
     const givesPx = widths[index];
     if (givesPx >= needsPx) return [];
     return [{ givesPx: Math.floor(givesPx), needsPercent: Math.ceil((needsPx / table.widthPx) * 200) / 2, needsPx, text: heading.text }];
+  });
+}
+
+/** The headings of one table that a tablet would cut inside a word. */
+export function cutHeadingsOnTablet(table: HeadingTable, widthPx: number): ReturnType<typeof cutHeadings> {
+  if (table.laptopOnly) return [];
+  const widths = columnPixels(table.columns, widthPx);
+  return table.headings.flatMap((heading, index) => {
+    const needsPx = headingNeedsPx(heading, table.rowClassName, { first: index === 0, last: index === table.headings.length - 1 });
+    const givesPx = widths[index];
+    if (givesPx >= needsPx) return [];
+    return [{ givesPx: Math.floor(givesPx), needsPercent: Math.ceil((needsPx / widthPx) * 200) / 2, needsPx, text: heading.text }];
   });
 }

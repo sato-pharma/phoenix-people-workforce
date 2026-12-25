@@ -123,7 +123,7 @@ function SummaryStrip({ summary }: { summary: CompanyActivityEmployeeSummary | n
     workingDays: 0,
   };
   return (
-    <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">
+    <div className="phx-tiles-9 gap-2">
       <Stat label="Working Days" tone="neutral" value={s.workingDays} />
       <Stat label="Office" tone="neutral" value={s.officePresentDays} />
       <Stat label="CRM Visits" tone="neutral" value={s.totalCrmVisits} />

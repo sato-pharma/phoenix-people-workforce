@@ -26,6 +26,7 @@ import { formatReceiptSerial, parseReceiptSerial } from "@/lib/direct-orders/rec
 import { cairoDateTime, utcDate } from "@/lib/format/cairo-datetime";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 async function postReceipt(requestId: string, body: Record<string, unknown>, fallback: string): Promise<string> {
   const res = await fetch(`/api/direct-orders/${encodeURIComponent(requestId)}/receipt`, {
@@ -414,8 +415,8 @@ function OriginalEntry({
           </button>
         </div>
       ) : photo ? (
-        <p className="break-all text-phx-sm font-bold text-slate-700" dir="auto">
-          {photo.fileName}
+        <p className="[overflow-wrap:anywhere] text-phx-sm font-bold text-slate-700" dir="auto">
+          <BreakableCode value={photo.fileName} />
         </p>
       ) : null}
       {error ? <p className={phxFormErrorClassName}>{error}</p> : null}
@@ -512,7 +513,7 @@ export function HandEntryReviewButtons({ requestId, entryId }: { requestId: stri
             id={`hand-entry-note-${entryId}`}
             maxLength={500}
             onChange={(event) => setNote(event.target.value)}
-            placeholder="The number in the photo is not the one typed"
+            placeholder="e.g. the number does not match"
             value={note}
           />
         </FormField>
@@ -693,7 +694,7 @@ function NoReceiptSection({ requestId, panel }: { requestId: string; panel: Pane
                 dir="auto"
                 id={`no-receipt-reason-${requestId}`}
                 onChange={(event) => setReason(event.target.value)}
-                placeholder="The venue refused to sign and stamp the page"
+                placeholder="e.g. the venue refused to sign"
                 value={reason}
               />
             </FormField>

@@ -217,7 +217,7 @@ export function EmployeeProbationDashboard({
     <div className="space-y-5" dir="auto">
       {/* ---- Stat Cards ---- */}
       <Card className={`overflow-hidden rounded border border-slate-100 p-0 ${cardShadow}`}>
-        <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 lg:grid-cols-5">
+        <div className="phx-tiles-5 [--tile-min:9rem] divide-x divide-y divide-slate-100">
           {/* Total */}
           <div className="border-l-2 border-l-orange-400 px-4 py-4">
             <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">

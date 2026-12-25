@@ -721,7 +721,7 @@ export function FieldActivityView({
             <p className="text-sm font-semibold text-slate-500">
               {[report.subject.jobTitle, report.subject.lineName, report.subject.areaName].filter(Boolean).join(" · ")}
             </p>
-            <div className="mt-3 grid grid-cols-1 border-l border-t border-slate-200 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="mt-3 phx-tiles-5 border-l border-t border-slate-200">
               <Fact label="Counted visits" value={formatVisitCountSplit(report.totals.counts)} />
               <Fact label="Field days" value={String(report.totals.fieldDays)} />
               <Fact label="GPS stops" value={String(report.totals.stops)} />

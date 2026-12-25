@@ -125,14 +125,14 @@ function RoiReportTable({
         <PortalDesktopTable
           cols={
             <colgroup>
-              <col className="w-[16%]" />
+              <col className="w-[15.5%]" />
               <col className="w-[9%]" />
               <col className="w-[10%]" />
               <col className="w-[15%]" />
               <col className="w-[14%]" />
               <col className="w-[12%]" />
               <col className="w-[14%]" />
-              <col className="w-[10%]" />
+              <col className="w-[10.5%]" />
             </colgroup>
           }
           className="text-phx-sm"
@@ -224,7 +224,7 @@ function RequestDetailPanel({ row }: { row: RoiBusinessRow }) {
 
       <div className="space-y-4 p-4">
         {/* 1) Request summary — business wording, forecast vs actual side by side. */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+        <div className="phx-tiles-7 gap-2">
           <SummaryStat label="Pay date" value={cairoDate(row.payDate)} hint={row.roiWindow ?? "no window"} />
           <SummaryStat label="Required ROI" value={money(row.requiredRoiValue)} />
           <SummaryStat label="Forecast ROI" value={money(row.expectedRoiValue)} />
@@ -320,10 +320,10 @@ function RequestDetailPanel({ row }: { row: RoiBusinessRow }) {
                           <col className="w-[14%]" />
                           <col className="w-[11%]" />
                           <col className="w-[15%]" />
-                          <col className="w-[25.5%]" />
+                          <col className="w-[23.5%]" />
                           <col className="w-[10%]" />
                           <col className="w-[11%]" />
-                          <col className="w-[13.5%]" />
+                          <col className="w-[15.5%]" />
                         </colgroup>
                       }
                       className="text-phx-sm"

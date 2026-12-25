@@ -168,8 +168,8 @@ function theFinish() {
   // Figures are tabular, so a row of tiles lines up digit for digit.
   assert.ok(/text-2xl font-black leading-none tabular-nums/.test(chrome), "a tile's figure uses tabular numerals");
   // A row of tiles is sized by its count, so a fifth tile never sits alone under four.
-  assert.ok(chrome.includes('5: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"'), "five tiles fill one row on a desktop");
-  assert.ok(chrome.includes('7: "grid-cols-2 sm:grid-cols-4 xl:grid-cols-7"'), "seven tiles fill one row on a wide screen");
+  assert.ok(chrome.includes('5: "phx-tiles-5"'), "five tiles fill one row on a desktop");
+  assert.ok(chrome.includes('7: "phx-tiles-7"'), "seven tiles fill one row on a wide screen");
   // One accent rule per part: the tile's tone rides on its top rule, a card's status on its left rule.
   assert.ok(chrome.includes("border border-t-[3px] ${TONE_TOP_RULE[key]}"), "the tile carries its tone on a 3px top rule");
   assert.ok(chrome.includes("border border-l-[3px] border-slate-200 ${TONE_LEFT_RULE[tone]}"), "the card carries its status on a 3px left rule");

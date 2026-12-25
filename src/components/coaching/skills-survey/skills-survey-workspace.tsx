@@ -1285,7 +1285,7 @@ export function SkillsSurveyWorkspace({
               <button
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative px-3 py-3 text-center text-phx-xs font-black uppercase tracking-wide transition sm:px-6",
+                  "relative px-1 py-3 text-center text-phx-xs font-black uppercase tracking-wide transition sm:px-6",
                   active ? "bg-orange-50 text-slate-900" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800",
                 )}
                 key={key}

@@ -59,7 +59,7 @@ function Tile({ caption, icon: Icon, label, tone, value }: { caption: string; ic
 function Tiles({ report }: { report: MarketingRoiReport }) {
   const { kpi } = report;
   return (
-    <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 lg:grid-cols-5">
+    <div className="phx-tiles-5 gap-2">
       <Tile caption={`${roiRequestsWord(kpi.requestCount)} in this report`} icon={Wallet} label="Cost" tone="border-l-phx-accent" value={roiMoney(kpi.totalEstimatedCost)} />
       <Tile caption={roiRequiredCaption(kpi)} icon={Target} label="Required return" tone="border-l-sky-500" value={roiMoney(kpi.totalRequiredRoi)} />
       <Tile caption={roiActualCaption(kpi)} icon={TrendingUp} label="Actual sales" tone="border-l-emerald-600" value={roiMoney(kpi.totalActualValue)} />

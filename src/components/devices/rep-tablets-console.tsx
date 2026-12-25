@@ -61,6 +61,7 @@ import { encodeQrText } from "@/lib/qr/qr-code";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const MICRO_LABEL = "text-[10px] font-black uppercase tracking-[0.14em] text-slate-500";
 const PRIMARY_BUTTON =
@@ -822,8 +823,8 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="break-words text-[12px] font-black text-slate-900">{app.title}</p>
-                        <p className="mt-0.5 break-all text-[11px] font-semibold text-slate-500" dir="ltr">
-                          {app.packageName}
+                        <p className="mt-0.5 [overflow-wrap:anywhere] text-[11px] font-semibold text-slate-500" dir="ltr">
+                          <BreakableCode value={app.packageName} />
                         </p>
                         <p className="mt-0.5 break-words text-[11px] font-semibold text-slate-500">{installLabel}</p>
                       </div>
@@ -892,7 +893,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
                   className={INPUT_CLASS}
                   dir="ltr"
                   onChange={(event) => setAppInput(event.target.value)}
-                  placeholder="https://play.google.com/store/apps/details?id=com.example.app"
+                  placeholder="The app's Google Play link"
                   value={appInput}
                 />
               </Field>
@@ -1069,8 +1070,8 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
                       At the Google sign-in step, type <span className="font-mono font-semibold">afw#setup</span> in the
                       email box instead, then enter this code when the tablet asks for it:
                     </p>
-                    <p className="mt-2 break-all border border-slate-300 bg-slate-50 p-3 font-mono text-sm font-semibold text-slate-900" dir="ltr">
-                      {enrollment.enrollmentCode}
+                    <p className="mt-2 [overflow-wrap:anywhere] border border-slate-300 bg-slate-50 p-3 font-mono text-sm font-semibold text-slate-900" dir="ltr">
+                      <BreakableCode value={enrollment.enrollmentCode} />
                     </p>
                   </div>
 

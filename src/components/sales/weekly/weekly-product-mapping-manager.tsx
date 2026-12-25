@@ -268,7 +268,7 @@ export function WeeklyProductMappingManager({
             className={cn(phxFieldClassName, "w-64")}
             disabled={busy}
             onChange={(event) => setDraft((prev) => ({ ...prev, alias: event.target.value }))}
-            placeholder="e.g. 607294 or ROYAFLOXACIN 500 TAB"
+            placeholder="e.g. ROYAFLOXACIN 500 TAB"
             value={draft.alias}
           />
         </Field>

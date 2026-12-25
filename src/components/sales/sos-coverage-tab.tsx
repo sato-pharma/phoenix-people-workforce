@@ -126,20 +126,18 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
       <div>
         <table className="w-full table-fixed text-sm">
           <colgroup>
-            <col className="w-[56%] md:w-[15%]" />
-            <col className="w-[44%] md:w-[11%]" />
-            <col className="hidden md:table-column md:w-[11.5%]" />
-            <col className="hidden md:table-column md:w-[13%]" />
-            <col className="hidden md:table-column md:w-[15%]" />
-            <col className="hidden md:table-column md:w-[11%]" />
-            <col className="hidden md:table-column md:w-[10.5%]" />
-            <col className="hidden md:table-column md:w-[13%]" />
+            <col className="w-[56%] md:w-[17%]" />
+            <col className="w-[44%] md:w-[14%]" />
+            <col className="hidden md:table-column md:w-[14.5%]" />
+            <col className="hidden md:table-column md:w-[16%]" />
+            <col className="hidden md:table-column md:w-[12%]" />
+            <col className="hidden md:table-column md:w-[12.5%]" />
+            <col className="hidden md:table-column md:w-[14%]" />
           </colgroup>
           <thead>
             <tr className="bg-[#020617] text-left text-white">
               <SortableTh label="Distributor" sortKey="distributorCode" {...thProps} />
               <SortableTh label="Resolved %" sortKey="latestResolvedPct" align="right" {...thProps} />
-              <SortableTh className={`${thProps.className} hidden md:table-cell`} label="Trend (last 5)" sort={thProps.sort} onSort={thProps.onSort} variant={thProps.variant} />
               <SortableTh className={`${thProps.className} hidden md:table-cell`} label="New customers" sortKey="latestNewCustomers" align="right" sort={thProps.sort} onSort={thProps.onSort} variant={thProps.variant} />
               <SortableTh className={`${thProps.className} hidden md:table-cell`} label="Unmapped products" sortKey="latestUnmappedProducts" align="right" sort={thProps.sort} onSort={thProps.onSort} variant={thProps.variant} />
               <SortableTh className={`${thProps.className} hidden md:table-cell`} label="Brick drift" sortKey="latestBrickDrift" align="right" sort={thProps.sort} onSort={thProps.onSort} variant={thProps.variant} />
@@ -148,7 +146,7 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
             </tr>
           </thead>
           <tbody>
-            {table.rows.length === 0 && <TableNoResults colSpan={8} filtered={table.isFiltered} label="distributors" />}
+            {table.rows.length === 0 && <TableNoResults colSpan={7} filtered={table.isFiltered} label="distributors" />}
             {table.rows.map((row) => (
               <tr key={row.distributorCode} className="border-t border-[#EEF2F7] hover:bg-phx-paper">
                 <td className="break-words px-4 py-2.5 align-top font-black text-phx-ink">
@@ -169,8 +167,11 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
                     </span>
                   </span>
                 </td>
-                <td className="px-4 py-2.5 text-right align-top"><PctBadge pct={row.latestResolvedPct} /></td>
-                <td className="hidden px-4 py-2.5 align-top md:table-cell"><TrendDots values={row.trend} /></td>
+                <td className="px-4 py-2.5 text-right align-top">
+                  <PctBadge pct={row.latestResolvedPct} />
+                  {/* The last five imports, oldest first, under the figure they lead to. */}
+                  <span className="mt-1 hidden justify-end md:flex"><TrendDots values={row.trend} /></span>
+                </td>
                 <td className="hidden px-4 py-2.5 text-right align-top tabular-nums text-phx-ink md:table-cell">
                   {row.latestNewCustomers === null ? <span className="text-phx-ink-subtle">not measured</span> : formatNumber(row.latestNewCustomers)}
                 </td>

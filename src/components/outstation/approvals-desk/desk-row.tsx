@@ -113,7 +113,7 @@ export function DeskList({
               <DeskCard key={claim.requestId} {...row(claim)} />
             ))}
           </div>
-          <CrmTable columns={["25%", null, "9.5%", "14%", "25%"]}>
+          <CrmTable columns={["25%", null, "10%", "14%", "25%"]}>
             <thead>
               <tr>
                 <th className={crmThClassName} scope="col">Employee and trip</th>

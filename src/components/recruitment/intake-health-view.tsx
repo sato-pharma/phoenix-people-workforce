@@ -30,6 +30,7 @@ import {
   RecruitmentPill,
 } from "@/components/recruitment/recruitment-premium";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 // THE LOOK (owner, 2026-10-19, the full-module premium sweep): the four headline counts are the
 // module's KPI strip, and each section is a panel under the house dark band. Desktop shows the channel
@@ -401,7 +402,7 @@ export function IntakeHealthView({
                 <div className="min-w-0 grow basis-64">
                   <div className="flex flex-wrap items-center gap-2">
                     <RecruitmentPill tone="rose">{intakeChannelName(row.channel)}</RecruitmentPill>
-                    <span className="min-w-0 break-all font-mono text-xs text-slate-500">{row.provider_message_id}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere] font-mono text-xs text-slate-500"><BreakableCode value={row.provider_message_id} /></span>
                   </div>
                   {row.last_error ? (
                     <div className="mt-1 break-words text-xs text-slate-600">{row.last_error}</div>

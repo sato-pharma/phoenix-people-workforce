@@ -1542,7 +1542,7 @@ export function VisitLogForm({
               id="phoenix-crm-visit-objection-note"
               maxLength={OBJECTION_NOTE_MAX}
               onChange={(event) => setObjectionNote(event.target.value)}
-              placeholder="e.g. the 30-tablet pack is too big for most patients"
+              placeholder="e.g. the 30 pack is too big"
               value={objectionNote}
             />
           </CrmField>

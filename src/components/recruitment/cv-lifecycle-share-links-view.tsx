@@ -277,7 +277,7 @@ export function CvLifecycleShareLinksView({ productionUrl }: Props) {
                 className={inputClass}
                 id="cv-sheet-link-label"
                 onChange={(event) => setLabel(event.target.value)}
-                placeholder="Owner live CV lifecycle Google Sheet"
+                placeholder="e.g. CV lifecycle live sheet"
                 value={label}
               />
             </div>
@@ -331,7 +331,7 @@ export function CvLifecycleShareLinksView({ productionUrl }: Props) {
               </p>
               {/* `break-all`, not `overflow-x-auto`: the golden rule forbids a horizontal scroll,
                   and the ellipsis ban forbids cutting it. A long URL wraps. */}
-              <code className="block break-all border border-emerald-200 bg-white px-2.5 py-2 font-mono text-phx-xs text-slate-900">
+              <code className="block [overflow-wrap:anywhere] border border-emerald-200 bg-white px-2.5 py-2 font-mono text-phx-xs text-slate-900">
                 {feedUrl(created.token)}
               </code>
               <button

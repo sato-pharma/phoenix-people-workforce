@@ -123,10 +123,10 @@ export function DirectOrderReconciliationWorkspace({ result }: { result: DirectS
                 <col className="w-[12%]" />
                 <col className="w-[14%]" />
                 <col className="w-[16%]" />
-                <col className="w-[22%]" />
+                <col className="w-[21%]" />
                 <col className="w-[12%]" />
                 <col className="w-[12%]" />
-                <col className="w-[12%]" />
+                <col className="w-[13%]" />
               </colgroup>
             }
           >

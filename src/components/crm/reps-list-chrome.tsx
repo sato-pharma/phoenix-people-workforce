@@ -210,16 +210,17 @@ export function Tile({
 
 /**
  * The grid a row of tiles sits in, sized by how many there are, so a fifth tile never sits alone on a second line
- * under four (the Vacant seats tile did, 2026-11-09). Two across on a phone, then the count's own column number.
+ * under four (the Vacant seats tile did, 2026-11-09). Two across on a phone, then the count's own column
+ * number once the row itself has the room (`phx-tiles-N`), so a label is never cut inside a word.
  */
 const TILE_COLUMNS: Record<number, string> = {
   1: "grid-cols-1",
   2: "grid-cols-2",
   3: "grid-cols-2 sm:grid-cols-3",
   4: "grid-cols-2 lg:grid-cols-4",
-  5: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
-  6: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6",
-  7: "grid-cols-2 sm:grid-cols-4 xl:grid-cols-7",
+  5: "phx-tiles-5",
+  6: "phx-tiles-6",
+  7: "phx-tiles-7",
 };
 
 export function tileColumns(count: number): string {
@@ -396,8 +397,8 @@ export function RepCardFrame({
     >
       <RepMonogram muted={monogramMuted} name={name} />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-black leading-tight text-slate-900 [overflow-wrap:anywhere]">{name}</p>
-        <p className="mt-0.5 text-phx-sm font-semibold text-slate-500 [overflow-wrap:anywhere]">{places}</p>
+        <p className="text-sm font-black leading-tight text-slate-900 break-words">{name}</p>
+        <p className="mt-0.5 text-phx-sm font-semibold text-slate-500 break-words">{places}</p>
         {children ? <div className="mt-2">{children}</div> : null}
       </div>
       <ChevronRight
@@ -586,9 +587,9 @@ export function RepProfileBand({
           {repInitials(name)}
         </span>
         <div className="min-w-0">
-          <p className="text-base font-black leading-tight text-slate-900 [overflow-wrap:anywhere]">{name}</p>
-          <p className="mt-0.5 text-phx-sm font-black uppercase tracking-[0.12em] text-orange-700 [overflow-wrap:anywhere]">{team}</p>
-          <p className="mt-0.5 text-phx-sm font-semibold text-slate-500 [overflow-wrap:anywhere]">{places}</p>
+          <p className="text-base font-black leading-tight text-slate-900 break-words">{name}</p>
+          <p className="mt-0.5 text-phx-sm font-black uppercase tracking-[0.12em] text-orange-700 break-words">{team}</p>
+          <p className="mt-0.5 text-phx-sm font-semibold text-slate-500 break-words">{places}</p>
         </div>
       </div>
       {facts.length > 0 ? (
@@ -695,7 +696,7 @@ export function TeamRollup<T>({
               className="grid gap-x-6 gap-y-1.5 border-b border-slate-100 py-2.5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-center"
               key={group.key ?? group.label}
             >
-              <dt className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-900 [overflow-wrap:anywhere]">
+              <dt className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-900 break-words">
                 {group.label}
                 <span className="ml-2 font-semibold normal-case tracking-normal text-slate-500 tabular-nums">
                   {countOf(group.reps.length, noun)}

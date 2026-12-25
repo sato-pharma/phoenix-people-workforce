@@ -300,7 +300,7 @@ export function RoleActivityTable({ roles, scopeNote }: { roles: ReviewRoleRow[]
                 {num(r.people)} of {num(r.headcount)} active
               </span>
             </div>
-            <dl className="mt-2 grid grid-cols-3 gap-2">
+            <dl className="mt-2 phx-tiles-3up [--tile-min:6rem] gap-2">
               <Field label="Field visits" tone="text-slate-950" value={num(r.fieldVisits)} />
               <Field label="Planned" value={num(r.regularVisits)} />
               <Field label="Unplanned" value={num(r.campaignVisits)} />
@@ -320,14 +320,14 @@ export function RoleActivityTable({ roles, scopeNote }: { roles: ReviewRoleRow[]
           <PortalDesktopTable
             cols={
               <colgroup>
-                <col className="w-[14%]" />
-                <col className="w-[12%]" />
-                <col className="w-[13%]" />
+                <col className="w-[11%]" />
+                <col className="w-[14.5%]" />
+                <col className="w-[11.3%]" />
                 <col className="w-[7.7%]" />
-                <col className="w-[10.3%]" />
-                <col className="w-[15.5%]" />
-                <col className="w-[12.5%]" />
+                <col className="w-[11.5%]" />
                 <col className="w-[15%]" />
+                <col className="w-[14.5%]" />
+                <col className="w-[14.5%]" />
               </colgroup>
             }
           >
@@ -425,7 +425,7 @@ export function PeopleActivityTable({
                   shrink it hands it 13px for 21px of content and it hangs out of its own row. */}
               <span className="shrink-0 whitespace-nowrap text-xs font-black tabular-nums text-slate-500">#{i + 1}</span>
             </div>
-            <dl className="mt-2 grid grid-cols-3 gap-2">
+            <dl className="mt-2 phx-tiles-3up [--tile-min:6rem] gap-2">
               <Field label="Field visits" tone="text-slate-950" value={num(p.fieldVisits)} />
               <Field label="Per month" value={p.avgPerActiveMonth.toFixed(1)} />
               <Field label="Active months" value={num(p.activeMonths)} />
@@ -440,15 +440,15 @@ export function PeopleActivityTable({
           <PortalDesktopTable
             cols={
               <colgroup>
-                <col className="w-[5.5%]" />
-                <col className="w-[16.5%]" />
-                <col className="w-[14.5%]" />
+                <col className="w-[5%]" />
+                <col className="w-[14%]" />
+                <col className="w-[12.5%]" />
                 <col className="w-[8.5%]" />
                 <col className="w-[10%]" />
                 <col className="w-[8.5%]" />
-                <col className="w-[12.5%]" />
+                <col className="w-[15%]" />
                 <col className="w-[11%]" />
-                <col className="w-[13%]" />
+                <col className="w-[15.5%]" />
               </colgroup>
             }
           >

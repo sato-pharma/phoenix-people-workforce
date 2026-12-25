@@ -185,7 +185,7 @@ export function DoctorsTab({
               id={`${idPrefix}-doctors-search`}
               label="Find a customer"
               onChange={(next) => filterBy(() => setQuery(next))}
-              placeholder="Name, speciality, territory or rep"
+              placeholder="Name, speciality or rep"
               value={query}
             />
           ) : null}

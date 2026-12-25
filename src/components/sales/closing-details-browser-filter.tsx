@@ -305,7 +305,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
                 className={phxFieldClassName}
                 id="browser-filter-search"
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Customer, brick, area, product, code"
+                placeholder="Customer, brick, area or product"
                 value={search}
               />
             </FormField>

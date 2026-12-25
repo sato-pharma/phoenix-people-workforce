@@ -184,7 +184,7 @@ export function DoubleVisitDataIntegrityWorkspace({ report }: { report: DoubleVi
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-px bg-slate-200 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="phx-tiles-5 gap-px bg-slate-200">
             {(Object.keys(ISSUE_TYPE_LABELS) as DoubleVisitIntegrityIssueType[]).map((type) => (
               <button
                 key={type}

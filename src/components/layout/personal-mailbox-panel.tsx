@@ -46,6 +46,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /** What the person names the app password in Turbify — distinct from the monitor's `imap` entry, so
  *  deleting one can never be mistaken for the other. */
@@ -298,8 +299,8 @@ function ConnectCard({
         <p className={cn("text-sm font-black", colors.heading)}>{reconnect ? "Reconnect your email" : "Connect your email"}</p>
         <p className={cn("mt-1 text-xs leading-5", colors.muted)}>
           Read and send your company email right here, as{" "}
-          <span className={cn("font-black break-all", colors.heading)} dir="ltr">
-            {emailAddress}
+          <span className={cn("font-black [overflow-wrap:anywhere]", colors.heading)} dir="ltr">
+            <BreakableCode value={emailAddress} />
           </span>
           . You do this once.
         </p>
@@ -661,8 +662,8 @@ function Mailbox({
       </div>
 
       <div className={cn("flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2", colors.border)}>
-        <p className={cn("min-w-0 text-xs break-all", colors.muted)} dir="ltr">
-          {emailAddress}
+        <p className={cn("min-w-0 text-xs [overflow-wrap:anywhere]", colors.muted)} dir="ltr">
+          <BreakableCode value={emailAddress} />
         </p>
         <DisconnectButton colors={colors} onDisconnected={onDisconnected} />
       </div>
@@ -848,12 +849,12 @@ function Reader({
           </div>
           <div className="flex gap-2">
             <dt className={cn("w-10 shrink-0 font-black", colors.muted)}>To</dt>
-            <dd className="min-w-0 break-all">{message.toAddresses.join(", ")}</dd>
+            <dd className="min-w-0 [overflow-wrap:anywhere]">{message.toAddresses.join(", ")}</dd>
           </div>
           {message.ccAddresses.length > 0 ? (
             <div className="flex gap-2">
               <dt className={cn("w-10 shrink-0 font-black", colors.muted)}>Cc</dt>
-              <dd className="min-w-0 break-all">{message.ccAddresses.join(", ")}</dd>
+              <dd className="min-w-0 [overflow-wrap:anywhere]">{message.ccAddresses.join(", ")}</dd>
             </div>
           ) : null}
           <div className="flex gap-2">
@@ -875,7 +876,7 @@ function Reader({
                   href={`/api/messages/mailbox/attachment?${query.toString()}`}
                 >
                   <Paperclip className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0 break-all" dir="auto">
+                  <span className="min-w-0 [overflow-wrap:anywhere]" dir="auto">
                     {attachment.filename || "attachment"}
                     {attachment.sizeBytes !== null ? <span className={cn("ml-1 font-semibold", colors.muted)}>{formatSize(attachment.sizeBytes)}</span> : null}
                   </span>
@@ -990,7 +991,7 @@ function Composer({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={cn("text-sm font-black", colors.heading)}>{draft.inReplyTo ? "Reply" : "New email"}</p>
-        <p className={cn("min-w-0 text-xs break-all", colors.muted)} dir="ltr">
+        <p className={cn("min-w-0 text-xs [overflow-wrap:anywhere]", colors.muted)} dir="ltr">
           From {fromAddress}
         </p>
       </div>
@@ -1001,7 +1002,7 @@ function Composer({
           className={cn(phxFieldClassName, "w-full", colors.input)}
           dir="ltr"
           onChange={(event) => setDraft((current) => ({ ...current, to: event.target.value }))}
-          placeholder="name@example.com, another@example.com"
+          placeholder="Emails, with commas between"
           value={draft.to}
         />,
       )}
@@ -1050,7 +1051,7 @@ function Composer({
           <ul className="space-y-1">
             {draft.files.map((file, index) => (
               <li className={cn("flex items-start gap-2 text-xs", colors.body)} key={`${file.name}:${index}`}>
-                <span className="min-w-0 flex-1 break-all" dir="auto">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]" dir="auto">
                   {file.name} <span className={colors.muted}>{formatSize(file.size)}</span>
                 </span>
                 <button

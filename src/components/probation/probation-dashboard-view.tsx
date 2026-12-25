@@ -119,7 +119,7 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
         </div>
       )}
       {/* Summary tiles */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+      <div className="phx-tiles-8 gap-2">
         {[
           { label: "Total", value: s.total, tone: "grey" },
           { label: "On Track", value: s.onTrack, tone: "green" },
@@ -245,14 +245,14 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
             */}
             <table className="w-full table-fixed text-sm">
               <colgroup>
-                <col className="w-[19%]" />
+                <col className="w-[17.5%]" />
                 <col className="w-[15.5%]" />
                 <col className="w-[11%]" />
                 <col className="w-[11%]" />
                 <col className="w-[11%]" />
                 <col className="w-[11%]" />
                 <col className="w-[12.5%]" />
-                <col className="w-[9%]" />
+                <col className="w-[10.5%]" />
               </colgroup>
               <thead className="bg-slate-50 text-left text-phx-xs uppercase tracking-wide text-slate-500">
                 <tr>

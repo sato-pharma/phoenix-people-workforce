@@ -86,7 +86,7 @@ export default async function PhoenixCrmMasterListPage({
         </AdminCallout>
       ) : null}
 
-      <form action="/admin/phoenix-crm/master-list" method="get" className="grid grid-cols-1 gap-3 border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
+      <form action="/admin/phoenix-crm/master-list" method="get" className="phx-tiles-6 [--tile-min:11rem] [--tile-gap:0.75rem] gap-3 border border-slate-200 bg-white p-4">
         <label className="min-w-0">
           <span className={phxLabelClassName}>Region</span>
           <select name="region" defaultValue={filter.region} className={phxSelectClassName}>
@@ -160,13 +160,13 @@ export default async function PhoenixCrmMasterListPage({
           <div className="hidden md:block">
             <table className="w-full table-fixed border-collapse">
               <colgroup>
+                <col className="w-[19.5%]" />
                 <col className="w-[20%]" />
-                <col className="w-[21%]" />
                 <col className="w-[10%]" />
                 <col className="w-[12%]" />
                 <col className="w-[12.5%]" />
                 <col className="w-[12%]" />
-                <col className="w-[12.5%]" />
+                <col className="w-[14%]" />
               </colgroup>
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">

@@ -63,7 +63,7 @@ export function runEmployeePortalNavigationTests() {
   assert.match(supportPageSource, /Loading…/);
   assert.match(layoutSource, /searchMatches/);
   assert.match(layoutSource, /navigateToSearchResult/);
-  assert.match(layoutSource, /Search portal pages/);
+  assert.match(layoutSource, /Search pages/);
   assert.match(layoutSource, /timeZone: "Africa\/Cairo"/);
   assert.doesNotMatch(
     layoutSource,

@@ -715,10 +715,10 @@ function UnresolvedTripsPanel({ trips }: { trips: ExpenseRow[] }) {
               <colgroup>
                 <col className="w-[12%]" />
                 <col className="w-[11%]" />
-                <col className="w-[17%]" />
+                <col className="w-[16.5%]" />
                 <col className="w-[12%]" />
                 <col className="w-[15%]" />
-                <col className="w-[12%]" />
+                <col className="w-[12.5%]" />
                 <col className="w-[11%]" />
                 <col className="w-[10%]" />
               </colgroup>
@@ -1920,7 +1920,7 @@ export function PersonalExpenseWorkloadDashboard({
             />
           ) : (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 divide-x divide-slate-200 border-y border-slate-200 sm:grid-cols-5">
+              <div className="phx-tiles-5 [--tile-min:9rem] divide-x divide-slate-200 border-y border-slate-200">
                 <div className="px-3 py-3">
                   <p className={labelClass}>AM visits</p>
                   <p className="mt-1 text-base font-bold text-slate-800">

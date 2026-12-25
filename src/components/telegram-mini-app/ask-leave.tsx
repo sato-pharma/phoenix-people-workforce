@@ -20,6 +20,7 @@ import type { AskLeaveDetails, AskLeaveReceipt } from "@/lib/notifications/teleg
 import { ASK_UNCONFIRMED } from "@/lib/notifications/telegram-mini-app/ask-words";
 import { calculateVacationDurationDays, getVacationPolicyToday, getVacationPolicyWarnings } from "@/lib/vacation/calculations";
 import { VACATION_DAY_PARTS, VACATION_REQUEST_TYPES, type VacationDayPart } from "@/lib/vacation/types";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 type LeaveType = (typeof VACATION_REQUEST_TYPES)[number]["value"];
 type EventDetails = { date: string; location: string; manager1: string; manager2: string; name: string };
@@ -54,7 +55,7 @@ function FileRow({ file, onRemove }: { file: File; onRemove: () => void }) {
     <li className="flex items-center justify-between gap-2 border border-slate-200 bg-white pl-3">
       <span className="flex min-w-0 items-start gap-2 py-2 text-sm font-semibold text-slate-800">
         <FileText className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" />
-        <span className="min-w-0 break-all">{file.name}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]"><BreakableCode value={file.name} /></span>
       </span>
       <button aria-label={`Remove ${file.name}`} className="flex h-11 w-11 shrink-0 items-center justify-center text-slate-500" onClick={onRemove} type="button">
         <X className="h-4 w-4" />

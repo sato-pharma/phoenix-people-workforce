@@ -667,7 +667,7 @@ function DayFacts({ checkins, visits }: { checkins: WorkloadCheckinDetail[]; vis
     ...(bricks.size > 0 ? [["Bricks", <bdi dir="auto" key="bricks">{[...bricks].join(" · ")}</bdi>] as [string, ReactNode]] : []),
   ];
   return (
-    <div className="grid grid-cols-2 border-t border-slate-200 lg:grid-cols-5" data-day-facts>
+    <div className="phx-tiles-5 border-t border-slate-200" data-day-facts>
       {facts.map(([label, value]) => (
         <div className="min-w-0 border-b border-r border-slate-200 px-3 py-2 even:bg-slate-50 lg:even:bg-transparent" key={label}>
           <p className="text-phx-xs font-black uppercase tracking-[0.12em] text-slate-400">{label}</p>

@@ -1474,8 +1474,8 @@ function InterviewPanel({
         <dd>
           <span className="font-semibold">{PLATFORM_LABEL[booking.platform]}</span>
           {booking.zoomJoinUrl ? (
-            <a className="mt-0.5 block break-all text-[12px] font-semibold text-sky-700 underline" href={booking.zoomJoinUrl} rel="noreferrer" target="_blank">
-              {booking.zoomJoinUrl}
+            <a className="mt-0.5 block [overflow-wrap:anywhere] text-[12px] font-semibold text-sky-700 underline" href={booking.zoomJoinUrl} rel="noreferrer" target="_blank">
+              <BreakableCode value={booking.zoomJoinUrl} />
             </a>
           ) : null}
           {zoomLine && booking.zoomStatus !== "created" ? <span className="mt-0.5 block text-[12px] text-amber-800">{zoomLine}</span> : null}

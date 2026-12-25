@@ -414,11 +414,11 @@ export function EmployeeDayReport({
                 <table className={`${portalStackingTableClassName} md:w-full md:table-fixed`}>
                   <colgroup>
                     <col className="w-[11%]" />
-                    <col className="w-[22%]" />
-                    <col className="w-[11%]" />
+                    <col className="w-[21.5%]" />
+                    <col className="w-[11.5%]" />
                     <col className="w-[18%]" />
-                    <col className="w-[27%]" />
-                    <col className="w-[11%]" />
+                    <col className="w-[26%]" />
+                    <col className="w-[12%]" />
                   </colgroup>
                   <thead className={portalStackingHeadClassName}>
                     <tr className="border-b border-slate-200 text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">

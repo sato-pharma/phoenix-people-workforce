@@ -192,7 +192,7 @@ function PendingCard({
                   autoComplete="off"
                   className={phxFieldClassName}
                   onChange={(event) => setAppPassword(event.target.value)}
-                  placeholder="The letters Turbify showed, spaces or not"
+                  placeholder="The letters Turbify showed"
                   spellCheck={false}
                   type="password"
                   value={appPassword}
@@ -474,7 +474,7 @@ export function NewHireMailboxPanel({
                         {outcomeLabel(task)}
                         {task.resolutionNote ? <span className="block text-xs text-slate-500">{task.resolutionNote}</span> : null}
                       </td>
-                      <td className="break-all px-3 py-2.5 align-top text-sm text-slate-700">
+                      <td className="[overflow-wrap:anywhere] px-3 py-2.5 align-top text-sm text-slate-700">
                         {task.status === "connected" && task.subject.emailAddress ? (
                           task.subject.emailAddress
                         ) : (

@@ -103,7 +103,7 @@ export function WeeklyPlanCalendar({ detail }: { detail: WeeklyPlanDetail }) {
   const end = planDayParts(detail.periodEndDate);
   const rangeLabel = `${start.weekday} ${start.month} ${start.dayNumber} – ${end.weekday} ${end.month} ${end.dayNumber}`;
   const gridClass = detail.planKind === "weekly"
-    ? "grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"
+    ? "phx-tiles-5 gap-2"
     : "grid grid-cols-1 gap-2 sm:grid-cols-2";
 
   return (

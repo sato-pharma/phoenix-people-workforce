@@ -144,7 +144,7 @@ export function PlanVerificationBoardView({
     <div className="border border-slate-200">
       <Section action={filters} description={description} title="Plans">
         <div className="space-y-4 p-5">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="phx-tiles-6 gap-2">
             <Tile
               label="Awaiting you"
               sub={pending.length === 0 ? "nothing to verify" : "not verified yet"}

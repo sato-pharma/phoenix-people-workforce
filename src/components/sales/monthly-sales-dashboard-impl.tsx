@@ -8,6 +8,7 @@ import {
   BarChart3,
   Boxes,
   CalendarRange,
+  ChevronDown,
   Download,
   Filter,
   Gauge,
@@ -242,23 +243,31 @@ function FilterSelect({
   onChange: (next: string) => void;
 }) {
   return (
-    <label className="flex h-[58px] cursor-pointer flex-col justify-center rounded-[6px] border border-phx-line bg-white px-3 py-2 shadow-sm transition focus-within:border-phx-accent-line hover:border-phx-accent-line">
+    <label className="flex min-h-[58px] cursor-pointer flex-col justify-center rounded-[6px] border border-phx-line bg-white px-3 py-2 shadow-sm transition focus-within:border-phx-accent-line hover:border-phx-accent-line">
       <span className="mb-1 flex items-center gap-1.5 text-phx-sm font-black uppercase tracking-[0.14em] text-phx-ink-faint">
         {icon}
         {label}
       </span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="w-full truncate bg-transparent text-sm font-black text-phx-ink outline-none"
-      >
-        <option value="">All</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {optionLabels?.[option] ?? option}
-          </option>
-        ))}
-      </select>
+      {/* A closed dropdown paints one line and cuts the rest. The words are drawn whole here, and the real
+          dropdown lies over them unseen: it still takes the click, the keyboard and the screen reader. */}
+      <span className="relative block">
+        <select
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="absolute inset-0 z-[1] h-full w-full cursor-pointer appearance-none opacity-0"
+        >
+          <option value="">All</option>
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {optionLabels?.[option] ?? option}
+            </option>
+          ))}
+        </select>
+        <span aria-hidden className="flex items-start justify-between gap-1 text-sm font-black text-phx-ink">
+          <span className="min-w-0 break-words">{value ? (optionLabels?.[value] ?? value) : "All"}</span>
+          <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-phx-ink-faint" />
+        </span>
+      </span>
     </label>
   );
 }
@@ -606,7 +615,7 @@ export function MonthlySalesDashboard({
             ) : null}
           </div>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+        <div className="phx-tiles-7 [--tile-min:11rem] [--tile-gap:0.75rem] gap-3">
           <MultiSelectFilter
             label="Months"
             icon={<CalendarRange className="h-3 w-3" />}

@@ -235,7 +235,7 @@ function FrequencyBody({ value }: { value: CrmFrequency }) {
   const target = (n: number | null) => (n === null ? "No target set" : intFmt.format(n));
   return (
     <>
-      <div className="mb-4 grid grid-cols-2 border-l border-t border-slate-200 sm:grid-cols-5">
+      <div className="mb-4 phx-tiles-5 border-l border-t border-slate-200">
         <Tile label="Customers" value={intFmt.format(value.totals.customers)} />
         <Tile label="Under the grade" value={intFmt.format(value.totals.under)} />
         <Tile label="On the grade" value={intFmt.format(value.totals.onTarget)} />
@@ -246,10 +246,10 @@ function FrequencyBody({ value }: { value: CrmFrequency }) {
         <table className="w-full table-fixed border-collapse">
           <colgroup>
             <col className="w-[22%]" />
-            <col className="w-[12%]" />
             <col className="w-[14%]" />
             <col className="w-[14%]" />
-            <col className="w-[38%]" />
+            <col className="w-[14%]" />
+            <col className="w-[36%]" />
           </colgroup>
           <thead className="border-b border-slate-200">
             <tr>

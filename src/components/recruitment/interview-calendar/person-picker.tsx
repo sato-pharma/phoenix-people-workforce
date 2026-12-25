@@ -19,6 +19,7 @@ import { NoteLine, Segmented, Switch } from "./calendar-dialog";
 import { phxFieldClassName, phxLabelTextClassName } from "@/components/ui/form-tokens";
 import { adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export type CandidateMatch = { id: string; name: string; jobTitle: string | null };
 
@@ -224,7 +225,7 @@ export function PersonPicker({
             <span className={phxLabelTextClassName}>CV (optional)</span>
             {value.cv ? (
               <div className={`mt-1 flex items-center justify-between gap-2 border border-slate-200 bg-slate-50 px-3 py-2 ${adminRecessedDepthClassName}`}>
-                <span className="min-w-0 break-all text-[12px] font-semibold text-slate-800">{value.cv.name}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere] text-[12px] font-semibold text-slate-800"><BreakableCode value={value.cv.name} /></span>
                 <button
                   aria-label="Remove the CV"
                   className="inline-flex h-7 w-7 shrink-0 items-center justify-center border border-transparent text-slate-500 hover:border-slate-200 hover:text-slate-900"

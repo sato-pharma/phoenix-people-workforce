@@ -397,10 +397,10 @@ export function TeamBoard({
             breakpoint="lg"
             cols={
               <colgroup>
-                <col className="w-[27%]" />
+                <col className="w-[26%]" />
                 <col className="w-[23%]" />
                 <col className="w-[9%]" />
-                <col className="w-[8%]" />
+                <col className="w-[9%]" />
                 <col className="w-[11%]" />
                 <col className="w-[11%]" />
                 <col className="w-[11%]" />

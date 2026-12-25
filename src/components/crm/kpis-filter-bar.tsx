@@ -318,7 +318,7 @@ export function KpisFilterBar({
                 <input
                   className={cn(phxFieldClassName, "min-w-0 flex-1 text-base")}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Rep, line, region, area or manager"
+                  placeholder="Rep, line, area or manager"
                   type="search"
                   value={query}
                 />

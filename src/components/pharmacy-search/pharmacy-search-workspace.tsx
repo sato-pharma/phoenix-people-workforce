@@ -248,7 +248,7 @@ export function PharmacySearchWorkspace() {
               aria-label="Search pharmacies by name, code or distributor"
               className={`${portalInputClassName} pl-9`}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Pharmacy name, distributor name, or a code — Arabic or English"
+              placeholder="Pharmacy, distributor or code"
               type="search"
               value={query}
             />
@@ -355,13 +355,13 @@ export function PharmacySearchWorkspace() {
               <PortalDesktopTable
                 cols={
                   <colgroup>
-                    <col className="w-[20%]" />
+                    <col className="w-[19.5%]" />
                     <col className="w-[12%]" />
                     <col className="w-[12%]" />
                     <col className="w-[12%]" />
-                    <col className="w-[14%]" />
+                    <col className="w-[15%]" />
                     <col className="w-[10%]" />
-                    <col className="w-[20%]" />
+                    <col className="w-[19.5%]" />
                   </colgroup>
                 }
               >

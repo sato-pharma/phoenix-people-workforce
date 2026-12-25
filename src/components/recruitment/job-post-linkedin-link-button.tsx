@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { phxButtonGhostClassName } from "@/components/ui/form-tokens";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /**
  * Copies the address a LinkedIn job post sends its applicants to. LinkedIn's own Easy Apply keeps the CV
@@ -23,7 +24,7 @@ export function JobPostLinkedInLinkButton({ url }: { url: string }) {
 
   return (
     <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-      {state === "shown" ? <span className="min-w-0 select-all break-all text-xs text-slate-700">{url}</span> : null}
+      {state === "shown" ? <span className="min-w-0 select-all [overflow-wrap:anywhere] text-xs text-slate-700"><BreakableCode value={url} /></span> : null}
       <button className={phxButtonGhostClassName} onClick={copy} title={url} type="button">
         <span aria-live="polite">{state === "copied" ? "Link copied" : "Copy LinkedIn link"}</span>
       </button>

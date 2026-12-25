@@ -270,7 +270,7 @@ export function InternalMessagesPanel({
                     onRecipientQueryChange(value);
                     onFormChange((current) => ({ ...current, recipient: value }));
                   }}
-                  placeholder="Search name, HR ID, login, or email"
+                  placeholder="Name, HR ID, login or email"
                   value={recipientQuery}
                 />
                 {recipientLoading ? <Loader2 className="absolute right-3 top-3.5 h-4 w-4 animate-spin text-phx-accent" /> : null}

@@ -27,7 +27,7 @@ test.describe("Portal navigation search", () => {
   test("search input is visible in the topbar", async ({ page }) => {
     const searchInput = page.locator('input[aria-label="Search"]');
     await expect(searchInput).toBeVisible();
-    await expect(searchInput).toHaveAttribute("placeholder", /Search portal pages/i);
+    await expect(searchInput).toHaveAttribute("placeholder", /Search pages/i);
   });
 
   test("typing into search opens results dropdown", async ({ page }) => {

@@ -13,6 +13,7 @@ import {
 } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage, resolveViewerIdentityFromPage } from "@/lib/auth/server";
 import { getCeoCommandCenterData } from "@/lib/ceo/command-center";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +70,7 @@ async function CeoCommandContent({ access }: { access: AccessContext }) {
             Your figures could not be read just now. Refresh the page; if it stays like this, tell the system administrator.
           </p>
           <div className="border border-rose-200 bg-white/50 p-3">
-            <p className="break-all font-mono text-xs text-rose-800">{result.error ?? "Unknown error occurred"}</p>
+            <p className="[overflow-wrap:anywhere] font-mono text-xs text-rose-800"><BreakableCode value={result.error ?? "Unknown error occurred"} /></p>
           </div>
         </Card>
       </div>

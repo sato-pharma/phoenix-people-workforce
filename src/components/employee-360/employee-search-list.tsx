@@ -253,7 +253,7 @@ export function EmployeeSearchList({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={`Search ${meta.label.toLowerCase()} by name, HR ID, line, area or manager`}
+              placeholder="Name, HR ID, area or manager"
               className={cn(phxFieldClassName, "pl-9")}
               aria-label="Search employees"
             />

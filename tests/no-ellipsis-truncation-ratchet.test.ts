@@ -247,8 +247,11 @@ import { stripComments } from "./support/comment-strip.ts";
  * 140 -> 5 on 2026-12-23: the premium polish pass. 50 cuts became wraps, and the rest of the drop is
  * ground other work had already won. The five left cannot wrap: two are `<input>`s, and three are the
  * admin sidebar's safety net, which tests/sidebar-label-width.test.ts proves is never reached.
+ *
+ * 5 -> 0 on 2026-12-25: the owner made it a golden rule ("never under any circumstances"), so there are no
+ * exceptions left. The sidebar's net wraps, and a closed dropdown draws its words whole. It stays at ZERO.
  */
-const BASELINE = 5;
+const BASELINE = 0;
 
 const ROOTS = ["app", "src"];
 

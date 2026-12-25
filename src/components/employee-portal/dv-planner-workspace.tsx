@@ -663,7 +663,7 @@ export function DvPlannerWorkspace({
             <input
               className={cn(phxFieldClassName, "pl-10")}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search rep, HR ID, area, line or manager"
+              placeholder="Rep, HR ID, area or manager"
               type="search"
               value={search}
             />

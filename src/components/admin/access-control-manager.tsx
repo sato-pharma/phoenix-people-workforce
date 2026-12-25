@@ -1111,7 +1111,7 @@ export function AccessControlManager({
             <AdminCallout tone="success">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
-                <span className="break-all">{setupLinkMessage}</span>
+                <span className="[overflow-wrap:anywhere]"><BreakableCode value={setupLinkMessage} /></span>
                 {/*
                   🔴 A REAL ANCHOR — the fallback when the tab opened on the confirm click was blocked. It
                   opens on the admin's own click, so no popup blocker stands between the prepared message
@@ -1169,7 +1169,7 @@ export function AccessControlManager({
                     {bulkResults.results
                       .filter((item) => item.status === "failed")
                       .map((item) => (
-                        <li className="break-all" key={item.loginId}>
+                        <li className="[overflow-wrap:anywhere]" key={item.loginId}>
                           <span className="font-mono">{item.loginId}</span> — {item.message}
                         </li>
                       ))}
@@ -1183,7 +1183,7 @@ export function AccessControlManager({
                     {bulkResults.results
                       .filter((item) => item.status === "sent" && item.setupUrl)
                       .map((item) => (
-                        <li className="break-all" key={item.loginId}>
+                        <li className="[overflow-wrap:anywhere]" key={item.loginId}>
                           <span className="font-mono">{item.loginId}</span> — {item.setupUrl}
                         </li>
                       ))}
@@ -1806,7 +1806,7 @@ export function AccessControlManager({
                           )}
                           <div className="min-w-0">
                             <p className="break-words text-base font-semibold text-slate-900">{user.name}</p>
-                            <p className="mt-1 break-all font-mono text-xs text-slate-600">{user.loginId}</p>
+                            <p className="mt-1 [overflow-wrap:anywhere] font-mono text-xs text-slate-600"><BreakableCode value={user.loginId} /></p>
                             {user.email && <p className="mt-1 break-words text-xs text-slate-500"><BreakableCode value={user.email} /></p>}
                           </div>
                         </div>

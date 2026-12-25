@@ -47,6 +47,7 @@ import { ENGAGEMENT_BAND_THRESHOLDS, type EngagementBand } from "@/lib/activity/
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const RANGE_OPTIONS = [
   { days: 1, label: "Today" },
@@ -1501,12 +1502,12 @@ function SessionTimelineCard({ session }: { session: TimelineSession }) {
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Laptop className="h-3.5 w-3.5 shrink-0 text-phx-ink-faint" />
           <span className="break-words font-semibold text-phx-ink-2">{session.deviceLabel ?? "Device not recorded"}</span>
-          {session.ip ? <span className="break-all font-mono text-phx-ink-soft">{session.ip}</span> : null}
+          {session.ip ? <span className="[overflow-wrap:anywhere] font-mono text-phx-ink-soft"><BreakableCode value={session.ip} /></span> : null}
         </div>
         {session.userAgent ? (
           <details className="mt-1">
             <summary className="cursor-pointer select-none text-phx-accent-press">Show the full browser string</summary>
-            <p className="mt-1 break-all font-mono text-phx-ink-soft">{session.userAgent}</p>
+            <p className="mt-1 [overflow-wrap:anywhere] font-mono text-phx-ink-soft"><BreakableCode value={session.userAgent} /></p>
           </details>
         ) : null}
       </div>
@@ -1541,7 +1542,7 @@ function SessionTimelineCard({ session }: { session: TimelineSession }) {
                       <span className="font-semibold text-phx-ink">{formatDateTime(event.atIso)}</span> ·{" "}
                       {event.moduleLabel} · {formatSeconds(event.dwellSeconds)}
                     </p>
-                    <p className="block w-full break-all font-mono text-phx-sm text-phx-ink-soft">{event.path}</p>
+                    <p className="block w-full [overflow-wrap:anywhere] font-mono text-phx-sm text-phx-ink-soft"><BreakableCode value={event.path} /></p>
                   </li>
                 ))}
               </ol>

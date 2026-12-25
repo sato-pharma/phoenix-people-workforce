@@ -1933,7 +1933,7 @@ function KeyFigure({
       </p>
       <p
         className={[
-          "mt-1 font-black tabular-nums leading-tight [overflow-wrap:anywhere]",
+          "mt-1 font-black tabular-nums leading-tight break-words",
           big ? "text-lg" : "text-sm",
           !ready ? "text-amber-700" : alert ? "text-red-700" : "text-slate-900",
         ].join(" ")}
@@ -2009,7 +2009,7 @@ function KeyFigures({
           {/* Row two — every other kind of day. */}
           <div className="border-t border-slate-100 bg-slate-50 px-4 py-3">
             <p className="mb-2 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">Days</p>
-            <div className="grid grid-cols-2 gap-2 @[29rem]:grid-cols-3 @[38rem]:grid-cols-4 @[56rem]:grid-cols-6 @[112rem]:grid-cols-12">
+            <div className="phx-tiles-12 [--tile-min:9rem] gap-2">
             <KeyFigure big label="Attendance" ready={sourceReadiness.attendance} swatch={kindSwatchColor("attendance")} value={String(summary.attendance)} />
             <KeyFigure big label="Vacations" ready={sourceReadiness.vacation} swatch={kindSwatchColor("vacation")} value={String(summary.vacation)} />
             <KeyFigure big label="Excuses" ready={sourceReadiness.excuse} swatch={kindSwatchColor("excuse")} value={String(summary.excuse)} />
@@ -2239,7 +2239,7 @@ function TimelineItem({
               Source trace
             </summary>
             <p className="mt-1 break-words text-phx-xs font-semibold text-slate-500">{item.sourceSystem}{item.sourceTable ? ` · ${item.sourceTable}` : ""}</p>
-            {item.sourceRecordId ? <p className="break-all font-mono text-phx-xs text-slate-500">ID: {item.sourceRecordId}</p> : null}
+            {item.sourceRecordId ? <p className="[overflow-wrap:anywhere] font-mono text-phx-xs text-slate-500">ID: {item.sourceRecordId}</p> : null}
           </details>
         ) : null}
       </div>

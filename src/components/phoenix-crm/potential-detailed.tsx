@@ -313,7 +313,7 @@ export function PotentialDetailedList({ detailed, onQuery, query }: { detailed: 
           />
           {byPharmacy ? null : (
             <CrmChoice
-              className="sm:grid-cols-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1"
+              className="sm:grid-cols-3 xl:grid-cols-5 [&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1"
               label="Stage"
               onChange={(stage) => onQuery({ stage: stage === EVERY_STAGE ? null : (stage as PotentialStage), page: 1 })}
               options={[

@@ -123,7 +123,7 @@ export function PayrollWorkflowPanel({
           ))}
         </div>
       </div>
-      <div className="mt-4 grid gap-2 md:grid-cols-4 xl:grid-cols-8">
+      <div className="mt-4 phx-tiles-8 [--tile-min:9.5rem] gap-2">
         {shownStages.map((stage, index) => {
           const complete = activeIndex >= index && activeIndex >= 0;
           const current = batch.status === stage;

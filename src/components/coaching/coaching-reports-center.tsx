@@ -562,14 +562,14 @@ export function CoachingReportsCenter({
           <div className="hidden md:block">
             <table className="w-full table-fixed border-collapse text-left">
               <colgroup>
-                <col className="w-[10.5%]" />
-                <col className="w-[15.5%]" />
-                <col className="w-[13%]" />
+                <col className="w-[11.5%]" />
+                <col className="w-[14.5%]" />
+                <col className="w-[12.5%]" />
                 <col className="w-[13.5%]" />
                 <col className="w-[9.5%]" />
-                <col className="w-[14%]" />
+                <col className="w-[13.5%]" />
                 <col className="w-[12.5%]" />
-                <col className="w-[11.5%]" />
+                <col className="w-[12.5%]" />
               </colgroup>
               <thead className="bg-phx-paper">
                 <tr className="border-b border-phx-line text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">
