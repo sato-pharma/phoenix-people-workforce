@@ -73,6 +73,7 @@
 import { canonicalHrIdKey, hrIdAliasSources, hrIdLookupKeys } from "@/lib/hr-id";
 import { isDayActivity, dayActivityLabel } from "@/lib/phoenix-crm/day-activities";
 import { loadManagerVisitCompanionDays, type ManagerVisitCompanionDay } from "@/lib/phoenix-crm/server/manager-plan-readers";
+import { isMissingRpcError } from "@/lib/supabase/errors";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { quotedInList } from "@/lib/supabase/search-filter";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -85,6 +86,9 @@ export const PHOENIX_CRM_DAY_ACTIVITIES_TABLE = "phoenix_crm_day_activities";
 
 /** `phoenix_crm_day_starts` — the GPS-stamped "I started working" press. Evidence, never proof. */
 export const PHOENIX_CRM_DAY_STARTS_TABLE = "phoenix_crm_day_starts";
+
+/** Every person-day of the company's visits, counted in the database: `[hr_id, visit_date, visits]` each. */
+export const PHOENIX_CRM_VISIT_PERSON_DAYS_RPC = "phx_crm_visit_person_days";
 
 /** One person's Phoenix CRM footprint on one day. */
 export type PhoenixWorkEvidenceDay = {
@@ -208,6 +212,9 @@ type VisitRow = {
   id?: unknown;
 };
 
+/** The visits that name one person on one day, already counted (`phx_crm_visit_person_days`). */
+type VisitPersonDay = { date: string; hrId: string; visits: number };
+
 type ActivityRow = { activity_date: string | null; rep_hr_id: string | null; activity_type: string | null; id?: unknown };
 
 type StartRow = { started_on: string | null; rep_hr_id: string | null; id?: unknown };
@@ -232,6 +239,8 @@ export function foldPhoenixWorkEvidence(input: {
   /** Everyone named on another manager's own visit, one entry per person-day (`loadManagerVisitCompanionDays`). */
   managerVisitCompanions?: readonly ManagerVisitCompanionDay[];
   starts: readonly StartRow[];
+  /** The company's visits as the database counted them; a read hands over these or `visits`, never both. */
+  visitDays?: readonly VisitPersonDay[];
   visits: readonly VisitRow[];
 }): PhoenixWorkEvidenceDay[] {
   const byKey = new Map<string, PhoenixWorkEvidenceDay>();
@@ -257,6 +266,8 @@ export function foldPhoenixWorkEvidence(input: {
     }
     for (const hrId of participants.values()) dayOf(hrId, date).visits += 1;
   }
+
+  for (const row of input.visitDays ?? []) dayOf(row.hrId, row.date).visits += row.visits;
 
   for (const row of input.activities) {
     const date = isoDay(row.activity_date);
@@ -291,7 +302,7 @@ export function foldPhoenixWorkEvidence(input: {
 /** Every column of a visit that names a person. Whoever is in one of them was there. */
 const VISIT_PEOPLE_COLUMNS = ["rep_hr_id", "manager_hr_id", "senior_hr_id", "product_manager_hr_id"] as const;
 
-/** Above this many named people the company's walk is the cheaper read, and the filter would crowd the address. */
+/** Above this many named people the company's own count is the cheaper read, and the filter would crowd the address. */
 export const NAMED_PEOPLE_READ_LIMIT = 25;
 
 /**
@@ -305,6 +316,11 @@ export const NAMED_PEOPLE_READ_LIMIT = 25;
  * the narrow read asks for all four person columns AND the companions; narrowing by the rep alone would drop the
  * rows that prove a manager's day. Only the asked people's days come back: a visit read for one of them also names
  * the others, but their other visits were never read, so their days would be short.
+ *
+ * THE COMPANY'S VISITS ARE COUNTED IN THE DATABASE (25 Dec 2026, "Fix Field Absence"). A whole line is more people than
+ * can be named, so its Field Absence page walked the same 14,027 visits, 15 requests one after another, to learn 1,711
+ * person-days. `phx_crm_visit_person_days` is the fold's own rule in SQL and answers in one request. A database without
+ * it walks the pages; any other failure, or an answer that does not read as days, throws.
  */
 export async function loadPhoenixWorkEvidenceDays(input: {
   end: string;
@@ -383,8 +399,33 @@ export async function loadPhoenixWorkEvidenceDays(input: {
     ]);
     return [...new Map([...inColumns, ...asCompanion].map((row) => [row.id, row])).values()];
   };
-  const [visits, activities, starts, managerVisitCompanions] = await Promise.all([
-    readVisits(),
+  const countVisitDays = async (): Promise<VisitPersonDay[] | null> => {
+    const failed = (message: string) =>
+      new Error(
+        `Failed to read Phoenix CRM visits for work evidence: ${message}. ` +
+          "Without them a day someone provably worked in Phoenix CRM would be charged a deduction.",
+      );
+    const { data, error } = await supabase.rpc(PHOENIX_CRM_VISIT_PERSON_DAYS_RPC, { p_from: start, p_to: end });
+    if (error) {
+      if (isMissingRpcError(error)) return null;
+      throw failed(error.message);
+    }
+    if (!Array.isArray(data)) throw failed("the answer was not a list of days");
+    return (data as unknown[]).map((entry) => {
+      const [rawHrId, rawDate, rawVisits] = Array.isArray(entry) ? entry : [];
+      const hrId = storedHrId(typeof rawHrId === "string" ? rawHrId : null);
+      const date = isoDay(typeof rawDate === "string" ? rawDate : null);
+      const visits = Number(rawVisits);
+      if (!hrId || !date || !Number.isInteger(visits) || visits <= 0) throw failed("a day came back that cannot be read");
+      return { date, hrId, visits };
+    });
+  };
+  const readVisitEvidence = async (): Promise<{ visitDays?: VisitPersonDay[]; visits: VisitRow[] }> => {
+    const visitDays = spellings ? null : await countVisitDays();
+    return visitDays ? { visitDays, visits: [] } : { visits: await readVisits() };
+  };
+  const [{ visitDays, visits }, activities, starts, managerVisitCompanions] = await Promise.all([
+    readVisitEvidence(),
     read<ActivityRow>("day activities", () => {
       const query = supabase
         .from(PHOENIX_CRM_DAY_ACTIVITIES_TABLE)
@@ -406,6 +447,6 @@ export async function loadPhoenixWorkEvidenceDays(input: {
     companions(),
   ]);
 
-  const days = foldPhoenixWorkEvidence({ activities, managerVisitCompanions, starts, visits });
+  const days = foldPhoenixWorkEvidence({ activities, managerVisitCompanions, starts, visitDays, visits });
   return asked ? days.filter((day) => asked.has(canonicalHrIdKey(day.hrId) ?? "")) : days;
 }
