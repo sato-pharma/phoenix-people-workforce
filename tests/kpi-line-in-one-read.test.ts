@@ -91,7 +91,8 @@ const planRow = (id: number, extra: Record<string, unknown> = {}) => ({
 });
 
 const LINE = Array.from({ length: 28 }, (_, index) => `B-${200 + index}`);
-const lineScope: DoctorCoverageScope = { kind: "agents", basis: "team", agentHrIds: LINE, label: "Line" };
+type PeopleScope = Extract<DoctorCoverageScope, { kind: "agents" }>;
+const lineScope: PeopleScope = { kind: "agents", basis: "team", agentHrIds: LINE, label: "Line" };
 const of = (asked: readonly Asked[], ...tables: string[]) => asked.filter((request) => tables.includes(request.table));
 
 async function testALineIsNamedInOneRequest() {
@@ -118,7 +119,7 @@ async function testADatabaseWithoutTheFunctionNamesOnlyATeamInTheAddress() {
     assert.equal(of(asked, VISITS, PLANS).length, 0, "and its 28 people never go into an address");
   });
   await withFakeDatabase(old, async () => {
-    const team: DoctorCoverageScope = { ...lineScope, agentHrIds: LINE.slice(0, URL_MAX_PEOPLE) };
+    const team: PeopleScope = { ...lineScope, agentHrIds: LINE.slice(0, URL_MAX_PEOPLE) };
     assert.deepEqual(await resolveKpiBoardAgents(team, WINDOW), { crmIds: [101], hrIds: team.agentHrIds }, "a team is still narrowed by the page walks");
   });
   await withFakeDatabase(
