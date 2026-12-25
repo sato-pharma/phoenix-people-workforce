@@ -35,6 +35,9 @@ import sharp from "sharp";
 // that afternoon, and the whole bird in flight he tried in between. He asked for it bigger the same evening,
 // so the foot of the chest runs off the lower edge and the face and the fire fill the square. Measured: every
 // size sits 0 to 5 bits from the reference; that face, the ringed emblem and his wings sit 21 to 33 bits away.
+// IN THE TAB ITSELF, 16 to 64 dots, the feathers of that picture were a blur ("clearer in the tab above … its
+// details is not appealing", the same evening), so `favicon.ico` is the same head in flat, bold shapes: a clean
+// face, a dark eye, a gold beak, the fire. It sits 23 bits from the full picture, so it has its own reference.
 // Every other surface below keeps the ringed emblem until he names it.
 //
 // THE ADMIN MENU WEARS HIS FIRE OVER THE NAME (owner, 25 Dec 2026: "3, his fire over the name", from six).
@@ -55,6 +58,9 @@ const OFFICIAL_HASH = { onBlack: "55cc69692f5b0f0e", onWhite: "b20e96c4e8d0c879"
 /** The owner's fire-crested head, from the side: the 512px app icon, hashed on white and on the black an iPhone puts behind it. */
 const TAB_ICON = "app/icon.png";
 const TAB_ICON_HASH = { onInk: "ae5f33a14d0e2721", onWhite: "d1b8f0e0ccede4e0" } as const;
+
+/** The same head in flat, bold shapes, for the tab's 16 to 64 dots: favicon.ico at 64px, on white. */
+const TAB_BOLD_HASH = "a1f8e4c29c9c9981";
 
 /** The admin menu's logo on the menu's own black: the face, the crest over the name, PHOENIX WORKFORCE. */
 const MENU_LOGO_HASH = "305c666575514f4a";
@@ -198,9 +204,11 @@ export async function runPhoenixOfficialLogoTests() {
     );
   };
   // "transparent background" (owner, the same day): the corners of every icon are see-through.
-  const isClearAround = async (label: string, input: string | Buffer) => {
+  const isClearAround = async (label: string, input: string | Buffer, chestAtFoot = false) => {
     const { data, info } = await sharp(input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    for (const [x, y] of [[0, 0], [0, info.height - 1], [info.width - 1, info.height - 1]] as const) {
+    // In the tab's own drawing his chest runs through the bottom left corner; the other three are clear.
+    const second = chestAtFoot ? ([info.width - 1, 0] as const) : ([0, info.height - 1] as const);
+    for (const [x, y] of [[0, 0], second, [info.width - 1, info.height - 1]] as const) {
       const alpha = data[(y * info.width + x) * info.channels + 3];
       assert.equal(alpha, 0, `${label} has a painted background at ${x},${y}: the owner asked for a transparent one`);
     }
@@ -229,8 +237,12 @@ export async function runPhoenixOfficialLogoTests() {
   );
   for (const entry of favicon) {
     // Every size is held to its picture and its size, 16px included.
-    await sameTabMark(`app/favicon.ico at ${entry.size}px`, entry.png, WHITE);
-    await isClearAround(`app/favicon.ico at ${entry.size}px`, entry.png);
+    const bits = hammingBits(await differenceHash(entry.png, WHITE), TAB_BOLD_HASH);
+    assert.ok(
+      bits <= SAME_MARK_BITS,
+      `app/favicon.ico at ${entry.size}px is not the owner's fire-crested head in its bold shapes (${bits} bits from it): the detailed picture is a blur at this size`,
+    );
+    await isClearAround(`app/favicon.ico at ${entry.size}px`, entry.png, true);
     await fillsItsIcon(`app/favicon.ico at ${entry.size}px`, entry.png, INK);
   }
 
