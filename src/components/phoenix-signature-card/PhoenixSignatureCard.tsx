@@ -132,18 +132,19 @@ export function PhoenixSignatureCard({
           }}
         />
 
-        {/* Phoenix watermark — right bottom corner, bottom bleeds under navy ribbon */}
+        {/* The owner's wings, very pale — right bottom corner, the foot under the navy ribbon and the
+            head below the job title, so no word stands on it */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           aria-hidden="true"
-          src="/brand/identity-watermark.png"
+          src="/brand/identity-wings-watermark.webp"
           alt=""
           className="phx-sigcard-mark"
           style={{
             position: "absolute",
-            right: "-50px",
-            bottom: "-28px",
-            height: "102%",
+            right: "-30px",
+            bottom: "-12px",
+            height: "82%",
             width: "auto",
             opacity: 1,
             zIndex: 2,
@@ -246,14 +247,14 @@ export function PhoenixSignatureCard({
         style={{ background: "radial-gradient(ellipse at 70% 40%, rgba(255,255,255,0.55) 0%, transparent 60%), radial-gradient(ellipse at 10% 60%, rgba(244,123,32,0.06) 0%, transparent 40%)" }}
       />
 
-      {/* Phoenix watermark — right, bleeds under navy wave */}
+      {/* The owner's wings in their own colours, very pale — right, the foot under the navy wave */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         aria-hidden="true"
-        src="/brand/identity-watermark.png"
+        src="/brand/identity-wings-watermark.webp"
         alt=""
         className="phx-sigcard-mark pointer-events-none absolute"
-        style={{ right: "-2%", top: "-15%", height: "145%", width: "auto", opacity: 1, zIndex: 0 }}
+        style={{ right: "-4.5%", top: "-15%", height: "145%", width: "auto", opacity: 1, zIndex: 0 }}
       />
 
       {/* Photo — left, top-anchored so only bottom extends */}

@@ -256,6 +256,20 @@ export async function runPhoenixOfficialLogoTests() {
     /src=\{systemAssets\.topbarMark\}/,
     "the top bar draws the wings beside the person's name, the picture the owner picked from four",
   );
+
+  // The portal's identity banner, and the saved performance card that restates it in print: the same wings,
+  // in their own colours and very pale ("1", from three, 25 Dec 2026). The rest of the banner never moved.
+  const bannerWings = "public/brand/identity-wings-watermark.webp";
+  const strongest = (await sharp(bannerWings).stats()).channels[3]?.max ?? 255;
+  assert.ok(strongest > 20 && strongest <= 64, `${bannerWings} is ${strongest} of 255 at its strongest: a watermark stays pale behind the name, and still shows`);
+  const bannerInFull = await sharp(bannerWings).linear([1, 1, 1, 6], [0, 0, 0, 0]).png().toBuffer();
+  const bannerBits = hammingBits(await differenceHash(bannerInFull, INK), WINGS_HASH);
+  assert.ok(bannerBits <= SAME_MARK_BITS, `the identity banner's watermark is not the owner's wings logo (${bannerBits} bits from it)`);
+  for (const [file, times] of [["src/components/phoenix-signature-card/PhoenixSignatureCard.tsx", 2], ["src/lib/employee-portal/performance-card-render.ts", 1]] as const) {
+    const source = readFileSync(file, "utf8");
+    assert.equal(source.split("brand/identity-wings-watermark.webp").length - 1, times, `${file} draws the wings behind the name, on every size it draws the banner at`);
+    assert.ok(!source.includes("brand/identity-watermark.png"), `${file} is back on the old bird in the ring`);
+  }
   const menuLogo = `public${configured.get("adminSidebarLockup")}`;
   const menuBits = hammingBits(await differenceHash(menuLogo, BLACK), MENU_LOGO_HASH);
   assert.ok(

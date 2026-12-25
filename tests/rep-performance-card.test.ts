@@ -187,7 +187,7 @@ export function runRepPerformanceCardTests() {
   );
   assert.ok(
     /<svg class="wave"[\s\S]*fill="#0b1f3a"[\s\S]*stroke="#f47b20"/.test(banner) &&
-      banner.includes('<img class="banner-wm" src="data:image/png;base64,'),
+      banner.includes('<img class="banner-wm" src="data:image/webp;base64,'),
     `${RENDER}: the banner keeps its watermark, its navy wave and the wave's orange stroke`,
   );
   // 🔴 THE BANNER'S DIVIDER FADES BETWEEN SOLID COLOURS. Faded out through alpha — the component's way
