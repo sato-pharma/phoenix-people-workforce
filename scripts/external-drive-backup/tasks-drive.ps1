@@ -1,0 +1,1 @@
+Get-ScheduledTask | Where-Object { ($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -match '[GHI]:\\' } | ForEach-Object { "$($_.TaskName) | $($_.State) | $($_.Actions[0].Arguments)" }
