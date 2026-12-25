@@ -70,9 +70,11 @@
  * losing coverage there can only ADD a flag, which the connectors' own suppressor then removes.
  */
 
+import { canonicalHrIdKey, hrIdAliasSources, hrIdLookupKeys } from "@/lib/hr-id";
 import { isDayActivity, dayActivityLabel } from "@/lib/phoenix-crm/day-activities";
 import { loadManagerVisitCompanionDays, type ManagerVisitCompanionDay } from "@/lib/phoenix-crm/server/manager-plan-readers";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
+import { quotedInList } from "@/lib/supabase/search-filter";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 /** `phoenix_crm_visits` — every visit Phoenix CRM holds, started team or not. */
@@ -286,21 +288,39 @@ export function foldPhoenixWorkEvidence(input: {
   return [...byKey.values()].sort((left, right) => left.date.localeCompare(right.date) || left.hrId.localeCompare(right.hrId));
 }
 
+/** Every column of a visit that names a person. Whoever is in one of them was there. */
+const VISIT_PEOPLE_COLUMNS = ["rep_hr_id", "manager_hr_id", "senior_hr_id", "product_manager_hr_id"] as const;
+
+/** Above this many named people the company's walk is the cheaper read, and the filter would crowd the address. */
+export const NAMED_PEOPLE_READ_LIMIT = 25;
+
 /**
- * Every Phoenix CRM work-evidence day in the window, for the whole company or for named people.
+ * Every Phoenix CRM work-evidence day in the window, for the whole company or, with `hrIds`, for those people alone.
  *
- * THROWS on a failed read — see the header. `hrIds`, when given, filters the REP side only: a
- * manager's own credit comes from visits his reps logged, so narrowing those reads by hr id would
- * drop exactly the rows that prove his day. Company-wide is the shape every deduction caller wants
- * anyway. Every read is PAGED: October 2026 alone held 8,146 visits, eight times one response.
+ * THROWS on a failed read — see the header. Every read is PAGED: October 2026 alone held 8,146 visits,
+ * eight times one response.
+ *
+ * NAMED PEOPLE ARE ASKED FOR BY NAME (25 Dec 2026, "Fix the calendar"). One person's calendar walked the whole
+ * company's month, 14,027 visits a thousand at a time, twice an open. A visit proves the day of EVERYONE named on it, so
+ * the narrow read asks for all four person columns AND the companions; narrowing by the rep alone would drop the
+ * rows that prove a manager's day. Only the asked people's days come back: a visit read for one of them also names
+ * the others, but their other visits were never read, so their days would be short.
  */
 export async function loadPhoenixWorkEvidenceDays(input: {
   end: string;
+  hrIds?: readonly string[];
   start: string;
 }): Promise<PhoenixWorkEvidenceDay[]> {
   const start = isoDay(input.start);
   const end = isoDay(input.end);
   if (!start || !end || end < start) return [];
+  const asked = input.hrIds ? new Set(input.hrIds.flatMap((hrId) => canonicalHrIdKey(hrId) ?? [])) : null;
+  if (asked?.size === 0) return [];
+  // Every spelling a row could be stored under; null = read the whole company.
+  const spellings =
+    asked && asked.size <= NAMED_PEOPLE_READ_LIMIT
+      ? [...new Set([...asked].flatMap((key) => [key, ...hrIdAliasSources(key)].flatMap(hrIdLookupKeys)))]
+      : null;
 
   // PAGED, every one of them. PostgREST stops a read at 1,000 rows, and production logged 8,146 real
   // Phoenix CRM visits in October 2026 alone — an unpaged read silently kept the first 1,000, so most
@@ -344,34 +364,48 @@ export async function loadPhoenixWorkEvidenceDays(input: {
       );
     }
   };
+  const visitsWith = (alsoSelect = "") =>
+    supabase
+      .from(PHOENIX_CRM_VISITS_TABLE)
+      .select(`id,visit_date,rep_hr_id,manager_hr_id,senior_hr_id,product_manager_hr_id,companions:phoenix_crm_visit_companions(hr_id)${alsoSelect}`)
+      .eq("is_test", false)
+      .is("imported_from_ireports360_at", null)
+      .gte("visit_date", start)
+      .lte("visit_date", end);
+  const readVisits = async (): Promise<VisitRow[]> => {
+    if (!spellings) return read<VisitRow>("visits", () => visitsWith());
+    // Two reads side by side: named in a column, and named as a companion. `asked` only picks the visits;
+    // `companions` still lists everyone on each. A visit in both answers counts once.
+    const people = quotedInList(spellings);
+    const [inColumns, asCompanion] = await Promise.all([
+      read<VisitRow>("visits", () => visitsWith().or(VISIT_PEOPLE_COLUMNS.map((column) => `${column}.in.(${people})`).join(","))),
+      read<VisitRow>("visits", () => visitsWith(",asked:phoenix_crm_visit_companions!inner(hr_id)").in("asked.hr_id", spellings)),
+    ]);
+    return [...new Map([...inColumns, ...asCompanion].map((row) => [row.id, row])).values()];
+  };
   const [visits, activities, starts, managerVisitCompanions] = await Promise.all([
-    read<VisitRow>("visits", () =>
-      supabase
-        .from(PHOENIX_CRM_VISITS_TABLE)
-        .select("id,visit_date,rep_hr_id,manager_hr_id,senior_hr_id,product_manager_hr_id,companions:phoenix_crm_visit_companions(hr_id)")
-        .eq("is_test", false)
-        .is("imported_from_ireports360_at", null)
-        .gte("visit_date", start)
-        .lte("visit_date", end),
-    ),
-    read<ActivityRow>("day activities", () =>
-      supabase
+    readVisits(),
+    read<ActivityRow>("day activities", () => {
+      const query = supabase
         .from(PHOENIX_CRM_DAY_ACTIVITIES_TABLE)
         .select("id,activity_date,rep_hr_id,activity_type")
         .eq("is_test", false)
         .gte("activity_date", start)
-        .lte("activity_date", end),
-    ),
-    read<StartRow>("day starts", () =>
-      supabase
+        .lte("activity_date", end);
+      return spellings ? query.in("rep_hr_id", spellings) : query;
+    }),
+    read<StartRow>("day starts", () => {
+      const query = supabase
         .from(PHOENIX_CRM_DAY_STARTS_TABLE)
         .select("id,started_on,rep_hr_id")
         .eq("is_test", false)
         .gte("started_on", start)
-        .lte("started_on", end),
-    ),
+        .lte("started_on", end);
+      return spellings ? query.in("rep_hr_id", spellings) : query;
+    }),
     companions(),
   ]);
 
-  return foldPhoenixWorkEvidence({ activities, managerVisitCompanions, starts, visits });
+  const days = foldPhoenixWorkEvidence({ activities, managerVisitCompanions, starts, visits });
+  return asked ? days.filter((day) => asked.has(canonicalHrIdKey(day.hrId) ?? "")) : days;
 }

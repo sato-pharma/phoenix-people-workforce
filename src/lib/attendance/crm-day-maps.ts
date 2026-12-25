@@ -349,7 +349,7 @@ export async function getCrmActivityDayMaps(input: {
   const datesValid = isIsoDate(input.dateFromIso) && isIsoDate(input.dateToIso);
   const [byEmployee, phoenixEvidence, managerOwnDays] = await Promise.all([
     scanCompanyVisitsByEmployee(input),
-    datesValid ? loadPhoenixWorkEvidenceDays({ end: input.dateToIso, start: input.dateFromIso }) : Promise.resolve([]),
+    datesValid ? loadPhoenixWorkEvidenceDays({ end: input.dateToIso, hrIds: input.employeeHrIds, start: input.dateFromIso }) : Promise.resolve([]),
     // A MANAGER'S OWN SINGLE VISITS (owner, 2026-10-19: "proof he worked the day"). Since 2026-10-16 they
     // sit in phoenix_crm_manager_visits — outside the CRM door and outside the work-evidence read — so a
     // district manager who spent the day on his own calls read here as a day with no CRM activity.
