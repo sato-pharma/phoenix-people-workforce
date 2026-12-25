@@ -12,8 +12,6 @@
  *      earners over the STAFFED areas that carry a target, and says how many vacant ones were graded.
  */
 
-import type { Slice } from "./types";
-
 type SliceLike = { sales: number; target: number; ach: number | null };
 type DistrictLike = { dm: string; vacant: boolean; allProducts: SliceLike };
 type AreaLike = { vacant: boolean; hasTarget: boolean; allProducts: SliceLike };
@@ -90,27 +88,9 @@ export function earnerTallyNote(tally: EarnerTally, count: (value: number) => st
 /**
  * The customers named in one month, or null when the month had visits and none of them names anybody. A
  * campaign visit names no customer, and in July 2026 whole teams logged nothing else: a 0 there read as
- * "reached nobody" beside 246 visits. `visits` is that month's own count, or the campaign visits of the
- * window for a row that carries no visits by month.
+ * "reached nobody" beside 246 visits. `visits` is that month's own count.
  */
 export const namedCustomers = (customers: number | undefined, visits: number | undefined) =>
   (customers ?? 0) === 0 && (visits ?? 0) > 0 ? null : (customers ?? 0);
 export const NO_NAME_NOTE = "A dash is a month whose visits name no customer: campaign visits do not.";
 export const KINDS_NOTE = "One seen both as AM and as PM counts under each, and once in the total.";
-
-/**
- * Add slices the closing's way: sum the parts, divide once. A percentage is never averaged, and the
- * numerator is `graded` — sales in a month that carried no target are left out of it (types.ts, Slice).
- */
-export function sumSlices(slices: readonly (Slice | undefined)[]): Slice {
-  let sales = 0;
-  let target = 0;
-  let graded = 0;
-  for (const slice of slices) {
-    if (!slice) continue;
-    sales += slice.sales;
-    target += slice.target;
-    graded += slice.graded;
-  }
-  return { ach: target > 0 ? (100 * graded) / target : null, graded, sales, target };
-}

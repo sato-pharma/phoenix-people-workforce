@@ -30,12 +30,12 @@ import { isResignedStatus } from "@/lib/business-review/employment-status";
 import type { ReviewMetricId } from "@/lib/business-review/pack/metrics";
 import type { ReviewWindow } from "@/lib/business-review/period";
 import { periodColumnLabel } from "@/lib/business-review/period-format";
+import { sumSlices } from "@/lib/business-review/pack/slices";
 import {
   districtCardsRemainder,
   districtCardsRemainderText,
   earnerTally,
   earnerTallyNote,
-  sumSlices,
 } from "@/lib/business-review/portal-tallies";
 import type { ReviewPersonRow } from "@/lib/business-review/sources/roles";
 import type { CompanyLineRow, ProductRow } from "@/lib/business-review/types";

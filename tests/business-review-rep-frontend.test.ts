@@ -65,8 +65,8 @@ export function runBusinessReviewRepFrontendTests() {
 
   // ── achievement is the closing's own arithmetic ───────────────────────────────
   assert.ok(
-    /import \{[^}]*\bsumSlices\b[^}]*\} from "@\/lib\/business-review\/portal-tallies"/.test(component),
-    "the rep frontend rolls slices up the closing's way (sumSlices, run for real in business-review-portal-tallies)",
+    /import \{[^}]*\bsumSlices\b[^}]*\} from "@\/lib\/business-review\/pack\/slices"/.test(component),
+    "the rep frontend rolls slices up the closing's way (sumSlices, the one the download uses)",
   );
   assert.ok(!/100 \*[^;]*\.sales/.test(component), "and never divides sales by target on its own");
 

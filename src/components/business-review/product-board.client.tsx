@@ -13,7 +13,7 @@
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 
-import { sumSlices } from "@/lib/business-review/portal-tallies";
+import { sumSlices } from "@/lib/business-review/pack/slices";
 import type { ProductRow, Slice } from "@/lib/business-review/types";
 import { cn } from "@/lib/utils";
 

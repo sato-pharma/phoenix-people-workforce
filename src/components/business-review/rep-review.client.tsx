@@ -26,7 +26,8 @@ import type { ConcentrationFacts } from "@/lib/business-review/concentration";
 import { figureWindowLabel, hasFigures, type ReviewCoverage } from "@/lib/business-review/coverage";
 import type { ReviewWindow } from "@/lib/business-review/period";
 import { periodColumnLabel } from "@/lib/business-review/period-format";
-import { KINDS_NOTE, namedCustomers, NO_NAME_NOTE, sumSlices } from "@/lib/business-review/portal-tallies";
+import { sumSlices } from "@/lib/business-review/pack/slices";
+import { KINDS_NOTE, namedCustomers, NO_NAME_NOTE } from "@/lib/business-review/portal-tallies";
 import {
   emptyVisitCountSplit,
   formatVisitCountSplit,

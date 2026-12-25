@@ -191,10 +191,26 @@ function augRoleFacts() {
   });
 }
 
+/** Section 16: a person's months are counted from the same visits as his total. */
+function runCustomersByMonthTests() {
+  const { people } = augRoleFacts();
+  // Until 25 Dec 2026 a ride's customers were in the total and in no month: a District Manager read 301
+  // customers beside months adding up to 61.
+  const dm = byId(people, "DM-SHEHATA");
+  assert.equal(dm?.customers, 2, "the customers met on his rides are his");
+  assert.equal(dm?.customersByMonth[AUG], 2, "and the month he rode in holds them too");
+  assert.equal(dm?.visitsByMonth?.[AUG], 5, "counted from the rides he led");
+  const rep = byId(people, "REP-A");
+  assert.equal(rep?.customersByMonth[AUG], 3);
+  assert.equal(rep?.visitsByMonth?.[AUG], 10, "a rep's month is his own visits, never the rides given to him again");
+}
+
 const byId = (people: readonly ReviewPersonRow[], hrId: string) => people.find((person) => person.hrId === hrId);
 const ids = (people: readonly ReviewPersonRow[]) => people.map((person) => person.hrId).sort();
 
 export function runBusinessReviewScopeFilterTests() {
+  runCustomersByMonthTests();
+
   // ------------------------------------------------------------------ 1. the scope, before any filter
   {
     assert.deepEqual(

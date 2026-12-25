@@ -340,7 +340,7 @@ function PeopleOneByOne({ areas, customersOk, months, people, severalDistricts, 
                   : "no visit recorded in these months"}
               </p>
               {customersOk ? <p className="mt-0.5 text-sm font-medium text-slate-600"><Split text={formatVisitCountSplit(person.visitSplit)} /></p> : null}
-              {months.length > 1 && customersOk && showCustomers ? <CustomerMonths label={(month) => periodColumnLabel(month, months)} months={months} of={(month) => namedCustomers(person.customersByMonth[month], person.campaignVisits)} /> : null}
+              {months.length > 1 && customersOk && showCustomers ? <CustomerMonths label={(month) => periodColumnLabel(month, months)} months={months} of={(month) => namedCustomers(person.customersByMonth[month], person.visitsByMonth?.[month])} /> : null}
             </div>
           );
         }}
@@ -378,7 +378,7 @@ function PeopleOneByOne({ areas, customersOk, months, people, severalDistricts, 
                     <td className={TD}>
                       <span className="block font-black">{person.name}</span>
                       <span className="block text-sm font-medium text-slate-500">{person.jobTitle || person.role}</span>
-                      {!wide && months.length > 1 && showCustomers && customersOk ? <CustomerMonths label={(month) => periodColumnLabel(month, months)} months={months} of={(month) => namedCustomers(person.customersByMonth[month], person.campaignVisits)} /> : null}
+                      {!wide && months.length > 1 && showCustomers && customersOk ? <CustomerMonths label={(month) => periodColumnLabel(month, months)} months={months} of={(month) => namedCustomers(person.customersByMonth[month], person.visitsByMonth?.[month])} /> : null}
                     </td>
                     <td className={TD}>
                       {area ? (
@@ -405,7 +405,7 @@ function PeopleOneByOne({ areas, customersOk, months, people, severalDistricts, 
                     <td className={cn(TDR, "font-black")}>{numOrNA(person.customers, customersOk)}</td>
                     {wide ? months.map((month) => (
                       <td className={cn(TDR, "px-2")} key={month}>
-                        {customersOk && namedCustomers(person.customersByMonth[month], person.campaignVisits) == null
+                        {customersOk && namedCustomers(person.customersByMonth[month], person.visitsByMonth?.[month]) == null
                           ? "—"
                           : numOrNA(person.customersByMonth[month] ?? 0, customersOk)}
                       </td>

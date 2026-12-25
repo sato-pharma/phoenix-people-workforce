@@ -18,8 +18,8 @@ import {
   earnerTally,
   earnerTallyNote,
   namedCustomers,
-  sumSlices,
 } from "@/lib/business-review/portal-tallies";
+import { sumSlices } from "@/lib/business-review/pack/slices";
 
 const PORTAL = "src/components/business-review/portal-review.client.tsx";
 
@@ -105,6 +105,12 @@ export function runBusinessReviewPortalTalliesTests() {
     assert.deepEqual({ graded: all.graded, sales: all.sales, target: all.target }, { graded: 350, sales: 390, target: 400 });
     assert.equal(all.ach, 87.5, "graded over target: 97.5 is sales over target, 75 is the average of the percentages");
     assert.equal(sumSlices([{ ach: null, graded: 0, sales: 40, target: 0 }]).ach, null, "no target, no percentage");
+    // One rule for the page and for the file it downloads.
+    for (const file of ["portal-review.client.tsx", "product-board.client.tsx", "rep-review.client.tsx"]) {
+      const screen = readFileSync(`src/components/business-review/${file}`, "utf8");
+      assert.ok(screen.includes('import { sumSlices } from "@/lib/business-review/pack/slices";'), `${file}: must total with the download's own rule`);
+      assert.ok(!screen.includes("function sumSlices"), `${file}: never a second copy of it`);
+    }
   }
 
   // ── 5. A month whose visits name nobody is not a month that reached nobody ────────────────────────

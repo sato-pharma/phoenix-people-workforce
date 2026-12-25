@@ -35,6 +35,7 @@ import type { ReviewKpiMonth } from "../sources/crm-kpis";
 import { isResignedStatus, leaverLabel } from "../employment-status";
 import { REVIEW_FLOOR } from "../period";
 import { periodColumnLabel, periodLabel, windowLabel } from "../period-format";
+import { namedCustomers, NO_NAME_NOTE } from "../portal-tallies";
 import { comparisonBasisFor, deltaPct, deltaPoints, formatDelta } from "../previous-window";
 import type { ReviewPersonRow } from "../sources/roles";
 import { describeSpecialtyMix, type SpecialtyMix } from "../specialty-mix";
@@ -551,16 +552,18 @@ function repRows({ areas, people, visitsAvailable }: PackInput): PackSection {
 function customersPerMonth({ months, people, visitsAvailable }: PackInput): PackSection {
   const shown = people.filter((person) => person.customers > 0);
   const monthList = [...months];
+  const inMonth = (person: (typeof shown)[number], month: string) => namedCustomers(person.customersByMonth[month], person.visitsByMonth?.[month]);
+  const unnamed = shown.some((person) => monthList.some((month) => inMonth(person, month) == null));
   return {
     align: ["left", "right", ...monthList.map((): PackAlign => "right")],
     columns: ["Person", "Window", ...monthList.map((month) => periodColumnLabel(month, monthList))],
     metric: "customers-per-month",
-    note: "Each month is its own union — a doctor seen twice is one customer in each — so the months do NOT add up to the window.",
+    note: `Each month is its own union — a doctor seen twice is one customer in each — so the months do NOT add up to the window.${unnamed ? ` ${NO_NAME_NOTE}` : ""}`,
     rows: visitsAvailable
       ? shown.map((person) => [
           personName(person),
           person.customers,
-          ...monthList.map((month) => person.customersByMonth[month] ?? 0),
+          ...monthList.map((month) => inMonth(person, month) ?? "—"),
         ])
       : [],
     title: "Unique customers per month",
