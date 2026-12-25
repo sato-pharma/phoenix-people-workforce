@@ -39,7 +39,7 @@ function runBoot(script: string, w: BootWindow) {
   };
   const document = { documentElement: { classList: { add: (c: string) => classes.add(c) }, style } };
   runInNewContext(script, { window, document });
-  return { dark: classes.has("dark"), colorScheme: style.colorScheme };
+  return { dark: classes.has("dark"), portal: classes.has("phx-portal"), colorScheme: style.colorScheme };
 }
 
 export async function runPortalDarkThemeTests() {
@@ -74,15 +74,19 @@ export async function runPortalDarkThemeTests() {
   const boot = theme.PORTAL_THEME_BOOT_SCRIPT;
   assert.equal(runBoot(boot, { stored: null, path: "/employee-portals/phoenix-crm", systemDark: true }).dark, false, "HEADLINE: a rep with a dark phone who never pressed the switch opens a LIGHT portal");
   assert.equal(runBoot(boot, { stored: "system", path: "/employee-portals", systemDark: true }).dark, false, "the retired Auto on a dark phone is light too");
-  assert.deepEqual(runBoot(boot, { stored: "dark", path: "/employee-portals", systemDark: false }), { dark: true, colorScheme: "dark" }, "Dark chosen: dark on the portal home before first paint");
+  assert.deepEqual(runBoot(boot, { stored: "dark", path: "/employee-portals", systemDark: false }), { dark: true, portal: true, colorScheme: "dark" }, "Dark chosen: dark on the portal home before first paint");
   assert.equal(runBoot(boot, { stored: "light", path: "/employee-portals", systemDark: true }).dark, false, "Light chosen stays light");
   assert.equal(runBoot(boot, { stored: "dark", path: "/admin/employees", systemDark: true }).dark, false, "an admin page never goes dark, whatever was chosen");
   assert.equal(runBoot(boot, { stored: "dark", path: "/employee-portals-old", systemDark: true }).dark, false, "a path that only STARTS with the prefix is not the portal");
   assert.equal(runBoot(boot, { stored: "dark", path: "/employee-portals", systemDark: true, storageThrows: true }).dark, false, "blocked storage leaves the page light instead of breaking it");
+  assert.equal(runBoot(boot, { stored: null, path: "/employee-portals/ranks", systemDark: false }).portal, true, "a portal page carries the portal's class before the first paint, so a gold tag never flashes green");
+  assert.equal(runBoot(boot, { stored: null, path: "/employee-portals", systemDark: false, storageThrows: true }).portal, true, "blocked storage still leaves the light portal its colours");
+  assert.equal(runBoot(boot, { stored: "dark", path: "/admin/employees", systemDark: false }).portal, false, "an admin page never carries it, so its green and yellow stay");
   assert.doesNotMatch(boot, /matchMedia/, "the boot script never asks the device's dark mode");
 
   const provider = readFileSync("src/components/layout/theme-provider.tsx", "utf8");
   assert.doesNotMatch(provider, /matchMedia|prefers-color-scheme/, "the theme never follows the phone's own dark mode");
+  assert.match(provider, /classList\.toggle\(PORTAL_CLASS, portalShells > 0\)/, "the portal's class goes with the last portal shell, so an admin page opened from the portal keeps its own green");
 
   const layout = readFileSync("app/layout.tsx", "utf8");
   assert.match(layout, /dangerouslySetInnerHTML=\{\{ __html: PORTAL_THEME_BOOT_SCRIPT \}\}/, "the root layout runs the boot script");
@@ -337,4 +341,35 @@ export async function runPortalDarkThemeTests() {
     "a white card turns into the dark surface",
   );
   assert.ok(!/\.text-white(?:\\\/\d+)?(?::hover)?:not/.test(utilities), "white text is never remapped — it is written on the bands that keep their colours");
+
+  // ------------------------------------------------------------------ 4. the light portal's gold and sand
+
+  // Owner, 25 Dec 2026: "look in the light mode. Also the colors of the yellow, the green got me make as we made in the dark."
+  const lightSide = await import("../scripts/lib/portal-light-palette.mjs");
+  const lightCss = readFileSync(lightSide.LIGHT_OUTPUT_FILE, "utf8").replace(/\r\n/g, "\n");
+  assert.equal(lightCss, lightSide.buildPortalLightCss(ROOT), `${lightSide.LIGHT_OUTPUT_FILE} is stale — run: node scripts/generate-portal-dark-palette.mjs`);
+  assert.match(readFileSync("app/globals.css", "utf8"), /@import "\.\.\/src\/styles\/portal-light\.css";/, "globals.css imports it");
+  for (const line of lightCss.split("\n").filter((text) => /^\s*(?::where\()?html/.test(text))) {
+    assert.match(line, /html\.phx-portal:not\(\.dark\)/, `a light rule reaches only a light portal page: ${line.trim().slice(0, 90)}`);
+  }
+  const portalBlock = lightCss.slice(lightCss.indexOf("html.phx-portal:not(.dark) {"), lightCss.indexOf("/* A map and its legend"));
+  for (const family of ["green", "emerald", "lime", "amber", "yellow", "teal"]) {
+    for (const step of [50, 400, 600]) {
+      const value = new RegExp(`--color-${family}-${step}: (#[0-9a-f]{6});`).exec(portalBlock)?.[1] ?? "";
+      const hue = hueOf(value);
+      assert.ok(hue !== null && hue >= 4 && hue <= 36, `${family}-${step} is one of the wings' colours in light too: ${value}`);
+    }
+  }
+  assert.doesNotMatch(portalBlock, /--color-(?:orange|red|rose|sky|blue|slate)-/, "only the green and the yellow change: the orange, the red and the navy are his light page");
+  const on = (ink: string, ground: string) => palette.contrast(palette.parseColor(ink), palette.parseColor(ground));
+  for (const [name, feather] of Object.entries(lightSide.LIGHT_FEATHERS)) {
+    assert.ok(on(feather[600], "#ffffff") >= 4.5, `${name}: a word on white, and a white word on its button, read 4.5:1`);
+    assert.ok(on(feather[600], feather[100]) >= 4.5 && on(feather[700], feather[200]) >= 4.5, `${name}: a word on its own pale tag reads 4.5:1`);
+    assert.ok(on(feather[400], "#0f172a") >= 7, `${name}: the bright step is a word on the navy bands`);
+  }
+  const lightIsland = lightCss.slice(lightCss.indexOf(".phx-light-island {"), lightCss.indexOf("/* Bars and chart columns"));
+  assert.ok(lightIsland.includes(`--color-emerald-500: ${light.get("emerald-500")};`), "a map and its legend keep the real green");
+  assert.equal(lightSide.lightFeatherName("#25d366"), null, "WhatsApp's green is a brand mark in light too");
+  assert.equal(lightSide.lightFeatherName("#d97706"), null, "My map's AM orange is not a yellow");
+  assert.equal(lightSide.lightFeatherName("#f59e0b"), "sand", "a hard-coded yellow is");
 }

@@ -161,14 +161,14 @@ export const NEUTRAL_DARK = {
  * other hue is decoration, and its text turns to the ink.
  */
 export const STATUS_HUES = ["red", "rose", "orange", "amber", "yellow", "green", "emerald"];
-const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+export const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
 /** Steps whose FILL is strong enough to carry white text — such an element is restored. */
 const STRONG_FILL = { neutral: [600, 700, 800, 900, 950], hue: [600, 700, 800, 900, 950] };
 
 const SCOPE = ":where(html.dark)";
 /** bg-/from-/via-/to- of a grey's 600-950, with an optional alpha: a dark band, scrim or gradient stop. */
 const DARK_NEUTRAL_FILL = new RegExp(`^(bg|from|via|to)-(${NEUTRALS.join("|")})-(600|700|800|900|950)(?:/(\\d+))?$`);
-const NOT_ISLAND = ":not(:where(.phx-light-island, .phx-light-island *))";
+export const NOT_ISLAND = ":not(:where(.phx-light-island, .phx-light-island *))";
 
 // ---------------------------------------------------------------- the light palette
 
@@ -317,24 +317,24 @@ const PSEUDO = {
 };
 
 /** A rule for `token` at the Tailwind class's own specificity, or null for a variant this does not model. */
-function ruleFor(token, body) {
+export function ruleFor(token, body, scope = SCOPE) {
   const parts = token.split(":");
   const name = escapeClass(token);
-  let selector = `${SCOPE} .${name}${NOT_ISLAND}`;
+  let selector = `${scope} .${name}${NOT_ISLAND}`;
   const media = [];
   for (const prefix of parts.slice(0, -1)) {
     if (BREAKPOINTS[prefix]) media.push(`(width >= ${BREAKPOINTS[prefix]})`);
     else if (prefix === "hover") {
-      selector = `${SCOPE} .${name}:hover${NOT_ISLAND}`;
+      selector = `${scope} .${name}:hover${NOT_ISLAND}`;
       media.push("(hover: hover)");
     } else if (prefix === "group-hover") {
-      selector = `${SCOPE} :where(.group):hover .${name}${NOT_ISLAND}`;
+      selector = `${scope} :where(.group):hover .${name}${NOT_ISLAND}`;
       media.push("(hover: hover)");
-    } else if (PSEUDO[prefix]) selector = `${SCOPE} .${name}${PSEUDO[prefix]}${NOT_ISLAND}`;
+    } else if (PSEUDO[prefix]) selector = `${scope} .${name}${PSEUDO[prefix]}${NOT_ISLAND}`;
     else if (/^\[&[>_][a-z0-9*]+\]$/.test(prefix)) {
       // [&>div]:from-white styles the CHILDREN (Sales vs Target's two headline cards are painted that way).
       const [, combinator, tag] = prefix.match(/^\[&([>_])([a-z0-9*]+)\]$/);
-      selector = `${SCOPE} .${name}${combinator === ">" ? " > " : " "}${tag}${NOT_ISLAND}`;
+      selector = `${scope} .${name}${combinator === ">" ? " > " : " "}${tag}${NOT_ISLAND}`;
     } else return null;
   }
   const rule = `  ${selector} { ${body} }`;
@@ -431,7 +431,7 @@ export function hueFamily(text, leastChroma = 45) {
 }
 
 /** A brand mark's own colour (WhatsApp, LinkedIn, Facebook): never repainted. */
-const BRAND_MARKS = new Set(["#25d366", "#1da851", "#128c7e", "#075e54", "#0a66c2", "#1877f2"]);
+export const BRAND_MARKS = new Set(["#25d366", "#1da851", "#128c7e", "#075e54", "#0a66c2", "#1877f2"]);
 
 /**
  * The feather a hard-coded colour turns into. `shape` keeps two shades of one hue apart in a chart: a pale
