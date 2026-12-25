@@ -57,9 +57,9 @@ reads Tailwind's own palette and every class used under the portal and writes `s
   (`PhoenixSignatureCard`, which paints with inline styles) on the card ground with a white name and the wave in the
   page colour; the photo frame as a plain orange frame on a dark mat; the Sato mark swapped to its on-dark file; thin
   blue, sky or rainbow rules as the one orange rule.
-- **His honour strip** (`rep-honour-strip.tsx`, class `phx-honour-strip`) is drawn on the dark ground with its own
-  grid and its brand-blue rules; every accent rule skips it. `.phx-light-island` still exists for a block that must
-  stay light; nothing wears it today.
+- **The rep's rank** (`rep-identity-panel.tsx`, class `phx-rank-figure`) keeps the two inks he saw on black: the
+  figure in soft ivory and "of N" in a lit bronze (`src/styles/portal-rep-rank.css`). `.phx-light-island` still
+  exists for a block that must stay light; nothing wears it today.
 
 After adding a new `bg-white`, hex or gradient class to a portal file, run
 `node scripts/generate-portal-dark-palette.mjs` and commit the stylesheet; `tests/portal-dark-theme.test.ts` fails

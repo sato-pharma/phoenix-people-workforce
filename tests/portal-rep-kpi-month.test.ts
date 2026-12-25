@@ -35,6 +35,7 @@ import { stripComments } from "./support/comment-strip.ts";
 const SNAPSHOT = "src/lib/employee-portal/home-snapshot.ts";
 const PAGE = "app/employee-portals/page.tsx";
 const CENTER = "src/components/employee-portal/portal-command-center.tsx";
+const PANEL = "src/components/employee-portal/rep-identity-panel.tsx";
 const PICKER = "src/components/employee-portal/rep-kpi-month-picker.tsx";
 
 /** Source with comments removed and whitespace flattened — these files are hard-wrapped at ~100 cols. */
@@ -132,9 +133,16 @@ export function runPortalRepKpiMonthTests() {
 
   // ── 5. Four tiles, one month ─────────────────────────────────────────────────────────────────
   const center = flat(CENTER);
-  assert.ok(
-    center.includes("<RepKpiMonthPicker"),
-    `${CENTER}: the rep layout must mount the month picker`,
+  // The box is the last line of his identity panel since 25 Dec 2026, with a rank beside it and without one.
+  assert.equal(
+    (flat(PANEL).match(/<RepKpiMonthPicker className=\{REP_FIELD_(?:OPEN_)?LINE\} month=\{kpiMonth\} options=\{kpiMonthOptions\} \/>/g) ?? []).length,
+    2,
+    `${PANEL}: every rep has the month picker, ranked or not`,
+  );
+  assert.equal(
+    (center.match(/kpiMonth=\{kpiMonth\} kpiMonthOptions=\{kpiMonthOptions\}/g) ?? []).length,
+    3,
+    `${CENTER}: the panel that waits, the panel that arrives and the card between them all carry the picked month`,
   );
   assert.ok(
     /const selectedYear = Number\(kpiMonth\.slice\(0, 4\)\)/.test(center) &&

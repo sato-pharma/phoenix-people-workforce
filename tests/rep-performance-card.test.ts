@@ -43,7 +43,7 @@ const RENDER = "src/lib/employee-portal/performance-card-render.ts";
 const ROUTE = "app/api/employee-portals/performance-card/route.ts";
 const REGISTRY = "src/lib/security/access-registry.ts";
 const PERMS = "src/lib/auth/permissions.ts";
-const STRIP = "src/components/employee-portal/rep-honour-strip.tsx";
+const SHARE = "src/components/employee-portal/rep-rank-share.tsx";
 const IMAGE = "app/share/card/[token]/image/route.ts";
 const IDENTITY = "src/components/employee-portal/identity-card.tsx";
 
@@ -404,27 +404,23 @@ export function runRepPerformanceCardTests() {
     "WhatsApp Status has no web composer — it is the OS share sheet or nothing",
   );
 
-  // ── 8. The strip on the page ─────────────────────────────────────────────────────────────────
-  const strip = flat(STRIP);
-  assert.ok(strip.startsWith('"use client"'), `${STRIP}: it fetches and shares, so it is a client component`);
+  // ── 8. The save and share control beside his rank ────────────────────────────────────────────
+  const share = flat(SHARE);
+  assert.ok(share.startsWith('"use client"'), `${SHARE}: it fetches and shares, so it is a client component`);
   assert.ok(
-    !/\brounded(-|\b)/.test(strip),
-    `${STRIP}: the square-edge golden rule — no round or semi-round corners`,
+    !/\brounded(-|\b)/.test(share),
+    `${SHARE}: the square-edge golden rule — no round or semi-round corners`,
   );
   assert.ok(
-    /#f47b20/.test(strip) && /#0879b8/.test(strip),
-    `${STRIP}: both marks — Phoenix orange and Sato's one brand blue (owner, 2026-10-03)`,
+    /SHARE_TARGETS/.test(share) && /shareComposerUrl/.test(share) && /shareFallbackHint/.test(share),
+    `${SHARE}: it reuses the portal's share CONTRACT — the targets, the composers and the hint`,
   );
   assert.ok(
-    /SHARE_TARGETS/.test(strip) && /shareComposerUrl/.test(strip) && /shareFallbackHint/.test(strip),
-    `${STRIP}: it reuses the portal's share CONTRACT — the targets, the composers and the hint`,
+    /navigator as Navigator & \{ share/.test(share),
+    `${SHARE}: the OS share sheet with the file is the real mechanism on the reps' tablets`,
   );
   assert.ok(
-    /navigator as Navigator & \{ share/.test(strip),
-    `${STRIP}: the OS share sheet with the file is the real mechanism on the reps' tablets`,
-  );
-  assert.ok(
-    /replyMessage\(body, /.test(strip),
-    `${STRIP}: the route's own sentence is what the rep reads, never a status code`,
+    /replyMessage\(body, /.test(share),
+    `${SHARE}: the route's own sentence is what the rep reads, never a status code`,
   );
 }

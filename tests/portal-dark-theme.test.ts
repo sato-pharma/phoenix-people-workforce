@@ -14,7 +14,7 @@ import type { ThemePreference } from "../src/lib/theme/portal-theme.ts";
  *   2. WHAT it paints: src/styles/portal-dark.css is generated from the code's own classes, so a stale
  *      copy is a failure, and every text shade it maps has to stay legible on the dark grounds.
  *   3. WHAT it must not touch: a dark band and a filled button get their light colours back, so the
- *      white written on them stays white; his honour strip stays exactly as he sent it; every
+ *      white written on them stays white; every
  *      override sits at the shadowed class's own specificity, so a hover colour still wins.
  *
  * The why of each rule: scripts/lib/portal-dark-palette.mjs and src/lib/theme/portal-theme.ts.
@@ -204,7 +204,7 @@ export async function runPortalDarkThemeTests() {
   const design = readFileSync("src/styles/portal-dark-design.css", "utf8").replace(/\r\n/g, "\n");
   assert.match(readFileSync("app/globals.css", "utf8"), /@import "\.\.\/src\/styles\/portal-dark-design\.css";/, "globals.css imports the design layer");
   assert.match(design, /\.text-slate-200, \.text-slate-300[^{]*\{\n\s*color: var\(--phx-ink-faint, #9a9aa3\);/, "the 200 and 300 greys as words read 6:1, not 1.6:1");
-  assert.match(design, /\[style\*="linear-gradient"\]\n\s*\):not\(\.phx-honour-strip \*\) \{\n\s*background-image: none !important;\n\s*background-color: #f47b20 !important;/, "a thin rainbow rule is the one orange rule, and never on his honour strip");
+  assert.match(design, /\[style\*="linear-gradient"\]\n\s*\) \{\n\s*background-image: none !important;\n\s*background-color: #f47b20 !important;/, "a thin rainbow rule is the one orange rule");
   assert.match(design, /svg \[filter\*="glow" i\] \{\n\s*filter: none !important;/, "a chart's SVG glow (the achievement ring, the sales line) is dropped on black");
 
   // ------------------------------------------------------------------ 3. what it must not touch
@@ -214,18 +214,13 @@ export async function runPortalDarkThemeTests() {
     assert.ok(restoreBlock.includes(`:where(html.dark) ${band},`) || restoreBlock.includes(`:where(html.dark) ${band}\n`), `${band} gets its light colours back, so white text on it stays legible`);
   }
   assert.ok(!/:where\(html\.dark\) \.bg-slate-(50|100|200),/.test(restoreBlock), "a light panel is NOT restored — it turns dark");
-  // His honour strip is drawn on the dark ground with its own layout and its brand-blue rules: the
-  // strip carries its own scope class, and every rule that recolours an inline accent skips it.
-  assert.match(
-    readFileSync("src/components/employee-portal/rep-honour-strip.tsx", "utf8"),
-    /className="phx-honour-strip /,
-    "his honour strip carries the scope class the accent rules skip",
-  );
+  // The big rank on a rep's identity panel keeps the two inks he saw on black: the figure in soft ivory, never
+  // the pure white of the words beside it, and "of N" in a lit bronze.
+  const rank = readFileSync("src/styles/portal-rep-rank.css", "utf8").replace(/\r\n/g, "\n");
+  assert.match(rank, /html\.dark \.employee-portal-shell \.phx-rank-figure\.font-bold \{\n\s*color: #f6ecdf;/, "the figure is ivory on black");
+  assert.match(rank, /html\.dark \.employee-portal-shell \.phx-rank-figure\.font-medium \{\n\s*color: #d2a368;/, "and how many it is out of is bronze");
   const inlineAccentRules = committed.split("\n").filter((l) => l.includes('[style*="background-color:#0ea5e9" i]') || l.includes('[style*="#0ea5e91" i]'));
   assert.equal(inlineAccentRules.length, 2, "a decorative inline accent has a thin-rule rule and a tinted-chip rule");
-  for (const rule of inlineAccentRules) {
-    assert.ok(rule.includes(":not(.phx-honour-strip *)"), `an inline accent rule never reaches his honour strip: ${rule.trim().slice(0, 80)}`);
-  }
 
   const utilities = committed.slice(committed.indexOf("@layer utilities {"));
   // An inline style="" accent cannot be outranked by a class, so those few rules are !important on

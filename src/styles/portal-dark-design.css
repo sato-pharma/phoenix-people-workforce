@@ -99,7 +99,7 @@
       [class*="bg-cyan-"],
       [class*="bg-teal-"],
       [class*="bg-\[\#0879b8\]"]
-    ):not(.phx-honour-strip *) {
+    ) {
     background-color: #f47b20;
   }
 
@@ -118,7 +118,7 @@
       [class*="to-violet-"],
       [class*="to-emerald-"],
       [style*="linear-gradient"]
-    ):not(.phx-honour-strip *) {
+    ) {
     background-image: none !important;
     background-color: #f47b20 !important;
     box-shadow: none !important;

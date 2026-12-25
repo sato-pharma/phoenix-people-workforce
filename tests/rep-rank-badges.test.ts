@@ -6,11 +6,12 @@ import {
   LINE_RANK_BADGE_LIMIT,
   repRankStanding,
 } from "../src/lib/employee-portal/rep-rank.ts";
+import { ordinal, repRankView } from "../src/lib/employee-portal/rep-rank-view.ts";
 import type { AchievementRow } from "../src/lib/sales/monthly-targets.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
- * THE MEDICAL REP'S HONOUR BADGES ON HIS LANDING PAGE.
+ * THE MEDICAL REP'S RANK ON HIS LANDING PAGE.
  *
  * Owner, 2026-10-03: *"on medical reps landing overview I want to add a motivating badge if his ach%
  * is from the top 15 medical reps in the company — show him 'you ranked the 8th out of' and tell the
@@ -42,7 +43,10 @@ import { stripComments } from "./support/comment-strip.ts";
 const RANK = "src/lib/employee-portal/rep-rank.ts";
 const SNAPSHOT = "src/lib/employee-portal/home-snapshot.ts";
 const CENTER = "src/components/employee-portal/portal-command-center.tsx";
-const STRIP = "src/components/employee-portal/rep-honour-strip.tsx";
+const PANEL = "src/components/employee-portal/rep-identity-panel.tsx";
+const FIELD = "src/components/employee-portal/rep-identity-field.ts";
+const PICKER = "src/components/employee-portal/rep-kpi-month-picker.tsx";
+const SHARE = "src/components/employee-portal/rep-rank-share.tsx";
 
 /** Source with comments removed and whitespace flattened — these files are hard-wrapped at ~100 cols. */
 const flat = (path: string) => stripComments(readFileSync(path, "utf8")).replace(/\s+/g, " ");
@@ -388,12 +392,19 @@ export function runRepRankBadgesTests() {
     /const achMonth = mrAchievementPeriod \?/.test(center),
     `${CENTER}: the Achievement tile's own month label comes from mrAchievementPeriod`,
   );
-  // 🔒 HIS OWN PLACEMENT, 2026-10-03: "no, put it above Medical Representative / Field Performance",
-  // and then "I want only a strip … that simple, easy cake — not all over-engineered." Two medals and
-  // a separate export panel became ONE strip.
-  assert.ok(
-    (center.match(/<RepHonourStrip standing=\{mrRankStanding\} \/>/g) ?? []).length === 1,
-    `${CENTER}: ONE strip on the rep's landing`,
+  // 🔒 ONE PIECE DIRECTLY UNDER HIS BANNER (owner, 25 Dec 2026): the rank, his details and the KPI month. The
+  // same panel stands there while the rank is still being read, with no figure and no promise of one.
+  const rep = center.slice(center.indexOf("function MedicalRepCommandCenter("), center.indexOf("async function RepDayColumn("));
+  assert.ok(rep.length > 2000, `${CENTER}: the rep's landing must be found, or the checks below prove nothing`);
+  assert.match(
+    rep,
+    /details=\{ <Suspense fallback=\{<RepIdentityPanel [^>]*standing=\{null\} \/>\}> <RepHonourCard [^>]*standing=\{cards\.rankStanding\} \/> <\/Suspense> \}/,
+    `${CENTER}: the rank streams into the panel under his banner, and the page never waits for it`,
+  );
+  assert.equal(
+    (center.match(/<RepIdentityPanel [^>]*standing=\{mrRankStanding\} \/>/g) ?? []).length,
+    1,
+    `${CENTER}: ONE panel carries the rank — never a second strip or a second badge`,
   );
   // 🔒 "Remove this section, Medical Representative / Field Performance" (owner, 2026-10-03). The bar
   // the strip used to sit above is gone from the REP's landing — the other roles keep theirs.
@@ -412,238 +423,81 @@ export function runRepRankBadgesTests() {
     `${CENTER}: Line, Joined and Reports To share ONE row on a phone — never stacked into two`,
   );
   assert.ok(
-    !/RepRankBadges|RepPerformanceCardShare/.test(center),
-    `${CENTER}: the two medals and the export panel are gone — they are what made the page crowded`,
+    !/RepRankBadges|RepPerformanceCardShare|RepHonourStrip/.test(center),
+    `${CENTER}: the two medals, the export panel and the striped bar are gone — he replaced them`,
   );
 
-  // ── 8. The strip itself ──────────────────────────────────────────────────────────────────────
-  const strip = flat(STRIP);
-  assert.ok(strip.startsWith('"use client"'), `${STRIP}: it renders and shares files, so it is a client component`);
-  assert.ok(
-    /if \(!standing\) return null;/.test(strip),
-    `${STRIP}: no strip and no consolation state outside the two bands — the owner's own sentence`,
+  // ── 8. Which rank is the big one ─────────────────────────────────────────────────────────────
+  // Owner, 25 Dec 2026: "the one that is big, the company rank … and the one after the line Anti Infective is
+  // the line rank", then "if no company rank make the line rank, it is the big one".
+  const place = (rank: number, outOf: number) => ({ rank, outOf, ranked: outOf, vacant: 0, achievementPercent: 80 });
+  const window = { fromPeriod: "2026-07", toPeriod: "2026-11", windowLabel: "Jul – Nov 2026" };
+  const inLine = { ...place(3, 38), lineName: "Anti Infective" };
+  assert.deepEqual(
+    repRankView({ ...window, company: place(8, 111), line: inLine }),
+    { main: { rank: 8, outOf: 111, label: "Company rank" }, lineRank: { rank: 3, outOf: 38 } },
+    "both ranks: the company's is the big one, his line's sits after his line's name",
   );
-  assert.ok(
-    !/\brounded(-|\b)/.test(strip),
-    `${STRIP}: the square-edge golden rule — no round or semi-round corners, not even on an icon frame`,
+  assert.deepEqual(
+    repRankView({ ...window, company: null, line: inLine }),
+    { main: { rank: 3, outOf: 38, label: "Line rank" }, lineRank: null },
+    "no company rank: his line rank is the big one, and it is never printed twice",
   );
-  assert.ok(
-    !/truncate|line-clamp|text-ellipsis|…/.test(strip),
-    `${STRIP}: never truncate — where it collides with fitting the screen, wrapping wins (AGENTS.md §4)`,
+  assert.deepEqual(
+    repRankView({ ...window, company: place(15, 111), line: null }),
+    { main: { rank: 15, outOf: 111, label: "Company rank" }, lineRank: null },
+    "a company rank alone prints no line rank he does not hold",
   );
-  assert.ok(
-    !/overflow-x-auto|min-w-\[/.test(strip),
-    `${STRIP}: a horizontal scroll is the bug the fits-the-screen rule names, never the fix`,
-  );
-  // 🔒 HIS FOOTER, 2026-10-03. He sent a finished Sato × Phoenix photo frame — "check this design" —
-  // then "build the rank strip in this footer's style", then "put a line at the bottom as the one you
-  // are putting at the top". Everything pinned below is that footer, MEASURED off the image: a 3px
-  // brand-blue rule, a faint SQUARE grid, Sato full colour on the left, the full Phoenix LOCKUP (bird +
-  // PHOENIX + WORKFORCE) on the right, and a 32×3px orange tick over a line of navy capitals in the
-  // middle — the date on his footer, the RANKING here.
-  // 🔴 THIS SUPERSEDES DIRECTION A, which pinned the ABSENCE of the grid and the tick. Those were right
-  // for A and are wrong for this; his newer instruction is the design. Do not "restore" A's bans.
-  assert.ok(
-    /linear-gradient\(to_right,#ebeef1_1px,transparent_1px\),linear-gradient\(to_bottom,#ebeef1_1px,transparent_1px\)/.test(strip)
-      && /bg-\[length:18px_18px\]/.test(strip),
-    `${STRIP}: the ruled paper is a faint SQUARE grid — one length used twice, as on his footer`,
-  );
-  // 🔴 FAINT ON PURPOSE. The first build used #e4e7ea and on a phone it read far louder than his
-  // footer: a 1px CSS line is TWO device pixels at 2x, so the same grey draws twice the weight.
-  assert.ok(
-    !/linear-gradient\(to_right,#e4e7ea|linear-gradient\(to_right,#dde4e8/.test(strip),
-    `${STRIP}: the grid stays at the faint #ebeef1 — the darker greys read louder than his footer on a 2x screen`,
-  );
-  assert.ok(
-    /shrink-0 flex-col items-center justify-center bg-white/.test(strip),
-    `${STRIP}: the area behind the ranking stays BLANK — his own rule ("this square will be empty") overrides the footer`,
-  );
-  // 🔒 THE BLANK PANEL IS CUT EXACTLY ON THE GRID — kept by the owner, 2026-10-03. Measured before: its
-  // edges sat 1.8px off the nearest line at the sides and 4px off at top and bottom, so it was ringed
-  // by slivers of squares — his "all squares must be the same size", at the panel's edge. A line runs
-  // through the strip's CENTRE (the half-tile offset — `bg-center` centres a TILE, whose line sits on
-  // its own edge, 9px off centre), and the panel is an EVEN number of whole 18px cells: 10 × 6 on a
-  // phone, 14 × 6 from @md. Measured after: 0.00px and 0.04px off the lines.
-  assert.ok(
-    /bg-\[position:calc\(50%_\+_9px\)_calc\(50%_\+_9px\)\]/.test(strip),
-    `${STRIP}: a grid line runs through the strip's centre — the half-tile offset the panel's cut depends on`,
-  );
-  assert.ok(
-    /h-\[108px\]/.test(strip) && /w-\[180px\]/.test(strip) && /@md:w-\[252px\]/.test(strip),
-    `${STRIP}: the blank panel is an even number of WHOLE grid cells — 10 × 6, and 14 × 6 from @md`,
-  );
-  // 🔒 A LONG LABEL IS SET SMALLER AND HELD ON ONE LINE — the words are never cut and never broken
-  // across lines (owner, 2026-10-03: "no truncation ever", then "they are still truncated" of the
-  // broken-up wrap, then "no — small the size of the font"). 🔴 THIS IS THE ONE PLACE THE
-  // FITS-THE-SCREEN RULE'S "merge, never shrink" IS OVERRIDDEN, BY HIM, FOR THIS LABEL. Three earlier
-  // attempts are recorded in the component so none returns: dropping the word, letting it wrap three
-  // deep, and stacking the two boards.
-  // Measured live against the cell each label gets — 95.7px on a phone, 131.6px from @md, both fixed
-  // because the panel is: nineteen letter-spaced capitals need 8px/0.08em and 10px/0.1em to fit.
-  // 🔴 PINNED AS THE WHOLE EXPRESSION, NOT THE CLASS STRINGS. Asserting that "text-[8px]" merely
-  // appears in the file passes while the smaller type is never CHOSEN — the hole a source-text test
-  // falls into, proven once already on this strip by disarming a condition and watching it stay green.
-  assert.ok(
-    /hasLongLabel\s*\?\s*"text-\[8px\] tracking-\[0\.08em\] @md:text-\[10px\] @md:tracking-\[0\.1em\]"\s*:\s*"text-\[10\.5px\] tracking-\[0\.2em\]"/.test(
-      strip,
-    ) && /cells\.some\(\(cell\) => cell\.label\.length > 2 \* PHONE_LABEL_CHARS_PER_LINE\)/.test(strip),
-    `${STRIP}: a long label — measured from the label itself — is SET SMALLER so it stays on one line, rather than the words being cut or broken`,
-  );
-  // 🔴 AND IT IS HELD ON ONE LINE, which is the half that does nothing without the other: the cells are
-  // flex items that size to their CONTENT, so shrinking the type shrank the cell with it and the label
-  // wrapped again at its new width (measured: 82px into 81.7px of cell).
-  assert.ok(
-    /whitespace-nowrap font-bold uppercase leading-none text-\[#0b1f3a\] \$\{labelType\}/.test(strip),
-    `${STRIP}: the label is held on ONE line — without it the cell shrinks with the type and the label wraps again`,
-  );
-  // 🔴 AND THE GAP CLOSES WITH THE TYPE on a phone. Held on one line the long label makes its own cell
-  // 92px wide, and with the full 24px gap the two cells came to 190.4px — WIDER than the 180px panel,
-  // so the ranking spilled out of the white onto the grid. At 12px the row is 178.4 and sits inside.
-  assert.ok(
-    /hasLongLabel \? "gap-3 @md:gap-10" : "gap-6 @md:gap-10"/.test(strip),
-    `${STRIP}: the gap between the two boards closes with the type, or the row spills out of the panel`,
-  );
-  // 🔒 PHOENIX IS NAMED ON A PHONE — kept by the owner, same day. Below @md the lockup gives way to the
-  // bird, and the strip read "SATO PHARMA" on one side and an unlabelled bird on the other.
-  assert.ok(
-    />\s*PHOENIX\s*<\/span>[\s\S]{0,40}<\/span>/.test(strip) && /tracking-\[0\.14em\] text-\[#0b1f3a\] @md:hidden/.test(strip),
-    `${STRIP}: on a phone the bird carries the word PHOENIX under it; from @md the full lockup takes over`,
-  );
-  assert.ok(
-    /h-\[3px\] w-8 bg-\[#f47b20\]/.test(strip),
-    `${STRIP}: the orange tick sits over the ranking, as it sits over the date on his footer`,
-  );
-  assert.ok(
-    /absolute inset-x-0 top-0 z-10 h-\[3px\] bg-\[#0879b8\]/.test(strip)
-      && /absolute inset-x-0 bottom-0 z-10 h-\[3px\] bg-\[#0879b8\]/.test(strip),
-    `${STRIP}: a 3px brand-blue rule along the TOP and its twin along the BOTTOM — "a line at the bottom as the one at the top"`,
-  );
-  assert.ok(
-    !/self-stretch bg-\[#0879b8\]/.test(strip) && !/inset-y-0 left-0 w-\[3px\]/.test(strip),
-    `${STRIP}: no vertical rules and no side seam — the footer is framed top and bottom only`,
-  );
-  // 🔴 THE PERIOD IS UNDER THE RANKING, AT EVERY WIDTH — "I want the duration under the rank, not beside".
-  assert.ok(
-    (strip.match(/\{standing\.windowLabel\}/g) ?? []).length === 1,
-    `${STRIP}: ONE window label, always UNDER the ranking — never split into a phone copy and an inline laptop copy`,
-  );
+  assert.equal(repRankView({ ...window, company: null, line: null }), null, "outside both bands there is nothing to print");
+  assert.equal(repRankView(null), null, "and nothing while the rank is still being read");
+  assert.deepEqual([1, 2, 3, 8, 11, 12, 13, 21, 111].map(ordinal), ["1st", "2nd", "3rd", "8th", "11th", "12th", "13th", "21st", "111th"], "a rank inside a sentence reads as an ordinal");
+
+  // ── 9. The panel ─────────────────────────────────────────────────────────────────────────────
+  const panel = flat(PANEL);
+  const field = flat(FIELD);
+  const picker = flat(PICKER);
+  const share = flat(SHARE);
+  assert.match(panel, /\{main\.rank\} <\/span>/, `${PANEL}: the figure is the big rank`);
+  assert.match(panel, /of \{main\.outOf\}/, `${PANEL}: with how many it is out of`);
+  assert.match(panel, /\{main\.label\}/, `${PANEL}: and it says whose rank it is`);
+  assert.equal((panel.match(/\{standing\.windowLabel\}/g) ?? []).length, 1, `${PANEL}: a rank with no period on it is a fact about nothing`);
   {
-    const centre = strip.indexOf("shrink-0 flex-col items-center justify-center bg-white"); // comments are stripped from strip
-    const label = strip.indexOf("{standing.windowLabel}");
-    const right = strip.indexOf("flex min-w-0 flex-1 items-center justify-end gap-1");
-    assert.ok(
-      centre >= 0 && label > centre && label < right,
-      `${STRIP}: the window label lives in the CENTRE column, under the figures — where his footer has the date`,
-    );
+    const order = ['<Line label="Line">', '<Line label="Line rank">', '<Line label="Joined">', '<Line label="Reports to">', "<RepKpiMonthPicker className={REP_FIELD_LINE}"].map((part) => panel.indexOf(part));
+    assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > (order[i - 1] ?? 0))), `${PANEL}: Line, then Line rank right after it, Joined, Reports to and the KPI month, in that order (${order.join(", ")})`);
   }
-  assert.ok(
-    /aria-label=\{open \? "Hide save and share"/.test(strip) && /<Share2/.test(strip),
-    `${STRIP}: save and share are still one control on the strip — beside the period, never a second panel`,
-  );
-  // 🔴 NOT PALE — said twice. No wash-grey type and no faded mark.
-  assert.ok(
-    !/text-\[#a9b2b9\]|text-\[#b6bec4\]/.test(strip),
-    `${STRIP}: no wash-grey type on the strip`,
-  );
-  assert.ok(
-    !/opacity-\[0\.\d+\][^"]*"\s*src="\/brand\/(sato-pharma|phoenix)/.test(strip) && !/select-none opacity-/.test(strip),
-    `${STRIP}: both marks at FULL strength, as on his footer — he called the faded ones "too pale" twice`,
-  );
-  // The footer's own ink: the date on it is near-black navy (darkest pixel #061319). The labels, the
-  // period and the denominators carry the identity navy, never a grey.
-  assert.ok(
-    (strip.match(/text-\[#0b1f3a\]/g) ?? []).length >= 3
-      && !/tracking-\[0\.2em\] text-\[#69757e\]|tracking-\[0\.2em\] text-\[#8a959d\]/.test(strip.split("{open && (")[0]),
-    `${STRIP}: labels, period and denominators are the footer's NAVY ink — no grey type on the strip itself`,
-  );
-  assert.ok(
-    /@md:text-\[30px\]/.test(strip),
-    `${STRIP}: the figures carry HERO weight on a laptop — they are the whole point of the strip`,
-  );
-  // 🔒 SATO LEFT, PHOENIX RIGHT — his footer's order. Structural, not distance-based.
-  {
-    const leftCol = strip.indexOf("flex min-w-0 flex-1 justify-start");
-    const rightCol = strip.indexOf("flex min-w-0 flex-1 items-center justify-end gap-1");
-    const sato = strip.indexOf("sato-pharma-logo-on-light.png");
-    const phoenix = strip.indexOf("phoenix-bird-icon.png");
-    assert.ok(
-      leftCol >= 0 && sato > leftCol && sato < rightCol,
-      `${STRIP}: the SATO mark is in the LEFT column — his footer's own order`,
-    );
-    assert.ok(
-      rightCol >= 0 && phoenix > rightCol && sato < phoenix,
-      `${STRIP}: the PHOENIX lockup is in the RIGHT column — his footer's own order`,
-    );
+  // "Make the number smaller. You don't have to make it this big." The box is cut to the figure's own ink, so the
+  // distances he asked for ("always take care of the distances") are the ones he sees.
+  assert.match(panel, /phx-rank-figure relative top-\[-0\.05em\] text-\[60px\] font-bold leading-\[0\.73\] [^"]*@\[78rem\]:text-\[84px\]/, `${PANEL}: the figure is 60px on a phone and 84px on a laptop, no bigger`);
+  assert.match(field, /REP_FIELD_LINE = "grid min-h-\[34px\] grid-cols-\[72px_minmax\(0,1fr\)\]/, `${FIELD}: every row beside the rank is the same 34px`);
+  // His first column is the first keycard's width, so the two edges are one edge.
+  assert.match(panel, /@\[78rem\]:grid-cols-\[calc\(\(100%-1\.5rem\)\/4\)_minmax\(0,1fr\)\]/, `${PANEL}: the rank's column is one keycard wide`);
+  assert.match(center, /grid grid-cols-2 gap-2 @3xl:grid-cols-4/, `${CENTER}: four keycards with three 0.5rem gaps, which is what that 1.5rem is`);
+  // "Don't make it noisy. Make it classy."
+  assert.ok(!/lucide-react|gradient|animate-|drop-shadow|blur/.test(panel), `${PANEL}: no icon, gradient, movement or glow beside the figure`);
+  assert.equal((panel.match(/<img /g) ?? []).length, 1, `${PANEL}: the one picture is the Sato mark`);
+  for (const [name, source] of [[PANEL, panel], [FIELD, field], [PICKER, picker], [SHARE, share]] as const) {
+    assert.ok(!/\brounded(-|\b)/.test(source), `${name}: the square-edge golden rule`);
+    assert.ok(!/truncate|line-clamp|text-ellipsis|break-words|break-all|overflow-wrap:anywhere/.test(source), `${name}: a value is never cut and never broken inside a word`);
+    assert.ok(!/overflow-x-auto|min-w-\[/.test(source), `${name}: a horizontal scroll is the bug, never the fix`);
+    assert.ok(!/(?:^|[\s"`])(?:sm|md|lg|xl|2xl):/.test(source), `${name}: it is drawn from the panel's own width, never the window's: with the menu open a laptop window still reads wide`);
+    assert.ok(!/netSalary|payslip/i.test(source), `${name}: no payslip on a landing surface`);
   }
-  // 🔴 THE FULL LOCKUP, as on his footer: the bird, then PHOENIX in navy over WORKFORCE in orange. Below
-  // @md there is no room for the words beside a ranking, so the bird carries the mark alone there.
-  assert.ok(
-    />\s*PHOENIX\s*</.test(strip) && />\s*WORKFORCE\s*</.test(strip) && /hidden flex-col @md:flex/.test(strip),
-    `${STRIP}: the Phoenix mark is the full LOCKUP from @md — bird, PHOENIX and WORKFORCE — and the bird alone on a phone`,
-  );
-  // 🔴 THE MARKS STAY IN FLOW in their own flex-1 columns — every overlap this strip ever had came from
-  // pinning them absolutely. And the two columns are EQUAL, which is what puts the ranking on the TRUE
-  // centre: his footer centres its date BETWEEN the logos, 73px left of the photo above it, because the
-  // lockup is 158px wider than the Sato mark. That defect is deliberately not copied.
-  assert.ok(
-    !/absolute[^"]*(sato-pharma|phoenix-bird)/.test(strip)
-      && /flex min-w-0 flex-1 justify-start/.test(strip)
-      && /flex min-w-0 flex-1 items-center justify-end gap-1/.test(strip),
-    `${STRIP}: both marks in FLOW in two EQUAL flex-1 columns — the ranking sits on the true centre, not between the logos`,
-  );
-  assert.ok(
-    !/px-\[clamp\(|\bpl-\d|\bpr-\d/.test(strip.split("{open && (")[0]),
-    `${STRIP}: symmetric side padding — his footer's margins differ by 13px, this one's do not`,
-  );
-  assert.ok(
-    /src="\/brand\/phoenix-bird-icon\.png"/.test(strip) && !/phoenix-camera-watermark/.test(strip),
-    `${STRIP}: the Phoenix bird is the colour logo, not the faded camera line-art`,
-  );
-  assert.ok(
-    /@container/.test(strip),
-    `${STRIP}: the strip is its own query container, so every size below scales with the STRIP, not the page`,
-  );
-  // Calibrated against his footer as he VIEWS it: the portal's own 88% zoom shrinks container units by
-  // about that factor, so these land on the footer's proportions at the zoom he uses.
-  assert.ok(
-    /w-\[clamp\(46px,11cqw,112px\)\]/.test(strip) && /w-\[clamp\(40px,6\.5cqw,66px\)\]/.test(strip),
-    `${STRIP}: each mark RESIZES with the view between a floor and a ceiling — never a fixed width`,
-  );
-  assert.ok(
-    /justify-center|items-center/.test(strip),
-    `${STRIP}: the ranking is CENTRED between the two marks`,
-  );
-  assert.ok(
-    /text-\[#f47b20\]/.test(strip) && /text-\[#0879b8\]/.test(strip),
-    `${STRIP}: Phoenix orange reads the company, Sato's one brand blue reads the line`,
-  );
-  // 🔒 THE LINE CELL IS WRITTEN OUT IN FULL — "<name> line", NEVER shortened to the name alone
-  // (owner, 2026-10-03: "no truncation ever"). Dropping the word was tried as a way to stop the
-  // longest line name stacking three deep on a phone and he refused it: cutting a word to make it fit
-  // IS truncation, and his standing rule is that where text collides with the space, WRAPPING wins.
-  // The words stay and the PANEL grows instead — see the eight-square assertion above.
-  assert.ok(
-    /label: `\$\{line\.lineName\} line`/.test(strip),
-    `${STRIP}: the line cell names the line IN FULL — "<name> line", never cut back to the name to make it fit`,
-  );
-  assert.ok(
-    /text-\[10\.5px\] font-bold uppercase[^"]*tracking-\[0\.2em\]/.test(strip),
-    `${STRIP}: the micro label is the system's one label voice — 10.5px bold uppercase, 0.2em tracking`,
-  );
-  assert.ok(
-    !/slate-900|amber-400|sky-400|f9c06a|5db7e8/.test(strip),
-    `${STRIP}: no generic palette colour and no invented metal — the two marks or nothing`,
-  );
-  assert.ok(
-    /standing\.windowLabel/.test(strip),
-    `${STRIP}: the band names the window it ranked — a rank with no period on it is a fact about nothing`,
-  );
-  assert.ok(
-    /ordinal\(cell\.rank\)/.test(strip),
-    `${STRIP}: a rank reads as an ordinal — "8th", not "8"`,
-  );
-  assert.ok(
-    !/netSalary|payslip/i.test(strip),
-    `${STRIP}: no payslip on a landing surface, not even by accident on a new strip`,
-  );
+  assert.equal((panel.match(/className="@container"/g) ?? []).length, 2, `${PANEL}: with a rank and without one, the panel measures itself`);
+  // A rep with no rank keeps his details on ONE row at every width (his word, 2026-10-03), and the name gives way first.
+  assert.match(field, /REP_FIELD_OPEN_CELL = "flex min-w-min flex-col/, `${FIELD}: a cell never goes narrower than its longest word`);
+  assert.match(panel, /<OpenCell className="shrink-\[999\] grow" label="Reports to">/, `${PANEL}: a long manager's name wraps before his line or his date does`);
+
+  // The figure's own face, from our own server.
+  const css = readFileSync("src/styles/portal-rep-rank.css", "utf8");
+  assert.match(readFileSync("app/globals.css", "utf8"), /@import "\.\.\/src\/styles\/portal-rep-rank\.css";/, "the figure's stylesheet is loaded");
+  assert.match(css, /url\("\/fonts\/playfair-display-latin\.woff2"\)/, "the face is served from public/fonts");
+  assert.ok(readFileSync("public/fonts/playfair-display-latin.woff2").length > 10_000, "and the file is there");
+  assert.match(css, /font-variant-numeric: lining-nums;/, "lining figures: the old-style ones hang below the line, and a 3 or a 7 would sit crooked");
+
+  // ── 10. The month box, and the one small control ─────────────────────────────────────────────
+  assert.match(picker, /cn\(phxSelectClassName, "absolute inset-x-0 top-1\/2 h-12 w-full -translate-y-1\/2 text-base opacity-0"\)/, `${PICKER}: the native select lies over its line, 48px tall to press, 16px type so a phone does not zoom the page`);
+  assert.match(picker, /has-\[:focus-visible\]:outline-orange-500/, `${PICKER}: a keyboard still sees where it is`);
+  assert.match(share, /const \[open, setOpen\] = useState\(false\);/, `${SHARE}: closed until he presses it`);
+  assert.match(share, /useDismissOnOutsideInteraction\(box, open, setOpen\);/, `${SHARE}: a press outside closes it`);
+  assert.match(share, /className="relative inline-flex h-\[13px\] w-\[13px\][^"]*after:absolute after:-inset-2\.5/, `${SHARE}: a 13px glyph with a 33px press area — never bigger than the rank ("what is the primary and what is the extra?")`);
 }

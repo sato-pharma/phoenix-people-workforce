@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { ChevronDown } from "lucide-react";
+import { REP_FIELD_LABEL, REP_FIELD_VALUE } from "@/components/employee-portal/rep-identity-field";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
-import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 
 /**
  * The month picker over a Medical Rep's landing keycards.
@@ -34,11 +35,11 @@ import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens"
  *
  * ## The control
  *
- * A native `<select>` at `text-base`, square, full width on a phone. The owner's fits-the-screen rule
- * names a native select as the one control that cannot be shrunk — iOS zooms the whole page when a
- * select's text is under 16px — so it keeps its size, and it shares ONE row with its label (24 Dec
- * 2026: `w-full` had pushed it onto a second line and doubled the box's height). Square
- * corners are written out, never inherited: `tokens.css` still defaults `--phx-radius` to 4px.
+ * It reads as the last line of his own details (owner, 25 Dec 2026: "make it classy … take care of the
+ * distances"): the month in the same words as the rows above it and one small chevron, no box. The native
+ * `<select>` lies over that line, invisible, with a press area taller than the line itself. It keeps
+ * `text-base`: iOS zooms the whole page when a focused select is under 16px, seen or not, which the
+ * fits-the-screen rule forbids. A keyboard's focus is drawn round the line.
  *
  * The month rides in the URL, so picking one re-runs the page's access gates server-side and the back
  * button works. The param is always written, including for the running month: a picker that silently
@@ -46,9 +47,12 @@ import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens"
  * the same to read.
  */
 export function RepKpiMonthPicker({
+  className,
   month,
   options,
 }: {
+  /** The line or cell it sits in, from rep-identity-field.ts, so it lines up with the details beside it. */
+  className: string;
   /** The month in force — always one of `options`, validated server-side in the home snapshot. */
   month: string;
   /** Newest first, stopping at the CRM data floor. Never empty in practice; renders nothing if it is. */
@@ -59,14 +63,17 @@ export function RepKpiMonthPicker({
 
   if (options.length === 0) return null;
 
+  const shown = options.find((option) => option.value === month)?.label ?? month;
   return (
-    <label className={`flex items-center gap-3 border border-slate-200 bg-white px-3 py-2 ${adminSoftDepthClassName}`}>
-      <span className="shrink-0 whitespace-nowrap text-phx-sm font-bold uppercase tracking-[0.1em] text-slate-500">KPI month</span>
+    <label className={cn("relative has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-orange-500", className)}>
+      <span className={cn(REP_FIELD_LABEL, "whitespace-nowrap")}>KPI month</span>
+      <span aria-hidden="true" className={cn(REP_FIELD_VALUE, "flex w-full items-center justify-between gap-1 @[40rem]:justify-start @[40rem]:gap-2", pending && "opacity-50")}>
+        <span className="min-w-0">{shown}</span>
+        {/* Pulled out by the glyph's own empty side, so its ink ends where the rows' lines end. */}
+        <ChevronDown className="-mr-[3px] h-3.5 w-3.5 shrink-0 @[78rem]:h-4 @[78rem]:w-4" strokeWidth={2.5} />
+      </span>
       <select
-        // `text-base` and `font-semibold` are this screen's own, kept through `cn()` so
-        // tailwind-merge drops the token's `text-sm`: a native select under 16px makes iOS
-        // zoom the whole page on focus, which the fits-the-screen rule forbids.
-        className={cn(phxSelectClassName, "ml-auto min-w-0 flex-1 text-base font-semibold sm:w-56 sm:flex-none")}
+        className={cn(phxSelectClassName, "absolute inset-x-0 top-1/2 h-12 w-full -translate-y-1/2 text-base opacity-0")}
         disabled={pending}
         onChange={(event) =>
           startTransition(() =>
