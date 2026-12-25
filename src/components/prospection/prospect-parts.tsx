@@ -2,7 +2,8 @@
 
 /** Prospection — one place as its card and its row draw it: what it is, how to call it, how to reach it. */
 
-import { Phone, X } from "lucide-react";
+import { Phone, Plus, X } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import { DirectionsLink } from "@/components/phoenix-crm/directions-link";
@@ -17,9 +18,12 @@ import {
   crmTdClassName,
   crmThClassName,
 } from "@/components/phoenix-crm/ui";
+import { holdProspect } from "@/components/prospection/use-prospect-hand-off";
+import { prospectAddHref } from "@/lib/prospection/hand-off";
 import type { ProspectKind } from "@/lib/prospection/open-places";
 import { phoneText, PROSPECT_KIND_COLOUR, PROSPECT_KIND_ONE, type Prospect } from "@/lib/prospection/rules";
 import { directionsUrl } from "@/lib/phoenix-crm/directions";
+import { cn } from "@/lib/utils";
 
 const PAGE = 25;
 
@@ -53,6 +57,26 @@ function CallLink({ place }: { place: Prospect }) {
   );
 }
 
+/** Opens the List's own "Add new customer" on this place's name; nothing is filed until he saves it at the door. */
+function AddLink({ addTo, place, quiet = false }: { addTo: string | null; place: Prospect; quiet?: boolean }) {
+  if (!addTo) return null;
+  return (
+    <Link
+      aria-label={`Add ${place.name} to my List`}
+      className={cn(
+        "inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-none border px-3 py-1.5 text-xs font-black transition md:min-h-9",
+        quiet ? "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50" : "border-orange-600 bg-orange-600 text-white hover:bg-orange-700",
+      )}
+      href={prospectAddHref(place.id)}
+      onClick={() => holdProspect({ id: place.id, kind: place.kind, name: place.name, seatId: addTo, speciality: place.speciality })}
+      prefetch={false}
+    >
+      <Plus aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+      Add to my List
+    </Link>
+  );
+}
+
 /** Where it is, as the map words it: Arabic and English mixed, each part in its own direction. */
 function Where({ place }: { place: Prospect }) {
   return (
@@ -72,13 +96,15 @@ function Where({ place }: { place: Prospect }) {
   );
 }
 
-export function ProspectCard({ onClose, place }: { onClose: () => void; place: Prospect }) {
+/** `addTo`: the reader's own territory, or null where he adds nobody (a manager, the admin page). */
+export function ProspectCard({ addTo, onClose, place }: { addTo: string | null; onClose: () => void; place: Prospect }) {
   return (
     <div className="border border-l-0 border-slate-200">
       <CrmCard
         accent={KIND_ACCENT[place.kind]}
         actions={
           <>
+            <AddLink addTo={addTo} place={place} />
             <CallLink place={place} />
             <DirectionsLink customerName={place.name} href={directionsUrl(place)} />
             <CrmButton onClick={onClose} size="sm" variant="ghost">
@@ -101,7 +127,7 @@ export function ProspectCard({ onClose, place }: { onClose: () => void; place: P
   );
 }
 
-export function ProspectList({ onShow, places }: { onShow: (id: string) => void; places: readonly Prospect[] }) {
+export function ProspectList({ addTo, onShow, places }: { addTo: string | null; onShow: (id: string) => void; places: readonly Prospect[] }) {
   const [shown, setShown] = useState(PAGE);
   if (places.length === 0) return <CrmEmpty message="Move the map, or change what it shows, to list the places there." title="No place in this part of the map" />;
   const page = places.slice(0, shown);
@@ -118,6 +144,7 @@ export function ProspectList({ onShow, places }: { onShow: (id: string) => void;
             accent={KIND_ACCENT[place.kind]}
             actions={
               <>
+                <AddLink addTo={addTo} place={place} quiet />
                 <CallLink place={place} />
                 <DirectionsLink customerName={place.name} href={directionsUrl(place)} />
                 {show(place)}
@@ -135,7 +162,7 @@ export function ProspectList({ onShow, places }: { onShow: (id: string) => void;
           />
         ))}
       </CrmCardsOnPhone>
-      <CrmTable columns={["32%", "18%", "28%", "22%"]}>
+      <CrmTable columns={["30%", "15%", "25%", "30%"]}>
         <thead>
           <tr>
             <th className={crmThClassName}>Name</th>
@@ -161,6 +188,7 @@ export function ProspectList({ onShow, places }: { onShow: (id: string) => void;
               </td>
               <td className={crmTdClassName}>
                 <div className="flex flex-wrap gap-1.5">
+                  <AddLink addTo={addTo} place={place} quiet />
                   <CallLink place={place} />
                   <DirectionsLink customerName={place.name} href={directionsUrl(place)} />
                   {show(place)}

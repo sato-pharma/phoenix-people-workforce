@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 
 import { buildOrgIndex, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { nameFinder, samePersonNameWord } from "@/lib/phoenix-crm/signboard-name-spelling";
+import { doctorFullNameProblem } from "@/lib/phoenix-crm/pm-name-rules";
 import { areaMark, type AreaPolygon } from "@/lib/prospection/area-marks";
+import { doctorNameOnMap, newCustomerStart } from "@/lib/prospection/new-customer-start";
+import { prospectAddHref, readProspectHandOff, writeProspectHandOff, type ProspectHandOff } from "@/lib/prospection/hand-off";
 import { areaBox, buildProspects, kmBetween, ourListsMatcher, ownBrick, PROSPECT_REACH_KM, withoutStrays, type ListedCustomer, type ProspectBrick } from "@/lib/prospection/match";
 import { egyptPhone, OPEN_PLACE_SAME_POINT_MOST, sortOpenPlace, sortOpenPlaces, type OpenPlaceRow } from "@/lib/prospection/open-places";
 import { isUnstated, LINE_SPECIALITIES, lineVisits, phoneText, PROSPECT_KIND_COLOUR, releaseMonth, type ProspectRow } from "@/lib/prospection/rules";
@@ -172,6 +175,72 @@ function theDoorAndTheReader() {
   assert.match(migration, /revoke execute on function public\.prospect_places_within\([^)]*\) from public, anon, authenticated/);
 }
 
+/** "Add to my List" (owner, 25 Dec 2026: "Add that button"): the List's own form, opened on the map's name. */
+function theAddButton() {
+  const named = (name: string) => {
+    const { first, last, middle } = doctorNameOnMap(name);
+    return [first, middle, last];
+  };
+  // His name is what stands between his title and the first word about his work or the place.
+  for (const [name, first, middle, last] of [
+    ["عيادة د/ سامي فريد نوار لجراحات ومناظير الأنف", "سامي", "فريد", "نوار"],
+    ["عيادة الدكتور نادر حليم - استشاري طب الأطفال وحديثي الولادة", "نادر", "", "حليم"],
+    ["دكتور / سامي عبد الحليم للباطنة والسكر", "سامي", "", "عبد الحليم"],
+    ["أ.د. نور الدين فريد أستاذ الجراحة العامة", "نور الدين", "", "فريد"],
+    ["عيادة أد. سامي عياد", "سامي", "", "عياد"],
+    ["مركز النور - د نادر سامي عسكر", "نادر", "سامي", "عسكر"],
+    ["عيادة الدكتورسامي حليم نوار", "سامي", "حليم", "نوار"],
+    ["د. سامي فريد حليم نوار", "سامي", "فريد", "نوار"],
+    ["Dr. Nader H. El-Nawar Kids Clinic", "Nader", "", "ElNawar"],
+    ["Dr Nour El Din Halim", "NourElDin", "", "Halim"],
+    ["Dr. Sami Abdel Halim ENT Clinic", "Sami", "", "AbdelHalim"],
+    // Both writings on one sign: the Arabic one, which is how the lists and the plates are written.
+    ["Dr. Nader Halim Clinic عيادة د. نادر حليم", "نادر", "", "حليم"],
+  ] as const) {
+    assert.deepEqual(named(name), [first, middle, last], name);
+    assert.equal(doctorFullNameProblem({ first, last, middle }), null, `the form takes ${name} as it stands`);
+  }
+  // 🔴 Anything less than a name fills nothing: a wrong name saved is read against his sign.
+  for (const name of ["دكتور سامي", "Dr. Nader Clinic", "دكتور اطفال مدينة نصر", "دكتور الأنف والأذن", "د. سامي سامي حليم", "النور للطب النفسي وعلاج الادمان", "سامي حليم أنف وأذن", "Halim Pediatrics"])
+    assert.deepEqual(named(name), ["", "", ""], `${name} names nobody we can write for him`);
+
+  const place = (kind: ProspectHandOff["kind"], name: string): ProspectHandOff => ({ id: "a1/ب", kind, name, seatId: "seat-1", speciality: "Pediatrics" });
+  const doctor = place("doctor", "عيادة د. نادر حليم للاطفال");
+  assert.deepEqual(newCustomerStart(doctor), { customerType: "Clinic", listType: "PM", name: "", nameParts: { first: "نادر", last: "حليم", middle: "" }, speciality: "Pediatrics" });
+  // A hospital is AM under its own name and carries no speciality; a centre may be either, so he chooses.
+  assert.deepEqual(newCustomerStart(place("hospital", "مستشفى النور")), { customerType: "", listType: "AM", name: "مستشفى النور", nameParts: { first: "", last: "", middle: "" }, speciality: "" });
+  assert.deepEqual(newCustomerStart(place("clinic", "مركز النور")), { customerType: "", listType: null, name: "مركز النور", nameParts: { first: "", last: "", middle: "" }, speciality: "Pediatrics" });
+  assert.deepEqual(newCustomerStart(null), { customerType: "", listType: null, name: "", nameParts: { first: "", last: "", middle: "" }, speciality: "" }, "Add new customer pressed on the List is as empty as it was");
+
+  // 🔴 The address names the place by the map's id alone; the name stays in the tab.
+  assert.equal(prospectAddHref(doctor.id), "/employee-portals/field-crm/list?prospect=a1%2F%D8%A8");
+  const held = writeProspectHandOff({ ...doctor, phone: "0127" } as ProspectHandOff);
+  assert.deepEqual(readProspectHandOff(held, doctor.id), doctor, "and it keeps nothing the form does not need");
+  for (const [raw, id] of [[held, "another"], [held, null], [null, doctor.id], ["{", doctor.id], ["null", doctor.id], [JSON.stringify({ ...doctor, kind: "pharmacy" }), doctor.id]] as const) assert.equal(readProspectHandOff(raw, id), null);
+
+  const read = (file: string) => stripComments(readFileSync(file, "utf8"));
+  // Only a rep on his own territory is offered it.
+  assert.ok(read("app/(admin)/admin/phoenix-crm/prospection/page.tsx").includes("canAdd={false}"));
+  assert.ok(read("app/employee-portals/prospection/page.tsx").includes('canAdd={view.scope === "rep"}'));
+  const screen = read("src/components/prospection/prospection-screen.tsx");
+  assert.ok(screen.includes("const addTo = canAdd ? view.shownId : null;"));
+  assert.equal(screen.match(/addTo=\{addTo\}/g)?.length, 2, "the card and the list both know it");
+  const parts = read("src/components/prospection/prospect-parts.tsx");
+  assert.match(parts, /if \(!addTo\) return null;/);
+  assert.equal(parts.match(/<AddLink /g)?.length, 3, "on the card, on a phone's row and on the table's");
+  // 🔴 It opens the form and files nothing, and it leaves with the form.
+  for (const file of ["src/components/prospection/use-prospect-hand-off.ts", "src/lib/prospection/hand-off.ts"]) assert.ok(!/fetch\(|crmPost|localStorage|sendBeacon/.test(read(file)), `${file} sends and keeps nothing beyond this tab`);
+  const tab = read("src/components/phoenix-crm/list-tab.tsx");
+  assert.match(tab, /pendingProspect\.seatId === seatId/);
+  assert.match(tab, /if \(prospectHandoff\) onPendingProspectDone\?\.\(\);/);
+  assert.match(tab, /subject=\{\{ mode: "new", prospect: current\.prospect \}\}/);
+  const app = read("src/components/phoenix-crm/phoenix-crm-app.tsx");
+  assert.match(app, /pendingProspect=\{arrivedProspect\}/);
+  assert.match(app, /list: seatOf\(overview, "list", chosenSeat \?\? arrivedProspect\?\.seatId \?\? null\)/);
+  assert.match(app, /function pendingProspectDone\(\) \{[^}]*dropProspect\(\);/);
+  assert.match(read("src/components/phoenix-crm/list-screens.tsx"), /useState\(\(\) => newCustomerStart\(prospect\)\)/);
+}
+
 const KM_PER_LON = 111.32 * Math.cos(Math.PI / 6);
 /** A point this many kilometres east and north of the test's centre. */
 const at = (east: number, up = 0) => ({ lat: 30 + up / 111.32, lon: 31 + east / KM_PER_LON });
@@ -252,4 +321,5 @@ export function runProspectionTests() {
   theMark();
   whoSeesWhat();
   theDoorAndTheReader();
+  theAddButton();
 }

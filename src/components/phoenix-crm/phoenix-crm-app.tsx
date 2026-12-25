@@ -52,11 +52,13 @@ import { TelegramConnectCard } from "@/components/phoenix-crm/telegram-connect-c
 import { CrmSurfaceProvider, type CrmSurface } from "@/components/phoenix-crm/surface";
 import { CrmBlock, CrmButton, CrmChoice, CrmEmpty, CrmField, CrmLoading, CrmNote, CrmPanel, CrmPill, CrmSelect } from "@/components/phoenix-crm/ui";
 import type { PendingFullName, PendingValidate, PendingVisit } from "@/components/phoenix-crm/visits-tab";
+import { dropProspect, useProspectHandOff } from "@/components/prospection/use-prospect-hand-off";
 import { isForecastLine } from "@/lib/phoenix-crm/daily-forecast";
 import { PHOENIX_CRM_PORTAL_BASE, PHOENIX_CRM_TEST_TAB_LABEL, phoenixCrmModulePath } from "@/lib/phoenix-crm/modules";
 import { allowedTabs, isTabKey, openingTab, seatOf, territoriesFor, type SeatTab, type TabKey } from "@/lib/phoenix-crm/opening-tab";
 import { showsTelegramCard } from "@/lib/phoenix-crm/telegram-card";
 import type { PhoenixCrmOpeningOverview, PhoenixCrmOverview, PhoenixCrmOverviewDetails, TerritorySummary } from "@/lib/phoenix-crm/view-types";
+import { PROSPECT_ADD_PARAM } from "@/lib/prospection/hand-off";
 import { whenOpenedFromCopy } from "@/components/phoenix-crm/instant-open-client";
 import { runWakeRead, waitForNetwork, WAKE_ONLINE_WAIT_MS, WAKE_RETRY_SETTLE_MS, WAKE_SETTLE_MS, type WakeNetwork } from "@/lib/phoenix-crm/wake-refresh";
 import { cn } from "@/lib/utils";
@@ -293,6 +295,9 @@ export function PhoenixCrmApp({
   const customerNameParam = searchParams?.get("name") ?? null;
   const validateParam = searchParams?.get("validate") ?? null;
   const fullNameParam = searchParams?.get("fullname") ?? null;
+  // Prospection's "Add to my List": the address names the place, this tab holds its name (hand-off.ts).
+  const handedProspect = useProspectHandOff(searchParams?.get(PROSPECT_ADD_PARAM) ?? null);
+  const arrivedProspect = single ? handedProspect : null;
   // The address keeps `?fullname=` after the List let the hand-off go; the one already used is not opened again.
   const [usedFullNameParam, setUsedFullNameParam] = useState<string | null>(null);
   const [seenAddress, setSeenAddress] = useState<{ add: AddIntent | null; tab: string | null }>({ add: null, tab: tabParam });
@@ -453,7 +458,7 @@ export function PhoenixCrmApp({
   }
   const activeTab: TabKey = tabs.includes(tab) ? tab : (tabs[0] ?? "visits");
   const seats: Record<SeatTab, string | null> = {
-    list: seatOf(overview, "list", chosenSeat),
+    list: seatOf(overview, "list", chosenSeat ?? arrivedProspect?.seatId ?? null),
     plan: seatOf(overview, "plan", chosenSeat),
     visits: seatOf(overview, "visits", chosenSeat),
   };
@@ -650,6 +655,12 @@ export function PhoenixCrmApp({
   function pendingFullNameDone() {
     setPendingFullName(null);
     if (fullNameParam) setUsedFullNameParam(fullNameParam);
+  }
+
+  /** Add new customer, opened from Prospection's map, was saved or left: the List stays on that map's territory. */
+  function pendingProspectDone() {
+    setChosenSeat((current) => current ?? arrivedProspect?.seatId ?? null);
+    dropProspect();
   }
 
   function settingsChanged(change: "numbers" | "line" | "ramadan") {
@@ -1015,9 +1026,11 @@ export function PhoenixCrmApp({
           cairoToday={cairoToday}
           key={`${seatId}|${test}`}
           onPendingFullNameDone={pendingFullNameDone}
+          onPendingProspectDone={pendingProspectDone}
           onPendingValidateDone={pendingValidateDone}
           onWorkChange={holdReporters.list}
           pendingFullName={arrivedFullName ?? pendingFullName}
+          pendingProspect={arrivedProspect}
           pendingValidate={arrivedValidate ?? pendingValidate}
           seatId={seatId}
           test={test}
