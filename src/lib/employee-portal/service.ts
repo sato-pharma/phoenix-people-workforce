@@ -3793,6 +3793,19 @@ export async function getMedicalRepPortalData(
       targetSalesHrIds.push(...teamHrIds);
     }
 
+    // STARTED WITH THE SALES WAVE (25 Dec 2026, Employee 360's incentive section): the rows the semester is
+    // scored on, and the manager's name, need only who he is, yet each waited for everything above it. Both
+    // are awaited where they always were. See the two "scored on" comments below for whose rows these are.
+    const cairoNow = currentCairoDateParts();
+    const todayPeriod = `${cairoNow.year}-${String(cairoNow.month).padStart(2, "0")}`;
+    const isManagerScope = salesScope === "LINE" || salesScope === "TEAM" || salesScope === "HIERARCHY";
+    const isRep = salesScope === "SELF" && currentUser.role === "Medical Rep" && Boolean(currentHrId);
+    const closingRowsRead = isManagerScope
+      ? startedEarly(loadPublishedClosingRowsForViewer(access, incentiveSemesterMonths(todayPeriod)))
+      : null;
+    const repRowsRead = isRep && currentEmployee ? startedEarly(loadRepIncentiveSalesRows(currentEmployee.hrId)) : null;
+    const managerNameRead = currentEmployee ? startedEarly(resolveDirectManagerName(currentEmployee.hrId)) : null;
+
     // Prefetch dashboards to avoid double fetching inside getEmployeePortalData
     const [scopedSales, payrollDashboard, historicalExpenses, liveOutstationExpenses, expenseReports] = await devSafePromiseAll([
       () => getScopedEmployeePortalSalesDashboard({
@@ -3915,28 +3928,24 @@ export async function getMedicalRepPortalData(
   // periods and one had four while 56 colleagues had six) and would silently straddle the
   // Semester 1 / Semester 2 boundary the moment a July sheet landed, quietly changing everyone's
   // payout. See src/lib/incentives/semester.ts. The 2026 payout curve itself is untouched.
-  const cairoNow = currentCairoDateParts();
-  const todayPeriod = `${cairoNow.year}-${String(cairoNow.month).padStart(2, "0")}`;
   // A MANAGER scored on a line or on his seat's areas (NSM, DM, RM) is scored on the PUBLISHED CLOSING for
   // that reach — the rows every sales page totals — not on the portal's per-person sales view, which
   // leaves out direct orders and vacant seats and so read 60.5% for a line the closing puts at 55.8%.
   // A rep (own bound) and a closed bound keep the portal view. See closing-semester-achievement.ts.
-  const closingIncentive =
-    salesScope === "LINE" || salesScope === "TEAM" || salesScope === "HIERARCHY"
-      ? await loadPublishedClosingRowsForViewer(access, incentiveSemesterMonths(todayPeriod)).catch((error) => {
-          logPortalFailure("closing rows for the incentive tab failed", { error });
-          return null;
-        })
-      : null;
+  const closingIncentive = closingRowsRead
+    ? await closingRowsRead.catch((error) => {
+        logPortalFailure("closing rows for the incentive tab failed", { error });
+        return null;
+      })
+    : null;
   const closingRows =
     closingIncentive && (closingIncentive.boundKind === "line" || closingIncentive.boundKind === "areas")
       ? closingIncentive.rows
       : null;
   // A REP is scored on the rep's OWN months against the whole semester's target, never on the months the
   // previous rep worked in the same seat (owner, 24 Dec 2026). See rep-own-months.ts.
-  const isRep = salesScope === "SELF" && currentUser.role === "Medical Rep" && Boolean(currentHrId);
   const repIncentive = isRep
-    ? await loadRepIncentiveSalesRows(employee.hrId).catch((error) => {
+    ? await (repRowsRead ?? loadRepIncentiveSalesRows(employee.hrId)).catch((error) => {
         logPortalFailure("a rep's own months for the incentive tab failed", { error, hr_id: employee.hrId });
         return null;
       })
@@ -3952,7 +3961,7 @@ export async function getMedicalRepPortalData(
   // bound), must NOT fall back to the per-person view this change calls wrong: that would print the
   // very figure the closing contradicts, as a pay number, with no notice. He gets "No target yet".
   const closingUnavailable =
-    ((salesScope === "LINE" || salesScope === "TEAM" || salesScope === "HIERARCHY") &&
+    (isManagerScope &&
       (closingIncentive === null || closingIncentive.boundKind === "none")) ||
     // A rep whose own months could not be read is never shown the seat's figure instead.
     (isRep && repIncentive === null);
@@ -4439,7 +4448,7 @@ export async function getMedicalRepPortalData(
       fullName: employee.displayName,
       hrId: employee.hrId,
       line: employee.lineName,
-      manager: (await resolveDirectManagerName(employee.hrId)) ?? employee.managerName,
+      manager: (await (managerNameRead ?? resolveDirectManagerName(employee.hrId))) ?? employee.managerName,
       roleLabel: employee.jobTitle || employee.positionTitle || "Medical Representative",
       status: employee.employmentStatus ?? "active",
       territory: portalTerritoryLabel(employee, directory.employees, currentUser.role),

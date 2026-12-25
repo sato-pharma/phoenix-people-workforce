@@ -21,6 +21,7 @@ import {
 } from "@/lib/employee-360/access";
 import { getEmployee360Profile } from "@/lib/employee-360/deep-service";
 import { loadEmployee360PersonnelRecords } from "@/lib/employee-360/personnel-records";
+import { sectionValue, startSection } from "@/lib/employee-360/section-read";
 import { buildEmployee360ListItems } from "@/lib/employee-360/list-items";
 import { getEmployee360TeamHealth, type TeamHealthSummary } from "@/lib/employee-360/team-health";
 import { getEmployee360TeamLifecycle, type TeamLifecycleSummary } from "@/lib/employee-360/team-lifecycle";
@@ -273,6 +274,41 @@ export default async function EmployeePortalEmployee360Page({
     }
   }
 
+  const isFieldManager =
+    roleCategory === "district-manager" ||
+    roleCategory === "regional-manager" ||
+    roleCategory === "national-sales-manager";
+  const window360 = { from: period.current.from, to: period.current.to };
+
+  // THE SECTIONS START WITH THE PROFILE (25 Dec 2026), as they already do on [hrId]: only Team Health reads
+  // anything out of it. They used to queue behind it. Same reads, same arguments — only the start time moved.
+  // The incentive alone still comes after them, streamed: started here as well, it held the report back
+  // (4.6 s against 3.3 s) and finished no sooner.
+  const teamLifecycleRead = isFieldManager
+    ? startSection(() => getEmployee360TeamLifecycle({ subjectHrId: target.hrId, teamHrIds, employees: rows, window: window360 }))
+    : null;
+  const tmAnalyticsRead =
+    roleCategory === "training-manager"
+      ? startSection(() => getTrainingManagerAnalytics({ tmHrId: target.hrId, employees: rows, window: window360 }))
+      : null;
+  const pmMarketingRead =
+    roleCategory === "product-manager"
+      ? startSection(() => getPmMarketingRoi(target.hrId, access, new Date().toISOString()))
+      : null;
+  // Phoenix CRM: plan compliance and visit frequency by grade. The person reading their own report
+  // gets the same two sections a manager sees when they open it from the list.
+  const crmInsightsRead = startSection(() =>
+    loadEmployee360CrmInsights({
+      viewerAccess: access,
+      subjectHrId: target.hrId,
+      category: roleCategory,
+      from: period.current.from,
+      to: period.current.to,
+    }),
+  );
+  // Never rejects: each section inside it fails on its own and is named on the page.
+  const personnelRead = loadEmployee360PersonnelRecords({ access, target, scope: scope360 });
+
   let summary: Awaited<ReturnType<typeof getEmployee360Profile>> | null = null;
   let previous: Awaited<ReturnType<typeof getEmployee360Summary>> | null = null;
   try {
@@ -300,75 +336,40 @@ export default async function EmployeePortalEmployee360Page({
     );
   }
 
+  const profile = summary;
+  const [teamHealthResult, teamLifecycleResult, tmAnalyticsResult, pmMarketingResult, crmInsightsResult, personnel] = await Promise.all([
+    // Team Health — coaching coverage of a field manager's own reps (DM/RM/NSM), from the profile's double visits.
+    isFieldManager
+      ? startSection(() =>
+          getEmployee360TeamHealth({
+            teamHrIds,
+            employees: rows,
+            window: window360,
+            dvRepHrIds: (profile.leadership?.byRep ?? []).filter((r) => r.doubleVisits > 0).map((r) => r.hrId),
+          }),
+        )
+      : null,
+    // Team Compliance — weekly plans, field discipline & probation of the manager's reps.
+    teamLifecycleRead,
+    // Training Manager god-mode analytics — coverage/neglect/concentration + verdict.
+    tmAnalyticsRead,
+    // PM / Group PM: ROI on the marketing requests they submitted.
+    pmMarketingRead,
+    crmInsightsRead,
+    personnelRead,
+  ]);
+
   // A section whose read fails says so on the page; it never silently disappears.
   const unreadSections: string[] = [];
-
-  // THE SECTIONS LOAD TOGETHER (1 Nov 2026, the speed root cause): a manager's Team Development,
-  // Team Compliance and CRM insights used to queue one behind the other. Each keeps its own failure —
-  // a section whose read fails says so on the page; it never silently disappears — and the "unread"
-  // names keep their order.
-  const isFieldManager =
-    roleCategory === "district-manager" ||
-    roleCategory === "regional-manager" ||
-    roleCategory === "national-sales-manager";
-  const window360 = { from: period.current.from, to: period.current.to };
-  const settled = <T,>(load: Promise<T> | null): Promise<{ failed: boolean; value: T | null }> =>
-    load ? load.then((value) => ({ failed: false, value }), () => ({ failed: true, value: null })) : Promise.resolve({ failed: false, value: null });
-  const [teamHealthLoad, teamLifecycleLoad, tmAnalyticsLoad, pmMarketingLoad, crmInsights, personnel] = await Promise.all([
-    // Team Health — coaching coverage of a field manager's own reps (DM/RM/NSM).
-    settled<TeamHealthSummary>(
-      isFieldManager
-        ? getEmployee360TeamHealth({
-            teamHrIds,
-            employees: rows,
-            window: window360,
-            dvRepHrIds: (summary.leadership?.byRep ?? []).filter((r) => r.doubleVisits > 0).map((r) => r.hrId),
-          })
-        : null,
-    ),
-    // Team Compliance — weekly plans, field discipline & probation of the manager's reps.
-    settled<TeamLifecycleSummary>(
-      isFieldManager
-        ? getEmployee360TeamLifecycle({
-            subjectHrId: target.hrId,
-            teamHrIds,
-            employees: rows,
-            window: window360,
-          })
-        : null,
-    ),
-    // Training Manager god-mode analytics — coverage/neglect/concentration + verdict.
-    settled<TrainingManagerAnalytics>(
-      roleCategory === "training-manager"
-        ? getTrainingManagerAnalytics({
-            tmHrId: target.hrId,
-            employees: rows,
-            window: window360,
-          })
-        : null,
-    ),
-    // PM / Group PM: ROI on the marketing requests they submitted.
-    settled<PmMarketingSummary>(roleCategory === "product-manager" ? getPmMarketingRoi(target.hrId, access, new Date().toISOString()) : null),
-    // Phoenix CRM: plan compliance and visit frequency by grade. The person reading their own report
-    // gets the same two sections a manager sees when they open it from the list.
-    loadEmployee360CrmInsights({
-      viewerAccess: access,
-      subjectHrId: target.hrId,
-      category: roleCategory,
-      from: period.current.from,
-      to: period.current.to,
-    }).catch((): Employee360CrmInsights | null => unreadCrmInsights(roleCategory)),
-    // Never rejects: each section inside it fails on its own and is named on the page.
-    loadEmployee360PersonnelRecords({ access, target, scope: scope360 }),
-  ]);
-  const teamHealth: TeamHealthSummary | null = teamHealthLoad.value;
-  if (teamHealthLoad.failed) unreadSections.push("Team Development");
-  const teamLifecycle: TeamLifecycleSummary | null = teamLifecycleLoad.value;
-  if (teamLifecycleLoad.failed) unreadSections.push("Team Compliance");
-  const tmAnalytics: TrainingManagerAnalytics | null = tmAnalyticsLoad.value;
-  if (tmAnalyticsLoad.failed) unreadSections.push("Training-Manager Effectiveness");
-  const pmMarketing: PmMarketingSummary | null = pmMarketingLoad.value;
-  if (pmMarketingLoad.failed) unreadSections.push("Marketing ROI");
+  if (teamHealthResult && !teamHealthResult.ok) unreadSections.push("Team Development");
+  if (teamLifecycleResult && !teamLifecycleResult.ok) unreadSections.push("Team Compliance");
+  if (tmAnalyticsResult && !tmAnalyticsResult.ok) unreadSections.push("Training-Manager Effectiveness");
+  if (pmMarketingResult && !pmMarketingResult.ok) unreadSections.push("Marketing ROI");
+  const teamHealth: TeamHealthSummary | null = sectionValue(teamHealthResult);
+  const teamLifecycle: TeamLifecycleSummary | null = sectionValue(teamLifecycleResult);
+  const tmAnalytics: TrainingManagerAnalytics | null = sectionValue(tmAnalyticsResult);
+  const pmMarketing: PmMarketingSummary | null = sectionValue(pmMarketingResult);
+  const crmInsights: Employee360CrmInsights = crmInsightsResult.ok ? crmInsightsResult.value : unreadCrmInsights(roleCategory);
 
   const comparison: Employee360Comparison | null = previous
     ? {
