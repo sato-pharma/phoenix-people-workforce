@@ -224,7 +224,7 @@ function RequestDetailPanel({ row }: { row: RoiBusinessRow }) {
 
       <div className="space-y-4 p-4">
         {/* 1) Request summary — business wording, forecast vs actual side by side. */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+        <div className="grid phx-tiles-7 gap-2">
           <SummaryStat label="Pay date" value={cairoDate(row.payDate)} hint={row.roiWindow ?? "no window"} />
           <SummaryStat label="Required ROI" value={money(row.requiredRoiValue)} />
           <SummaryStat label="Forecast ROI" value={money(row.expectedRoiValue)} />

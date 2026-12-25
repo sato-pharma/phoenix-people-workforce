@@ -219,7 +219,7 @@ function LocationBlock({ heading = "Location", location }: { heading?: string; l
       ) : null}
       {hasPin ? (
         <a
-          className="inline-flex items-center gap-1 break-all text-xs font-black text-orange-600 hover:text-orange-700 hover:underline"
+          className="inline-flex items-center gap-1 [overflow-wrap:anywhere] text-xs font-black text-orange-600 hover:text-orange-700 hover:underline"
           href={`https://www.google.com/maps?q=${location.latitude},${location.longitude}`}
           rel="noreferrer"
           target="_blank"

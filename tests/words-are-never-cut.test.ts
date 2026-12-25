@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { stripComments } from "./support/comment-strip.ts";
+import { cachedIsDirectory, cachedReaddir, cachedReadFile } from "./support/source-corpus.ts";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 🔒 THE WHOLE-WORDS GOLDEN RULE (owner, 25 Dec 2026: "NEVER TRUNCATE … fix system wide", "in desktop, in
+// tablet, in mobile, in everywhere … never under any circumstances").
+//
+// Twelve tiles on his calendar read "ATTE / NDA / NCE". Nothing was wrong with the words: the row chose twelve
+// columns from the WINDOW (`xl:grid-cols-12`), and the menu, the cards and the zoom had already taken a third of
+// it. So a row of tiles chooses from its OWN width (`phx-tiles-N`, src/styles/whole-words.css), and this refuses
+// every way a word gets cut again. A table's heading is table-headings-keep-words-whole.test.ts,
+// and "…" is no-ellipsis-truncation-ratchet.test.ts, which stands at zero.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const SHEET = "src/styles/whole-words.css";
+const REM = 16;
+
+/** The narrowest room a row has at each step of the WINDOW: either shell, the menu open, inside one card. */
+const ROOM: Readonly<Record<string, number>> = { sm: 576, md: 704, lg: 618, xl: 873, "2xl": 1120 };
+/** The room a ten-letter label in spaced capitals takes with its padding ("ATTENDANCE"). */
+const TILE_PX = 130;
+
+/**
+ * Rows that may still choose by the window, how many each file has, and why no word is cut in them.
+ * Adding one means the same proof: what the widest word is, and the width it gets.
+ */
+const BY_THE_WINDOW: Readonly<Record<string, { count: number; why: string }>> = {
+  "src/components/clinical-trials/watch-list.tsx": { count: 1, why: "a twelve-track row whose cells span two or three" },
+  "src/components/coaching/coaching-report-form.tsx": { count: 1, why: "the six score buttons, one digit each" },
+  "src/components/coaching/rep-development/performance-appraisal-form.tsx": { count: 1, why: "cells span two or more" },
+  "src/components/contracts/contract-renewal.tsx": { count: 1, why: "day numbers" },
+  "src/components/employee-portal/marketing-request-drafts.tsx": { count: 1, why: "a form whose fields span two or three" },
+  "src/components/employee-portal/marketing-validation-workspace.tsx": { count: 3, why: "forms whose fields span two or three" },
+  "src/components/employee-portal/medical-rep-expenses.tsx": { count: 2, why: "a form whose fields span three, and photo thumbnails" },
+  "src/components/hiring-documents/hiring-documents-manager.tsx": { count: 1, why: "SUBMITTED takes 109px of 117" },
+  "src/components/hr-reminders/reminder-calendars.tsx": { count: 1, why: "the seven days of a week" },
+  "src/components/market-watch/names-list.tsx": { count: 1, why: "a twelve-track row whose cells span two or five" },
+  "src/components/marketing-functions/field-feedback-form.tsx": { count: 1, why: "a form whose fields span two or three" },
+  "src/components/marketing-functions/marketing-functions-workspace.tsx": { count: 1, why: "a form whose fields span two or three" },
+  "src/components/pharmacy-master/pharmacy-register-filters.tsx": { count: 1, why: "three short dropdowns, and a search that spans two" },
+  "src/components/phoenix-crm/list-tab.tsx": { count: 1, why: "the days of a week, three letters each" },
+  "src/components/phoenix-crm/phoenix-crm-app.tsx": { count: 7, why: "tab names: Directory, the widest, takes 79px" },
+  "src/components/phoenix-crm/timings-editor.tsx": { count: 1, why: "the days of a week, three letters each" },
+  "src/components/phoenix-crm/ui.tsx": { count: 2, why: "choices in small letters: the widest word takes 90px" },
+  "src/components/recruitment/job-post-builder.tsx": { count: 1, why: "pictures of the ten designs" },
+  "src/components/ui/loading-state.tsx": { count: 1, why: "an empty placeholder" },
+  "src/components/vacation/vacation-report-kit.tsx": { count: 1, why: "a six-track row whose cells span two or three" },
+  "src/components/visits-list/visits-report-filters.tsx": { count: 1, why: "a twelve-track row whose fields span three or six" },
+  "src/components/younis/younis-screen.tsx": { count: 1, why: "FREQUENCY takes 98px of 117" },
+};
+
+function screens(folder: string): string[] {
+  return cachedReaddir(folder).flatMap((name) => {
+    const file = path.posix.join(folder, name);
+    if (cachedIsDirectory(file)) return screens(file);
+    return name.endsWith(".tsx") && !/\.test\./.test(name) ? [file] : [];
+  });
+}
+
+/** The quoted class strings of a source, with their line. */
+function classStrings(source: string): { line: number; text: string }[] {
+  return stripComments(source.replace(/\r\n/g, "\n"))
+    .split("\n")
+    .flatMap((line, index) => [...line.matchAll(/["'`]([^"'`]*)["'`]/g)].map((m) => ({ line: index + 1, text: m[1] })));
+}
+
+/** The steps at which this row's columns are narrower than a tile's word. */
+export function tooManyAcross(text: string): string[] {
+  return [...text.matchAll(/(?:^|\s)(sm|md|lg|xl|2xl|min-\[(\d+)px\]):grid-cols-(\d+)(?=\s|$)/g)].flatMap((m) => {
+    const room = ROOM[m[1]] ?? Math.max(296, Math.min(Number(m[2]) - 64, 560));
+    const count = Number(m[3]);
+    return (room - (count - 1) * 8) / count < TILE_PX ? [m[0].trim()] : [];
+  });
+}
+
+/** What the browser draws for one `phx-tiles-*`, worked out from the stylesheet's own words. */
+function tileRow(rule: string): (roomPx: number, minPx: number, gapPx: number) => { across: number; tilePx: number } {
+  const track = /minmax\((max\([\s\S]*\)), 1fr\)/.exec(rule);
+  assert.ok(track, "the track is minmax(max(…), 1fr)");
+  assert.doesNotMatch(track[1], /\dvar\(/, "a number run into var() is not CSS: the browser would drop the whole rule");
+  const script = track[1]
+    .replace(/var\(--tile-min, [\d.]+rem\)/g, "minPx")
+    .replace(/var\(--tile-gap, [\d.]+rem\)/g, "gapPx")
+    .replace(/100%/g, "roomPx")
+    .replace(/(\d+)px/g, "$1");
+  assert.doesNotMatch(script, /var\(|%|rem/, "every part of the track is understood");
+  const trackPx = new Function("max", "clamp", "roomPx", "minPx", "gapPx", `return ${script}`) as (...args: unknown[]) => number;
+  const clamp = (low: number, value: number, high: number) => Math.max(low, Math.min(value, high));
+  return (roomPx, minPx, gapPx) => {
+    const across = Math.max(1, Math.floor((roomPx + gapPx) / (trackPx(Math.max, clamp, roomPx, minPx, gapPx) + gapPx)));
+    return { across, tilePx: (roomPx - (across - 1) * gapPx) / across };
+  };
+}
+
+export function runWordsAreNeverCutTests() {
+  // ── 1. The tile row itself, at every width from a small phone to a wide screen ──────────────────────────────
+  const sheet = readFileSync(SHEET, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(readFileSync("app/globals.css", "utf8"), /@import "\.\.\/src\/styles\/whole-words\.css";/, "the app loads the tile rows");
+  const rules = [...sheet.matchAll(/@utility phx-tiles-(\d+)(up)? \{([\s\S]*?)\n\}/g)];
+  assert.deepEqual(rules.map((m) => m[1] + (m[2] ?? "")), ["3", "4", "5", "6", "7", "8", "9", "10", "12", "3up"], "every tile row is read");
+  for (const [, name, up, body] of rules) {
+    // Ten go two rows of five; the rest fill one row when they can.
+    const most = name === "10" ? 5 : Number(name);
+    const drawn = tileRow(body);
+    for (const minPx of [6 * REM, 8.5 * REM, 11 * REM]) {
+      for (const gapPx of [8, 12, 16]) {
+        let widest = 0;
+        for (let roomPx = 240; roomPx <= 2400; roomPx += 1) {
+          const { across, tilePx } = drawn(roomPx, minPx, gapPx);
+          if ((across === 1 || tilePx >= minPx - 0.01) && across <= most && across >= widest) {
+            widest = across;
+            continue;
+          }
+          assert.fail(`phx-tiles-${name}${up ?? ""} in ${roomPx}px draws ${across} tiles of ${Math.floor(tilePx)}px: never under its ${minPx}px, over ${most} across, or fewer than a narrower row drew`);
+        }
+        assert.equal(widest, most, `phx-tiles-${name} reaches ${most} across once there is room`);
+      }
+    }
+  }
+  const twelve = tileRow(rules.find((m) => m[1] === "12")![3]);
+  assert.deepEqual([311, 480, 700, 1000, 1330, 1900].map((room) => twelve(room, 144, 8).across), [2, 3, 4, 6, 6, 12], "his calendar's twelve: a phone, a tablet, a laptop, a wide screen");
+
+  // ── 2. No new row of tiles chooses its columns from the window ───────────────────────────────────────────────
+  assert.deepEqual(tooManyAcross("grid grid-cols-2 gap-2 lg:grid-cols-6 xl:grid-cols-12"), ["lg:grid-cols-6", "xl:grid-cols-12"], "the row that cut ATTENDANCE is refused");
+  assert.deepEqual(tooManyAcross("grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6"), [], "a row with room is not");
+  assert.deepEqual(tooManyAcross("grid phx-tiles-12 gap-2"), [], "nor is a tile row");
+
+  const files = [...screens("src/components"), ...screens("app")];
+  assert.ok(files.length > 900, `the screens were read (${files.length})`);
+  const faults: string[] = [];
+  let tileRows = 0;
+  for (const file of files) {
+    const source = cachedReadFile(file);
+    if (!/grid-cols-|phx-tiles-|break-all|wrapValue|whitespace-nowrap/.test(source)) continue;
+    const strings = classStrings(source);
+    const byTheWindow = strings.filter(({ text }) => tooManyAcross(text).length > 0);
+    const allowed = BY_THE_WINDOW[file]?.count ?? 0;
+    if (byTheWindow.length > allowed) {
+      for (const { line, text } of byTheWindow) {
+        const step = tooManyAcross(text);
+        faults.push(`${file}:${line} ${step.join(" ")}: use phx-tiles-${step[step.length - 1].split("-").pop()} (src/styles/whole-words.css)`);
+      }
+    }
+    for (const { line, text } of strings) {
+      if (/\bphx-tiles-\w+/.test(text)) {
+        tileRows += 1;
+        if (/(?:^|[\s:])grid-cols-/.test(text)) faults.push(`${file}:${line} phx-tiles beside grid-cols: the row has two answers`);
+        if (/(?:^|[\s:])gap-(?:x-)?[3-9]\b/.test(text) && !text.includes("[--tile-gap:")) faults.push(`${file}:${line} a gap over gap-2 is named to the row: [--tile-gap:0.75rem] for gap-3`);
+      }
+      // One line, and whatever does not fit is gone, without even a "…" to say so.
+      if (/(?:^|\s)whitespace-nowrap(?=\s|$)/.test(text) && /(?:^|\s)overflow-(?:hidden|clip|x-hidden)(?=\s|$)/.test(text)) faults.push(`${file}:${line} overflow-hidden whitespace-nowrap cuts the end off in silence: min-w-0 break-words`);
+      // ── 3. Nothing breaks at any letter while the word would have fitted on the next line ──────────────────
+      if (/(?:^|[\s:])break-all(?=\s|$)/.test(text)) faults.push(`${file}:${line} break-all cuts a word that fits: <BreakableCode> for a code, an email or a file's name, break-words for words`);
+    }
+    // ── 4. A closed dropdown shows its whole value ─────────────────────────────────────────────────────────────
+    if (/wrapValue=\{false\}/.test(source)) faults.push(`${file} switches wrapValue off: a long choice is cut on one line`);
+  }
+  assert.ok(tileRows >= 60, `the tile rows are read (${tileRows})`);
+  assert.deepEqual(faults, [], `a word can be cut here:\n${faults.join("\n")}`);
+  assert.match(readFileSync("src/components/ui/searchable-select.tsx", "utf8"), /\n {2}wrapValue = true,\n/, "every dropdown draws its whole value unless told otherwise, and nothing may tell it");
+}

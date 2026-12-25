@@ -302,7 +302,7 @@ function RecipientCard({
             )}
           </dd>
         </div>
-        <div className="break-all">
+        <div className="[overflow-wrap:anywhere]">
           <dt className="inline font-semibold">E-mail: </dt>
           <dd className="inline">{person.contact.email ?? <span className="text-amber-800">no address on file</span>}</dd>
         </div>

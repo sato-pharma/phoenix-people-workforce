@@ -51,6 +51,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 type DeviceFact = { label: string; value: string };
 type DeviceDetail = { deviceNumber: string; headline: DeviceFact[]; sections: Array<{ title: string; facts: DeviceFact[] }> };
@@ -357,7 +358,7 @@ function MovementsPanel({ deviceNumber }: { deviceNumber: string }) {
                     {fixWhen(fix)}
                   </span>
                   <a
-                    className="inline-flex items-center gap-1 break-all text-[11px] font-semibold text-slate-600 underline"
+                    className="inline-flex items-center gap-1 [overflow-wrap:anywhere] text-[11px] font-semibold text-slate-600 underline"
                     href={`https://www.google.com/maps?q=${fix.latitude},${fix.longitude}`}
                     rel="noreferrer"
                     target="_blank"
@@ -522,15 +523,15 @@ function FilesPanel({ deviceNumber, tabletName }: { deviceNumber: string; tablet
                 <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1" key={`${file.fileId ?? file.name}`}>
                   {file.url ? (
                     <a
-                      className="break-all text-[11px] font-bold text-slate-900 underline"
+                      className="[overflow-wrap:anywhere] text-[11px] font-bold text-slate-900 underline"
                       href={file.url}
                       rel="noreferrer"
                       target="_blank"
                     >
-                      {file.name}
+                      <BreakableCode value={file.name} />
                     </a>
                   ) : (
-                    <span className="break-all text-[11px] font-bold text-slate-900">{file.name}</span>
+                    <span className="[overflow-wrap:anywhere] text-[11px] font-bold text-slate-900"><BreakableCode value={file.name} /></span>
                   )}
                   {file.description ? (
                     <span className="break-words text-[11px] font-semibold text-slate-500">{file.description}</span>

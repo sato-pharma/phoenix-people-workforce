@@ -500,7 +500,7 @@ function NavRow({
             ) : (
             <span
               className={cn(
-                "min-w-0 flex-1 truncate tracking-[-0.01em]",
+                "min-w-0 flex-1 break-words tracking-[-0.01em]",
                 premium && "font-black tracking-[0.005em]",
                 // Muted, never struck through or greyed to unreadable: the person still has to be
                 // able to read which module it is in order to ask for it back.
@@ -807,7 +807,7 @@ function SortableSectionBlock({
             />
             <span
               className={cn(
-                "min-w-0 flex-1 truncate text-phx-md font-bold tracking-[-0.01em]",
+                "min-w-0 flex-1 break-words text-phx-md font-bold tracking-[-0.01em]",
                 isAdmin ? "text-white" : "text-phx-ink",
               )}
             >
@@ -1319,7 +1319,7 @@ function SidebarNav({
             <div className={cn("sticky top-0 z-20 -mx-3 px-3", isAdmin ? "bg-[#000000]" : "bg-white")}>
               <div className="flex w-full items-center gap-1.5 px-1.5 pb-1.5 pt-3">
                 <Star className={cn("h-3.5 w-3.5 shrink-0", isAdmin ? "fill-[#F8B56B] text-[#F8B56B]" : "fill-phx-accent text-phx-accent")} />
-                <span className={cn("min-w-0 flex-1 truncate text-phx-md font-bold tracking-[-0.01em]", isAdmin ? "text-white" : "text-phx-ink")}>
+                <span className={cn("min-w-0 flex-1 break-words text-phx-md font-bold tracking-[-0.01em]", isAdmin ? "text-white" : "text-phx-ink")}>
                   Favourites
                 </span>
               </div>

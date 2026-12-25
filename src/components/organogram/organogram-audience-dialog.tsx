@@ -396,7 +396,7 @@ export function OrganogramAudienceDialog({ onClose, rows, scope = "line", scopeL
                           {row.areaName ?? row.regionName ?? row.lineName ?? "—"}
                         </td>
                         {/* `break-all`, not `break-words`: an email address has no space to break at. */}
-                        <td className="break-all px-3 py-1.5 text-phx-sm font-medium">
+                        <td className="[overflow-wrap:anywhere] px-3 py-1.5 text-phx-sm font-medium">
                           {isOpenSeat ? (
                             <span className="text-slate-500">No occupant</span>
                           ) : email && isOrganogramCompanyEmail(email) ? (
@@ -452,7 +452,7 @@ export function OrganogramAudienceDialog({ onClose, rows, scope = "line", scopeL
                           <span
                             className={cn(
                               // `break-all`: this line is usually an email, which has no space to break at.
-                              "block break-all text-phx-xs font-medium",
+                              "block [overflow-wrap:anywhere] text-phx-xs font-medium",
                               isOpenSeat
                                 ? "text-slate-500"
                                 : email && isOrganogramCompanyEmail(email)

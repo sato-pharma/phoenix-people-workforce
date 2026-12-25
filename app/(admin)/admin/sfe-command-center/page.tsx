@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { AppRouteLoadingState } from "@/components/ui/loading-state";
 import { resolveAccessContextFromPage, resolveViewerIdentityFromPage } from "@/lib/auth/server";
 import { getCeoCommandCenterData } from "@/lib/ceo/command-center";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,7 @@ async function SfeCommandContent({ access }: { access: Awaited<ReturnType<typeof
         <Card className="mx-auto max-w-2xl border-rose-100 bg-rose-50 p-6">
           <div className="flex items-center gap-3 text-rose-600"><AlertCircle className="h-6 w-6" /><h2 className="text-lg font-bold">SFE Overview Error</h2></div>
           <p className="mt-4 text-sm text-rose-700">The SFE Manager overview could not load its sales and workforce data.</p>
-          <p className="mt-3 break-all border border-rose-200 bg-white/50 p-3 font-mono text-xs text-rose-800">{result.error ?? "Unknown error occurred"}</p>
+          <p className="mt-3 [overflow-wrap:anywhere] border border-rose-200 bg-white/50 p-3 font-mono text-xs text-rose-800"><BreakableCode value={result.error ?? "Unknown error occurred"} /></p>
         </Card>
       </div>
     );

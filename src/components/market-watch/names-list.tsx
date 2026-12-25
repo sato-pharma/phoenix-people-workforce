@@ -87,26 +87,26 @@ export function NamesList({ names, canEdit }: { names: ProductNames[]; canEdit: 
       <ul>
         {names.map((product) => (
           <li className="border-b border-slate-200 last:border-b-0" key={product.watchId}>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-2 p-4 text-sm lg:grid-cols-12">
-              <p className="lg:col-span-2">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-2 p-4 text-sm xl:grid-cols-12">
+              <p className="xl:col-span-2">
                 <span className="block break-words font-black text-slate-900">{product.productName}</span>
                 {product.line ? <span className="block text-xs text-slate-500">{product.line}</span> : null}
                 {product.active ? null : <span className="block text-xs font-bold text-slate-600">Competitors not followed</span>}
               </p>
-              <p className="break-words text-slate-700 lg:col-span-5">
+              <p className="break-words text-slate-700 xl:col-span-5">
                 <span className="block text-xs font-bold text-slate-500">Competitor names</span>
                 <NamesLine names={product.competitorNames} />
               </p>
-              <p className="break-words text-slate-700 lg:col-span-2">
+              <p className="break-words text-slate-700 xl:col-span-2">
                 <span className="block text-xs font-bold text-slate-500">Active ingredient</span>
                 <NamesLine names={product.ingredients} />
               </p>
-              <p className="break-words text-slate-700 lg:col-span-2">
+              <p className="break-words text-slate-700 xl:col-span-2">
                 <span className="block text-xs font-bold text-slate-500">Other spellings of ours</span>
                 <NamesLine names={product.ownNames} />
               </p>
               {canEdit ? (
-                <div className="lg:col-span-1 lg:text-right">
+                <div className="xl:col-span-1 xl:text-right">
                   <button className="text-sm font-black text-orange-700 underline underline-offset-2" onClick={() => setOpen(open === product.watchId ? null : product.watchId)} type="button">
                     Edit
                     <span className="sr-only"> the names around {product.productName}</span>

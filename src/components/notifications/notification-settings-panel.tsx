@@ -378,7 +378,7 @@ export function NotificationSettingsPanel() {
 
       {connectLink ? (
         <div className="mt-3 rounded border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-medium text-orange-800">
-          <p className="break-all">Telegram link: {connectLink}</p>
+          <p className="[overflow-wrap:anywhere]">Telegram link: {connectLink}</p>
           <p className="mt-1 font-semibold">
             This personal link can be used once and expires {connectExpiresAt ? `at ${cairoDateTime12h(connectExpiresAt)}` : "in 15 minutes"}. Press START in the bot to finish connecting.
           </p>

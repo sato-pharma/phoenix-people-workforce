@@ -133,7 +133,7 @@ function ScaleKey() {
   return (
     <div className="border border-slate-200">
       <FormBlockHeader label="Rating scale" />
-      <dl className="grid grid-cols-2 sm:grid-cols-5">
+      <dl className="grid phx-tiles-5">
         {fieldCoachingScale.map((entry) => (
           <div key={entry.score} className="flex items-center gap-2 border-b border-r border-slate-100 px-3 py-2.5">
             <dt className="flex h-7 w-7 shrink-0 items-center justify-center bg-slate-900 text-xs font-black tabular-nums text-white">

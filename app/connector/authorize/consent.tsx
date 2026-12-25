@@ -9,6 +9,7 @@ import {
   phxFormErrorClassName,
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 type Props = { params: Record<string, string | undefined>; clientName: string | null; role: string };
 
@@ -60,7 +61,7 @@ export function ConnectorConsent({ params, clientName, role }: Props) {
           "This connection gave no name, and Phoenix cannot check who set it up."
         )}{" "}
         Allowing sends the access to{" "}
-        <span className="break-all font-semibold text-slate-900">{params.redirect_uri ?? "an unknown address"}</span>. Allow it only if you started this
+        <span className="[overflow-wrap:anywhere] font-semibold text-slate-900"><BreakableCode value={params.redirect_uri ?? "an unknown address"} /></span>. Allow it only if you started this
         connection yourself in ChatGPT just now.
       </p>
       <ul className="mt-4 space-y-2 border-l-2 border-slate-200 pl-3 text-sm leading-relaxed text-slate-600">

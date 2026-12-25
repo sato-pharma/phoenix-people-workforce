@@ -2,6 +2,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "../src/styles/shadcn-tailwind.css";
+/* Rows of tiles that never cut a word (golden rule, 25 Dec 2026). */
+@import "../src/styles/whole-words.css";
 /* The employee portal's dark theme (18 Dec 2026). GENERATED — scripts/generate-portal-dark-palette.mjs. After
    tailwindcss, so its @layer utilities rules come after the classes they shadow. */
 @import "../src/styles/portal-dark.css";

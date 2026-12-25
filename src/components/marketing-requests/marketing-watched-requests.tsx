@@ -109,7 +109,7 @@ export function MarketingWatchedRequests({ workspace }: { workspace: MarketingWa
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
+      <div className="grid phx-tiles-5 [--tile-gap:0.75rem] gap-3">
         <PortalMetricCard accent="slate" icon={History} label="All requests" note={`Every ${productsLabel} request`} value={summary.total} />
         <PortalMetricCard accent="amber" icon={MessageSquareText} label="In approval" value={summary.inApproval} />
         <PortalMetricCard accent="emerald" icon={CheckCircle2} label="Approved" value={summary.approved} />

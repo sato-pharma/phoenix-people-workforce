@@ -31,7 +31,7 @@ export function SelectField({
     // the arrow stays flat grey while the border reacts, which reads as a
     // half-alive component. The label is the module's standard micro-caps.
     <label className="group flex flex-col text-[11px] font-black uppercase tracking-wide text-slate-500">
-      <span className="overflow-hidden whitespace-nowrap">{label}</span>
+      <span className="min-w-0 break-words">{label}</span>
       <div className="relative mt-1">
         <select
           value={value}

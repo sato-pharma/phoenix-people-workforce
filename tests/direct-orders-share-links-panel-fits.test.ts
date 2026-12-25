@@ -75,7 +75,7 @@ export function runDirectOrdersShareLinksPanelFitsTests() {
     "the owner's rule: never truncate text with an ellipsis — wrap instead",
   );
   assert.ok(
-    markup.includes("break-words") || markup.includes("break-all"),
+    markup.includes("break-words") || markup.includes("[overflow-wrap:anywhere]"),
     "fitting is done by WRAPPING, which is the permitted answer",
   );
 
@@ -86,7 +86,7 @@ export function runDirectOrdersShareLinksPanelFitsTests() {
   assert.equal(codeBlocks.length, 2, "the panel shows exactly two copyable strings: the formula and the live URL");
   for (const className of codeBlocks) {
     assert.ok(
-      className.includes("break-all"),
+      className.includes("[overflow-wrap:anywhere]"),
       `a copyable string must wrap, not scroll — got "${className}"`,
     );
   }

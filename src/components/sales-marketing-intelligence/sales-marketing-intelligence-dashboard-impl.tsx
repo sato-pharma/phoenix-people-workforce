@@ -835,7 +835,7 @@ export function SalesMarketingIntelligenceDashboard({
       <DecisionSummaryPanel snapshot={snapshot} />
 
       <AdminCallout tone={attribution.unmatchedMappingWarnings > 0 || attribution.noSalesRequests > 0 ? "warning" : "success"}>
-        <div className="grid w-full gap-2 text-sm sm:grid-cols-5">
+        <div className="grid phx-tiles-5 w-full gap-2 text-sm">
           <span><strong>{number(attribution.exactSalesRows)}</strong> exact rows</span>
           <span><strong>{number(attribution.fallbackSalesRows)}</strong> fallback rows</span>
           <span><strong>{number(attribution.mixedRequests)}</strong> mixed requests</span>

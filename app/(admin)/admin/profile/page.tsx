@@ -15,6 +15,7 @@ import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { uploadedEmployeePhotoUrl } from "@/lib/employees/employee-photo";
 import { employeeProfileImageForHrId } from "@/lib/employees/profile-images";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export const dynamic = "force-dynamic";
 
@@ -177,8 +178,8 @@ export default async function AdminProfilePage({
               There was a problem loading your profile. Please try again.
             </p>
             <div className="rounded-lg border border-rose-200 bg-white/50 p-3">
-              <p className="break-all font-mono text-xs text-rose-800">
-                {loadError ?? "Unknown error occurred"}
+              <p className="[overflow-wrap:anywhere] font-mono text-xs text-rose-800">
+                <BreakableCode value={loadError ?? "Unknown error occurred"} />
               </p>
             </div>
           </Card>

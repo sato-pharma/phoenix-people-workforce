@@ -117,7 +117,7 @@ export function PotentialPeriodPicker({
           );
         })}
       </div>
-      <CrmChoice className="lg:grid-cols-6" label="Period" onChange={pick} options={POTENTIAL_PERIODS} value={choice.period === "days" ? null : choice.period} />
+      <CrmChoice className="xl:grid-cols-6" label="Period" onChange={pick} options={POTENTIAL_PERIODS} value={choice.period === "days" ? null : choice.period} />
       {choice.period === "range" && choice.from && choice.to ? <RangeFields from={choice.from} key={`${choice.from} ${choice.to}`} onPick={onPick} to={choice.to} today={today} /> : null}
     </div>
   );

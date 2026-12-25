@@ -84,7 +84,7 @@ function CvLinks({ person }: { person: WhatsAppCvArchivePerson }) {
         <li className="min-w-0" key={file.id}>
           <span className="flex items-start gap-1.5 text-xs text-slate-600" dir="auto">
             <FileText aria-hidden="true" className="mt-px h-3.5 w-3.5 flex-none text-orange-500" />
-            <span className="min-w-0 break-all">{file.fileName}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]"><BreakableCode value={file.fileName} /></span>
           </span>
           <span className="mt-1.5 flex flex-wrap gap-1.5">
             {/* A new tab, so the open folder is still here when the CV is closed. */}

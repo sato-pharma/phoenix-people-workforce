@@ -26,9 +26,8 @@ import { cn } from "@/lib/utils";
  *   • The label is a LITERAL `text-[11px]`, never the named `text-phx-xs`.
  *     These classes pass through `cn()`, and tailwind-merge silently drops
  *     custom named font sizes — a bug only a real browser can see.
- *   • `overflow-hidden whitespace-nowrap` and never `truncate`: the owner's
- *     standing rule is that text neither wraps to a second line nor ends in an
- *     ellipsis. Clipping is the sanctioned behaviour.
+ *   • `min-w-0 break-words`, never a clip and never `truncate`: the whole-words golden
+ *     rule (owner, 25 Dec 2026). A label that does not fit takes a second line.
  */
 
 type Tone = "default" | "settlement";
@@ -73,7 +72,7 @@ export function SectionHeading({
           )}
         />
       )}
-      <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">
+      <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">
         {title}
       </span>
       {children}

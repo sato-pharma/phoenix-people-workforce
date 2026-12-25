@@ -85,7 +85,7 @@ function CvDownload({ subject }: { subject: CrmAccountSetupSubject }) {
       <Download aria-hidden="true" className="h-3.5 w-3.5" />
       {/* The filename is shown, never truncated — it wraps. The owner's ellipsis ban is absolute,
           and the name is how the reader knows which document this is before opening it. */}
-      <span className="break-all text-left">{`${CRM_ACCOUNT_SETUP_CV_CTA_LABEL} — ${String(subject.cvFileName).trim()}`}</span>
+      <span className="[overflow-wrap:anywhere] text-left">{`${CRM_ACCOUNT_SETUP_CV_CTA_LABEL} — ${String(subject.cvFileName).trim()}`}</span>
     </a>
   );
 }

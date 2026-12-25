@@ -30,6 +30,7 @@ import type { ExtractedCandidateFields } from "@/lib/recruitment/cv-extraction";
 import { defaultCvPositionKey, getCvPositionSchema, listCvPositionSchemas } from "@/lib/recruitment/cv-field-schemas";
 import { phxButtonGhostClassName, phxLabelTextClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 type QueueItemStatus = "pending" | "processing" | "done" | "error";
 
@@ -230,8 +231,8 @@ export function BulkCvExtractionPanel({ onCreated }: { onCreated: (candidateId: 
               <div className="px-3 py-3" key={item.id}>
                 {/* break-all, not truncate: a CV filename is how the reader tells two
                     candidates apart, and the owner's rule forbids an ellipsis. */}
-                <p className="break-all text-sm font-bold text-slate-900" dir="auto">
-                  {item.fileName}
+                <p className="[overflow-wrap:anywhere] text-sm font-bold text-slate-900" dir="auto">
+                  <BreakableCode value={item.fileName} />
                 </p>
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                   <QueueStatus item={item} />
@@ -262,8 +263,8 @@ export function BulkCvExtractionPanel({ onCreated }: { onCreated: (candidateId: 
               <tbody>
                 {queue.map((item) => (
                   <tr className="border-t border-slate-100 transition-colors hover:bg-slate-50/70" key={item.id}>
-                    <td className="break-all px-3 py-2.5 font-semibold text-slate-900" dir="auto">
-                      {item.fileName}
+                    <td className="[overflow-wrap:anywhere] px-3 py-2.5 font-semibold text-slate-900" dir="auto">
+                      <BreakableCode value={item.fileName} />
                     </td>
                     <td className="px-3 py-2.5">
                       <QueueStatus item={item} />

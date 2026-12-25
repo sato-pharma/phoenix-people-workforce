@@ -132,7 +132,7 @@ export function MarketingRoiExplainPanel({ requestId }: { requestId: string }) {
           {/* 1) Request summary */}
           <div>
             <p className="mb-1.5 text-phx-xs font-black uppercase tracking-[0.12em] text-phx-ink-faint">Request summary</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="grid phx-tiles-6 gap-2">
               <SummaryStat label="Request" value={data.summary.requestCode} hint={data.summary.customerName} />
               <SummaryStat label="Pay date" value={cairoDate(data.summary.payDate)} hint={data.summary.roiWindowLabel ?? "no window"} />
               <SummaryStat label="Required ROI" value={money(data.summary.requiredRoiValue)} />

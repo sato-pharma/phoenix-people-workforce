@@ -586,13 +586,7 @@ function SelectField({
         <SearchableSelect
           className={cn(
             "w-full pl-3 text-xs",
-            // SearchableSelect renders an <input> (searchable-select.tsx:295). An input is a
-            // single-line control that cannot wrap whatever we do to it, so dropping `truncate`
-            // here would not give the text room — it would only swap the ellipsis for a silent
-            // clip, which is strictly worse for the reader. This is the same exception the
-            // fits-the-screen rule already makes for a native <select>. Left deliberately, and it
-            // stays counted by tests/no-ellipsis-truncation-ratchet.test.ts rather than hidden.
-            "appearance-none hover:shadow-md cursor-pointer whitespace-nowrap truncate pr-9",
+            "appearance-none hover:shadow-md cursor-pointer pr-9",
             isSelected && toneStyles.selected,
             toneStyles.text,
             disabled && "opacity-50 cursor-not-allowed"

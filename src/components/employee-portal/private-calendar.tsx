@@ -1928,11 +1928,11 @@ function KeyFigure({
     <div className={["min-w-0 border bg-white px-3 py-2", strong ? "border-slate-900" : "border-slate-200"].join(" ")}>
       <p className="flex items-center gap-1.5">
         {swatch ? <span aria-hidden="true" className={["h-2.5 w-2.5 shrink-0", swatch].join(" ")} /> : null}
-        <span className="min-w-0 text-phx-sm font-black uppercase tracking-[0.1em] text-slate-500 [overflow-wrap:anywhere]">{label}</span>
+        <span className="min-w-0 text-phx-sm font-black uppercase tracking-[0.1em] text-slate-500 break-words">{label}</span>
       </p>
       <p
         className={[
-          "mt-1 font-black tabular-nums leading-tight [overflow-wrap:anywhere]",
+          "mt-1 font-black tabular-nums leading-tight break-words",
           big ? "text-lg" : "text-sm",
           !ready ? "text-amber-700" : alert ? "text-red-700" : "text-slate-900",
         ].join(" ")}
@@ -2005,7 +2005,7 @@ function KeyFigures({
           {/* Row two — every other kind of day. */}
           <div className="border-t border-slate-100 bg-slate-50 px-4 py-3">
             <p className="mb-2 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">Days</p>
-            <div className="grid grid-cols-2 gap-2 min-[560px]:grid-cols-3 lg:grid-cols-6 xl:grid-cols-12">
+            <div className="grid phx-tiles-12 [--tile-min:9rem] gap-2">
             <KeyFigure big label="Attendance" ready={sourceReadiness.attendance} swatch={kindSwatchColor("attendance")} value={String(summary.attendance)} />
             <KeyFigure big label="Vacations" ready={sourceReadiness.vacation} swatch={kindSwatchColor("vacation")} value={String(summary.vacation)} />
             <KeyFigure big label="Excuses" ready={sourceReadiness.excuse} swatch={kindSwatchColor("excuse")} value={String(summary.excuse)} />
@@ -2235,7 +2235,7 @@ function TimelineItem({
               Source trace
             </summary>
             <p className="mt-1 break-words text-phx-xs font-semibold text-slate-500">{item.sourceSystem}{item.sourceTable ? ` · ${item.sourceTable}` : ""}</p>
-            {item.sourceRecordId ? <p className="break-all font-mono text-phx-xs text-slate-500">ID: {item.sourceRecordId}</p> : null}
+            {item.sourceRecordId ? <p className="[overflow-wrap:anywhere] font-mono text-phx-xs text-slate-500">ID: {item.sourceRecordId}</p> : null}
           </details>
         ) : null}
       </div>

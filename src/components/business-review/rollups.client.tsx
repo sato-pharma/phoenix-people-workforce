@@ -300,7 +300,7 @@ export function RoleActivityTable({ roles, scopeNote }: { roles: ReviewRoleRow[]
                 {num(r.people)} of {num(r.headcount)} active
               </span>
             </div>
-            <dl className="mt-2 grid grid-cols-3 gap-2">
+            <dl className="mt-2 grid phx-tiles-3up [--tile-min:6rem] gap-2">
               <Field label="Field visits" tone="text-slate-950" value={num(r.fieldVisits)} />
               <Field label="Planned" value={num(r.regularVisits)} />
               <Field label="Unplanned" value={num(r.campaignVisits)} />
@@ -425,7 +425,7 @@ export function PeopleActivityTable({
                   shrink it hands it 13px for 21px of content and it hangs out of its own row. */}
               <span className="shrink-0 whitespace-nowrap text-xs font-black tabular-nums text-slate-500">#{i + 1}</span>
             </div>
-            <dl className="mt-2 grid grid-cols-3 gap-2">
+            <dl className="mt-2 grid phx-tiles-3up [--tile-min:6rem] gap-2">
               <Field label="Field visits" tone="text-slate-950" value={num(p.fieldVisits)} />
               <Field label="Per month" value={p.avgPerActiveMonth.toFixed(1)} />
               <Field label="Active months" value={num(p.activeMonths)} />

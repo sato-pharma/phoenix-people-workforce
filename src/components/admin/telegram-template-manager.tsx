@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 
 type Props = {
@@ -626,7 +627,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
                     {preview.buttons.map((button, index) => (
                       <div className="rounded border border-orange-200 bg-orange-50 px-3 py-2 text-center text-sm font-black text-orange-800" key={`${button.label}-${index}`}>
                         {button.label}
-                        <p className="mt-1 break-all text-xs font-semibold text-orange-700">{button.url}</p>
+                        <p className="mt-1 [overflow-wrap:anywhere] text-xs font-semibold text-orange-700"><BreakableCode value={button.url} /></p>
                       </div>
                     ))}
                   </div>

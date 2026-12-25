@@ -3086,7 +3086,7 @@ function LayoutFieldEditor({
         // owner's rule bans that outright. `break-all` because the path is one unbroken token: a
         // normal word wrap has nowhere to break it and would push the panel sideways instead, which
         // is the horizontal scroll the fits-the-screen rule bans.
-        <p className="break-all text-phx-2xs text-phx-ink-faint">
+        <p className="[overflow-wrap:anywhere] text-phx-2xs text-phx-ink-faint">
           Anchored to: <code>{draft.anchor.selector}</code>
         </p>
       ) : null}

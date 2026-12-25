@@ -1019,7 +1019,7 @@ export function CoachingAnalyticsDashboard({
 
       {/* Executive summary strip */}
       <ReportSection title="Executive Summary" hint={`${formatNumber(data.reports.length)} reports in scope`}>
-        <div className="grid grid-cols-2 gap-px border border-phx-line bg-phx-line sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid phx-tiles-6 gap-px border border-phx-line bg-phx-line">
           <StatCell helper={`${formatNumber(comparison.coachedCount)} of ${formatNumber(comparison.totalMedicalReps)} reps`} label="Coverage" value={formatPercent(comparison.coachedRate)} />
           <StatCell helper="no report yet" label="Not Coached" value={formatNumber(comparison.uncoachedCount)} />
           <StatCell helper={`of ${formatNumber(comparison.totalMedicalReps)} active`} label="Coached" value={formatNumber(comparison.coachedCount)} />

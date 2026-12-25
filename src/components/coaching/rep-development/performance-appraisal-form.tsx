@@ -523,13 +523,13 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
                           {part.achievementPct === null ? "-" : `${formatScore(part.achievementPct, 1)}%`}
                         </Fact>
                         <Fact label={appraisalResultsLabels.score}>{part.score ?? "-"}</Fact>
-                        <Fact className="col-span-2 sm:col-span-1" label={appraisalResultsLabels.weightedScore}>
+                        <Fact className="col-span-2 xl:col-span-1" label={appraisalResultsLabels.weightedScore}>
                           {formatScore(part.weightedScore) || "-"}
                         </Fact>
                       </dl>
                     ))
                   ) : row.scored ? (
-                    <dl className="grid grid-cols-2 gap-px border-b border-slate-200 bg-slate-200 sm:grid-cols-5">
+                    <dl className="grid grid-cols-2 gap-px border-b border-slate-200 bg-slate-200 xl:grid-cols-5">
                       <Fact label={appraisalResultsLabels.target}>{figureText(figure?.target, figure?.unit ?? "value") || "-"}</Fact>
                       <Fact label={appraisalResultsLabels.actual}>{figureText(figure?.actual, figure?.unit ?? "value") || "-"}</Fact>
                       <Fact label={appraisalResultsLabels.achievement}>

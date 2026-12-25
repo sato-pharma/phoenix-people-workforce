@@ -216,7 +216,7 @@ export function UploadedSheetsPanel({
                   {/* The file's fingerprint (REC-069): two rows with the same one are the same bytes,
                       whatever they are called. Merged into the File cell — never a new column. */}
                   {batch.fileSha256 ? (
-                    <span className="mt-0.5 block break-all font-mono text-phx-xs text-phx-ink-faint" title={batch.fileSha256}>
+                    <span className="mt-0.5 block [overflow-wrap:anywhere] font-mono text-phx-xs text-phx-ink-faint" title={batch.fileSha256}>
                       Fingerprint {shortFingerprint(batch.fileSha256)}
                     </span>
                   ) : null}

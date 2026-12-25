@@ -181,7 +181,7 @@ export function InterviewExtrasPanel({
           <PanelHeading>CV</PanelHeading>
           {booking.externalHasCv ? (
             <a
-              className="inline-flex max-w-full items-center gap-1.5 break-all text-[13px] font-semibold text-slate-800 underline decoration-orange-300 underline-offset-2 hover:decoration-orange-600"
+              className="inline-flex max-w-full items-center gap-1.5 [overflow-wrap:anywhere] text-[13px] font-semibold text-slate-800 underline decoration-orange-300 underline-offset-2 hover:decoration-orange-600"
               href={api.href(`${path}/cv`)}
               rel="noreferrer"
               target="_blank"

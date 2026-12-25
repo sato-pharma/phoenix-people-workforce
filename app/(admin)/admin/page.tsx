@@ -10,6 +10,7 @@ import { canAccess, resolveNavigationMode, type AccessContext, type PhoenixRole 
 import { getSystemAdminOverviewData } from "@/lib/admin/system-overview";
 import { resolveAccessContextFromPage, resolveViewerIdentityFromPage } from "@/lib/auth/server";
 import { formatHrIdForDisplay } from "@/lib/hr-id";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export const dynamic = "force-dynamic";
 
@@ -165,8 +166,8 @@ async function SystemAdminOverviewContent({ access }: { access: AccessContext })
           <p className="mt-4 text-sm text-rose-700">
             The overview could not load its executive and workforce data.
           </p>
-          <p className="mt-3 break-all border border-rose-200 bg-white/50 p-3 font-mono text-xs text-rose-800">
-            {result.error ?? "Unknown error occurred"}
+          <p className="mt-3 [overflow-wrap:anywhere] border border-rose-200 bg-white/50 p-3 font-mono text-xs text-rose-800">
+            <BreakableCode value={result.error ?? "Unknown error occurred"} />
           </p>
         </Card>
       </div>

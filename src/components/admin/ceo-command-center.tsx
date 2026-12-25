@@ -936,7 +936,7 @@ export function CeoCommandCenter({
             split 3/4 until 2026-08-30, which was true until ruling 11 removed the Sales Analytics
             card and left the column counts behind: the CEO saw 4 + 1 with three empty cells
             (413px), the SFE Manager 3 + 2 with one. Count the cards below before changing this. */}
-        <div className="grid divide-x divide-slate-200 border-t border-slate-200 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid phx-tiles-5 [--tile-min:11rem] divide-x divide-slate-200 border-t border-slate-200">
           <QuickLinkCard
             title="Weekly Sales · Company"
             icon={<Activity className="h-3.5 w-3.5" />}

@@ -29,6 +29,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PremiumHero } from "@/components/ui/premium-hero";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /** The minimum of Google's loader this file touches. Declared rather than pulling in a types pkg. */
 type GapiIframesContext = {
@@ -208,8 +209,8 @@ export function ManagedPlayConsole({
             the production service, then reload this page. It is the binding every device command
             and every app on the fleet goes through.
           </p>
-          <p className="mt-2 break-all border border-emerald-300 bg-white p-3 font-mono text-sm text-emerald-950">
-            {newEnterpriseName}
+          <p className="mt-2 [overflow-wrap:anywhere] border border-emerald-300 bg-white p-3 font-mono text-sm text-emerald-950">
+            <BreakableCode value={newEnterpriseName} />
           </p>
         </div>
       ) : null}

@@ -16,6 +16,7 @@ import {
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
 import { safeReturnUrl } from "@/lib/auth/safe-return-url";
 import { currentCairoTimeHM } from "@/lib/i18n/format";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const rememberedLoginIdKey = "phoenix_remembered_login_id";
 const loginIdRequiredMessage = "Enter your HR ID, login ID or Sato email.";
@@ -798,8 +799,8 @@ function RecoveryCodesStep({ codes, onSaved }: { codes: string[]; onSaved: () =>
       </p>
       <ul className={styles.codes} data-recovery-codes>
         {codes.map((code) => (
-          <li className="break-all font-mono text-base font-bold tracking-[0.06em]" key={code}>
-            {code}
+          <li className="[overflow-wrap:anywhere] font-mono text-base font-bold tracking-[0.06em]" key={code}>
+            <BreakableCode value={code} />
           </li>
         ))}
       </ul>
