@@ -1424,7 +1424,6 @@ html.dark {
 
 :where(html.dark) .phx-light-island {
   color-scheme: light;
-  color: #0f172a;
   --phx-paper: #f7f6f3;
   --phx-paper-2: #f1efea;
   --phx-surface: #ffffff;
@@ -1457,6 +1456,13 @@ html.dark {
   --phx-shadow-sm: 0 2px 8px rgba(13, 16, 21, 0.05);
   --phx-shadow: 0 8px 24px rgba(13, 16, 21, 0.06);
   --phx-shadow-lg: 0 16px 46px rgba(13, 16, 21, 0.08);
+}
+}
+
+/* A light block's own words are dark, below any text class it carries (the white tick on a legend's square). */
+@layer base {
+@media screen {
+  :where(html.dark) .phx-light-island { color: #0f172a; }
 }
 }
 

@@ -807,8 +807,14 @@ ${darkVars.filter((line) => NEUTRALS.some((n) => line.startsWith(`  --color-${n}
 
 ${SCOPE} .phx-light-island {
   color-scheme: light;
-  color: #0f172a;
 ${lightPhxTokens(root).join("\n")}
+}
+}
+
+/* A light block's own words are dark, below any text class it carries (the white tick on a legend's square). */
+@layer base {
+@media screen {
+  ${SCOPE} .phx-light-island { color: #0f172a; }
 }
 }
 

@@ -175,6 +175,7 @@
   html.dark .employee-portal-shell .bg-primary:hover {
     background-color: #db5522;
   }
+  html.dark .employee-portal-shell .text-slate-900:is(.bg-amber-300, .bg-amber-400, .bg-amber-500),
   html.dark .employee-portal-shell .bg-phx-warn.text-white {
     color: #2c1512;
   }

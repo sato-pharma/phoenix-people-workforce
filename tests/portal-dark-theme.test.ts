@@ -301,6 +301,7 @@ export async function runPortalDarkThemeTests() {
     assert.ok(rule.includes(":not(.phx-honour-strip *)"), `an inline accent rule never reaches his honour strip: ${rule.trim().slice(0, 80)}`);
   }
 
+  assert.match(committed, /@layer base \{\n@media screen \{\n\s*:where\(html\.dark\) \.phx-light-island \{ color: #0f172a; \}/, "a light block's words are dark, and a text class on it still wins");
   const utilities = committed.slice(committed.indexOf("@layer utilities {"));
   // An inline style="" accent cannot be outranked by a class, so those few rules are !important on
   // purpose; every class override is not.
