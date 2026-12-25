@@ -242,7 +242,7 @@ export type SourceOfSalesUploadBatch = {
   totalQty: number;
   totalValue: number;
   uploadedBy: string;
-  /** The uploader's name for the screen; absent when the id is nobody's ("system") or the names did not load. */
+  /** Who the screen says uploaded it (`uploaderLabel`); null only when the names did not load. */
   uploadedByName?: string | null;
   warningRows: number;
 };
@@ -2551,6 +2551,11 @@ function mapSourceOfSalesBatch(row: Record<string, unknown>): SourceOfSalesUploa
   };
 }
 
+/** A person's name; the id when it is a person's but nobody holds it now; "System" for a job's own label. */
+export function uploaderLabel(uploadedBy: string, name: string | null): string {
+  return name ?? (/^[a-z]{1,3}(-?\d+)?$/i.test(uploadedBy.trim()) ? uploadedBy : "System");
+}
+
 export async function listSourceOfSalesUploadBatches(): Promise<SourceOfSalesUploadBatch[]> {
   const supabase = getSupabaseAdmin();
   const rows: Record<string, unknown>[] = [];
@@ -2571,7 +2576,7 @@ export async function listSourceOfSalesUploadBatches(): Promise<SourceOfSalesUpl
   const names = await namesByHrId(rows.map((row) => String(row.uploaded_by ?? ""))).catch(() => null);
   return rows.map((row) => {
     const batch = mapSourceOfSalesBatch(row);
-    return { ...batch, uploadedByName: names?.get(batch.uploadedBy) ?? null };
+    return { ...batch, uploadedByName: names && uploaderLabel(batch.uploadedBy, names.get(batch.uploadedBy)) };
   });
 }
 
