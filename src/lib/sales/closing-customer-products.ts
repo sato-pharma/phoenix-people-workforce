@@ -9,8 +9,11 @@
 
 import { getSupabaseAdmin, rpcAll } from "@/lib/supabase/server";
 
-/** The most code pairs one call carries (the function was measured at 1,500 pairs × 6 months in 101 ms). */
-export const CLOSING_PAIRS_PER_CALL = 1500;
+/**
+ * The most code pairs one call carries. A call goes through all of the line's rows of those months however few pairs it
+ * is asked for, so six calls of 1,500 for one CNS manager took 2.6 to 3.3 s and one of 9,000 takes 0.85 (25 Dec 2026).
+ */
+export const CLOSING_PAIRS_PER_CALL = 15_000;
 
 export type ClosingCustomerPair = { distributorCode: string; clientCode: string; brickId: string | null };
 
