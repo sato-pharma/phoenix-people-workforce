@@ -58,6 +58,7 @@ import type { CapturedPin } from "@/components/phoenix-crm/capture-location";
 import { dayLabel } from "@/components/phoenix-crm/format";
 import { NO_PHARMACY_CODES, PharmacyCodeAndLocation, pharmacyCodesPayload, type PharmacyCodesTyped } from "@/components/phoenix-crm/pharmacy-code-location";
 import { customerMetaText, monthVisitsText, PENDING_COUNTS_NOTE, PENDING_PILL, pendingVisitsText } from "@/components/phoenix-crm/labels";
+import { SignPhotoOnVisit } from "@/components/phoenix-crm/sign-photo-ask";
 import { CrmSpeak, type VoiceNoteValue } from "@/components/phoenix-crm/speak";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
 import { silentFixPayload, useSilentFix } from "@/components/phoenix-crm/use-silent-fix";
@@ -1093,6 +1094,8 @@ export function VisitLogForm({
             {customer.lastNextStep.dueOn ? `, by ${dayLabel(customer.lastNextStep.dueOn)}` : ""}.
           </CrmNote>
         ) : null}
+        {/* The clinic waits on a new photo of its sign, and he is at its door (owner, 25 Dec 2026). */}
+        <SignPhotoOnVisit places={customer.places} />
         {/* Never a warning and never a gate: he logs this visit exactly as he would any other. The one
             thing worth saying is what validating buys him. */}
         {customer.pending ? (
