@@ -55,6 +55,7 @@ import { type CSSProperties, Fragment, useCallback, useEffect, useId, useMemo, u
 
 import { ApprovalNavBadge, GroupNavBadge } from "@/components/layout/nav-badge";
 import { useIsNavItemLocked } from "@/components/layout/module-lock-context";
+import { hasNewPage, NameWithNewDot, NewPageDot, useNewPages } from "@/components/layout/new-page-dot";
 import {
   getNavigationSections,
   navigationHomePathByMode,
@@ -393,6 +394,9 @@ function NavRow({
   // tests/sidebar-label-width.test.ts and this row must not start ellipsising).
   const locked = useIsNavItemLocked(item);
   const LeadingIcon = locked ? Lock : Icon;
+  // Live for less than 72 hours (new-page-dot.tsx). A locked page says only that it is locked.
+  const newPages = useNewPages();
+  const isNew = !locked && hasNewPage(newPages, [item]);
   // The icon box was the row's height floor: a 28px tile inside 12px of padding made every row
   // 52px, which is what made the admin rail scroll (811px of content in a 770px box). Inside a
   // domain the rows already sit under a title and a heading, so the tile bought nothing for that
@@ -408,7 +412,7 @@ function NavRow({
     >
       <Link
         aria-current={active ? "page" : undefined}
-        aria-label={rail ? (locked ? `${item.label} — locked` : item.label) : undefined}
+        aria-label={rail ? (locked ? `${item.label} — locked` : isNew ? `${item.label} — new` : item.label) : undefined}
         title={locked ? `${item.label} — locked temporarily by the system administrator` : item.fullLabel}
         className={cn(
           "relative flex w-full items-center text-phx-md font-semibold transition-colors duration-150",
@@ -482,10 +486,18 @@ function NavRow({
         >
           <LeadingIcon className={tiled ? "h-[15px] w-[15px]" : "h-4 w-4"} />
           {rail && <ApprovalNavBadge compact dark={dark} navBadge={item.navBadge} />}
+          {rail && isNew && <NewPageDot className="-bottom-0.5 -right-0.5" dark={dark} />}
         </span>
         )}
         {!rail && (
           <span className={cn("flex min-w-0 flex-1 items-center gap-1.5", onTogglePin && "pr-6")}>
+            {isNew ? (
+              <span className="min-w-0 flex-1">
+                <NameWithNewDot dark={dark}>
+                  <span className={cn("block truncate tracking-[-0.01em]", premium && "font-black tracking-[0.005em]")}>{item.label}</span>
+                </NameWithNewDot>
+              </span>
+            ) : (
             <span
               className={cn(
                 "min-w-0 flex-1 truncate tracking-[-0.01em]",
@@ -501,6 +513,7 @@ function NavRow({
             >
               {item.label}
             </span>
+            )}
             {/* Trailing, never leading: the whole point of dropping the icon was to put every
                 label on one left edge, so the lock is the one thing allowed back — on the right. */}
             {dropIcon && locked && (
@@ -684,6 +697,7 @@ function SortableSectionBlock({
   const collapsed = Boolean(section.label) && !query && collapsedSectionIds.has(section.id) && !hasActive;
   const sectionContentId = `${navInstanceId}-${section.id}-items`;
   const sectionNavBadges = useMemo(() => section.items.map((item) => item.navBadge), [section.items]);
+  const newPages = useNewPages();
 
   const orderedItems = useMemo(
     () => applyOrder(section.items, (item) => item.href, itemOrder),
@@ -797,7 +811,7 @@ function SortableSectionBlock({
                 isAdmin ? "text-white" : "text-phx-ink",
               )}
             >
-              {section.label}
+              {collapsed && hasNewPage(newPages, section.items) ? <NameWithNewDot dark={isAdmin}>{section.label}</NameWithNewDot> : section.label}
             </span>
             {/* A folded heading carries the total of its rows' numbers (owner, 27 Nov 2026: "if I collapse
                 a title and something needs approval, I must see it from outside"). Open, the rows show
@@ -909,6 +923,7 @@ function SidebarNav({
   // detail that has changed between releases. See normalizePathnameForMode.
   const pathname = normalizePathnameForMode(usePathname(), mode);
   const searchParams = useSearchParams();
+  const newPages = useNewPages();
   const navInstanceId = useId();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -1436,7 +1451,11 @@ function SidebarNav({
                         13px. Open state is carried by the tile fill and the chevron, so the title
                         colour is free to be constant across all seven. */}
                     <span className="min-w-0 flex-1 text-phx-md font-bold tracking-[-0.01em] text-phx-accent">
-                      {domain.name}
+                      {!open && hasNewPage(newPages, domain.groups.flatMap((group) => group.sections.flatMap((section) => section.items))) ? (
+                        <NameWithNewDot dark>{domain.name}</NameWithNewDot>
+                      ) : (
+                        domain.name
+                      )}
                     </span>
                     {/* A closed domain carries the total of every number inside it, so a pending item is
                         seen without opening it (owner, 27 Nov 2026). Open, its headings and rows say it. */}
