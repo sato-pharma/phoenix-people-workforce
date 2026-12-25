@@ -234,8 +234,10 @@ export async function loadCalendar(
     /**
      * The joining days, already read. For the salary-blind seat: `listOffers` selects the letter's
      * money with `*`, so her page reads Hiring Documents' narrow joiners and hands them in here.
+     * A promise is waited for at the very end, where the marks are drawn, so the calendar's own reads
+     * start with the page.
      */
-    joiners?: readonly TalentJoiner[];
+    joiners?: readonly TalentJoiner[] | Promise<readonly TalentJoiner[]>;
     month?: { month: number; year: number } | null;
     now: Date;
     week?: string | null;
@@ -254,8 +256,24 @@ export async function loadCalendar(
       : upcomingWeekStart(now);
   const { year, month } = options.month ?? currentCairoDateParts();
 
+  // The grid is arithmetic, so it exists whether or not the company calendar answers, and the month's
+  // interviews are read beside that calendar, never after it.
+  const weeks = buildMonthGrid(year, month);
+  const gridDates = weeks
+    .flatMap((row) => row.map((day) => day.date))
+    .filter((date): date is string => Boolean(date))
+    .sort();
+  const monthWeekStarts = [
+    ...new Set(
+      weeks
+        .map((row) => row.find((day) => day.date)?.date)
+        .filter((date): date is string => Boolean(date))
+        .map((date) => weekStartFor(date)),
+    ),
+  ];
+
   const caller = await interviewCalendarCaller(access).catch(() => null);
-  const [mine, todays, workspace, role, abilities, canRequest] = await Promise.all([
+  const [mine, todays, workspace, role, abilities, canRequest, monthRead] = await Promise.all([
     // Both FENCED for her seat (owner, 2026-10-20): an HR applicant's interview is never on her page.
     caller
       ? listMyUpcomingInterviews(caller, now)
@@ -276,29 +294,14 @@ export async function loadCalendar(
       canSearchCandidates: false,
     })),
     mayRequestInterviews(access).catch(() => false),
+    caller ? listMonthInterviews(caller, access, monthWeekStarts) : { failedWeeks: 0, interviews: [] },
   ]);
-
-  // The grid is arithmetic, so it exists whether or not the company calendar answered.
-  const weeks = workspace?.weeks ?? buildMonthGrid(year, month);
-  const gridDates = weeks
-    .flatMap((row) => row.map((day) => day.date))
-    .filter((date): date is string => Boolean(date))
-    .sort();
-  const monthWeekStarts = [
-    ...new Set(
-      weeks
-        .map((row) => row.find((day) => day.date)?.date)
-        .filter((date): date is string => Boolean(date))
-        .map((date) => weekStartFor(date)),
-    ),
-  ];
-  const { failedWeeks: failedMonthWeeks, interviews: monthInterviews } = caller
-    ? await listMonthInterviews(caller, access, monthWeekStarts)
-    : { failedWeeks: 0, interviews: [] };
+  const { failedWeeks: failedMonthWeeks, interviews: monthInterviews } = monthRead;
+  const joiners = await options.joiners;
   const gridFrom = gridDates[0] ?? `${year}-${String(month).padStart(2, "0")}-01`;
   const gridTo = gridDates[gridDates.length - 1] ?? gridDates[0] ?? "";
-  const monthJoiners = options.joiners
-    ? options.joiners.filter((joiner) => joiner.dateKey >= gridFrom && joiner.dateKey <= gridTo)
+  const monthJoiners = joiners
+    ? joiners.filter((joiner) => joiner.dateKey >= gridFrom && joiner.dateKey <= gridTo)
     : joinersBetween(offers ?? [], gridFrom, gridTo, options.hireDates);
   const calendar: TalentCalendar = {
     interviewCalendar: role
