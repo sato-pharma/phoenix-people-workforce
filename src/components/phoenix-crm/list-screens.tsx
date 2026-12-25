@@ -887,7 +887,8 @@ export function ValidateScreen({
   /** Next and the rail: a customer with one clinic day only is asked about the others before the last step. */
   function openStep(next: number) {
     if (next === 6 && otherDays.askFirst()) {
-      if (step !== 5) goStep(5);
+      // Not goStep: that brings the step's top into view, and the question brings itself (the rail, from step 4).
+      setStep(5);
       return;
     }
     goStep(next);

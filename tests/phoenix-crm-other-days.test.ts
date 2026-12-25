@@ -174,7 +174,7 @@ export function runPhoenixCrmOtherDaysTests() {
   press(question(), "Wed");
   assert.deepEqual(timings, [EVENING, at(WED, 1020, 1200)], "a tap puts the day on the place itself, so pressing Save next loses nothing");
   assert.equal(went, 1, "and never saves by itself");
-  assert.ok(textOf(question()).includes("Receives Sat 5:00 PM – 8:00 PM · Wed 5:00 PM – 8:00 PM"), "the box says what the place now holds");
+  assert.ok(textOf(question()).includes("ReceivesSat 5:00 PM – 8:00 PMWed 5:00 PM – 8:00 PM"), "the box says what the place now holds");
   assert.deepEqual(
     buttonsIn(question()).filter((button) => button.props["aria-pressed"] === true).map(textOf),
     ["Wed"],
@@ -196,6 +196,8 @@ export function runPhoenixCrmOtherDaysTests() {
   };
   const validate = between(screens, "export function ValidateScreen(", "export function SavedScreen(");
   assert.ok(validate.includes("if (next === 6 && otherDays.askFirst()) {"), "Validate asks before its last step");
+  const openStep = between(validate, "function openStep(", "function chooseDoor(");
+  assert.ok(openStep.includes("setStep(5);") && !openStep.includes("goStep(5)"), "from another step it lands on the question, never on the top of the hours step");
   assert.ok(validate.includes("onClick={() => openStep(step + 1)}"), "Next goes through the question");
   assert.ok(validate.includes("onJump={openStep}"), "and the rail cannot step around it");
   assert.ok(validate.includes("{step === 5 && otherDays.day !== null ? ("), "it stands on the hours step");

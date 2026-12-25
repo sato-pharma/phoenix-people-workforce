@@ -121,7 +121,15 @@ export function OtherDaysQuestion({
               No, only {dayName}
             </CrmButton>
           ) : (
-            <p className="font-bold">Receives {weekTimingsText([...timings], false)}</p>
+            <div className="font-bold">
+              <p>Receives</p>
+              {/* A line a day: on a phone the days run on, and a time broken across two lines is misread. */}
+              {weekTimingsText([...timings], false)
+                .split(" · ")
+                .map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+            </div>
           )}
         </div>
       </CrmNote>
