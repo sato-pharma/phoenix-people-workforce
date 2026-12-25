@@ -756,6 +756,7 @@ ${darkVars.filter((line) => NEUTRALS.some((n) => line.startsWith(`  --color-${n}
 
 ${SCOPE} .phx-light-island {
   color-scheme: light;
+  color: #0f172a;
 ${lightPhxTokens(root).join("\n")}
 }
 }

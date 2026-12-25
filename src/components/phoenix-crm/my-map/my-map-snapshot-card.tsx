@@ -85,6 +85,21 @@ function OpenLink() {
   );
 }
 
+/**
+ * The credit the free map tiles are given on, in words under the legend (owner, 25 Dec 2026: "صلح النقطه اللي في
+ * النهايه" — the round "i" button that carried it sat on the picture's corner).
+ */
+function MapCredit() {
+  return (
+    <p className="mt-2 text-phx-xs text-slate-500">
+      Map:{" "}
+      <a className="hover:underline" href="https://openfreemap.org" rel="noreferrer" target="_blank">OpenFreeMap</a>{" "}
+      <a className="hover:underline" href="https://www.openmaptiles.org/" rel="noreferrer" target="_blank">© OpenMapTiles</a>, data from{" "}
+      <a className="hover:underline" href="https://www.openstreetmap.org/copyright" rel="noreferrer" target="_blank">OpenStreetMap</a>
+    </p>
+  );
+}
+
 /** PM first, so the fewer AM and pharmacy pins are drawn on top of it and never buried. */
 const DRAW_ORDER: Record<MyMapSnapshot["points"][number]["layer"], number> = { PM: 0, AM: 1, Pharmacy: 2 };
 /** About how wide one letter of a 9px bold label is, and how tall the label is, to keep two from overlapping. */
@@ -117,7 +132,7 @@ function Picture({ snapshot }: { snapshot: MyMapSnapshot }) {
   const place = snapshotFrame(snapshot.points, WIDTH, HEIGHT, 14);
   const points = [...snapshot.points].sort((left, right) => DRAW_ORDER[left.layer] - DRAW_ORDER[right.layer]);
   return (
-    <svg aria-label="Where the validated customers are" className="block h-auto w-full border border-slate-200" role="img" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
+    <svg aria-label="Where the validated customers are" className="phx-light-island block h-auto w-full border border-slate-200" role="img" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
       <rect fill="#f8fafc" height={HEIGHT} width={WIDTH} x={0} y={0} />
       {points.map((point, index) => {
         const spot = place(point);
@@ -195,6 +210,7 @@ export function MyMapSnapshotView({
                 </li>
               ))}
             </ul>
+            <MapCredit />
           </div>
           <div className="grid min-w-0 content-start gap-px bg-slate-200">
             <div className="grid grid-cols-3 gap-px bg-slate-200">

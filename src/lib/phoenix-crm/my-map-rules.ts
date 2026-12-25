@@ -40,8 +40,11 @@ export const MY_MAP_LAYERS: readonly MyMapLayer[] = ["AM", "PM", "Pharmacy"];
 
 export const MY_MAP_LAYER_LABEL: Record<MyMapLayer, string> = { AM: "AM", PM: "PM", Pharmacy: "Pharmacies" };
 
-/** Flat colours, one per list: amber, indigo, teal. */
-export const MY_MAP_LAYER_COLOUR: Record<MyMapLayer, string> = { AM: "#d97706", PM: "#3730a3", Pharmacy: "#0f766e" };
+/**
+ * Flat colours, one per list: AM orange, PM blue, Pharmacies green (owner, 25 Dec 2026), the same on the pins, in the
+ * legend, in light and in dark (`MAP_LIGHT_CLASS` in `@/lib/maps/open-map` keeps the dark theme off the pins).
+ */
+export const MY_MAP_LAYER_COLOUR: Record<MyMapLayer, string> = { AM: "#d97706", PM: "#2563eb", Pharmacy: "#16a34a" };
 
 /** "Colour by this month's visits": grey not visited, amber behind its grade, green on it. */
 export const MY_MAP_TIER_COLOUR: Record<CoverageTier, string> = { 0: "#94a3b8", 1: "#d97706", 2: "#15803d" };
