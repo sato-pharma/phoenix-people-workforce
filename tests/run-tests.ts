@@ -13295,8 +13295,8 @@ await runTest(
 await runTest(
   "the KPIs board reads only its scope's reps and every figure is the company-wide one (a rep named only on plan rows, a first plan row with no hr id, a native rep, a reused CRM slot; small scopes only, anything doubtful reads company-wide)",
   runKpiBoardAgentsTests,
-  runKpiLineInOneReadTests,
 );
+await runTest("a KPIs board of a whole line reads its people in one request a read, never the company day by day", runKpiLineInOneReadTests);
 await runTest(
   "the Phoenix KPI loader reads only its scope's reps and keeps every row, agent sibling and check-in the company-wide read credited to them (a vendor row placed by the contact list, a native rep, a legacy alias; anything doubtful reads company-wide)",
   runPhoenixKpiNarrowingTests,
