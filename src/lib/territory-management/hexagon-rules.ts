@@ -87,7 +87,7 @@ export const HEXAGON_COLOUR: Record<HexagonColourBy, string> = {
   ...MY_MAP_LAYER_COLOUR,
   Population: "#9f1239",
   OpenPharmacies: "#4d7c0f",
-  NewBuildings: "#0369a1",
+  NewBuildings: "#6b21a8",
 };
 
 /** Where each open-data fact comes from, printed under the legend when the map is coloured by it. */

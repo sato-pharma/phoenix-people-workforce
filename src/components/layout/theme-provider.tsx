@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import {
+  PORTAL_CLASS,
   THEME_STORAGE_KEY,
   colorSchemeFor,
   isDarkApplied,
@@ -63,6 +64,7 @@ function darkNow(): boolean {
 function applyTheme() {
   const dark = darkNow();
   document.documentElement.classList.toggle("dark", dark);
+  document.documentElement.classList.toggle(PORTAL_CLASS, portalShells > 0);
   document.documentElement.style.colorScheme = colorSchemeFor(dark);
   notify();
 }
