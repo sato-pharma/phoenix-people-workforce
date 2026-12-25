@@ -853,6 +853,47 @@ other hospital was waiting behind an approved building; the two that looked it h
 Migration `20261223214024`. Rehearsed on staging in a rolled-back block: approve, approve again, reject, take back, and
 four of the cases left alone.
 
+## A hospital needs only its sign — owner, 25 Dec 2026
+
+He asked why 32 captured customers were not accepted. Half of them had failed on the building's timetable, and for an AM
+customer that check could never pass: a timetable lists the people who receive in a building, so the hospital's own name
+is not on it. 49 AM customers had been sent back for that, and 10 were waiting that morning. He said: *"Do both"* — accept
+the ones the photos already prove, and stop asking hospitals for a timetable.
+
+**What happens now.** When the rep chooses a building for an AM customer, the server asks one question: does the sign over
+the door, as it was read when the building was added, name this customer? If it does:
+
+- the timetable step says **No timetable needed** and the rep goes on to the hours;
+- the customer gets a place of its **own**, copied by the database from the building's row: the door photo, both readings,
+  the brick. It is the shape the building's approval has written since 23 Dec, so rejecting the building retires it and
+  taking it back returns it, timetable or not;
+- a building still being checked keeps the customer waiting. Its card says so and offers no Validate button, so it never
+  reads as sent back. The building's approval validates it, dated with the approval;
+- one customer is in one building once: no place of its own beside a seat it already had there, and no seat beside it;
+- a new timetable photographed later in that building never sends back a hospital in use that was seated there before this
+  day. It validates none either: one still waiting on a seat is judged by the board as before.
+
+**Asked for the timetable as before:** everybody the sign does not name, every PM customer, a building whose sign nobody
+could read, and a second customer on a door photo that is already somebody's place (one photo, one place). The name the
+rep typed for the building is never the evidence: it agrees with anything.
+
+**The name must be this very place.** No Google listing stands beside the sign here and nobody looks before the customer is
+validated, so the judge is the customer's own door's, and the sign must also carry every word that says which place it is.
+A general hospital is not its town's international, specialised, university or chest hospital; general and central are one
+level, because a district's hospital is called both; a pharmacy or a laboratory of the same name is a shop. The looser judge
+a building's typed name is held to was tried first and dropped: it read "المركز الطبي بكفر صقر" on the sign of "مستشفى كفر
+الزيات المركزي".
+
+**Measured on production that day, read only.** Of 141 seatings of AM customers in buildings, the sign names 69. Another
+trade's sign counts: a company's clinic (المطاحن, a factory) stands under the company's sign, and the reader files that sign
+as another trade's. A true one the rule misses (words in another order, a letter misread) is asked for the timetable and
+decided by the Super Admin, as before.
+
+**The database** — `20261225122810_phoenix_crm_account_in_its_own_building.sql` replaces four functions, and everything
+outside the marked blocks is the body production ran that morning. Rehearsed on staging in a rolled-back block: a building
+in use, one still being checked, approve, approve again, reject, take back with and without a timetable, a second customer
+on the same photo, a PM customer, another territory's building, and an ordinary seat, which did not change.
+
 ## Every photo of a building's timetable is looked at — owner, 24 Dec 2026
 
 Asked whether the system should check a customer against all of a building's photos, he said: *"Check all photos."*

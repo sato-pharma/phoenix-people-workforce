@@ -147,7 +147,17 @@ export type ListCustomerFacts = {
   locationCheck?: "checking" | "not_confirmed" | null;
   /** AM, PM or Pharmacy, as stored. Only a pharmacy changes anything here (`awaitsValidation`). */
   listType?: unknown;
+  /** His places: one whose own building is not confirmed yet is captured already (`waitsForOwnBuilding`). */
+  places?: ReadonlyArray<{ ownBuildingHeld?: boolean }>;
 };
+
+/**
+ * The building this customer IS (a hospital) was photographed and is not confirmed yet (owner, 25 Dec 2026). There is
+ * nothing for the rep to capture, so no screen offers Validate: a second Validate reads as the first one refused.
+ */
+export function waitsForOwnBuilding(customer: Pick<ListCustomerFacts, "status" | "places">): boolean {
+  return customer.status === "pending" && (customer.places ?? []).some((place) => place.ownBuildingHeld === true);
+}
 
 /**
  * Whether the customer is waiting to be validated at the door.
@@ -218,7 +228,7 @@ export function setsAdmissionGrades(request: {
 export type ListRowAction = "validate" | "open";
 
 export function listRowAction(customer: ListCustomerFacts): ListRowAction | null {
-  if (awaitsValidation(customer)) return customer.locationCheck === "checking" ? "open" : "validate";
+  if (awaitsValidation(customer)) return customer.locationCheck === "checking" || waitsForOwnBuilding(customer) ? "open" : "validate";
   if (onTheList(customer) || customer.status === "outside" || customer.status === "dropped") return "open";
   return null;
 }
