@@ -340,7 +340,7 @@ export async function buildDmAssessmentPage(input: {
 
   // Each rep's OWN visits — rows carrying his hr id, from the window's first day (or his hire month) to
   // today; the rate through yesterday. The board's own reads, narrowed to this team: a team the narrowing
-  // cannot hold (more than eight people) is said to be unread rather than read company-wide for a year.
+  // cannot hold (kpi-board-agents.ts) is said to be unread rather than read company-wide for a year.
   const ownVisitsByRep = new Map<string, RepOwnVisits | null>();
   let ownVisitsRead = true;
   let ownVisitsHolidaysComplete = true;

@@ -3271,6 +3271,7 @@ import { runPhoenixCrmReadinessReuseTests } from "./phoenix-crm-readiness-reuse.
 import { runPageChangeFewerWavesTests } from "./page-change-fewer-waves.test.ts";
 import { runPhoenixCrmForecastWhatsAppTests } from "./phoenix-crm-forecast-whatsapp.test.ts";
 import { runKpiBoardAgentsTests } from "./kpi-board-agents.test.ts";
+import { runKpiLineInOneReadTests } from "./kpi-line-in-one-read.test.ts";
 import { runPhoenixKpiNarrowingTests } from "./phoenix-kpi-narrowing.test.ts";
 import { runPayrollCopilotSettlementSlotSafetyTests } from "./payroll-copilot-settlement-slot-safety.test.ts";
 import { runPrivateCalendarDoubleVisitDaysTests } from "./private-calendar-double-visit-days.test.ts";
@@ -13294,6 +13295,7 @@ await runTest(
 await runTest(
   "the KPIs board reads only its scope's reps and every figure is the company-wide one (a rep named only on plan rows, a first plan row with no hr id, a native rep, a reused CRM slot; small scopes only, anything doubtful reads company-wide)",
   runKpiBoardAgentsTests,
+  runKpiLineInOneReadTests,
 );
 await runTest(
   "the Phoenix KPI loader reads only its scope's reps and keeps every row, agent sibling and check-in the company-wide read credited to them (a vendor row placed by the contact list, a native rep, a legacy alias; anything doubtful reads company-wide)",

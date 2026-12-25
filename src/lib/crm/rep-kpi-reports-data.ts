@@ -55,7 +55,7 @@ export type ContactRecord = {
   list_type: string | null;
 };
 
-type VisitRecord = {
+export type RepKpiReportVisit = {
   agent_hr_id: string | null;
   contact_crm_id: number | null;
   visit_date: string | null;
@@ -251,6 +251,29 @@ export type RepKpiReportsResult = {
 };
 
 /**
+ * The reports' own visits. `agents` reads only those reps' (crm/kpi-board-agents.ts says why the rows are then the
+ * same rows for them); omitted, the company's. Apart from the arithmetic so the KPIs board can ask it early: the
+ * reports need the call rate's working days, their rows do not.
+ */
+export async function readRepKpiReportVisits(input: {
+  dateFrom: string;
+  dateTo: string;
+  agents?: { crmIds: readonly number[]; hrIds: readonly string[] };
+  reuseRecentWindow?: boolean;
+}): Promise<RepKpiReportVisit[]> {
+  return queryVisits<RepKpiReportVisit>({
+    dateFrom: input.dateFrom,
+    dateTo: input.dateTo,
+    columns: VISIT_COLUMNS,
+    collapseDoubleVisits: true,
+    reuseRecentWindow: input.reuseRecentWindow === true,
+    // Counts visits: only the rows that count (counts_in_kpi — never a campaign, archived or uncounted copied old visit).
+    kpiOnly: true,
+    ...(input.agents ? { agentCrmOrHrIds: { crmIds: input.agents.crmIds, hrIds: input.agents.hrIds }, inOneStatement: true } : {}),
+  });
+}
+
+/**
  * Both KPI reports for every rep the viewer may see.
  *
  * A rep appears if he has a contact list OR logged a visit in the window: a rep with a list and no
@@ -281,20 +304,15 @@ export async function loadRepKpiReports(input: {
    * a notification.
    */
   reuseRecentWindow?: boolean;
+  /** The visits, when the caller has already asked for them (`readRepKpiReportVisits`, the same days). */
+  visits?: readonly RepKpiReportVisit[];
 }): Promise<RepKpiReportsResult> {
   if (input.scope.kind === "none") return { reports: [], unidentifiedReps: 0 };
 
   const [contactRows, visitRows] = await Promise.all([
     loadPanelRows({ reuseRecentWindow: input.reuseRecentWindow === true }),
-    queryVisits<VisitRecord>({
-      dateFrom: input.dateFrom,
-      dateTo: input.dateTo,
-      columns: VISIT_COLUMNS,
-      collapseDoubleVisits: true,
-      reuseRecentWindow: input.reuseRecentWindow === true,
-      // Counts visits: only the rows that count (counts_in_kpi — never a campaign, archived or uncounted copied old visit).
-      kpiOnly: true,
-    }),
+    input.visits ??
+      readRepKpiReportVisits({ dateFrom: input.dateFrom, dateTo: input.dateTo, reuseRecentWindow: input.reuseRecentWindow === true }),
   ]);
 
   const standards = input.standards ?? resolveRepKpiStandards(null);

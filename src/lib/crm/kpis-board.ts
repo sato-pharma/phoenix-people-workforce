@@ -104,7 +104,7 @@ import {
   type RepDoctorListDoctorRow,
   type RepDoctorListRepRow,
 } from "@/lib/crm/rep-doctor-lists";
-import { loadRepKpiReports } from "@/lib/crm/rep-kpi-reports-data";
+import { loadPanelRows, loadRepKpiReports, readRepKpiReportVisits } from "@/lib/crm/rep-kpi-reports-data";
 import { resolveRepKpiStandards, type RepKpiReports } from "@/lib/crm/rep-kpi-reports";
 import { CALL_RATE_THROUGH_YESTERDAY, repsPlansRange, repsPlansWeeks, type RepsPlansRange } from "@/lib/crm/reps-plans";
 import {
@@ -1499,6 +1499,15 @@ export async function getKpisBoard(input: {
   );
   // Awaited below; a failure here must not surface as unhandled while the first half is still running.
   phoenixBeside.catch(() => undefined);
+  // THE REPORTS' VISITS TOO (25 Dec 2026, "Fix KPIs"), for a board of named people: they were asked last, once
+  // everything else had been counted, though only the counting needs the call rate's working days. The open lists every
+  // half reads are one shared copy, so asking for them now makes nobody wait for them later.
+  if (scope.kind === "agents") loadPanelRows({ reuseRecentWindow: true }).catch(() => undefined);
+  const reportVisitsBeside =
+    input.includeReports === false
+      ? null
+      : agentsRead.then((agents) => (agents ? readRepKpiReportVisits({ dateFrom: range.dateFrom, dateTo: range.dateTo, agents }) : null));
+  reportVisitsBeside?.catch(() => undefined);
   const [callRate, docList, employees, windowHolidays, cutover, startedWindows] = await Promise.all([
     // Through YESTERDAY (ruling C1): its working days are the denominator every rate on this board
     // divides by, the rep KPI reports below included.
@@ -1711,6 +1720,7 @@ export async function getKpisBoard(input: {
           callRateTo: callRange.dateTo,
           workingDays: callRate.workingDays,
           reuseRecentWindow: true,
+          visits: (await reportVisitsBeside) ?? undefined,
           holidays: windowHolidays.dates,
           // Rule 2: the 8-12 PM band is gone under the Phoenix rules — PM passes at 10 or more.
           standards: phoenix ? withoutPmBand() : undefined,
