@@ -1,7 +1,7 @@
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { resolveAttendanceExceptionNotesPatch } from "@/lib/attendance/exception-notes";
 import { normalizeAttendanceHrId } from "@/lib/attendance/metrics";
-import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
+import { namesByHrId, type EmployeeNameIndex, type EmployeeNameLookupClient } from "@/lib/employees/names-by-hr-id";
 
 export type AttendanceExceptionStatus = "approved" | "pending" | "rejected";
 
@@ -14,12 +14,15 @@ export type AttendanceException = {
   notes: string | null;
   reason: string;
   requestedBy: string;
+  /** Who raised it, by name; null when nobody of that id is on file. A screen shows this, never the id. */
+  requestedByName: string | null;
   reviewedAt: string | null;
   reviewedBy: string | null;
+  reviewedByName: string | null;
   status: AttendanceExceptionStatus;
 };
 
-type ExceptionDbRow = {
+export type ExceptionDbRow = {
   created_at: string;
   employee_hr_id: string;
   exception_date: string;
@@ -30,12 +33,6 @@ type ExceptionDbRow = {
   reviewed_at: string | null;
   reviewed_by: string | null;
   status: string;
-};
-
-type EmployeeNameRow = {
-  full_name: string | null;
-  hr_id: string;
-  nickname: string | null;
 };
 
 // PostgREST folds every .in() value into the request URL; an unbatched array of a few hundred ids
@@ -64,21 +61,32 @@ function chunk<T>(items: T[], size = 100): T[][] {
 const EXCEPTION_PAGE_SIZE = 1000;
 export const MAX_ATTENDANCE_EXCEPTION_ROWS = 100_000;
 
-function toException(row: ExceptionDbRow, nameMap: Map<string, string>): AttendanceException {
+function toException(row: ExceptionDbRow, names: EmployeeNameIndex | null): AttendanceException {
   const hrId = normalizeAttendanceHrId(row.employee_hr_id) ?? row.employee_hr_id;
   return {
     createdAt: row.created_at,
     employeeHrId: hrId,
-    employeeName: nameMap.get(hrId) ?? null,
+    employeeName: names?.get(hrId) ?? null,
     exceptionDate: row.exception_date,
     id: row.id,
     notes: row.notes,
     reason: row.reason,
     requestedBy: row.requested_by,
+    requestedByName: names?.get(row.requested_by) ?? null,
     reviewedAt: row.reviewed_at,
     reviewedBy: row.reviewed_by,
+    reviewedByName: names?.get(row.reviewed_by) ?? null,
     status: (row.status as AttendanceExceptionStatus),
   };
+}
+
+/**
+ * The rows with the three people on each by name: whose day it is, who raised it and who decided it. A lookup that
+ * fails costs the names alone: a saved decision is never reported as failed because a name could not be read.
+ */
+export async function exceptionsWithNames(rows: readonly ExceptionDbRow[], client?: EmployeeNameLookupClient): Promise<AttendanceException[]> {
+  const names = await namesByHrId(rows.flatMap((row) => [row.employee_hr_id, row.requested_by, row.reviewed_by]), client).catch(() => null);
+  return rows.map((row) => toException(row, names));
 }
 
 export type GetAttendanceExceptionsFilters = {
@@ -161,21 +169,7 @@ export async function getAttendanceExceptions(
     return next;
   });
 
-  const hrIds = [...new Set(rows.map((r) => normalizeAttendanceHrId(r.employee_hr_id) ?? r.employee_hr_id))];
-  const nameMap = new Map<string, string>();
-
-  for (const batch of chunk(hrIds)) {
-    const { data: empData } = await supabase
-      .from("employees")
-      .select("hr_id,full_name,nickname")
-      .in("hr_id", batch);
-    for (const emp of (empData ?? []) as EmployeeNameRow[]) {
-      const normalized = normalizeAttendanceHrId(emp.hr_id) ?? emp.hr_id;
-      if (emp.full_name) nameMap.set(normalized, resolveEmployeeDisplayName(emp.full_name.trim(), emp.nickname, emp.hr_id));
-    }
-  }
-
-  return rows.map((row) => toException(row, nameMap));
+  return exceptionsWithNames(rows);
 }
 
 export async function getAttendanceExceptionMap(
@@ -202,7 +196,7 @@ export async function getAttendanceExceptionMap(
     for (const row of (data ?? []) as ExceptionDbRow[]) {
       const hrId = normalizeAttendanceHrId(row.employee_hr_id) ?? row.employee_hr_id;
       const key = `${hrId}|${row.exception_date}`;
-      map.set(key, toException(row, new Map()));
+      map.set(key, toException(row, null));
     }
   }
   return map;
@@ -241,7 +235,8 @@ export async function saveAttendanceException(
     .single();
 
   if (error) throw error;
-  return toException(data as ExceptionDbRow, new Map());
+  const [exception] = await exceptionsWithNames([data as ExceptionDbRow]);
+  return exception;
 }
 
 export type ReviewAttendanceExceptionInput = {
@@ -275,7 +270,8 @@ export async function reviewAttendanceException(
     .single();
 
   if (error) throw error;
-  return toException(data as ExceptionDbRow, new Map());
+  const [exception] = await exceptionsWithNames([data as ExceptionDbRow]);
+  return exception;
 }
 
 // Soft-delete: flips the exception to "rejected" (which un-suppresses any
