@@ -77,6 +77,7 @@ import {
   type DoctorCoverageNorms,
 } from "@/lib/crm/doctor-coverage-config";
 import { dayScanSlices, expandHrIdFilterValues, getEffectiveExcludedAgentCrmIds, queryVisits, readCompanyWindow } from "@/lib/crm/reads";
+import { readPeoplePlanRows } from "@/lib/crm/people-rows";
 import { planEntryKeyOf, planEntryKeysetAfter } from "@/lib/crm/plan-entry-keyset";
 import { CAMPAIGN_TYPE } from "@/lib/crm/visit-types";
 import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
@@ -481,8 +482,26 @@ export async function scanPlanEntries(
      * agents always reads live.
      */
     reuseRecentWindow?: boolean;
+    /**
+     * Opt-in, for a scan that names agents: the people travel as a parameter and every row comes back in one
+     * request, in entry order (people-rows.ts), so a whole line can be named. The same rows as the passes below;
+     * a database without the function runs those.
+     */
+    inOneStatement?: boolean;
   },
 ): Promise<PlanRow[]> {
+  if (options?.inOneStatement && (options.agentCrmIds || options.agentHrIds)) {
+    const people = {
+      crmIds: [...new Set(options.agentCrmIds ?? [])],
+      hrIds: expandHrIdFilterValues((options.agentHrIds ?? []).map((id) => String(id ?? "").trim()).filter((id) => id.length > 0)),
+    };
+    if (people.crmIds.length === 0 && people.hrIds.length === 0) return [];
+    const key = `${from}|${to}|people|${people.crmIds.join(",")}|${people.hrIds.join(",")}`;
+    const read = options.memo?.get(key) ?? readPeoplePlanRows<ScannedPlanRow>({ from, people, projection: PLAN_SCAN_COLUMNS, to });
+    options.memo?.set(key, read);
+    const rows = await read;
+    if (rows) return rows;
+  }
   const supabase = getSupabaseAdmin();
   type AgentChunk = { column: "agent_crm_id" | "agent_hr_id"; values: readonly (number | string)[] } | null;
   const agentChunks: AgentChunk[] = [];
@@ -765,7 +784,7 @@ export async function getRepDoctorLists(input: {
       ? // Two passes (CRM ids, then hr ids) are folded one after the other; the company-wide read comes
         // back in entry-id order, and the builder takes a rep's identity from his FIRST plan row, so
         // the union is put back into that order.
-        scanPlanEntries(from, to, { agentCrmIds: agents.crmIds, agentHrIds: agents.hrIds, memo: input.planChunks }).then(inPlanEntryOrder)
+        scanPlanEntries(from, to, { agentCrmIds: agents.crmIds, agentHrIds: agents.hrIds, memo: input.planChunks, inOneStatement: true }).then(inPlanEntryOrder)
       : scanPlanEntries(from, to, { reuseRecentWindow: input.reuseRecentWindow === true }),
     queryVisits<VisitRow>({
       collapseDoubleVisits: true,
@@ -779,7 +798,7 @@ export async function getRepDoctorLists(input: {
       visitTypes: [0, CAMPAIGN_TYPE],
       reuseRecentWindow: input.reuseRecentWindow === true,
       // One read, in the visits door's id order — the same order the company-wide read is in.
-      ...(agents ? { agentCrmOrHrIds: { crmIds: agents.crmIds, hrIds: agents.hrIds } } : {}),
+      ...(agents ? { agentCrmOrHrIds: { crmIds: agents.crmIds, hrIds: agents.hrIds }, inOneStatement: true } : {}),
     }),
     getEffectiveExcludedAgentCrmIds(),
     getEmployeeDirectoryRows({ includeInactive: true }),

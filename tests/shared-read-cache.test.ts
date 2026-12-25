@@ -247,8 +247,13 @@ export async function runSharedReadCacheTests() {
     const board = code("src/lib/crm/kpis-board.ts");
     assert.equal(
       (board.match(/reuseRecentWindow: true/g) ?? []).length,
-      4,
-      "RED the KPIs board opts in on exactly its four company reads: call rate, doctor lists, rep KPI reports, the Phoenix half",
+      5,
+      "RED the KPIs board opts in on exactly its four company reads (call rate, doctor lists, rep KPI reports, the Phoenix half) and the open lists it asks early",
+    );
+    assert.match(
+      board,
+      /if \(scope\.kind === "agents"\) loadPanelRows\(\{ reuseRecentWindow: true \}\)/,
+      "RED the fifth is the open-list copy the reports and the Phoenix half already share, asked sooner — never a new reader of old rows",
     );
     assert.match(board, /loadCallRateReport\(\{[^}]*reuseRecentWindow: true/, "RED the call rate shares the copy");
     assert.match(board, /getRepDoctorLists\(\{[\s\S]{0,700}?reuseRecentWindow: true/, "RED the doctor lists share the copy");

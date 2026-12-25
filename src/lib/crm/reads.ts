@@ -13,6 +13,7 @@ import { fetchAllRows, fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, rpcAll, toQueryError } from "@/lib/supabase/server";
 import { getEmployeeDirectoryRows, isActiveLifecycleStatus } from "@/lib/employees/employee-directory";
 import { indexCheckinsByAgentContactDay, pickCheckinForVisit } from "@/lib/crm/checkin-match";
+import { readPeopleCheckinRows, readPeopleCrmIds, readPeopleVisitRows, type PeopleIds } from "@/lib/crm/people-rows";
 // The doors read the UNIFIED VIEWS: iReports360 rows, and — for a team that works in Phoenix CRM, from
 // its start — that team's own Phoenix visits instead of its reps' vendor rows (phoenix-team-starts.ts).
 // CRM_VISITS_TABLE stays for the two IDENTITY reads only — who a CRM id belonged to is a fact about the
@@ -1061,6 +1062,58 @@ async function resolvePhoenixAgentHrIds(
   return rows ? phoenixAgentHrIdsOfCrmIds(rows, crmIds) : undefined;
 }
 
+/** The people of an `agentCrmOrHrIds` read as the one-statement functions take them. */
+function peopleIdsOf(ids: { crmIds?: readonly number[]; hrIds?: readonly string[] }): PeopleIds {
+  return {
+    crmIds: Array.from(new Set((ids.crmIds ?? []).map((id) => Number(id)).filter((id) => Number.isFinite(id)))),
+    hrIds: usableHrIdFilterValues(ids.hrIds ?? []),
+  };
+}
+
+/** What a one-statement visit read may carry beside its people and its days. Any other filter walks the pages. */
+const ONE_STATEMENT_VISIT_FILTERS: ReadonlySet<string> = new Set([
+  "agentCrmOrHrIds",
+  "dateFrom",
+  "dateTo",
+  "visitTypes",
+  "kpiOnly",
+  "keepAwaitingValidation",
+  "columns",
+  "pageSize",
+  "collapseDoubleVisits",
+  "reuseRecentWindow",
+  "inOneStatement",
+]);
+
+/** The check-in twin of {@link ONE_STATEMENT_VISIT_FILTERS}. */
+const ONE_STATEMENT_CHECKIN_FILTERS: ReadonlySet<string> = new Set([
+  "agentCrmOrHrIds",
+  "dateFrom",
+  "dateTo",
+  "columns",
+  "pageSize",
+  "reuseRecentWindow",
+  "inOneStatement",
+]);
+
+/** True when a read asked for one statement and every option it carries is one the function applies. A filter the
+ * function does not know must never be dropped in silence. Pure, exported for its unit test. */
+export function fitsOneStatement(options: Record<string, unknown>, door: "visits" | "checkins"): boolean {
+  if (options.inOneStatement !== true || !options.agentCrmOrHrIds || !options.dateFrom || !options.dateTo) return false;
+  const known = door === "visits" ? ONE_STATEMENT_VISIT_FILTERS : ONE_STATEMENT_CHECKIN_FILTERS;
+  return Object.entries(options).every(([name, value]) => value === undefined || value === false || known.has(name));
+}
+
+/**
+ * Every CRM id these people's own visits and plans carry between two days, ascending, in one request. `null` when the
+ * database has not got the function yet. Departed agents are left out of the visits, as in every read here.
+ */
+export async function queryPeopleCrmIds(hrIds: readonly string[], window: { from: string; to: string }): Promise<number[] | null> {
+  const values = usableHrIdFilterValues(hrIds);
+  if (values.length === 0) return [];
+  return readPeopleCrmIds({ from: window.from, to: window.to, hrIds: values, excludedCrmIds: await getEffectiveExcludedAgentCrmIds() });
+}
+
 /** Ensure the `id` column is present in a projection (needed for keyset pagination). */
 export function withIdColumn(columns: string): string {
   if (columns.trim() === "*") return columns;
@@ -1354,6 +1407,10 @@ export async function queryVisits<T = CrmVisitRow>(
      * old (see "A dashboard may reuse a company window" above). Never for a read that decides money, a
      * deduction, an approval or a notification. A read that names people is unaffected. */
     reuseRecentWindow?: boolean;
+    /** Opt-in, for an `agentCrmOrHrIds` read of a window: the people travel as a parameter and every row comes back
+     * in one request (people-rows.ts), so a whole line can be named. The same rows in the same order; a filter or a
+     * column the function does not carry, or a database without it, walks the pages. */
+    inOneStatement?: boolean;
   },
 ): Promise<T[]> {
   if (options.agentCrmIds && options.agentCrmIds.length === 0) return [];
@@ -1363,6 +1420,23 @@ export async function queryVisits<T = CrmVisitRow>(
   if (options.visitDates && options.visitDates.length === 0) return [];
   if (participantFilterMatchesNobody(options)) return [];
   if (options.agentCrmOrHrIds && buildAgentCrmOrHrIdOrFilter(options.agentCrmOrHrIds) === null) return [];
+  if (options.agentCrmOrHrIds && fitsOneStatement(options, "visits")) {
+    const rows = await readPeopleVisitRows<T>({
+      excludedCrmIds: await getEffectiveExcludedAgentCrmIds(),
+      from: options.dateFrom as string,
+      keepAwaitingValidation: options.keepAwaitingValidation === true,
+      kpiOnly: options.kpiOnly === true,
+      people: peopleIdsOf(options.agentCrmOrHrIds),
+      projection: withIdColumn((options.collapseDoubleVisits ? withDuplicateDetectionColumns(options.columns) : options.columns) ?? "*"),
+      to: options.dateTo as string,
+      visitTypes: options.visitTypes && options.visitTypes.length > 0 ? options.visitTypes : null,
+    });
+    if (rows) {
+      return options.collapseDoubleVisits
+        ? (collapseDuplicateVisitSubmissions(rows as unknown as DuplicateVisitDetectionRow[]) as unknown as T[])
+        : rows;
+    }
+  }
   const supabase = getSupabaseAdmin();
   // Started beside the exclusion reads below, so it adds no wait of its own.
   const phoenixAgentHrIds = resolvePhoenixAgentHrIds(options.agentCrmOrHrIds);
@@ -1679,11 +1753,23 @@ export async function queryCheckins<T = CrmCheckinRow>(
     includePhoenixVisits?: boolean;
     /** Opt-in, DISPLAY readers only — the check-in twin of the {@link queryVisits} option. */
     reuseRecentWindow?: boolean;
+    /** Opt-in — the check-in twin of the {@link queryVisits} option. */
+    inOneStatement?: boolean;
   },
 ): Promise<T[]> {
   if (options.agentCrmIds && options.agentCrmIds.length === 0) return [];
   if (options.agentHrIds && options.agentHrIds.length === 0) return [];
   if (options.agentCrmOrHrIds && buildAgentCrmOrHrIdOrFilter(options.agentCrmOrHrIds) === null) return [];
+  if (options.agentCrmOrHrIds && fitsOneStatement(options, "checkins")) {
+    const rows = await readPeopleCheckinRows<T>({
+      excludedCrmIds: await getEffectiveExcludedAgentCrmIds(),
+      from: options.dateFrom as string,
+      people: peopleIdsOf(options.agentCrmOrHrIds),
+      projection: withIdColumn(withCheckDateColumn(options.columns ?? "*")),
+      to: options.dateTo as string,
+    });
+    if (rows) return rows;
+  }
   const supabase = getSupabaseAdmin();
   const excludedInList = options.includeResignedAgents ? "" : await getEffectiveExcludedInList();
 

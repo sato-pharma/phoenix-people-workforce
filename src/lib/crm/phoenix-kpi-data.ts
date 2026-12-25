@@ -55,6 +55,10 @@ type CheckinRecord = {
   check_date: string | null;
 };
 
+/** The closed list periods are asked by hr id in the request's address, whose house limit is 50 values. A wider scope
+ * reads the company's (about 1,900 rows a month) and the scope gate below drops the rest. */
+const FORMER_PANEL_MAX_HR_IDS = 50;
+
 function isoDay(value: string | null | undefined): string | null {
   const day = String(value ?? "").slice(0, 10);
   return day.length === 10 ? day : null;
@@ -109,7 +113,7 @@ export function phoenixRowKey(hrKeyByCrmId: ReadonlyMap<number, string>, hrId: s
 //     its hr id) is in the read.
 // Rows of other people the CRM-id half lets through are dropped by the same scope gate as before.
 // Bounded like the doctor-list half (KPI_NARROW_MAX_PEOPLE / KPI_NARROW_MAX_CRM_IDS), and a discovery
-// that fails reads company-wide: slower, never wrong.
+// that fails reads company-wide: slower, never wrong. A whole line fits since 25 Dec 2026 (kpi-board-agents.ts).
 
 export type PhoenixKpiNarrowing = { crmIds: number[]; hrIds: string[] };
 
@@ -182,7 +186,7 @@ export async function loadPhoenixRepKpis(input: {
         input.boardReads?.discover,
       )
     : null;
-  const people = narrowed ? { agentCrmOrHrIds: { crmIds: narrowed.crmIds, hrIds: narrowed.hrIds } } : {};
+  const people = narrowed ? { agentCrmOrHrIds: { crmIds: narrowed.crmIds, hrIds: narrowed.hrIds }, inOneStatement: true } : {};
   const [planRows, visitRows, checkinRows, formerPanelRows, holidays, employees] = await Promise.all([
     narrowed
       ? // Two passes (CRM ids, then hr ids) are folded one after the other; the company-wide read
@@ -191,6 +195,7 @@ export async function loadPhoenixRepKpis(input: {
           agentCrmIds: narrowed.crmIds,
           agentHrIds: narrowed.hrIds,
           memo: input.boardReads?.planChunks,
+          inOneStatement: true,
         }).then(inPlanEntryOrder)
       : scanPlanEntries(input.month.start, input.month.end, { reuseRecentWindow }),
     hasWindow
@@ -219,7 +224,7 @@ export async function loadPhoenixRepKpis(input: {
       : Promise.resolve([] as CheckinRecord[]),
     // The list periods that closed inside the month: a doctor archived mid-month still belongs to it,
     // so his visits there credit the plan days coverage still counts (owner, 25 Nov 2026).
-    loadFormerPanelRows(input.month, narrowed?.hrIds),
+    loadFormerPanelRows(input.month, narrowed && narrowed.hrIds.length <= FORMER_PANEL_MAX_HR_IDS ? narrowed.hrIds : undefined),
     holidaysRead,
     input.employees,
   ]);
