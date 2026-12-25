@@ -10,6 +10,7 @@ import { canAccess, resolveNavigationMode, type AccessContext, type PhoenixRole 
 import { getSystemAdminOverviewData } from "@/lib/admin/system-overview";
 import { resolveAccessContextFromPage, resolveViewerIdentityFromPage } from "@/lib/auth/server";
 import { formatHrIdForDisplay } from "@/lib/hr-id";
+import { readHomeNotices } from "@/lib/notifications/home-notices";
 import { BreakableCode } from "@/components/ui/breakable-code";
 
 export const dynamic = "force-dynamic";
@@ -85,6 +86,8 @@ export default async function AdminCommandPage() {
   // straight back out. A role losing a tool nobody noticed it used is one failure; a role gaining
   // a figure nobody meant it to see is the worse one.
   if (access.role === "Super Admin") {
+    // The two notices are asked about beside the page's own reads, so they are on it when it opens.
+    void readHomeNotices();
     return (
       <Suspense
         fallback={

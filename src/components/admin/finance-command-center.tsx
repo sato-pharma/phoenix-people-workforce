@@ -19,8 +19,7 @@ import { AdminHeroFrame } from "@/components/admin/admin-design-system";
 import { AreaSparkline, SectionShell } from "@/components/admin/ceo-command-center";
 import { CeoHeroIdentity } from "@/components/admin/ceo-hero-identity";
 import { APPROVALS_SLA_THRESHOLDS, slaTone } from "@/components/approvals-hub/sla-thresholds";
-import { PushOptInNudge } from "@/components/notifications/push-opt-in-nudge";
-import { TelegramHomeCard } from "@/components/notifications/telegram-home-card";
+import { HomeNoticeCards } from "@/components/notifications/home-notice-cards";
 import { financeDownloadScope } from "@/lib/automated-payroll/finance-links";
 import type {
   FinanceCommandCenterData,
@@ -826,8 +825,7 @@ export function FinanceCommandCenter({
         </div>
       </AdminHeroFrame>
 
-      <PushOptInNudge />
-      <TelegramHomeCard />
+      <HomeNoticeCards />
 
       <UnavailableNotice sources={view.unavailable} />
 

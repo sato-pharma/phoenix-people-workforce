@@ -171,6 +171,6 @@ export function runPushOptInNudgeTests() {
   assert.ok(mapper.includes("lastDroppedSubscribedAt: droppedLastReceiving[0] ?? null"), "the most recent one is what the card is told");
   const upsert = settingsSource.slice(settingsSource.indexOf("export async function upsertPushSubscription"));
   assert.match(upsert, /if \(input\.optedIn\) payload\.subscribed_at = now;\s*else payload\.unsubscribed_at = now;/, "subscribed_at moves only while a device IS receiving: the fact this rule stands on");
-  const cardSource = stripComments(readFileSync(new URL("../src/components/notifications/push-opt-in-nudge.tsx", import.meta.url), "utf8"));
-  assert.ok(cardSource.includes("lastDroppedSubscribedAt: settings.pushLastDroppedSubscribedAt"), "the card hands the rule the drop it was told");
+  const deciderSource = stripComments(readFileSync(new URL("../src/lib/notifications/home-notices.ts", import.meta.url), "utf8"));
+  assert.ok(deciderSource.includes("lastDroppedSubscribedAt: settings.push.lastDroppedSubscribedAt"), "the page hands the rule the drop it read");
 }

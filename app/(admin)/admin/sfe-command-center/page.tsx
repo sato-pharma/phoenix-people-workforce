@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { AppRouteLoadingState } from "@/components/ui/loading-state";
 import { resolveAccessContextFromPage, resolveViewerIdentityFromPage } from "@/lib/auth/server";
 import { getCeoCommandCenterData } from "@/lib/ceo/command-center";
+import { readHomeNotices } from "@/lib/notifications/home-notices";
 import { BreakableCode } from "@/components/ui/breakable-code";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,9 @@ export const dynamic = "force-dynamic";
 export default async function SfeCommandPage() {
   const access = await resolveAccessContextFromPage();
   if (access.role !== "SFE Manager") redirect("/admin");
+
+  // The two notices are asked about beside the page's own reads, so they are on it when it opens.
+  void readHomeNotices();
 
   return (
     <Suspense fallback={<AppRouteLoadingState title="Loading SFE Manager Overview" description="Preparing sales, workforce, and performance signals." />}>

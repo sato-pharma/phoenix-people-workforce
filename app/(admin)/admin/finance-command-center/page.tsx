@@ -10,6 +10,7 @@ import {
 } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage, resolveViewerIdentityFromPage } from "@/lib/auth/server";
 import { getFinanceCommandCenterData } from "@/lib/finance/command-center";
+import { readHomeNotices } from "@/lib/notifications/home-notices";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,9 @@ export default async function FinanceCommandPage() {
   if (!allowed) {
     redirect("/admin");
   }
+
+  // The two notices are asked about beside the page's own reads, so they are on it when it opens.
+  void readHomeNotices();
 
   // Auth and redirects resolve OUTSIDE the boundary so the shell paints immediately and a
   // denied viewer is bounced before any data work starts.

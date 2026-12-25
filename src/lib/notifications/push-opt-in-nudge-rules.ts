@@ -1,10 +1,10 @@
 // Pure decision rules for the push opt-in nudge — deliberately its own module with NO server-only
-// imports (no Supabase client, no `crypto`, no audit log), because it is imported from BOTH sides:
+// imports (no Supabase client, no `crypto`, no audit log), so that either side may import it:
 //
 //   * src/lib/notifications/settings.ts (server) — to build the module_preferences payload it
 //     writes when a person dismisses the nudge.
-//   * src/components/notifications/push-opt-in-nudge.tsx ("use client") — to decide, in the
-//     browser, whether to render the card at all.
+//   * src/lib/notifications/home-notices.ts (server) — to decide, while a home page is prepared,
+//     whether the card is on it at all (until 25 Dec 2026 the card decided that in the browser).
 //
 // Importing these functions straight from settings.ts on the client side is exactly the mistake
 // this file exists to prevent: settings.ts pulls in getSupabaseAdmin, writeAuditLog and the

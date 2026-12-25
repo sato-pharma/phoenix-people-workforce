@@ -27,6 +27,7 @@ import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
 import { getEmployeePhotoMap, resolveEmployeePhotoSrc } from "@/lib/employees/employee-photo";
 import { currentCairoDateParts } from "@/lib/i18n/format";
 import { getPortalHomeSnapshot } from "@/lib/employee-portal/home-snapshot";
+import { readHomeNotices } from "@/lib/notifications/home-notices";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +44,9 @@ export default async function TrainingManagerOverviewPage() {
   if (access.role !== "Training Manager") {
     redirect("/employee-portals");
   }
+
+  // The two notices are asked about beside the page's own reads, so they are on it when it opens.
+  void readHomeNotices();
 
   // Cairo's year and month, NOT the server's. Railway production sets no TZ, so `getFullYear()`
   // and `getMonth()` here returned UTC's — and between 00:00 and 03:00 Cairo on the 1st of a month

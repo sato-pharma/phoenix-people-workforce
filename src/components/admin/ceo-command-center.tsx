@@ -23,8 +23,7 @@ import {
 import { AdminHeroFrame } from "@/components/admin/admin-design-system";
 import { CeoHeroIdentity } from "@/components/admin/ceo-hero-identity";
 import { CeoTopMoversTable } from "@/components/admin/ceo-top-movers-table";
-import { PushOptInNudge } from "@/components/notifications/push-opt-in-nudge";
-import { TelegramHomeCard } from "@/components/notifications/telegram-home-card";
+import { HomeNoticeCards } from "@/components/notifications/home-notice-cards";
 import type { AccessContext } from "@/lib/auth/permissions";
 import type {
   CeoAttentionTone,
@@ -592,8 +591,7 @@ export function CeoCommandCenter({
           (CEO, SFE, admin) including /admin, which passes `welcome={null}` and draws its own
           identity strip one level up in SystemAdminOverview. One nudge here reaches all three
           admin-shell home surfaces this component serves. */}
-      <PushOptInNudge />
-      <TelegramHomeCard />
+      <HomeNoticeCards />
 
       <DataUnavailableNotice
         owner={variant === "sfe" ? "SFE" : variant === "admin" ? "system" : "CEO"}

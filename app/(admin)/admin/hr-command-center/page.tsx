@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { HrCommandCenter } from "@/components/hr/hr-command-center";
 import { HrOperationsOverview } from "@/components/hr/hr-operations-overview";
 import { TalentAcquisitionOverview } from "@/components/hr/talent-acquisition-overview";
+import { HomeNoticeCards } from "@/components/notifications/home-notice-cards";
 import { AppRouteLoadingState } from "@/components/ui/loading-state";
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
 import { canAccess } from "@/lib/auth/permissions";
@@ -17,6 +18,7 @@ import {
   getTalentAcquisitionOverview,
   TALENT_ACQUISITION_SEAT,
 } from "@/lib/hr/talent-acquisition-overview";
+import { readHomeNotices } from "@/lib/notifications/home-notices";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +59,9 @@ export default async function HrCommandCenterPage({
   if (!hrBundleForRole(access.role)) {
     redirect(resolveLandingPathForRole(access.role));
   }
+
+  // The two notices are asked about beside the page's own reads, so they are on it when it opens.
+  void readHomeNotices();
 
   // The Hired window travels in the URL, not in client state, because the count is made on the
   // server over every application the seat can see — not over a subset already on the page. It
@@ -164,7 +169,7 @@ async function HrCommandCenterContent({
   // branch wants — asserted with a `"calendar" in data` narrowing rather than a cast, so a loader
   // that ever returned the other shape would be a type error here instead of a blank page.
   if (isHrOperationsSpecialist && "scoreboard" in data) {
-    return <HrOperationsOverview data={data} identity={identity} />;
+    return <HrOperationsOverview data={data} identity={identity} notices={<HomeNoticeCards />} />;
   }
   if (isTalentAcquisition && "cvToday" in data) {
     // Where to hire: drawn only for a seat that can read both halves of it — the territory map and the
@@ -178,11 +183,12 @@ async function HrCommandCenterContent({
         data={data}
         hiringMap={territoryOpen && vacanciesOpen ? { browserKey: getBrowserKey() || null } : undefined}
         identity={identity}
+        notices={<HomeNoticeCards />}
       />
     );
   }
   if ("groups" in data && !("calendar" in data)) {
-    return <HrCommandCenter data={data} identity={identity} />;
+    return <HrCommandCenter data={data} identity={identity} notices={<HomeNoticeCards />} />;
   }
   redirect(resolveLandingPathForRole(access.role));
 }

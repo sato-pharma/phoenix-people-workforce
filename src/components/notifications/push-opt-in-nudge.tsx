@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { BellRing, X } from "lucide-react";
 
-import { readHomeNotificationSettings } from "@/components/notifications/home-notification-settings";
-import { useHydrated } from "@/hooks/use-hydrated";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { onesignalAppId, pushUnsupportedMessage, requestOneSignalPermission } from "@/lib/notifications/onesignal-client";
-// From the pure rules module, NOT from settings.ts — that file pulls in getSupabaseAdmin,
-// writeAuditLog and the `crypto` node built-in, none of which may reach a "use client" bundle.
-// See push-opt-in-nudge-rules.ts for the full story (an UnhandledSchemeError on "node:crypto" is
-// what this import path used to produce).
-import { shouldShowPushOptInNudge } from "@/lib/notifications/push-opt-in-nudge-rules";
 
-type NudgeStatus = "checking" | "hidden" | "visible" | "working" | "granted";
+type NudgeStatus = "hidden" | "visible" | "working" | "granted";
+
+/** Answered since this tab was opened: a page brought back from the browser's memory must not ask again. */
+let answeredHere = false;
+
+/** Writes the answer. Best effort: at worst this person sees the card once more on a later visit. */
+function recordAnswer() {
+  answeredHere = true;
+  void fetch("/api/notifications/push/nudge", { method: "POST" }).catch(() => undefined);
+}
 
 /**
  * A quiet, dismissible card offering to turn push on, for the people who have never found the
@@ -23,14 +25,12 @@ type NudgeStatus = "checking" | "hidden" | "visible" | "working" | "granted";
  * push on any device, and 2,276 of the last 30 days' 5,051 push sends skipped with
  * "No active push subscription for recipient."
  *
- * This is a nudge, not a gate: it renders nothing while it is still finding out whether to show
- * itself, and nothing ever blocks on it — no modal, no interstitial, no sign-in step.
+ * This is a nudge, not a gate: nothing ever blocks on it — no modal, no interstitial, no sign-in step.
  *
- * ASKED ONCE, AND AGAIN ONLY AFTER A DROP (owner, 13 Nov 2026). It reads the same GET
- * /api/notifications/settings the settings panel calls (one request shared with the Telegram card
- * beside it, home-notification-settings.ts) and never shows when either is true: this person has a
- * device receiving push now (`push.deviceCount > 0`), or they answered this card before and no device
- * has stopped receiving since (`shouldShowPushOptInNudge`, in push-opt-in-nudge-rules.ts). Dismissing —
+ * ASKED ONCE, AND AGAIN ONLY AFTER A DROP (owner, 13 Nov 2026). The SERVER decides who is asked, while it
+ * prepares the page (home-notices.ts): nobody with a device receiving push now, and nobody who answered this
+ * card before unless a device has stopped receiving since. This component is drawn only for the rest, so it is
+ * on the page from its first moment and never pushes it down (owner, 25 Dec 2026). Dismissing —
  * or successfully enabling — writes the answer via POST /api/notifications/push/nudge.
  *
  * Uses requestOneSignalPermission() (PushSubscription.optIn()), the exact call the settings panel
@@ -38,42 +38,8 @@ type NudgeStatus = "checking" | "hidden" | "visible" | "working" | "granted";
  * swapping that back silently breaks push_subscriptions.
  */
 export function PushOptInNudge() {
-  const hydrated = useHydrated();
-  // Plain render-time value, not state: onesignalAppId() reads a build-time env var that never
-  // changes across a session, so there is nothing to synchronize and no reason to setState for
-  // it. Doing so inside the effect below would be a synchronous setState-in-effect — a lint
-  // error in this repo (react-hooks/set-state-in-effect) — for a value that was always knowable
-  // at render time.
-  const supported = hydrated && Boolean(onesignalAppId());
-  const [status, setStatus] = useState<NudgeStatus>("checking");
+  const [status, setStatus] = useState<NudgeStatus>(() => (answeredHere ? "hidden" : "visible"));
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!supported) return;
-
-    let active = true;
-    void readHomeNotificationSettings().then((settings) => {
-      if (!active) return;
-      // Unable to learn whether this person already has push or already answered the card —
-      // say nothing rather than risk nagging someone who is already covered.
-      if (!settings) return setStatus("hidden");
-      const show = shouldShowPushOptInNudge({
-        deviceCount: settings.pushDeviceCount,
-        lastDroppedSubscribedAt: settings.pushLastDroppedSubscribedAt,
-        modulePreferences: settings.modulePreferences,
-      });
-      setStatus(show ? "visible" : "hidden");
-    });
-    return () => {
-      active = false;
-    };
-  }, [supported]);
-
-  function persistDismissal() {
-    void fetch("/api/notifications/push/nudge", { method: "POST" }).catch(() => {
-      // Best-effort — worst case this same person sees the card once more on a later visit.
-    });
-  }
 
   async function enable() {
     setStatus("working");
@@ -84,7 +50,7 @@ export function PushOptInNudge() {
       // celebrating, exactly like the settings panel does for the same call.
       if (result.optedIn) {
         setStatus("granted");
-        persistDismissal();
+        recordAnswer();
       } else {
         setStatus("visible");
         setError(
@@ -103,10 +69,11 @@ export function PushOptInNudge() {
 
   function dismiss() {
     setStatus("hidden");
-    persistDismissal();
+    recordAnswer();
   }
 
-  if (!supported || status === "checking" || status === "hidden") return null;
+  // The app id is fixed when the app is built, so the server and the browser read the same answer.
+  if (!onesignalAppId() || status === "hidden") return null;
 
   return (
     <div className="flex flex-col gap-3 border border-orange-200 bg-orange-50 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">

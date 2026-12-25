@@ -72,7 +72,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import {
   adminHeroAccentBarClassName,
@@ -90,8 +90,6 @@ import { TaCvArrivals } from "@/components/hr/talent-acquisition/cv-arrivals";
 import { TaJoinersArriving } from "@/components/hr/talent-acquisition/joiners-arriving";
 import { TA_CAPS_CLASS, TaCaption } from "@/components/hr/talent-acquisition/panel";
 import { TaTodayInterviews } from "@/components/hr/talent-acquisition/today-interviews";
-import { PushOptInNudge } from "@/components/notifications/push-opt-in-nudge";
-import { TelegramHomeCard } from "@/components/notifications/telegram-home-card";
 import { PhoenixIdentityStrip } from "@/components/phoenix-signature-card/PhoenixIdentityStrip";
 import type { HrFunctionKey } from "@/lib/auth/hr-functions";
 import type { HrCommandTile } from "@/lib/hr/command-center";
@@ -444,6 +442,7 @@ export function TalentAcquisitionOverview({
   data,
   hiringMap,
   identity,
+  notices,
 }: {
   data: TalentAcquisitionOverviewData;
   /**
@@ -457,6 +456,8 @@ export function TalentAcquisitionOverview({
    * chip can never disagree about whose account this is.
    */
   identity: TalentAcquisitionIdentity;
+  /** The home page's two notices, decided and drawn by the server with the page: `<HomeNoticeCards />`. */
+  notices: ReactNode;
 }) {
   const [showPendings, setShowPendings] = useState(false);
   useOverviewRefresh();
@@ -506,8 +507,7 @@ export function TalentAcquisitionOverview({
         title={identity.roleLabel}
       />
 
-      <PushOptInNudge />
-      <TelegramHomeCard />
+      {notices}
 
       {/* ── 2. THE COMMAND RAIL — every pending behind ONE button (his ruling, 2026-10-13: "the needs
           attentions button is fair enough make it show all pendings when clicked on and remove the
