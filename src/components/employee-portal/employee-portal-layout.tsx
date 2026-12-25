@@ -1621,7 +1621,7 @@ export function EmployeePortalTopNav({
       {disableSessionGuard ? null : <SessionSecurityGuard />}
       <OneSignalProvider pushHrId={data.pushHrId} />
       <header
-        className={`phx-chrome-edge fixed inset-x-0 top-0 z-30 w-full border-b border-slate-200/80 bg-white/96 shadow-[0_12px_34px_rgba(15,23,42,0.10)] backdrop-blur-2xl ${
+        className={`fixed inset-x-0 top-0 z-30 w-full border-b border-slate-200/80 bg-white/96 shadow-[0_12px_34px_rgba(15,23,42,0.10)] backdrop-blur-2xl phx-chrome-edge ${
           focusMode ? "hidden" : ""
         }`}
       >
@@ -2127,7 +2127,7 @@ export function EmployeePortalSidebar({
     <aside className={`hidden shrink-0 self-stretch transition-[width] duration-200 lg:block ${collapsed ? "w-[78px]" : "w-[324px]"}`}>
       <div className="sticky top-[78px] flex max-h-[calc(100vh-104px)] w-full overflow-hidden rounded-sm border border-slate-200/90 bg-white/96 shadow-[0_24px_70px_rgba(15,23,42,0.14)] ring-1 ring-white/80 backdrop-blur">
         <div className={`${collapsed ? "w-full" : "w-[58px]"} shrink-0 bg-[#101a31]`}>
-          <div className="phx-side-foot flex h-full min-h-0 flex-col items-center py-4">
+          <div className="flex h-full min-h-0 flex-col items-center py-4 phx-side-foot">
             {/* The brand at the top of the collapsed rail (owner, 2026-09-29). The rail opens folded
                 by default, so without this the narrow strip had no Phoenix mark at all — only the
                 icons. The full logo still shows in the expanded panel's header. */}

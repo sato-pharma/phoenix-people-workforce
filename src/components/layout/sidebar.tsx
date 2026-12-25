@@ -1736,7 +1736,7 @@ export function Sidebar({
       // begins — and the surfaces that must still cover the sidebar are all above 40: the mobile
       // drawer at z-50 and the command palette at z-[60].
       className={cn(
-        "phx-side-menu sticky top-0 z-40 hidden h-screen shrink-0 flex-col lg:flex",
+        "sticky top-0 z-40 hidden h-screen shrink-0 flex-col lg:flex phx-side-menu",
         transitionsReady && "transition-[width] duration-200",
         isAdmin
           ? cn("border-r text-slate-100", ADMIN_SIDEBAR_BORDER, ADMIN_SIDEBAR_BG)
@@ -1804,7 +1804,7 @@ export function MobileSidebar({
       />
       <aside
         className={cn(
-          "phx-side-menu absolute inset-y-0 left-0 flex w-[min(90vw,320px)] flex-col shadow-2xl transition-transform duration-200",
+          "absolute inset-y-0 left-0 flex w-[min(90vw,320px)] flex-col shadow-2xl transition-transform duration-200 phx-side-menu",
           isAdmin ? cn("border-r text-slate-100", ADMIN_SIDEBAR_BORDER, ADMIN_SIDEBAR_BG) : "border-r border-phx-line bg-white",
           open ? "translate-x-0" : "-translate-x-full",
         )}
