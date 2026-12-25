@@ -254,7 +254,7 @@ export async function runPortalDarkThemeTests() {
     assert.ok(design.includes(`linear-gradient(0deg, var(--phx-shade-${feather}))`), `a ${feather} chart column is shaded from its foot`);
   }
   assert.match(design, /\.phx-sigcard-name \{\n\s*color: #f8ece4 !important;/, "the script name has a plain cream to fall back on");
-  assert.match(design, /@supports \(background-clip: text\)[\s\S]{0,120}\.phx-sigcard-name > span \{\n\s*background-image: linear-gradient\(/, "the script name is shaded where a browser can clip a ground to words");
+  assert.match(design, /@supports \(background-clip: text\)[\s\S]{0,240}\.phx-sigcard-name \{\n\s*background-image: linear-gradient\(/, "the script name is shaded where a browser can clip a ground to words, on the whole line so its last letter is not cut");
   assert.match(design, /svg \[filter\*="glow" i\] \{\n\s*filter: none !important;/, "a chart's SVG glow (the achievement ring, the sales line) is dropped on black");
 
   // ------------------------------------------------------------------ 3. what it must not touch

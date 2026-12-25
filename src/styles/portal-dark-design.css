@@ -45,8 +45,9 @@
     color: #f8ece4 !important;
   }
   @supports (background-clip: text) or (-webkit-background-clip: text) {
-    html.dark .phx-sigcard-name > span {
-      background-image: linear-gradient(178deg, #fffaf5 18%, #f8ece4 42%, #f9bd85 68%, #f7a159 88%);
+    /* On the line, not on the words' own box: the script's last letter leans out of that box and was cut. */
+    html.dark .phx-sigcard-name {
+      background-image: linear-gradient(180deg, #fffaf5 18%, #f8ece4 42%, #f9bd85 68%, #f7a159 88%);
       background-clip: text;
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
