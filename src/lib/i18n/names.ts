@@ -1,10 +1,10 @@
 /**
- * Country and currency names in English and Arabic, from Unicode CLDR (`cldr-names.generated.ts`).
+ * Country and currency names in English and Arabic, from Unicode CLDR (`cldr-names-generated.ts`).
  *
  * CLDR HOLDS NO NATIONALITIES: "مصري / مصرية" on the hiring papers stays its own rule in
  * `src/lib/hiring-pack/nationality.ts`.
  */
-import { CLDR_COUNTRIES, CLDR_CURRENCIES, type CldrName } from "@/lib/i18n/cldr-names.generated";
+import { CLDR_COUNTRIES, CLDR_CURRENCIES, type CldrName } from "@/lib/i18n/cldr-names-generated";
 
 export const COUNTRIES: readonly CldrName[] = CLDR_COUNTRIES;
 

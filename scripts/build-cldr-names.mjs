@@ -1,5 +1,5 @@
 /**
- * Writes `src/lib/i18n/cldr-names.generated.ts` from Unicode CLDR: every country in English and Arabic, and the
+ * Writes `src/lib/i18n/cldr-names-generated.ts` from Unicode CLDR: every country in English and Arabic, and the
  * currencies Phoenix prices in.
  *
  *     node scripts/build-cldr-names.mjs
@@ -18,7 +18,7 @@ refuseArguments({
   name: "build-cldr-names",
   usage: `build-cldr-names: write the country and currency names file from Unicode CLDR.
 
-  node scripts/build-cldr-names.mjs      read the pinned release and write src/lib/i18n/cldr-names.generated.ts
+  node scripts/build-cldr-names.mjs      read the pinned release and write src/lib/i18n/cldr-names-generated.ts
   node scripts/build-cldr-names.mjs -h   this text
 
 It takes no arguments: the release and the currencies are constants at the top of the file.`,
@@ -27,7 +27,7 @@ It takes no arguments: the release and the currencies are constants at the top o
 
 const CLDR_VERSION = "48.0.0";
 const BASE = `https://raw.githubusercontent.com/unicode-org/cldr-json/${CLDR_VERSION}/cldr-json`;
-const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "lib", "i18n", "cldr-names.generated.ts");
+const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "lib", "i18n", "cldr-names-generated.ts");
 
 /** Two-letter codes in the file that are not a country a person can be in: groups, test codes and unlisted islands. */
 const NOT_A_COUNTRY = new Set(["AC", "CP", "CQ", "DG", "EA", "EU", "EZ", "IC", "QO", "TA", "UN", "XA", "XB", "ZZ", "AQ", "BV", "HM", "GS", "TF", "UM", "IO"]);

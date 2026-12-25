@@ -903,6 +903,8 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "export", required: true }, methods: readOnly, pattern: "/api/medical-insurance/cost/export", permission: { resource: "medical_insurance_invoices", action: "read" } }),
   // Emails each chosen employee their own statement, in the body of the house letter, to their work email.
   sessionApi({ audit: { classification: "mutation", required: true }, csrfRequired: true, methods: ["POST"], pattern: "/api/medical-insurance/cost-letter/send", permission: { resource: "medical_insurance_invoices", action: "update" } }),
+  // Names and distances only, never the home; the handler asks `employees:read` as well.
+  sessionApi({ methods: readOnly, pattern: "/api/medical-insurance/nearest-care", permission: { resource: "medical_insurance", action: "read" } }),
   sessionApi({ audit: { classification: "mutation", required: true }, csrfRequired: true, methods: ["POST"], pattern: "/api/medical-insurance/members", permission: { resource: "medical_insurance", action: "create" } }),
   sessionApi({ audit: { classification: "mutation", required: true }, csrfRequired: true, methods: ["PATCH"], pattern: "/api/medical-insurance/members/:id", permission: { resource: "medical_insurance", action: "update" } }),
   sessionApi({ audit: { classification: "mutation", required: true }, csrfRequired: true, methods: ["POST"], pattern: "/api/medical-insurance/exceptions", permission: { resource: "medical_insurance", action: "update" } }),

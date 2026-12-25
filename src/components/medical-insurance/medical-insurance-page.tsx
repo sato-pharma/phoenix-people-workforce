@@ -16,9 +16,10 @@ import { MedicalInsuranceCalculatorTab, MedicalInsuranceCostTab } from "./medica
 import { MedicalInsuranceDeletionsTab } from "./medical-insurance-deletions";
 import { MedicalInsuranceDocumentsTab } from "./medical-insurance-documents";
 import { MedicalInsuranceMembersTab } from "./medical-insurance-members";
+import { MedicalInsuranceNearestCareTab } from "./medical-insurance-nearest-care";
 import { MedicalInsuranceStatementsTab } from "./medical-insurance-statements";
 
-type TabId = "actions" | "benefits" | "calculator" | "cost" | "deletions" | "documents" | "members" | "overview" | "statements";
+type TabId = "actions" | "benefits" | "calculator" | "cost" | "deletions" | "documents" | "members" | "nearest" | "overview" | "statements";
 
 type Props = {
   canCreate: boolean;
@@ -50,6 +51,7 @@ export function MedicalInsurancePage({ canCreate, canEdit, canExport, error, mon
         ...(money ? [{ id: "cost" as const, label: "Cost and invoices", note: egpWords(money.year.totals.projected) }] : []),
         ...(money ? [{ id: "calculator" as const, label: "Cost calculator", note: "What someone would cost a month" }] : []),
         ...(money ? [{ id: "statements" as const, label: "Cost statements", note: "One PDF per employee" }] : []),
+        { id: "nearest", label: "Nearest hospitals", note: "To an employee's home" },
         { id: "documents", label: "Documents", note: `${view.documents.length + (money?.documents.length ?? 0)} on file` },
       ]
     : [];
@@ -91,7 +93,7 @@ export function MedicalInsurancePage({ canCreate, canEdit, canExport, error, mon
 
       {view ? (
         <>
-          <div className={cn("grid grid-cols-2 gap-px border border-phx-line bg-phx-line", money ? "lg:grid-cols-9" : "lg:grid-cols-6")} role="tablist">
+          <div className={cn("grid grid-cols-2 gap-px border border-phx-line bg-phx-line", money ? "lg:grid-cols-5" : "lg:grid-cols-7")} role="tablist">
             {tabs.map(({ id, label, note }) => (
               <button
                 aria-selected={tab === id}
@@ -115,6 +117,7 @@ export function MedicalInsurancePage({ canCreate, canEdit, canExport, error, mon
           {tab === "cost" && money ? <MedicalInsuranceCostTab money={money} policy={view.policy} /> : null}
           {tab === "calculator" && money ? <MedicalInsuranceCalculatorTab money={money} policy={view.policy} /> : null}
           {tab === "statements" && money ? <MedicalInsuranceStatementsTab money={money} /> : null}
+          {tab === "nearest" ? <MedicalInsuranceNearestCareTab view={view} /> : null}
           {tab === "documents" ? <MedicalInsuranceDocumentsTab canEdit={canEdit} money={money} view={view} /> : null}
         </>
       ) : null}
