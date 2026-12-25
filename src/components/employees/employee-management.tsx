@@ -49,6 +49,7 @@ import {
   PortalRecordFields,
 } from "@/components/employee-portal/portal-primitives";
 import { Badge } from "@/components/ui/badge";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -3223,18 +3224,19 @@ export function EmployeeManagement({
                 had no height cap, so the PAGE did the vertical scrolling and the header went with
                 it. The cap is what makes the existing intent real. */}
             {/* Every heading's longest word fits its column at 1024px: ORGANIZATION needs 126px of the
-                808px the table gets there. Contact keeps 20% so a long address stays on one line at 1440px,
-                and Actions its 14% so the icons never reach the address. Below 1024px the cards take over. */}
+                808px the table gets there. The name column keeps 21% so a long name beside its photo is
+                never cut inside a word; an address wraps after its "@" or a dot, so Contact needs only 16%;
+                Actions keeps 14% so the icons never reach the address. Below 1024px the cards take over. */}
             <PortalDesktopTable
               breakpoint="lg"
               cols={
                 <colgroup>
-                  <col className="w-[17%]" />
+                  <col className="w-[21%]" />
                   <col className="w-[10%]" />
                   <col className="w-[16%]" />
                   <col className="w-[13%]" />
                   <col className="w-[10%]" />
-                  <col className="w-[20%]" />
+                  <col className="w-[16%]" />
                   <col className="w-[14%]" />
                 </colgroup>
               }
@@ -3361,7 +3363,7 @@ export function EmployeeManagement({
                       <td className="px-3 py-4">
                         <div className="flex flex-col gap-1">
                           <span className="break-words text-xs font-medium text-phx-ink leading-tight">
-                            {emptyText(employee.workEmail)}
+                            <BreakableCode value={emptyText(employee.workEmail)} />
                           </span>
                           <span className="font-mono text-phx-2xs tracking-tight text-phx-ink-soft">
                             {emptyText(employee.mobileNumber)}

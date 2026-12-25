@@ -29,6 +29,7 @@ import {
   AdminTableShell,
   AdminSectionHeader,
 } from "@/components/admin/admin-design-system";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -1740,7 +1741,7 @@ export function AccessControlManager({
                                 <p className="text-sm font-semibold text-slate-900 transition-colors duration-160 ease-out group-hover:text-orange-950">{user.name}</p>
                                 <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
                                   <span className="font-mono text-slate-700">{user.loginId}</span>
-                                  {user.email && <span className="break-all text-slate-700">{user.email}</span>}
+                                  {user.email && <span className="break-words text-slate-700"><BreakableCode value={user.email} /></span>}
                                 </div>
                               </div>
                             </div>
@@ -1803,7 +1804,7 @@ export function AccessControlManager({
                           <div className="min-w-0">
                             <p className="break-words text-base font-semibold text-slate-900">{user.name}</p>
                             <p className="mt-1 break-all font-mono text-xs text-slate-600">{user.loginId}</p>
-                            {user.email && <p className="mt-1 break-all text-xs text-slate-500">{user.email}</p>}
+                            {user.email && <p className="mt-1 break-words text-xs text-slate-500"><BreakableCode value={user.email} /></p>}
                           </div>
                         </div>
                         <StatusBadge isActive={user.isActive} />

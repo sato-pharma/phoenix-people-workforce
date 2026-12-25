@@ -18,6 +18,7 @@ import { Fragment, type FormEvent, useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import { AdminCallout, AdminTableShell } from "@/components/admin/admin-design-system";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type {
@@ -598,7 +599,7 @@ export function MailboxMonitorDashboard({
                       >
                         <td className="px-6 py-3">
                           <div className="break-words font-semibold text-slate-900" dir="auto">{monitorTitle(monitor)}</div>
-                          <div className="break-all text-xs text-slate-500">{monitor.emailAddress}</div>
+                          <div className="break-words text-xs text-slate-500"><BreakableCode value={monitor.emailAddress} /></div>
                           {monitor.status === "failing" || monitor.status === "revoked" ? (
                             <div className="break-words text-xs text-rose-600">{monitor.lastError || "Last connection failed."}</div>
                           ) : null}
@@ -652,7 +653,7 @@ export function MailboxMonitorDashboard({
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="break-words font-semibold text-slate-900" dir="auto">{monitorTitle(monitor)}</div>
-                      <div className="break-all text-xs text-slate-500">{monitor.emailAddress}</div>
+                      <div className="break-words text-xs text-slate-500"><BreakableCode value={monitor.emailAddress} /></div>
                     </div>
                     <StatusPill status={monitor.status} />
                   </div>
