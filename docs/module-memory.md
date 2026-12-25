@@ -253,7 +253,7 @@ fold splits off is in its parent's group by itself.
 | `sales-distributor-codes` — Source of Sales — distributor client codes, shared codes and code splits | `src/lib/sales/{epda-owner-exception,import-epda-bonus-deduction}.ts` and 1 more |
 | `sales-master-map` — Source of Sales — the Master Map sheet and its feed | `src/lib/sales/master-map/**` and 2 more |
 | `sales-normalizer-templates` — Source of Sales — the Source Normalizer's distributor templates | `src/lib/sales/normalizer/{distributor-templates,epda-combined,multi-file,profiles,detect-distributor,distributor-profile-store,header-normalize}.ts` and 3 more |
-| `sales-bricks` — Sales — the brick and block master: reallocation, twins and area moves | `src/lib/sales/brick-suggestions.ts` and 1 more |
+| `sales-bricks` — Sales — the brick and block master: reallocation, twins and area moves | `src/lib/sales/brick-suggestions.ts` and 2 more |
 | `weekly-sales` — Weekly sales and stock | `src/lib/sales/weekly/**` and 3 more |
 
 ### 14. Direct and online orders (6)
