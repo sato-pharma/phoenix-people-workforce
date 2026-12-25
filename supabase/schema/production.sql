@@ -30550,6 +30550,52 @@ ALTER FUNCTION public.phx_crm_rep_list_summary_groups() OWNER TO postgres;
 COMMENT ON FUNCTION public.phx_crm_rep_list_summary_groups() IS 'The open crm_contact_assignments rows grouped by (agent_hr_id, agent_crm_id, list_type), as one jsonb array of [first_id, agent_crm_id, agent_hr_id, list_type, rows, synced_at] ordered by first_id. Read by getRepListSummaries (src/lib/crm/contact-lists.ts). See supabase/migrations/20261123160756_crm_rep_contact_list_summaries_in_one_statement.sql.';
 
 --
+-- Name: phx_crm_visit_person_days(date, date); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_crm_visit_person_days(p_from date, p_to date) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with visits as materialized (
+    select v.id, v.visit_date, v.rep_hr_id, v.manager_hr_id, v.senior_hr_id, v.product_manager_hr_id
+    from public.phoenix_crm_visits v
+    where not v.is_test
+      and v.imported_from_ireports360_at is null
+      and v.visit_date between p_from and p_to
+  ),
+  named as (
+    select v.id, v.visit_date, btrim(p.hr_id) as hr_id, p.place
+    from visits v
+    cross join lateral (
+      values (1, v.rep_hr_id), (2, v.manager_hr_id), (3, v.senior_hr_id), (4, v.product_manager_hr_id)
+    ) p(place, hr_id)
+    union all
+    select v.id, v.visit_date, btrim(c.hr_id), 5
+    from visits v
+    join public.phoenix_crm_visit_companions c on c.visit_id = v.id
+  ),
+  once as (
+    select distinct on (n.id, upper(n.hr_id)) n.hr_id, n.visit_date
+    from named n
+    where n.hr_id <> ''
+    order by n.id, upper(n.hr_id), n.place, n.hr_id
+  ),
+  days as (
+    select o.hr_id, o.visit_date, count(*)::integer as visits
+    from once o
+    group by o.hr_id, o.visit_date
+  )
+  select coalesce(
+    jsonb_agg(jsonb_build_array(d.hr_id, d.visit_date, d.visits) order by d.visit_date, d.hr_id),
+    '[]'::jsonb
+  )
+  from days d;
+$$;
+
+ALTER FUNCTION public.phx_crm_visit_person_days(p_from date, p_to date) OWNER TO postgres;
+
+--
 -- Name: phx_crm_visit_rows(date, date); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -114454,6 +114500,13 @@ GRANT ALL ON FUNCTION public.phx_crm_people_visits(p_from date, p_to date, p_crm
 
 REVOKE ALL ON FUNCTION public.phx_crm_rep_list_summary_groups() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_crm_rep_list_summary_groups() TO service_role;
+
+--
+-- Name: FUNCTION phx_crm_visit_person_days(p_from date, p_to date); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_crm_visit_person_days(p_from date, p_to date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_crm_visit_person_days(p_from date, p_to date) TO service_role;
 
 --
 -- Name: FUNCTION phx_crm_visit_rows(p_from date, p_to date); Type: ACL; Schema: public; Owner: postgres
