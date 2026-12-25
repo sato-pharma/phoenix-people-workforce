@@ -203,7 +203,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
         />
         <Button className="h-9" onClick={() => void load(0, search, sourceFilter)} type="button" variant="secondary">Search</Button>
         <span className="text-xs text-phx-ink-soft">{total.toLocaleString("en-US")} mapped</span>
-        <span className="ml-2 inline-flex items-center gap-1">
+        <span className="inline-flex max-w-full flex-wrap items-center gap-1 sm:ml-2">
           {SOURCE_FILTERS.map((f) => (
             <button
               className={cn(

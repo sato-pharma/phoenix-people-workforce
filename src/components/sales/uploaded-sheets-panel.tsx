@@ -171,8 +171,8 @@ export function UploadedSheetsPanel({
                   { label: "Rows", value: num(batch.rowCount) },
                   { label: "Value", value: money(batch.totalValue) },
                   { label: "Uploaded", value: cairoDate(batch.createdAt) },
-                  { label: "File", value: batch.fileName || "—" },
                   ...(batch.fileSha256 ? [{ label: "Fingerprint", value: shortFingerprint(batch.fileSha256) }] : []),
+                  { label: "File", value: batch.fileName || "—", wide: true },
                 ]}
               />
             </CrmCard>

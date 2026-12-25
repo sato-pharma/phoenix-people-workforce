@@ -224,8 +224,8 @@ function ManagerCountStrip({ row }: { row: ManagerCvEngagementRow }) {
   return (
     <dl className="mt-3 grid grid-cols-4 divide-x divide-slate-100 border border-slate-100 bg-slate-50/70">
       {cells.map(([label, value, tone]) => (
-        <div className="flex min-w-0 flex-col-reverse px-1 py-2 text-center" key={label}>
-          <dt className="mt-0.5 break-words text-phx-2xs font-black uppercase tracking-[0.06em] text-slate-500">{label}</dt>
+        <div className="flex min-w-0 flex-col-reverse px-0.5 py-2 text-center sm:px-1" key={label}>
+          <dt className="mt-0.5 break-words text-phx-2xs font-black uppercase text-slate-500 sm:tracking-[0.06em]">{label}</dt>
           <dd className={`text-base font-black tabular-nums ${tone}`}>{value}</dd>
         </div>
       ))}

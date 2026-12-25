@@ -320,10 +320,10 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
                 <PortalRecordCard actions={<BadgeLink row={row} />} title={row.personName}>
                   <PortalRecordFields
                     fields={[
-                      { label: "Training", value: <span className="break-words">{row.trainingTitle}</span> },
+                      { label: "Training", value: row.trainingTitle, wide: true },
                       { label: "Day", value: dayLine(row) },
-                      { label: "Job title", value: row.jobTitle ?? "Not recorded" },
                       { label: "Source", value: sourceLine(row) },
+                      { label: "Job title", value: row.jobTitle ?? "Not recorded", wide: true },
                     ]}
                   />
                 </PortalRecordCard>

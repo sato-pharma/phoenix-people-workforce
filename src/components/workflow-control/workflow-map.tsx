@@ -39,12 +39,12 @@ export function WorkflowMap({ steps, compact = false }: { steps: readonly Workfl
       {steps.map((step, index) => (
         <div key={step.id} className="flex flex-col items-center">
           <div className={compact ? "w-full rounded-lg border border-phx-line bg-white p-2.5" : "w-full rounded-xl border border-phx-line bg-white p-4 shadow-sm"}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
+            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+              <div className="min-w-0 flex-1 basis-40">
                 <p className="text-phx-xs font-black uppercase tracking-[0.12em] text-phx-ink-faint">Step {index + 1}</p>
                 <p className={compact ? "mt-0.5 text-phx-md font-bold text-phx-ink" : "mt-0.5 text-sm font-black text-phx-ink"}>{step.name}</p>
               </div>
-              <span className="shrink-0 rounded-full bg-phx-paper px-2.5 py-1 text-phx-xs font-bold text-phx-ink-2">
+              <span className="max-w-full shrink-0 rounded-full bg-phx-paper px-2.5 py-1 text-phx-xs font-bold text-phx-ink-2">
                 → {humanizeCode(step.statusProduced)}
               </span>
             </div>

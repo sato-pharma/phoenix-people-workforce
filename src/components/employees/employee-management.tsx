@@ -3604,7 +3604,7 @@ export function EmployeeManagement({
                       .map(([label, value]) => (
                       <div className="grid grid-cols-[140px_1fr] gap-3 border-b border-phx-paper py-2 last:border-0" key={String(label)}>
                         <dt className="text-xs font-medium text-phx-ink-faint">{label}</dt>
-                        <dd className="text-sm font-medium text-phx-ink" dir="auto">{masterText(value)}</dd>
+                        <dd className="min-w-0 break-words text-sm font-medium text-phx-ink" dir="auto">{typeof value === "string" && value.includes("@") ? <BreakableCode value={value} /> : masterText(value)}</dd>
                       </div>
                     ))}
                   </dl>

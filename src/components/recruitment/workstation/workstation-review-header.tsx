@@ -65,6 +65,7 @@ import { Action } from "@/components/recruitment/workstation/workstation-look";
 import { relativeDays, useSectionFold } from "@/components/recruitment/workstation/workstation-ui";
 import { adminControlDepthClassName, adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
 import { RecruitmentPill } from "@/components/recruitment/recruitment-premium";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxWhatsAppShareButtonClassName } from "@/components/ui/brand-tokens";
 import {
   composeRejectionNote,
@@ -562,9 +563,9 @@ export function WorkstationReviewHeader({
                 </a>
               ) : null}
               {row.email ? (
-                <a className="inline-flex items-center gap-1 break-all hover:text-phx-ink" href={`mailto:${row.email}`}>
+                <a className="inline-flex min-w-0 items-center gap-1 hover:text-phx-ink" href={`mailto:${row.email}`}>
                   <Mail aria-hidden className="h-3 w-3" />
-                  {row.email}
+                  <span className="min-w-0 break-words"><BreakableCode value={row.email} /></span>
                 </a>
               ) : null}
               <span>Arrived {relativeDays(row.createdAt)}</span>

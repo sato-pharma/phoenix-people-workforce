@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -22,7 +22,8 @@ import { stripComments } from "./support/comment-strip.ts";
 //   · "Choose File" is a button again (preflight strips its border, padding and fill);
 //   · a button that is only a word (about 270 of them) is pressed 4px around it, not on its letters;
 //   · the portal has the admin shell's keyboard focus, without doubling a form field's own ring;
-//   · the shared <Card> and <Button> sit on the house depth, not on a stock shadow.
+//   · the shared <Card> and <Button> sit on the house depth, not on a stock shadow;
+//   · a square icon box, dot or close button is never squeezed by the words beside it (25 Dec 2026).
 //
 // A stylesheet read cannot prove a pixel — the before/after was looked at on a sheet built from
 // the app's compiled CSS. What this holds is each rule's SHAPE, where the shape is the point:
@@ -154,4 +155,33 @@ export function runNativeControlsPolishTests() {
     // Not `[^>]*`: the switch's own `onChange={(value) => …}` holds a `>`.
     assert.match(stripComments(read(hold)), /<Switch\b[\s\S]{0,300}?tone="danger"/, `${hold}: a salary hold keeps the red switch`);
   }
+
+  // ── A square box keeps its size. Measured at 375px: the 44px tile beside "Source of Sales" was 17px wide.
+  const boxes = stripComments(blockBetween(globals, "/* phx-fixed-boxes:begin */", "/* phx-fixed-boxes:end */"));
+  const boxRule = bodyAfter(boxes, boxes.indexOf("@layer base"));
+  assert.ok(boxes.includes("@layer base"), "the rule lives in base, so a `shrink` class on the element still wins");
+  assert.match(boxRule, /flex-shrink:\s*0;/, "a square box is not squeezed by the text beside it");
+  assert.match(boxRule, /^\s*:where\(/, "the rule carries no weight of its own");
+  assert.ok(boxRule.includes(':not([class*=":w-"])'), "a box that turns into a worded button on a wider screen may still shrink there");
+  const used = new Set<string>();
+  const walk = (folder: string) => {
+    for (const entry of readdirSync(new URL(`../${folder}/`, import.meta.url), { withFileTypes: true })) {
+      const path = `${folder}/${entry.name}`;
+      if (entry.isDirectory()) walk(path);
+      else if (path.endsWith(".tsx")) {
+        for (const pair of read(path).matchAll(/(?<![\w:-])(?:h-(\d+(?:\.5)?) w-\1|w-(\d+(?:\.5)?) h-\2|size-(\d+(?:\.5)?))(?![\w.-])/g)) {
+          const size = pair[1] ?? pair[2] ?? pair[3];
+          if (Number(size) > 0 && Number(size) <= 16) used.add(size);
+        }
+      }
+    }
+  };
+  walk("src");
+  walk("app");
+  assert.ok(used.size >= 12, "positive control: the sweep found the sizes the app draws its boxes in");
+  const missing = [...used].filter((size) => {
+    const name = size.replace(".", "\\.");
+    return !boxRule.includes(`.h-${name}.w-${name},`) || !new RegExp(`\\.size-${name.replace("\\", "\\\\")}(?![\\d\\\\])`).test(boxRule);
+  });
+  assert.deepEqual(missing, [], "a box size the app uses is missing from the phx-fixed-boxes rule in app/globals.css, so a phone can squeeze it");
 }

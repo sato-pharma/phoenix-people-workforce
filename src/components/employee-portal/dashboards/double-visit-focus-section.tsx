@@ -40,8 +40,8 @@ function DvTrendBlock({ trend, reportHref }: { trend: DoubleVisitFocusTrendPoint
         // (AGENTS.md §4), and it is invisible to a scrollWidth check on `main`, which read 351/351
         // throughout. The columns now SHARE the width instead of claiming it: each one flexes, and
         // the 44px cap keeps the bars looking exactly as they did wherever there is room for them.
-        <div className="px-5 pb-2 pt-5 sm:px-6">
-          <div className="flex items-end justify-between gap-1.5 sm:gap-4">
+        <div className="px-3 pb-2 pt-5 sm:px-6">
+          <div className="flex items-end justify-between gap-1 sm:gap-4">
             {trend.map((point) => (
               <div key={point.month} className="flex min-w-0 flex-1 flex-col items-center gap-2 sm:max-w-[44px]">
                 <span className="text-sm font-black text-slate-900">{point.count}</span>
@@ -52,8 +52,9 @@ function DvTrendBlock({ trend, reportHref }: { trend: DoubleVisitFocusTrendPoint
                   />
                 </div>
                 {/* Wraps to "Jul" / "26" in a narrow column rather than running out of the card.
-                    Never truncated — the month is the whole point of the label. */}
-                <span className="break-words text-center text-phx-sm font-semibold uppercase leading-tight tracking-widest text-slate-500">
+                    Never truncated — the month is the whole point of the label. Tracked capitals wait for a
+                    wider screen: twelve of them on a phone ran together as "FEBMARAPRMAY". */}
+                <span className="break-words text-center text-phx-sm font-semibold leading-tight text-slate-500 sm:uppercase sm:tracking-widest">
                   {point.label}
                 </span>
               </div>

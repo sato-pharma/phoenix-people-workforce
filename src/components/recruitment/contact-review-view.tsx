@@ -12,6 +12,7 @@ import {
   RecruitmentPanel,
   RecruitmentPill,
 } from "@/components/recruitment/recruitment-premium";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxButtonAccentClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
@@ -51,8 +52,8 @@ function Proposed({ confidence, value }: { confidence: "high" | "low"; value: st
   if (!value) return <span className="text-slate-400">—</span>;
   return (
     <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
-      <span className="min-w-0 break-all font-semibold text-slate-800" dir="ltr">
-        {value}
+      <span className="min-w-0 break-words font-semibold text-slate-800" dir="ltr">
+        <BreakableCode value={value} />
       </span>
       {confidence === "low" ? <RecruitmentPill tone="amber">Check</RecruitmentPill> : null}
     </span>

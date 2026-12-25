@@ -16,6 +16,7 @@ import { ArrowLeft, ChevronDown, Search } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { CrmButton } from "@/components/phoenix-crm/crm-button";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { EmptyPicture } from "@/components/ui/empty-picture";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { countText, type Tone } from "@/components/phoenix-crm/format";
@@ -612,14 +613,20 @@ export function CrmCard({
   );
 }
 
-/** Label/value pairs inside a card. */
-export function CrmFacts({ facts }: { facts: ReadonlyArray<{ label: ReactNode; value: ReactNode }> }) {
+/**
+ * Label/value pairs inside a card. `wide` gives one the whole row: a file's name, a long title. The
+ * labels are tracked only from `sm`, because "FINGERPRINT" spread out is wider than half a phone card.
+ */
+export function CrmFacts({ facts }: { facts: ReadonlyArray<{ label: ReactNode; value: ReactNode; wide?: boolean }> }) {
   return (
     <dl className="grid grid-cols-2 gap-2">
       {facts.map((fact, index) => (
-        <div className="min-w-0 rounded-none border border-slate-100 bg-slate-50 px-2.5 py-2" key={index}>
-          <dt className="break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">{fact.label}</dt>
-          <dd className="mt-0.5 min-w-0 break-words text-xs font-bold text-slate-800">{fact.value}</dd>
+        <div className={cn("min-w-0 rounded-none border border-slate-100 bg-slate-50 px-2 py-2 sm:px-2.5", fact.wide && "col-span-2")} key={index}>
+          <dt className="break-words text-phx-sm font-black uppercase text-slate-500 sm:tracking-[0.12em]">{fact.label}</dt>
+          <dd className="mt-0.5 min-w-0 break-words text-xs font-bold text-slate-800">
+            {/* An address, a code or a file's name wraps at its joints, never inside a word. */}
+            {typeof fact.value === "string" && /[@_]/.test(fact.value) ? <BreakableCode value={fact.value} /> : fact.value}
+          </dd>
         </div>
       ))}
     </dl>

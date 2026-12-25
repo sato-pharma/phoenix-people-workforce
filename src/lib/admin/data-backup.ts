@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import { once } from "node:events";
 import { PassThrough } from "node:stream";
 
+import { MODULE_META } from "@/lib/admin/data-backup-modules";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -101,14 +102,6 @@ const MARKETING_TABLES: BackupTableConfig[] = [
 ];
 
 export const ALL_BACKUP_TABLES = [...SALES_TABLES, ...WEEKLY_TABLES, ...MARKETING_TABLES];
-
-// ─── Module metadata ──────────────────────────────────────────────────────────
-
-export const MODULE_META = {
-  sales: { label: "Source of Sales", tabColor: "F97316", headerFill: "F97316" },
-  weekly: { label: "Weekly Sales", tabColor: "3B82F6", headerFill: "3B82F6" },
-  marketing: { label: "Marketing Requests", tabColor: "10B981", headerFill: "10B981" },
-} as const;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 

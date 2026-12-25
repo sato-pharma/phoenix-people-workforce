@@ -151,16 +151,16 @@ export function CeoTopMoversTable({
         />
       </div>
 
-      {/* Table */}
-      <div>
+      {/* Table. Its own width decides, not the screen's: it sits in a phone card and in a third of a
+          laptop. Under 28rem four columns left "Amount" 41px and broke it over three lines, so Share
+          moves under the value there. */}
+      <div className="@container">
         <table className="w-full table-fixed border-collapse text-xs">
           <colgroup>
-            {/* Share gets 22%: at 18% its one-word header ("SHARE", tracked capitals) needed 56px in a
-                48px column on a 375px phone, and the table scrolled sideways (27 Nov 2026). */}
-            <col className="w-[10%]" />
-            <col className="w-[46%]" />
-            <col className="w-[22%]" />
-            <col className="w-[22%]" />
+            <col className="w-[11%] @md:w-[10%]" />
+            <col className="w-[49%] @md:w-[46%]" />
+            <col className="w-[40%] @md:w-[22%]" />
+            <col className="hidden @md:table-column @md:w-[22%]" />
           </colgroup>
           <thead>
             <tr className="bg-slate-900 text-left">
@@ -182,7 +182,7 @@ export function CeoTopMoversTable({
                 align="right"
                 className="px-2 py-2 text-phx-sm font-black uppercase tracking-[0.12em] text-white"
               />
-              <th className="px-2 py-2 text-right text-phx-sm font-black uppercase tracking-[0.12em] text-white">
+              <th className="hidden px-2 py-2 text-right text-phx-sm font-black uppercase tracking-[0.12em] text-white @md:table-cell">
                 Share
               </th>
             </tr>
@@ -213,9 +213,10 @@ export function CeoTopMoversTable({
                     </td>
                     <td className="px-2 py-2 text-right font-bold text-slate-900">
                       {fmt(row.value)}
+                      <span className="block font-semibold text-slate-500 @md:hidden">{sharePct(row.value)} share</span>
                     </td>
                     {/* Share of the whole population — NEVER of the rows the filter happens to leave. */}
-                    <td className="px-2 py-2 text-right text-slate-500">{sharePct(row.value)}</td>
+                    <td className="hidden px-2 py-2 text-right text-slate-500 @md:table-cell">{sharePct(row.value)}</td>
                   </tr>
               ))
             )}

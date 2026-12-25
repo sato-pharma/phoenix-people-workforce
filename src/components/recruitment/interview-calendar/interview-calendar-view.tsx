@@ -124,6 +124,7 @@ import { InterviewExtrasPanel } from "./interview-extras-panel";
 import { ScorecardPanel } from "./scorecard-panel";
 import { ZoomAutoOpen } from "./zoom-auto-open";
 import { ZoomMeetingPanels, type MeetingTarget } from "./zoom-panels";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxButtonAccentClassName, phxButtonDangerDenseClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 
 type CalendarFile = { id: string; kind: string; fileName: string; mimeType: string | null; createdAt: string };
@@ -1535,7 +1536,7 @@ function InterviewPanel({
             <dt className="pt-0.5 text-slate-400">
               <Mail aria-label="E-mail" className="h-4 w-4" />
             </dt>
-            <dd className="break-all">{booking.externalEmail}</dd>
+            <dd className="min-w-0 break-words"><BreakableCode value={booking.externalEmail} /></dd>
           </>
         ) : null}
       </dl>

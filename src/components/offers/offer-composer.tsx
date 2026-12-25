@@ -309,7 +309,7 @@ function OfferCopiedTo({ offer }: { offer: OfferRecord }) {
     <>
       {lines.map((line) => (
         <span className="mt-0.5 block text-xs text-slate-500 [overflow-wrap:anywhere]" key={line.label}>
-          <span className="font-bold text-phx-ink-soft">{line.label}</span> {line.addresses.join(", ")}
+          <span className="font-bold text-phx-ink-soft">{line.label}</span> <BreakableCode value={line.addresses.join(", ")} />
         </span>
       ))}
     </>
@@ -2238,12 +2238,11 @@ export function OfferComposer({
                       how these are read — an offer was a name and nothing else.
                       Measured 2026-09-08: three offers sat here reading as three different people,
                       and were one person testing the feature into a single inbox. Nothing on this
-                      card could have shown that. `break-all` because an email has no space to break
-                      at, and no `truncate` because a half-shown address is worse than a wrapped one:
+                      card could have shown that. It wraps after the "@" or a dot, never inside a name, and no `truncate` because a half-shown address is worse than a wrapped one:
                       the whole value of this line is telling two addresses apart. */}
                   {/* The job second, then who it went to (owner, 2026-11-10: "premium polish"). */}
                   <p className="mt-0.5 break-words text-xs font-semibold text-slate-700">{offer.title}</p>
-                  <p className="mt-0.5 break-all text-xs text-slate-500">{offer.candidateEmail}</p>
+                  <p className="mt-0.5 break-words text-xs text-slate-500"><BreakableCode value={offer.candidateEmail} /></p>
                   <OfferCopiedTo offer={offer} />
                   <OfferSeat offer={offer} vacancies={vacancies} vacanciesUnread={vacanciesUnread} />
                   <OfferApprovalNote offer={offer} />

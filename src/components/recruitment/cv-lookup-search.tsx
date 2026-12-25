@@ -19,6 +19,7 @@ import {
   RecruitmentPanel,
   RecruitmentPill,
 } from "@/components/recruitment/recruitment-premium";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Button } from "@/components/ui/button";
 import { phxButtonAccentClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
@@ -508,7 +509,7 @@ export function CvLookupResultsView({
                     {/* Contact, merged in 15 Dec 2026 so the CV column has room — see CV_LOOKUP_ACTION_CLASS. */}
                     <div className="mt-1.5 space-y-0.5 text-xs font-semibold text-slate-600">
                       <p>{dash(hit.phone)}</p>
-                      {hit.email.trim() !== "" ? <p className="text-slate-500">{hit.email}</p> : null}
+                      {hit.email.trim() !== "" ? <p className="break-words text-slate-500"><BreakableCode value={hit.email} /></p> : null}
                     </div>
                   </td>
                   <td className="px-4 py-3">
