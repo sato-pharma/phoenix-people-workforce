@@ -259,6 +259,8 @@ export function isPersonalNavigationLayout(value: unknown): value is PersonalNav
  * gave it and be appended to its default section instead. The stored row is left as it is and read
  * through this map; the next save writes the new address by itself. The old address itself redirects
  * in next.config.ts.
+ *
+ * It also keeps a rename quiet: a page listed here is never announced as new (module-launches.ts).
  */
 export const MOVED_PAGE_HREFS: Readonly<Record<string, string>> = {
   // The ROI Dashboard, renamed 23 Dec 2026.
