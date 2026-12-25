@@ -15,7 +15,8 @@ import { stripComments } from "./support/comment-strip.ts";
  */
 
 const SOURCE = "src/lib/business-review/sources/closing-detail.ts";
-const PANELS = "src/components/business-review/concentration.client.tsx";
+// The people one by one moved here with the page's rebuild (25 Dec 2026).
+const PANELS = "src/components/business-review/field-board.client.tsx";
 
 export function runBusinessReviewClosingDetailTests() {
   // ------------------------------------------------------------------ 1. direct wins first

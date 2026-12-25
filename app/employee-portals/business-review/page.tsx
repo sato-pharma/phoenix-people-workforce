@@ -37,7 +37,6 @@ import {
 } from "@/lib/business-review/portal-scope";
 import { concentrationForAreas, type ConcentrationFacts } from "@/lib/business-review/concentration";
 import { PackPicker } from "@/components/business-review/pack-picker.client";
-import { ReviewScopeFilter } from "@/components/business-review/scope-filter.client";
 import {
   filterChoices,
   filterParams,
@@ -133,6 +132,12 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
       {children}
     </EmployeePortalPageShell>
   );
+  // The review draws its own band: the page's title IS the answer (ReviewHero), so the shell's is left out.
+  const reviewShell = (review: React.ReactNode) => (
+    <EmployeePortalPageShell hero={<></>} title="Business Review">
+      {review}
+    </EmployeePortalPageShell>
+  );
 
   if (scope.kind === "none") {
     return shell(
@@ -173,6 +178,9 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
   const requested = params?.m == null ? null : (Array.isArray(params.m) ? params.m : [params.m]).filter(Boolean);
   const visitsOk = hasFigures(coverage, "visits");
   const shared = {
+    // Carried by the bar only when the viewer chose the sections himself, so changing the month or the
+    // territory neither resets his choice nor fills the address with every default.
+    chosenMetrics: requested,
     available,
     coverage,
     mapGeneratedAt: resolvedAt,
@@ -222,32 +230,29 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
       ),
       reviewRepName({ fallback: scope.viewerName, hrId: scope.hrId, people: repDs.people }),
     ]);
-    return shell(
+    return reviewShell(
       <RepBusinessReview
         areas={mine.areas.map(withAreaBand)}
         available={available}
         concentration={repConcentration}
         coverage={coverage}
-        headline={`${repName} · ${repDs.meta.line} Line`}
         keyProducts={repDs.products.filter((p) => p.include).map((p) => p.product)}
-        lineLabel={repDs.meta.line}
         mapGeneratedAt={resolvedAt}
         months={repDs.meta.months}
+        chosenMetrics={requested}
         picker={
           <PackPicker
             action="/employee-portals/business-review"
             hidden={{ from: window.from, to: window.to }}
             level="rep"
             selected={metrics}
+            variant="panel"
           />
         }
         scopeLabel={`${repName} · ${repDs.meta.line}`}
         visitsAvailable={repDs.visits.available}
         window={window}
-        windowHidden={{}}
       />,
-      `${figureLabel} for your own areas, as ${access.role}.`,
-      figureLabel,
     );
   }
 
@@ -284,19 +289,11 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
     filter.applied.regions.length > 0 ||
     filter.applied.dmSeatId != null ||
     filter.applied.areaCodes.length > 0;
-  const appliedParams = filterParams(filter.applied);
-  const scopeFilterFor = (metrics: readonly string[]) => (
-    <ReviewScopeFilter
-      action="/employee-portals/business-review"
-      applied={filter.applied}
-      choices={filterChoices(scopedTerritories)}
-      dropped={filter.dropped}
-      hidden={{ from: window.from, to: window.to }}
-      metrics={metrics}
-    />
-  );
-  // Everything a link must carry so one control does not undo another.
-  const carry = { ...appliedParams, from: window.from, to: window.to };
+  // What the bar's territory controls may offer (never wider than this viewer), what is applied, and what a
+  // forwarded link asked for and was refused.
+  const territory = { applied: filter.applied, choices: filterChoices(scopedTerritories), dropped: filter.dropped };
+  // Everything the download must carry, so the file is built from the same narrowing as this screen.
+  const carry = { ...filterParams(filter.applied), from: window.from, to: window.to };
 
   // ---- a narrowed view: one line, one region, one district or one area ----
   if (narrowed) {
@@ -331,6 +328,11 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
 
     const only = filter.lines.length === 1 ? filter.lines[0] : null;
     const onlyDs = only ? getReviewDataset(review, only) : null;
+    // A product table is the WHOLE line's totals, so it is handed over only while the whole line is on the
+    // page. Narrowed further, the products are added up from the areas shown (ProductBoard); until 25 Dec 2026
+    // one district's page carried the line's product sales.
+    const wholeLine =
+      filter.applied.regions.length === 0 && filter.applied.dmSeatId == null && filter.applied.areaCodes.length === 0;
 
     let narrowedConcentration: ConcentrationFacts | null = null;
     try {
@@ -344,13 +346,12 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
       narrowedConcentration = null;
     }
 
-    return shell(
+    return reviewShell(
       <BusinessReviewPortal
         {...shared}
         areas={fAreas.map(withAreaBand)}
         concentration={narrowedConcentration}
         dms={fDms.map(withDmBand)}
-        headline={`${filter.label} — ${figureLabel}`}
         keyProducts={onlyDs ? onlyDs.products.filter((p) => p.include).map((p) => p.product) : []}
         lineRows={[]}
         metrics={metrics}
@@ -362,10 +363,11 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
             hidden={carry}
             level={filter.level}
             selected={metrics}
+            variant="panel"
           />
         }
         productTables={
-          onlyDs && only
+          onlyDs && only && wholeLine
             ? [
                 {
                   id: only,
@@ -375,7 +377,7 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
               ]
             : []
         }
-        scopeFilter={scopeFilterFor(metrics)}
+        territory={territory}
         scopeLabel={filter.label}
         // Marketing and outstation are the districts actually shown. The rep, whose district spend
         // would read as his, is intercepted long before this narrowed manager view.
@@ -385,10 +387,7 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
         }}
         thresholds={onlyDs ? onlyDs.meta.thresholds : getReviewCompanyThresholds(review)}
         visitsAvailable={onlyDs ? onlyDs.visits.available : visitsOk}
-        windowHidden={appliedParams}
       />,
-      `${figureLabel} — ${filter.label}, as ${access.role}.`,
-      figureLabel,
     );
   }
 
@@ -399,24 +398,23 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
     // hands round cannot disagree with the screen he built it from. Absent `m` means this level's
     // defaults; `m` present but empty means exactly that, so the page can be stripped to a headline.
     const metrics = requested == null ? defaultSelectionFor("company") : narrowSelection(requested, "company");
-    return shell(
+    return reviewShell(
       <BusinessReviewPortal
         {...shared}
         metrics={metrics}
-        scopeFilter={scopeFilterFor(metrics)}
-        windowHidden={appliedParams}
+        territory={territory}
         picker={
           <PackPicker
             action="/employee-portals/business-review"
             hidden={carry}
             level="company"
             selected={metrics}
+            variant="panel"
           />
         }
         areas={getReviewCompanyAreas(review).map(withAreaBand)}
         dms={getReviewCompanyDms(review).map(withDmBand)}
         spend={{ marketing: company.total.marketingCost, outstation: company.total.outstationCost }}
-        headline={`All Company — ${figureLabel}`}
         // Per-product columns are omitted company-wide: the three lines sell entirely different
         // catalogues, so one shared product column set would be meaningless.
         keyProducts={[]}
@@ -427,14 +425,11 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
         thresholds={getReviewCompanyThresholds(review)}
         visitsAvailable={visitsOk}
       />,
-      `${figureLabel} across all three lines, as ${access.role}.`,
-      figureLabel,
     );
   }
 
   const ds = getReviewDataset(review, scope.line);
   const keyProducts = ds.products.filter((p) => p.include).map((p) => p.product);
-  const headline = `${ds.meta.line} Line — ${figureLabel}`;
 
   // ---- line scope (NSM / GPM / PM): their whole line ----
   if (scope.kind === "line") {
@@ -442,24 +437,23 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
     // hands round cannot disagree with the screen he built it from. Absent `m` means this level's
     // defaults; `m` present but empty means exactly that, so the page can be stripped to a headline.
     const metrics = requested == null ? defaultSelectionFor("line") : narrowSelection(requested, "line");
-    return shell(
+    return reviewShell(
       <BusinessReviewPortal
         {...shared}
         metrics={metrics}
-        scopeFilter={scopeFilterFor(metrics)}
-        windowHidden={appliedParams}
+        territory={territory}
         picker={
           <PackPicker
             action="/employee-portals/business-review"
             hidden={carry}
             level="line"
             selected={metrics}
+            variant="panel"
           />
         }
         areas={ds.areas.map(withAreaBand)}
         dms={ds.dms.map(withDmBand)}
         spend={{ marketing: ds.line.marketingCost, outstation: ds.line.outstationCost }}
-        headline={headline}
         keyProducts={keyProducts}
         lineRows={[]}
         months={ds.meta.months}
@@ -474,8 +468,6 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
         thresholds={ds.meta.thresholds}
         visitsAvailable={ds.visits.available}
       />,
-      `${figureLabel} for the ${ds.meta.line} line, as ${access.role}.`,
-      figureLabel,
     );
   }
 
@@ -547,11 +539,10 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
     concentration = null;
   }
 
-  return shell(
+  return reviewShell(
     <BusinessReviewPortal
       {...shared}
-      scopeFilter={scopeFilterFor(metrics)}
-      windowHidden={appliedParams}
+      territory={territory}
       areas={areas.map(withAreaBand)}
       concentration={concentration}
       dms={dms.map(withDmBand)}
@@ -563,13 +554,13 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
           hidden={carry}
           level="district"
           selected={metrics}
+          variant="panel"
         />
       }
       spend={{
         marketing: dms.reduce((sum, d) => sum + d.marketingCost, 0),
         outstation: dms.reduce((sum, d) => sum + d.outstationCost, 0),
       }}
-      headline={headline}
       keyProducts={keyProducts}
       lineRows={[]}
       months={ds.meta.months}
@@ -578,7 +569,5 @@ export default async function PortalBusinessReviewPage({ searchParams }: PagePro
       thresholds={ds.meta.thresholds}
       visitsAvailable={ds.visits.available}
     />,
-    `${figureLabel} for your territory, as ${access.role}.`,
-    figureLabel,
   );
 }

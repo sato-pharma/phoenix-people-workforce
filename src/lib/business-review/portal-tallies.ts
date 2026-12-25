@@ -50,15 +50,15 @@ export function districtCardsRemainder<T extends DistrictLike>(
   return { drawnSales, remainderSales: Math.abs(remainder) < 1 ? 0 : remainder, undrawn };
 }
 
-/** The sentence under the district cards, or null when the cards reach the header's sales. */
+/** The sentence under the district rows, or null when the rows reach the header's sales. */
 export function districtCardsRemainderText(remainder: DistrictCardsRemainder, money: (value: number) => string): string | null {
   if (remainder.remainderSales === 0) return null;
   const named = remainder.undrawn.map((district) => {
     const why = district.reason === "no target" ? "no target in this window" : "hidden by Hide vacant and resigned";
     return `${district.name} ${money(district.sales)} (${why})`;
   });
-  const where = named.length > 0 ? ` It sits in ${named.join(", ")}, which draws no card.` : "";
-  return `These cards add up to ${money(remainder.drawnSales)} of the sales above; the other ${money(remainder.remainderSales)} is in no card.${where}`;
+  const where = named.length > 0 ? ` It sits in ${named.join(", ")}.` : "";
+  return `These districts add up to ${money(remainder.drawnSales)} of the sales above; the other ${money(remainder.remainderSales)} is in none of them.${where}`;
 }
 
 export type EarnerTally = {
@@ -84,3 +84,13 @@ export function earnerTallyNote(tally: EarnerTally, count: (value: number) => st
   const base = `of ${count(tally.staffedGraded)} staffed areas with a target`;
   return tally.vacantGraded > 0 ? `${base} · ${count(tally.vacantGraded)} vacant never earn` : base;
 }
+
+/**
+ * The customers named in one month, or null when the month had visits and none of them names anybody. A
+ * campaign visit names no customer, and in July 2026 whole teams logged nothing else: a 0 there read as
+ * "reached nobody" beside 246 visits. `visits` is that month's own count.
+ */
+export const namedCustomers = (customers: number | undefined, visits: number | undefined) =>
+  (customers ?? 0) === 0 && (visits ?? 0) > 0 ? null : (customers ?? 0);
+export const NO_NAME_NOTE = "A dash is a month whose visits name no customer: campaign visits do not.";
+export const KINDS_NOTE = "One seen both as AM and as PM counts under each, and once in the total.";
