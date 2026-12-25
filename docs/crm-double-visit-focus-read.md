@@ -128,3 +128,32 @@ code's for a national sales manager and two district managers.
 - **Never put an `await` back between these reads.** `tests/portal-home-card-reads.test.ts`
   (`testTheFocusPanelsFirstReadsStartTogether`) delays the probe and the progress read and fails if the
   directory waits for the probe or the visit reads wait for the progress read.
+
+## The visit reads start with the rest (25 Dec 2026, "fix the double visit card")
+
+Production's card timers for the evening of 24 Dec put this panel at 3 to 16 s over 15 opens, on a server that had been up
+for 11 minutes to an hour and a half, so most of those opens already had the settled weeks in memory. Replaying the same
+managers from the spare laptop, an open with that copy took 1.2 to 2.3 s, in three steps of about the same length: the
+probation roster, then the days its people had, then the visits of the recent ones. No step was slow by itself. Each
+waited for the slowest answer of the one before, and beside the home's other cards every answer comes later.
+
+`getDoubleVisitPortalFocus` now asks at once for what it knows without the roster:
+
+- **the viewer's own days and the identity overrides** (`startFocusDayReaders`), from the session's id. The probationers'
+  days are asked for when the roster names them, and the two answers together are the days one question gave;
+- **every visit of the recent days** (`readRecentFocusRows`): the 8 to 14 newest days, the ones no settled week holds.
+  They are read whole and live, and the listed days are kept once the list is known.
+
+**What it costs:** a manager with few recent days now reads the others' too, one or two requests more an open.
+
+| From the spare laptop, production data, middle of the opens | Before | After |
+| --- | --- | --- |
+| A usual open, three district managers and a national sales manager (12 each) | 1.8 s | 1.1 s |
+| The first open after a release, one district manager (13 and 12) | 5.5 s | 5.5 s; both ran to 14 s on a slow minute |
+| The answers, all four people | | byte-identical |
+
+The first open is not what this changes: it reads the settled weeks, about fifty requests, four at a time.
+
+- **Never move either read below the first `await`.** `tests/portal-home-card-reads.test.ts` delays the probe and the
+  roster and fails if a visit read waits for either.
+- **The recent days are never kept.** A visit saved a minute ago is on the next open, as before.

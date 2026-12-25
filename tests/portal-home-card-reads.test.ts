@@ -372,11 +372,16 @@ async function testTheFocusPanelLeavesTheFieldSetBehind() {
 
   // Only the panel: the report prints these columns, and it reads this same loader.
   const service = stripComments(readFileSync("src/lib/double-visit-analytics/service.ts", "utf8"));
-  assert.equal(service.split("withoutVisitDetail: true").length - 1, 1, "one caller leaves the field set out");
-  const focus = service.slice(service.indexOf("getDoubleVisitPortalFocus("));
+  assert.equal(service.split("withoutVisitDetail: true").length - 1, 1, "one read shape leaves the field set out");
+  assert.equal(service.split("...FOCUS_READ_SHAPE").length - 1, 2, "used by the panel's two reads: the recent days it starts early, and its listed days");
   assert.ok(
-    focus.indexOf("withoutVisitDetail: true") >= 0 && focus.indexOf("withoutVisitDetail: true") < focus.indexOf("doubleVisitFocusTallies("),
-    "and it is the focus panel, on the read its tallies count",
+    /function readRecentFocusRows\([^{]*\{ end: string; start: string \}\)[^{]*\{[^}]*\.\.\.FOCUS_READ_SHAPE/.test(service),
+    "the panel's recent days",
+  );
+  const focus = service.slice(service.indexOf("async function getDoubleVisitPortalFocus("));
+  assert.ok(
+    focus.indexOf("...FOCUS_READ_SHAPE") >= 0 && focus.indexOf("...FOCUS_READ_SHAPE") < focus.indexOf("doubleVisitFocusTallies("),
+    "and the read its tallies count",
   );
   const tallies = service.slice(service.indexOf("function doubleVisitFocusTallies("));
   assert.ok(!tallies.slice(0, tallies.indexOf("\n}\n")).includes("phoenix_detail"), "the tallies never read what the panel left out");
@@ -390,13 +395,14 @@ async function testTheFocusPanelLeavesTheFieldSetBehind() {
 
 const PROBE_MS = 60;
 const PROGRESS_MS = 180;
+const ROSTER_MS = 120;
 const isProbe = (table: string, url: URL) => table === VISITS && url.searchParams.get("select") === "id" && url.searchParams.get("limit") === "1";
 /** The progress read's first request (`getActiveProbationDvProgressByEmployee`): the active cases, two columns. */
 const isProgressRead = (table: string, url: URL) => table === "probation_cases" && url.searchParams.get("select") === "id,employee_hr_id";
 
 async function testTheFocusPanelsFirstReadsStartTogether() {
   const manager = createAccessContext({ hrId: "B-9502", loginId: "B-9502", role: parseRoleStrict("District Manager"), source: "dev-header", testPersona: null });
-  const delayOf = (table: string, url: URL) => (isProbe(table, url) ? PROBE_MS : isProgressRead(table, url) ? PROGRESS_MS : 1);
+  const delayOf = (table: string, url: URL) => (isProbe(table, url) ? PROBE_MS : isProgressRead(table, url) ? PROGRESS_MS : table === "employee_probation" ? ROSTER_MS : 1);
   await withFakeDatabase(
     () => [],
     async ({ asked }) => {
@@ -411,8 +417,15 @@ async function testTheFocusPanelsFirstReadsStartTogether() {
       for (const [name, request] of [["directory", directory], ["probation roster", roster], ["probation progress", progress]] as const) {
         assert.ok(request.at < probe.doneAt, `the ${name} read starts while the schema probe is still on its way — it needs nothing the probe answers`);
       }
-      const focusRead = asked.find((request) => request.table === VISITS && !isProbe(request.table, request.url));
+      const visitReads = asked.filter((request) => request.table === VISITS && !isProbe(request.table, request.url));
+      const focusRead = visitReads[0];
       assert.ok(focusRead, "the panel reads its people's double-visit days");
+      // 25 Dec 2026, "fix the double visit card": the viewer's own days and the recent visits wait for nothing.
+      const isDayQuestion = (request: Asked) => !(request.url.searchParams.get("select") ?? "").includes("agent_name");
+      for (const [name, request] of [["viewer's own days", visitReads.find(isDayQuestion)], ["recent visits", visitReads.find((read) => !isDayQuestion(read))]] as const) {
+        assert.ok(request && request.at < probe.doneAt, `the ${name} are asked for while the schema probe is still on its way`);
+        assert.ok(roster.doneAt !== undefined && request.at < roster.doneAt, `and the ${name} never wait for the probation roster`);
+      }
       assert.ok(focusRead.at < progress.doneAt, "the visits read never waits for the probation progress — only Block 3 reads it, after the visits");
     },
     delayOf,
@@ -422,9 +435,8 @@ async function testTheFocusPanelsFirstReadsStartTogether() {
     new Response(JSON.stringify({ code: "PGRST205", message: "Could not find the table in the schema cache" }), { headers: { "content-type": "application/json" }, status: 404 });
   await withFakeDatabase(
     (table, url) => (isProbe(table, url) ? missing() : []),
-    async ({ asked }) => {
+    async () => {
       assert.equal(await getDoubleVisitPortalFocus(manager), null, "a missing visits view answers null, as it always did");
-      assert.ok(!asked.some((request) => request.table === VISITS && !isProbe(request.table, request.url)), "and nothing reads a view that is not there");
     },
   );
 }
