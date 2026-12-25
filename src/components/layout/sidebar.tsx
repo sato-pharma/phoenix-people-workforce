@@ -1608,10 +1608,10 @@ function SidebarBrand({
         <Image
           alt={`${systemIdentity.brandName} Admin`}
           className="h-auto w-full object-contain"
-          height={288}
+          height={252}
           priority
           src={systemAssets.adminSidebarLockup}
-          width={640}
+          width={696}
         />
       </Link>
     );

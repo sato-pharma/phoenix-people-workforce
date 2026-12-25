@@ -37,6 +37,10 @@ import sharp from "sharp";
 // from the reference; the ringed emblem and both wings icons sit 22 to 38 bits away. Every other
 // surface below keeps the ringed emblem until he names it.
 //
+// THE ADMIN MENU WEARS HIS FIRE OVER THE NAME (owner, 25 Dec 2026: "3, his fire over the name", from six).
+// `adminSidebarLockup` is that drawing and `adminRailMark`, for the folded menu and the top bar, is the
+// same face alone. The ringed lockup it replaced sits 33 bits away, the ringed square mark 26 to 29.
+//
 // A red here is a wrong logo reaching users. Fix the ASSET, never the hash: the reference hash moves
 // only when the owner changes the logo.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -49,6 +53,9 @@ const OFFICIAL_HASH = { onBlack: "55cc69692f5b0f0e", onWhite: "b20e96c4e8d0c879"
 /** The owner's flame head: the 512px app icon, hashed on white and on the black an iPhone puts behind it. */
 const TAB_ICON = "app/icon.png";
 const TAB_ICON_HASH = { onInk: "831f17978f371f8c", onWhite: "7efc9696ae96dc71" } as const;
+
+/** The admin menu's logo on the menu's own black: the face, the crest over the name, PHOENIX WORKFORCE. */
+const MENU_LOGO_HASH = "305c666575514f4a";
 
 /** Slack for a resampler or libvips upgrade re-rounding the reference itself. */
 const REFERENCE_DRIFT_BITS = 4;
@@ -230,12 +237,19 @@ export async function runPhoenixOfficialLogoTests() {
   }
   await sameMark("the brand config's iconLogo", `public${configured.get("iconLogo")}`, WHITE);
   await sameMark("the brand config's loginEmblem", `public${configured.get("loginEmblem")}`, WHITE);
-  await sameMark("the brand config's adminRailMark", `public${configured.get("adminRailMark")}`, BLACK);
-  // The lockup sets the wordmark beside the emblem, so the emblem is the lockup's left square.
-  const lockup = `public${configured.get("adminSidebarLockup")}`;
-  const lockupHeight = (await sharp(lockup).metadata()).height ?? 0;
-  const lockupEmblem = await sharp(lockup).extract({ height: lockupHeight, left: 0, top: 0, width: lockupHeight }).png().toBuffer();
-  await sameMark("the emblem in the brand config's adminSidebarLockup", lockupEmblem, BLACK);
+  await sameTabMark("the brand config's adminRailMark, the folded admin menu and the top bar", `public${configured.get("adminRailMark")}`, INK);
+  const menuLogo = `public${configured.get("adminSidebarLockup")}`;
+  const menuBits = hammingBits(await differenceHash(menuLogo, BLACK), MENU_LOGO_HASH);
+  assert.ok(
+    menuBits <= SAME_MARK_BITS,
+    `the admin menu's logo (${menuLogo}) is not the phoenix with his fire over the name (${menuBits} bits from it, where the same mark is at most ${SAME_MARK_BITS})`,
+  );
+  // It is painted on the menu's own black, so a ground of any other colour shows as a box round it.
+  const { data: menuPixels, info: menuInfo } = await sharp(menuLogo).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (const [x, y] of [[0, 0], [menuInfo.width - 1, 0], [0, menuInfo.height - 1], [menuInfo.width - 1, menuInfo.height - 1]] as const) {
+    const at = (y * menuInfo.width + x) * menuInfo.channels;
+    assert.deepEqual([...menuPixels.subarray(at, at + 3)], [0, 0, 0], `${menuLogo} is not on pure black at ${x},${y}, so its edge would show in the menu`);
+  }
 
   // Everywhere the mark leaves the app.
   await sameMark("the desktop notification icon", "public/brand/phoenix-notification-icon.png", WHITE);
