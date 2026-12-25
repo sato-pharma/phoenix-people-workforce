@@ -19,7 +19,7 @@
 
 import type { PediaAchievementMeasurement } from "@/lib/incentives/pedia-achievement";
 import { isPediaSatoProductCode } from "@/lib/incentives/pedia-split";
-import type { PeriodKey } from "@/lib/incentives/semester";
+import { semesterPeriods, type PeriodKey, type SemesterKey } from "@/lib/incentives/semester";
 import type { AchievementRow } from "@/lib/sales/monthly-targets";
 import { gradedPeriodsOf, totalRows } from "@/lib/sales/vs-target";
 
@@ -55,4 +55,17 @@ export function measureClosingSemesterAchievement(input: {
     totalSales: total.actualValue,
     totalTarget: total.targetValue,
   };
+}
+
+/**
+ * A manager's semester so far: the published closing's sales over the target of the WHOLE semester, the months
+ * still to be published included (owner, 24 and 25 Dec 2026), as a rep is measured (rep-own-months.ts). Those
+ * months arrive as targets with no sales, so the figure settles by itself when their closing is published.
+ */
+export function measureManagerSemester(input: {
+  openTargets: readonly AchievementRow[];
+  rows: readonly AchievementRow[];
+  semester: SemesterKey;
+}): PediaAchievementMeasurement {
+  return measureClosingSemesterAchievement({ rows: [...input.rows, ...input.openTargets], windowPeriods: semesterPeriods(input.semester) });
 }
