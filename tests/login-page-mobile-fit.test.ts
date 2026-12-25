@@ -112,4 +112,14 @@ export function runLoginPageMobileFitTests() {
     `${LOGIN_PAGE} declares ${ellipsis.join(", ")}. The owner's standing rule is NEVER truncate text with an ` +
       "ellipsis, and where it collides with the no-horizontal-scroll rule, wrapping wins (AGENTS.md §4).",
   );
+
+  // 5 · One ground under the whole page (owner, 25 Dec 2026, of a page half warm and half black: the whole background
+  // one piece, like the one behind the phoenix). It belongs to the window; a panel that paints its own brings the seam back.
+  assert.match(source, /<main[^>]*>\s*<LoginGround \/>/, `${LOGIN_PAGE}: the one ground is laid first, under both halves`);
+  assert.match(source, /className="login-ground [^"]*\bfixed inset-0\b/, "and it covers the window, not a panel");
+  const painted = (source.match(/className="[^"]*\babsolute inset-0\b[^"]*"/g) ?? []).filter((cls) => /\bbg-|login-/.test(cls));
+  assert.deepEqual(painted, [], "no panel paints a ground of its own");
+  const frame = /<LoginGround \/>\s*<section className="([^"]*)"/.exec(source)?.[1] ?? "";
+  assert.ok(frame.includes("grid"), "the frame that holds the two halves is still found");
+  assert.doesNotMatch(frame, /\bbg-|\bborder\b/, "and it is no black box over the ground");
 }

@@ -622,48 +622,30 @@ html:has(.admin-shell) {
   border: 2px solid transparent;
 }
 
-.login-grid-bg {
-  background:
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    radial-gradient(circle at 50% 0%, rgba(255, 106, 0, 0.12), transparent 34%);
-  background-size: 64px 64px, 64px 64px, 100% 100%;
+/* The sign-in page's one ground, warm from edge to edge: the owner's word of 25 Dec 2026, of a page that was warm on
+   the left and black on the right. Both layers are as wide as the window and lie evenly across it, so there is no
+   half, no seam and no box. Only their strength moves, which costs the page no repaint. */
+.login-ground {
+  background: linear-gradient(180deg, #180a02 0%, #190a02 60%, #1f0c02 100%);
 }
 
-.login-noise {
-  background-image:
-    radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.18) 0 1px, transparent 1px),
-    radial-gradient(circle at 80% 20%, rgba(255, 122, 0, 0.18) 0 1px, transparent 1px),
-    radial-gradient(circle at 40% 90%, rgba(255, 255, 255, 0.1) 0 1px, transparent 1px);
-  background-size: 37px 37px, 53px 53px, 71px 71px;
+.login-ground::before,
+.login-ground::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
-.login-fire-haze {
-  background:
-    radial-gradient(circle at 50% 22%, rgba(255, 122, 0, 0.22), transparent 18%),
-    radial-gradient(circle at 48% 70%, rgba(255, 72, 0, 0.12), transparent 40%),
-    linear-gradient(180deg, rgba(0, 0, 0, 0.12), rgba(255, 72, 0, 0.08) 76%, rgba(255, 95, 0, 0.2));
-  animation: login-haze-pulse 7s ease-in-out infinite;
+.login-ground::before {
+  background: radial-gradient(ellipse 100% 90% at 50% 32%, rgba(255, 122, 0, 0.075), rgba(255, 112, 0, 0.04) 55%, transparent 100%);
+  animation: login-ground-breath 7s ease-in-out infinite;
 }
 
-.login-bottom-fire {
-  background:
-    radial-gradient(ellipse at 20% 100%, rgba(255, 81, 0, 0.38), transparent 42%),
-    radial-gradient(ellipse at 55% 100%, rgba(255, 123, 0, 0.4), transparent 46%),
-    radial-gradient(ellipse at 84% 100%, rgba(255, 72, 0, 0.28), transparent 38%);
-  filter: blur(2px);
-  animation: login-bottom-glow 5.6s ease-in-out infinite;
-}
-
-.login-rock-floor {
-  background:
-    radial-gradient(ellipse at 9% 105%, #050505 0 18%, transparent 19%),
-    radial-gradient(ellipse at 25% 105%, #090705 0 22%, transparent 23%),
-    radial-gradient(ellipse at 46% 108%, #030303 0 28%, transparent 29%),
-    radial-gradient(ellipse at 68% 106%, #080604 0 21%, transparent 22%),
-    radial-gradient(ellipse at 88% 105%, #060505 0 20%, transparent 21%),
-    linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.92) 58%, #000 100%);
-  filter: drop-shadow(0 -12px 20px rgba(255, 82, 0, 0.28));
+.login-ground::after {
+  top: auto;
+  height: 46%;
+  background: linear-gradient(0deg, rgba(255, 89, 0, 0.17), rgba(255, 89, 0, 0.05) 50%, transparent);
+  animation: login-ground-breath 5.6s ease-in-out infinite;
 }
 
 .login-ember {
@@ -716,33 +698,21 @@ html:has(.admin-shell) {
   }
 }
 
-@keyframes login-haze-pulse {
+@keyframes login-ground-breath {
   0%,
   100% {
-    opacity: 0.74;
-    transform: scale(1);
+    opacity: 0.78;
   }
   50% {
     opacity: 1;
-    transform: scale(1.025);
-  }
-}
-
-@keyframes login-bottom-glow {
-  0%,
-  100% {
-    opacity: 0.65;
-  }
-  50% {
-    opacity: 0.95;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .login-bottom-fire,
   .login-card-shake,
   .login-ember,
-  .login-fire-haze {
+  .login-ground::before,
+  .login-ground::after {
     animation: none;
   }
 }

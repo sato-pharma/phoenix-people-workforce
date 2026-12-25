@@ -2920,6 +2920,7 @@ const HAND_MODULES = [
     globs: [
       "src/components/ui/{form-kit,form-tokens,brand-tokens,ask,switch,empty-picture}*",
       "src/lib/ui/empty-picture.ts",
+      "src/components/auth/premium-login-page.tsx",
       "src/components/admin/admin-design-tokens.ts",
       "src/styles/**",
       "tests/*{form-design,admin-shell-palette,in-page-questions,native-controls,stale-controls,empty-picture}*",

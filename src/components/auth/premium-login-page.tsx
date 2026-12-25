@@ -416,10 +416,9 @@ export function PremiumLoginPage({ returnUrl }: { returnUrl?: string }) {
   }
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#020202] px-2 py-2 text-white sm:px-4 sm:py-4 lg:px-6">
-      <div className="login-grid-bg pointer-events-none fixed inset-0 opacity-70" />
-      <div className="login-noise pointer-events-none fixed inset-0 opacity-[0.08]" />
-      <section className="relative mx-auto grid min-h-[calc(100vh-16px)] w-full max-w-[1740px] overflow-hidden border border-white/10 bg-black shadow-[0_28px_90px_rgba(0,0,0,0.72)] sm:min-h-[calc(100vh-32px)] lg:min-h-[calc(100vh-48px)] lg:grid-cols-[1.06fr_0.94fr]">
+    <main className="min-h-screen overflow-hidden bg-[#180a02] px-2 py-2 text-white sm:px-4 sm:py-4 lg:px-6">
+      <LoginGround />
+      <section className="relative mx-auto grid min-h-[calc(100vh-16px)] w-full max-w-[1740px] sm:min-h-[calc(100vh-32px)] lg:min-h-[calc(100vh-48px)] lg:grid-cols-[1.06fr_0.94fr]">
         <AccessPanel
           // The passkey button belongs to the first screen only: once a code is being asked, it is gone.
           biometricAvailable={biometricAvailable && view.kind === "password"}
@@ -477,34 +476,37 @@ function safeLocalStorageSet(key: string, value: string) {
   }
 }
 
+/**
+ * The one ground of the whole page (owner, 25 Dec 2026, of a page half warm and half black: the whole background one
+ * piece, like the one behind the phoenix). It belongs to the window, never to a panel, so neither half paints its own.
+ */
+function LoginGround() {
+  return (
+    <div aria-hidden="true" className="login-ground pointer-events-none fixed inset-0 overflow-hidden">
+      {embers.map((ember, index) => (
+        <span
+          className="login-ember"
+          key={index}
+          style={{
+            animationDelay: ember.delay,
+            animationDuration: ember.duration,
+            height: ember.size,
+            left: ember.left,
+            width: ember.size,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 function BrandPanel() {
   return (
-    <aside className="relative order-2 min-h-[500px] overflow-hidden px-6 py-12 sm:px-10 lg:order-1 lg:min-h-[620px] lg:px-10 lg:py-6 xl:px-16">
-      <div className="login-fire-haze absolute inset-0" />
-      <div className="login-bottom-fire absolute inset-x-0 bottom-0 h-64" />
-      <div className="login-rock-floor pointer-events-none absolute inset-x-0 bottom-0 h-40" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(255,106,0,0.16),transparent_28%),linear-gradient(90deg,rgba(0,0,0,0.08),rgba(0,0,0,0.42))]" />
-      <div className="absolute inset-x-0 bottom-0 h-44 bg-[radial-gradient(ellipse_at_bottom,rgba(255,89,0,0.42),transparent_68%)]" />
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        {embers.map((ember, index) => (
-          <span
-            className="login-ember"
-            key={index}
-            style={{
-              animationDelay: ember.delay,
-              animationDuration: ember.duration,
-              height: ember.size,
-              left: ember.left,
-              width: ember.size,
-            }}
-          />
-        ))}
-      </div>
-
+    <aside className="relative order-2 min-h-[500px] px-6 py-12 sm:px-10 lg:order-1 lg:min-h-[620px] lg:px-10 lg:py-6 xl:px-16">
       <div className="relative z-10 flex min-h-full flex-col">
         <div className="mx-auto mt-4 flex w-full max-w-[660px] flex-1 flex-col items-center text-center lg:mt-5">
           {/* The owner's own picture (25 Dec 2026): the phoenix at the last minute before sunrise. Its night is
-              see-through, so this panel's own glow shows behind it and no edge of the picture is drawn. */}
+              see-through, so the page's own ground shows behind it and no edge of the picture is drawn. */}
           <Image
             alt=""
             className="pointer-events-none h-auto w-full select-none lg:-mt-2"
@@ -515,7 +517,7 @@ function BrandPanel() {
             width={1024}
           />
 
-          <h1 className="-mt-4 xl:-mt-7 text-4xl font-black uppercase tracking-[0.20em] text-white drop-shadow-[0_0_18px_rgba(255,255,255,0.22)] sm:text-6xl lg:text-6xl xl:text-7xl">
+          <h1 className="-mt-4 text-4xl font-black uppercase tracking-[0.20em] text-white drop-shadow-[0_0_18px_rgba(255,255,255,0.22)] sm:text-6xl lg:text-6xl xl:-mt-7 xl:text-7xl">
             {systemIdentity.brandName.slice(0, -1).toUpperCase()}<span className="text-[#ff6a00]">{systemIdentity.brandName.slice(-1).toUpperCase()}</span>
           </h1>
           <p className="mt-2 text-phx-2xs font-black uppercase tracking-[0.20em] text-white/88 sm:mt-3 sm:text-sm sm:tracking-[0.28em]">
@@ -632,10 +634,9 @@ function AccessPanel({
 
   return (
     <section className="relative order-1 flex min-h-[610px] items-center justify-center px-4 py-6 sm:px-8 lg:order-2 lg:px-9 xl:px-14">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(255,106,0,0.08),transparent_34%)]" />
       <form
         action="/api/auth/login"
-        className={`relative w-full max-w-[620px] border border-white/12 bg-[linear-gradient(145deg,rgba(19,22,27,0.9),rgba(5,6,8,0.98))] px-6 py-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_32px_70px_rgba(0,0,0,0.48)] backdrop-blur-xl sm:px-8 sm:py-7 lg:px-10 xl:px-12 ${shakeError ? "login-card-shake" : ""}`}
+        className={`relative w-full max-w-[620px] border border-white/12 bg-[linear-gradient(145deg,rgba(16,7,2,0.5),rgba(10,4,1,0.62))] px-6 py-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_32px_70px_rgba(0,0,0,0.48)] backdrop-blur-xl sm:px-8 sm:py-7 lg:px-10 xl:px-12 ${shakeError ? "login-card-shake" : ""}`}
         method="post"
         noValidate
         onSubmit={onSubmit}
