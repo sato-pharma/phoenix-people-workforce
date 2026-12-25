@@ -1,9 +1,9 @@
 "use client";
 
-import { Lock, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 
-import { systemIdentity } from "@/config/system-settings";
+import { AuthPoster } from "@/components/auth/auth-poster";
+import styles from "@/components/auth/auth-poster.module.css";
 import { markSessionActivity } from "@/lib/auth/client-session";
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
 import { formatHrIdForDisplay } from "@/lib/hr-id";
@@ -120,95 +120,75 @@ export function PasswordSetupForm({
 
   if (isComplete) {
     return (
-      <main className="min-h-screen bg-[#020202] px-4 py-10 text-white">
-        <section className="mx-auto max-w-xl border border-white/10 bg-[linear-gradient(145deg,rgba(19,22,27,0.92),rgba(5,6,8,0.98))] p-8 shadow-[0_30px_70px_rgba(0,0,0,0.55)]">
-          <p className="text-sm font-black uppercase tracking-[0.24em] text-[#ff7900]">{systemIdentity.appName}</p>
-          <h1 className="mt-5 text-3xl font-black text-white">Password saved</h1>
-          <p className="mt-3 text-base leading-7 text-white/72">
-            Your password is ready. Sign in with <span className="font-semibold text-white">{displayLoginId}</span> and the password you just created.
+      <AuthPoster
+        title="Password saved"
+        words={
+          <p>
+            Your password is ready. Sign in with <b>{displayLoginId}</b> and the password you just created.
           </p>
-          <a
-            className="mt-8 inline-flex h-12 items-center justify-center bg-gradient-to-b from-[#ff8a00] to-[#ff4d00] px-5 text-sm font-black text-white"
-            href="/login"
-          >
-            Go to sign in
-          </a>
-        </section>
-      </main>
+        }
+      >
+        <a className={`${styles.go} ${styles.goLink}`} href="/login">
+          Go to sign in
+        </a>
+      </AuthPoster>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#020202] px-4 py-10 text-white">
-      <section className="mx-auto max-w-xl border border-white/10 bg-[linear-gradient(145deg,rgba(19,22,27,0.92),rgba(5,6,8,0.98))] p-8 shadow-[0_30px_70px_rgba(0,0,0,0.55)]">
-        <p className="text-sm font-black uppercase tracking-[0.24em] text-[#ff7900]">{systemIdentity.appName}</p>
-        <h1 className="mt-5 text-3xl font-black text-white">
-          {signInAfter ? "Choose your own password" : purpose === "setup" ? "Create your password" : "Reset your password"}
-        </h1>
-        <p className="mt-3 text-base leading-7 text-white/72">
+    <AuthPoster
+      title={signInAfter ? "Choose your own password" : purpose === "setup" ? "Create your password" : "Reset your password"}
+      words={
+        <>
           {signInAfter ? (
-            <>
+            <p>
               Welcome, {name}. You signed in with a temporary password. Choose your own password to open your account — the temporary one stops working once you save.
-            </>
+            </p>
           ) : (
-            <>
-              {name} will sign in with <span className="font-semibold text-white">{displayLoginId}</span> after this step.
-            </>
+            <p>
+              {name} will sign in with <b>{displayLoginId}</b> after this step.
+            </p>
           )}
-        </p>
-
-        <div className="mt-6 border border-[#ff7900]/20 bg-[#ff7900]/8 p-4 text-sm text-white/80">
-          <div className="flex items-center gap-2 font-semibold text-[#ffb366]">
-            <ShieldCheck className="h-4 w-4" />
-            One-time secure setup
-          </div>
-          {expiryLabel && !signInAfter ? <p className="mt-2">This link expires on {expiryLabel} Cairo time.</p> : null}
-        </div>
-
-        {/* A real method, action and field names: without them a press on a phone whose scripts never
-            ran reloads this screen with nothing saved (src/lib/auth/password-setup-no-script.ts). */}
-        <form action={action} className="mt-8 space-y-5" method="post" onSubmit={submitForm}>
-          <label className="block">
-            <span className="mb-3 block text-sm font-semibold text-white">New password</span>
+          {expiryLabel && !signInAfter ? <p>This link works once and expires on {expiryLabel} Cairo time.</p> : null}
+        </>
+      }
+    >
+      {/* A real method, action and field names: without them a press on a phone whose scripts never
+          ran reloads this screen with nothing saved (src/lib/auth/password-setup-no-script.ts). */}
+      <form action={action} method="post" onSubmit={submitForm}>
+        <div className={styles.slip}>
+          <div className={styles.cell}>
+            <label className={styles.label} htmlFor="new-password">New password</label>
             <input
-              className="h-14 w-full border border-white/14 bg-white/[0.045] px-5 text-base text-white outline-none transition placeholder:text-white/34 focus:border-[#ff7900] focus:ring-4 focus:ring-[#ff6a00]/16"
+              className={styles.input}
               autoComplete="new-password"
+              id="new-password"
               name="password"
               onChange={(event) => setPassword(event.target.value)}
               placeholder="At least 8 characters"
               type="password"
               value={password}
             />
-          </label>
-          <label className="block">
-            <span className="mb-3 block text-sm font-semibold text-white">Confirm password</span>
+          </div>
+          <div className={styles.cell}>
+            <label className={styles.label} htmlFor="confirm-password">Confirm password</label>
             <input
-              className="h-14 w-full border border-white/14 bg-white/[0.045] px-5 text-base text-white outline-none transition placeholder:text-white/34 focus:border-[#ff7900] focus:ring-4 focus:ring-[#ff6a00]/16"
+              className={styles.input}
               autoComplete="new-password"
+              id="confirm-password"
               name="confirmPassword"
               onChange={(event) => setConfirmPassword(event.target.value)}
               placeholder="Repeat the same password"
               type="password"
               value={confirmPassword}
             />
-          </label>
-
-          {error ? (
-            <div className="border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-100">
-              {error}
-            </div>
-          ) : null}
-
-          <button
-            className="flex h-14 w-full items-center justify-center gap-3 bg-gradient-to-b from-[#ff8a00] to-[#ff4d00] text-lg font-black text-white shadow-[0_14px_38px_rgba(255,106,0,0.34)] transition disabled:cursor-not-allowed disabled:opacity-70"
-            disabled={isSaving}
-            type="submit"
-          >
-            {isSaving ? <span className="h-5 w-5 animate-spin border-2 border-white/35 border-t-white" /> : <Lock className="h-5 w-5" />}
+          </div>
+          <button className={styles.go} disabled={isSaving} type="submit">
             {isSaving ? "Saving…" : signInAfter ? "Save and open my account" : purpose === "setup" ? "Create password" : "Reset password"}
           </button>
-        </form>
-      </section>
-    </main>
+        </div>
+        {error ? <div className={styles.error} role="alert">{error}</div> : null}
+      </form>
+    </AuthPoster>
   );
 }

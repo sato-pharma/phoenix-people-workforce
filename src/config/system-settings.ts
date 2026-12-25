@@ -533,24 +533,7 @@ export const systemUiText = {
   notificationsSubtitle: "Only updates assigned to you.",
   internalMessageComposerDescription: "Send inside Phoenix Workforce and optionally email the recipient.",
   login: {
-    tagline: "People. Performance. Intelligence.",
-    statement: "Phoenix is more than a system",
-    statementSuffix: "it's your partner in performance and growth.",
-    motto: "Rise. Learn. Rebuild.",
-    features: [
-      {
-        description: "Data-driven intelligence at your fingertips.",
-        title: "Performance Insights",
-      },
-      {
-        description: "Enterprise-grade security you can trust.",
-        title: "Secure & Reliable",
-      },
-      {
-        description: "Empowering teams to achieve more.",
-        title: "Built for Excellence",
-      },
-    ],
+    tagline: "CRM - Sales - HR and more",
   },
   sidebar: {
     employeePortalKicker: "Portal",

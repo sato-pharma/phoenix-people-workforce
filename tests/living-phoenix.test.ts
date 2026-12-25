@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 
 import sharp from "sharp";
 
-import { blinkAt, MOODS, PICTURE, posePhoenix, ROOM, stepPhoenix, stillPhoenix, type PhoenixMood, type PhoenixState } from "../src/lib/ui/living-phoenix-pose.ts";
+import { blinkAt, MOODS, partOf, PARTS, PICTURE, posePhoenix, ROOM, stepPhoenix, stillPhoenix, type PhoenixMood, type PhoenixState } from "../src/lib/ui/living-phoenix-pose.ts";
 
-const COLUMNS = 36;
-const ROWS = 20;
+const COLUMNS = 38;
+const ROWS = 36;
 const points = new Float32Array((COLUMNS + 1) * (ROWS + 1) * 2);
 for (let row = 0, at = 0; row <= ROWS; row += 1) for (let column = 0; column <= COLUMNS; column += 1) {
   points[at++] = (column / COLUMNS) * PICTURE.width;
@@ -21,40 +21,62 @@ const after = (seconds: number, mood: PhoenixMood, from: PhoenixState = stillPho
 
 /** The living bird takes the still picture's place unseen, so its first moment is that picture to the pixel. */
 function startsStill() {
-  posePhoenix(stillPhoenix(), points, posed);
-  for (let at = 0; at < points.length; at += 1) assert.ok(Math.abs(posed[at] - points[at]) < 0.01, "the first moment moves nothing");
+  for (const part of PARTS) {
+    posePhoenix(stillPhoenix(), part, points, posed);
+    for (let at = 0; at < points.length; at += 1) assert.ok(Math.abs(posed[at] - points[at]) < 0.01, `the first moment moves nothing of his ${part}`);
+  }
 }
 
-/** In every mood, for as long as a person might look: the picture never folds over itself, and stays on its canvas. */
+/** In every mood, for as long as a person might look: no layer folds over itself, and he stays on his canvas. */
 async function neverTears() {
   // How much bird each cell of the net holds: empty paper may fold, nobody sees it.
   const bird = await sharp("public/brand/phoenix-bird/sign-in.webp").extractChannel(3).resize(COLUMNS, ROWS, { fit: "fill", kernel: "nearest" }).blur(0.6).raw().toBuffer();
-  const edges = Float32Array.from([147, 2, 1330, 2, 0, 135, 1474, 135, 24, 60, 1450, 57, 100, 300, 1378, 300, 708, 810, 683, 16, 602, 60, 850, 140]);
-  const edge = new Float32Array(edges.length);
-  let seen = 0;
+  // The tips of him: both wings, the crest, the beak, a foot and the tail, each in the layer it is drawn in.
+  const tips = [[18, 162], [22, 95], [66, 35], [112, 4], [190, 20], [32, 230], [1020, 5], [1075, 30], [1115, 90], [1119, 165], [1103, 230], [408, 95], [497, 57], [703, 184], [738, 552], [5, 590], [8, 795], [110, 1018], [320, 1066], [428, 955]] as const;
+  const seen = { body: 0, head: 0, tail: 0 };
   for (const mood of Object.keys(MOODS) as PhoenixMood[]) {
     let state = after(1, "rest");
     for (let frame = 0; frame < 12 * 30; frame += 1) {
-      state = stepPhoenix(state, mood, 1 / 30);
-      if (frame % 5 !== 0) continue;
-      posePhoenix(state, points, posed);
-      for (let row = 0; row < ROWS; row += 1) for (let column = 0; column < COLUMNS; column += 1) {
-        const a = (row * (COLUMNS + 1) + column) * 2;
-        if (bird[row * COLUMNS + column] < 8) continue;
-        seen += 1;
-        const b = a + 2;
-        const c = a + (COLUMNS + 1) * 2;
-        const area = (posed[b] - posed[a]) * (posed[c + 1] - posed[a + 1]) - (posed[b + 1] - posed[a + 1]) * (posed[c] - posed[a]);
-        assert.ok(area > 0, `${mood}: the picture folds over itself at ${points[a]}, ${points[a + 1]}`);
+      state = stepPhoenix(state, mood, 1 / 30, frame % 240 > 120 ? 0.32 : null);
+      if (frame % 6 !== 0) continue;
+      for (const part of PARTS) {
+        posePhoenix(state, part, points, posed);
+        for (let row = 0; row < ROWS; row += 1) for (let column = 0; column < COLUMNS; column += 1) {
+          const a = (row * (COLUMNS + 1) + column) * 2;
+          if (bird[row * COLUMNS + column] < 8) continue;
+          if (partOf(((column + 0.5) / COLUMNS) * PICTURE.width, ((row + 0.5) / ROWS) * PICTURE.height) !== part) continue;
+          seen[part] += 1;
+          const b = a + 2;
+          const c = a + (COLUMNS + 1) * 2;
+          const area = (posed[b] - posed[a]) * (posed[c + 1] - posed[a + 1]) - (posed[b + 1] - posed[a + 1]) * (posed[c] - posed[a]);
+          assert.ok(area > 0, `${mood}: his ${part} folds over itself at ${points[a].toFixed(0)}, ${points[a + 1].toFixed(0)}`);
+        }
       }
-      posePhoenix(state, edges, edge);
-      for (let at = 0; at < edge.length; at += 2) {
-        assert.ok(edge[at] > -ROOM.left && edge[at] < PICTURE.width + ROOM.right, `${mood}: ${edges[at]}, ${edges[at + 1]} leaves the canvas sideways at ${edge[at].toFixed(0)}`);
-        assert.ok(edge[at + 1] > -ROOM.top && edge[at + 1] < PICTURE.height + ROOM.bottom, `${mood}: ${edges[at]}, ${edges[at + 1]} leaves the canvas at ${edge[at + 1].toFixed(0)}`);
+      for (const [x, y] of tips) {
+        const to = new Float32Array(2);
+        posePhoenix(state, partOf(x, y), Float32Array.of(x, y), to);
+        assert.ok(to[0] > -ROOM.left && to[0] < PICTURE.width + ROOM.right, `${mood}: the tip at ${x}, ${y} leaves the canvas sideways at ${to[0].toFixed(0)}`);
+        assert.ok(to[1] > -ROOM.top && to[1] < PICTURE.height + ROOM.bottom, `${mood}: the tip at ${x}, ${y} leaves the canvas at ${to[1].toFixed(0)}`);
       }
     }
   }
-  assert.ok(seen > 50_000, "the bird was found in the picture, so the net was really checked");
+  assert.ok(Math.min(...Object.values(seen)) > 5_000, "each layer was found in the picture, so all three were really checked");
+}
+
+/** Three layers that stand still are one bird: where they meet, neither has moved away from the other. */
+function joinsHold() {
+  const joints = [["tail", "body", 574, 455], ["tail", "body", 574, 520], ["head", "body", 560, 289], ["head", "body", 612, 289], ["head", "body", 700, 289]] as const;
+  const one = new Float32Array(2);
+  const other = new Float32Array(2);
+  for (const mood of Object.keys(MOODS) as PhoenixMood[]) for (const seconds of [0.4, 1.3, 2.9, 5.2]) {
+    const state = after(seconds, mood, after(2, "rest"));
+    for (const [first, second, x, y] of joints) {
+      posePhoenix(state, first, Float32Array.of(x, y), one);
+      posePhoenix(state, second, Float32Array.of(x, y), other);
+      const apart = Math.hypot(one[0] - other[0], one[1] - other[1]);
+      assert.ok(apart < 9, `${mood}: his ${first} stands ${apart.toFixed(1)} away from his ${second} at ${x}, ${y}`);
+    }
+  }
 }
 
 /** What each mood says: the eye is shut for a password and only a peek when it is shown, and a refusal passes. */
@@ -67,6 +89,9 @@ function moods() {
   assert.equal(refused.shake, 1, "a wrong password makes him shake his head");
   assert.ok(after(2.5, "private", refused).shake < 0.01, "and he stops");
   assert.ok(after(3, "leaving").rise > 40, "he takes off when the sign-in goes through");
+  const below = [...Array(60).keys()].reduce((state) => stepPhoenix(state, "rest", 1 / 30, 0.3), stillPhoenix());
+  assert.ok(below.bow > 0.25, "at rest he looks down at a pointer below him");
+  assert.ok(after(2, "private").lid > 0.97 && stepPhoenix(after(2, "private"), "private", 1 / 30, 0.3).lid > 0.97, "and no pointer opens his eye while a password is typed");
   assert.ok([...Array(400).keys()].some((tick) => blinkAt(tick / 20) > 0.7) && blinkAt(1) === 0, "he blinks, and is not always blinking");
 }
 
@@ -81,6 +106,7 @@ function stillIsEnough() {
 export async function runLivingPhoenixTests() {
   startsStill();
   await neverTears();
+  joinsHold();
   moods();
   stillIsEnough();
 }

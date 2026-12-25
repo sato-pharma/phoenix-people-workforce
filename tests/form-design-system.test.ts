@@ -507,14 +507,9 @@ const DARK_GROUND_KEEPS: Array<{ file: string; keep: string; why: string }> = [
     why: "the internal messages composer, whose admin mode is near-black",
   },
   {
-    file: "src/components/auth/premium-login-page.tsx",
-    keep: "border border-white/14 bg-white/[0.045]",
-    why: "the login fields — the screen every employee meets first",
-  },
-  {
-    file: "src/components/auth/password-setup-form.tsx",
-    keep: "border border-white/14 bg-white/[0.045]",
-    why: "the password-setup fields, same dark glass identity",
+    file: "src/components/auth/auth-poster.module.css",
+    keep: "background: var(--cell);\n  color: var(--cream);",
+    why: "the fields of the sign-in page and the password pages, on the poster's dark paper",
   },
 ];
 

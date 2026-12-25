@@ -1,14 +1,41 @@
 // How the sign-in page's phoenix moves (owner, 25 Dec 2026: "i want animations in movement, example the phoenix turns
-// his head and looks"). His picture is one flat bird; this file says where each point of it stands at a moment, so the
-// wings bend from the shoulder outward, the tail and the crest trail behind, and the head answers what the person does.
-// PURE numbers in the picture's own pixels: the drawing is `living-phoenix-canvas.ts`. Pinned by tests/living-phoenix.test.ts.
+// his head and looks"). His picture is one flat bird; this file says where each point of it stands at a moment: the wings
+// beat from the shoulder outward in front of the tail, the tail and the crest trail behind, and the head answers what the
+// person does. PURE numbers in the picture's own pixels: the drawing is `living-phoenix-canvas.ts`. Pinned by
+// tests/living-phoenix.test.ts.
 
-/** The picture's own size; every number below is a place on it. */
-export const PICTURE = { height: 811, width: 1474 } as const;
-/** How far past the picture a beating wing may reach. */
-export const ROOM = { bottom: 70, left: 60, right: 60, top: 200 } as const;
-/** The eye, and how far its lid has to travel. */
-export const EYE = { high: 9.5, wide: 12.5, x: 779, y: 109 } as const;
+/** The size the numbers below are measured on. The file itself is larger, for a sharp screen. */
+export const PICTURE = { height: 1068, width: 1121 } as const;
+/** How far past the picture a beating wing or a rising bird may reach. */
+export const ROOM = { bottom: 60, left: 50, right: 90, top: 110 } as const;
+/** The eye's middle; its outline is drawn in the picture, and the lid's in `living-phoenix-canvas.ts`. */
+export const EYE = { x: 641, y: 153 } as const;
+
+/** Three layers, back to front: a wing may pass over the tail, and the crest over a wing, without pulling on it. */
+export const PARTS = ["tail", "body", "head"] as const;
+export type PhoenixPart = (typeof PARTS)[number];
+/** Where the tail ends and the wing begins, left to right: the empty paper between them, then the feathers' own edge. */
+export const TAIL_LINE = [[0, 420], [100, 420], [180, 446], [220, 453], [260, 468], [300, 470], [360, 483], [400, 478], [440, 470], [575, 452]] as const;
+export const TAIL_RIGHT = 575;
+/** Where the crest ends and the wing begins, top to bottom: the empty paper between them, down to the neck. */
+export const CREST_LINE = [[0, 330], [100, 338], [160, 372], [200, 412], [220, 416], [240, 450], [260, 472], [280, 512], [292, 540]] as const;
+export const HEAD_RIGHT = 730;
+export const HEAD_FOOT = 290;
+
+const along = (line: readonly (readonly [number, number])[], at: number) => {
+  for (let point = 1; point < line.length; point += 1) {
+    const [from, low] = line[point - 1];
+    const [to, high] = line[point];
+    if (at < to) return low + (high - low) * Math.max(0, (at - from) / (to - from));
+  }
+  return line[line.length - 1][1];
+};
+
+/** The layer a point of the picture is drawn in. */
+export function partOf(x: number, y: number): PhoenixPart {
+  if (y < HEAD_FOOT && x < HEAD_RIGHT && x > along(CREST_LINE, y)) return "head";
+  return x < TAIL_RIGHT && y > along(TAIL_LINE, x) ? "tail" : "body";
+}
 
 /**
  * `watching` he leans in to the name being typed · `private` he shuts his eye while a password is typed · `peek` the
@@ -19,7 +46,7 @@ export type PhoenixMood = "leaving" | "peek" | "private" | "refused" | "rest" | 
 type Aim = {
   /** Wing beats a second. */
   beat: number;
-  /** How far a wing bends, in radians. */
+  /** How far a wing comes down from where it is painted, in radians: half of the whole beat. */
   reach: number;
   /** The head's turn, downward positive, in radians. */
   bow: number;
@@ -29,19 +56,19 @@ type Aim = {
   lid: number;
   /** How far the whole bird has risen, in pixels. */
   rise: number;
-  /** 0 to 1: the light that runs along the feathers. */
+  /** 0 to 1: how many sparks his wings throw. */
   heat: number;
   /** 0 in profile, 1 the face brought round towards us: the beak shortens as it comes. */
   turn: number;
 };
 
 export const MOODS: Record<PhoenixMood, Aim> = {
-  leaving: { beat: 1.45, bow: -0.16, heat: 1, lean: 8, lid: 0, reach: 0.4, rise: 52, turn: 0 },
-  peek: { beat: 0.36, bow: 0.02, heat: 0.4, lean: 18, lid: 0.45, reach: 0.12, rise: 0, turn: 0.5 },
-  private: { beat: 0.32, bow: 0.34, heat: 0.2, lean: -14, lid: 1, reach: 0.1, rise: 0, turn: 0 },
-  refused: { beat: 0.9, bow: 0, heat: 0.8, lean: 0, lid: 0, reach: 0.24, rise: 0, turn: 0 },
-  rest: { beat: 0.42, bow: 0, heat: 0.4, lean: 0, lid: 0, reach: 0.21, rise: 0, turn: 0 },
-  watching: { beat: 0.42, bow: 0.13, heat: 0.45, lean: 22, lid: 0, reach: 0.15, rise: 0, turn: 0 },
+  leaving: { beat: 1.5, bow: -0.14, heat: 1, lean: 8, lid: 0, reach: 0.34, rise: 70, turn: 0 },
+  peek: { beat: 0.34, bow: 0.02, heat: 0, lean: 16, lid: 0.45, reach: 0.1, rise: 0, turn: 0.5 },
+  private: { beat: 0.3, bow: 0.3, heat: 0, lean: -10, lid: 1, reach: 0.08, rise: 0, turn: 0 },
+  refused: { beat: 0.9, bow: 0, heat: 0.7, lean: 0, lid: 0, reach: 0.2, rise: 0, turn: 0 },
+  rest: { beat: 0.4, bow: 0, heat: 0, lean: 0, lid: 0, reach: 0.16, rise: 0, turn: 0 },
+  watching: { beat: 0.4, bow: 0.12, heat: 0, lean: 20, lid: 0, reach: 0.12, rise: 0, turn: 0 },
 };
 
 export type PhoenixState = Aim & { mood: PhoenixMood; phase: number; shake: number; time: number };
@@ -72,12 +99,16 @@ export function blinkAt(time: number): number {
   return Math.max(shut(3.6), Math.floor(time / BLINK_SECONDS) % 3 === 2 ? shut(3.9) : 0);
 }
 
-/** One step of time. Each part follows its mood at its own pace: the head is quick, the wings are heavy. */
-export function stepPhoenix(state: PhoenixState, mood: PhoenixMood, seconds: number): PhoenixState {
+/**
+ * One step of time. Each part follows its mood at its own pace: the head is quick, the wings are heavy. `towards` is the
+ * way down or up to the pointer, in radians: at rest he looks at what moves, and glances about when nothing does.
+ */
+export function stepPhoenix(state: PhoenixState, mood: PhoenixMood, seconds: number, towards: number | null = null): PhoenixState {
   const step = Math.min(0.1, Math.max(0, seconds));
   const aim = MOODS[mood];
   const time = state.time + step;
-  const glance = mood === "rest" ? GLANCES[Math.floor(time / GLANCE_SECONDS) % GLANCES.length] : STILL;
+  const idle = towards === null ? GLANCES[Math.floor(time / GLANCE_SECONDS) % GLANCES.length] : { bow: towards, turn: 0 };
+  const glance = mood === "rest" ? idle : STILL;
   const near = (from: number, to: number, pace: number) => from + (to - from) * (1 - Math.exp(-step * pace));
   const beat = near(state.beat, aim.beat, 2.2);
   return {
@@ -96,83 +127,75 @@ export function stepPhoenix(state: PhoenixState, mood: PhoenixMood, seconds: num
   };
 }
 
-const CENTRE = 742;
-const SHOULDER = 95;
-const SPAN = 650;
-const WING_LINE = 255;
-const NECK = { x: 752, y: 236 } as const;
+const LEFT_SHOULDER = { x: 560, y: 310 } as const;
+const RIGHT_SHOULDER = { x: 715, y: 305 } as const;
+const TAIL_ROOT = { x: 575, y: 455 } as const;
+const NECK = { x: 612, y: 288 } as const;
 /** The line the head turns round: the beak lies to its right, the crest to its left. */
-const SKULL = 732;
-const JOINTS = 26;
+const SKULL = 606;
 
-/** The wing's own line, joint by joint from the shoulder: how far out, how far down, and the way it points there. */
-function wingLine(state: PhoenixState): { down: Float32Array; out: Float32Array; turn: Float32Array } {
-  const out = new Float32Array(JOINTS + 1);
-  const down = new Float32Array(JOINTS + 1);
-  const turn = new Float32Array(JOINTS + 1);
-  const length = SPAN / JOINTS;
-  for (let joint = 0; joint <= JOINTS; joint += 1) {
-    const along = joint / JOINTS;
-    const late = state.phase - along * 1.15; // the tip follows the shoulder, which is what makes a wing soft
-    const beat = Math.sin(late) + 0.2 * Math.sin(2 * late + 0.6) - 0.2 * Math.sin(0.6) * Math.exp(-state.time * 2);
-    const flutter = 0.018 * Math.sin(state.time * 7.3 - along * 9) * ease((along - 0.5) * 2) * Math.min(1, state.reach * 9);
-    turn[joint] = state.reach * beat * ease(along * 2.6) + flutter;
-    if (joint > 0) {
-      const middle = (turn[joint] + turn[joint - 1]) / 2;
-      out[joint] = out[joint - 1] + Math.cos(middle) * length;
-      down[joint] = down[joint - 1] + Math.sin(middle) * length;
-    }
-  }
-  return { down, out, turn };
+/** How far down the wing stands at a distance from the shoulder. The tip follows late, which is what makes a wing soft. */
+function wingAngle(state: PhoenixState, far: number): number {
+  const late = state.phase - far * 0.0023;
+  const beat = 1 - Math.cos(late + 0.3 * Math.sin(late)); // down quicker than up
+  const flutter = 0.014 * Math.sin(state.time * 7.3 - far * 0.021) * ease((far - 260) / 240) * Math.min(1, state.reach * 9);
+  return state.reach * beat + flutter;
 }
 
-/** Where each point of the picture stands now: `points` holds x, y pairs, and `into` receives theirs. */
-export function posePhoenix(state: PhoenixState, points: Float32Array, into: Float32Array): void {
-  const wing = wingLine(state);
+/** The point being placed. One object for all of them: thousands a frame, and an old tablet pays for each new one. */
+const spot = { x: 0, y: 0 };
+
+function turnRound(joint: { x: number; y: number }, angle: number): void {
+  const dx = spot.x - joint.x;
+  const dy = spot.y - joint.y;
+  spot.x = joint.x + dx * Math.cos(angle) - dy * Math.sin(angle);
+  spot.y = joint.y + dx * Math.sin(angle) + dy * Math.cos(angle);
+}
+
+/**
+ * Where each point of one layer stands now: `points` holds x, y pairs, and `into` receives theirs. Wing, tail and head
+ * each turn round a joint by an angle that grows with the distance from it, and such a turn can never fold the picture.
+ */
+export function posePhoenix(state: PhoenixState, part: PhoenixPart, points: Float32Array, into: Float32Array): void {
   const alive = Math.min(1, state.time / 1.2);
   const body = -Math.sin(state.phase) * 7 * alive - state.rise;
-  const turnHead = state.bow + Math.sin(state.time * 27) * 0.19 * state.shake;
+  const turnHead = state.bow + Math.sin(state.time * 27) * 0.17 * state.shake;
   for (let at = 0; at < points.length; at += 2) {
-    let x = points[at];
-    let y = points[at + 1];
-    const side = x < CENTRE ? -1 : 1;
-    const across = Math.abs(x - CENTRE);
-    const tail = ease((y - 430) / 370) * (1 - ease((across - 190) / 170));
+    const fromX = points[at];
+    const fromY = points[at + 1];
+    spot.x = fromX;
+    spot.y = fromY;
 
-    const past = across - SHOULDER;
-    if (past > 0 && tail < 1) {
-      const joint = Math.min(JOINTS - 0.001, (past / SPAN) * JOINTS);
-      const from = Math.floor(joint);
-      const part = joint - from;
-      const mix = (line: Float32Array) => line[from] + (line[from + 1] - line[from]) * part;
-      const turn = mix(wing.turn);
-      const below = Math.min(240, y - WING_LINE); // a wing's own depth: the empty paper under it must not fold
-      const hold = 1 - tail;
-      x += side * (mix(wing.out) - past - Math.sin(turn) * below) * hold;
-      y += (mix(wing.down) + (Math.cos(turn) - 1) * below) * hold;
+    if (part === "body") {
+      const left = LEFT_SHOULDER.x - fromX;
+      const right = fromX - RIGHT_SHOULDER.x;
+      if (left > 0) turnRound(LEFT_SHOULDER, -wingAngle(state, Math.hypot(left, fromY - LEFT_SHOULDER.y)) * ease(left / 240));
+      if (right > 0) turnRound(RIGHT_SHOULDER, wingAngle(state, Math.hypot(right, fromY - RIGHT_SHOULDER.y)) * ease(right / 240));
+      const feet = ease((fromY - 480) / 110) * ease((fromX - 540) / 40) * (1 - ease((fromX - 700) / 60)) * alive;
+      spot.x += Math.sin(state.phase * 0.5) * 5 * feet;
+      spot.y += (Math.cos(state.phase) * 2.5 + state.rise * 0.12) * feet;
     }
 
-    const head = ease((238 - points[at + 1]) / 120) * (1 - ease((across - 150) / 80));
-    if (head > 0) {
-      const angle = turnHead * head;
-      const face = x - SKULL;
-      x = SKULL + face * (1 - (face > 0 ? 0.2 : 0.07) * state.turn * head);
-      const dx = x - NECK.x;
-      const dy = y - NECK.y;
-      x = NECK.x + dx * Math.cos(angle) - dy * Math.sin(angle) + state.lean * head;
-      y = NECK.y + dx * Math.sin(angle) + dy * Math.cos(angle);
-      const crest = head * ease((712 - points[at]) / 100) * alive;
-      const ruffle = 1 + state.shake * 2.4 + state.heat * 0.6;
-      x += Math.cos(state.time * 5.1 + points[at + 1] * 0.05) * 2.2 * crest * ruffle;
-      y += Math.sin(state.time * 6.3 + points[at] * 0.035) * 4 * crest * ruffle;
+    if (part === "tail") {
+      const far = Math.hypot(fromX - TAIL_ROOT.x, fromY - TAIL_ROOT.y);
+      const sway = 0.06 * Math.sin(state.phase * 0.5 - far * 0.0042) + 0.022 * Math.sin(state.time * 1.9 - far * 0.011);
+      turnRound(TAIL_ROOT, (sway - state.rise * 0.0011) * ease((far - 90) / 380) * alive);
     }
 
-    if (tail > 0) {
-      x += Math.sin(state.phase * 0.5 - tail * 2.4) * 30 * tail * alive;
-      y += (Math.cos(state.phase - 1) * 9 + state.rise * 0.35) * tail * alive;
+    if (part === "head") {
+      const far = Math.hypot(fromX - NECK.x, fromY - NECK.y);
+      const free = ease((far - 26) / 110) * ease((HEAD_FOOT - fromY) / 62);
+      const face = spot.x - SKULL;
+      spot.x = SKULL + face * (1 - (face > 0 ? 0.17 : 0.06) * state.turn * free);
+      turnRound(NECK, turnHead * free);
+      spot.x += state.lean * free;
+      const crest = free * ease((590 - fromX) / 130) * alive;
+      const ruffle = 1 + state.shake * 2 + state.heat * 0.5;
+      spot.x += Math.cos(state.time * 4.6 + fromY * 0.045) * 1.8 * crest * ruffle;
+      spot.y += Math.sin(state.time * 5.6 + fromX * 0.032) * 3.4 * crest * ruffle;
     }
 
-    into[at] = x;
-    into[at + 1] = y + body;
+    into[at] = spot.x;
+    into[at + 1] = spot.y + body;
   }
 }

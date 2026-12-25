@@ -31,7 +31,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { stripComments } from "./support/comment-strip.ts";
+
 const LOGIN_PAGE = "src/components/auth/premium-login-page.tsx";
+const POSTER = "src/components/auth/auth-poster.module.css";
 const ROUTE = "app/login/page.tsx";
 const RULE = "FITS-THE-SCREEN GOLDEN RULE (AGENTS.md §4)";
 
@@ -113,13 +116,17 @@ export function runLoginPageMobileFitTests() {
       "ellipsis, and where it collides with the no-horizontal-scroll rule, wrapping wins (AGENTS.md §4).",
   );
 
-  // 5 · One ground under the whole page (owner, 25 Dec 2026, of a page half warm and half black: the whole background
-  // one piece, like the one behind the phoenix). It belongs to the window; a panel that paints its own brings the seam back.
-  assert.match(source, /<main[^>]*>\s*<LoginGround \/>/, `${LOGIN_PAGE}: the one ground is laid first, under both halves`);
-  assert.match(source, /className="login-ground [^"]*\bfixed inset-0\b/, "and it covers the window, not a panel");
-  const painted = (source.match(/className="[^"]*\babsolute inset-0\b[^"]*"/g) ?? []).filter((cls) => /\bbg-|login-/.test(cls));
-  assert.deepEqual(painted, [], "no panel paints a ground of its own");
-  const frame = /<LoginGround \/>\s*<section className="([^"]*)"/.exec(source)?.[1] ?? "";
-  assert.ok(frame.includes("grid"), "the frame that holds the two halves is still found");
-  assert.doesNotMatch(frame, /\bbg-|\bborder\b/, "and it is no black box over the ground");
+  // 5 · One flat ground, and a page that does not look machine-made (owner, 25 Dec 2026: first "the whole background one
+  // piece", then of the glowing card that followed: "it very look as chatgpt", he wants a human designer's page).
+  const css = stripComments(read(POSTER));
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ body, selector: selector.trim() }));
+  const paints = (selector: string) => rules.filter((rule) => rule.selector.split(/,\s*/).includes(selector)).map((rule) => /background(?:-color)?:\s*([^;]+);/.exec(rule.body)?.[1]).filter(Boolean);
+  assert.deepEqual(paints(".page"), ["var(--night)"], "the page has one flat ground, laid on the whole of it");
+  for (const half of [".stage", ".stage > aside", ".stage > section", ".form", ".title", ".bird", ".sheet", ".lead", ".side"]) {
+    assert.ok(rules.some((rule) => rule.selector.split(/,\s*/).includes(half)), `${half} is still a part of the page`);
+    assert.deepEqual(paints(half), [], `${half} paints no ground of its own, or the seam comes back`);
+  }
+  const glossy = css.match(/gradient\(|blur\(|text-shadow|filter:|border-radius|box-shadow:(?! inset 0 0 0 100px var\(--cell\))/g) ?? [];
+  assert.deepEqual(glossy, [], `${POSTER} holds flat inks only: a fade, a glow, a blur or a soft corner is the look he refused`);
+  assert.doesNotMatch(source, /gradient|shadow-|backdrop-blur|animate-/, "and the page's own markup adds none");
 }

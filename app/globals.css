@@ -622,61 +622,9 @@ html:has(.admin-shell) {
   border: 2px solid transparent;
 }
 
-/* The sign-in page's one ground, warm from edge to edge: the owner's word of 25 Dec 2026, of a page that was warm on
-   the left and black on the right. Both layers are as wide as the window and lie evenly across it, so there is no
-   half, no seam and no box. Only their strength moves, which costs the page no repaint. */
-.login-ground {
-  background: linear-gradient(180deg, #100601 0%, #110601 60%, #160801 100%);
-}
-
-.login-ground::before,
-.login-ground::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
-.login-ground::before {
-  background: radial-gradient(ellipse 100% 90% at 50% 32%, rgba(255, 122, 0, 0.06), rgba(255, 112, 0, 0.032) 55%, transparent 100%);
-  animation: login-ground-breath 7s ease-in-out infinite;
-}
-
-.login-ground::after {
-  top: auto;
-  height: 46%;
-  background: linear-gradient(0deg, rgba(255, 89, 0, 0.13), rgba(255, 89, 0, 0.04) 50%, transparent);
-  animation: login-ground-breath 5.6s ease-in-out infinite;
-}
-
-.login-ember {
-  background: linear-gradient(180deg, #ffb000, #ff4d00);
-
-  bottom: -16px;
-  box-shadow: 0 0 16px rgba(255, 106, 0, 0.9);
-  opacity: 0;
-  position: absolute;
-  transform: translate3d(0, 0, 0) rotate(22deg);
-  animation-name: login-ember-rise;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-}
-
+/* A refused sign-in shakes the form once. */
 .login-card-shake {
   animation: login-card-shake 420ms ease;
-}
-
-@keyframes login-ember-rise {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0) rotate(20deg) scale(0.8);
-  }
-  12% {
-    opacity: 0.85;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(24px, -680px, 0) rotate(80deg) scale(1.2);
-  }
 }
 
 @keyframes login-card-shake {
@@ -698,21 +646,8 @@ html:has(.admin-shell) {
   }
 }
 
-@keyframes login-ground-breath {
-  0%,
-  100% {
-    opacity: 0.78;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .login-card-shake,
-  .login-ember,
-  .login-ground::before,
-  .login-ground::after {
+  .login-card-shake {
     animation: none;
   }
 }

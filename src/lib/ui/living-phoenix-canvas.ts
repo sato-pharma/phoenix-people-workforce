@@ -1,9 +1,11 @@
-// Draws the living phoenix: the owner's picture laid on a fine net, and the net bent by `posePhoenix`. One picture, one
-// draw a frame on the graphics chip, so an old tablet carries it; a browser that cannot keeps the still picture.
-import { blinkAt, EYE, PICTURE, posePhoenix, ROOM, stepPhoenix, stillPhoenix, type PhoenixMood } from "@/lib/ui/living-phoenix-pose";
+// Draws the living phoenix: the owner's picture laid on a fine net, and the net bent by `posePhoenix`, once for each of his
+// three layers. One picture on the graphics chip, so an old tablet carries it; a browser that cannot keeps the still one.
+import {
+  blinkAt, CREST_LINE, EYE, HEAD_FOOT, HEAD_RIGHT, partOf, PARTS, PICTURE, posePhoenix, ROOM, stepPhoenix, stillPhoenix, TAIL_LINE, TAIL_RIGHT, type PhoenixMood,
+} from "@/lib/ui/living-phoenix-pose";
 
-const COLUMNS = 72;
-const ROWS = 40;
+const COLUMNS = 56;
+const ROWS = 54;
 const SPARKS = 34;
 
 const FIELD = { height: PICTURE.height + ROOM.top + ROOM.bottom, width: PICTURE.width + ROOM.left + ROOM.right };
@@ -24,32 +26,48 @@ in vec2 at; in vec2 rest; out vec2 on;
 ${PLACE}
 void main() { on = rest; gl_Position = place(at); }`;
 
+/** One of the two lines between his layers, written out for the graphics chip. */
+const chipLine = (name: string, line: readonly (readonly [number, number])[]) => `float ${name}(float at) {
+  const vec2 p[${line.length}] = vec2[${line.length}](${line.map(([from, to]) => `vec2(${from.toFixed(1)}, ${to.toFixed(1)})`).join(", ")});
+  for (int i = 1; i < ${line.length}; i++) if (at < p[i].x) return mix(p[i - 1].y, p[i].y, clamp((at - p[i - 1].x) / (p[i].x - p[i - 1].x), 0.0, 1.0));
+  return p[${line.length - 1}].y;
+}`;
+
 const BIRD_FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 on; out vec4 ink;
-uniform sampler2D bird; uniform float lid; uniform float heat; uniform float time;
+uniform sampler2D bird; uniform float lid; uniform int part;
 const vec2 SIZE = vec2(${PICTURE.width.toFixed(1)}, ${PICTURE.height.toFixed(1)});
+${chipLine("tailLine", TAIL_LINE)}
+${chipLine("crestLine", CREST_LINE)}
+float within(float past) { return smoothstep(-0.8, 0.8, past); }
 void main() {
-  vec4 feather = texture(bird, on / SIZE, -0.7); // a shade sharper than the chip would choose, or small feathers blur
-  // the lid: the feathers just over the eye, drawn down across it
-  vec2 eye = (on - vec2(${EYE.x.toFixed(1)}, ${EYE.y.toFixed(1)})) / vec2(${EYE.wide.toFixed(1)}, ${EYE.high.toFixed(1)});
-  float inside = 1.0 - smoothstep(0.86, 1.04, length(eye));
-  float edge = mix(-1.25, 0.78, lid);
-  float shut = inside * (1.0 - smoothstep(edge - 0.16, edge + 0.16, eye.y + 0.3 * eye.x * eye.x));
-  shut = max(shut, inside * smoothstep(0.85, 1.0, lid));
-  float grain = texture(bird, (on * vec2(1.0, 0.6) + vec2(-34.0, 62.0)) / SIZE).r;
-  vec3 skin = mix(vec3(0.62, 0.27, 0.05), vec3(0.93, 0.58, 0.16), clamp(0.5 - 0.42 * eye.y - 0.18 * eye.x * eye.x, 0.0, 1.0)) * (0.72 + 0.32 * grain);
-  float fall = edge - 0.12 - 0.3 * eye.x * eye.x; // a lid closes on a curve, not on a ruler
-  float lash = inside * smoothstep(0.24, 0.0, abs(eye.y - fall)) * smoothstep(0.02, 0.25, lid);
-  feather.rgb = mix(feather.rgb, skin * feather.a, shut);
-  feather.rgb *= 1.0 - 0.78 * lash;
-  // the bird is its own fire: the chest is the lightest part, the tips sit in the night, and a glow runs outward
-  float across = abs(on.x - 742.0) / 740.0;
-  float down = on.y / SIZE.y;
-  feather.rgb *= mix(1.04, 0.8, smoothstep(0.25, 1.0, across)) * mix(1.0, 0.86, smoothstep(0.55, 1.0, down));
-  float run = across + 0.16 * sin(on.y * 0.03) - fract(time * 0.17) * 1.9 + 0.3;
-  feather.rgb *= 1.0 + exp(-run * run * 34.0) * (0.1 + 0.34 * heat) + 0.07 * heat * (1.0 - across);
-  ink = feather;
+  // each layer runs a little under the one in front of it, so no seam opens between two that stand still
+  float under = part == 0 ? 5.0 : 0.0;
+  float tail = within(on.y - tailLine(on.x) + under) * within(${TAIL_RIGHT.toFixed(1)} - on.x + under);
+  float slip = part == 1 ? -5.0 : 0.0;
+  float head = within(on.x - crestLine(on.y) + slip) * within(${HEAD_RIGHT.toFixed(1)} - on.x + slip) * within(${HEAD_FOOT.toFixed(1)} - on.y + slip);
+  float shown = part == 0 ? tail : part == 2 ? head : (1.0 - tail) * (1.0 - head);
+  if (shown < 0.004) discard;
+  vec4 feather = texture(bird, on / SIZE, -0.6); // a shade sharper than the chip would choose, or small feathers blur
+  if (part == 2) {
+    // the lid: one flat ink drawn down over the eye and the dark line above it, so that a shut eye is a single curve
+    vec2 eye = on - vec2(${EYE.x.toFixed(1)}, ${EYE.y.toFixed(1)});
+    float u = (eye.x - 0.6) / 12.4;
+    float open = max(0.0, 1.0 - u * u);
+    float middle = 0.5 + u;
+    float high = middle - (4.6 + 6.0 * smoothstep(0.5, 1.0, lid)) * open;
+    float low = middle + 7.0 * open;
+    float inside = smoothstep(-0.3, 0.3, open * 12.4) * smoothstep(-0.4, 0.4, eye.y - high) * smoothstep(-0.4, 0.4, low - eye.y);
+    float edge = mix(middle - 5.6 * open, low - 2.7 * open, lid);
+    float shut = inside * (1.0 - smoothstep(edge - 0.4, edge + 0.4, eye.y)) * step(0.02, lid);
+    float fold = shut * (1.0 - smoothstep(0.3, 0.9, abs(eye.y - mix(high, edge, 0.62)))) * smoothstep(0.7, 1.0, lid) * step(abs(u), 0.72);
+    float lash = inside * smoothstep(edge - 0.8, edge - 0.1, eye.y) * (1.0 - smoothstep(0.9, 1.6, eye.y - edge) * (1.0 - smoothstep(0.8, 1.0, lid))) * smoothstep(0.02, 0.2, lid);
+    feather.rgb = mix(feather.rgb, vec3(0.953, 0.541, 0.125) * feather.a, shut);
+    feather.rgb = mix(feather.rgb, vec3(0.761, 0.196, 0.059) * feather.a, fold);
+    feather.rgb = mix(feather.rgb, vec3(0.090, 0.063, 0.055) * feather.a, lash);
+  }
+  ink = feather * shown;
 }`;
 
 const SPARK_VERTEX = `#version 300 es
@@ -62,9 +80,8 @@ precision mediump float;
 in float life; out vec4 ink;
 void main() {
   vec2 from = abs(gl_PointCoord - 0.5);
-  float body = 1.0 - smoothstep(0.34, 0.5, from.x + from.y);
-  float light = body * life;
-  ink = vec4(mix(vec3(1.0, 0.27, 0.0), vec3(1.0, 0.74, 0.25), life) * light, light);
+  float body = 1.0 - smoothstep(0.42, 0.5, from.x + from.y);
+  ink = vec4(mix(vec3(0.902, 0.361, 0.071), vec3(0.984, 0.714, 0.314), step(0.45, life)), 1.0) * body * smoothstep(0.0, 0.25, life);
 }`;
 
 function program(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram | null {
@@ -80,7 +97,7 @@ function program(gl: WebGL2RenderingContext, vertex: string, fragment: string): 
   return gl.getProgramParameter(made, gl.LINK_STATUS) ? made : null;
 }
 
-export type LivingPhoenix = { draw: (seconds: number, mood: PhoenixMood) => void };
+export type LivingPhoenix = { draw: (seconds: number, mood: PhoenixMood, towards?: number | null) => void };
 
 /** The bird on a canvas, one `draw` a frame. Null where the browser cannot draw it, and the still picture stays. */
 export function wakePhoenix(canvas: HTMLCanvasElement, picture: HTMLImageElement): LivingPhoenix | null {
@@ -91,18 +108,22 @@ export function wakePhoenix(canvas: HTMLCanvasElement, picture: HTMLImageElement
   if (!bird || !spark) return null;
 
   const points = new Float32Array((COLUMNS + 1) * (ROWS + 1) * 2);
-  const net = new Uint16Array(COLUMNS * ROWS * 6);
-  for (let row = 0, at = 0, mesh = 0; row <= ROWS; row += 1) {
+  const nets: Record<(typeof PARTS)[number], number[]> = { body: [], head: [], tail: [] };
+  const place = (column: number, row: number) => [(column / COLUMNS) * PICTURE.width, (row / ROWS) * PICTURE.height] as const;
+  for (let row = 0, at = 0; row <= ROWS; row += 1) {
     for (let column = 0; column <= COLUMNS; column += 1) {
-      points[at++] = (column / COLUMNS) * PICTURE.width;
-      points[at++] = (row / ROWS) * PICTURE.height;
+      const [x, y] = place(column, row);
+      points[at++] = x;
+      points[at++] = y;
       if (row === ROWS || column === COLUMNS) continue;
       const corner = row * (COLUMNS + 1) + column;
-      net.set([corner, corner + 1, corner + COLUMNS + 1, corner + 1, corner + COLUMNS + 2, corner + COLUMNS + 1], mesh);
-      mesh += 6;
+      const touched = new Set<string>();
+      for (const [across, down] of [[-0.4, -0.4], [1.4, -0.4], [-0.4, 1.4], [1.4, 1.4], [0.5, 0.5]]) touched.add(partOf(...place(column + across, row + down)));
+      for (const part of PARTS) if (touched.has(part)) nets[part].push(corner, corner + 1, corner + COLUMNS + 1, corner + 1, corner + COLUMNS + 2, corner + COLUMNS + 1);
     }
   }
-  const posed = new Float32Array(points.length);
+  const net = new Uint16Array(PARTS.flatMap((part) => nets[part]));
+  const posed = { body: new Float32Array(points.length), head: new Float32Array(points.length), tail: new Float32Array(points.length) };
   const sparks = new Float32Array(SPARKS * 4);
   const flight = Array.from({ length: SPARKS }, (_, index) => ({ age: 0, lasts: 0, up: 0, waits: (index / SPARKS) * 3.4, wind: 0, x: 0, y: 0 }));
 
@@ -110,7 +131,7 @@ export function wakePhoenix(canvas: HTMLCanvasElement, picture: HTMLImageElement
   gl.bindVertexArray(birdShape);
   const moved = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, moved);
-  gl.bufferData(gl.ARRAY_BUFFER, posed.byteLength, gl.DYNAMIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, points.byteLength, gl.DYNAMIC_DRAW);
   const input = (from: WebGLProgram, name: string, size: number, stride = 0, offset = 0) => {
     const place = gl.getAttribLocation(from, name);
     gl.enableVertexAttribArray(place);
@@ -141,33 +162,33 @@ export function wakePhoenix(canvas: HTMLCanvasElement, picture: HTMLImageElement
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-  const uniform = { heat: gl.getUniformLocation(bird, "heat"), lid: gl.getUniformLocation(bird, "lid"), time: gl.getUniformLocation(bird, "time") };
+  const uniform = { lid: gl.getUniformLocation(bird, "lid"), part: gl.getUniformLocation(bird, "part") };
   let state = stillPhoenix();
   let seed = 7;
   const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-  /** Sparks leave the trailing edge of a wing, hang, and go out. */
+  /** Sparks leave the trailing edge of a wing when he beats hard, hang, and go out. A bird at rest throws none. */
   const blow = (seconds: number, scale: number) => {
     flight.forEach((one, index) => {
       one.age += seconds * (1 + state.heat);
       if (one.age > one.waits + one.lasts) {
-        const vertex = (Math.floor(ROWS * (0.36 + chance() * 0.2)) * (COLUMNS + 1) + Math.floor(COLUMNS * (chance() < 0.5 ? 0.06 + chance() * 0.34 : 0.6 + chance() * 0.34))) * 2;
-        Object.assign(one, { age: 0, lasts: 1.6 + chance() * 1.8, up: 26 + chance() * 46, waits: chance() * 0.9, wind: (chance() - 0.5) * 46, x: posed[vertex], y: posed[vertex + 1] + 30 });
+        const vertex = (Math.floor(ROWS * (0.26 + chance() * 0.14)) * (COLUMNS + 1) + Math.floor(COLUMNS * (chance() < 0.55 ? 0.05 + chance() * 0.32 : 0.7 + chance() * 0.24))) * 2;
+        Object.assign(one, { age: 0, lasts: 1.6 + chance() * 1.8, up: 26 + chance() * 46, waits: chance() * 0.9, wind: (chance() - 0.5) * 46, x: posed.body[vertex], y: posed.body[vertex + 1] + 30 });
       }
       const at = Math.max(0, one.age - one.waits);
       const part = one.lasts > 0 ? at / one.lasts : 0;
-      sparks.set([one.x + one.wind * at + Math.sin(at * 4 + index) * 7, one.y + 20 * at - one.up * at * part, at > 0 ? Math.sin(Math.min(1, part) * Math.PI) * 0.9 : 0, (3 + (index % 4) * 1.6) * scale], index * 4);
+      sparks.set([one.x + one.wind * at + Math.sin(at * 4 + index) * 7, one.y + 20 * at - one.up * at * part, at > 0 ? Math.sin(Math.min(1, part) * Math.PI) * Math.min(1, state.heat * 1.4) : 0, (3 + (index % 4) * 1.6) * scale], index * 4);
     });
   };
 
   return {
-    draw(seconds, mood) {
+    draw(seconds, mood, towards = null) {
       const sharp = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1));
       const width = Math.max(1, Math.round(canvas.clientWidth * sharp));
       const height = Math.max(1, Math.round(canvas.clientHeight * sharp));
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { height, width });
-      state = stepPhoenix(state, mood, seconds);
-      posePhoenix(state, points, posed);
+      state = stepPhoenix(state, mood, seconds, towards);
+      for (const part of PARTS) posePhoenix(state, part, points, posed[part]);
       blow(Math.min(0.1, seconds), sharp);
 
       gl.viewport(0, 0, width, height);
@@ -176,11 +197,14 @@ export function wakePhoenix(canvas: HTMLCanvasElement, picture: HTMLImageElement
       gl.useProgram(bird);
       gl.bindVertexArray(birdShape);
       gl.bindBuffer(gl.ARRAY_BUFFER, moved);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, posed);
       gl.uniform1f(uniform.lid, Math.max(state.lid, blinkAt(state.time)));
-      gl.uniform1f(uniform.heat, state.heat);
-      gl.uniform1f(uniform.time, state.time);
-      gl.drawElements(gl.TRIANGLES, net.length, gl.UNSIGNED_SHORT, 0);
+      PARTS.reduce((from, part, index) => {
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, posed[part]);
+        gl.uniform1i(uniform.part, index);
+        gl.drawElements(gl.TRIANGLES, nets[part].length, gl.UNSIGNED_SHORT, from * 2);
+        return from + nets[part].length;
+      }, 0);
+      if (state.heat < 0.03) return;
       gl.useProgram(spark);
       gl.bindVertexArray(sparkShape);
       gl.bindBuffer(gl.ARRAY_BUFFER, blown);
