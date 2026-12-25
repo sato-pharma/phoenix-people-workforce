@@ -28786,6 +28786,32 @@ $$;
 ALTER FUNCTION public.phx_closing_corrections(p_period text) OWNER TO postgres;
 
 --
+-- Name: phx_closing_counting_rows(uuid[], text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_closing_counting_rows(p_batch_ids uuid[], p_line_pattern text) RETURNS json
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(
+    json_agg(
+      json_build_array(
+        r.id, r.row_number, r.distributor_code, r.invoice_period, r.official_line, r.region_code, r.area_code, r.brick_id,
+        r.client_code, r.product_code, r.qty, r.discount, r.value, r.is_direct,
+        r.client_name, r.area_name, r.region_name, r.product_name
+      )
+      order by r.id
+    ),
+    '[]'::json
+  )
+  from public.source_of_sales_import_rows r
+  where r.batch_id = any (p_batch_ids)
+    and (p_line_pattern is null or r.official_line ilike p_line_pattern);
+$$;
+
+ALTER FUNCTION public.phx_closing_counting_rows(p_batch_ids uuid[], p_line_pattern text) OWNER TO postgres;
+
+--
 -- Name: phx_closing_customer_products_for_pairs(text, text[], jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -114260,6 +114286,13 @@ GRANT ALL ON FUNCTION public.phx_closing_channel_totals(p_line text, p_periods t
 
 REVOKE ALL ON FUNCTION public.phx_closing_corrections(p_period text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_closing_corrections(p_period text) TO service_role;
+
+--
+-- Name: FUNCTION phx_closing_counting_rows(p_batch_ids uuid[], p_line_pattern text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_closing_counting_rows(p_batch_ids uuid[], p_line_pattern text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_closing_counting_rows(p_batch_ids uuid[], p_line_pattern text) TO service_role;
 
 --
 -- Name: FUNCTION phx_closing_customer_products_for_pairs(p_line text, p_periods text[], p_pairs jsonb); Type: ACL; Schema: public; Owner: postgres

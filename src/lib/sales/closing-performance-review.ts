@@ -362,6 +362,32 @@ export type AreaSeatAssignment = {
 };
 
 /**
+ * The seat model's reads, started. None of them names a month, so a caller that resolves SEVERAL month ends starts them
+ * once and hands them to each: the same rows answer every date.
+ */
+export type SeatModelReads = {
+  current: ReturnType<typeof readCurrentSeats>;
+  managersAsOf: ReturnType<typeof readManagerAsOf> | null;
+};
+
+export function startSeatModelReads(asOf = true): SeatModelReads {
+  const reads: SeatModelReads = { current: readCurrentSeats(), managersAsOf: asOf ? readManagerAsOf() : null };
+  // Awaited, and still reported, by whoever resolves a month from them.
+  reads.current.catch(() => {});
+  reads.managersAsOf?.catch(() => {});
+  return reads;
+}
+
+function readCurrentSeats() {
+  return Promise.all([
+    getSupabaseAdmin()
+      .from("au_v_org_tree")
+      .select("seat_id,parent_seat_id,seat_tier,line_code,line_name,area_code,is_other_pseudo_dm,occupant_hr_id"),
+    getEmployeeDirectory(),
+  ]);
+}
+
+/**
  * (line, area) → the rep who covers it and the manager above that rep, from the seat model.
  *
  * The Organogram / AU seat model is the source of truth for org structure, so the review reads it
@@ -372,18 +398,15 @@ export type AreaSeatAssignment = {
  * Fails soft to an empty map — a seat-model outage must leave the rep column blank, never break the
  * closing review, which is a sales report first.
  */
-export async function loadAreaSeatAssignments(asOf?: string | null): Promise<Map<string, AreaSeatAssignment>> {
+export async function loadAreaSeatAssignments(
+  asOf?: string | null,
+  reads: SeatModelReads = startSeatModelReads(Boolean(asOf)),
+): Promise<Map<string, AreaSeatAssignment>> {
   const assignments = new Map<string, AreaSeatAssignment>();
   // Read beside the current tree, and applied after it.
-  const asOfReads = asOf ? readManagerAsOf() : null;
-  asOfReads?.catch(() => {});
+  const asOfReads = asOf ? reads.managersAsOf : null;
   try {
-    const [{ data, error }, directory] = await Promise.all([
-      getSupabaseAdmin()
-        .from("au_v_org_tree")
-        .select("seat_id,parent_seat_id,seat_tier,line_code,line_name,area_code,is_other_pseudo_dm,occupant_hr_id"),
-      getEmployeeDirectory(),
-    ]);
+    const [{ data, error }, directory] = await reads.current;
     if (error) throw error;
 
     const nameByHrId = new Map<string, string>();
