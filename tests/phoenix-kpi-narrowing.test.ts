@@ -155,7 +155,7 @@ export async function runPhoenixKpiNarrowingTests() {
   assert.equal((loader.match(/\.\.\.people,/g) ?? []).length, 2, "the visit and check-in reads both take the narrowing");
   assert.match(loader, /scanPlanEntries\(input\.month\.start, input\.month\.end, \{\s*agentCrmIds: narrowed\.crmIds,\s*agentHrIds: narrowed\.hrIds,\s*memo: input\.boardReads\?\.planChunks,\s*\}\)\.then\(inPlanEntryOrder\)/);
   const board = readFileSync(new URL("../src/lib/crm/kpis-board.ts", import.meta.url), "utf8");
-  assert.match(board, /narrowToScope: !input\.coverageDoctors,/, "the Coverage tab keeps the company-wide read");
+  assert.match(board, /narrowToScope: true,/, "every tab of the board reads its own reps, Coverage and Frequency included");
 
   // ── 4. One rep's call-rate page reads that rep's accounts only ───────────────────────────────
   const asked: string[][] = [];

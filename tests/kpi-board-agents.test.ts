@@ -286,8 +286,8 @@ export async function runKpiBoardAgentsTests() {
   const board = readFileSync("src/lib/crm/kpis-board.ts", "utf8");
   assert.match(
     board,
-    /const discover = kpiBoardDiscovery\(planChunks\);\s*const agentsRead = input\.coverageDoctors\s*\?\s*Promise\.resolve\(null\)\s*:\s*discover\(scope, \{/,
-    "the board resolves its reps once — and never for the Coverage tab, whose off-plan doctors are named from other reps' plans",
+    /const discover = kpiBoardDiscovery\(planChunks\);\s*const agentsRead = discover\(scope, \{/,
+    "the board resolves its reps once, on every tab — Coverage and Frequency list planned doctors only, so nothing on them comes from another rep's plan",
   );
   assert.match(board, /loadCallRateReport\(\{\s*dateFrom: callRange\.dateFrom,\s*dateTo: callRange\.dateTo,\s*reuseRecentWindow: true,\s*startedWindows: startedRead,\s*\.\.\.\(agents \? \{ agents \} : \{\}\),?\s*\}\)/, "the call rate reads only them");
   assert.match(board, /getRepDoctorLists\(\{[\s\S]{0,700}?\.\.\.\(agents \? \{ agents \} : \{\}\),\s*\}\)/, "and so do the doctor lists");
