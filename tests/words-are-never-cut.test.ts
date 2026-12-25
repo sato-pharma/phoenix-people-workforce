@@ -224,6 +224,10 @@ export function runWordsAreNeverCutTests() {
     assert.equal(/<CrmTable[^>]*from="920"/.test(source), /<CrmCardsOnPhone until="920"/.test(source), `${file}: a table and its cards change over at the same width`);
   }
   assert.match(crmUi, /STAT_ROWS = \{ 3: "phx-tiles-3up", 4: "phx-tiles-4", 5: "phx-tiles-5" \}/, "Phoenix CRM's figures choose their row from its own width");
+  const younis = stripComments(cachedReadFile("src/components/younis/younis-screen.tsx"));
+  assert.doesNotMatch(younis, /\blg:(?:block|inline|hidden)\b/, "Younis: the month's table, its cards and the links into them never ask the window");
+  assert.equal(younis.match(/hidden @min-\[960px\]:(?:block|inline)/g)?.length, 2, "the table and its links come in together, at 960px of the sheet's own box");
+  assert.equal(younis.match(/[" ]@min-\[960px\]:hidden/g)?.length, 2, "and the cards and theirs go out at the same width");
   const pager = cachedReadFile("src/components/ui/pagination-controls.tsx");
   assert.equal(pager.match(/h-10 w-10[^"]*md:pointer-fine:h-7 md:pointer-fine:w-7/g)?.length, 2, "the page arrows shrink for a mouse only, never under a finger");
 }
