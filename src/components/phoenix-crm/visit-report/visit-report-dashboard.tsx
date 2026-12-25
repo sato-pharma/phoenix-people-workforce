@@ -69,7 +69,7 @@ export function VisitReportDashboardView({ dashboard }: { dashboard: VisitReport
   return (
     <CrmPanel description="Worked out from exactly the visits and fields you chose." eyebrow="Dashboard" title="The figures">
       <CrmBlock>
-        <CrmStatGrid className="md:grid-cols-5">
+        <CrmStatGrid className="phx-tiles-5">
           {dashboard.tiles.map((tile) => (
             <CrmStat key={tile.label} label={tile.label} note={tile.hint} value={tile.value} />
           ))}

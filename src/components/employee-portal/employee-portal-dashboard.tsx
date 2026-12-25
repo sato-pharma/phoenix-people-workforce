@@ -2972,7 +2972,7 @@ export function WorkloadExpenseDashboard({ data }: { data: MedicalRepPortalData 
         </div>
       </Card>
 
-      <div className="grid grid-cols-2 gap-3 xs:grid-cols-3 md:grid-cols-5">
+      <div className="phx-tiles-5 [--tile-gap:0.75rem] gap-3">
         {kpiCards.map((card) => (
           <WorkloadKPICard
             key={card.label}

@@ -19,7 +19,7 @@ const SHEET = "src/styles/whole-words.css";
 const REM = 16;
 
 /** The narrowest room a row has at each step of the WINDOW: either shell, the menu open, inside one card. */
-const ROOM: Readonly<Record<string, number>> = { sm: 576, md: 704, lg: 618, xl: 873, "2xl": 1120 };
+const ROOM: Readonly<Record<string, number>> = { sm: 576, md: 678, lg: 618, xl: 873, "2xl": 1120 };
 /** The room a ten-letter label in spaced capitals takes with its padding ("ATTENDANCE"). */
 const TILE_PX = 130;
 
