@@ -775,14 +775,14 @@ export function ClosingPerformanceReviewWorkspace({
               width most of these are read at. The colgroup owns it now. */}
           <table className="w-full table-fixed border-collapse">
             <colgroup>
-              <col className="w-[6%]" />
-              <col className="w-[14%]" />
-              <col className="w-[16%]" />
-              <col className="w-[13%]" />
-              <col className="w-[16%]" />
-              <col className="w-[12%]" />
-              <col className="w-[12%]" />
+              <col className="w-[8%]" />
+              <col className="w-[12.5%]" />
+              <col className="w-[15%]" />
+              <col className="w-[12.5%]" />
+              <col className="w-[15%]" />
               <col className="w-[11%]" />
+              <col className="w-[11%]" />
+              <col className="w-[15%]" />
             </colgroup>
             <thead className="border-b border-slate-200 bg-slate-50/80">
               <tr>
@@ -881,15 +881,16 @@ export function ClosingPerformanceReviewWorkspace({
         description="Each district manager against the areas he or she runs, and each region against its own areas. A manager total is by value: a manager covers several areas selling several products."
         title="District managers and regions"
       >
-        <div className="grid gap-0 lg:grid-cols-2">
-          <div className="border-b border-slate-200 lg:border-b-0 lg:border-r">
+        {/* Side by side only from xl: below it each half is too narrow for "Achievement". */}
+        <div className="grid gap-0 xl:grid-cols-2">
+          <div className="border-b border-slate-200 xl:border-b-0 xl:border-r">
             <div className="hidden md:block">
             <table className="w-full table-fixed border-collapse">
               <colgroup>
-                <col className="w-[40%]" />
-                <col className="w-[14%]" />
-                <col className="w-[24%]" />
-                <col className="w-[22%]" />
+                <col className="w-[30%]" />
+                <col className="w-[16%]" />
+                <col className="w-[25%]" />
+                <col className="w-[29%]" />
               </colgroup>
               <thead className="border-b border-slate-200 bg-slate-50/80">
                 <tr>
@@ -934,10 +935,10 @@ export function ClosingPerformanceReviewWorkspace({
             <div className="hidden md:block">
             <table className="w-full table-fixed border-collapse">
               <colgroup>
-                <col className="w-[40%]" />
-                <col className="w-[14%]" />
-                <col className="w-[24%]" />
-                <col className="w-[22%]" />
+                <col className="w-[30%]" />
+                <col className="w-[16%]" />
+                <col className="w-[25%]" />
+                <col className="w-[29%]" />
               </colgroup>
               <thead className="border-b border-slate-200 bg-slate-50/80">
                 <tr>
@@ -988,12 +989,12 @@ export function ClosingPerformanceReviewWorkspace({
         <div className="hidden md:block">
           <table className="w-full table-fixed border-collapse">
             <colgroup>
-              <col className="w-[26%]" />
+              <col className="w-[25%]" />
               <col className="w-[12%]" />
               <col className="w-[15%]" />
               <col className="w-[17%]" />
               <col className="w-[17%]" />
-              <col className="w-[13%]" />
+              <col className="w-[14%]" />
             </colgroup>
             <thead className="border-b border-slate-200 bg-slate-50/80">
               <tr>

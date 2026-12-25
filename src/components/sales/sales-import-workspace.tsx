@@ -47,6 +47,7 @@ import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
 import { SortableTh, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
 import type { ExportColumn, ExportRow } from "@/lib/export/table-workbook";
 import { humanizeCode } from "@/lib/format/code-label";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import type {
   DistributorSalesAreaSummary,
@@ -410,6 +411,12 @@ function DashboardDistributorTable({ rows }: { rows: SourceOfSalesDashboardDistr
 
 type SummaryEntry = { display: string[]; raw: ExportRow | null; index: number };
 
+/** The name in front and the money at the end need more room than the counts between them. */
+function summaryColumnWidth(index: number, count: number): string {
+  const weight = index === 0 ? 1.6 : index === count - 1 ? 1.2 : 1;
+  return `${(weight / (count + 0.8)) * 100}%`;
+}
+
 function SummaryTable({
   columns,
   exportColumns,
@@ -544,8 +551,8 @@ function SummaryTable({
         <div>
           <table className="w-full table-fixed text-left text-sm">
             <colgroup>
-              {columns.map((column) => (
-                <col key={column} style={{ width: `${100 / columns.length}%` }} />
+              {columns.map((column, i) => (
+                <col key={column} style={{ width: summaryColumnWidth(i, columns.length) }} />
               ))}
             </colgroup>
             <thead className="bg-phx-paper">
@@ -795,30 +802,27 @@ function UploadedSheetsTable({
             </AdminCallout>
           ) : (
             <div>
-              {/* Ten columns do not fit a laptop. Qty and B. Qty MERGE into one Quantity
-                  cell, and the four detail columns fold into the File cell below lg, so
-                  nothing is dropped at either width. */}
+              {/* Ten columns do not fit a laptop. Rows, Qty and B. Qty MERGE into one Quantity
+                  cell and the month sits under its distributor, so no heading is cut inside a
+                  word and the Delete button has its own width. The three detail columns fold
+                  into the File cell below lg, so nothing is dropped at either width. */}
               <div className="overflow-hidden rounded-[16px] border border-phx-line">
                 <table className="w-full table-fixed text-left text-sm">
                   <colgroup>
-                    <col className="w-[40%] lg:w-[20%]" />
-                    <col className="hidden lg:table-column lg:w-[14%]" />
-                    <col className="hidden lg:table-column lg:w-[8%]" />
-                    <col className="w-[22%] lg:w-[10%]" />
-                    <col className="hidden lg:table-column lg:w-[8%]" />
-                    <col className="hidden lg:table-column lg:w-[11%]" />
-                    <col className="w-[22%] lg:w-[11%]" />
-                    <col className="hidden lg:table-column lg:w-[10%]" />
-                    <col className="w-[16%] lg:w-[8%]" />
+                    <col className="w-[34%] lg:w-[16%]" />
+                    <col className="hidden lg:table-column lg:w-[15%]" />
+                    <col className="w-[22%] lg:w-[12.5%]" />
+                    <col className="hidden lg:table-column lg:w-[13%]" />
+                    <col className="w-[24%] lg:w-[16%]" />
+                    <col className="hidden lg:table-column lg:w-[13%]" />
+                    <col className="w-[20%] lg:w-[14.5%]" />
                   </colgroup>
                   <thead className="bg-phx-paper">
                     <tr>
                       <th className={tableHeaderClassName}>File</th>
-                      <th className={`${tableHeaderClassName} hidden lg:table-cell`}>Distributor</th>
-                      <th className={`${tableHeaderClassName} hidden lg:table-cell`}>Period</th>
+                      <th className={`${tableHeaderClassName} hidden lg:table-cell`}>Distributor / Period</th>
                       <th className={tableHeaderClassName}>Status</th>
-                      <th className={`${tableHeaderClassName} hidden lg:table-cell`}>Rows</th>
-                      <th className={`${tableHeaderClassName} hidden lg:table-cell`}>Quantity</th>
+                      <th className={`${tableHeaderClassName} hidden lg:table-cell`}>Rows / Quantity</th>
                       <th className={tableHeaderClassName}>Value</th>
                       <th className={`${tableHeaderClassName} hidden lg:table-cell`}>Uploaded</th>
                       <th className={tableHeaderClassName}>Action</th>
@@ -830,7 +834,7 @@ function UploadedSheetsTable({
                       return (
                         <tr className="text-phx-ink-soft" key={batch.batchId}>
                           <td className="px-4 py-3 align-top">
-                            <p className="break-words font-semibold text-phx-ink">{batch.fileName}</p>
+                            <p className="break-words font-semibold text-phx-ink"><BreakableCode value={batch.fileName} /></p>
                             <p className="mt-1 break-words text-xs text-phx-ink-soft">{batch.uploadedBy}</p>
                             <p className="mt-1 break-words text-xs text-phx-ink-soft lg:hidden">
                               {batch.distributorName} · {batch.period ? periodShortLabel(batch.period) : "—"}
@@ -841,16 +845,18 @@ function UploadedSheetsTable({
                             </p>
                             <p className="mt-0.5 text-xs text-phx-ink-soft lg:hidden">{cairoDateTime(batch.createdAt)}</p>
                           </td>
-                          <td className="hidden break-words px-4 py-3 align-top lg:table-cell">{batch.distributorName}</td>
-                          <td className="hidden px-4 py-3 align-top lg:table-cell">{batch.period ? periodShortLabel(batch.period) : "—"}</td>
+                          <td className="hidden break-words px-4 py-3 align-top lg:table-cell">
+                            <span className="block">{batch.distributorName}</span>
+                            <span className="block text-xs text-phx-ink-soft">{batch.period ? periodShortLabel(batch.period) : "—"}</span>
+                          </td>
                           <td className="px-4 py-3 align-top">
                             <Badge variant={batch.status === "validated" ? "success" : "danger"}>
                               {humanizeCode(batch.status)}
                             </Badge>
                           </td>
-                          <td className="hidden px-4 py-3 align-top tabular-nums lg:table-cell">{formatNumber(batch.rowCount)}</td>
                           <td className="hidden px-4 py-3 align-top tabular-nums lg:table-cell">
-                            <span className="block">{numberWithDecimals(batch.totalQty)}</span>
+                            <span className="block">{formatNumber(batch.rowCount)} rows</span>
+                            <span className="block">{numberWithDecimals(batch.totalQty)} qty</span>
                             <span className="block text-xs text-phx-ink-soft">bonus {numberWithDecimals(batch.totalBonusQty)}</span>
                           </td>
                           <td className="break-words px-4 py-3 align-top tabular-nums">{formatCurrency(batch.totalValue)}</td>

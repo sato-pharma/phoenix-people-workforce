@@ -89,11 +89,11 @@ function SeatsTable({ ranked, rows }: { ranked: boolean; rows: EmptySeatRow[] })
     <div className="@container">
       <table className="hidden w-full table-fixed border-collapse @3xl:table">
         <colgroup>
-          <col style={{ width: "5%" }} />
-          <col style={{ width: "22%" }} />
+          <col style={{ width: "7.5%" }} />
           <col style={{ width: "21%" }} />
+          <col style={{ width: "18.5%" }} />
           <col style={{ width: "15%" }} />
-          <col style={{ width: "11%" }} />
+          <col style={{ width: "12%" }} />
           <col style={{ width: "12%" }} />
           <col style={{ width: "14%" }} />
         </colgroup>

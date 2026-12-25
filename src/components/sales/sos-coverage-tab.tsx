@@ -128,11 +128,11 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
           <colgroup>
             <col className="w-[62%] md:w-[15%]" />
             <col className="w-[38%] md:w-[11%]" />
-            <col className="hidden md:table-column md:w-[13%]" />
+            <col className="hidden md:table-column md:w-[11.5%]" />
             <col className="hidden md:table-column md:w-[13%]" />
             <col className="hidden md:table-column md:w-[15%]" />
             <col className="hidden md:table-column md:w-[11%]" />
-            <col className="hidden md:table-column md:w-[9%]" />
+            <col className="hidden md:table-column md:w-[10.5%]" />
             <col className="hidden md:table-column md:w-[13%]" />
           </colgroup>
           <thead>

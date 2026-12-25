@@ -268,13 +268,13 @@ function MonthlySplitPanel({ split }: { split: MonthlySplit }) {
           <div className="hidden md:block">
             <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
               <colgroup>
-                <col className="w-[28%]" />
+                <col className="w-[26.5%]" />
                 <col className="w-[11%]" />
-                <col className="w-[11%]" />
-                <col className="w-[11%]" />
+                <col className="w-[11.5%]" />
+                <col className="w-[11.5%]" />
                 <col className="w-[14%]" />
-                <col className="w-[11%]" />
-                <col className="w-[14%]" />
+                <col className="w-[12.7%]" />
+                <col className="w-[12.8%]" />
               </colgroup>
               <thead>
                 <tr>

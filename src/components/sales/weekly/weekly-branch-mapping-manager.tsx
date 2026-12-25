@@ -467,12 +467,12 @@ export function WeeklyBranchMappingManager({
         <table className="hidden w-full table-fixed text-sm md:table">
           {isStock ? (
             <colgroup>
-              <col className="w-[25%]" />
+              <col className="w-[22.5%]" />
               <col className="w-[12%]" />
               <col className="w-[7%]" />
               <col className="w-[19%]" />
               <col className="w-[19%]" />
-              <col className="w-[8%]" />
+              <col className="w-[10.5%]" />
               <col className="w-[10%]" />
             </colgroup>
           ) : (

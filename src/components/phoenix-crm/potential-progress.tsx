@@ -91,7 +91,7 @@ function ProgressTable({ first, open, rows }: { first: string; open: string; row
           </RowCard>
         ))}
       </CrmCardsOnPhone>
-      <CrmTable className={potentialTableClassName} columns={["23%", "12%", "13%", "13%", "28%", "11%"]}>
+      <CrmTable className={potentialTableClassName} columns={["22%", "12%", "13.5%", "13.5%", "28%", "11%"]}>
         <thead>
           <tr>
             <th className={crmThClassName}>{first}</th>

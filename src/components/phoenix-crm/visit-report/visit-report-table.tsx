@@ -180,7 +180,7 @@ export function VisitReportTable({
           })}
         </CrmCardsOnPhone>
 
-        <CrmTable columns={["12%", "14%", "20%", "14%", "16%", "16%", "8%"]}>
+        <CrmTable columns={["12%", "14%", "19%", "14%", "16%", "15.5%", "9.5%"]}>
           <thead>
             <tr>
               <th className={crmThClassName}>When</th>

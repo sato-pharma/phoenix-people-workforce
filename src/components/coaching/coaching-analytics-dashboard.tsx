@@ -268,7 +268,7 @@ function Band({ band }: { band: ScoreBand }) {
 function CoverageRateBar({ rate }: { rate: number }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="h-2 w-full min-w-[64px] bg-[#EEF2F7]">
+      <div className="h-2 w-full min-w-[40px] bg-[#EEF2F7]">
         <div className="h-full bg-[#10B981]" style={{ width: `${Math.min(100, Math.max(0, rate))}%` }} />
       </div>
       <span className="w-12 shrink-0 whitespace-nowrap text-right text-xs font-black tabular-nums text-phx-ink">{formatPercent(rate)}</span>
@@ -749,11 +749,11 @@ function CoverageTables({ comparison }: { comparison: CoachingTrainingManagerCom
               <PortalDesktopTable
                 cols={
                   <colgroup>
-                    <col className="w-[30%]" />
-                    <col className="w-[12%]" />
-                    <col className="w-[13%]" />
-                    <col className="w-[12%]" />
-                    <col className="w-[33%]" />
+                    <col className="w-[25.5%]" />
+                    <col className="w-[12.5%]" />
+                    <col className="w-[18.5%]" />
+                    <col className="w-[11.5%]" />
+                    <col className="w-[32%]" />
                   </colgroup>
                 }
               >
@@ -1066,10 +1066,10 @@ export function CoachingAnalyticsDashboard({
                     <PortalDesktopTable
                       cols={
                         <colgroup>
-                          <col className="w-[40%]" />
-                          <col className="w-[15%]" />
-                          <col className="w-[30%]" />
-                          <col className="w-[15%]" />
+                          <col className="w-[34%]" />
+                          <col className="w-[14%]" />
+                          <col className="w-[32%]" />
+                          <col className="w-[20%]" />
                         </colgroup>
                       }
                     >

@@ -172,9 +172,12 @@ function expenseColumnLabel(key: ExpenseReviewColumnKey) {
 // Columns menu shows and hides. The HR ID is deliberately in none of them — a person is told
 // apart by name, never by id; a row with no HR id still says so in its Employee cell and in the
 // Validation line. `weight` is the group's share before the table is normalised to 100%.
+// The weights are sized word by word (25 Dec 2026): with the default columns showing, the table is
+// 864px on a laptop at 100% zoom, and each share holds its longest heading ("Destination",
+// "Allowance", "Workload") and its longest value whole. The dates share the expense type's column,
+// which is what made the room.
 type ExpenseReviewGroupKey =
   | "amounts"
-  | "dates"
   | "description"
   | "hrNotes"
   | "ref"
@@ -192,35 +195,34 @@ type ExpenseReviewGroup = {
 };
 
 const expenseReviewGroups: ExpenseReviewGroup[] = [
-  { key: "ref", label: "Check, source row & trip", members: ["validation", "row", "tripId"], weight: 8 },
-  { key: "type", label: "Expense & trip type", members: ["requestType", "tripType"], weight: 8 },
-  { key: "dates", label: "Start & end date", members: ["date", "toDate"], weight: 8 },
-  { key: "route", label: "From, to & destination", members: ["from", "to", "location"], weight: 14 },
-  { key: "transport", label: "Transport & KM", members: ["transportationType", "km"], weight: 7 },
-  { key: "amounts", label: "Amounts", members: ["travelCost", "meetingAmount", "allowance", "total"], weight: 11 },
-  { key: "workload", label: "Declared workload", members: ["amWorkload", "pmWorkload"], weight: 8 },
+  { key: "ref", label: "Check, source row & trip", members: ["validation", "row", "tripId"], weight: 14 },
+  { key: "type", label: "Expense, trip type & dates", members: ["requestType", "tripType", "date", "toDate"], weight: 9 },
+  { key: "route", label: "From, to & destination", members: ["from", "to", "location"], weight: 13 },
+  { key: "transport", label: "Transport & KM", members: ["transportationType", "km"], weight: 10 },
+  { key: "amounts", label: "Amounts", members: ["travelCost", "meetingAmount", "allowance", "total"], weight: 12 },
+  { key: "workload", label: "Declared workload", members: ["amWorkload", "pmWorkload"], weight: 11.5 },
   { key: "description", label: "Description", members: ["description"], weight: 12 },
-  { key: "status", label: "Status & HR status", members: ["status", "hr"], weight: 9 },
+  { key: "status", label: "Status & HR status", members: ["status", "hr"], weight: 8.5 },
   { key: "hrNotes", label: "HR notes", members: ["hrNotes"], weight: 12 },
 ];
 
 const expenseEmployeeWeight = 12;
-const expenseDecisionWeight = 22;
+const expenseDecisionWeight = 20;
 
 // Hidden by default: the long free-text columns and the transport detail. Every group stays one
 // click away in the Columns menu, and showing them all still fits — the colgroup re-divides 100%.
 const expenseDefaultHiddenGroups = new Set<ExpenseReviewGroupKey>(["description", "hrNotes", "transport"]);
 
 /**
- * Whole-number percentages for the Employee column, the visible groups and the HR-decision column,
+ * Percentages, to a tenth, for the Employee column, the visible groups and the HR-decision column,
  * always adding up to exactly 100 (the last column takes the rounding remainder).
  */
 function expenseColumnPercentages(groups: ExpenseReviewGroup[]) {
   const weights = [expenseEmployeeWeight, ...groups.map((group) => group.weight), expenseDecisionWeight];
   const total = weights.reduce((sum, weight) => sum + weight, 0);
-  const percentages = weights.map((weight) => Math.floor((weight / total) * 100));
-  percentages[percentages.length - 1] += 100 - percentages.reduce((sum, value) => sum + value, 0);
-  return percentages;
+  const tenths = weights.map((weight) => Math.floor((weight / total) * 1000));
+  tenths[tenths.length - 1] += 1000 - tenths.reduce((sum, value) => sum + value, 0);
+  return tenths.map((value) => value / 10);
 }
 
 const expenseColumnPrefsKey = "phoenix.outstation.expense-review.hidden-groups.v2";
@@ -1612,7 +1614,7 @@ export function ExpenseReport({
                   </colgroup>
                   <thead>
                     <tr className="text-xs uppercase tracking-[0.12em] text-phx-ink-soft">
-                      <th className="border-b border-phx-line bg-phx-paper px-3 py-3 align-top font-semibold">
+                      <th className="border-b border-phx-line bg-phx-paper px-2 py-3 align-top font-semibold">
                         <TableHeaderMenu
                           filterValue={columnFilters.specialist ?? ""}
                           label="Employee"
@@ -1624,7 +1626,7 @@ export function ExpenseReport({
                         />
                       </th>
                       {visibleGroups.map((group) => (
-                        <th className="border-b border-phx-line bg-phx-paper px-3 py-3 align-top font-semibold" key={group.key}>
+                        <th className="border-b border-phx-line bg-phx-paper px-2 py-3 align-top font-semibold" key={group.key}>
                           <div className="space-y-1">
                             {group.members.map((key) => (
                               <TableHeaderMenu
@@ -1644,7 +1646,7 @@ export function ExpenseReport({
                           </div>
                         </th>
                       ))}
-                      <th className="border-b border-phx-line bg-phx-paper px-3 py-3 text-left align-top font-semibold">
+                      <th className="border-b border-phx-line bg-phx-paper px-2 py-3 text-left align-top font-semibold">
                         HR Decision
                         <span className="mt-1 block text-phx-sm font-medium normal-case tracking-normal text-slate-300">
                           Approve · adjust amount · add reason
@@ -1676,7 +1678,7 @@ export function ExpenseReport({
                             the rule in HrDecisionControls). The header `<th>`s keep `py-3`; a column
                             heading is read once, a row is read 489 times.
                           */}
-                          <td className="min-w-0 break-words border-b border-slate-100 px-3 py-2 align-top group-hover:bg-phx-accent-soft">
+                          <td className="min-w-0 break-words border-b border-slate-100 px-2 py-2 align-top group-hover:bg-phx-accent-soft">
                             <p className="break-words font-semibold text-text">{record.specialist || "Unassigned"}</p>
                             {record.hrId ? null : (
                               <p className="mt-0.5 break-words text-phx-xs text-text-secondary">Not mapped to an employee</p>
@@ -1694,7 +1696,7 @@ export function ExpenseReport({
                           {visibleGroups.map((group) => (
                             <td
                               className={cn(
-                                "min-w-0 break-words border-b border-slate-100 px-3 py-2 align-top text-xs group-hover:bg-phx-accent-soft",
+                                "min-w-0 break-words border-b border-slate-100 px-2 py-2 align-top text-xs group-hover:bg-phx-accent-soft",
                                 group.key === "amounts" && "font-mono",
                               )}
                               key={group.key}
@@ -1704,7 +1706,7 @@ export function ExpenseReport({
                           ))}
                           <td
                             className={cn(
-                              "min-w-0 border-b border-slate-100 px-3 py-2 align-top group-hover:bg-phx-accent-soft",
+                              "min-w-0 border-b border-slate-100 px-2 py-2 align-top group-hover:bg-phx-accent-soft",
                               reasonMissing && "bg-rose-50/80 group-hover:bg-rose-50",
                             )}
                           >

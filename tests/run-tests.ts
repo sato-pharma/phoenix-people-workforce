@@ -3676,6 +3676,8 @@ import { runPageNotFoundTests } from "./page-not-found.test.ts";
 import { runAdminCommandCenterBoardTests } from "./admin-command-center-board.test.ts";
 import { runEmptyPictureTests } from "./empty-picture.test.ts";
 import { runLivingPhoenixTests } from "./living-phoenix.test.ts";
+import { runTableHeadingsKeepWordsWholeTests } from "./table-headings-keep-words-whole.test.ts";
+
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -14319,6 +14321,7 @@ await runTest("an address with no page answers in the app's own look, and never 
 await runTest("the admin Command Center: one feather for every seat with the open ones at the wing tips, a person on probation is counted once, no door is offered twice, and what waits comes first on plain white", runAdminCommandCenterBoardTests);
 await runTest("an empty screen's picture is chosen by its own words, a failed read is never dressed as finished work, and no phoenix picture reaches a job offer, a joining form or a shared page", runEmptyPictureTests);
 await runTest("the sign-in page's living phoenix, the hall's and the phone's: his first moment is the still picture, no mood tears him, moves his feet or takes him off his canvas, each lid closes on a real eye, it is shut for a password and only peeks when it is shown, and less movement means the still picture", runLivingPhoenixTests);
+await runTest("no desktop table cuts a heading inside a word on a laptop: every fixed column holds its longest word at the size both shells force", runTableHeadingsKeepWordsWholeTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

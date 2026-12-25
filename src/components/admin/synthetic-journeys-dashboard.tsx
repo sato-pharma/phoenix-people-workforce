@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Clock, ListChecks, ShieldCheck, SkipForward, XCircle } from "lucide-react";
 
 import { AdminCallout, AdminInsightChip, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Card } from "@/components/ui/card";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
@@ -362,7 +363,7 @@ pnpm run synthetic:save-report`}
                     <tr key={result.id} className={result.status === "failed" ? "cursor-pointer hover:bg-rose-50/60" : ""} onClick={() => result.status === "failed" && setSelectedResult(result)}>
                       <td className="min-w-0 break-words px-3 py-3 align-top">
                         <p className="font-semibold text-slate-800">{result.journeyName}</p>
-                        <p className="mt-0.5 break-words font-mono text-xs text-slate-500">{result.route}</p>
+                        <p className="mt-0.5 break-words font-mono text-xs text-slate-500"><BreakableCode value={result.route} /></p>
                       </td>
                       <td className="min-w-0 break-words px-3 py-3 align-top">
                         <StatusPill status={result.status} />

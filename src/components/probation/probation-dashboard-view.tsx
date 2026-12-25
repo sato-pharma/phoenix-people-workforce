@@ -245,14 +245,14 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
             */}
             <table className="w-full table-fixed text-sm">
               <colgroup>
-                <col className="w-[20%]" />
-                <col className="w-[16%]" />
+                <col className="w-[19%]" />
+                <col className="w-[15.5%]" />
                 <col className="w-[11%]" />
                 <col className="w-[11%]" />
                 <col className="w-[11%]" />
                 <col className="w-[11%]" />
-                <col className="w-[10%]" />
-                <col className="w-[10%]" />
+                <col className="w-[12.5%]" />
+                <col className="w-[9%]" />
               </colgroup>
               <thead className="bg-slate-50 text-left text-phx-xs uppercase tracking-wide text-slate-500">
                 <tr>

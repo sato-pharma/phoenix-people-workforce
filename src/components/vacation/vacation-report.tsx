@@ -2034,14 +2034,14 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
               <div className="hidden xl:block">
                 <table className="w-full table-fixed border-collapse text-left text-phx-sm">
                   <colgroup>
-                    <col className="w-[15%]" />
+                    <col className="w-[14.3%]" />
+                    <col className="w-[12.5%]" />
+                    <col className="w-[14.5%]" />
                     <col className="w-[11%]" />
-                    <col className="w-[14%]" />
+                    <col className="w-[11.2%]" />
                     <col className="w-[12%]" />
-                    <col className="w-[13%]" />
-                    <col className="w-[12%]" />
-                    <col className="w-[9%]" />
-                    <col className="w-[14%]" />
+                    <col className="w-[11.7%]" />
+                    <col className="w-[12.8%]" />
                   </colgroup>
                   <thead className={reportTableHeadClassName}>
                     <tr>

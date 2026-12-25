@@ -34,6 +34,8 @@ no other context — everything a builder needs is here, in `CLAUDE.md`, in `AGE
      table or its wrapper; no `border-separate` (it doubles the grid lines).
    - `w-full table-fixed` with a `<colgroup>` whose percentage widths add up to 100. Fit by MERGING related facts
      into one cell (name over job title; date over time; amount over its status), never by shrinking type.
+   - Every column holds its longest word whole, heading and cells, at 905px (admin, a 1280px screen) — `break-words`
+     splits a word that does not fit. `tests/table-headings-keep-words-whole.test.ts` reads the headings (25 Dec 2026).
    - In a cell, text wraps: `break-words`, with `min-w-0` on a flex parent. Never `whitespace-nowrap`, `truncate`,
      `line-clamp-*` or `text-ellipsis` in a cell (the no-ellipsis rule).
    - Every table has a phone layout below `md`: cards that carry EVERY column's fact. Pick the pieces by area —
