@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import ts from "typescript";
 
 import * as timingRules from "../src/lib/phoenix-crm/timings.ts";
-import { soleReceivingDay, withSameHoursOn } from "../src/lib/phoenix-crm/timings.ts";
+import { soleReceivingDay, withDayToggled } from "../src/lib/phoenix-crm/timings.ts";
 import type { PhoenixCrmTiming } from "../src/lib/phoenix-crm/types.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -111,17 +111,17 @@ export function runPhoenixCrmOtherDaysTests() {
   assert.equal(soleReceivingDay([]), null, "no hours yet is the save's own gap, not this question");
   assert.equal(soleReceivingDay([at(SAT, 1080, null, "ramadan")]), null, "and so are Ramadan hours alone");
 
-  // ── The days he picks take the hours he typed ──────────────────────────────────────────────────
+  // ── A day he taps takes the hours he typed, and a second tap takes it off ──────────────────────
   const twoSittings = [at(SAT, 600, 720), EVENING, at(SAT, 1200, null, "ramadan")];
-  const added = withSameHoursOn(twoSittings, SAT, [WED, MON, WED]);
+  const withWed = withDayToggled(twoSittings, SAT, WED);
   assert.deepEqual(
-    added,
+    withDayToggled(withWed, SAT, MON),
     [at(SAT, 600, 720), EVENING, at(MON, 600, 720), at(MON, 1020, 1200), at(WED, 600, 720), at(WED, 1020, 1200), at(SAT, 1200, null, "ramadan")],
-    "every sitting is copied once a day, Saturday first, and the Ramadan hours are not spread",
+    "every sitting is copied, the days read Saturday first, and the Ramadan hours are not spread",
   );
-  const own = [EVENING, at(MON, 660)];
-  assert.deepEqual(withSameHoursOn(own, SAT, [MON]), own, "a day with hours of its own keeps them");
-  assert.deepEqual(withSameHoursOn([EVENING], SAT, []), [EVENING], "no day picked changes nothing");
+  assert.deepEqual(withDayToggled(withWed, SAT, WED), twoSittings, "a second tap takes the day off and touches nothing else");
+  const mondayRamadan = [EVENING, at(MON, 1080, null, "ramadan")];
+  assert.deepEqual(withDayToggled(withDayToggled(mondayRamadan, SAT, MON), SAT, MON), mondayRamadan, "and the day's Ramadan hours stay");
 
   // ── Asked once, and never in the way ───────────────────────────────────────────────────────────
   const { exported, mount } = loadComponent();
@@ -139,39 +139,51 @@ export function runPhoenixCrmOtherDaysTests() {
   form = mount(() => exported.useOtherDaysQuestion(timings));
   assert.equal(form().askFirst(), true, "asked");
   timings = [EVENING, at(MON, 1020)];
-  assert.equal(form().day, null, "adding a day answers it");
+  assert.equal(form().day, SAT, "the box stays when he adds a day, so he sees it was taken");
+  assert.equal(form().askFirst(), false, "and his next press goes on");
   timings = [EVENING];
-  assert.equal(form().day, null, "and taking that day off again never reopens it");
+  assert.equal(form().day, null, "taking that day off again never reopens it");
   assert.equal(form().askFirst(), false, "nor asks a second time");
 
+  form = mount(() => exported.useOtherDaysQuestion(timings));
+  assert.equal(form().askFirst(), true, "asked");
+  timings = [at(MON, 1020)];
+  assert.equal(form().day, null, "a box about a day he has since taken off is not left standing");
+
+  timings = [EVENING];
   form = mount(() => exported.useOtherDaysQuestion(timings, true));
   assert.equal(form().askFirst(), false, "a clinic he was already asked about is not asked about again");
   timings = [EVENING, at(MON, 1020)];
   form = mount(() => exported.useOtherDaysQuestion(timings));
   assert.equal(form().askFirst(), false, "a customer with two days is never asked");
 
-  // ── The question itself: the six other days, one tap for no ────────────────────────────────────
-  let saved: PhoenixCrmTiming[] | null = null;
+  // ── The question itself: the six other days, one tap each, one tap for no ──────────────────────
+  timings = [EVENING];
   let went = 0;
   const question = mount(() =>
-    exported.OtherDaysQuestion({ day: SAT, timings: [EVENING], onAdd: (next: PhoenixCrmTiming[]) => (saved = next), onNo: () => (went += 1) }),
+    exported.OtherDaysQuestion({ day: SAT, timings, onChange: (next: PhoenixCrmTiming[]) => (timings = next), onNo: () => (went += 1) }),
   );
   assert.deepEqual(
     buttonsIn(question()).map(textOf),
-    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Add these days", "No, only Saturday"],
-    "the day he has is not offered again",
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "No, only Saturday"],
+    "the day he has is not offered again, and there is no second button to forget",
   );
-  assert.ok(textOf(question()).includes("with the Saturday hours, 5:00 PM – 8:00 PM."), "it says which hours the days will take");
-  assert.equal(buttonsIn(question())[6]!.props.disabled, true, "there is nothing to add before a day is picked");
-  press(question(), "Wed");
-  press(question(), "Tue");
-  press(question(), "Tue");
-  press(question(), "Add these days");
-  assert.deepEqual(saved, [EVENING, at(WED, 1020, 1200)], "the days still picked are added on his hours");
-  assert.equal(went, 0, "adding never saves by itself: he sees the days first");
+  assert.ok(textOf(question()).includes("It takes the Saturday hours, 5:00 PM – 8:00 PM."), "it says which hours the days take");
   press(question(), "No, only Saturday");
   assert.equal(went, 1, "one tap says the one day is right");
+  press(question(), "Wed");
+  assert.deepEqual(timings, [EVENING, at(WED, 1020, 1200)], "a tap puts the day on the place itself, so pressing Save next loses nothing");
+  assert.equal(went, 1, "and never saves by itself");
+  assert.ok(textOf(question()).includes("Receives Sat 5:00 PM – 8:00 PM · Wed 5:00 PM – 8:00 PM"), "the box says what the place now holds");
+  assert.deepEqual(
+    buttonsIn(question()).filter((button) => button.props["aria-pressed"] === true).map(textOf),
+    ["Wed"],
+    "the day he tapped is lit",
+  );
+  assert.ok(!textOf(question()).includes("No, only"), "with two days there is no 'only Saturday' to press");
   assert.ok(!/check|suspicious|wrong|missing|incomplete|manager|visited/i.test(textOf(question())), "golden rule #1: it never says why it asks");
+  press(question(), "Wed");
+  assert.deepEqual(timings, [EVENING], "a second tap takes it off");
 
   // ── Every door a rep saves a clinic's days through asks before the save is sent ────────────────
   const screens = stripComments(readFileSync("src/components/phoenix-crm/list-screens.tsx", "utf8"));

@@ -232,16 +232,19 @@ export function soleReceivingDay(timings: ReadonlyArray<PhoenixCrmTiming>): numb
   return days.size === 1 ? [...days][0]! : null;
 }
 
+/** True when a place receives on `weekday` in its normal hours. */
+export function receivesOnDay(timings: ReadonlyArray<PhoenixCrmTiming>, weekday: number): boolean {
+  return timings.some((timing) => timing.season === "normal" && timing.weekday === weekday);
+}
+
 /**
- * The same timings with `days` added on the normal hours of `from`. A day that has hours of its own keeps
- * them, and the Ramadan hours are left as they are.
+ * One day put on or taken off a place's normal hours: a day it does not have takes every sitting of
+ * `likeDay`, a day it has goes. The Ramadan hours are left as they are.
  */
-export function withSameHoursOn(timings: ReadonlyArray<PhoenixCrmTiming>, from: number, days: ReadonlyArray<number>): PhoenixCrmTiming[] {
-  const normal = timings.filter((timing) => timing.season === "normal");
-  const hours = normal.filter((timing) => timing.weekday === from);
-  const taken = new Set(normal.map((timing) => timing.weekday));
-  const added = [...new Set(days)].filter((weekday) => !taken.has(weekday)).flatMap((weekday) => hours.map((timing) => ({ ...timing, weekday })));
-  return sortTimings([...timings, ...added]);
+export function withDayToggled(timings: ReadonlyArray<PhoenixCrmTiming>, likeDay: number, weekday: number): PhoenixCrmTiming[] {
+  if (receivesOnDay(timings, weekday)) return timings.filter((timing) => timing.season !== "normal" || timing.weekday !== weekday);
+  const hours = timings.filter((timing) => timing.season === "normal" && timing.weekday === likeDay);
+  return sortTimings([...timings, ...hours.map((timing) => ({ ...timing, weekday }))]);
 }
 
 /** "Sat, Mon, Tue" — the days a set of timings covers, Saturday first. */

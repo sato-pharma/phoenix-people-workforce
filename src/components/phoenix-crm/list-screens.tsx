@@ -1142,7 +1142,7 @@ export function ValidateScreen({
           <OtherDaysQuestion
             day={otherDays.day}
             disabled={saving}
-            onAdd={(timings) => (shared ? setSeated((current) => ({ ...current, timings })) : setDraft((current) => ({ ...current, timings })))}
+            onChange={(timings) => (shared ? setSeated((current) => ({ ...current, timings })) : setDraft((current) => ({ ...current, timings })))}
             onNo={() => openStep(6)}
             timings={shared ? seated.timings : draft.timings}
           />
@@ -1554,7 +1554,7 @@ export function AddPlaceScreen({
             className="mb-3"
             day={otherDays.day}
             disabled={saving}
-            onAdd={(timings) =>
+            onChange={(timings) =>
               door === "shared" ? setSeated((current) => ({ ...current, timings })) : setDraft((current) => ({ ...current, timings }))
             }
             onNo={() => void save()}
@@ -1698,7 +1698,7 @@ function EditPlaceForm({
             className="mb-3"
             day={otherDays.day}
             disabled={saving}
-            onAdd={(timings) => setDraft((current) => ({ ...current, timings }))}
+            onChange={(timings) => setDraft((current) => ({ ...current, timings }))}
             onNo={() => void save()}
             timings={draft.timings}
           />

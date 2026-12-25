@@ -398,7 +398,7 @@ export function OutOfListEntry({
             className="mb-3"
             day={otherDays.day}
             disabled={saving}
-            onAdd={(timings) => setDraft((current) => ({ ...current, timings }))}
+            onChange={(timings) => setDraft((current) => ({ ...current, timings }))}
             onNo={() => void save(false)}
             timings={draft.timings}
           />
