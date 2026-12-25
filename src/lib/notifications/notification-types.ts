@@ -84,6 +84,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
 
   // ── Attendance ──────────────────────────────────────────────────────────────────────────────
   { module: "attendance", eventType: "attendance_agent_ingestion_stalled", label: "The attendance machines have stopped sending punches", sentFrom: ["src/lib/attendance/ingestion-health.ts"] },
+  { module: "attendance", eventType: "attendance_day_disputed", label: "An attendance dispute is waiting for your decision", sentFrom: ["src/lib/attendance/exception-notify.ts"] },
+  { module: "attendance", eventType: "attendance_day_dispute_decided", label: "Your attendance dispute has been decided", sentFrom: ["src/lib/attendance/exception-notify.ts"] },
   { module: "attendance_digest", eventType: "week_released", label: "Your attendance week has been released for review", sentFrom: [ATTENDANCE_DIGEST] },
   { module: "attendance_digest", eventType: "dispute_filed", label: "An employee disputed a day of their attendance week", sentFrom: [ATTENDANCE_DIGEST] },
   { module: "attendance_digest", eventType: "dispute_decided", label: "Your attendance dispute has been decided", sentFrom: [ATTENDANCE_DIGEST] },

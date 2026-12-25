@@ -239,6 +239,19 @@ export async function saveAttendanceException(
   return exception;
 }
 
+export type AttendanceExceptionDecisionState = Pick<AttendanceException, "reviewedAt" | "status">;
+
+/**
+ * How the exception stood just before a decision, so the employee is told of an answer and never of the same one
+ * twice. Null when it is not there or could not be read: that costs the notice its comparison, never the decision.
+ */
+export async function attendanceExceptionBeforeDecision(id: number): Promise<AttendanceExceptionDecisionState | null> {
+  const { data, error } = await getSupabaseAdmin().from("attendance_exceptions").select("status,reviewed_at").eq("id", id).maybeSingle();
+  if (error || !data) return null;
+  const row = data as Pick<ExceptionDbRow, "reviewed_at" | "status">;
+  return { reviewedAt: row.reviewed_at, status: row.status as AttendanceExceptionStatus };
+}
+
 export type ReviewAttendanceExceptionInput = {
   decision: "approved" | "rejected";
   id: number;
@@ -276,13 +289,16 @@ export async function reviewAttendanceException(
 
 // Soft-delete: flips the exception to "rejected" (which un-suppresses any
 // deduction it was excusing). Records who did it so the change is auditable —
-// a silent status flip with no reviewer is a governance hole.
-export async function deleteAttendanceException(id: number, reviewedBy: string): Promise<void> {
+// a silent status flip with no reviewer is a governance hole. Answers with the row, or null when there is none.
+export async function deleteAttendanceException(id: number, reviewedBy: string): Promise<AttendanceException | null> {
   const supabase = getSupabaseAdmin();
   const now = new Date().toISOString();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("attendance_exceptions")
     .update({ reviewed_at: now, reviewed_by: reviewedBy, status: "rejected", updated_at: now })
-    .eq("id", id);
+    .eq("id", id)
+    .select(EXCEPTION_COLUMNS)
+    .maybeSingle();
   if (error) throw error;
+  return data ? (await exceptionsWithNames([data as ExceptionDbRow]))[0] : null;
 }
