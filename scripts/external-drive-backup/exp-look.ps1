@@ -1,0 +1,5 @@
+Get-Process explorer | Sort-Object StartTime | ForEach-Object { 'explorer {0} started {1:dd HH:mm:ss} responding {2} mem {3:n0} MB' -f $_.Id,$_.StartTime,$_.Responding,($_.WorkingSet64/1MB) }
+$from=(Get-Date).AddMinutes(-90)
+Get-WinEvent -FilterHashtable @{LogName='Application';StartTime=$from;Id=1000,1001,1002,1026} -EA SilentlyContinue | Select-Object -First 12 | ForEach-Object { '{0:HH:mm:ss} {1} {2} {3}' -f $_.TimeCreated,$_.Id,$_.ProviderName,(($_.Message -replace '\s+',' ').Substring(0,[Math]::Min(260,$_.Message.Length))) }
+Get-WinEvent -FilterHashtable @{LogName='System';StartTime=$from} -EA SilentlyContinue | Where-Object { $_.LevelDisplayName -in 'Error','Warning' -or $_.ProviderName -match 'disk|Ntfs|storahci|Power' } | Select-Object -First 15 | ForEach-Object { '{0:HH:mm:ss} {1} {2} {3}' -f $_.TimeCreated,$_.Id,$_.ProviderName,(($_.Message -replace '\s+',' ').Substring(0,[Math]::Min(160,$_.Message.Length))) }
+$o=Get-CimInstance Win32_OperatingSystem; 'free memory {0:n0} MB' -f ($o.FreePhysicalMemory/1KB)

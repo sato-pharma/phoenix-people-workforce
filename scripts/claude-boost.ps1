@@ -1,4 +1,4 @@
-# claude-boost.ps1 — Claude Code Desktop, ChatGPT, Edge and Chrome first, everything else second. Closes nothing.
+# claude-boost.ps1 — Claude Code Desktop, ChatGPT, Edge, Chrome and Windows Explorer first, everything else second. Closes nothing.
 #
 # Every run (scheduled task "Claude Boost": every 3 minutes, and at logon):
 #   Claude desktop window, its GPU process and its main renderer  -> CPU priority High
@@ -14,6 +14,7 @@
 #   Edge (owner, 2026-12-21 00:30) -> browser and GPU process High, every tab AboveNormal,
 #                           memory and disk priority normal, efficiency mode OFF (block 1c).
 #   Chrome (owner, 2026-12-23) -> the same treatment as Edge (block 1d).
+#   Windows Explorer (owner, 2026-12-25) -> High, memory and disk priority normal, efficiency mode OFF (block 1e).
 #   background apps (mail, notes, Office, Zoom)     -> CPU BelowNormal,
 #                           memory priority low, disk priority low
 #   memory trim OFF by default since 2026-09-17 (owner decision): pushing background apps out to
@@ -174,6 +175,19 @@ foreach ($cim in @(Get-CimInstance Win32_Process -Filter "Name = 'chrome.exe'"))
   [void](Tune $p.Id 5 $false 2 $false)
 }
 
+# 1e. Windows Explorer beside the other four (owner, 2026-12-25: "Raise Explorer - I give it the same priority as
+#     Claude, Edge and Chrome"). Both open windows froze for 14 s at 18:45 that day, on 0.7 to 1.7 GB of free memory,
+#     while about 90 processes of those apps ran ahead of it. Every explorer.exe is a window process, so High, like
+#     Edge's own; what he opens from it still starts at Normal. Only Windows' own explorer.exe.
+$expHigh = 0
+foreach ($cim in @(Get-CimInstance Win32_Process -Filter "Name = 'explorer.exe'")) {
+  if ([string]$cim.ExecutablePath -ne (Join-Path $env:WINDIR 'explorer.exe')) { continue }
+  $p = Get-Process -Id $cim.ProcessId
+  if (-not $p) { continue }
+  if ($p.PriorityClass -ne 'High') { $p.PriorityClass = 'High' }
+  if (Tune $p.Id 5 $false 2 $false) { $expHigh++ }
+}
+
 # 2. Background apps give way. ChatGPT (1b), Edge (1c) and Chrome (1d, 2026-12-23) left this list - never put them back.
 $background = 'Mailbird','Notion','Zoom','Simplenote',
               'CefSharp.BrowserSubprocess','Photos','EXCEL','POWERPNT','WINWORD','SnippingTool','ShareX',
@@ -203,6 +217,6 @@ foreach ($name in $background) {
 if ($trim) { Start-Sleep -Milliseconds 800 }
 $after = FreeMB
 $frontNote = if ($spared -gt 0) { '{0} ({1} processes)' -f $front, $spared } elseif ($front) { '{0} (not a listed app)' -f $front } else { 'none' }
-$line = '{0:yyyy-MM-dd HH:mm:ss}  Claude: {1} at High, {2} at AboveNormal, efficiency mode off  |  ChatGPT: {8} at High, {9} at AboveNormal  |  Edge: {10} at High, {11} at AboveNormal  |  Chrome: {12} at High, {13} at AboveNormal  |  background lowered: {3}  |  memory trimmed: {4}  |  in front, spared: {7}  |  free RAM {5} -> {6} MB' -f (Get-Date), $high, $above, $lowered, $(if ($trim) { 'yes' } else { 'no' }), $before, $after, $frontNote, $gptHigh, $gptAbove, $edgeHigh, $edgeAbove, $chromeHigh, $chromeAbove
+$line = '{0:yyyy-MM-dd HH:mm:ss}  Claude: {1} at High, {2} at AboveNormal, efficiency mode off  |  ChatGPT: {8} at High, {9} at AboveNormal  |  Edge: {10} at High, {11} at AboveNormal  |  Chrome: {12} at High, {13} at AboveNormal  |  Explorer: {14} at High  |  background lowered: {3}  |  memory trimmed: {4}  |  in front, spared: {7}  |  free RAM {5} -> {6} MB' -f (Get-Date), $high, $above, $lowered, $(if ($trim) { 'yes' } else { 'no' }), $before, $after, $frontNote, $gptHigh, $gptAbove, $edgeHigh, $edgeAbove, $chromeHigh, $chromeAbove, $expHigh
 Set-Content -Path (Join-Path $here 'claude-boost.last.txt') -Value $line -Encoding UTF8
 if (-not $Quiet) { $line }

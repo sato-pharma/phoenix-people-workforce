@@ -98,7 +98,7 @@ confirm paths with `git worktree list` — another session can switch branches u
   🔴 **TRIMMING OFF since 20 Dec 2026, his word** (262 GB evicted in a week for 16% gain; apps stalled) — it only
   sweeps leftover test jobs; `mem-watchdog.ps1` rule 0 trim is OFF too (`$TrimEnabled`); never re-enable either
   unasked; 🔴 never point an elevated task at a user-writable script or dll.
-- 🔴 **CLAUDE, CHATGPT, EDGE AND CHROME ARE THE PRIORITY APPS** (21 Dec 2026, his word; Chrome joined 23 Dec): Boost raises
+- 🔴 **CLAUDE, CHATGPT, EDGE AND CHROME ARE THE PRIORITY APPS** (21 Dec 2026, his word; Chrome joined 23 Dec, Windows Explorer 25 Dec): Boost raises
   ChatGPT, Edge and Chrome like Claude, watchdog rule 10 holds them at normal memory priority, rule 11 never closes ChatGPT,
   Windows starts them AboveNormal (registry PerfOptions); never put them back on a lower or close list (msedgewebview2 stays background).
 - 🔴 **THE SPARE LAPTOP RUNS THE DEV SERVERS AND THE TESTS** — Ubuntu Server, BASH, `ssh phoenix-spare`; Phoenix's setup

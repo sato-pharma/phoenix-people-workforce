@@ -1,0 +1,1 @@
+Get-ScheduledTask | Where-Object { $_.TaskName -match 'Boost|Memory Watchdog|PhxRam|Ram Cleaner' } | ForEach-Object { $i=$_ | Get-ScheduledTaskInfo; '{0} | {1} | runlevel {2} | user {3} | last {4:HH:mm:ss} result {5} | {6} {7}' -f $_.TaskName,$_.State,$_.Principal.RunLevel,$_.Principal.UserId,$i.LastRunTime,$i.LastTaskResult,$_.Actions[0].Execute,$_.Actions[0].Arguments }
