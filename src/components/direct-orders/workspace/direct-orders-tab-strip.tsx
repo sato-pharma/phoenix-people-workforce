@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 import type { DirectOrderWorkspaceTabKey } from "@/lib/direct-orders/workspace-data";
 import { adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
 
@@ -19,6 +20,7 @@ export const TAB_LABEL: Record<DirectOrderWorkspaceTabKey, string> = {
   "pharmacy-control": "Pharmacy Control",
   reports: "Reports & Monitoring",
   controls: "Commercial Controls",
+  approvals: APPROVAL_CHART_TAB.direct_orders,
 };
 
 /**

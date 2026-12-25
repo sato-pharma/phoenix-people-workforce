@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { disputeSalaryFallbackText } from "@/lib/attendance/digest-rules.ts";
 import type { PendingDispute } from "@/lib/attendance/digest-service.ts";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
@@ -93,6 +94,7 @@ export function DisputeReviewInbox({ initialDisputes, initialError }: Props) {
         </p>
       </header>
 
+      <ApprovalTabs chart="attendance_disputes" className="flex flex-col gap-4" label="Disputes">
       {error ? (
         <p className="border-l-2 border-red-600 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{error}</p>
       ) : null}
@@ -190,6 +192,7 @@ export function DisputeReviewInbox({ initialDisputes, initialError }: Props) {
           </section>
         );
       })}
+      </ApprovalTabs>
     </div>
   );
 }

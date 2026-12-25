@@ -114,6 +114,7 @@ import {
   ScanEye,
   UserRoundPlus,
   UserRoundSearch,
+  UserSearch,
   Users,
   UsersRound,
   Waypoints,
@@ -2360,6 +2361,9 @@ const employeePortalNavigationSectionSeeds = [
       // NO `roles:` list: `canReadMyMap` (a seat of his own, a manager's scope, or the company roles) is the
       // boundary inside the page, and a roles list would hide it from an acting district manager.
       { href: "/employee-portals/my-map", icon: MapIcon, label: "My map", permissions: [{ resource: "phoenix_crm", action: "read" }] },
+      // Prospection — hospitals, clinics and doctors of his area on none of our reps' lists (owner, 25 Dec 2026).
+      // NO `roles:` list: My map's own gate, `canReadMyMap`, is the boundary inside the page.
+      { href: "/employee-portals/prospection", icon: UserSearch, label: "Prospection", permissions: [{ resource: "phoenix_crm", action: "read" }] },
       // Far-visit week — each rep's week, clean or rejected day by day (owner, 28 Nov 2026). NO `roles:` list:
       // `canReadFarVisitWeekReport` (a District or National Sales Manager, his own scope) is the boundary inside the page.
       { href: "/employee-portals/far-visit-week", icon: CalendarRange, label: "Far-visit week", permissions: [{ resource: "phoenix_crm", action: "read" }] },
@@ -5075,6 +5079,16 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "CEO", "SFE Manager"],
   },
   {
+    // Prospection as any territory's rep sees it (owner, 25 Dec 2026). `canReadMyMap` is the enforcing gate inside the
+    // page; this card only draws the link. Every other reader opens /employee-portals/prospection.
+    href: "/admin/phoenix-crm/prospection",
+    icon: UserSearch,
+    label: "Prospection",
+    description: "Hospitals, clinics and doctors on the free public map who are on none of our reps' lists, one territory at a time, with a phone number and directions.",
+    permissions: [{ resource: "phoenix_crm", action: "read" }],
+    roles: ["Super Admin", "CEO", "SFE Manager"],
+  },
+  {
     // The Far-visit week (owner, 28 Nov 2026): every rep's week day by day, green where it was clean and red
     // where a visit was refused for where it was logged, each red day opening onto its visits and maps, and the
     // same week as Excel. A District or National Sales Manager reads his own scope at /employee-portals/far-visit-week.
@@ -5907,6 +5921,8 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/admin/phoenix-crm/double-visit-requests",
           // Where the validated customers are: a board, not data quality.
           "/admin/phoenix-crm/my-map",
+          // Who a rep could still visit: a board, not data quality.
+          "/admin/phoenix-crm/prospection",
         ],
       },
       {

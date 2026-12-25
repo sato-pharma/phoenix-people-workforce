@@ -16,6 +16,7 @@ import {
   Wrench,
 } from "lucide-react";
 
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import { DirectOrderStatusPill } from "@/components/direct-orders/direct-order-status-pill";
 import { DirectOrdersTabStrip } from "@/components/direct-orders/workspace/direct-orders-tab-strip";
 import { describeDirectOrderBasketUnits } from "@/lib/direct-orders/basket-label";
@@ -894,6 +895,8 @@ export function DirectOrdersWorkspace(props: DirectOrdersWorkspaceProps) {
           </section>
         </div>
       ) : null}
+
+      {tab === "approvals" ? <ApprovalRoutes chart="direct_orders" /> : null}
 
       {tab === "needs-action" ? (
         <NeedsActionInbox

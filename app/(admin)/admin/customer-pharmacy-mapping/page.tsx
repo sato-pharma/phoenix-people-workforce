@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { CustomerPharmacyMappingWorkspace } from "@/components/customer-pharmacy-mapping/customer-pharmacy-mapping-workspace";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canAccessCustomerPharmacyMapping } from "@/lib/customer-pharmacy-mapping/readiness";
@@ -36,7 +37,9 @@ export default async function CustomerPharmacyMappingPage() {
           </p>
         </div>
       </div>
-      <CustomerPharmacyMappingWorkspace />
+      <ApprovalTabs chart="pharmacy_links" label="Customers">
+        <CustomerPharmacyMappingWorkspace />
+      </ApprovalTabs>
     </div>
   );
 }

@@ -5,6 +5,10 @@ paths:
   - "app/api/aegis/**"
   - "app/api/integrations/aegis/**"
   - "src/lib/employees/aegis-staff-feed.ts"
+  - "src/lib/employees/scim.ts"
+  - "app/api/scim/**"
+  - "tests/scim-*"
+  - "docs/scim.md"
   - "src/lib/vacation/aegis-days.ts"
   - "src/lib/hr-calendar/quality-days.ts"
   - "src/components/approvals-hub/aegis-days-notice.tsx"
@@ -30,6 +34,8 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔒 **A LEAVE REQUEST ON AN AUDIT OR TRAINING DAY WARNS WHOEVER DECIDES IT, AND BLOCKS NOTHING** (owner, 24 Dec 2026: "warns the manager"). One sentence from `src/lib/vacation/aegis-days.ts`, on the request, the approvals list, Telegram and the notice to whoever can decide now (a sick leave's notice is also an email, so it carries none); never on one's own request, and never in `earlierWaiting`, which locks Approve. AEGIS never says why an audit is held, and Phoenix never guesses.
 - **Unset is off** — `AEGIS_URL`, `AEGIS_MESSAGES_TOKEN`, `AEGIS_ENTRY_PRIVATE_KEY`: without one, that part answers nothing, and a missing `aegis_link` means the code does less, never more.
 - Pinned by `tests/aegis-in-phoenix.test.ts` and `tests/aegis-for-hr.test.ts`; the nightly staff list by `tests/aegis-staff-feed.test.ts`.
+- **THE STAFF LIST IN SCIM 2.0 (`GET /api/scim/v2/…`, `src/lib/employees/scim.ts`) IS READ ONLY, OFF UNTIL `SCIM_READ_TOKEN` IS SET, AND CALLS THE AEGIS FEED'S RULES, NEVER A COPY** (25 Dec 2026, item 214). Its token is its own. A filter it does not understand answers 400, never everybody. Nothing reads it today: AEGIS keeps its nightly list. `docs/scim.md`; pinned by `tests/scim-staff-list.test.ts`.
+
 <!-- module-memory:rules:end -->
 
 **Memory notes (0):** none filed under this module yet.

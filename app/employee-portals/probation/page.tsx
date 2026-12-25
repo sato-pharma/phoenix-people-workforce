@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { EmployeeProbationDashboard } from "@/components/employee-portal/employee-probation-dashboard";
 import {
   ProbationFeedbackTasksPanel,
@@ -225,27 +226,29 @@ export default async function EmployeePortalProbationPage() {
       <div className="flex flex-wrap items-center gap-2">
         <ScopeBadge scope={access.scope} />
       </div>
-      <ProbationFeedbackTasksPanel tasks={feedbackTasks} />
-      <ProbationScorecardLauncher probationers={scorableProbationers} />
-      {hasTracker ? (
-        <EmployeeProbationDashboard
-          canExport={canExportProbation(access)}
-          initialData={initialData!}
-        />
-      ) : (
-        <p className="rounded-lg border border-slate-200 bg-white px-4 py-6 text-sm text-slate-500">
-          No probationers are currently in your scoped team.
-        </p>
-      )}
-      {showAnalytics && analyticsData && (
-        <section className="rounded-lg border border-slate-200 bg-white p-4">
-          <h2 className="text-sm font-semibold text-slate-800">Probation — Historical Outcomes</h2>
-          <p className="mb-3 mt-1 text-xs text-slate-500">
-            Decided cases only — pass/terminate rates and average score by line, manager, and month.
+      <ApprovalTabs chart="probation" className="space-y-5" label="My team">
+        <ProbationFeedbackTasksPanel tasks={feedbackTasks} />
+        <ProbationScorecardLauncher probationers={scorableProbationers} />
+        {hasTracker ? (
+          <EmployeeProbationDashboard
+            canExport={canExportProbation(access)}
+            initialData={initialData!}
+          />
+        ) : (
+          <p className="rounded-lg border border-slate-200 bg-white px-4 py-6 text-sm text-slate-500">
+            No probationers are currently in your scoped team.
           </p>
-          <ProbationAnalyticsView data={analyticsData} />
-        </section>
-      )}
+        )}
+        {showAnalytics && analyticsData && (
+          <section className="rounded-lg border border-slate-200 bg-white p-4">
+            <h2 className="text-sm font-semibold text-slate-800">Probation — Historical Outcomes</h2>
+            <p className="mb-3 mt-1 text-xs text-slate-500">
+              Decided cases only — pass/terminate rates and average score by line, manager, and month.
+            </p>
+            <ProbationAnalyticsView data={analyticsData} />
+          </section>
+        )}
+      </ApprovalTabs>
     </EmployeePortalPageShell>
   );
 }

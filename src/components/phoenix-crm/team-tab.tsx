@@ -19,6 +19,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import { crmPost, crmUrl, errorCodeOf, messageOf, useCrmGet } from "@/components/phoenix-crm/api";
 import { cairoDayOf, cairoStamp, countText, dayLabel, dayLabelWithYear, plural, weekLabel } from "@/components/phoenix-crm/format";
 import { matchesWords, PENDING_PILL } from "@/components/phoenix-crm/labels";
@@ -53,6 +54,7 @@ import {
   type NoteTone,
   type PillTone,
 } from "@/components/phoenix-crm/ui";
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 import { bulkDropFailureText, repeatOfDropped } from "@/lib/phoenix-crm/bulk-drop";
 import {
   BULK_RESPOND_FROM,
@@ -98,7 +100,7 @@ import type {
 } from "@/lib/phoenix-crm/view-types";
 import { cn } from "@/lib/utils";
 
-type TeamSection = "plans" | "edits" | "months" | "unplanned" | "requests" | "lists" | "own_list" | "manager_plans" | "double" | "decided";
+type TeamSection = "plans" | "edits" | "months" | "unplanned" | "requests" | "lists" | "own_list" | "manager_plans" | "double" | "decided" | "chart";
 type ReviewFilter = "waiting" | "not_sent" | "approved" | "all";
 type ListFilter = "not_ready" | "ready" | "vacant" | "all";
 type TeamNotice = { tone: NoteTone; title: string; message?: ReactNode };
@@ -622,6 +624,8 @@ export function TeamTab({
       note: asksWaiting > 0 && !repScope ? `${countText(asksWaiting)} asked of you` : "Asked by your reps",
     });
   }
+  // How each of these is approved, drawn as a chart (owner, 25 Dec 2026). For whoever opens the Team tab, never the rep.
+  sectionOptions.push({ value: "chart", label: APPROVAL_CHART_TAB.crm, note: "Who approves, in order" });
 
   return (
     <div className="min-w-0 scroll-mt-24" ref={topRef}>
@@ -705,7 +709,7 @@ export function TeamTab({
               separate field and filter and combo box"). It sits under "Look at" so it reads as the filter of
               whichever section is open, and the choice lives in the tab, so it stays when the section changes.
               CrmSelect is the combo box he types into on the admin account. */}
-          {current && reps.length > 1 ? (
+          {current && current !== "chart" && reps.length > 1 ? (
             <CrmBlock
               actions={
                 repScope ? (
@@ -794,6 +798,12 @@ export function TeamTab({
 
           {current === "requests" && teamShown ? (
             <RequestsSection idPrefix={idPrefix} onBatchDone={refreshInPlace} onChanged={requestDecided} team={teamShown} test={test} />
+          ) : null}
+
+          {current === "chart" ? (
+            <CrmBlock className="border-t border-slate-100">
+              <ApprovalRoutes chart="crm" />
+            </CrmBlock>
           ) : null}
 
           {current === "decided" && reversibleCounts ? (

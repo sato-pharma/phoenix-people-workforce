@@ -16,7 +16,9 @@ import {
 } from "@/lib/workflow-control/definitions";
 import { phxButtonGhostClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { mapChartSteps } from "@/lib/workflow-control/chart";
 
+import { WorkflowChart } from "./workflow-chart";
 import { WorkflowMap } from "./workflow-map";
 import { WorkflowSimulatorPanel } from "./workflow-simulator-panel";
 import { WorkflowDraftEditor } from "./workflow-draft-editor";
@@ -51,11 +53,13 @@ export function WorkflowControlCenter({
   const [selectedDomainKey, setSelectedDomainKey] = useState<string>(domains[0]?.key ?? "");
   const [selectedSubflowKey, setSelectedSubflowKey] = useState<string>(domains[0]?.subflows[0]?.key ?? "");
   const [draftEditorOpen, setDraftEditorOpen] = useState(false);
+  const [mapView, setMapView] = useState<"chart" | "list">("list");
 
   const selectedDomain: WorkflowControlDomain | undefined =
     domains.find((d) => d.key === selectedDomainKey) ?? domains[0];
   const selectedSubflow =
     selectedDomain?.subflows.find((s) => s.key === selectedSubflowKey) ?? selectedDomain?.subflows[0];
+  const chartSteps = useMemo(() => mapChartSteps(selectedSubflow?.steps ?? []), [selectedSubflow]);
 
   function selectDomain(domain: WorkflowControlDomain) {
     setSelectedDomainKey(domain.key);
@@ -248,11 +252,37 @@ export function WorkflowControlCenter({
               ) : null}
 
               <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-2">
-                <div>
-                  <p className="mb-2 text-phx-xs font-black uppercase tracking-[0.10em] text-phx-ink-faint">
-                    {selectedSubflow.name} — map
-                  </p>
-                  <WorkflowMap steps={selectedSubflow.steps} />
+                <div className="min-w-0">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-phx-xs font-black uppercase tracking-[0.10em] text-phx-ink-faint">
+                      {selectedSubflow.name}
+                    </p>
+                    <div className="flex border border-phx-line" role="group">
+                      {(["list", "chart"] as const).map((view) => (
+                        <button
+                          aria-pressed={mapView === view}
+                          className={cn(
+                            "px-3 py-1.5 text-phx-xs font-bold",
+                            mapView === view ? "bg-phx-ink text-white" : "bg-white text-phx-ink-soft hover:text-phx-ink",
+                          )}
+                          key={view}
+                          onClick={() => setMapView(view)}
+                          type="button"
+                        >
+                          {view === "list" ? "List" : "Chart"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {mapView === "chart" ? (
+                    <WorkflowChart
+                      key={`chart-${selectedDomain.key}-${selectedSubflow.key}`}
+                      name={selectedSubflow.name}
+                      steps={chartSteps}
+                    />
+                  ) : (
+                    <WorkflowMap steps={selectedSubflow.steps} />
+                  )}
                 </div>
                 <div>
                   <p className="mb-2 text-phx-xs font-black uppercase tracking-[0.10em] text-phx-ink-faint">Simulator</p>

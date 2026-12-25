@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { CalendarCheck, Check, Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
 
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import {
   AdminCallout,
   AdminInsightChip,
@@ -177,6 +178,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
         icon={<ShieldCheck className="h-3.5 w-3.5" />}
       />
 
+      <ApprovalTabs chart="attendance_exceptions" className="space-y-6" label="Exceptions">
       <div className="flex flex-wrap items-center gap-3">
         <AdminInsightChip tone="orange">{pendingCount} pending</AdminInsightChip>
         <AdminInsightChip>{exceptions.length} total</AdminInsightChip>
@@ -374,6 +376,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
           </table>
         </AdminTableShell>
       )}
+      </ApprovalTabs>
     </div>
   );
 }

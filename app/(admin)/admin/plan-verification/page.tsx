@@ -19,6 +19,7 @@
 // Period and plan ride in the URL, so every change re-runs the gate server-side.
 import { redirect } from "next/navigation";
 
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { PlanVerificationBoardView } from "@/components/crm/plan-verification-board";
 import { canAccess, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
@@ -105,12 +106,14 @@ export default async function PlanVerificationPage({ searchParams }: PageProps) 
   return (
     <>
       <h1 className="sr-only">Plan verification</h1>
-      <PlanVerificationBoardView
-        basePath="/admin/plan-verification"
-        board={board}
-        canApprove={canApprove}
-        years={years}
-      />
+      <ApprovalTabs chart="weekly_plans" label="Plans">
+        <PlanVerificationBoardView
+          basePath="/admin/plan-verification"
+          board={board}
+          canApprove={canApprove}
+          years={years}
+        />
+      </ApprovalTabs>
     </>
   );
 }

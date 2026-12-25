@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { brickCorrectionHref } from "@/lib/sales/normalizer/brick-area";
 import { BuildingGrowthCard } from "@/components/territory-management/building-growth-card";
+import { FairShareCard } from "@/components/territory-management/fair-share-card";
 import { TerritoryPreviewLinksPanel } from "@/components/territory-management/preview-links-panel";
 import {
   importGoogleLibrary,
@@ -80,6 +81,8 @@ type Props = {
    * route refuses a portal-shell caller as well, so this only decides whether the switch is drawn.
    */
   canSeeHexagons?: boolean;
+  /** Offer the fair-share suggestion: the Super Admin on the admin screen, and its route refuses anyone else. */
+  canSuggestFairShare?: boolean;
   /** Publishing a passwordless preview link is Super-Admin only. Enforced server-side as well. */
   canPublishPreview: boolean;
   /**
@@ -150,6 +153,7 @@ export function TerritoryMapWorkspace({
   canPublishPreview,
   canReviewBricks = false,
   canSeeHexagons = false,
+  canSuggestFairShare = false,
   chrome = "admin",
   filters,
   initialError,
@@ -986,6 +990,14 @@ export function TerritoryMapWorkspace({
       {/* Open data, on the hexagons' own terms: the admin screen alone, and its route refuses anyone else. */}
       {canSeeHexagons && lineCode ? (
         <BuildingGrowthCard areaCodes={selectedAreas} key={lineCode} lineCode={lineCode} regionCode={regionCode} />
+      ) : null}
+
+      {canSuggestFairShare && lineCode ? (
+        <FairShareCard
+          areaCodes={selectedAreas.length > 0 ? selectedAreas : lineFilters.areas.filter((area) => !regionCode || area.regionCode === regionCode).map((area) => area.areaCode)}
+          key={`fair-${lineCode}-${regionCode}-${selectedAreas.join(",")}`}
+          lineCode={lineCode}
+        />
       ) : null}
 
       {data?.areas.map((area) => (

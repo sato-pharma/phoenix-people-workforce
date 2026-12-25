@@ -51379,6 +51379,31 @@ $$;
 ALTER FUNCTION public.probation_reanchor_on_hire_date_change() OWNER TO postgres;
 
 --
+-- Name: prospect_places_within(double precision, double precision, double precision, double precision); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.prospect_places_within(p_south double precision, p_north double precision, p_west double precision, p_east double precision) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', p.id, 'name', p.name, 'kind', p.kind, 'speciality', p.speciality,
+        'lat', p.lat, 'lon', p.lon, 'phone', p.phone, 'address', p.address, 'release', p.release
+      )
+      order by p.id
+    ),
+    '[]'::jsonb
+  )
+  from public.prospect_places p
+  where p.lat between p_south and p_north
+    and p.lon between p_west and p_east;
+$$;
+
+ALTER FUNCTION public.prospect_places_within(p_south double precision, p_north double precision, p_west double precision, p_east double precision) OWNER TO postgres;
+
+--
 -- Name: protect_base_salary(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -77684,6 +77709,37 @@ COMMENT ON COLUMN public.prodplan_stock_entries.disposal_reason IS 'Why a dispos
 COMMENT ON COLUMN public.prodplan_stock_entries.reverses_entry_id IS 'The entry this reversal row undoes. A disposal named here no longer counts as destroyed — unless the reversal was itself reversed.';
 
 --
+-- Name: prospect_places; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.prospect_places (
+    id text NOT NULL,
+    name text NOT NULL,
+    kind text NOT NULL,
+    speciality text,
+    lat double precision NOT NULL,
+    lon double precision NOT NULL,
+    phone text,
+    address text,
+    confidence numeric NOT NULL,
+    release text NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT prospect_places_confidence_check CHECK (((confidence >= (0)::numeric) AND (confidence <= (1)::numeric))),
+    CONSTRAINT prospect_places_kind_check CHECK ((kind = ANY (ARRAY['hospital'::text, 'clinic'::text, 'doctor'::text]))),
+    CONSTRAINT prospect_places_lat_check CHECK (((lat >= (21)::double precision) AND (lat <= (32)::double precision))),
+    CONSTRAINT prospect_places_lon_check CHECK (((lon >= (24)::double precision) AND (lon <= (38)::double precision))),
+    CONSTRAINT prospect_places_name_check CHECK ((btrim(name) <> ''::text))
+);
+
+ALTER TABLE public.prospect_places OWNER TO postgres;
+
+--
+-- Name: TABLE prospect_places; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.prospect_places IS 'Hospitals, clinics and doctors from the free Overture map (CDLA-Permissive-2.0), for the Prospection page. Open data only: never a Phoenix customer, and never counted with one.';
+
+--
 -- Name: push_subscriptions; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -88085,6 +88141,13 @@ ALTER TABLE ONLY public.prodplan_stock_entries
     ADD CONSTRAINT prodplan_stock_entries_pkey PRIMARY KEY (id);
 
 --
+-- Name: prospect_places prospect_places_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.prospect_places
+    ADD CONSTRAINT prospect_places_pkey PRIMARY KEY (id);
+
+--
 -- Name: push_subscriptions push_subscriptions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -96805,6 +96868,12 @@ CREATE INDEX prodplan_stock_entries_reverses_idx ON public.prodplan_stock_entrie
 --
 
 CREATE INDEX prodplan_stock_entries_run_idx ON public.prodplan_stock_entries USING btree (run_id) WHERE (run_id IS NOT NULL);
+
+--
+-- Name: prospect_places_lat_lon_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX prospect_places_lat_lon_idx ON public.prospect_places USING btree (lat, lon);
 
 --
 -- Name: push_subscriptions_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -110121,6 +110190,12 @@ ALTER TABLE public.prodplan_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.prodplan_stock_entries ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: prospect_places; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.prospect_places ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: push_subscriptions; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -116608,6 +116683,13 @@ REVOKE ALL ON FUNCTION public.probation_reanchor_on_hire_date_change() FROM PUBL
 GRANT ALL ON FUNCTION public.probation_reanchor_on_hire_date_change() TO service_role;
 
 --
+-- Name: FUNCTION prospect_places_within(p_south double precision, p_north double precision, p_west double precision, p_east double precision); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.prospect_places_within(p_south double precision, p_north double precision, p_west double precision, p_east double precision) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.prospect_places_within(p_south double precision, p_north double precision, p_west double precision, p_east double precision) TO service_role;
+
+--
 -- Name: FUNCTION protect_base_salary(); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -121196,6 +121278,12 @@ GRANT ALL ON TABLE public.prodplan_settings TO service_role;
 --
 
 GRANT ALL ON TABLE public.prodplan_stock_entries TO service_role;
+
+--
+-- Name: TABLE prospect_places; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.prospect_places TO service_role;
 
 --
 -- Name: TABLE push_subscriptions; Type: ACL; Schema: public; Owner: postgres

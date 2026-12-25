@@ -16,24 +16,27 @@
 // hero, the same field labels and button sizes. The two produce the two documents a new hire
 // signs, in order.
 
-import { AlertTriangle, CheckCircle2, FileSignature, LayoutTemplate, Mail, Tags } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileSignature, LayoutTemplate, Mail, Tags, Workflow } from "lucide-react";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 
 import { AdminCallout, AdminInsightChip, AdminPageHero } from "@/components/admin/admin-design-system";
 import { OfferComposer } from "@/components/offers/offer-composer";
 import { OfferJobTitleCatalogue } from "@/components/offers/offer-job-titles";
 import { OfferTemplateDesigner } from "@/components/offers/offer-template-designer";
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 import { cn } from "@/lib/utils";
 import type { OfferJobTitle, OfferRecord, OfferTemplate, OfferVacancyOption } from "@/lib/offers/types";
 import type { OfferSenderInfo } from "@/components/offers/offer-ui";
 import type { OfferCopyDirectory } from "@/lib/offers/copy-directory";
 
-type Tab = "compose" | "design" | "titles";
+type Tab = "chart" | "compose" | "design" | "titles";
 
 const TABS: { icon: ReactNode; label: string; value: Tab }[] = [
   { icon: <Mail className="h-4 w-4" />, label: "Offers", value: "compose" },
   { icon: <LayoutTemplate className="h-4 w-4" />, label: "Letter designer", value: "design" },
   { icon: <Tags className="h-4 w-4" />, label: "Job titles", value: "titles" },
+  { icon: <Workflow className="h-4 w-4" />, label: APPROVAL_CHART_TAB.offers, value: "chart" },
 ];
 
 export function OffersManager({
@@ -203,6 +206,7 @@ export function OffersManager({
             vacanciesUnread={vacanciesUnread}
           />
         ) : null}
+        {tab === "chart" ? <ApprovalRoutes chart="offers" /> : null}
         {tab === "design" ? (
           <OfferTemplateDesigner
             canDelete={canDelete}

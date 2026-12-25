@@ -14,7 +14,8 @@ import { stripComments } from "./support/comment-strip.ts";
 // is held to the rule from the day it is written. Heuristics, per file that draws a table:
 //
 //   notFixed      a raw `<table` and no `table-fixed` anywhere in the file
-//   noColgroup    a raw `<table`, `<PortalDesktopTable`, `<CrmTable` or `<RgTable` and no `<colgroup`, no `cols=`
+//   noColgroup    a raw `<table`, `<PortalDesktopTable`, `<CrmTable` or `<RgTable` and no `<colgroup`, no `cols=`;
+//                 a `<CrmTable columns={…}>` draws its own `<colgroup>` from that prop, so it is not one
 //   minWidth      a `<table` / `<PortalDesktopTable` tag with `min-w-…` / `minWidth`, a `minWidth` prop, or a
 //                 `min-w-[…]` / `min-w-max` on the same line as an `overflow-x-…` wrapper
 //   noPhoneLayout no card list for a phone: no PortalResponsiveDataList / CrmCardsOnPhone / CrmCard, no
@@ -25,7 +26,7 @@ import { stripComments } from "./support/comment-strip.ts";
 // raise one to make a red run green.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const BASELINE = { noColgroup: 66, noPhoneLayout: 15, minWidth: 3, notFixed: 3 };
+const BASELINE = { noColgroup: 18, noPhoneLayout: 15, minWidth: 3, notFixed: 3 };
 
 /** Exempt files and why. A new entry needs the owner's word, not a convenience. */
 const ALLOWED: Readonly<Record<string, string>> = {
@@ -69,7 +70,9 @@ export function flagsOf(rawSource: string): Flags | null {
   const source = stripComments(rawSource);
   if (!TABLE_TAG.test(source)) return null;
   const hasRaw = RAW_TABLE.test(source);
-  const hasColgroup = /<colgroup\b/.test(source) || /\bcols=/.test(source);
+  const crmTags = tagsOf(source, /<CrmTable\b/);
+  const onlyCrmTables = crmTags.length > 0 && !/<(?:table|PortalDesktopTable|RgTable)\b/.test(source);
+  const hasColgroup = /<colgroup\b/.test(source) || /\bcols=/.test(source) || (onlyCrmTables && crmTags.every((tag) => /\bcolumns=/.test(tag)));
   const tableTags = tagsOf(source, /<(?:table|PortalDesktopTable)\b/);
   const floorOnTag = tableTags.some((tag) => /min-w-|minWidth|style=\{\{[^}]*\bwidth/.test(tag));
   const floorBesideScroll = source.split("\n").some((line) => /\boverflow-x-(?:auto|scroll)\b/.test(line) && /\bmin-w-(?:\[|max)/.test(line));
@@ -105,6 +108,8 @@ export function runTableStructureRatchetTests() {
   assert.equal(flagsOf('<div className="overflow-x-auto min-w-[700px]"><table className="table-fixed"><colgroup /></table></div>')?.minWidth, true, "a floor beside an overflow wrapper is seen");
   assert.equal(flagsOf('<table className="table-fixed"><colgroup /></table>')?.noPhoneLayout, true, "no phone layout is seen");
   assert.equal(flagsOf('<table className="table-fixed"><colgroup /><td><StackLabel>File</StackLabel></td></table>')?.noPhoneLayout, false, "rows that stack under their labels are a phone layout");
+  assert.equal(flagsOf('<CrmTable columns={["60%", "40%"]}><tbody /></CrmTable>')?.noColgroup, false, "CrmTable draws its colgroup from its columns");
+  assert.equal(flagsOf('<CrmTable columns={["60%", "40%"]} /><table className="w-full table-fixed"><tbody /></table>')?.noColgroup, true, "and vouches for no other table in the file");
   assert.equal(flagsOf("<div>no table here</div>"), null, "a file with no table is not a table file");
   assert.equal(flagsOf('// <table className="w-full">\n<div />'), null, "a comment naming a table is prose");
   assert.equal(flagsOf('<table className="w-full table-fixed" onClick={() => go()}><colgroup /></table>')?.minWidth, false, "an arrow function in an attribute must not cut the tag short");

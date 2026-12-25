@@ -1402,6 +1402,21 @@ const HAND_MODULES = [
     keywords: ["tomorrow's call prep", "next steps come back", "commitments", "best order"],
     tables: [],
   },
+  {
+    id: "prospection",
+    title: "Phoenix CRM — Prospection: the free map of who a rep has not got yet",
+    scope: "The map of hospitals, clinics and doctors in a rep's own area who are on none of our reps' lists (owner, 25 Dec 2026): the Overture file it is loaded from, how a place is sorted and which are left out, what each line is shown, how somebody we already have is recognised, how a rep's area and a manager's region are marked, and the two pages.",
+    globs: [
+      "src/lib/prospection/**",
+      "src/components/prospection/**",
+      "app/**/prospection/**",
+      "scripts/prospect-places/**",
+      "supabase/migrations/*prospect_places*",
+      "tests/prospection.test.ts",
+    ],
+    keywords: ["prospection", "prospect", "prospects", "overture", "new doctors on the map"],
+    tables: ["prospect_places"],
+  },
   // 🔴 SPLIT, 6 Dec 2026, FOR THE SAME REASON AS THE ONES ABOVE: the owner's ruling that a pharmacy's details
   // are all or nothing (its name, one Pharma Overseas or Ibn Sina code, its captured location) was this
   // module's 33rd rule and measured its injected pointer at 4,167 bytes against the 4,000 margin
@@ -2197,6 +2212,10 @@ const HAND_MODULES = [
       "app/api/aegis/**",
       "app/api/integrations/aegis/**",
       "src/lib/employees/aegis-staff-feed.ts",
+      "src/lib/employees/scim.ts",
+      "app/api/scim/**",
+      "tests/scim-*",
+      "docs/scim.md",
       "src/lib/vacation/aegis-days.ts",
       "src/lib/hr-calendar/quality-days.ts",
       "src/components/approvals-hub/aegis-days-notice.tsx",
@@ -2737,8 +2756,8 @@ const HAND_MODULES = [
     title: "Approvals and workflow",
     scope: "Approval chains, the approvals hub, the workflow registry and workflow control.",
     globs: [
-      "src/lib/{approvals-hub,workflow-control,workflow-registry,approvals}/**",
-      "src/components/{approvals-hub,workflow-control}/**",
+      "src/lib/{approvals-hub,workflow-control,workflow-registry,approvals,approval-charts}/**",
+      "src/components/{approvals-hub,workflow-control,approval-charts}/**",
       "app/**/{approvals,approvals-hub,workflow-control,workflow-registry}/**",
       "app/api/cron/approval-whatsapp-reminders/**",
       "scripts/approvals/**",

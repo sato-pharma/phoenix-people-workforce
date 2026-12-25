@@ -8,6 +8,7 @@ import {
   AdminInsightChip,
   AdminPageHero,
 } from "@/components/admin/admin-design-system";
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { adminPanelClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1032,6 +1033,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
         }
       />
 
+      <ApprovalTabs chart="payroll" className="flex flex-col gap-5" label="Payroll run">
       <div className={cn(adminPanelClassName, "flex flex-wrap items-end gap-3 p-4")}>
         <SelectField label="Month" value={month} onChange={(value) => choosePeriod(value, year)}>
           {MONTHS.map((label, index) => (
@@ -2029,6 +2031,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
           <DownloadHistoryPanel key={run.id} runId={run.id} />
         </div>
       )}
+      </ApprovalTabs>
     </div>
   );
 }

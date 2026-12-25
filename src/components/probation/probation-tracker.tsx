@@ -30,6 +30,7 @@ import {
   PortalRecordFields,
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -486,6 +487,7 @@ export function ProbationTracker({
           title="Probation Period"
         />
 
+        <ApprovalTabs chart="probation" className="space-y-4" label="Employees">
         {isExecutiveReadOnly ? (
           <AdminCallout tone="warning">
             <ShieldCheck className="mt-0.5 h-4 w-4 text-[#B45309]" />
@@ -937,6 +939,7 @@ export function ProbationTracker({
         /probation/cases/<caseId>. Do not re-add a second feedback surface here.
       */}
 
+        </ApprovalTabs>
       </div>
     </div>
   );

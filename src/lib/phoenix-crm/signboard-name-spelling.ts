@@ -184,8 +184,21 @@ function letterPattern(word: string): string | null {
   return consonants >= 2 || (consonants === 1 && letters.length >= 3) ? source : null;
 }
 
+/** One answer a word, kept: a page comparing a few thousand names asks about the same words again and again. */
+function rememberedByWord<Answer>(work: (word: string) => Answer): (word: string) => Answer {
+  const answers = new Map<string, Answer>();
+  return (word) => {
+    const known = answers.get(word);
+    if (known !== undefined) return known;
+    const answer = work(word);
+    if (answers.size >= 5_000) answers.clear();
+    answers.set(word, answer);
+    return answer;
+  };
+}
+
 /** The Latin spellings one Arabic word of a person's name accepts — a compound is one word. */
-function personPattern(word: string): RegExp | null {
+const personPattern = rememberedByWord((word: string): RegExp | null => {
   const opened = /^(عبد|ابو)(?:ال)?(.+)$/u.exec(word);
   const closed = /^(.{2,})الدين$/u.exec(word);
   let source: string | null;
@@ -205,7 +218,12 @@ function personPattern(word: string): RegExp | null {
     source = rest && `${rest}[aeiou]?l?d[ei]{1,2}n`;
   } else source = letterPattern(word);
   return source === null ? null : new RegExp(`^${source}$`);
-}
+});
+
+/** The written-out names a Latin word spells, as one text. */
+const writtenOutNames = rememberedByWord((word: string): string =>
+  [...WRITTEN_OUT].filter(([, source]) => new RegExp(`^(?:${source})$`).test(word)).map(([name]) => name).join(),
+);
 
 const LATIN_TITLES: ReadonlySet<string> = new Set([
   "dr",
@@ -237,7 +255,10 @@ export function latinNameWords(text: string): string[] {
 }
 
 const IS_ARABIC = /\p{Script=Arabic}/u;
-const withoutAl = (word: string) => word.replace(/^(?:ال(?=.{3})|[ea]l(?=.{3}))/u, "");
+const withoutAl = rememberedByWord((word: string) => word.replace(/^(?:ال(?=.{3})|[ea]l(?=.{3}))/u, ""));
+
+/** What two Arabic spellings of one name share, or null for a word in Latin letters. */
+const arabicNameKey = rememberedByWord((word: string): string | null => (IS_ARABIC.test(word) ? oneGivenNameSpelling(withoutAl(word)) : null));
 
 /**
  * Is one word of a person's name the same word in the other's, each in either script? For comparing two whole
@@ -245,17 +266,42 @@ const withoutAl = (word: string) => word.replace(/^(?:ال(?=.{3})|[ea]l(?=.{3})
  * equal, or both spell exactly the same written-out name: "Sayed" and "Saeed" share a pattern and stay two.
  */
 export function samePersonNameWord(left: string, right: string): boolean {
-  const [a, b] = [withoutAl(left), withoutAl(right)];
-  const leftIsArabic = IS_ARABIC.test(left);
-  if (leftIsArabic !== IS_ARABIC.test(right)) {
-    const pattern = personPattern(leftIsArabic ? left : right);
-    return pattern !== null && (leftIsArabic ? [right, b] : [left, a]).some((word) => pattern.test(word));
+  const leftKey = arabicNameKey(left);
+  const rightKey = arabicNameKey(right);
+  if ((leftKey === null) !== (rightKey === null)) {
+    const [arabic, latin] = leftKey === null ? [right, left] : [left, right];
+    const pattern = personPattern(arabic);
+    return pattern !== null && (pattern.test(latin) || pattern.test(withoutAl(latin)));
   }
-  if (leftIsArabic) return oneGivenNameSpelling(a) === oneGivenNameSpelling(b);
+  if (leftKey !== null) return leftKey === rightKey;
+  const [a, b] = [withoutAl(left), withoutAl(right)];
   if (a === b) return true;
-  const spells = (word: string) =>
-    [...WRITTEN_OUT].filter(([, source]) => new RegExp(`^(?:${source})$`).test(word)).map(([name]) => name).join();
-  return spells(a) !== "" && spells(a) === spells(b);
+  return writtenOutNames(a) !== "" && writtenOutNames(a) === writtenOutNames(b);
+}
+
+/**
+ * Which names of a long list a word could be: `samePersonNameWord` asked of every one of them, prepared once. An Arabic
+ * word finds its own spelling at once, and a Latin one is held against patterns already made.
+ */
+export function nameFinder(names: Iterable<string>): (word: string) => string[] {
+  const latin: string[] = [];
+  const arabic: Array<{ name: string; pattern: RegExp | null }> = [];
+  const byKey = new Map<string, string[]>();
+  for (const name of new Set(names)) {
+    const key = arabicNameKey(name);
+    if (key === null) latin.push(name);
+    else {
+      arabic.push({ name, pattern: personPattern(name) });
+      byKey.set(key, [...(byKey.get(key) ?? []), name]);
+    }
+  }
+  return (word) => {
+    const key = arabicNameKey(word);
+    const among = latin.filter((name) => samePersonNameWord(name, word));
+    if (key !== null) return [...(byKey.get(key) ?? []), ...among];
+    const bare = withoutAl(word);
+    return [...arabic.filter(({ pattern }) => pattern !== null && (pattern.test(word) || (bare !== word && pattern.test(bare)))).map(({ name }) => name), ...among];
+  };
 }
 
 /**

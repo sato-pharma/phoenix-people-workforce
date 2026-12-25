@@ -52,6 +52,7 @@ import {
   Trophy,
   User,
   TrendingUp,
+  UserSearch,
   Users,
   UsersRound,
   WalletCards,
@@ -241,6 +242,8 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   { label: "Visit report", fullLabel: "Visit report", href: "/employee-portals/visit-report", icon: ClipboardList, flags: ["showTeamPlaceChecksTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "DV requests", fullLabel: "Double visit requests", href: "/employee-portals/double-visit-requests", icon: UsersRound, flags: ["showDoubleVisitRequestsTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "My map", fullLabel: "My map", href: "/employee-portals/my-map", icon: MapIcon, flags: ["showMyMapTab"], permission: { resource: "phoenix_crm", action: "read" } },
+  // Prospection opens for whoever My map opens for, so it wears the same flag (owner, 25 Dec 2026).
+  { label: "Prospection", fullLabel: "Prospection", href: "/employee-portals/prospection", icon: UserSearch, flags: ["showMyMapTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "Far visits", fullLabel: "Far-visit week", href: "/employee-portals/far-visit-week", icon: CalendarRange, flags: ["showFarVisitWeekTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "Potential", fullLabel: "Customer potential", href: "/employee-portals/customer-potential", icon: Pill, flags: ["showCustomerPotentialTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "Vs sales", fullLabel: "Potential vs sales", href: "/employee-portals/potential-sales", icon: TrendingUp, flags: ["showPotentialSalesTab"], permission: { resource: "phoenix_crm", action: "read" } },

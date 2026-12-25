@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { countryInBoth } from "@/lib/i18n/names";
 
 
 // ─── Premium primitives (square corners, slate + orange) ─────────────────────
@@ -113,7 +114,7 @@ function ReportDetailDrawer({ report, onClose }: { report: ReportItReportRow; on
             <SectionHeading>Patient</SectionHeading>
             <DetailRow label="Initials" value={report.patient_initials} />
             <DetailRow label="Sex" value={report.patient_sex} />
-            <DetailRow label="Country" value={report.patient_country} />
+            <DetailRow label="Country" value={countryInBoth(report.patient_country)} />
           </div>
 
           <div className="space-y-2">

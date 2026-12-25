@@ -125,7 +125,8 @@ export function RgPanel({ action, children, title }: {
 
 export function RgTabs<T extends string>({ onChange, tabs, value }: {
   onChange: (id: T) => void;
-  tabs: ReadonlyArray<{ count: number; id: T; label: string }>;
+  /** A tab that holds no list has no count: null draws no figure. */
+  tabs: ReadonlyArray<{ count: number | null; id: T; label: string }>;
   value: T;
 }) {
   return (
@@ -148,13 +149,15 @@ export function RgTabs<T extends string>({ onChange, tabs, value }: {
             type="button"
           >
             {tab.label}
-            <span
-              className={`ml-2 px-1.5 py-0.5 text-phx-2xs font-black ${
-                active ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-500"
-              }`}
-            >
-              {tab.count}
-            </span>
+            {tab.count === null ? null : (
+              <span
+                className={`ml-2 px-1.5 py-0.5 text-phx-2xs font-black ${
+                  active ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-500"
+                }`}
+              >
+                {tab.count}
+              </span>
+            )}
           </button>
         );
       })}

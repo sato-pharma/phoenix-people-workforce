@@ -184,6 +184,7 @@ const PINNED = [
   "scripts/pin-coverage-report.mjs",
   "scripts/post-deploy-errors.mjs",
   "scripts/probe-weekly-xlsx.ts",
+  "scripts/prospect-places/load.ts",
   "scripts/provision-missing-employee-accounts.ts",
   "scripts/push-apps-script.mjs",
   "scripts/railway-iac-preapply-check.mjs",

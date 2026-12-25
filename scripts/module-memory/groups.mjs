@@ -31,7 +31,7 @@ export const MODULE_GROUPS = [
   {
     title: "Phoenix CRM: visits and the rep's plan",
     modules: ids(`phoenix-crm-visits phoenix-crm-visit-company phoenix-crm-visit-pharmacy phoenix-crm-visit-report phoenix-crm-call-prep
-      phoenix-crm-first-visit-notice phoenix-crm-week-plan`),
+      phoenix-crm-first-visit-notice phoenix-crm-week-plan prospection`),
   },
   {
     title: "Phoenix CRM: validating a place and Place checks",
