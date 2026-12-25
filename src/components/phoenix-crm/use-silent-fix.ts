@@ -18,7 +18,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 
-import { locationReaderPayload, noteReading } from "@/components/phoenix-crm/location-reader";
+import { locationReaderPayload, noteReading, readingMarksPayload } from "@/components/phoenix-crm/location-reader";
 import { VISIT_MAX_ACCURACY_METERS, withinAccuracy } from "@/lib/phoenix-crm/entry-rules";
 
 /** One reading of the phone's position. `at` is when the phone took it, on the phone's clock. */
@@ -149,8 +149,9 @@ export function useSilentFix(active: boolean = true): SilentFixReader {
  * both ends measured by the same phone, so a wrong phone clock cancels out of the answer.
  *
  * `readerReplaced` / `readerFindings` answer the question the web CAN ask in place of `deviceMocked`:
- * whether the browser's own location reader is still the browser's (location-reader.ts). Asked at
- * the tap, recorded for the board, refused to nobody.
+ * whether the browser's own location reader is still the browser's (location-reader.ts), and
+ * `readingMarks` is what the phone said beside the position (reading-marks.ts). Both are asked at the tap; what
+ * the server does with them is fake-location-rules.ts.
  */
 export function silentFixPayload(fix: SilentFix, tappedAt: number) {
   // A reading with no usable clock sends none. `new Date(NaN).toISOString()` throws, and a throw here
@@ -165,5 +166,6 @@ export function silentFixPayload(fix: SilentFix, tappedAt: number) {
     fixTakenAt: takenAt !== null && !Number.isNaN(takenAt.getTime()) ? takenAt.toISOString() : null,
     deviceMocked: null,
     ...locationReaderPayload(),
+    ...readingMarksPayload(fix),
   };
 }

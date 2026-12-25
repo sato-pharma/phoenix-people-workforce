@@ -138,8 +138,8 @@ export type CapturedFix = {
    * Android's own mark on a fix that came from a mock provider — a "Fake GPS" app — as
    * `expo-location` reports it. Null where the question cannot be asked: the web, and iOS.
    *
-   * NOTHING IS REFUSED ON THIS (owner, 2026-09-25). It is recorded silently and read only by the
-   * Super Admin's integrity board; the rep's save behaves exactly as it always did. A build could of
+   * A TRUE ANSWER IS REFUSED since 25 Dec 2026 (owner; fake-location-rules.ts), and the rep is not told why.
+   * Until then it was recorded in silence and read only on the Super Admin's integrity board. A build could of
    * course be patched to stop sending it, which is why it is one signal among several and the others
    * are computed on the server — see src/lib/phoenix-crm/location-integrity.ts.
    */
@@ -158,8 +158,8 @@ export type CapturedFix = {
   /**
    * Whether the BROWSER's own location reader was still its own when this was sent — the question
    * the web can ask where `deviceMocked` cannot (owner, 2026-10-16; location-reader-probe.ts). Null is
-   * NOT ASKED: an older bundle, or a page that could not be read. Recorded for the Super Admin's
-   * board and refused to nobody, exactly as `deviceMocked` is.
+   * NOT ASKED: an older bundle, or a page that could not be read. A true answer is refused since 25 Dec 2026,
+   * exactly as `deviceMocked` is (fake-location-rules.ts).
    *
    * Optional on the type so a hand-built fix need not name it; `parseCapturedFix` always sets both.
    */

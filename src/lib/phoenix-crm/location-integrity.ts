@@ -8,6 +8,9 @@
  * faked PLACE becomes the reference point every later visit is measured against, so one spoof makes
  * a year of visits read "ok".
  *
+ * 🔴 SINCE 25 DEC 2026 A POSITION NO PHONE CAN MEASURE IS REFUSED BEFORE IT IS SAVED (owner; fake-location-rules.ts).
+ * That is a separate, shorter list of signs, each proven on production first. This file is everything else: evidence.
+ *
  * THE REP IS NEVER TOLD (owner, 2026-09-25). Nothing here refuses a save, changes a message, or adds
  * a field to any screen a rep can open. A spoofed visit saves exactly like an honest one, at the same
  * speed, with the same words — and the evidence goes to a table his app never reads. That is

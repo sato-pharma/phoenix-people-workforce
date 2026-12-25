@@ -646,6 +646,21 @@ export function canUseEmployeePortalMarketingCoverageReport(
   return canViewMarketingCoverageReport(resolvePortalRole(roleLabel, accessRole));
 }
 
+/**
+ * Who gets the Coverage TAB on the ROI Tracker: every portal viewer of the report except the Medical Rep
+ * (owner, 2026-12-26). The report counts the requests a person raised, and reps raise none, so the tab was a
+ * page of zeros for all of them. This hides the tab; what the report's own route answers a rep is unchanged.
+ */
+export function canOpenEmployeePortalCoverageTab(
+  roleLabel: string | null | undefined,
+  accessRole?: string | null | undefined,
+) {
+  return (
+    canUseEmployeePortalMarketingCoverageReport(roleLabel, accessRole) &&
+    resolvePortalRole(roleLabel, accessRole) !== "Medical Rep"
+  );
+}
+
 export function resolveEmployeePortalNavVisibility(
   roleLabel: string | null | undefined,
   accessRole?: string | null | undefined,

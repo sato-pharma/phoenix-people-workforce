@@ -84,12 +84,16 @@ export async function loadValidationProgress(viewer: PhoenixCrmViewer, options: 
       throw toQueryError(error);
     }),
     fetchAllRows<Row>(
-      () =>
-        supabase
+      () => {
+        const query = supabase
           .from("phoenix_crm_refused_readings")
           .select("id, customer_id, rep_hr_id, reason, visit_date")
           .eq("is_test", false)
-          .eq("subject_kind", "place"),
+          .eq("subject_kind", "place");
+        // 🔴 A FAKE LOCATION IS THE SUPER ADMIN'S ALONE (owner, 25 Dec 2026): the SFE Manager's page never reads one,
+        // so neither the customer, the rep's count nor the export can show it.
+        return viewer.isSuperAdmin ? query : query.neq("reason", "fake_location");
+      },
       "id",
     ).catch((error: unknown) => {
       throw toQueryError(error);

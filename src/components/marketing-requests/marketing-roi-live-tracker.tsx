@@ -101,9 +101,10 @@ const STAGE_META: Record<Stage, { label: string; bar: string; chip: string; help
     help: "Window fully covered by validated sales — the number is final",
     label: "Judged",
   },
+  // Never orange: the portal paints "judged" (emerald) orange, so the two stages looked like one there.
   measuring: {
-    bar: "bg-orange-400",
-    chip: "border-orange-200 bg-orange-50 text-orange-700",
+    bar: "bg-slate-600",
+    chip: "border-slate-600 bg-white text-slate-700",
     help: "Paid, inside its window — too early to judge",
     label: "In measurement",
   },
@@ -301,7 +302,7 @@ function FacetSelect({
     <details className="max-md:static md:relative" onToggle={(event) => setOpen(event.currentTarget.open)} ref={detailsRef}>
       <summary
         className={cn(
-          "flex min-h-10 cursor-pointer list-none items-center gap-1.5 border px-2 py-1 text-xs font-semibold transition md:min-h-0",
+          "flex min-h-10 cursor-pointer list-none items-center gap-1.5 border px-2 py-1 text-xs font-semibold transition md:pointer-fine:min-h-0",
           selected.length > 0
             ? "border-slate-900 bg-slate-900 text-white"
             : "border-slate-200 text-slate-700 hover:border-slate-300",
@@ -335,7 +336,7 @@ function FacetSelect({
           </button>
         ) : null}
         {options.map((option) => (
-          <label className="flex cursor-pointer items-center gap-2 px-1 py-1 text-xs hover:bg-slate-50" key={option}>
+          <label className="flex cursor-pointer items-center gap-2 px-1 py-2 text-xs hover:bg-slate-50 md:pointer-fine:py-1" key={option}>
             <input checked={selected.includes(option)} onChange={() => toggle(option)} type="checkbox" />
             <span className="min-w-0 flex-1 break-words text-slate-700">{option}</span>
           </label>
@@ -700,7 +701,7 @@ function RequestCard({
   return (
     <article className={cn("overflow-hidden border bg-white", open ? "border-slate-900" : "border-slate-200")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-3 py-2">
-        <span className="min-w-0 basis-full break-words font-semibold text-slate-900 [overflow-wrap:anywhere]" dir="auto">
+        <span className="min-w-0 basis-full break-words text-left font-semibold text-slate-900 [overflow-wrap:anywhere]" dir="auto">
           {row.customerName}
         </span>
         <span className="text-phx-xs text-slate-500">{row.requestCode}</span>
@@ -725,7 +726,7 @@ function RequestCard({
         </Badge>
         <button
           aria-expanded={open}
-          className="ml-auto inline-flex items-center gap-1 border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 transition hover:border-slate-300"
+          className="ml-auto inline-flex min-h-10 items-center gap-1 border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 transition hover:border-slate-300 md:pointer-fine:min-h-0"
           onClick={onToggle}
           type="button"
         >
@@ -1093,18 +1094,19 @@ export function MarketingRoiLiveTracker({
                 <div className="flex flex-wrap items-center gap-2">
                   {stageFocus ? (
                     <button
-                      className="inline-flex min-h-10 items-center gap-1 border border-slate-900 bg-slate-900 px-2 py-1 text-xs font-semibold text-white md:min-h-0"
+                      className="inline-flex min-h-10 items-center gap-1 border border-slate-900 bg-slate-900 px-2 py-1 text-xs font-semibold text-white md:pointer-fine:min-h-0"
                       onClick={() => setStageFocus(null)}
                       type="button"
                     >
                       {STAGE_META[stageFocus].label} · clear
                     </button>
                   ) : null}
-                  <label className="relative flex w-full items-center sm:w-auto">
+                  {/* 16rem holds the whole hint beside the clear button a search box keeps room for. */}
+                  <label className="relative flex w-full items-center sm:w-64">
                     <Search aria-hidden="true" className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-slate-400" />
                     <input
                       aria-label="Search requests"
-                      className={cn(phxFieldClassName, "pl-7 lg:w-64")}
+                      className={cn(phxFieldClassName, "pl-7")}
                       onChange={(event) => setSearch(event.target.value)}
                       placeholder="Request, customer, requester"
                       type="search"

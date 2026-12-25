@@ -27,9 +27,11 @@ import { afterResponse } from "@/lib/http/after-response";
 import { addDaysIso } from "@/lib/crm/dates";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
 import { PLACE_MAX_ACCURACY_METERS, refusedReadingOf, type PlaceDraft, type VisitDraft } from "@/lib/phoenix-crm/entry-rules";
+import { type FakeLocationSign } from "@/lib/phoenix-crm/fake-location-rules";
 import { type FarTry } from "@/lib/phoenix-crm/far-visit-safeguards";
 import { type GeoPoint } from "@/lib/phoenix-crm/geo";
 import { NEW_CUSTOMER_REFUSAL_LOOKBACK_DAYS, NEW_CUSTOMER_REFUSAL_RADIUS_METERS, refusalsAtSamePlace } from "@/lib/phoenix-crm/google-place-rules";
+import { type ReadingMarks } from "@/lib/phoenix-crm/reading-marks";
 import { type BlockedPermission } from "@/lib/phoenix-crm/refused-readings-rules";
 import { type ScheduleRetakeReason } from "@/lib/phoenix-crm/schedule-rules";
 import { type SeatingReading } from "@/lib/phoenix-crm/shared-place-rules";
@@ -225,6 +227,67 @@ export async function recordFarVisitRefusal(input: FarVisitRefusalInput): Promis
     }
   } catch (error) {
     console.error("[phoenix-crm] far-visit refusal record failed", { seatId: input.seatId, error });
+  }
+}
+
+export type FakeLocationRefusalInput = {
+  subjectKind: "visit" | "place";
+  signs: readonly FakeLocationSign[];
+  seatId: string;
+  /** Whose phone sent it. */
+  senderHrId: string;
+  customerId: string | null;
+  lat: number;
+  lon: number;
+  /** The phone's own figure, not rounded. */
+  accuracyMeters: number | null;
+  photoPath: string | null;
+  deviceCapturedAt: string | null;
+  deviceMocked: boolean | null;
+  /** What the phone said beside the position (reading-marks.ts). */
+  readingMarks: ReadingMarks | null;
+  userAgent: string | null;
+  now: Date;
+};
+
+/**
+ * File a capture refused because no phone can measure the position it sent (owner, 25 Dec 2026 —
+ * fake-location-rules.ts). Its own entry point, as every reason here has: the reading is precise, so nothing is
+ * wrong with its quality, and what refused it are the signs in `fake_signs`.
+ *
+ * 🔴 THE NEXT CAPTURE READS THESE ROWS: a refused try leaves no visit, so without them the habit would be
+ * forgotten two weeks after the first refusal. 🔴 ONLY THE SUPER ADMIN READS THE REASON
+ * (refused-readings-board.ts). The same three rules as above: nothing more reaches the rep, it never throws, it
+ * is awaited. A test account is never refused, so no row here is a test one.
+ */
+export async function recordFakeLocationRefusal(input: FakeLocationRefusalInput): Promise<void> {
+  try {
+    const { error } = await getSupabaseAdmin()
+      .from("phoenix_crm_refused_readings")
+      .insert({
+        subject_kind: input.subjectKind,
+        reason: "fake_location",
+        fake_signs: [...input.signs],
+        reading_marks: input.readingMarks,
+        user_agent: input.userAgent,
+        seat_id: input.seatId,
+        rep_hr_id: input.senderHrId.toUpperCase(),
+        customer_id: input.customerId,
+        refused_at: input.now.toISOString(),
+        visit_date: cairoBusinessDay(input.now),
+        lat: input.lat,
+        lon: input.lon,
+        accuracy_meters: input.accuracyMeters,
+        photo_path: input.photoPath,
+        device_captured_at: input.deviceCapturedAt,
+        device_mocked: input.deviceMocked,
+        is_test: false,
+      });
+    if (error) {
+      console.error("[phoenix-crm] fake-location refusal not recorded", { seatId: input.seatId, message: error.message });
+    }
+  } catch (error) {
+    console.error("[phoenix-crm] fake-location refusal record failed", { seatId: input.seatId, error });
   }
 }
 

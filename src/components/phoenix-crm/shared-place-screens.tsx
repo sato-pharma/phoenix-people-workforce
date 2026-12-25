@@ -43,6 +43,7 @@ import { useEffect, useState } from "react";
 import { crmPost, crmPostWithin, crmUrl, messageOf, useCrmGet } from "@/components/phoenix-crm/api";
 import { releaseCapturedPhoto } from "@/components/phoenix-crm/captured-photo";
 import { CaptureLocation, type CapturedPin } from "@/components/phoenix-crm/capture-location";
+import { locationReaderPayload, readingMarksPayload } from "@/components/phoenix-crm/location-reader";
 import { LivePhotoCapture, type CapturedPhoto } from "@/components/phoenix-crm/live-photo-capture";
 import { testAccountStandInPoint } from "@/lib/phoenix-crm/test-persona-rules";
 import {
@@ -333,6 +334,9 @@ function CaptureVenue({
             photoLon: photo.shutterLon,
             photoAccuracyMeters: photo.shutterAccuracyMeters,
             photoCapturedAt: photo.shutterCapturedAt,
+            // Whether the browser's reader is its own, and what the phone said beside the pin, as every place sends.
+            ...locationReaderPayload(),
+            ...readingMarksPayload(pin),
           },
         },
         "sharedPlace",
