@@ -15,6 +15,9 @@
  *     rewrites rows inside the SAME batches, which the key alone cannot see.
  *   • A 60 s lifetime as the backstop for writes the app never sees (the direct-order trigger, direct
  *     SQL) — the same window the vacation report rows already use.
+ *   • A read of FEWER uploads than an entry already holds is cut out of that entry (25 Dec 2026): the
+ *     portal's "last month" comparison read 12,661 rows again right after the whole history had them. The
+ *     cut keeps the entry's own age, so nothing is ever served past its 60 s.
  *   • Re-pricing from the Product Master stays per call in the service, so a price edit still shows
  *     at once; and every read hands back COPIES, because that re-pricing mutates `salesValue` in place.
  *
@@ -23,15 +26,18 @@
  */
 
 import { invalidateWeeklyStockCache } from "@/lib/dashboard/invalidation";
+import { inWeeklyWalkOrder } from "@/lib/sales/weekly/row-read-plan";
 
 export const WEEKLY_ROW_CACHE_TTL_MS = 60_000;
 export const WEEKLY_ROW_CACHE_MAX_ENTRIES = 4;
 // Measured 2026-10-04 on production data: the full validated history is 52,895 rows and holds 30.9 MB
 // of heap once cached (~600 bytes a row). Most views share that ONE entry — the key never includes
 // the viewer — so the budget is set across all entries, ~70 MB at most, with headroom for growth.
-export const WEEKLY_ROW_CACHE_MAX_ROWS_TOTAL = 120_000;
+// 25 Dec 2026: the history is 86,244 rows and grows by about 11,000 a month. At 120,000 it would soon have
+// passed the budget on its own and never been kept, so every open would read it all again. ~120 MB at most.
+export const WEEKLY_ROW_CACHE_MAX_ROWS_TOTAL = 200_000;
 
-type CacheEntry<Row> = { rows: Row[]; pages: number; storedAt: number; generation: number };
+type CacheEntry<Row> = { rows: Row[]; ids?: number[]; pages: number; storedAt: number; generation: number };
 
 const entries = new Map<string, CacheEntry<unknown>>();
 const inFlight = new Map<string, Promise<{ rows: unknown[]; pages: number; source: object }>>();
@@ -65,7 +71,8 @@ export function weeklyRowCacheKey(input: {
 export type WeeklyRowCacheResult<Row> = {
   rows: Row[];
   pages: number;
-  cache: "hit" | "miss";
+  /** "cut" = taken from an entry that already held these uploads, with no request. */
+  cache: "hit" | "cut" | "miss";
   /**
    * Which load these rows are copies of — the same object for every read of one cache entry, a new one
    * whenever the entry is replaced. derived-rows.ts keys its once-per-load work on it. Never handed out.
@@ -79,8 +86,10 @@ export type WeeklyRowCacheResult<Row> = {
  */
 export async function getOrLoadWeeklyRows<Row extends object>(
   key: string,
-  load: () => Promise<{ rows: Row[]; pages: number }>,
+  load: () => Promise<{ rows: Row[]; ids?: number[]; pages: number }>,
   now: () => number = Date.now,
+  /** The uploads this read asks for, in its own order. With it, a bigger entry that holds them all can answer. */
+  batchIds?: readonly string[],
 ): Promise<WeeklyRowCacheResult<Row>> {
   const fullKey = `${generation}::${key}`;
   const cached = entries.get(fullKey) as CacheEntry<Row> | undefined;
@@ -92,6 +101,12 @@ export async function getOrLoadWeeklyRows<Row extends object>(
   }
   if (cached) entries.delete(fullKey);
 
+  const cut = batchIds ? cutFromBiggerEntry<Row>(key, batchIds, now()) : null;
+  if (cut) {
+    keep(fullKey, cut as CacheEntry<unknown>);
+    return { rows: copyRows(cut.rows), pages: 0, cache: "cut", source: cut.rows };
+  }
+
   let pending = inFlight.get(fullKey) as Promise<{ rows: Row[]; pages: number; source: object }> | undefined;
   if (!pending) {
     const startedGeneration = generation;
@@ -99,13 +114,7 @@ export async function getOrLoadWeeklyRows<Row extends object>(
       // A write that landed while this load ran may not be in these rows — serve them, never keep them.
       if (startedGeneration === generation && result.rows.length <= WEEKLY_ROW_CACHE_MAX_ROWS_TOTAL) {
         const stored = copyRows(result.rows);
-        entries.set(fullKey, { rows: stored, pages: result.pages, storedAt: now(), generation });
-        // Least-recently-used first, until both the entry count and the row budget fit.
-        while (entries.size > WEEKLY_ROW_CACHE_MAX_ENTRIES || cachedRowCount() > WEEKLY_ROW_CACHE_MAX_ROWS_TOTAL) {
-          const oldest = entries.keys().next().value;
-          if (oldest === undefined) break;
-          entries.delete(oldest);
-        }
+        keep(fullKey, { rows: stored, ids: result.ids, pages: result.pages, storedAt: now(), generation });
         // The stored copy is the entry later hits read, so it is the source every reader of this entry shares.
         return { ...result, source: stored };
       }
@@ -119,6 +128,52 @@ export async function getOrLoadWeeklyRows<Row extends object>(
   }
   const result = await pending;
   return { rows: copyRows(result.rows), pages: result.pages, cache: "miss", source: result.source };
+}
+
+/** Store an entry, then drop the least recently used until both the entry count and the row budget fit. */
+function keep(fullKey: string, entry: CacheEntry<unknown>): void {
+  entries.set(fullKey, entry);
+  while (entries.size > WEEKLY_ROW_CACHE_MAX_ENTRIES || cachedRowCount() > WEEKLY_ROW_CACHE_MAX_ROWS_TOTAL) {
+    const oldest = entries.keys().next().value;
+    if (oldest === undefined) break;
+    entries.delete(oldest);
+  }
+}
+
+/** What weeklyRowCacheKey wrote: each upload with its week, month and distributor, and the distributor narrowing. */
+function readKey(key: string): { stamps: string[]; distributors: string } {
+  const at = key.lastIndexOf("#");
+  return { stamps: key.slice(0, at).split(";"), distributors: key.slice(at + 1) };
+}
+
+/**
+ * The rows of `batchIds` out of a fresh entry that holds every one of them, under the same distributor
+ * narrowing and with the same week, month and distributor on each upload; null when there is none. In the
+ * order a read of these uploads alone would give, and as old as the entry they came from.
+ */
+function cutFromBiggerEntry<Row extends object>(key: string, batchIds: readonly string[], at: number): CacheEntry<Row> | null {
+  const asked = readKey(key);
+  for (const [heldKey, held] of entries as Map<string, CacheEntry<Row>>) {
+    if (!held.ids || held.generation !== generation || at - held.storedAt >= WEEKLY_ROW_CACHE_TTL_MS) continue;
+    const has = readKey(heldKey.slice(heldKey.indexOf("::") + 2));
+    if (has.distributors !== asked.distributors) continue;
+    const stamps = new Set(has.stamps);
+    if (!asked.stamps.every((stamp) => stamps.has(stamp))) continue;
+    const wanted = new Set(batchIds);
+    const rows: (Row & { batchId: string })[] = [];
+    const ids: number[] = [];
+    held.rows.forEach((row, index) => {
+      const own = row as Row & { batchId: string };
+      if (!wanted.has(own.batchId)) return;
+      rows.push(own);
+      ids.push(held.ids![index]);
+    });
+    // The entry was just used: move it to the young end, so keeping the cut never pushes it out.
+    entries.delete(heldKey);
+    entries.set(heldKey, held as CacheEntry<unknown>);
+    return { ...inWeeklyWalkOrder(rows, ids, batchIds), pages: 0, storedAt: held.storedAt, generation };
+  }
+  return null;
 }
 
 function cachedRowCount(): number {

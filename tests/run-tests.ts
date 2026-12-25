@@ -7014,7 +7014,7 @@ await runTest(
   "the sidebar badge poll stays light: no full Vacation Report, no discarded inbox sources, and the same deciding code as the pages",
   runBadgePollStaysLightTests,
 );
-await runTest("weekly row cache: 60 s lifetime, dropped by every weekly write, shared loads, copies on read, bounded", runWeeklyRowCacheTests);
+await runTest("weekly row cache: 60 s lifetime, dropped by every weekly write, shared loads, copies on read, bounded, read in short lanes, a month cut from the history it is in", runWeeklyRowCacheTests);
 await runTest("weekly rows are re-priced and de-cumulated once per load and price list, so nine reps opening Weekly Stock cannot freeze the server (12 Nov 2026)", runWeeklySharedDerivationTests);
 await runTest("the SFE overview names each sales row's territory without building a date formatter per row, and the sales dashboard groups in place (13 Nov 2026 freeze)", runExecutiveLandingRenderCostTests);
 await runTest("weekly products by month: one shared product axis, no row total, an unuploaded month is not a zero, the residue is reported", runWeeklyProductUnitsTests);
