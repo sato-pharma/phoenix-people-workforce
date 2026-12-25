@@ -310,10 +310,10 @@ function Masthead({ report }: { report: YounisReport }) {
                   );
                   return item.first ? (
                     <span key={item.key}>
-                      <a className="group hidden lg:inline" href={`#${rowAnchor(item.first)}`}>
+                      <a className="group hidden @min-[960px]:inline" href={`#${rowAnchor(item.first)}`}>
                         {inner}
                       </a>
-                      <a className="group lg:hidden" href={`#${cardAnchor(item.first)}`}>
+                      <a className="group @min-[960px]:hidden" href={`#${cardAnchor(item.first)}`}>
                         {inner}
                       </a>
                     </span>
@@ -422,7 +422,8 @@ function FrequencyCell({ row, tone }: { row: YounisDoctorRow; tone: YounisCardTo
 }
 
 /**
- * Desktop: the sheet's table. Every column is a share of the width, so a 31-day month fits with no sideways scroll;
+ * From 960px of its own box: the sheet's table, and cards under that. A tablet held sideways with the menu open has
+ * 774px, where "Visits" and "Frequency" broke in two although the window was past `lg`. Every column is a share of the width, so a 31-day month fits with no sideways scroll;
  * the day's number and its name sit on two header rows; each list opens with its own band; today's column is orange.
  * The header does not stick: the shell's own sticky band changes height (a seat view, the nav rows), so it would hide under it.
  */
@@ -432,7 +433,7 @@ function SheetTable({ report }: { report: YounisReport }) {
   const today = report.month.inProgress ? report.cairoToday : null;
   const span = days.length + 6;
   return (
-    <div className="@container hidden lg:block">
+    <div className="@container hidden @min-[960px]:block">
       <table className="w-full table-fixed border-collapse text-left text-[12.5px] text-[#1A1A1A]">
         <colgroup>
           <col style={{ width: "13.5%" }} />
@@ -572,7 +573,7 @@ function SheetCards({ report }: { report: YounisReport }) {
   const { days, rows } = report;
   const today = report.month.inProgress ? report.cairoToday : null;
   return (
-    <ul className="lg:hidden">
+    <ul className="@min-[960px]:hidden">
       {rows.flatMap((row, rowIndex) => {
         const signal = younisRowSignal(row, report.month.inProgress);
         const { detail, word } = resultParts(row.resultLabel);
@@ -667,15 +668,20 @@ function Figures({ report }: { report: YounisReport }) {
 function SheetBody({ report }: { report: YounisReport }) {
   return (
     <section className="border border-[#F9731638] bg-white">
-      <Masthead report={report} />
-      <KeyCards report={report} />
+      {/* The table, the cards and the links into them all read this box. The pop-ups stay outside it. */}
+      <div className="@container">
+        <Masthead report={report} />
+        <KeyCards report={report} />
+        {report.rows.length > 0 ? (
+          <>
+            <Legend inProgress={report.month.inProgress} repView={report.repView} />
+            <SheetTable report={report} />
+            <SheetCards report={report} />
+          </>
+        ) : null}
+      </div>
       {report.rows.length > 0 ? (
-        <>
-          <Legend inProgress={report.month.inProgress} repView={report.repView} />
-          <SheetTable report={report} />
-          <SheetCards report={report} />
-          <VisitPopovers days={report.days} rows={report.rows} />
-        </>
+        <VisitPopovers days={report.days} rows={report.rows} />
       ) : (
         <p className="px-4 py-5 text-[13px] italic text-[#475569] sm:px-5">No validated doctor on {report.repView ? "your" : "this territory's"} list this month.</p>
       )}

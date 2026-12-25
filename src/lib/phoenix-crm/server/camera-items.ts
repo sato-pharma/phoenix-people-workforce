@@ -47,6 +47,7 @@ import {
   type CameraTimeSource,
 } from "@/lib/phoenix-crm/camera-item-rules";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
+import { parseCustomerPhone } from "@/lib/phoenix-crm/entry-rules";
 import type { SealPayload } from "@/lib/phoenix-crm/field-camera/seal-rules";
 import { deriveOfflineCaptureTime } from "@/lib/phoenix-crm/offline-clock";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
@@ -602,6 +603,9 @@ export async function decideCameraItem(viewer: PhoenixCrmViewer, raw: unknown): 
       if (!sealed || !position || !bytes) throw validationError("This photo carries no location, so it cannot become the customer's place.");
       const proposed = (row.proposed_customer ?? {}) as Row;
       const grade = typeof proposed.proposedGrade === "string" && /^[ABC]$/.test(proposed.proposedGrade) ? proposed.proposedGrade : null;
+      // The camera's own box takes any text. A phone nobody could answer is left off the new customer
+      // rather than refused here: whoever approves the photo cannot correct what the rep typed.
+      const phone = parseCustomerPhone(proposed.phone);
       const added = await callPhoenixCrm<Row>("phoenix_crm_camera_add_customer", {
         p: {
           item_id: id,
@@ -613,7 +617,7 @@ export async function decideCameraItem(viewer: PhoenixCrmViewer, raw: unknown): 
           customer_type: proposed.customerType ?? null,
           grade,
           potential_grade: null,
-          phone: proposed.phone ?? null,
+          phone: phone.ok ? phone.value : null,
         },
       });
       customerId = String(added.customer_id);

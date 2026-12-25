@@ -1076,8 +1076,8 @@ function EmployeePortalInbox({ mailboxConnected }: { mailboxConnected: boolean }
  * action is gated by the same visibility flag its sidebar row is, so this can never offer something
  * the person cannot do. Renders nothing when the viewer has no action at all.
  *
- * From `sm` up only (24 Dec 2026). A phone already has this exact list on the floating button above its
- * bottom bar, so it showed two orange "+" at once, and this one took the 44px the role label needed.
+ * From `lg` up only: where the bottom bar and its floating button, which carry this exact list, are gone.
+ * A phone showed two orange "+" at once until 24 Dec 2026, and a tablet held upright until 25 Dec.
  */
 function PortalQuickActions({
   onNavigate,
@@ -1098,7 +1098,7 @@ function PortalQuickActions({
   if (actions.length === 0) return null;
 
   return (
-    <div className="relative hidden shrink-0 sm:block" ref={ref}>
+    <div className="relative hidden shrink-0 lg:block" ref={ref}>
       <button
         aria-expanded={open}
         aria-haspopup="menu"

@@ -1727,8 +1727,8 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
                   </div>
                 </div>
 
-                {/* Day part */}
-                <div className="space-y-1.5">
+                {/* Day part: a row of its own, so the first and the last day stand side by side. */}
+                <div className="space-y-1.5 sm:col-span-2">
                   <span className={phxLabelTextClassName}>Day part</span>
                   <ChoiceGroup
                     aria-label="Day part"

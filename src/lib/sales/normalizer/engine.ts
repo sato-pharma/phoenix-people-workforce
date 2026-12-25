@@ -1,9 +1,11 @@
 import ExcelJS from "exceljs";
 
+import { regionsOfBranch } from "@/lib/sales/normalizer/branch-regions";
 import { HEADER_SCAN_ROWS, normalizeHeaderKey } from "@/lib/sales/normalizer/header-normalize";
+import { ibnSinaRuledBrick } from "@/lib/sales/normalizer/ibn-sina-one-brick";
 import { needsAGuess, normalizeNumberText } from "@/lib/sales/normalizer/number-text";
 import { secondLayoutProfile } from "@/lib/sales/normalizer/profiles";
-import { deriveHierarchy, normalizeAliasKey, normalizeCodeKey, numericCanonicalKey, resolveBrick, resolveProduct } from "@/lib/sales/normalizer/resolvers";
+import { deriveHierarchy, labelIsElsewhere, normalizeAliasKey, normalizeCodeKey, numericCanonicalKey, resolveBrick, resolveProduct } from "@/lib/sales/normalizer/resolvers";
 import { IGNORE_PRODUCT_CODE, type CellCorrection, type CodedRow, type Crosswalks, type CustomerBrickCorrection, type DistributorProfile, type NormalizeException, type NormalizeIgnoredRow, type NormalizeResult } from "@/lib/sales/normalizer/types";
 
 export type HeaderValidationFailure = { label: string; expected: string[] };
@@ -525,10 +527,13 @@ export function normalizeRows(
     // Every address column, in order: Ibn Sina sends Address_En then Address_Ar, and the matcher reads the Arabic one.
     const addressValues = (profile.customerAddressColumns ?? []).map((cName) => firstValue(row, header, [cName]));
     const pharmacyNamed = territoryValues.some(Boolean);
-    const customerNameKey = normalizeAliasKey(firstValue(row, header, profile.customerNameColumns));
+    const customerName = firstValue(row, header, profile.customerNameColumns);
+    const customerNameKey = normalizeAliasKey(customerName);
     const customerIsBranch = pharmacyNamed
       && (profile.branchNamePrefixes ?? []).some((prefix) => customerNameKey.startsWith(`${normalizeAliasKey(prefix)} `));
-    const brick = resolveBrick({ addressValues, brickIdValues, customerIsBranch, customerKey, customerCanonicalKey, distributorCode: profile.distributorCode, territoryValues }, maps);
+    const branchRegions = regionsOfBranch(profile.distributorCode, firstValue(row, header, profile.deliveryBranchColumns));
+    const ruledElsewhereBrickId = ibnSinaRuledBrick({ addresses: addressValues, customerCode, customerName, distributorCode: profile.distributorCode }, maps.ibnSinaRulings);
+    const brick = resolveBrick({ addressValues, branchRegions, brickIdValues, customerIsBranch, customerKey, customerCanonicalKey, distributorCode: profile.distributorCode, ruledElsewhereBrickId, territoryValues }, maps);
     const hierarchy = deriveHierarchy(brick, maps);
 
     if (productCode) productResolved += 1;
@@ -546,7 +551,7 @@ export function normalizeRows(
           customerCode,
           brickId: brick.brickId,
           previousBrickId: stored ?? null,
-          source: brick.source === "address" ? "address" : "sheet",
+          source: brick.source === "address" ? "address" : brick.source === "ruled-elsewhere" ? "ruling" : "sheet",
         });
       }
     }
@@ -579,10 +584,13 @@ export function normalizeRows(
         }
         continue;
       }
+      // A district name that means another city here is right for that city, so mapping it would break it
+      // there: the pharmacy is listed by its own code instead.
+      const mapByCustomer = !hierarchy && !!customerCode && labelIsElsewhere({ branchRegions, territoryValues }, maps);
       exceptions.push({
         rawProduct,
         rawProductName: productValues.slice(1).find(Boolean) ?? "",
-        rawTerritory: territoryValues.find(Boolean) ?? "",
+        rawTerritory: mapByCustomer ? "" : territoryValues.find(Boolean) ?? "",
         // A branch is never offered for mapping: the pharmacy's name is the one thing to place.
         rawCustomerCode: !hierarchy && customerIsBranch ? "" : customerCode,
         rawCustomerName: firstValue(row, header, profile.customerNameColumns),
