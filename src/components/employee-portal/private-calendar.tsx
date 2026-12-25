@@ -2005,7 +2005,7 @@ function KeyFigures({
           {/* Row two — every other kind of day. */}
           <div className="border-t border-slate-100 bg-slate-50 px-4 py-3">
             <p className="mb-2 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">Days</p>
-            <div className="grid phx-tiles-12 [--tile-min:9rem] gap-2">
+            <div className="phx-tiles-12 [--tile-min:9rem] gap-2">
             <KeyFigure big label="Attendance" ready={sourceReadiness.attendance} swatch={kindSwatchColor("attendance")} value={String(summary.attendance)} />
             <KeyFigure big label="Vacations" ready={sourceReadiness.vacation} swatch={kindSwatchColor("vacation")} value={String(summary.vacation)} />
             <KeyFigure big label="Excuses" ready={sourceReadiness.excuse} swatch={kindSwatchColor("excuse")} value={String(summary.excuse)} />

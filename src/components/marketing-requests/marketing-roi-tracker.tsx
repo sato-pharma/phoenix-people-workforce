@@ -490,7 +490,7 @@ function MoneyWaterfall({
         <div className="h-7 w-full rounded-sm bg-slate-100" />
       )}
 
-      <div className="grid phx-tiles-4 [--tile-min:9rem] gap-2">
+      <div className="phx-tiles-4 [--tile-min:9rem] gap-2">
         {BUCKET_ORDER.map((b) => (
           <button
             className={cn(
@@ -673,7 +673,7 @@ function CaseFile({ row }: { row: RoiTrackerRow }) {
         {d ? (
           <>
             <p className="text-sm text-slate-800">{readableReason(d.reason)}</p>
-            <div className="grid phx-tiles-6 gap-2">
+            <div className="phx-tiles-6 gap-2">
               <Counter label="Pharmacies" value={d.pharmaciesTargeted} />
               <Counter label="Found" tone="good" value={d.pharmaciesFound} />
               <Counter label="Missing" tone="bad" value={d.pharmaciesMissing} />

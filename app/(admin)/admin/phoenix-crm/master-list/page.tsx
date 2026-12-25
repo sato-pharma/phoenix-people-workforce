@@ -86,7 +86,7 @@ export default async function PhoenixCrmMasterListPage({
         </AdminCallout>
       ) : null}
 
-      <form action="/admin/phoenix-crm/master-list" method="get" className="grid phx-tiles-6 [--tile-min:11rem] [--tile-gap:0.75rem] gap-3 border border-slate-200 bg-white p-4">
+      <form action="/admin/phoenix-crm/master-list" method="get" className="phx-tiles-6 [--tile-min:11rem] [--tile-gap:0.75rem] gap-3 border border-slate-200 bg-white p-4">
         <label className="min-w-0">
           <span className={phxLabelClassName}>Region</span>
           <select name="region" defaultValue={filter.region} className={phxSelectClassName}>

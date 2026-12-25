@@ -1709,7 +1709,7 @@ export function EmployeePortalTopNav({
                   navigateToSearchResult(chosen.href);
                 }
               }}
-              placeholder="Search portal pages"
+              placeholder="Search pages"
               role="combobox"
               value={searchQuery}
               type="text"

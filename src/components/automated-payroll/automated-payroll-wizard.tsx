@@ -1859,7 +1859,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
           ) : null}
 
           {recon ? (
-            <div className={cn(adminPanelClassName, "grid phx-tiles-8 [--tile-min:9rem] [--tile-gap:0.75rem] gap-3 p-4")}>
+            <div className={cn(adminPanelClassName, "phx-tiles-8 [--tile-min:9rem] [--tile-gap:0.75rem] gap-3 p-4")}>
               <Stat label="Employees" value={String(recon.headcount)} />
               <Stat label="Held" value={String(recon.held)} tone={recon.held ? "rose" : "slate"} />
               <Stat label="First instalment" value={money(recon.totalFirstPart)} />

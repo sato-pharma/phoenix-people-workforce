@@ -615,7 +615,7 @@ export function MonthlySalesDashboard({
             ) : null}
           </div>
         </div>
-        <div className="grid phx-tiles-7 [--tile-min:11rem] [--tile-gap:0.75rem] gap-3">
+        <div className="phx-tiles-7 [--tile-min:11rem] [--tile-gap:0.75rem] gap-3">
           <MultiSelectFilter
             label="Months"
             icon={<CalendarRange className="h-3 w-3" />}

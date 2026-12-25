@@ -812,7 +812,7 @@ export function PortalSosPharmacyActions({ subtitle }: { subtitle: string }) {
                 })}
               </p>
 
-              <div className="mb-4 grid phx-tiles-5 [--tile-min:11rem] [--tile-gap:0.75rem] gap-3 border border-slate-200 bg-slate-50/60 p-3">
+              <div className="mb-4 phx-tiles-5 [--tile-min:11rem] [--tile-gap:0.75rem] gap-3 border border-slate-200 bg-slate-50/60 p-3">
                 {monthsChoices.length > 0 ? (
                   <label className="min-w-0">
                     <span className={FILTER_LABEL}>Compare with</span>

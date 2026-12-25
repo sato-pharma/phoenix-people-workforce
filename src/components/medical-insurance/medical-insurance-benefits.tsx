@@ -68,7 +68,7 @@ export function MedicalInsuranceBenefitsTab({ view }: { view: MedicalInsuranceVi
       </div>
 
       <AdminTableShell description={TABLE_OF_BENEFITS_SOURCE} title={`Plan ${plan}: the table of benefits`}>
-        <dl className="grid phx-tiles-5 [--tile-min:11rem] gap-px bg-phx-line">
+        <dl className="phx-tiles-5 [--tile-min:11rem] gap-px bg-phx-line">
           {benefits.facts.map((fact) => (
             <div className="bg-white px-4 py-3" key={fact.label.en}>
               <dt className="text-phx-2xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">{fact.label.en}</dt>

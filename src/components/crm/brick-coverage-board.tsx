@@ -120,7 +120,7 @@ export function BrickCoverageBoard({
           title={`Brick Coverage — ${board.monthLabel}`}
         >
           <div className="space-y-4 p-5">
-            <div className="grid phx-tiles-6 gap-2">
+            <div className="phx-tiles-6 gap-2">
               <Tile
                 label="Sales covered"
                 sub="units in bricks they stood in"

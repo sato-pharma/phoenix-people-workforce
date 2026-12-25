@@ -181,7 +181,7 @@ export function ValidationSummary({ result }: { result: SalaryValidationResult }
         </Badge>
       </div>
 
-      <div className="grid phx-tiles-5 [--tile-gap:0.75rem] gap-3">
+      <div className="phx-tiles-5 [--tile-gap:0.75rem] gap-3">
         {[
           ["Rows", result.totalRows],
           ["Valid", result.validRows],

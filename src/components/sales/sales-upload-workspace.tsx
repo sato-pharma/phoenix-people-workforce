@@ -1285,7 +1285,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
           </div>
 
           {/* KPI strip (reconciliation receipt) */}
-          <div className="grid phx-tiles-6 gap-px bg-phx-line">
+          <div className="phx-tiles-6 gap-px bg-phx-line">
             <Metric label="Rows read" value={num(rec.rowsRead)} />
             <Metric accent label="Coded" value={num(rec.rowsCoded)} />
             <Metric label="Ignored" value={num(rec.rowsIgnored)} />

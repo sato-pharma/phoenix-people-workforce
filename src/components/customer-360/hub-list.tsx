@@ -122,7 +122,7 @@ export function Customer360HubList({
 
   return (
     <div className="space-y-5">
-      <div className="grid phx-tiles-6 [--tile-gap:0.75rem] gap-3">
+      <div className="phx-tiles-6 [--tile-gap:0.75rem] gap-3">
         <Kpi label="Validated doctors" value={summary.doctors} />
         <Kpi label="Validated accounts" value={summary.accounts} />
         <Kpi label="Visited by two lines or more" value={summary.twoLines} />

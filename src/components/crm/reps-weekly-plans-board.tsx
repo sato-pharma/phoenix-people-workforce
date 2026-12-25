@@ -318,7 +318,7 @@ function DayStrip({ days }: { days: RepsWeeklyPlansBoard["days"] }) {
   return (
     <nav aria-label="Days on this plan" className="border-t border-slate-100 px-5 py-3">
       <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Days on this plan</p>
-      <ul className="mt-2 grid phx-tiles-6 gap-2">
+      <ul className="mt-2 phx-tiles-6 gap-2">
         {dated.map((day) => {
           const tone = dayTone(day);
           return (

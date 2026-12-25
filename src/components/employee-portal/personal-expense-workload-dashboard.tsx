@@ -1920,7 +1920,7 @@ export function PersonalExpenseWorkloadDashboard({
             />
           ) : (
             <div className="space-y-4">
-              <div className="grid phx-tiles-5 [--tile-min:9rem] divide-x divide-slate-200 border-y border-slate-200">
+              <div className="phx-tiles-5 [--tile-min:9rem] divide-x divide-slate-200 border-y border-slate-200">
                 <div className="px-3 py-3">
                   <p className={labelClass}>AM visits</p>
                   <p className="mt-1 text-base font-bold text-slate-800">

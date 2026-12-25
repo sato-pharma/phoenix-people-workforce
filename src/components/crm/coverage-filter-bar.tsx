@@ -120,7 +120,7 @@ export function CoverageFilterBar({
 
   return (
     <div className="space-y-2">
-      <div className="grid phx-tiles-5 [--tile-min:11rem] gap-2">
+      <div className="phx-tiles-5 [--tile-min:11rem] gap-2">
         <label className="space-y-1">
           <span className={LABEL_CLASS}>Month</span>
           <input

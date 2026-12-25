@@ -4,138 +4,221 @@
 
    A row of tiles used to choose its columns from the WINDOW: `xl:grid-cols-12` drew twelve tiles from 1280px
    up. The window is not the room the tiles have. The menu takes 324px of it, a card takes more, and the zoom
-   and the rail change it again, so "ATTENDANCE" was drawn in 57px and read "ATTE / NDA / NCE".
+   and the rail change it again, so "ATTENDANCE" was drawn in 51px and read "ATTE / NDA / NCE".
 
    `phx-tiles-N` chooses from the row's OWN width instead: at most N across, and no tile is ever narrower than
-   `--tile-min`. When N do not fit it steps down to the next count that keeps the rows even (12, 6, 4, 3, 2, 1),
-   on a desk, a tablet or a phone, at any zoom, with the menu open or shut.
+   `--tile-min`. When N do not fit it steps down to the next count that suits it (12, 6, 4, 3, 2, 1), on a desk,
+   a tablet or a phone, at any zoom, with the menu open or shut. A last row with fewer tiles stretches to fill
+   the width, so five tiles are never three, two and a blank.
 
-   Use it with `grid` and a gap, and no `grid-cols-*` beside it:
+   Use it with a gap, and with neither `grid` nor `grid-cols-*` beside it:
 
-       <div className="grid phx-tiles-6 gap-2">
+       <div className="phx-tiles-6 gap-2">
 
    `--tile-min` is 8.5rem, which holds a ten-letter label in spaced capitals. A longer word sets its own:
-   `[--tile-min:10rem]`. A gap wider than `gap-2` is named too: `gap-3 [--tile-gap:0.75rem]`. The children take no `col-span`.
-   Pinned by tests/words-are-never-cut.test.ts, which also refuses a new grid that chooses by the window.
+   `[--tile-min:10rem]`. A gap wider than `gap-2` is named too: `gap-3 [--tile-gap:0.75rem]`. A child that
+   takes a whole row is `basis-full`; `col-span-*` means nothing here.
+   Pinned by tests/words-are-never-cut.test.ts, which also refuses a new row that chooses by the window.
 
-   How it works: a track is as wide as the largest of these. Each clamp is 0 while the bigger count fits and
-   jumps to the smaller count's share the moment it does not.
+   How it works: a tile starts as wide as the largest of these and grows to share what is left. Each clamp is 0
+   while the bigger count fits, and jumps to the smaller count's share the moment it does not.
 */
 
 @utility phx-tiles-3 {
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(max(
+  display: flex;
+  flex-wrap: wrap;
+
+  /* A row whose count is looked up keeps `grid` for its smaller counts; this one still wins. */
+  &.grid {
+    display: flex;
+  }
+
+  & > * {
+    min-width: 0;
+    flex: 1 1 max(
       (100% - 2 * var(--tile-gap, 0.5rem)) / 3 - 1px,
       clamp(0px, (3 * var(--tile-min, 8.5rem) + 2 * var(--tile-gap, 0.5rem) - 100%) * 9999, 100%)
-    ), 1fr)
-  );
+    );
+  }
+}
+
+/* Three across at most, for a list longer than three: two across when three do not fit. */
+@utility phx-tiles-3up {
+  display: flex;
+  flex-wrap: wrap;
+
+  /* A row whose count is looked up keeps `grid` for its smaller counts; this one still wins. */
+  &.grid {
+    display: flex;
+  }
+
+  & > * {
+    min-width: 0;
+    flex: 1 1 max(
+      (100% - 2 * var(--tile-gap, 0.5rem)) / 3 - 1px,
+      clamp(0px, (3 * var(--tile-min, 8.5rem) + 2 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - var(--tile-gap, 0.5rem)) / 2 - 1px),
+      clamp(0px, (2 * var(--tile-min, 8.5rem) + var(--tile-gap, 0.5rem) - 100%) * 9999, 100%)
+    );
+  }
 }
 
 @utility phx-tiles-4 {
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(max(
+  display: flex;
+  flex-wrap: wrap;
+
+  /* A row whose count is looked up keeps `grid` for its smaller counts; this one still wins. */
+  &.grid {
+    display: flex;
+  }
+
+  & > * {
+    min-width: 0;
+    flex: 1 1 max(
       (100% - 3 * var(--tile-gap, 0.5rem)) / 4 - 1px,
       clamp(0px, (4 * var(--tile-min, 8.5rem) + 3 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - var(--tile-gap, 0.5rem)) / 2 - 1px),
       clamp(0px, (2 * var(--tile-min, 8.5rem) + var(--tile-gap, 0.5rem) - 100%) * 9999, 100%)
-    ), 1fr)
-  );
+    );
+  }
 }
 
 @utility phx-tiles-5 {
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(max(
+  display: flex;
+  flex-wrap: wrap;
+
+  /* A row whose count is looked up keeps `grid` for its smaller counts; this one still wins. */
+  &.grid {
+    display: flex;
+  }
+
+  & > * {
+    min-width: 0;
+    flex: 1 1 max(
       (100% - 4 * var(--tile-gap, 0.5rem)) / 5 - 1px,
       clamp(0px, (5 * var(--tile-min, 8.5rem) + 4 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - 2 * var(--tile-gap, 0.5rem)) / 3 - 1px),
       clamp(0px, (3 * var(--tile-min, 8.5rem) + 2 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - var(--tile-gap, 0.5rem)) / 2 - 1px),
       clamp(0px, (2 * var(--tile-min, 8.5rem) + var(--tile-gap, 0.5rem) - 100%) * 9999, 100%)
-    ), 1fr)
-  );
+    );
+  }
 }
 
 @utility phx-tiles-6 {
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(max(
+  display: flex;
+  flex-wrap: wrap;
+
+  /* A row whose count is looked up keeps `grid` for its smaller counts; this one still wins. */
+  &.grid {
+    display: flex;
+  }
+
+  & > * {
+    min-width: 0;
+    flex: 1 1 max(
       (100% - 5 * var(--tile-gap, 0.5rem)) / 6 - 1px,
       clamp(0px, (6 * var(--tile-min, 8.5rem) + 5 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - 2 * var(--tile-gap, 0.5rem)) / 3 - 1px),
       clamp(0px, (3 * var(--tile-min, 8.5rem) + 2 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - var(--tile-gap, 0.5rem)) / 2 - 1px),
       clamp(0px, (2 * var(--tile-min, 8.5rem) + var(--tile-gap, 0.5rem) - 100%) * 9999, 100%)
-    ), 1fr)
-  );
+    );
+  }
 }
 
 @utility phx-tiles-7 {
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(max(
+  display: flex;
+  flex-wrap: wrap;
+
+  /* A row whose count is looked up keeps `grid` for its smaller counts; this one still wins. */
+  &.grid {
+    display: flex;
+  }
+
+  & > * {
+    min-width: 0;
+    flex: 1 1 max(
       (100% - 6 * var(--tile-gap, 0.5rem)) / 7 - 1px,
       clamp(0px, (7 * var(--tile-min, 8.5rem) + 6 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - 3 * var(--tile-gap, 0.5rem)) / 4 - 1px),
       clamp(0px, (4 * var(--tile-min, 8.5rem) + 3 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - var(--tile-gap, 0.5rem)) / 2 - 1px),
       clamp(0px, (2 * var(--tile-min, 8.5rem) + var(--tile-gap, 0.5rem) - 100%) * 9999, 100%)
-    ), 1fr)
-  );
+    );
+  }
 }
 
 @utility phx-tiles-8 {
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(max(
+  display: flex;
+  flex-wrap: wrap;
+
+  /* A row whose count is looked up keeps `grid` for its smaller counts; this one still wins. */
+  &.grid {
+    display: flex;
+  }
+
+  & > * {
+    min-width: 0;
+    flex: 1 1 max(
       (100% - 7 * var(--tile-gap, 0.5rem)) / 8 - 1px,
       clamp(0px, (8 * var(--tile-min, 8.5rem) + 7 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - 3 * var(--tile-gap, 0.5rem)) / 4 - 1px),
       clamp(0px, (4 * var(--tile-min, 8.5rem) + 3 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - var(--tile-gap, 0.5rem)) / 2 - 1px),
       clamp(0px, (2 * var(--tile-min, 8.5rem) + var(--tile-gap, 0.5rem) - 100%) * 9999, 100%)
-    ), 1fr)
-  );
+    );
+  }
 }
 
 @utility phx-tiles-9 {
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(max(
+  display: flex;
+  flex-wrap: wrap;
+
+  /* A row whose count is looked up keeps `grid` for its smaller counts; this one still wins. */
+  &.grid {
+    display: flex;
+  }
+
+  & > * {
+    min-width: 0;
+    flex: 1 1 max(
       (100% - 8 * var(--tile-gap, 0.5rem)) / 9 - 1px,
       clamp(0px, (9 * var(--tile-min, 8.5rem) + 8 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - 2 * var(--tile-gap, 0.5rem)) / 3 - 1px),
       clamp(0px, (3 * var(--tile-min, 8.5rem) + 2 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - var(--tile-gap, 0.5rem)) / 2 - 1px),
       clamp(0px, (2 * var(--tile-min, 8.5rem) + var(--tile-gap, 0.5rem) - 100%) * 9999, 100%)
-    ), 1fr)
-  );
+    );
+  }
 }
 
+/* Two rows of five. */
 @utility phx-tiles-10 {
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(max(
+  display: flex;
+  flex-wrap: wrap;
+
+  /* A row whose count is looked up keeps `grid` for its smaller counts; this one still wins. */
+  &.grid {
+    display: flex;
+  }
+
+  & > * {
+    min-width: 0;
+    flex: 1 1 max(
       (100% - 4 * var(--tile-gap, 0.5rem)) / 5 - 1px,
       clamp(0px, (5 * var(--tile-min, 8.5rem) + 4 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - var(--tile-gap, 0.5rem)) / 2 - 1px),
       clamp(0px, (2 * var(--tile-min, 8.5rem) + var(--tile-gap, 0.5rem) - 100%) * 9999, 100%)
-    ), 1fr)
-  );
+    );
+  }
 }
 
 @utility phx-tiles-12 {
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(max(
+  display: flex;
+  flex-wrap: wrap;
+
+  /* A row whose count is looked up keeps `grid` for its smaller counts; this one still wins. */
+  &.grid {
+    display: flex;
+  }
+
+  & > * {
+    min-width: 0;
+    flex: 1 1 max(
       (100% - 11 * var(--tile-gap, 0.5rem)) / 12 - 1px,
       clamp(0px, (12 * var(--tile-min, 8.5rem) + 11 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - 5 * var(--tile-gap, 0.5rem)) / 6 - 1px),
       clamp(0px, (6 * var(--tile-min, 8.5rem) + 5 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - 3 * var(--tile-gap, 0.5rem)) / 4 - 1px),
       clamp(0px, (4 * var(--tile-min, 8.5rem) + 3 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - 2 * var(--tile-gap, 0.5rem)) / 3 - 1px),
       clamp(0px, (3 * var(--tile-min, 8.5rem) + 2 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - var(--tile-gap, 0.5rem)) / 2 - 1px),
       clamp(0px, (2 * var(--tile-min, 8.5rem) + var(--tile-gap, 0.5rem) - 100%) * 9999, 100%)
-    ), 1fr)
-  );
-}
-
-/* Three across at most, for a list longer than three (two across when three do not fit). */
-@utility phx-tiles-3up {
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(max(
-      (100% - 2 * var(--tile-gap, 0.5rem)) / 3 - 1px,
-      clamp(0px, (3 * var(--tile-min, 8.5rem) + 2 * var(--tile-gap, 0.5rem) - 100%) * 9999, (100% - var(--tile-gap, 0.5rem)) / 2 - 1px),
-      clamp(0px, (2 * var(--tile-min, 8.5rem) + var(--tile-gap, 0.5rem) - 100%) * 9999, 100%)
-    ), 1fr)
-  );
+    );
+  }
 }

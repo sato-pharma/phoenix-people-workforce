@@ -177,7 +177,7 @@ export function PharmacyMasterWorkspace() {
         ) : data ? (
           <>
             {/* Summary */}
-            <div className="grid phx-tiles-5 [--tile-min:9rem] gap-2">
+            <div className="phx-tiles-5 [--tile-min:9rem] gap-2">
               <SummaryStat label="Pharmacies" value={data.totalPharmacies} />
               <SummaryStat label="Distributor links" value={data.totalLinked} />
               <SummaryStat accent="high" label="High confidence" value={counts.high} />

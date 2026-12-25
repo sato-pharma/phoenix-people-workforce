@@ -296,7 +296,7 @@ export function RetentionWorkspace({
       ) : null}
 
       {stats ? (
-        <div className="mt-5 grid phx-tiles-5 [--tile-min:9rem] gap-px bg-slate-200">
+        <div className="mt-5 phx-tiles-5 [--tile-min:9rem] gap-px bg-slate-200">
           <MetricTile
             label="Stay discussions"
             sub="last 12 months"

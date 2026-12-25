@@ -42,6 +42,7 @@ const BY_THE_WINDOW: Readonly<Record<string, { count: number; why: string }>> = 
   "src/components/marketing-functions/marketing-functions-workspace.tsx": { count: 1, why: "a form whose fields span two or three" },
   "src/components/pharmacy-master/pharmacy-register-filters.tsx": { count: 1, why: "three short dropdowns, and a search that spans two" },
   "src/components/phoenix-crm/list-tab.tsx": { count: 1, why: "the days of a week, three letters each" },
+  "src/components/phoenix-crm/other-days-question.tsx": { count: 1, why: "the days of a week, three letters each" },
   "src/components/phoenix-crm/phoenix-crm-app.tsx": { count: 7, why: "tab names: Directory, the widest, takes 79px" },
   "src/components/phoenix-crm/timings-editor.tsx": { count: 1, why: "the days of a week, three letters each" },
   "src/components/phoenix-crm/ui.tsx": { count: 2, why: "choices in small letters: the widest word takes 90px" },
@@ -78,8 +79,8 @@ export function tooManyAcross(text: string): string[] {
 
 /** What the browser draws for one `phx-tiles-*`, worked out from the stylesheet's own words. */
 function tileRow(rule: string): (roomPx: number, minPx: number, gapPx: number) => { across: number; tilePx: number } {
-  const track = /minmax\((max\([\s\S]*\)), 1fr\)/.exec(rule);
-  assert.ok(track, "the track is minmax(max(…), 1fr)");
+  const track = /flex: 1 1 (max\([\s\S]*\));/.exec(rule);
+  assert.ok(track, "a tile starts at max(…) and grows to share the row, so a short last row leaves no blank");
   assert.doesNotMatch(track[1], /\dvar\(/, "a number run into var() is not CSS: the browser would drop the whole rule");
   const script = track[1]
     .replace(/var\(--tile-min, [\d.]+rem\)/g, "minPx")
@@ -100,7 +101,7 @@ export function runWordsAreNeverCutTests() {
   const sheet = readFileSync(SHEET, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(readFileSync("app/globals.css", "utf8"), /@import "\.\.\/src\/styles\/whole-words\.css";/, "the app loads the tile rows");
   const rules = [...sheet.matchAll(/@utility phx-tiles-(\d+)(up)? \{([\s\S]*?)\n\}/g)];
-  assert.deepEqual(rules.map((m) => m[1] + (m[2] ?? "")), ["3", "4", "5", "6", "7", "8", "9", "10", "12", "3up"], "every tile row is read");
+  assert.deepEqual(rules.map((m) => m[1] + (m[2] ?? "")), ["3", "3up", "4", "5", "6", "7", "8", "9", "10", "12"], "every tile row is read");
   for (const [, name, up, body] of rules) {
     // Ten go two rows of five; the rest fill one row when they can.
     const most = name === "10" ? 5 : Number(name);
@@ -126,7 +127,7 @@ export function runWordsAreNeverCutTests() {
   // ── 2. No new row of tiles chooses its columns from the window ───────────────────────────────────────────────
   assert.deepEqual(tooManyAcross("grid grid-cols-2 gap-2 lg:grid-cols-6 xl:grid-cols-12"), ["lg:grid-cols-6", "xl:grid-cols-12"], "the row that cut ATTENDANCE is refused");
   assert.deepEqual(tooManyAcross("grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6"), [], "a row with room is not");
-  assert.deepEqual(tooManyAcross("grid phx-tiles-12 gap-2"), [], "nor is a tile row");
+  assert.deepEqual(tooManyAcross("phx-tiles-12 gap-2"), [], "nor is a tile row");
 
   const files = [...screens("src/components"), ...screens("app")];
   assert.ok(files.length > 900, `the screens were read (${files.length})`);
@@ -148,6 +149,7 @@ export function runWordsAreNeverCutTests() {
       if (/\bphx-tiles-\w+/.test(text)) {
         tileRows += 1;
         if (/(?:^|[\s:])grid-cols-/.test(text)) faults.push(`${file}:${line} phx-tiles beside grid-cols: the row has two answers`);
+        if (/(?:^|\s)grid(?=\s|$)/.test(text)) faults.push(`${file}:${line} phx-tiles lays the row out itself: take grid off`);
         if (/(?:^|[\s:])gap-(?:x-)?[3-9]\b/.test(text) && !text.includes("[--tile-gap:")) faults.push(`${file}:${line} a gap over gap-2 is named to the row: [--tile-gap:0.75rem] for gap-3`);
       }
       // One line, and whatever does not fit is gone, without even a "…" to say so.
