@@ -576,7 +576,14 @@ function extractNameAreaLine(value: string | null | undefined) {
 async function paginateLiveMirrorVisits(
   dateFrom: string,
   dateTo: string,
-  options?: { includeResignedAgents?: boolean; kpiOnly?: boolean; shareSettledWeeks?: boolean; visitDates?: readonly string[]; withoutVisitDetail?: boolean },
+  options?: {
+    includeResignedAgents?: boolean;
+    kpiOnly?: boolean;
+    recentRows?: Promise<MirrorVisitRow[]>;
+    shareSettledWeeks?: boolean;
+    visitDates?: readonly string[];
+    withoutVisitDetail?: boolean;
+  },
 ): Promise<MirrorVisitRow[]> {
   // Reads through the CRM single-door double-visit loader (keyset-paginated past the PostgREST
   // row cap, resigned/excluded agents removed by default). The canonical double-visit predicate —
@@ -611,7 +618,7 @@ async function paginateLiveMirrorVisits(
   // Whole days only (see findDoubleVisitCalendarDays): every row of each listed day, whoever it names.
   if (options?.visitDates && options.shareSettledWeeks) {
     const sharedKey = sharedReadKey({ includeResignedAgents: options.includeResignedAgents, withoutVisitDetail: options.withoutVisitDetail });
-    return readListedDaysSharingSettledWeeks(options.visitDates, { end: dateTo, start: dateFrom }, read, sharedKey);
+    return readListedDaysSharingSettledWeeks(options.visitDates, { end: dateTo, start: dateFrom }, read, sharedKey, Date.now, options.recentRows);
   }
   if (options?.visitDates) return readListedDayRuns(options.visitDates, { end: dateTo, start: dateFrom }, read);
   return read({ dateFrom, dateTo });
@@ -655,6 +662,21 @@ const SETTLED_WEEK_AFTER_DAYS = 7;
 /** One hour is the owner's word (2026-11-03). The budget holds about two years of weeks: 17,897 rows in the 44 weeks to 3 Nov 2026. */
 export const SETTLED_WEEK_READ_LIMITS = { maxEntries: 120, maxRowsTotal: 40_000, ttlMs: 60 * 60 * 1000 };
 
+/** The last day a settled week may end on, for a window ending `windowEnd`. */
+const newestSettledDayOf = (windowEnd: string) => addDaysIso(windowEnd, -SETTLED_WEEK_AFTER_DAYS - 1);
+
+/**
+ * Every day of the window that no settled week holds: the 8 to 14 newest days, which are always read live. Known
+ * before anyone's list of days is, so the focus panel starts reading them at once (25 Dec 2026). Exported for its
+ * unit test.
+ */
+export function recentDoubleVisitDays(window: { end: string; start: string }): string[] {
+  const days: string[] = [];
+  const first = isoWeekStart(addDaysIso(newestSettledDayOf(window.end), 1));
+  for (let day = first < window.start ? window.start : first; day <= window.end; day = addDaysIso(day, 1)) days.push(day);
+  return days;
+}
+
 /**
  * A read of listed whole days that takes its settled weeks from one copy every manager shares.
  *
@@ -672,7 +694,11 @@ export const SETTLED_WEEK_READ_LIMITS = { maxEntries: 120, maxRowsTotal: 40_000,
  * that open's identity overrides and directory, so only the visits themselves can be an hour old.
  *
  * An empty week is never kept: this door answers [] for a missing view, and an hour of that would read as
- * nobody having visited. A failed read keeps nothing either. Exported for its unit test.
+ * nobody having visited. A failed read keeps nothing either.
+ *
+ * `recentRows` is every row of {@link recentDoubleVisitDays}, already on its way: the caller started it before it
+ * knew which days it wanted, and the listed ones are kept here. Left out, the listed recent days are read now.
+ * Exported for its unit test.
  */
 export async function readListedDaysSharingSettledWeeks<Row extends { id: string; visit_date: string }>(
   days: readonly string[],
@@ -680,9 +706,10 @@ export async function readListedDaysSharingSettledWeeks<Row extends { id: string
   read: (filter: { dateFrom: string; dateTo: string; visitDates?: string[] }) => Promise<Row[]>,
   sharedKey: string,
   now: () => number = Date.now,
+  recentRows?: Promise<Row[]>,
 ): Promise<Row[]> {
   const listed = new Set(days.filter((day) => day >= window.start && day <= window.end));
-  const newestSettledDay = addDaysIso(window.end, -SETTLED_WEEK_AFTER_DAYS - 1);
+  const newestSettledDay = newestSettledDayOf(window.end);
   const recentDays: string[] = [];
   const settledWeeks = new Set<string>();
   for (const day of listed) {
@@ -691,7 +718,7 @@ export async function readListedDaysSharingSettledWeeks<Row extends { id: string
     else recentDays.push(day);
   }
   const [recent, settled] = await Promise.all([
-    readListedDayRuns(recentDays, window, read),
+    recentRows ? recentRows.then((rows) => rows.filter((row) => listed.has(row.visit_date))) : readListedDayRuns(recentDays, window, read),
     mapWithConcurrency([...settledWeeks], LISTED_DAY_RUN_CONCURRENCY, async (week) => {
       const { rows } = await getOrLoadShared(
         SETTLED_DOUBLE_VISIT_WEEKS,
@@ -949,6 +976,8 @@ export async function getLiveDoubleVisitRows(
     withoutVisitDetail?: boolean;
     /** The focus panel only: listed days of a settled week come from a copy up to an hour old (readListedDaysSharingSettledWeeks). */
     shareSettledWeeks?: boolean;
+    /** The focus panel only: every row of the recent days, already on its way (readRecentFocusRows). */
+    recentRows?: Promise<MirrorVisitRow[]>;
     /** The identity overrides the caller already read, so ONE snapshot decides both which days were
      * read and who each visit is credited to. */
     crmIdentityResolutions?: readonly CrmResolutionRow[];
@@ -966,6 +995,12 @@ export async function getLiveDoubleVisitRows(
     employees,
     options?.crmIdentityResolutions ?? (await getCrmIdentityResolutions()),
   );
+}
+
+/** The focus panel's recent days, whole and live, started before the panel knows which of them it wants. The same
+ * read, columns and predicate as its other days. */
+function readRecentFocusRows(window: { end: string; start: string }): Promise<MirrorVisitRow[]> {
+  return paginateLiveMirrorVisits(window.start, window.end, { visitDates: recentDoubleVisitDays(window), ...FOCUS_READ_SHAPE });
 }
 
 /** The attribution half of {@link getLiveDoubleVisitRows}: a window's mirror rows, credited to the
@@ -2118,6 +2153,39 @@ function buildScopeSummarySentence(total: number, covered: number, neglected: Do
     : `${base} — ${overdue} ${overdue === 1 ? "is" : "are"} overdue (hired ${NEVER_VISITED_FLAG_DAYS}+ days ago).`;
 }
 
+/** What the panel asks the door for: it only counts, so it leaves the Phoenix field set behind. */
+const FOCUS_READ_SHAPE = { withoutVisitDetail: true } as const;
+
+/**
+ * The focus panel's day lookup, begun with the one person known from the session (25 Dec 2026, "fix the double visit
+ * card"): the viewer's own days and the identity overrides are asked for at once, and the probationers' days follow
+ * when the roster names them. Together they are the days one question about all of them gives. Asked for anybody
+ * else, or for accounts by CRM id, it goes to the door as before. Exported for its unit test.
+ */
+export function startFocusDayReaders(
+  viewerHrId: string | null,
+  window: { end: string; start: string },
+  readers: DoubleVisitDayReaders = DOOR_DAY_READERS,
+): DoubleVisitDayReaders {
+  const resolutions = readers.resolutions();
+  const viewerKey = normalizedHrKey(viewerHrId);
+  const viewerDays = viewerHrId && viewerKey ? readers.days({ dateFrom: window.start, dateTo: window.end, participantHrIds: [viewerHrId] }) : null;
+  // Awaited by the lookup itself; until then a failure must not surface unhandled.
+  resolutions.catch(() => undefined);
+  viewerDays?.catch(() => undefined);
+  return {
+    resolutions: () => resolutions,
+    days: async (filter) => {
+      const people = filter.participantHrIds ?? [];
+      const others = people.filter((hrId) => normalizedHrKey(hrId) !== viewerKey);
+      const sameWindow = filter.dateFrom === window.start && filter.dateTo === window.end;
+      if (!viewerDays || !sameWindow || others.length === people.length) return readers.days(filter);
+      const [own, theirs] = await Promise.all([viewerDays, others.length > 0 ? readers.days({ ...filter, participantHrIds: others }) : []]);
+      return [...own, ...theirs];
+    },
+  };
+}
+
 export async function getDoubleVisitPortalFocus(access: AccessContext): Promise<DoubleVisitPortalFocus | null> {
   const role = access.role ?? "";
   if (!DV_ROLE_CODES[role]) return null;
@@ -2133,6 +2201,19 @@ export async function getDoubleVisitPortalFocus(access: AccessContext): Promise<
   const probationDvProgressRead = loadProbationDvProgress();
   // A directory read that fails after a "not ready" probe answers nobody, so it must not surface unhandled.
   employeesRead.catch(() => undefined);
+
+  // 🔴 AND SO DO THE VISIT READS (25 Dec 2026, "fix the double visit card"). The panel first learned who is on
+  // probation, then asked which days its people visited, then read those days, each step waiting for the one before
+  // and for the slowest answer in it: 3 to 16 s on production. The viewer is known from the session and the recent
+  // days from the calendar, so both are asked for now; only the probationers' days still wait for the roster.
+  const buckets = focusMonthBuckets(FOCUS_TREND_START_MONTH);
+  const trendStart = `${buckets[0].month}-01`;
+  const periodTo = todayIso();
+  const focusWindow = { end: periodTo, start: trendStart };
+  const dayReaders = startFocusDayReaders(resolveEmployeeIdentityId(access) ?? access.hrId ?? null, focusWindow);
+  const recentRows = readRecentFocusRows(focusWindow);
+  recentRows.catch(() => undefined);
+
   if (!(await isDoubleVisitSchemaReady())) return null;
 
   const employees = await employeesRead;
@@ -2141,10 +2222,6 @@ export async function getDoubleVisitPortalFocus(access: AccessContext): Promise<
   // Canonical (alias-table + symbol-stripped) key — NOT a raw .toUpperCase() equality check,
   // matching every other reader in this file (filterRowsForAccess, buildManagerSummariesDetailed).
   const viewerCanonicalKey = canonicalHrIdKey(viewer?.hrId ?? access.hrId ?? null);
-
-  const buckets = focusMonthBuckets(FOCUS_TREND_START_MONTH);
-  const trendStart = `${buckets[0].month}-01`;
-  const periodTo = todayIso();
 
   const probationRows = await probationRowsRead;
   // The probation watchlist must live inside the SAME double-visit scope as the coverage roster
@@ -2175,14 +2252,14 @@ export async function getDoubleVisitPortalFocus(access: AccessContext): Promise<
   // no read; a lookup that fails → the whole window, as before.
   const viewerHrId = viewer?.hrId ?? access.hrId ?? null;
   const focusHrIds = [...(viewerCanonicalKey && viewerHrId ? [viewerHrId] : []), ...probationShown.map((row) => row.hr_id)];
-  const focusWindow = { end: periodTo, start: trendStart };
-  const focusDays = focusHrIds.length > 0 ? await findDoubleVisitFocusDays(focusHrIds, focusWindow) : null;
+  const focusDays = focusHrIds.length > 0 ? await findDoubleVisitFocusDays(focusHrIds, focusWindow, dayReaders) : null;
   const allDvRows =
     focusHrIds.length === 0
       ? []
       : await getLiveDoubleVisitRows(trendStart, periodTo, employees, {
           shareSettledWeeks: true,
-          withoutVisitDetail: true,
+          recentRows,
+          ...FOCUS_READ_SHAPE,
           ...(focusDays ? { crmIdentityResolutions: focusDays.resolutions, visitDates: focusDays.days } : {}),
         });
   const { dvCountByHrId, ownRows } = doubleVisitFocusTallies(allDvRows, viewerCanonicalKey);

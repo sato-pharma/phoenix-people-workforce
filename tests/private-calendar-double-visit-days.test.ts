@@ -21,7 +21,9 @@ import {
   liveDoubleVisitRowsFromMirror,
   readListedDayRuns,
   readListedDaysSharingSettledWeeks,
+  recentDoubleVisitDays,
   SETTLED_WEEK_READ_LIMITS,
+  startFocusDayReaders,
   type DoubleVisitDayReaders,
   type MirrorVisitRow,
 } from "../src/lib/double-visit-analytics/service.ts";
@@ -509,6 +511,78 @@ async function runSettledWeekTests() {
   _resetSharedReadCache();
 }
 
+// THE PANEL ASKED ITS THREE QUESTIONS IN TURN (25 Dec 2026, "fix the double visit card"): who is on probation, which
+// days do these people have, then those days' visits. The viewer's days and the recent visits now start at once.
+async function runFocusStartsTogetherTests() {
+  assert.deepEqual(
+    recentDoubleVisitDays(WINDOW),
+    ["21", "22", "23", "24", "25", "26", "27", "28", "29", "30"].map((day) => `2026-09-${day}`),
+    "every day no settled week holds: from Monday 21 Sep to the window's Wednesday",
+  );
+  assert.equal(recentDoubleVisitDays({ end: "2026-09-27", start: "2026-01-01" })[0], "2026-09-14", "a Sunday reads two whole weeks live");
+  assert.equal(recentDoubleVisitDays({ end: "2026-09-28", start: "2026-01-01" })[0], "2026-09-21", "and the next day one of them has settled");
+  assert.equal(recentDoubleVisitDays({ end: "2026-09-30", start: "2026-09-25" })[0], "2026-09-25", "never a day before the window");
+
+  const panels: Array<[string, string[]]> = [
+    ["B-311", ["B-301", "B-302", "B-306"]],
+    ["B-312", []],
+    ["B-321", ["B-301", "B-303", "B-305", "B-321"]],
+    ["B-303", ["B-304"]],
+    ["B-304", ["B-303"]],
+  ];
+  for (const [table, order] of [[MONTH, "in id order"], [BACKWARDS, "ids against the dates"]] as const) {
+    for (const [viewer, probationers] of panels) {
+      const people = [viewer, ...probationers];
+      const together = await findDoubleVisitFocusDays(people, WINDOW, readersOver(table));
+      const started = await findDoubleVisitFocusDays(people, WINDOW, startFocusDayReaders(viewer.toLowerCase(), WINDOW, readersOver(table)));
+      assert.ok(together, `${viewer}: the focus finds its days`);
+      assert.deepEqual(started, together, `${viewer}, ${order}: the days asked for in two parts are the days one question gives`);
+
+      _resetSharedReadCache();
+      const live = await shareOver(table, together.days);
+      _resetSharedReadCache();
+      const asked: DoorFilter[] = [];
+      const early = await readListedDaysSharingSettledWeeks(
+        together.days,
+        WINDOW,
+        async (filter) => {
+          asked.push(filter);
+          return doorRead(table, filter);
+        },
+        "test",
+        Date.now,
+        readListedDayRuns(recentDoubleVisitDays(WINDOW), WINDOW, async (filter) => doorRead(table, filter)),
+      );
+      assert.deepEqual(early, live, `${viewer}, ${order}: the recent days read before the list was known give the same rows, in the same order`);
+      assert.ok(asked.every((filter) => !filter.visitDates), "and no recent day is read twice");
+    }
+  }
+
+  // The viewer is asked for once, at once; the others only when named; nobody else's question is answered from it.
+  const calls: Array<Record<string, unknown>> = [];
+  const readers = startFocusDayReaders("B-311", WINDOW, readersOver(MONTH, calls));
+  assert.deepEqual(calls.map((call) => call.participantHrIds), [["B-311"]], "his own days are on their way before anyone asks");
+  await findDoubleVisitFocusDays(["B-311", "B-301"], WINDOW, readers);
+  assert.deepEqual(calls.map((call) => call.participantHrIds), [["B-311"], ["B-301"]], "and only the probationer's are asked for after");
+  await readers.days({ dateFrom: WINDOW.start, dateTo: WINDOW.end, participantHrIds: ["B-302"] });
+  await readers.days({ dateFrom: "2026-09-02", dateTo: WINDOW.end, participantHrIds: ["B-311"] });
+  await readers.days({ dateFrom: WINDOW.start, dateTo: WINDOW.end, participantCrmIds: [9001] });
+  assert.equal(calls.length, 5, "another person, another window or an account goes to the door");
+
+  const nobody: Array<Record<string, unknown>> = [];
+  startFocusDayReaders(null, WINDOW, readersOver(MONTH, nobody));
+  assert.equal(nobody.length, 0, "a session with no person asks for nobody's days");
+  const refusing = startFocusDayReaders("B-311", WINDOW, { ...readersOver(MONTH), days: async () => { throw new Error("statement timeout"); } });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(await findDoubleVisitFocusDays(["B-311"], WINDOW, refusing), null, "a failed early question reads the whole window, as a late one did");
+  await assert.rejects(
+    readListedDaysSharingSettledWeeks(["2026-09-28"], WINDOW, async () => [] as typeof MONTH, "test", Date.now, Promise.reject(new Error("statement timeout"))),
+    /statement timeout/,
+    "and failed recent visits reach the caller, never a short count",
+  );
+  _resetSharedReadCache();
+}
+
 function runDoorEmulationGuards() {
   // The emulated door above assumes the participant filters match the agent OR the partner, by hr id
   // (every casing) or by CRM id. Pin the expressions the real door sends.
@@ -562,7 +636,7 @@ function runWiringGuards() {
     /const focusHrIds = \[\.\.\.\(viewerCanonicalKey && viewerHrId \? \[viewerHrId\] : \[\]\), \.\.\.probationShown\.map\(\(row\) => row\.hr_id\)\];/,
     "the panel finds the days of its viewer AND of every probationer it shows a count for",
   );
-  assert.match(focus, /findDoubleVisitFocusDays\(focusHrIds, focusWindow\)/);
+  assert.match(focus, /findDoubleVisitFocusDays\(focusHrIds, focusWindow, dayReaders\)/);
   assert.match(
     focus,
     /\.\.\.\(focusDays \? \{ crmIdentityResolutions: focusDays\.resolutions, visitDates: focusDays\.days \} : \{\}\)/,
@@ -591,6 +665,7 @@ export async function runPrivateCalendarDoubleVisitDaysTests() {
   await runSameFocusTests();
   await runListedDayRunTests();
   await runSettledWeekTests();
+  await runFocusStartsTogetherTests();
   runOverrideTests();
   runDoorEmulationGuards();
   runWiringGuards();
