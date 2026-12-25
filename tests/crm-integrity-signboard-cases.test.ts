@@ -596,9 +596,18 @@ function runRenderTests() {
   // 🔴 A FINISHED case was not read again, so it may not say it was: it prints its own reason, and the day of it.
   assert.match(
     view,
-    /\{later\?\.finished \? \([\s\S]{0,260}\{later\.words\}\s*\{later\.finished === "judged_again" \? "" : `, since \$\{cairo\(later\.checkedAt\)\}`\}\.[\s\S]{0,40}\) : later \? \(/,
+    /\{later\?\.finished \? \([\s\S]{0,260}\{finishedSentence\(later\)\}[\s\S]{0,40}\) : later \? \(/,
     "a finished case says why it is finished, before the 'Read again on' line can be reached",
   );
+  assert.ok(
+    view.includes('later.finished === "judged_again" ? `${later.words}.` : `${later.words}, since ${cairo(later.checkedAt)}.`'),
+    "with the Cairo day of it; a reading judged again has no day of its own, so it prints none",
+  );
+  // 🔴 AND IN THE OPEN PART OF THE PANEL. The page says the reason is on each withdrawn case; inside the closed
+  // measurements fold it was not there for anybody who opened one (found on the page itself, 25 Dec 2026).
+  const panel = view.slice(view.indexOf("function CasePanel("));
+  const shownAt = panel.indexOf("Withdrawn by Phoenix. {withdrawn}");
+  assert.ok(shownAt > 0 && shownAt < panel.indexOf("<details"), "the reason stands before the fold, not inside it");
   // Arabic and Latin on the same board: direction belongs to the LINE, never to the block — and it
   // is pinned per paragraph rather than by counting, because a count passes while the one paragraph
   // that carries Arabic is the one that lost it.

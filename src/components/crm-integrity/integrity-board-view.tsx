@@ -170,8 +170,7 @@ function SignEvidence({ entry }: { entry: IntegrityCase }) {
       {later?.finished ? (
         // Nobody read the sign again: the case is finished for another reason, and it says which.
         <p className="break-words text-xs text-slate-600">
-          {later.words}
-          {later.finished === "judged_again" ? "" : `, since ${cairo(later.checkedAt)}`}.
+          {finishedSentence(later)}
         </p>
       ) : later ? (
         <p className="break-words text-xs text-slate-600">
@@ -187,6 +186,23 @@ function SignEvidence({ entry }: { entry: IntegrityCase }) {
       ) : null}
     </div>
   );
+}
+
+/** A finished signboard case in one sentence: its reason, and the day of it where a day is what happened. */
+function finishedSentence(later: NonNullable<IntegrityCase["laterReading"]>): string {
+  return later.finished === "judged_again" ? `${later.words}.` : `${later.words}, since ${cairo(later.checkedAt)}.`;
+}
+
+/**
+ * Why a withdrawn case is not on the open list, in one sentence. It stands in the open part of the panel
+ * because it is the whole answer: until 25 Dec 2026 it was inside the closed measurements fold, so a reader
+ * opened the case and still could not see why it had left.
+ */
+function withdrawnSentence(entry: IntegrityCase): string | null {
+  const later = entry.laterReading;
+  if (!later?.withdrawsFlag) return null;
+  if (later.finished) return finishedSentence(later);
+  return `${entry.source === "signboard" ? "The sign was read again" : "Checked again"} on ${cairo(later.checkedAt)} and ${later.words}.`;
 }
 
 // Exported for the one-by-one review (`integrity-review-slide.tsx`, owner 2026-10-18), which draws a
@@ -374,10 +390,17 @@ function CasePanel({ canSettle, joined = false, row }: { canSettle: boolean; joi
   // control, which is how a settled case is reopened.
   const offersDecision = canSettle && (entry.laterReading === null || !entry.laterReading.withdrawsFlag);
   const photo = casePhoto(entry);
+  const withdrawn = withdrawnSentence(entry);
   return (
     <div className={joined ? "min-w-0 space-y-4" : "min-w-0 space-y-4 border-t border-slate-200 pt-4"}>
       {/* 1. The comparison, first and biggest: this location against the validation location. */}
       <CaseComparisonPanel comparison={story.comparison} />
+
+      {withdrawn !== null ? (
+        <p className="break-words text-sm font-semibold leading-6 text-slate-900">
+          Withdrawn by Phoenix. {withdrawn}
+        </p>
+      ) : null}
 
       {/* 2. The story, numbered. He asked for 1, 2, 3 — so it is an ordered list, not a paragraph. */}
       <ol className="min-w-0 list-decimal space-y-1 pl-5">

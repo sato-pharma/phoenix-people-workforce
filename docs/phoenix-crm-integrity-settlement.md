@@ -1320,6 +1320,10 @@ photos, and the board decides as it loads, so a case comes back by itself when t
 dropped customer is taken back on a list, a replacement photo is rejected). It is one loader for the three
 readers that must agree: the board, the weekly scan and Phoenix Ranks.
 
+**Where the reason shows.** In the open part of the case, under the comparison: *"Withdrawn by Phoenix. This photo
+is no longer in use, …"*. For every withdrawn case it used to be inside the closed "measurements behind this"
+fold, so opening one did not say why it had left.
+
 **What did not change.** The visit, the photo and every flag stay as they were filed. Nobody is notified. The
 sign-wins approval (`server/sign-wins.ts`) still treats an unsettled case as open, which only ever leaves a
 place for him.
