@@ -108,7 +108,7 @@ function Card({ card, readOnly, slaModule }: { card: PendingCard; readOnly?: boo
         <p className="break-words text-sm font-bold text-slate-900">{card.employeeName}</p>
         <p className="break-words text-xs text-slate-600">{card.title}</p>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
         {/* Overdue framing only applies to items actually awaiting this viewer's action —
             not "Coming to you" or "Your own requests" (readOnly sections). */}
         {!readOnly && typeof card.ageDays === "number" ? <SlaAgeChip ageDays={card.ageDays} module={slaModule} /> : null}
