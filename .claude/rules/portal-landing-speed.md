@@ -2,6 +2,9 @@
 paths:
   - "src/components/employee-portal/landing-later.tsx"
   - "src/components/employee-portal/rep-best-order*.tsx"
+  - "src/lib/employee-portal/frame-first.ts"
+  - "app/employee-portals/layout.tsx"
+  - "app/employee-portals/page.tsx"
   - "src/components/employee-portal/portal-command-center.tsx"
   - "tests/portal-landing-light-open*"
 ---
@@ -16,6 +19,8 @@ Loaded because this session opened a file of this module (or the module-memory h
 ## Rules
 
 - 🔴 **THE LANDING NEVER WAITS FOR A CARD** (2026-11-01, "fix the portal home slow opens"). Plan adherence, the person's own interviews, the CV folders and the Early Birds ride running on their own snapshot fields (`streamLandingCards`, `Streamed<T>`), and a rep's day on `repTodayPlanPromise`; each fills in under its own Suspense. Only a caller that renders them through Suspense may ask: the JSON home route and the Training Manager's page must not, because a promise serializes to `{}`. Each read catches its own failure, which is what makes it safe to hand over running.
+
+- 🔴 **THE PORTAL'S FRAME IS READ BEFORE THE HOME PAGE'S CARDS, AND ONLY WHERE A FRAME IS DRAWN** (25 Dec 2026, "fix the portal home page"). Next.js renders the layout and the page side by side, and nothing reaches the phone until the frame (sidebar and topbar) has its data, so every STREAMED card starts through `startAfter(cardsAfter, …)` once it does (`src/lib/employee-portal/frame-first.ts`). A new streamed card in `getPortalHomeSnapshot` goes through its `card(streamed, …)`; a read the page body awaits never waits, and no card waits past 2 s. `portalFrameStarts()` stays the layout's FIRST line, before any await, or the page finds no gate and the cards go back in the frame's way. A tap from another portal page draws no frame, so nothing waits there. Pinned by `tests/portal-home-card-reads.test.ts`, which runs Next.js's own renderer. Account: `docs/performance-engineering-standards.md`, "The frame before the cards".
 
 - 🔴 **NO LINK BUILDS A PAGE NOBODY TAPPED, AND THE MEDICAL REP'S SLOW HOME CARDS STREAM — A PAGE CHANGE MUST LAND INSIDE ONE SECOND** (owner, 2026-10-23). No portal `<Link>` takes `prefetch` or `unstable_dynamicOnHover`, and `next.config.ts` leaves `experimental.dynamicOnHover` off — each rendered a whole page for a row a finger merely crossed. The rep landing asks `getPortalHomeSnapshot` for `streamRepCards: true`, and `MedicalRepCommandCenter` never awaits a card: each is an `async` component under its own `<Suspense>`. Never await a card in the centre, never fold the four reads back into the snapshot's wait; a slow page gets a faster loader, never a prefetch. Account: `docs/agents-owner-rules.md`, "A page change lands inside one second". Pinned by `tests/portal-link-prefetch.test.ts` and `tests/portal-rep-navigation-speed.test.ts`.
 

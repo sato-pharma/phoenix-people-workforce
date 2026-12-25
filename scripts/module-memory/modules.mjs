@@ -2472,6 +2472,9 @@ const HAND_MODULES = [
     globs: [
       "src/components/employee-portal/landing-later.tsx",
       "src/components/employee-portal/rep-best-order*.tsx",
+      "src/lib/employee-portal/frame-first.ts",
+      "app/employee-portals/layout.tsx",
+      "app/employee-portals/page.tsx",
       "src/components/employee-portal/portal-command-center.tsx",
       "tests/portal-landing-light-open*",
     ],

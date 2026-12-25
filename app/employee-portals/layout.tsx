@@ -6,6 +6,7 @@ import { ProductAnalytics } from "@/components/analytics/product-analytics";
 import { EmployeePortalServerShell } from "@/components/employee-portal/employee-portal-server-shell";
 import { resolvePostHogKey } from "@/lib/analytics/product-analytics";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
+import { portalFrameStarts } from "@/lib/employee-portal/frame-first";
 import { resolveDocumentTitle } from "@/lib/navigation/module-title";
 import { PATH_HEADER } from "@/lib/navigation/shell-headers";
 
@@ -27,6 +28,8 @@ export default async function EmployeePortalLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // FIRST, before anything is awaited: the home page's cards wait for this frame (frame-first.ts).
+  const frameIsReady = portalFrameStarts();
   const access = await resolveAccessContextFromPage();
   if (!access.loginId && !access.hrId) {
     redirect("/login");
@@ -35,7 +38,7 @@ export default async function EmployeePortalLayout({
   return (
     <>
       <ProductAnalytics projectKey={resolvePostHogKey()} role={access.role ?? null} />
-      <EmployeePortalServerShell access={access}>
+      <EmployeePortalServerShell access={access} onFrameReady={frameIsReady}>
               {children}
       </EmployeePortalServerShell>
     </>

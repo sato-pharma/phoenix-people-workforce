@@ -29,6 +29,8 @@ type EmployeePortalServerShellProps = {
   access: AccessContext;
   children: React.ReactNode;
   disableSessionGuard?: boolean;
+  /** Called once this frame has its data, which is when the home page's cards start (frame-first.ts). */
+  onFrameReady?: () => void;
   unavailableMessage?: string;
   unavailableTitle?: string;
 };
@@ -37,6 +39,7 @@ export async function EmployeePortalServerShell({
   access,
   children,
   disableSessionGuard = false,
+  onFrameReady,
   unavailableMessage = "Your command center is temporarily unavailable. Please try again in a moment.",
   unavailableTitle = "Portal Unavailable",
 }: EmployeePortalServerShellProps) {
@@ -93,6 +96,8 @@ export async function EmployeePortalServerShell({
     );
     data = null;
   }
+  // The locks are the frame's last read; they never reject. Whatever the reads above answered, the cards may go.
+  if (onFrameReady) void locksPromise.then(onFrameReady);
 
   // VIEW AS SEAT (src/lib/auth/seat-view.ts): said on every page of a view, the empty state included.
   const seatViewBanner = access.seatView ? (

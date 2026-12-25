@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { MrAreaNoticeBanner } from "@/components/employee-portal/mr-area-notice-banner";
 import { PortalCommandCenter } from "@/components/employee-portal/portal-command-center";
 import { EmployeePortalEmptyState } from "@/components/employee-portal/enterprise-shell";
+import { portalFrameReady, startAfter } from "@/lib/employee-portal/frame-first";
 import { getPortalHomeSnapshot } from "@/lib/employee-portal/home-snapshot";
 import { loadRepTodayPlan } from "@/lib/phoenix-crm/server/rep-landing";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
@@ -59,6 +60,12 @@ export default async function EmployeePortalsHomePage({ searchParams }: PageProp
     throw error;
   }
 
+  // THE FRAME FIRST, THEN THE CARDS (25 Dec 2026, "fix the portal home page"): nothing reaches the phone until
+  // the sidebar and topbar are ready, and they were waiting in line behind the cards' reads. Every streamed
+  // card below starts once the frame has its data; the page's own light reads start now. Null on a tap from
+  // another portal page, which draws no frame, so nothing waits there (frame-first.ts).
+  const cardsAfter = portalFrameReady();
+
   // The rep's day, which replaced the Phoenix CRM Today module (owner, 2026-09-30). It never throws
   // — a closed line, a missing permission or a failed read all answer null and the panel renders
   // nothing, because a landing page that fails to paint over one panel is worse than one panel short.
@@ -77,7 +84,7 @@ export default async function EmployeePortalsHomePage({ searchParams }: PageProp
   // panel. It fills under its own Suspense in the rep's command center.
   const repTodayPlanPromise =
     (access.role ?? "").toLowerCase() === "medical rep"
-      ? repDayBuilds.get(accessKey(access), () => loadRepTodayPlan(access))
+      ? repDayBuilds.get(accessKey(access), () => startAfter(cardsAfter, () => loadRepTodayPlan(access)))
       : Promise.resolve(null);
   const params = (await searchParams) ?? {};
   const kpiMonth = one(params.kpiMonth);
@@ -102,6 +109,7 @@ export default async function EmployeePortalsHomePage({ searchParams }: PageProp
         streamDvFocus: true,
         streamLandingCards: true,
         landing: true,
+        cardsAfter,
       }),
     );
   } catch (error) {

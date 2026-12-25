@@ -544,7 +544,7 @@ export function runPhoenixCrmTodayTests(): void {
     // For the rep only (2026-10-31): his is the one landing that draws the panel.
     const started = home.indexOf("const repTodayPlanPromise =");
     assert.ok(
-      /const repTodayPlanPromise =\s*\(access\.role \?\? ""\)\.toLowerCase\(\) === "medical rep"\s*\? repDayBuilds\.get\(accessKey\(access\), \(\) => loadRepTodayPlan\(access\)\)\s*: Promise\.resolve\(null\);/.test(home),
+      /const repTodayPlanPromise =\s*\(access\.role \?\? ""\)\.toLowerCase\(\) === "medical rep"\s*\? repDayBuilds\.get\(accessKey\(access\), \(\) => startAfter\(cardsAfter, \(\) => loadRepTodayPlan\(access\)\)\)\s*: Promise\.resolve\(null\);/.test(home),
       "the day is read for the Medical Rep, the one landing that draws it",
     );
     // The prefix only: the call also carries the rep's picked keycard month (#5005). Through the shared build

@@ -47,6 +47,7 @@ import { approvedMarketingRequestStatuses, getMarketingOverview, type MarketingO
 import { countPlanAwaiting } from "@/lib/approvals-hub/service";
 import { getDoubleVisitPortalFocus } from "@/lib/double-visit-analytics/service";
 import type { DoubleVisitPortalFocus } from "@/lib/double-visit-analytics/types";
+import { startAfter } from "@/lib/employee-portal/frame-first";
 import { getNsmCrmCompliance, nsmCrmComplianceUnavailable, type NsmCrmComplianceData } from "@/lib/employee-portal/nsm-crm-compliance";
 import { loadRepRankStanding, type RepRankStanding } from "@/lib/employee-portal/rep-rank";
 import { resolveServingRoster, servingRosterManagers } from "@/lib/employee-portal/serving-roster";
@@ -1257,6 +1258,12 @@ export async function getPortalHomeSnapshot(
      * route and the Training Manager's page read the whole snapshot and must not ask.
      */
     landing?: boolean;
+    /**
+     * The landing page only: what the STREAMED cards wait for before they start, the portal's frame
+     * (frame-first.ts). A card the page itself waits for never waits for this, so the page body is not
+     * held back. Null or left out: every card starts at once.
+     */
+    cardsAfter?: Promise<void> | null;
   },
 ): Promise<PortalHomeSnapshot> {
   // STARTED, NOT AWAITED (2026-10-01, "slow to transfer between page and page"). Nothing below needs
@@ -1284,6 +1291,9 @@ export async function getPortalHomeSnapshot(
   const streamDvFocus = options?.streamDvFocus === true && STREAM_DV_FOCUS_ROLES.has(role);
   // And the four cards any landing may draw, none of which anything above them on the page reads.
   const streamLandingCards = options?.streamLandingCards === true;
+  // A streamed card starts once the frame has its data; one this function awaits below starts at once.
+  const card = <T>(streamed: boolean, start: () => Promise<T>): Promise<T> =>
+    startAfter(streamed ? options?.cardsAfter : null, start);
   // What this role's LANDING never draws (portal-command-center.tsx and dashboards/*, read 2026-10-31,
   // "fix the slowest five pages"): the home page waited on these reads and then threw them away.
   const skippedOnLanding = options?.landing === true ? landingSkips(role) : NO_LANDING_SKIPS;
@@ -1320,7 +1330,7 @@ export async function getPortalHomeSnapshot(
     : runningMonth;
 
   // One canonical load serves BOTH the hero and the 4-month trend — they are the same window.
-  const mrSalesPromise = isMr && hrId ? timedCard("sales", loadMrCanonicalSales(hrId, kpiMonth)) : Promise.resolve(null);
+  const mrSalesPromise = isMr && hrId ? card(streamRepCards, () => timedCard("sales", loadMrCanonicalSales(hrId, kpiMonth))) : Promise.resolve(null);
   // The honour badges, started BESIDE the sales load, not after it. They rank the whole PUBLISHED
   // window — July and August today, July/August/September the day he publishes September (owner,
   // 2026-10-03) — so they depend on nothing this page computes and have no reason to wait. It costs
@@ -1329,12 +1339,12 @@ export async function getPortalHomeSnapshot(
   // filter is TTL-cached. Never rejects — a badge is an ornament on a landing page and must not be
   // able to fail one.
   const mrRankPromise: Promise<RepRankStanding | null> =
-    isMr && hrId ? timedCard("rank", loadRepRankStanding(hrId).catch(() => null)) : Promise.resolve(null);
+    isMr && hrId ? card(streamRepCards, () => timedCard("rank", loadRepRankStanding(hrId).catch(() => null))) : Promise.resolve(null);
   const fieldKpisPromise: Promise<MrFieldKpis | null> =
-    isMr && hrId ? timedCard("field_kpis", loadMrFieldKpis(access, hrId, kpiMonth).catch(() => null)) : Promise.resolve(null);
-  const roleExtrasPromise = timedCard("role_extras", getRoleSpecificExtras(access, role, hrId));
+    isMr && hrId ? card(streamRepCards, () => timedCard("field_kpis", loadMrFieldKpis(access, hrId, kpiMonth).catch(() => null))) : Promise.resolve(null);
+  const roleExtrasPromise = card(streamRoleExtras, () => timedCard("role_extras", getRoleSpecificExtras(access, role, hrId)));
   const dvFocusPromise: Promise<DoubleVisitPortalFocus | null> = DV_FOCUS_ROLES.has(role) && !skippedOnLanding.dvFocus
-    ? timedCard("double_visit_focus", getDoubleVisitPortalFocus(access).catch(() => null))
+    ? card(streamDvFocus, () => timedCard("double_visit_focus", getDoubleVisitPortalFocus(access).catch(() => null)))
     : Promise.resolve(null);
   // STARTED HERE WITH THE REST (2026-10-01, "slow to transfer between page and page"). These four
   // were only started once every read above had been awaited, so the page paid for them AFTER the
@@ -1348,27 +1358,27 @@ export async function getPortalHomeSnapshot(
   // waiting for it there was pure cost.
   const earlyBirdStarsPromise: Promise<EarlyBirdsWinnerRecord[]> = streamRepCards || skippedOnLanding.earlyBirds
     ? Promise.resolve([])
-    : timedCard("early_birds", getLatestLineEarlyBirds().catch(() => []));
+    : card(streamLandingCards, () => timedCard("early_birds", getLatestLineEarlyBirds().catch(() => [])));
   // Also outside the role branches, and for a stronger reason: the plan module's population does not
   // follow the role map. It is DSM, NSM, Product Manager, Group Product Manager AND Training Manager
   // today, and an acting DSM keeps the job title "Medical Representative" (her authority is her app
   // role, not her title). Gating this on a role list would silently drop her. Whether a person has
   // plans is the only honest test, so that is the test — the loader returns null for everyone who
   // has none.
-  const planAdherencePromise = hrId ? timedCard("plan_adherence", loadPortalPlanAdherence(hrId).catch(() => null)) : Promise.resolve(null);
+  const planAdherencePromise = hrId ? card(streamLandingCards, () => timedCard("plan_adherence", loadPortalPlanAdherence(hrId).catch(() => null))) : Promise.resolve(null);
   // Days LEFT, not the raw entitlement — see leaveDaysRemaining's own doc on PortalHomeSnapshot.
   const leaveDaysRemainingPromise = hrId && !skippedOnLanding.leaveLeft
-    ? timedCard("leave_left", getEmployeeAnnualLeaveBalanceDays(hrId).catch(() => null))
+    ? card(streamRepCards, () => timedCard("leave_left", getEmployeeAnnualLeaveBalanceDays(hrId).catch(() => null)))
     : Promise.resolve(null);
   // The CV folders on a sales manager's shelf (owner, 2026-10-16). Started here with the rest; a failed
   // read degrades to no row, because a landing page must never fail over a folder summary.
   const cvFoldersPromise: Promise<ManagerFolderSummary | null> = CV_FOLDER_ROLES.has(role) && hrId
-    ? timedCard("cv_folders", loadManagerCvFolderSummary(hrId).catch(() => null))
+    ? card(streamLandingCards, () => timedCard("cv_folders", loadManagerCvFolderSummary(hrId).catch(() => null)))
     : Promise.resolve(null);
   // The person's own upcoming interviews — outside the role branches, data-driven like plan
   // adherence: whether they have any interview is the only honest test, so that is the test.
   const myInterviewsPromise: Promise<PortalMyInterview[]> = hrId
-    ? timedCard("my_interviews", loadMyUpcomingInterviews(access).catch(() => []))
+    ? card(streamLandingCards, () => timedCard("my_interviews", loadMyUpcomingInterviews(access).catch(() => [])))
     : Promise.resolve([]);
 
   // Double-visit rows for this MR — most recent first so [0] is the latest visit. Reads via the
@@ -1376,7 +1386,7 @@ export async function getPortalHomeSnapshot(
   // with a double-visit partner.
   const dvPromise =
     isMr && hrId
-      ? wrapPromise(
+      ? card(streamRepCards, () => wrapPromise(
           withEarlierRecordDoubleVisits(hrId, `${currentYear - 1}-01-01`, today, queryVisitsLimited<{ visit_date: string }>({
             // The CRM read door matches hr ids case-insensitively — pass the raw id, no UPPER guess.
             agentHrIds: [hrId],
@@ -1396,7 +1406,7 @@ export async function getPortalHomeSnapshot(
             // the collapsed numbers on the Double Visit Analytics page for the same rep.
             collapseDoubleVisits: true,
           })),
-        )
+        ))
       : Promise.resolve(null);
 
   // Submitted (pending reimbursement) expense count — lightweight head-only query.
