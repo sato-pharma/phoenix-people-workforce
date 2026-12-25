@@ -4,9 +4,9 @@
 // either restart can fail while the old copy keeps answering. On 25 Dec 2026 one of the worker's two rebuilds did.
 // Nothing told him when a saved key had reached both, so the only way to know was to ask.
 //
-// HOW. Each service leaves a short fingerprint of every key it started with. The worker compares them with the set he
-// was last told about, confirms that the process which left them is the one answering on the public address, and says
-// which key is in use and where.
+// HOW. Each service leaves a short fingerprint of every key it started with, once its own public address is answering
+// from it: a copy that starts and never takes traffic leaves nothing, so what is recorded is what is serving. The
+// worker compares the two with the set he was last told about, and says which key is in use and where.
 //
 // 🔴 NEVER A VALUE, and nothing that leads back to one. A fingerprint is eight characters of an HMAC under
 // PHOENIX_AUTH_SECRET, which is only ever on the servers: enough to see a change, and useless to somebody who holds
@@ -92,9 +92,9 @@ function isRemembered(row: ServiceKeys): boolean {
   return changedNames(row).length === 0 && Object.keys(row.announced ?? {}).every((name) => name in row.fingerprints);
 }
 
-/** Whether the public addresses need asking at all. Most minutes nothing has changed, and nothing is called. */
-export function savedKeysNeedALook(rows: readonly ServiceKeys[]): boolean {
-  return rows.length === 2 && rows.every((row) => row.announced !== null) && !rows.every(isRemembered);
+/** Whether the start time a public address gives is this process's own. Two seconds to spare: see process-start.ts. */
+export function isThisProcessAnswering(startedAt: string, answered: string | null): boolean {
+  return answered !== null && Math.abs(Date.parse(answered) - Date.parse(startedAt)) <= 2_000;
 }
 
 function keyLabel(name: string): string {
@@ -106,15 +106,8 @@ function sentence(text: string): string {
   return text[0].toUpperCase() + text.slice(1);
 }
 
-/**
- * What to do about the two services' keys at this moment. `answering` is the start time each public address gives
- * right now, or null when it did not answer.
- */
-export function decideSavedKeyNotice(
-  rows: readonly ServiceKeys[],
-  answering: Record<KeyService, string | null>,
-  nowMs: number,
-): SavedKeyDecision {
+/** What to do about the two services' keys at this moment. */
+export function decideSavedKeyNotice(rows: readonly ServiceKeys[], nowMs: number): SavedKeyDecision {
   const website = rows.find((row) => row.service === "website");
   const worker = rows.find((row) => row.service === "worker");
   if (!website || !worker) return { kind: "wait", why: "one of the two services has not recorded its keys yet" };
@@ -124,20 +117,11 @@ export function decideSavedKeyNotice(
   if (unlearnt.length > 0) return { kind: "learn", services: unlearnt.map((row) => row.service) };
   if (both.every(isRemembered)) return { kind: "nothing" };
 
-  for (const row of both) {
-    const answers = answering[row.service];
-    // Two seconds to spare: see src/lib/platform/process-start.ts.
-    if (!answers || Math.abs(Date.parse(answers) - Date.parse(row.startedAt)) > 2_000) {
-      return { kind: "wait", why: `${WHERE[row.service]} is still changing over` };
-    }
-  }
-
   let names = [...new Set(both.flatMap(changedNames))].sort();
   // Only a key was taken away. Nothing is newly in use, so there is nothing to say.
   if (names.length === 0) return { kind: "learn", services: ["website", "worker"] };
-  // The signing key itself changed, so every fingerprint did, and only that one change is known.
-  if (names.includes(SIGNING_KEY)) names = [SIGNING_KEY];
-  const comparable = website.fingerprints[SIGNING_KEY] === worker.fingerprints[SIGNING_KEY];
+  // The signing key changed, or differs between the two: every other fingerprint is unreadable, so only it is named.
+  if (names.includes(SIGNING_KEY) || website.fingerprints[SIGNING_KEY] !== worker.fingerprints[SIGNING_KEY]) names = [SIGNING_KEY];
 
   // He saves a key on the two services one after the other, so the second is given time to follow the first.
   const newestStart = Math.max(...both.map((row) => Date.parse(row.startedAt)));
@@ -148,30 +132,24 @@ export function decideSavedKeyNotice(
   let apart = false;
   for (const name of names) {
     const fresh = both.filter((row) => changedNames(row).includes(name));
-    const [first] = fresh;
-    const other = first === website ? worker : website;
     const onBoth = name in website.fingerprints && name in worker.fingerprints;
-    const same = name === SIGNING_KEY || comparable ? website.fingerprints[name] === worker.fingerprints[name] : fresh.length === 2;
-
-    if (onBoth && same) {
+    if (onBoth && website.fingerprints[name] === worker.fingerprints[name]) {
       lines.push(`${keyLabel(name)}: the website and the background worker have both been using it since ${since(both)}.`);
       continue;
     }
     // A key that only ever lived on one service is told at once; a new one may still be on its way to the other.
-    const alwaysOnOne = !onBoth && name in (first.announced ?? {});
-    if (mayStillFollow && !alwaysOnOne) return { kind: "wait", why: `${WHERE[other.service]} may still be about to get ${name}` };
+    const alwaysOnOne = !onBoth && name in (fresh[0].announced ?? {});
+    if (mayStillFollow && !alwaysOnOne) return { kind: "wait", why: `the two services do not hold the same ${name} yet` };
 
-    const usedBy = `${keyLabel(name)}: ${WHERE[first.service]} has been using it since ${since([first])}.`;
-    if (!onBoth) {
-      lines.push(`${usedBy} ${sentence(WHERE[other.service])} does not have this key.`);
-    } else {
+    if (fresh.length !== 1) {
       apart = true;
-      lines.push(
-        fresh.length === 2
-          ? `${keyLabel(name)}: the website and the background worker are using two different values.`
-          : `${usedBy} ${sentence(WHERE[other.service])} still has the value it had before.`,
-      );
+      lines.push(`${keyLabel(name)}: the website and the background worker are using two different values.`);
+      continue;
     }
+    const usedBy = `${keyLabel(name)}: ${WHERE[fresh[0].service]} has been using it since ${since(fresh)}.`;
+    const other = sentence(WHERE[fresh[0] === website ? "worker" : "website"]);
+    if (onBoth) apart = true;
+    lines.push(onBoth ? `${usedBy} ${other} still has the value it had before.` : `${usedBy} ${other} does not have this key.`);
   }
   const title = apart ? "A saved key is not on both services" : names.length === 1 ? "Your saved key is in use" : "Your saved keys are in use";
   return { kind: "tell", lines, names, title };

@@ -1721,13 +1721,14 @@ The owner asked for one Telegram when a key he saved is in use on both the websi
 that message"). A key saved on Railway restarts the two services one by one, minutes later, and a restart can fail
 while the old copy keeps answering, which is what happened to one of the worker's two rebuilds that day.
 
-1. Each of the two services writes its own row in `public.service_key_fingerprints` when it starts: its start time and
-   a fingerprint of every key it holds. A variable is a key when the Integrations page's registry lists it or its name
+1. Each of the two services writes its own row in `public.service_key_fingerprints` once its own public address
+   (`RAILWAY_PUBLIC_DOMAIN`, `/api/healthz` `startedAt`) is answering from it: its start time and a fingerprint of
+   every key it holds. A copy that starts and never takes traffic writes nothing, so it cannot hide the one serving. A variable is a key when the Integrations page's registry lists it or its name
    says so (`KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `PIN`); `RAILWAY_*` never is.
-2. The worker looks once a minute. While nothing has changed that is one read of two small rows. When a fingerprint
-   differs from what he was last told (`announced`), it asks both public addresses for `/api/healthz` `startedAt`, so
-   a container that started and never took traffic is not counted.
-3. It sends once, then stores `announced`. The idempotency key is the two start times and the names.
+2. The worker reads the two small rows once a minute and compares them with what he was last told (`announced`).
+3. It sends once, and stores `announced` only after the send finished. The idempotency key is the two start times, the
+   names and the try. A send that dies half-way leaves its claim behind for good, so the next minute signs a new key;
+   after three tries it stops, and the error log's own Telegram says so.
 
 | What it finds | What he gets |
 | --- | --- |
@@ -1738,7 +1739,8 @@ while the old copy keeps answering, which is what happened to one of the worker'
 
 🔴 **No key is stored.** A fingerprint is eight characters of an HMAC-SHA256 under `PHOENIX_AUTH_SECRET`, over the name
 and the value. It shows that a key changed and leads nowhere else. When `PHOENIX_AUTH_SECRET` itself changes, every
-fingerprint does, so only that one key is named; a second key saved in the same restart is not reported.
+fingerprint does, so only that one key is named; a second key saved in the same restart is not reported. If the two
+services ever sign with different secrets nothing can be compared, so the secret is named and "both" is never claimed.
 
 "In use" means the service has loaded the key. It does not mean the provider accepts it, and no message says so. A
 key saved on the mailbox robot's own service alone is not watched. Rules and wording: `saved-key-notice-rules.ts`; IO:
