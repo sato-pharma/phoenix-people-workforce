@@ -24,7 +24,7 @@ import {
 } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { addDays, everyDay, hasProgress, periodOf, pharmaciesFrom, progressIn, type PotentialDays, type PotentialPeriod } from "@/lib/phoenix-crm/potential-progress-rules";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
-import { boardSeats, buildPotentialBoard, POTENTIAL_BOARD_AUDIENCE, potentialBoardAudience, readPotentialRows } from "@/lib/phoenix-crm/server/customer-potential-board";
+import { boardSeats, buildPotentialBoard, loadPotentialStates, POTENTIAL_BOARD_AUDIENCE, potentialBoardAudience, readPotentialRows } from "@/lib/phoenix-crm/server/customer-potential-board";
 import { textOrNull } from "@/lib/phoenix-crm/server/db";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { cairoDay, countTerritories, customerStates, peopleToName, placesOf, type CustomerState } from "@/lib/phoenix-crm/server/potential-territories";
@@ -135,12 +135,13 @@ export async function loadPotentialDashboard(viewer: PhoenixCrmViewer, asked: Po
   const seatsOnly = placesOf(viewer.org, seats, (hrId) => hrId);
   const query = choiceInReach(seatsOnly, asked);
   const read = new Set((summary ? seatsOnly : placesToList(seatsOnly, query)).map((place) => place.seatId));
-  const [names, rows] = await Promise.all([
+  // The summary counts and names nobody's customer, so it never reads the rows the detailed list prints.
+  const [names, counted, rows] = await Promise.all([
     loadPeopleNames(peopleToName(viewer.org, seats)),
-    readPotentialRows([...read]),
+    summary ? loadPotentialStates([...read]) : null,
+    summary ? null : readPotentialRows([...read]),
   ]);
   const places = placesOf(viewer.org, seats, (hrId) => nameOf(names, hrId));
-  const states = customerStates(rows);
   const base = {
     audience,
     places,
@@ -148,8 +149,10 @@ export async function loadPotentialDashboard(viewer: PhoenixCrmViewer, asked: Po
     scopeText: audience === "team" ? "Your team's PM customers" : audience === "line" ? "The PM customers of your line" : "Every line's PM customers",
     today: viewer.cairoToday,
   };
-  if (summary) return { ...base, territories: countTerritories(places, states), detailed: null };
+  if (counted) return { ...base, territories: countTerritories(places, counted), detailed: null };
+  if (!rows) throw new Error("The detailed list has no rows to print.");
 
+  const states = customerStates(rows);
   const board = buildPotentialBoard({
     audience,
     seats: seats.filter((seat) => read.has(seat.seatId)),
