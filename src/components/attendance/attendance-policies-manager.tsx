@@ -925,6 +925,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
             table above, nothing here holds an unsaved draft — Edit and Delete both act on parent
             state — so a separate card list is safe. */}
         <PortalResponsiveDataList
+          breakpoint="xl"
           empty={
             <PortalEmptyState
               message="No attendance policies configured yet."
@@ -981,6 +982,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
           )}
           renderTable={() => (
             <PortalDesktopTable
+              breakpoint="xl"
               cols={
                 <colgroup>
                   <col className="w-[18%]" />
