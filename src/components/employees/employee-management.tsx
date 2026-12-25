@@ -39,6 +39,8 @@ import { EmployeeChangeHistoryCard } from "@/components/employees/employee-chang
 import { EmployeeHiringDocumentsCard } from "@/components/employees/employee-hiring-documents-card";
 import { EmployeePhotoManager } from "@/components/employees/employee-photo-manager";
 import { employeeProfileImageForHrId } from "@/lib/employees/profile-images";
+import { useSeason } from "@/components/layout/season-provider";
+import { wornPhoto } from "@/lib/employees/season-photos";
 import { totalExperienceMaxYears } from "@/lib/employees/total-experience-rules";
 import type { EmployeeImportDryRunResponse } from "@/lib/imports/employee-import-types";
 import { suggestOrgTitleCasing } from "@/lib/imports/org-title-case";
@@ -1062,12 +1064,14 @@ function DirectoryAvatar({
   // exists — otherwise every row without a photo fires a guaranteed-404
   // request, and a full page of rows does it all at once (see the Cloud Run
   // p95-latency alert this was tripping).
-  const [mode, setMode] = React.useState<"uploaded" | "static" | "initials">(
-    hasPhoto ? "uploaded" : staticUrl ? "static" : "initials",
+  const season = useSeason();
+  // "worn": the photo that ships with the app, in the season's clothes, which only the route has (season-photos.ts).
+  const [mode, setMode] = React.useState<"uploaded" | "worn" | "static" | "initials">(
+    hasPhoto ? "uploaded" : staticUrl ? (season ? "worn" : "static") : "initials",
   );
 
   function handleError() {
-    setMode((m) => (m === "uploaded" ? (staticUrl ? "static" : "initials") : "initials"));
+    setMode((m) => (m === "uploaded" || m === "worn" ? (staticUrl ? "static" : "initials") : "initials"));
   }
 
   return (
@@ -1078,7 +1082,7 @@ function DirectoryAvatar({
           ariaHidden
           className="h-full w-full object-cover"
           onError={handleError}
-          src={mode === "uploaded" ? `/api/employees/${encodeURIComponent(hrId)}/photo` : (staticUrl ?? "")}
+          src={mode === "static" ? (staticUrl ?? "") : wornPhoto(`/api/employees/${encodeURIComponent(hrId)}/photo`, season)}
         />
       ) : (
         <span className="text-phx-2xs font-black text-orange-600">{initials}</span>
