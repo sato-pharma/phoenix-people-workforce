@@ -409,6 +409,7 @@ const SOURCE_PHRASES: ReadonlyArray<{ match: RegExp; phrase: string }> = [
   { match: /^owner-file/, phrase: "Your file" },
   { match: /^final-new-\d*-ruling/, phrase: "Your ruling" },
   { match: /^sheet-verified$/, phrase: "Verified against your sheet" },
+  { match: /^matched-ibn-sina-ruling$/, phrase: "Same as your ruling in another Ibn Sina list" },
   { match: /^admin-import$/, phrase: "Admin import" },
   { match: /^normalizer$/, phrase: "Matched automatically" },
   { match: /^manual$/, phrase: "Entered by hand" },

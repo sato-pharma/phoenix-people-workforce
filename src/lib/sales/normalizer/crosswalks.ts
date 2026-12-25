@@ -1,5 +1,6 @@
 import { loadMovedBricks } from "@/lib/sales/master-data/moved-bricks";
 import { loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
+import { indexIbnSinaRulings, loadIbnSinaRulings } from "@/lib/sales/normalizer/ibn-sina-one-brick";
 import { normalizeAliasKey, normalizeCodeKey, numericCanonicalKey } from "@/lib/sales/normalizer/resolvers";
 import type { Crosswalks } from "@/lib/sales/normalizer/types";
 import { productPeriodPricesFromRows } from "@/lib/sales/product-period-price";
@@ -103,7 +104,7 @@ async function selectAllActive(supabase: SupabaseAdmin, table: string, columns: 
 // consistent regardless of how the stored normalized_alias was produced.
 export async function loadCrosswalks(preRefs?: Awaited<ReturnType<typeof loadSalesReferenceData>>): Promise<Crosswalks> {
   const supabase = getSupabaseAdmin();
-  const [refs, prodA, terrA, areaA, regionA, custMap, movedBricks] = await Promise.all([
+  const [refs, prodA, terrA, areaA, regionA, custMap, movedBricks, ibnSinaRulingRows] = await Promise.all([
     // Masters only. The customer→brick map is read below, keyset-paged and with its confidence, so
     // the reference data's own copy of it would be a second full read of the same table.
     preRefs ?? loadSalesReferenceData({ includeCustomerBricks: false }),
@@ -116,6 +117,7 @@ export async function loadCrosswalks(preRefs?: Awaited<ReturnType<typeof loadSal
     selectAllActive(supabase, "source_of_sales_customer_map", "distributor_code,customer_code,brick_id,confidence", "distributor_code,customer_code,brick_id"),
     // Moved bricks stay active as history; the address matcher must never place a pharmacy on one.
     loadMovedBricks(),
+    loadIbnSinaRulings(supabase),
   ]);
 
   const brickById = new Map((refs.bricks ?? []).map((b) => [normalizeCodeKey(b.brickId), {
@@ -229,5 +231,5 @@ export async function loadCrosswalks(preRefs?: Awaited<ReturnType<typeof loadSal
 
   const movedBrickIds = new Set([...movedBricks.keys()].map((id) => normalizeCodeKey(id)));
 
-  return { ambiguousAliasKeys, areaAliasByKey, areaByCode, brickById, customerBrickByKey, customerBrickByCanonicalKey, movedBrickIds, ownerVerifiedCustomerKeys, prices, productAliasByKey, productByCode, productByName, productByCanonicalCode, regionAliasByKey, regionByCode, territoryAliasByKey };
+  return { ambiguousAliasKeys, areaAliasByKey, areaByCode, brickById, customerBrickByKey, customerBrickByCanonicalKey, ibnSinaRulings: indexIbnSinaRulings(ibnSinaRulingRows), movedBrickIds, ownerVerifiedCustomerKeys, prices, productAliasByKey, productByCode, productByName, productByCanonicalCode, regionAliasByKey, regionByCode, territoryAliasByKey };
 }

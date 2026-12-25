@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 
 import { HEADER_SCAN_ROWS, normalizeHeaderKey } from "@/lib/sales/normalizer/header-normalize";
+import { ibnSinaRuledBrick } from "@/lib/sales/normalizer/ibn-sina-one-brick";
 import { needsAGuess, normalizeNumberText } from "@/lib/sales/normalizer/number-text";
 import { secondLayoutProfile } from "@/lib/sales/normalizer/profiles";
 import { deriveHierarchy, normalizeAliasKey, normalizeCodeKey, numericCanonicalKey, resolveBrick, resolveProduct } from "@/lib/sales/normalizer/resolvers";
@@ -525,10 +526,12 @@ export function normalizeRows(
     // Every address column, in order: Ibn Sina sends Address_En then Address_Ar, and the matcher reads the Arabic one.
     const addressValues = (profile.customerAddressColumns ?? []).map((cName) => firstValue(row, header, [cName]));
     const pharmacyNamed = territoryValues.some(Boolean);
-    const customerNameKey = normalizeAliasKey(firstValue(row, header, profile.customerNameColumns));
+    const customerName = firstValue(row, header, profile.customerNameColumns);
+    const customerNameKey = normalizeAliasKey(customerName);
     const customerIsBranch = pharmacyNamed
       && (profile.branchNamePrefixes ?? []).some((prefix) => customerNameKey.startsWith(`${normalizeAliasKey(prefix)} `));
-    const brick = resolveBrick({ addressValues, brickIdValues, customerIsBranch, customerKey, customerCanonicalKey, distributorCode: profile.distributorCode, territoryValues }, maps);
+    const ruledElsewhereBrickId = ibnSinaRuledBrick({ addresses: addressValues, customerCode, customerName, distributorCode: profile.distributorCode }, maps.ibnSinaRulings);
+    const brick = resolveBrick({ addressValues, brickIdValues, customerIsBranch, customerKey, customerCanonicalKey, distributorCode: profile.distributorCode, ruledElsewhereBrickId, territoryValues }, maps);
     const hierarchy = deriveHierarchy(brick, maps);
 
     if (productCode) productResolved += 1;
@@ -546,7 +549,7 @@ export function normalizeRows(
           customerCode,
           brickId: brick.brickId,
           previousBrickId: stored ?? null,
-          source: brick.source === "address" ? "address" : "sheet",
+          source: brick.source === "address" ? "address" : brick.source === "ruled-elsewhere" ? "ruling" : "sheet",
         });
       }
     }

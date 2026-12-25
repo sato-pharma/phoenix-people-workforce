@@ -3,6 +3,7 @@
 // coded rows by translating the distributor's own item/territory/customer codes into Phoenix
 // Product ID + Brick ID, then deriving Area + Region from the brick hierarchy.
 
+import type { IbnSinaRuling } from "@/lib/sales/normalizer/ibn-sina-one-brick";
 import type { ProductPeriodPrices } from "@/lib/sales/product-period-price";
 
 // One Phoenix brick with its parent hierarchy (from the brick master).
@@ -56,6 +57,9 @@ export type Crosswalks = {
   // resolveBrick lets these outrank an area-only sheet signal even across areas — an explicit owner
   // ruling is absolute. Optional so hand-built test fixtures stay valid; loadCrosswalks always sets it.
   ownerVerifiedCustomerKeys?: Set<string>;
+  // The owner's rulings in Ibn Sina's lists, by the pharmacy's number in the one list they share
+  // (ibn-sina-one-brick.ts). Optional so hand-built test fixtures stay valid; loadCrosswalks always sets it.
+  ibnSinaRulings?: ReadonlyMap<string, readonly IbnSinaRuling[]>;
   // Bricks kept as history after a move (superseded_by_brick_id set; still active so published months
   // resolve). The address matcher never picks one. Optional so hand-built test fixtures stay valid.
   movedBrickIds?: ReadonlySet<string>;
@@ -234,8 +238,9 @@ export type CustomerBrickCorrection = {
   previousBrickId: string | null;
   // What on the sheet said so: the customer's ADDRESS (address-brick.ts) or its label / brick id.
   // An address correction also re-points the customer's earlier 2026 sales (healAddressCorrectionHistory).
+  // "ruling" is his own ruling on the same pharmacy in another of Ibn Sina's lists (ibn-sina-one-brick.ts).
   // Optional so hand-built fixtures stay valid; absent reads as the sheet's label.
-  source?: "address" | "sheet";
+  source?: "address" | "ruling" | "sheet";
 };
 
 export type NormalizeResult = {
