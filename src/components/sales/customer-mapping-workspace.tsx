@@ -231,13 +231,13 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
                    five of them fold away and come back as sub-lines under the customer's name. */
                 <table className="w-full table-fixed text-sm">
                   <colgroup>
-                    <col className="w-[58%] md:w-[18%]" />
-                    <col className="hidden md:table-column md:w-[18%]" />
-                    <col className="hidden md:table-column md:w-[14%]" />
+                    <col className="w-[58%] md:w-[17.5%]" />
+                    <col className="hidden md:table-column md:w-[17%]" />
+                    <col className="hidden md:table-column md:w-[15%]" />
                     <col className="hidden md:table-column md:w-[13%]" />
                     <col className="hidden md:table-column md:w-[12%]" />
                     <col className="hidden md:table-column md:w-[12%]" />
-                    <col className="w-[42%] md:w-[13%]" />
+                    <col className="w-[42%] md:w-[13.5%]" />
                   </colgroup>
                   <thead className="bg-[#0B0B0B] text-slate-100">
                     <tr>
@@ -301,14 +301,14 @@ export function CustomerMappingWorkspace({ initialError, initialResult, options 
                    of the eight fold away, returning as sub-lines under the customer's name. */
                 <table className="w-full table-fixed text-sm">
                   <colgroup>
-                    <col className="w-[58%] md:w-[18%]" />
-                    <col className="hidden md:table-column md:w-[15%]" />
+                    <col className="w-[58%] md:w-[17%]" />
+                    <col className="hidden md:table-column md:w-[13.5%]" />
                     <col className="hidden md:table-column md:w-[12%]" />
                     <col className="hidden md:table-column md:w-[12%]" />
                     <col className="hidden md:table-column md:w-[12%]" />
-                    <col className="hidden md:table-column md:w-[15%]" />
+                    <col className="hidden md:table-column md:w-[16%]" />
                     <col className="hidden md:table-column md:w-[8%]" />
-                    <col className="w-[42%] md:w-[8%]" />
+                    <col className="w-[42%] md:w-[9.5%]" />
                   </colgroup>
                   <thead className="bg-[#0B0B0B] text-slate-100">
                     <tr>

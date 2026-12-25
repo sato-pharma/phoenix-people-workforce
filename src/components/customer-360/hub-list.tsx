@@ -122,7 +122,7 @@ export function Customer360HubList({
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="phx-tiles-6 [--tile-gap:0.75rem] gap-3">
         <Kpi label="Validated doctors" value={summary.doctors} />
         <Kpi label="Validated accounts" value={summary.accounts} />
         <Kpi label="Visited by two lines or more" value={summary.twoLines} />
@@ -160,7 +160,7 @@ export function Customer360HubList({
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={kind === "doctor" ? "Search by doctor, speciality, area or brick" : "Search by account, area or brick"}
+                placeholder={kind === "doctor" ? "Doctor, speciality or brick" : "Search by account, area or brick"}
                 className={cn(phxFieldClassName, "pl-9")}
               />
             </label>

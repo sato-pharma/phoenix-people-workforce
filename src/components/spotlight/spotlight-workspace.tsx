@@ -403,7 +403,7 @@ export function SpotlightWorkspace({ canExport, facets, windowsByLines }: Props)
 
       <section className={`${CARD} mt-4`}>
         <h2 className="mb-3 text-[13px] font-bold text-slate-900">Specific people</h2>
-        <input className={`${FIELD} mb-3`} onChange={(event) => setPeopleQuery(event.target.value)} placeholder="Search a name, a role or a territory" value={peopleQuery} />
+        <input className={`${FIELD} mb-3`} onChange={(event) => setPeopleQuery(event.target.value)} placeholder="A name, a role or a territory" value={peopleQuery} />
         <div className="grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">
           {visiblePeople.map((person) => (
             <label className="flex items-start gap-2 text-[13px] text-slate-800" key={person.hrId}>

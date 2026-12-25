@@ -93,7 +93,7 @@ export function SalesDiagnosticsWorkspace({ distributors }: Props) {
             </SearchableSelect></div>
           </label>
           <Button className="h-auto min-h-9 max-w-full gap-2 bg-[#0B0B0B] font-black text-white hover:bg-phx-accent" onClick={() => fileRef.current?.click()} type="button">
-            <FileText className="h-4 w-4" /><span className="min-w-0 break-all text-left">{file ? file.name : "Choose file"}</span>
+            <FileText className="h-4 w-4" /><span className="min-w-0 [overflow-wrap:anywhere] text-left">{file ? file.name : "Choose file"}</span>
           </Button>
           <input accept=".xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setResult(null); } }} ref={fileRef} type="file" />
           <Button className="h-9 gap-2 bg-orange-600 font-black text-white hover:bg-orange-700" disabled={!file || busy} onClick={() => void run()} type="button">

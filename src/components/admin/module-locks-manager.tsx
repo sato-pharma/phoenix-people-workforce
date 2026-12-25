@@ -346,7 +346,7 @@ export function ModuleLocksManager({
                   id="module-lock-note"
                   maxLength={180}
                   onChange={(event) => setNote(event.target.value)}
-                  placeholder="e.g. Closed while the August payroll is being finalised."
+                  placeholder="e.g. August payroll is running"
                   value={note}
                 />
               </div>

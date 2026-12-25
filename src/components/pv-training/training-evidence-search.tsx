@@ -22,7 +22,7 @@ export function TrainingEvidenceSearch({ options, selectedKey }: { options: read
       <span className={phxLabelClassName}>Attendee name</span>
       <SearchableSelect
         value={selectedKey}
-        placeholder="Type a name from the training sheets"
+        placeholder="A name from the sheets"
         noResultsText="No one by that name on the sheets"
         maxResults={options.length + 1}
         onValueChange={(key) => {

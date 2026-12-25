@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { adminControlDepthClassName } from "@/components/admin/admin-design-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 type Props = {
   pharmacyId: string;
@@ -216,7 +217,7 @@ export function PharmacyInvoiceValidationCapture({ pharmacyId, pharmacyName, req
         {invoice ? (
           <div className="mt-2 border border-emerald-300 bg-emerald-50 px-3 py-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="break-all text-phx-sm font-bold text-emerald-900" dir="auto">{invoice.fileName}</span>
+              <span className="[overflow-wrap:anywhere] text-phx-sm font-bold text-emerald-900" dir="auto"><BreakableCode value={invoice.fileName} /></span>
               <button type="button" onClick={clearInvoice} className="text-phx-xs font-bold text-orange-600">
                 Remove
               </button>

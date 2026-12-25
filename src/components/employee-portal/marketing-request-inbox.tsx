@@ -751,7 +751,7 @@ function MarketingRequestInboxInner({ decisionBasePath }: { decisionBasePath: st
               <input
                 className="min-h-10 w-full min-w-0 border-0 bg-transparent text-[16px] font-medium text-slate-800 outline-none placeholder:text-slate-400 sm:text-phx-md"
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search code, customer, requester, step"
+                placeholder="Code, customer or requester"
                 type="search"
                 value={search}
               />

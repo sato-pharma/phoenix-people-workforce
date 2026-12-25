@@ -101,12 +101,12 @@ export function CeoDvTable({
       <div className="hidden md:block">
         <table className="w-full table-fixed border-collapse text-xs">
           <colgroup>
-            <col className="w-[22%]" />
+            <col className="w-[21.5%]" />
             <col className="w-[14%]" />
             <col className="w-[16%]" />
             <col className="w-[22%]" />
             <col className="w-[12%]" />
-            <col className="w-[14%]" />
+            <col className="w-[14.5%]" />
           </colgroup>
           <thead>
             <tr className="bg-slate-900 text-left">

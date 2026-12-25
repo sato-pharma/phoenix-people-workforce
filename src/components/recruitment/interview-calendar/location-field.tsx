@@ -31,7 +31,7 @@ export function InterviewLocationField({
         className={`${phxFieldClassName} mt-1 block`}
         maxLength={MR_LOCATION_LIMIT}
         onChange={(event) => onLocation(event.target.value)}
-        placeholder="Blank means the usual interview venue"
+        placeholder="Blank means the usual venue"
         value={location}
       />
     </label>

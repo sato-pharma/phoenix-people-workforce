@@ -78,7 +78,7 @@ export function InterviewerPicker({
           aria-label="Search for the interviewer"
           className="block min-w-0 flex-1 bg-transparent py-1.5 text-[13px] text-slate-800 focus:outline-none"
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search an employee by name or job title"
+          placeholder="Employee name or job title"
           value={query}
         />
         {searching ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-slate-400" /> : null}

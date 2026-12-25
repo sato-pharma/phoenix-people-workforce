@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { cutHeadings, exportedClassNames, readHeadingTables } from "./support/table-heading-widths.ts";
+import {
+  PORTAL_TABLET_WIDTH_PX,
+  TABLET_GAP_PX,
+  TABLET_WIDTH_PX,
+  cutHeadings,
+  cutHeadingsOnTablet,
+  exportedClassNames,
+  readHeadingTables,
+} from "./support/table-heading-widths.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // NO DESKTOP TABLE CUTS A HEADING INSIDE A WORD (owner, 25 Dec 2026: "check every other desktop table for
@@ -9,6 +17,9 @@ import { cutHeadings, exportedClassNames, readHeadingTables } from "./support/ta
 // SPLITS it: 72 tables read "PHARMAC / IES" or "EXCEPTIO / NS" on a laptop. Fix a red line by giving the
 // column the share it names, taken from a roomy neighbour; when the shares cannot reach 100, MERGE two
 // columns (docs/tables-said-once-fit.md). Never shrink the type.
+//
+// A TABLET IS JUDGED TOO (the same day: "in desktop, in tablet, in mobile"): the same shares on 649px beside the
+// admin menu, or 715px in the portal, with the closer spacing whole-words.css gives a table below a laptop.
 //
 // It reads headings only. A cell's own words need a browser and real rows.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -43,6 +54,14 @@ export function runTableHeadingsKeepWordsWholeTests() {
     "a Phoenix CRM table's list of widths and its shared heading class are read too",
   );
 
+  assert.deepEqual(cutHeadingsOnTablet(readHeadingTables(sample(16)).tables[0], TABLET_WIDTH_PX), [], "16% holds PHARMACIES on a tablet, its capitals closed up");
+  assert.equal(cutHeadingsOnTablet(readHeadingTables(sample(14)).tables[0], TABLET_WIDTH_PX).length, 1, "14%, enough on a laptop, does not");
+  const cards = `<div className="hidden xl:block">${sample(8)}`;
+  assert.deepEqual(cutHeadingsOnTablet(readHeadingTables(cards).tables[0], TABLET_WIDTH_PX), [], "a table a tablet never draws is not judged there");
+  const tabletRule = /@media screen and \(width < 80rem\) \{([\s\S]*?)\n\}/.exec(readFileSync("src/styles/whole-words.css", "utf8"))?.[1] ?? "";
+  assert.match(tabletRule, /thead th \{\s*letter-spacing: 0;/, "below a laptop the capitals close up, as the reader counts them");
+  for (const side of ["left", "right"]) assert.match(tabletRule, new RegExp(`padding-${side}: ${TABLET_GAP_PX / 16}rem;`), `and a cell sits ${TABLET_GAP_PX}px from its column's ${side} edge`);
+
   const cuts: string[] = [];
   let read = 0;
   const sources = new Map([...screens("src/components"), ...screens("app")].map((file) => [file, readFileSync(file, "utf8")]));
@@ -53,8 +72,12 @@ export function runTableHeadingsKeepWordsWholeTests() {
       for (const cut of cutHeadings(table)) {
         cuts.push(`${file}:${table.line} "${cut.text}" needs ${cut.needsPx}px and gets ${cut.givesPx}px: give its column ${cut.needsPercent}%`);
       }
+      const tabletPx = /employee-portal|phoenix-crm|early-birds/.test(file) ? PORTAL_TABLET_WIDTH_PX : TABLET_WIDTH_PX;
+      for (const cut of cutHeadingsOnTablet(table, tabletPx)) {
+        cuts.push(`${file}:${table.line} "${cut.text}" on a tablet needs ${cut.needsPx}px and gets ${cut.givesPx}px: give its column ${cut.needsPercent}%, or draw the table from xl`);
+      }
     }
   }
   assert.ok(read >= 330, `the reader still understands the app's tables (it read ${read})`);
-  assert.deepEqual(cuts, [], `these table headings are cut inside a word on a laptop:\n${cuts.join("\n")}`);
+  assert.deepEqual(cuts, [], `these table headings are cut inside a word on a laptop or a tablet:\n${cuts.join("\n")}`);
 }

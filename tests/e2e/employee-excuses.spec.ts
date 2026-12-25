@@ -355,7 +355,7 @@ test.describe("Employee Excuses Workspace", () => {
     const historyTab = page.getByRole("tab", { name: /History/i });
     await historyTab.click();
 
-    const searchInput = page.getByPlaceholder("Search by date, type, status, manager");
+    const searchInput = page.getByPlaceholder("Date, type, status or manager");
     if (await searchInput.isVisible().catch(() => false)) {
       await expect(searchInput).toBeVisible();
     }
@@ -367,7 +367,7 @@ test.describe("Employee Excuses Workspace", () => {
     const historyTab = page.getByRole("tab", { name: /History/i });
     await historyTab.click();
 
-    const searchInput = page.getByPlaceholder("Search by date, type, status, manager");
+    const searchInput = page.getByPlaceholder("Date, type, status or manager");
     if (await searchInput.isVisible().catch(() => false)) {
       await searchInput.fill("morning");
       // Badge count should update to reflect filtered results

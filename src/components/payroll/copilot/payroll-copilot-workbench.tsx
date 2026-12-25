@@ -826,7 +826,7 @@ function Stat({
       <div aria-hidden="true" className={`pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full blur-2xl ${style.glow}`} />
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="overflow-hidden whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.16em] text-slate-500">
+          <p className="min-w-0 break-words text-phx-2xs font-bold uppercase tracking-[0.16em] text-slate-500">
             {label}
           </p>
           <p className={`mt-2 text-2xl font-black tracking-[-0.02em] ${style.text}`}>{value}</p>

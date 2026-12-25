@@ -586,7 +586,7 @@ export function DeviceRegisterWorkspace({
       ) : null}
 
       {stats ? (
-        <div className="mt-5 grid grid-cols-2 gap-px bg-slate-200 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mt-5 phx-tiles-5 gap-px bg-slate-200">
           <MetricTile
             label="Held by leavers"
             sub="not returned"

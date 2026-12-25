@@ -163,22 +163,22 @@ export function WatchList({ watches, canEdit }: { watches: WatchOnPage[]; canEdi
       <ul>
         {watches.map((watch) => (
           <li className="border-b border-slate-200 last:border-b-0" key={watch.id}>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-1 p-4 text-sm lg:grid-cols-12">
-              <p className="lg:col-span-2">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-1 p-4 text-sm xl:grid-cols-12">
+              <p className="xl:col-span-2">
                 <span className="block break-words font-black text-slate-900">{watch.productName}</span>
                 {watch.line ? <span className="block text-xs text-slate-500">{watch.line}</span> : null}
               </p>
-              <p className="break-words text-slate-700 lg:col-span-3">
+              <p className="break-words text-slate-700 xl:col-span-3">
                 <span className="block text-xs font-bold text-slate-500">Active ingredient</span>
                 {wordsLine(watch.ingredientTerms)}
               </p>
-              <p className="break-words text-slate-700 lg:col-span-3">
+              <p className="break-words text-slate-700 xl:col-span-3">
                 <span className="block text-xs font-bold text-slate-500">Diseases</span>
                 {wordsLine(watch.diseaseTerms)}
                 {watch.childrenOnly ? " (only trials that take children)" : ""}
                 {watch.leaveOutTerms.length > 0 ? <span className="mt-1 block text-xs text-slate-600">Left out: {wordsLine(watch.leaveOutTerms)}</span> : null}
               </p>
-              <p className="text-slate-700 lg:col-span-2">
+              <p className="text-slate-700 xl:col-span-2">
                 <span className="block font-bold tabular-nums text-slate-900">{watch.active ? `${watch.liveTrials} running` : "Not followed"}</span>
                 <span className="block text-xs text-slate-500">{watch.lastCheckedAt ? `Read ${cairoDateTime(watch.lastCheckedAt)}` : "Not read yet"}</span>
                 {watch.confirmedAt ? (
@@ -190,7 +190,7 @@ export function WatchList({ watches, canEdit }: { watches: WatchOnPage[]; canEdi
                 ) : null}
               </p>
               {canEdit ? (
-                <div className="flex flex-wrap items-start gap-x-4 gap-y-1 lg:col-span-2 lg:justify-end">
+                <div className="flex flex-wrap items-start gap-x-4 gap-y-1 xl:col-span-2 xl:justify-end">
                   {watch.active && !watch.confirmedAt ? <ConfirmNames watch={watch} /> : null}
                   <button className="text-sm font-black text-orange-700 underline underline-offset-2" onClick={() => setOpen(open === watch.id ? null : watch.id)} type="button">
                     Edit
@@ -198,7 +198,7 @@ export function WatchList({ watches, canEdit }: { watches: WatchOnPage[]; canEdi
                   </button>
                 </div>
               ) : null}
-              {watch.lastError ? <p className="text-xs font-bold text-rose-700 lg:col-span-12">The last read failed: {watch.lastError}</p> : null}
+              {watch.lastError ? <p className="text-xs font-bold text-rose-700 xl:col-span-12">The last read failed: {watch.lastError}</p> : null}
             </div>
             {open === watch.id ? <Editor initial={draftOf(watch)} key={watch.id} onClose={() => setOpen(null)} /> : null}
           </li>

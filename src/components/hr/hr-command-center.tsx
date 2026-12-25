@@ -157,7 +157,7 @@ const GRID_BY_COUNT: Record<number, string> = {
   7: "sm:grid-cols-2 lg:grid-cols-4",
   8: "sm:grid-cols-2 lg:grid-cols-4",
   9: "sm:grid-cols-3 lg:grid-cols-3",
-  10: "sm:grid-cols-2 lg:grid-cols-5",
+  10: "phx-tiles-10 [--tile-min:9rem]",
 };
 
 function needsAttention(tile: HrCommandTile): boolean {

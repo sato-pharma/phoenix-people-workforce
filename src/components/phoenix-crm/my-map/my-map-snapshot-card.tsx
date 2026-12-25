@@ -213,7 +213,7 @@ export function MyMapSnapshotView({
             <MapCredit />
           </div>
           <div className="grid min-w-0 content-start gap-px bg-slate-200">
-            <div className="grid grid-cols-3 gap-px bg-slate-200">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)] gap-px bg-slate-200">
               <Stat label="AM" sub={plural(counts.places.AM, "pin", "pins")} value={countText(counts.customers.AM)} />
               <Stat label="PM" sub={plural(counts.places.PM, "pin", "pins")} value={countText(counts.customers.PM)} />
               <Stat label="Pharmacies" sub={plural(counts.places.Pharmacy, "pin", "pins")} value={countText(counts.customers.Pharmacy)} />

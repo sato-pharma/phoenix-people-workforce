@@ -65,7 +65,7 @@ export function ManagerOutstationReview({
           </span>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="mt-5 phx-tiles-4 [--tile-min:8.75rem] [--tile-gap:1rem] gap-4">
           <Fact
             icon={<CalendarDays className="h-3.5 w-3.5" />}
             label="Trip start"

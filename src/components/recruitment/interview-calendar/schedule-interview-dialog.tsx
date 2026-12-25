@@ -70,6 +70,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { adminPanelHeaderClassName, adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /** The person: a Recruitment candidate, or (id null) someone from outside kept on the calendar only. */
 export type ScheduleCandidate = { id: string | null; name: string; jobTitle?: string | null };
@@ -291,8 +292,8 @@ export function ScheduleInterviewDialog({
                   <p className="mt-1 text-[12px] text-slate-600">{zoomStatusSentence(saved.zoomStatus, saved.zoomError)}</p>
                 ) : null}
                 {saved.zoomJoinUrl ? (
-                  <a className="mt-1 block break-all text-[12px] font-semibold text-orange-700 underline" href={saved.zoomJoinUrl} rel="noreferrer" target="_blank">
-                    {saved.zoomJoinUrl}
+                  <a className="mt-1 block [overflow-wrap:anywhere] text-[12px] font-semibold text-orange-700 underline" href={saved.zoomJoinUrl} rel="noreferrer" target="_blank">
+                    <BreakableCode value={saved.zoomJoinUrl} />
                   </a>
                 ) : null}
                 {saved.interviewerName ? <p className="mt-1 text-[12px] text-slate-600">Interviewer: {saved.interviewerName}</p> : null}

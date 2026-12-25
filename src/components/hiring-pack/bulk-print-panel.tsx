@@ -259,7 +259,7 @@ export function BulkPrintPanel({
             aria-label="Search employees"
             className="h-10 pl-9"
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by HR ID, name or job title"
+            placeholder="HR ID, name or job title"
             value={query}
           />
         </div>

@@ -1194,7 +1194,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
               id="payroll-download-override-reason"
               value={overrideReason}
               onChange={(event) => setOverrideReason(event.target.value)}
-              placeholder="e.g. the bank rejected the file and finance will send a new one"
+              placeholder="e.g. the bank refused the file"
             />
           </FormField>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -1473,7 +1473,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
             <Input
               value={excludeReason}
               onChange={(event) => setExcludeReason(event.target.value)}
-              placeholder="Reason (required) — e.g. same-day hire/termination, no base salary on record"
+              placeholder="Reason (required)"
               className="mt-2"
             />
             <div className="mt-2 flex gap-2">
@@ -1861,7 +1861,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
           ) : null}
 
           {recon ? (
-            <div className={cn(adminPanelClassName, "grid grid-cols-2 gap-3 p-4 sm:grid-cols-4 lg:grid-cols-8")}>
+            <div className={cn(adminPanelClassName, "phx-tiles-8 [--tile-min:9rem] [--tile-gap:0.75rem] gap-3 p-4")}>
               <Stat label="Employees" value={String(recon.headcount)} />
               <Stat label="Held" value={String(recon.held)} tone={recon.held ? "rose" : "slate"} />
               <Stat label="First instalment" value={money(recon.totalFirstPart)} />

@@ -26,11 +26,9 @@ test("Employee 360 directory loads", async ({ page }, testInfo) => {
     testInfo,
     { id: "employee-360-directory", name: "Employee 360 directory loads", route: "/employee-360", role: "Super Admin" },
     async (page) => {
-      // The placeholder is templated per tab — `Search ${meta.label.toLowerCase()} by name, …`
-      // (employee-search-list.tsx:260) — so match only the stable tail. "job title" left the
-      // placeholder when the Job title dropdown became role tabs; it is still free-text
-      // searchable (the search haystack still includes jobTitle).
-      await expect(page.getByPlaceholder(/by name, HR ID, line, area or manager/i)).toBeVisible();
+      // One hint on every tab (employee-search-list.tsx), short enough for a phone. A job title and a line are
+      // still searchable: the hint only stopped naming them.
+      await expect(page.getByPlaceholder(/Name, HR ID, area or manager/i)).toBeVisible();
       await expect(page.getByText(SCHEMA_ERROR_TEXT)).toHaveCount(0);
     },
   );

@@ -142,14 +142,14 @@ export function RepCountersTable({ data }: Props) {
           <PortalDesktopTable
             cols={
               <colgroup>
-                <col className="w-[17.5%]" />
-                <col className="w-[11.5%]" />
-                <col className="w-[9.5%]" />
-                <col className="w-[10%]" />
-                <col className="w-[14.5%]" />
+                <col className="w-[15%]" />
                 <col className="w-[10.5%]" />
-                <col className="w-[9%]" />
-                <col className="w-[9.5%]" />
+                <col className="w-[10%]" />
+                <col className="w-[11.5%]" />
+                <col className="w-[13%]" />
+                <col className="w-[11.5%]" />
+                <col className="w-[10%]" />
+                <col className="w-[10.5%]" />
                 <col className="w-[8%]" />
               </colgroup>
             }

@@ -47,7 +47,7 @@ function InterviewRow({ interview, onRemove, removing = false }: { interview: Da
             target="_blank"
           >
             <FileText aria-hidden className="h-4 w-4 shrink-0" />
-            <span className="min-w-0 break-all">{interview.cvFileName ? `CV · ${interview.cvFileName}` : "Open CV"}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{interview.cvFileName ? `CV · ${interview.cvFileName}` : "Open CV"}</span>
           </a>
         ) : (
           <span className="text-xs font-semibold text-slate-500">No CV on the hiring calendar</span>

@@ -44,6 +44,7 @@ import {
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const PRIMARY_BUTTON =
   "inline-flex items-center gap-2 border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60";
@@ -490,7 +491,7 @@ function InstallLinksBlock({ configurationId }: { configurationId: number }) {
                         <span className="block break-words text-[11px] font-bold text-slate-900">{link.name}</span>
                         <span className="block text-[10px] font-semibold text-slate-500">{link.version ?? "Version not reported"}</span>
                       </td>
-                      <td className="break-all px-2 py-1.5 font-mono text-[10px] text-slate-700">{link.url ?? "None"}</td>
+                      <td className="[overflow-wrap:anywhere] px-2 py-1.5 font-mono text-[10px] text-slate-700"><BreakableCode value={link.url ?? "None"} /></td>
                       <td
                         className={`break-words px-2 py-1.5 text-[11px] font-bold ${link.verdict === "ok" ? "text-emerald-800" : "text-rose-700"}`}
                       >
@@ -509,7 +510,7 @@ function InstallLinksBlock({ configurationId }: { configurationId: number }) {
                       {link.name}
                       <span className="font-semibold text-slate-500"> · {link.version ?? "Version not reported"}</span>
                     </p>
-                    <p className="mt-0.5 break-all font-mono text-[10px] text-slate-700">{link.url ?? "No download link"}</p>
+                    <p className="mt-0.5 [overflow-wrap:anywhere] font-mono text-[10px] text-slate-700"><BreakableCode value={link.url ?? "No download link"} /></p>
                     <p className={`mt-0.5 break-words text-[11px] font-bold ${link.verdict === "ok" ? "text-emerald-800" : "text-rose-700"}`}>
                       {linkAnswer(link)}
                     </p>
@@ -697,7 +698,7 @@ function UsersPanel() {
               {users.map((user) => (
                 <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1" key={user.id}>
                   <span className="break-words text-[11px] font-bold text-slate-900">{user.name ?? user.login}</span>
-                  <span className="break-all text-[11px] font-semibold text-slate-500">{user.login}</span>
+                  <span className="[overflow-wrap:anywhere] text-[11px] font-semibold text-slate-500"><BreakableCode value={user.login} /></span>
                   {user.roleName ? (
                     <span className="border border-slate-300 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
                       {user.roleName}

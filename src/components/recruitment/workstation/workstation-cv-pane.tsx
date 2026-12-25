@@ -27,6 +27,7 @@ import { Download, ExternalLink, FileWarning, Loader2 } from "lucide-react";
 import { CvDocumentView } from "@/components/recruitment/cv-preview-modal";
 import { ActionLink } from "@/components/recruitment/workstation/workstation-look";
 import { EmptyNote, PaneHead } from "@/components/recruitment/workstation/workstation-ui";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export type CvPaneFile = {
   id: string;
@@ -56,8 +57,8 @@ export function WorkstationCvPane({
       <PaneHead title="CV">
         {file && downloadUrl ? (
           <span className="ml-auto flex shrink-0 items-center gap-2">
-            <span className="hidden max-w-[220px] break-all text-[11px] text-slate-300 md:inline">
-              {file.fileName}
+            <span className="hidden max-w-[220px] [overflow-wrap:anywhere] text-[11px] text-slate-300 md:inline">
+              <BreakableCode value={file.fileName} />
             </span>
             {/* Both are escapes, not actions — they exist for the day the preview cannot draw the
                 file — so they take the quietest volume the kit has and get out of the document's

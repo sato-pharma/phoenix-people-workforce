@@ -251,12 +251,12 @@ export function ChannelsByRepTab() {
               container has, so no data length can push the table sideways. */}
           <table className="w-full table-fixed text-sm">
             <colgroup>
-              <col className="w-[20.5%]" />
+              <col className="w-[19.5%]" />
               <col className="w-[10%]" />
               <col className="w-[16%]" />
+              <col className="w-[13.5%]" />
               <col className="w-[13%]" />
-              <col className="w-[13%]" />
-              <col className="w-[14.5%]" />
+              <col className="w-[15%]" />
               <col className="w-[13%]" />
             </colgroup>
             <thead className="bg-[#0B0B0B] text-slate-100">

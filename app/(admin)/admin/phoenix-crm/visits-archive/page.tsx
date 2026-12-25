@@ -180,7 +180,7 @@ export default async function PhoenixCrmVisitsArchivePage({
       <form
         action={VISIT_ARCHIVE_PATH}
         method="get"
-        className={cn("grid grid-cols-1 gap-3 border border-slate-200 bg-white p-4 sm:grid-cols-2", far ? "lg:grid-cols-4" : "lg:grid-cols-5")}
+        className={cn("[--tile-min:11rem] [--tile-gap:0.75rem] gap-3 border border-slate-200 bg-white p-4", far ? "phx-tiles-4" : "phx-tiles-5")}
       >
         {far ? <input type="hidden" name="tab" value="far" /> : null}
         <label className="min-w-0">

@@ -928,7 +928,7 @@ export function IntegrityBoardView({
                 id="integrity-text"
                 label="Anything in the case"
                 onChange={(next) => apply({ ...filters, text: next })}
-                placeholder="A name, a place, a brick, a word from the finding"
+                placeholder="A name, a place or a brick"
                 value={filters.text}
               />
               <FilterSelect

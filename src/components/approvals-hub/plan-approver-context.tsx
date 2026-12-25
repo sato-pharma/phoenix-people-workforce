@@ -71,7 +71,7 @@ export function PlanApproverContext({ employeeHrId }: { employeeHrId: string }) 
           <p className="text-sm text-slate-500">Context unavailable for this employee.</p>
         ) : (
           <div className="space-y-3">
-            <div className="grid grid-cols-4 gap-2">
+            <div className="phx-tiles-4 [--tile-min:5rem] gap-2">
               {STATS.map((s) => (
                 <div key={s.key} className={`border px-2 py-1.5 text-center ${s.cls}`}>
                   <p className="text-base font-black leading-none">{data.attendance[s.key]}</p>

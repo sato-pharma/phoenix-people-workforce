@@ -68,7 +68,7 @@ export function runEmployeeManagementCanEditTests() {
 
   // Five 32 px icons stood in a column of 10%, so on every row they covered the end of the email beside them
   // (measured on all 126 rows at 1440, 1280 and 1024 px, 15 Dec 2026). The column is 14% and the icons wrap.
-  const widths = [...component.slice(component.indexOf("<PortalDesktopTable")).split("</colgroup>")[0].matchAll(/w-\[(\d+)%\]/g)].map((match) => Number(match[1]));
+  const widths = [...component.slice(component.indexOf("<PortalDesktopTable")).split("</colgroup>")[0].matchAll(/w-\[(\d+(?:\.\d+)?)%\]/g)].map((match) => Number(match[1]));
   assert.equal(widths.length, 7, "the employee table has seven columns");
   assert.equal(widths.reduce((sum, width) => sum + width, 0), 100, "that fill it exactly");
   assert.ok(widths[6] >= 14, "the actions column holds its icons");

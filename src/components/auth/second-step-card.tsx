@@ -14,6 +14,7 @@ import {
   phxFieldClassName,
 } from "@/components/ui/form-tokens";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /**
  * THE SECOND SIGN-IN STEP, on a Super Admin's own profile (src/lib/auth/second-step.ts; the route is
@@ -338,8 +339,8 @@ export function SecondStepCard() {
           </p>
           <ul className="grid grid-cols-2 gap-2 border border-slate-300 bg-white p-3">
             {recoveryCodes.map((recoveryCode) => (
-              <li className="break-all font-mono text-sm font-bold text-slate-900" key={recoveryCode}>
-                {recoveryCode}
+              <li className="[overflow-wrap:anywhere] font-mono text-sm font-bold text-slate-900" key={recoveryCode}>
+                <BreakableCode value={recoveryCode} />
               </li>
             ))}
           </ul>

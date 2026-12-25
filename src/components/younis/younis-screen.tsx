@@ -334,8 +334,8 @@ function Masthead({ report }: { report: YounisReport }) {
 function KeyCards({ report }: { report: YounisReport }) {
   const cards = younisKeyCards(report.summaries, report.callRate, report.month.inProgress);
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7">
-      <div className="col-span-2 border-b border-[#F9731638] bg-[#FAFAF9] px-4 py-3 sm:col-span-3 lg:col-span-1 lg:border-r">
+    <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-7">
+      <div className="col-span-2 border-b border-[#F9731638] bg-[#FAFAF9] px-4 py-3 sm:col-span-3 xl:col-span-1 xl:border-r">
         <p className="text-[13px] font-bold text-[#0D1015]">Key figures</p>
         <p className="mt-0.5 text-[11px] leading-snug text-[#475569]">
           {monthLabel(report.month.month)}
@@ -344,7 +344,7 @@ function KeyCards({ report }: { report: YounisReport }) {
         <p className="text-[11px] leading-snug text-[#475569]">{younisCallRateNote(report.callRate)}</p>
       </div>
       {cards.map((card) => (
-        <div className={`min-w-0 border-b border-r border-[#F9731638] px-4 py-3 ${card.list === "AM" ? "lg:border-r-[#0D1015]" : ""}`} key={card.key}>
+        <div className={`min-w-0 border-b border-r border-[#F9731638] px-4 py-3 ${card.list === "AM" ? "xl:border-r-[#0D1015]" : ""}`} key={card.key}>
           <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#475569]">{card.label}</p>
           <p className={`mt-1.5 text-[24px] font-bold leading-none tabular-nums ${CARD_INK[card.tone]}`}>{card.value}</p>
           {card.meter !== null ? (

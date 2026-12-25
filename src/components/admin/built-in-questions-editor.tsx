@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 import { replyMessage } from "@/lib/http/reply-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /**
  * The six questions the WhatsApp CV bot has always asked — the question itself, the answers the
@@ -617,8 +618,8 @@ export function BuiltInQuestionsEditor({ initialPrompts }: Props) {
                             </span>
                             <span className="flex items-center gap-1.5">
                               <span className="text-phx-xs text-slate-500">sends back</span>
-                              <span className="break-all bg-slate-100 px-1.5 py-0.5 font-mono text-phx-xs text-slate-500">
-                                {value}
+                              <span className="[overflow-wrap:anywhere] bg-slate-100 px-1.5 py-0.5 font-mono text-phx-xs text-slate-500">
+                                <BreakableCode value={value} />
                               </span>
                             </span>
                           </div>
@@ -730,8 +731,8 @@ export function BuiltInQuestionsEditor({ initialPrompts }: Props) {
                           >
                             <span className="text-phx-xs text-slate-500">{option.defaultTitle}</span>
                             <span className="flex items-center gap-1.5">
-                              <span className="break-all bg-slate-100 px-1.5 py-0.5 font-mono text-phx-xs text-slate-500">
-                                {value}
+                              <span className="[overflow-wrap:anywhere] bg-slate-100 px-1.5 py-0.5 font-mono text-phx-xs text-slate-500">
+                                <BreakableCode value={value} />
                               </span>
                               <Button
                                 disabled={busy}

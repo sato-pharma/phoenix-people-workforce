@@ -85,7 +85,7 @@ function CvDownload({ subject }: { subject: CrmAccountSetupSubject }) {
       <Download aria-hidden="true" className="h-3.5 w-3.5" />
       {/* The filename is shown, never truncated — it wraps. The owner's ellipsis ban is absolute,
           and the name is how the reader knows which document this is before opening it. */}
-      <span className="break-all text-left">{`${CRM_ACCOUNT_SETUP_CV_CTA_LABEL} — ${String(subject.cvFileName).trim()}`}</span>
+      <span className="[overflow-wrap:anywhere] text-left">{`${CRM_ACCOUNT_SETUP_CV_CTA_LABEL} — ${String(subject.cvFileName).trim()}`}</span>
     </a>
   );
 }
@@ -207,7 +207,7 @@ function PendingCard({
             <input
               className={phxFieldClassName}
               onChange={(event) => setNote(event.target.value)}
-              placeholder="e.g. Head office finance role — never visits customers"
+              placeholder="e.g. Finance, never visits"
               type="text"
               value={note}
             />
@@ -322,7 +322,7 @@ export function CrmAccountSetupPanel({
           <input
             className={cn(phxFieldClassName, "pl-8")}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by name, HR ID, line or area"
+            placeholder="Name, HR ID, line or area"
             type="text"
             value={search}
           />

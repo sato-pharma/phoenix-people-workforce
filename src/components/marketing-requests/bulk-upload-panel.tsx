@@ -385,7 +385,7 @@ export function MarketingBulkUploadPanel() {
       {preview && (phase === "previewing" || phase === "executing") && (
         <div className="space-y-4">
           {/* Summary */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="phx-tiles-6 [--tile-gap:0.75rem] gap-3">
             <SummaryCard label="Total Rows" value={preview.summary.total} />
             <SummaryCard label="Ready to Import" value={preview.summary.canImport} color="text-emerald-600" />
             <SummaryCard label="Has Errors" value={preview.summary.hasErrors} color={preview.summary.hasErrors > 0 ? "text-red-600" : "text-slate-400"} />

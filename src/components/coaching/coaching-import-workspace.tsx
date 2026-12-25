@@ -250,12 +250,12 @@ function PreviewTable({ rows, tab }: { rows: CoachingImportClassifiedRow[]; tab:
     <>
       <table className="hidden w-full table-fixed border-collapse text-left md:table">
         <colgroup>
-          <col className="w-[7%]" />
+          <col className="w-[8%]" />
           <col className="w-[22%]" />
           <col className="w-[16%]" />
           <col className="w-[17%]" />
           <col className="w-[12%]" />
-          <col className="w-[26%]" />
+          <col className="w-[25%]" />
         </colgroup>
         <thead className="bg-phx-ink text-phx-xs font-black uppercase tracking-[0.12em] text-white">
           <tr>

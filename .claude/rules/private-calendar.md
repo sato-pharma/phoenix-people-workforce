@@ -64,7 +64,7 @@ Moved from `time-off` on 2026-10-26, word for word, when that module's pointer p
 
 - 🔴 **A PRIVATE CALENDAR TILE NAMES EACH PERSON ONCE — PEOPLE ARE DEDUPED BY HR ID, NEVER BY THE NAME STRING** (NSM audit, 2026-10-26: "WITH B-110, B-110" — her full name from one source and her nickname from another). `withPeople` carries `hrId`; `distinctTilePeople` in `day-tile.ts` keeps one per id. Pinned by `tests/private-calendar-day-tile.test.ts`.
 - **A plan's week reads "Week of 18 Oct" on the daily timeline — never the week code or a bare ISO date** (`weekOfLabel` in `src/lib/weekly-planning/plan-labels.ts`, used by `plan-items.ts`). Pinned by `tests/plans-history-replaced-drafts-and-week-labels.test.ts`.
-- 🔒 **THE KEY-FIGURE BOXES TAKE THEIR COLUMNS FROM THE CALENDAR'S OWN WIDTH, AND A LABEL NEVER BREAKS INSIDE A WORD** (owner, 25 Dec 2026, of "ATTE / NDA / NCE": "it truncate"). `@container` on `#private-calendar-key-figures`, never `lg:`/`xl:` columns: with the menu open the window still reads wide while the calendar has 860px. Pinned by `tests/private-calendar.test.ts`.
+- 🔒 **THE KEY-FIGURE BOXES TAKE THEIR COLUMNS FROM THE CALENDAR'S OWN WIDTH, AND A LABEL NEVER BREAKS INSIDE A WORD** (owner, 25 Dec 2026, of "ATTE / NDA / NCE": "it truncate"). The twelve day boxes are `phx-tiles-12` and the visit boxes read `@container` on `#private-calendar-key-figures`, never `lg:`/`xl:` columns: with the menu open the window still reads wide while the calendar has 860px. Pinned by `tests/private-calendar.test.ts`.
 <!-- module-memory:rules:end -->
 
 **Memory notes (0):** none filed under this module yet.

@@ -79,6 +79,7 @@ import { cn } from "@/lib/utils";
 import { adminControlDepthClassName, adminPanelDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
 import { periodShortLabel } from "@/lib/sales/periods";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 
 /* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
@@ -685,8 +686,8 @@ function EvidenceUpload({
         )}
         {isUploading ? "Uploading…" : label}
       </span>
-      <span className="break-all text-phx-sm font-medium text-slate-500">
-        {fileName ?? "No file yet"}
+      <span className="[overflow-wrap:anywhere] text-phx-sm font-medium text-slate-500">
+        <BreakableCode value={fileName ?? "No file yet"} />
       </span>
       <input
         accept={accept}
@@ -711,8 +712,8 @@ function EvidenceOnFile({ fileName, label }: { fileName: string | null; label: s
   return (
     <div className={`flex min-w-0 flex-col gap-1 border border-slate-200 bg-slate-50 px-2.5 py-2 ${adminControlDepthClassName}`}>
       <span className="text-phx-xs font-bold text-slate-700">{label}</span>
-      <span className="break-all text-phx-sm font-medium text-slate-500">
-        {fileName ?? "Finance attaches it"}
+      <span className="[overflow-wrap:anywhere] text-phx-sm font-medium text-slate-500">
+        <BreakableCode value={fileName ?? "Finance attaches it"} />
       </span>
     </div>
   );
@@ -2505,7 +2506,7 @@ function MarketingRequestDraftWorkspaceInner() {
                 <input
                   className={cn(phxFieldClassName, "pl-8")}
                   onChange={(e) => setApprovedSearch(e.target.value)}
-                  placeholder="Search customer, contact, code, date"
+                  placeholder="Customer, contact or code"
                   type="text"
                   value={approvedSearch}
                 />

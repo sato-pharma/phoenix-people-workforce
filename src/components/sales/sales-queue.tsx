@@ -196,7 +196,7 @@ function ManagerTotalsTable({ rows }: { rows: ManagerTotalRow[] }) {
         </div>
       </div>
       <div className="overflow-hidden rounded-[16px] border border-phx-line">
-        <CrmTable columns={["24%", "9%", "15%", "18%", "15%", "19%"]}>
+        <CrmTable columns={["23.5%", "9.5%", "15%", "18%", "15%", "19%"]}>
           <thead className="bg-phx-paper">
             <tr>
               <SortableTh label="District Manager" sortKey="manager" {...th} />
@@ -816,7 +816,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
                       <div className="min-w-0">
                         <p className="min-w-0 break-words text-sm font-black text-phx-ink">{batch.fileName}</p>
                         <p className="text-sm font-medium text-phx-ink-soft">{batch.line} · {periodProseLabel(batch.period)}</p>
-                        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                        <div className="mt-3 phx-tiles-5 gap-2">
                           <span className="rounded-lg border border-phx-line bg-phx-paper px-3 py-2 text-xs font-semibold text-text-secondary">
                             {formatNumber(Number(batch.totalRecords ?? 0))} rows
                           </span>

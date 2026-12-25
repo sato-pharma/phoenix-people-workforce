@@ -205,7 +205,7 @@ function JourneyDetailDrawer({ result, onClose }: { result: SyntheticJourneyResu
           {result.screenshotPath && (
             <div>
               <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Screenshot</p>
-              <p className="mt-1 break-all font-mono text-xs text-slate-600">{result.screenshotPath}</p>
+              <p className="mt-1 [overflow-wrap:anywhere] font-mono text-xs text-slate-600"><BreakableCode value={result.screenshotPath} /></p>
             </div>
           )}
 

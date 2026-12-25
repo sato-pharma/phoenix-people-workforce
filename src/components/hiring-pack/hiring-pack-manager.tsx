@@ -2524,7 +2524,7 @@ export function HiringPackManager({
                   disabled={busy === "load"}
                   id="hiring-pack-employee"
                   onValueChange={chooseEmployee}
-                  placeholder="Search by HR ID, name, job title or the date they left"
+                  placeholder="HR ID, name or leaving date"
                   value={selectedHrId}
                 >
                   <option value="">Select an employee</option>

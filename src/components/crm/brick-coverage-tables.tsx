@@ -187,14 +187,14 @@ export function BrickCoverageRepTable({
             className="text-xs"
             cols={
               <colgroup>
-                <col className="w-[19.8%]" />
+                <col className="w-[16.5%]" />
                 <col className="w-[8.5%]" />
                 <col className="w-[15.5%]" />
-                <col className="w-[12%]" />
+                <col className="w-[12.5%]" />
                 <col className="w-[11%]" />
-                <col className="w-[11.5%]" />
-                <col className="w-[11.2%]" />
-                <col className="w-[10.5%]" />
+                <col className="w-[12%]" />
+                <col className="w-[12%]" />
+                <col className="w-[12%]" />
               </colgroup>
             }
           >

@@ -223,7 +223,7 @@ export function CandidateFoldersTab({
                 >
                   {candidate.fullName}
                 </button>
-                <span className="min-w-0 break-all text-[12px] tabular-nums text-slate-500">
+                <span className="min-w-0 [overflow-wrap:anywhere] text-[12px] tabular-nums text-slate-500">
                   {candidate.phone ?? candidate.email ?? ""}
                 </span>
                 <button

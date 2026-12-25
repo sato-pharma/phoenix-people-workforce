@@ -1432,12 +1432,12 @@ function MonthlySummaryTable({
             <PortalDesktopTable
               cols={
                 <colgroup>
-                  <col className="w-[17.5%]" />
+                  <col className="w-[16%]" />
                   <col className="w-[12%]" />
-                  <col className="w-[13.5%]" />
                   <col className="w-[15%]" />
-                  <col className="w-[12%]" />
-                  <col className="w-[14%]" />
+                  <col className="w-[14.5%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[13.5%]" />
                   <col className="w-[16%]" />
                 </colgroup>
               }
@@ -2021,11 +2021,11 @@ function RecommendationRows({
         */}
         <table className="w-full table-fixed text-left text-sm">
           <colgroup>
-            <col className="w-[15.5%]" />
+            <col className="w-[15%]" />
             <col className="w-[14%]" />
             <col className="w-[12.5%]" />
             <col className="w-[14.5%]" />
-            <col className="w-[20.5%]" />
+            <col className="w-[21%]" />
             <col className="w-[23%]" />
           </colgroup>
           <thead className="sticky top-0 z-10 bg-slate-50 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
@@ -2161,8 +2161,8 @@ function FinalActionsTable({
             <col className="w-[11.5%]" />
             <col className="w-[12.5%]" />
             <col className="w-[14%]" />
-            <col className="w-[12%]" />
-            <col className="w-[10.5%]" />
+            <col className="w-[11.5%]" />
+            <col className="w-[11%]" />
           </colgroup>
           <thead className="sticky top-0 z-10 bg-slate-50 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
             <tr>

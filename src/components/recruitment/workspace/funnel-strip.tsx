@@ -32,7 +32,7 @@ export function FunnelStrip({ funnel, unavailable = false }: { funnel: Workspace
         const value = funnel ? funnel[step.key] : null;
         const share = value !== null && received > 0 && index > 0 ? Math.round((value / received) * 100) : null;
         return (
-          <div className={cn("min-w-0 px-3 py-2", index === 0 ? "bg-slate-50" : "bg-white")} key={step.key}>
+          <div className={cn("min-w-0 px-2 py-2", index === 0 ? "bg-slate-50" : "bg-white")} key={step.key}>
             <p className="break-words text-phx-xs font-black uppercase tracking-wide text-slate-500">{step.label}</p>
             <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
               <span className={cn("text-lg font-black tabular-nums tracking-tight", index === 0 ? "text-slate-950" : "text-orange-700")}>

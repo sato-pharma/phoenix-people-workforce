@@ -500,14 +500,14 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
               {pendingDeleteId === row.id ? <div className="mb-2">{deletePrompt(row)}</div> : null}
               <div className="flex flex-col gap-2">
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
                   <WrappingTextField
                     value={draft.fullNameEn}
                     onChange={(event) => setEditField(row.id, "fullNameEn", event.target.value)}
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
                   <WrappingTextField
                     value={draft.fullNameAr}
                     dir="rtl"
@@ -515,21 +515,21 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
                   <WrappingTextField
                     value={draft.bankName ?? ""}
                     onChange={(event) => setEditField(row.id, "bankName", event.target.value)}
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
                   <WrappingTextField
                     value={draft.bankAccount ?? ""}
                     onChange={(event) => setEditField(row.id, "bankAccount", event.target.value)}
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
                   <Input
                     type="number"
                     value={String(draft.totalSalary)}
@@ -538,7 +538,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Paid With</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Paid With</span>
                   <select
                     value={draft.part ?? "first"}
                     onChange={(event) => setEditField(row.id, "part", event.target.value)}
@@ -580,7 +580,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
             </div>
             <div className="flex flex-col gap-2">
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
                 <WrappingTextField
                   value={row.fullNameEn}
                   placeholder="Full name (English)"
@@ -588,7 +588,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
                 <WrappingTextField
                   value={row.fullNameAr}
                   placeholder="الاسم بالعربية"
@@ -597,7 +597,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
                 <WrappingTextField
                   value={row.bankName ?? ""}
                   placeholder="Bank Name"
@@ -605,7 +605,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
                 <WrappingTextField
                   value={row.bankAccount ?? ""}
                   placeholder="Bank Account"
@@ -613,7 +613,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
                 <Input
                   type="number"
                   value={String(row.totalSalary)}
@@ -622,7 +622,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Paid With</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Paid With</span>
                 <select
                   value={row.part ?? "first"}
                   onChange={(event) => setNewRowField(row.tempId, "part", event.target.value)}

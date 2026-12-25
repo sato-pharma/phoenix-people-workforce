@@ -216,7 +216,7 @@ export default async function CompanyDsmPerformancePage({
             </div>
           )}
 
-          <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 lg:grid-cols-5">
+          <div className="phx-tiles-5 [--tile-min:9rem] divide-x divide-y divide-slate-100">
             {stats.map((stat) => (
               <div
                 className={`min-w-0 border-l-2 ${statBorders[stat.label] ?? "border-l-slate-300"} bg-white px-3 py-3 sm:px-4 sm:py-4`}

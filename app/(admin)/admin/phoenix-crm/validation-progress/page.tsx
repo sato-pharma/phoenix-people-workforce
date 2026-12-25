@@ -69,11 +69,11 @@ function RepsTable({ report }: { report: ValidationProgressReport }) {
       <div className="hidden border border-slate-200 bg-white md:block">
         <table className="w-full table-fixed text-left">
           <colgroup>
-            <col className="w-[20.5%]" />
-            <col className="w-[20.5%]" />
+            <col className="w-[19.5%]" />
+            <col className="w-[19.5%]" />
             <col className="w-[8%]" />
-            <col className="w-[11%]" />
-            <col className="w-[11%]" />
+            <col className="w-[12%]" />
+            <col className="w-[12%]" />
             <col className="w-[10%]" />
             <col className="w-[8%]" />
             <col className="w-[11%]" />

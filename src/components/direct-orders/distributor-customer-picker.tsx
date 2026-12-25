@@ -265,7 +265,7 @@ export function DistributorCustomerPicker({
             className={inputClassName}
             value={row.customerCode}
             onChange={(event) => onChange({ customerCode: event.target.value, customerName: "" })}
-            placeholder="ONE customer code — no spaces or slashes"
+            placeholder="One code, no spaces or slashes"
           />
           {/* Mirrors assertSingleCustomerCode on the server. Caught here so the submitter sees it
               while typing rather than as a rejection after filling the whole form; the server
