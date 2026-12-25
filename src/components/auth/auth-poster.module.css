@@ -90,8 +90,9 @@
   --k: calc(clamp(200px, max(100dvh - 420px, min(100dvh - 346px, 300px)), 98cqw) / 866);
 }
 
-/* The password pages say more over their boxes, so on a short phone the hall gives up a little more to keep their button in sight. */
-.stage:where(:has(.words)) > * {
+/* The password pages and the authenticator step say more around their boxes, so on a short phone the hall gives up a little more to
+   keep their button in sight. */
+.stage:where(:has(.words, .hint)) > * {
   --k: calc(clamp(186px, max(100dvh - 420px, min(100dvh - 384px, 300px)), 98cqw) / 866);
 }
 
@@ -555,6 +556,7 @@
 
 .error {
   margin-top: 13px;
+  scroll-margin-block: 16px;
   padding: 11px 16px 12px;
   border-radius: var(--round);
   background: var(--red);
@@ -593,6 +595,7 @@
 .hint {
   margin-top: 12px;
   color: var(--sand);
+  text-wrap: balance;
   font-size: 15px;
 }
 

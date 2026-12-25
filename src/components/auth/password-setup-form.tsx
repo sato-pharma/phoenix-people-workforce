@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { AuthPoster } from "@/components/auth/auth-poster";
 import styles from "@/components/auth/auth-poster.module.css";
+import { Refusal } from "@/components/auth/refusal";
 import { markSessionActivity } from "@/lib/auth/client-session";
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
 import { formatHrIdForDisplay } from "@/lib/hr-id";
@@ -196,7 +197,7 @@ export function PasswordSetupForm({
         <button className={styles.go} disabled={isSaving} type="submit">
           {isSaving ? "Saving…" : signInAfter ? "Save and open my account" : purpose === "setup" ? "Create password" : "Reset password"}
         </button>
-        {error ? <div className={styles.error} role="alert">{error}</div> : null}
+        {error ? <Refusal>{error}</Refusal> : null}
       </form>
     </AuthPoster>
   );

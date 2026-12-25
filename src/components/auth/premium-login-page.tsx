@@ -6,6 +6,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import { PhoenixHall } from "@/components/auth/auth-poster";
 import styles from "@/components/auth/auth-poster.module.css";
+import { Refusal } from "@/components/auth/refusal";
 import { SecondStepQrCode } from "@/components/auth/second-step-qr-code";
 import {
   clearSessionActivity,
@@ -623,9 +624,7 @@ function AccessPanel({
       ) : null}
 
       {error && (
-        <div className={styles.error} id="login-error" role="alert">
-          {error}
-        </div>
+        <Refusal id="login-error">{error}</Refusal>
       )}
 
       {biometricAvailable && (

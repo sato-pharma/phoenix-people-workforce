@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { AuthPoster } from "@/components/auth/auth-poster";
 import styles from "@/components/auth/auth-poster.module.css";
+import { Refusal } from "@/components/auth/refusal";
 
 type Step = "identifier" | "code";
 
@@ -195,7 +196,7 @@ export function PasswordResetRequestPage() {
         </form>
       )}
 
-      {error ? <div className={styles.error} role="alert">{error}</div> : null}
+      {error ? <Refusal>{error}</Refusal> : null}
 
       <p className={styles.row}>
         <a className={styles.link} href="/login">

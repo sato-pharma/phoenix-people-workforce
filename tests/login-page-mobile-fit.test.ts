@@ -98,7 +98,7 @@ export function runLoginPageMobileFitTests() {
 
   // The same on the password pages, whose words are four lines over their two boxes. Their hall is a rule of its own, and it
   // weighs no more than the page's first one (:where), or it would beat the laptop's further down the sheet.
-  const small = /\.stage:where\(:has\(\.words\)\) > \* \{\s*--k: calc\(clamp\((\d+)px, max\(100dvh - (\d+)px, min\(100dvh - (\d+)px, (\d+)px\)\), (\d+)cqw\) \/ 866\);/.exec(phone)?.slice(1).map(Number);
+  const small = /\.stage:where\(:has\(\.words, \.hint\)\) > \* \{\s*--k: calc\(clamp\((\d+)px, max\(100dvh - (\d+)px, min\(100dvh - (\d+)px, (\d+)px\)\), (\d+)cqw\) \/ 866\);/.exec(phone)?.slice(1).map(Number);
   assert.ok(small, `${POSTER}: the password pages' hall is not where this reads it any more`);
   const [floor, all, button, brief, edge] = small;
   const [low, share, high] = /\.heading:has\(\+ \.words\) \{\s*font-size: clamp\((\d+)px, ([\d.]+)cqw, (\d+)px\);/.exec(phone)!.slice(1).map(Number);
@@ -110,6 +110,7 @@ export function runLoginPageMobileFitTests() {
     assert.ok(foot <= height, `${RULE}: on a phone of ${width} x ${height} the password button ends at ${foot.toFixed(0)}, under the edge of the screen`);
   }
   assert.match(phone, /\.words p \{\s*text-wrap: balance;/, "no word is left alone on the last line");
+  assert.match(css, /\.hint \{[^}]*text-wrap: balance;/, "nor under a box");
 
   // The hint in the first box, whole: "HR ID or name@satopharma.com" is 17.32em of Montserrat, and on 25 Dec 2026 a phone 360
   // across cut its last letter, because it was sized from the screen and not from the room beside the sign.
@@ -120,6 +121,15 @@ export function runLoginPageMobileFitTests() {
     const room = width - 2 * (width <= 345 ? number(/max-width: 345px\) \{\s*\.page \{\s*--margin: (\d+)px;/) : number(/--margin: (\d+)px;/)) - taken;
     const hint = Math.min(largest, (room + taken - beside) / long);
     assert.ok(hint * 17.32 <= room && hint >= 12, `on a phone ${width} wide the hint needs ${(hint * 17.32).toFixed(0)} of the ${room} its box has`);
+  }
+
+  // Why the page said no is under the button, so on a short phone it brings itself into view: red boxes alone say nothing.
+  const refusal = read("src/components/auth/refusal.tsx");
+  assert.match(refusal, /useEffect\(\(\) => \{[^]*scrollIntoView\(\{ behavior: still \? "auto" : "smooth", block: "nearest" \}\);\s*\}, \[children\]\);/, "it comes into view each time it changes, and without movement for a person who asked for less");
+  assert.match(refusal, /role="alert"/, "and a screen reader says it");
+  for (const page of [LOGIN_PAGE, "src/components/auth/password-setup-form.tsx", "src/components/auth/password-reset-request-page.tsx"]) {
+    assert.match(read(page), /<Refusal[^>]*>\{error\}<\/Refusal>/, `${page} says no in that box`);
+    assert.doesNotMatch(read(page), /className=\{styles\.error\}/, `${page} has no other box for it`);
   }
 
   // 2 · No width floor. A min-width is the classic cause of a sideways scroll.
