@@ -94,5 +94,5 @@ export async function runSosDashboardMergedAreasByMonthTests() {
   });
 
   const portal = stripComments(readFileSync("src/lib/sales/portal-sos-dashboard.ts", "utf8"));
-  assert.ok(portal.includes("{ ...options, areaMergePeriod: current.period }"), "the portal's month before is joined as the month on screen");
+  assert.ok(portal.includes("getSosDashboard(previousFilters, ctx, { ...options, areaMergePeriod: period }, sources)"), "the portal's month before is joined as the month on screen");
 }
