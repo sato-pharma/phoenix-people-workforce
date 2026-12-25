@@ -116,7 +116,12 @@ async function eyeToEye() {
   assert.equal(worn.size, HEADS, "and all five heads are used");
   assert.ok(winks > 5, "he winks with one eye, long enough to be seen");
   const peek = faceOf(after(1.5, "peek", after(2, "private")));
-  assert.ok(peek.head === HEADS - 1 && peek.lids[0] < 0.6 && peek.lids[1] > 0.95, "a password made visible gets a look through one eye");
+  assert.ok(peek.head === HEADS - 1 && peek.lids[0] < 0.6, "a password made visible gets a look, eye to eye");
+  // "the left eye has issue" (owner, 25 Dec 2026): it stood shut for as long as the password was shown.
+  for (const mood of (Object.keys(MOODS) as PhoenixMood[]).filter((one) => one !== "rest")) {
+    const [near, far] = faceOf(after(2, mood)).lids;
+    assert.ok(Math.abs(near - far) < 0.02, `${mood} keeps his two eyes alike: only a wink that passes shuts one`);
+  }
 
   assert.equal(EYES.length, HEADS, "each head knows where its eyes are, or a lid would close on a feather");
   const file = "public/brand/phoenix-bird/sign-in-heads.webp";

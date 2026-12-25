@@ -55,7 +55,7 @@ export function partOf(x: number, y: number): PhoenixPart {
 
 /**
  * `watching` he leans in to the name being typed · `private` he shuts his eye while a password is typed · `peek` the
- * password was made visible, so he turns and looks through one eye · `refused` he shakes his head at the person ·
+ * password was made visible, so he turns and looks with both eyes half shut · `refused` he shakes his head at the person ·
  * `leaving` the sign-in is going through.
  */
 export type PhoenixMood = "leaving" | "peek" | "private" | "refused" | "rest" | "watching";
@@ -77,23 +77,22 @@ type Aim = {
   heat: number;
   /** Which of his five heads: 0 side on, 4 eye to eye. */
   turn: number;
-  /** 0 to 1: how far the second eye is shut on its own. */
-  wink: number;
 };
 
 export const MOODS: Record<PhoenixMood, Aim> = {
-  leaving: { beat: 1.5, bow: -0.14, heat: 1, lean: 8, lid: 0, reach: 0.34, rise: 70, turn: 0, wink: 0 },
-  peek: { beat: 0.34, bow: 0.03, heat: 0, lean: 4, lid: 0.3, reach: 0.1, rise: 0, turn: 4, wink: 1 },
-  private: { beat: 0.3, bow: 0.3, heat: 0, lean: -10, lid: 1, reach: 0.08, rise: 0, turn: 0, wink: 0 },
-  refused: { beat: 0.9, bow: 0, heat: 0.7, lean: 0, lid: 0, reach: 0.2, rise: 0, turn: 3, wink: 0 },
-  rest: { beat: 0.4, bow: 0, heat: 0, lean: 0, lid: 0, reach: 0.16, rise: 0, turn: 0, wink: 0 },
-  watching: { beat: 0.4, bow: 0.12, heat: 0, lean: 20, lid: 0, reach: 0.12, rise: 0, turn: 0, wink: 0 },
+  leaving: { beat: 1.5, bow: -0.14, heat: 1, lean: 8, lid: 0, reach: 0.34, rise: 70, turn: 0 },
+  peek: { beat: 0.34, bow: 0.03, heat: 0, lean: 4, lid: 0.42, reach: 0.1, rise: 0, turn: 4 },
+  private: { beat: 0.3, bow: 0.3, heat: 0, lean: -10, lid: 1, reach: 0.08, rise: 0, turn: 0 },
+  refused: { beat: 0.9, bow: 0, heat: 0.7, lean: 0, lid: 0, reach: 0.2, rise: 0, turn: 3 },
+  rest: { beat: 0.4, bow: 0, heat: 0, lean: 0, lid: 0, reach: 0.16, rise: 0, turn: 0 },
+  watching: { beat: 0.4, bow: 0.12, heat: 0, lean: 20, lid: 0, reach: 0.12, rise: 0, turn: 0 },
 };
 
 /** Where the pointer draws his look: how far his head bows to it, and how far it comes round. */
 export type PhoenixGaze = Pick<Aim, "bow" | "turn">;
 
-export type PhoenixState = Aim & { mood: PhoenixMood; phase: number; shake: number; time: number };
+/** `wink`, 0 to 1, is how far the second eye is shut on its own. No mood holds it: an eye that stays shut looks like a fault. */
+export type PhoenixState = Aim & { mood: PhoenixMood; phase: number; shake: number; time: number; wink: number };
 
 /** The first moment is the still picture itself, so the living bird takes its place unseen. */
 export function stillPhoenix(): PhoenixState {
@@ -150,7 +149,7 @@ export function stepPhoenix(state: PhoenixState, mood: PhoenixMood, seconds: num
     shake: mood === "refused" && state.mood !== "refused" ? 1 : near(state.shake, 0, 2.6),
     time,
     turn: state.turn + Math.min(TURN_SPEED * step, Math.max(-TURN_SPEED * step, facing - state.turn)),
-    wink: near(state.wink, winks ? 1 : aim.wink, 18),
+    wink: near(state.wink, winks ? 1 : 0, 18),
   };
 }
 

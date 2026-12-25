@@ -15,8 +15,8 @@ const SHAKES_FOR = 1300;
 /**
  * The sign-in page's phoenix, alive (owner, 25 Dec 2026: "bylf demagho w yelook eye to eye"). He looks at the pointer and,
  * when it comes to him, straight at the person; leans in to a name being typed; shuts his eye for a password and peeks
- * through the other when it is made visible; shakes his head at a wrong one; and takes off when it is sent. The still
- * picture is what the server sends and what stays where the movement is not wanted or cannot be drawn.
+ * when it is made visible; shakes his head at a wrong one; and takes off when it is sent. The still picture is what the
+ * server sends and what stays where the movement is not wanted or cannot be drawn.
  */
 export function LivingPhoenix({ leaving, peeking, refused }: { leaving: boolean; peeking: boolean; refused: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);

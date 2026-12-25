@@ -41,46 +41,59 @@ in vec2 on; out vec4 ink;
 uniform sampler2D bird; uniform sampler2D heads; uniform int part; uniform int head;
 uniform vec4 ends[2]; uniform vec2 depth[2]; uniform vec2 lids;
 const vec2 SIZE = vec2(${PICTURE.width.toFixed(1)}, ${PICTURE.height.toFixed(1)});
+const vec4 PAPER = vec4(${[HEAD_BOX.left, HEAD_BOX.top, paper.width, paper.height].map((side) => side.toFixed(1)).join(", ")});
 ${chipLine("tailLine", TAIL_LINE)}
 ${chipLine("crestLine", CREST_LINE)}
 float within(float past) { return smoothstep(-0.8, 0.8, past); }
 
-// a lid: one flat ink drawn down over the eye and the dark line above it, so that a shut eye is a single curve
-vec3 shut(vec3 feather, float solid, vec4 ends, vec2 depth, float lid) {
+vec2 across, below; // how fast the picture passes under one dot: taken before a lid bends it, or its edge would blur
+
+// a shade sharper than the chip would choose, or small feathers blur
+vec4 worn(vec2 at) {
+  if (part < 2 || head == 0) return textureGrad(bird, at / SIZE, across / SIZE, below / SIZE);
+  vec2 spot = (at - PAPER.xy) / PAPER.zw;
+  vec2 row = vec2(${(HEADS - 1).toFixed(1)}, 1.0) * PAPER.zw;
+  return textureGrad(heads, vec2((clamp(spot.x, 0.002, 0.998) + float(head - 1)) / ${(HEADS - 1).toFixed(1)}, spot.y), across / row, below / row);
+}
+
+// a lid is no patch of colour: the feathers over the eye and the dark line under them slide down, the lower lid comes up
+// a little, and the two lines meet across the eye
+vec4 shut(vec4 feather, vec4 ends, vec2 depth, float lid) {
   vec2 along = normalize(ends.zw - ends.xy);
-  float reach = length(ends.zw - ends.xy) * 0.5 + 2.0;
   vec2 from = on - (ends.xy + ends.zw) * 0.5;
-  float u = dot(from, along) / reach;
+  float u = dot(from, along) / (length(ends.zw - ends.xy) * 0.5 + 4.5);
   float down = dot(from, vec2(-along.y, along.x));
-  float open = max(0.0, 1.0 - u * u);
-  float high = -(depth.x + 6.0 * min(1.0, reach / 12.0) * smoothstep(0.5, 1.0, lid)) * open;
-  float low = (depth.y + 1.0) * open;
-  float inside = smoothstep(-0.3, 0.3, open * reach) * smoothstep(-0.4, 0.4, down - high) * smoothstep(-0.4, 0.4, low - down);
-  float edge = mix(-(depth.x + 1.0) * open, low - 2.7 * open, lid);
-  float closed = inside * (1.0 - smoothstep(edge - 0.4, edge + 0.4, down)) * step(0.02, lid);
-  float fold = closed * (1.0 - smoothstep(0.3, 0.9, abs(down - mix(high, edge, 0.62)))) * smoothstep(0.7, 1.0, lid) * step(abs(u), 0.72);
-  float lash = inside * smoothstep(edge - 0.8, edge - 0.1, down) * (1.0 - smoothstep(0.9, 1.6, down - edge) * (1.0 - smoothstep(0.8, 1.0, lid))) * smoothstep(0.02, 0.2, lid);
-  feather = mix(feather, vec3(0.902, 0.361, 0.071) * solid, closed);
-  feather = mix(feather, vec3(0.541, 0.110, 0.051) * solid, fold);
-  return mix(feather, vec3(0.090, 0.063, 0.055) * solid, lash);
+  float open = 1.0 - u * u;
+  float top = -(depth.x + 0.4) * open;
+  float foot = (depth.y + 0.6) * open;
+  float over = top - 12.5;
+  float cheek = foot + 7.0;
+  if (lid < 0.02 || open <= 0.0 || down < over || down > cheek) return feather;
+  float meet = mix(top, foot, 0.74);
+  float upper = mix(top, meet, lid);
+  float lower = mix(foot, meet, lid);
+  float line = 6.0 - 2.6 * lid * open;
+  float was = down > lower ? foot + (down - lower) * (cheek - foot) / (cheek - lower)
+    : down > upper - line ? top - (upper - down) * 6.0 / line
+    : over + (down - over) * (top - 6.0 - over) / (upper - line - over);
+  vec4 moved = worn(on + vec2(-along.y, along.x) * (was - down));
+  return mix(moved, feather, smoothstep(upper - 0.4, upper + 0.4, down) * (1.0 - smoothstep(lower - 0.4, lower + 0.4, down)) * (1.0 - smoothstep(0.9, 1.0, lid)));
 }
 
 void main() {
-  vec4 feather = texture(bird, on / SIZE, -0.6); // a shade sharper than the chip would choose, or small feathers blur
-  vec2 spot = (on - vec2(${HEAD_BOX.left.toFixed(1)}, ${HEAD_BOX.top.toFixed(1)})) / vec2(${paper.width.toFixed(1)}, ${paper.height.toFixed(1)});
-  vec4 turned = texture(heads, vec2((clamp(spot.x, 0.002, 0.998) + float(max(head, 1) - 1)) / ${(HEADS - 1).toFixed(1)}, spot.y), -0.6);
+  across = dFdx(on) * 0.66;
+  below = dFdy(on) * 0.66;
+  vec4 feather = worn(on);
   // the tail runs a little under the wing and the neck a little under the head, so no seam opens where they stand still
   float under = part == 0 ? 5.0 : 0.0;
   float tail = within(on.y - tailLine(on.x) + under) * within(${TAIL_RIGHT.toFixed(1)} - on.x + under);
   float neck = part == 1 ? (on.x < 562.0 ? 2.0 : -20.0) : 0.0;
   float skull = within(on.x - crestLine(on.y)) * within(${HEAD_RIGHT.toFixed(1)} - on.x) * within(${HEAD_FOOT.toFixed(1)} - on.y + neck);
   float shown = part == 0 ? tail : part == 1 ? (1.0 - tail) * (1.0 - skull) : skull;
-  if (part == 2 && head > 0) {
-    feather = turned;
-    shown = step(0.0, spot.x) * step(spot.x, 1.0) * step(0.0, spot.y) * step(spot.y, 1.0);
-  }
+  vec2 spot = (on - PAPER.xy) / PAPER.zw;
+  if (part == 2 && head > 0) shown = step(0.0, spot.x) * step(spot.x, 1.0) * step(0.0, spot.y) * step(spot.y, 1.0);
   if (shown < 0.004) discard;
-  if (part == 2) for (int eye = 0; eye < 2; eye++) if (ends[eye].z > 0.0) feather.rgb = shut(feather.rgb, feather.a, ends[eye], depth[eye], lids[eye]);
+  if (part == 2) for (int eye = 0; eye < 2; eye++) if (ends[eye].z > 0.0) feather = shut(feather, ends[eye], depth[eye], lids[eye]);
   ink = feather * shown;
 }`;
 
