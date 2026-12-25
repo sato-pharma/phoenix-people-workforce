@@ -35,9 +35,11 @@ export function runBusinessReviewRepFrontendTests() {
   );
 
   // ── design identity: the portal primitives and the shared concentration panels ─
-  for (const primitive of ["PortalSection", "PortalMetricCard", "PortalResponsiveDataList", "PortalDesktopTable"]) {
+  // Redrawn with the managers' page on 25 Dec 2026: the same band, filter line and bars, on the portal's own panel.
+  for (const primitive of ["portalPanelClassName", "ReviewHero", "ReviewBar", "AchCell"]) {
     assert.ok(component.includes(primitive), `the rep frontend reuses ${primitive} so it matches its sibling pages`);
   }
+  assert.ok(!/territory=/.test(component), "his bar offers months only: he has no line, district or area to pick");
   assert.ok(
     component.includes("ConcentrationPanels"),
     "the 'where my sales came from' section reuses the shared ConcentrationPanels, never a second copy",
@@ -62,11 +64,11 @@ export function runBusinessReviewRepFrontendTests() {
   }
 
   // ── achievement is the closing's own arithmetic ───────────────────────────────
-  assert.ok(component.includes("function sumSlices"), "the rep frontend rolls slices up the closing's way (sumSlices)");
   assert.ok(
-    /\(100 \* graded\) \/ target/.test(component),
-    "achievement is 100*graded/target — never sales/target, never an average of per-area percentages",
+    /import \{[^}]*\bsumSlices\b[^}]*\} from "@\/lib\/business-review\/pack\/slices"/.test(component),
+    "the rep frontend rolls slices up the closing's way (sumSlices, the one the download uses)",
   );
+  assert.ok(!/100 \*[^;]*\.sales/.test(component), "and never divides sales by target on its own");
 
   // ── customers are unions, kept per area; the visit split is the golden AM · PM · Pharmacies ─
   assert.ok(component.includes("formatVisitCountSplit"), "visits are shown AM · PM · Pharmacies, the owner's golden rule");

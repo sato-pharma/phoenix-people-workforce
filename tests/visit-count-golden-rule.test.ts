@@ -367,7 +367,8 @@ export function runVisitCountGoldenRuleTests() {
 
     for (const [file, label] of [
       ["src/components/business-review/dashboard.client.tsx", "the admin dashboard"],
-      ["src/components/business-review/portal-review.client.tsx", "the portal page"],
+      ["src/components/business-review/field-board.client.tsx", "the portal page's field work"],
+      ["src/components/business-review/review-parts.tsx", "the parts the portal page is drawn from"],
       ["src/components/business-review/rollups.client.tsx", "the shared rollup tables"],
       ["src/lib/business-review/excel-export.ts", "the workbook"],
     ] as const) {
@@ -664,7 +665,7 @@ function runPhoenixPharmacyFigureTests() {
     }
     for (const [file, label] of [
       ["src/components/business-review/dashboard.client.tsx", "the admin dashboard"],
-      ["src/components/business-review/portal-review.client.tsx", "the portal page"],
+      ["src/components/business-review/review-parts.tsx", "the portal page"],
       ["src/components/business-review/rollups.client.tsx", "the shared rollup tables"],
       ["src/lib/business-review/excel-export.ts", "the workbook"],
     ] as const) {

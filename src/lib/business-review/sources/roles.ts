@@ -147,8 +147,17 @@ export type ReviewPersonRow = {
    * A UNION PER MONTH, and the months must never be added together: the same doctor seen in July
    * and again in August is one customer in each and one customer in the window. The plain
    * "customers" field above is the window's own union and is the only honest total.
+   *
+   * Counted from the same visits as "customers": his own AND the rides he led. Until 25 Dec 2026 the months
+   * held his own alone, so a District Manager read 301 customers beside months adding up to 61.
    */
   customersByMonth: Record<string, number>;
+  /**
+   * The visits each month's customers were counted from. A month with visits and no customer is one whose
+   * visits name nobody (`namedCustomers`), never one that reached nobody. Optional: absent from a payload
+   * cached before it existed.
+   */
+  visitsByMonth?: Record<string, number>;
   /**
    * The district this person's own month-by-month attribution placed them in most often, and its
    * area — so a rep can be shown beside the territory he actually stood in.
@@ -304,6 +313,7 @@ type PersonAcc = {
   marketingRequests: number;
   months: Set<string>;
   customersByMonth: Map<string, Set<number>>;
+  visitsByMonth: Map<string, number>;
   /** How many field visits this person made while placed in each district seat / area. */
   seatVisits: Map<string, number>;
   areaVisits: Map<string, number>;
@@ -322,6 +332,18 @@ function tallyRide(into: Map<string, RideAcc>, key: string, rep: string, rides: 
   }
   acc.rides += rides;
   acc.reps.add(rep);
+}
+
+/**
+ * One month's visits and the customers they name. The customers stay a SET until the very end: this is the one
+ * figure that must not be added across months.
+ */
+function tallyMonth(person: PersonAcc, period: string, visits: number, customers: ReadonlySet<number>) {
+  person.visitsByMonth.set(period, (person.visitsByMonth.get(period) ?? 0) + visits);
+  if (customers.size === 0) return;
+  const month = person.customersByMonth.get(period) ?? new Set<number>();
+  for (const id of customers) month.add(id);
+  person.customersByMonth.set(period, month);
 }
 
 /** Plain JSON for the cached bundle, and nothing at all for somebody who rode with nobody. */
@@ -442,7 +464,7 @@ function collect(input: RoleFactsInput, lineCode: string | null): RoleFacts {
         ridesLed: 0, reps: new Set(), customers: new Set(),
         outstationClaimed: 0, marketingRequests: 0,
         months: new Set(),
-        customersByMonth: new Map(), seatVisits: new Map(), areaVisits: new Map(),
+        customersByMonth: new Map(), visitsByMonth: new Map(), seatVisits: new Map(), areaVisits: new Map(),
         rideSeats: new Map(), rideAreas: new Map(),
       };
       people.set(key, acc);
@@ -490,16 +512,7 @@ function collect(input: RoleFactsInput, lineCode: string | null): RoleFacts {
     }
     if (fact.fieldVisits > 0 || fact.adminRows > 0) person.months.add(fact.period);
 
-    // The month's own customers, as a SET: this is the one figure that must not be added across
-    // months, so it is never stored as a count until the very end.
-    if (fact.customers.size > 0) {
-      let month = person.customersByMonth.get(fact.period);
-      if (!month) {
-        month = new Set<number>();
-        person.customersByMonth.set(fact.period, month);
-      }
-      for (const id of fact.customers) month.add(id);
-    }
+    tallyMonth(person, fact.period, fact.fieldVisits, fact.customers);
 
     // Where he stood, weighted by the work he did there — see `dmSeatId` on the row.
     const placed = attribution.place(fact.agentHrId, fact.period);
@@ -543,6 +556,7 @@ function collect(input: RoleFactsInput, lineCode: string | null): RoleFacts {
       for (const id of fact.customersPm) acc.customersPm.add(id);
       for (const id of fact.customersPharmacy) acc.customersPharmacy.add(id);
     }
+    tallyMonth(person, fact.period, rides, fact.customers);
     if (rides > 0) {
       person.months.add(fact.period);
       role.ridesLedByMonth.set(fact.period, (role.ridesLedByMonth.get(fact.period) ?? 0) + rides);
@@ -639,6 +653,7 @@ function collect(input: RoleFactsInput, lineCode: string | null): RoleFacts {
       customersByMonth: Object.fromEntries(
         input.window.periods.map((period) => [period, acc.customersByMonth.get(period)?.size ?? 0]),
       ),
+      visitsByMonth: Object.fromEntries(input.window.periods.map((period) => [period, acc.visitsByMonth.get(period) ?? 0])),
       dmSeatId: busiest(acc.seatVisits),
       areaCode: busiest(acc.areaVisits),
       ridesBySeat: rideTallies(acc.rideSeats),

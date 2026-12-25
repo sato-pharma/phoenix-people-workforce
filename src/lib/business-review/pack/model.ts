@@ -35,6 +35,7 @@ import type { ReviewKpiMonth } from "../sources/crm-kpis";
 import { isResignedStatus, leaverLabel } from "../employment-status";
 import { REVIEW_FLOOR } from "../period";
 import { periodColumnLabel, periodLabel, windowLabel } from "../period-format";
+import { namedCustomers, NO_NAME_NOTE } from "../portal-tallies";
 import { comparisonBasisFor, deltaPct, deltaPoints, formatDelta } from "../previous-window";
 import type { ReviewPersonRow } from "../sources/roles";
 import { describeSpecialtyMix, type SpecialtyMix } from "../specialty-mix";
@@ -469,7 +470,9 @@ function channels(facts: ConcentrationFacts): PackSection | null {
     align: ["left", "right", "right"],
     columns: ["Channel", "Sales", "Share"],
     metric: "channel-split",
-    note: "The three add up to the window's whole sales value. A direct order is direct whoever bought it; a store is a customer that sells on.",
+    // Never "the whole sales value": the closing spreads a store's sales across its city at area level, so an
+    // area's total and its customers' rows are two figures (ConcentrationPanels, 25 Dec 2026).
+    note: "The three add up to the sales that carry a customer's name; store sales the Monthly Closing spreads across a city are in the area's total only. A direct order is direct whoever bought it; a store is a customer that sells on.",
     rows: [
       ["Through distributors", num(facts.channels.distributor), share(facts.channels.distributor)],
       ["Through stores", num(facts.channels.wholesaler), share(facts.channels.wholesaler)],
@@ -549,16 +552,18 @@ function repRows({ areas, people, visitsAvailable }: PackInput): PackSection {
 function customersPerMonth({ months, people, visitsAvailable }: PackInput): PackSection {
   const shown = people.filter((person) => person.customers > 0);
   const monthList = [...months];
+  const inMonth = (person: (typeof shown)[number], month: string) => namedCustomers(person.customersByMonth[month], person.visitsByMonth?.[month]);
+  const unnamed = shown.some((person) => monthList.some((month) => inMonth(person, month) == null));
   return {
     align: ["left", "right", ...monthList.map((): PackAlign => "right")],
     columns: ["Person", "Window", ...monthList.map((month) => periodColumnLabel(month, monthList))],
     metric: "customers-per-month",
-    note: "Each month is its own union — a doctor seen twice is one customer in each — so the months do NOT add up to the window.",
+    note: `Each month is its own union — a doctor seen twice is one customer in each — so the months do NOT add up to the window.${unnamed ? ` ${NO_NAME_NOTE}` : ""}`,
     rows: visitsAvailable
       ? shown.map((person) => [
           personName(person),
           person.customers,
-          ...monthList.map((month) => person.customersByMonth[month] ?? 0),
+          ...monthList.map((month) => inMonth(person, month) ?? "—"),
         ])
       : [],
     title: "Unique customers per month",
