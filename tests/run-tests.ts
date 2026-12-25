@@ -2353,6 +2353,7 @@ import { runPhoenixCrmPlanSuggestTests } from "./phoenix-crm-plan-suggest.test.t
 import { runPhoenixCrmPlanInsightTests } from "./phoenix-crm-plan-insight.test.ts";
 import { runCustomerIdentitySuggestionTests } from "./customer-identity-suggestions.test.ts";
 import { runPhoenixCrmWave2ReportTests } from "./phoenix-crm-wave2-reports.test.ts";
+import { runPhoenixCrmTeamCalendarManagerDaysTests } from "./phoenix-crm-team-calendar-manager-days.test.ts";
 import { runPhoenixCrmInsightReportsTests } from "./phoenix-crm-insight-reports.test.ts";
 import { runPhoenixCrmListAdmissionTests } from "./phoenix-crm-list-admission.test.ts";
 import { runPhoenixCrmListRowFactsTests } from "./phoenix-crm-list-row-facts.test.ts";
@@ -4308,6 +4309,7 @@ await runTest("phoenix hr reply template", runPhoenixHrReplyTemplateTests);
 await runTest("platform metrics", runPlatformMetricsTests);
 await runTest("/admin reads only what it shows (platform sections, no geocoding of non-places)", runAdminLandingSlimReadsTests);
 await runTest("the attendance report given a team reads that team alone, and holds the company report's own rows", runAttendanceReportScopedPeopleTests);
+await runTest("Phoenix CRM Team Calendar: the managers' days are read together, once a visit, and no planned customer is read to be counted", runPhoenixCrmTeamCalendarManagerDaysTests);
 await runTest("expense metrics", runExpenseMetricsTests);
 await runTest("payroll money rounding", runPayrollMoneyTests);
 await runTest("sales money rounding", runSalesMoneyRoundingTests);
