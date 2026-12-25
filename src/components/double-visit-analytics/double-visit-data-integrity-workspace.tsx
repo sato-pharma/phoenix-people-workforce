@@ -264,7 +264,7 @@ export function DoubleVisitDataIntegrityWorkspace({ report }: { report: DoubleVi
           ) : (
             <div className="border border-slate-200 bg-white">
               <div className="scroll-mt-28" ref={markTop} />
-              <CrmTable columns={["9.5%", "14.5%", "15.5%", "15.5%", "11.5%", "9.5%", "14.5%", "9.5%"]}>
+              <CrmTable columns={["9.5%", "15%", "14.5%", "14.5%", "12.2%", "11%", "13.8%", "9.5%"]}>
                 <thead className="bg-slate-900">
                   <tr>
                     <SortHeader label="Date" sortKey="date" activeKey={sortKey} dir={sortDir} onSort={onSort} />

@@ -7,6 +7,7 @@
 import { useMemo, useState } from "react";
 
 import { AdminTableShell } from "@/components/admin/admin-design-system";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxFieldClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { usePagedList } from "@/components/ui/use-paged-list";
@@ -29,7 +30,7 @@ export type UntypedSendRow = { channel: string; file: string; label: string };
 
 const thClassName = "px-3 py-4 text-left text-phx-sm font-black uppercase tracking-widest text-phx-ink-soft";
 const tdClassName = "min-w-0 break-words px-3 py-4 align-top";
-const secondaryClassName = "block break-all font-mono text-phx-xs text-phx-ink-soft";
+const secondaryClassName = "block break-words font-mono text-phx-xs text-phx-ink-soft";
 
 function channelText(row: NotificationTypeRow) {
   if (row.delivery === "direct_email") return "Email, sent directly";
@@ -110,12 +111,12 @@ export function NotificationTypesRegistry({ rows, untyped }: { rows: Notificatio
             <div className="hidden md:block">
               <table className="w-full table-fixed border-collapse">
                 <colgroup>
-                  <col className="w-[26%]" />
-                  <col className="w-[13%]" />
-                  <col className="w-[19%]" />
-                  <col className="w-[20%]" />
-                  <col className="w-[10.5%]" />
-                  <col className="w-[11.5%]" />
+                  <col className="w-[28.5%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[18.5%]" />
+                  <col className="w-[18.5%]" />
+                  <col className="w-[10.7%]" />
+                  <col className="w-[11.8%]" />
                 </colgroup>
                 <thead className="border-b border-phx-line bg-phx-paper-2/60">
                   <tr>
@@ -132,7 +133,7 @@ export function NotificationTypesRegistry({ rows, untyped }: { rows: Notificatio
                     <tr key={row.key}>
                       <td className={tdClassName}>
                         <span className="block text-sm font-semibold text-phx-ink">{row.label}</span>
-                        <span className={secondaryClassName}>{row.eventType}</span>
+                        <span className={secondaryClassName}><BreakableCode value={row.eventType} /></span>
                       </td>
                       <td className={`${tdClassName} text-sm text-phx-ink`}>{row.moduleLabel}</td>
                       <td className={tdClassName}>
@@ -168,7 +169,7 @@ export function NotificationTypesRegistry({ rows, untyped }: { rows: Notificatio
                     <span className="font-semibold"> · Telegram: </span>
                     {telegramText(row)}
                   </p>
-                  <span className={secondaryClassName}>{row.eventType}</span>
+                  <span className={secondaryClassName}><BreakableCode value={row.eventType} /></span>
                 </div>
               ))}
             </div>

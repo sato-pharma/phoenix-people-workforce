@@ -1751,15 +1751,15 @@ export function DoubleVisitAnalyticsWorkspace({
                 cols={
                   <colgroup>
                     <col className="w-[4%]" />
-                    <col className="w-[17%]" />
-                    <col className="w-[11%]" />
-                    <col className="w-[14%]" />
-                    <col className="w-[9%]" />
-                    <col className="w-[9%]" />
-                    <col className="w-[11%]" />
-                    <col className="w-[7%]" />
+                    <col className="w-[15%]" />
                     <col className="w-[10%]" />
+                    <col className="w-[13.5%]" />
                     <col className="w-[8%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[8.5%]" />
+                    <col className="w-[12.5%]" />
+                    <col className="w-[10.5%]" />
                   </colgroup>
                 }
               >

@@ -43,7 +43,8 @@ function sidePadding(className: string): number {
 /** The narrowest column, in px, that keeps every word of this heading whole. A word wraps only after a hyphen. */
 export function headingNeedsPx(heading: { className: string; sortable: boolean; text: string }, rowClassName: string): number {
   const classes = `${rowClassName} ${heading.className}`;
-  const upper = /uppercase/.test(classes) && !/normal-case/.test(heading.className);
+  // A sortable heading is a button, and a button does not take the row's capitals: it is drawn as written.
+  const upper = /uppercase/.test(classes) && !/normal-case/.test(heading.className) && !heading.sortable;
   const gap = tracking(heading.className) ?? tracking(rowClassName) ?? 0;
   const words = heading.text.split(/\s+/).flatMap((word) => word.split(/(?<=-)/));
   const widest = Math.max(
