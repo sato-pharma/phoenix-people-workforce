@@ -25,6 +25,7 @@ Offers, joining forms, shared reports, printed pages and the public pages never 
 | The hat's ball and the beard swinging after his head | `swingAfter` and `poseWorn` in `src/lib/ui/living-phoenix-pose.ts` |
 | The admin menu's logo with the hat | `CHRISTMAS_MENU_LOGO`, in `src/components/layout/sidebar.tsx`; the folded menu keeps his wings |
 | Pictures | `public/brand/season/` |
+| Everybody's photo in the hat and the green jumper | `src/lib/employees/season-photos.ts` and `dressedPhotoFor` in `src/lib/employees/employee-photo.ts` |
 
 A component that must know asks `useSeason()`. Do not read the clock anywhere else.
 
@@ -50,3 +51,20 @@ so there is no seam. The hat's tail passes behind the two heads that face the pe
 "When he moves, it moves": only a **change** in the head's speed sets a piece swinging, and it settles by itself.
 
 Pinned by `tests/season-christmas.test.ts` and `tests/living-phoenix.test.ts`.
+
+## Everybody's photo
+
+"All the photos of people, all of them … a decoration on the profile photo" (25 Dec 2026), then: "every image must be tailored
+… not one template … each photo fit for the person in it", no full beard, "the small Douglas", and snow behind them.
+
+- **The photo a person sent is never touched.** The dressed picture is a second file in the same private bucket, in the folder
+  `season-christmas-2026`, named by the person and by the photo it was made from. Put up a new photo and it is shown as it is:
+  no picture was made from it. Remove the photo and its picture is never asked for.
+- **An address asks for it** with `wear=christmas`; the route gives it only while the season lasts, and only to who may see the
+  photo itself. Whatever does not ask gets the photo: the insurer's file, the milestone cards and their framing box, and the two
+  places a photo is changed (My profile, and Profile photo on an employee's record).
+- **How each one is made**, on the laptop, no photo sent anywhere: his face, hair, scarf, clothes and hands are told apart; his own
+  clothes become the green knit with their own folds, laid on his own shoulders; the hat is measured on his own head and leans
+  with it; a man gets the small white Douglas on his own mouth; a scarf stays the scarf it is; a plain studio wall becomes the
+  winter evening and a real place keeps its place, with snow in it. Every picture was looked at by eye.
+- The pictures of the hat, the Douglas, the jumper, the evening and the snow are the owner's (177 to 187).

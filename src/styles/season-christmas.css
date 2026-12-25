@@ -330,6 +330,10 @@
     animation: phx-snow-fall var(--t) linear var(--d) infinite;
     will-change: transform;
   }
+  /* A person's photo in his hat: a small square frame cuts from the foot, never the hat (src/lib/employees/season-photos.ts). */
+  html[data-season="christmas"] img[src*="wear=christmas"] {
+    object-position: top;
+  }
   html.dark .phx-snow > i {
     background-color: #d8cfc4;
   }
