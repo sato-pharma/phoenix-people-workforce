@@ -94,7 +94,9 @@ function staysReadable() {
   const buttons = /:is\(button, a, label, summary, \[role="button"\]\):is\([^{]*\{\s*background-color: var\(--xm-(\w+)\);/.exec(sheet);
   assert.equal(buttons?.[1], "fir", "an orange button turns green, never red");
   assert.match(sheet, /thead th :is\(\.text-orange-500, \.text-orange-600, \.text-orange-700\)[^{]*\{\s*color: var\(--xm-gold\);/, "the heading a table is sorted by is gold, never crimson on green");
-  const onBlack = /:is\(\.bg-\\\[\\#0B0B0B[^{]*\.text-\\\[\\#F97316[^{]*\.text-orange-600[^{]*\{\s*color: var\(--xm-(\w+)\);/.exec(sheet);
+  // Every table and every closing card stands in a white card: only a white box INSIDE the dark ground is left alone.
+  for (const path of ["src/styles/season-christmas.css", "app/globals.css"]) assert.doesNotMatch(read(path), /(?:\(|, )\.bg-white \*/, `${path}: a rule that skips all that stands in a white card colours nothing`);
+  const onBlack = /:is\(\.admin-shell, \.employee-portal-shell\) :is\(\.bg-\\\[\\#0B0B0B[^{]*\.text-\\\[\\#F97316[^{]*\.text-orange-600[^{]*\{\s*color: var\(--xm-(\w+)\);/.exec(sheet);
   assert.equal(onBlack?.[1], "gold", "an orange word on a black panel turns gold, never crimson");
   assert.doesNotMatch(sheet, /\.bg-(rose|red|emerald|amber)-/, "delete, approve and every status keep their own colours");
 }

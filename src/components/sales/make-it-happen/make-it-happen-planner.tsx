@@ -117,8 +117,10 @@ type Coach = { message: string; reachable: boolean | null };
 type TeamSort = "name" | "low" | "high";
 type TeamBucket = "all" | "ahead" | "close" | "behind" | "none";
 
-/** Keyboard focus: a square orange outline, the same one the shared chips draw. */
-const FOCUS_RING = phxSelectClassName;
+/** Keyboard focus: a square orange outline, the same one the shared chips draw. An outline and nothing else: from
+ *  6 October to 25 December 2026 this held a whole select box's look, and it drew every button here as a wide white field. */
+const FOCUS_RING =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-orange-500";
 
 /** A white text box or select: slate hairline, orange focus ring, square. */
 const FIELD = phxFieldClassName;

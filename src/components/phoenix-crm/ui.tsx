@@ -62,13 +62,14 @@ export function CrmPanel({
     <section className={cn(framed ? undefined : crmPanelClassName, "min-w-0", className)}>
       {hasHeader ? (
         <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-5">
-          <div className="min-w-0">
+          {/* The words ask for two fifths and take what is left, so the buttons keep their own width: a long
+              description used to press "Open my List" onto two lines. */}
+          <div className="min-w-0 sm:grow sm:basis-2/5">
             {eyebrow ? <p className="text-phx-sm font-black uppercase tracking-[0.18em] text-orange-600">{eyebrow}</p> : null}
             {title ? <h2 className="mt-1 break-words text-lg font-black tracking-tight text-slate-950 sm:text-xl">{title}</h2> : null}
             {description ? <div className="mt-1 max-w-3xl text-sm font-medium leading-6 text-slate-500">{description}</div> : null}
           </div>
-          {/* The buttons keep their own width: a long description used to press "Open my List" onto two lines. */}
-          {actions ? <div className="flex min-w-0 flex-wrap gap-2 sm:max-w-[60%] sm:shrink-0 sm:justify-end">{actions}</div> : null}
+          {actions ? <div className="flex min-w-0 flex-wrap gap-2 sm:justify-end">{actions}</div> : null}
         </div>
       ) : null}
       {children}
