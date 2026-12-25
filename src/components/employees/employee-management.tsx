@@ -3225,12 +3225,12 @@ export function EmployeeManagement({
               breakpoint="lg"
               cols={
                 <colgroup>
-                  <col className="w-[21%]" />
+                  <col className="w-[20%]" />
                   <col className="w-[10%]" />
-                  <col className="w-[16%]" />
+                  <col className="w-[17.5%]" />
                   <col className="w-[13%]" />
                   <col className="w-[10%]" />
-                  <col className="w-[16%]" />
+                  <col className="w-[15.5%]" />
                   <col className="w-[14%]" />
                 </colgroup>
               }

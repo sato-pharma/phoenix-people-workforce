@@ -246,10 +246,10 @@ function FrequencyBody({ value }: { value: CrmFrequency }) {
         <table className="w-full table-fixed border-collapse">
           <colgroup>
             <col className="w-[22%]" />
-            <col className="w-[12%]" />
             <col className="w-[14%]" />
             <col className="w-[14%]" />
-            <col className="w-[38%]" />
+            <col className="w-[14%]" />
+            <col className="w-[36%]" />
           </colgroup>
           <thead className="border-b border-slate-200">
             <tr>

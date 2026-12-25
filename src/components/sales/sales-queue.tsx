@@ -196,7 +196,7 @@ function ManagerTotalsTable({ rows }: { rows: ManagerTotalRow[] }) {
         </div>
       </div>
       <div className="overflow-hidden rounded-[16px] border border-phx-line">
-        <CrmTable columns={["24%", "9%", "15%", "18%", "15%", "19%"]}>
+        <CrmTable columns={["23.5%", "9.5%", "15%", "18%", "15%", "19%"]}>
           <thead className="bg-phx-paper">
             <tr>
               <SortableTh label="District Manager" sortKey="manager" {...th} />

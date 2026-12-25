@@ -355,13 +355,13 @@ export function PharmacySearchWorkspace() {
               <PortalDesktopTable
                 cols={
                   <colgroup>
-                    <col className="w-[20%]" />
+                    <col className="w-[19.5%]" />
                     <col className="w-[12%]" />
                     <col className="w-[12%]" />
                     <col className="w-[12%]" />
-                    <col className="w-[14%]" />
+                    <col className="w-[15%]" />
                     <col className="w-[10%]" />
-                    <col className="w-[20%]" />
+                    <col className="w-[19.5%]" />
                   </colgroup>
                 }
               >

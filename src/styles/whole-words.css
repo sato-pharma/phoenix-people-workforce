@@ -332,3 +332,25 @@
     display: none;
   }
 }
+
+/*
+   A TABLE ON A TABLET. Column shares are set for a laptop, where the table has 905px. A tablet gives it 649px beside
+   the menu, and 115 tables then split a heading ("PROD / UCTS"). Below a laptop the capitals close up and the cells
+   sit 6px from their column's edge instead of 12px; the letters keep their size. The outer edges keep theirs, and so
+   does a cell that names one side (`pl-9` beside an icon). Judged by tests/table-headings-keep-words-whole.test.ts.
+*/
+@media screen and (width < 80rem) {
+  :is(.admin-shell, .employee-portal-shell) table.table-fixed {
+    & thead th {
+      letter-spacing: 0;
+    }
+
+    & :is(th, td):not(:first-child, .p-0, .px-0, [class*="pl-"]) {
+      padding-left: 0.375rem;
+    }
+
+    & :is(th, td):not(:last-child, .p-0, .px-0, [class*="pr-"]) {
+      padding-right: 0.375rem;
+    }
+  }
+}

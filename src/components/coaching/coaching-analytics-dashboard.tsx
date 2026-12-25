@@ -1192,10 +1192,10 @@ export function CoachingAnalyticsDashboard({
                   breakpoint="lg"
                   cols={
                     <colgroup>
-                      <col className="w-[16%]" />
-                      <col className="w-[12%]" />
+                      <col className="w-[14.5%]" />
+                      <col className="w-[11.5%]" />
                       <col className="w-[10%]" />
-                      <col className="w-[8%]" />
+                      <col className="w-[10%]" />
                       <col className="w-[8%]" />
                       <col className="w-[8%]" />
                       <col className="w-[8%]" />

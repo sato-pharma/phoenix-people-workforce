@@ -104,14 +104,14 @@ export function PayslipsCenterRows({
         <PortalDesktopTable
           cols={
             <colgroup>
-              <col className="w-[13.5%]" />
-              <col className="w-[10%]" />
+              <col className="w-[13%]" />
+              <col className="w-[9.5%]" />
               <col className="w-[10.3%]" />
-              <col className="w-[12%]" />
-              <col className="w-[13.5%]" />
+              <col className="w-[13%]" />
+              <col className="w-[14.5%]" />
               <col className="w-[10.3%]" />
-              <col className="w-[12%]" />
-              <col className="w-[18.4%]" />
+              <col className="w-[11.5%]" />
+              <col className="w-[17.9%]" />
             </colgroup>
           }
         >

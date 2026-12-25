@@ -242,17 +242,17 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
                   included: a figure that splits across two lines reads as two figures. */}
               <table className="w-full table-fixed text-sm">
                 <colgroup>
-                  <col className="w-[43%] md:w-[16.5%] lg:w-[16%]" />
-                  <col className="hidden md:table-column md:w-[12%] lg:w-[16.5%]" />
-                  <col className="hidden md:table-column md:w-[14%] lg:w-[14%]" />
+                  <col className="w-[43%] md:w-[16.5%] lg:w-[15%]" />
+                  <col className="hidden md:table-column md:w-[12%] lg:w-[15%]" />
+                  <col className="hidden md:table-column md:w-[14%] lg:w-[14.5%]" />
                   <col className="hidden md:table-column md:w-[11%] lg:w-[11.5%]" />
-                  <col className="hidden md:table-column md:w-[12.5%] lg:w-[12%]" />
-                  <col className="hidden md:table-column md:w-[10%] lg:w-[9%]" />
-                  <col className="w-[29%] md:w-[13%] lg:w-[12%]" />
+                  <col className="hidden md:table-column md:w-[12.5%] lg:w-[12.5%]" />
+                  <col className="hidden md:table-column md:w-[10%] lg:w-[9.5%]" />
+                  <col className="w-[29%] md:w-[13%] lg:w-[12.5%]" />
                   {/* The View link cannot shrink below about 75px, so the action column keeps a
                       wider share as the screen narrows — a fixed column narrower than its own
                       button CLIPS it, measured at 768px before this floor went in. */}
-                  <col className="w-[28%] md:w-[11%] lg:w-[9%]" />
+                  <col className="w-[28%] md:w-[11%] lg:w-[9.5%]" />
                 </colgroup>
                 <thead className="bg-[#0B0B0B] text-slate-100">
                   <tr>

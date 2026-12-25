@@ -160,13 +160,13 @@ export default async function PhoenixCrmMasterListPage({
           <div className="hidden md:block">
             <table className="w-full table-fixed border-collapse">
               <colgroup>
+                <col className="w-[19.5%]" />
                 <col className="w-[20%]" />
-                <col className="w-[21%]" />
                 <col className="w-[10%]" />
                 <col className="w-[12%]" />
                 <col className="w-[12.5%]" />
                 <col className="w-[12%]" />
-                <col className="w-[12.5%]" />
+                <col className="w-[14%]" />
               </colgroup>
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">

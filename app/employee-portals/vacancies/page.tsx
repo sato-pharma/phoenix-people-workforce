@@ -367,11 +367,11 @@ export default async function EmployeePortalVacanciesPage({
                       (owner, 2026-09-29: the full wording everywhere, not a short "Hire"), and
                       the six still sum to 100% — the action must never buy a scroller. */}
                   <col className="w-[18%]" />
-                  <col className="w-[20%]" />
+                  <col className="w-[19.5%]" />
                   <col className="w-[14%]" />
                   <col className="w-[14%]" />
                   <col className="w-[24%]" />
-                  <col className="w-[10%]" />
+                  <col className="w-[10.5%]" />
                 </colgroup>
                 <thead className="bg-slate-50/80 text-left text-phx-xs uppercase tracking-wider text-slate-400">
                   <tr>

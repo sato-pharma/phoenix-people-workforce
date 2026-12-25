@@ -646,8 +646,8 @@ export function SourceOfSalesProductsTab({
                 fold away and reappear as sub-lines under the product. */}
             <table className="w-full table-fixed text-left text-sm">
               <colgroup>
-                <col className="w-[34%] lg:w-[17.5%]" />
-                <col className="w-[16%] lg:w-[11%]" />
+                <col className="w-[34%] lg:w-[17%]" />
+                <col className="w-[16%] lg:w-[11.5%]" />
                 <col className="hidden lg:table-column lg:w-[15%]" />
                 <col className="hidden lg:table-column lg:w-[14.5%]" />
                 <col className="w-[16%] lg:w-[13.3%]" />

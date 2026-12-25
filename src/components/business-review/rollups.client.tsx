@@ -320,14 +320,14 @@ export function RoleActivityTable({ roles, scopeNote }: { roles: ReviewRoleRow[]
           <PortalDesktopTable
             cols={
               <colgroup>
-                <col className="w-[14%]" />
-                <col className="w-[12%]" />
-                <col className="w-[13%]" />
+                <col className="w-[11%]" />
+                <col className="w-[14.5%]" />
+                <col className="w-[11.3%]" />
                 <col className="w-[7.7%]" />
-                <col className="w-[10.3%]" />
-                <col className="w-[15.5%]" />
-                <col className="w-[12.5%]" />
+                <col className="w-[11.5%]" />
                 <col className="w-[15%]" />
+                <col className="w-[14.5%]" />
+                <col className="w-[14.5%]" />
               </colgroup>
             }
           >
@@ -440,15 +440,15 @@ export function PeopleActivityTable({
           <PortalDesktopTable
             cols={
               <colgroup>
-                <col className="w-[5.5%]" />
-                <col className="w-[16.5%]" />
-                <col className="w-[14.5%]" />
+                <col className="w-[5%]" />
+                <col className="w-[14%]" />
+                <col className="w-[12.5%]" />
                 <col className="w-[8.5%]" />
                 <col className="w-[10%]" />
                 <col className="w-[8.5%]" />
-                <col className="w-[12.5%]" />
+                <col className="w-[15%]" />
                 <col className="w-[11%]" />
-                <col className="w-[13%]" />
+                <col className="w-[15.5%]" />
               </colgroup>
             }
           >

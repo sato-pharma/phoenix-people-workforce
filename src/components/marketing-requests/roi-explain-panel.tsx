@@ -243,11 +243,11 @@ export function MarketingRoiExplainPanel({ requestId }: { requestId: string }) {
                     <colgroup>
                       <col className="w-[13%]" />
                       <col className="w-[16%]" />
-                      <col className="w-[15%]" />
-                      <col className="w-[21.5%]" />
+                      <col className="w-[14.5%]" />
+                      <col className="w-[20%]" />
                       <col className="w-[9%]" />
                       <col className="w-[12%]" />
-                      <col className="w-[13.5%]" />
+                      <col className="w-[15.5%]" />
                     </colgroup>
                   }
                   className="text-phx-sm"

@@ -922,7 +922,7 @@ export function DirectOrderRequestDetail({
           ) : (
             <>
               <div className="mt-1.5 hidden md:block">
-                <table className="w-full table-fixed border-collapse text-sm"><colgroup><col style={{ width: "20%" }} /><col style={{ width: "14%" }} /><col style={{ width: "14%" }} /><col style={{ width: "17%" }} /><col style={{ width: "17%" }} /><col style={{ width: "18%" }} /></colgroup>
+                <table className="w-full table-fixed border-collapse text-sm"><colgroup><col style={{ width: "19%" }} /><col style={{ width: "15%" }} /><col style={{ width: "14%" }} /><col style={{ width: "17%" }} /><col style={{ width: "17%" }} /><col style={{ width: "18%" }} /></colgroup>
                   <thead>
                     <tr className="border-b border-[#eef1f3] text-left text-phx-xs font-black uppercase tracking-wider text-slate-500">
                       <th className="break-words px-2 py-1">Distributor</th>

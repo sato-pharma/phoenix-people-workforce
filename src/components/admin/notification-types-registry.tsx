@@ -111,12 +111,12 @@ export function NotificationTypesRegistry({ rows, untyped }: { rows: Notificatio
             <div className="hidden md:block">
               <table className="w-full table-fixed border-collapse">
                 <colgroup>
-                  <col className="w-[28.5%]" />
+                  <col className="w-[26.5%]" />
                   <col className="w-[12%]" />
                   <col className="w-[18.5%]" />
                   <col className="w-[18.5%]" />
-                  <col className="w-[10.7%]" />
-                  <col className="w-[11.8%]" />
+                  <col className="w-[11%]" />
+                  <col className="w-[13.5%]" />
                 </colgroup>
                 <thead className="border-b border-phx-line bg-phx-paper-2/60">
                   <tr>

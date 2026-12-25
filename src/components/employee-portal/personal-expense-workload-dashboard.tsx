@@ -715,10 +715,10 @@ function UnresolvedTripsPanel({ trips }: { trips: ExpenseRow[] }) {
               <colgroup>
                 <col className="w-[12%]" />
                 <col className="w-[11%]" />
-                <col className="w-[17%]" />
+                <col className="w-[16.5%]" />
                 <col className="w-[12%]" />
                 <col className="w-[15%]" />
-                <col className="w-[12%]" />
+                <col className="w-[12.5%]" />
                 <col className="w-[11%]" />
                 <col className="w-[10%]" />
               </colgroup>

@@ -1276,9 +1276,9 @@ export function OutstationRequestsAdmin({
             <div className="hidden md:block">
               <table className="w-full table-fixed text-left text-sm">
                 <colgroup>
-                  <col className="w-[18%]" />
-                  <col className="w-[17%]" />
-                  <col className="w-[20%]" />
+                  <col className="w-[17.5%]" />
+                  <col className="w-[16.5%]" />
+                  <col className="w-[21%]" />
                   <col className="w-[14%]" />
                   <col className="w-[13%]" />
                   <col className="w-[18%]" />

@@ -610,9 +610,9 @@ function AcceptedDisputes({ query, rows }: { query: string; rows: AcceptedDeduct
         <table className="w-full table-fixed border-collapse">
           <colgroup>
             <col className="w-[18%]" />
+            <col className="w-[26.5%]" />
             <col className="w-[27%]" />
-            <col className="w-[27%]" />
-            <col className="w-[13%]" />
+            <col className="w-[13.5%]" />
             <col className="w-[15%]" />
           </colgroup>
           <thead>
