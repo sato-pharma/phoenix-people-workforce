@@ -15589,6 +15589,71 @@ $$;
 ALTER FUNCTION public.phoenix_crm_planned_day(p_seat_id text, p_is_test boolean, p_week_start date, p_day date) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_potential_summary_rows(text[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_potential_summary_rows(p_seat_ids text[]) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with potential_days as (
+    select p.customer_id, (p.entered_at at time zone 'Africa/Cairo')::date as day, p.product_family, sum(p.rx_per_month) as rx
+    from public.phoenix_crm_customer_potentials p
+    where p.seat_id = any (p_seat_ids)
+      and p.is_test = false
+    group by 1, 2, 3
+  ),
+  potentials as (
+    select d.customer_id, jsonb_agg(jsonb_build_array(d.day, d.product_family, d.rx) order by d.day, d.product_family) as facts
+    from potential_days d
+    group by d.customer_id
+  ),
+  link_days as (
+    select
+      l.customer_id,
+      (l.linked_at at time zone 'Africa/Cairo')::date as day,
+      l.direct_order,
+      coalesce(l.sato_code ~ '\S', false) as has_sato_code,
+      l.origin,
+      count(*) as links
+    from public.phoenix_crm_customer_pharmacy_links l
+    where l.seat_id = any (p_seat_ids)
+      and l.is_test = false
+      and l.removed_at is null
+    group by 1, 2, 3, 4, 5
+  ),
+  links as (
+    select
+      d.customer_id,
+      jsonb_agg(jsonb_build_array(d.day, d.direct_order, d.has_sato_code, d.origin, d.links) order by d.day, d.direct_order, d.has_sato_code, d.origin) as facts
+    from link_days d
+    group by d.customer_id
+  )
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_array(c.id, c.seat_id, coalesce(p.facts, '[]'::jsonb), coalesce(l.facts, '[]'::jsonb))
+      order by c.id
+    ),
+    '[]'::jsonb
+  )
+  from public.phoenix_crm_customers c
+  left join potentials p on p.customer_id = c.id
+  left join links l on l.customer_id = c.id
+  where c.seat_id = any (p_seat_ids)
+    and c.list_type = 'PM'
+    and c.status = 'active'
+    and c.is_test = false;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_potential_summary_rows(p_seat_ids text[]) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phoenix_crm_potential_summary_rows(p_seat_ids text[]); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phoenix_crm_potential_summary_rows(p_seat_ids text[]) IS 'What the Customer potential summary counts, one tuple per active PM customer of the named territories: [customer_id, seat_id, [[Cairo day, family, rx]], [[Cairo day, direct order, has a Sato code, origin, count]]]. It groups and decides nothing. Read by loadPotentialStates (src/lib/phoenix-crm/server/customer-potential-board.ts). See supabase/migrations/20261225025834_phoenix_crm_potential_summary_rows.sql.';
+
+--
 -- Name: phoenix_crm_prepare_ireports360_conversion(boolean); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -112757,6 +112822,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_plan_transition(p jsonb) TO service_rol
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_planned_day(p_seat_id text, p_is_test boolean, p_week_start date, p_day date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_planned_day(p_seat_id text, p_is_test boolean, p_week_start date, p_day date) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_potential_summary_rows(p_seat_ids text[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_potential_summary_rows(p_seat_ids text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_potential_summary_rows(p_seat_ids text[]) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_prepare_ireports360_conversion(p_apply boolean); Type: ACL; Schema: public; Owner: postgres

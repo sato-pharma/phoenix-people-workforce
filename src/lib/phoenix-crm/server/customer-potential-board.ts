@@ -44,8 +44,10 @@ import { territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { chunk, numberOrNull, selectByIds, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
-import { countTerritories, customerStates, peopleToName, placesOf } from "@/lib/phoenix-crm/server/potential-territories";
+import { countTerritories, customerStates, customerStatesFromSummary, peopleToName, placesOf, type CustomerState, type PotentialSummaryTuple } from "@/lib/phoenix-crm/server/potential-territories";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
+import { isMissingRpcError } from "@/lib/supabase/errors";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
 
@@ -142,6 +144,21 @@ export async function readPotentialRows(seatIds: ReadonlyArray<string>): Promise
     ),
   ]);
   return { customers, links, potentials };
+}
+
+/**
+ * Every customer's state on the territories, for the SUMMARY, which prints no name and no pharmacy: one request, the
+ * rows added up per Cairo day in the database. It read all of `readPotentialRows` until 25 Dec 2026 — 60 requests and
+ * 11 MB for the whole company, to show 84 kB of totals. That read is the fallback for a database without the function.
+ */
+export async function loadPotentialStates(seatIds: ReadonlyArray<string>): Promise<Map<string, CustomerState>> {
+  if (seatIds.length === 0) return new Map();
+  const { data, error } = await getSupabaseAdmin().rpc("phoenix_crm_potential_summary_rows", { p_seat_ids: [...seatIds] });
+  if (isMissingRpcError(error)) return customerStates(await readPotentialRows(seatIds));
+  if (error) throw new Error(`Could not read the customers' potential: ${error.message}`);
+  // Anything but a list is a broken answer, never "nothing filled": that is a statement about the reps.
+  if (!Array.isArray(data)) throw new Error("Could not read the customers' potential: the answer was not a list.");
+  return customerStatesFromSummary(data as PotentialSummaryTuple[]);
 }
 
 /** The workbook's board: every customer with something filled, and the dashboard's own counts per territory. */
